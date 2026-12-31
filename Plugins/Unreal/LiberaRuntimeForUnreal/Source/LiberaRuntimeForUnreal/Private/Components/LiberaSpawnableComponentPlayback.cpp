@@ -103,16 +103,14 @@ auto ULiberaSpawnableComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!Player) return LastResult = ELiberaRuntimeResult::Ok;
-#if PLATFORM_WINDOWS
     // #440, #290: the global Signals of the pause pass by unheard. While the worker has the host, TickDebugger sees to it after the job.
     if (DebugJobPending())
     {
-        DebugState->skipSignals |= bPaused && !bPause;
+        DebugState->bSkipSignals |= bPaused && !bPause;
         bPaused = bPause;
         bIsPlaying = !bPause;
         return LastResult = ELiberaRuntimeResult::Ok;
     }
-#endif
     const auto result = Player->setPaused(bPause);
     Follow();
     return LastResult = ToLiberaResult(result);

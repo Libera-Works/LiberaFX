@@ -11,7 +11,7 @@ public class LiberaEditorTests : ModuleRules
 
         // The tests look inside: the private headers of the modules that they test.
         var source = Path.GetFullPath(Path.Combine(ModuleDirectory, ".."));
-        foreach (var module in new[] { "LiberaRuntimeForUnreal", "LiberaRuntimeForUnrealEditor" })
+        foreach (var module in new[] { "LiberaRuntimeForUnreal", "LiberaLivePreview", "LiberaRuntimeForUnrealEditor" })
         {
             var folder = Path.Combine(source, module, "Private");
             PrivateIncludePaths.Add(folder);
@@ -23,7 +23,7 @@ public class LiberaEditorTests : ModuleRules
             "ContentBrowser", "DeveloperSettings", "EditorFramework", "GraphEditor", "InputCore", "Json", "LevelSequence", "MeshDescription",
             "MovieScene", "MovieSceneTools", "MovieSceneTracks", "ProceduralMeshComponent", "PropertyEditor", "RenderCore", "RHI", "Sequencer", "Slate", "SlateCore",
             "StaticMeshDescription", "ToolMenus",
-            "LiberaRuntimeCore", "LiberaRuntimeForUnreal", "LiberaUncooked", "LiberaRuntimeForUnrealEditor", "LiberaGpuRuntime", "LiberaTests"
+            "LiberaRuntimeCore", "LiberaRuntimeForUnreal", "LiberaLivePreview", "LiberaUncooked", "LiberaRuntimeForUnrealEditor", "LiberaGpuRuntime", "LiberaTests"
         });
     }
 }

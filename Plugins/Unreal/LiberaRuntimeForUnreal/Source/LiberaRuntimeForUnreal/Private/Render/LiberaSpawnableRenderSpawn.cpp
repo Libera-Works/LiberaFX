@@ -197,9 +197,9 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     }
     for (const auto& system : instance->Definition->CpuParticles)
         if (!SpawnCpuBatch(*instance, system, instance->CpuDraws.AddDefaulted_GetRef())) return false;
-    if (!instance->Definition->DebugDraws.empty() && !Owner.IsPreviewDebugDrawSuppressed())
+    if (const auto make = LiberaLivePreviewParts().MakeDebugDraw; make && !instance->Definition->DebugDraws.empty() && !Owner.IsPreviewDebugDrawSuppressed())
     {
-        instance->Debug = MakeUnique<FLiberaDebugDrawScope>();
+        instance->Debug = make();
         auto error = FString{};
         if (!instance->Debug->Configure(instance->Definition->DebugDraws, *actor,
             [this, container, id](FGuid source, FVector4& value, int32& width)

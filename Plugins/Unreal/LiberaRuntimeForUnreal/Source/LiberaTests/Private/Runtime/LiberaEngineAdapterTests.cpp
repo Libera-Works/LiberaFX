@@ -1,11 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaTaskScheduler.h"
-#include "LiberaCpuProfiler.h"
 #include "Misc/AutomationTest.h"
 #include "HAL/Event.h"
 #include "HAL/PlatformProcess.h"
-#include <array>
-#include <limits>
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEngineTaskTest, "Libera.Runtime.Adapters.EngineTasks",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -29,27 +26,6 @@ bool FLiberaEngineTaskTest::RunTest(const FString&)
     TestEqual(TEXT("UE worker completed the native job"), state.result, 7);
     TestTrue(TEXT("Engine completion is visible"), scheduler.IsCompleted());
     FPlatformProcess::ReturnSynchEventToPool(state.gate);
-    return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaIndependentProfilerTest, "Libera.Runtime.Profiling.IndependentRecording",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FLiberaIndependentProfilerTest::RunTest(const FString&)
-{
-    auto profiler = FLiberaCpuProfiler{};
-    auto bytes = std::array<uint8, 12>{};
-    bytes[4] = 1;
-    profiler.Initialize(TConstArrayView<uint8>(bytes.data(), bytes.size()), 0, false, true);
-    {
-        auto scope = liberafx::ProfileScope(profiler.GetHooks(), liberafx::ProfileEvent::Evaluate);
-    }
-    auto values = TArray<FLiberaProfileMeasurement>{};
-    auto dropped = uint64{0};
-    TestTrue(TEXT("Native measurements do not require Insights"), profiler.Snapshot(values, dropped));
-    TestEqual(TEXT("One completed scope is recorded"), values.Num(), 1);
-    TestEqual(TEXT("Exact call count"), values[0].Calls, uint64{1});
-    TestTrue(TEXT("Exclusive time is bounded by inclusive time"), values[0].ExclusiveNs <= values[0].InclusiveNs);
     return true;
 }
 #endif

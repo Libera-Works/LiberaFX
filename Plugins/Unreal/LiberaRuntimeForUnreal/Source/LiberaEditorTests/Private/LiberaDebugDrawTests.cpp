@@ -94,7 +94,7 @@ bool FLiberaDebugDrawCleanupTest::RunTest(const FString&)
     auto scope = FLiberaDebugDrawScope{};
     auto error = FString{};
     TestTrue(TEXT("Explicit preview text is prepared"), scope.Configure(root, *actor, {}, {}, 1, error));
-    TestTrue(TEXT("Core queued snapshot reaches real world component"), scope.Update(1, error));
+    TestTrue(TEXT("Core queued snapshot reaches real world component"), scope.Update(1, FVector::ZeroVector, {}, error));
     auto labels = TArray<UTextRenderComponent*>{};
     actor->GetComponents(labels);
     if (!TestEqual(TEXT("One actual TextRenderComponent"), labels.Num(), 1)) return false;
@@ -103,25 +103,23 @@ bool FLiberaDebugDrawCleanupTest::RunTest(const FString&)
     TestEqual(TEXT("Actual world text"), labels[0]->Text.ToString(), FString(TEXT("World label")));
     // #162: the Matrix is effect space (metres, Y up). Under Unreal's basis effect (17, 23, 31) m is Unreal
     // (31, 17, 23) x 100 cm, and a text's size is metres (2 m = 200 cm); the rotation stays the identity.
-    scope.SetBasis(liberafx::CoordinateBasis::unreal());
-    TestTrue(TEXT("Effect-space update under the Unreal basis"), scope.Update(1, error));
+    TestTrue(TEXT("Effect-space update under the Unreal basis"), scope.Update(1, FVector::ZeroVector, liberafx::CoordinateBasis::unreal(), error));
     AddInfo(FString::Printf(TEXT("Unreal basis: location %s, scale %s"), *labels[0]->GetComponentLocation().ToString(),
         *labels[0]->GetComponentScale().ToString()));
     TestTrue(TEXT("The debug position is converted once to Unreal cm and axes"),
         labels[0]->GetComponentLocation().Equals(FVector(3100, 1700, 2300), 0.01));
     TestTrue(TEXT("A debug text's size is metres"), labels[0]->GetComponentScale().Equals(FVector(200), 0.001));
     TestTrue(TEXT("An identity rotation stays the identity"), labels[0]->GetComponentQuat().Equals(FQuat::Identity, 1e-4));
-    scope.SetBasis(liberafx::CoordinateBasis{});
     scope.Clear(); // Used for stop, disconnect and retransfer.
     TestEqual(TEXT("Scope ownership released"), scope.Count(), 0);
     TestTrue(TEXT("Old component is not retained/rendered"), !old.IsValid() || !old->IsRegistered());
     TestTrue(TEXT("Retransfer creates a fresh bounded scope"), scope.Configure(root, *actor, {}, {}, 2, error));
-    TestTrue(TEXT("Stale program clears instead of retaining old debug pixels"), scope.Update(1, error));
+    TestTrue(TEXT("Stale program clears instead of retaining old debug pixels"), scope.Update(1, FVector::ZeroVector, {}, error));
     TestEqual(TEXT("Stale scope cleared"), scope.Count(), 0);
     {
         auto temporary = FLiberaDebugDrawScope{};
         TestTrue(TEXT("Owned destructor scope configured"), temporary.Configure(root, *actor, {}, {}, 3, error));
-        TestTrue(TEXT("Owned destructor scope rendered"), temporary.Update(3, error));
+        TestTrue(TEXT("Owned destructor scope rendered"), temporary.Update(3, FVector::ZeroVector, {}, error));
     }
     labels.Reset();
     actor->GetComponents(labels);

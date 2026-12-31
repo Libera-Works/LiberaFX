@@ -18,8 +18,3 @@ struct ILiberaEditorConnection
     virtual bool QueueMessage(const FString& message) = 0;
     virtual void End(bool restoreEffect) = 0;
 };
-
-/// Null when it could not start.
-using FMakeLiberaEditorConnection = TSharedPtr<ILiberaEditorConnection, ESPMode::NotThreadSafe> (*)(ULiberaEditorConnectionComponent& owner);
-/// The module says how a connection is made when it is loaded, and null when it goes. Game thread.
-LIBERARUNTIMEFORUNREAL_API void SetLiberaEditorConnectionMaker(FMakeLiberaEditorConnection make);

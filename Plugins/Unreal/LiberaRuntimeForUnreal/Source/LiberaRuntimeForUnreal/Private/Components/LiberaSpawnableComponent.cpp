@@ -13,7 +13,7 @@
 #include "LiberaGlobalGameIo.h"
 #include "LiberaLibraryBinding.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
-#include "liberafx/engine/Live/LbLiveGame.h"
+#include "liberafx/engine/Vm/LbExecutionDebugProtocol.h"
 
 #include <string>
 #include <utility>
@@ -50,11 +50,6 @@ void FLiberaSpawnableRenderStateDeleter::operator()(FLiberaSpawnableRenderState*
     delete value;
 }
 
-void FLiberaSpawnableDebugStateDeleter::operator()(FLiberaSpawnableDebugState* value) const
-{
-    delete value;
-}
-
 ULiberaSpawnableComponent::~ULiberaSpawnableComponent() = default;
 
 int64 ULiberaSpawnableComponent::GetDebuggerGeneration() const
@@ -82,7 +77,8 @@ auto ULiberaSpawnableComponent::AttachExecutionDebugger(int64 generation, FGuid 
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-#if PLATFORM_WINDOWS
+    const auto make = LiberaLivePreviewParts().MakeStepDebugger;
+    if (!make) return ELiberaRuntimeResult::UnsupportedBinary;
     if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
     if (DebugState || Stage->IsTelling()) return ELiberaRuntimeResult::Busy;
     if (generation <= 0 || static_cast<uint64>(generation) != NativeHost()->debugGeneration())
@@ -98,19 +94,12 @@ auto ULiberaSpawnableComponent::AttachExecutionDebugger(int64 generation, FGuid 
     auto target = liberafx::SpawnableDebugTarget{};
     auto result = NativeHost()->debugTarget(scope, target);
     if (result != liberafx::Result::Ok) return ToLiberaResult(result);
-    auto candidate = FLiberaSpawnableDebugStatePtr(
-        new FLiberaSpawnableDebugState(*NativeHost(), target, DebugPackageIdentity));
-    result = NativeHost()->setDebugHooks(target, candidate->client.hooks());
-    if (result != liberafx::Result::Ok) return ToLiberaResult(result);
-    candidate->hooked = true;
-    if (!candidate->client.start(TCHAR_TO_UTF8(*invitation))) return ELiberaRuntimeResult::InvalidArgument;
+    auto candidate = make(*NativeHost(), target, DebugPackageIdentity, invitation, result);
+    if (!candidate) return ToLiberaResult(result);
     if (result = Player->hold(true); result != liberafx::Result::Ok) return ToLiberaResult(result);
     DebugState = MoveTemp(candidate);
     SetComponentTickEnabled(true);
     return ELiberaRuntimeResult::Ok;
-#else
-    return ELiberaRuntimeResult::UnsupportedBinary;
-#endif
 }
 
 void ULiberaSpawnableComponent::AttachLocalDebugger()
@@ -125,22 +114,22 @@ void ULiberaSpawnableComponent::AttachLocalDebugger()
 
 bool ULiberaSpawnableComponent::DebugJobPending() const
 {
-#if PLATFORM_WINDOWS
-    return DebugState && DebugState->job.pending();
-#else
-    return false;
-#endif
+    return DebugState && DebugState->IsPending();
+}
+
+auto ULiberaSpawnableComponent::SubmitToDebugger(const FLiberaDebugRequest& request) -> ELiberaRuntimeResult
+{
+    if (Stage->IsTelling()) return ELiberaRuntimeResult::Busy;
+    const auto result = DebugState->Submit(request);
+    if (result == liberafx::Result::Ok) SetComponentTickEnabled(true);
+    return ToLiberaResult(result);
 }
 
 void ULiberaSpawnableComponent::ReleaseDebugger()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     if (!DebugState) return;
-#if PLATFORM_WINDOWS
-    const auto skipSignals = DebugState->skipSignals;
-#else
-    constexpr auto skipSignals = false;
-#endif
+    const auto skipSignals = DebugState->bSkipSignals;
     DebugState.Reset(); // Disconnect, then join, then remove hooks.
     if (!Player) return;
     if (skipSignals && Player->host()) Player->host()->skipGlobalSignals(); // #440
@@ -315,9 +304,8 @@ auto ULiberaSpawnableComponent::CreateHost() -> ELiberaRuntimeResult
     bPreparedStorage = host.get_deleter().pool != nullptr;
     const auto starting = std::shared_ptr<liberafx::SpawnableHost>(std::move(host));
     TGuardValue<liberafx::SpawnableHost*> start(StartingHost, starting.get());
-#if PLATFORM_WINDOWS
-    DebugPackageIdentity = liberafx::host::ExecutionDebugProtocol::programIdentity(packageBytes.GetData(), packageBytes.Num());
-#endif
+    if (LiberaLivePreviewParts().MakeStepDebugger)
+        DebugPackageIdentity = liberafx::host::ExecutionDebugProtocol::programIdentity(packageBytes.GetData(), packageBytes.Num());
     ++HostGeneration;
     bPlayingAssetOverride = played.Override != nullptr;
     RenderState = MoveTemp(rendering);
@@ -360,17 +348,13 @@ auto ULiberaSpawnableComponent::Finish(float seconds) -> ELiberaRuntimeResult
     check(IsInGameThread());
     if (bLoading) return Stop(); // nothing has started that could finish
     if (!Player || !Player->host()) return LastResult = ELiberaRuntimeResult::Ok;
-#if PLATFORM_WINDOWS
-    if (DebugState) {
-        if (Stage->IsTelling()) return ELiberaRuntimeResult::Busy;
-        auto request = liberafx::host::SpawnableDebugJob::Request{};
+    if (DebugState)
+    {
+        auto request = FLiberaDebugRequest{};
         request.operation = liberafx::host::SpawnableDebugOperation::Finish;
         request.time = seconds;
-        auto result = DebugState->Submit(request);
-        if (result == liberafx::Result::Ok) SetComponentTickEnabled(true);
-        return ToLiberaResult(result);
+        return SubmitToDebugger(request);
     }
-#endif
     return Settle(static_cast<uint8>(Player->finish(seconds)));
 }
 
@@ -428,42 +412,34 @@ auto ULiberaSpawnableComponent::NotifyEndRequestScope(FGuid containerId, int64 i
     }
     uint8 nodeBytes[16]{};
     LiberaNodeIdBytes(userSignalNodeId, nodeBytes);
-#if PLATFORM_WINDOWS
-    if (DebugState) {
-        if (Stage->IsTelling()) return ELiberaRuntimeResult::Busy;
-        auto request = liberafx::host::SpawnableDebugJob::Request{};
+    if (DebugState)
+    {
+        auto request = FLiberaDebugRequest{};
         request.operation = liberafx::host::SpawnableDebugOperation::NotifyEnd;
         request.scope = scope;
         FMemory::Memcpy(request.node.data(), nodeBytes, 16);
-        auto result = DebugState->Submit(request);
-        if (result == liberafx::Result::Ok) SetComponentTickEnabled(true);
-        return ToLiberaResult(result);
+        return SubmitToDebugger(request);
     }
-#endif
     return Settle(static_cast<uint8>(NativeHost()->notifyEndRequest(scope, nodeBytes)));
 }
 
 void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-#if PLATFORM_WINDOWS
     if (!DebugState || !NativeHost()) return;
-    auto generation = HostGeneration;
     auto* state = DebugState.Get();
-    if (state->job.pending())
+    if (state->IsPending())
     {
-        if (!state->scheduler.IsCompleted()) return;
         auto result = liberafx::Result::NotReady;
-        if (state->job.poll(result) != liberafx::Result::Ok) return;
-        state->scheduler.Wait();
-        if (state->skipSignals) NativeHost()->skipGlobalSignals(); // #440
-        state->skipSignals = false;
+        if (!state->Poll(result)) return;
+        if (state->bSkipSignals) NativeHost()->skipGlobalSignals(); // #440
+        state->bSkipSignals = false;
         // What the step has to tell comes with the next frame, also while the debugger holds the effect.
         (void)Stage->Native()->gather(*Player);
-        const auto advance = state->last.operation == liberafx::host::SpawnableDebugOperation::Advance;
-        if (advance && result == liberafx::Result::QueueRejected && ++state->attempts < 16)
+        const auto advance = state->Last.operation == liberafx::host::SpawnableDebugOperation::Advance;
+        if (advance && result == liberafx::Result::QueueRejected && ++state->Attempts < 16)
         {
-            const auto request = state->last;
+            const auto request = state->Last;
             result = state->Submit(request);
             if (result == liberafx::Result::Ok) return;
         }
@@ -476,7 +452,7 @@ void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
         Follow();
         return;
     }
-    auto request = liberafx::host::SpawnableDebugJob::Request{};
+    auto request = FLiberaDebugRequest{};
     request.time = RealTimeSeconds + static_cast<double>(deltaTime);
     request.frameDelta = deltaTime;
     if (!FMath::IsFinite(request.time) || !FMath::IsFinite(TimeScale) || TimeScale < 0)
@@ -485,11 +461,10 @@ void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
         return;
     }
     auto result = PublishLiberaFrameInputs(*NativeHost(), *this);
-    state->attempts = 0;
+    state->Attempts = 0;
     if (result == liberafx::Result::Ok) result = NativeHost()->setTimeScale(TimeScale);
     if (result == liberafx::Result::Ok) result = state->Submit(request);
     if (result != liberafx::Result::Ok) Fail(ToLiberaResult(result));
-#endif
 }
 
 // Instances are for C++ only, and they come and go by the thousand: they are not told while nobody listens.

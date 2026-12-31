@@ -17,7 +17,3 @@ struct FLiberaPlayedPackage
 };
 
 FLiberaPlayedPackage LiberaPlayedPackage(const ULiberaSpawnableAsset& asset);
-
-// Whether the game project can resolve an engine asset a transferred package references (missing → refuse).
-bool LiberaGameHasAsset(liberafx::host::EngineAssetKind kind, const FString& identity,
-    TConstArrayView<struct FLiberaSpawnableAssetBinding> bindings);

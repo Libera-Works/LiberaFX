@@ -119,8 +119,9 @@ bool FLiberaDebugDrawScope::Configure(const std::vector<liberafx::draw::Draw>& d
     return true;
 }
 
-bool FLiberaDebugDrawScope::Update(int64 sequence, FString& error)
+bool FLiberaDebugDrawScope::Update(int64 sequence, const FVector& origin, const liberafx::CoordinateBasis& basis, FString& error)
 {
+    Basis = basis;
     if (entries.IsEmpty()) return true;
     if (sequence != programSequence) { Clear(); return true; }
     auto fail = [&]() { error = TEXT("Debug world Matrix is non-affine, singular, sheared, nonfinite, or its source is unavailable."); Clear(); return false; };
@@ -154,7 +155,7 @@ bool FLiberaDebugDrawScope::Update(int64 sequence, FString& error)
         // #162: effect space (metres, relative to O) -> the engine world, by conjugation like an engine mesh placement.
         double world[16];
         for (auto lane = 0; lane < 16; ++lane) world[lane] = command.world[lane];
-        for (auto row = 0; row < 3; ++row) world[row * 4 + 3] += effectOrigin[row];
+        for (auto row = 0; row < 3; ++row) world[row * 4 + 3] += origin[row];
         if (command.visible && liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::Transform, true, world, 16,
             world) != liberafx::Result::Ok) return fail();
         for (auto lane = 0; lane < 16; ++lane) command.world[lane] = static_cast<float>(world[lane]);
@@ -172,7 +173,7 @@ bool FLiberaDebugDrawScope::Update(int64 sequence, FString& error)
         {
             auto transform = FTransform{};
             if (!self.entries[static_cast<int32>(index)].component.IsValid() ||
-                (batch.commands[index].visible && !makeTransform(batch.commands[index], self.basis.unitsPerMetre, transform))) return false;
+                (batch.commands[index].visible && !makeTransform(batch.commands[index], self.Basis.unitsPerMetre, transform))) return false;
         }
         for (auto index = size_t{0}; index < batch.count; ++index)
         {
@@ -180,7 +181,7 @@ bool FLiberaDebugDrawScope::Update(int64 sequence, FString& error)
             auto component = self.entries[static_cast<int32>(index)].component.Get();
             if (batch.commands[index].visible)
             {
-                makeTransform(batch.commands[index], self.basis.unitsPerMetre, transform);
+                makeTransform(batch.commands[index], self.Basis.unitsPerMetre, transform);
                 component->SetWorldTransform(transform);
             }
             component->SetVisibility(batch.commands[index].visible);

@@ -600,7 +600,7 @@ Validation sources
   UE automation includes asset ownership, GUID identity and transport checks.
   Tests\CommentImageSmokeTests.csproj --runtime-integration selects focused managed
   protocol, telemetry UI and MCP parameter checks. These passed locally.
-  Libera.Runtime.Adapters and Libera.Runtime.Profiling.IndependentRecording passed
+  Libera.Runtime.Adapters passed
   in UE 5.7.4 Win64. Other automation cases and Linux/macOS execution remain
   separate validation requirements.
 

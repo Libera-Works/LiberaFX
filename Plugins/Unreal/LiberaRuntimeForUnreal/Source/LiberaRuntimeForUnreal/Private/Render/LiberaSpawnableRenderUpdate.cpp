@@ -201,9 +201,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
         if (instance->Debug)
         {
             auto error = FString{};
-            instance->Debug->SetOrigin(Owner.EffectOrigin());
-            instance->Debug->SetBasis(Owner.EffectCoordinateBasis());
-            if (!instance->Debug->Update(1, error)) return Fail(error);
+            if (!instance->Debug->Update(1, Owner.EffectOrigin(), Owner.EffectCoordinateBasis(), error)) return Fail(error);
         }
         if (instance->CpuDraws.Num() != instance->Definition->CpuParticles.Num())
         {

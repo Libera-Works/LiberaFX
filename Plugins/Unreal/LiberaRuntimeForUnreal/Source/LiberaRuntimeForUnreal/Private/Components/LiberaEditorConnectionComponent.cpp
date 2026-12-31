@@ -1,8 +1,8 @@
 #include "LiberaEditorConnectionComponent.h"
 
 #include "GameFramework/Actor.h"
-#include "LiberaEditorConnection.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaLivePreviewParts.h"
 #include "LiberaSpawnableAsset.h"
 #include "liberafx/engine/Live/LbPreviewConnectionInvitation.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
@@ -10,13 +10,7 @@
 
 namespace
 {
-FMakeLiberaEditorConnection LiberaMakeEditorConnection = nullptr;
 const TCHAR* const LiberaDisconnected = TEXT("Disconnected.");
-}
-
-void SetLiberaEditorConnectionMaker(FMakeLiberaEditorConnection make)
-{
-    LiberaMakeEditorConnection = make;
 }
 
 ULiberaEditorConnectionComponent::ULiberaEditorConnectionComponent()
@@ -55,7 +49,7 @@ bool ULiberaEditorConnectionComponent::BeginConnection()
 {
     check(IsInGameThread());
     DisconnectFromEditor();
-    if (!LiberaMakeEditorConnection)
+    if (!LiberaLivePreviewParts().MakeEditorConnection)
     {
         Status = TEXT("This build has no live preview.");
         static auto told = false;
@@ -69,7 +63,7 @@ bool ULiberaEditorConnectionComponent::BeginConnection()
         Status = TEXT("A registered Libera Effect component is required for .lfxp preview.");
         return false;
     }
-    State = LiberaMakeEditorConnection(*this);
+    State = LiberaLivePreviewParts().MakeEditorConnection(*this);
     if (!State)
     {
         Status = TEXT("The live preview could not start.");
@@ -102,7 +96,7 @@ bool ULiberaEditorConnectionComponent::ConnectToEditor()
 // The connection may end inside each of these calls, so they hold it.
 bool ULiberaEditorConnectionComponent::ConnectWithInvitation(const FString& invitation)
 {
-    if (!LiberaMakeEditorConnection) return BeginConnection(); // says why not
+    if (!LiberaLivePreviewParts().MakeEditorConnection) return BeginConnection(); // says why not
     const auto text = FTCHARToUTF8(*invitation);
     auto parsed = liberafx::host::PreviewConnectionInvitation{};
     auto error = std::string{};

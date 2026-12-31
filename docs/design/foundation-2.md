@@ -577,7 +577,8 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
    - After E1 and before F2 and F5, these lines are read with one question: why does the plugin need this?
    - The trial F5 writes the smallest draw executor anew and adds only what is missing. It does not cut down the present code.
 9. Taken by recommendation on 2026-12-31, the user can still change them before H3: saved levels and Blueprints get a one-time upgrade when the two components of Unreal become one; the public components for the editor connection
-   and the live game go to the development module, with redirects; a GPU effect without a package stays until H3 and then uses the same way as every other effect.
+   and the live game stay in the runtime as small classes with their saved properties, and their work is in the development module (changed 2027-01-01: no redirect is needed, and a Shipping game loads a
+   Blueprint that holds one; there it does nothing); a GPU effect without a package stays until H3 and then uses the same way as every other effect.
 10. **The last goal (user, 2027-01-01): a new value, a new rule of how particles are born or how time runs, or a new node touches no line of a plugin.** It depends on the node: one that needs something
     only an engine can do (a new kind of resource, a pass of the engine, its scene) still touches the plugins, and only for that part. The numbers of point 7 stay as a guard, they do not decide.
 11. **F5, F6 and G4 are one piece of work** (user, 2027-01-01), after F2 and F3 are in all three engines. The order of the steps is F2, F3, then this. It begins with a trial in Unreal that looks only at the

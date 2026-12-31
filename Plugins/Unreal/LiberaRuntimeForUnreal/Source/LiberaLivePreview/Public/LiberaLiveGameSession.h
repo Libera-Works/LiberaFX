@@ -10,7 +10,7 @@ class ULiberaEffectComponent;
 // Create, Process, List, Resolve, Close, Shutdown. Worker threads: Submit* and
 // TakeCompletion. No worker UObject API.
 // The facade must outlive/join producers, just like any shared C++ service.
-class LIBERARUNTIMEFORUNREAL_API FLiberaLiveGameSession final
+class LIBERALIVEPREVIEW_API FLiberaLiveGameSession final
 {
 public:
     struct FCompletion final

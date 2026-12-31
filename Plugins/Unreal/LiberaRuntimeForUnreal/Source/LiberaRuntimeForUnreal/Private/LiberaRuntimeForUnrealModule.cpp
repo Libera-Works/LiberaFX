@@ -1,10 +1,14 @@
 #include "Modules/ModuleManager.h"
 
+#include "LiberaLivePreviewParts.h"
 #include "LiberaRenderTargets.h"
 #include "Misc/CoreDelegates.h"
 
-void LiberaStartAssetOverrideMarker(); // LiberaAssetOverride.cpp (#141; no-op in shipping builds)
-void LiberaStopAssetOverrideMarker();
+FLiberaLivePreviewParts& LiberaLivePreviewParts()
+{
+    static FLiberaLivePreviewParts parts;
+    return parts;
+}
 
 class FLiberaRuntimeForUnrealModule final : public IModuleInterface
 {
@@ -12,7 +16,6 @@ public:
     bool SupportsDynamicReloading() override { return false; }
     void StartupModule() override
     {
-        LiberaStartAssetOverrideMarker();
         engineInit = FCoreDelegates::GetOnPostEngineInit().AddStatic([]
         {
             // #589: the project's slots are in memory before the first effect plays. The editor, and so the cook, takes them at first use.
@@ -22,7 +25,6 @@ public:
     void ShutdownModule() override
     {
         FCoreDelegates::GetOnPostEngineInit().Remove(engineInit);
-        LiberaStopAssetOverrideMarker();
     }
 
 private:

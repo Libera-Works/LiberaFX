@@ -2,9 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
-#include "LiberaLiveGameSession.h"
+#include "LiberaRuntimeTypes.h"
 #include "LiberaLiveGameEndpointComponent.generated.h"
 
+class FLiberaLiveGameSession;
+struct ILiberaLiveGame;
+
+// Its work is in the module LiberaLivePreview, which Shipping builds do not contain: there it does nothing, and says so.
 // Separate explicitly isolated, local-only development transport. Not preview
 // TLS, no listener/remote discovery/credentials; provision a private spool root.
 UCLASS(ClassGroup = (Effects), meta = (BlueprintSpawnableComponent))
@@ -24,7 +28,7 @@ public:
     FString EndpointDirectory;
     UPROPERTY(VisibleAnywhere, Category = "Libera Live Development")
     FString LastError;
-    FLiberaLiveGameSession* GetSession() const { return session.Get(); }
+    FLiberaLiveGameSession* GetSession() const; // LiberaLiveGameSession.h of LiberaLivePreview; null while it does not run
     // Test/explicit host entry points; all game-thread only.
     bool StartEndpoint();
     void PumpEndpoint();
@@ -35,7 +39,5 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type reason) override;
     virtual void OnComponentDestroyed(bool destroyingHierarchy) override;
 private:
-    TUniquePtr<FLiberaLiveGameSession> session;
-    // The spool protocol is Core's (#139).
-    TUniquePtr<liberafx::host::LiveGameEndpoint> endpoint;
+    TSharedPtr<ILiberaLiveGame, ESPMode::NotThreadSafe> LiveGame;
 };

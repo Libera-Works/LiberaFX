@@ -13,17 +13,13 @@ auto ULiberaSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeRe
     if (!nodeId.IsValid()) return Report(ELiberaRuntimeResult::InvalidArgument);
     uint8 bytes[16]{};
     LiberaNodeIdBytes(nodeId, bytes);
-#if PLATFORM_WINDOWS
-    if (DebugState) {
-        if (Stage->IsTelling()) return ELiberaRuntimeResult::Busy;
-        auto request = liberafx::host::SpawnableDebugJob::Request{};
+    if (DebugState)
+    {
+        auto request = FLiberaDebugRequest{};
         request.operation = liberafx::host::SpawnableDebugOperation::Signal;
         FMemory::Memcpy(request.node.data(), bytes, 16);
-        auto result = DebugState->Submit(request);
-        if (result == liberafx::Result::Ok) SetComponentTickEnabled(true);
-        return ToLiberaResult(result);
+        return SubmitToDebugger(request);
     }
-#endif
     auto result = NativeHost()->dispatchSignal(bytes);
     return Settle(static_cast<uint8>(result));
 }
@@ -34,19 +30,15 @@ auto ULiberaSpawnableComponent::SendSignal(FLiberaAnyName name) -> ELiberaRuntim
     check(IsInGameThread());
     if (!NativeHost()) return Report(ELiberaRuntimeResult::NotReady);
     if (name.IsEmpty()) return Report(ELiberaRuntimeResult::InvalidArgument);
-#if PLATFORM_WINDOWS
-    if (DebugState) {
-        if (Stage->IsTelling()) return ELiberaRuntimeResult::Busy;
-        auto request = liberafx::host::SpawnableDebugJob::Request{};
+    if (DebugState)
+    {
+        auto request = FLiberaDebugRequest{};
         const auto utf8Name = FTCHARToUTF8(name.Text);
         if (static_cast<size_t>(utf8Name.Length()) >= request.name.size()) return ELiberaRuntimeResult::InvalidArgument;
         request.operation = liberafx::host::SpawnableDebugOperation::GameSignal;
         FMemory::Memcpy(request.name.data(), utf8Name.Get(), utf8Name.Length());
-        auto result = DebugState->Submit(request);
-        if (result == liberafx::Result::Ok) SetComponentTickEnabled(true);
-        return ToLiberaResult(result);
+        return SubmitToDebugger(request);
     }
-#endif
     auto result = NativeHost()->fireGameSignal(liberafx::NameId::of(name.Id));
     return Settle(static_cast<uint8>(result));
 }
@@ -337,10 +329,7 @@ auto ULiberaSpawnableComponent::FireInstanceSignal(int64 generation, FGuid conta
     check(IsInGameThread());
     if (!name.bWhole) return ELiberaRuntimeResult::InvalidArgument;
     if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
-    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-#if PLATFORM_WINDOWS
     if (DebugState) return ELiberaRuntimeResult::Busy;
-#endif
     auto target = liberafx::SpawnableDebugTarget{};
     target.hostGeneration = static_cast<uint64>(generation);
     target.scope.kind = liberafx::SpawnableScopeKind::Instance;
@@ -595,10 +584,7 @@ auto ULiberaSpawnableComponent::SendValuedSignal(FLiberaAnyName name, TConstArra
     check(IsInGameThread());
     if (!NativeHost()) return Report(ELiberaRuntimeResult::NotReady);
     if (name.IsEmpty() || values.IsEmpty() || values.Num() > 16) return Report(ELiberaRuntimeResult::InvalidArgument);
-    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-#if PLATFORM_WINDOWS
     if (DebugState) return ELiberaRuntimeResult::Busy;
-#endif
     const auto width = static_cast<std::size_t>(values.Num());
     auto result = kind < 0 ? NativeHost()->fireGameSignal(liberafx::NameId::of(name.Id), values.GetData(), width)
         : NativeHost()->fireGameSpatialSignal(liberafx::NameId::of(name.Id), static_cast<liberafx::SpatialValueKind>(kind),
@@ -654,10 +640,7 @@ auto ULiberaSpawnableComponent::FireInstanceSignalValue(int64 generation, FGuid 
     if (!name.bWhole || values.IsEmpty() || values.Num() > 16)
         return ELiberaRuntimeResult::InvalidArgument;
     if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
-    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-#if PLATFORM_WINDOWS
     if (DebugState) return ELiberaRuntimeResult::Busy;
-#endif
     auto target = liberafx::SpawnableDebugTarget{};
     target.hostGeneration = static_cast<uint64>(generation);
     target.scope.kind = liberafx::SpawnableScopeKind::Instance;

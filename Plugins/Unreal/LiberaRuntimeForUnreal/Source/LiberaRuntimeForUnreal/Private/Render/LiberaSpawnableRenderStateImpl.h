@@ -9,7 +9,7 @@
 #include "LiberaScopedGpuKey.h"
 #include "LiberaGpuScopeRetirement.h"
 #include "LiberaGpuFrameBoundary.h"
-#include "LiberaDebugDrawScope.h"
+#include "LiberaLivePreviewParts.h"
 #include "LiberaRibbonRenderer.h"
 #include "LiberaCpuSpriteBatches.h"
 #include "LiberaKeptData.h"
@@ -532,7 +532,7 @@ struct FInstance
 {
     TUniquePtr<FLiberaProceduralScope> Procedural;
     liberafx::procedural_adapter::RetainedBytes* Retained = nullptr; // of the effect, once Procedural is counted there
-    TUniquePtr<FLiberaDebugDrawScope> Debug;
+    TUniquePtr<ILiberaDebugDraw> Debug;
     FGuid Container;
     int64 Id = 0;
     int64 ParentInstance = 0; // the spawning instance of the parent template (0 = the effect root)

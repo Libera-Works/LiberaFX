@@ -1,11 +1,15 @@
 #include "LiberaEditorConnectionState.h"
+#include "LiberaAssetOverrideMarker.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGraphics.h"
+#include "LiberaDebugDrawScope.h"
+#include "LiberaLivePreviewParts.h"
 #include "LiberaLodViews.h"
 #include "LiberaNativeState.h"
 #include "LiberaQualityContext.h"
 #include "LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableAsset.h"
+#include "LiberaStepDebugger.h"
 
 #include "Algo/AnyOf.h"
 #include "Components/SceneComponent.h"
@@ -698,19 +702,34 @@ void FLiberaEditorConnectionState::Tick()
     }
 }
 
+TSharedPtr<ILiberaLiveGame, ESPMode::NotThreadSafe> MakeLiberaLiveGame(ULiberaLiveGameEndpointComponent& owner); // LiberaLiveGameSession.cpp
+
 class FLiberaLivePreviewModule final : public IModuleInterface
 {
     void StartupModule() override
     {
-        SetLiberaEditorConnectionMaker([](ULiberaEditorConnectionComponent& owner) -> TSharedPtr<ILiberaEditorConnection, ESPMode::NotThreadSafe>
+        auto& parts = LiberaLivePreviewParts();
+        parts.MakeEditorConnection = [](ULiberaEditorConnectionComponent& owner) -> TSharedPtr<ILiberaEditorConnection, ESPMode::NotThreadSafe>
         {
             auto connection = MakeShared<FLiberaEditorConnectionState, ESPMode::NotThreadSafe>(owner);
             if (!connection->Create()) return nullptr;
             return connection;
-        });
+        };
+        parts.MakeLiveGame = &MakeLiberaLiveGame;
+        parts.MakeDebugDraw = []() -> TUniquePtr<ILiberaDebugDraw> { return MakeUnique<FLiberaDebugDrawScope>(); };
+#if PLATFORM_WINDOWS
+        parts.MakeStepDebugger = &MakeLiberaStepDebugger;
+#endif
+        overrideMarker = MakeUnique<FLiberaAssetOverrideMarker>();
     }
-    void ShutdownModule() override { SetLiberaEditorConnectionMaker(nullptr); }
+    void ShutdownModule() override
+    {
+        overrideMarker.Reset();
+        LiberaLivePreviewParts() = {};
+    }
     bool SupportsDynamicReloading() override { return false; } // connections of components have their code here
+
+    TUniquePtr<FLiberaAssetOverrideMarker> overrideMarker; // #141
 };
 
 IMPLEMENT_MODULE(FLiberaLivePreviewModule, LiberaLivePreview)

@@ -3,12 +3,20 @@
 #include "LiberaLiveGameSession.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaAssetOverride.h"
-#include "GameFramework/Actor.h"
-#include "Engine/World.h"
+#include "LiberaLivePreviewParts.h"
 #include "Components/SceneComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/Texture.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
+#include "UObject/UObjectIterator.h"
 
 namespace {
 
@@ -43,6 +51,31 @@ public:
         if (IsValid(component.Get())) component->ClearPreviewDebugDraw();
     }
 };
+
+// Whether the game project can resolve an engine asset a transferred package references (missing: refuse).
+bool LiberaGameHasAsset(liberafx::host::EngineAssetKind kind, const FString& identity,
+    TConstArrayView<FLiberaSpawnableAssetBinding> bindings)
+{
+    check(IsInGameThread());
+    // Same order as the renderer resolves: endpoint bindings, a loaded asset's resource overrides, then the path.
+    for (const auto& binding : bindings)
+        if (binding.Identity == identity && binding.Asset) return true;
+    const auto resourceKind = kind == liberafx::host::EngineAssetKind::Model ? ELiberaPackageResourceKind::Model
+        : kind == liberafx::host::EngineAssetKind::Texture ? ELiberaPackageResourceKind::Texture
+        : ELiberaPackageResourceKind::Material;
+    for (TObjectIterator<ULiberaSpawnableAsset> asset; asset; ++asset)
+        if (asset->FindResourceOverride(identity, resourceKind)) return true;
+    if (!FPackageName::IsValidObjectPath(identity)) return false;
+    switch (kind)
+    {
+    case liberafx::host::EngineAssetKind::Model:
+        return LoadObject<UStaticMesh>(nullptr, *identity, nullptr, LOAD_NoWarn | LOAD_Quiet) != nullptr;
+    case liberafx::host::EngineAssetKind::Texture:
+        return LoadObject<UTexture>(nullptr, *identity, nullptr, LOAD_NoWarn | LOAD_Quiet) != nullptr;
+    default:
+        return LoadObject<UMaterialInterface>(nullptr, *identity, nullptr, LOAD_NoWarn | LOAD_Quiet) != nullptr;
+    }
+}
 
 } // namespace
 
@@ -124,9 +157,6 @@ auto FLiberaLiveGameSession::Create(bool developmentOptIn, AActor* owner,
     const TArray<FLiberaSpawnableAssetBinding>& bindings, uint32 instanceCapacity, uint32 requestCapacity,
     uint64 maxOwnedBytes) -> TUniquePtr<FLiberaLiveGameSession>
 {
-#if UE_BUILD_SHIPPING
-    return {};
-#else
     if (!IsInGameThread() || !developmentOptIn || !IsValid(owner)) return {};
     auto core = liberafx::host::LiveGameSession::create({instanceCapacity, requestCapacity, maxOwnedBytes});
     if (!core) return {};
@@ -139,7 +169,6 @@ auto FLiberaLiveGameSession::Create(bool developmentOptIn, AActor* owner,
     for (const auto& binding : bindings)
         if (binding.Asset) state.retainedBindings.Emplace(binding.Asset.Get());
     return result;
-#endif
 }
 auto FLiberaLiveGameSession::GetSessionId() const -> liberafx::SessionId { return impl->core->id(); }
 auto FLiberaLiveGameSession::Core() -> liberafx::host::LiveGameSession& { return *impl->core; }
@@ -219,4 +248,62 @@ auto FLiberaLiveGameSession::ShutdownAndForceDestroy() -> liberafx::Result
     const auto result = impl->core->shutdown();
     if (result == liberafx::Result::Ok) impl->closed = true;
     return result;
+}
+
+namespace {
+
+// The isolated local spool of an endpoint component: Core's host::LiveGameEndpoint speaks the protocol (#139).
+class FLiberaLiveGame final : public ILiberaLiveGame
+{
+public:
+    explicit FLiberaLiveGame(ULiberaLiveGameEndpointComponent& owner) : Owner(owner) {}
+    ~FLiberaLiveGame() override
+    {
+        if (bOpen) Endpoint.close();
+        if (Session) Session->ShutdownAndForceDestroy();
+    }
+    bool Open()
+    {
+        const auto& root = Owner.IsolatedSessionRoot;
+        if (root.IsEmpty() || FPaths::IsRelative(root) || !IFileManager::Get().DirectoryExists(*root))
+        {
+            Owner.LastError = TEXT("Supply an existing absolute private isolated session root, never a project directory.");
+            return false;
+        }
+        Session = FLiberaLiveGameSession::Create(true, Owner.GetOwner(), Owner.AssetBindings);
+        if (!Session)
+        {
+            Owner.LastError = TEXT("Live endpoint requires a game-thread owner and explicit development opt-in.");
+            return false;
+        }
+        bOpen = true;
+        if (Endpoint.open(TCHAR_TO_UTF8(*root), "Unreal", Session->Core(), FPlatformProcess::GetCurrentProcessId()) != liberafx::Result::Ok)
+        {
+            Owner.LastError = UTF8_TO_TCHAR(Endpoint.lastError().c_str());
+            return false;
+        }
+        Owner.EndpointDirectory = UTF8_TO_TCHAR(Endpoint.directory().c_str());
+        return true;
+    }
+    void Pump() override
+    {
+        Endpoint.pump(Session->Engine());
+        Owner.LastError = UTF8_TO_TCHAR(Endpoint.lastError().c_str());
+    }
+    FLiberaLiveGameSession* GetSession() override { return Session.Get(); }
+
+private:
+    ULiberaLiveGameEndpointComponent& Owner;
+    TUniquePtr<FLiberaLiveGameSession> Session;
+    liberafx::host::LiveGameEndpoint Endpoint;
+    bool bOpen = false;
+};
+
+} // namespace
+
+TSharedPtr<ILiberaLiveGame, ESPMode::NotThreadSafe> MakeLiberaLiveGame(ULiberaLiveGameEndpointComponent& owner)
+{
+    auto game = MakeShared<FLiberaLiveGame, ESPMode::NotThreadSafe>(owner);
+    if (!game->Open()) return nullptr;
+    return game;
 }

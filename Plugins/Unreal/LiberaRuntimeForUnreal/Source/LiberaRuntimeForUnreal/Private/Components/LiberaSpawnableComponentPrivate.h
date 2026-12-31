@@ -7,7 +7,7 @@
 #include <string>
 #include "LiberaProceduralMaterial.h"
 #include "Materials/MaterialInterface.h"
-#include "LiberaExecutionDebugAdapter.h"
+#include "LiberaLivePreviewParts.h"
 #include "LiberaTaskScheduler.h"
 #include "LiberaSharedEffectWorld.h"
 #include "liberafx/engine/Live/LbSpawnableDebugJob.h"
@@ -179,34 +179,3 @@ inline auto LiberaIoEventKind(liberafx::NamedIoKind kind) -> ELiberaGameIoEventK
 }
 }
 using namespace LiberaSpawnableComponentDetail;
-
-class FLiberaSpawnableDebugState final
-{
-public:
-#if PLATFORM_WINDOWS
-    FLiberaSpawnableDebugState(liberafx::SpawnableHost& owner, liberafx::SpawnableDebugTarget selected, uint64 identity)
-        : host(owner), target(selected), job(owner),
-          client(identity, selected.hostGeneration, selected.scope.containerId, selected.scope.instanceId) {}
-    ~FLiberaSpawnableDebugState()
-    {
-        client.stop();
-        scheduler.Wait();
-        if (hooked) host.setDebugHooks(target, {});
-    }
-    auto Submit(liberafx::host::SpawnableDebugJob::Request request) -> liberafx::Result
-    {
-        auto result = job.submit(request, scheduler.GetScheduler());
-        if (result == liberafx::Result::Ok) last = request;
-        return result;
-    }
-    liberafx::SpawnableHost& host;
-    liberafx::SpawnableDebugTarget target;
-    liberafx::host::SpawnableDebugJob job;
-    liberafx::host::WindowsExecutionDebugClient client;
-    FLiberaTaskScheduler scheduler;
-    liberafx::host::SpawnableDebugJob::Request last{};
-    int32 attempts = 0;
-    bool hooked = false;
-    bool skipSignals = false; // #440: resumed while the worker had the host
-#endif
-};

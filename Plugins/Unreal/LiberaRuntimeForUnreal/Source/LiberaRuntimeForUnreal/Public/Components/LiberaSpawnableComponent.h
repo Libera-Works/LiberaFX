@@ -50,7 +50,8 @@ class UStaticMesh;
 class UWorld;
 class FLiberaSpawnableRenderState;
 struct FLiberaPrepareDraws;
-class FLiberaSpawnableDebugState;
+struct FLiberaDebugRequest;
+struct ILiberaStepDebugger;
 struct LiberaParticleMaterialValues;
 struct FLiberaGpuDrawBoxLog;
 
@@ -66,11 +67,6 @@ struct FLiberaSpawnableRenderStateDeleter
     void operator()(FLiberaSpawnableRenderState* value) const;
 };
 
-struct FLiberaSpawnableDebugStateDeleter
-{
-    void operator()(FLiberaSpawnableDebugState* value) const;
-};
-
 struct FLiberaFrameInputsDeleter
 {
     void operator()(liberafx::host::FrameInputs* value) const;
@@ -78,7 +74,6 @@ struct FLiberaFrameInputsDeleter
 
 using FLiberaPlayerPtr = TUniquePtr<liberafx::Player, FLiberaPlayerDeleter>;
 using FLiberaSpawnableRenderStatePtr = TUniquePtr<FLiberaSpawnableRenderState, FLiberaSpawnableRenderStateDeleter>;
-using FLiberaSpawnableDebugStatePtr = TUniquePtr<FLiberaSpawnableDebugState, FLiberaSpawnableDebugStateDeleter>;
 using FLiberaFrameInputsPtr = TUniquePtr<liberafx::host::FrameInputs, FLiberaFrameInputsDeleter>;
 
 USTRUCT(BlueprintType)
@@ -945,10 +940,12 @@ private:
     mutable TWeakObjectPtr<UActorComponent> BoneTickOwner;
     bool RefreshRendering();
     bool DebugJobPending() const;
+    /// While the debugger holds the effect: its worker does what the game asks for.
+    ELiberaRuntimeResult SubmitToDebugger(const FLiberaDebugRequest& request);
     void TickDebugger(float deltaTime);
     void ReleaseDebugger();
     FLiberaSpawnableRenderStatePtr RenderState;
-    FLiberaSpawnableDebugStatePtr DebugState;
+    TSharedPtr<ILiberaStepDebugger, ESPMode::NotThreadSafe> DebugState;
     uint64 DebugPackageIdentity = 0;
     uint64 HostGeneration = 0;
     bool bPlayingAssetOverride = false;
