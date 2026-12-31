@@ -832,6 +832,18 @@ internal static class Program
             Task.Run(() => LiberaFx.Tests.PyxisTextTests.RunAsync(args.Length == 2)).GetAwaiter().GetResult();
             return;
         }
+        if (args is ["--vela"] or ["--vela", "write"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.VelaTests.Run(args.Length == 2);
+            return;
+        }
+        if (args is ["--vela-godot", var velaGodot, .. { Length: <= 1 } velaMode]) // "time": the timing with 1,000 to 1,000,000 particles
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.VelaValueTests.Run(velaGodot, velaMode.FirstOrDefault());
+            return;
+        }
         if (args is ["--gpu-fast-math"])
         {
             InitializeIsolatedUi();

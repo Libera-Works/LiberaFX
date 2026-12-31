@@ -173,6 +173,17 @@ CPU Fountain/spawn: 30 instructions
 - `--engine` でエンジンを選びます。付けない時は、プロジェクトの最初のターゲットエンジンです。`--output` を付けない時は、コンソールに表示します。
 - パッケージは書きません。読むための表示なので、形は版ごとに変わることがあります。
 
+`inspect --vela` は、GPU Particle の Spawn と Update を、LIBERA FX のシェーダー言語 [Vela](glossary.md) の文で表示します。
+
+```text
+GPU Update update: 34 statements
+    float3 v25 = LiberaGpuCurlNoise(v21, v22, v23, v24); // (update00030)
+```
+
+- 1 つの命令が 1 つの文になり、順番も同じです。横に、元になったエフェクトの行が付きます。まだ Vela で書けないプログラムは、待っている処理の名前と一緒に表示します。
+- `--shaders <フォルダー>` を付けると、そのプログラムごとに、`--engine` で選んだエンジン用のシェーダー全体を書き出します。隣に、製品に入っているインタープリターも書きます。
+  読むためと測るためのファイルです。エンジンは読み込まず、エフェクトの再生は今までと同じです。
+
 ## Field・SDF・Flow Map・Point Set を CLI でベイクする
 
 エディターを開かずに、CLI の `bake` コマンドで `.lfxbake` や Flow Map 用 PNG を書き出せます。

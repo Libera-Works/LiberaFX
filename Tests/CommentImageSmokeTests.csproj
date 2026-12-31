@@ -16,6 +16,7 @@
     <Compile Include="..\Plugins\Unity\Editor\Preview\LiberaLivePreviewNative.generated.cs" Link="Contracts\LiberaLivePreviewNative.generated.cs" />
     <!-- #300: the converter's "parameters" command, run in the test process (exit codes). -->
     <Compile Include="..\Converter\Cli\ParametersCommand.cs" Link="Contracts\ParametersCommand.cs" />
+    <Compile Include="..\Converter\Cli\VelaShaders.cs" Link="Contracts\VelaShaders.cs" />
     <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="playback-table.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures\Translations\*.json" CopyToOutputDirectory="PreserveNewest" />

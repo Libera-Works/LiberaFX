@@ -3496,6 +3496,51 @@ uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
     return _Registers[thread] == id ? thread : 0xffffffffu;
 }
 
+// A uniform of the packet, by its slot (GpuUniformSlot), for particle p at `at` in Particles. deltaTime, birth, bornNow and part are of the particle's own
+// step (LiberaGpuRunParticle). A shader written from a program (Converter/Gpu/GpuVela.cs) calls it too.
+uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at, LiberaGpuStep sim, float deltaTime, uint birth, bool bornNow, float part)
+{
+    uint capacity = pc.Capacity;
+    uvec4 result = uvec4(0u, 0u, 0u, 0u);
+    if (aux == 0u) result = asuint(vec4(deltaTime, 0.0, 0.0, 0.0));
+    else if (aux == 1u) result = asuint(vec4(sim.time, 0.0, 0.0, 0.0));
+    else if (aux == 2u) result = asuint(vec4(sim.emitterPosition.xyz, 0.0));
+    else if (aux == 12u) result = asuint(vec4(float(sim.local), 0.0, 0.0, 0.0));
+    // #212 Spawn Index: the particle's place among this step's spawns (Spawn packet), else -1.
+    else if (aux == 13u)
+        result = asuint(vec4(_Instructions[1u].y == 0u ? float((sim.local + capacity - LiberaGpuRangeStart(sim)) % capacity) : -1.0, 0.0, 0.0, 0.0));
+    // #562 Particle ID, the number that a particle's Seed is made of: Spawn has it (15: as a whole number, which GpuBirthNumber
+    // stores), Update reads the stored one (integer = its attribute slot). Only the Float of the pin is rounded.
+    else if (aux == 14u)
+        result = asuint(vec4(LiberaParticleIdValue(_Instructions[1u].y == 0u
+            ? LiberaGpuRangeBornBefore(sim) + birth + 1u : LiberaGpuAttribute(p, integer, at, 2u).x), 0.0, 0.0, 0.0));
+    else if (aux == 15u) result = uvec4(LiberaGpuRangeBornBefore(sim) + birth + 1u, 0u, 0u, 0u);
+    // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
+    else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+    else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
+        aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
+    // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+    else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
+        result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
+    // #502: any other birth is where the emitter is now, which has not moved since.
+    else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
+        result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
+    else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
+    // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
+    // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
+    else if (aux >= 24u && aux <= 26u)
+    {
+        vec4 row = _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()];
+        result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
+    }
+    // #290 Finish State: the w lanes of the same rows 0 (progress) and 1 (time + 1 while finishing, else 0).
+    else if (aux >= 64u)
+        result = LiberaGpuFinishUniform(aux, _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + 1u].w,
+            _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()].w);
+    else if (aux >= 27u && aux <= 31u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u]);
+    return result;
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (#278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
@@ -3560,6 +3605,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         if (_Instructions[3u].x == 1u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
     }
+    // BEGIN Program: a shader written from a program has its statements here (Converter/Gpu/GpuVela.cs).
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 2u];
@@ -3576,45 +3622,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == LIBERA_OP_READ_ATTRIBUTE) result = LiberaGpuAttribute(p, aux, at, type);
-        else if (op == LIBERA_OP_READ_UNIFORM)
-        {
-            if (aux == 0u) result = asuint(vec4(deltaTime, 0.0, 0.0, 0.0));
-            else if (aux == 1u) result = asuint(vec4(sim.time, 0.0, 0.0, 0.0));
-            else if (aux == 2u) result = asuint(vec4(sim.emitterPosition.xyz, 0.0));
-            else if (aux == 12u) result = asuint(vec4(float(local), 0.0, 0.0, 0.0));
-            // #212 Spawn Index: the particle's place among this step's spawns (Spawn packet), else -1.
-            else if (aux == 13u)
-                result = asuint(vec4(_Instructions[1u].y == 0u ? float((local + capacity - LiberaGpuRangeStart(sim)) % capacity) : -1.0, 0.0, 0.0, 0.0));
-            // #562 Particle ID, the number that a particle's Seed is made of: Spawn has it (15: as a whole number, which GpuBirthNumber
-            // stores), Update reads the stored one (integer = its attribute slot). Only the Float of the pin is rounded.
-            else if (aux == 14u)
-                result = asuint(vec4(LiberaParticleIdValue(_Instructions[1u].y == 0u
-                    ? LiberaGpuRangeBornBefore(sim) + birth + 1u : LiberaGpuAttribute(p, integer, at, 2u).x), 0.0, 0.0, 0.0));
-            else if (aux == 15u) result = uvec4(LiberaGpuRangeBornBefore(sim) + birth + 1u, 0u, 0u, 0u);
-            // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
-            else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
-            else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
-                aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
-            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
-            else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
-                result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
-            // #502: any other birth is where the emitter is now, which has not moved since.
-            else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
-                result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
-            else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
-            // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
-            // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
-            else if (aux >= 24u && aux <= 26u)
-            {
-                vec4 row = _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()];
-                result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
-            }
-            // #290 Finish State: the w lanes of the same rows 0 (progress) and 1 (time + 1 while finishing, else 0).
-            else if (aux >= 64u)
-                result = LiberaGpuFinishUniform(aux, _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + 1u].w,
-                    _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()].w);
-            else if (aux >= 27u && aux <= 31u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u]);
-        }
+        else if (op == LIBERA_OP_READ_UNIFORM) result = LiberaGpuParticleUniform(aux, integer, p, at, sim, deltaTime, birth, bornNow, part);
         else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
@@ -3645,14 +3653,15 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         }
         if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
-    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
+    // END Program
+)LFX"
+R"LFX(    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
     if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     // #581: as on the CPU, a size below 0 is 0.
     LiberaParticleSetSize(p, max(LiberaParticleGetSize(p), vec2(0.0, 0.0)));
-)LFX"
-R"LFX(    LiberaStore__Particles(at,p);
+    LiberaStore__Particles(at,p);
     // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);
 }
@@ -7226,6 +7235,51 @@ uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
     return _Registers[thread] == id ? thread : 0xffffffffu;
 }
 
+// A uniform of the packet, by its slot (GpuUniformSlot), for particle p at `at` in Particles. deltaTime, birth, bornNow and part are of the particle's own
+// step (LiberaGpuRunParticle). A shader written from a program (Converter/Gpu/GpuVela.cs) calls it too.
+uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at, LiberaGpuStep sim, float deltaTime, uint birth, bool bornNow, float part)
+{
+    uint capacity = pc.Capacity;
+    uvec4 result = uvec4(0u, 0u, 0u, 0u);
+    if (aux == 0u) result = asuint(vec4(deltaTime, 0.0, 0.0, 0.0));
+    else if (aux == 1u) result = asuint(vec4(sim.time, 0.0, 0.0, 0.0));
+    else if (aux == 2u) result = asuint(vec4(sim.emitterPosition.xyz, 0.0));
+    else if (aux == 12u) result = asuint(vec4(float(sim.local), 0.0, 0.0, 0.0));
+    // #212 Spawn Index: the particle's place among this step's spawns (Spawn packet), else -1.
+    else if (aux == 13u)
+        result = asuint(vec4(_Instructions[1u].y == 0u ? float((sim.local + capacity - LiberaGpuRangeStart(sim)) % capacity) : -1.0, 0.0, 0.0, 0.0));
+    // #562 Particle ID, the number that a particle's Seed is made of: Spawn has it (15: as a whole number, which GpuBirthNumber
+    // stores), Update reads the stored one (integer = its attribute slot). Only the Float of the pin is rounded.
+    else if (aux == 14u)
+        result = asuint(vec4(LiberaParticleIdValue(_Instructions[1u].y == 0u
+            ? LiberaGpuRangeBornBefore(sim) + birth + 1u : LiberaGpuAttribute(p, integer, at, 2u).x), 0.0, 0.0, 0.0));
+    else if (aux == 15u) result = uvec4(LiberaGpuRangeBornBefore(sim) + birth + 1u, 0u, 0u, 0u);
+    // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
+    else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+    else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
+        aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
+    // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+    else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
+        result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
+    // #502: any other birth is where the emitter is now, which has not moved since.
+    else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
+        result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
+    else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
+    // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
+    // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
+    else if (aux >= 24u && aux <= 26u)
+    {
+        vec4 row = _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()];
+        result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
+    }
+    // #290 Finish State: the w lanes of the same rows 0 (progress) and 1 (time + 1 while finishing, else 0).
+    else if (aux >= 64u)
+        result = LiberaGpuFinishUniform(aux, _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + 1u].w,
+            _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()].w);
+    else if (aux >= 27u && aux <= 31u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u]);
+    return result;
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (#278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
@@ -7290,6 +7344,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         if (_Instructions[3u].x == 1u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
     }
+    // BEGIN Program: a shader written from a program has its statements here (Converter/Gpu/GpuVela.cs).
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 2u];
@@ -7306,45 +7361,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == LIBERA_OP_READ_ATTRIBUTE) result = LiberaGpuAttribute(p, aux, at, type);
-        else if (op == LIBERA_OP_READ_UNIFORM)
-        {
-            if (aux == 0u) result = asuint(vec4(deltaTime, 0.0, 0.0, 0.0));
-            else if (aux == 1u) result = asuint(vec4(sim.time, 0.0, 0.0, 0.0));
-            else if (aux == 2u) result = asuint(vec4(sim.emitterPosition.xyz, 0.0));
-            else if (aux == 12u) result = asuint(vec4(float(local), 0.0, 0.0, 0.0));
-            // #212 Spawn Index: the particle's place among this step's spawns (Spawn packet), else -1.
-            else if (aux == 13u)
-                result = asuint(vec4(_Instructions[1u].y == 0u ? float((local + capacity - LiberaGpuRangeStart(sim)) % capacity) : -1.0, 0.0, 0.0, 0.0));
-            // #562 Particle ID, the number that a particle's Seed is made of: Spawn has it (15: as a whole number, which GpuBirthNumber
-            // stores), Update reads the stored one (integer = its attribute slot). Only the Float of the pin is rounded.
-            else if (aux == 14u)
-                result = asuint(vec4(LiberaParticleIdValue(_Instructions[1u].y == 0u
-                    ? LiberaGpuRangeBornBefore(sim) + birth + 1u : LiberaGpuAttribute(p, integer, at, 2u).x), 0.0, 0.0, 0.0));
-            else if (aux == 15u) result = uvec4(LiberaGpuRangeBornBefore(sim) + birth + 1u, 0u, 0u, 0u);
-            // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
-            else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
-            else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
-                aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
-            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
-            else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
-                result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
-            // #502: any other birth is where the emitter is now, which has not moved since.
-            else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
-                result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
-            else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
-            // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
-            // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
-            else if (aux >= 24u && aux <= 26u)
-            {
-                vec4 row = _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()];
-                result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
-            }
-            // #290 Finish State: the w lanes of the same rows 0 (progress) and 1 (time + 1 while finishing, else 0).
-            else if (aux >= 64u)
-                result = LiberaGpuFinishUniform(aux, _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + 1u].w,
-                    _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()].w);
-            else if (aux >= 27u && aux <= 31u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u]);
-        }
+        else if (op == LIBERA_OP_READ_UNIFORM) result = LiberaGpuParticleUniform(aux, integer, p, at, sim, deltaTime, birth, bornNow, part);
         else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
@@ -7375,14 +7392,15 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         }
         if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
-    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
+    // END Program
+)LFX"
+R"LFX(    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
     if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     // #581: as on the CPU, a size below 0 is 0.
     LiberaParticleSetSize(p, max(LiberaParticleGetSize(p), vec2(0.0, 0.0)));
-)LFX"
-R"LFX(    LiberaStore__Particles(at,p);
+    LiberaStore__Particles(at,p);
     // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);
 }
@@ -10956,6 +10974,51 @@ uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
     return _Registers[thread] == id ? thread : 0xffffffffu;
 }
 
+// A uniform of the packet, by its slot (GpuUniformSlot), for particle p at `at` in Particles. deltaTime, birth, bornNow and part are of the particle's own
+// step (LiberaGpuRunParticle). A shader written from a program (Converter/Gpu/GpuVela.cs) calls it too.
+uvec4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at, LiberaGpuStep sim, float deltaTime, uint birth, bool bornNow, float part)
+{
+    uint capacity = pc.Capacity;
+    uvec4 result = uvec4(0u, 0u, 0u, 0u);
+    if (aux == 0u) result = asuint(vec4(deltaTime, 0.0, 0.0, 0.0));
+    else if (aux == 1u) result = asuint(vec4(sim.time, 0.0, 0.0, 0.0));
+    else if (aux == 2u) result = asuint(vec4(sim.emitterPosition.xyz, 0.0));
+    else if (aux == 12u) result = asuint(vec4(float(sim.local), 0.0, 0.0, 0.0));
+    // #212 Spawn Index: the particle's place among this step's spawns (Spawn packet), else -1.
+    else if (aux == 13u)
+        result = asuint(vec4(_Instructions[1u].y == 0u ? float((sim.local + capacity - LiberaGpuRangeStart(sim)) % capacity) : -1.0, 0.0, 0.0, 0.0));
+    // #562 Particle ID, the number that a particle's Seed is made of: Spawn has it (15: as a whole number, which GpuBirthNumber
+    // stores), Update reads the stored one (integer = its attribute slot). Only the Float of the pin is rounded.
+    else if (aux == 14u)
+        result = asuint(vec4(LiberaParticleIdValue(_Instructions[1u].y == 0u
+            ? LiberaGpuRangeBornBefore(sim) + birth + 1u : LiberaGpuAttribute(p, integer, at, 2u).x), 0.0, 0.0, 0.0));
+    else if (aux == 15u) result = uvec4(LiberaGpuRangeBornBefore(sim) + birth + 1u, 0u, 0u, 0u);
+    // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
+    else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
+    else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
+        aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
+    // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+    else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
+        result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
+    // #502: any other birth is where the emitter is now, which has not moved since.
+    else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
+        result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
+    else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
+    // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
+    // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
+    else if (aux >= 24u && aux <= 26u)
+    {
+        vec4 row = _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()];
+        result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
+    }
+    // #290 Finish State: the w lanes of the same rows 0 (progress) and 1 (time + 1 while finishing, else 0).
+    else if (aux >= 64u)
+        result = LiberaGpuFinishUniform(aux, _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + 1u].w,
+            _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()].w);
+    else if (aux >= 27u && aux <= 31u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u]);
+    return result;
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (#278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
@@ -11020,6 +11083,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         if (_Instructions[3u].x == 1u)
             LiberaParticleSetAge(p, LiberaParticleGetAge(p) + (LiberaGpuIsFinite(deltaTime) ? max(deltaTime, 0.0) : 0.0));
     }
+    // BEGIN Program: a shader written from a program has its statements here (Converter/Gpu/GpuVela.cs).
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 2u];
@@ -11036,45 +11100,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
         else if (op == LIBERA_OP_READ_ATTRIBUTE) result = LiberaGpuAttribute(p, aux, at, type);
-        else if (op == LIBERA_OP_READ_UNIFORM)
-        {
-            if (aux == 0u) result = asuint(vec4(deltaTime, 0.0, 0.0, 0.0));
-            else if (aux == 1u) result = asuint(vec4(sim.time, 0.0, 0.0, 0.0));
-            else if (aux == 2u) result = asuint(vec4(sim.emitterPosition.xyz, 0.0));
-            else if (aux == 12u) result = asuint(vec4(float(local), 0.0, 0.0, 0.0));
-            // #212 Spawn Index: the particle's place among this step's spawns (Spawn packet), else -1.
-            else if (aux == 13u)
-                result = asuint(vec4(_Instructions[1u].y == 0u ? float((local + capacity - LiberaGpuRangeStart(sim)) % capacity) : -1.0, 0.0, 0.0, 0.0));
-            // #562 Particle ID, the number that a particle's Seed is made of: Spawn has it (15: as a whole number, which GpuBirthNumber
-            // stores), Update reads the stored one (integer = its attribute slot). Only the Float of the pin is rounded.
-            else if (aux == 14u)
-                result = asuint(vec4(LiberaParticleIdValue(_Instructions[1u].y == 0u
-                    ? LiberaGpuRangeBornBefore(sim) + birth + 1u : LiberaGpuAttribute(p, integer, at, 2u).x), 0.0, 0.0, 0.0));
-            else if (aux == 15u) result = uvec4(LiberaGpuRangeBornBefore(sim) + birth + 1u, 0u, 0u, 0u);
-            // #109: QualityTier is tier + 1; 0 (not provided) reads as High.
-            else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
-            else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
-                aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
-            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
-            else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u && LiberaGpuBirthMoves(sim))
-                result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
-            // #502: any other birth is where the emitter is now, which has not moved since.
-            else if (aux >= 7u && aux <= 11u && bornNow && _Instructions[1u].y != 0u)
-                result = asuint(vec4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
-            else if (aux >= 7u && aux <= 11u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u]);
-            // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
-            // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
-            else if (aux >= 24u && aux <= 26u)
-            {
-                vec4 row = _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()];
-                result = asuint(vec4(aux == 24u ? row.x : aux == 25u ? row.y : row.z, 0.0, 0.0, 0.0));
-            }
-            // #290 Finish State: the w lanes of the same rows 0 (progress) and 1 (time + 1 while finishing, else 0).
-            else if (aux >= 64u)
-                result = LiberaGpuFinishUniform(aux, _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + 1u].w,
-                    _FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow()].w);
-            else if (aux >= 27u && aux <= 31u) result = asuint(_FieldMappings[sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u]);
-        }
+        else if (op == LIBERA_OP_READ_UNIFORM) result = LiberaGpuParticleUniform(aux, integer, p, at, sim, deltaTime, birth, bornNow, part);
         else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
@@ -11105,14 +11131,15 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         }
         if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
-    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
+    // END Program
+)LFX"
+R"LFX(    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
     if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     // #581: as on the CPU, a size below 0 is 0.
     LiberaParticleSetSize(p, max(LiberaParticleGetSize(p), vec2(0.0, 0.0)));
-)LFX"
-R"LFX(    LiberaStore__Particles(at,p);
+    LiberaStore__Particles(at,p);
     // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);
 }

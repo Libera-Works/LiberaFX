@@ -14,6 +14,12 @@ public static partial class PyxisText
     /// <param name="engine">Null: the first one of the project.</param>
     public static async Task<string> OfFileAsync(string path, string? engine = null)
     {
+        var (graph, project, target) = await ReadAsync(path, engine).ConfigureAwait(false);
+        return Of(graph, project, target);
+    }
+
+    private static async Task<(GraphSnapshot Graph, GraphSnapshot Authored, EngineDefinition Engine)> ReadAsync(string path, string? engine)
+    {
         await using var stream = File.OpenRead(path);
         var project = (await ProjectDocumentReader.LoadAsync(stream, withHistory: false).ConfigureAwait(false)).Graph;
         var graph = new GroupCompilationResolver([]).Resolve(project, path) with
@@ -21,15 +27,14 @@ public static partial class PyxisText
             ResourceIdentities = project.ResourceIdentities, TargetEngines = project.TargetEngines, SortGroups = project.SortGroups, LodLevels = project.LodLevels, AssetId = project.AssetId
         };
         engine ??= EngineTargets.Effective(graph)[0];
-        return Of(graph, project, EngineTargets.Definitions.FirstOrDefault(item => item.Id.Equals(engine, StringComparison.OrdinalIgnoreCase)) ?? EngineTargets.Require(engine));
+        return (graph, project, EngineTargets.Definitions.FirstOrDefault(item => item.Id.Equals(engine, StringComparison.OrdinalIgnoreCase)) ?? EngineTargets.Require(engine));
     }
 
     /// <param name="graph">As the package compiler takes it.</param>
     /// <param name="authored">As the file has it, with the names of its lines.</param>
     public static string Of(GraphSnapshot graph, GraphSnapshot authored, EngineDefinition engine)
     {
-        var lines = new Dictionary<string, string>(StringComparer.Ordinal);
-        Name(authored, "", authored.Lines?.Names ?? new Dictionary<Guid, string>(), lines);
+        var lines = Lines(authored);
         var programs = new List<IrListed>();
         var before = IrListing.Listener;
         IrListing.Listener = programs.Add;
@@ -48,6 +53,13 @@ public static partial class PyxisText
             text.Append(text.Length > 0 ? "\n" : "").Append(head).Append('\n').Append(body);
         }
         return text.ToString();
+    }
+
+    private static Dictionary<string, string> Lines(GraphSnapshot authored)
+    {
+        var lines = new Dictionary<string, string>(StringComparer.Ordinal);
+        Name(authored, "", authored.Lines?.Names ?? new Dictionary<Guid, string>(), lines);
+        return lines;
     }
 
     private static void Name(GraphSnapshot graph, string path, IReadOnlyDictionary<Guid, string> names, Dictionary<string, string> lines)

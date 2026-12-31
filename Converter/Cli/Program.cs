@@ -269,8 +269,8 @@ internal static class Converter
         writer.WriteLine("Bake: runs the effect headless from 0 s at 1/60 s steps and writes the Simulation Field's velocity grid as an LFBK file; settings default to the node's Bake values.");
         writer.WriteLine("       LiberaFxConverter upgrade <file or folder> [--check] [--report <file.json>]");
         writer.WriteLine("Upgrade: brings projects, modules and libraries of an earlier version into today's form, with their Undo histories, and keeps each original beside the new file as <name>.v<N>.<extension>~. --check writes nothing and ends with 1 when something is old.");
-        writer.WriteLine("       LiberaFxConverter inspect <input.lfxproj> --pyxis [--engine <unreal|unity|godot>] [--output <file>]");
-        writer.WriteLine("Inspect: shows the programs of the effect as Pyxis, the instructions between the graph and a packet: one line for each, with the line of the effect that it comes from. It writes no package.");
+        writer.WriteLine("       LiberaFxConverter inspect <input.lfxproj> (--pyxis | --vela [--shaders <folder>]) [--engine <unreal|unity|godot>] [--output <file>]");
+        writer.WriteLine("Inspect: shows the programs of the effect as Pyxis, the instructions between the graph and a packet: one line for each, with the line of the effect that it comes from. --vela shows the Spawn and Update programs of GPU Particles as shader text, one statement for each instruction; --shaders writes a whole shader for each one, for the engine that --engine names. It writes no package.");
         writer.WriteLine("       LiberaFxConverter batch --list <effects.txt> <output-directory> [options]");
         writer.WriteLine("       LiberaFxConverter batch-list <effects.txt> <output-directory> [options]");
         writer.WriteLine("List: one input project per line, optionally TAB + relative output.lfxp. Input paths are relative to the list file. Blank lines and # comments are ignored.");

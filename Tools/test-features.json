@@ -730,6 +730,7 @@
         "Core/Shared/Shaders/GpuShared/GpuOperations.generated.lsl",
         "Core/Shared/Shaders/Procedural/PixelOperations.generated.lsl",
         "Tools/liberatools/vm_catalogue.py",
+        "Tools/liberatools/vela_calls.py",
         "Core/tests/Interop/InteropMathTests.cpp",
         "Core/tests/Gpu/GpuReferenceTests.cpp",
         "Core/Source/Vm/LbVmReference.h",
@@ -1589,6 +1590,10 @@
         "Converter/Gpu/GpuIrNames.cs",
         "Converter/Compiler/PyxisText.cs",
         "Converter/Cli/InspectCommand.cs",
+        "Converter/Compiler/VelaText.cs",
+        "Converter/Cli/VelaShaders.cs",
+        "Converter/Gpu/GpuVela.cs",
+        "Converter/Gpu/GpuVelaCalls.generated.cs",
         "Tests/Fixtures/Pyxis/**",
         "Converter/Gpu/GpuOwners.cs",
         "Converter/Ir/**",
@@ -1748,7 +1753,7 @@
       "dependsOn": ["runtime-host", "shader-sdk", "spawnable-package", "world-field", "point-sets"],
       "ui": ["--gpu-editor"],
       "tests": {
-        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--checked-in-gpu-programs", "--gpu-fast-math", "--ir-owners", "--ir-heads", "--pyxis-text"],
+        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--checked-in-gpu-programs", "--gpu-fast-math", "--ir-owners", "--ir-heads", "--pyxis-text", "--vela"],
         "ctest": ["liberafx_gpu_contract_parity_tests", "liberafx_gpu_layout_generated", "liberafx_gpu_payload_tests", "liberafx_gpu_particle_record_tests", "liberafx_gpu_named_attribute_tests", "liberafx_package_block_tests", "liberafx_package_blocks_generated", "liberafx_pack_operator_node_tests", "liberafx_gpu_payload_fixture_tests", "liberafx_interop_gpu_payload_tests", "liberafx_interop_gpu_payload_fixture_tests"]
       },
       "questions": {
@@ -7616,6 +7621,7 @@
     {"kind": "dotnet", "name": "--godot-breakpoint", "reason": "engine-bound (needs a running engine or engine executable)"},
     {"kind": "dotnet", "name": "--godot-package-preview", "reason": "engine-bound (needs a running engine or engine executable)"},
     {"kind": "dotnet", "name": "--shader-sdk-godot", "reason": "engine-bound (needs a running engine or engine executable)"},
+    {"kind": "dotnet", "name": "--vela-godot", "reason": "engine-bound (needs a running engine or engine executable)"},
     {"kind": "dotnet", "name": "--unity-mapped-package", "reason": "engine-bound (needs a running engine or engine executable)"},
     {"kind": "dotnet", "name": "--unreal-peer-mcp", "reason": "engine-bound (needs a running engine or engine executable)"},
     {"kind": "dotnet", "name": "--viewer-discovery-engine", "reason": "engine-bound (needs a running engine or engine executable)"},

@@ -186,6 +186,17 @@ CPU Fountain/spawn: 30 instructions
 - `--engine` chooses the engine; without it, the first target engine of the project counts. Without `--output` the text goes to the console.
 - It writes no package. The text is for reading, and its form may change with each version.
 
+`inspect --vela` shows the Spawn and the Update of each GPU Particle as text of [Vela](glossary.md), the shader language of LIBERA FX:
+
+```text
+GPU Update update: 34 statements
+    float3 v25 = LiberaGpuCurlNoise(v21, v22, v23, v24); // (update00030)
+```
+
+- Each instruction is one statement, in the same order, with the line of the effect beside it. A program that Vela is not written for yet is listed with the names of the operations that it waits for.
+- `--shaders <folder>` also writes a whole shader for each of these programs, for the engine that `--engine` names, and beside them the shipped interpreter. They are for reading and measuring:
+  no engine loads them, and every effect plays as before.
+
 ## Bake fields, SDFs, flow maps and point sets
 
 Use `bake` from the command line to generate baked `.lfxbake` data or Flow Map PNGs without opening the editor:

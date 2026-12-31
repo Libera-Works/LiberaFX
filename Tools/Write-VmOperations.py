@@ -7,6 +7,7 @@
   the names for the interpreters, Core/Shared/Shaders/GpuShared/GpuOperations.generated.lsl;
 - #318 the GPU operators of the built-in node pack, from Converter/Gpu.Nodes/operators.json and the numbers here: Converter/Gpu/GpuOperators.generated.cs
   (Tools/liberatools/gpu_operators.py). An operator missing in one of the two files is an error;
+- the function of Vela that calculates an operation: Converter/Gpu/GpuVelaCalls.generated.cs (Tools/liberatools/vela_calls.py);
 - pictures (procedural textures and materials): Core/include/liberafx/engine/Procedural/LbPixelOperations.generated.h, Converter/Cpu/PixelOperations.generated.cs and
   Core/Shared/Shaders/Procedural/PixelOperations.generated.lsl.
 
@@ -20,7 +21,7 @@ import pathlib
 import re
 import sys
 
-from liberatools import gpu_operators, vm_catalogue
+from liberatools import gpu_operators, vela_calls, vm_catalogue
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Editor" / "Assets" / "Vm" / "Operations.json"
@@ -30,6 +31,8 @@ GPU_TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Gpu" / "LbGpuI
 GPU_CSHARP_TARGET = ROOT / "Converter" / "Gpu" / "GpuInstructionOpcode.generated.cs"
 GPU_OPERATORS = ROOT / "Converter" / "Gpu.Nodes" / "operators.json"
 GPU_OPERATORS_TARGET = ROOT / "Converter" / "Gpu" / "GpuOperators.generated.cs"
+VELA_TARGET = ROOT / "Converter" / "Gpu" / "GpuVelaCalls.generated.cs"
+PORTABLE_SHADERS = ROOT / "Core" / "Shared" / "Shaders"
 IR_TARGET = ROOT / "Converter" / "Ir" / "IrOperations.generated.cs"
 PIXEL_TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Procedural" / "LbPixelOperations.generated.h"
 PIXEL_CSHARP_TARGET = ROOT / "Converter" / "Cpu" / "PixelOperations.generated.cs"
@@ -477,6 +480,13 @@ def scan_core(catalogue) -> list[str]:
     return problems
 
 
+def render_vela_calls(catalogue) -> str:
+    try:
+        return vela_calls.render_csharp(catalogue.operations, vela_calls.functions(PORTABLE_SHADERS), NOTE)
+    except vela_calls.Problem as problem:
+        raise SystemExit(str(problem)) from None
+
+
 def scan_interpreters(catalogue) -> list[str]:
     """Problems between the catalogue and the interpreter shaders: a number where a name belongs, a name that no operation has, or an operation that the
     particle interpreter (the only one that takes every instruction) or the one of the pictures does not handle. Every engine runs these sources, so this is
@@ -514,8 +524,9 @@ def reads() -> list[str]:
     """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it.
     Opens no file: the local CI selects in a folder that has little more than Tools."""
     files = [SOURCE, GPU_OPERATORS, TARGET, CSHARP_TARGET, GPU_TARGET, GPU_CSHARP_TARGET, GPU_OPERATORS_TARGET, IR_TARGET, PIXEL_TARGET, PIXEL_CSHARP_TARGET,
-             GPU_SHADER_TARGET, PIXEL_SHADER_TARGET]
-    return ["Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Tools/liberatools/vm_catalogue.py", "Editor/Assets/Nodes/**/*.json",
+             GPU_SHADER_TARGET, PIXEL_SHADER_TARGET, VELA_TARGET]
+    return ["Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Tools/liberatools/vm_catalogue.py", "Tools/liberatools/vela_calls.py",
+            "Core/Shared/Shaders/**/*.lsl", "Editor/Assets/Nodes/**/*.json",
             *(path.relative_to(ROOT).as_posix() for path in files), *GPU_INTERPRETERS, PIXEL_INTERPRETER, *CORE_PACKET_READERS]
 
 
@@ -526,7 +537,7 @@ def main() -> int:
         raise SystemExit(str(problem)) from None
     outputs = [(TARGET, render(catalogue)), (CSHARP_TARGET, render_csharp(catalogue)), (GPU_TARGET, render_gpu(catalogue)), (GPU_CSHARP_TARGET, render_gpu_csharp(catalogue)),
                (GPU_OPERATORS_TARGET, render_gpu_operators(catalogue)), (IR_TARGET, render_ir(catalogue)), (PIXEL_TARGET, render_pixel(catalogue)),
-               (PIXEL_CSHARP_TARGET, render_pixel_csharp(catalogue)),
+               (PIXEL_CSHARP_TARGET, render_pixel_csharp(catalogue)), (VELA_TARGET, render_vela_calls(catalogue)),
                (GPU_SHADER_TARGET, render_shader_names(catalogue.gpu, GPU_NAME, "pyxis", "op",
                 "// The operations of a GPU packet (LGPK): `op` of an instruction. The numbers stand in packages. A range (op >= .. && op <= ..) needs numbers without a gap.")),
                (PIXEL_SHADER_TARGET, render_shader_names(catalogue.pictures, PIXEL_NAME, "op", "number",

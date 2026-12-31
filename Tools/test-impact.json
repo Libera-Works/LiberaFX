@@ -395,6 +395,11 @@
           "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "godot", "--purpose", "Godot shader compile check (Select-Tests)",
                   "--", "{bin}/CommentImageSmokeTests.exe", "--shader-sdk-godot", "{godotExe}"]
         },
+        {
+          "$comment": "The shaders written from the programs of GPU Particles give the values of the interpreter (docs/design/foundation-2.md, P7).",
+          "run": ["{python}", "Tools/Invoke-WithEngineLock.py", "--engine", "godot", "--purpose", "Godot values of Vela (Select-Tests)",
+                  "--", "{bin}/CommentImageSmokeTests.exe", "--vela-godot", "{godotExe}"]
+        },
         { "run": ["{python}", "Plugins/Godot/Tests/RunGpuCanonical.py", "--artifact-directory", "{work}/godot-canonical", "--godot-executable", "{godotExe}", "--native", "{native}"] },
         { "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-godot-smokes.py", "--godot-exe", "{godotExe}", "--build-dir", "{godotBuildDir}", "--fixtures", "{fixtures}", "--output", "{work}/godot", "--smokes", "{godotSmokes}", "--test-bin", "{bin}"] }
       ]

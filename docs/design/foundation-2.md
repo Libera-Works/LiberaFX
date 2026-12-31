@@ -406,6 +406,27 @@ runs, and Core calculates it again when it loads the package ([effect-ir.md](eff
 837 packages have another hash and are otherwise the same bytes. Reading the largest GPU block of the samples (38.9 KB, 3 programs) takes 0.24 ms instead of 0.12 ms, once for each load, and for that moment memory of
 the size of its packets.
 
+**P7 is built (2026-12-31).** `Converter/Gpu/GpuVela.cs` writes a Spawn or an Update as text of Vela: one statement for each instruction of Pyxis, in its order, with the name of its node beside it. No product uses it
+yet; `LiberaFxConverter inspect <file> --vela` shows it, and `--shaders <folder>` writes whole shaders.
+
+- **The catalogue names the function**: `gpu.vela` in `Operations.json`, for example `"float: LiberaGpuPow({float a}, {float b})"`. The writer knows types, no operation. The interpreter calls the same functions. One had to be
+  made: the uniforms stood inside its loop and are now `LiberaGpuParticleUniform`.
+- **The shader is the interpreter's module with the statements in the place of its loop.** What a particle does before and after its program, the bindings, the constants and the packet stay. So the two can take turns between any two
+  steps, with the same buffers. The registers are not needed: with 1,000,000 particles and 40 register words that is 160 MB.
+- **One node keeps its own statement.** The writer sees one instruction at a time. `Tests --vela` reads the text back for every program of all samples: a line gives the value of its own instruction, reads the values that this
+  instruction reads and no others, and names its node; a text with two instructions in one statement is refused. `--ir-owners` has the way from the node to the instruction.
+- **What it cannot write is refused by name**, and the interpreter runs that program: fields, Scene Depth, Point Sets, other particles, Emit Event and operators of a project's pack.
+- **Values**: `Tests --vela-godot <godot>` runs both on the graphics card, from the same particles in each step: every program of the samples that is written whole, 6 steps each, and every operation with every combination of types it takes. 1,511,424 values, 99.4 % with the same bits, the largest difference 1.1e-6; 1e-5 of the value is allowed, absolute below 1. One made-up Lerp of 380 and -975 differs by 1.2e-5, since the driver joins another multiplication with the addition. This is Godot on one graphics card; Unity and Unreal only compile them so far
+
+| Question | Answer |
+| --- | --- |
+| How much is covered? | 54 of the 63 operations of the GPU. Of the 105 samples 12 have GPU Particles: 16 of their 34 programs and 6 of 17 particles are written whole. 13 programs wait for Point Sets, 3 for World Fields, 2 for Emit Event: P8 |
+| How long does one take to compile? | A sample has 11 to 88 statements. FXC (Unity) 0.5 s, at most 0.7 s; DXC (Unity on Direct3D 12, Unreal) 0.5 s, at most 0.8 s; Godot 24 to 42 ms and 3 ms in the driver (the interpreter 106 to 201 ms). With 1,408 statements 2 to 3 s; with 688 of which 16 are Curl Noise 8 s (FXC). The interpreter itself takes FXC 163 s. Measured beside other work, without the engine's own part |
+| When is it compiled? | **Godot**: by the game, from the text, as the interpreter is today; the text can be in the package. **Unity**: at the import; the converter writes a `.compute` file beside the package, since a game cannot compile one. **Unreal**: in the editor and at the cook. A global shader needs a class in C++, so a shader for each effect needs another way there; not tried, the first question of P8 |
+| How many does a project have? | One for each Spawn and each Update of a GPU Particle: 2.8 for a sample that has any, at most 8. Programs with the same text share one; the names of the nodes are not part of the text that ships. 100 such effects are about 280 shaders: 2 to 3 minutes of FXC on one core, and only what changed is compiled again |
+| What plays until it is there? | The interpreter, from the same packet and the same buffers. The shader takes over at the next step. The live preview always uses the interpreter |
+| How fast is it? | Prepared, not measured yet: `Tests --vela-godot <godot> time` runs an Update of three samples with 1,000, 100,000 and 1,000,000 particles, both ways in turn. It needs a computer that does nothing else |
+
 ### 3.7 After P8: what is left of Carina, Pyxis and Vela, in the same version (user, 2026-12-31)
 
 When the way Carina → Pyxis → Vela stands, the issues around it are worked off **together, as part of version 2** and not one by one later.

@@ -8,7 +8,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="LiberaFx.Converter.Gpu.Tests" />
     <InternalsVisibleTo Include="CommentImageSmokeTests" />
-    <!-- #395: the Render Graph names the nodes of its operators (GpuRenderGraph). -->
+    <!-- #395: the Render Graph names the nodes of its operators (GpuRenderGraph); the listings of programs (PyxisText, VelaText). -->
     <InternalsVisibleTo Include="LiberaFx.Compiler" />
   </ItemGroup>
   <ItemGroup>
