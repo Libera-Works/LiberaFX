@@ -184,7 +184,7 @@ Everything a batch makes lives in **`G:\libera_agent_test_work_space\b<N>\`** (s
   measurements to keep. Then `git worktree remove` without `--force`. Branches stay until the batch is on `main`; a detached head gets a branch `keep/<name>`.
 - **An agent's test folder is emptied when its work is finished, not before** (user, 2026-12-27). While it works, its caches and builds save build time.
   With its last landing the agent removes what can be made again: `bin`, `obj`, CMake builds, `Intermediate`, `Binaries`, Unity's `Library`, packaged games.
-  Pictures, films and measurements stay until the batch's folder goes. The coordinator checks it when the agent reports the end. *Why:* 319 old folders
+  Pictures, films and measurements stay until the batch's folder goes. The coordinator checks it when the agent reports the end, and does the same with test folders of its own in the turn after the push (user, 2026-12-31). *Why:* 319 old folders
   held 653 GB of such files. A script that deletes there needs paths with `\\?\` (longer than 260 characters) and must stop at links.
 - The user allows deleting inside the test workspace without asking (2026-12-20). This does not cover any other folder.
 
