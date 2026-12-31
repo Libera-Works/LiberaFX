@@ -235,6 +235,8 @@ class Runner:
             result.detail = (f"exit 0, but Godot reported {len(reported)} error(s) that smokes.json does not expect: {' / '.join(reported[:3])}; {log}.err")
         elif entry.get('sharedTests') and (wrong := self.wrong_answers(self.artifacts / name, label)):
             result.result, result.detail = 'FAIL', f"{len(wrong)} wrong answer(s): {' / '.join(wrong)}"
+        elif entry.get('sharedTests') and (why := engine_tests.not_asked(engine_tests.load(self.repo / 'Tests/Engines'), f"godot.{label.split('.')[0]}")):
+            result.detail = f'nothing was asked here: {why}'
         if result.result == 'FAIL':
             result.detail += child_crash(log)
         test_captures.complete_capture(folder, result.result == 'FAIL')

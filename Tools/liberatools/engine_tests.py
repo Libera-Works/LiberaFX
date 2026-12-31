@@ -667,6 +667,12 @@ def _elsewhere(test: Test, column: str) -> str:
     return ''
 
 
+def not_asked(tests: list[Test], column: str) -> str:
+    """Why none of these tests has a scene for this renderer, so that its player rightly writes no record; '' when one has."""
+    reasons = [_elsewhere(test, column) for test in tests]
+    return reasons[0] if reasons and all(reasons) else ''
+
+
 def judge(test: Test, column: str, folder: Path) -> tuple[str, str]:
     """PASS; FAIL and what is wrong; OK: the engine has no such feature, and why; NONE: this renderer is not asked, and why."""
     if why := _elsewhere(test, column):
@@ -733,8 +739,8 @@ def parse_expect(text: str | None) -> list[str] | None:
 
 
 def _folder_columns(output: Path, expect: list[str] | tuple[str, ...] | None = None,
-                    require_all_engines: bool = True) -> tuple[list[str], list[str]]:
-    """Checks renderer folders in output and returns (valid columns, problem lines)."""
+                    require_all_engines: bool = True, tests: list[Test] | None = None) -> tuple[list[str], list[str]]:
+    """Checks renderer folders in output and returns (valid columns, problem lines). An empty folder is right where no one of tests has a scene."""
     existing = sorted(folder.name for folder in output.iterdir() if folder.is_dir()) if output.is_dir() else []
     columns, problems = [], []
     expected = list(dict.fromkeys(expect)) if expect is not None else None
@@ -749,7 +755,7 @@ def _folder_columns(output: Path, expect: list[str] | tuple[str, ...] | None = N
             problems.append(f'unknown renderer folder {name}')
         elif expected is not None and name not in expected:
             problems.append(f'unexpected renderer folder {name}')
-        elif not any((output / name).iterdir()):
+        elif not any((output / name).iterdir()) and not not_asked(tests or [], name):
             problems.append(f'empty renderer folder {name}')
         else:
             columns.append(name)
@@ -769,7 +775,7 @@ def _folder_columns(output: Path, expect: list[str] | tuple[str, ...] | None = N
 
 def check_records(tests: list[Test], records: Path, expect: list[str] | tuple[str, ...] | None = None) -> int:
     """Judges the records in records/<engine>.<renderer>/, prints the table and summary, and returns 0 or 1."""
-    columns, folder_problems = _folder_columns(records, expect)
+    columns, folder_problems = _folder_columns(records, expect, tests=tests)
     folder_fails = [f'FAIL {problem}' for problem in folder_problems]
     wrong, apart = [], []
     if columns:
@@ -798,6 +804,7 @@ def wrong_answers(repository: Path, output: Path, expect: list[str] | tuple[str,
     """What is wrong with the records of one player's run."""
     if not output.is_dir() or not any(folder.is_dir() for folder in output.iterdir()):
         return [f'the player of the shared tests wrote nothing into {output}']
-    columns, problems = _folder_columns(output, expect=expect, require_all_engines=False)
-    judged = [(test.name, column, *judge(test, column, output / column)) for test in load(repository / 'Tests/Engines') for column in columns]
+    tests = load(repository / 'Tests/Engines')
+    columns, problems = _folder_columns(output, expect=expect, require_all_engines=False, tests=tests)
+    judged = [(test.name, column, *judge(test, column, output / column)) for test in tests for column in columns]
     return problems + [f'{name} in {column}: {text}' for name, column, result, text in judged if result == 'FAIL']

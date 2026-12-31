@@ -94,6 +94,8 @@ def main() -> int:
         checked('empty folder', 1, None, 'FAIL', 'unreal.deferred')
         write_record('unreal.deferred')
         checked('everything present', 0, None, 'OK:')
+        (root / 'godot.gl_compatibility').mkdir()   # its player started, and no scene is for it
+        checked('empty folder of a renderer that is not asked', 0, None, 'OK:', 'NONE')
         (root / 'other.renderer').mkdir()
         checked('unknown folder', 1, None, 'FAIL', 'other.renderer')
         (root / 'other.renderer').rmdir()
