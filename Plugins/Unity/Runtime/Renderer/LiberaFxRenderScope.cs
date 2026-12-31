@@ -667,10 +667,9 @@ namespace LiberaFx.Unity
         Vector4[] discontinuityValues;
 
         // #128: FloatX4 effect values (each finite) read into rows, as ReadDrawTransform reads a Matrix row.
-        // #437: how the births of this step are spread along the way of the Emitter Matrix.
+        // #437: how the births of this step are spread, with an Emitter Matrix or without one (#624).
         private unsafe void SpreadBirths(NativeInstance.NativeSpawnableHostBase host, LiberaGpuParticleRuntime gpu, int step)
         {
-            if (gpuDrawTransforms[gpu].emitterMatrixRowNodeBytes == null) return;
             var rows = stackalloc float[LiberaGpuParticleRuntime.BirthRowCount * 4];
             var result = host.ReadGpuBirthSpread(rootScope ? null : containerId, rootScope ? 0ul : instanceId, gpuDrawTransforms[gpu].nodeIdBytes,
                 (uint)Math.Max(step, 0), rows);

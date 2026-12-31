@@ -377,7 +377,7 @@ auto parse(const std::uint8_t* bytes, std::size_t count,
         {
             // 0 / 1: whether emission can continue; 2: a Direct Draw item (no further emission, persistent).
             auto active = std::uint8_t{};
-            // + 4 (#437): births are spread along the emitter's way; the Emitter Rates whose births these are follow.
+            // + 4 (#437): births are spread over the step; the Emitter Rates whose births these are follow.
             constexpr auto kLbSpread = std::uint8_t{4};
             constexpr auto kLbMaxRates = 256u;
             // + 8 (#465): particles stay until their scope ends; the part of the Lifetime where the Age stops follows last.
@@ -869,12 +869,12 @@ auto System::initialize(const CustomNodeDescriptor* registry, std::size_t regist
     // Only a Field uses them: one that gathers this system, or one that it reads (the scene depth too).
     if (tables->hasDrawRows && (usesWorldField || !tables->tags.empty())) drawRows = std::make_unique<DrawRows>();
     if (usesEmitterMotion) emitterMotion = std::make_unique<EmitterMotion>();
-    // #437: only a Spawn that reads the Emitter Matrix can spread its births.
-    const auto& spawnInputs = tables->stages[0].io;
-    if (tables->spreadBirths && std::any_of(spawnInputs.begin(), spawnInputs.end(),
-            [](const Io& io) { return io.emitterRow != Io::kLbNoEmitterRow; }))
+    if (tables->spreadBirths) // #437
     {
+        const auto& spawnInputs = tables->stages[0].io;
         birthSpread = std::make_unique<BirthSpread>();
+        birthSpread->placed = nonzero(tables->emitterRowIds[0]) && std::any_of(spawnInputs.begin(), spawnInputs.end(),
+            [](const Io& io) { return io.emitterRow != Io::kLbNoEmitterRow; });
         birthSpread->rates.indices.reserve(tables->rateNodes.size()); // a frame allocates nothing
     }
     if (usesWorldField) fieldSpace = std::make_unique<FieldSpace>();

@@ -150,7 +150,7 @@ internal static class SeedTests
         var box = view.FindControl<TextBox>("GpuSeedBox")!;
         Require(box.IsEffectivelyVisible && box.IsEffectivelyEnabled && box.Text == "1" && pane.Parameters.Select(parameter => parameter.Id).SequenceEqual([SystemSeedSetting.ParameterId, BirthSpreadSetting.ParameterId,
                 ParticleStaySetting.ParameterId, ParticleStaySetting.StopsAtId]),
-            "A GPU Particle shows its Seed, Random from, Spread births when moving and When life ends.");
+            "A GPU Particle shows its Seed, Random from, Spread births and When life ends.");
         pane.GpuSeed = "8";
         pane.GpuSeed = "16777216";
         Dispatcher.UIThread.RunJobs();

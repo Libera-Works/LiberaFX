@@ -1,6 +1,7 @@
-# Births spread along the way of the emitter (#437)
+# Births spread over the step, along the way of the emitter (#437, #624)
 
 Status: decided 2026-12-24 (user): **on by default**, with a switch on the card. Built 2026-12-24, CPU and GPU particles.
+Over time for an emitter that stands still: 2026-12-31 (#624), below.
 
 ## The problem
 
@@ -27,6 +28,27 @@ rotation and a stretch (polar decomposition); the rotation turns evenly about it
 matrix works, both ends are exact, and a shape that turns with a blade is spread over an arc. A turn of more than half a
 circle in one step takes the shorter way. If a matrix cannot be inverted (scale 0) or is mirrored, its numbers go evenly.
 
+## An emitter that stands still (#624)
+
+A long frame gave all births of a standing emitter the same age: they appeared at once, and with one Lifetime they went at
+once. Now they come at their own times there too. The place is the same; only the age differs, and the first Update runs with
+the time since the birth, as above.
+
+- **Only where two or more births of the rate fall in one step.** With fewer there is no clump, and an effect of up to one
+  birth a step looks exactly as before. At 60 steps a second that is every rate up to 60; at 30, up to 30.
+- Emitter Rate only. Bursts stay together, and every case of "When nothing is spread" holds, but for the second one.
+- **No Emitter Matrix is needed**: a system without one stands still. So does one whose Spawn does not read it (CPU).
+- **One switch for both**, `spreadBirths`, now called **Spread births**: for the author it is one question, whether births come one
+  after the other or all at once. A second switch would have a combination that nobody wants (along the way, but all of one age).
+  An effect that has it off stays as it is.
+- Its first Update has no Emitter Delta: exactly none, not what is left after a division.
+- Spawn runs once for all as before, because nothing in it depends on the time of the birth. Only the first Update of such births has a
+  time for each particle. To measure: CPU particles of a standing emitter with a high rate (some hundred births a step).
+- Of the 124 samples 30 change at 60 steps a second and 34 at 30 (counted 2026-12-31, the owner stands still for 4 s): an age by less than one step.
+- An advance that a Delay cuts counts each part for itself on the CPU; the GPU has the whole frame as one step. So with a cut in the frame,
+  the ages of its births can differ between the two by less than that frame.
+- An exported effect has it from its next export on: which rates give birth is written into the package.
+
 ## Rates and bursts
 
 - **Emitter Rate** is spread, also behind Add nodes and in modules (Spawn per Unit Distance), and the plain rate of a system.
@@ -42,12 +64,14 @@ circle in one step takes the shorter way. If a matrix cannot be inverted (scale 
 
 ## When nothing is spread
 
-- the first step of a scope, and the first after its system was stopped (quality tier, budget);
+- the first step of a scope, and the first after its system was stopped (quality tier, budget). With a fixed step rate the effect
+  starts with a step of no time; that is its first one, so the first step that takes time spreads, on the CPU and on the GPU;
 - a step in which the owner jumped: the game reported a discontinuity, a new parent, or the teleport distance
   (`FrameInputs`, handed on by `SpawnableHost::setBoneOwner`). It counts for every system of the effect. A jump in a frame
   without a fixed step counts for the next step;
-- the emitter did not move: one comparison of 16 numbers for each system and step, and then the same code as before;
-- the switch **Spread births when moving** (`spreadBirths`) is off;
+- the emitter did not move and at most one birth of the rate falls in the step: one comparison of 16 numbers for each system and
+  step, and then the same code as before;
+- the switch **Spread births** (`spreadBirths`) is off;
 - the GPU itself decides how many are born (children of GPU events): the host does not know which birth is which. They come from
   a parent particle and not from the emitter, so their place does not change.
 
@@ -76,10 +100,11 @@ spawn), so a full trail ends behind the emitter.
 - **CPU**: `System::spreadStep`, `fillBirths`. The batched Spawn fills the columns of the matrix rows for each particle
   instead of one value for all; what is computed from them runs for each particle in those steps only.
 - **GPU** (the Emitter Position stays as it is: Spawn writes in the emitter's space and the matrix comes after it): the host works out the way after every step (`LbSpawnableHostBirthSpread.cpp`) for the systems listed in the render
-  configuration (`gpuBirthSpread`: rows of the matrix, Emitter Rates). The engines only copy its 8 rows into
+  configuration (`gpuBirthSpread`: rows of the matrix, if there is one, and Emitter Rates). The engines only copy its 8 rows into
   `FieldMappings` (rows 27-34), next to the Emitter Delta: `SpawnableHost::gpuBirthSpread`, C
   `libera_spawnable_host_gpu_birth_spread`. The kernel turns them into the matrix of each birth (`LiberaGpuBirth...`). Row 0 =
-  (births to spread, fraction at the start, 1 / amount, angle), 1-3 the start, 4-6 the end turned back, 7 the axis.
+  (births to spread, fraction at the start, 1 / amount, angle), 1-3 the start, 4-6 the end turned back, 7 the axis
+  and, in its last number, 1 for an emitter that stands still: then only row 0 counts.
   A particle's first Update on the GPU has the time it lived: none when nothing is spread, as on the CPU (#562; it was a whole step before).
 - **Package**: the value 4 in the CPU system's emission byte, then the ids of the Emitter Rates.
 
@@ -88,4 +113,5 @@ spawn), so a full trail ends behind the emitter.
 - *Moving finished particles* by the matrix at `part` x current^-1: wrong for a Spawn that uses the matrix only partly.
 - *Several smaller steps when the emitter is fast*: costs all particles, and changes what the forces do.
 - *A curved way through more than two places*: needs places of the socket inside the frame. An engine can add it later.
-- *Spreading the births of an emitter that stands still over time*: would change every effect.
+- *Spreading a single birth in a step of a standing emitter*: would change every effect, by less than one step of age.
+- *A setting of its own for the standing emitter*: see above.

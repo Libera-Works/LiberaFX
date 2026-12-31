@@ -205,9 +205,9 @@ public static partial class CpuParticleCompilation
                 writer.Write(component);
             }
             // 0 / 1: whether emission can continue; 2: a Direct Draw item that never holds its scope's end.
-            // + 4 (#437): births are spread along the way of the Emitter Matrix; the Emitter Rates they come from follow.
+            // + 4 (#437): births are spread over the step, along the way of an Emitter Matrix; the Emitter Rates they come from follow.
             var direct = system.Parameters?.Any(p => p.Id == DirectDrawSchema.DirectDrawParameter) == true;
-            var spread = !direct && emitterRows[system.Id].Length != 0 && BirthSpreadSetting.Of(system);
+            var spread = !direct && BirthSpreadSetting.Of(system);
             var rates = spread && emission is not null ? BirthSpreadLowering.Rates(graph, emission.SourceNodeId) : [];
             spread &= emission is null || rates.Count != 0;
             // + 8 (#465): the particles stay until their scope ends; the part of the Lifetime where their Age stops comes last.

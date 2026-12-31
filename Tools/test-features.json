@@ -2249,9 +2249,9 @@
     },
     {
       "id": "spread-births",
-      "title": "Births along the way of a moving emitter",
+      "title": "Births spread over the step, along the way of a moving emitter",
       "group": "particles",
-      "summary": "#437 (docs/design/spread-births.md): the births of an Emitter Rate in one step are spread along the way of the Emitter Matrix, each with its own matrix in Spawn and its own age; bursts, the first step and teleports are not. On by default, with a switch on the CPU and GPU Particle cards. Core works out the way once; the GPU reads it from FieldMappings rows 27-34.",
+      "summary": "#437 (docs/design/spread-births.md): the births of an Emitter Rate in one step are spread along the way of the Emitter Matrix, each with its own matrix in Spawn and its own age; those of an emitter that stands still differ in their age, if two or more fall in the step (#624); bursts, the first step and teleports are not. On by default, with a switch on the CPU and GPU Particle cards. Core works out the way once; the GPU reads it from FieldMappings rows 27-34.",
       "paths": [
         "Core/Source/Particles/LbBirthSpread.h",
         "Core/Source/Particles/LbBirthSpread.cpp",
@@ -2264,7 +2264,7 @@
         "Converter/Cpu/BirthSpreadLowering.cs",
         "Core/tests/Particles/SpreadBirthsTests.cpp",
         "Core/tests/cmake/spread-births.cmake",
-        "Tests/SpreadBirthsFixtures.cs", "Tests/SpreadBirthsFixtures.LifeSteps.cs"
+        "Tests/SpreadBirthsFixtures.cs", "Tests/SpreadBirthsFixtures.LifeSteps.cs", "Tests/SpreadBirthsFixtures.Standing.cs"
       ],
       "dependsOn": ["spawn-timing", "fixed-step-engines"],
       "tests": {
@@ -2272,7 +2272,8 @@
         "ctest": ["liberafx_spread_births_tests"]
       },
       "questions": {
-        "spread_births": {}
+        "spread_births": {},
+        "standing_births": {}
       },
       "smoke": {
         "dotnet": ["--spread-births"],

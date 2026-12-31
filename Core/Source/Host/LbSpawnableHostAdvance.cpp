@@ -325,6 +325,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, 
       host.fixedInputDelta = delta;
       host.fixedPendingTicks = 0;
       host.clearFixedSteps();
+      host.recordGpuBirths(0); // #624: this start is the first step of the emitters on the GPU too, so the next one spreads as on the CPU
       host.stepOwnerMatrix = host.ownerMatrix; // #283
       host.updateOwnerCorrection();
     }
@@ -468,6 +469,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
     host.realFrameDelta = ticks::secondsFromTicks(givenTicks);
     delta = scaledDelta;
     host.frameDelta = delta;
+    ++host.stepNumber;
     auto result = Result::Ok;
     if (host.pendingPump) {
       if (host.gameIo && !host.rootScope.forced) result = host.gameIo->continueSignals(host.options.instructionBudget);

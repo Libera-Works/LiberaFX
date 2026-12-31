@@ -28,7 +28,10 @@ internal static partial class PointSetCompilationTests
         }
 
         // Sweep: particles emitted at effect time 1 of a 2 s sweep start half way round, at (-2, 0, 0).
-        var swept = Run(Spawn(WithRate(curveGraph, 20), stage => Pick(stage, "sweep", 2)), (0, 0), (1, 1));
+        // Spread births (#624) is off, so all of them are born at the end of this long step and have not moved yet.
+        var together = WithRate(curveGraph, 20);
+        together = together with { Nodes = together.Nodes.Select(node => node.Id == system ? LiberaFx.Tests.SpreadBirthsFixtures.Off(node) : node).ToArray() };
+        var swept = Run(Spawn(together, stage => Pick(stage, "sweep", 2)), (0, 0), (1, 1));
         var late = swept.Where(spark => spark.Id > 256).ToArray();
         Require(late.Length > 0 && late.All(spark => Near(spark, -2, 0, 0, .03)),
             $"Sweep places the particles of t = 1 at u = .5 ({string.Join("; ", late.Take(3))}).");

@@ -937,10 +937,10 @@
             {"name": "sourceNodeId", "type": "id"},
             {"name": "sourceComponent", "type": "u32"}
           ]},
-        {"name": "DrawBirthSpread", "about": "A GPU system whose births lie along the way of its emitter.",
+        {"name": "DrawBirthSpread", "about": "A GPU system whose births are spread over the step. Rows: the nodes of its Emitter Matrix, if it has one.",
           "fields": [
             {"name": "node", "type": "id"},
-            {"name": "rows", "type": "id[4]"},
+            {"name": "rows", "type": "id[4]", "optional": true},
             {"name": "rates", "type": "rows:DrawRate"}
           ]},
         {"name": "DrawRate", "about": "The node of an Emitter Rate.", "value": "node",

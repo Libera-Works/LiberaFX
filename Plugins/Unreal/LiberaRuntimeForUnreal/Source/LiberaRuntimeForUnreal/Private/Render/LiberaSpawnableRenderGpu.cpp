@@ -562,7 +562,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuEffectValues(const FDefinition& 
 {
     values = FLiberaGpuEffectValues{};
     float births[FLiberaGpuEffectValues::BirthRowCount * 4];
-    if (definition.GpuEmitterTransforms.Contains(nodeId) && Owner.ReadGpuBirthSpread(container, instance, nodeId, FMath::Max(fixedStep, 0), births))
+    if (Owner.ReadGpuBirthSpread(container, instance, nodeId, FMath::Max(fixedStep, 0), births))
         for (auto row = 0; row < FLiberaGpuEffectValues::BirthRowCount; ++row)
             values.Births[row] = FVector4f(births[row * 4], births[row * 4 + 1], births[row * 4 + 2], births[row * 4 + 3]);
     const auto* rows = definition.GpuDiscontinuity.Find(nodeId);

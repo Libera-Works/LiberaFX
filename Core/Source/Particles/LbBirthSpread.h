@@ -1,5 +1,6 @@
 #pragma once
-// #437 (docs/design/spread-births.md): the births of one step are spread along the way that their emitter took in it. The
+// #437 (docs/design/spread-births.md): the births of one step are spread along the way that their emitter took in it, and over its
+// time when the emitter stands still (#624). The
 // CPU particles (LbCpuParticleSimulation.cpp) and the GPU rows of a host (LbSpawnableHostBirthSpread.cpp) both use this;
 // LiberaGpuPlaceBirth in GpuParticle.lsl evaluates the packed rows by the same rule.
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
@@ -42,6 +43,7 @@ struct Births final {
     std::uint32_t count = 0;
     double fraction = 0; // how far the next birth had come when the step started, 0 .. 1
     double amount = 0;   // births in the step, with fraction
+    bool moves = false;  // the emitter did; else only the age of the births differs, and there is no way to work out
     auto part(std::uint64_t index) const noexcept -> double;
 };
 
@@ -51,11 +53,13 @@ struct Track final {
     double total = 0;            // the exact totals of its rates
     double whole = 0;            // the sum of their whole parts
     bool started = false;
-    // Moves on to this step. True when its births are to be spread: the emitter moved, did not jump and gave birth.
+    // Moves on to this step. True when its births are to be spread: the emitter gave birth and did not jump. One that stands
+    // still (#624) must have given birth to two or more: with one a step there is nothing to tell apart.
     auto advance(const Matrix& current, double nextTotal, double nextWhole, bool jumped, Births& births, Matrix& previous) noexcept -> bool;
 };
 
-// The rows a GPU particle kernel reads (FieldMappings kLbGpuBirthRow): (count, fraction, 1 / amount, angle), from, to, axis.
+// The rows a GPU particle kernel reads (FieldMappings kLbGpuBirthRow): (count, fraction, 1 / amount, angle), from, to, (axis,
+// 1 for an emitter that stands still).
 inline constexpr std::uint32_t kLbGpuRows = 8;
 using GpuRows = std::array<float, kLbGpuRows * 4>;
 auto pack(const Way& way, const Births& births) noexcept -> GpuRows;

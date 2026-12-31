@@ -549,8 +549,11 @@ struct BirthSpread final {
     birth_spread::Way way;
     birth_spread::Births births;
     std::uint64_t firstId = 1; // of the step
+    std::uint64_t firstStep = 0; // of the host, in which the system started
     double step = 0;           // its seconds
+    bool placed = false;       // the emitter has a matrix that Spawn reads; without one it stands still (#624)
     bool active = false;       // this step's births are spread
+    auto places() const noexcept -> bool { return active && births.moves; } // each has an Emitter Matrix of its own
     auto part(std::uint64_t id) const noexcept -> double { return births.part(id - firstId); }
     auto lived(std::uint64_t id) const noexcept -> double { return (1 - part(id)) * step; }
 };
@@ -593,7 +596,7 @@ struct System final : ProgramTraits {
     vfx_runtime_detail::OwnerPhase ownerPhase{};
     std::uint32_t initialBurst = 0;
     std::unique_ptr<EmitterMotion> emitterMotion; // usesEmitterMotion
-    std::unique_ptr<BirthSpread> birthSpread;     // #437: SystemTables::spreadBirths and a Spawn that reads the matrix
+    std::unique_ptr<BirthSpread> birthSpread;     // #437: SystemTables::spreadBirths
     bool updatesBirths = false; // the Update that runs now is the first one of this step's births (FirstUpdate)
     // Whether those are births of a spread step: each has its own delta (deltaOf).
     auto updatesSpreadBirths() const noexcept -> bool { return updatesBirths && birthSpread && birthSpread->active; }
@@ -603,7 +606,7 @@ struct System final : ProgramTraits {
     }
     // LbCpuParticleBirths.cpp. spreadStep: decides about this step's births, `plain` of them from the plain rate.
     // fillBirths: the emitter's columns of a Spawn block. born: starts a new particle's age, false when it is over already.
-    void spreadStep(Instance& root, bool emitting, bool jumped, double plain) noexcept;
+    void spreadStep(Instance& root, bool emitting, bool jumped, std::uint64_t hostStep, double plain) noexcept;
     void fillBirths(BatchWork& work, const std::uint32_t* particles, std::size_t size) noexcept;
     auto born(std::uint32_t slot) noexcept -> bool;
     static constexpr double kLbLastPartOfStep = 0.05;
@@ -791,7 +794,7 @@ struct System final : ProgramTraits {
     Result buildTables(const CustomNodeDescriptor* registry, std::size_t registryCount);
     // #153: after the stage programs are loaded, keeps only the descriptors and callbacks they use (buildTables).
     void compactBindings();
-    Result tick(Instance& root, double time, bool emitting, bool jumped, const HostQualitySnapshot& quality) noexcept;
+    Result tick(Instance& root, double time, bool emitting, bool jumped, std::uint64_t hostStep, const HostQualitySnapshot& quality) noexcept;
     Result run(std::uint32_t slot, std::uint32_t stage, double time, const HostQualitySnapshot& quality) noexcept;
     void buildBatches();
     void buildBatch(std::uint32_t stageIndex);
@@ -957,6 +960,7 @@ struct CpuParticleWorld::Impl final {
     // The rows of the Fields that were too large to linger this frame, and of those that were told of.
     std::vector<std::uint32_t> tooLargeToLinger, toldTooLarge;
     const bool* emitterJumped = nullptr;          // #437: the host's (useEmitterJump)
+    const std::uint64_t* hostStep = nullptr;      // #624: the same
     PointSetMessages* messages = nullptr;         // the host's, for what the Fields tell their author
     void tellTooLargeToLinger();
     double lastCaptureTime = 0;

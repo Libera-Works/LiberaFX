@@ -201,12 +201,14 @@ auto Births::part(std::uint64_t index) const noexcept -> double
 
 auto Track::advance(const Matrix& current, double nextTotal, double nextWhole, bool jumped, Births& births, Matrix& previous) noexcept -> bool
 {
-    const auto spread = started && !jumped && nextWhole > whole && nextTotal > total && current != matrix;
+    const auto moves = current != matrix;
+    const auto spread = started && !jumped && nextTotal > total && nextWhole - whole >= (moves ? 1 : 2);
     if (spread)
     {
         births.count = static_cast<std::uint32_t>(std::min(nextWhole - whole, 4294967295.0));
         births.fraction = total - std::floor(total);
         births.amount = nextTotal - total;
+        births.moves = moves;
         previous = matrix;
     }
     matrix = current;
@@ -226,6 +228,7 @@ auto pack(const Way& way, const Births& births) noexcept -> GpuRows
         rows[16 + index] = static_cast<float>(way.to[index]);
     }
     for (auto lane = 0u; lane < 3; ++lane) rows[28 + lane] = static_cast<float>(way.axis[lane]);
+    rows[31] = births.moves ? 0.0f : 1.0f;
     return rows;
 }
 } // namespace liberafx::birth_spread

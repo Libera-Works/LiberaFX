@@ -183,7 +183,7 @@ internal static class CommonModuleTests
             Require(sizes.Length > 20 && sizes.All(size => size >= .05f - 1e-5f && size <= .15f + 1e-5f) && sizes.Max() - sizes.Min() > .05f,
                 $"Initialize Particle gives sizes in .05-.15 ({sizes.Min():F3}-{sizes.Max():F3}).");
             // Add Velocity: the first step of a newborn particle leaves along +X inside the 20° cone (gravity bends
-            // it by about 3 degrees in one step).
+            // it by about 3 degrees in one step; one that is born early in its step (#624) has nearly two behind it).
             var angles = Enumerable.Range(1, free.Count - 2).SelectMany(frame => free[frame]
                 .Where(item => !free[frame - 1].ContainsKey(item.Key) && free[frame + 1].ContainsKey(item.Key))
                 .Select(item =>
@@ -191,7 +191,7 @@ internal static class CommonModuleTests
                     var step = Vector3.Normalize(free[frame + 1][item.Key].Position - item.Value.Position);
                     return MathF.Acos(Math.Clamp(step.X, -1, 1)) * 180 / MathF.PI;
                 })).ToArray();
-            Require(angles.Length > 20 && angles.Max() < 24 && angles.Max() > 10,
+            Require(angles.Length > 20 && angles.Max() < 27 && angles.Max() > 10,
                 $"Add Velocity keeps directions in its 20° cone around +X (max {angles.Max():F1}°).");
             // Kill in Sphere (Invert): nothing alive outside 1 m (plus one step of travel: Update reads the step-start position); fewer than without it.
             var killed = Play(Effect(true), 40);

@@ -79,7 +79,7 @@ flowchart LR
     particle_goal["Particle Goal"]
     spawn_timing["Spawn timing (start step)"]
     particle_stay["Particles that stay until the effect ends"]
-    spread_births["Births along the way of a moving emitter"]
+    spread_births["Births spread over the step, along the way of a moving emitter"]
     fixed_step_engines["Fixed step in the engines (GPU per step)"]
     point_set_ribbons["Point Set Ribbons"]
     morph_colors["Morph Colours"]
@@ -1304,13 +1304,13 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 | `particle_stay` | the same test | the same test | the same test | [Tests/Engines/particle_stay.py](../../Tests/Engines/particle_stay.py) |
 | `life_steps` | the same test | the same test | the same test | [Tests/Engines/life_steps.py](../../Tests/Engines/life_steps.py) |
 
-#### Births along the way of a moving emitter (`spread-births`)
+#### Births spread over the step, along the way of a moving emitter (`spread-births`)
 
-#437 (docs/design/spread-births.md): the births of an Emitter Rate in one step are spread along the way of the Emitter Matrix, each with its own matrix in Spawn and its own age; bursts, the first step and teleports are not. On by default, with a switch on the CPU and GPU Particle cards. Core works out the way once; the GPU reads it from FieldMappings rows 27-34.
+#437 (docs/design/spread-births.md): the births of an Emitter Rate in one step are spread along the way of the Emitter Matrix, each with its own matrix in Spawn and its own age; those of an emitter that stands still differ in their age, if two or more fall in the step (#624); bursts, the first step and teleports are not. On by default, with a switch on the CPU and GPU Particle cards. Core works out the way once; the GPU reads it from FieldMappings rows 27-34.
 
 - Depends on: `spawn-timing`, `fixed-step-engines`
 - Used by: `shared-engine-tests`
-- Files: `Core/Source/Particles/LbBirthSpread.h`, `Core/Source/Particles/LbBirthSpread.cpp`, `Core/Source/Particles/LbCpuParticleBirths.cpp`, `Core/Source/Host/LbSpawnableHostBirthSpread.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealBirthSpread.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleBirths.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostBirthSpread.cpp`, `Editor/Models/Graph/BirthSpreadSetting.cs`, `Converter/Cpu/BirthSpreadLowering.cs`, `Core/tests/Particles/SpreadBirthsTests.cpp`, `Core/tests/cmake/spread-births.cmake`, `Tests/SpreadBirthsFixtures.cs`, `Tests/SpreadBirthsFixtures.LifeSteps.cs`
+- Files: `Core/Source/Particles/LbBirthSpread.h`, `Core/Source/Particles/LbBirthSpread.cpp`, `Core/Source/Particles/LbCpuParticleBirths.cpp`, `Core/Source/Host/LbSpawnableHostBirthSpread.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealBirthSpread.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleBirths.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostBirthSpread.cpp`, `Editor/Models/Graph/BirthSpreadSetting.cs`, `Converter/Cpu/BirthSpreadLowering.cs`, `Core/tests/Particles/SpreadBirthsTests.cpp`, `Core/tests/cmake/spread-births.cmake`, `Tests/SpreadBirthsFixtures.cs`, `Tests/SpreadBirthsFixtures.LifeSteps.cs`, `Tests/SpreadBirthsFixtures.Standing.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -1320,6 +1320,7 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
 | `spread_births` | the same test | the same test | the same test | [Tests/Engines/spread_births.py](../../Tests/Engines/spread_births.py) |
+| `standing_births` | the same test | the same test | the same test | [Tests/Engines/standing_births.py](../../Tests/Engines/standing_births.py) |
 
 #### Fixed step in the engines (GPU per step) (`fixed-step-engines`)
 

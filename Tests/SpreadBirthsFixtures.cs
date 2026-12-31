@@ -19,7 +19,7 @@ namespace LiberaFx.Tests;
 // Native: liberafx_spread_births_tests.
 // --spread-births-fixtures DIR writes spread-births.lfxp, spread-births-fixed.lfxp (the same with a 60 Hz fixed step),
 // spread-births-off.lfxp (the same with the switch off in every system, #502) and spread-births.txt ("<role> <node id>"),
-// life-steps.lfxp and life-steps.txt (SpreadBirthsFixtures.LifeSteps.cs).
+// life-steps.lfxp and life-steps.txt (SpreadBirthsFixtures.LifeSteps.cs), standing-births.lfxp and .txt (SpreadBirthsFixtures.Standing.cs).
 internal static partial class SpreadBirthsFixtures
 {
     internal const double Rate = 600, BurstDelay = 0.5 + 1.0 / 240, ShortLife = 0.01;
@@ -39,6 +39,7 @@ internal static partial class SpreadBirthsFixtures
         File.WriteAllLines(Path.Combine(directory, "spread-births.txt"),
             Roles.Select(role => $"{role} {graph.Nodes.Single(node => node.Name == role).Id:D}"));
         WriteLifeSteps(directory);
+        WriteStanding(directory);
         Console.WriteLine($"Spread births fixtures written to {directory}.");
     }
 
@@ -61,7 +62,8 @@ internal static partial class SpreadBirthsFixtures
         var bursts = gpu with { ChildGraph = new GraphSnapshot([Emission(gpu.Id, 0, Burst, false)], []) };
         Require(GpuEntry(With(graph, gpu.Id, bursts)) is { } still && still["rates"]!.AsArray().Count == 1, "A rate of 0 is still a rate.");
         var unwired = graph with { Connections = graph.Connections.Where(edge => edge.TargetNodeId != gpu.Id).ToArray() };
-        Require(GpuEntry(unwired) is null, "Without an Emitter Matrix there is no way.");
+        Require(GpuEntry(unwired) is { } standing && standing["rows"] is null && standing["rates"]!.AsArray().Count == 1,
+            "Without an Emitter Matrix the emitter stands still, and its births have their times.");
 
         // Sums, reroutes and group boundaries hand a rate on; anything else makes a total of one moment.
         GraphNodeSnapshot rateA = Node("EmitterRate"), rateB = Node("EmitterRate"), burst = Node("EmissionBurst"),

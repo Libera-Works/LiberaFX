@@ -3090,7 +3090,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
   - Particle capacity `capacity` (`int`): `1024`
   - Seed `seed` (`float`): `1`
   - Random from `seedFrom` (`SystemSeedSource`): Effect (0) — Options: Effect / Always the same (its Seed) / Truly Random
-  - Spread births when moving `spreadBirths` (`bool`): `true`
+  - Spread births `spreadBirths` (`bool`): `true`
   - When life ends `whenLifeEnds` (`ParticleLifeEnd`): Disappear (0) — Options: Disappear / Stay until the effect ends
   - Age stops at (× Lifetime) `ageStopsAt` (`float`): `1`
   - Signal queue size `queueCapacity` (`int`): `4096`
@@ -3736,7 +3736,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 - **Needs from the engine:** GPU particles ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Random from `seedFrom` (`SystemSeedSource`): Effect (0) — Options: Effect / Always the same (its Seed) / Truly Random
-  - Spread births when moving `spreadBirths` (`bool`): `true`
+  - Spread births `spreadBirths` (`bool`): `true`
   - When life ends `whenLifeEnds` (`ParticleLifeEnd`): Disappear (0) — Options: Disappear / Stay until the effect ends
   - Age stops at (× Lifetime) `ageStopsAt` (`float`): `1`
   - Source name `sourceName` (`string`): `""`

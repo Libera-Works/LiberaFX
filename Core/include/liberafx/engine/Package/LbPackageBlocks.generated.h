@@ -2842,12 +2842,12 @@ inline constexpr FieldInfo kLbDrawSpawnRateFields[] = {
     {"sourceComponent", FieldType::U32, false, 1u, 32u, 0u, 0u},
 };
 
-// A GPU system whose births lie along the way of its emitter.
+// A GPU system whose births are spread over the step. Rows: the nodes of its Emitter Matrix, if it has one.
 struct DrawBirthSpreadRecord final
 {
     static constexpr std::uint32_t kLbTable = 35;
     Id node;
-    std::array<Id, 4> rows;
+    std::array<Id, 4> rows; // or none
     Rows<DrawRateRecord> rates;
 };
 static_assert(sizeof(DrawBirthSpreadRecord) == 88 && alignof(DrawBirthSpreadRecord) == 4 && std::is_trivially_copyable_v<DrawBirthSpreadRecord>);
@@ -2856,7 +2856,7 @@ static_assert(offsetof(DrawBirthSpreadRecord, rows) == 16);
 static_assert(offsetof(DrawBirthSpreadRecord, rates) == 80);
 inline constexpr FieldInfo kLbDrawBirthSpreadFields[] = {
     {"node", FieldType::Id, false, 1u, 0u, 0u, 0u},
-    {"rows", FieldType::Id, false, 4u, 16u, 0u, 0u},
+    {"rows", FieldType::Id, true, 4u, 16u, 0u, 0u},
     {"rates", FieldType::Rows, false, 1u, 80u, 36u, 4294967295u},
 };
 

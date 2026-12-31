@@ -15,14 +15,15 @@
     "warmupTime": 0,
     "render": {
       "cpuParticles": 2,
+      "gpuBirthSpread": 1,
       "gpuBurstTriggers": 1,
       "proceduralResources": 3,
       "renderTargetSlots": 1
     }
   },
   "info": {
-    "packageBytes": 63709,
-    "packageSha256": "8a7bc03674f3a0eba79a5a5f80b482145454798a293f5e1eac86010c52c86019"
+    "packageBytes": 25600,
+    "packageSha256": "28f3d4e8360be2e465319eaf1abea9353cd07dfbf7d1955c942be35977353862"
   },
   "play": {
     "step": "1/60",

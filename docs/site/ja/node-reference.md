@@ -3090,7 +3090,7 @@ title: 標準ノード図鑑
   - パーティクル上限 `capacity` (`int`): `1024`
   - シード `seed` (`float`): `1`
   - 乱数の元 `seedFrom` (`SystemSeedSource`): エフェクト (0) — 選択肢: エフェクト / いつも同じ（自分のシード） / 完全にランダム
-  - 動いた道に沿って発生させる `spreadBirths` (`bool`): `true`
+  - 発生をばらけさせる `spreadBirths` (`bool`): `true`
   - 寿命が来たら `whenLifeEnds` (`ParticleLifeEnd`): 消える (0) — 選択肢: 消える / エフェクトの終わりまで残る
   - 年齢が止まる所（× 寿命） `ageStopsAt` (`float`): `1`
   - Signal キューのサイズ `queueCapacity` (`int`): `4096`
@@ -3736,7 +3736,7 @@ title: 標準ノード図鑑
 - **エンジンに必要な機能:** GPU Particle（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - 乱数の元 `seedFrom` (`SystemSeedSource`): エフェクト (0) — 選択肢: エフェクト / いつも同じ（自分のシード） / 完全にランダム
-  - 動いた道に沿って発生させる `spreadBirths` (`bool`): `true`
+  - 発生をばらけさせる `spreadBirths` (`bool`): `true`
   - 寿命が来たら `whenLifeEnds` (`ParticleLifeEnd`): 消える (0) — 選択肢: 消える / エフェクトの終わりまで残る
   - 年齢が止まる所（× 寿命） `ageStopsAt` (`float`): `1`
   - ソース名 `sourceName` (`string`): `""`

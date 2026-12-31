@@ -38,7 +38,8 @@ void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {
         auto current = birth_spread::Matrix{};
         auto total = 0.0, whole = 0.0;
         auto known = system.found.read(instance, system.rates, total, whole);
-        for (auto row = 0u; row < 4 && known; ++row) {
+        const auto placed = system.rows[0] != std::array<std::uint8_t, 16>{}; // #624: without a matrix the emitter stands still
+        for (auto row = 0u; row < 4 && known && placed; ++row) {
           double values[4]{};
           auto width = std::uint8_t{};
           known = instance.valueComponents(system.rows[row].data(), values, width) == Result::Ok && width == 4;

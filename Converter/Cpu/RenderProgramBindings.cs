@@ -159,17 +159,18 @@ public static class RenderProgramBindings
             if (burstCounter is not null && burstValue is not null)
                 gpuBurstTriggers.Add(new { nodeId = node.Id, countNodeId = burstCounter.SourceNodeId, valueNodeId = burstValue.SourceNodeId });
             var emitterBindings = connections[node.Id].Where(edge => edge.TargetPortId?.StartsWith("emitterRow", StringComparison.Ordinal) == true).ToArray();
+            Guid[]? emitterRows = null; // #624: none is an emitter that stands still
             if (emitterBindings.Length != 0)
             {
                 if (emitterBindings.Length != 4) throw new InvalidDataException("Emitter Matrix requires four rows.");
-                var rows = Enumerable.Range(0, 4)
+                emitterRows = Enumerable.Range(0, 4)
                     .Select(row => emitterBindings.Single(edge => edge.TargetPortId == $"emitterRow{row}").SourceNodeId).ToArray();
-                gpuEmitterTransforms.Add(new { nodeId = node.Id, rowNodeIds = rows });
-                // #437: the runtime spreads the births of these Emitter Rates along the way of the matrix.
-                if (burstCounter is not null && !GpuParticleEditorService.ReadState(node).IsFluid && BirthSpreadSetting.Of(node) &&
-                    BirthSpreadLowering.Rates(nodes, connections, burstCounter.SourceNodeId) is { Count: > 0 } rates)
-                    gpuBirthSpread.Add(new { node = node.Id, rows, rates });
+                gpuEmitterTransforms.Add(new { nodeId = node.Id, rowNodeIds = emitterRows });
             }
+            // #437: the runtime spreads the births of these Emitter Rates over the step, along the way of the matrix.
+            if (burstCounter is not null && !GpuParticleEditorService.ReadState(node).IsFluid && BirthSpreadSetting.Of(node) &&
+                BirthSpreadLowering.Rates(nodes, connections, burstCounter.SourceNodeId) is { Count: > 0 } rates)
+                gpuBirthSpread.Add(emitterRows is null ? (object)new { node = node.Id, rates } : new { node = node.Id, rows = emitterRows, rates });
             // #128: the Owner Discontinuity rows (GpuDiscontinuityLowering.ComposeRows): six FloatX4 values the engine
             // writes to the GPU Particle's FieldMappings rows 16-21 every frame.
             string[] discontinuityPorts = [GpuDiscontinuityLowering.Row0Port, GpuDiscontinuityLowering.Row1Port,

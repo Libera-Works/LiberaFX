@@ -603,7 +603,7 @@ auto System::ParticleOps::deltaEmitterMatrixRow(System& system, const Callback& 
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     const auto row = static_cast<std::size_t>(operation - 0x5c);
-    if (system.updatesSpreadBirths()) // #437: the emitter has moved on only since the birth
+    if (system.updatesSpreadBirths() && system.birthSpread->places()) // #437: the emitter has moved on only since the birth
     {
         const auto rest = system.birthSpread->way.rest(system.birthSpread->part(particleData.id[particle]));
         for (auto lane = 0u; lane < 4; ++lane) call.outputs[lane] = static_cast<float>(rest[row * 4 + lane]);
@@ -623,7 +623,7 @@ auto System::ParticleOps::deltaEmitterPosition(System& system, const Callback& c
     auto& particleData = system.particleData;
     const auto operation = context.operation;
     (void)operation;
-    if (system.updatesSpreadBirths())
+    if (system.updatesSpreadBirths() && system.birthSpread->places())
     {
         const auto& way = system.birthSpread->way;
         const auto start = way.at(system.birthSpread->part(particleData.id[particle]));

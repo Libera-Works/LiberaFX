@@ -352,7 +352,7 @@ struct SpawnableHost::Impl final {
   void attachWorld(CpuParticleWorld &world, const std::uint8_t *group = nullptr) noexcept {
     world.tellsValuesTo(packageData, &pointSetMessages, group);
     world.usePointSetMeshes(&pointSetMeshes, &pointSetMessages);
-    world.useEmitterJump(&ownerJumped);
+    world.useEmitterJump(&ownerJumped, &stepNumber);
   }
   struct InstanceInfo final : spawnable_host_detail::ScopeRecord {
     GeneratorInstanceId id = 0;
@@ -600,6 +600,7 @@ struct SpawnableHost::Impl final {
   std::array<double, 16> boneOwner{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // #165: the owner in the world, metres
   bool boneOwnerJumped = false;
   bool ownerJumped = false; // #437: until a step has run; read by every CPU world (useEmitterJump)
+  std::uint64_t stepNumber = 0; // #624: of the step that runs, from 1 (useEmitterJump)
   std::vector<shared_points::Read> sharedPointReads; // #201: what the package reads, gathered once by initialize
   PointSetMessages pointSetMessages; // #192
   ValueNotePlace rootNotePlace{&packageData, &pointSetMessages, nullptr, nullptr}; // #581

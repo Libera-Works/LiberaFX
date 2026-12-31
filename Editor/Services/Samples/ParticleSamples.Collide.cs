@@ -81,7 +81,9 @@ public static partial class ParticleSamples
         Looks(spawn, life: 1.7, size: [.045, .05], color: [1, 1, 1, 1]);
         var (update, motion) = Falling(-9.81);
         CollideHit(update, ref motion, "CollidePlane", "Ground", .01, .5, .15, ("normal", "vector3", Ground));
-        CollideHit(update, ref motion, "CollideBox", "Crate", .01, .5, .15, ("center", "vector3", CrateCenter), ("halfSize", "vector3", CrateHalf));
+        // The box that collides goes on below the ground: from the edge between the two, a spark comes out at the side and never at the bottom.
+        CollideHit(update, ref motion, "CollideBox", "Crate", .01, .5, .15, ("center", "vector3", new[] { CrateCenter[0], 0, CrateCenter[2] }),
+            ("halfSize", "vector3", new[] { CrateHalf[0], CrateCenter[1] + CrateHalf[1], CrateHalf[2] }));
         CollideHit(update, ref motion, "CollideSceneDepth", "What the camera sees", .01, .5, .15, ("thickness", "float", .5));
         Moved(update, motion);
         CoolsWithAge(update);

@@ -1,7 +1,8 @@
 """Births on the GPU take the places after the last one, over the end of the buffer, and none from a particle that still lives (#574).
 
 gpu-children-small has 256 places and 128 births a second that live for 2 s, a whole turn of the buffer: some are left out. gpu-children-sorted has 4096
-places and 300 births a second, so all of them are free. The ID of a particle is the number of its birth."""
+places and 300 births a second, so all of them are free. A record knows a particle by its place, from 1. After the first step every one is born
+at its own time within the step (#624)."""
 from liberatools.engine_tests import Effect, Record, Scene, must
 
 LIFE, STEPS = 2, 40
@@ -14,12 +15,13 @@ for name, (places, _, delta) in KINDS.items():
 
 
 def wanted(places: int, rate: float, delta: float) -> list[set[int]]:
-    """Which particles live after each step."""
+    """The places, from 1, of the particles that live after each step."""
     slots, born, found = {}, 0, []
     for number in range(1, STEPS + 1):
         until = int(rate * delta * number + .001)
-        new = {birth % places: (birth + 1, LIFE) for birth in range(born, until) if birth % places not in slots}   # a place gets free at the end of a step
-        slots, born = {slot: (birth, left - delta) for slot, (birth, left) in slots.items() if left - delta > 1e-6} | new, until
+        lived = lambda birth: delta * number - (birth + 1) / rate if number > 1 else 0
+        new = {birth % places: (birth % places + 1, LIFE - lived(birth)) for birth in range(born, until) if birth % places not in slots}   # a place gets free at the end of a step
+        slots, born = {slot: (birth, left - delta) for slot, (birth, left) in slots.items() if left - delta > delta * .05} | new, until   # a life ends in the step that ends within 1/20 of a step of it (#562)
         found.append({birth for birth, _ in slots.values()})
     return found
 

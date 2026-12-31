@@ -99,15 +99,16 @@ Other nodes for this graph:
 
 A fast sword or projectile moves far in one frame. Particles of an **Emitter Rate** are born one after the other along that way, so the trail is even at every frame rate. Each particle gets the place and the direction that the **Emitter Matrix** had when it was born, and it has moved and aged since then.
 
+* An emitter that **stands still** spreads its births over the time of the frame, as soon as two or more fall in one frame. Without this, all particles of a long frame would appear at once and end at once. Their place is the same; only their age differs.
 * A **Burst** belongs to one moment: its particles stay together.
 * Nothing is spread in the first step and in a frame in which the owner teleports.
-* The births follow the **Emitter Matrix** pin. When it is not connected, or Spawn does not use it, they stay as they are.
+* The births follow the **Emitter Matrix** pin. When it is not connected, or Spawn does not use it, the emitter counts as standing still.
 * The place goes straight from frame to frame and the rotation turns evenly. When a graph moves the matrix with a jump (a curve that starts over, for example), the births lie on the way of that jump.
 * The youngest particle lies up to one birth (1 / Rate seconds) behind the emitter. A ribbon drawn through the births ends there. When it must reach the blade, use a high Rate, or one birth a frame with the setting off, as the sample **SwordTrail** does.
 * A ribbon through spread births has corners when the emitter turns fast, because the way between two frames is straight. For a round trail, take one birth a frame with the setting off, and an **Interpolate** node in the Topology Graph.
 * When the **Particle capacity** is full, the last births of a frame are dropped, so the trail ends behind the emitter. Raise the capacity.
 
-To switch it off, select the **Particle** card and clear **Spread births when moving** in the Inspector. All births of a frame are then at the place where the emitter is at its end.
+To switch it off, select the **Particle** card and clear **Spread births** in the Inspector. All births of a frame are then at the place where the emitter is at its end, and all have the same age.
 
 <a id="continuous-or-burst"></a>
 

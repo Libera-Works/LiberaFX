@@ -5,7 +5,7 @@
 #include <algorithm>
 
 namespace liberafx::cpu_particle_detail {
-void System::spreadStep(Instance& root, bool emitting, bool jumped, double plain) noexcept
+void System::spreadStep(Instance& root, bool emitting, bool jumped, std::uint64_t hostStep, double plain) noexcept
 {
     auto& spread = *birthSpread;
     spread.active = false;
@@ -18,7 +18,7 @@ void System::spreadStep(Instance& root, bool emitting, bool jumped, double plain
         whole = spread.track.whole + plain;
         total = whole + remainder;
     }
-    for (auto row = 0u; row < 4 && known; ++row)
+    for (auto row = 0u; row < 4 && known && spread.placed; ++row)
     {
         auto values = std::array<double, 4>{};
         auto width = std::uint8_t{};
@@ -30,9 +30,12 @@ void System::spreadStep(Instance& root, bool emitting, bool jumped, double plain
         spread.track.started = false;
         return;
     }
+    if (!spread.track.started) spread.firstStep = hostStep;
     auto previous = birth_spread::Matrix{};
     if (!spread.track.advance(current, total, whole, jumped, spread.births, previous)) return;
-    spread.way = birth_spread::makeWay(previous, current);
+    // The host's first step with a system can come in two parts, as at its start. The GPU has it as one, which spreads nothing.
+    if (!spread.births.moves && hostStep == spread.firstStep) return;
+    if (spread.births.moves) spread.way = birth_spread::makeWay(previous, current);
     spread.firstId = nextId;
     spread.step = stepDelta;
     spread.active = true;
@@ -40,7 +43,7 @@ void System::spreadStep(Instance& root, bool emitting, bool jumped, double plain
 
 void System::fillBirths(BatchWork& work, const std::uint32_t* particles, std::size_t size) noexcept
 {
-    if (!birthSpread || !birthSpread->active) return;
+    if (!birthSpread || !birthSpread->places()) return;
     for (auto p = std::size_t{}; p < size; ++p)
     {
         const auto rows = birthSpread->way.at(birthSpread->part(particleData.id[particles[p]]));
@@ -60,7 +63,7 @@ auto System::born(std::uint32_t slot) noexcept -> bool
 
 auto System::bear(std::uint32_t slot, double time, const HostQualitySnapshot& quality) noexcept -> Result
 {
-    if (birthSpread && birthSpread->active)
+    if (birthSpread && birthSpread->places())
     {
         const auto rows = birthSpread->way.at(birthSpread->part(particleData.id[slot]));
         for (const auto& io : tables->stages[0].io)

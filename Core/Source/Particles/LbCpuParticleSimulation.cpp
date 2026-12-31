@@ -159,7 +159,7 @@ void System::tellBirths(const Id& source, const ValueNoteText* note) const noexc
     tellValue(tables->notePlace, node, 1, *note);
 }
 
-auto System::tick(Instance& root, double time, bool emitting, bool jumped, const HostQualitySnapshot& quality) noexcept -> Result
+auto System::tick(Instance& root, double time, bool emitting, bool jumped, std::uint64_t hostStep, const HostQualitySnapshot& quality) noexcept -> Result
 {
     phase_timers::Scope tickPhase{phase_timers::Phase::SystemTick};
     phase_timers::Scope inputsPhase{phase_timers::Phase::Inputs};
@@ -417,7 +417,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, const
         requested += burst;
         burst = 0;
     }
-    if (birthSpread) spreadStep(root, emitting, jumped, plain);
+    if (birthSpread) spreadStep(root, emitting, jumped, hostStep, plain);
     if (const auto room = std::min(static_cast<double>(capacity - live), value_notes::kLbMostBirths - static_cast<double>(nextId) + 1);
         requested > room)
     {

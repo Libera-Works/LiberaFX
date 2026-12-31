@@ -151,7 +151,7 @@ GPU で動かす **Particle** カードでも、**形状から放出**（**新�
 ## 乱数と行列 {#random}
 
 - **乱数：** CPU と GPU は同じ乱数列を引きます。パーティクルの **シード** はカードの **シード**（`0〜16,777,215`、既定 `1`）・生まれた順番・エフェクトのインスタンスシードと、各 Random ノードの **ノードシード**（`0〜65,535`）から決まります。放出形状・Point Set サンプリング・レンダラー側のシードも同じ規則なので、**動かす場所** を切り替えても乱数の見た目が保たれます（[同じ見た目をくり返す、毎回変える](time-and-determinism.md#seeds)）。GPU は 32 ビット浮動小数、CPU は一部 64 ビットで計算するため、何ステップも後のカオス的な動きではわずかにずれることがあります。
-- **行列：** **動いた道に沿って発生させる**（[動く Emitter の道に沿った発生](cpu-particles.md#births-along-the-way)）、**Emitter 入力**（**Emitter 行列**・**差分行列**）、**Owner Discontinuity**、**Transform を分解**、**座標を変換**、**方向を変換** は CPU と GPU で同じように動きます。
+- **行列：** **発生をばらけさせる**（[動く Emitter の道に沿った発生](cpu-particles.md#births-along-the-way)）、**Emitter 入力**（**Emitter 行列**・**差分行列**）、**Owner Discontinuity**、**Transform を分解**、**座標を変換**、**方向を変換** は CPU と GPU で同じように動きます。
 
 ## 以前の `GPU Particle` ファイルの扱い
 

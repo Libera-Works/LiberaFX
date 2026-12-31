@@ -589,9 +589,9 @@ auto System::runBatchValues(BatchWork& work, const std::uint32_t* particles, std
 {
     const auto& plan = *work.plan;
     const auto shared = plan.constantSteps + plan.frameSteps;
-    // #437: spread births have an Emitter Matrix each, so nothing is shared (a constant that only a shared step reads is in
+    // #437: births along the way have an Emitter Matrix each, so nothing is shared (a constant that only a shared step reads is in
     // the first row alone).
-    if (shared != 0 && plan.spawnStage && birthSpread && birthSpread->active)
+    if (shared != 0 && plan.spawnStage && birthSpread && birthSpread->places())
     {
         const auto status = runBatchSteps(work, 0, plan.values.size(), particles, size, time, quality);
         return status == Result::Ok && work.selectWrong && lookAtSelects(work, size) ? Result::NonFinite : status;

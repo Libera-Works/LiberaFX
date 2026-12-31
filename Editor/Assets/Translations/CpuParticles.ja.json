@@ -1,5 +1,5 @@
 {
-  "Births.Spread": "動いた道に沿って発生させる",
+  "Births.Spread": "発生をばらけさせる",
   "RunsOn.Setting": "動かす場所",
   "RunsOn.Cpu": "CPU",
   "RunsOn.Gpu": "GPU",

@@ -1,5 +1,6 @@
 // #437 (docs/design/spread-births.md): the births of a step are spread along the way of a moving emitter. The owner flies
 // straight and turns evenly, so a particle born at time b must be where an owner at b would have put it, at every frame rate.
+// #624: so must one of an emitter that stands still, of which only the age tells its time.
 // Fixture: `CommentImageSmokeTests --spread-births-fixtures <root>/spread-births`. Without it the fixture tests skip (77).
 #include "liberafx/LiberaFX.h"
 #include "../../Source/Particles/LbBirthSpread.h"
@@ -259,10 +260,10 @@ void moments(const Fixture& fixture)
         LIBERAFX_CHECK(particles.size() > 100);
         for (const auto& particle : particles) LIBERAFX_CHECK(near(particle.position, placed(ownerAt(0.2), 0), 1e-3));
     }
-    // Standing still: nothing changes, births are whole steps as ever.
+    // Standing still, one birth a step at most (600 a second, 1000 steps): births are whole steps as ever.
     {
         auto player = Player(fixture.free);
-        player.fly(30, 6, 0, 0);
+        player.fly(1000, 100, 0, 0);
         const auto on = player.read(fixture.cpu), off = player.read(fixture.off);
         LIBERAFX_CHECK(!on.empty() && on.size() == off.size());
         for (auto index = 0u; index < on.size(); ++index) LIBERAFX_CHECK(on[index].position == off[index].position && on[index].age == off[index].age);
@@ -270,6 +271,61 @@ void moments(const Fixture& fixture)
         LIBERAFX_CHECK(!player.gpu(fixture.gpu, 0, rows));
     }
     std::cout << "PASS: the first step, a burst, a short life and an emitter that stands still\n";
+}
+
+// #624: an emitter that stands still, with a matrix and without one: the births of a long step have the ages of many small ones.
+void standing(const Fixture& fixture, const std::filesystem::path& directory)
+{
+    const auto unwired = readFile(directory / "standing-births.lfxp");
+    const auto names = directory / "standing-births.txt";
+    const auto cpu = readId(names, "cpu"), gpu = readId(names, "gpu");
+    for (const auto wired : {true, false}) {
+        const auto system = wired ? fixture.cpu : cpu;
+        for (const auto fps : {5, 10, 30, 120}) {
+            auto player = Player(wired ? fixture.free : unwired);
+            player.fly(fps, fps, 0, 0);
+            const auto particles = player.read(system);
+            LIBERAFX_CHECK(particles.size() + 1 >= kLbRate && particles.size() <= kLbRate);
+            for (const auto& particle : particles) {
+                const auto age = 1 - static_cast<double>(particle.id) / kLbRate;
+                LIBERAFX_CHECK(std::fabs(particle.age - age) < 1e-6);
+                LIBERAFX_CHECK(near(particle.position, {0, 1, 2 * age}));
+            }
+            // The GPU gets the same times, and is told that there is no way.
+            auto rows = std::array<float, 32>{};
+            LIBERAFX_CHECK(player.gpu(wired ? fixture.gpu : gpu, 0, rows) && rows[31] == 1 && rows[3] == 0);
+            const auto count = static_cast<std::size_t>(rows[0]);
+            LIBERAFX_CHECK(count + 1 >= static_cast<std::size_t>(kLbRate / fps) && count <= static_cast<std::size_t>(kLbRate / fps + 1));
+            for (auto birth = std::size_t{0}; birth < count; ++birth) {
+                const auto part = std::min(1.0, (static_cast<double>(birth) + 1 - rows[1]) * rows[2]);
+                LIBERAFX_CHECK(std::fabs(particles[particles.size() - count + birth].age - (1 - part) / fps) < 1e-5);
+            }
+        }
+    }
+    auto player = Player(fixture.free);
+    player.fly(10, 5, 0, 0);
+    const auto now = 0.5;
+    // Off: all of one age. A burst stays together, among births that are spread. A life that is over within the step leaves none behind.
+    for (const auto& particle : player.read(fixture.off)) {
+        const auto steps = particle.age * 10;
+        LIBERAFX_CHECK(std::fabs(steps - std::round(steps)) < 1e-6);
+    }
+    auto together = 0;
+    player.advance(now + 0.1, 0.1, ownerAt(0));
+    for (const auto& particle : player.read(fixture.mixed)) together += particle.age < 1e-6;
+    LIBERAFX_CHECK(together == 6); // the last birth of the rate comes at the end of the frame too
+    const auto brief = player.read(fixture.brief);
+    LIBERAFX_CHECK(brief.size() >= 5 && brief.size() <= 7);
+    // The first step, a jump that the game reports and the step after a rest.
+    auto first = Player(fixture.free);
+    first.advance(0.1, 0.1, ownerAt(0));
+    for (const auto& particle : first.read(fixture.cpu)) LIBERAFX_CHECK(particle.age == 0);
+    const auto before = player.read(fixture.cpu).size();
+    player.advance(now + 0.2, 0.1, ownerAt(0), true);
+    const auto jumped = player.read(fixture.cpu);
+    LIBERAFX_CHECK(jumped.size() > before);
+    for (auto index = before; index < jumped.size(); ++index) LIBERAFX_CHECK(jumped[index].age == 0);
+    std::cout << "PASS: an emitter that stands still gives the births of a long step the ages of small ones\n";
 }
 
 // Fixed steps of 1 / 60 s in frames of 1 / 30 s: each step has its own part of the owner's way.
@@ -405,5 +461,6 @@ int main(int argc, char** argv)
     fixedStep(fixture);
     gpuRows(fixture);
     wholeSteps(directory);
+    standing(fixture, directory);
     return 0;
 }

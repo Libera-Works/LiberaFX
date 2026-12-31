@@ -24,6 +24,7 @@ internal static class ReadByIdFixture
         GraphNodeSnapshot[] Cards(string kind) => [.. Enumerable.Range(0, 2).Select(number => Card($"{kind} {number}", 11 + number, number == 1))]; // the capacity: how a scene finds it
         var (cpu, gpu) = (Cards("cpu"), Cards("gpu"));
         graph = (graph with { Nodes = [.. graph.Nodes, .. cpu, .. gpu] }).Alike();
+        graph = graph with { Nodes = [.. graph.Nodes.Select(node => cpu.Concat(gpu).Any(card => card.Id == node.Id) ? SpreadBirthsFixtures.Off(node) : node)] }; // the ages are whole steps
         foreach (var card in gpu)
             _ = RunsOnTests.Switch(graph, card.Id, out graph);
         System.IO.File.WriteAllBytes(Path.Combine(directory, File), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));

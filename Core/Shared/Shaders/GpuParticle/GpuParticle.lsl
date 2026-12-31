@@ -21,7 +21,7 @@ uint LiberaGpuEmitterDeltaRow()
 
 // #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
-// the end turned back by the angle, +7 (axis, 0). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
+// the end turned back by the angle, +7 (axis, 1 for an emitter that stands still, #624). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
 uint LiberaGpuBirthRow()
 {
     return 27u;
@@ -295,6 +295,11 @@ float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
     if (LiberaGpuRangeFromState() || float(birth) >= head.x) return -1.0;
     return clamp((float(birth) + 1.0 - head.y) * head.z, 0.0, 1.0);
 }
+// Whether the emitter moved in this step. If not (#624), the births differ in their time only.
+bool LiberaGpuBirthMoves(LiberaGpuStep sim)
+{
+    return LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuBirthRow() + 7u).w == 0.0;
+}
 // A column of the matrix turned about a unit axis.
 float3 LiberaGpuBirthTurn(float3 v, float3 axis, float sine, float cosine)
 {
@@ -403,7 +408,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
     {
         // The spawn range [SpawnStart, SpawnStart + SpawnCount) wraps around the ring.
         if (!bornNow || LiberaParticleGetAlive(p)) return;
-        if (part >= 0.0) LiberaGpuPlaceBirth(sim, part);
+        if (part >= 0.0 && LiberaGpuBirthMoves(sim)) LiberaGpuPlaceBirth(sim, part);
         p = LiberaParticleEmpty();
         LiberaParticleSetAlive(p, true);
         LiberaParticleSetPosition(p, sim.emitterPosition.xyz);
@@ -484,9 +489,9 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
                 aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
             // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
-            else if (aux >= 7u && aux <= 11u && part >= 0.0 && LIBERA_LOAD(Instructions, 1u).y != 0u)
+            else if (aux >= 7u && aux <= 11u && part >= 0.0 && LIBERA_LOAD(Instructions, 1u).y != 0u && LiberaGpuBirthMoves(sim))
                 result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
-            // #502: a birth that is not spread is where the emitter is now, which has not moved since.
+            // #502: any other birth is where the emitter is now, which has not moved since.
             else if (aux >= 7u && aux <= 11u && bornNow && LIBERA_LOAD(Instructions, 1u).y != 0u)
                 result = asuint(float4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
             else if (aux >= 7u && aux <= 11u) result = asuint(LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u));

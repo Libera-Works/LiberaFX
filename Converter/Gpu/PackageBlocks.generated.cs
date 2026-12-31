@@ -930,7 +930,7 @@ public static class PackageBlocks
         new("DrawBirthSpread", 88,
         [
             new("node", PackageFieldType.Id, 0),
-            new("rows", PackageFieldType.Id, 16) { Lanes = 4 },
+            new("rows", PackageFieldType.Id, 16) { Optional = true, Lanes = 4 },
             new("rates", PackageFieldType.Rows, 80) { Limit = 36 },
         ]),
         new("DrawRate", 16,

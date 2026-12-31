@@ -373,7 +373,11 @@ Result CpuParticleWorld::fieldGrid(std::size_t field, std::uint32_t dims[3], dou
 
 const std::vector<std::uint32_t>& CpuParticleWorld::gpuFieldData() const noexcept { return impl_->gpuFieldData; }
 
-void CpuParticleWorld::useEmitterJump(const bool* jumped) noexcept { impl_->emitterJumped = jumped; }
+void CpuParticleWorld::useEmitterJump(const bool* jumped, const std::uint64_t* step) noexcept
+{
+    impl_->emitterJumped = jumped;
+    impl_->hostStep = step;
+}
 
 void CpuParticleWorld::tellsValuesTo(const SpawnablePackage& package, PointSetMessages* messages, const std::uint8_t* group) noexcept
 {
@@ -701,7 +705,8 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
         system->realTime = root.realEffectTime();
         system->ownerRealAge = root.realInstanceAge();
         system->realDelta = root.realFrameDelta();
-        auto result = system->tick(root, time, emitting, impl_->emitterJumped && *impl_->emitterJumped, quality);
+        auto result = system->tick(root, time, emitting, impl_->emitterJumped && *impl_->emitterJumped,
+            impl_->hostStep ? *impl_->hostStep : 0, quality);
         if (result != Result::Ok)
         {
             system->failure = result;
@@ -1204,7 +1209,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
         }
         system.burst=system.initialBurst;
         if (system.emitterMotion) *system.emitterMotion={};
-        if (system.birthSpread) { auto rates=std::move(system.birthSpread->rates); *system.birthSpread={}; system.birthSpread->rates=std::move(rates); }
+        if (system.birthSpread) { auto rates=std::move(system.birthSpread->rates); const auto placed=system.birthSpread->placed; *system.birthSpread={}; system.birthSpread->rates=std::move(rates); system.birthSpread->placed=placed; }
         system.remainder=system.lastTotal=0; system.lastTime=-1; system.qualityStopped=false;
         system.stepDelta=system.frameDelta=system.realTime=system.realDelta=system.ownerRealAge=0;
         system.nextId=1; system.setCurrent(UINT32_MAX); system.failure=Result::Ok;

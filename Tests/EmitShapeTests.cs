@@ -135,7 +135,7 @@ internal static partial class EmitShapeTests
             } : CpuParticleSchema.Name(node.Kind) == "CpuParticleUpdate" ? node with // Update would colour them again
             {
                 ChildGraph = node.ChildGraph! with { Connections = [.. node.ChildGraph.Connections.Where(edge => edge.TargetPortId != "color")] }
-            } : node.Kind.Value == "CpuParticle" ? node with { ChildGraph = Spawn(node.ChildGraph!) } : node)]
+            } : node.Kind.Value == "CpuParticle" ? SpreadBirthsFixtures.Off(node) with { ChildGraph = Spawn(node.ChildGraph!) } : node)] // seen where they are born
         };
         var layer = GraphLayers.Find(Shapes(shapes), GraphLayer.Attribute)!;
         var scene = Spawn(sample);

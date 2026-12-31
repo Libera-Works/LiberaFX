@@ -9,9 +9,10 @@
 - Do not wire the Effect Graph's On Start to a Burst pin for a start burst; root On Start → Then starts and orders
   Spawnable Groups. A custom Emission graph (e.g. a Burst pin) counts as able to emit again, so its root does not end
   by itself.
-- **Spread births when moving** (#437, node parameter `spreadBirths` of a CPU or GPU Particle, on by default): the
+- **Spread births** (#437, #624, node parameter `spreadBirths` of a CPU or GPU Particle, on by default): the
   births of an Emitter Rate are spread along the way that the Emitter Matrix took in the step, so a fast blade or
-  projectile leaves an even trail. Bursts stay together. Turn it off when a graph makes the Emitter Matrix jump by
+  projectile leaves an even trail. An emitter that stands still gives two or more births of one step different ages, so a
+  long frame has no clump that appears and dies at once. Bursts stay together. Turn it off when a graph makes the Emitter Matrix jump by
   itself (a curve that starts over); a jump that the game reports is never spread.
 
 ## Standard modules
