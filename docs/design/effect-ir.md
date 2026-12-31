@@ -210,7 +210,7 @@ put the result where an operand stood.
 | `Words` | the settings in exact bits (slot, index of a table, constant). The target binds them after the unread values are gone, as its tables hold only what is read |
 | `Region` | reads count as equal only inside one region |
 
-The table is `Editor/Assets/Vm/Operations.json`, extended by the GPU and pixel numbers. Flags of an operation: may fail, works lane by lane,
+The table is `Editor/Assets/Vm/Operations.json`: one entry per operation, with its types and a number for each target that has it. `Type` is one of its types. Flags of an operation: may fail, works lane by lane,
 reads the particle, reads outside, has an effect. The passes ask these flags and never the name of an operation.
 
 **Regions.** Values form pure regions. Between them stand writes, events, `on` blocks, branches, state and Spawnable Groups. They

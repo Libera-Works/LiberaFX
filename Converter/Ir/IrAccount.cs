@@ -14,7 +14,7 @@ public static class IrAccount
         var places = before.Instructions.Select((item, index) => (item.Id, index)).ToDictionary(item => item.Id, item => item.index);
         var now = new Dictionary<int, IrInstruction>();
         var shared = new Dictionary<int, HashSet<IrNode>>();
-        void Fault(IrInstruction item, string text) => faults.Add($"{item.Node}: instruction {item.Id} (operation {item.Operation.Number}) {text}");
+        void Fault(IrInstruction item, string text) => faults.Add($"{item.Node}: instruction {item.Id} ({item.Operation.Op}) {text}");
 
         var last = -1;
         foreach (var item in after.Instructions)
@@ -49,7 +49,7 @@ public static class IrAccount
                 if (item.Type != was.Type || was.Inputs.Count == 0 || !was.Inputs.All(input => IsConstant(input.Value, old, now, after.Fates))) Fault(item, "became a constant, but not all that it reads is one");
                 continue;
             }
-            if (!IrPasses.SameValue.SameWork(was, item)) { Fault(item, $"does something else than its node said (operation {was.Operation.Number})"); continue; }
+            if (!IrPasses.SameValue.SameWork(was, item)) { Fault(item, $"does something else than its node said ({was.Operation.Op})"); continue; }
             if (item.Inputs.Count != was.Inputs.Count) { Fault(item, "reads more or fewer values than its node said"); continue; }
             for (var index = 0; index < was.Inputs.Count; index++)
                 if (Now(was.Inputs[index]) is not { } stands || stands != item.Inputs[index])

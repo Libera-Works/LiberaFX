@@ -14,8 +14,8 @@ instructions are the enum `GpuInstructionOpcode`, generated from `Editor/Assets/
 operations or resource kinds per engine** (#392: the hand-written one said that Unity and Godot have no Fields, Point Sets and
 Scene Depth, long after they had them). Three things keep this true:
 
-- `Tools/Write-VmOperations.py --check` fails when the particle interpreter has a case that is no instruction, or an
-  instruction has no case there.
+- `Tools/Write-VmOperations.py --check` fails when an interpreter compares with a number in the place of a name, when a name is no instruction, or when an
+  instruction has no case.
 - The engines' shader files are generated from the one source, and their check fails when one is out of date.
 - Core refuses a package with an instruction that the engine does not have, and names the node pack.
 

@@ -40,8 +40,8 @@ void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4
         uint4 d = LiberaGpuLoadOperand(second.y, LIBERA_CONST(Capacity), i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
-        else if (op == 1u) result = LiberaGpuRenderAttribute(p, aux, at, type);
-        else if (op == 2u)
+        else if (op == LIBERA_OP_READ_ATTRIBUTE) result = LiberaGpuRenderAttribute(p, aux, at, type);
+        else if (op == LIBERA_OP_READ_UNIFORM)
         {
             if (aux == 1u) result = asuint(float4(time, 0.0, 0.0, 0.0));
             else if (aux == 13u) result = asuint(view0);
@@ -62,7 +62,7 @@ void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4
             else if (aux >= 26u && aux <= 30u) result = LiberaGpuClockUniform(aux, clock, normalizedAge);
             else if (aux >= 64u) result = LiberaGpuFinishUniform(aux, finish.x, finish.y);
         }
-        else if (op == 18u)
+        else if (op == LIBERA_OP_WRITE_ATTRIBUTE)
         {
             float4 v = asfloat(type == 0u || type >= 4u ? LiberaGpuLeaving(a) : a); // #581
             uint width = type >= 4u ? type - 2u : 1u;
@@ -72,6 +72,6 @@ void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4
             if (width > 2u) LIBERA_STORE(Outputs, base + 2u, v.z);
             if (width > 3u) LIBERA_STORE(Outputs, base + 3u, v.w);
         }
-        if (op != 18u) LiberaGpuStoreResult(first.y, type, LIBERA_CONST(Capacity), i, result);
+        if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, LIBERA_CONST(Capacity), i, result);
     }
 }

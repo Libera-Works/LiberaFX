@@ -156,13 +156,13 @@ void EvaluateMain(uint3 id)
         uint4 d = LiberaGpuLoadOperand(second.y, LIBERA_CONST(PointCapacity), i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first4, second, a, b, c, d, result)) { }
-        else if (op == 1u)
+        else if (op == LIBERA_OP_READ_ATTRIBUTE)
         {
             if (aux < LIBERA_PARTICLE_NAMED_SLOT) result = LiberaParticleAttribute(p, aux);
             else result = LiberaRenderPointLane(self, aux - LIBERA_PARTICLE_NAMED_SLOT);
         }
-        else if (op == 2u) result = LiberaRenderUniform(aux, tangent);
-        else if (op == 18u)
+        else if (op == LIBERA_OP_READ_UNIFORM) result = LiberaRenderUniform(aux, tangent);
+        else if (op == LIBERA_OP_WRITE_ATTRIBUTE)
         {
             float4 v = asfloat(type == 0u || type >= 4u ? LiberaGpuLeaving(a) : a); // #581
             uint width = type >= 4u ? type - 2u : 1u;
@@ -172,7 +172,7 @@ void EvaluateMain(uint3 id)
             if (width > 2u) LIBERA_STORE(Outputs, base + 2u, v.z);
             if (width > 3u) LIBERA_STORE(Outputs, base + 3u, v.w);
         }
-        if (op != 18u) LiberaGpuStoreResult(first4.y, type, LIBERA_CONST(PointCapacity), i, result);
+        if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first4.y, type, LIBERA_CONST(PointCapacity), i, result);
     }
 }
 

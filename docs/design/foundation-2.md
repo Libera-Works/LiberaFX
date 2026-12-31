@@ -289,6 +289,10 @@ still show at once, so the VM stays for that and as the reference. Only a result
 **P1 is built (2026-12-31).** `Converter/Ir/IrText.cs` writes a program, each target names what it has (`IIrNames`), and `IrListing` hands every program to one listener as it is written. The text shows a program after its
 passes; a node is named by its line in the effect, one that the converter made stands in brackets. `Tests --pyxis-text` holds four samples against `Tests/Fixtures/Pyxis`.
 
+**P2 is built (2026-12-31).** `Editor/Assets/Vm/Operations.json` has 157 operations, each once, with real types and its number on each target. A name in an interpreter is `LIBERA_OP_…`, in a picture
+`LIBERA_STEP_…`; the generator refuses a number there. No package changed by a byte, and the compiled shaders are the same. `IrCatalogue.Fault` holds an instruction against its entry, and `Tests --ir-owners` asks
+it for every instruction of all samples. In a picture every value has four lanes and on the CPU an operand names words, so only the GPU's inputs are held against their types.
+
 ### 3.7 After P8: what is left of Carina, Pyxis and Vela, in the same version (user, 2026-12-31)
 
 When the way Carina → Pyxis → Vela stands, the issues around it are worked off **together, as part of version 2** and not one by one later.

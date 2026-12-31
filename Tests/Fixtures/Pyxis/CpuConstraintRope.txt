@@ -1,21 +1,21 @@
 CPU Rope/spawn: 37 instructions
   v0 = CallSignal CpuParticleStageEvent                                 ; Rope/spawn/spawn
   v1 = Constant Float 600                                               ; Rope/spawn/particleLifetime
-  v2 = MoveF1 Float v1                                                  ; Rope/spawn/particleLifetime
-  v3 = CallParameter Float CpuParticleId                                ; (2fdaa6bd)
+  v2 = Move Float v1                                                    ; Rope/spawn/particleLifetime
+  v3 = ReadAttribute Float CpuParticleId                                ; (2fdaa6bd)
   v4 = Parameter Float4 (0, 0, 0, 0)                                    ; (178bc003)
-  v5 = MoveF4 Float4 v4                                                 ; (178bc003)
+  v5 = Move Float4 v4                                                   ; (178bc003)
   v6 = Parameter Float4 (0, 0, 0, 0)                                    ; (1d4aa5d9)
-  v7 = MoveF4 Float4 v6                                                 ; (1d4aa5d9)
+  v7 = Move Float4 v6                                                   ; (1d4aa5d9)
   v8 = Parameter Float4 (0, 0, 0, 0)                                    ; (6393c214)
-  v9 = MoveF4 Float4 v8                                                 ; (6393c214)
+  v9 = Move Float4 v8                                                   ; (6393c214)
   v10 = Parameter Float4 (0, 0, 0, 0)                                   ; (79e57636)
-  v11 = MoveF4 Float4 v10                                               ; (79e57636)
+  v11 = Move Float4 v10                                                 ; (79e57636)
   v12 = Constant Float 1                                                ; Rope/spawn/spawnIndexID1, also Rope/spawn/pinTheFirstInvMass, Rope/spawn/place, Rope/spawn/whiteAlpha1ForTheBall
-  v13 = SubtractF1 Float v3, v12                                        ; Rope/spawn/spawnIndexID1
-  v14 = ComposeMatrixM34 Matrix3x4 v5, v7, v9                           ; (d699574e)
+  v13 = Subtract Float v3, v12                                          ; Rope/spawn/spawnIndexID1
+  v14 = MatrixCompose Matrix3x4 v5, v7, v9                              ; (d699574e)
   v15 = Constant Float 0.12                                             ; Rope/spawn/alongTheRope
-  v16 = MultiplyF1 Float v13, v15                                       ; Rope/spawn/alongTheRope
+  v16 = Multiply Float v13, v15                                         ; Rope/spawn/alongTheRope
   v17 = CallParameter Float Min v13, v12                                ; Rope/spawn/pinTheFirstInvMass
   v18 = Constant Float 22.2                                             ; Rope/spawn/_1ForTheLastParticle
   v19 = Constant Float 22.8                                             ; Rope/spawn/_1ForTheLastParticle
@@ -26,10 +26,10 @@ CPU Rope/spawn: 37 instructions
   v24 = Constant Float 0.3                                              ; Rope/spawn/widthOfTheRopeSizeOfTheBall
   v25 = CallParameter Float Lerp v23, v24, v20                          ; Rope/spawn/widthOfTheRopeSizeOfTheBall
   v26 = CallParameter Float4 ComposeVector4 v12, v12, v12, v20          ; Rope/spawn/whiteAlpha1ForTheBall
-  v27 = TruncateF4F3 Float3 v22                                         ; Rope/spawn/placeXYZ
-  v28 = BroadcastF2 Float2 v25                                          ; Rope/spawn/widthAndHeight
-  v29 = MoveF4 Float4 v26                                               ; Rope/spawn/colour
-  v30 = TransformPointM34 Float3+Float v14, v27                         ; Rope/spawn/moveWithTheEmitter
+  v27 = Resize Float3 v22                                               ; Rope/spawn/placeXYZ
+  v28 = Broadcast Float2 v25                                            ; Rope/spawn/widthAndHeight
+  v29 = Move Float4 v26                                                 ; Rope/spawn/colour
+  v30 = TransformPoint Float3+Float v14, v27                            ; Rope/spawn/moveWithTheEmitter
   v31 = CallSignal CpuParticleSetPosition v30                           ; (a8831928)
   v32 = CallSignal CpuParticleSetColor v29                              ; (2cb0841d)
   v33 = CallSignal CpuParticleSetSize v28                               ; (5906af8e)
@@ -44,90 +44,90 @@ CPU Rope/update: 20 instructions
   v3 = Constant Float 1                                                 ; Rope/update/gravity
   v4 = CallParameter Float4 ComposeVector4 v1, v2, v1, v3               ; Rope/update/gravity
   v5 = Constant Float 3                                                 ; (bc3d6cbf)
-  v6 = CallParameter Float CpuParticleCustomRead v5                     ; (bc3d6cbf)
-  v7 = CallParameter Float3 CpuParticlePosition                         ; (9cd1b810)
-  v8 = CallParameter Float3 CpuParticleVelocity                         ; (35a8b976)
-  v9 = CallParameter Float CpuParticleStepDelta                         ; (7867065e)
-  v10 = TruncateF4F3 Float3 v4                                          ; Rope/update/forceXYZ
-  v11 = BroadcastF3 Float3 v6                                           ; Rope/update/invMass
-  v12 = BroadcastF3 Float3 v9                                           ; (97b310fc)
-  v13 = MultiplyF3 Float3 v10, v11                                      ; Rope/update/pinnedParticlesFeelNoForce
-  v14 = MultiplyF3 Float3 v13, v12                                      ; (88a7ebc6)
-  v15 = AddF3 Float3 v8, v14                                            ; (3ccb7b16)
-  v16 = MultiplyF3 Float3 v15, v12                                      ; (b86c3ce3)
-  v17 = AddF3 Float3 v7, v16                                            ; (86a5e834)
+  v6 = ReadAttribute Float CpuParticleCustomRead v5                     ; (bc3d6cbf)
+  v7 = ReadAttribute Float3 CpuParticlePosition                         ; (9cd1b810)
+  v8 = ReadAttribute Float3 CpuParticleVelocity                         ; (35a8b976)
+  v9 = ReadAttribute Float CpuParticleStepDelta                         ; (7867065e)
+  v10 = Resize Float3 v4                                                ; Rope/update/forceXYZ
+  v11 = Broadcast Float3 v6                                             ; Rope/update/invMass
+  v12 = Broadcast Float3 v9                                             ; (97b310fc)
+  v13 = Multiply Float3 v10, v11                                        ; Rope/update/pinnedParticlesFeelNoForce
+  v14 = Multiply Float3 v13, v12                                        ; (88a7ebc6)
+  v15 = Add Float3 v8, v14                                              ; (3ccb7b16)
+  v16 = Multiply Float3 v15, v12                                        ; (b86c3ce3)
+  v17 = Add Float3 v7, v16                                              ; (86a5e834)
   v18 = CallSignal CpuParticleSetPosition v17                           ; (b65686e3)
   v19 = CallSignal CpuParticleSetVelocity v15                           ; (cba68acf)
 
 Picture Rope material: 10 instructions
-  v0 = Uv Float4                                                        ; (picture)
+  v0 = PictureUv Float4                                                 ; (picture)
   v1 = Constant Float4 (22, 0.9, 0, 0)                                  ; Rope material/strands
   v2 = Stripes Float4 v0, v1                                            ; Rope material/strands
-  v3 = Curve Float4 table [(0, 130816, 5.9604645E-08, 0.45) (512, 0, 0, 0) links 1] v2 ; Rope material/grooves
+  v3 = CurveLut Float4 table [(0, 130816, 5.9604645E-08, 0.45) (512, 0, 0, 0) links 1] v2 ; Rope material/grooves
   v4 = Constant Float4 (0, 1, 0, 0)                                     ; Rope material/across
   v5 = Linear Float4 v0, v4                                             ; Rope material/across
-  v6 = Curve Float4 table [(0, 130816, 5.9604645E-08, 0.2) (512, 0, 0, 0) links 1] v5 ; Rope material/round
+  v6 = CurveLut Float4 table [(0, 130816, 5.9604645E-08, 0.2) (512, 0, 0, 0) links 1] v5 ; Rope material/round
   v7 = Multiply Float4 v3, v6                                           ; Rope material/shadedStrands
   v8 = ColorRamp Float4 variant 1 table [(3, 0, 0, 0) (0, 0.5, 1, 0) (0.02, 0.008, 0.003, 1) (0.3, 0.15, 0.05, 1) and 1 rows] v7 ; Rope material/colourOfTheRope
-  Result v8                                                             ; (picture)
+  PictureResult v8                                                      ; (picture)
 
 CPU Rope/cpuRibbonRenderer: 21 instructions
   v0 = Parameter Float4 (1, 0, 0, 0)                                    ; (b56e186b)
-  v1 = MoveF4 Float4 v0                                                 ; (b56e186b)
+  v1 = Move Float4 v0                                                   ; (b56e186b)
   v2 = Parameter Float4 (0, 1, 0, 0)                                    ; (1e109b77)
-  v3 = MoveF4 Float4 v2                                                 ; (1e109b77)
+  v3 = Move Float4 v2                                                   ; (1e109b77)
   v4 = Parameter Float4 (0, 0, 1, 0)                                    ; (bec1abb0)
-  v5 = MoveF4 Float4 v4                                                 ; (bec1abb0)
+  v5 = Move Float4 v4                                                   ; (bec1abb0)
   v6 = Parameter Float4 (0, 0, 0, 1)                                    ; (0f0a8ac5)
-  v7 = MoveF4 Float4 v6                                                 ; (0f0a8ac5)
+  v7 = Move Float4 v6                                                   ; (0f0a8ac5)
   v8 = Parameter Float3 (0, 0, 0)                                       ; (362342d8)
-  v9 = MoveF3 Float3 v8                                                 ; (362342d8)
+  v9 = Move Float3 v8                                                   ; (362342d8)
   v10 = Parameter Float2 (0, 0)                                         ; (eb409379)
-  v11 = MoveF2 Float2 v10                                               ; (eb409379)
+  v11 = Move Float2 v10                                                 ; (eb409379)
   v12 = Parameter Float4 (1, 1, 1, 1)                                   ; (74f86f6e)
-  v13 = MoveF4 Float4 v12                                               ; (74f86f6e)
+  v13 = Move Float4 v12                                                 ; (74f86f6e)
   v14 = Parameter Float3 (0, 0, 0)                                      ; (fa7b8f95)
-  v15 = MoveF3 Float3 v14                                               ; (fa7b8f95)
-  v16 = ComposeMatrixM44 Matrix4x4 v1, v3, v5, v7                       ; (5de5adac)
-  v17 = MoveF3 Float3 v9                                                ; (d0c61523)
-  v18 = MoveF2 Float2 v11                                               ; (b2915d46)
-  v19 = MoveF4 Float4 v13                                               ; (c6e32449)
-  v20 = MatrixAxesM44 Float3+Float3+Float3+Float3 v16                   ; Rope/cpuRibbonRenderer/matrixAxes
+  v15 = Move Float3 v14                                                 ; (fa7b8f95)
+  v16 = MatrixCompose Matrix v1, v3, v5, v7                             ; (5de5adac)
+  v17 = Move Float3 v9                                                  ; (d0c61523)
+  v18 = Move Float2 v11                                                 ; (b2915d46)
+  v19 = Move Float4 v13                                                 ; (c6e32449)
+  v20 = MatrixAxes Float3+Float3+Float3+Float3 v16                      ; Rope/cpuRibbonRenderer/matrixAxes
 
 CPU: 33 instructions
   v0 = Parameter Float4 (1, 0, 0, 0)                                    ; (24b439d8)
-  v1 = MoveF4 Float4 v0                                                 ; (24b439d8)
+  v1 = Move Float4 v0                                                   ; (24b439d8)
   v2 = Parameter Float4 (0, 1, 0, 0)                                    ; (0497d82c)
-  v3 = MoveF4 Float4 v2                                                 ; (0497d82c)
+  v3 = Move Float4 v2                                                   ; (0497d82c)
   v4 = Parameter Float4 (0, 0, 1, 0)                                    ; (1eec6943)
-  v5 = MoveF4 Float4 v4                                                 ; (1eec6943)
+  v5 = Move Float4 v4                                                   ; (1eec6943)
   v6 = Parameter Float4 (0, 0, 0, 1)                                    ; (345e70fe)
-  v7 = MoveF4 Float4 v6                                                 ; (345e70fe)
+  v7 = Move Float4 v6                                                   ; (345e70fe)
   v8 = Parameter Float3 (0, 0, 0)                                       ; (a95833ba)
-  v9 = MoveF3 Float3 v8                                                 ; (a95833ba)
+  v9 = Move Float3 v8                                                   ; (a95833ba)
   v10 = Parameter Float2 (0, 0)                                         ; (36ecc4e9)
-  v11 = MoveF2 Float2 v10                                               ; (36ecc4e9)
+  v11 = Move Float2 v10                                                 ; (36ecc4e9)
   v12 = Parameter Float4 (1, 1, 1, 1)                                   ; (cec228f8)
-  v13 = MoveF4 Float4 v12                                               ; (cec228f8)
+  v13 = Move Float4 v12                                                 ; (cec228f8)
   v14 = Parameter Float 0                                               ; (fdb78d96)
-  v15 = MoveF1 Float v14                                                ; (fdb78d96)
-  v16 = ComposeMatrixM44 Matrix4x4 v1, v3, v5, v7                       ; (bd909ac1)
-  v17 = MoveF3 Float3 v9                                                ; (fe2f63cb)
-  v18 = MoveF2 Float2 v11                                               ; (e958b94a)
-  v19 = MoveF4 Float4 v13                                               ; (62b05fbe)
+  v15 = Move Float v14                                                  ; (fdb78d96)
+  v16 = MatrixCompose Matrix v1, v3, v5, v7                             ; (bd909ac1)
+  v17 = Move Float3 v9                                                  ; (fe2f63cb)
+  v18 = Move Float2 v11                                                 ; (e958b94a)
+  v19 = Move Float4 v13                                                 ; (62b05fbe)
   v20 = CallParameter Float Cos v15                                     ; (9f600ad7)
   v21 = CallParameter Float Sin v15                                     ; (806f0ee8)
-  v22 = MatrixAxesM44 Float3+Float3+Float3+Float3 v16                   ; (4bdab1c8)
-  v23 = BroadcastF3 Float3 v20                                          ; (11a1388b)
-  v24 = BroadcastF3 Float3 v21                                          ; (4aae7518)
-  v25 = MultiplyF3 Float3 v22, v23                                      ; (ab4e01af)
-  v26 = MultiplyF3 Float3 v22.yAxis, v23                                ; (9c5ca87d)
-  v27 = MultiplyF3 Float3 v22.yAxis, v24                                ; (380f314a)
-  v28 = MultiplyF3 Float3 v22, v24                                      ; (d7d709e7)
-  v29 = AddF3 Float3 v25, v27                                           ; (0fc551f6)
-  v30 = SubtractF3 Float3 v26, v28                                      ; (52199162)
-  v31 = MoveF3 Float3 v29                                               ; (c58a68b5)
-  v32 = MoveF3 Float3 v30                                               ; (cc93bca9)
+  v22 = MatrixAxes Float3+Float3+Float3+Float3 v16                      ; (4bdab1c8)
+  v23 = Broadcast Float3 v20                                            ; (11a1388b)
+  v24 = Broadcast Float3 v21                                            ; (4aae7518)
+  v25 = Multiply Float3 v22, v23                                        ; (ab4e01af)
+  v26 = Multiply Float3 v22.yAxis, v23                                  ; (9c5ca87d)
+  v27 = Multiply Float3 v22.yAxis, v24                                  ; (380f314a)
+  v28 = Multiply Float3 v22, v24                                        ; (d7d709e7)
+  v29 = Add Float3 v25, v27                                             ; (0fc551f6)
+  v30 = Subtract Float3 v26, v28                                        ; (52199162)
+  v31 = Move Float3 v29                                                 ; (c58a68b5)
+  v32 = Move Float3 v30                                                 ; (cc93bca9)
 
 GPU Render Rope/proceduralGlow: 38 instructions
   v0 = ReadUniform Float4 viewRow0                                      ; (24b439d8)
@@ -146,7 +146,7 @@ GPU Render Rope/proceduralGlow: 38 instructions
   v13 = Compose Float3 v8, v10, v12                                     ; (a95833ba)
   v14 = ReadAttribute Float2 Size                                       ; (36ecc4e9)
   v15 = ReadUniform Float sizeScale                                     ; (36ecc4e9)
-  v16 = Mul Float2 v14, v15                                             ; (36ecc4e9)
+  v16 = Multiply Float2 v14, v15                                        ; (36ecc4e9)
   v17 = ReadAttribute Float4 Color                                      ; (cec228f8)
   v18 = ReadAttribute Float Rotation                                    ; (fdb78d96)
   v19 = Cos Float v18                                                   ; (9f600ad7)
@@ -157,12 +157,12 @@ GPU Render Rope/proceduralGlow: 38 instructions
   v24 = Compose Float3 v20, v20, v20                                    ; (4aae7518)
   v25 = Compose Float3 v21.x, v21.y, v21.z                              ; (42309342)
   v26 = Compose Float3 v22.x, v22.y, v22.z                              ; (af83d49b)
-  v27 = Mul Float3 v25, v23                                             ; (ab4e01af)
-  v28 = Mul Float3 v25, v24                                             ; (d7d709e7)
-  v29 = Mul Float3 v26, v24                                             ; (380f314a)
-  v30 = Mul Float3 v26, v23                                             ; (9c5ca87d)
+  v27 = Multiply Float3 v25, v23                                        ; (ab4e01af)
+  v28 = Multiply Float3 v25, v24                                        ; (d7d709e7)
+  v29 = Multiply Float3 v26, v24                                        ; (380f314a)
+  v30 = Multiply Float3 v26, v23                                        ; (9c5ca87d)
   v31 = Add Float3 v27, v29                                             ; (0fc551f6)
-  v32 = Sub Float3 v30, v28                                             ; (52199162)
+  v32 = Subtract Float3 v30, v28                                        ; (52199162)
   WriteAttribute output:0 v13                                           ; (fe2f63cb)
   WriteAttribute output:9 v16                                           ; (e958b94a)
   WriteAttribute output:11 v17                                          ; (62b05fbe)
@@ -170,40 +170,40 @@ GPU Render Rope/proceduralGlow: 38 instructions
   WriteAttribute output:6 v32                                           ; (cc93bca9)
 
 Picture Ball material: 13 instructions
-  v0 = Uv Float4                                                        ; (picture)
+  v0 = PictureUv Float4                                                 ; (picture)
   v1 = Constant Float4 (0.36, 0.34, 1.35, 0)                            ; Ball material/awayFromTheLight
   v2 = Radial Float4 v0, v1                                             ; Ball material/awayFromTheLight
   v3 = ColorRamp Float4 variant 1 table [(4, 0, 0, 0) (0, 0.12, 0.55, 1) (1, 0.75, 0.6, 1) (1, 0.22, 0.1, 1) and 2 rows] v2 ; Ball material/litFromAboveLeft
   v4 = Constant Float4 (0.5, 0.5, 2, 0)                                 ; Ball material/awayFromTheMiddle
   v5 = Radial Float4 v0, v4                                             ; Ball material/awayFromTheMiddle
-  v6 = Curve Float4 table [(0, 130816, 1.1920929E-07, -0.049269482) (512, 0, 0, 0) links 1] v5 ; Ball material/roundEdge
+  v6 = CurveLut Float4 table [(0, 130816, 1.1920929E-07, -0.049269482) (512, 0, 0, 0) links 1] v5 ; Ball material/roundEdge
   v7 = Particle Float4 variant 1                                        ; Ball material/particleColour
   v8 = Constant Float4 (3, 3, 3, 3)                                     ; Ball material/alphaOfTheParticle
   v9 = Swizzle Float4 v7, v8                                            ; Ball material/alphaOfTheParticle
   v10 = Multiply Float4 v6, v9                                          ; Ball material/onlyWhereTheParticleHasAlpha
   v11 = AlphaMask Float4 v3, v10                                        ; Ball material/ball
-  Result v11                                                            ; (picture)
+  PictureResult v11                                                     ; (picture)
 
 CPU Rope/emission: 22 instructions
   v0 = Parameter Float 0                                                ; Rope/emission/emitterRate
   v1 = CallParameter Float EmitterRate v0                               ; Rope/emission/emitterRate
   v2 = Parameter Float4 (1, 0, 0, 0)                                    ; (ef689af3)
-  v3 = MoveF4 Float4 v2                                                 ; (ef689af3)
+  v3 = Move Float4 v2                                                   ; (ef689af3)
   v4 = Parameter Float4 (0, 1, 0, 0)                                    ; (528b23e1)
-  v5 = MoveF4 Float4 v4                                                 ; (528b23e1)
+  v5 = Move Float4 v4                                                   ; (528b23e1)
   v6 = Parameter Float4 (0, 0, 1, 0)                                    ; (78c43d7f)
-  v7 = MoveF4 Float4 v6                                                 ; (78c43d7f)
+  v7 = Move Float4 v6                                                   ; (78c43d7f)
   v8 = Parameter Float4 (0, 0, 0, 1)                                    ; (5177ce11)
-  v9 = MoveF4 Float4 v8                                                 ; (5177ce11)
+  v9 = Move Float4 v8                                                   ; (5177ce11)
   v10 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (42b9168f)
-  v11 = ComposeMatrixM34 Matrix3x4 v3, v5, v7                           ; ownerMatrix
+  v11 = MatrixCompose Matrix3x4 v3, v5, v7                              ; ownerMatrix
   v12 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; Rope/emission/emissionStart
   v13 = Parameter Float4 (0, 0, 0, 1)                                   ; (87dd16c6)
   v14 = Parameter Float 24                                              ; Rope/emission/initialBurst
   v15 = Logical Float EmissionBurst v14                                 ; Rope/emission/initialBurst
-  v16 = MoveF4 Float4 v11                                               ; (701609d5)
-  v17 = MoveF4 Float4 v11[4]                                            ; (701609d4)
-  v18 = MoveF4 Float4 v11[8]                                            ; (701609d7)
-  v19 = MoveF4 Float4 v13                                               ; (701609d6)
-  v20 = AddF1 Float v1, v15                                             ; Rope/emission/add
-  v21 = MoveF1 Float v20                                                ; Rope/emission/Spawn requests
+  v16 = Move Float4 v11                                                 ; (701609d5)
+  v17 = Move Float4 v11[4]                                              ; (701609d4)
+  v18 = Move Float4 v11[8]                                              ; (701609d7)
+  v19 = Move Float4 v13                                                 ; (701609d6)
+  v20 = Add Float v1, v15                                               ; Rope/emission/add
+  v21 = Move Float v20                                                  ; Rope/emission/Spawn requests

@@ -272,7 +272,7 @@ internal static partial class Program
                         var source = k.Encoded.Sources[n];
                         var words = k.Encoded.Instructions[n];
                         for (var j = 0; j < source.Inputs.Count; j++)
-                            Check((words[2 + j] >> 24 & 15) == (source.Inputs[j].Lane < 0 ? (uint)source.Inputs[j].Value.Type : (uint)LiberaFx.Converter.Gpu.GpuType.Float), $"Operand type {source.Opcode}");
+                            Check((words[2 + j] >> 24 & 15) == (source.Inputs[j].Lane < 0 ? (uint)source.Inputs[j].Value.ValueType : (uint)LiberaFx.Converter.Gpu.GpuType.Float), $"Operand type {source.Opcode}");
                     }
                 }
             Check((uint)LiberaFx.Converter.Gpu.GpuInstructionOpcode.WriteAttribute == 18 && (int)LiberaFx.Converter.Gpu.GpuOp.CurlNoise == 40, "Store18 reservation");

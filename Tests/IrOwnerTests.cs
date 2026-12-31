@@ -75,7 +75,7 @@ internal static class IrOwnerTests
         {
             var add = seen.After.Instructions.Single(item => item.IsStep && item.Kind == PixelStepKind.Add);
             var product = add.Inputs[0].Value;
-            add.Operation = PixelIr.Operation(PixelStepKind.MultiplyAdd);
+            add.Operation = PixelOperations.Of(PixelStepKind.MultiplyAdd);
             add.Inputs = [.. product.Inputs, add.Inputs[1]];
             seen.After.Remove(item => item == product ? new(IrNodeState.Unread) : null);
         });
@@ -122,6 +122,8 @@ internal static class IrOwnerTests
         void IPixelIrWatch.Compiled(IReadOnlyCollection<IrNode> nodes, IrProgram before, IrProgram after, IReadOnlyList<(IrInstruction Made, PixelStep Written)> steps)
         {
             var faults = IrAccount.Compare(before, after).ToList();
+            faults.AddRange(before.Instructions.Concat(after.Instructions).Select(item => (item, Fault: IrCatalogue.Fault(item, inputTypes: false, resultType: false))).Where(pair => pair.Fault is not null)
+                .Select(pair => $"{pair.item.Node}: against the catalogue: {pair.Fault}"));
             var there = after.Instructions.ToHashSet();
             foreach (var (made, written) in steps)
                 if (!there.Contains(made) || made.Kind != written.Kind || made.Variant != written.Variant || Enumerable.Range(0, 4).Any(input => made.Input(input) is null != (Input(written, input) == PixelProgram.NoInput)))
@@ -255,6 +257,8 @@ internal static class IrOwnerTests
             foreach (var item in trace.Before.Instructions)
                 if (item.Source is GpuNode node && item.Operation.Number != (uint)(node.Op == GpuOp.FCurve ? (GpuOp)GpuInstructionOpcode.CurveLut : node.Op))
                     faults.Add($"{item.Node}: {node.Op} became instruction {item.Operation.Number}");
+            faults.AddRange(trace.Before.Instructions.Concat(trace.After.Instructions).Select(item => (item, Fault: IrCatalogue.Fault(item, inputTypes: true))).Where(pair => pair.Fault is not null)
+                .Select(pair => $"{pair.item.Node}: against the catalogue: {pair.Fault}"));
             var declared = trace.Graph.Declared ?? [];
             var states = IrAccount.States(declared, [(trace.Before, trace.After)]);
             faults.AddRange(states.Keys.Where(node => !node.FromStep && node.Place == trace.Graph.Id).Except(declared).Select(node => $"{node}: gives instructions, but is no node of the kernel"));

@@ -3,18 +3,18 @@ using LiberaFx.Converter.Ir;
 /// <summary>#395: the passes of the shared instruction IR, and its account: an instruction belongs to one node, and several nodes never become one instruction.</summary>
 internal static class IrTests
 {
-    private const int Number = 0, Vector = 1;
-    private static readonly IrOperation Constant = new(0, IrFlags.Constant), Lane = new(1, IrFlags.Lane), Read = new(2, IrFlags.ReadsParticle),
-        Multiply = new(3, IrFlags.LaneByLane), Add = new(4, IrFlags.LaneByLane), MultiplyAdd = new(5, IrFlags.LaneByLane), Divide = new(6, IrFlags.LaneByLane | IrFlags.MayFail),
-        Signal = new(7, IrFlags.HasEffect), Store = new(8, IrFlags.HasEffect | IrFlags.NoValue), Event = new(9, IrFlags.HasEffect | IrFlags.Idempotent),
-        Offset = new(10, IrFlags.LaneByLane | IrFlags.PassesOn);
+    private const IrType Number = IrType.Float, Vector = IrType.Float4;
+    private static readonly IrOperation Constant = new(IrOp.None, 0, IrFlags.Constant), Lane = new(IrOp.None, 1, IrFlags.Lane), Read = new(IrOp.None, 2, IrFlags.ReadsParticle),
+        Multiply = new(IrOp.None, 3, IrFlags.LaneByLane), Add = new(IrOp.None, 4, IrFlags.LaneByLane), MultiplyAdd = new(IrOp.None, 5, IrFlags.LaneByLane), Divide = new(IrOp.None, 6, IrFlags.LaneByLane | IrFlags.MayFail),
+        Signal = new(IrOp.None, 7, IrFlags.HasEffect), Store = new(IrOp.None, 8, IrFlags.HasEffect | IrFlags.NoValue), Event = new(IrOp.None, 9, IrFlags.HasEffect | IrFlags.Idempotent),
+        Offset = new(IrOp.None, 10, IrFlags.LaneByLane | IrFlags.PassesOn);
 
     private sealed class Maker
     {
         public IrProgram Program { get; } = new();
         public Dictionary<string, IrInstruction> By { get; } = [];
         public List<IrNode> Nodes { get; } = [];
-        public Maker Make(string node, IrOperation operation, string inputs = "", uint word = 0, int type = Number, int region = 0)
+        public Maker Make(string node, IrOperation operation, string inputs = "", uint word = 0, IrType type = Number, int region = 0)
         {
             Nodes.Add(new(node));
             By.Add(node, Program.Add(operation, type, inputs.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(input => new IrOperand(By[input])), Nodes[^1], words: [word], region: region));

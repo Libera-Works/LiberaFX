@@ -34,7 +34,11 @@ internal static class GpuIr
 
     public static IrOperation Operation(GpuInstructionOpcode opcode) =>
         // An operator of a project is only its result.
-        new((uint)opcode, (uint)opcode < GpuBuiltInPack.InstructionFlags.Length ? GpuBuiltInPack.InstructionFlags[(uint)opcode] : IrFlags.None);
+        (uint)opcode < GpuBuiltInPack.Instructions.Length ? GpuBuiltInPack.Instructions[(uint)opcode] : new(IrOp.None, (uint)opcode, IrFlags.None);
+
+    public static IrType TypeOf(GpuType type) => GpuBuiltInPack.Types[(int)type];
+    /// <summary>The number of a type in a packet.</summary>
+    public static GpuType TypeOf(IrType type) => Array.IndexOf(GpuBuiltInPack.Types, type) is >= 0 and var number ? (GpuType)number : throw new InvalidOperationException($"The GPU has no {type}.");
 
     public static GpuIrKernel Lower(KernelGraph kernel)
     {
@@ -50,14 +54,14 @@ internal static class GpuIr
                 continue;
             }
             var (opcode, type) = GpuNodePacks.Table.Instruction(node.Op)?.Instruction ?? ((GpuInstructionOpcode)(uint)node.Op, node.Type);
-            var item = program.Add(Operation(opcode), (int)type, node.Inputs.Select(input => new IrOperand(values[input])),
+            var item = program.Add(Operation(opcode), TypeOf(type), node.Inputs.Select(input => new IrOperand(values[input])),
                 node.Owner ?? new(node.Id, kernel.Id), node);
             values.Add(node.Id, item);
             foreach (var other in node.AlsoFor ?? []) program.AddTwin(item, other);
         }
         var types = filled.Nodes.ToDictionary(node => node.Id, node => node.Type, StringComparer.Ordinal);
         foreach (var write in filled.Writes)
-            program.Add(Operation(GpuInstructionOpcode.WriteAttribute), (int)types[write.Value], [new(values[write.Value])], write.Owner ?? new(write.Id, kernel.Id), write);
+            program.Add(Operation(GpuInstructionOpcode.WriteAttribute), TypeOf(types[write.Value]), [new(values[write.Value])], write.Owner ?? new(write.Id, kernel.Id), write);
 
         var before = Watch is null ? null : program.Copy();
         IrPasses.ShareTwins(program);
@@ -146,7 +150,7 @@ internal static class GpuIr
     extension(IrInstruction item)
     {
         public GpuInstructionOpcode Opcode => (GpuInstructionOpcode)item.Operation.Number;
-        public GpuType ValueType => (GpuType)item.Type;
+        public GpuType ValueType => TypeOf(item.Type);
         /// <summary>An attribute or uniform slot, a table's index, a lane.</summary>
         public uint Aux => item.Words![0];
         public uint Integer => item.Words![1];

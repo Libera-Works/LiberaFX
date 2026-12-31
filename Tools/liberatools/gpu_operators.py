@@ -118,7 +118,7 @@ def numbers(gpu: dict) -> tuple[dict[str, int], set[str]]:
     for index in (0, 1):
         values = [pair[index] for pair in taken]
         for value in values:
-            require(values.count(value) == 1, f"Operations.json: {value} is in gpuInstructions twice")
+            require(values.count(value) == 1, f"Operations.json: {value} is there twice")
     return instructions | replaced, set(instructions)
 
 
@@ -136,7 +136,7 @@ def operators(gpu: dict, pack: dict) -> list[dict]:
     require(not missing, f"operators.json has no {', '.join(missing)}, which Operations.json numbers")
     for item in found:
         require(item["id"] in known, f"operators.json has {item['id']}, which has no number in Operations.json "
-                                     "(gpuInstructions: opcodes, or withoutInstruction)")
+                                     "(gpu, or gpuWithoutInstruction)")
         item["op"] = known[item["id"]]
         require(item["id"] not in instructions or item["maxInputs"] <= INSTRUCTION_OPERANDS,
                 f"operators.json, {item['id']}: {item['maxInputs']} inputs, but an instruction has {INSTRUCTION_OPERANDS} operands")

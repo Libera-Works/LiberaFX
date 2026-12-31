@@ -1,4 +1,3 @@
-using LiberaFx.Converter.Gpu;
 using LiberaFx.Converter.Ir;
 
 namespace LiberaFx.Converter.Cpu;
@@ -57,10 +56,10 @@ internal sealed class PixelIr
     /// <summary>For the tests: sees every picture that this flow of control compiles.</summary>
     public static IPixelIrWatch? Watch { get => Watching.Value; set => Watching.Value = value; }
 
-    // Numbers that no step has.
-    private static readonly IrOperation UvOperation = new(0x10000, IrFlags.ReadsOutside), Wired = new(0x10002, IrFlags.ReadsOutside), End = new(0x10003, IrFlags.HasEffect | IrFlags.NoValue);
+    // What is no step.
+    private static readonly IrOperation UvOperation = IrCatalogue.Picture.Uv, Wired = IrCatalogue.Picture.Wired, End = IrCatalogue.Picture.Result;
     /// <summary>A row whose numbers are known now.</summary>
-    public static readonly IrOperation Constant = new(0x10001, IrFlags.Constant);
+    public static readonly IrOperation Constant = IrCatalogue.Picture.Constant;
     private static readonly IrNode Itself = new("picture", fromStep: true);
 
     private readonly Dictionary<PixelCall, IrInstruction> _known = [];
@@ -70,7 +69,7 @@ internal sealed class PixelIr
     public PixelIr(PixelTables tables)
     {
         Tables = tables;
-        Uv = Program.Add(UvOperation, 0, [], Itself, words: []);
+        Uv = Program.Add(UvOperation, IrType.Float4, [], Itself, words: []);
     }
 
     public IrProgram Program { get; } = new();
@@ -82,17 +81,6 @@ internal sealed class PixelIr
     /// <summary>What the picture shows.</summary>
     public IrInstruction Result => Program.Instructions.First(item => item.Operation == End).Inputs[0].Value;
 
-    public static IrOperation Operation(PixelStepKind kind) => new((uint)kind, kind switch
-    {
-        PixelStepKind.Add or PixelStepKind.Subtract or PixelStepKind.Multiply or PixelStepKind.Min or PixelStepKind.Max or PixelStepKind.Lerp or PixelStepKind.Saturate =>
-            GpuIr.Operation((GpuInstructionOpcode)kind).Flags | IrFlags.PassesOn,
-        < PixelStepKind.MultiplyAdd => GpuIr.Operation((GpuInstructionOpcode)kind).Flags,
-        PixelStepKind.Particle or PixelStepKind.ParticleParam or PixelStepKind.SpriteFlipbook or PixelStepKind.SpriteFlipbookUv or PixelStepKind.SpriteTime => IrFlags.ReadsParticle | IrFlags.ReadsOutside,
-        PixelStepKind.PixelSize or PixelStepKind.Time or PixelStepKind.ScrollUv or PixelStepKind.TextureSample or PixelStepKind.DepthFade or PixelStepKind.CameraFade or
-            PixelStepKind.ExposureCompensation or PixelStepKind.Fresnel or PixelStepKind.SurfaceNormal or PixelStepKind.BendNormal => IrFlags.ReadsOutside,
-        _ => IrFlags.None
-    });
-
     /// <summary>The value of a step, and whether nothing had asked for it before.</summary>
     public (IrInstruction Value, bool New) Step(IrNode node, in PixelCall call)
     {
@@ -102,18 +90,18 @@ internal sealed class PixelIr
         for (var input = 0; input < 4; ++input)
             if (call[input] is { } value) { inputs.Add(new(value)); places |= 1u << input; }
         ++Made;
-        return (_known[call] = Program.Add(Operation(call.Kind), 0, inputs, node, words: [(uint)call.Variant, (uint)call.Table, places]), true);
+        return (_known[call] = Program.Add(PixelOperations.Of(call.Kind), IrType.Float4, inputs, node, words: [(uint)call.Variant, (uint)call.Table, places]), true);
     }
 
     /// <summary>The first row of a block as an operand.</summary>
     public IrInstruction Row(IrNode node, int block)
     {
         if (_rows.TryGetValue(block, out var known)) return AlsoFor(known, node);
-        return _rows[block] = Tables[block] is { Wires.Length: 0, Links.Length: 0, Rows: [var row, ..] } ? Program.Add(Constant, 0, [], node, words: row.Bits)
-            : Program.Add(Wired, 0, [], node, words: [(uint)block]);
+        return _rows[block] = Tables[block] is { Wires.Length: 0, Links.Length: 0, Rows: [var row, ..] } ? Program.Add(Constant, IrType.Float4, [], node, words: row.Bits)
+            : Program.Add(Wired, IrType.Float4, [], node, words: [(uint)block]);
     }
 
-    public void Finish(IrInstruction result) => Program.Add(End, 0, [new(result)], Itself, words: []);
+    public void Finish(IrInstruction result) => Program.Add(End, IrType.None, [new(result)], Itself, words: []);
 
     private IrInstruction AlsoFor(IrInstruction known, IrNode node)
     {
@@ -123,9 +111,6 @@ internal sealed class PixelIr
 
     /// <summary>The block that a row stands in.</summary>
     public int BlockOf(IrInstruction row) => row.Is(IrFlags.Constant) ? Tables.Rows([row.Row!.Value]) : (int)row.Words![0];
-
-    /// <summary>The operation of an instruction by name, for its text.</summary>
-    public static string NameOf(IrInstruction item) => item.IsStep ? item.Kind.ToString() : item.Operation == UvOperation ? "Uv" : item.Operation == Constant ? "Constant" : item.Operation == Wired ? "Wired" : "Result";
 
     /// <summary>The steps in their order.</summary>
     public static IEnumerable<IrInstruction> Steps(IrProgram program) => program.Instructions.Where(item => item.IsStep);
@@ -137,7 +122,7 @@ internal static class PixelInstruction
     extension(IrInstruction item)
     {
         /// <summary>Not a row, the UV or the end.</summary>
-        public bool IsStep => item.Operation.Number < 0x10000;
+        public bool IsStep => item.Operation.HasNumber;
         public PixelStepKind Kind => (PixelStepKind)item.Operation.Number;
         public int Variant => (int)item.Words![0];
         public int Table => (int)item.Words![1];

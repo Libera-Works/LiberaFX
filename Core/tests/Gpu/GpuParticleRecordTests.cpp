@@ -66,6 +66,7 @@ inline auto loadParticles(uint index) -> LiberaParticle { LiberaParticle_LOAD(gP
 inline void storeParticles(uint index, const LiberaParticle& p) { LiberaParticle_STORE(gParticles, index, p, gInstructions[3u].y); }
 inline auto loadEvents(uint index) -> LiberaParticle { LiberaParticle_LOAD(gEvents, index, LiberaParticle_FULL_LAYOUT); }
 inline void storeEvents(uint index, const LiberaParticle& p) { LiberaParticle_STORE(gEvents, index, p, LiberaParticle_FULL_LAYOUT); }
+#include "GpuOperations.generated.lsl.inl"
 #include "GpuInterpreterCore.lsl.inl"
 #define LIBERA_LAYOUT(buffer) (gInstructions[3u].y)
 #define LIBERA_LOAD_ROW(buffer, index, row) (g##buffer[(index) * LiberaParticle_ROWS(LIBERA_LAYOUT(buffer)) + (row)])

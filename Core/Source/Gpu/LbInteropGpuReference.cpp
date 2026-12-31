@@ -42,6 +42,7 @@ inline void storeRegisters(uint, uint) noexcept {}
 #include "GradientNoise.lsl.inl"
 #include "GpuSupport.lsl.inl"
 #include "GpuLayout.generated.lsl.inl"
+#include "GpuOperations.generated.lsl.inl"
 #include "GpuInterpreterCore.lsl.inl"
 #undef LIBERA_DECLARATIONS
 #undef LIBERA_LOOP

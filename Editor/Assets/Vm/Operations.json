@@ -1,767 +1,503 @@
 {
-  "comment": "#144 VM operation table (docs/design/vm-typed-values.md, 'Opcode x type specialisation'; the binary layout is docs/design/bytecode.md). One entry per (operation, types) pair; the opcode is the position in this file, so append new entries at the end of their group only before the first release. Signature: 'Id: inputs -> outputs', types by suffix (F1 F2 F3 F4 I32 M33 M34 M44), outputs as name:type (a bare type is named value). Output fields are laid out in order in one result record, Float3/Float4/matrices on 4-word boundaries. 'system' lists the VM instructions that are not pure table operations (time, curves, Enum Select, custom and logical calls); they are numbered after the table operations and their operands are described in docs/design/bytecode.md. Tools/Write-VmOperations.py writes Core/include/liberafx/engine/Vm/LbVmOperations.generated.h and Converter/Cpu/VmOperations.generated.cs (the .lsl table follows in stage 6). Every entry is batch-eligible unless batch is false. #395: 'cannotFail' (true, or a list of ids) marks operations that only move or choose words: their result is finite whenever their inputs are, so the converter may leave out one that nobody reads. Any other stays, and an error with it. 'flags' of a system instruction is what the converter's passes know about it (Converter/Ir/IrOperation.cs, IrFlags): hasEffect keeps an instruction whose value the host or a table of the package finds by its node, or whose work no pass knows.",
+  "comment": [
+    "The operations of Pyxis, the instructions between an effect and its package (docs/design/foundation-2.md, section 3.2): the one list of what they are called, what they read and give, and which number each has on each target.",
+    "Tools/Write-VmOperations.py writes from it the tables of the converter (C#), of Core (C++) and of the interpreters (.lsl); --check fails when one is old or an interpreter lacks an operation.",
+    "A number stands in packages: it never changes, and a new operation takes a free one. A target that is not named does not have the operation.",
+    "inputs and result: 'name: type'; '?' behind a name: may be missing; '...': any number of them. A type is one of 'types', or one of 'families': any type of it. Where an input names a family, a Float may stand for a wider value: it counts for each lane.",
+    "flags: what the passes of the converter know about it (Converter/Ir/IrOperation.cs, IrFlags); without one, the inputs and settings alone decide the value. The flags of a target come on top.",
+    "cpu (docs/design/vm-typed-values.md, bytecode.md): 'forms' are 'number Name: inputs -> results', one for each combination of types, each an instruction of the VM's table; several results are 'name: type' and lie in one record in their order. 'group' is the name of the operation in the table where it is another one than the id ([..] behind one form: of this form). 'number' and 'operands' are an instruction outside of the table; these follow the table. 'as': written as that instruction. Without mayFail a finite input gives a finite result, so one that nobody reads may go.",
+    "gpu (docs/design/shared-contracts.md): 'name' is the name in packets and packs where it is not the id. The rest of an operator is in Converter/Gpu.Nodes/operators.json, by that name; 'operator': false is none of its own; 'inPackets': false is one that the packet encoder takes out.",
+    "picture (docs/design/procedural-nodes.md): a step of a procedural texture or material, on four lanes. A number below 1000 is the GPU's and means the same. In the comments a, b, c and d are the inputs, t the rows of the table, in reading order, L the limit after each step.",
+    "'place': true: it stands in the program of this target, and its package has no instruction for it."
+  ],
   "types": [
-    {
-      "suffix": "F1",
-      "name": "Float",
-      "words": 1
-    },
-    {
-      "suffix": "F2",
-      "name": "Float2",
-      "words": 2
-    },
-    {
-      "suffix": "F3",
-      "name": "Float3",
-      "words": 3
-    },
-    {
-      "suffix": "F4",
-      "name": "Float4",
-      "words": 4
-    },
-    {
-      "suffix": "I32",
-      "name": "Int32",
-      "words": 1
-    },
-    {
-      "suffix": "M33",
-      "name": "Matrix3x3",
-      "words": 9
-    },
-    {
-      "suffix": "M34",
-      "name": "Matrix3x4",
-      "words": 12
-    },
-    {
-      "suffix": "M44",
-      "name": "Matrix4x4",
-      "words": 16
-    }
+    {"id": "Float", "words": 1, "cpu": {"number": 1, "name": "Float"}, "gpu": 0},
+    {"id": "Float2", "words": 2, "cpu": {"number": 2, "name": "Float2"}, "gpu": 4},
+    {"id": "Float3", "words": 3, "cpu": {"number": 3, "name": "Float3"}, "gpu": 5},
+    {"id": "Float4", "words": 4, "cpu": {"number": 4, "name": "Float4"}, "gpu": 6},
+    {"id": "Int", "words": 1, "cpu": {"number": 5, "name": "Int32"}, "gpu": 1},
+    {"id": "UInt", "words": 1, "gpu": 2},
+    {"id": "Bool", "words": 1, "cpu": {"number": 1, "name": "Float"}, "gpu": 3},
+    {"id": "Quaternion", "words": 4, "cpu": {"number": 4, "name": "Float4"}, "gpu": 7},
+    {"id": "Matrix", "words": 16, "cpu": {"number": 8, "name": "Matrix4x4"}, "gpu": 8},
+    {"id": "Matrix3x3", "words": 9, "cpu": {"number": 6, "name": "Matrix3x3"}},
+    {"id": "Matrix3x4", "words": 12, "cpu": {"number": 7, "name": "Matrix3x4"}}
   ],
-  "operations": [
-    {
-      "operation": "Add",
-      "signatures": [
-        "AddF1: F1,F1 -> F1",
-        "AddF2: F2,F2 -> F2",
-        "AddF3: F3,F3 -> F3",
-        "AddF4: F4,F4 -> F4",
-        "AddI32: I32,I32 -> I32"
-      ]
-    },
-    {
-      "operation": "Subtract",
-      "signatures": [
-        "SubtractF1: F1,F1 -> F1",
-        "SubtractF2: F2,F2 -> F2",
-        "SubtractF3: F3,F3 -> F3",
-        "SubtractF4: F4,F4 -> F4",
-        "SubtractI32: I32,I32 -> I32"
-      ]
-    },
-    {
-      "operation": "Multiply",
-      "signatures": [
-        "MultiplyF1: F1,F1 -> F1",
-        "MultiplyF2: F2,F2 -> F2",
-        "MultiplyF3: F3,F3 -> F3",
-        "MultiplyF4: F4,F4 -> F4",
-        "MultiplyF2F1: F2,F1 -> F2",
-        "MultiplyF3F1: F3,F1 -> F3",
-        "MultiplyF4F1: F4,F1 -> F4",
-        "MultiplyI32: I32,I32 -> I32"
-      ]
-    },
-    {
-      "operation": "Divide",
-      "signatures": [
-        "DivideF1: F1,F1 -> F1",
-        "DivideF2: F2,F2 -> F2",
-        "DivideF3: F3,F3 -> F3",
-        "DivideF4: F4,F4 -> F4",
-        "DivideF2F1: F2,F1 -> F2",
-        "DivideF3F1: F3,F1 -> F3",
-        "DivideF4F1: F4,F1 -> F4",
-        "DivideI32: I32,I32 -> I32"
-      ]
-    },
-    {
-      "operation": "MatrixMultiply",
-      "signatures": [
-        "MatrixMultiplyM33: M33,M33 -> M33",
-        "MatrixMultiplyM34: M34,M34 -> M34",
-        "MatrixMultiplyM44: M44,M44 -> M44"
-      ]
-    },
-    {
-      "operation": "TransformPoint",
-      "signatures": [
-        "TransformM33: M33,F3 -> F3",
-        "TransformPointM34: M34,F3 -> value:F3,w:F1",
-        "TransformPointM44: M44,F3 -> value:F3,w:F1"
-      ]
-    },
-    {
-      "operation": "TransformDirection",
-      "signatures": [
-        "TransformDirectionM34: M34,F3 -> value:F3,w:F1",
-        "TransformDirectionM44: M44,F3 -> value:F3,w:F1"
-      ]
-    },
-    {
-      "operation": "MatrixInverse",
-      "signatures": [
-        "InverseM33: M33 -> value:M33,valid:F1",
-        "InverseM34: M34 -> value:M34,valid:F1",
-        "InverseM44: M44 -> value:M44,valid:F1"
-      ]
-    },
-    {
-      "operation": "MatrixConvert",
-      "cannotFail": true,
-      "signatures": [
-        "ToMatrix4x4M34: M34 -> M44",
-        "ToMatrix3x4M33: M33 -> M34",
-        "ToMatrix3x3M34: M34 -> M33",
-        "ToMatrix3x4M44: M44 -> value:M34,valid:F1"
-      ]
-    },
-    {
-      "operation": "Transform",
-      "signatures": [
-        "ComposeTransform: F3,F3,F3,I32 -> M34"
-      ]
-    },
-    {
-      "operation": "DecomposeTransform",
-      "signatures": [
-        "DecomposeM34: M34 -> position:F3,rotation:F3,scale:F3,valid:F1",
-        "DecomposeM44: M44 -> position:F3,rotation:F3,scale:F3,valid:F1"
-      ]
-    },
-    {
-      "operation": "Quaternion",
-      "signatures": [
-        "QuaternionNormalize: F4 -> F4",
-        "QuaternionConjugate: F4 -> F4",
-        "QuaternionInverse: F4 -> F4",
-        "QuaternionMultiply: F4,F4 -> F4",
-        "QuaternionFromEuler: F3 -> F4",
-        "QuaternionToEuler: F4 -> F3",
-        "QuaternionAxisAngle: F3,F1 -> F4",
-        "QuaternionSlerp: F4,F4,F1 -> F4",
-        "QuaternionRotateVector: F4,F3 -> F3",
-        "QuaternionToMatrix: F4 -> M33"
-      ]
-    },
-    {
-      "operation": "Function",
-      "signatures": [
-        "Sin: F1 -> F1",
-        "Cos: F1 -> F1",
-        "Tan: F1 -> F1",
-        "Asin: F1 -> F1",
-        "Acos: F1 -> F1",
-        "Atan: F1 -> F1",
-        "Exp: F1 -> F1",
-        "Exp2: F1 -> F1",
-        "Log: F1 -> F1",
-        "Log2: F1 -> F1",
-        "Log10: F1 -> F1",
-        "Sqrt: F1 -> F1",
-        "Cbrt: F1 -> F1",
-        "Atan2: F1,F1 -> F1",
-        "Pow: F1,F1 -> F1",
-        "Hypot: F1,F1 -> F1"
-      ]
-    },
-    {
-      "operation": "Move",
-      "cannotFail": true,
-      "signatures": [
-        "MoveF1: F1 -> F1",
-        "MoveF2: F2 -> F2",
-        "MoveF3: F3 -> F3",
-        "MoveF4: F4 -> F4",
-        "MoveI32: I32 -> I32",
-        "MoveM33: M33 -> M33",
-        "MoveM34: M34 -> M34",
-        "MoveM44: M44 -> M44"
-      ]
-    },
-    {
-      "operation": "Broadcast",
-      "cannotFail": true,
-      "signatures": [
-        "BroadcastF2: F1 -> F2",
-        "BroadcastF3: F1 -> F3",
-        "BroadcastF4: F1 -> F4"
-      ]
-    },
-    {
-      "operation": "Resize",
-      "cannotFail": true,
-      "signatures": [
-        "ExtendF2F3: F2,F1 -> F3",
-        "ExtendF2F4: F2,F1 -> F4",
-        "ExtendF3F4: F3,F1 -> F4",
-        "TruncateF3F2: F3 -> F2",
-        "TruncateF4F2: F4 -> F2",
-        "TruncateF4F3: F4 -> F3"
-      ]
-    },
-    {
-      "operation": "Mask",
-      "cannotFail": true,
-      "signatures": [
-        "MaskF2: F4,F2 -> F2",
-        "MaskF3: F4,F3 -> F3",
-        "MaskF4: F4,F4 -> F4"
-      ]
-    },
-    {
-      "operation": "Convert",
-      "cannotFail": ["Int32ToFloat"],
-      "signatures": [
-        "FloatToInt32: F1 -> I32",
-        "Int32ToFloat: I32 -> F1"
-      ]
-    },
-    {
-      "operation": "MatrixCompose",
-      "signatures": [
-        "ComposeMatrixM33: F4,F4,F4 -> M33",
-        "ComposeMatrixM34: F4,F4,F4 -> M34",
-        "ComposeMatrixM44: F4,F4,F4,F4 -> M44"
-      ]
-    },
-    {
-      "operation": "MatrixRows",
-      "cannotFail": true,
-      "signatures": [
-        "MatrixRowsM33: M33 -> row0:F4,row1:F4,row2:F4,row3:F4"
-      ]
-    },
-    {
-      "operation": "MatrixAxes",
-      "cannotFail": true,
-      "signatures": [
-        "MatrixAxesM33: M33 -> xAxis:F3,yAxis:F3,zAxis:F3,translation:F3",
-        "MatrixAxesM34: M34 -> xAxis:F3,yAxis:F3,zAxis:F3,translation:F3",
-        "MatrixAxesM44: M44 -> xAxis:F3,yAxis:F3,zAxis:F3,translation:F3"
-      ]
-    },
-    {
-      "operation": "TransformPoint3x3",
-      "signatures": [
-        "TransformPointM33: M33,F3 -> value:F3,w:F1",
-        "TransformDirectionM33: M33,F3 -> value:F3,w:F1"
-      ]
-    },
-    {
-      "operation": "FastFunction",
-      "signatures": [
-        "FSin: F1 -> F1",
-        "FCos: F1 -> F1",
-        "FTan: F1 -> F1",
-        "FExp: F1 -> F1",
-        "FLog: F1 -> F1",
-        "FAtan2: F1,F1 -> F1",
-        "FPow: F1,F1 -> F1"
-      ]
-    },
-    {
-      "operation": "Select",
-      "cannotFail": true,
-      "signatures": [
-        "SelectF1: F1,F1,F1,F1 -> F1",
-        "SelectF2: F1,F1,F2,F2 -> F2",
-        "SelectF3: F1,F1,F3,F3 -> F3",
-        "SelectF4: F1,F1,F4,F4 -> F4",
-        "SelectM33: F1,F1,M33,M33 -> M33",
-        "SelectM34: F1,F1,M34,M34 -> M34",
-        "SelectM44: F1,F1,M44,M44 -> M44"
-      ]
-    }
-  ],
-  "system": [
-    {
-      "id": "Time",
-      "operands": "dst",
-      "flags": ["mayFail", "readsOutside"]
-    },
-    {
-      "id": "PhaseTime",
-      "operands": "dst",
-      "flags": ["mayFail", "hasEffect"]
-    },
-    {
-      "id": "CurrentPhase",
-      "operands": "dst",
-      "flags": ["mayFail", "hasEffect"]
-    },
-    {
-      "id": "BranchTime",
-      "operands": "dst, guard",
-      "flags": ["mayFail", "hasEffect"]
-    },
-    {
-      "id": "Curve",
-      "operands": "dst, time, node, firstKey, keyCount, table",
-      "flags": ["mayFail", "hasEffect"]
-    },
-    {
-      "id": "EnumSelect",
-      "operands": "dst, node",
-      "flags": ["mayFail", "hasEffect"]
-    },
-    {
-      "id": "CallParameter",
-      "operands": "node, type, dst, inputs...",
-      "flags": ["mayFail", "hasEffect"]
-    },
-    {
-      "id": "CallSignal",
-      "operands": "node, type, inputs...",
-      "flags": ["mayFail", "hasEffect"]
-    },
-    {
-      "id": "Logical",
-      "operands": "node, type, dst, inputs...",
-      "flags": ["mayFail", "hasEffect"]
-    }
-  ],
-  "gpuInstructions": {
-    "comment": "#291 GPU packet instruction opcodes (LGPK, docs/design/shared-contracts.md): the numbers the GPU interpreters (Core/Shared/Shaders) dispatch on. The number is the contract; 'withoutInstruction' lists the numbers of the operators the converter replaces before packets, so no instruction may take them. Converter/Gpu.Nodes/operators.json has the rest of every operator's data (#318), by the same id; 'operator': false marks an instruction that is not an operator of its own. 'inPackets': false marks an instruction the packet encoder removes. 'cpu' links the instruction to the CPU VM operation (group or id above) it shares meaning with, for the CPU / GPU difference tests. 'flags' is what the converter's passes know about it (Converter/Ir/IrOperation.cs, IrFlags): an operation without one gives a value that its inputs alone decide. Tools/Write-VmOperations.py writes Core/include/liberafx/engine/Gpu/LbGpuInstructions.generated.h, Converter/Gpu/GpuInstructionOpcode.generated.cs and Converter/Gpu/GpuOperators.generated.cs, and --check fails when a shader compares op with a number that is not listed here, or when operators.json and this table disagree.",
-    "opcodes": [
-      {
-        "op": 0,
-        "id": "Constant",
-        "flags": ["constant"],
-        "inPackets": false,
-        "comment": "The packet encoder moves every constant into the constant pool (operands with the constant bit), so no packet carries this instruction."
-      },
-      {
-        "op": 1,
-        "id": "ReadAttribute",
-        "flags": ["readsParticle"]
-      },
-      {
-        "op": 2,
-        "id": "ReadUniform",
-        "flags": ["readsOutside"]
-      },
-      {
-        "op": 3,
-        "id": "Add",
-        "flags": ["laneByLane"],
-        "cpu": "Add"
-      },
-      {
-        "op": 4,
-        "id": "Sub",
-        "flags": ["laneByLane"],
-        "cpu": "Subtract"
-      },
-      {
-        "op": 5,
-        "id": "Mul",
-        "flags": ["laneByLane"],
-        "cpu": "Multiply"
-      },
-      {
-        "op": 6,
-        "id": "Div",
-        "flags": ["laneByLane"],
-        "cpu": "Divide"
-      },
-      {
-        "op": 7,
-        "id": "Sin",
-        "flags": ["laneByLane"],
-        "cpu": "Sin"
-      },
-      {
-        "op": 8,
-        "id": "Cos",
-        "flags": ["laneByLane"],
-        "cpu": "Cos"
-      },
-      {
-        "op": 9,
-        "id": "Clamp",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 10,
-        "id": "Min",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 11,
-        "id": "Max",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 12,
-        "id": "Normalize"
-      },
-      {
-        "op": 13,
-        "id": "Length"
-      },
-      {
-        "op": 14,
-        "id": "Compose"
-      },
-      {
-        "op": 15,
-        "id": "Select",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 16,
-        "id": "Random"
-      },
-      {
-        "op": 17,
-        "id": "Component",
-        "flags": ["lane"]
-      },
-      {
-        "op": 18,
-        "id": "WriteAttribute",
-        "flags": ["hasEffect", "noValue"],
-        "operator": false
-      },
-      {
-        "op": 19,
-        "id": "Abs",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 20,
-        "id": "Floor",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 21,
-        "id": "Ceil",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 22,
-        "id": "Round",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 23,
-        "id": "Frac",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 24,
-        "id": "Mod",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 25,
-        "id": "Sign",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 26,
-        "id": "Pow",
-        "flags": ["laneByLane"],
-        "cpu": "Pow"
-      },
-      {
-        "op": 27,
-        "id": "Sqrt",
-        "flags": ["laneByLane"],
-        "cpu": "Sqrt"
-      },
-      {
-        "op": 28,
-        "id": "Exp",
-        "flags": ["laneByLane"],
-        "cpu": "Exp"
-      },
-      {
-        "op": 29,
-        "id": "Log",
-        "flags": ["laneByLane"],
-        "cpu": "Log"
-      },
-      {
-        "op": 30,
-        "id": "Lerp",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 31,
-        "id": "Smoothstep",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 32,
-        "id": "Remap",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 33,
-        "id": "Dot"
-      },
-      {
-        "op": 34,
-        "id": "Cross"
-      },
-      {
-        "op": 35,
-        "id": "Distance"
-      },
-      {
-        "op": 36,
-        "id": "Saturate",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 37,
-        "id": "GradientNoise3D"
-      },
-      {
-        "op": 38,
-        "id": "Fbm"
-      },
-      {
-        "op": 39,
-        "id": "Turbulence"
-      },
-      {
-        "op": 40,
-        "id": "CurlNoise"
-      },
-      {
-        "op": 42,
-        "id": "GreaterThan",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 43,
-        "id": "LessThan",
-        "flags": ["laneByLane"]
-      },
-      {
-        "op": 46,
-        "id": "ReadAttributeById",
-        "flags": ["readsOutside"],
-        "comment": "#562 another particle as it was before the step: a = its Particle ID, Aux = the attribute; Integer0 = the register word that a step keeps the attribute in | the attribute slot of the Particle ID << 16. Word 0 keeps the ID."
-      },
-      {
-        "op": 47,
-        "id": "ReadParticleFound",
-        "flags": ["readsOutside"],
-        "comment": "#562 whether that particle lived; Integer0 as for 46 with word 0"
-      },
-      {
-        "op": 48,
-        "id": "Ease"
-      },
-      {
-        "op": 54,
-        "id": "WorldField",
-        "flags": ["readsOutside"],
-        "comment": "Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order, 20 velocity)."
-      },
-      {
-        "op": 55,
-        "id": "SceneDepth",
-        "flags": ["readsOutside"],
-        "comment": "Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c)."
-      },
-      {
-        "op": 56,
-        "id": "SceneCollide",
-        "flags": ["readsOutside"]
-      },
-      {
-        "op": 57,
-        "id": "PointSetSample",
-        "flags": ["readsParticle", "readsOutside"],
-        "comment": "Aux = index in the scope's Point Set table (Sample, Count); Integer0 = domain or attribute; Float0 = random stream."
-      },
-      {
-        "op": 58,
-        "id": "PointSetRead",
-        "flags": ["readsOutside"]
-      },
-      {
-        "op": 59,
-        "id": "PointSetCount",
-        "flags": ["readsOutside"]
-      },
-      {
-        "op": 66,
-        "id": "DecomposeTransform",
-        "cpu": "DecomposeTransform",
-        "comment": "#182: a, b, c, d = the four Float4 rows of a matrix; Aux = output (0 position, 1 rotation degrees, 2 scale, 3 valid, 4 quaternion), in the CPU Decompose Transform's port order."
-      },
-      {
-        "op": 69,
-        "id": "EmitEvent",
-        "flags": ["readsParticle", "hasEffect", "idempotent"],
-        "comment": "#175: a = Float condition; records the particle into the Events buffer (header word 14)."
-      },
-      {
-        "op": 70,
-        "id": "FSin",
-        "flags": ["laneByLane"],
-        "cpu": "FSin",
-        "comment": "#144 Fast math, per float lane (b broadcast for FAtan2 and FPow, as Pow)."
-      },
-      {
-        "op": 71,
-        "id": "FCos",
-        "flags": ["laneByLane"],
-        "cpu": "FCos"
-      },
-      {
-        "op": 72,
-        "id": "FTan",
-        "flags": ["laneByLane"],
-        "cpu": "FTan"
-      },
-      {
-        "op": 73,
-        "id": "FExp",
-        "flags": ["laneByLane"],
-        "cpu": "FExp"
-      },
-      {
-        "op": 74,
-        "id": "FLog",
-        "flags": ["laneByLane"],
-        "cpu": "FLog"
-      },
-      {
-        "op": 75,
-        "id": "FAtan2",
-        "flags": ["laneByLane"],
-        "cpu": "FAtan2"
-      },
-      {
-        "op": 76,
-        "id": "FPow",
-        "flags": ["laneByLane"],
-        "cpu": "FPow"
-      },
-      {
-        "op": 77,
-        "id": "CurveLut",
-        "operator": false,
-        "comment": "#270 F-Curve table: a = time, immediate = (time min, steps per second, unit, bias); Aux = the kernel's table index, which the packet encoder turns into the first word of the table's samples in the constant pool; Integer0 = samples | bits << 16 | steps << 24 (step markers follow the levels)."
-      },
-      {
-        "op": 88,
-        "id": "EaseSpeeds"
-      },
-      {
-        "op": 89,
-        "id": "Mad",
-        "flags": [
-          "laneByLane"
-        ]
-      },
-      {
-        "op": 90,
-        "id": "RandomInteger"
-      }
-    ],
-    "withoutInstruction": [
-      {
-        "op": 44,
-        "id": "FCurve"
-      },
-      {
-        "op": 45,
-        "id": "Reroute"
-      },
-      {
-        "op": 60,
-        "id": "Spring"
-      },
-      {
-        "op": 61,
-        "id": "Arrive"
-      },
-      {
-        "op": 62,
-        "id": "ArriveProgress"
-      },
-      {
-        "op": 63,
-        "id": "Scalability"
-      },
-      {
-        "op": 64,
-        "id": "ArriveColor"
-      },
-      {
-        "op": 65,
-        "id": "CollideShape"
-      },
-      {
-        "op": 67,
-        "id": "TransformPoint"
-      },
-      {
-        "op": 68,
-        "id": "TransformDirection"
-      },
-      {
-        "op": 78,
-        "id": "And"
-      },
-      {
-        "op": 79,
-        "id": "Or"
-      },
-      {
-        "op": 80,
-        "id": "Xor"
-      },
-      {
-        "op": 81,
-        "id": "Not"
-      },
-      {
-        "op": 82,
-        "id": "Choose"
-      },
-      {
-        "op": 83,
-        "id": "Variable"
-      },
-      {
-        "op": 84,
-        "id": "ReadVariable"
-      },
-      {
-        "op": 85,
-        "id": "SetVariable"
-      },
-      {
-        "op": 86,
-        "id": "Group"
-      },
-      {
-        "op": 87,
-        "id": "GroupOutput"
-      }
+  "families": {
+    "Floats": ["Float", "Float2", "Float3", "Float4"],
+    "Vectors": ["Float2", "Float3", "Float4"],
+    "Numbers": ["Float", "Float2", "Float3", "Float4", "Int", "UInt"],
+    "Values": ["Float", "Float2", "Float3", "Float4", "Int", "UInt", "Bool"],
+    "Matrices": ["Matrix", "Matrix3x3", "Matrix3x4"],
+    "Any": ["Float", "Float2", "Float3", "Float4", "Int", "UInt", "Bool", "Quaternion", "Matrix", "Matrix3x3", "Matrix3x4"]
+  },
+  "gpuWithoutInstruction": {
+    "comment": "GPU operators that the converter replaces before Pyxis. Their numbers are taken.",
+    "operators": [
+      {"number": 44, "name": "FCurve"},
+      {"number": 45, "name": "Reroute"},
+      {"number": 60, "name": "Spring"},
+      {"number": 61, "name": "Arrive"},
+      {"number": 62, "name": "ArriveProgress"},
+      {"number": 63, "name": "Scalability"},
+      {"number": 64, "name": "ArriveColor"},
+      {"number": 65, "name": "CollideShape"},
+      {"number": 67, "name": "TransformPoint"},
+      {"number": 68, "name": "TransformDirection"},
+      {"number": 78, "name": "And"},
+      {"number": 79, "name": "Or"},
+      {"number": 80, "name": "Xor"},
+      {"number": 81, "name": "Not"},
+      {"number": 82, "name": "Choose"},
+      {"number": 83, "name": "Variable"},
+      {"number": 84, "name": "ReadVariable"},
+      {"number": 85, "name": "SetVariable"},
+      {"number": 86, "name": "Group"},
+      {"number": 87, "name": "GroupOutput"}
     ]
-  }
+  },
+  "operations": [
+    {"id": "Constant", "result": "Any", "flags": ["constant"],
+      "cpu": {"place": true},
+      "gpu": {"number": 0, "inPackets": false, "comment": "The packet encoder moves every constant into the constant pool (operands with the constant bit), so no packet carries this instruction."},
+      "picture": {"place": true} },
+    {"id": "ReadAttribute", "inputs": "slot?: Float", "result": "Values", "flags": ["readsParticle"],
+      "cpu": {"as": "CallParameter", "flags": ["mayFail"]},
+      "gpu": {"number": 1} },
+    {"id": "ReadUniform", "result": "Values", "flags": ["readsOutside"],
+      "gpu": {"number": 2} },
+    {"id": "Add", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
+      "cpu": {"flags": ["mayFail"], "forms": [
+        "1 AddF1: Float, Float -> Float",
+        "2 AddF2: Float2, Float2 -> Float2",
+        "3 AddF3: Float3, Float3 -> Float3",
+        "4 AddF4: Float4, Float4 -> Float4",
+        "5 AddI32: Int, Int -> Int" ] },
+      "gpu": {"number": 3},
+      "picture": {"number": 3, "flags": ["passesOn"]} },
+    {"id": "Subtract", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
+      "cpu": {"flags": ["mayFail"], "forms": [
+        "6 SubtractF1: Float, Float -> Float",
+        "7 SubtractF2: Float2, Float2 -> Float2",
+        "8 SubtractF3: Float3, Float3 -> Float3",
+        "9 SubtractF4: Float4, Float4 -> Float4",
+        "10 SubtractI32: Int, Int -> Int" ] },
+      "gpu": {"number": 4, "name": "Sub"},
+      "picture": {"number": 4, "flags": ["passesOn"]} },
+    {"id": "Multiply", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
+      "cpu": {"flags": ["mayFail"], "forms": [
+        "11 MultiplyF1: Float, Float -> Float",
+        "12 MultiplyF2: Float2, Float2 -> Float2",
+        "13 MultiplyF3: Float3, Float3 -> Float3",
+        "14 MultiplyF4: Float4, Float4 -> Float4",
+        "15 MultiplyF2F1: Float2, Float -> Float2",
+        "16 MultiplyF3F1: Float3, Float -> Float3",
+        "17 MultiplyF4F1: Float4, Float -> Float4",
+        "18 MultiplyI32: Int, Int -> Int" ] },
+      "gpu": {"number": 5, "name": "Mul"},
+      "picture": {"number": 5, "flags": ["passesOn"]} },
+    {"id": "Divide", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
+      "cpu": {"flags": ["mayFail"], "forms": [
+        "19 DivideF1: Float, Float -> Float",
+        "20 DivideF2: Float2, Float2 -> Float2",
+        "21 DivideF3: Float3, Float3 -> Float3",
+        "22 DivideF4: Float4, Float4 -> Float4",
+        "23 DivideF2F1: Float2, Float -> Float2",
+        "24 DivideF3F1: Float3, Float -> Float3",
+        "25 DivideF4F1: Float4, Float -> Float4",
+        "26 DivideI32: Int, Int -> Int" ] },
+      "gpu": {"number": 6, "name": "Div"},
+      "picture": {"number": 6} },
+    {"id": "Sin", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["55 Sin: Float -> Float"]},
+      "gpu": {"number": 7},
+      "picture": {"number": 7} },
+    {"id": "Cos", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["56 Cos: Float -> Float"]},
+      "gpu": {"number": 8},
+      "picture": {"number": 8} },
+    {"id": "Clamp", "inputs": "value: Numbers, minimum: Numbers, maximum: Numbers", "result": "Numbers", "flags": ["laneByLane"],
+      "gpu": {"number": 9},
+      "picture": {"number": 9} },
+    {"id": "Min", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
+      "gpu": {"number": 10},
+      "picture": {"number": 10, "flags": ["passesOn"]} },
+    {"id": "Max", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
+      "gpu": {"number": 11},
+      "picture": {"number": 11, "flags": ["passesOn"]} },
+    {"id": "Normalize", "inputs": "value: Vectors", "result": "Vectors",
+      "gpu": {"number": 12} },
+    {"id": "Length", "inputs": "value: Vectors", "result": "Float",
+      "gpu": {"number": 13} },
+    {"id": "Compose", "inputs": "x: Float, y: Float, z?: Float, w?: Float", "result": "Vectors",
+      "gpu": {"number": 14},
+      "picture": {"number": 1042, "comment": "(a.x, b.x, c.x, d.x)"} },
+    {"id": "Select", "inputs": "condition: Bool, trueValue: Values, falseValue: Values", "result": "Values", "flags": ["laneByLane"],
+      "gpu": {"number": 15} },
+    {"id": "Random", "inputs": "seed: UInt, sampleIndex?: UInt, stream?: UInt", "result": "Float",
+      "gpu": {"number": 16} },
+    {"id": "Component", "inputs": "value: Any", "result": "Any", "flags": ["lane"],
+      "cpu": {"place": true},
+      "gpu": {"number": 17} },
+    {"id": "WriteAttribute", "inputs": "value: Values", "flags": ["hasEffect", "noValue"],
+      "gpu": {"number": 18, "operator": false} },
+    {"id": "Abs", "inputs": "value: Numbers", "result": "Numbers", "flags": ["laneByLane"],
+      "gpu": {"number": 19},
+      "picture": {"number": 19} },
+    {"id": "Floor", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "gpu": {"number": 20},
+      "picture": {"number": 20} },
+    {"id": "Ceil", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "gpu": {"number": 21},
+      "picture": {"number": 21} },
+    {"id": "Round", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "gpu": {"number": 22},
+      "picture": {"number": 22} },
+    {"id": "Frac", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "gpu": {"number": 23},
+      "picture": {"number": 23} },
+    {"id": "Mod", "inputs": "a: Numbers, b: Numbers", "result": "Numbers", "flags": ["laneByLane"],
+      "gpu": {"number": 24},
+      "picture": {"number": 24} },
+    {"id": "Sign", "inputs": "value: Numbers", "result": "Numbers", "flags": ["laneByLane"],
+      "gpu": {"number": 25},
+      "picture": {"number": 25} },
+    {"id": "Pow", "inputs": "a: Floats, b: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["69 Pow: Float, Float -> Float"]},
+      "gpu": {"number": 26},
+      "picture": {"number": 26, "name": "Power"} },
+    {"id": "Sqrt", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["66 Sqrt: Float -> Float"]},
+      "gpu": {"number": 27},
+      "picture": {"number": 27} },
+    {"id": "Exp", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["61 Exp: Float -> Float"]},
+      "gpu": {"number": 28},
+      "picture": {"number": 28} },
+    {"id": "Log", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["63 Log: Float -> Float"]},
+      "gpu": {"number": 29},
+      "picture": {"number": 29} },
+    {"id": "Lerp", "inputs": "a: Floats, b: Floats, amount: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "gpu": {"number": 30},
+      "picture": {"number": 30, "flags": ["passesOn"]} },
+    {"id": "Smoothstep", "inputs": "edge0: Floats, edge1: Floats, value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "gpu": {"number": 31},
+      "picture": {"number": 31} },
+    {"id": "Remap", "inputs": "value: Floats, sourceRange: Float2, targetRange: Float2", "result": "Floats", "flags": ["laneByLane"],
+      "gpu": {"number": 32} },
+    {"id": "Dot", "inputs": "a: Vectors, b: Vectors", "result": "Float",
+      "gpu": {"number": 33} },
+    {"id": "Cross", "inputs": "a: Float3, b: Float3", "result": "Float3",
+      "gpu": {"number": 34} },
+    {"id": "Distance", "inputs": "a: Vectors, b: Vectors", "result": "Float",
+      "gpu": {"number": 35} },
+    {"id": "Saturate", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "gpu": {"number": 36},
+      "picture": {"number": 36, "flags": ["passesOn"]} },
+    {"id": "GradientNoise3D", "inputs": "position: Float3, seed?: UInt", "result": "Float",
+      "gpu": {"number": 37} },
+    {"id": "Fbm", "inputs": "position: Float3, seed?: UInt, octaves?: Int, gain?: Float", "result": "Float",
+      "gpu": {"number": 38} },
+    {"id": "Turbulence", "inputs": "position: Float3, seed?: UInt, octaves?: Int, gain?: Float", "result": "Float",
+      "gpu": {"number": 39} },
+    {"id": "CurlNoise", "inputs": "position: Float3, seed?: UInt, octaves?: Int, gain?: Float", "result": "Float3",
+      "gpu": {"number": 40} },
+    {"id": "GreaterThan", "inputs": "a: Floats, b: Floats", "result": "Bool", "flags": ["laneByLane"],
+      "gpu": {"number": 42},
+      "picture": {"number": 42} },
+    {"id": "LessThan", "inputs": "a: Floats, b: Floats", "result": "Bool", "flags": ["laneByLane"],
+      "gpu": {"number": 43},
+      "picture": {"number": 43, "name": "Less"} },
+    {"id": "ReadAttributeById", "inputs": "id: Float", "result": "Values", "flags": ["readsOutside"],
+      "gpu": {"number": 46, "comment": "#562 another particle as it was before the step: a = its Particle ID, Aux = the attribute; Integer0 = the register word that a step keeps the attribute in | the attribute slot of the Particle ID << 16. Word 0 keeps the ID."} },
+    {"id": "ReadParticleFound", "inputs": "id: Float", "result": "Bool", "flags": ["readsOutside"],
+      "gpu": {"number": 47, "comment": "#562 whether that particle lived; Integer0 as for 46 with word 0"} },
+    {"id": "Ease", "inputs": "t: Floats, type: Floats", "result": "Floats",
+      "gpu": {"number": 48} },
+    {"id": "WorldField", "inputs": "position: Float3", "result": "Values", "flags": ["readsOutside"],
+      "gpu": {"number": 54, "comment": "Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order, 20 velocity)."} },
+    {"id": "SceneDepth", "inputs": "position: Float3", "result": "Values", "flags": ["readsOutside"],
+      "gpu": {"number": 55, "comment": "Aux = the SceneDepth slot; Integer0 = output selector; Float0 = thickness (W7c)."} },
+    {"id": "SceneCollide", "inputs": "position: Float3, velocity: Float3, settings: Float3", "result": "Values", "flags": ["readsOutside"],
+      "gpu": {"number": 56} },
+    {"id": "PointSetSample", "inputs": "index: Float, curve?: Float", "result": "Float4", "flags": ["readsParticle", "readsOutside"],
+      "gpu": {"number": 57, "comment": "Aux = index in the scope's Point Set table (Sample, Count); Integer0 = domain or attribute; Float0 = random stream."} },
+    {"id": "PointSetRead", "inputs": "location: Float4", "result": "Values", "flags": ["readsOutside"],
+      "gpu": {"number": 58} },
+    {"id": "PointSetCount", "result": "Float", "flags": ["readsOutside"],
+      "gpu": {"number": 59} },
+    {"id": "DecomposeTransform", "inputs": "matrix: Any, row1?: Float4, row2?: Float4, row3?: Float4", "result": "Values",
+      "cpu": {"flags": ["mayFail"], "forms": [
+        "43 DecomposeM34: Matrix3x4 -> position: Float3, rotation: Float3, scale: Float3, valid: Bool",
+        "44 DecomposeM44: Matrix -> position: Float3, rotation: Float3, scale: Float3, valid: Bool" ] },
+      "gpu": {"number": 66, "comment": "#182: a, b, c, d = the four Float4 rows of a matrix; Aux = output (0 position, 1 rotation degrees, 2 scale, 3 valid, 4 quaternion), in the CPU Decompose Transform's port order."} },
+    {"id": "EmitEvent", "inputs": "condition: Float", "result": "Float", "flags": ["readsParticle", "hasEffect", "idempotent"],
+      "gpu": {"number": 69, "comment": "#175: a = Float condition; records the particle into the Events buffer (header word 14)."} },
+    {"id": "FSin", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "FastFunction", "flags": ["mayFail"], "forms": ["102 FSin: Float -> Float"]},
+      "gpu": {"number": 70, "comment": "#144 Fast math, per float lane (b broadcast for FAtan2 and FPow, as Pow)."} },
+    {"id": "FCos", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "FastFunction", "flags": ["mayFail"], "forms": ["103 FCos: Float -> Float"]},
+      "gpu": {"number": 71} },
+    {"id": "FTan", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "FastFunction", "flags": ["mayFail"], "forms": ["104 FTan: Float -> Float"]},
+      "gpu": {"number": 72} },
+    {"id": "FExp", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "FastFunction", "flags": ["mayFail"], "forms": ["105 FExp: Float -> Float"]},
+      "gpu": {"number": 73} },
+    {"id": "FLog", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "FastFunction", "flags": ["mayFail"], "forms": ["106 FLog: Float -> Float"]},
+      "gpu": {"number": 74} },
+    {"id": "FAtan2", "inputs": "y: Floats, x: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "FastFunction", "flags": ["mayFail"], "forms": ["107 FAtan2: Float, Float -> Float"]},
+      "gpu": {"number": 75} },
+    {"id": "FPow", "inputs": "a: Floats, b: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "cpu": {"group": "FastFunction", "flags": ["mayFail"], "forms": ["108 FPow: Float, Float -> Float"]},
+      "gpu": {"number": 76} },
+    {"id": "CurveLut", "inputs": "time: Floats", "result": "Floats",
+      "gpu": {"number": 77, "operator": false, "comment": "#270 F-Curve table: a = time, immediate = (time min, steps per second, unit, bias); Aux = the kernel's table index, which the packet encoder turns into the first word of the table's samples in the constant pool; Integer0 = samples | bits << 16 | steps << 24 (step markers follow the levels)."},
+      "picture": {"number": 1040, "name": "Curve", "comment": "each lane of a; t (start, steps per unit, unit, bias), (samples, first level's row, repeat, 0)"} },
+    {"id": "EaseSpeeds", "inputs": "t: Floats, startSpeed: Floats, endSpeed: Floats", "result": "Floats",
+      "gpu": {"number": 88} },
+    {"id": "MultiplyThenAdd", "inputs": "a: Floats, b: Floats, c: Floats", "result": "Floats", "flags": ["laneByLane"],
+      "gpu": {"number": 89, "name": "Mad"} },
+    {"id": "RandomInteger", "inputs": "seed: UInt, sampleIndex: UInt, range: Float2, stream?: UInt", "result": "Float",
+      "gpu": {"number": 90} },
+    {"id": "MatrixMultiply", "inputs": "a: Matrices, b: Matrices", "result": "Matrices",
+      "cpu": {"flags": ["mayFail"], "forms": [
+        "27 MatrixMultiplyM33: Matrix3x3, Matrix3x3 -> Matrix3x3",
+        "28 MatrixMultiplyM34: Matrix3x4, Matrix3x4 -> Matrix3x4",
+        "29 MatrixMultiplyM44: Matrix, Matrix -> Matrix" ] } },
+    {"id": "TransformPoint", "inputs": "matrix: Matrices, point: Float3", "result": "Float3",
+      "cpu": {"flags": ["mayFail"], "forms": [
+        "30 TransformM33: Matrix3x3, Float3 -> Float3",
+        "31 TransformPointM34: Matrix3x4, Float3 -> value: Float3, w: Float",
+        "32 TransformPointM44: Matrix, Float3 -> value: Float3, w: Float",
+        "100 TransformPointM33: Matrix3x3, Float3 -> value: Float3, w: Float [TransformPoint3x3]" ] } },
+    {"id": "TransformDirection", "inputs": "matrix: Matrices, direction: Float3", "result": "Float3",
+      "cpu": {"flags": ["mayFail"], "forms": [
+        "33 TransformDirectionM34: Matrix3x4, Float3 -> value: Float3, w: Float",
+        "34 TransformDirectionM44: Matrix, Float3 -> value: Float3, w: Float",
+        "101 TransformDirectionM33: Matrix3x3, Float3 -> value: Float3, w: Float [TransformPoint3x3]" ] } },
+    {"id": "MatrixInverse", "inputs": "matrix: Matrices", "result": "Matrices",
+      "cpu": {"flags": ["mayFail"], "forms": [
+        "35 InverseM33: Matrix3x3 -> value: Matrix3x3, valid: Bool",
+        "36 InverseM34: Matrix3x4 -> value: Matrix3x4, valid: Bool",
+        "37 InverseM44: Matrix -> value: Matrix, valid: Bool" ] } },
+    {"id": "MatrixConvert", "inputs": "matrix: Matrices", "result": "Matrices",
+      "cpu": {"forms": [
+        "38 ToMatrix4x4M34: Matrix3x4 -> Matrix",
+        "39 ToMatrix3x4M33: Matrix3x3 -> Matrix3x4",
+        "40 ToMatrix3x3M34: Matrix3x4 -> Matrix3x3",
+        "41 ToMatrix3x4M44: Matrix -> value: Matrix3x4, valid: Bool" ] } },
+    {"id": "ComposeTransform", "inputs": "position: Float3, rotation: Float3, scale: Float3, order: Int", "result": "Matrix3x4",
+      "cpu": {"group": "Transform", "flags": ["mayFail"], "forms": ["42 ComposeTransform: Float3, Float3, Float3, Int -> Matrix3x4"]} },
+    {"id": "QuaternionNormalize", "inputs": "value: Quaternion", "result": "Quaternion",
+      "cpu": {"group": "Quaternion", "flags": ["mayFail"], "forms": ["45 QuaternionNormalize: Quaternion -> Quaternion"]} },
+    {"id": "QuaternionConjugate", "inputs": "value: Quaternion", "result": "Quaternion",
+      "cpu": {"group": "Quaternion", "flags": ["mayFail"], "forms": ["46 QuaternionConjugate: Quaternion -> Quaternion"]} },
+    {"id": "QuaternionInverse", "inputs": "value: Quaternion", "result": "Quaternion",
+      "cpu": {"group": "Quaternion", "flags": ["mayFail"], "forms": ["47 QuaternionInverse: Quaternion -> Quaternion"]} },
+    {"id": "QuaternionMultiply", "inputs": "a: Quaternion, b: Quaternion", "result": "Quaternion",
+      "cpu": {"group": "Quaternion", "flags": ["mayFail"], "forms": ["48 QuaternionMultiply: Quaternion, Quaternion -> Quaternion"]} },
+    {"id": "QuaternionFromEuler", "inputs": "value: Float3", "result": "Quaternion",
+      "cpu": {"group": "Quaternion", "flags": ["mayFail"], "forms": ["49 QuaternionFromEuler: Float3 -> Quaternion"]} },
+    {"id": "QuaternionToEuler", "inputs": "value: Quaternion", "result": "Float3",
+      "cpu": {"group": "Quaternion", "flags": ["mayFail"], "forms": ["50 QuaternionToEuler: Quaternion -> Float3"]} },
+    {"id": "QuaternionAxisAngle", "inputs": "axis: Float3, angle: Float", "result": "Quaternion",
+      "cpu": {"group": "Quaternion", "flags": ["mayFail"], "forms": ["51 QuaternionAxisAngle: Float3, Float -> Quaternion"]} },
+    {"id": "QuaternionSlerp", "inputs": "a: Quaternion, b: Quaternion, amount: Float", "result": "Quaternion",
+      "cpu": {"group": "Quaternion", "flags": ["mayFail"], "forms": ["52 QuaternionSlerp: Quaternion, Quaternion, Float -> Quaternion"]} },
+    {"id": "QuaternionRotateVector", "inputs": "quaternion: Quaternion, vector: Float3", "result": "Float3",
+      "cpu": {"group": "Quaternion", "flags": ["mayFail"], "forms": ["53 QuaternionRotateVector: Quaternion, Float3 -> Float3"]} },
+    {"id": "QuaternionToMatrix", "inputs": "value: Quaternion", "result": "Matrix3x3",
+      "cpu": {"group": "Quaternion", "flags": ["mayFail"], "forms": ["54 QuaternionToMatrix: Quaternion -> Matrix3x3"]} },
+    {"id": "Tan", "inputs": "value: Float", "result": "Float",
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["57 Tan: Float -> Float"]} },
+    {"id": "Asin", "inputs": "value: Float", "result": "Float",
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["58 Asin: Float -> Float"]} },
+    {"id": "Acos", "inputs": "value: Float", "result": "Float",
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["59 Acos: Float -> Float"]} },
+    {"id": "Atan", "inputs": "value: Float", "result": "Float",
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["60 Atan: Float -> Float"]} },
+    {"id": "Exp2", "inputs": "value: Float", "result": "Float",
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["62 Exp2: Float -> Float"]} },
+    {"id": "Log2", "inputs": "value: Float", "result": "Float",
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["64 Log2: Float -> Float"]} },
+    {"id": "Log10", "inputs": "value: Float", "result": "Float",
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["65 Log10: Float -> Float"]} },
+    {"id": "Cbrt", "inputs": "value: Float", "result": "Float",
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["67 Cbrt: Float -> Float"]} },
+    {"id": "Atan2", "inputs": "y: Float, x: Float", "result": "Float",
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["68 Atan2: Float, Float -> Float"]} },
+    {"id": "Hypot", "inputs": "a: Float, b: Float", "result": "Float",
+      "cpu": {"group": "Function", "flags": ["mayFail"], "forms": ["70 Hypot: Float, Float -> Float"]} },
+    {"id": "Move", "inputs": "value: Any", "result": "Any",
+      "cpu": {"forms": [
+        "71 MoveF1: Float -> Float",
+        "72 MoveF2: Float2 -> Float2",
+        "73 MoveF3: Float3 -> Float3",
+        "74 MoveF4: Float4 -> Float4",
+        "75 MoveI32: Int -> Int",
+        "76 MoveM33: Matrix3x3 -> Matrix3x3",
+        "77 MoveM34: Matrix3x4 -> Matrix3x4",
+        "78 MoveM44: Matrix -> Matrix" ] } },
+    {"id": "Broadcast", "inputs": "value: Float", "result": "Vectors",
+      "cpu": {"forms": [
+        "79 BroadcastF2: Float -> Float2",
+        "80 BroadcastF3: Float -> Float3",
+        "81 BroadcastF4: Float -> Float4" ] } },
+    {"id": "Resize", "inputs": "value: Vectors, rest?: Float", "result": "Vectors",
+      "cpu": {"forms": [
+        "82 ExtendF2F3: Float2, Float -> Float3",
+        "83 ExtendF2F4: Float2, Float -> Float4",
+        "84 ExtendF3F4: Float3, Float -> Float4",
+        "85 TruncateF3F2: Float3 -> Float2",
+        "86 TruncateF4F2: Float4 -> Float2",
+        "87 TruncateF4F3: Float4 -> Float3" ] } },
+    {"id": "Mask", "inputs": "value: Float4, mask: Vectors", "result": "Vectors",
+      "cpu": {"forms": [
+        "88 MaskF2: Float4, Float2 -> Float2",
+        "89 MaskF3: Float4, Float3 -> Float3",
+        "90 MaskF4: Float4, Float4 -> Float4" ] } },
+    {"id": "FloatToInt32", "inputs": "value: Float", "result": "Int",
+      "cpu": {"group": "Convert", "flags": ["mayFail"], "forms": ["91 FloatToInt32: Float -> Int"]} },
+    {"id": "Int32ToFloat", "inputs": "value: Int", "result": "Float",
+      "cpu": {"group": "Convert", "forms": ["92 Int32ToFloat: Int -> Float"]} },
+    {"id": "MatrixCompose", "inputs": "x: Float4, y: Float4, z: Float4, w?: Float4", "result": "Matrices",
+      "cpu": {"flags": ["mayFail"], "forms": [
+        "93 ComposeMatrixM33: Float4, Float4, Float4 -> Matrix3x3",
+        "94 ComposeMatrixM34: Float4, Float4, Float4 -> Matrix3x4",
+        "95 ComposeMatrixM44: Float4, Float4, Float4, Float4 -> Matrix" ] } },
+    {"id": "MatrixRows", "inputs": "matrix: Matrices", "result": "Float4",
+      "cpu": {"forms": ["96 MatrixRowsM33: Matrix3x3 -> row0: Float4, row1: Float4, row2: Float4, row3: Float4"]} },
+    {"id": "MatrixAxes", "inputs": "matrix: Matrices", "result": "Float3",
+      "cpu": {"forms": [
+        "97 MatrixAxesM33: Matrix3x3 -> xAxis: Float3, yAxis: Float3, zAxis: Float3, translation: Float3",
+        "98 MatrixAxesM34: Matrix3x4 -> xAxis: Float3, yAxis: Float3, zAxis: Float3, translation: Float3",
+        "99 MatrixAxesM44: Matrix -> xAxis: Float3, yAxis: Float3, zAxis: Float3, translation: Float3" ] } },
+    {"id": "SelectAtLimit", "inputs": "number: Float, limit: Float, below: Any, reached: Any", "result": "Any",
+      "cpu": {"group": "Select", "forms": [
+        "109 SelectF1: Float, Float, Float, Float -> Float",
+        "110 SelectF2: Float, Float, Float2, Float2 -> Float2",
+        "111 SelectF3: Float, Float, Float3, Float3 -> Float3",
+        "112 SelectF4: Float, Float, Float4, Float4 -> Float4",
+        "113 SelectM33: Float, Float, Matrix3x3, Matrix3x3 -> Matrix3x3",
+        "114 SelectM34: Float, Float, Matrix3x4, Matrix3x4 -> Matrix3x4",
+        "115 SelectM44: Float, Float, Matrix, Matrix -> Matrix" ] } },
+    {"id": "Time", "result": "Float", "flags": ["readsOutside"],
+      "cpu": {"number": 116, "operands": "dst", "flags": ["mayFail"]},
+      "picture": {"number": 1025, "comment": "seconds"} },
+    {"id": "PhaseTime", "result": "Float",
+      "cpu": {"number": 117, "operands": "dst", "flags": ["mayFail", "hasEffect"]} },
+    {"id": "CurrentPhase", "result": "Int",
+      "cpu": {"number": 118, "operands": "dst", "flags": ["mayFail", "hasEffect"]} },
+    {"id": "BranchTime", "result": "Float",
+      "cpu": {"number": 119, "operands": "dst, guard", "flags": ["mayFail", "hasEffect"]} },
+    {"id": "Curve", "inputs": "time?: Float", "result": "Float",
+      "cpu": {"number": 120, "operands": "dst, time, node, firstKey, keyCount, table", "flags": ["mayFail", "hasEffect"]} },
+    {"id": "EnumSelect", "result": "Any",
+      "cpu": {"number": 121, "operands": "dst, node", "flags": ["mayFail", "hasEffect"]} },
+    {"id": "CallParameter", "inputs": "inputs...: Any", "result": "Any",
+      "cpu": {"number": 122, "operands": "node, type, dst, inputs...", "flags": ["mayFail", "hasEffect"]} },
+    {"id": "CallSignal", "inputs": "inputs...: Any",
+      "cpu": {"number": 123, "operands": "node, type, inputs...", "flags": ["mayFail", "hasEffect"]} },
+    {"id": "Logical", "inputs": "inputs...: Any", "result": "Any",
+      "cpu": {"number": 124, "operands": "node, type, dst, inputs...", "flags": ["mayFail", "hasEffect"]} },
+    {"id": "Parameter", "result": "Any", "flags": ["readsOutside"], "comment": "A number of a node that the host may set, or that an output names: it equals no other.",
+      "cpu": {"place": true} },
+    {"id": "HostRead", "inputs": "values...: Any", "flags": ["hasEffect", "noValue"], "comment": "The host or a table of the package reads the outputs of a node that has no instruction, so what stands there is needed.",
+      "cpu": {"place": true} },
+    {"id": "PictureUv", "result": "Float4", "flags": ["readsOutside"], "comment": "The UV of the pixel.",
+      "picture": {"place": true, "name": "Uv"} },
+    {"id": "WiredRow", "result": "Float4", "flags": ["readsOutside"], "comment": "A row whose numbers come from wires: known when the effect runs.",
+      "picture": {"place": true, "name": "Wired"} },
+    {"id": "PictureResult", "inputs": "value: Float4", "flags": ["hasEffect", "noValue"], "comment": "What the picture shows.",
+      "picture": {"place": true, "name": "Result"} },
+    {"id": "MultiplyAdd", "inputs": "a: Float4, b: Float4, c: Float4", "result": "Float4",
+      "picture": {"number": 1000, "comment": "L(a * b) + c"} },
+    {"id": "MultiplyDifference", "inputs": "a: Float4, b: Float4, c: Float4", "result": "Float4",
+      "picture": {"number": 1001, "comment": "a * L(b - c)"} },
+    {"id": "Product3", "inputs": "a: Float4, b: Float4, c: Float4", "result": "Float4",
+      "picture": {"number": 1002, "comment": "L(a * b) * c"} },
+    {"id": "Product4", "inputs": "a: Float4, b: Float4, c: Float4, d: Float4", "result": "Float4",
+      "picture": {"number": 1003, "comment": "L(L(a * b) * c) * d"} },
+    {"id": "Sum", "inputs": "a: Float4, b: Float4, c: Float4, d?: Float4", "result": "Float4",
+      "picture": {"number": 1004, "comment": "L(L(a + b) + c) + d; d may be missing"} },
+    {"id": "Maximum", "inputs": "a: Float4, b: Float4, c: Float4, d: Float4", "result": "Float4",
+      "picture": {"number": 1005, "comment": "the largest of a, b, c and d; for three values c stands twice"} },
+    {"id": "PowerPositive", "inputs": "a: Float4, b: Float4", "result": "Float4",
+      "picture": {"number": 1006, "comment": "Pow of max(a, 0.000001) and b"} },
+    {"id": "PixelSize", "result": "Float4", "flags": ["readsOutside"],
+      "picture": {"number": 1024, "comment": "the size of a pixel in UV: x across, y up; in a bake 1 / resolution"} },
+    {"id": "TransformUv", "inputs": "a: Float4, b: Float4, c: Float4", "result": "Float4",
+      "picture": {"number": 1026, "comment": "a UV, b (scale u, v, offset u, v), c (degrees, centre u, v)"} },
+    {"id": "MoveUv", "inputs": "a: Float4, b: Float4, c: Float4, d: Float4", "result": "Float4",
+      "picture": {"number": 1027, "comment": "Displace: a UV, b map, c (strength, degrees, middle), d mask; variant 0: b.x along the angle, 1: b.xy"} },
+    {"id": "ScrollUv", "inputs": "a: Float4, b: Float4", "result": "Float4", "flags": ["readsOutside"],
+      "picture": {"number": 1028, "comment": "a UV, b (whole turns u, v, seconds they take)"} },
+    {"id": "FlipbookUv", "inputs": "a: Float4, b: Float4, c: Float4", "result": "Float4",
+      "picture": {"number": 1029, "comment": "a UV, b frame, c (columns, rows, wrap, frame offset)"} },
+    {"id": "Linear", "inputs": "a: Float4, b: Float4", "result": "Float4",
+      "picture": {"number": 1030, "comment": "b (direction u, v, offset)"} },
+    {"id": "Radial", "inputs": "a: Float4, b: Float4", "result": "Float4",
+      "picture": {"number": 1031, "comment": "b (centre u, v, scale)"} },
+    {"id": "Ring", "inputs": "a: Float4, b: Float4, c: Float4", "result": "Float4",
+      "picture": {"number": 1032, "comment": "b (centre u, v, radius, half width), c (softness)"} },
+    {"id": "Stripes", "inputs": "a: Float4, b: Float4", "result": "Float4",
+      "picture": {"number": 1033, "comment": "b (direction u, v, offset)"} },
+    {"id": "Checker", "inputs": "a: Float4, b: Float4", "result": "Float4",
+      "picture": {"number": 1034, "comment": "b (cells u, v)"} },
+    {"id": "Noise", "inputs": "a: Float4, b: Float4, c: Float4, d?: Float4", "result": "Float4",
+      "picture": {"number": 1035, "comment": "b (scale u, v, seed's low 16 bits, high 16 bits), c (octaves, gain, distance, extra seed 0 to 1), d (angle, frequency, spread) of Gabor; variant: the kind of PixelNoise.lsl"} },
+    {"id": "Curl", "inputs": "a: Float4, b: Float4, c: Float4", "result": "Float4",
+      "picture": {"number": 1036, "comment": "b and c as Noise"} },
+    {"id": "DistortionRing", "inputs": "a: Float4, b: Float4", "result": "Float4",
+      "picture": {"number": 1037, "comment": "b (radius, half width, strength)"} },
+    {"id": "TextureSample", "inputs": "a: Float4, b: Float4", "result": "Float4", "flags": ["readsOutside"],
+      "picture": {"number": 1038, "comment": "b (slot)"} },
+    {"id": "ColorRamp", "inputs": "a: Float4", "result": "Float4",
+      "picture": {"number": 1039, "comment": "a.x is the position; t (keys, 0, 0, 0), the positions four in a row, the colours; variant 0 linear, 1 smooth, 2 step"} },
+    {"id": "Swizzle", "inputs": "a: Float4, b: Float4", "result": "Float4",
+      "picture": {"number": 1041, "comment": "the lanes of a that b names (0 to 3)"} },
+    {"id": "AlphaMask", "inputs": "a: Float4, b: Float4", "result": "Float4",
+      "picture": {"number": 1043, "comment": "a with alpha a.w * b.x"} },
+    {"id": "NormalFromHeights", "inputs": "a: Float4, b: Float4, c: Float4, d: Float4", "result": "Float4",
+      "picture": {"number": 1044, "comment": "the lanes x are heights: a at u - step, b at u + step, c at v - step, d at v + step; t (strength, flip Y). (normalize(-(b - a) * strength, (d - c) * strength * (flip Y >= 0.5 ? 1 : -1), 1) * 0.5 + 0.5, 1)"} },
+    {"id": "OutputChannels", "inputs": "a?: Float4, b?: Float4, c?: Float4, d?: Float4", "result": "Float4",
+      "picture": {"number": 1045, "comment": "for each lane n: lane t0[n] of the input n (a to d), or t1[n] where t0[n] is negative"} },
+    {"id": "Particle", "result": "Float4", "flags": ["readsParticle", "readsOutside"],
+      "picture": {"number": 1046, "comment": "variant 0 (normalized age, age, life, seed), 1 colour, 2 LOD fade"} },
+    {"id": "ParticleParam", "result": "Float4", "flags": ["readsParticle", "readsOutside"],
+      "picture": {"number": 1047, "comment": "t (block, first lane, width, how it is read), sources, kinds, as Particle Param saves them"} },
+    {"id": "SpriteFlipbook", "inputs": "a: Float4, b: Float4", "result": "Float4", "flags": ["readsParticle", "readsOutside"],
+      "picture": {"number": 1048, "comment": "a UV, b (slot)"} },
+    {"id": "SpriteFlipbookUv", "inputs": "a: Float4", "result": "Float4", "flags": ["readsParticle", "readsOutside"],
+      "picture": {"number": 1049, "comment": "a UV; variant 0 the current cell, 1 the next"} },
+    {"id": "SpriteTime", "result": "Float4", "flags": ["readsParticle", "readsOutside"],
+      "picture": {"number": 1050, "comment": "(phase, frame position, frame count, blend)"} },
+    {"id": "DepthFade", "inputs": "a?: Float4, b: Float4", "result": "Float4", "flags": ["readsOutside"],
+      "picture": {"number": 1051, "comment": "b (metres)"} },
+    {"id": "CameraFade", "inputs": "a?: Float4, b: Float4", "result": "Float4", "flags": ["readsOutside"],
+      "picture": {"number": 1052, "comment": "b (start, length) in metres"} },
+    {"id": "Tiles", "inputs": "a: Float4, b: Float4, c: Float4", "result": "Float4",
+      "picture": {"number": 1053, "comment": "a UV, b (tiles in a row, rows, seed's low 16 bits, high 16 bits), c (shift of every second row of bricks, turned, 0, extra seed 0 to 1); variant: the kind of PixelTiles.lsl. The result is (distance to the edge, the tile's random value, its middle in UV)"} },
+    {"id": "Shape", "inputs": "a: Float4, b: Float4, c: Float4", "result": "Float4",
+      "picture": {"number": 1054, "comment": "a UV, b (middle u, v, size, degrees), c (corners, dent, roundness); variant 0 polygon, 1 star. The result is (distance to the edge: 1 in the middle, negative outside; how long 1 of it is in UV, 0, 0)"} },
+    {"id": "Edge", "inputs": "a: Float4, b: Float4, c: Float4", "result": "Float4",
+      "picture": {"number": 1055, "comment": "a the result of Tiles or Shape, b as Tiles, c (width, softness); variant 0 to 3 the lines of these tiles, 4 the outline of a shape, 5 a filled shape"} },
+    {"id": "PolarUv", "inputs": "a: Float4, b: Float4, c: Float4", "result": "Float4",
+      "picture": {"number": 1056, "comment": "a UV, b (centre u, v, scale, degrees): (part of a whole turn, distance times scale)"} },
+    {"id": "ExposureCompensation", "inputs": "a: Float4, b: Float4", "result": "Float4", "flags": ["readsOutside"],
+      "picture": {"number": 1057, "comment": "material only: a light and alpha, b.x (0 follows the view's exposure, 1 cancels it) (#284)"} },
+    {"id": "Lines", "inputs": "a: Float4", "result": "Float4",
+      "picture": {"number": 1058, "comment": "a UV; t (cells a side, reach, pieces, entries), then for each cell (first entry, entries), two in a row, the entries, four in a row, and three rows for each piece. An entry is twice the piece's number, and one more for the last piece of its strip in this cell. A piece is, in variant 0 (sharp corners), its left side (u, v, u, v), its right side, (fall at its start, at its end, 1 an open start + 2 an open end, set); in variant 1 (round) its middle line, (radius at its start, at its end, 0, 0) and the same third row. The result is the distance to the edge for the sets 0 to 3, positive inside, within +-reach"} },
+    {"id": "Fresnel", "inputs": "a?: Float4, b: Float4", "result": "Float4", "flags": ["readsOutside"],
+      "picture": {"number": 1059, "comment": "a the normal of the material (Bend Normal) or none, b (exponent); 0 where the surface faces the camera, 1 at its rim; variant 1 the other way round"} },
+    {"id": "SurfaceNormal", "inputs": "a?: Float4", "result": "Float4", "flags": ["readsOutside"],
+      "picture": {"number": 1060, "comment": "(the surface's normal in LIBERA's axes of the world, of length 1, on the side that is seen; 1); variant 1 in those of the camera; 0 without a surface (#490) a: the normal of the material instead of the surface's own; it may be missing"} },
+    {"id": "BendNormal", "inputs": "a?: Float4", "result": "Float4", "flags": ["readsOutside"],
+      "picture": {"number": 1061, "comment": "the normal of the material in LIBERA's axes of the world, of length 1, from what its Normal slot reads: a as a normal picture (0 to 1, red along U, green along V) or, variant 1, as a direction in the world. It never points away from the camera"} }
+  ]
 }

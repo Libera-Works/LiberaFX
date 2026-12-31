@@ -18,7 +18,7 @@ public sealed class IrRegisters
     /// <param name="width">The words of a type.</param>
     /// <param name="align">A place starts at a multiple of this for a value of that many words.</param>
     /// <param name="kept">The first words, which belong to something else.</param>
-    public static IrRegisters Assign(IrProgram program, Func<int, int> width, Func<int, int> align, int kept = 0)
+    public static IrRegisters Assign(IrProgram program, Func<IrType, int> width, Func<int, int> align, int kept = 0)
     {
         var result = new IrRegisters { Words = kept };
         for (var word = 0; word < kept; word++) result._free.Add(false);

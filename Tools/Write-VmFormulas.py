@@ -10,10 +10,11 @@ The source says how an operation is described. Run this after editing either fil
 when a generated file is old (ctest liberafx_vm_formulas_generated and the tool tests run it).
 """
 import ast
-import json
 import pathlib
 import re
 import sys
+
+from liberatools import vm_catalogue
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Core" / "Shared" / "Vm" / "Formulas.lsl"
@@ -450,12 +451,12 @@ def constraint_targets(functions: list[dict]) -> tuple:
 
 
 def gpu_numbers() -> dict[str, int]:
-    return {entry["id"]: entry["op"] for entry in json.loads(OPERATIONS.read_text(encoding="utf-8"))["gpuInstructions"]["opcodes"]}
+    return {entry["id"]: entry["op"] for entry in vm_catalogue.load(OPERATIONS).gpu}
 
 
 def reads() -> list[str]:
     """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it."""
-    return ["Tools/Write-VmFormulas.py", *(path.relative_to(ROOT).as_posix() for path in (
+    return ["Tools/Write-VmFormulas.py", "Tools/liberatools/vm_catalogue.py", *(path.relative_to(ROOT).as_posix() for path in (
         SOURCE, OPERATIONS, CPU_TARGET, NODES_TARGET, GPU_TARGET, GRAPH_TARGET, CONSTRAINT_SOURCE, CONSTRAINT_CPU_TARGET, CONSTRAINT_GPU_TARGET))]
 
 

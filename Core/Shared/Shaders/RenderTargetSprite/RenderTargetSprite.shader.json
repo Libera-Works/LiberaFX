@@ -72,7 +72,7 @@
         // reading its program from the Program texture and its counts from ProgramInfo.
         "godot": {
           "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../Distortion/Distortion.lsl", "../Exposure/Exposure.lsl", "../Procedural/PixelNoise.lsl", "../Procedural/PixelTiles.lsl",
-            "../Procedural/PixelInterpreter.lsl" ],
+            "../Procedural/PixelOperations.generated.lsl", "../Procedural/PixelInterpreter.lsl" ],
           "inserts": { "registers": "snippets/registers-material.lsl", "pixelTexture": "snippets/pixel-texture.lsl", "customRead": "snippets/godot-custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
           "loads": { "Rows": "LiberaRenderTargetSpriteReadRow({0})" },
           "constants": { "StepCount": "(pc.ProgramInfo.x-1u)", "ResultInput": "int(pc.ProgramInfo.y)", "LocalTime": "pc.Options.x" },

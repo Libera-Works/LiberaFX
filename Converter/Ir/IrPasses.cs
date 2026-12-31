@@ -116,7 +116,7 @@ public static class IrPasses
         public int GetHashCode(IrInstruction item)
         {
             var hash = new HashCode();
-            hash.Add(item.Operation.Number);
+            hash.Add(item.Operation);
             hash.Add(item.Type);
             foreach (var input in item.Inputs) { hash.Add(input.Value.Id); hash.Add(input.Lane); }
             foreach (var word in item.Words ?? []) hash.Add(word);

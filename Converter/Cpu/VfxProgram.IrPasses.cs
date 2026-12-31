@@ -52,7 +52,7 @@ public sealed partial class VfxProgram
     {
         var ir = Lower(VfxEncodeOptions.Default, fixedNumbers: true);
         string Number(Constant number) => $"{number.Type}/{number.Flags}/{string.Join(",", number.Bits().Select(word => word.ToString("x")))}";
-        var given = ir.Program.Instructions.Where(item => item.Operation.Number < (uint)IrPlace.Number).ToLookup(item => item.Node);
+        var given = ir.Program.Instructions.Where(item => item.Operation.HasNumber).ToLookup(item => item.Node);
         return [.. ir.Rows.Select(row => (_typedInstructions[row.Index].NodeId, string.Join(" ",
             [$"kind {row.Kind}", .. given[row.Node].Select(item => $"{(VmOp)item.Operation.Number}:{item.Type}({string.Join(" ", row.Numbers.Select(number => number is null ? "wire" : Number(number)))})"),
                 row.TypeRecord < 0 ? "" : Convert.ToHexString(ir.TypeRecords[row.TypeRecord]),

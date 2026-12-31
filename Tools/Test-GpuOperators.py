@@ -6,10 +6,10 @@ import tempfile
 import unittest
 from importlib import util
 
-from liberatools import gpu_operators
+from liberatools import gpu_operators, vm_catalogue
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-GPU = json.loads((ROOT / "Editor/Assets/Vm/Operations.json").read_text(encoding="utf-8"))["gpuInstructions"]
+GPU = vm_catalogue.load(ROOT / "Editor/Assets/Vm/Operations.json").gpu_numbers()
 PACK = json.loads((ROOT / "Converter/Gpu.Nodes/operators.json").read_text(encoding="utf-8"))
 
 
@@ -47,7 +47,7 @@ class Operators(unittest.TestCase):
 
     def test_a_number_or_name_taken_twice(self):
         self.gpu["opcodes"].append({"op": 44, "id": "New"})
-        self.refused("44 is in gpuInstructions twice")
+        self.refused("44 is there twice")
         self.setUp()
         self.pack["operators"].append(self.entry("Add"))
         self.refused("the id Add")
@@ -89,13 +89,14 @@ class Operators(unittest.TestCase):
 
 
 class Interpreter(unittest.TestCase):
-    """#392: the cases of the shaders every engine runs and the list of instructions are one set."""
+    """#392: the cases of the shaders every engine runs and the operations of the catalogue are one set."""
     def problems(self, shader, old="", new=""):
         spec = util.spec_from_file_location("write_vm_operations", ROOT / "Tools/Write-VmOperations.py")
         tool = util.module_from_spec(spec)
         spec.loader.exec_module(tool)
+        catalogue = vm_catalogue.load(tool.SOURCE)
         with tempfile.TemporaryDirectory() as folder:
-            for relative in tool.GPU_INTERPRETERS:
+            for relative in [*tool.GPU_INTERPRETERS, tool.PIXEL_INTERPRETER]:
                 text = (ROOT / relative).read_text(encoding="utf-8")
                 if relative.endswith("/" + shader):
                     self.assertIn(old, text)
@@ -104,19 +105,54 @@ class Interpreter(unittest.TestCase):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(text, encoding="utf-8")
             tool.ROOT = pathlib.Path(folder)
-            return tool.scan_gpu_interpreters()
+            return tool.scan_interpreters(catalogue)
 
-    def test_the_shipped_shaders_and_the_list_agree(self):
+    def test_the_shipped_shaders_and_the_catalogue_agree(self):
         self.assertEqual(self.problems("GpuParticle.lsl"), [])
 
     def test_a_case_that_went_missing_is_named(self):
-        self.assertEqual(self.problems("GpuParticle.lsl", "op == 55u", "false"),
-                         ["GPU opcode SceneDepth (55) is not handled by the particle interpreter"])
+        self.assertEqual(self.problems("GpuParticle.lsl", "op == LIBERA_OP_SCENE_DEPTH", "false"),
+                         ["GPU operation SceneDepth (55) is not handled by the particle interpreter"])
+        self.assertEqual(self.problems("PixelInterpreter.lsl", "case LIBERA_STEP_CHECKER:", "default:"),
+                         ["Checker (1034) is not handled by Core/Shared/Shaders/Procedural/PixelInterpreter.lsl"])
 
-    def test_a_case_without_an_instruction_is_named(self):
-        found = self.problems("GpuParticle.lsl", "op == 55u", "op == 55u || op == 999u")
-        self.assertEqual(len(found), 1)
-        self.assertIn("op == 999u is not a GPU opcode", found[0])
+    def one(self, found, text):
+        self.assertEqual(len(found), 1, found)
+        self.assertIn(text, found[0])
+
+    def test_a_case_without_an_operation_is_named(self):
+        case = "op == LIBERA_OP_SCENE_DEPTH"
+        self.one(self.problems("GpuParticle.lsl", case, case + " || op == LIBERA_OP_NOTHING"), "NOTHING is no GPU operation")
+        self.one(self.problems("PixelInterpreter.lsl", "case LIBERA_STEP_CHECKER:", "case LIBERA_STEP_CHECKER: case LIBERA_STEP_NOTHING:"), "NOTHING is no step of a picture")
+
+    def test_a_number_in_the_place_of_a_name_is_named(self):
+        case = "op == LIBERA_OP_SCENE_DEPTH"
+        self.one(self.problems("GpuParticle.lsl", case, case + " || op == 999u"), "an operation is a number here")
+        self.one(self.problems("PixelInterpreter.lsl", "case LIBERA_STEP_CHECKER:", "case LIBERA_STEP_CHECKER: case 999u:"), "an operation is a number here")
+
+    def test_a_range_with_a_gap_is_named(self):
+        found = self.problems("GpuInterpreterCore.lsl", "op <= LIBERA_OP_F_POW", "op <= LIBERA_OP_EASE_SPEEDS")
+        self.assertTrue(found and all("have a gap at 78" in problem for problem in found), found)
+
+
+class Catalogue(unittest.TestCase):
+    """Editor/Assets/Vm/Operations.json: what the reader refuses."""
+    def refused(self, text, name, change):
+        data = json.loads((ROOT / "Editor/Assets/Vm/Operations.json").read_text(encoding="utf-8"))
+        change(next(entry for entry in data["operations"] if entry["id"] == name))
+        with self.assertRaises(vm_catalogue.Problem) as caught:
+            vm_catalogue.Catalogue(data)
+        self.assertIn(text, str(caught.exception))
+
+    def test_wrong_entries(self):
+        for text, name, change in (
+                ("there twice", "Sin", lambda entry: entry.update(id="Cos")), ("unknown typo", "Sin", lambda entry: entry.update(typo=1)),
+                ("unknown flags", "Sin", lambda entry: entry.update(flags=["fast"])), ("unknown type", "Sin", lambda entry: entry.update(inputs="value: Half")),
+                ("one number or one name", "Sin", lambda entry: entry["gpu"].update(number=8)), ("a gap or a double", "Sin", lambda entry: entry["cpu"].update(forms=["900 Sin: Float -> Float"])),
+                ("does not fit the input", "Sin", lambda entry: entry["cpu"].update(forms=[entry["cpu"]["forms"][0].replace(": Float ->", ": Int ->")])),
+                ("is the GPU's", "Sin", lambda entry: entry["picture"].update(number=99)), ("no target", "Tan", lambda entry: entry.pop("cpu"))):
+            with self.subTest(text):
+                self.refused(text, name, change)
 
 
 if __name__ == "__main__":

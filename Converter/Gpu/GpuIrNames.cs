@@ -5,9 +5,9 @@ namespace LiberaFx.Converter.Gpu;
 /// <summary>The GPU's instructions as text (<see cref="IrText"/>).</summary>
 internal sealed class GpuIrNames : IIrNames
 {
-    public string Operation(IrInstruction item) => GpuOperatorNames.IsFromPack((GpuOp)item.Operation.Number) ? GpuOperatorNames.FullName((GpuOp)item.Operation.Number) : item.Opcode.ToString();
+    public string Operation(IrInstruction item) => GpuOperatorNames.IsFromPack((GpuOp)item.Operation.Number) ? GpuOperatorNames.FullName((GpuOp)item.Operation.Number) : item.Operation.Op.ToString();
 
-    public string Type(IrInstruction item) => item.Is(IrFlags.NoValue) ? "" : item.ValueType.ToString();
+    public string Type(IrInstruction item) => item.Is(IrFlags.NoValue) ? "" : item.Type.ToString();
 
     public string Part(IrInstruction value, int lane) => lane == IrOperand.Whole ? "" : IrText.Lane(lane);
 

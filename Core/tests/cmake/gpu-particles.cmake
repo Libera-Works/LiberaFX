@@ -58,7 +58,7 @@ liberafx_fixture_tests(liberafx_gpu_payload_fixture_tests liberafx_interop_gpu_p
 include("${CMAKE_CURRENT_SOURCE_DIR}/Source/Gpu/LslToCpp.cmake")
 set(LIBERAFX_GPU_RECORD_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated/gpu-particle-record")
 foreach(shader GpuShared/LiberaMath GpuShared/Random GpuShared/VmFormulas.generated GpuShared/GradientNoise GpuShared/GpuSupport
-        GpuShared/GpuLayout.generated GpuShared/GpuInterpreterCore GpuParticle/GpuParticle)
+        GpuShared/GpuLayout.generated GpuShared/GpuOperations.generated GpuShared/GpuInterpreterCore GpuParticle/GpuParticle)
     set(source "${CMAKE_CURRENT_SOURCE_DIR}/Shared/Shaders/${shader}.lsl")
     liberafx_lsl_as_cpp("${source}" text)
     string(REGEX REPLACE "([^0-9a-zA-Z_.])([0-9]+e-[0-9]+)([^0-9a-zA-Z_.])" "\\1\\2f\\3" text "${text}")

@@ -27,10 +27,15 @@ public enum IrFlags
     PassesOn = 512
 }
 
-/// <summary>An operation of a target's table. Two with the same number are the same.</summary>
-public readonly record struct IrOperation(uint Number, IrFlags Flags)
+/// <summary>An operation of the catalogue as one target has it. The CPU has a number for each combination of types, so two instructions of one operation can have two.</summary>
+/// <param name="Number">What stands for it in the package of the target.</param>
+public readonly record struct IrOperation(IrOp Op, uint Number, IrFlags Flags)
 {
+    /// <summary>It stands in the program only; the package has no instruction for it.</summary>
+    public const uint NoNumber = uint.MaxValue;
+
+    public bool HasNumber => Number != NoNumber;
     public bool Is(IrFlags flag) => (Flags & flag) != 0;
-    public bool Equals(IrOperation other) => Number == other.Number;
-    public override int GetHashCode() => (int)Number;
+    public bool Equals(IrOperation other) => Op == other.Op && Number == other.Number;
+    public override int GetHashCode() => HashCode.Combine(Op, Number);
 }

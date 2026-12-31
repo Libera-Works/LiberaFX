@@ -69,7 +69,7 @@ public sealed class GpuEncodedKernel
 
         // Float2 starts on an even word, Float3 and Float4 on a multiple of 4 (a value never straddles a 16-byte row).
         // The registers grow past MaxRegisterWords on purpose: GpuProgramBudget reports the excess with the kernel id.
-        var registers = IrRegisters.Assign(program, type => (int)Lanes((GpuType)type), words => words <= 2 ? words : 4, kept);
+        var registers = IrRegisters.Assign(program, type => (int)Lanes(GpuIr.TypeOf(type)), words => words <= 2 ? words : 4, kept);
         var pooled = new Dictionary<IrInstruction, uint>();
         var encoded = new List<uint[]>(program.Instructions.Count);
         var sources = new List<IrInstruction>(program.Instructions.Count);
@@ -93,7 +93,7 @@ public sealed class GpuEncodedKernel
             var d = immediate ? Operand(Pool(item.ImmediateBits), GpuType.Float4, true) : Read(3);
             // #270: a CurveLut's Aux names the kernel's table; the packet carries the first word of its samples in the pool.
             var aux = item.Opcode == GpuInstructionOpcode.CurveLut ? Pool(curveTables![(int)item.Aux].Words) : item.Aux;
-            encoded.Add([(number?.Invoke(item.Operation.Number) ?? item.Operation.Number) | (uint)item.Type << 16,
+            encoded.Add([(number?.Invoke(item.Operation.Number) ?? item.Operation.Number) | (uint)item.ValueType << 16,
                 item.Is(IrFlags.NoValue) ? NoOperand : (uint)registers[item], Read(0), Read(1), Read(2), d, aux, item.Integer]);
             sources.Add(item);
         }

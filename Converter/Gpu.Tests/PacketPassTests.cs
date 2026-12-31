@@ -72,7 +72,7 @@ internal static class PacketPassTests
         {
             var program = new IrProgram();
             IrInstruction Add(GpuInstructionOpcode op, GpuType type, uint aux, params IrInstruction[] inputs) =>
-                program.Add(GpuIr.Operation(op), (int)type, inputs.Select(input => new IrOperand(input)), new("node"), words: [aux, 0, 0, 0, 0, 0]);
+                program.Add(GpuIr.Operation(op), GpuIr.TypeOf(type), inputs.Select(input => new IrOperand(input)), new("node"), words: [aux, 0, 0, 0, 0, 0]);
             var lanes = new List<IrInstruction>();
             for (var index = 0; index < count; index++) lanes.Add(Add(GpuInstructionOpcode.Component, GpuType.Float, 1, Add(GpuInstructionOpcode.ReadUniform, GpuType.Float4, (uint)index)));
             var sum = lanes.Aggregate((left, right) => Add(GpuInstructionOpcode.Add, GpuType.Float, 0, left, right));
@@ -95,9 +95,9 @@ internal static class PacketPassTests
             var expected = new List<(uint, string)>();
             foreach (var item in kernel.Instructions)
             {
-                var inputs = item.Inputs.Select(input => ((uint)input.Value.Type, values[input.Value.Id])).ToArray();
+                var inputs = item.Inputs.Select(input => ((uint)input.Value.ValueType, values[input.Value.Id])).ToArray();
                 if (item.Opcode == GpuInstructionOpcode.WriteAttribute) expected.Add((item.Aux, Text(item.ValueType, inputs[0].Item2)));
-                else values[item.Id] = item.Opcode == GpuInstructionOpcode.Constant ? Constant(item) : Value((uint)item.Opcode, (uint)item.Type, item.Aux, particle, inputs);
+                else values[item.Id] = item.Opcode == GpuInstructionOpcode.Constant ? Constant(item) : Value((uint)item.Opcode, (uint)item.ValueType, item.Aux, particle, inputs);
             }
             var registers = new uint[kernel.RegisterWords];
             var stored = new List<(uint, string)>();

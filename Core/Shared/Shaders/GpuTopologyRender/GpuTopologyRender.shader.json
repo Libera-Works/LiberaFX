@@ -10,7 +10,7 @@
   "version": 7,
   "prefix": "LiberaGpuTopologyRender",
   "source": "GpuTopologyRender.lsl",
-  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl", "../GpuShared/RibbonStripLength.lsl" ],
+  "imports": [ "../GpuShared/LiberaMath.lsl", "../GpuShared/Random.lsl", "../GpuShared/VmFormulas.generated.lsl", "../GpuShared/GradientNoise.lsl", "../GpuShared/GpuSupport.lsl", "../GpuShared/GpuLayout.generated.lsl", "../GpuShared/GpuOperations.generated.lsl", "../GpuShared/GpuInterpreterCore.lsl", "../GpuTopologyStrip/GpuTopologyStrip.lsl", "../GpuShared/GpuRibbonSpare.lsl", "../GpuShared/RibbonStripLength.lsl" ],
   "resources": [
     // The gpu-topology buffers: 3 float4 per point (position + width, color, (u, packed Normal, first, last)),
     // counters (0 = points built). Behind the points their value rows (#341), of which Evaluate reads the lanes.

@@ -88,10 +88,12 @@ internal sealed class CpuIrWatch : ICpuIrWatch
     public void Encoded(VfxProgram program, CpuIrTrace trace, byte[] bytes)
     {
         var faults = IrAccount.Compare(trace.Before, trace.After).ToList();
+        faults.AddRange(trace.Before.Instructions.Concat(trace.After.Instructions).Select(item => (item, Fault: IrCatalogue.Fault(item, inputTypes: false))).Where(pair => pair.Fault is not null)
+            .Select(pair => $"{pair.item.Node}: against the catalogue: {pair.Fault}"));
         var states = IrAccount.States(trace.Nodes, [(trace.Before, trace.After)]);
         faults.AddRange(trace.Nodes.Where(node => !states.ContainsKey(node)).Select(node => $"{node}: is lost: it has no instruction, and nothing says why"));
         // What stands in the IR beside the operations of the VM (places, numbers) has no instruction in the package.
-        var left = trace.After.Instructions.Where(item => item.Operation.Number < VmOperations.Flags.Length).ToLookup(item => item.Node);
+        var left = trace.After.Instructions.Where(item => item.Operation.HasNumber).ToLookup(item => item.Node);
         var starts = new HashSet<uint>();
         for (var index = 0; index < trace.Nodes.Count; index++)
         {
@@ -156,9 +158,9 @@ internal sealed class CpuIrWatch : ICpuIrWatch
             inProgram.Faults.Any(fault => fault.StartsWith($"Multiply {product.Id}: has no place", StringComparison.Ordinal)), "A program that joins two nodes must be found: " + string.Join("; ", inProgram.Faults));
 
         var changed = trace.Before.Copy();
-        IrInstruction Of(GraphNodeSnapshot node) => changed.Instructions.Single(item => item.Node.Id == node.Id.ToString("D") && item.Operation.Number < VmOperations.Flags.Length);
+        IrInstruction Of(GraphNodeSnapshot node) => changed.Instructions.Single(item => item.Node.Id == node.Id.ToString("D") && item.Operation.HasNumber);
         var (add, multiply) = (Of(sum), Of(product));
-        add.Operation = new((uint)VmOp.SubtractF1, IrFlags.None);
+        add.Operation = VmOperations.Ir[(int)VmOp.SubtractF1];
         add.Inputs = multiply.Inputs;
         changed.Remove(item => item == multiply ? new(IrNodeState.Unread) : null);
         var inPass = new CpuIrWatch();

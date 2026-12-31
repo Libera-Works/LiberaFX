@@ -52,10 +52,10 @@ float4 LiberaGpuSampleFlowMap(uint textureIndex, float2 uv)
 {
     switch (textureIndex)
     {
-        case 0u: return LIBERA_SAMPLE_LEVEL(FlowMap0, uv, 0.0);
-        case 1u: return LIBERA_SAMPLE_LEVEL(FlowMap1, uv, 0.0);
-        case 2u: return LIBERA_SAMPLE_LEVEL(FlowMap2, uv, 0.0);
-        case 3u: return LIBERA_SAMPLE_LEVEL(FlowMap3, uv, 0.0);
+        case LIBERA_OP_CONSTANT: return LIBERA_SAMPLE_LEVEL(FlowMap0, uv, 0.0);
+        case LIBERA_OP_READ_ATTRIBUTE: return LIBERA_SAMPLE_LEVEL(FlowMap1, uv, 0.0);
+        case LIBERA_OP_READ_UNIFORM: return LIBERA_SAMPLE_LEVEL(FlowMap2, uv, 0.0);
+        case LIBERA_OP_ADD: return LIBERA_SAMPLE_LEVEL(FlowMap3, uv, 0.0);
         default: return float4(0.0, 0.0, 0.0, 0.0);
     }
 }
@@ -358,10 +358,10 @@ void LiberaGpuKeepForOthers(uint i, LiberaGpuStep sim)
         uint4 first = LIBERA_LOAD(Instructions, 4u + n * 2u);
         uint4 second = LIBERA_LOAD(Instructions, 5u + n * 2u);
         uint op = first.x & 0xffffu;
-        if (op != 46u && op != 47u) continue;
+        if (op != LIBERA_OP_READ_ATTRIBUTE_BY_ID && op != LIBERA_OP_READ_PARTICLE_FOUND) continue;
         LIBERA_STORE(Registers, i, LiberaGpuAttribute(p, second.w >> 16u, at, 2u).x);
         uint type = (first.x >> 16u) & 0xffu;
-        if (op == 46u) LiberaGpuStoreResult(second.w & 0xffffu, type, sim.stride, i, LiberaGpuAttribute(p, second.z, at, type));
+        if (op == LIBERA_OP_READ_ATTRIBUTE_BY_ID) LiberaGpuStoreResult(second.w & 0xffffu, type, sim.stride, i, LiberaGpuAttribute(p, second.z, at, type));
     }
 }
 
@@ -468,8 +468,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uint4 d = LiberaGpuLoadOperand(second.y, sim.stride, i);
         uint4 result = uint4(0u, 0u, 0u, 0u);
         if (LiberaGpuPureOperation(op, type, first, second, a, b, c, d, result)) { }
-        else if (op == 1u) result = LiberaGpuAttribute(p, aux, at, type);
-        else if (op == 2u)
+        else if (op == LIBERA_OP_READ_ATTRIBUTE) result = LiberaGpuAttribute(p, aux, at, type);
+        else if (op == LIBERA_OP_READ_UNIFORM)
         {
             if (aux == 0u) result = asuint(float4(deltaTime, 0.0, 0.0, 0.0));
             else if (aux == 1u) result = asuint(float4(sim.time, 0.0, 0.0, 0.0));
@@ -508,35 +508,35 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
                     LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuDiscontinuityRow()).w);
             else if (aux >= 27u && aux <= 31u) result = asuint(LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuDiscontinuityRow() + aux - 26u));
         }
-        else if (op == 18u) LiberaGpuStoreAttribute(p, aux, a, at, type);
+        else if (op == LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreAttribute(p, aux, a, at, type);
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
-        else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
-        else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
-        else if (op == 56u) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz,
+        else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
+        else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
+        else if (op == LIBERA_OP_SCENE_COLLIDE) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz,
             LIBERA_LOAD(Instructions, 1u).y == 0u ? 0.0 : deltaTime);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns; b = the curve's
         // number in a set of several (#116).
-        else if (op == 57u && integer >= 2u)
+        else if (op == LIBERA_OP_POINT_SET_SAMPLE && integer >= 2u)
             result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(b).x, asfloat(a).x, asfloat(d).x, sim.time,
                 (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
-        else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
-        else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
-        else if (op == 59u) result = asuint(float4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
+        else if (op == LIBERA_OP_POINT_SET_SAMPLE) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
+        else if (op == LIBERA_OP_POINT_SET_READ) result = asuint(LiberaPointSetRead(asfloat(a), integer));
+        else if (op == LIBERA_OP_POINT_SET_COUNT) result = asuint(float4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
         // #562 Read Particle By ID: a = the ID, integer = the first kept word of the attribute (LiberaGpuKeepForOthers).
-        else if (op == 46u || op == 47u)
+        else if (op == LIBERA_OP_READ_ATTRIBUTE_BY_ID || op == LIBERA_OP_READ_PARTICLE_FOUND)
         {
             uint thread = LiberaGpuRememberedBy(i, LiberaGpuWholeId(first.z, a.x), sim);
-            if (op == 47u) result.x = thread != 0xffffffffu ? 1u : 0u;
+            if (op == LIBERA_OP_READ_PARTICLE_FOUND) result.x = thread != 0xffffffffu ? 1u : 0u;
             else if (thread != 0xffffffffu)
                 result = LiberaGpuLoadOperand((integer & 0xffffu) | (type << 24u), sim.stride, thread);
         }
         // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step); integer = the number of its name.
-        else if (op == 69u)
+        else if (op == LIBERA_OP_EMIT_EVENT)
         {
             if (asfloat(a).x > 0.5 && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(i, p, 1u << (integer & 7u));
         }
-        if (op != 18u) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
+        if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
     LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
     if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)

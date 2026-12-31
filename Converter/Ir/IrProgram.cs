@@ -37,7 +37,7 @@ public readonly record struct IrOperand(IrInstruction Value, int Lane = IrOperan
 /// <summary>One instruction. Its value is what its readers name; the target gives it a register later.</summary>
 public sealed class IrInstruction
 {
-    internal IrInstruction(int id, IrOperation operation, int type, IrOperand[] inputs, object? source, uint[]? words, IrNode node, int region)
+    internal IrInstruction(int id, IrOperation operation, IrType type, IrOperand[] inputs, object? source, uint[]? words, IrNode node, int region)
     {
         Id = id; Operation = operation; Type = type; Inputs = inputs; Source = source; Words = words; Node = node; Region = region;
     }
@@ -45,8 +45,8 @@ public sealed class IrInstruction
     /// <summary>One number in its program, and the same in every copy of it: the account finds the instruction by it.</summary>
     public int Id { get; }
     public IrOperation Operation { get; internal set; }
-    /// <summary>The type of the result, as the target numbers it.</summary>
-    public int Type { get; }
+    /// <summary>The type of the result; of several the first one's.</summary>
+    public IrType Type { get; }
     public IReadOnlyList<IrOperand> Inputs { get; internal set; }
     /// <summary>The settings as the target's front end has them, until <see cref="Words"/> are bound.</summary>
     public object? Source { get; }
@@ -83,7 +83,7 @@ public sealed class IrProgram
     /// <summary>The words of the instructions that <see cref="IrPasses.FoldConstants"/> made constants, by <see cref="IrInstruction.Id"/>, also of those that are gone since.</summary>
     public IReadOnlyDictionary<int, uint[]> Folded => _folded;
 
-    public IrInstruction Add(IrOperation operation, int type, IEnumerable<IrOperand> inputs, IrNode node, object? source = null, uint[]? words = null, int region = 0)
+    public IrInstruction Add(IrOperation operation, IrType type, IEnumerable<IrOperand> inputs, IrNode node, object? source = null, uint[]? words = null, int region = 0)
     {
         var made = new IrInstruction(_next++, operation, type, [.. inputs], source, words, node, region);
         _instructions.Add(made);

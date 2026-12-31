@@ -6,19 +6,6 @@ namespace LiberaFx.Converter.Cpu;
 
 public sealed partial class VfxProgram
 {
-    /// <summary>What stands in a CPU program beside the VM's own operations. The writer gives none of them an instruction.</summary>
-    private enum IrPlace : uint
-    {
-        /// <summary>A number of a slot that nobody can change while the effect runs.</summary>
-        Number = 0x10000,
-        /// <summary>A number of a slot that the host may set, or that an output names: it belongs to its node and equals no other.</summary>
-        Slot,
-        /// <summary>An output that is some words of another value (Break). The first word says where they start.</summary>
-        Words,
-        /// <summary>The host or a table of the package reads the outputs of a node that has no instruction, so what stands there is needed.</summary>
-        HostRead
-    }
-
     /// <summary>A number in the constant pool. One of a slot (<see cref="Pmap"/>) is there also when a wire hides it.</summary>
     private sealed class Constant
     {
@@ -31,6 +18,8 @@ public sealed partial class VfxProgram
 
         public uint[] Bits() => [.. Values.Select(value => Type == VmType.Int32 ? unchecked((uint)checked((int)value)) : BitConverter.SingleToUInt32Bits((float)value))];
     }
+
+    private static IrType TypeOf(VmType type) => VmOperations.IrTypes[(int)type];
 
     /// <summary>An output and where it stands: some words of an instruction's result, or a number.</summary>
     private readonly record struct Output(VmType Type, byte Flags, IrOperand Place);
@@ -111,15 +100,15 @@ public sealed partial class VfxProgram
             IrOperand Own(Constant constant)
             {
                 row.Constants.Add(constant);
-                return new(program.Add(new((uint)IrPlace.Slot, IrFlags.None), (int)constant.Type, [], row.Node, constant, [(uint)index, (uint)row.Constants.Count]), 0);
+                return new(program.Add(IrCatalogue.Cpu.Parameter, TypeOf(constant.Type), [], row.Node, constant, [(uint)index, (uint)row.Constants.Count]), 0);
             }
             void Const(int slot, VmType type, byte flags, double[] values)
             {
                 var constant = Number(slot, type, flags, values);
                 row.Constants.Add(constant);
                 inputs.Add(new(fixedNumbers && !pinned[index]
-                    ? program.Add(new((uint)IrPlace.Number, IrFlags.Constant), (int)type, [], row.Node, constant, [flags, .. constant.Bits()])
-                    : program.Add(new((uint)IrPlace.Slot, IrFlags.ReadsOutside), (int)type, [], row.Node, constant, [(uint)index, (uint)row.Constants.Count]), 0));
+                    ? program.Add(IrCatalogue.Cpu.Constant, TypeOf(type), [], row.Node, constant, [flags, .. constant.Bits()])
+                    : program.Add(IrCatalogue.Cpu.Parameter, TypeOf(type), [], row.Node, constant, [(uint)index, (uint)row.Constants.Count]), 0));
                 row.Numbers.Add(constant);
                 row.Reads.Add(-1);
             }
@@ -130,9 +119,9 @@ public sealed partial class VfxProgram
                 row.Constants.Add(Number(slot, type, (byte)(flags | 2), defaults));
                 Source(source, port);
             }
-            void Emit(VmOp op, IrFlags flags, params uint[] words)
+            void Emit(IrOperation operation, IrType type, params uint[] words)
             {
-                row.Call = program.Add(new((uint)op, flags | (pinned[index] ? IrFlags.HasEffect : 0)), row.ResultWords, inputs, row.Node, row,
+                row.Call = program.Add(pinned[index] ? operation with { Flags = operation.Flags | IrFlags.HasEffect } : operation, type, inputs, row.Node, row,
                     [unchecked((uint)node.BranchGuardId), .. words]);
             }
             void Out(GraphValueType type, int field = 0) => row.Outputs.Add(new(VmTypeOf(type), ValueFlags(type), new(row.Call!, field)));
@@ -141,20 +130,20 @@ public sealed partial class VfxProgram
                 var info = VmOperations.Table[(int)op];
                 if (inputs.Count != info.Inputs.Length) throw new InvalidDataException($"Operation {op} has the wrong operand count.");
                 row.ResultWords = info.ResultWords;
-                Emit(op, VmOperations.Flags[(int)op]);
+                Emit(VmOperations.Ir[(int)op], VmOperations.Results[(int)op][0]);
             }
-            void System(VmOp op, byte kind, int words)
+            void System(VmOp op, byte kind, int words, IrType type)
             {
                 row.Kind = kind;
                 row.ResultWords = words;
-                Emit(op, VmOperations.Flags[(int)op]);
+                Emit(VmOperations.Ir[(int)op], type);
             }
             // The outputs are words of the one input: a place, no calculation.
             void Words(IrOperand input, VmType type, int field) =>
-                row.Outputs.Add(new(type, 0, new(program.Add(new((uint)IrPlace.Words, IrFlags.Lane), (int)type, [input], row.Node, words: [(uint)field]), 0)));
+                row.Outputs.Add(new(type, 0, new(program.Add(IrCatalogue.Cpu.Component, TypeOf(type), [input], row.Node, words: [(uint)field]), 0)));
             void NeededByHost()
             {
-                if (pinned[index]) program.Add(new((uint)IrPlace.HostRead, IrFlags.HasEffect | IrFlags.NoValue), 0, row.Outputs.Select(output => output.Place), row.Node, words: [(uint)index]);
+                if (pinned[index]) program.Add(IrCatalogue.Cpu.HostRead, IrType.None, row.Outputs.Select(output => output.Place), row.Node, words: [(uint)index]);
             }
             VmOp Named(string name) => Enum.Parse<VmOp>(name);
             int width = node.OutputWidth;
@@ -220,7 +209,7 @@ public sealed partial class VfxProgram
                 row.ResultWords = field;
                 row.TypeRecord = TypeRecord(custom.TypeId, custom.AbiVersion, row.Kind, inputTypes,
                     fields.Select(output => VmTypeOf(output.Type)).ToList(), custom.BranchCount, colorMask, outputColorMask);
-                Emit(op, IrAttributeReadTypes.Contains(custom.TypeId) ? IrFlags.MayFail | IrFlags.ReadsParticle : VmOperations.Flags[(int)op], (uint)row.TypeRecord);
+                Emit(IrAttributeReadTypes.Contains(custom.TypeId) ? VmOperations.ReadAttribute : VmOperations.Ir[(int)op], fields is [var first, ..] ? TypeOf(VmTypeOf(first.Type)) : IrType.None, (uint)row.TypeRecord);
                 foreach (var (type, at) in fields) Out(type, at);
                 continue;
             }
@@ -298,17 +287,17 @@ public sealed partial class VfxProgram
                     Table(node.Opcode == VfxOpcode.FloatToInt32 ? VmOp.FloatToInt32 : VmOp.Int32ToFloat);
                     Out(types.OutputType);
                     break;
-                case VfxOpcode.Time: System(VmOp.Time, 11, 1); Out(GraphValueType.Float); break;
-                case VfxOpcode.PhaseTime: System(VmOp.PhaseTime, 10, 1); Out(GraphValueType.Float); break;
-                case VfxOpcode.BranchTime: System(VmOp.BranchTime, 8, 1); Out(GraphValueType.Float); break;
-                case VfxOpcode.CurrentPhase: System(VmOp.CurrentPhase, 9, 1); Out(GraphValueType.Enum); break;
+                case VfxOpcode.Time: System(VmOp.Time, 11, 1, IrType.Float); Out(GraphValueType.Float); break;
+                case VfxOpcode.PhaseTime: System(VmOp.PhaseTime, 10, 1, IrType.Float); Out(GraphValueType.Float); break;
+                case VfxOpcode.BranchTime: System(VmOp.BranchTime, 8, 1, IrType.Float); Out(GraphValueType.Float); break;
+                case VfxOpcode.CurrentPhase: System(VmOp.CurrentPhase, 9, 1, IrType.Int); Out(GraphValueType.Enum); break;
                 case VfxOpcode.FCurve:
                     if (node.InputA >= 0) Source(node.InputA, node.InputASourceComponent);
-                    System(VmOp.Curve, 5, 1);
+                    System(VmOp.Curve, 5, 1, IrType.Float);
                     Out(GraphValueType.Float);
                     break;
                 case VfxOpcode.EnumSelect: // its values are in the metadata tail (LFEB)
-                    System(VmOp.EnumSelect, 7, GraphValueTypeSchema.Width(types.OutputType));
+                    System(VmOp.EnumSelect, 7, GraphValueTypeSchema.Width(types.OutputType), TypeOf(VmTypeOf(types.OutputType)));
                     Out(types.OutputType);
                     break;
                 default:

@@ -25,16 +25,20 @@ struct Rule final
 constexpr std::uint8_t kLbA = 1, kLbB = 2, kLbD = 8, kLbAB = 3, kLbABC = 7, kLbABCD = 15;
 constexpr auto number(Op operation) -> std::uint32_t { return static_cast<std::uint32_t>(operation); }
 using Fused = procedural::FusedPixelOperation;
+using Shared = procedural::SharedPixelOperation;
+constexpr auto number(Shared operation) -> std::uint32_t { return static_cast<std::uint32_t>(operation); }
 constexpr auto number(Fused operation) -> std::uint32_t { return static_cast<std::uint32_t>(operation); }
 constexpr Rule kLbRules[] = {
-    // The shared operation table (Editor/Assets/Vm/Operations.json).
-    {3, kLbAB, 0, 0, false, false}, {4, kLbAB, 0, 0, false, false}, {5, kLbAB, 0, 0, false, false}, {6, kLbAB, 0, 0, false, false},
-    {7, kLbA, 0, 0, false, false}, {8, kLbA, 0, 0, false, false}, {9, kLbABC, 0, 0, false, false}, {10, kLbAB, 0, 0, false, false},
-    {11, kLbAB, 0, 0, false, false}, {19, kLbA, 0, 0, false, false}, {20, kLbA, 0, 0, false, false}, {21, kLbA, 0, 0, false, false},
-    {22, kLbA, 0, 0, false, false}, {23, kLbA, 0, 0, false, false}, {24, kLbAB, 0, 0, false, false}, {25, kLbA, 0, 0, false, false},
-    {26, kLbAB, 0, 0, false, false}, {27, kLbA, 0, 0, false, false}, {28, kLbA, 0, 0, false, false}, {29, kLbA, 0, 0, false, false},
-    {30, kLbABC, 0, 0, false, false}, {31, kLbABC, 0, 0, false, false}, {36, kLbA, 0, 0, false, false},
-    {42, kLbAB, 0, 0, false, false}, {43, kLbAB, 0, 0, false, false},
+    // The GPU's instructions, on four lanes.
+    {number(Shared::Add), kLbAB, 0, 0, false, false}, {number(Shared::Subtract), kLbAB, 0, 0, false, false}, {number(Shared::Multiply), kLbAB, 0, 0, false, false},
+    {number(Shared::Divide), kLbAB, 0, 0, false, false}, {number(Shared::Sin), kLbA, 0, 0, false, false}, {number(Shared::Cos), kLbA, 0, 0, false, false},
+    {number(Shared::Clamp), kLbABC, 0, 0, false, false}, {number(Shared::Min), kLbAB, 0, 0, false, false}, {number(Shared::Max), kLbAB, 0, 0, false, false},
+    {number(Shared::Abs), kLbA, 0, 0, false, false}, {number(Shared::Floor), kLbA, 0, 0, false, false}, {number(Shared::Ceil), kLbA, 0, 0, false, false},
+    {number(Shared::Round), kLbA, 0, 0, false, false}, {number(Shared::Frac), kLbA, 0, 0, false, false}, {number(Shared::Mod), kLbAB, 0, 0, false, false},
+    {number(Shared::Sign), kLbA, 0, 0, false, false}, {number(Shared::Power), kLbAB, 0, 0, false, false}, {number(Shared::Sqrt), kLbA, 0, 0, false, false},
+    {number(Shared::Exp), kLbA, 0, 0, false, false}, {number(Shared::Log), kLbA, 0, 0, false, false}, {number(Shared::Lerp), kLbABC, 0, 0, false, false},
+    {number(Shared::Smoothstep), kLbABC, 0, 0, false, false}, {number(Shared::Saturate), kLbA, 0, 0, false, false}, {number(Shared::GreaterThan), kLbAB, 0, 0, false, false},
+    {number(Shared::Less), kLbAB, 0, 0, false, false},
     // Several of them in one step.
     {number(Fused::MultiplyAdd), kLbABC, 0, 0, false, false}, {number(Fused::MultiplyDifference), kLbABC, 0, 0, false, false},
     {number(Fused::Product3), kLbABC, 0, 0, false, false}, {number(Fused::Product4), kLbABCD, 0, 0, false, false},

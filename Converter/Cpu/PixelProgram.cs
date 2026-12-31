@@ -3,32 +3,6 @@ using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
 
-/// <summary>
-/// The numbers of a pixel program's steps (Core/include/liberafx/engine/Procedural/LbPixelProgram.h, which says what each
-/// reads). Below 1024 they are the shared operation table's.
-/// </summary>
-internal enum PixelStepKind
-{
-    // The shared table (GpuInstructionOpcode), on four lanes.
-    Add = 3, Subtract = 4, Multiply = 5, Divide = 6, Sin = 7, Cos = 8, Clamp = 9, Min = 10, Max = 11, Abs = 19, Floor = 20, Round = 22, Frac = 23, Power = 26, Lerp = 30, Smoothstep = 31, Saturate = 36, Less = 43,
-    // Several of them in one step, on four lanes (FusedPixelOperation in LbPixelProgram.h). PowerPositive is the step of a Power node.
-    // Until #395 the converter joined the steps of several nodes to the others; packages from before have them.
-    MultiplyAdd = 1000, MultiplyDifference, Product3, Product4, Sum, Maximum, PowerPositive,
-    PixelSize = 1024, Time, TransformUv, MoveUv, ScrollUv, FlipbookUv,
-    Linear, Radial, Ring, Stripes, Checker, Noise, Curl, DistortionRing, TextureSample,
-    ColorRamp, Curve, Swizzle, Compose, AlphaMask, NormalFromHeights, OutputChannels,
-    Particle, ParticleParam, SpriteFlipbook, SpriteFlipbookUv, SpriteTime, DepthFade, CameraFade,
-    Tiles, Shape, Edge, PolarUv, ExposureCompensation,
-    /// <summary>Texture only (<see cref="PictureLineTable"/>).</summary>
-    Lines,
-    /// <summary>Material only.</summary>
-    Fresnel,
-    /// <summary>Material only.</summary>
-    SurfaceNormal,
-    /// <summary>Material only: what the Normal slot of its result says, as a normal of the world.</summary>
-    BendNormal
-}
-
 /// <summary>Four floats of a program.</summary>
 internal readonly record struct PixelRow(float X, float Y, float Z, float W)
 {

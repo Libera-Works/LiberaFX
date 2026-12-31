@@ -5,8 +5,8 @@ namespace LiberaFx.Converter.Cpu;
 /// <summary>The steps of a picture as text (<see cref="IrText"/>). Every value has four lanes.</summary>
 internal sealed class PixelIrNames(PixelTables tables) : IIrNames
 {
-    public string Operation(IrInstruction item) => PixelIr.NameOf(item);
-    public string Type(IrInstruction item) => item.Is(IrFlags.NoValue) ? "" : "Float4";
+    public string Operation(IrInstruction item) => item.Operation.Op.ToString();
+    public string Type(IrInstruction item) => item.Is(IrFlags.NoValue) ? "" : item.Type.ToString();
     public string Part(IrInstruction value, int lane) => "";
 
     public string Settings(IrInstruction item)
