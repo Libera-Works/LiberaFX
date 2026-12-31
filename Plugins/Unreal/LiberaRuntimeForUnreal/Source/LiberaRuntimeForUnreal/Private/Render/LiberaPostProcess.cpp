@@ -9,6 +9,7 @@
 #include "UObject/UObjectIterator.h"
 
 #include "liberafx/engine/Renderer/LbPostProcess.h"
+#include "liberafx/engine/Renderer/LbRadialBlur.h"
 
 namespace
 {
@@ -65,20 +66,39 @@ const ALiberaPostProcessController* ULiberaPostProcessSubsystem::GetController()
 }
 
 void ULiberaPostProcessSubsystem::MergeModules(const FSceneView& View, const FVector4d& Projection, const ALiberaPostProcessController& Controller,
-    TArrayView<ModuleEntry> Out) const
+    TArrayView<ModuleEntry> Out, TArray<FVector4f>& OutBlur, float& OutBlurOpacity) const
 {
     const auto camera = CameraToWorld(View.ViewLocation, View.ViewRotation);
     const double projection[4]{Projection.X, Projection.Y, Projection.Z, Projection.W};
     auto entries = TArray<ModuleEntry>{};
+    auto places = std::vector<RadialBlurPoint>{};
     for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
         if (it->GetWorld() == GetWorld() && it->IsRegistered() && it->DrawsRootRenderView(View))
+        {
             it->CollectPostProcessModules(camera.GetData(), projection, entries);
+            it->CollectRadialBlur(camera.GetData(), projection, places);
+        }
     float weights[kLbModules];
     for (auto index = 0u; index < kLbModules; ++index)
         weights[index] = FMath::Clamp(Controller.Weight, 0.0f, 1.0f) * Controller.GetModuleWeight(static_cast<ELiberaPostProcessModule>(index + 1));
     ModuleEntry merged[kLbModules]{};
     const auto count = mergeModules(entries.GetData(), static_cast<std::size_t>(entries.Num()), weights, kLbModules, merged);
     for (auto index = std::size_t{}; index < count; ++index) Out[static_cast<int32>(merged[index].module) - 1] = merged[index];
+    // #556: the places of the radial blur; the module's own values are their sum, for a material of the game that knows one centre.
+    auto& blur = Out[static_cast<int32>(Module::RadialBlur) - 1];
+    blur = {};
+    const auto all = mergeRadialBlur(places, weights[static_cast<int32>(Module::RadialBlur) - 1]);
+    if (!places.empty())
+    {
+        blur.module = Module::RadialBlur;
+        blur.values = {all.strength, all.u, all.v};
+        OutBlurOpacity = all.opacity;
+        for (const auto& place : places)
+        {
+            const auto row = radialBlurRow(place);
+            for (auto lane = 0; lane < 12; lane += 4) OutBlur.Emplace(row[lane], row[lane + 1], row[lane + 2], row[lane + 3]);
+        }
+    }
     // Distortion is asked for by drawing into its buffer; the weight is its strength.
     const auto* targets = GetWorld()->GetSubsystem<ULiberaRenderTargetSubsystem>();
     const auto strength = weights[static_cast<int32>(Module::Distortion) - 1];
@@ -102,9 +122,12 @@ void ULiberaPostProcessSubsystem::ReportMissingController(const FSceneView& View
     const auto* targets = GetWorld()->GetSubsystem<ULiberaRenderTargetSubsystem>();
     if (targets && targets->DrawsDistortion()) return say(TEXT("an effect that draws into the render target Distortion"));
     auto entries = TArray<ModuleEntry>{};
+    auto places = std::vector<RadialBlurPoint>{};
     for (TObjectIterator<ULiberaSpawnableComponent> it; it; ++it)
     {
-        if (it->GetWorld() != GetWorld() || !it->IsRegistered() || !it->CollectPostProcessModules(camera.GetData(), projection, entries)) continue;
+        if (it->GetWorld() != GetWorld() || !it->IsRegistered()) continue;
+        it->CollectRadialBlur(camera.GetData(), projection, places); // #556: its renderer cards give no module values
+        if (!it->CollectPostProcessModules(camera.GetData(), projection, entries) && places.empty()) continue;
         return say(FString::Printf(TEXT("the effect of '%s'"), *GetNameSafe(it->GetOwner())));
     }
 }

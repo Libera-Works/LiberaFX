@@ -100,6 +100,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
             ++definition.MissingRenderers;
             continue;
         }
+        if (item.kind == draw::Kind::RadialBlur) continue; // #556: SpawnableHost::radialBlurPoints gives its places
         if (item.kind == draw::Kind::Ribbon)
         {
             // #112/#132: under a Render Texture target the ribbon's primitive draws into the slot (its placement).

@@ -24,7 +24,7 @@ struct FShipped { Module Number; const TCHAR* Name; const TCHAR* Code; };
 #define LIBERA_POST_LIGHT TEXT("\n#if POST_PROCESS_MATERIAL_BEFORE_TONEMAP && !POST_PROCESS_DISABLE_PRE_EXPOSURE_SCALE\nfloat light = View.PreExposure;\n#else\nfloat light = 1;\n#endif\n")
 static const FShipped List[] = {
     {Module::Distortion, TEXT("Distortion"), TEXT("return LiberaPostDistortion(GetViewportUV(Parameters), Texture2DSampleLevel(LiberaDistortion, LiberaDistortionSampler, GetViewportUV(Parameters), 0).rg * LiberaDistortionStrength);")},
-    {Module::RadialBlur, TEXT("RadialBlur"), TEXT("return LiberaPostRadialBlur(GetViewportUV(Parameters), LiberaRadialBlurStrength, LiberaRadialBlurCenter.xy);")},
+    {Module::RadialBlur, TEXT("RadialBlur"), TEXT("return LiberaPostRadialBlurAlong(GetViewportUV(Parameters), GetViewportUV(Parameters) * View.ViewSizeAndInvSize.xy, Texture2DSampleLevel(LiberaRadialBlur, LiberaRadialBlurSampler, GetViewportUV(Parameters), 0), LiberaRadialBlurLook.x, LiberaRadialBlurLook.y, float3(0.01, 0, 1));")},
     {Module::ChromaticAberration, TEXT("ChromaticAberration"), TEXT("return LiberaPostChromaticAberration(GetViewportUV(Parameters), LiberaChromaticAberrationStrength);")},
     {Module::Negative, TEXT("Negative"), LIBERA_POST_LIGHT TEXT("return LiberaPostNegative(GetViewportUV(Parameters), LiberaNegativeStrength, light);")},
     {Module::Vignette, TEXT("Vignette"), TEXT("return LiberaPostVignette(GetViewportUV(Parameters), LiberaVignetteStrength);")},
@@ -69,12 +69,30 @@ static UMaterial* makeMaterial(const FShipped& shipped, FString& error)
     auto* screen = add(NewObject<UMaterialExpressionSceneTexture>(material));
     screen->SceneTextureId = PPI_PostProcessInput0;
     input(TEXT("Screen"), screen);
-    if (shipped.Number == Module::Distortion)
+    const auto buffer = [&](FName bufferName)
     {
         auto* texture = NewObject<UMaterialExpressionTextureObjectParameter>(material);
         texture->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/Black.Black"));
         texture->AutoSetSampleType();
-        input(DistortionBuffer, parameter(texture, DistortionBuffer));
+        input(bufferName, parameter(texture, bufferName));
+    };
+    if (shipped.Number == Module::RadialBlur)
+    {
+        buffer(RadialBlurBuffer);
+        auto* look = NewObject<UMaterialExpressionVectorParameter>(material);
+        look->DefaultValue = FLinearColor(1, 24, 0, 0);
+        input(RadialBlurLook, parameter(look, RadialBlurLook));
+        auto* depth = add(NewObject<UMaterialExpressionSceneTexture>(material));
+        depth->SceneTextureId = PPI_SceneDepth;
+        input(TEXT("Depth"), depth);
+        auto define = FCustomDefine{};
+        define.DefineName = TEXT("LIBERA_SCENE_DEPTH");
+        define.DefineValue = TEXT("1");
+        node->AdditionalDefines.Add(define);
+    }
+    if (shipped.Number == Module::Distortion)
+    {
+        buffer(DistortionBuffer);
         input(DistortionStrength, parameter(NewObject<UMaterialExpressionScalarParameter>(material), DistortionStrength));
     }
     for (const auto& property : kLbModulePropertyTable)

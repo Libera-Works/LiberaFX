@@ -44,6 +44,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "LIBERA FX")
     TArray<TObjectPtr<UMaterialInterface>> Materials;
 
+    /** How often Radial Blur reads the picture for each pixel. More is smoother and costs more. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "LIBERA FX", meta = (ClampMin = 8, ClampMax = 48))
+    int32 RadialBlurTaps = 24;
+
     /** 0 turns the module off, 1 leaves it as the effects ask for. */
     UFUNCTION(BlueprintCallable, Category = "LIBERA FX")
     void SetModuleWeight(ELiberaPostProcessModule Module, float InWeight);

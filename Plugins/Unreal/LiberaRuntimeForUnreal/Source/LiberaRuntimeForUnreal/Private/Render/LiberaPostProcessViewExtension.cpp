@@ -41,13 +41,14 @@ void FLiberaPostProcessViewExtension::SetupView(FSceneViewFamily& ViewFamily, FS
     const auto* world = Owner.Get();
     const auto* controller = world ? world->GetController() : nullptr;
     auto values = FLiberaPostProcessScreen::FValues{};
+    auto blur = FLiberaPostProcessScreen::FBlur{};
     if (world && projection.M[1][1] > 0 && projection.M[0][0] > 0)
     {
         const auto seen = LiberaHostProjection(projection, View.NearClippingDistance);
-        if (controller) world->MergeModules(View, seen, *controller, values);
+        if (controller) world->MergeModules(View, seen, *controller, values, blur.Places, blur.Opacity);
         else world->ReportMissingController(View, seen);
     }
-    Screen->SetupView(View, controller, values);
+    Screen->SetupView(View, controller, values, MoveTemp(blur));
 }
 
 void FLiberaPostProcessViewExtension::PreRenderView_RenderThread(FRDGBuilder&, FSceneView& View)
@@ -68,5 +69,7 @@ void FLiberaPostProcessViewExtension::PrePostProcessPass_RenderThread(FRDGBuilde
 {
     auto scale = 1.0f;
     const auto distortion = DrawRenderTargets(GraphBuilder, View, Inputs, scale);
-    if (Screen->IsControlled()) Screen->CopyBuffer(GraphBuilder, View, distortion, scale);
+    if (!Screen->IsControlled()) return;
+    Screen->CopyBuffer(GraphBuilder, View, distortion, scale);
+    Screen->DrawBlur(GraphBuilder, View, Inputs);
 }

@@ -6,6 +6,7 @@
 #include "SceneView.h"
 
 #include "liberafx/engine/Renderer/LbPostProcess.h"
+#include "liberafx/engine/Renderer/LbRadialBlur.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <array>
@@ -32,4 +33,12 @@ bool ULiberaSpawnableComponent::CollectPostProcessModules(const double CameraToW
     if (NativeHost()->postProcessModules(CameraToWorld, Projection, entries, count) != liberafx::Result::Ok) return false;
     for (auto index = std::size_t{}; index < count; ++index) Out.Add(entries[index]);
     return count != 0;
+}
+
+void ULiberaSpawnableComponent::CollectRadialBlur(const double CameraToWorld[16], const double Projection[4],
+    std::vector<liberafx::post_process::RadialBlurPoint>& Out) const
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    auto points = std::vector<liberafx::post_process::RadialBlurPoint>{};
+    if (NativeHost() && NativeHost()->radialBlurPoints(CameraToWorld, Projection, points) == liberafx::Result::Ok) Out.insert(Out.end(), points.begin(), points.end());
 }

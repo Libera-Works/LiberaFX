@@ -16,7 +16,7 @@
 #include "liberafx/engine/Math/LbNameId.h"
 #include "LiberaSpawnableComponent.generated.h"
 
-namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; } }
+namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; struct RadialBlurPoint; } }
 namespace liberafx { struct ScopeClock; enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct GpuStep; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
 namespace LiberaSharedEffects { struct FState; }
 class FLiberaStage;
@@ -507,6 +507,8 @@ public:
         world, columns Right, Up, Forward, Position; Projection: the host projection of LiberaCameraProjection.h). False when that is nothing. */
     bool CollectPostProcessModules(const double CameraToWorld[16], const double Projection[4],
         TArray<liberafx::post_process::ModuleEntry>& Out) const;
+    /** #556: appends the places of the radial blur, as above. */
+    void CollectRadialBlur(const double CameraToWorld[16], const double Projection[4], std::vector<liberafx::post_process::RadialBlurPoint>& Out) const;
     // #290: an Output Property as it was in the step that sent the event's Signal; NotReady outside its handlers.
     ELiberaRuntimeResult GetEventProperty(const FLiberaGameIoEvent& event, const FString& name, TArray<double>& values) const;
     ELiberaRuntimeResult GetEventPropertyInWorld(const FLiberaGameIoEvent& event, const FString& name,

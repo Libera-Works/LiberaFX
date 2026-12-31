@@ -7,7 +7,7 @@
 
 class ALiberaPostProcessController;
 class FLiberaPostProcessViewExtension;
-namespace liberafx { namespace post_process { struct ModuleEntry; } }
+namespace liberafx { namespace post_process { struct ModuleEntry; struct RadialBlurPoint; } }
 
 /** #526 (docs/design/post-process.md): what the playing effects of the world ask for on the screen, merged for each view, and the world's Controllers. */
 UCLASS()
@@ -26,9 +26,9 @@ public:
     /** The first Controller that is on, or null. */
     const ALiberaPostProcessController* GetController() const;
     /** Merges what the effects ask of the modules in one view, with the Controller's weights: Out has one entry for each module, by number - 1,
-        with module 0 where it is off. */
+        with module 0 where it is off. OutBlur: the places of the radial blur (#556); OutBlurOpacity: how much of the blurred picture covers the sharp one. */
     void MergeModules(const class FSceneView& View, const FVector4d& Projection, const ALiberaPostProcessController& Controller,
-        TArrayView<liberafx::post_process::ModuleEntry> Out) const;
+        TArrayView<liberafx::post_process::ModuleEntry> Out, TArray<FVector4f>& OutBlur, float& OutBlurOpacity) const;
     /** An effect of the world asks for something and there is no Controller: says once for the world what to place. */
     void ReportMissingController(const class FSceneView& View, const FVector4d& Projection) const;
     bool GetModuleValues(int32 Module, int32 PlayerIndex, TArray<float>& Values) const;

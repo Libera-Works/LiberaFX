@@ -26,7 +26,8 @@
 // of squares. modules.lfxp gives the values of all modules, post-process.lfxp a flash that ends with the distance, direct-distortion.lfxp draws
 // into the buffer Distortion (--post-process-fixtures, --render-target-fixtures). Checks: without a Controller nothing changes and the log says once
 // what to place; the flash is weaker further away; each view has the centre of the blur in its own place; the flash is
-// as strong at any exposure; priority and location of an instance decide the order; a material in the view's own settings is not added
+// as strong at any exposure; a radial blur ends at its reach, spares what stands in front of it and is nothing behind the camera (#556);
+// priority and location of an instance decide the order; a material in the view's own settings is not added
 // twice; the weights and the switch work.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaPostProcessControllerTest, "Libera.Runtime.PostProcessController",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -81,6 +82,20 @@ int32 Different(const TArray<FColor>& a, const TArray<FColor>& b, int32 by = 5)
     return count;
 }
 
+// How many pixels differ in the left and in the right half of the first view.
+TPair<int32, int32> Halves(const TArray<FColor>& a, const TArray<FColor>& b)
+{
+    auto halves = TPair<int32, int32>(0, 0);
+    for (auto y = 0; y < High; ++y)
+        for (auto x = 0; x < Wide / 2; ++x)
+        {
+            const auto at = y * Wide + x;
+            if (FMath::Max3(FMath::Abs(a[at].R - b[at].R), FMath::Abs(a[at].G - b[at].G), FMath::Abs(a[at].B - b[at].B)) > 5)
+                ++(x < Wide / 4 ? halves.Key : halves.Value);
+        }
+    return halves;
+}
+
 struct FStage
 {
     FScopeScene& Scene;
@@ -88,6 +103,8 @@ struct FStage
     FSceneViewStateReference States[2];
     TArray<UMaterialInterface*> Volume; // what a Post Process Volume of the game would add
     float ExposureBias = 0;
+    float ScreenPercentage = 1; // 1 = every pixel is one of the picture
+    FVector Eye = FVector::ZeroVector;
     FString Directory, Targets;
 
     static FRotator Rotation(int32 side) { return FRotator(0, side ? 20 : 0, 0); }
@@ -116,7 +133,7 @@ struct FStage
                 FSceneViewInitOptions init;
                 init.ViewFamily = &family;
                 init.SetViewRectangle(FIntRect(side * Wide / 2, 0, (side + 1) * Wide / 2, High));
-                init.ViewOrigin = init.ViewLocation = FVector::ZeroVector;
+                init.ViewOrigin = init.ViewLocation = Eye;
                 init.ViewRotation = Rotation(side);
                 init.ViewRotationMatrix = FInverseRotationMatrix(Rotation(side)) * FMatrix(FPlane(0, 0, 1, 0), FPlane(1, 0, 0, 0), FPlane(0, 1, 0, 0), FPlane(0, 0, 0, 1));
                 init.ProjectionMatrix = FReversedZPerspectiveMatrix(UE_PI / 4, Wide / 2, High, 10);
@@ -143,7 +160,7 @@ struct FStage
                 view->EndFinalPostprocessSettings(init);
                 for (auto& extension : family.ViewExtensions) extension->SetupView(family, *view);
             }
-            family.SetScreenPercentageInterface(new FLegacyScreenPercentageDriver(family, 1));
+            family.SetScreenPercentageInterface(new FLegacyScreenPercentageDriver(family, ScreenPercentage));
             FCanvas canvas(resource, nullptr, Scene.World, ERHIFeatureLevel::SM6);
             canvas.Clear(FLinearColor::Black);
             GetRendererModule().BeginRenderingViewFamily(&canvas, &family);
@@ -165,11 +182,11 @@ struct FStage
         return pixels;
     }
 
-    bool Play(const TCHAR* file)
+    bool Play(const TCHAR* file, const FVector* at = nullptr)
     {
         const auto ring = FString(file).StartsWith(TEXT("direct"));
         if (!Scene.Load(ring ? Targets : Directory, file)) return false;
-        Scene.Actor->SetActorLocation(ring ? FVector(0, -100, -200) : FVector(300, 60, 40));
+        Scene.Actor->SetActorLocation(at ? *at : ring ? FVector(0, -100, -200) : FVector(300, 60, 40));
         auto* camera = NewObject<UCameraComponent>(Scene.Actor);
         camera->SetUsingAbsoluteLocation(true);
         camera->SetUsingAbsoluteRotation(true);
@@ -265,6 +282,57 @@ bool FLiberaPostProcessControllerTest::RunTest(const FString&)
     }
     stage.End();
 
+    // #556: a radial blur ends at its reach (1.5 m, 5 m away: .15 of the height), spares what stands in front of its centre, and is nothing
+    // behind the camera.
+    only(EModule::RadialBlur);
+    if (!stage.Play(TEXT("radial-blur.lfxp"))) return false;
+    for (const auto& [name, value] : {TPair<const TCHAR*, double>{TEXT("Strength"), 1}, TPair<const TCHAR*, double>{TEXT("Length"), .5}, TPair<const TCHAR*, double>{TEXT("Reach"), 1.5}})
+        TestEqual(name, scene.Effect->SetPropertyValues(name, {value}), ELiberaRuntimeResult::Ok);
+    const auto placed = [&](float ahead, const TCHAR* label)
+    {
+        scene.Actor->SetActorLocation(FVector(ahead, 0, 0));
+        for (auto step = 0; step < 3; ++step) scene.Step();
+        return stage.Draw(label);
+    };
+    const auto reach = placed(500, TEXT("reach"));
+    auto inside = 0, outside = 0;
+    for (auto y = 0; y < High; ++y)
+        for (auto x = 0; x < Wide / 2; ++x)
+        {
+            const auto at = y * Wide + x;
+            if (FMath::Max3(FMath::Abs(reach[at].R - plain[at].R), FMath::Abs(reach[at].G - plain[at].G), FMath::Abs(reach[at].B - plain[at].B)) <= 5) continue;
+            (FVector2D(x + .5 - Wide / 4, y + .5 - High / 2).Size() < High * .15 + 5 ? inside : outside)++; // and one texel of the buffer, 4 pixels
+        }
+    TestTrue(*FString::Printf(TEXT("The blur ends at its reach: %d pixels change inside it, %d outside"), inside, outside), inside > 1000 && outside == 0);
+    // At the left edge of the view it does not reach the right edge: the buffer does not begin again there.
+    scene.Actor->SetActorLocation(FVector(500, -500, 0));
+    for (auto step = 0; step < 3; ++step) scene.Step();
+    const auto edge = stage.Draw(TEXT("at-the-edge"));
+    const auto [left, right] = Halves(plain, edge);
+    TestTrue(*FString::Printf(TEXT("A blur at the left edge: %d pixels change on the left, %d on the right"), left, right), left > 300 && right == 0);
+    TestEqual(TEXT("The wall in front of the centre stays sharp"), Different(plain, placed(900, TEXT("behind-the-wall"))), 0);
+    TestEqual(TEXT("A centre behind the camera blurs nothing"), Different(plain, placed(-500, TEXT("behind-the-camera"))), 0);
+    TArray<float> none;
+    TestFalse(TEXT("It has no values either"), controller->GetModuleValues(EModule::RadialBlur, none, 0));
+    stage.End();
+
+    // Three particles with a Radial Blur Renderer, 1 m apart, each with a reach of 2 m (.2 of the height).
+    const auto between = FVector(500, 100, 0);
+    if (!stage.Play(TEXT("radial-blur-cards.lfxp"), &between)) return false;
+    const auto cards = stage.Draw(TEXT("cards"));
+    stage.End();
+    auto sideways = 0, beyond = 0;
+    for (auto y = 0; y < High; ++y)
+        for (auto x = 0; x < Wide / 2; ++x)
+        {
+            const auto at = y * Wide + x;
+            if (FMath::Max3(FMath::Abs(cards[at].R - plain[at].R), FMath::Abs(cards[at].G - plain[at].G), FMath::Abs(cards[at].B - plain[at].B)) <= 5) continue;
+            const auto across = FMath::Max(0.0, FMath::Abs(x + .5 - Wide / 4) - High * .1);
+            if (FVector2D(across, y + .5 - High / 2).Size() >= High * .2 + 5) ++beyond;
+            else if (across > 0) ++sideways;
+        }
+    TestTrue(*FString::Printf(TEXT("Each particle blurs up to its reach: %d pixels change around the outer ones, %d beyond"), sideways, beyond), sideways > 1000 && beyond == 0);
+
     if (!stage.Play(TEXT("modules.lfxp"))) return false;
     only(EModule::RadialBlur);
     const auto blur = stage.Draw(TEXT("new-RadialBlur"));
@@ -348,6 +416,24 @@ bool FLiberaPostProcessControllerTest::RunTest(const FString&)
     controller->bPostProcessEnabled = true;
     scene.World->SpawnActor<ALiberaPostProcessController>(); // it says that it does nothing
     stage.End();
+
+    // A ring of the distortion over the left edge of the view: at the right edge the buffer does not begin again, also where a pixel is smaller
+    // than its texel. Last, because the view keeps the larger textures of the second one.
+    if (LiberaTestRenderer::Wanted() != TEXT("mobile"))
+    {
+        only(EModule::Distortion);
+        stage.Eye = FVector(0, 400, 200); // the ring stands 3 m ahead, 1 m to the right and 2 m up
+        for (const auto percentage : {1.0f, 2.0f})
+        {
+            stage.ScreenPercentage = percentage;
+            const auto without = stage.Draw(TEXT("edge-plain"));
+            if (!stage.Play(TEXT("direct-distortion.lfxp"))) return false;
+            const auto over = stage.Draw(*FString::Printf(TEXT("edge-Distortion-%.0f"), percentage * 100));
+            stage.End();
+            const auto [onLeft, onRight] = Halves(without, over);
+            TestTrue(*FString::Printf(TEXT("Distortion at the left edge, screen percentage %.0f: %d pixels change on the left, %d on the right"), percentage * 100, onLeft, onRight), onLeft > 50 && onRight == 0);
+        }
+    }
     for (auto& state : stage.States) state.Destroy();
     return !HasAnyErrors();
 }

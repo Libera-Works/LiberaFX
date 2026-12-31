@@ -16,4 +16,7 @@ TArray<UMaterialInterface*> Shipped(FString& Error);
 LIBERARUNTIMEFORUNREAL_API FName ParameterName(const liberafx::post_process::ModuleProperty& Property);
 inline const TCHAR* DistortionBuffer = TEXT("LiberaDistortion");
 inline const TCHAR* DistortionStrength = TEXT("LiberaDistortionStrength");
+// #556: the buffer of the places of the radial blur, and x = how much of the blurred picture covers the sharp one, y = taps.
+inline const TCHAR* RadialBlurBuffer = TEXT("LiberaRadialBlur");
+inline const TCHAR* RadialBlurLook = TEXT("LiberaRadialBlurLook");
 }
