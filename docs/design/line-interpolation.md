@@ -199,7 +199,7 @@ hold the worst case, as Build's do. Without the node nothing is added.
 | the same | 66,560 | 16 | 55 MB: refused, see Limits |
 
 A Render Graph of the ribbon's own runs for every one of these points and needs its registers and an output row for each. The
-converter counts them in the 256 MiB budget (#452), and the message names the Interpolate node that brings the most.
+converter counts them in the 512 MiB that one effect may hold (#452, limit effect-gpu-memory), and the message names the Interpolate node that brings the most.
 
 Godot copies the built points into an image for its materials, so there the added memory counts about twice.
 

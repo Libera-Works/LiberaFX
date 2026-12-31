@@ -18,6 +18,11 @@ TARGET = ROOT / "Core" / "include" / "liberafx" / "engine" / "Host" / "LbLimits.
 SHADER_COUNTS = ROOT / "Core" / "Shared" / "Shaders" / "Counts.generated.json"
 # Where a count is written in text by hand: the file, and a pattern whose one group is the number. It fits exactly once.
 COUNTS = {
+    "effect-gpu-memory": [
+        ("Core/include/liberafx/engine/Host/LbEffectMemory.h", r"kLbEffectMemoryBytes = (\d+)ull \* 1024 \* 1024;"),
+        ("docs/site/limits-and-costs.md", r"`effect-gpu-memory` \| real constraint \| (\d+) MiB"),
+        ("docs/site/ja/limits-and-costs.md", r"`effect-gpu-memory` \| 本当の制約 \| \D*1 \D*GPU \D*(\d+) MiB"),
+    ],
     "material-textures": [
         ("Core/include/liberafx/renderer/Procedural.h", r"LIBERA_PIXEL_MAX_TEXTURES = (\d+)"),
         ("Plugins/Unity/Runtime/Procedural/LiberaFxProceduralNative.cs", r"MaxMaterialTextures = (\d+);"),

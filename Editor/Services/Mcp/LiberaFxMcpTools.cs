@@ -173,30 +173,34 @@ public sealed partial class LiberaFxMcpTools
             return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
         });
 
-    // #398: the package goes to a game, so Core loads it once, as in every export.
-    private static byte[] Checked(SpawnableGroupPackage package)
+    // #398: the package goes to a game, so Core loads it once, as in every export, and counts the graphics memory of its scopes.
+    private static (byte[] Bytes, IEnumerable<string> LargeScopes) Checked(SpawnableGroupPackage package)
     {
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
-        try { Services.Native.PackageLoadCheck.Require(bytes, "The current graph", "the game"); }
-        catch (Services.Native.PackageRefusedException refused) { throw new McpException(refused.Message); }
-        return bytes;
+        try
+        {
+            Services.Native.PackageLoadCheck.Require(bytes, "The current graph", "the game");
+            return (bytes, Services.Native.GpuMemoryCheck.Require(bytes, package, "The current graph").Select(scope => scope.Warning));
+        }
+        catch (Exception refused) when (refused is Services.Native.PackageRefusedException or Services.Native.GpuMemoryException) { throw new McpException(refused.Message); }
     }
 
     [McpServerTool(Name = "libera_graph_compile", ReadOnly = true, OpenWorld = false)]
     [Description("Compile the current graph to an LFXP effect package. notDrawn has one line per target renderer of the project that leaves something out. gameIoPorts lists the named Game I/O ports the game can use; a signal with a Value Type is followed by its value port with the same name. In the help: ports inside Spawnable Groups, signalPosition, the limit of valued firings a frame, and effects that many game objects share.")]
-    [McpToolHelp("Compile the current graph to an LFXP effect package. gameIoPorts lists the named Game I/O ports (nodes in the root, a Graph Group or a Spawnable Group; one name is one port. In a Spawnable Group inputs reach every running instance, an Output Signal sends one event per instance that fires, and an Output Property has the value of the youngest running instance); a signal with a Value Type (valueType on Input/Output Signal and Instance Input/Output Signal: Float, Vector2-4, Color, Matrix, World Position) is followed by its value port with the same name and isSignalValue true. An Output Signal with a place of its own (its Position input is wired, or it is in a Spawnable Group with a wired Instance Matrix) is followed by one more port of that name, signalPosition Always or Travelling; every other event has the effect's place. The game fires such a signal with exactly that many values; each firing keeps its own value. An effect accepts 256 valued firings a frame unless the platform profile's signalValuesPerFrame (1-65536) sets another limit; one more returns QueueRejected and is counted (counter signalValueRejects). Launchers (#257: place once, emit through valued signals into Spawnable Groups) need autoDestroyWhenIdle false, else the effect ends when nothing is alive; for hundreds of game objects a frame send points (External Points) instead; see docs emit-without-new-effects.")]
+    [McpToolHelp("Compile the current graph to an LFXP effect package. largeGpuMemory has a line for each scope that needs more than half of the graphics memory of an effect. gameIoPorts lists the named Game I/O ports (nodes in the root, a Graph Group or a Spawnable Group; one name is one port. In a Spawnable Group inputs reach every running instance, an Output Signal sends one event per instance that fires, and an Output Property has the value of the youngest running instance); a signal with a Value Type (valueType on Input/Output Signal and Instance Input/Output Signal: Float, Vector2-4, Color, Matrix, World Position) is followed by its value port with the same name and isSignalValue true. An Output Signal with a place of its own (its Position input is wired, or it is in a Spawnable Group with a wired Instance Matrix) is followed by one more port of that name, signalPosition Always or Travelling; every other event has the effect's place. The game fires such a signal with exactly that many values; each firing keeps its own value. An effect accepts 256 valued firings a frame unless the platform profile's signalValuesPerFrame (1-65536) sets another limit; one more returns QueueRejected and is counted (counter signalValueRejects). Launchers (#257: place once, emit through valued signals into Spawnable Groups) need autoDestroyWhenIdle false, else the effect ends when nothing is alive; for hundreds of game objects a frame send points (External Points) instead; see docs emit-without-new-effects.")]
     public static async Task<string> CompileGraph(ActiveGraphProvider activeGraph)
     {
         var (snapshot, options) = await ChatMcpExecution.InvokeAsync(() => (activeGraph.Graph.CreateCompileSnapshot(), VfxCompileOptions.Distribution));
         try
         {
             var package = SpawnableGroupPackage.Compile(snapshot, options: options);
-            var bytes = Checked(package);
+            var (bytes, largeScopes) = Checked(package);
             return JsonSerializer.Serialize(new
             {
                 format = "LFXP", version = package.Version, byteOrder = "little-endian",
                 gameIoPorts = package.GameIoPorts, globalGameIo = package.GlobalGameIo,
                 notDrawn = RendererReport.Of(snapshot).Select(line => line.English),
+                largeGpuMemory = largeScopes,
                 packageBase64 = Convert.ToBase64String(bytes)
             }, JsonOptions);
         }
@@ -242,7 +246,7 @@ public sealed partial class LiberaFxMcpTools
         try
         {
             var package = SpawnableGroupPackage.Compile(snapshot, options: options);
-            var bytes = Checked(package);
+            var (bytes, _) = Checked(package);
             return JsonSerializer.Serialize(new
             {
                 format = "LFXP",

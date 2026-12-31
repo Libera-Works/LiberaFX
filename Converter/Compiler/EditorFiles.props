@@ -227,6 +227,7 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Native\CoreLibrary.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Native\CoreRandom.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Native\PackageLoadCheck.cs" />
+    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Native\GpuMemoryCheck.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\PointSets\Files\*.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\PointSets\PointSetLibrary.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\PointSets\PointSetLibraryColumns.cs" />

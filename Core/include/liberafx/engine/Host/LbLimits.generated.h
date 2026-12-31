@@ -49,7 +49,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"unreal-srv-64", LimitClass::Constraint, "Unreal shader resource views", "64 SRVs per shader stage (SM5)"},
     {"unity-d3d11-uav-8", LimitClass::Constraint, "Unity D3D11 unordered access views", "8 UAVs per compute kernel on D3D11"},
     {"generated-draw-bindings", LimitClass::Constraint, "Generated draw textures per scope", "64 generated draw texture bindings per scope"},
-    {"gpu-work-budget", LimitClass::Temporary, "GPU work budget", "256 MiB per GPU program and per execution scope"},
+    {"gpu-work-budget", LimitClass::Temporary, "GPU work budget", "256 MiB per GPU program"},
     {"effect-gpu-memory", LimitClass::Constraint, "Graphics memory of one effect", "512 MiB for all live scopes of one effect"},
     {"render-scope-draws", LimitClass::Temporary, "Draws per render scope", "128 draws"},
     {"gpu-programs-per-scope", LimitClass::Temporary, "GPU programs per scope", "16 GPU programs"},

@@ -253,9 +253,9 @@
       "id": "gpu-work-budget",
       "class": "temporary",
       "title": "GPU work budget",
-      "value": "256 MiB per GPU program and per execution scope",
+      "value": "256 MiB per GPU program",
       "behavior": "compileError",
-      "description": "An authoring budget that keeps one effect from allocating most of the GPU memory. It is not a hardware limit.",
+      "description": "Particles, registers and packets of one GPU particle system. It is not a hardware limit. What a scope needs in all: effect-gpu-memory.",
       "diagnosticCodes": ["WorkBudget"],
       "fix": "Lower capacities or custom attributes."
     },
@@ -264,9 +264,10 @@
       "class": "constraint",
       "title": "Graphics memory of one effect",
       "value": "512 MiB for all live scopes of one effect",
+      "count": 512,
       "behavior": "stop",
-      "description": "What the live instances of one effect keep on the GPU, without the pixels of textures. An effect that needs more stops, and the log names the effect, what it wanted and the limit. Unreal counts particles, fluids and procedural resources; Unity and Godot count the fluids so far, and procedural resources have a limit of their own there: 128 MiB in Unity, 256 MiB in Godot.",
-      "fix": "Use smaller grids, lower capacities or fewer instances at once."
+      "description": "What the live instances of one effect keep on the GPU: at most 512 MiB, without the pixels of textures. An effect that needs more stops, and the log names the effect, what it wanted and the limit. Unreal counts particles, fluids and procedural resources; Unity and Godot count the fluids so far, and procedural resources have a limit of their own there: 128 MiB in Unity, 256 MiB in Godot. The export checks each scope alone, with the numbers of Core: particles, registers, packets, Trails and other topologies, the tables that are read back, and fluids. One that needs more than the limit is an error, one that needs more than half of it a warning. It does not check the sum of the scopes, how many instances run at once, or procedural resources. A scope with C++ nodes or GPU operators of the project gets the error, but no warning.",
+      "fix": "Use smaller grids, lower capacities, shorter Trails or fewer instances at once."
     },
     {
       "id": "render-scope-draws",

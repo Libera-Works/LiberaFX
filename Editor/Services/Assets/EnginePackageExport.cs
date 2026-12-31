@@ -16,6 +16,9 @@ public static class EnginePackageExport
         // the package (Library.Output.<engine>.lfxpts), or inside the .lfxbundle (BundleName).
         public IReadOnlyList<LibraryFile> Libraries { get; init; } = [];
 
+        /// <summary>Its scopes that need more than half of the graphics memory of an effect.</summary>
+        public IReadOnlyList<Native.GpuScopeMemory> LargeScopes { get; init; } = [];
+
         // #244: the effect and its soft libraries as one .lfxbundle (Name.<engine>.lfxbundle).
         public string BundleFileName => Path.GetFileNameWithoutExtension(FileName) + EffectBundle.FileExtension;
         public byte[] BundleBytes() => EffectBundle.Write(this);
@@ -54,12 +57,19 @@ public static class EnginePackageExport
         return EngineTargets.Effective(graph).Select(id =>
         {
             var engine = EngineTargets.Require(id);
-            var package = BuildFor(graph, engine, connectedProject?.Invoke(id));
+            SpawnableGroupPackage package;
+            try { package = BuildFor(graph, engine, connectedProject?.Invoke(id)); }
+            catch (InvalidDataException error) when (error.InnerException is Native.GpuMemoryException)
+            {
+                var large = (Native.GpuMemoryException)error.InnerException;
+                throw new Native.GpuMemoryException(large.Scope with { Effect = baseName }, large.Detail);
+            }
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
             Native.PackageLoadCheck.Require(bytes, baseName, engine.DisplayName);
             return new EnginePackage(engine, FileName(baseName, engine), bytes)
             {
-                Libraries = SoftLibraries(package, engine)
+                Libraries = SoftLibraries(package, engine),
+                LargeScopes = Native.GpuMemoryCheck.Require(bytes, package, baseName)
             };
         }).ToArray();
     }

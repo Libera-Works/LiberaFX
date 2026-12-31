@@ -381,6 +381,7 @@ internal static class Converter
                 var outputs = EnginePackageExport.Compile(graph,
                     EnginePackageExport.BaseName(bundle ? Path.ChangeExtension(output, EffectBinary.FileExtension) : output));
                 if (PackageLoadCheck.TakeNote() is { } notChecked) Console.Error.WriteLine(notChecked);
+                foreach (var large in outputs.SelectMany(package => package.LargeScopes).Distinct()) Console.Error.WriteLine($"warning: {input}: {large.Warning}");
                 var folder = Path.GetDirectoryName(output)!;
                 Directory.CreateDirectory(folder);
                 foreach (var package in outputs)
@@ -430,6 +431,8 @@ internal static class Converter
             if (output.EndsWith(EffectBinary.FileExtension, StringComparison.OrdinalIgnoreCase))
             {
                 PackageLoadCheck.Require(bytes, Path.GetFileNameWithoutExtension(output), export.Project.Engine);
+                foreach (var large in GpuMemoryCheck.Require(bytes, SpawnableGroupPackageBinary.Deserialize(bytes), Path.GetFileNameWithoutExtension(output)))
+                    Console.Error.WriteLine($"warning: {input}: {large.Warning}");
                 if (PackageLoadCheck.TakeNote() is { } notChecked) Console.Error.WriteLine(notChecked);
             }
             var directory = Path.GetDirectoryName(output)!;

@@ -533,11 +533,11 @@ public static class GpuProgramDeliveryService
     }
 
     public static byte[] CreateExecutablePayload(GraphSnapshot graph, long programSequence = 0,
-        IRenderResourceBindingContext? resources = null, GpuAncestorContext? ancestors = null) =>
-        CreateExecutablePayloadCore(graph, programSequence, resources, ancestors);
+        IRenderResourceBindingContext? resources = null, GpuAncestorContext? ancestors = null, string? group = null) =>
+        CreateExecutablePayloadCore(graph, programSequence, resources, ancestors, group);
 
     private static byte[] CreateExecutablePayloadCore(GraphSnapshot graph, long programSequence,
-        IRenderResourceBindingContext? resources, GpuAncestorContext? context)
+        IRenderResourceBindingContext? resources, GpuAncestorContext? context, string? group)
     {
         var ancestors = context?.Fluids;
         var containers = Containers(graph).ToArray();
@@ -597,8 +597,13 @@ public static class GpuProgramDeliveryService
                 ownedBytes += GpuConstraintLinks.OwnedBytes(item.Node, compiled.Capacity);
             }
         }
-        if (ownedBytes > 256UL * 1024 * 1024)
-            throw new InvalidDataException("An execution scope exceeds the 256 MiB owned GPU resource budget." + LargestInterpolated(interpolated) + LimitRegistry.Cite("gpu-work-budget"));
+        // Core counts the bytes of a scope for the game and for the export (GpuMemoryCheck). This sum has what Core's does not count yet: the buffers
+        // of the neighbour rules and of custom rules, the Render Graph of a ribbon, the links of Constraints, the read-backs. When Core counts them, it goes.
+        if (ownedBytes > (ulong)Native.GpuScopeMemory.LimitMiB * 1024 * 1024)
+        {
+            var refused = new Native.GpuMemoryException(new("", group, ownedBytes), LargestInterpolated(interpolated));
+            throw new InvalidDataException(refused.Message, refused); // the export adds the effect's name (EnginePackageExport)
+        }
         var generatedErrors = ValidateGeneratedResources(graph, ancestors);
         if (generatedErrors.Count != 0)
             throw new GpuValidationException(generatedErrors.Select(error => error.Diagnostic));

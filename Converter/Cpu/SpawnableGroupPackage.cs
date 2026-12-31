@@ -548,7 +548,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                     new(onStart.SingleOrDefault()?.Id, life.SingleOrDefault()?.Id, ownerDestroy.SingleOrDefault()?.Id),
                     outputs, liveInputs.AsReadOnly(), capturedInputs.AsReadOnly(), signalInputs, signalOutputs)
                 {
-                    GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, visibleToChildren),
+                    GpuPrograms = CreateGpuPrograms(gpuChild, childBuild.RenderConfiguration, childResources, visibleToChildren, node.Name),
                     ParentContainerId = ownerContainerId,
                     Name = SpawnableGroupPackageBinary.StoredName(node.Name),
                     InstanceMatrixInput = InstanceMatrixInput(node, inputs),
@@ -723,9 +723,9 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
     }
 
     private static byte[] CreateGpuPrograms(GraphSnapshot graph, byte[] renderConfiguration,
-        IRenderResourceBindingContext? resources, GpuAncestorContext ancestors)
+        IRenderResourceBindingContext? resources, GpuAncestorContext ancestors, string? group = null)
     {
-        var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, ancestors: ancestors);
+        var bytes = GpuProgramDeliveryService.CreateExecutablePayload(graph, resources: resources, ancestors: ancestors, group: group);
         PackageReferences.Require(renderConfiguration, bytes, graph);
         if (renderConfiguration.Length == 0) return bytes;
         var render = JsonNode.Parse(renderConfiguration)!;

@@ -171,6 +171,7 @@ public sealed partial class MainViewModel
             var packages = await CompileAs(baseName);
             (FileStatus, _fileStatusKey, _fileStatusArgs) = (status, statusKey, statusArgs);
             if (Services.Native.PackageLoadCheck.TakeNote() is { } notChecked) Log.Add("Export", notChecked);
+            foreach (var large in packages.SelectMany(package => package.LargeScopes).Distinct()) Log.Add("Export", DescribeLargeScope(large));
             file = await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
                 Title = LocalizationService.Shared.Get("Messages.ExportBinaryTitle"),
@@ -233,9 +234,16 @@ public sealed partial class MainViewModel
     }
 
     // #398: a package that Core refuses is told in the editor's language.
-    internal static string DescribeExportError(Exception error) => error is Services.Native.PackageRefusedException refused
-        ? LocalizationService.Shared.Get(refused.Unsupported ? "Messages.Error.PackageUnsupported" : "Messages.Error.PackageInvalid", refused.Effect, refused.Engine)
-        : error.Message;
+    internal static string DescribeExportError(Exception error) => error switch
+    {
+        Services.Native.PackageRefusedException refused => LocalizationService.Shared.Get(refused.Unsupported ? "Messages.Error.PackageUnsupported" : "Messages.Error.PackageInvalid", refused.Effect, refused.Engine),
+        Services.Native.GpuMemoryException { Scope: var scope, Detail: var detail } => LocalizationService.Shared.Get(scope.Group is null ? "Messages.Error.GpuMemory" : "Messages.Error.GroupGpuMemory",
+            scope.Effect, scope.MiB, Services.Native.GpuScopeMemory.LimitMiB, scope.Group) + detail,
+        _ => error.Message
+    };
+
+    internal static string DescribeLargeScope(Services.Native.GpuScopeMemory scope) => LocalizationService.Shared.Get(scope.Group is null ? "Messages.LargeGpuMemory" : "Messages.LargeGroupGpuMemory",
+        scope.Effect, scope.MiB, Services.Native.GpuScopeMemory.LimitMiB, scope.Group);
 
     // #97: the project a connected engine reports, used when assets are recorded for several of its projects.
     internal EngineProjectIdentity? ConnectedEngineProject(string engine) =>

@@ -48,9 +48,11 @@ public static class PackageLoadCheck
     internal static int? Refusal(byte[] package) => Load(package) is (InvalidBinary or UnsupportedBinary) and var result ? result : null;
 
     /// <summary>What Core answers when it makes a host of the package; null without the library.</summary>
-    internal static int? Load(byte[] package)
+    internal static int? Load(byte[] package) => Loader is { } loader ? loader(package) : WithHost(package, _ => { });
+
+    /// <summary>Makes a host of the package, gives it to use, and ends it. Without a host use is not called.</summary>
+    internal static int? WithHost(byte[] package, Action<ulong> use)
     {
-        if (Loader is { } loader) return loader(package);
         Create create;
         Release release;
         try
@@ -65,7 +67,9 @@ public static class PackageLoadCheck
             return null;
         }
         var result = create(package, (ulong)package.Length, 0, 0, 128, 10000, out var host); // 0: the default limits
-        if (result == Ok) release(host);
+        if (result != Ok) return result;
+        try { use(host); }
+        finally { release(host); }
         return result;
     }
 }

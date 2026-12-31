@@ -1300,6 +1300,7 @@ internal static class Program
             EffectBinaryTests.Run();
             EffectBinaryConverterTests.Run();
             LiberaFx.Tests.PackageLoadCheckTests.Run();
+            LiberaFx.Tests.GpuMemoryCheckTests.Run();
             ResourceIdentityConverterTests.Run();
             VmIrPassTests.Run();
             return;
