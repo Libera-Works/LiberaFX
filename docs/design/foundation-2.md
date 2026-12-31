@@ -143,15 +143,19 @@ Render Graph come from it and no longer from the graph of one target. This was w
 | P4 | Formulas, variables, matrices once | the same bytes, or each difference explained; the shared questions |
 | P5 | An operation that nobody reads goes on the CPU too (`MayFail` is no reason since #581) | only the warnings of values that nobody reads disappear |
 | P6 | `canonicalJson` leaves the package, the hash is of what runs (#572) | size before and after |
-| P7 | **Trial** Pyxis → Vela | below |
+| P7 | Pyxis → Vela, first part: plain calculations of a Spawn and an Update | below |
+| P8 | Pyxis → Vela for the rest: Render Graphs, then the operations that read fields, Point Sets and other particles | the shared questions, with the VM beside it |
 
-**P7, the trial.** A Spawn and an Update of plain calculations are written as Vela: one statement for each instruction, with the name of its node beside it. Compared with the VM: the same values within the tolerance of the
-shared questions, and the time on the graphics card with 1,000, 100,000 and 1,000,000 particles. It ends with numbers and a recommendation, not with a feature. What it must also answer: when such a
-shader is compiled (at export, by the engine), how long that takes, and what an effect does until it is there. The content of node packs and own nodes in Carina waits for this answer.
+**P7 and P8: one clean way is the aim, not speed** (user, 2026-12-31). Carina → Pyxis → Vela is built because every effect then goes one way that can be read at each step. Somewhat slower than
+today is accepted; faster is welcome. P7 writes one statement for each instruction, with the name of its node beside it. Compared with the VM: the same values within the tolerance of the shared
+questions. The time on the graphics card with 1,000, 100,000 and 1,000,000 particles is measured so that we know it, not to decide whether to go on.
+
+P7 must answer before P8 begins: when such a shader is compiled (at export, by the engine), how long that takes, how many shaders a project gets, and what plays until one is there. A change in the live preview must
+still show at once, so the VM stays for that and as the reference. Only a result that is much slower, or a compile time that a project cannot bear, goes back to the user.
 
 ## 4. Not in version 2
 
-- Native shaders as a feature, other than the trial; node packs in Carina (after it).
+- The content of node packs in Carina: the next step after P8.
 - Passes over the whole picture on a list; a renderer of our own.
 - Loading without a stop of the game (#589): F1 and P6 take some of its work away. It is measured again after them.
 - Reading files of old versions (#564), after the format is settled by P6.
@@ -162,7 +166,7 @@ Three lanes that seldom touch the same files:
 
 | Lane | Steps | Files |
 | --- | --- | --- |
-| Converter | P1 → P7 | `Converter/`, `Editor/Assets/Vm`, `Tools/Write-Vm*` |
+| Converter | P1 → P8 | `Converter/`, `Editor/Assets/Vm`, `Tools/Write-Vm*` |
 | Frame | F1 → F2 → F4 → F7 | `Core/Source/Host`, `Core/Source/Gpu`, the playback part of the plugins |
 | Drawing | F3 → F5 → F6 | `Core/Source/Renderer`, the renderer part of the plugins |
 
@@ -178,4 +182,5 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
 1. The frame of section 2.2 takes the place of the single functions of `GpuWork.h` in the C API: an own engine has one way.
 2. The draw list starts with sprites in Unreal and has the stop rule of section 2.5.
 3. A value that nobody reads no longer warns on the CPU (P5). Nothing that is seen changes.
-4. The trial P7 (Pyxis → Vela) with its measurement is part of version 2, the feature is not. The numbers decide about it, and only then comes the content of node packs in Carina.
+4. Pyxis → Vela is built for a clean way from Carina to the shader, also where it is somewhat slower. Speed is measured but does not decide (this took the place of "trial only" on the same day).
+   The content of node packs in Carina comes after it.
