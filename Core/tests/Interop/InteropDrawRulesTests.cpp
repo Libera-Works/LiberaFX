@@ -152,6 +152,27 @@ void worldField()
         LIBERA_OK && bitsFloat(words[2]) == 2 && bitsFloat(words[5]) == 8);
 }
 
+// The distances for the tools that bake an SDF Field: a unit ball with a box cut out of its top.
+void sdfDistances()
+{
+    LiberaSdfShape shapes[2]{};
+    for (auto& item : shapes) item.rotation[3] = 1;
+    shapes[0].size[0] = 1;
+    shapes[1].operation = 1;
+    shapes[1].primitive = 1;
+    shapes[1].center[1] = 1;
+    shapes[1].size[0] = shapes[1].size[1] = shapes[1].size[2] = 0.25;
+    const double points[9] = {2, 0, 0, 0, 1, 0, 0, -0.5, 0};
+    double out[3]{};
+    require(libera_sdf_shapes_distance(shapes, 2, points, 3, out) == LIBERA_OK);
+    require(out[0] == 1 && out[1] == 0.25 && out[2] == -0.5);
+    require(libera_sdf_shapes_distance(shapes, 0, points, 3, out) == LIBERA_INVALID_ARGUMENT);
+    require(libera_sdf_shapes_distance(shapes, 33, points, 3, out) == LIBERA_INVALID_ARGUMENT);
+    require(libera_sdf_shapes_distance(shapes, 2, nullptr, 3, out) == LIBERA_INVALID_ARGUMENT);
+    shapes[1].primitive = 5;
+    require(libera_sdf_shapes_distance(shapes, 2, points, 3, out) == LIBERA_INVALID_ARGUMENT);
+}
+
 // #168 the per-particle sort through the C ABI: three particles on the view axis, farthest first.
 void particleSort()
 {
@@ -185,6 +206,7 @@ int main(int argc, char** argv)
     sprite(argc >= 2 ? argv[1] : nullptr);
     views();
     worldField();
+    sdfDistances();
     particleSort();
     std::puts("interop draw rules: ok");
     return 0;

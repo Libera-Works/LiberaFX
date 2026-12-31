@@ -1,7 +1,6 @@
 #include "../../Source/Fields/LbWorldField.h"
 #include "../../Source/Fields/LbWorldFieldSdf.h"
 #include "../TestCheck.h"
-#include "liberafx/LiberaFX.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -191,28 +190,6 @@ int main()
         LIBERAFX_CHECK(asFloat(words[shapes + 16]) == 4 && asFloat(words[shapes + 17]) == 3 && asFloat(words[shapes + 18]) == 0.25f &&
                asFloat(words[shapes + 27]) == 1);
         LIBERAFX_CHECK(words.size() == shapes + 32);
-    }
-    // The tools' bake asks for the same distances (libera_sdf_shapes_distance).
-    {
-        const std::vector<wf::SdfShape> own{shape(P::Sphere, 0, 0, 0, 1),
-            shape(P::Box, 0, 1, 0, 0.5, 0.25, 0.5, wf::SdfOp::SmoothSubtract, 0.1)};
-        LiberaSdfShape shapes[2]{};
-        shapes[0].size[0] = 1;
-        shapes[1].operation = 4;
-        shapes[1].primitive = 1;
-        shapes[1].smooth = 0.1;
-        shapes[1].center[1] = 1;
-        shapes[1].size[0] = shapes[1].size[2] = 0.5;
-        shapes[1].size[1] = 0.25;
-        for (auto &item : shapes) item.rotation[3] = 1;
-        const double points[9] = {2, 0, 0, 0, 0.9, 0, 0.3, -0.4, 1.2};
-        double out[3]{};
-        LIBERAFX_CHECK(libera_sdf_shapes_distance(shapes, 2, points, 3, out) == LIBERA_OK && near(out[0], 1));
-        for (auto i = 0; i < 3; ++i) LIBERAFX_CHECK(out[i] == wf::detail::sdfShapesDistance(own, points + i * 3));
-        LIBERAFX_CHECK(libera_sdf_shapes_distance(shapes, 0, points, 3, out) == LIBERA_INVALID_ARGUMENT &&
-            libera_sdf_shapes_distance(shapes, 33, points, 3, out) == LIBERA_INVALID_ARGUMENT);
-        shapes[1].primitive = 5;
-        LIBERAFX_CHECK(libera_sdf_shapes_distance(shapes, 2, points, 3, out) == LIBERA_INVALID_ARGUMENT);
     }
     std::puts("World Field SDF: shapes, operations, rotation, force modes, matrix, baked grid and GPU pack passed.");
     return 0;
