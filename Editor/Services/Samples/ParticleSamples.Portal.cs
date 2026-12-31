@@ -90,18 +90,19 @@ public static partial class ParticleSamples
             Do(root, "Multiply", "Twist", ("a", wobble), ("b", Do(root, "Multiply", "Twist: how far", ("a", Do(root, "Sin", "Twist: slowly", ("a", Turning("Twist now", 1.5, .8, 1.2, 3)))), ("b", .07)))));
         PortalWindow(root, shape, shown, bright);
         PortalRim(root, shape, glow);
-        PortalRing(root, shape, second, strength, opening);
+        var ring = PortalTold(root, shape, second, strength, opening);
 
         root.Block("Sparks", "Rim: a dense band that runs along the ring. Tufts and Thrown: they leave it along its line, fall and bounce. Heavy: few, bright, long-lived.\n" +
             "Rim は輪に沿って走る密な帯です。Tufts と Thrown は輪の線の向きに離れ、落ちて跳ねます。Heavy は数が少なく、明るく、長く残ります。");
         var spark = root.AddProcedural("ProceduralMaterial", "Spark material", GlowingLineMaterial.Create([1, .5f, .13f], sprite: true, cooling: true));
         var tier = new Val(root.Add("Scalability", "Part of the GPU sparks by quality", ("low", "float", .4), ("medium", "float", .7), ("high", "float", 1d), ("ultra", "float", 1d), ("cinematic", "float", 1d)), "value");
-        void Mass(PortalSparks sparks, Val rate)
+        void Sparks(PortalSparks sparks, Val rate, bool gpu)
         {
-            rate = Do(root, "Multiply", sparks.Name + ": sparks for this quality", ("a", rate), ("b", tier));
-            root.Wire(rate.Node, PortalGpuSystem(root, sparks, spark, out var pin), pin, rate.Port);
+            if (gpu) rate = Do(root, "Multiply", sparks.Name + ": sparks for this quality", ("a", rate), ("b", tier));
+            root.Wire(rate.Node, PortalSystem(root, sparks, spark, ring, gpu, out var share), share, rate.Port);
         }
-        void Few(PortalSparks sparks, Val rate) => root.Wire(rate.Node, PortalSystem(root, sparks, spark, out var share), share, rate.Port);
+        void Mass(PortalSparks sparks, Val rate) => Sparks(sparks, rate, gpu: true);
+        void Few(PortalSparks sparks, Val rate) => Sparks(sparks, rate, gpu: false);
         var rimSparks = new PortalSparks("Rim", 10240, 25000)
         {
             Life = (.12, .36), Held = (9, 9), Speed = (6.5, 10.5), Outward = (-.25, .3), Tuft = .5, Clump = 1.5, Scatter = .06, Width = .0085, Stretch = 3.4, Gravity = -2, Light = .3,
@@ -127,7 +128,7 @@ public static partial class ParticleSamples
             Life = (1.2, 2.2), Held = (0, .12), Speed = (4, 9), Outward = (-.5, 1.5), Tuft = 3.6, Width = .011, Stretch = 2.2, Drag = .5, Noise = 3, Bounce = .45, Light = .9,
             Heat = [(0, 1), (.4, .7), (.75, .42), (1, 0)]
         }, thrown);
-        PortalLights(root, fire);
+        PortalLights(root, ring, fire);
         root.Comment("SparkPortal · a portal made of sparks (looping)\n" +
             "A point of fire draws a circle, the ring catches and widens, stays open and closes with a last throw of sparks. Most sparks are GPU particles; two small CPU layers keep the ring where GPU particles are left out. " +
             "The other place is one Procedural Material, drawn as seen from the camera.\n" +
@@ -175,31 +176,40 @@ public static partial class ParticleSamples
     }
 
     // ---- the ring ------------------------------------------------------------------------------------------------------
-    // Points on the bent ring that nobody sees. All sparks, on the CPU and on the GPU, and the lights read them, so the shape is computed in one place.
-    // Position: the ring. Normal: along it. Color: how far it bends out, throw, growth, second of the loop. UV1 x: the radius.
-    private const int PortalPoints = 64;
-    private const string PortalPointSet = "Ring";
+    // Four pins of four numbers each: every spark, on the CPU and on the GPU, and every light works out its own place on the bent ring from them.
+    private static readonly string[] PortalPins = ["Radius, second, throw, growth", "Bends, 1 and 2 lobes", "Bends, 3 and 4 lobes", "Leans and twist"];
 
-    private static void PortalRing(Builder root, PortalShape shape, Val second, Val hard, Val grows)
+    private static Val[] PortalTold(Builder root, PortalShape shape, Val second, Val hard, Val grows)
     {
-        root.Block("Points of the ring", "64 points on the bent ring, computed once. Every spark and every light reads its place from them (Attribute Graph, Point Set \"Ring\").\n" +
-            "Why particles that nobody sees: the ring is computed once for all sparks and lights, instead of again in each of them.\n" +
-            "曲がった輪の上の 64 個の点で、計算は 1 回だけです。火花と光は、すべてここから位置を読みます（Attribute Graph の Point Set「Ring」）。\n" +
-            "見えない粒を使う理由：輪の計算が、火花や光の 1 つずつではなく、全体で 1 回で済みます。");
-        var spawn = new FireStage(update: false);
-        spawn.G.Block("Place", "They start at the emitter; Update puts them on the ring.\nエミッターの位置で生まれ、Update が輪の上に置きます。");
-        spawn.AtEmitter(null, null);
-        spawn.Init((1e6, 1e6), [.1, .1], 0, [1, 1, 1, 1]);
-        spawn.Set("rotation", spawn.G.Add("CpuParticleSpawnIndex", "Which point"), "value"); // nothing is drawn here, so the rotation can carry the number
-        var update = new FireStage(update: true);
-        var u = update.G;
-        // Four pins of four numbers each.
-        Val Pin(string name) => Do(u, "CpuParticleInputVector4", name) with { Port = null };
-        var (course, first, more, leans) = (Pin("Radius, second, throw, growth"), Pin("Bends, 1 and 2 lobes"), Pin("Bends, 3 and 4 lobes"), Pin("Leans and twist"));
-        Guid Parts(string name, Val four) { var parts = u.Add("BreakVector4", name); u.Wire(four.Node, parts, "a"); return parts; }
+        root.Block("The ring for sparks and lights", "Four wires with four numbers each say how the ring is now. They go to the Spawn and the Update of every Particle card, and each spark works out its own place from them.\n" +
+            "今の輪の形を、4 つずつの数にまとめた 4 本の線で伝えます。すべての Particle カードの Spawn と Update につながり、火花は自分の位置をここから計算します。");
+        Val Together(string name, Val x, Val y, Val z, Val w) => Do(root, "ComposeVector4", name, ("r", x), ("g", y), ("b", z), ("a", w));
+        return [Together(PortalPins[0], shape.Radius, second, hard, grows), shape.First, shape.Second, Together(PortalPins[3], shape.LeanX, shape.LeanY, shape.Saddle, 0)];
+    }
 
-        u.Block("The bent curve", "How far each point bends out, and how steep the curve is there: waves with 1 to 4 lobes.\n点ごとに、輪がどれだけ外へ曲がっているかと、その傾きです。1〜4 個の山を持つ波を足します。");
-        var turn = Do(u, "Multiply", "Angle", ("a", new(update.In, "rotation")), ("b", Math.Tau / PortalPoints));
+    // The four numbers of the first pin, split in the block that reads them.
+    private readonly record struct PortalCourse(Val Radius, Val Second, Val Throw, Val Growth);
+
+    private static Val[] PortalInputs(Builder stage) => [.. PortalPins.Select(name => Do(stage, "CpuParticleInputVector4", name) with { Port = null })];
+
+    private static PortalCourse Course(Builder stage, Val[] pins)
+    {
+        var parts = stage.Add("BreakVector4", "Radius, second, throw, growth: one by one");
+        stage.Wire(pins[0].Node, parts, "a");
+        return new(new(parts, "x"), new(parts, "y"), new(parts, "z"), new(parts, "w"));
+    }
+
+    private static void PortalFeed(Builder root, Guid system, Val[] pins, Val[] ring)
+    {
+        foreach (var (pin, value) in pins.Zip(ring)) Feed(root, system, CpuParticleSchema.PortId(pin.Node), value);
+    }
+
+    // The bent ring at `turn` (1 = once round) in a stage: the place, the direction along it, and how far it bends out there.
+    private static (Val Position, Val Along, Val Bulge) OnRing(Builder u, Val[] pins, Val turns)
+    {
+        var (first, more) = (pins[1], pins[2]);
+        u.Block("The bent ring", "How far the ring bends out at this turn, and how steep it is there: waves with 1 to 4 lobes.\nこの角度で輪がどれだけ外へ曲がっているかと、その傾きです。1〜4 個の山を持つ波を足します。");
+        var turn = Do(u, "Multiply", "Angle", ("a", turns), ("b", Math.Tau));
         Val Wave(string kind, int count) => Do(u, kind, $"{kind} {count}", ("a", count == 1 ? turn : Do(u, "Multiply", $"{kind} {count}: angle", ("a", turn), ("b", count))));
         Val Times(string name, Val a, Val b) => Do(u, "Multiply", name, ("a", a), ("b", b));
         Val Four(string name, Val x, Val y, Val z, Val w) => Do(u, "ComposeVector4", name, ("r", x), ("g", y), ("b", z), ("a", w));
@@ -209,8 +219,9 @@ public static partial class ParticleSamples
         var slope = Bent("Slope", Four("Slopes 1 and 2", Times("−sin", s, -1), c, Times("−2 sin 2", s2, -2), Times("2 cos 2", c2, 2)),
             Four("Slopes 3 and 4", Times("−3 sin 3", s3, -3), Times("3 cos 3", c3, 3), Times("−4 sin 4", s4, -4), Times("4 cos 4", c4, 4)));
         u.Block("Place and direction", "The place on the ring, out of its plane too, and the direction along the ring.\n輪の上の位置（平面からのずれも含む）と、輪に沿った向きです。");
-        var (numbers, lean) = (Parts("Course", course), Parts("Lean x, lean y, twist", leans));
-        var (radius, leanX, leanY, twist) = (new Val(numbers, "x"), new Val(lean, "x"), new Val(lean, "y"), new Val(lean, "z"));
+        var lean = u.Add("BreakVector4", "Lean x, lean y, twist"); u.Wire(pins[3].Node, lean, "a");
+        var radius = Course(u, pins).Radius;
+        var (leanX, leanY, twist) = (new Val(lean, "x"), new Val(lean, "y"), new Val(lean, "z"));
         var wide = Do(u, "Add", "1 + bend", ("a", bulge), ("b", 1));
         var far = Times("Distance from the middle", radius, wide);
         var (x, y) = (Times("x", c, far), Times("y", s, far));
@@ -218,50 +229,10 @@ public static partial class ParticleSamples
         var emitter = u.Add("CpuParticleEmitterInput", "Emitter input");
         var placed = u.Add("TransformPoint", "Place with the emitter"); u.Wire(emitter, placed, "matrix", "matrix");
         u.Wire(Do(u, "ComposeVector3", "On the ring", ("x", x), ("y", Do(u, "Add", "Height", ("a", y), ("b", PortalHeight))), ("z", depth)).Node, placed, "point", "value");
-        update.Set("position", placed, "value");
         var along = u.Add("TransformDirection", "Turn with the emitter"); u.Wire(emitter, along, "matrix", "matrix");
         u.Wire(Do(u, "ComposeVector3", "Along the ring", ("x", Do(u, "Subtract", "Along x", ("a", Times("slope · cos", slope, c)), ("b", Times("bend · sin", wide, s)))),
             ("y", Do(u, "Mad", "Along y", ("a", slope), ("b", s), ("c", Times("bend · cos", wide, c)))), ("z", 0)).Node, along, "direction", "value");
-        update.Set("velocity", along, "value");
-        u.Block("Numbers for the sparks", "What the sparks read with the place: in the color and the size, because nobody sees these points.\n火花が位置といっしょに読む数です。点は見えないので、色とサイズに入れます。");
-        var told = Parts("Course, for the sparks", course);
-        var color = u.Add("Vector4ToColor", "Four numbers for the sparks"); u.Wire(Four("Bend, throw, growth, second", bulge, new(told, "z"), new(told, "w"), new(told, "y")).Node, color, "a", "value");
-        update.Set("color", color, null);
-        update.Set("size", Do(u, "ComposeVector2", "Radius for the sparks", ("x", new(told, "x")), ("y", new(told, "x"))).Node, "value");
-        var particle = new Builder();
-        particle.AddChild("ParticleEmission", "Emission", ParticleEmission.Create(Guid.NewGuid(), 0, PortalPoints).ChildGraph!);
-        particle.AddChild("CpuParticleSpawn", "Spawn", spawn.G.StageInGroups);
-        particle.AddChild("CpuParticleUpdate", "Update", u.StageInGroups);
-        var node = root.AddChild("CpuParticle", "Points of the ring", particle.Graph, ("capacity", "int", PortalPoints));
-        Val Together(string name, Val x, Val y, Val z, Val w) => Do(root, "ComposeVector4", name, ("r", x), ("g", y), ("b", z), ("a", w));
-        foreach (var (pin, value) in new[] { (course, Together("Radius, second, throw, growth", shape.Radius, second, hard, grows)), (first, shape.First), (more, shape.Second),
-            (leans, Together("Leans and twist", shape.LeanX, shape.LeanY, shape.Saddle, 0)) })
-            Feed(root, node, CpuParticleSchema.PortId(pin.Node), value);
-        var sets = new Builder();
-        var points = sets.Add("PointSetParticles", "Points of the ring", ("system", "string", "Points of the ring"));
-        sets.Wire(points, sets.Add(PointSetTable.OutputKind, "Ring", ("name", "string", PortalPointSet)), "model", "points");
-        root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", sets.Graph);
-    }
-
-    // The ring at `turn` (1 = once round) in a stage of a CPU particle, between its two nearest points.
-    private static (Val Position, Val Along, Val Numbers, Val Radius) OnRing(Builder g, string name, Val turn)
-    {
-        var at = Do(g, "Multiply", name + ": in points", ("a", Do(g, "Fraction", name + ": part of a turn", ("a", turn))), ("b", PortalPoints));
-        var low = Do(g, "Floor", name + ": point before", ("a", at));
-        Guid Read(string which, Val index)
-        {
-            var sample = g.Add("PointSetSample", name + ": " + which, ("pointSet", "string", PortalPointSet), ("domain", "string", "vertex"), ("indexMode", "string", "wrap"));
-            g.Wire(index.Node, sample, "index", index.Port);
-            var read = g.Add("PointSetRead", name + ": read " + which); g.Wire(sample, read, "location", "location");
-            return read;
-        }
-        var (a, b) = (Read("before", low), Read("after", Do(g, "Add", name + ": point after", ("a", low), ("b", 1))));
-        var part = Do(g, "Subtract", name + ": between", ("a", at), ("b", low));
-        var numbers = g.Add("ColorToVector4", name + ": numbers"); g.Wire(a, numbers, "a", "Color");
-        var four = g.Add("BreakVector4", name + ": bend, throw, growth, second"); g.Wire(numbers, four, "a");
-        var size = g.Add("BreakVector2", name + ": radius"); g.Wire(a, size, "a", "UV1");
-        return (Do(g, "LerpVector3", name + ": place", ("a", new(a, "Position")), ("b", new(b, "Position")), ("c", part)), Do(g, "LerpVector3", name + ": along", ("a", new(a, "Normal")), ("b", new(b, "Normal")), ("c", part)),
-            new(four, "x"), new(size, "x"));
+        return (new(placed, "value"), new(along, "value"), bulge);
     }
 
     // How far along the ring (1 = once round), its line inside or outside of it, its two speeds, and its own brightness.
@@ -269,7 +240,7 @@ public static partial class ParticleSamples
 
     // ---- sparks --------------------------------------------------------------------------------------------------------
     // While a spark is held it runs along the ring, on its own line a little inside or outside of it. Then it goes straight on, and falls.
-    private static Guid PortalSystem(Builder root, PortalSparks sparks, Guid material, out string ratePin)
+    private static Guid PortalSystem(Builder root, PortalSparks sparks, Guid material, Val[] told, bool gpu, out string ratePin)
     {
         var spawn = new FireStage(update: false);
         var g = spawn.G;
@@ -290,10 +261,11 @@ public static partial class ParticleSamples
         static string Pin(string name) => ParticleAttributeSchema.PinId(name);
         void Keep(FireStage stage, string name, Val value) => stage.Set(Pin(name), value.Node, value.Port);
         Remembers(spawn);
+        var born = PortalInputs(g);
 
         g.Block("Where on the ring", "At first only behind the point that draws the circle, later everywhere. Two waves that run along push the sparks into clumps and leave gaps.\n" +
             "はじめは円を描く点の後ろだけ、火がついたら全体です。回る 2 つの波が、火花を固まりとすき間に分けます。");
-        var second = new Val(OnRing(g, "Any point", 0).Numbers.Node, "w");
+        var second = Course(g, born).Second;
         var head = Do(g, "Multiply", "Turns drawn", ("a", second), ("b", 1.45));
         var reach = Do(g, "Min", "Part of the circle", ("a", head), ("b", 1));
         var even = Do(g, "Smoothstep", "The ring has caught", ("a", second), ("b", PortalCatches - .15), ("c", PortalCatches + .15));
@@ -302,27 +274,28 @@ public static partial class ParticleSamples
         Val Wave(string name, int count, double run, double much) => Do(g, "Multiply", name, ("a", Do(g, "Sin", name + ": wave", ("a",
             Do(g, "Add", name + ": place", ("a", Do(g, "Multiply", name + ": around", ("a", turn), ("b", count * Math.Tau))), ("b", Do(g, "Multiply", name + ": runs", ("a", second), ("b", run))))))), ("b", much * sparks.Clump / Math.Tau));
         var clumped = Do(g, "Add", "Turn in clumps", ("a", Do(g, "Add", "With large clumps", ("a", turn), ("b", Wave("Large clumps", 2, -5, .3)))), ("b", Wave("Small clumps", 7, -20, .09)));
-        var ring = OnRing(g, "Ring", clumped);
-        Val Number(string port) => new(ring.Numbers.Node, port);
+        var ring = OnRing(g, born, clumped);
 
         g.Block("Tufts", "A noise that turns with the ring, and the places where the ring bends out: there the sparks live longer and are thrown further out. The tufts come and go.\n" +
             "輪といっしょに回るノイズと、輪が外へ曲がった所です。そこでは火花が長く生き、遠くへ飛びます。房は大きくなったり消えたりします。");
+        second = Course(g, born).Second;
         var turned = Do(g, "Mad", "Turns with the ring", ("a", clumped), ("b", Math.Tau), ("c", Do(g, "Multiply", "Own turn", ("a", second), ("b", -2.2))));
         var place = Do(g, "ComposeVector3", "Place in the noise", ("x", Do(g, "Multiply", "Noise x", ("a", Do(g, "Cos", "Turned cos", ("a", turned))), ("b", 1.9))),
             ("y", Do(g, "Multiply", "Noise y", ("a", Do(g, "Sin", "Turned sin", ("a", turned))), ("b", 1.9))), ("z", Do(g, "Multiply", "Noise over time", ("a", second), ("b", 1.7))));
         var breath = Do(g, "Mad", "Breath", ("a", Do(g, "Sin", "Breathes", ("a", Do(g, "Multiply", "Breath time", ("a", second), ("b", 3.1))))), ("b", .7), ("c", 2.1));
-        var tuft = Do(g, "Mad", "Tuft", ("a", Do(g, "Fbm", "Tuft noise", ("position", place), ("octaves", 2))), ("b", breath), ("c", Do(g, "Multiply", "Where it bends out", ("a", Number("x")), ("b", 3.5))));
+        var tuft = Do(g, "Mad", "Tuft", ("a", Do(g, "Fbm", "Tuft noise", ("position", place), ("octaves", 2))), ("b", breath), ("c", Do(g, "Multiply", "Where it bends out", ("a", ring.Bulge), ("b", 3.5))));
 
         g.Block("Place and speed", "On the ring, moving along it. Smaller ring, slower sparks.\n輪の上から、輪の線に沿って動きます。輪が小さいほど遅くなります。");
+        var course = Course(g, born);
         var across = Do(g, "Mad", "Across the rim", ("a", tuft), ("b", .03), ("c", Do(g, "Mad", "1 + own", ("a", Rand(spawn, "Off the line", 2, -1, 1)), ("b", Rand(spawn, "How far off", 3, 0, sparks.Scatter * 2)), ("c", 1))));
         var middle = Middle(g);
         var way = Vector(g, "SubtractVector3", "From the middle to the ring", ring.Position, middle);
         var outside = Do(g, "NormalizeVector3", "Outward", ("a", way));
         var speed = Do(g, "Multiply", "Speed along the ring", ("a", Rand(spawn, "Own speed", 5, sparks.Speed.Min, sparks.Speed.Max)),
-            ("b", Do(g, "Multiply", "Throw by size", ("a", Number("y")), ("b", Do(g, "Mad", "Slower when small", ("a", ring.Radius), ("b", .55 / PortalRadius), ("c", .45))))));
-        var outward = Do(g, "Multiply", "Speed outward", ("a", Do(g, "Mad", "Tufts fly further", ("a", Do(g, "Max", "Only the tufts", ("a", tuft), ("b", 0))), ("b", sparks.Tuft), ("c", Rand(spawn, "Own outward speed", 6, sparks.Outward.Min, sparks.Outward.Max)))), ("b", Number("y")));
+            ("b", Do(g, "Multiply", "Throw by size", ("a", course.Throw), ("b", Do(g, "Mad", "Slower when small", ("a", course.Radius), ("b", .55 / PortalRadius), ("c", .45))))));
+        var outward = Do(g, "Multiply", "Speed outward", ("a", Do(g, "Mad", "Tufts fly further", ("a", Do(g, "Max", "Only the tufts", ("a", tuft), ("b", 0))), ("b", sparks.Tuft), ("c", Rand(spawn, "Own outward speed", 6, sparks.Outward.Min, sparks.Outward.Max)))), ("b", course.Throw));
         spawn.Set("position", Vector(g, "AddVector3", "Start", middle, Times(g, "Own line", way, across)).Node, null);
-        var leaves = Do(g, "Add", "With the ring while it widens", ("a", outward), ("b", Number("z")));
+        var leaves = Do(g, "Add", "With the ring while it widens", ("a", outward), ("b", course.Growth));
         spawn.Set("velocity", Vector(g, "AddVector3", "Start velocity", Times(g, "Along", ring.Along, speed), Vector(g, "AddVector3", "Away", Times(g, "Out", outside, leaves),
             Do(g, "ComposeVector3", "In depth", ("x", 0), ("y", 0), ("z", Rand(spawn, "Speed in depth", 7, -.7, .7))))).Node, null);
         Keep(spawn, "Turn", clumped); Keep(spawn, "Line", across); Keep(spawn, "Along", speed); Keep(spawn, "Out", outward);
@@ -338,19 +311,21 @@ public static partial class ParticleSamples
         Val In(string port) => new(update.In, port);
         Val Kept(string name) => In(Pin(name));
         Remembers(update);
+        var here = PortalInputs(u);
         var runs = sparks.Held.Min > sparks.Life.Max; // it never leaves the ring
         u.Block("Held on the ring", "For a moment the spark runs along the ring, however it bends. The time is another one for each spark. Then it goes straight on.\n" +
             "少しのあいだ、火花は曲がった輪に沿って走ります。時間は火花ごとに違い、そのあとは真っすぐ飛びます。");
         var (along, away) = (Kept("Along"), Kept("Out"));
-        var ownRadius = Do(u, "Max", "Not 0", ("a", OnRing(u, "Here", Kept("Turn")).Radius), ("b", .05));
+        var ownRadius = Do(u, "Max", "Not 0", ("a", Course(u, here).Radius), ("b", .05));
         var next = Do(u, "Mad", "Next turn", ("a", Do(u, "Divide", "Turns per second", ("a", along), ("b", Do(u, "Multiply", "Once round", ("a", ownRadius), ("b", Math.Tau))))), ("b", In("stepDelta")), ("c", Kept("Turn")));
-        var there = OnRing(u, "Next", next);
         var line = Do(u, "Mad", "Its line", ("a", Do(u, "Divide", "Outward in radii", ("a", away), ("b", ownRadius))), ("b", In("stepDelta")), ("c", Kept("Line")));
         Keep(update, "Turn", next); Keep(update, "Line", line);
+        var there = OnRing(u, here, next);
+        u.Block("Held, on its line", "On its own line a little inside or outside of the ring, with the speed of the ring.\n輪の少し内側か外側の、自分の線の上です。速さは輪に合わせます。");
         var center = Middle(u);
         var toRing = Vector(u, "SubtractVector3", "From the middle to the ring", there.Position, center);
         var held = Vector(u, "AddVector3", "Place on the ring", center, Times(u, "Own line", toRing, line));
-        var heldSpeed = Vector(u, "AddVector3", "Speed on the ring", Times(u, "Along the ring", there.Along, along), Times(u, "Away from it", Do(u, "NormalizeVector3", "Outward", ("a", toRing)), Do(u, "Add", "With the ring", ("a", away), ("b", new(there.Numbers.Node, "z")))));
+        var heldSpeed = Vector(u, "AddVector3", "Speed on the ring", Times(u, "Along the ring", there.Along, along), Times(u, "Away from it", Do(u, "NormalizeVector3", "Outward", ("a", toRing)), Do(u, "Add", "With the ring", ("a", away), ("b", Course(u, here).Growth))));
         if (runs) { update.Set("position", held.Node, null); update.Set("velocity", heldSpeed.Node, null); }
         else
         {
@@ -379,37 +354,36 @@ public static partial class ParticleSamples
         ratePin = rate;
         var system = FireSystem(root, sparks.Name, sparks.Capacity, emission, spawn, update, material, sparks.Stretch, groups: true);
         root.Replace(system, ParticleAttributeSchema.Synchronize(root.Node(system), PortalKept));
+        PortalFeed(root, system, born, told);
+        PortalFeed(root, system, here, told);
+        if (gpu) OnGpu(root, system, [0, 2.5, 0], [6, 3.5, 4]);
         return system;
     }
 
-    // The same sparks on the GPU, for the great numbers (PortalKernels).
-    private static Guid PortalGpuSystem(Builder root, PortalSparks sparks, Guid material, out string ratePin)
+    // The same card for the great numbers: Runs on = GPU. Nothing measures the particles there, so the renderer gets a box.
+    private static void OnGpu(Builder root, Guid system, double[] center, double[] half)
     {
-        var attributes = ParticleAbi.Attributes.Concat(PortalKept.Select(item => new AttributeDeclaration(item.Name, GpuType.Float))).ToList();
-        var (kernels, groups) = PortalKernels(sparks, runs: sparks.Held.Min > sparks.Life.Max);
-        var program = GpuSamples.CreateEmitter((uint)sparks.Capacity) with
+        var card = root.Node(system);
+        root.Replace(system, card with
         {
-            Id = "portal" + sparks.Name, Attributes = attributes,
-            Kernels = [.. kernels]
-        };
-        var state = new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } };
-        var (emission, rate) = PortalEmission(sparks.Rate);
-        ratePin = rate;
-        var particle = new Builder();
-        particle.AddChild("ParticleEmission", "Emission", emission);
-        var inside = particle.Graph;
-        var system = root.AddChild("GpuParticle", sparks.Name, inside with { Nodes = [.. inside.Nodes, .. groups] }, (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
-        root.WireGpu(material, system);
-        GpuBounds(root, system, RendererBounds.Fixed, [0, 2.5, 0], [6, 3.5, 4]);
-        var made = root.Node(system);
-        root.Replace(system, made with { ChildGraph = made.ChildGraph! with { Nodes = [.. made.ChildGraph!.Nodes.Select(node => GpuRenderGraph.IsRenderer(node.Kind)
-            ? node with { ChildGraph = WithStretch(RenderGraphPresets.Apply(node.Kind, null, RenderGraphPresets.StretchBySpeed), sparks.Stretch) } : node)] } });
-        return system;
+            Parameters = [.. card.Parameters ?? [], new(RunsOnSetting.ParameterId, RunsOnSetting.ParameterType, JsonSerializer.SerializeToElement(RunsOnSetting.Gpu))],
+            ChildGraph = card.ChildGraph! with
+            {
+                Nodes = [.. card.ChildGraph.Nodes.Select(node => node.Kind.Value != "CpuParticleSpriteDraw" ? node : node with
+                {
+                    Name = "Sprite Renderer",
+                    Parameters = [.. (node.Parameters ?? []).Where(item => !RendererBounds.ParameterIds.Contains(item.Id)),
+                        new(RendererBounds.ModeParameterId, "string", JsonSerializer.SerializeToElement(RendererBounds.Fixed)),
+                        new(RendererBounds.CenterParameterId, "vector3", JsonSerializer.SerializeToElement(center)),
+                        new(RendererBounds.ExtentParameterId, "vector3", JsonSerializer.SerializeToElement(half))]
+                })]
+            }
+        });
     }
 
     // ---- light ---------------------------------------------------------------------------------------------------------
     // Six points on the ring that nobody sees: each is a light and flickers by itself.
-    private static void PortalLights(Builder root, Val fire)
+    private static void PortalLights(Builder root, Val[] told, Val fire)
     {
         const int count = 6;
         root.Block("Light on the floor and the walls", "Six lights go round with the ring and flicker. Where an engine does not draw lights yet, only they are missing.\n" +
@@ -422,10 +396,11 @@ public static partial class ParticleSamples
         var update = new FireStage(update: true);
         var u = update.G;
         var strong = Do(u, "CpuParticleInputFloat", "Light");
+        var here = PortalInputs(u);
         var age = new Val(update.In, "age");
         var number = new Val(update.In, "rotation");
         u.Block("On the ring", "The lights stand at equal distances and go round with the sparks.\n光は等間隔に並び、火花といっしょに回ります。");
-        var ring = OnRing(u, "Ring", Do(u, "Mad", "Turn", ("a", number), ("b", 1d / count), ("c", Do(u, "Multiply", "Goes round", ("a", age), ("b", .35)))));
+        var ring = OnRing(u, here, Do(u, "Mad", "Turn", ("a", number), ("b", 1d / count), ("c", Do(u, "Multiply", "Goes round", ("a", age), ("b", .35)))));
         update.Set("position", ring.Position.Node, "value");
         u.Block("Flicker", "Each light has a noise of its own.\n光ごとに別のノイズで明るさがゆれます。");
         var noise = Do(u, "Fbm", "Flicker", ("position", Do(u, "ComposeVector3", "Own flicker", ("x", Do(u, "Multiply", "Quick", ("a", age), ("b", 7))), ("y", Do(u, "Multiply", "Far from the others", ("a", number), ("b", 3.7))), ("z", 0))), ("octaves", 2));
@@ -440,6 +415,7 @@ public static partial class ParticleSamples
         particle.AddChild(LightRenderer.TypeName, "Light of the ring", PortalLightRender(brightness: 1.15, reach: 4.6));
         var node = root.AddChild("CpuParticle", "Fire light", particle.Graph, ("capacity", "int", count));
         Feed(root, node, CpuParticleSchema.PortId(strong.Node), fire);
+        PortalFeed(root, node, here, told);
     }
 
     private static GraphSnapshot PortalLightRender(double brightness, double reach)

@@ -678,7 +678,7 @@ SparkPortal
 {: .doc-card-title}
 
 A portal made of sparks: a soft ring of fire opens, and another place is seen through it.  
-CPU + GPU · [Point Set](point-sets.md) · [Procedural Resources](procedural-resources.md)
+CPU + GPU · [GPU Particle](gpu-particles.md) · [Procedural Resources](procedural-resources.md)
 {: .doc-card-desc}
 
 </div>

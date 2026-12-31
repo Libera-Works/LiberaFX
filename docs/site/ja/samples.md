@@ -678,7 +678,7 @@ SparkPortal
 {: .doc-card-title}
 
 火花でできたポータル。やわらかく曲がる火の輪が開き、向こうに別の場所が見えます。  
-CPU + GPU · [Point Set](point-sets.md) · [Procedural Resources](procedural-resources.md)
+CPU + GPU · [GPU Particle](gpu-particles.md) · [Procedural Resources](procedural-resources.md)
 {: .doc-card-desc}
 
 </div>

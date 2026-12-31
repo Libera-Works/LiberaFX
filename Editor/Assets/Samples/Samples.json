@@ -62,7 +62,7 @@
       "ReferenceSplash": { "en": "Drops, mist and a ring of waves where something falls into water.", "ja": "物が水に落ちた所の、しずく、霧、波の輪。", "pages": [], "picture": 1 },
       "ReferenceAura": { "en": "A ring at the feet and light that rises around a character.", "ja": "足もとの輪と、キャラクターのまわりに立ちのぼる光。", "pages": [], "picture": 2 },
       "ReferenceMagicCircle": { "en": "A magic circle that lies on the ground: rings that turn, a soft glow under them and rising motes.", "ja": "地面に描く魔法陣。回る輪と、その下のやわらかい光、上がる光の粒。", "pages": ["direct-draw"], "picture": 2 },
-      "SparkPortal": { "en": "A portal made of sparks: a soft ring of fire opens, and another place is seen through it.", "ja": "火花でできたポータル。やわらかく曲がる火の輪が開き、向こうに別の場所が見えます。", "pages": ["point-sets", "procedural-resources"], "picture": 1 },
+      "SparkPortal": { "en": "A portal made of sparks: a soft ring of fire opens, and another place is seen through it.", "ja": "火花でできたポータル。やわらかく曲がる火の輪が開き、向こうに別の場所が見えます。", "pages": ["gpu-particles", "procedural-resources"], "picture": 1 },
       "DirectTornado": { "en": "A tornado without particles: models made by Sweep that turn around each other.", "ja": "粒子を使わない竜巻。Sweep で作ったモデルが回ります。", "pages": ["procedural-resources"], "picture": 1 },
       "DirectVine": { "en": "A vine that grows, and leaves that open behind its tip.", "ja": "伸びていくつると、あとから開く葉。", "pages": ["procedural-resources"], "picture": 3 },
       "DirectDomeBurst": { "en": "A dome that rises from the ground and a wave around it: both models are profiles that Revolve turns.", "ja": "地面からせり上がるドームと、まわりに広がる波。どちらも、輪郭を Revolve で回したモデルです。", "pages": ["procedural-resources"], "picture": 2 },

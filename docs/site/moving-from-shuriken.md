@@ -121,7 +121,7 @@ Bundled samples build the classic effects with the Effect Graph and simple shape
 | `HitMarkBasic.lfxproj` | Hit mark (one shot): a white core, uneven spikes and sparks. |
 | `ReferenceMuzzleFlash.lfxproj` | Muzzle flash (one shot): core, cone along +Z and smoke. |
 | `ReferenceMagicCircle.lfxproj` | Magic circle: two turning Direct Draw circles, a soft glow on the ground and rising motes. |
-| `SparkPortal.lfxproj` | Portal: a ring of sparks that bends as it burns, and another place seen through it. The one exception here: most of its sparks are GPU particles, which read the ring from an Attribute Graph. |
+| `SparkPortal.lfxproj` | Portal: a ring of sparks that bends as it burns, and another place seen through it. The one exception here: most of its sparks run on the GPU. Their cards are the same as the CPU ones and get the shape of the ring through the same four wires. |
 | `ReferenceTrail.lfxproj` | Trail: a glowing head circles and bobs, leaving a 3 m trail with a world-pinned texture, a head glow and sparks. |
 | `ReferenceLandingDust.lfxproj` | Landing dust (one shot): a dust ring pushed out along the ground and pebbles that bounce (Collide Plane). |
 | `ReferenceSplash.lfxproj` | Water splash (one shot): velocity-stretched droplets that fall and stop on the ground, spray mist and a ripple ring. |

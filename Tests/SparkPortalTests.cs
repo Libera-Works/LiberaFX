@@ -54,13 +54,13 @@ internal static class SparkPortalTests
         }
     }
 
-    // The bent shape is computed twice: for the points that the sparks follow, and in the material of the window, which makes it round again.
-    // Played to three moments of the loop, the edge of the window's opacity must be bent as the points are.
+    // The bent shape is computed twice: for the sparks and the lights, and in the material of the window, which makes it round again.
+    // Played to three moments of the loop, the edge of the window's opacity must be bent as the ring is on which the lights go round.
     private static double OneShape(GraphSnapshot graph)
     {
         const double reach = 1.6; // half the side of the window, in radii
         var material = graph.Nodes.Single(node => node.Name == "The other place");
-        var points = graph.Nodes.Single(node => node.Name == "Points of the ring" && node.ChildGraph is not null);
+        var points = graph.Nodes.Single(node => node.Name == "Fire light");
         var noise = ProceduralTexturePreview.Render(graph.Nodes.Single(node => node.Name == "Clouds, stars and ridges"), 0, default, 512, asInput: true);
         var square = ProceduralMeshPreview.Render(graph.Nodes.Single(node => node.Name == "Other place square"), 0, default);
         var round = Edge([0, 0, 0, 0], [0, 0, 0, 0]);
@@ -71,7 +71,7 @@ internal static class SparkPortalTests
             for (; time < moment - 1e-9; time += 1d / 60) host.Advance(time, time == 0 ? 0 : 1d / 60);
             var bent = Edge(Now("Bends, 1 and 2 lobes"), Now("Bends, 3 and 4 lobes"));
             var ring = host.CpuParticlePositions(Guid.Empty, 0, points.Id);
-            Require(ring.Count == 64, $"64 points make the ring ({ring.Count}).");
+            Require(ring.Count == 6, $"6 lights stand on the ring ({ring.Count}).");
             var radius = host.ReadRoot(graph.Nodes.Single(node => node.Name == "Other place: half side").Id).Lanes[0] / reach;
             var (least, most, off) = (double.MaxValue, 0d, 0d);
             foreach (var point in ring)
@@ -82,12 +82,12 @@ internal static class SparkPortalTests
                 off = Math.Max(off, Math.Abs(bent(turn) / round(turn) - far));
             }
             Require(most - least > .1, $"the ring is bent at {moment} s ({least:0.000} to {most:0.000} radii).");
-            Require(off < .045, $"the edge of the window follows the points of the ring at {moment} s ({off:0.000} radii apart; the ring goes from {least:0.000} to {most:0.000}).");
+            Require(off < .045, $"the edge of the window follows the ring of the lights at {moment} s ({off:0.000} radii apart; the ring goes from {least:0.000} to {most:0.000}).");
             worst = Math.Max(worst, off);
         }
         return worst;
 
-        // Four numbers of the Effect Graph now. The points and the picture get them from one card, which the host does not keep, so they are read from what goes into it.
+        // Four numbers of the Effect Graph now. The particles and the picture get them from one card, which the host does not keep, so they are read from what goes into it.
         float[] Now(string name)
         {
             var card = graph.Nodes.Single(node => node.Name == name && graph.Connections.Any(wire => wire.TargetNodeId == node.Id && wire.TargetPortId == "r"));
