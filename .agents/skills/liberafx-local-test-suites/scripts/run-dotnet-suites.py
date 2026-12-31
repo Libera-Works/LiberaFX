@@ -27,17 +27,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'Tools'))
 from liberatools import engine_run, files, paths, processes
+from liberatools.program_switches import PROGRAM, every_suite, named_switches
 
 SHADER_SDK = '--shader-sdk'
-# Not suites: fixture writers, tools and engine-bound switches. --vm-ir-* are measurement tools (#270) that write into a
-# folder they are given; --*-timings print times that somebody reads; --*-child is the second process a suite starts itself
-# (--recovery starts --recovery-child, with a folder, a mode and a project): without its arguments it can only fail.
-_NOT_SUITES = re.compile(
-    'fixture|save-sample|relayout-samples|show-graph|card-sizes|graph-open-times|godot|unity|unreal|viewer-discovery|real-rhi|live-game|write-authoring|inspector-plugins-|breakpoint|'
-    'engine-parity|ui-review|audit|crash-report-extension|regenerate|past-assets-|^--vm-ir-|-timings$|-child$|^--shader-sdk$|^--all-documentation$')
-# Suites the name filter above would leave out although they are tests; the other live-game switches write fixtures for engine runs.
-_STILL_SUITES = {'--live-game-asset-override', '--live-game-editor-ui', '--viewer-discovery', '--crash-report-extension',
-                 '--field-ui-review', '--matrix-ui-review'}
 # No suite needs the OS focus or mouse: the UI suites raise Avalonia input events in process (Tests/InProcessInput.cs). Only
 # the audit that reads pixels back from its window runs alone, in case it is ever selected by name.
 _ALONE = {'--editor-appearance-audit'}
@@ -59,11 +51,7 @@ _BUILDS = {
 
 
 def known_switches() -> set[str]:
-    return set(re.findall(r'"(--[a-z0-9-]*)"', (paths.REPOSITORY / 'Tests/Program.cs').read_text(encoding='utf-8-sig')))
-
-
-def every_suite(known: set[str]) -> set[str]:
-    return {switch for switch in known if not _NOT_SUITES.search(switch)} | _STILL_SUITES
+    return named_switches((paths.REPOSITORY / PROGRAM).read_text(encoding='utf-8-sig'))
 
 
 def known_times() -> dict[str, int]:

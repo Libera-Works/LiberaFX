@@ -9,7 +9,8 @@ import subprocess
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import native_tests, program_switches, test_names
+from . import fixture_use, native_tests, program_switches, test_names
+from .fixture_use import UNREAL_TEST
 from .paths import REPOSITORY
 from .questions import SHARED_PLAYERS, question_count, with_questions, wrong_questions
 from .test_names import KIND_SUITES
@@ -18,6 +19,7 @@ from .test_names import KIND_SUITES
 # runs only when its engine is asked for.
 ENGINE_VERSION_SUITES = {'unreal': 'unreal-5.8', 'unreal-ship': 'unreal-ship-clean', 'unity': 'unity-7'}
 REQUIRED_BY = 'required by'
+READS_FIXTURE = 'reads the fixtures written with it'
 # #315: the main logic of every script is Python, for all systems.
 SYSTEM_SCRIPT = re.compile(r'\.(ps1|psm1|psd1|sh|bash|zsh|bat|cmd|vbs)', re.IGNORECASE)
 SYSTEM_SCRIPT_NOTE = '(a script for one system; write it in Python)'
@@ -25,7 +27,6 @@ NO_RULE_NOTE = '(no rule in Tools/test-impact.json: a change of it runs every su
 GAP_NOTES = (SYSTEM_SCRIPT_NOTE, NO_RULE_NOTE)   # a line of --check without one names a file in no feature
 CHECK_SCRIPT = re.compile(r'Tools/[\w-]+\.py')
 READS = re.compile(r'^def reads\(', re.MULTILINE)
-UNREAL_TEST = re.compile(r'IMPLEMENT_\w*TEST\w*\s*\([^"]*"([\w.]+)"')
 TRANSLATION = re.compile(r'Editor/Assets/Translations/([A-Za-z0-9]+)\.[A-Za-z-]+\.json')
 
 
@@ -76,6 +77,7 @@ class ImpactMap:
         self.checks = [(suite, script) for suite, about in self.suites.items() for script in check_scripts(about)]
         self.readers = [(suite, script, Globs(load_script(script).reads())) for suite, script in self.checks
                         if (REPOSITORY / script).is_file() and READS.search((REPOSITORY / script).read_text(encoding='utf-8-sig'))]
+        self.fixtures = fixture_use.FixtureUse(REPOSITORY)
 
     def knows(self, path: str) -> bool:
         """Does a rule or a step say which suites the path needs?"""
@@ -193,9 +195,9 @@ def narrowed_files(graph: FeatureGraph, tracked: list[str]) -> list[str]:
 
 
 def check_ownership(repository: Path, graph: FeatureGraph, impact: ImpactMap | None = None) -> tuple[bool, list[str]]:
-    """--check: every engine test and every file of the required areas belongs to a feature, a rule says which suites every tracked
+    """--check: every test and every file of the required areas belongs to a feature, a rule says which suites every tracked
     file needs, and every script is Python. Returns the lines to print."""
-    # An engine test in no feature never runs and nobody notices (#305): a feature lists it, or "unassigned" says why not.
+    # A test in no feature never runs and nobody notices (#305): a feature lists it, or "unassigned" says why not.
     # The other way round, a name whose test is gone looks like a test that runs (#602).
     unlisted, gone = [], []
     for kind, file, key in (('godot', 'Plugins/Godot/Tests/smokes.json', 'smokes'),
@@ -210,6 +212,10 @@ def check_ownership(repository: Path, graph: FeatureGraph, impact: ImpactMap | N
         return False, [f'FAIL: git lists no files in {repository}']
     unreal = {name for path in tracked if re.search(r'^Plugins/Unreal/.*\.(cpp|inl|h)$', path) and (repository / path).is_file()
               for name in UNREAL_TEST.findall((repository / path).read_text(encoding='utf-8-sig', errors='replace'))}
+    # What a full .NET run plays (run-dotnet-suites.py). Fixture writers and tools are no tests, their names say it.
+    program = fixture_use.texts(repository, program_switches.PROGRAM).get(program_switches.PROGRAM, '')
+    excused = {entry['name'] for entry in graph.data['unassigned'] if entry['kind'] == 'dotnet'}
+    unlisted += [f'dotnet {name}' for name in sorted(program_switches.every_suite(program_switches.named_switches(program)) - graph.dotnet_switches() - excused)]
     listed = {name for feature in graph.features for name in graph.tests(feature, 'unreal')}
     excused = {entry['name'] for entry in graph.data['unassigned'] if entry['kind'] == 'unreal'}
     unlisted += [f'unreal {test}' for test in sorted(unreal) if not any(test == name or test.startswith(name + '.') for name in listed | excused)]
@@ -224,7 +230,7 @@ def check_ownership(repository: Path, graph: FeatureGraph, impact: ImpactMap | N
         lines.append(f"Views no UI test drives ({len(stems)} views; the closest tests are selected): {', '.join(stems)}")
     # All of it at once: the local CI compares the lists of two commits to find the request that brought a gap.
     if unlisted:
-        lines.append(f'FAIL: {len(unlisted)} engine test(s) in no feature of Tools/test-features.json and not under unassigned: ' + ', '.join(unlisted))
+        lines.append(f'FAIL: {len(unlisted)} test(s) in no feature of Tools/test-features.json and not under unassigned: ' + ', '.join(unlisted))
     lines.append(question_count(graph.written))
     questions = wrong_questions(graph.written, {file.stem for file in (repository / 'Tests/Engines').glob('*.py')})
     if questions:
@@ -379,11 +385,24 @@ class Selection:
             if globs.match(path):
                 self.path_suites[path].add(suite)
                 self._add_reason(suite, f'read by {script}', path)
+        if places := self.impact.fixtures.places(path):
+            self._add_reason('fixtures-regen', 'writes compiler fixtures', path)
+            for kind in self._fixture_readers(places):
+                self._add_reason(KIND_SUITES[kind], READS_FIXTURE, path)
         if not self.impact.knows(path):
             self.unmapped.append(path)
             self.path_suites[path] = set(self.impact.suites)
             for suite in self.impact.suites:
                 self._add_reason(suite, 'unmapped path (fail safe)', path)
+
+    def _fixture_readers(self, places: set[str]) -> dict[str, list[str]]:
+        """Kind -> the tests that read these places, without those of an engine that no feature has (measurements)."""
+        found = {}
+        for kind, tests in self.impact.fixtures.read_by(places).items():
+            listed = {name for feature in self.graph.features for name in self.graph.tests(feature, kind)}
+            if tests := [test for test in tests if kind == 'ctest' or any(test == name or kind == 'unreal' and test.startswith(name + '.') for name in listed)]:
+                found[kind] = tests
+        return found
 
     def _require(self) -> dict[str, list[str]]:
         required_by: dict[str, list[str]] = {}
@@ -448,6 +467,9 @@ class Selection:
             for owner in owners:
                 self.hits.setdefault(owner, []).append(path)
                 self.hit_layers.setdefault(owner, set()).add(layer if layer in ('ui', 'editor') else 'full')
+            places = self.impact.fixtures.places(path)
+            for kind, names in self._fixture_readers(places).items():
+                self._add_why(f"[fixtures] tests that read {', '.join(sorted(places))}", path, kind, names)
             if layer == 'ui':
                 self._select_ui_tests(path, owners)
             elif layer == 'editor' and owners:
@@ -468,9 +490,13 @@ class Selection:
                 self._select_every_test(path, layer, every)
         reach_full, reach_editor = graph.reach(unique(full)), graph.reach(unique(full + editor))
         self.downstream = [name for name in reach_editor if name not in self.hits]
+        # A suite that runs only for its fixtures: the features that depend on this one do not see a changed fixture.
+        fixtures_only = {kind for kind, suite in KIND_SUITES.items() if set(self.reasons.get(suite, ())) == {READS_FIXTURE}}
         for name in graph.features:
             hit = self.hit_layers.get(name, set())
             for kind in KIND_SUITES:
+                if kind in fixtures_only:
+                    continue
                 reach = reach_editor if kind == 'dotnet' else reach_full
                 if name in reach and 'full' not in hit and not (kind == 'dotnet' and 'editor' in hit):
                     layer = 'full' if name in reach_full else 'editor'

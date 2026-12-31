@@ -723,7 +723,7 @@ Effect lifecycle phases, signals, logical/enum branches, delays, temporal values
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--lifecycle-authoring-ui` |
-| Logic | .NET | `--warmup`, `--logical-signals` (smoke), `--value-logic`, `--select-node`, `--branch`, `--runtime-enum-branches`, `--authored-lifecycle`, `--fireworks-lifecycle`, `--fixed-step` |
+| Logic | .NET | `--warmup`, `--logical-signals` (smoke), `--value-logic`, `--select-node`, `--branch`, `--runtime-enum-branches`, `--authored-lifecycle`, `--fireworks-lifecycle`, `--fixed-step`, `--seed` |
 | Native | ctest | `liberafx_host_signal_context_tests`, `liberafx_phase_primitives_tests`, `liberafx_lifetime_tests`, `liberafx_effect_lifecycle_tests` (smoke), `liberafx_enum_branch_tests`, `liberafx_logical_node_tests`, `liberafx_host_signal_context_fixture_tests`, `liberafx_effect_lifecycle_fixture_tests` (smoke), `liberafx_logical_node_fixture_tests`, `liberafx_emission_context_fixture_tests` |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |
@@ -741,7 +741,7 @@ Named game inputs/outputs, instance properties and signals and scene bindings ex
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--initial-value`, `--game-io` (smoke), `--inner-game-io` (smoke), `--inner-game-io-played`, `--signal-positions`, `--signal-properties`, `--particle-signals`, `--state-signals`, `--source-batch-contracts`, `--editor-checks` |
+| Logic | .NET | `--initial-value`, `--game-io` (smoke), `--inner-game-io` (smoke), `--inner-game-io-played`, `--signal-positions`, `--signal-properties`, `--particle-signals`, `--state-signals`, `--source-batch-contracts`, `--editor-checks`, `--inner-game-io-signal-values` |
 | Native | ctest | `liberafx_name_id_tests`, `liberafx_shared_name_tests`, `liberafx_scene_binding_tests`, `liberafx_inner_signal_tests`, `liberafx_late_signal_tests`, `liberafx_state_signal_tests`, `liberafx_deliveries_tests`, `liberafx_instance_game_io_tests` (smoke), `liberafx_deliveries_fixture_tests`, `liberafx_stage_tests`, `liberafx_global_game_io_tests`, `liberafx_global_game_io_reentry_tests` |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |
@@ -951,7 +951,7 @@ Opens files of earlier versions: one step for each version on the raw JSON, run 
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--effect-node` (smoke), `--effect-node-plays`, `--inner-on-destroy`, `--inner-particle-signal`, `--root-delay`, `--wait-for-signal` |
+| Logic | .NET | `--effect-node` (smoke), `--effect-node-plays`, `--inner-on-destroy`, `--inner-particle-signal`, `--root-delay`, `--wait-for-signal`, `--effect-node-ends` |
 | Native | ctest | `liberafx_scope_draws_tests`, `liberafx_scope_life_tests` |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |
@@ -1156,7 +1156,7 @@ The everyday effects of other engines built with the Effect Graph only (#163): f
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--particle-samples` (smoke) |
+| Logic | .NET | `--particle-samples` (smoke), `--spark-portal` |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
@@ -2786,7 +2786,7 @@ Headless editor captures that render the screenshots used by the documentation, 
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--cpu-particle-documentation`, `--editor-documentation` (smoke), `--fluid-2d-documentation`, `--gpu-documentation`, `--point-set-documentation`, `--ribbon-documentation`, `--source-batch-contracts` |
+| Logic | .NET | `--cpu-particle-documentation`, `--editor-documentation` (smoke), `--fluid-2d-documentation`, `--gpu-documentation`, `--point-set-documentation`, `--ribbon-documentation`, `--source-batch-contracts`, `--noise-documentation`, `--procedural-documentation`, `--write-pictures-documentation`, `--feature-documentation` |
 
 ## Views and shared styles
 
@@ -2963,6 +2963,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | Kind | Name | Why |
 | --- | --- | --- |
 | dotnet | `--preview-range-lengths` | diagnostic listing of every sample's measured length |
+| dotnet | `--not-drawn-cost` | measurement (prints what the check of the renderers costs); run by a full .NET pass only |
 | dotnet | `--engine-comparison-fixtures` | fixture writer (Tools/Benchmarks engine comparisons) |
 | dotnet | `--project-shader-timing-fixtures` | fixture writer (Tools/Benchmarks/Measure-ProjectShader.py) |
 | dotnet | `--procedural-program-fixture` | fixture writer |

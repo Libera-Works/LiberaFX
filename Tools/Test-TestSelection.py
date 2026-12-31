@@ -21,8 +21,12 @@ Native tests are registered per feature in Core/tests/cmake/<feature>.cmake. Thi
 - a file that the Shader SDK writes does not select its drift check (the suite shader-sdk), or that suite is not the first;
 - a Tools/Write-*.py with --check is a step of no suite, or generated-code runs one without knowing what it reads;
 - --check lets a script pass that is not Python (#315);
+- a C# file that a compiler fixture is written with does not select fixtures-regen and the tests that read the fixture, or a
+  switch of regen-fixtures.py leads to no file (Tools/liberatools/fixture_use.py, #597);
+- --check lets a .NET test pass that is in no feature (#597);
 - a Godot smoke plays a package that its files in smokes.json do not list (#410);
 - a run (here of made-up suites) forgets a suite, a step's checks or the failed tests' names, or passes when nothing ran (#305)."""
+import collections
 import contextlib
 import copy
 import io
@@ -36,7 +40,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from liberatools import files, native_tests, paths, program_switches, suite_run, test_names, test_selection
+from liberatools import files, fixture_use, native_tests, paths, program_switches, suite_run, test_names, test_selection
 from liberatools import questions as questions_of_graph
 from liberatools.test_selection import FeatureGraph, ImpactMap, Request, Selection, is_cmake_name
 
@@ -163,6 +167,65 @@ endforeach()
     new, none = native_tests.with_native_tests(data, folder)['features']
     check(new['paths'] == ['a.h', 'Core/tests/cmake/new.cmake', *(f'Core/tests/{name}.cpp' for name in ('Vm/Plain', 'Loop/one', 'Loop/two'))]
           and new['tests']['ctest'] == [*names, 'of_another'] and none == {'id': 'none', 'paths': []}, f'A feature with a registration file: {data}')
+
+
+def fixtures_select_their_readers(folder: Path) -> None:
+    """#597: a C# file that a fixture is written with selects the engine and native tests that read it, and no list says so."""
+    code = fixture_use.Code({
+        'A.cs': 'namespace X;\ninternal static class A\n{\n    public static void Write(string to) => Save(B.Graph().Lit(), to);\n'
+                '    private static void Save(object graph, string to)\n    {\n        new Saved(graph).To(to); // C.Never()\n    }\n    public static void Test() => D.Check();\n}\n',
+        'B.cs': 'internal static partial class B\n{\n    public static object Graph() => E.Kind.One;\n}\n', 'B.Other.cs': 'internal static partial class B\n{\n    public static void Other() { }\n}\n',
+        'C.cs': 'internal static class C\n{\n    public static void Never() { }\n}\n', 'D.cs': 'internal static class D\n{\n    public static void Check() { }\n}\n',
+        'E.cs': 'internal static class E\n{\n    internal enum Kind { One }\n}\n', 'Lit.cs': 'internal static class Extensions\n{\n    public static object Lit(this object graph) => graph;\n}\n',
+        'Saved.cs': 'internal sealed record Saved(object Graph)\n{\n    public void To(string path) { }\n}\n'})
+    found = code.files('LiberaFx.Tests.A.Write(args[1]);')
+    check(found == {'A.cs', 'B.cs', 'E.cs', 'Lit.cs', 'Saved.cs'}, f'The files that A.Write is made of are {sorted(found)}.')
+
+    use = impact.fixtures
+    code, blocks = fixture_use.Code({path: read(path) for path in use.writers}), read(program_switches.PROGRAM).split('\n')
+    found = collections.defaultdict(set)
+    for block in program_switches.read_blocks(blocks, set()) or []:
+        for switch in block.names:
+            found[switch] |= code.files('\n'.join(blocks[block.start - 1:block.end]))
+    for switch in use.switches:
+        check(found[switch], f'regen-fixtures.py writes with {switch}, but no file of Tests/ is found that does it.')
+    for kind, player in questions_of_graph.SHARED_PLAYERS.items():
+        check(len(use.readers[kind][player]) > 20, f'The shared tests of {kind} read only {sorted(use.readers[kind][player])}.')
+        check(sum(bool(places) for places in use.readers[kind].values()) > 60, f'Hardly a test of {kind} is found to read a fixture.')
+    found = native_tests.fixture_readers('''set(batch "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/batch")
+add_executable(all_tests tests/Host/AllTests.cpp)
+add_test(NAME one COMMAND x "${batch}/A.lfxp" "${LIBERAFX_RUNTIME_FIXTURE_ROOT}/pp/b")
+add_test(NAME plain COMMAND x)
+add_test(NAME all COMMAND all_tests "${LIBERAFX_RUNTIME_FIXTURE_ROOT}")
+set_tests_properties(plain PROPERTIES ENVIRONMENT "X=${LIBERAFX_RUNTIME_FIXTURE_ROOT}/rt")
+''')
+    check(found == {'one': ({'batch', 'pp'}, []), 'plain': ({'rt'}, []), 'all': (set(), ['Core/tests/Host/AllTests.cpp'])}, f'The fixtures of native tests: {found}')
+    labelled = registrations()[1]
+    # It reads what Converter/Gpu.Tests exports, no writer of Tests/.
+    silent = {name for name in labelled if '$' not in name and not use.readers['ctest'].get(name)} - {'liberafx_fluid2d_contract_fixture_tests'}
+    check(not silent, f'These native tests read fixtures, but which ones is not found: {sorted(silent)}')
+    # Only a native test reads what this one writes.
+    found = selection('Tests/LogicalSignalTests.cs')
+    check({'fixtures-regen', 'native-fixture-ctest'} <= set(found.selected) and set(use.read_by(use.places('Tests/LogicalSignalTests.cs'))['ctest']) <= set(found.fixture_ctests),
+          f'Tests/LogicalSignalTests.cs selects {found.selected} with {found.fixture_ctests}.')
+    # Its folder is pp. The feature's own tests and those of the features that depend on it run as well.
+    found = selection('Tests/PostProcessTests.cs')
+    check(use.places('Tests/PostProcessTests.cs') == {'pp'} and {'fixtures-regen', 'godot', 'unity', 'unreal'} <= set(found.selected), f'Tests/PostProcessTests.cs selects {found.selected}.')
+    for kind, test in (('godot', 'post_process_controller_smoke'), ('unity', 'LiberaFx.Unity.Editor.LiberaPostProcessControllerVerification.Run'), ('unreal', 'Libera.Runtime.PostProcessRadialBlur')):
+        check(test in found.scope.get(kind, []), f'Tests/PostProcessTests.cs does not select {kind} {test}: {found.scope.get(kind, "every test")}')
+        own = {*use.read_by({'pp'})[kind], *(name for feature in graph.owners('Tests/PostProcessTests.cs') for name in graph.tests(feature, kind))}
+        check(set(found.scope.get(kind, [])) <= own, f'Tests/PostProcessTests.cs selects tests of {kind} that neither read its fixtures nor belong to its feature: {found.scope.get(kind)}')
+    ruled = Selection(paths.REPOSITORY, impact, graph, Request(paths=['Tests/PostProcessTests.cs', 'Plugins/Godot/Tests/advance_failure_smoke.gd']))
+    dependent = {name for feature in ruled.downstream for name in graph.smoke(feature, 'godot')}
+    check(dependent and dependent <= set(ruled.scope['godot']), 'Where a rule selects the engine as well, the tests of the dependent features are lost.')
+    check('fixtures-regen' not in selection('Tests/CommentMarkupTests.cs').selected, 'A test that writes no fixture makes the fixtures anew.')
+
+    # The local CI selects in a folder with few files: the others come from git.
+    done = subprocess.run(['git', 'rev-parse', '--absolute-git-dir'], cwd=paths.REPOSITORY, capture_output=True, text=True, check=True)
+    (folder / 'none').mkdir()
+    with mock.patch.dict(os.environ, {'GIT_DIR': done.stdout.strip()}):
+        there = fixture_use.texts(folder / 'none', 'Tests/Engines/*.py', fixture_use.GODOT)
+    check(len(there) > 90 and 'smokes' in json.loads(there[fixture_use.GODOT]), f'Without the files, git gives {len(there)} of them.')
 
 
 def steps_select_their_suite() -> None:
@@ -373,12 +436,17 @@ def as_data(folder: Path) -> None:
     other = folder / 'features.json'
     other.write_text(read('Tools/test-features.json').replace('"name": "draw_batching_timing_smoke"', '"name": "renamed_smoke"'), encoding='utf-8')
     code, output = call('--check', '--features-path', other)
-    check(code == 1 and 'godot draw_batching_timing_smoke' in output, f'--check does not report a Godot smoke that no feature lists (exit {code}).\n{output}')
+    check(code == 1 and 'godot draw_batching_timing_smoke' in output and 'dotnet ' not in output.partition('under unassigned: ')[2],
+          f'--check does not report a Godot smoke that no feature lists (exit {code}).\n{output}')
     text = json.loads(other.read_text(encoding='utf-8'))
     text['ownership']['required'].append('LICENSE')
+    for feature in text['features']:
+        if '--seed' in feature.get('tests', {}).get('dotnet', []):
+            feature['tests']['dotnet'].remove('--seed')
     other.write_text(json.dumps(text), encoding='utf-8')
     code, output = call('--check', '--features-path', other)
     check(code == 1 and '\n  LICENSE' in output, f'--check does not report a file that belongs to no feature (exit {code}).\n{output}')
+    check('dotnet --seed' in output, f'--check does not report a .NET test that no feature lists.\n{output}')
     check('godot draw_batching_timing_smoke' in output, f'--check does not report the engine test and the file together.\n{output}')
 
 
@@ -686,6 +754,8 @@ def side_by_side(folder: Path) -> None:
 def main() -> int:
     registered, labelled = registrations()
     steps_select_their_suite()
+    with tempfile.TemporaryDirectory() as folder:
+        fixtures_select_their_readers(Path(folder))
     selected(registered, labelled)
     named_suites(labelled)
     switch_blocks()

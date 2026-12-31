@@ -14,7 +14,7 @@
     "translations: Editor/Assets/Translations/<Prefix>.<lang>.json -> owning feature (uses that feature's ui tests; a feature without ui tests falls back to its dotnet smoke tests).",
     "sharedStyles: styles every view uses (EditorChrome.axaml, App.axaml); a change runs only these few representative UI suites.",
     "ownership: required = areas where every tracked file must belong to a feature (checked by Select-Tests.py --check; an unowned file there is warned by name); everything = files that deliberately run every test (shared test harness); they need no feature. A feature that owns such a file narrows it to the tests of its owners, so Select-Tests.py --check refuses that unless the feature gives the reason: \"narrows\": { \"<file>\": \"<why these tests are enough>\" }.",
-    "unassigned: switches/tests that are not part of any feature's suite (fixture writers that regen-fixtures.py does not run, engine-bound runners, child processes, manual captures and measurements). Select-Tests.py --check fails when an entry of smokes.json or verifications.json is in neither a feature nor this list.",
+    "unassigned: switches/tests that are not part of any feature's suite (fixture writers that regen-fixtures.py does not run, engine-bound runners, child processes, manual captures and measurements). Select-Tests.py --check fails when an entry of smokes.json or verifications.json, an Unreal test, or a .NET switch that a full .NET run plays (every_suite in Tools/liberatools/program_switches.py) is in neither a feature nor this list.",
     "Node definitions (Editor/Assets/Nodes/*.json) are assigned to the feature that owns the node; generic math nodes belong to builtin-nodes."
   ],
   "schemaVersion": 2,
@@ -897,7 +897,7 @@
       ],
       "dependsOn": ["spawnable-package", "graph-groups"],
       "tests": {
-        "dotnet": ["--effect-node", "--effect-node-plays", "--inner-on-destroy", "--inner-particle-signal", "--root-delay", "--wait-for-signal"]
+        "dotnet": ["--effect-node", "--effect-node-plays", "--inner-on-destroy", "--inner-particle-signal", "--root-delay", "--wait-for-signal", "--effect-node-ends"]
       },
       "questions": {
         "effect_nodes": {},
@@ -1184,7 +1184,7 @@
       "dependsOn": ["runtime-host", "vfx-program"],
       "ui": ["--lifecycle-authoring-ui"],
       "tests": {
-        "dotnet": ["--warmup", "--logical-signals", "--value-logic", "--select-node", "--branch", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle", "--fixed-step"]
+        "dotnet": ["--warmup", "--logical-signals", "--value-logic", "--select-node", "--branch", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle", "--fixed-step", "--seed"]
       },
       "questions": {
         "authored_phases": {}
@@ -1253,7 +1253,7 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "dotnet": ["--initial-value", "--game-io", "--inner-game-io", "--inner-game-io-played", "--signal-positions", "--signal-properties", "--particle-signals", "--state-signals", "--source-batch-contracts", "--editor-checks"],
+        "dotnet": ["--initial-value", "--game-io", "--inner-game-io", "--inner-game-io-played", "--signal-positions", "--signal-properties", "--particle-signals", "--state-signals", "--source-batch-contracts", "--editor-checks", "--inner-game-io-signal-values"],
         "ctest": ["liberafx_stage_tests", "liberafx_global_game_io_tests", "liberafx_global_game_io_reentry_tests"]
       },
       "questions": {
@@ -6840,7 +6840,7 @@
       ],
       "dependsOn": ["samples", "cpu-particles", "direct-draw"],
       "tests": {
-        "dotnet": ["--particle-samples"]
+        "dotnet": ["--particle-samples", "--spark-portal"]
       },
       "questions": {
         "reference_effects": {}
@@ -7258,7 +7258,7 @@
       ],
       "dependsOn": ["graph-editor", "editor-shell"],
       "tests": {
-        "dotnet": ["--cpu-particle-documentation", "--editor-documentation", "--fluid-2d-documentation", "--gpu-documentation", "--point-set-documentation", "--ribbon-documentation", "--source-batch-contracts"]
+        "dotnet": ["--cpu-particle-documentation", "--editor-documentation", "--fluid-2d-documentation", "--gpu-documentation", "--point-set-documentation", "--ribbon-documentation", "--source-batch-contracts", "--noise-documentation", "--procedural-documentation", "--write-pictures-documentation", "--feature-documentation"]
       },
       "smoke": {
         "dotnet": ["--editor-documentation"]
@@ -7267,6 +7267,7 @@
   ],
   "unassigned": [
     {"kind": "dotnet", "name": "--preview-range-lengths", "reason": "diagnostic listing of every sample's measured length"},
+    {"kind": "dotnet", "name": "--not-drawn-cost", "reason": "measurement (prints what the check of the renderers costs); run by a full .NET pass only"},
     {"kind": "dotnet", "name": "--engine-comparison-fixtures", "reason": "fixture writer (Tools/Benchmarks engine comparisons)"},
     {"kind": "dotnet", "name": "--project-shader-timing-fixtures", "reason": "fixture writer (Tools/Benchmarks/Measure-ProjectShader.py)"},
     {"kind": "dotnet", "name": "--procedural-program-fixture", "reason": "fixture writer"},

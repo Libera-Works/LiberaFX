@@ -8,11 +8,31 @@ statements (lines at 8 spaces; "        {" and "        }" belong to the stateme
         }
 A statement of the form `if (args... is not [...])` (the editor checks' guard) runs to the end of its method: the code after
 it is that switch's body. Lines outside every statement (method signatures, usings, other classes) and statements naming no
-switch are shared: a change there runs every .NET test."""
+switch are shared: a change there runs every .NET test.
+
+every_suite says which switches are tests: run-dotnet-suites.py runs them all, and Select-Tests.py --check wants each in a feature."""
 import dataclasses
 import re
 
 PROGRAM = 'Tests/Program.cs'
+# Not suites: fixture writers, tools and engine-bound switches. --vm-ir-* are measurement tools (#270) that write into a
+# folder they are given; --*-timings print times that somebody reads; --*-child is the second process a suite starts itself
+# (--recovery starts --recovery-child, with a folder, a mode and a project): without its arguments it can only fail.
+_NOT_SUITES = re.compile(
+    'fixture|save-sample|relayout-samples|show-graph|card-sizes|graph-open-times|godot|unity|unreal|viewer-discovery|real-rhi|live-game|write-authoring|inspector-plugins-|breakpoint|'
+    'engine-parity|ui-review|audit|crash-report-extension|regenerate|past-assets-|^--vm-ir-|-timings$|-child$|^--shader-sdk$|^--all-documentation$')
+# Suites the name filter above would leave out although they are tests; the other live-game switches write fixtures for engine runs.
+_STILL_SUITES = {'--live-game-asset-override', '--live-game-editor-ui', '--viewer-discovery', '--crash-report-extension',
+                 '--field-ui-review', '--matrix-ui-review'}
+
+
+def named_switches(program: str) -> set[str]:
+    """Every switch that the text of Tests/Program.cs names."""
+    return set(re.findall(r'"(--[a-z0-9-]*)"', program))
+
+
+def every_suite(known: set[str]) -> set[str]:
+    return {switch for switch in known if not _NOT_SUITES.search(switch)} | _STILL_SUITES
 
 
 @dataclasses.dataclass

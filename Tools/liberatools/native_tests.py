@@ -50,6 +50,24 @@ def sources(text: str) -> list[str]:
     return [f'Core/{path}' for path in dict.fromkeys(re.findall(r'(?<![\w./-])tests/[\w./-]+\.\w+(?![\w./${-])', written_out(text)))]
 
 
+def fixture_readers(text: str) -> dict[str, tuple[set[str], list[str]]]:
+    """Test -> the first part of each path among the compiler fixtures that its registration gives it, and, when it gets the whole
+    folder, the sources that say what they open there."""
+    text = written_out(text)
+    text = _with(text, dict(re.findall(r'\bset\(\s*(\w+)\s+"(\$\{LIBERAFX_RUNTIME_FIXTURE_ROOT\}[^"]*)"', text)))
+    programs = {name: re.findall(r'tests/[\w./-]+\.cpp', files) for name, files in re.findall(r'\badd_executable\(\s*(\S+)\s([^)]*)\)', text)}
+    found: dict[str, tuple[set[str], list[str]]] = {}
+    for call, words in re.findall(r'\b(add_test|set_tests_properties)\(((?:[^()"]|"[^"]*"|\([^()]*\))*)\)', text):
+        given = re.findall(r'\$\{LIBERAFX_RUNTIME_FIXTURE_ROOT\}(?:/([\w.-]+))?', words)
+        names = words.partition('PROPERTIES')[0].split() if call == 'set_tests_properties' else words.split()[1:2]
+        for name in names if given else ():
+            places, files = found.setdefault(name, (set(), []))
+            places.update(place for place in given if place)
+            if '' in given:
+                files += [f'Core/{path}' for word in words.split() for path in programs.get(word, ())]
+    return found
+
+
 def with_native_tests(data: dict, folder: Path) -> dict:
     """The graph with what the registration files say: each feature has its own file, the sources named there, and the tests. A
     source that runs every test (ownership.everything) stays outside every feature."""
