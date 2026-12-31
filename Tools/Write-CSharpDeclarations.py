@@ -9,8 +9,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from liberatools import c_headers
+from liberatools import c_headers, csharp_calls
 from liberatools.c_headers import Enum, Function, HeaderError, Record, Type
+from liberatools.csharp_calls import Calls
 
 ROOT = Path(__file__).resolve().parent.parent
 INCLUDE = ROOT / 'Core' / 'include'
@@ -33,6 +34,16 @@ LIBRARIES = (
     # For editors only: no game has it.
     Library(ROOT / 'Plugins/Unity/Editor/Preview/LiberaLivePreviewNative.generated.cs', 'liberafx_live_preview', 'LiberaLivePreviewNative',
             ('LIBERA_LIVE_PREVIEW_API',), ('liberafx/LivePreview.h',)),
+)
+
+# The checked calls of the Unity package, one type for each handle.
+CALLS = ROOT / 'Plugins/Unity/Runtime/Interop/LiberaCalls.generated.cs'
+CALL_GROUPS = (
+    Calls('libera_spawnable_host_', ('LiberaSpawnableHostHandle', 'uint64_t'), 'internal readonly unsafe partial struct NativeHostCalls', 'Host',
+          leave=('release', 'set_debug_hook', 'system_statistics', 'gpu_payload', 'render_description', 'vertex_animation', 'point_set_freeze')),
+    Calls('libera_gpu_payload_', ('LiberaGpuPayloadHandle',), 'internal sealed unsafe partial class NativeGpuPayload', 'Handle', True, ('info', 'destroy')),
+    Calls('libera_render_description_', ('LiberaRenderDescriptionHandle',), 'internal sealed unsafe partial class NativeRenderDescription', 'Handle', True,
+          ('info', 'destroy', 'lod_bands'), ('draw_render_graph',)),
 )
 
 # C: (C#, bytes). Texts are bytes: UTF-8
@@ -302,13 +313,14 @@ def parse(sources: dict):
 
 def outputs() -> dict:
     headers = parse(load())
-    return {**{library.target: render(headers, library) for library in LIBRARIES}, CHECKS: render_checks(headers)}
+    return {**{library.target: render(headers, library) for library in LIBRARIES}, CHECKS: render_checks(headers),
+            CALLS: csharp_calls.Writer(Rules(headers), safe).render(headers, BANNER, CALL_GROUPS, [item for _, item in headers.order if isinstance(item, Function)])}
 
 
 def reads() -> list:
     """What the generated files depend on (Tools/test-impact.json)."""
-    return ['Tools/Write-CSharpDeclarations.py', 'Tools/liberatools/c_headers.py', 'Core/include/liberafx/*.h', 'Core/include/liberafx/renderer/*.h',
-            *(target.relative_to(ROOT).as_posix() for target in (*(library.target for library in LIBRARIES), CHECKS))]
+    return ['Tools/Write-CSharpDeclarations.py', 'Tools/liberatools/c_headers.py', 'Tools/liberatools/csharp_calls.py', 'Core/include/liberafx/*.h', 'Core/include/liberafx/renderer/*.h',
+            *(target.relative_to(ROOT).as_posix() for target in (*(library.target for library in LIBRARIES), CHECKS, CALLS))]
 
 
 def main() -> int:

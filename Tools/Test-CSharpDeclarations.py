@@ -31,6 +31,53 @@ def function(parameters: str, result="LiberaResult") -> str:
     return re.search(r"static extern (.*);\n", text[text.index("libera_test") - 60:])[1]
 
 
+def call(parameters: str, name="libera_spawnable_host_test", handle="LiberaSpawnableHostHandle host") -> str:
+    """The checked call for the Unity package (Tools/liberatools/csharp_calls.py) of one function."""
+    headers = tool.parse({"liberafx/Test.h": BEGIN + "typedef uint64_t LiberaSpawnableHostHandle;\ntypedef struct LiberaGpuPayload* LiberaGpuPayloadHandle;\n" +
+                          f"LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL {name}({handle}{', ' if parameters else ''}{parameters});"})
+    functions = [item for _, item in headers.order if isinstance(item, tool.Function)]
+    return tool.csharp_calls.Writer(tool.Rules(headers), tool.safe).render(headers, "", tool.CALL_GROUPS, functions)
+
+
+class Calls(unittest.TestCase):
+    def has(self, text, *parts):
+        for part in parts:
+            self.assertIn(part, text)
+
+    def test_an_array_with_its_length(self):
+        text = call("const uint8_t containerId[16], uint64_t instance, const double* values, uint32_t width")
+        self.has(text, "internal NativeResult Test(byte[] containerId, ulong instance, double[] values)",
+                 "if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;",
+                 "libera_spawnable_host_test(Host, containerIdAt, instance, valuesAt, (uint)(values?.Length ?? 0))")
+        self.assertLess(text.index("InvalidArgument"), text.index("(Host,"), "a wrong length is refused before the host is asked for")
+
+    def test_bytes_keep_the_type_of_their_length(self):
+        self.has(call("const char* json, uint64_t length"), "Test(byte[] json)", "(ulong)(json?.Length ?? 0)")
+
+    def test_a_number_that_may_be_no_length_is_handed_over(self):
+        self.has(call("const float* rows, uint32_t rowCount"), "Test(float[] rows, uint rowCount)", "rowsAt, rowCount)")
+
+    def test_what_comes_out(self):
+        self.has(call("uint64_t* outCount"), "Test(out ulong count)", "(Host, out count)")
+        self.has(call("LiberaState* outState"), "Test(out NativeState state)", "structSize = (uint)sizeof(NativeState)", "ref state")
+
+    def test_a_copied_text_asks_for_its_size_first(self):
+        text = call("uint32_t index, uint8_t* bytes, uint32_t capacity, uint32_t* outSize")
+        self.has(text, "Test(uint index, out byte[] values)", "null, 0, out var size)", "if (size == 0) return NativeResult.Ok;", "new byte[(int)size]")
+        self.assertLess(text.index("null, 0, out var size"), text.index("new byte["))
+
+    def test_a_description_throws_with_the_name_of_the_function(self):
+        text = call("uint32_t index, uint32_t* outCount", "libera_gpu_payload_test", "LiberaGpuPayloadHandle payload")
+        self.has(text, "internal uint Test(uint index)", '"libera_gpu_payload_test"', "return count;")
+
+    def test_only_who_takes_a_text_gets_the_helper(self):
+        self.assertNotIn("Span<byte> Text(", call("uint32_t index"))
+        self.has(call("const char* name"), "Span<byte> Text(", "Test(string name)")
+
+    def test_names(self):
+        self.assertEqual([tool.csharp_calls.camel(name) for name in ("fluid2d_settings", "game_property_by_id")], ["Fluid2DSettings", "GamePropertyById"])
+
+
 class Declarations(unittest.TestCase):
     def test_parameters(self):
         for c, sharp in {

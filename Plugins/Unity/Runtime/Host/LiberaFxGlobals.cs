@@ -115,12 +115,12 @@ namespace LiberaFx.Unity
         /// <summary>Sets a global Input Property to 1, 2, 3, 4 or 16 numbers as they are. The value holds for every effect, also
         /// for those that start later, until it is set again. NodeNotFound: the project has no such Input Property.
         /// InvalidValueType: it has another type.</summary>
-        public static NativeResult SetProperty(LiberaFxGlobalId id, double[] values) => Set(id, NativeGlobals.Numeric, values);
+        public static NativeResult SetProperty(LiberaFxGlobalId id, double[] values) => Set(id, LiberaNative.LIBERA_SIGNAL_VALUE_NUMERIC, values);
 
         public static NativeResult SetProperty(LiberaFxGlobalId id, float value)
         {
             var number = (double)value;
-            return Set(id, NativeGlobals.Numeric, &number, 1);
+            return Set(id, LiberaNative.LIBERA_SIGNAL_VALUE_NUMERIC, &number, 1);
         }
 
         public static NativeResult SetProperty(LiberaFxGlobalId id, bool value) => SetProperty(id, value ? 1f : 0f);
@@ -129,7 +129,7 @@ namespace LiberaFx.Unity
         {
             var numbers = stackalloc double[4];
             Copy(color, numbers);
-            return Set(id, NativeGlobals.Numeric, numbers, 4);
+            return Set(id, LiberaNative.LIBERA_SIGNAL_VALUE_NUMERIC, numbers, 4);
         }
 
         /// <summary>A place in Unity's world. For another Vector3 give the three numbers.</summary>
@@ -167,7 +167,7 @@ namespace LiberaFx.Unity
         {
             var numbers = stackalloc double[16];
             values = null;
-            if (!Get(id, NativeGlobals.Numeric, numbers, out var width)) return false;
+            if (!Get(id, LiberaNative.LIBERA_SIGNAL_VALUE_NUMERIC, numbers, out var width)) return false;
             values = new double[width];
             for (var index = 0; index < values.Length; ++index) values[index] = numbers[index];
             return true;
@@ -176,7 +176,7 @@ namespace LiberaFx.Unity
         public static bool TryGetProperty(LiberaFxGlobalId id, out float value)
         {
             var numbers = stackalloc double[16];
-            var found = Get(id, NativeGlobals.Numeric, numbers, out var width) && width == 1;
+            var found = Get(id, LiberaNative.LIBERA_SIGNAL_VALUE_NUMERIC, numbers, out var width) && width == 1;
             value = found ? (float)numbers[0] : 0;
             return found;
         }
@@ -191,7 +191,7 @@ namespace LiberaFx.Unity
         public static bool TryGetProperty(LiberaFxGlobalId id, out Color color)
         {
             var numbers = stackalloc double[16];
-            var found = Get(id, NativeGlobals.Numeric, numbers, out var width) && width == 4;
+            var found = Get(id, LiberaNative.LIBERA_SIGNAL_VALUE_NUMERIC, numbers, out var width) && width == 4;
             color = found ? new Color((float)numbers[0], (float)numbers[1], (float)numbers[2], (float)numbers[3]) : default;
             return found;
         }
@@ -218,15 +218,15 @@ namespace LiberaFx.Unity
 
         /// <summary>To every effect that listens, once, in the order of the calls. An effect that starts later does not hear it.
         /// NodeNotFound: the project has no such Input Signal. InvalidValueType: it carries another value.</summary>
-        public static NativeResult SendSignal(LiberaFxGlobalId id) => Send(id, NativeGlobals.Numeric, null, 0);
+        public static NativeResult SendSignal(LiberaFxGlobalId id) => Send(id, LiberaNative.LIBERA_SIGNAL_VALUE_NUMERIC, null, 0);
 
         /// <summary>With 1, 2, 3, 4 or 16 numbers as they are.</summary>
-        public static NativeResult SendSignal(LiberaFxGlobalId id, double[] values) => Send(id, NativeGlobals.Numeric, values);
+        public static NativeResult SendSignal(LiberaFxGlobalId id, double[] values) => Send(id, LiberaNative.LIBERA_SIGNAL_VALUE_NUMERIC, values);
 
         public static NativeResult SendSignal(LiberaFxGlobalId id, float value)
         {
             var number = (double)value;
-            return Send(id, NativeGlobals.Numeric, &number, 1);
+            return Send(id, LiberaNative.LIBERA_SIGNAL_VALUE_NUMERIC, &number, 1);
         }
 
         public static NativeResult SendSignal(LiberaFxGlobalId id, bool value) => SendSignal(id, value ? 1f : 0f);
@@ -235,7 +235,7 @@ namespace LiberaFx.Unity
         {
             var numbers = stackalloc double[4];
             Copy(color, numbers);
-            return Send(id, NativeGlobals.Numeric, numbers, 4);
+            return Send(id, LiberaNative.LIBERA_SIGNAL_VALUE_NUMERIC, numbers, 4);
         }
 
         /// <summary>With a place in Unity's world. For another Vector3 give the three numbers.</summary>

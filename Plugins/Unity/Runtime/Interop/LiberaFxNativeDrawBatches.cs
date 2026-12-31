@@ -7,8 +7,6 @@ namespace LiberaFx.Unity
     /// <summary>One handle and the memory of its members. Main thread. What a call returns is good until the next one.</summary>
     internal sealed unsafe class NativeDrawBatches
     {
-        internal const uint MemberDrew = 1, LoneDrawsItself = 1, BatchChanged = 1;
-
         IntPtr handle, members, needed;
         int capacity;
 

@@ -82,7 +82,7 @@ namespace LiberaFx.Unity.Editor
         {
             var slotBlend = 0u;
             if (!string.IsNullOrEmpty(blend)) slotBlend = (uint)System.Enum.Parse<LiberaFxRenderTargetBlend>(blend) + 1;
-            return LiberaFxDrawSort.FromCore(NativeDescriptions.TargetRenderTexture, slotBlend, 0, 0, (uint)order, slot, false, 0, 0,
+            return LiberaFxDrawSort.FromCore(LiberaNative.LIBERA_DRAW_TARGET_RENDER_TEXTURE, slotBlend, 0, 0, (uint)order, slot, false, 0, 0,
                 new double[3], new double[3]);
         }
 

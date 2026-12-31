@@ -172,13 +172,7 @@ namespace LiberaFx.Unity
     {
         public partial class NativeSpawnableHostBase
         {
-            internal NativeResult ReadStatistics(out NativeEffectStatistics statistics)
-            {
-                var values = new NativeEffectStatistics { structSize = (uint)sizeof(NativeEffectStatistics) };
-                var result = LiberaNative.libera_spawnable_host_statistics(Alive, ref values);
-                statistics = values;
-                return result;
-            }
+            internal NativeResult ReadStatistics(out NativeEffectStatistics statistics) => Core.Statistics(out statistics);
 
             /// <summary>#257: only the counters (no per-system numbers, nothing allocated): read every frame.</summary>
             internal NativeResult ReadCounters(ulong* counters, uint capacity, out uint count) =>
@@ -190,38 +184,17 @@ namespace LiberaFx.Unity
                 group = default;
                 if (LiberaNative.libera_spawnable_host_instance_limit_report(Alive, memory ? 1u : 0u, out var report) != NativeResult.Ok)
                     return false;
-                var id = new System.Text.StringBuilder(36);
-                for (var index = 0; index < 16; ++index)
-                {
-                    if (index == 4 || index == 6 || index == 8 || index == 10) id.Append('-');
-                    id.Append(report.containerId[index].ToString("x2"));
-                }
-                group = new LiberaFxGroupLimit(id.ToString(), GroupName(report.containerId) ?? id.ToString(), report.rejected, report.limit, memory);
+                var id = NativeDescriptions.Guid(report.containerId);
+                group = new LiberaFxGroupLimit(id, GroupName(report.containerId) ?? id, report.rejected, report.limit, memory);
                 return true;
             }
 
-            private string GroupName(byte* containerId)
-            {
-                if (LiberaNative.libera_spawnable_host_copy_group_name(Alive, containerId, null, 0, out var size) != NativeResult.Ok || size == 0)
-                    return null;
-                var text = new byte[size];
-                fixed (byte* destination = text)
-                    if (LiberaNative.libera_spawnable_host_copy_group_name(Alive, containerId, destination, size, out size) != NativeResult.Ok)
-                        return null;
-                return System.Text.Encoding.UTF8.GetString(text, 0, (int)size);
-            }
+            private string GroupName(byte* containerId) =>
+                Core.CopyGroupName(IdOf(containerId), out var name) == NativeResult.Ok && name.Length > 0 ? System.Text.Encoding.UTF8.GetString(name) : null;
 
             /// <summary>#445, #352: what the editor's preview shows of this effect (docs/design/preview-report.md), or null.</summary>
-            internal string PreviewReport(NativeResult error)
-            {
-                if (LiberaNative.libera_spawnable_host_copy_preview_report(Alive, error, null, 0, out var size) != NativeResult.Ok || size == 0)
-                    return null;
-                var text = new byte[size];
-                fixed (byte* destination = text)
-                    if (LiberaNative.libera_spawnable_host_copy_preview_report(Alive, error, destination, size, out size) != NativeResult.Ok)
-                        return null;
-                return System.Text.Encoding.UTF8.GetString(text, 0, (int)size);
-            }
+            internal string PreviewReport(NativeResult error) =>
+                Core.CopyPreviewReport(error, out var report) == NativeResult.Ok && report.Length > 0 ? System.Text.Encoding.UTF8.GetString(report) : null;
 
             /// <summary>#581: a wired rate, or the number of a burst, of GPU particles, as Core takes it. container: null at the root.</summary>
             internal double GpuBirths(bool burst, byte[] container, byte[] node, double value)
@@ -235,11 +208,10 @@ namespace LiberaFx.Unity
             internal NativeResult ReportEngineStatistics(NativeEngineStatistics values)
             {
                 values.structSize = (uint)sizeof(NativeEngineStatistics);
-                return LiberaNative.libera_spawnable_host_report_engine_statistics(Alive, &values);
+                return Core.ReportEngineStatistics(&values);
             }
 
-            internal NativeResult AddEngineCount(uint counter, ulong count) =>
-                LiberaNative.libera_spawnable_host_add_engine_count(Alive, counter, count);
+            internal NativeResult AddEngineCount(uint counter, ulong count) => Core.AddEngineCount(counter, count);
         }
     }
 }

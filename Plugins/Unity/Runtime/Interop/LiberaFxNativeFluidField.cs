@@ -60,18 +60,15 @@ namespace LiberaFx.Unity
                 }
             }
 
-            /// <summary>Who read the fluid in the last advance: FluidReadByCpu, FluidReadByGpu, 0 for nobody.</summary>
-            internal uint FluidFieldSourceReaders(uint source) =>
-                LiberaNative.libera_spawnable_host_fluid_field_source_readers(Alive, source, out var readers) == NativeResult.Ok ? readers : 0;
+            /// <summary>Who read the fluid in the last advance: LIBERA_FLUID_READ_BY_*, 0 for nobody.</summary>
+            internal uint FluidFieldSourceReaders(uint source) => Core.FluidFieldSourceReaders(source, out var readers) == NativeResult.Ok ? readers : 0;
 
-            internal const uint FluidReadByCpu = 1, FluidReadByGpu = 2; // LIBERA_FLUID_READ_BY_*
 
             /// <summary>The engine keeps the fluid's grid on the GPU; grid names it in the words of its readers (#455).</summary>
             internal NativeResult SetFluidGrid(uint source, uint[] dims, out uint grid)
             {
                 grid = 0;
-                if (dims == null || dims.Length != 3) return NativeResult.InvalidArgument;
-                fixed (uint* cells = dims) return LiberaNative.libera_spawnable_host_set_fluid_grid(Alive, source, cells, out grid);
+                return dims == null ? NativeResult.InvalidArgument : Core.SetFluidGrid(source, dims, out grid);
             }
         }
     }

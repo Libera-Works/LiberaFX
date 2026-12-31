@@ -31,7 +31,7 @@ namespace LiberaFx.Unity
             id.CopyTo(bytes);
             var known = Describe(globals, bytes, out var kind, out _, out _);
             // Without the project's list an effect that starts later may bring it.
-            if (known ? kind != NativeGlobals.OutputSignal : hasList) return Say(id, NativeResult.NodeNotFound, "Output Signal");
+            if (known ? kind != LiberaNative.LIBERA_GLOBAL_OUTPUT_SIGNAL : hasList) return Say(id, NativeResult.NodeNotFound, "Output Signal");
             // A delivery goes on with the list it began with.
             var bound = bindings.TryGetValue(id, out var old) ? new List<Action<LiberaFxGameIoEvent>>(old) : new List<Action<LiberaFxGameIoEvent>>();
             bound.RemoveAll(IsGone);

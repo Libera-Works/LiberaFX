@@ -34,7 +34,7 @@ namespace LiberaFx.Unity
             NativeResult result;
             fixed (double* data = values)
                 result = LiberaNative.libera_particle_sprite_animation_create(data, (ulong)values.Length, (uint)partCount, out native);
-            if (result != NativeParticleSprite.Ok)
+            if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Invalid particle sprite timeline: " + result + ".");
             configured = values;
         }
@@ -43,9 +43,9 @@ namespace LiberaFx.Unity
         {
             Validate();
             var sample = new NativeParticleSpriteSample { structSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<NativeParticleSpriteSample>() };
-            var result = part < 0 || native == IntPtr.Zero ? NativeParticleSprite.InvalidArgument :
+            var result = part < 0 || native == IntPtr.Zero ? NativeResult.InvalidArgument :
                 LiberaNative.libera_particle_sprite_animation_sample(native, (uint)part, age, frameBlend ? 1u : 0u, ref sample);
-            if (result != NativeParticleSprite.Ok) throw new InvalidOperationException("Invalid particle sprite age/part: " + result + ".");
+            if (result != NativeResult.Ok) throw new InvalidOperationException("Invalid particle sprite age/part: " + result + ".");
             return sample;
         }
 
@@ -83,7 +83,7 @@ namespace LiberaFx.Unity
             if (native == IntPtr.Zero) return true;
             if (width < 0 || height < 0) return false;
             return LiberaNative.libera_particle_sprite_animation_texture_matches(native, (uint)width, (uint)height, out var matches) ==
-                NativeParticleSprite.Ok && matches != 0;
+                NativeResult.Ok && matches != 0;
         }
 
         internal void ValidateGpuPrecision()
@@ -91,7 +91,7 @@ namespace LiberaFx.Unity
             Validate();
             if (native == IntPtr.Zero) return;
             var info = new NativeParticleSpriteAnimationInfo { structSize = 16 };
-            if (LiberaNative.libera_particle_sprite_animation_info(native, ref info) != NativeParticleSprite.Ok || info.gpuCompatible == 0)
+            if (LiberaNative.libera_particle_sprite_animation_info(native, ref info) != NativeResult.Ok || info.gpuCompatible == 0)
                 throw new InvalidOperationException("Sprite timing exceeds GPU float precision.");
         }
     }

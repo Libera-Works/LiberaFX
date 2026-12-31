@@ -155,10 +155,10 @@ namespace LiberaFx.Unity
         // Whom the game listens to; the rest is not made. A Signal can be a script action that nobody has bound, which is said.
         private void UpdateHeard()
         {
-            var kinds = 1u << (int)NativePlayer.Signal | 1u << (int)NativePlayer.Error;
-            if (inGame) kinds |= 1u << (int)NativePlayer.Finished;
-            if (PropertyChanged != null) kinds |= 1u << (int)NativePlayer.Property;
-            if (HostEventReceived != null) kinds |= 1u << (int)NativePlayer.Instance;
+            var kinds = 1u << (int)LiberaNative.LIBERA_PLAYER_EVENT_SIGNAL | 1u << (int)LiberaNative.LIBERA_PLAYER_EVENT_ERROR;
+            if (inGame) kinds |= 1u << (int)LiberaNative.LIBERA_PLAYER_EVENT_FINISHED;
+            if (PropertyChanged != null) kinds |= 1u << (int)LiberaNative.LIBERA_PLAYER_EVENT_PROPERTY;
+            if (HostEventReceived != null) kinds |= 1u << (int)LiberaNative.LIBERA_PLAYER_EVENT_INSTANCE;
             if (kinds != heard && LiberaNative.libera_player_set_heard(player, kinds) == NativeResult.Ok) heard = kinds;
         }
 
@@ -174,10 +174,10 @@ namespace LiberaFx.Unity
             if (takesShared)
             {
                 var shared = Application.isPlaying && !manualPreviewTime ? LiberaFxRandom.NextShared() : 0;
-                if (source == LiberaFxPackage.SeedShared) playSeed = shared;
+                if (source == LiberaNative.LIBERA_SEED_SHARED) playSeed = shared;
             }
             if (takesTrulyRandom) playTrulyRandom = LiberaFxRandom.NextTrulyRandom();
-            if (source == LiberaFxPackage.SeedTrulyRandom) playSeed = playTrulyRandom;
+            if (source == LiberaNative.LIBERA_SEED_TRULY_RANDOM) playSeed = playTrulyRandom;
         }
 
         public NativeResult Pause()

@@ -6,25 +6,13 @@ namespace LiberaFx.Unity
         {
             // #140 (docs/design/gpu-point-set-sources.md §2.5): whether a CPU reader of the scope reads GPU Point Set
             // `set`, so the engine reads its snapshot back. A null container (and instance 0) selects the root effect.
-            internal bool GpuPointSetReadBack(byte[] containerId, ulong instance, uint set)
-            {
-                var scope = containerId ?? new byte[16];
-                if (scope.Length != 16) return false;
-                fixed (byte* container = scope)
-                    return LiberaNative.libera_spawnable_host_gpu_point_set_read_back(Alive, container, instance, set, out var wanted) ==
-                        NativeResult.Ok && wanted != 0;
-            }
+            internal bool GpuPointSetReadBack(byte[] containerId, ulong instance, uint set) =>
+                Core.GpuPointSetReadBack(containerId ?? RootScope, instance, set, out var wanted) == NativeResult.Ok && wanted != 0;
 
             // Hands one read-back region (gpu_point_set::regionWords words) to the host: CPU readers see it from the
             // next advance. Core validates it against the set.
-            internal NativeResult SetGpuPointSet(byte[] containerId, ulong instance, uint set, uint[] words)
-            {
-                var scope = containerId ?? new byte[16];
-                if (scope.Length != 16 || words == null || words.Length == 0) return NativeResult.InvalidArgument;
-                fixed (byte* container = scope)
-                fixed (uint* region = words)
-                    return LiberaNative.libera_spawnable_host_set_gpu_point_set(Alive, container, instance, set, region, (ulong)words.Length);
-            }
+            internal NativeResult SetGpuPointSet(byte[] containerId, ulong instance, uint set, uint[] words) => words == null || words.Length == 0
+                ? NativeResult.InvalidArgument : Core.SetGpuPointSet(containerId ?? RootScope, instance, set, words, (ulong)words.Length);
         }
 
         // Core's CPU twin of GpuPointSetParticles (gpu_point_set::publishParticles): the region the kernels write for

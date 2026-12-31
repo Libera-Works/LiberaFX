@@ -262,13 +262,13 @@ namespace LiberaFx.Unity
             }
             switch (item.kind)
             {
-                case NativePlayer.State: LiberaFxGlobals.TellState(item); break;
-                case NativePlayer.GlobalSignal: LiberaFxGlobals.TellSignal(item, effect, this); break;
-                case NativePlayer.Instance: effect?.TellInstance(item); break;
-                case NativePlayer.Signal:
-                case NativePlayer.Property: effect?.TellGameIo(item, this); break;
-                case NativePlayer.Error: effect?.TellError(item, NativePlayer.EventMessage(handle)); break;
-                case NativePlayer.Finished: effect?.TellFinished(item); break;
+                case LiberaNative.LIBERA_PLAYER_EVENT_STATE: LiberaFxGlobals.TellState(item); break;
+                case LiberaNative.LIBERA_PLAYER_EVENT_GLOBAL_SIGNAL: LiberaFxGlobals.TellSignal(item, effect, this); break;
+                case LiberaNative.LIBERA_PLAYER_EVENT_INSTANCE: effect?.TellInstance(item); break;
+                case LiberaNative.LIBERA_PLAYER_EVENT_SIGNAL:
+                case LiberaNative.LIBERA_PLAYER_EVENT_PROPERTY: effect?.TellGameIo(item, this); break;
+                case LiberaNative.LIBERA_PLAYER_EVENT_ERROR: effect?.TellError(item, NativePlayer.EventMessage(handle)); break;
+                case LiberaNative.LIBERA_PLAYER_EVENT_FINISHED: effect?.TellFinished(item); break;
             }
         }
 

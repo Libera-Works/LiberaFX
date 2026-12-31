@@ -13,13 +13,9 @@ namespace LiberaFx.Unity
             // The instance's anchor in host (Unity) coordinates.
             internal NativeResult ReadInstancePosition(byte[] containerId, ulong instanceId, out Vector3 position)
             {
-                position = Vector3.zero;
-                if (containerId == null || containerId.Length != 16) return NativeResult.InvalidArgument;
                 var lanes = stackalloc double[3];
-                NativeResult result;
-                fixed (byte* container = containerId)
-                    result = LiberaNative.libera_spawnable_host_instance_position(Alive, container, instanceId, lanes);
-                if (result == NativeResult.Ok) position = new Vector3((float)lanes[0], (float)lanes[1], (float)lanes[2]);
+                var result = containerId == null ? NativeResult.InvalidArgument : Core.InstancePosition(containerId, instanceId, lanes);
+                position = result == NativeResult.Ok ? new Vector3((float)lanes[0], (float)lanes[1], (float)lanes[2]) : Vector3.zero;
                 return result;
             }
         }

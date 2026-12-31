@@ -346,7 +346,7 @@ namespace LiberaFx.Unity
         private void LogMessage()
         {
             var query = LiberaNative.libera_procedural_adapter_message(adapter, null, 0, out var count);
-            if (query != NativeDescriptions.InsufficientWork) LiberaProceduralNative.Check(query, "message");
+            if (query != NativeResult.InsufficientWork) LiberaProceduralNative.Check(query, "message");
             if (count == 0) return;
             var text = new byte[count];
             fixed (byte* destination = text)

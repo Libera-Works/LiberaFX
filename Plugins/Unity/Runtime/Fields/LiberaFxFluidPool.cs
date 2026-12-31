@@ -132,7 +132,7 @@ namespace LiberaFx.Unity
                 {
                     grid.buffers = new ComputeBuffer[LiberaFluid3DSettings.FieldCount];
                     for (var index = 0; index < grid.buffers.Length; index++)
-                        grid.buffers[index] = new ComputeBuffer(index == NativeFluid.FieldPublished ? cells * 2 : cells, 16, ComputeBufferType.Structured);
+                        grid.buffers[index] = new ComputeBuffer(index == LiberaNative.LIBERA_FLUID_FIELD_PUBLISHED ? cells * 2 : cells, 16, ComputeBufferType.Structured);
                     return grid;
                 }
                 grid.buffers = new ComputeBuffer[7];

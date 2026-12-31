@@ -56,12 +56,12 @@ namespace LiberaFx.Unity
             // Render Graph's Position is drawn, then effect world to Unity world.
             var mode = definition.sort.mode;
             var measure = (mode == LiberaFxBoundsMode.Auto || mode == LiberaFxBoundsMode.Engine) &&
-                program.positionSource != NativeCpuSpriteGpu.PositionNone;
+                program.positionSource != LiberaNative.LIBERA_CPU_SPRITE_GPU_POSITION_NONE;
             var positions = default(NativeCpuSpriteGpuBox);
             var estimate = -1.0;
             if (measure)
             {
-                var toWorld = program.positionSource == NativeCpuSpriteGpu.PositionDrawnParticle ? effectToWorld * drawMatrix : effectToWorld;
+                var toWorld = program.positionSource == LiberaNative.LIBERA_CPU_SPRITE_GPU_POSITION_DRAWN_PARTICLE ? effectToWorld * drawMatrix : effectToWorld;
                 positions = gpuSprites.PositionBox(renderParticles, total, toWorld);
                 estimate = gpuSprites.SizeReach(renderParticles, total, definition.drawScale, Math.Max(Axes(effectToWorld), Axes(toWorld)));
             }

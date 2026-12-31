@@ -34,10 +34,10 @@ namespace LiberaFx.Unity
             var programTextures = (configured.textures ?? Array.Empty<LiberaGpuTextureBinding>())
                 .Where(texture => texture != null && Array.Exists(metadata.resources, resource => resource.id == texture.resourceId)).ToArray();
             ValidateGpuTextures(metadata, programTextures, nodeId, generatedIds, gpuProgram);
-            var materials = RendererMaterials(payload, index, place, NativeDescriptions.ListMaterials, renderer.materialCount);
-            var textures = RendererTextures(payload, index, place, NativeDescriptions.ListTextures, renderer.textureCount);
-            var inputs = RendererInputs(payload, index, place, NativeDescriptions.ListInputs, renderer.inputCount);
-            var proceduralMaterial = (renderer.flags & NativeDescriptions.RendererHasProceduralMaterial) != 0
+            var materials = RendererMaterials(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_MATERIALS, renderer.materialCount);
+            var textures = RendererTextures(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_TEXTURES, renderer.textureCount);
+            var inputs = RendererInputs(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_INPUTS, renderer.inputCount);
+            var proceduralMaterial = (renderer.flags & LiberaNative.LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MATERIAL) != 0
                 ? NativeDescriptions.Guid(renderer.proceduralMaterial) : null;
             var sizeScale = 1f;
             LiberaFxPreparedSpriteMaterial spriteMaterial = null;
@@ -46,7 +46,7 @@ namespace LiberaFx.Unity
             ParticleSpriteAnimation spriteAnimation = null;
             // #181: a Procedural Model on the Model pin: the scope's mesh, drawn with its Procedural Material or white, or with an
             // Engine Material (#380): then model has the material and no mesh. A Procedural Material on an Engine Model: model has the mesh only.
-            var proceduralModel = isModel && (renderer.flags & NativeDescriptions.RendererHasProceduralModel) != 0
+            var proceduralModel = isModel && (renderer.flags & LiberaNative.LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MODEL) != 0
                 ? NativeDescriptions.Guid(renderer.proceduralModel) : null;
             if (isModel && (proceduralModel == null || renderer.modelMaterialCount != 0))
             {
@@ -54,10 +54,10 @@ namespace LiberaFx.Unity
                 model = ResolveRenderNode(new LiberaFxRenderNodePayload
                 {
                     nodeId = nodeId, kind = "model",
-                    assetPath = payload.String(NativeDescriptions.StringRendererModelAsset, index, place),
-                    materials = RendererMaterials(payload, index, place, NativeDescriptions.ListModelMaterials, renderer.modelMaterialCount),
-                    textures = RendererTextures(payload, index, place, NativeDescriptions.ListModelTextures, renderer.modelTextureCount),
-                    inputs = RendererInputs(payload, index, place, NativeDescriptions.ListModelInputs, renderer.modelInputCount)
+                    assetPath = payload.String(LiberaNative.LIBERA_GPU_STRING_RENDERER_MODEL_ASSET, index, place),
+                    materials = RendererMaterials(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_MODEL_MATERIALS, renderer.modelMaterialCount),
+                    textures = RendererTextures(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_MODEL_TEXTURES, renderer.modelTextureCount),
+                    inputs = RendererInputs(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_MODEL_INPUTS, renderer.modelInputCount)
                 }, false, proceduralModel != null, proceduralMaterial != null);
                 if (model.mesh == null && proceduralModel == null)
                     throw new InvalidOperationException("Unity GPU model renderer " + nodeId + " requires a bound Unity Mesh.");
@@ -79,15 +79,15 @@ namespace LiberaFx.Unity
             else if (draws && !isModel && !gpuProgram.IsLight)
             {
                 sizeScale = (float)renderer.sizeScale;
-                spriteMaterial = ResolveSpriteMaterial(payload.String(NativeDescriptions.StringRendererMaterial, index, place),
+                spriteMaterial = ResolveSpriteMaterial(payload.String(LiberaNative.LIBERA_GPU_STRING_RENDERER_MATERIAL, index, place),
                     proceduralMaterial, materials, textures, inputs, "GPU Renderer " + nodeId,
                     new Vector3((float)renderer.softDistance, (float)renderer.cameraFadeStart, (float)renderer.cameraFadeLength));
-                if ((renderer.flags & NativeDescriptions.RendererHasSpriteAnimation) != 0)
+                if ((renderer.flags & LiberaNative.LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION) != 0)
                 {
                     spriteAnimation = new ParticleSpriteAnimation
                     {
                         version = (int)renderer.spriteAnimationVersion, partCount = (int)renderer.spriteAnimationPartCount,
-                        values = payload.Values<double>(NativeDescriptions.ValuesRendererSpriteAnimation, index, place)
+                        values = payload.Values<double>(LiberaNative.LIBERA_GPU_VALUES_RENDERER_SPRITE_ANIMATION, index, place)
                     };
                     spriteAnimation.Validate();
                     var atlas = spriteMaterial.FirstTexture;
@@ -115,7 +115,7 @@ namespace LiberaFx.Unity
                 // texture only through its Material pin: a Procedural Material's texture or an Engine Material's surface.
                 if (topology.publishOnly || topology.material == "builtin:default-ribbon") continue;
                 var described = payload.Topology(index, draw);
-                var procedural = (described.flags & NativeDescriptions.TopologyHasProceduralMaterial) != 0
+                var procedural = (described.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_HAS_PROCEDURAL_MATERIAL) != 0
                     ? NativeDescriptions.Guid(described.proceduralMaterial) : null;
                 topologyMaterials[draw] = ResolveMetaballMaterial(nodeId, procedural,
                     TopologyMaterials(payload, index, draw, described.materialCount),
@@ -123,11 +123,11 @@ namespace LiberaFx.Unity
                     TopologyInputs(payload, index, draw, described.inputCount), null, "GPU Ribbon Renderer " + topology.nodeId);
             }
             LiberaGpuFieldSourcePayload fieldSource = null;
-            if (simulates && (info.flags & NativeDescriptions.ProgramHasFieldSource) != 0)
+            if (simulates && (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_FIELD_SOURCE) != 0)
                 fieldSource = new LiberaGpuFieldSourcePayload
                 {
                     tags = Enumerable.Range(0, (int)info.fieldSourceTagCount)
-                        .Select(tag => payload.String(NativeDescriptions.StringFieldSourceTag, index, 0, (uint)tag)).ToArray(),
+                        .Select(tag => payload.String(LiberaNative.LIBERA_GPU_STRING_FIELD_SOURCE_TAG, index, 0, (uint)tag)).ToArray(),
                     cell = info.fieldSourceCell
                 };
             var particleFields = new LiberaGpuParticleFieldPayload[simulates ? info.particleFieldCount : 0];
@@ -154,25 +154,25 @@ namespace LiberaFx.Unity
                 particleFields = particleFields,
                 pointSetPublishes = pointSetPublishes,
                 // #212: K children per event of an Event Points set, decided on the GPU (perEvent 0: none).
-                eventSpawnSet = (info.flags & NativeDescriptions.ProgramHasEventSpawn) != 0 ? info.eventSpawnSet : 0u,
-                eventSpawnPerEvent = simulates && (info.flags & NativeDescriptions.ProgramHasEventSpawn) != 0 ? info.eventSpawnPerEvent : 0u,
+                eventSpawnSet = (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_EVENT_SPAWN) != 0 ? info.eventSpawnSet : 0u,
+                eventSpawnPerEvent = simulates && (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_EVENT_SPAWN) != 0 ? info.eventSpawnPerEvent : 0u,
                 sort = !draws ? LiberaFxDrawSort.None : Sort(renderer.targetKind, renderer.slotBlend, renderer.sortGroup, renderer.globalOrder, renderer.order,
-                    payload.String(NativeDescriptions.StringRendererTargetSlot, index, place),
-                    (renderer.flags & NativeDescriptions.RendererHasBounds) != 0, renderer.boundsMode, renderer.boundsPadding,
+                    payload.String(LiberaNative.LIBERA_GPU_STRING_RENDERER_TARGET_SLOT, index, place),
+                    (renderer.flags & LiberaNative.LIBERA_GPU_RENDERER_HAS_BOUNDS) != 0, renderer.boundsMode, renderer.boundsPadding,
                     renderer.boundsCenter, renderer.boundsExtent).InView(renderView)
-                    .WithLevels(scopeLevels, payload.LevelsEntry(index, 0, place)), // #146/#185
+                    .WithLevels(scopeLevels, payload.DrawLevelsEntry(index, 0, place)), // #146/#185
                 topologyDraws = topologyDraws,
                 topologyMaterials = topologyMaterials,
                 nodeId = nodeId, nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
                 draws = draws, borrows = !simulates,
-                rendererId = draws ? payload.String(NativeDescriptions.StringRendererFlowId, index, place) : null,
+                rendererId = draws ? payload.String(LiberaNative.LIBERA_GPU_STRING_RENDERER_FLOW_ID, index, place) : null,
                 textures = programTextures,
                 program = gpuProgram,
                 packageMetadata = metadata,
                 spawnRate = metadata.AuthoredSpawnRate ? metadata.spawnRate : configured.spawnRate,
                 sizeScale = sizeScale,
                 spriteMaterial = spriteMaterial,
-                frameBlend = draws && !isModel && !isMetaball && !isDecal && (renderer.flags & NativeDescriptions.RendererFrameBlend) != 0,
+                frameBlend = draws && !isModel && !isMetaball && !isDecal && (renderer.flags & LiberaNative.LIBERA_GPU_RENDERER_FRAME_BLEND) != 0,
                 spriteAnimation = spriteAnimation,
                 metaballMaterial = metaballMaterial,
                 decal = isDecal,
@@ -185,15 +185,15 @@ namespace LiberaFx.Unity
                 proceduralModel = proceduralModel,
                 proceduralModelMaterial = isModel ? proceduralMaterial : null,
                 // The render configuration's bindings of this program, matched to it by Core.
-                drawMatrixRowNodeBytes = (info.flags & NativeDescriptions.ProgramHasDrawMatrix) != 0
+                drawMatrixRowNodeBytes = (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_DRAW_MATRIX) != 0
                     ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
-                emitterMatrixRowNodeBytes = simulates && (info.flags & NativeDescriptions.ProgramHasEmitterMatrix) != 0
+                emitterMatrixRowNodeBytes = simulates && (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_EMITTER_MATRIX) != 0
                     ? NativeDescriptions.Rows(info.emitterMatrixRows, 4) : null,
-                discontinuityRowNodeBytes = simulates && (info.flags & NativeDescriptions.ProgramHasDiscontinuity) != 0
+                discontinuityRowNodeBytes = simulates && (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_DISCONTINUITY) != 0
                     ? NativeDescriptions.Rows(info.discontinuityRows, LiberaGpuParticleRuntime.EffectValueRowCount) : null,
-                burstCountNodeBytes = OptionalId(info.flags, NativeDescriptions.ProgramHasBurstTrigger, info.burstCountNode),
-                burstValueNodeBytes = OptionalId(info.flags, NativeDescriptions.ProgramHasBurstTrigger, info.burstValueNode),
-                spawnRateNodeBytes = OptionalId(info.flags, NativeDescriptions.ProgramDynamicSpawnRate, info.spawnRateSource),
+                burstCountNodeBytes = OptionalId(info.flags, LiberaNative.LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER, info.burstCountNode),
+                burstValueNodeBytes = OptionalId(info.flags, LiberaNative.LIBERA_GPU_PROGRAM_HAS_BURST_TRIGGER, info.burstValueNode),
+                spawnRateNodeBytes = OptionalId(info.flags, LiberaNative.LIBERA_GPU_PROGRAM_DYNAMIC_SPAWN_RATE, info.spawnRateSource),
                 spawnRateComponent = (int)info.spawnRateComponent
             };
         }
@@ -205,12 +205,12 @@ namespace LiberaFx.Unity
             for (var slot = 0u; slot < count; ++slot)
             {
                 var resource = payload.Resource(program, slot);
-                if ((resource.flags & NativeDescriptions.ResourceGenerated) == 0) continue;
+                if ((resource.flags & LiberaNative.LIBERA_GPU_RESOURCE_GENERATED) == 0) continue;
                 unsafe
                 {
                     generated.Add(new LiberaFxGeneratedGpuResource
                     {
-                        resourceId = payload.String(NativeDescriptions.StringResourceId, program, slot),
+                        resourceId = payload.String(LiberaNative.LIBERA_GPU_STRING_RESOURCE_ID, program, slot),
                         producerNodeId = NativeDescriptions.Guid(resource.producer),
                         output = resource.output
                     });
@@ -247,8 +247,8 @@ namespace LiberaFx.Unity
             for (var index = 0u; index < count; ++index)
                 materials[index] = new LiberaFxRenderMaterialPayload
                 {
-                    slot = payload.TopologyResource(program, draw, NativeDescriptions.ListMaterials, index).slot,
-                    path = payload.TopologyListString(program, draw, NativeDescriptions.ListMaterials, index, 0)
+                    slot = payload.TopologyResource(program, draw, LiberaNative.LIBERA_DRAW_LIST_MATERIALS, index).slot,
+                    path = payload.TopologyListString(program, draw, LiberaNative.LIBERA_DRAW_LIST_MATERIALS, index, 0)
                 };
             return materials;
         }
@@ -256,7 +256,7 @@ namespace LiberaFx.Unity
         private static LiberaFxRenderTexturePayload[] TopologyTextures(NativeGpuPayload payload, uint program, uint draw, uint count)
         {
             var textures = new LiberaFxRenderTexturePayload[count];
-            const uint list = NativeDescriptions.ListTextures;
+            const uint list = LiberaNative.LIBERA_DRAW_LIST_TEXTURES;
             for (var index = 0u; index < count; ++index)
                 textures[index] = Texture(payload.TopologyResource(program, draw, list, index),
                     payload.TopologyListString(program, draw, list, index, 0), payload.TopologyListString(program, draw, list, index, 1));
@@ -266,7 +266,7 @@ namespace LiberaFx.Unity
         private static LiberaFxRenderInputPayload[] TopologyInputs(NativeGpuPayload payload, uint program, uint draw, uint count)
         {
             var inputs = new LiberaFxRenderInputPayload[count];
-            const uint list = NativeDescriptions.ListInputs;
+            const uint list = LiberaNative.LIBERA_DRAW_LIST_INPUTS;
             for (var index = 0u; index < count; ++index)
             {
                 var input = payload.TopologyInput(program, draw, list, index);
@@ -296,7 +296,7 @@ namespace LiberaFx.Unity
             var draw = new LiberaGpuTopologyDrawPayload
             {
                 nodeId = NativeDescriptions.Guid(info.nodeId),
-                material = payload.String(NativeDescriptions.StringTopologyMaterial, program, index),
+                material = payload.String(LiberaNative.LIBERA_GPU_STRING_TOPOLOGY_MATERIAL, program, index),
                 surfaceVertices = info.surfaceVertices,
                 viewDependent = info.viewDependent,
                 rule = info.rule, trailPoints = info.trailPoints, subdivisions = info.subdivisions, curve = info.curve, maxNeighbors = info.maxNeighbors,
@@ -309,39 +309,39 @@ namespace LiberaFx.Unity
                 center = new[] { info.center[0], info.center[1], info.center[2] },
                 up = new[] { info.up[0], info.up[1], info.up[2] },
                 tint = new[] { info.tint[0], info.tint[1], info.tint[2], info.tint[3] },
-                includeSelf = (info.flags & NativeDescriptions.TopologyIncludeSelf) != 0,
-                cameraFacing = (info.flags & NativeDescriptions.TopologyCameraFacing) != 0,
-                crossRibbon = (info.flags & NativeDescriptions.TopologyCrossRibbon) != 0,
-                loop = (info.flags & NativeDescriptions.TopologyLoop) != 0,
-                direct = (info.flags & NativeDescriptions.TopologyDirect) != 0,
-                publishOnly = (info.flags & NativeDescriptions.TopologyPublishOnly) != 0,
-                links = (info.flags & NativeDescriptions.TopologyLinks) == 0 ? 0u : (info.flags & NativeDescriptions.TopologyLinksBend) != 0 ? 2u : 1u,
+                includeSelf = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_INCLUDE_SELF) != 0,
+                cameraFacing = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_CAMERA_FACING) != 0,
+                crossRibbon = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_CROSS_RIBBON) != 0,
+                loop = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LOOP) != 0,
+                direct = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_DIRECT) != 0,
+                publishOnly = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY) != 0,
+                links = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LINKS) == 0 ? 0u : (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_LINKS_BEND) != 0 ? 2u : 1u,
                 constraint = info.constraint, group = info.group, surfaceSet = info.surfaceSet, valueRows = info.valueRows,
-                pointValues = payload.Values<uint>(NativeDescriptions.ValuesTopologyPointValues, program, index),
-                LookNodeBytes = (info.flags & NativeDescriptions.TopologyHasLook) != 0 ? NativeDescriptions.Rows(info.lookNodes, 2) : null,
-                DrawRowBytes = (info.flags & NativeDescriptions.TopologyHasDrawMatrix) != 0 ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
+                pointValues = payload.Values<uint>(LiberaNative.LIBERA_GPU_VALUES_TOPOLOGY_POINT_VALUES, program, index),
+                LookNodeBytes = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_HAS_LOOK) != 0 ? NativeDescriptions.Rows(info.lookNodes, 2) : null,
+                DrawRowBytes = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_HAS_DRAW_MATRIX) != 0 ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
                 sort = Sort(info.targetKind, info.slotBlend, info.sortGroup, info.globalOrder, info.order,
-                    payload.String(NativeDescriptions.StringTopologyTargetSlot, program, index),
-                    (info.flags & NativeDescriptions.TopologyHasBounds) != 0, info.boundsMode, info.boundsPadding, info.boundsCenter,
-                    info.boundsExtent).InView(renderView).WithLevels(levels, payload.LevelsEntry(program, 1, index)) // #146/#185
+                    payload.String(LiberaNative.LIBERA_GPU_STRING_TOPOLOGY_TARGET_SLOT, program, index),
+                    (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_HAS_BOUNDS) != 0, info.boundsMode, info.boundsPadding, info.boundsCenter,
+                    info.boundsExtent).InView(renderView).WithLevels(levels, payload.DrawLevelsEntry(program, 1, index)) // #146/#185
             };
-            if ((info.flags & NativeDescriptions.TopologyHasCustom) != 0)
+            if ((info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_HAS_CUSTOM) != 0)
             {
                 var custom = new LiberaGpuTopologyCustomPayload
                 {
                     stride = info.customStride, linkTo = info.customLinkTo, width = info.customWidth, color = info.customColor,
-                    wrap = (info.flags & NativeDescriptions.TopologyCustomWrap) != 0, Registers = info.customRegisters,
+                    wrap = (info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_CUSTOM_WRAP) != 0, Registers = info.customRegisters,
                     InputCount = (int)info.customInputCount,
-                    Words = LiberaGpuProgram.Words(payload.Values<byte>(NativeDescriptions.ValuesTopologyCustomPacket, program, index))
+                    Words = LiberaGpuProgram.Words(payload.Values<byte>(LiberaNative.LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_PACKET, program, index))
                 };
-                var lanes = payload.Values<float>(NativeDescriptions.ValuesTopologyCustomInputs, program, index);
+                var lanes = payload.Values<float>(LiberaNative.LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_INPUTS, program, index);
                 for (var input = 0; input < custom.InputCount; ++input)
                     custom.Inputs[input] = new Vector4(lanes[input * 4], lanes[input * 4 + 1], lanes[input * 4 + 2], lanes[input * 4 + 3]);
                 draw.custom = custom;
             }
-            if ((info.flags & NativeDescriptions.TopologyHasRenderGraph) != 0)
+            if ((info.flags & LiberaNative.LIBERA_GPU_TOPOLOGY_HAS_RENDER_GRAPH) != 0)
             {
-                draw.RenderWords = LiberaGpuProgram.Words(payload.Values<byte>(NativeDescriptions.ValuesTopologyRenderGraph, program, index));
+                draw.RenderWords = LiberaGpuProgram.Words(payload.Values<byte>(LiberaNative.LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH, program, index));
                 draw.RenderRegisters = info.renderRegisters;
                 draw.RenderStride = info.renderStride;
             }

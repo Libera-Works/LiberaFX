@@ -107,10 +107,10 @@ namespace LiberaFx.Unity
             {
                 capacity = (int)info.capacity,
                 particleLayout = info.particleLayout,
-                programId = payload.String(NativeDescriptions.StringProgramId, index),
-                contentHash = payload.String(NativeDescriptions.StringContentHash, index),
-                hasSpawnRate = (info.flags & NativeDescriptions.ProgramHasSpawnRate) != 0,
-                dynamicSpawnRate = (info.flags & NativeDescriptions.ProgramDynamicSpawnRate) != 0,
+                programId = payload.String(LiberaNative.LIBERA_GPU_STRING_PROGRAM_ID, index),
+                contentHash = payload.String(LiberaNative.LIBERA_GPU_STRING_CONTENT_HASH, index),
+                hasSpawnRate = (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_HAS_SPAWN_RATE) != 0,
+                dynamicSpawnRate = (info.flags & LiberaNative.LIBERA_GPU_PROGRAM_DYNAMIC_SPAWN_RATE) != 0,
                 spawnRate = (float)info.spawnRate,
                 batchFallback = info.batchFallback,
                 resources = new LiberaGpuResourceMetadata[info.resourceCount]
@@ -122,10 +122,10 @@ namespace LiberaFx.Unity
                     "libera_gpu_payload_resource");
                 metadata.resources[slot] = new LiberaGpuResourceMetadata
                 {
-                    id = payload.String(NativeDescriptions.StringResourceId, index, slot),
+                    id = payload.String(LiberaNative.LIBERA_GPU_STRING_RESOURCE_ID, index, slot),
                     kind = ResourceKinds[resource.kind],
                     register = (int)resource.slot,
-                    path = payload.String(NativeDescriptions.StringResourcePath, index, slot)
+                    path = payload.String(LiberaNative.LIBERA_GPU_STRING_RESOURCE_PATH, index, slot)
                 };
             }
             metadata.constraints = new LiberaGpuConstraintMetadata[info.constraintCount];
@@ -156,19 +156,19 @@ namespace LiberaFx.Unity
                 NativeDescriptions.Require(LiberaNative.libera_gpu_payload_kernel(payload.Handle, index, stage, ref kernel),
                     "libera_gpu_payload_kernel");
                 registerCounts[stage] = (int)kernel.registers;
-                kernelWords[stage] = Words(payload.Values<byte>(NativeDescriptions.ValuesKernelPacket, index, stage));
+                kernelWords[stage] = Words(payload.Values<byte>(LiberaNative.LIBERA_GPU_VALUES_KERNEL_PACKET, index, stage));
                 metadata.remembers |= (kernelWords[stage][14] >> 1 & 1u) << (int)stage;
             }
             if (rendererIndex >= info.rendererCount) return;
             var renderer = new NativeGpuRendererInfo { structSize = (uint)sizeof(NativeGpuRendererInfo) };
             NativeDescriptions.Require(LiberaNative.libera_gpu_payload_renderer(payload.Handle, index, rendererIndex, ref renderer),
                 "libera_gpu_payload_renderer");
-            if (renderer.kind > NativeDescriptions.RendererLight) // #302: never drawn as another kind
+            if (renderer.kind > LiberaNative.LIBERA_GPU_RENDERER_LIGHT) // #302: never drawn as another kind
                 throw new NotSupportedException("Unknown GPU renderer kind " + renderer.kind + ".");
-            IsModel = renderer.kind == NativeDescriptions.RendererModel;
-            IsMetaball = renderer.kind == NativeDescriptions.RendererMetaball;
-            IsDecal = renderer.kind == NativeDescriptions.RendererDecal;
-            IsLight = renderer.kind == NativeDescriptions.RendererLight;
+            IsModel = renderer.kind == LiberaNative.LIBERA_GPU_RENDERER_MODEL;
+            IsMetaball = renderer.kind == LiberaNative.LIBERA_GPU_RENDERER_METABALL;
+            IsDecal = renderer.kind == LiberaNative.LIBERA_GPU_RENDERER_DECAL;
+            IsLight = renderer.kind == LiberaNative.LIBERA_GPU_RENDERER_LIGHT;
             if (IsLight)
             {
                 EngineLights = renderer.lightType != 0;
@@ -194,7 +194,7 @@ namespace LiberaFx.Unity
             renderStride = (int)renderer.renderStride;
             renderRegisters = (int)renderer.renderRegisters;
             if (!IsMetaball && !LandsOnScene) materialParameters = LiberaFxMaterialParameters.Read(payload, index, rendererIndex);
-            renderWords = Words(payload.Values<byte>(NativeDescriptions.ValuesRendererRenderGraph, index, rendererIndex));
+            renderWords = Words(payload.Values<byte>(LiberaNative.LIBERA_GPU_VALUES_RENDERER_RENDER_GRAPH, index, rendererIndex));
         }
 
         /// <summary>Program index of a payload Core read, drawn by its renderer rendererIndex.</summary>

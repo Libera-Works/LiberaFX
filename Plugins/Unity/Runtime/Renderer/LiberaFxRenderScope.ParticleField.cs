@@ -62,7 +62,7 @@ namespace LiberaFx.Unity
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Cannot hand GPU particles to a Particle Field: " + result + ".");
             particleFieldSources[source] = flows;
-            if (!registered) ScopeFieldSource(host, NativeInstance.NativeSpawnableHostBase.FieldSourceParticleGrid, source);
+            if (!registered) ScopeFieldSource(host, LiberaNative.LIBERA_FIELD_SOURCE_PARTICLE_GRID, source);
         }
 
         // The W6-3 source key of the program mixed with the Field row (FNV-1a), so each gather is its own source.

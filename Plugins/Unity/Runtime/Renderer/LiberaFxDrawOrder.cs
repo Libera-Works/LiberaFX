@@ -102,13 +102,13 @@ namespace LiberaFx.Unity
         internal static LiberaFxDrawSort FromCore(uint targetKind, uint slotBlend, uint sortGroup, int globalOrder, uint order,
             string slot, bool hasBounds, uint boundsMode, double padding, double[] center, double[] extent)
         {
-            var framebuffer = targetKind == NativeDescriptions.TargetFramebuffer;
+            var framebuffer = targetKind == LiberaNative.LIBERA_DRAW_TARGET_FRAMEBUFFER;
             if (!framebuffer && LiberaFxRenderTargetSlots.Find(slot) == null)
                 throw new InvalidOperationException("This project has no render target slot '" + slot +
                     "' : define it in the editor's project settings, and have their project.lfxsettings in a Resources folder (or LiberaFxRenderTargetSlots.SetSlotDefinitions).");
             LiberaFxRenderTargetBlend? blend = framebuffer || slotBlend == 0 ? null : (LiberaFxRenderTargetBlend)(slotBlend - 1);
-            var mode = !hasBounds ? LiberaFxBoundsMode.Engine : boundsMode == NativeDescriptions.BoundsFixed ? LiberaFxBoundsMode.Fixed
-                : boundsMode == NativeDescriptions.BoundsCamera ? LiberaFxBoundsMode.Camera : LiberaFxBoundsMode.Auto;
+            var mode = !hasBounds ? LiberaFxBoundsMode.Engine : boundsMode == LiberaNative.LIBERA_DRAW_BOUNDS_FIXED ? LiberaFxBoundsMode.Fixed
+                : boundsMode == LiberaNative.LIBERA_DRAW_BOUNDS_CAMERA ? LiberaFxBoundsMode.Camera : LiberaFxBoundsMode.Auto;
             var c = mode == LiberaFxBoundsMode.Fixed || mode == LiberaFxBoundsMode.Camera
                 ? new Vector3((float)center[0], (float)center[1], (float)center[2]) : Vector3.zero;
             var e = mode == LiberaFxBoundsMode.Fixed || mode == LiberaFxBoundsMode.Camera
@@ -198,7 +198,7 @@ namespace LiberaFx.Unity
             var from = stackalloc double[] { center.x, center.y, center.z };
             var half = stackalloc double[] { extent.x, extent.y, extent.z };
             var place = stackalloc double[] { camera.x, camera.y, camera.z };
-            var kind = mode == LiberaFxBoundsMode.Camera ? NativeDescriptions.BoundsCamera : NativeDescriptions.BoundsFixed;
+            var kind = (uint)(mode == LiberaFxBoundsMode.Camera ? LiberaNative.LIBERA_DRAW_BOUNDS_CAMERA : LiberaNative.LIBERA_DRAW_BOUNDS_FIXED);
             if (LiberaNative.libera_draw_bounds_resolve(kind, padding, from, half, axes, world, place, 1, instance, null, box) != NativeResult.Ok) return measured;
             var result = new Bounds();
             result.SetMinMax(new Vector3((float)box[0], (float)box[1], (float)box[2]), new Vector3((float)box[3], (float)box[4], (float)box[5]));

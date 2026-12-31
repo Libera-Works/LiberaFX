@@ -38,11 +38,28 @@ namespace LiberaFx.Unity.Tests
             VerifyInstanceGameIo(Required("LIBERAFX_INSTANCE_GAMEIO_FIXTURES"));
             VerifyNames(Required("LIBERAFX_UNITY_GAMEIO_FIXTURE"), Required("LIBERAFX_INSTANCE_GAMEIO_FIXTURES"));
             VerifyPreparedWorld(Required("LIBERAFX_EFFECT_WORLD_FIXTURE"));
+            VerifyAnswers(Required("LIBERAFX_UNITY_GAMEIO_FIXTURE"), Required("LIBERAFX_INSTANCE_GAMEIO_FIXTURES"));
 #endif
             Console.WriteLine("LiberaFx POD layout, P/Invoke and allocation contracts passed.");
         }
 
 #if NET8_0
+        // #574: what a wrong call returns stays what it is.
+        private static void VerifyAnswers(string gameIo, string directory)
+        {
+            var packages = new[] { gameIo, Path.Combine(directory, "InstanceGameIo.lfxp"), Required("LIBERAFX_EFFECT_WORLD_FIXTURE") };
+            if (Environment.GetEnvironmentVariable("LIBERAFX_INTEROP_ANSWERS_ALL") is { Length: > 0 } every) File.WriteAllText(every, InteropAnswers.Table(packages, true));
+            var table = InteropAnswers.Table(new[] { packages[1] }, false);
+            if (Environment.GetEnvironmentVariable("LIBERAFX_INTEROP_ANSWERS") is { Length: > 0 } target) File.WriteAllText(target, table);
+            var now = table.Split('\n');
+            var kept = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "InteropAnswers.txt")).Replace("\r\n", "\n").Split('\n');
+            for (var line = 0; line < Math.Max(now.Length, kept.Length); ++line)
+                if (line >= now.Length || line >= kept.Length || now[line] != kept[line])
+                    throw new InvalidOperationException($"InteropAnswers.txt line {line + 1}: a host answers in another way. Kept: " +
+                        $"{(line < kept.Length ? kept[line] : "-")} Now: {(line < now.Length ? now[line] : "-")}");
+            Console.WriteLine($"The answers to wrong calls are the kept ones ({now.Length} lines).");
+        }
+
         private static unsafe void VerifyPreparedWorld(string path)
         {
             var options = new PreparedHostOptions { capacity = 2, preparationWorkers = 2, eventCapacity = 128, instructionBudget = 10000 };

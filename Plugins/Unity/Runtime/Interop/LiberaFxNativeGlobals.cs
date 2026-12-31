@@ -64,16 +64,7 @@ namespace LiberaFx.Unity
             }
         }
 
-        internal static unsafe LiberaFxGlobalId From(byte* bytes)
-        {
-            var text = new System.Text.StringBuilder(36);
-            for (var index = 0; index < 16; ++index)
-            {
-                if (index == 4 || index == 6 || index == 8 || index == 10) text.Append('-');
-                text.Append(bytes[index].ToString("x2"));
-            }
-            return new LiberaFxGlobalId(text.ToString());
-        }
+        internal static unsafe LiberaFxGlobalId From(byte* bytes) => new LiberaFxGlobalId(NativeDescriptions.Guid(bytes));
 
         public bool Equals(LiberaFxGlobalId other)
         {
@@ -96,7 +87,6 @@ namespace LiberaFx.Unity
     // liberafx/GlobalGameIo.h
     internal static unsafe class NativeGlobals
     {
-        internal const uint Numeric = uint.MaxValue; // LIBERA_SIGNAL_VALUE_NUMERIC
-        internal const uint OutputSignal = 2, TypeColor = 4;
+        internal const uint TypeColor = 4;
     }
 }

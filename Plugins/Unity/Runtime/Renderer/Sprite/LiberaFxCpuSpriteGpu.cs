@@ -22,19 +22,19 @@ namespace LiberaFx.Unity
         internal static unsafe LiberaFxCpuSpriteGpuProgram Read(NativeRenderDescription description, uint draw)
         {
             var info = new NativeDrawCpuSpriteGpu { structSize = (uint)sizeof(NativeDrawCpuSpriteGpu) };
-            NativeCpuSpriteGpu.Require(LiberaNative.libera_render_description_draw_cpu_sprite_gpu(description.Handle, draw,
+            NativeDescriptions.Require(LiberaNative.libera_render_description_draw_cpu_sprite_gpu(description.Handle, draw,
                 ref info), "libera_render_description_draw_cpu_sprite_gpu");
             if (info.hasProgram == 0) return null;
-            var bytes = description.Values<byte>(draw, NativeCpuSpriteGpu.ListPacket);
+            var bytes = description.DrawValues<byte>(draw, LiberaNative.LIBERA_DRAW_LIST_CPU_SPRITE_GPU_PACKET);
             if (bytes.Length == 0 || bytes.Length % 16 != 0) throw new InvalidOperationException("Invalid CPU sprite GPU packet.");
             var words = new uint[bytes.Length / 4];
             Buffer.BlockCopy(bytes, 0, words, 0, bytes.Length);
             var program = new LiberaFxCpuSpriteGpuProgram
             {
                 packet = words, stride = (int)info.stride, registers = (int)info.registers,
-                inputs = description.Values<NativeCpuSpriteGpuInput>(draw, NativeCpuSpriteGpu.ListInputs),
+                inputs = description.DrawValues<NativeCpuSpriteGpuInput>(draw, LiberaNative.LIBERA_DRAW_LIST_CPU_SPRITE_GPU_INPUTS),
                 positionSource = info.positionSource, sizeSource = info.sizeSource, particleLayout = info.particleLayout,
-                boundsFallback = description.DrawString(draw, NativeCpuSpriteGpu.DrawStringBoundsFallback)
+                boundsFallback = description.DrawString(draw, LiberaNative.LIBERA_DRAW_STRING_BOUNDS_FALLBACK)
             };
             for (var slot = 0; slot < 6; ++slot) program.slots[slot] = info.slots[slot];
             program.sizeConstant[0] = info.sizeConstant[0];
@@ -226,7 +226,7 @@ namespace LiberaFx.Unity
             fixed (NativeRenderParticle* values = source)
             fixed (double* customs = customValues)
             fixed (uint* words = particleWords)
-                NativeCpuSpriteGpu.Require(LiberaNative.libera_cpu_sprite_gpu_pack(inputs, (uint)program.inputs.Length,
+                NativeDescriptions.Require(LiberaNative.libera_cpu_sprite_gpu_pack(inputs, (uint)program.inputs.Length,
                     program.particleLayout, values, (ulong)count, customSlots > 0 ? customs : null, (uint)customSlots, words), "libera_cpu_sprite_gpu_pack");
             particles.SetData(particleWords, 0, 0, count * program.ParticleWords);
             // The Render Graph over the uploaded particles.
@@ -288,7 +288,7 @@ namespace LiberaFx.Unity
                 fixed (NativeRenderParticle* values = member.particles)
                 fixed (double* customs = member.custom)
                 fixed (uint* words = particleWords)
-                    NativeCpuSpriteGpu.Require(LiberaNative.libera_cpu_sprite_gpu_pack(inputs, (uint)program.inputs.Length,
+                    NativeDescriptions.Require(LiberaNative.libera_cpu_sprite_gpu_pack(inputs, (uint)program.inputs.Length,
                         program.particleLayout, values, (ulong)count, member.customSlots > 0 ? customs : null,
                         (uint)member.customSlots, words + (long)first * program.ParticleWords), "libera_cpu_sprite_gpu_pack");
                 var s = index * SegmentVectors;
@@ -377,7 +377,7 @@ namespace LiberaFx.Unity
                 for (var column = 0; column < 4; ++column) rows[row * 4 + column] = toWorld[row, column];
             NativeCpuSpriteGpuBox box;
             fixed (NativeRenderParticle* values = source)
-                NativeCpuSpriteGpu.Require(LiberaNative.libera_cpu_sprite_gpu_position_box(values, (ulong)count, rows, out box),
+                NativeDescriptions.Require(LiberaNative.libera_cpu_sprite_gpu_position_box(values, (ulong)count, rows, out box),
                     "libera_cpu_sprite_gpu_position_box");
             return box;
         }
@@ -389,7 +389,7 @@ namespace LiberaFx.Unity
             double reach;
             fixed (NativeRenderParticle* values = source)
             fixed (double* constant = program.sizeConstant)
-                NativeCpuSpriteGpu.Require(LiberaNative.libera_cpu_sprite_gpu_size_reach(program.sizeSource, constant, values,
+                NativeDescriptions.Require(LiberaNative.libera_cpu_sprite_gpu_size_reach(program.sizeSource, constant, values,
                     (ulong)count, sizeScale, lengthScale, out reach), "libera_cpu_sprite_gpu_size_reach");
             return reach;
         }
@@ -489,7 +489,7 @@ namespace LiberaFx.Unity
             fixed (double* centre = meshCentre)
             fixed (double* extent = meshExtent)
             fixed (NativeCpuSpriteGpuBox* positions = &measuredBox)
-                NativeCpuSpriteGpu.Require(LiberaNative.libera_cpu_sprite_gpu_reach((float*)values,
+                NativeDescriptions.Require(LiberaNative.libera_cpu_sprite_gpu_reach((float*)values,
                     (ulong)(count * parts), centre, extent, positions, out reference), "libera_cpu_sprite_gpu_reach");
         }
 

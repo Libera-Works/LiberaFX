@@ -1,0 +1,631 @@
+# InstanceGameIo.lfxp
+AddEngineCount(UInt32 counter, UInt64 count)
+  InvalidArgument <- (counter 0, count 1); counter 1; counter 2; count 0; count 4839389974674415512
+  gone: disposed <- (counter 0, count 1); counter 1; counter 2; count 0; count 4839389974674415512
+Advance(Double time, Double frameDelta)
+  Ok <- (time 0.5, frameDelta 0.5); frameDelta 0
+  InvalidArgument <- time 0; time -1; time NaN; frameDelta -1; frameDelta NaN
+  gone: disposed <- (time 0.5, frameDelta 0.5); time 0; time -1; time NaN; frameDelta 0; frameDelta -1; frameDelta NaN
+ApplyParameterDelta(Byte[] jsonUtf8)
+  InvalidArgument <- (jsonUtf8[4]); jsonUtf8[0]; jsonUtf8[3]; jsonUtf8 null
+  gone: disposed <- (jsonUtf8[4]); jsonUtf8[3]
+  gone: InvalidArgument <- jsonUtf8[0]; jsonUtf8 null
+AttachDebugger(UInt64 generation, Byte[] container, UInt64 instance, String invitation)
+  InvalidArgument <- (generation 454, container known, instance 1, invitation port); container null; container[0]; container[15]; container[17]; container zero; instance 0; invitation null; invitation ''; invitation with 0; invitation guid; invitation guid 0
+  InvalidHandle <- generation 0; container unknown; instance 999
+  gone: InvalidHandle <- (generation 454, container known, instance 1, invitation port); generation 0; container null; container zero; container unknown; instance 0; instance 999; invitation null; invitation ''; invitation with 0; invitation guid; invitation guid 0
+  gone: InvalidArgument <- container[0]; container[15]; container[17]
+ClearGameProperty(LiberaFxName name)
+  NodeNotFound <- (name 'spawn'); name ''; name 'nobody'
+  gone: disposed <- (name 'spawn'); name ''; name 'nobody'
+ClearGameProperty(String name)
+  NodeNotFound <- (name port); name ''; name with 0; name guid; name guid 0
+  InvalidArgument <- name null
+  gone: disposed <- (name port); name ''; name with 0; name guid; name guid 0
+  gone: InvalidArgument <- name null
+CpuFieldRead(Byte[] containerId, UInt64 instance, UInt32 field, UInt32 first, NativeCpuParticleSnapshot[] snapshots, Int32 offset, Int32 capacity, out UInt32 written)
+  InvalidHandle, written 0 <- (containerId known, instance 1, field 0, first 0, snapshots[2], offset 1, capacity 1); containerId unknown; instance 999; field 1; field 2; first 1; first 2; snapshots[257]; offset 0
+  InvalidArgument, written 0 <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0; snapshots[0]; snapshots null; offset -1; capacity 0; capacity -1
+  gone: disposed, written null <- (containerId known, instance 1, field 0, first 0, snapshots[2], offset 1, capacity 1); containerId null; containerId zero; containerId unknown; instance 0; instance 999; field 1; field 2; first 1; first 2; snapshots[257]; offset 0
+  gone: InvalidArgument, written 0 <- containerId[0]; containerId[15]; containerId[17]; snapshots[0]; snapshots null; offset -1; capacity 0; capacity -1
+CpuParticleAt(Byte[] containerId, UInt64 instance, Byte[] systemId, UInt32 index, out NativeCpuParticleSnapshot particle)
+  InvalidHandle, particle NativeCpuParticleSnapshot{0 .. .. .. 0} <- (containerId known, instance 1, systemId known, index 0); containerId unknown; instance 999; systemId zero; systemId unknown; index 1; index 2
+  InvalidArgument, particle NativeCpuParticleSnapshot{0 .. .. .. 0} <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0; systemId null; systemId[0]; systemId[15]; systemId[17]
+  gone: disposed, particle null <- (containerId known, instance 1, systemId known, index 0); containerId zero; containerId unknown; instance 999; systemId zero; systemId unknown; index 1; index 2
+  gone: InvalidArgument, particle NativeCpuParticleSnapshot{0 .. .. .. 0} <- containerId null; containerId[0]; containerId[15]; containerId[17]; instance 0; systemId null; systemId[0]; systemId[15]; systemId[17]
+CpuParticleAt(Byte[] systemId, UInt32 index, out NativeCpuParticleSnapshot particle)
+  InvalidHandle, particle NativeCpuParticleSnapshot{0 .. .. .. 0} <- (systemId known, index 0); systemId zero; systemId unknown; index 1; index 2
+  InvalidArgument, particle NativeCpuParticleSnapshot{0 .. .. .. 0} <- systemId null; systemId[0]; systemId[15]; systemId[17]
+  gone: disposed, particle null <- (systemId known, index 0); systemId zero; systemId unknown; index 1; index 2
+  gone: InvalidArgument, particle NativeCpuParticleSnapshot{0 .. .. .. 0} <- systemId null; systemId[0]; systemId[15]; systemId[17]
+CpuParticleCount(Byte[] containerId, UInt64 instance, Byte[] systemId, out UInt32 count)
+  InvalidHandle, count 0 <- (containerId known, instance 1, systemId known); containerId unknown; instance 999; systemId zero; systemId unknown
+  InvalidArgument, count 0 <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0; systemId null; systemId[0]; systemId[15]; systemId[17]
+  gone: disposed, count null <- (containerId known, instance 1, systemId known); containerId zero; containerId unknown; instance 999; systemId zero; systemId unknown
+  gone: InvalidArgument, count 0 <- containerId null; containerId[0]; containerId[15]; containerId[17]; instance 0; systemId null; systemId[0]; systemId[15]; systemId[17]
+CpuParticleCount(Byte[] systemId, out UInt32 count)
+  InvalidHandle, count 0 <- (systemId known); systemId zero; systemId unknown
+  InvalidArgument, count 0 <- systemId null; systemId[0]; systemId[15]; systemId[17]
+  gone: disposed, count null <- (systemId known); systemId zero; systemId unknown
+  gone: InvalidArgument, count 0 <- systemId null; systemId[0]; systemId[15]; systemId[17]
+CpuParticleDrops(out UInt64 spawns, out UInt64 events, out UInt64 signals)
+  Ok, spawns 0, events 0, signals 0 <- ()
+  gone: disposed, spawns null, events null, signals null <- ()
+CpuParticleRead(Byte[] containerId, UInt64 instance, Byte[] systemId, UInt32 first, NativeCpuParticleSnapshot[] snapshots, NativeCpuParticleTiming[] timings, out UInt32 written)
+  InvalidHandle, written 0 <- (containerId known, instance 1, systemId known, first 0, snapshots[2], timings[2]); containerId unknown; instance 999; systemId zero; systemId unknown; first 1; first 2; timings[257]; timings null
+  InvalidArgument, written 0 <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0; systemId null; systemId[0]; systemId[15]; systemId[17]; snapshots[0]; snapshots[257]; snapshots null; timings[0]
+  gone: disposed, written null <- (containerId known, instance 1, systemId known, first 0, snapshots[2], timings[2]); containerId null; containerId zero; containerId unknown; instance 0; instance 999; systemId zero; systemId unknown; first 1; first 2; timings[257]; timings null
+  gone: InvalidArgument, written 0 <- containerId[0]; containerId[15]; containerId[17]; systemId null; systemId[0]; systemId[15]; systemId[17]; snapshots[0]; snapshots[257]; snapshots null; timings[0]
+CpuParticleReadMaterial(Byte[] containerId, UInt64 instance, Byte[] systemId, UInt32 first, NativeCpuParticleMaterialValues[] values, out UInt32 written, UInt32[] customSlots)
+  InvalidHandle, written 0 <- (containerId known, instance 1, systemId known, first 0, values[2], customSlots[16]); containerId unknown; instance 999; systemId zero; systemId unknown; first 1; first 2; customSlots null
+  InvalidArgument, written 0 <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0; systemId null; systemId[0]; systemId[15]; systemId[17]; values[0]; values[257]; values null; customSlots[0]; customSlots[3]; customSlots[15]
+  gone: disposed, written null <- (containerId known, instance 1, systemId known, first 0, values[2], customSlots[16]); containerId null; containerId zero; containerId unknown; instance 0; instance 999; systemId zero; systemId unknown; first 1; first 2; customSlots null
+  gone: InvalidArgument, written 0 <- containerId[0]; containerId[15]; containerId[17]; systemId null; systemId[0]; systemId[15]; systemId[17]; values[0]; values[257]; values null; customSlots[0]; customSlots[3]; customSlots[15]
+CpuParticleReadMaterialCustom(Byte[] containerId, UInt64 instance, Byte[] systemId, UInt32 first, UInt32[] slots, Single[] values, out UInt32 written)
+  InvalidArgument, written 0 <- (containerId known, instance 1, systemId known, first 0, slots[16], values[36]); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; systemId null; systemId[0]; systemId[15]; systemId[17]; systemId zero; systemId unknown; first 1; first 2; slots[0]; slots[15]; slots null; values[0]; values[17]; values[18]; values null
+  InvalidHandle, written 0 <- slots[3]; values[48]
+  gone: InvalidArgument, written 0 <- (containerId known, instance 1, systemId known, first 0, slots[16], values[36]); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; systemId null; systemId[0]; systemId[15]; systemId[17]; systemId zero; systemId unknown; first 1; first 2; slots[0]; slots[15]; slots null; values[0]; values[17]; values[18]; values null
+  gone: disposed, written null <- slots[3]; values[48]
+CpuParticleReadRender(Byte[] containerId, UInt64 instance, Byte[] systemId, UInt32 first, NativeRenderParticle[] particles, Int32 offset, Int32 capacity, Double[] custom, UInt32 customStride, out UInt32 written)
+  InvalidHandle, written 0 <- (containerId known, instance 1, systemId known, first 0, particles[2], offset 1, capacity 1, custom[1], customStride 0); containerId unknown; instance 999; systemId zero; systemId unknown; first 1; first 2; particles[257]; offset 0; custom[0]; custom[3]; custom[12]; custom[16]; custom[17]; custom null
+  InvalidArgument, written 0 <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0; systemId null; systemId[0]; systemId[15]; systemId[17]; particles[0]; particles null; offset -1; capacity 0; capacity -1; customStride 1; customStride 2
+  gone: disposed, written null <- (containerId known, instance 1, systemId known, first 0, particles[2], offset 1, capacity 1, custom[1], customStride 0); containerId null; containerId zero; containerId unknown; instance 0; instance 999; systemId zero; systemId unknown; first 1; first 2; particles[257]; offset 0; custom[0]; custom[3]; custom[12]; custom[16]; custom[17]; custom null
+  gone: InvalidArgument, written 0 <- containerId[0]; containerId[15]; containerId[17]; systemId null; systemId[0]; systemId[15]; systemId[17]; particles[0]; particles null; offset -1; capacity 0; capacity -1; customStride 1; customStride 2
+CpuParticleTiming(Byte[] containerId, UInt64 instance, Byte[] systemId, UInt32 index, out Double age, out Double life)
+  InvalidHandle, age 0, life 0 <- (containerId known, instance 1, systemId known, index 0); containerId unknown; instance 999; systemId zero; systemId unknown; index 1; index 2
+  InvalidArgument, age 0, life 0 <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0; systemId null; systemId[0]; systemId[15]; systemId[17]
+  gone: disposed, age null, life null <- (containerId known, instance 1, systemId known, index 0); containerId null; containerId zero; containerId unknown; instance 0; instance 999; systemId zero; systemId unknown; index 1; index 2
+  gone: InvalidArgument, age 0, life 0 <- containerId[0]; containerId[15]; containerId[17]; systemId null; systemId[0]; systemId[15]; systemId[17]
+DebugGeneration(out UInt64 generation)
+  Ok, generation 468 <- ()
+  gone: InvalidHandle, generation 0 <- ()
+DetachDebugger()
+  Ok <- ()
+  gone: InvalidHandle <- ()
+DispatchSignal(String nodeGuid)
+  FormatException: Unrecognized Guid format. <- (nodeGuid port); nodeGuid ''; nodeGuid with 0
+  ArgumentNullException: Value cannot be null. (Parameter 'input') <- nodeGuid null
+  NodeNotFound <- nodeGuid guid
+  InvalidArgument <- nodeGuid guid 0
+  gone: FormatException: Unrecognized Guid format. <- (nodeGuid port); nodeGuid ''; nodeGuid with 0
+  gone: ArgumentNullException: Value cannot be null. (Parameter 'input') <- nodeGuid null
+  gone: disposed <- nodeGuid guid; nodeGuid guid 0
+FieldOrigin(Byte[] containerId, UInt64 instance, Double[] origin)
+  InvalidArgument <- (containerId known, instance 1, origin[1]); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; origin[0]; origin[12]; origin[16]; origin[17]; origin null
+  Ok <- origin[3]
+  gone: InvalidArgument <- (containerId known, instance 1, origin[1]); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; origin[0]; origin[12]; origin[16]; origin[17]; origin null
+  gone: disposed <- origin[3]
+Finish(Double seconds)
+  Ok <- (seconds 0.5); seconds 0; seconds -1
+  InvalidArgument <- seconds NaN
+  gone: disposed <- (seconds 0.5); seconds 0; seconds -1; seconds NaN
+FireGameSignal(LiberaFxName name)
+  Ok <- (name 'spawn')
+  NodeNotFound <- name ''; name 'nobody'
+  gone: disposed <- (name 'spawn'); name ''; name 'nobody'
+FireGameSignal(LiberaFxName name, Double[] values, Nullable`1 kind)
+  InvalidValueType <- (name 'spawn', values[1], kind null); values[3]; values[12]; values[16]; values[17]
+  NodeNotFound <- name ''; name 'nobody'
+  Ok <- values[0]
+  InvalidArgument <- values null; kind Position; kind Vector; kind 99
+  gone: disposed <- (name 'spawn', values[1], kind null); name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector; kind 99
+  gone: InvalidArgument <- values null
+FireGameSignal(String name)
+  Ok <- (name port)
+  InvalidArgument <- name null
+  NodeNotFound <- name ''; name with 0; name guid; name guid 0
+  gone: disposed <- (name port); name ''; name with 0; name guid; name guid 0
+  gone: InvalidArgument <- name null
+FireGameSignal(String name, Double[] values, Nullable`1 kind)
+  InvalidValueType <- (name port, values[1], kind null); values[3]; values[12]; values[16]; values[17]
+  InvalidArgument <- name null; values null; kind Position; kind Vector; kind 99
+  NodeNotFound <- name ''; name with 0; name guid; name guid 0
+  Ok <- values[0]
+  gone: disposed <- (name port, values[1], kind null); name ''; name with 0; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector; kind 99
+  gone: InvalidArgument <- name null; values null
+FireInstanceSignal(UInt64 generation, Byte[] container, UInt64 instance, LiberaFxName name)
+  NodeNotFound <- (generation 477, container known, instance 1, name 'spawn'); name ''; name 'nobody'
+  InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
+  InvalidArgument <- container null; container[0]; container[15]; container[17]
+  gone: disposed <- (generation 477, container known, instance 1, name 'spawn'); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'
+  gone: InvalidArgument <- container null; container[0]; container[15]; container[17]
+FireInstanceSignal(UInt64 generation, Byte[] container, UInt64 instance, LiberaFxName name, Double[] values, Nullable`1 kind)
+  NodeNotFound <- (generation 478, container known, instance 1, name 'spawn', values[1], kind null); name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector
+  InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
+  InvalidArgument <- container null; container[0]; container[15]; container[17]; values null; kind 99
+  gone: disposed <- (generation 478, container known, instance 1, name 'spawn', values[1], kind null); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector; kind 99
+  gone: InvalidArgument <- container null; container[0]; container[15]; container[17]; values null
+FireInstanceSignal(UInt64 generation, Byte[] container, UInt64 instance, String name)
+  NodeNotFound <- (generation 479, container known, instance 1, name port); name ''; name guid; name guid 0
+  InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
+  InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0
+  gone: disposed <- (generation 479, container known, instance 1, name port); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0
+  gone: InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0
+FireInstanceSignal(UInt64 generation, Byte[] container, UInt64 instance, String name, Double[] values, Nullable`1 kind)
+  NodeNotFound <- (generation 480, container known, instance 1, name port, values[1], kind null); name ''; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector
+  InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
+  InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0; values null; kind 99
+  gone: disposed <- (generation 480, container known, instance 1, name port, values[1], kind null); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector; kind 99
+  gone: InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0; values null
+FluidFieldSourceReaders(UInt32 source)
+  0 <- (source 0); source 1; source 2
+  gone: disposed <- (source 0); source 1; source 2
+ForceTerminate()
+  Ok <- ()
+  gone: disposed <- ()
+ForceTerminateChild(Byte[] containerId, UInt64 instance)
+  Ok <- (containerId known, instance 1)
+  InvalidArgument <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0
+  InvalidHandle <- containerId unknown; instance 999
+  gone: disposed <- (containerId known, instance 1); containerId zero; containerId unknown; instance 999
+  gone: InvalidArgument <- containerId null; containerId[0]; containerId[15]; containerId[17]; instance 0
+GetActiveCount(out UInt64 count)
+  Ok, count 1 <- ()
+  gone: disposed, count null <- ()
+GetFixedStepInfo(out FixedStepInfo info)
+  Ok, info FixedStepInfo{0 0 0 0 0} <- ()
+  gone: disposed, info null <- ()
+GetGameIoPort(UInt32 index, out LiberaFxName name)
+  Ok, name LiberaFxName{'spawn' 4839389974674415512} <- (index 0)
+  InvalidArgument, name LiberaFxName{null 0} <- index 1; index 2
+  gone: disposed, name null <- (index 0); index 1; index 2
+GetGameIoPortName(UInt32 index, out String name)
+  Ok, name 'spawn' <- (index 0)
+  InvalidArgument, name null <- index 1; index 2
+  gone: disposed, name null <- (index 0); index 1; index 2
+GetGameProperty(LiberaFxName name, out Double[] values)
+  NodeNotFound, values null <- (name 'spawn'); name ''; name 'nobody'
+  gone: disposed, values null <- (name 'spawn'); name ''; name 'nobody'
+GetGameProperty(String name, out Double[] values)
+  NodeNotFound, values null <- (name port); name ''; name with 0; name guid; name guid 0
+  InvalidArgument, values null <- name null
+  gone: disposed, values null <- (name port); name ''; name with 0; name guid; name guid 0
+  gone: InvalidArgument, values null <- name null
+GetGpuStep(Byte[] container, UInt64 instance, UInt32 step, out NativeGpuStep ran)
+  InvalidArgument, ran NativeGpuStep{0 0 0 0 0 0 0} <- (container known, instance 1, step 0); container null; container[0]; container[15]; container[17]; container zero; container unknown; instance 0; instance 999; step 1; step 2
+  gone: disposed, ran null <- (container known, instance 1, step 0); container null; container[0]; container[15]; container[17]; container zero; container unknown; instance 0; instance 999; step 1; step 2
+GetInstanceGameIoPort(Byte[] container, UInt32 index, out LiberaFxName name)
+  Ok, name LiberaFxName{'speed' 2486349329025994304} <- (container known, index 0)
+  InvalidArgument, name LiberaFxName{null 0} <- container null; container[0]; container[15]; container[17]
+  InvalidHandle, name LiberaFxName{null 0} <- container zero; container unknown
+  Ok, name LiberaFxName{'result' 11191952485065914564} <- index 1
+  Ok, name LiberaFxName{'ping' 13776757609873999785} <- index 2
+  gone: disposed, name null <- (container known, index 0); container zero; container unknown; index 1; index 2
+  gone: InvalidArgument, name LiberaFxName{null 0} <- container null; container[0]; container[15]; container[17]
+GetInstanceGameIoPortName(Byte[] container, UInt32 index, out String name)
+  Ok, name 'speed' <- (container known, index 0)
+  InvalidArgument, name null <- container null; container[0]; container[15]; container[17]
+  InvalidHandle, name null <- container zero; container unknown
+  Ok, name 'result' <- index 1
+  Ok, name 'ping' <- index 2
+  gone: disposed, name null <- (container known, index 0); container zero; container unknown; index 1; index 2
+  gone: InvalidArgument, name null <- container null; container[0]; container[15]; container[17]
+GetInstanceProperty(UInt64 generation, Byte[] container, UInt64 instance, LiberaFxName name, out Double[] values)
+  NodeNotFound, values null <- (generation 493, container known, instance 1, name 'spawn'); name ''; name 'nobody'
+  InvalidHandle, values null <- generation 0; container zero; container unknown; instance 0; instance 999
+  InvalidArgument, values null <- container null; container[0]; container[15]; container[17]
+  gone: disposed, values null <- (generation 493, container known, instance 1, name 'spawn'); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'
+  gone: InvalidArgument, values null <- container null; container[0]; container[15]; container[17]
+GetInstanceProperty(UInt64 generation, Byte[] container, UInt64 instance, String name, out Double[] values)
+  NodeNotFound, values null <- (generation 494, container known, instance 1, name port); name ''; name guid; name guid 0
+  InvalidHandle, values null <- generation 0; container zero; container unknown; instance 0; instance 999
+  InvalidArgument, values null <- container null; container[0]; container[15]; container[17]; name null; name with 0
+  gone: disposed, values null <- (generation 494, container known, instance 1, name port); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0
+  gone: InvalidArgument, values null <- container null; container[0]; container[15]; container[17]; name null; name with 0
+GetInstanceTarget(Byte[] container, UInt64 instance, out UInt64 generation)
+  Ok, generation 495 <- (container known, instance 1)
+  InvalidArgument, generation 0 <- container null; container[0]; container[15]; container[17]; container zero; instance 0
+  InvalidHandle, generation 0 <- container unknown; instance 999
+  gone: disposed, generation null <- (container known, instance 1); container zero; container unknown; instance 999
+  gone: InvalidArgument, generation 0 <- container null; container[0]; container[15]; container[17]; instance 0
+GetNoGraphicsWarning(out String warning)
+  Ok, warning '' <- ()
+  gone: disposed, warning null <- ()
+GetOutputSignalNames(out String[] names)
+  Ok, names String[1]{'pong'} <- ()
+  gone: disposed, names null <- ()
+GetPointSetBoneSlots(out String[] slotsAndLists)
+  Ok, slotsAndLists String[0]{} <- ()
+  gone: disposed, slotsAndLists null <- ()
+GetPointSetCurveSlots(out String[] slots, out UInt32[] maxima)
+  Ok, slots String[0]{}, maxima UInt32[0]{} <- ()
+  gone: disposed, slots null, maxima null <- ()
+GetPointSetMeshIdentities(out String[] identities)
+  Ok, identities String[0]{} <- ()
+  gone: disposed, identities null <- ()
+GetPointSetPointSlots(out String[] slots)
+  Ok, slots String[0]{} <- ()
+  gone: disposed, slots null <- ()
+GetPointSetSkinnedMeshIdentities(out String[] identities)
+  Ok, identities String[0]{} <- ()
+  gone: disposed, identities null <- ()
+GetPointSetTextureIdentities(out String[] identities)
+  Ok, identities String[0]{} <- ()
+  gone: disposed, identities null <- ()
+GetRenderBlend(out Double blend)
+  Ok, blend 1 <- ()
+  gone: disposed, blend null <- ()
+GetRenderInterpolation(out Boolean on)
+  Ok, on 'True' <- ()
+  gone: disposed, on null <- ()
+GetRendererWarning(out String warning)
+  Ok, warning '' <- ()
+  gone: disposed, warning null <- ()
+GetRootPayload(SpawnableTemplatePayloadKind kind, out Byte[] payload)
+  Ok, payload Byte[198] <- (kind RenderConfiguration)
+  Ok, payload Byte[0]{} <- kind Gpu
+  InvalidArgument, payload null <- kind 99
+  gone: disposed, payload null <- (kind RenderConfiguration); kind Gpu; kind 99
+GetTemplateCount(out UInt64 count)
+  Ok, count 1 <- ()
+  gone: disposed, count null <- ()
+GetTemplateId(UInt64 index, out Byte[] containerId)
+  InvalidArgument, containerId null <- (index 1); index 4839389974674415512
+  Ok, containerId Byte[16]{73 246 217 200 232 154 64 15 147 235 5 232 250 3 40 127} <- index 0
+  gone: disposed, containerId null <- (index 1); index 0; index 4839389974674415512
+GetTemplatePayload(Byte[] containerId, SpawnableTemplatePayloadKind kind, out Byte[] payload)
+  Ok, payload Byte[198] <- (containerId known, kind RenderConfiguration)
+  InvalidArgument, payload null <- containerId null; containerId[0]; containerId[15]; containerId[17]; kind 99
+  NodeNotFound, payload null <- containerId zero; containerId unknown
+  Ok, payload Byte[0]{} <- kind Gpu
+  gone: disposed, payload null <- (containerId known, kind RenderConfiguration); containerId zero; containerId unknown; kind Gpu; kind 99
+  gone: InvalidArgument, payload null <- containerId null; containerId[0]; containerId[15]; containerId[17]
+GetTimeSnapshot(out EffectTimeSnapshot snapshot)
+  Ok, snapshot EffectTimeSnapshot{0 0 0 0 1} <- ()
+  gone: disposed, snapshot null <- ()
+GpuBirths(Boolean burst, Byte[] container, Byte[] node, Double value)
+  0.5 <- (burst False, container known, node known, value 0.5); container null; container[0]; container[15]; container[17]; container zero; container unknown; node[15]; node[17]; node zero; node unknown
+  0 <- burst True; node null; node[0]; value 0; value -1; value NaN
+  gone: disposed <- (burst False, container known, node known, value 0.5); burst True; container null; container[0]; container[15]; container[17]; container zero; container unknown; node null; node[0]; node[15]; node[17]; node zero; node unknown; value 0; value -1; value NaN
+GpuFieldSourceCollected(UInt32 source)
+  'False' <- (source 0); source 1; source 2
+  gone: disposed <- (source 0); source 1; source 2
+GpuPointSetReadBack(Byte[] containerId, UInt64 instance, UInt32 set)
+  'False' <- (containerId known, instance 1, set 0); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; set 1; set 2
+  gone: disposed <- (containerId known, instance 1, set 0); containerId null; containerId zero; containerId unknown; instance 0; instance 999; set 1; set 2
+  gone: 'False' <- containerId[0]; containerId[15]; containerId[17]
+GpuSystemStopped(Byte[] containerId, Byte[] system)
+  'False' <- (containerId known, system known); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; system null; system[0]; system[15]; system[17]; system zero; system unknown
+  gone: disposed <- (containerId known, system known); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; system null; system[0]; system[15]; system[17]; system zero; system unknown
+InstanceSeed(out UInt32 seed)
+  Ok, seed 0 <- ()
+  gone: disposed, seed null <- ()
+IsRootFinished(out Boolean finished)
+  Ok, finished 'False' <- ()
+  gone: disposed, finished null <- ()
+NextPointSetMessage(out String text)
+  'False', text null <- ()
+  gone: disposed, text null <- ()
+NotifyChildEndRequest(Byte[] containerId, UInt64 instance, String userSignalNodeGuid)
+  InvalidArgument <- (containerId known, instance 1, userSignalNodeGuid port); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; userSignalNodeGuid null; userSignalNodeGuid ''; userSignalNodeGuid with 0; userSignalNodeGuid guid 0
+  NodeNotFound <- userSignalNodeGuid guid
+  gone: InvalidArgument <- (containerId known, instance 1, userSignalNodeGuid port); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; userSignalNodeGuid null; userSignalNodeGuid ''; userSignalNodeGuid with 0; userSignalNodeGuid guid 0
+  gone: disposed <- userSignalNodeGuid guid
+NotifyEndRequest(String userSignalNodeGuid)
+  InvalidArgument <- (userSignalNodeGuid port); userSignalNodeGuid null; userSignalNodeGuid ''; userSignalNodeGuid with 0; userSignalNodeGuid guid 0
+  NodeNotFound <- userSignalNodeGuid guid
+  gone: InvalidArgument <- (userSignalNodeGuid port); userSignalNodeGuid null; userSignalNodeGuid ''; userSignalNodeGuid with 0; userSignalNodeGuid guid 0
+  gone: disposed <- userSignalNodeGuid guid
+ParticleFieldSourceCollected(UInt32 source)
+  'False' <- (source 0); source 1; source 2
+  gone: disposed <- (source 0); source 1; source 2
+PointSetBoneTurns(UInt64 slot, out Boolean wanted)
+  Ok, wanted 'False' <- (slot 1); slot 0; slot 4839389974674415512
+  gone: disposed, wanted null <- (slot 1); slot 0; slot 4839389974674415512
+PollDebugger(out NativeResult result)
+  NotReady, result NotReady <- ()
+  gone: InvalidHandle, result NotReady <- ()
+PopEvent(out SpawnableHostEvent value)
+  Ok, value null <- ()
+  gone: disposed, value null <- ()
+PopGameIoEvent(out LiberaFxGameIoEvent value)
+  Ok, value null <- ()
+  gone: disposed, value null <- ()
+PostProcessModules(Double[] cameraToWorld, Double[] projection, NativePostProcessModule[] entries, out UInt32 count)
+  InvalidArgument, count 0 <- (cameraToWorld[1], projection[1], entries[2]); cameraToWorld[0]; cameraToWorld[3]; cameraToWorld[12]; cameraToWorld[16]; cameraToWorld[17]; cameraToWorld null; projection[0]; projection[3]; projection[12]; projection[16]; projection[17]; projection null; entries[0]; entries[257]; entries null
+  gone: InvalidArgument, count 0 <- (cameraToWorld[1], projection[1], entries[2]); cameraToWorld[0]; cameraToWorld[3]; cameraToWorld[12]; cameraToWorld[16]; cameraToWorld[17]; cameraToWorld null; projection[0]; projection[3]; projection[12]; projection[16]; projection[17]; projection null; entries[0]; entries[257]; entries null
+PreviewReport(NativeResult error)
+  '{"signals":[]}' <- (error Ok)
+  '{"failure":{"result":1,"nodes":[]},"signals":[]}' <- error InvalidArgument
+  '{"failure":{"result":99,"nodes":[]},"signals":[]}' <- error 99
+  gone: disposed <- (error Ok); error InvalidArgument; error 99
+QualityTier()
+  -1 <- ()
+  gone: disposed <- ()
+ReadChildValue(Byte[] containerId, UInt64 instance, Byte[] id, out NativeValue value)
+  NodeNotFound, value NativeValue{0 0 0 0 0 0} <- (containerId known, instance 1, id known); id[15]; id[17]; id zero; id unknown
+  InvalidArgument, value NativeValue{0 0 0 0 0 0} <- containerId null; containerId[0]; containerId[15]; containerId[17]; id null; id[0]
+  InvalidHandle, value NativeValue{0 0 0 0 0 0} <- containerId zero; containerId unknown; instance 0; instance 999
+  gone: disposed, value null <- (containerId known, instance 1, id known); containerId zero; containerId unknown; instance 0; instance 999; id null; id[0]; id[15]; id[17]; id zero; id unknown
+  gone: InvalidArgument, value NativeValue{0 0 0 0 0 0} <- containerId null; containerId[0]; containerId[15]; containerId[17]
+ReadChildValue(Byte[] containerId, UInt64 instance, String nodeGuid, out NativeValue value)
+  FormatException: Unrecognized Guid format., value null <- (containerId known, instance 1, nodeGuid port); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; nodeGuid ''; nodeGuid with 0
+  ArgumentNullException: Value cannot be null. (Parameter 'input'), value null <- nodeGuid null
+  NodeNotFound, value NativeValue{0 0 0 0 0 0} <- nodeGuid guid; nodeGuid guid 0
+  gone: FormatException: Unrecognized Guid format., value null <- (containerId known, instance 1, nodeGuid port); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; nodeGuid ''; nodeGuid with 0
+  gone: ArgumentNullException: Value cannot be null. (Parameter 'input'), value null <- nodeGuid null
+  gone: disposed, value null <- nodeGuid guid; nodeGuid guid 0
+ReadCounters(UInt64* counters, UInt32 capacity, out UInt32 count)
+  Ok, count 14 <- (capacity 0); capacity 1; capacity 2
+  gone: disposed, count null <- (capacity 0); capacity 1; capacity 2
+ReadFixedStepValue(Byte[] containerId, UInt64 instance, Byte[] id, UInt32 step, out NativeValue value)
+  InvalidArgument, value NativeValue{0 0 0 0 0 0} <- (containerId known, instance 1, id known, step 0); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; id null; id[0]; id[15]; id[17]; id zero; id unknown; step 1; step 2
+  gone: disposed, value null <- (containerId known, instance 1, id known, step 0); containerId null; containerId zero; containerId unknown; instance 0; instance 999; id zero; id unknown; step 1; step 2
+  gone: InvalidArgument, value NativeValue{0 0 0 0 0 0} <- containerId[0]; containerId[15]; containerId[17]; id null; id[0]; id[15]; id[17]
+ReadGpuBirthSpread(Byte[] containerId, UInt64 instance, Byte[] systemId, UInt32 step, Single* rows)
+  Ok <- (containerId known, instance 1, systemId known, step 0); containerId null; containerId zero; containerId unknown; instance 0; instance 999; systemId zero; systemId unknown; step 1; step 2
+  InvalidArgument <- containerId[0]; containerId[15]; containerId[17]; systemId null; systemId[0]; systemId[15]; systemId[17]
+  gone: disposed <- (containerId known, instance 1, systemId known, step 0); containerId null; containerId zero; containerId unknown; instance 0; instance 999; systemId zero; systemId unknown; step 1; step 2
+  gone: InvalidArgument <- containerId[0]; containerId[15]; containerId[17]; systemId null; systemId[0]; systemId[15]; systemId[17]
+ReadGroupLimit(Boolean memory, out LiberaFxGroupLimit group)
+  'False', group LiberaFxGroupLimit{null null 0 0 'False'} <- (memory False); memory True
+  gone: disposed, group null <- (memory False); memory True
+ReadRootValue(Byte[] id, out NativeValue value)
+  InvalidValueType, value NativeValue{0 0 0 0 0 0} <- (id known)
+  InvalidArgument, value NativeValue{0 0 0 0 0 0} <- id null; id[0]
+  NodeNotFound, value NativeValue{0 0 0 0 0 0} <- id[15]; id[17]; id zero; id unknown
+  gone: disposed, value null <- (id known); id null; id[0]; id[15]; id[17]; id zero; id unknown
+ReadRootValue(String nodeGuid, out NativeValue value)
+  FormatException: Unrecognized Guid format., value null <- (nodeGuid port); nodeGuid ''; nodeGuid with 0
+  ArgumentNullException: Value cannot be null. (Parameter 'input'), value null <- nodeGuid null
+  NodeNotFound, value NativeValue{0 0 0 0 0 0} <- nodeGuid guid; nodeGuid guid 0
+  gone: FormatException: Unrecognized Guid format., value null <- (nodeGuid port); nodeGuid ''; nodeGuid with 0
+  gone: ArgumentNullException: Value cannot be null. (Parameter 'input'), value null <- nodeGuid null
+  gone: disposed, value null <- nodeGuid guid; nodeGuid guid 0
+ReadScopeEmissionEnd(Byte[] containerId, UInt64 instance, out Double endTime)
+  Ok, endTime Infinity <- (containerId known, instance 1); containerId null
+  InvalidArgument, endTime 0 <- containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0
+  InvalidHandle, endTime 0 <- containerId unknown; instance 999
+  gone: disposed, endTime null <- (containerId known, instance 1); containerId null; containerId zero; containerId unknown; instance 0; instance 999
+  gone: InvalidArgument, endTime 0 <- containerId[0]; containerId[15]; containerId[17]
+ReadStatistics(out NativeEffectStatistics statistics)
+  Ok, statistics NativeEffectStatistics{320 0 1 14 0 0 0 1 0 0 0 0 0 0 0 .. 16 8 1 0 .. 0 .. 0 0} <- ()
+  gone: disposed, statistics null <- ()
+ReportEngineStatistics(NativeEngineStatistics values)
+  Ok <- (values default)
+  gone: disposed <- (values default)
+ScopeClock(Byte[] containerId, UInt64 instance)
+  NativeScopeClock{0 0 0 0 0 0} <- (containerId known, instance 1); containerId null
+  InvalidOperationException: LiberaFx: InvalidArgument <- containerId[0]; containerId zero; instance 0
+  InvalidOperationException: LiberaFx: InvalidHandle <- containerId[15]; containerId[17]; containerId unknown; instance 999
+  gone: disposed <- (containerId known, instance 1); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999
+SetCoordinateBasis(CoordinateBasis basis)
+  Busy <- (basis default)
+  gone: disposed <- (basis default)
+SetFieldSourceScope(UInt32 kind, UInt32 source, Byte[] containerId, UInt64 instance)
+  NotReady <- (kind 0, source 0, containerId known, instance 1); kind 1; kind 2; source 1; source 2; containerId unknown; instance 999
+  InvalidArgument <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0
+  gone: disposed <- (kind 0, source 0, containerId known, instance 1); kind 1; kind 2; source 1; source 2; containerId null; containerId zero; containerId unknown; instance 0; instance 999
+  gone: InvalidArgument <- containerId[0]; containerId[15]; containerId[17]
+SetFluidFieldSource(UInt32 source, String[] tags, Double[] domainToEffect, Double[] boxMin, Double[] boxSize, UInt32[] dims, Single[] cells)
+  InvalidArgument <- (source 0, tags[1], domainToEffect[1], boxMin[1], boxSize[1], dims[16], cells[36]); source 1; source 2; tags[2]; domainToEffect[0]; domainToEffect[3]; domainToEffect[12]; domainToEffect[16]; domainToEffect[17]; domainToEffect null; boxMin[0]; boxMin[3]; boxMin[12]; boxMin[16]; boxMin[17]; boxMin null; boxSize[0]; boxSize[3]; boxSize[12]; boxSize[16]; boxSize[17]; boxSize null; dims[0]; dims[3]; dims[15]; dims null; cells[0]; cells[17]; cells[18]; cells[48]; cells null
+  Ok <- tags null; tags[0]
+  gone: InvalidArgument <- (source 0, tags[1], domainToEffect[1], boxMin[1], boxSize[1], dims[16], cells[36]); source 1; source 2; tags[2]; domainToEffect[0]; domainToEffect[3]; domainToEffect[12]; domainToEffect[16]; domainToEffect[17]; domainToEffect null; boxMin[0]; boxMin[3]; boxMin[12]; boxMin[16]; boxMin[17]; boxMin null; boxSize[0]; boxSize[3]; boxSize[12]; boxSize[16]; boxSize[17]; boxSize null; dims[0]; dims[3]; dims[15]; dims null; cells[0]; cells[17]; cells[18]; cells[48]; cells null
+  gone: disposed <- tags null; tags[0]
+SetFluidGrid(UInt32 source, UInt32[] dims, out UInt32 grid)
+  InvalidArgument, grid 0 <- (source 0, dims[16]); source 1; source 2; dims[0]; dims[3]; dims[15]; dims null
+  gone: InvalidArgument, grid 0 <- (source 0, dims[16]); source 1; source 2; dims[0]; dims[15]; dims null
+  gone: disposed, grid null <- dims[3]
+SetGameProperty(LiberaFxName name, Double[] values)
+  NodeNotFound <- (name 'spawn', values[1]); name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]
+  InvalidArgument <- values null
+  gone: disposed <- (name 'spawn', values[1]); name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]
+  gone: InvalidArgument <- values null
+SetGameProperty(String name, Boolean value)
+  NodeNotFound <- (name port, value False); name ''; name with 0; name guid; name guid 0; value True
+  InvalidArgument <- name null
+  gone: disposed <- (name port, value False); name ''; name with 0; name guid; name guid 0; value True
+  gone: InvalidArgument <- name null
+SetGameProperty(String name, Double[] values)
+  NodeNotFound <- (name port, values[1]); name ''; name with 0; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]
+  InvalidArgument <- name null; values null
+  gone: disposed <- (name port, values[1]); name ''; name with 0; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]
+  gone: InvalidArgument <- name null; values null
+SetGameSpatialProperty(LiberaFxName name, SpatialValueKind kind, Double[] values)
+  InvalidArgument <- (name 'spawn', kind Position, values[1]); name ''; name 'nobody'; kind Vector; kind 99; values[0]; values[12]; values[16]; values[17]; values null
+  NodeNotFound <- values[3]
+  gone: disposed <- (name 'spawn', kind Position, values[1]); name ''; name 'nobody'; kind Vector; kind 99; values[0]; values[3]; values[12]; values[16]; values[17]
+  gone: InvalidArgument <- values null
+SetGameSpatialProperty(String name, SpatialValueKind kind, Double[] values)
+  InvalidArgument <- (name port, kind Position, values[1]); name null; name ''; name with 0; name guid; name guid 0; kind Vector; kind 99; values[0]; values[12]; values[16]; values[17]; values null
+  NodeNotFound <- values[3]
+  gone: disposed <- (name port, kind Position, values[1]); name ''; name with 0; name guid; name guid 0; kind Vector; kind 99; values[0]; values[3]; values[12]; values[16]; values[17]
+  gone: InvalidArgument <- name null; values null
+SetGpuFieldSource(UInt32 source, String[] tags, Double[] points, UInt64[] ids)
+  InvalidArgument <- (source 0, tags[1], points[1], ids[1]); source 1; source 2; tags null; tags[0]; tags[2]; points[0]; points[12]; points[16]; points[17]; points null; ids[0]; ids[4]; ids null
+  Ok <- points[3]
+  gone: InvalidArgument <- (source 0, tags[1], points[1], ids[1]); source 1; source 2; tags null; tags[0]; tags[2]; points[0]; points[12]; points[16]; points[17]; points null; ids[0]; ids[4]; ids null
+  gone: disposed <- points[3]
+SetGpuFieldSourceDrawMatrix(UInt32 source, Double[] values)
+  InvalidArgument <- (source 0, values[1]); source 1; source 2; values[0]; values[3]; values[12]; values[17]
+  NotReady <- values[16]; values null
+  gone: InvalidArgument <- (source 0, values[1]); source 1; source 2; values[0]; values[3]; values[12]; values[17]
+  gone: disposed <- values[16]; values null
+SetGpuPointSet(Byte[] containerId, UInt64 instance, UInt32 set, UInt32[] words)
+  InvalidHandle <- (containerId known, instance 1, set 0, words[16]); containerId unknown; instance 999; set 1; set 2; words[3]; words[15]
+  InvalidArgument <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0; words[0]; words null
+  gone: disposed <- (containerId known, instance 1, set 0, words[16]); containerId null; containerId zero; containerId unknown; instance 0; instance 999; set 1; set 2; words[3]; words[15]
+  gone: InvalidArgument <- containerId[0]; containerId[15]; containerId[17]; words[0]; words null
+SetHostQuality(HostQualitySnapshot snapshot)
+  Ok <- (snapshot default)
+  gone: disposed <- (snapshot default)
+SetInstanceProperty(UInt64 generation, Byte[] container, UInt64 instance, LiberaFxName name, Double[] values)
+  NodeNotFound <- (generation 554, container known, instance 1, name 'spawn', values[1]); name ''; name 'nobody'; values[3]; values[12]; values[16]; values[17]
+  InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
+  InvalidArgument <- container null; container[0]; container[15]; container[17]; values[0]; values null
+  gone: disposed <- (generation 554, container known, instance 1, name 'spawn', values[1]); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]
+  gone: InvalidArgument <- container null; container[0]; container[15]; container[17]; values null
+SetInstanceProperty(UInt64 generation, Byte[] container, UInt64 instance, String name, Double[] values)
+  NodeNotFound <- (generation 555, container known, instance 1, name port, values[1]); name ''; name guid; name guid 0; values[3]; values[12]; values[16]; values[17]
+  InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
+  InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0; values[0]; values null
+  gone: disposed <- (generation 555, container known, instance 1, name port, values[1]); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]
+  gone: InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0; values null
+SetNodeParameter(String containerGuid, String nodeGuid, UInt32 inputSlot, UInt32 component, Boolean isInt32, Int32 intValue, Double floatValue)
+  FormatException: Unrecognized Guid format. <- (containerGuid port, nodeGuid port, inputSlot 0, component 0, isInt32 False, intValue 1, floatValue 0.5); containerGuid null; containerGuid ''; containerGuid with 0; containerGuid guid; containerGuid guid 0; nodeGuid null; nodeGuid ''; nodeGuid with 0; nodeGuid guid; nodeGuid guid 0; inputSlot 1; inputSlot 2; component 1; component 2; isInt32 True; intValue 0; intValue -1; floatValue 0; floatValue -1; floatValue NaN
+  gone: FormatException: Unrecognized Guid format. <- (containerGuid port, nodeGuid port, inputSlot 0, component 0, isInt32 False, intValue 1, floatValue 0.5); containerGuid null; containerGuid ''; containerGuid with 0; containerGuid guid; containerGuid guid 0; nodeGuid null; nodeGuid ''; nodeGuid with 0; nodeGuid guid; nodeGuid guid 0; inputSlot 1; inputSlot 2; component 1; component 2; isInt32 True; intValue 0; intValue -1; floatValue 0; floatValue -1; floatValue NaN
+SetOwnerMatrix(Double[] values)
+  InvalidArgument <- (values[1]); values[0]; values[3]; values[17]; values null
+  NodeNotFound <- values[12]; values[16]
+  gone: InvalidArgument <- (values[1]); values[0]; values[3]; values[17]; values null
+  gone: disposed <- values[12]; values[16]
+SetParticleFieldSource(UInt32 source, UInt32 field, UInt32[] dims, UInt32[] cells)
+  InvalidArgument <- (source 0, field 0, dims[16], cells[16]); source 1; source 2; field 1; field 2; dims[0]; dims[3]; dims[15]; cells[0]; cells[3]; cells[15]
+  Ok <- dims null; cells null
+  gone: InvalidArgument <- (source 0, field 0, dims[16], cells[16]); source 1; source 2; field 1; field 2; dims[0]; dims[3]; dims[15]; cells[0]; cells[3]; cells[15]
+  gone: disposed <- dims null; cells null
+SetPointSetBonePose(UInt64 slot, Single[] matrices, Single[] bones, Single[] rest)
+  InvalidArgument <- (slot 1, matrices[36], bones[36], rest[36]); slot 0; slot 4839389974674415512; matrices[0]; matrices[17]; matrices[18]; matrices[48]; matrices null; bones[0]; bones[17]; bones[18]; bones[48]; bones null; rest[0]; rest[17]; rest[18]; rest[48]; rest null
+  gone: disposed <- (slot 1, matrices[36], bones[36], rest[36]); slot 0; slot 4839389974674415512; bones null; rest null
+  gone: InvalidArgument <- matrices[0]; matrices[17]; matrices[18]; matrices[48]; matrices null; bones[0]; bones[17]; bones[18]; bones[48]; rest[0]; rest[17]; rest[18]; rest[48]
+SetPointSetBones(String slot, String list, IReadOnlyList`1 names, out UInt32[] bones, out String message)
+  Ok, bones UInt32[1]{4294967295}, message ''spawn' was not found. Its point keeps its number, and lines leave it out.
+the effect has no External Points slot 'spawn'. It has none.' <- (slot port, list port, names[1])
+  InvalidArgument, bones UInt32[0]{}, message '' <- slot null; slot ''; list null; names null
+  Ok, bones UInt32[1]{4294967295}, message ''spawn' was not found. Its point keeps its number, and lines leave it out.
+the effect has no External Points slot 'a'. It has none.' <- slot with 0
+  Ok, bones UInt32[1]{4294967295}, message ''spawn' was not found. Its point keeps its number, and lines leave it out.
+the effect has no External Points slot '0f0e0d0c-0b0a-0908-0706-050403020100'. It has none.' <- slot guid
+  Ok, bones UInt32[1]{4294967295}, message ''spawn' was not found. Its point keeps its number, and lines leave it out.
+the effect has no External Points slot '00000000-0000-0000-0000-000000000000'. It has none.' <- slot guid 0
+  Ok, bones UInt32[0]{}, message '' <- list ''
+  Ok, bones UInt32[1]{0}, message '' <- list with 0
+  Ok, bones UInt32[1]{4294967295}, message ''0f0e0d0c-0b0a-0908-0706-050403020100' was not found. Its point keeps its number, and lines leave it out.' <- list guid
+  Ok, bones UInt32[1]{4294967295}, message ''00000000-0000-0000-0000-000000000000' was not found. Its point keeps its number, and lines leave it out.' <- list guid 0
+  Ok, bones UInt32[1]{4294967295}, message '' <- names[0]; names[2]
+  gone: disposed, bones null, message null <- (slot port, list port, names[1]); slot ''; slot with 0; slot guid; slot guid 0; list ''; list with 0; list guid; list guid 0; names[0]; names[2]
+  gone: InvalidArgument, bones UInt32[0]{}, message '' <- slot null; list null; names null
+SetPointSetCurve(UInt64 slot, UInt32 index, Boolean closed, Single[] knots)
+  InvalidArgument <- (slot 1, index 0, closed False, knots[36]); slot 0; slot 4839389974674415512; index 1; index 2; closed True; knots[17]; knots[18]
+  Ok <- knots[0]; knots[48]; knots null
+  gone: InvalidArgument <- (slot 1, index 0, closed False, knots[36]); slot 0; slot 4839389974674415512; index 1; index 2; closed True; knots[17]; knots[18]
+  gone: disposed <- knots[0]; knots[48]; knots null
+SetPointSetMesh(String identity, Single[] vertices, UInt32[] indices)
+  InvalidArgument <- (identity port, vertices[36], indices[16]); identity null; identity ''; identity with 0; identity guid; identity guid 0; vertices[0]; vertices[17]; vertices[18]; vertices[48]; vertices null; indices null
+  Ok <- indices[0]; indices[3]; indices[15]
+  gone: disposed <- (identity port, vertices[36], indices[16]); identity ''; identity with 0; identity guid; identity guid 0; vertices[0]; vertices[18]; indices[0]; indices[3]; indices[15]
+  gone: InvalidArgument <- identity null; vertices[17]; vertices[48]; vertices null; indices null
+SetPointSetMeshMorphWeights(UInt64 identity, Single[] weights, UInt32 morphCount)
+  InvalidArgument <- (identity 1, weights[36], morphCount 1); identity 4839389974674415512; weights[0]; weights[17]; weights[18]; weights[48]; weights null; morphCount 0
+  Ok <- identity 0
+  gone: disposed <- (identity 1, weights[36], morphCount 1); identity 0; identity 4839389974674415512; weights[0]; weights[17]; weights[18]; weights[48]; morphCount 0
+  gone: InvalidArgument <- weights null
+SetPointSetMeshMorphs(String identity, Single[] deltas, UInt32 vertexCount, UInt32 morphCount)
+  InvalidArgument <- (identity port, deltas[36], vertexCount 1, morphCount 1); identity null; identity ''; identity with 0; identity guid; identity guid 0; deltas[0]; deltas[17]; deltas[18]; deltas[48]; deltas null; vertexCount 0; morphCount 0
+  gone: disposed <- (identity port, deltas[36], vertexCount 1, morphCount 1); identity ''; identity with 0; identity guid; identity guid 0; deltas[0]; deltas[17]; deltas[18]; deltas[48]; vertexCount 0; morphCount 0
+  gone: InvalidArgument <- identity null; deltas null
+SetPointSetMeshPose(UInt64 identity, Single[] matrices, UInt32 boneCount)
+  InvalidArgument <- (identity 1, matrices[36], boneCount 1); identity 4839389974674415512; matrices[0]; matrices[17]; matrices[18]; matrices[48]; matrices null; boneCount 0
+  Ok <- identity 0
+  gone: disposed <- (identity 1, matrices[36], boneCount 1); identity 0; identity 4839389974674415512; matrices[0]; matrices[17]; matrices[18]; matrices[48]; boneCount 0
+  gone: InvalidArgument <- matrices null
+SetPointSetMeshSections(String identity, UInt32[] first, String[] sectionNames)
+  InvalidArgument <- (identity port, first[16], sectionNames[1]); identity null; identity ''; identity with 0; identity guid; identity guid 0; first[0]; first[3]; first[15]; first null; sectionNames null; sectionNames[0]; sectionNames[2]
+  gone: disposed <- (identity port, first[16], sectionNames[1]); identity ''; identity with 0; identity guid; identity guid 0; first[0]; first[3]; first[15]; sectionNames null; sectionNames[0]; sectionNames[2]
+  gone: InvalidArgument <- identity null; first null
+SetPointSetMeshSkin(String identity, UInt16[] bones, Single[] weights, UInt32 vertexCount, UInt32 boneCount, String[] boneNames)
+  InvalidArgument <- (identity port, bones[8], weights[36], vertexCount 1, boneCount 1, boneNames[1]); identity null; identity ''; identity with 0; identity guid; identity guid 0; bones[0]; bones null; weights[0]; weights[17]; weights[18]; weights[48]; weights null; vertexCount 0; boneCount 0; boneNames null; boneNames[0]; boneNames[2]
+  gone: disposed <- (identity port, bones[8], weights[36], vertexCount 1, boneCount 1, boneNames[1]); identity ''; identity with 0; identity guid; identity guid 0; bones[0]; weights[0]; weights[17]; weights[18]; weights[48]; vertexCount 0; boneCount 0; boneNames null; boneNames[0]; boneNames[2]
+  gone: InvalidArgument <- identity null; bones null; weights null
+SetPointSetPoints(UInt64 slot, Single[] vertices)
+  Ok <- (slot 1, vertices[36]); slot 0; slot 4839389974674415512; vertices[0]; vertices[18]
+  InvalidArgument <- vertices[17]; vertices[48]; vertices null
+  gone: disposed <- (slot 1, vertices[36]); slot 0; slot 4839389974674415512; vertices[0]; vertices[18]
+  gone: InvalidArgument <- vertices[17]; vertices[48]; vertices null
+SetPointSetTexture(String identity, Int32 width, Int32 height, Byte[] rgba, Boolean srgb)
+  Ok <- (identity port, width 1, height 1, rgba[4], srgb False); identity with 0; identity guid; identity guid 0; srgb True
+  InvalidArgument <- identity null; identity ''; width 0; width -1; height 0; height -1; rgba[0]; rgba[3]; rgba null
+  gone: disposed <- (identity port, width 1, height 1, rgba[4], srgb False); identity ''; identity with 0; identity guid; identity guid 0; srgb True
+  gone: InvalidArgument <- identity null; width 0; width -1; height 0; height -1; rgba[0]; rgba[3]; rgba null
+SetRenderInterpolation(Boolean on)
+  Ok <- (on False); on True
+  gone: disposed <- (on False); on True
+SetRenderer(String id, out Boolean changed)
+  Ok, changed 'True' <- (id port); id with 0; id guid; id guid 0
+  InvalidArgument, changed 'True' <- id null; id ''
+  gone: disposed, changed null <- (id port); id null; id ''; id with 0; id guid; id guid 0
+SetSeed(UInt32 seed)
+  Ok <- (seed 0); seed 1; seed 2
+  gone: disposed <- (seed 0); seed 1; seed 2
+SetSignalValuesPerFrame(UInt32 limit)
+  InvalidArgument <- (limit 0)
+  Ok <- limit 1; limit 2
+  gone: disposed <- (limit 0); limit 1; limit 2
+SetStartGameProperty(String name, Double[] values)
+  NodeNotFound <- (name port, values[1]); name ''; name with 0; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]; values null
+  InvalidArgument <- name null
+  gone: disposed <- (name port, values[1]); name ''; name with 0; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]; values null
+  gone: InvalidArgument <- name null
+SetTimeScale(Double ratio)
+  Ok <- (ratio 0.5); ratio 0
+  InvalidArgument <- ratio -1; ratio NaN
+  gone: disposed <- (ratio 0.5); ratio 0; ratio -1; ratio NaN
+SetTrulyRandomSeed(UInt32 seed)
+  Ok <- (seed 0); seed 1; seed 2
+  gone: disposed <- (seed 0); seed 1; seed 2
+SignalValuesPerFrame(out UInt32 limit)
+  Ok, limit 256 <- ()
+  gone: disposed, limit null <- ()
+Stop()
+  Ok <- ()
+  gone: disposed <- ()
+SubmitDebugger(Byte operation, Double time, Double delta, Byte[] container, UInt64 instance, String node, String name)
+  InvalidArgument <- (operation default, time 0.5, delta 0.5, container known, instance 1, node port, name port); time 0; time -1; time NaN; delta 0; delta -1; delta NaN; container null; container[0]; container[15]; container[17]; container zero; container unknown; instance 0; instance 999; node ''; node with 0; name null; name ''; name with 0; name guid; name guid 0
+  NotReady <- node null; node guid; node guid 0
+  gone: InvalidArgument <- (operation default, time 0.5, delta 0.5, container known, instance 1, node port, name port); time 0; time -1; time NaN; delta 0; delta -1; delta NaN; container null; container[0]; container[15]; container[17]; container zero; container unknown; instance 0; instance 999; node ''; node with 0; name null; name ''; name with 0; name guid; name guid 0
+  gone: InvalidHandle <- node null; node guid; node guid 0
+SurfaceRows(Byte[] containerId, UInt64 instance, UInt32 set, ref UInt64 revision, out UInt32 points, out Single[] rows)
+  InvalidHandle, revision 1, points 0, rows null <- (containerId known, instance 1, set 0, revision 1); containerId unknown; instance 999; set 1; set 2
+  InvalidArgument, revision 1, points 0, rows null <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0
+  InvalidHandle, revision 0, points 0, rows null <- revision 0
+  InvalidHandle, revision 4839389974674415512, points 0, rows null <- revision 4839389974674415512
+  gone: disposed, revision 1, points null, rows null <- (containerId known, instance 1, set 0, revision 1); containerId null; containerId zero; containerId unknown; instance 0; instance 999; set 1; set 2
+  gone: InvalidArgument, revision 1, points 0, rows null <- containerId[0]; containerId[15]; containerId[17]
+  gone: disposed, revision 0, points null, rows null <- revision 0
+  gone: disposed, revision 4839389974674415512, points null, rows null <- revision 4839389974674415512
+SystemSeed(Byte[] systemId, UInt32 instanceSeed, out UInt32 seed)
+  Ok, seed 0 <- (systemId known, instanceSeed 0); systemId[15]; systemId[17]; systemId zero; systemId unknown
+  InvalidArgument, seed 0 <- systemId null; systemId[0]
+  Ok, seed 1 <- instanceSeed 1
+  Ok, seed 2 <- instanceSeed 2
+  gone: disposed, seed null <- (systemId known, instanceSeed 0); systemId null; systemId[0]; systemId[15]; systemId[17]; systemId zero; systemId unknown; instanceSeed 1; instanceSeed 2
+WorldFieldGpuData(Byte[] containerId, UInt64 instance, Int32 step, ref UInt32[] words, out Int32 count)
+  Ok, words UInt32[16]{0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0}, count 0 <- (containerId known, instance 1, step 1, words[16]); containerId unknown; instance 999; step 0; step -1
+  InvalidArgument, words UInt32[16]{0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0}, count 0 <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0
+  Ok, words UInt32[0]{}, count 0 <- words[0]
+  Ok, words UInt32[3]{0 0 0}, count 0 <- words[3]
+  Ok, words UInt32[15]{0 0 0 0 0 0 0 0 0 0 0 0 0 0 0}, count 0 <- words[15]
+  Ok, words UInt32[1024], count 0 <- words null
+  gone: disposed, words UInt32[16]{0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0}, count null <- (containerId known, instance 1, step 1, words[16]); containerId null; containerId zero; containerId unknown; instance 0; instance 999; step 0; step -1
+  gone: InvalidArgument, words UInt32[16]{0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0}, count 0 <- containerId[0]; containerId[15]; containerId[17]
+  gone: disposed, words UInt32[0]{}, count null <- words[0]
+  gone: disposed, words UInt32[3]{0 0 0}, count null <- words[3]
+  gone: disposed, words UInt32[15]{0 0 0 0 0 0 0 0 0 0 0 0 0 0 0}, count null <- words[15]
+  gone: disposed, words null, count null <- words null
+get_CoordinateBasis()
+  CoordinateBasis{1 2 3 1} <- ()
+  gone: CoordinateBasis{1 2 3 1} <- ()
+get_FeatureLevel()
+  0 <- ()
+  gone: disposed <- ()
+get_FinishState()
+  HostFinishState{'False' 0 0 'False'} <- ()
+  gone: disposed <- ()
+get_HandleOrZero()
+  586 <- ()
+  gone: 0 <- ()
+get_HasDeliveries()
+  'False' <- ()
+  gone: disposed <- ()
+get_HostQuality()
+  HostQualitySnapshot{Unprovided Low HostPolicy 0} <- ()
+  gone: HostQualitySnapshot{Unprovided Low HostPolicy 0} <- ()
+get_IsLent()
+  'False' <- ()
+  gone: 'False' <- ()
+get_RuntimeHandle()
+  590 <- ()
+  gone: disposed <- ()
+get_UsesPreparedStorage()
+  'False' <- ()
+  gone: 'False' <- ()

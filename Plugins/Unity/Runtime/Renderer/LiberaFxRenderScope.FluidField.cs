@@ -28,7 +28,7 @@ namespace LiberaFx.Unity
             var grid = field.Grid;
             var registered = fluidFieldSources.TryGetValue(source, out var flowing);
             field.Readers = registered && !stopped ? host.FluidFieldSourceReaders(source) : 0;
-            var collected = (field.Readers & NativeInstance.NativeSpawnableHostBase.FluidReadByCpu) != 0;
+            var collected = (field.Readers & LiberaNative.LIBERA_FLUID_READ_BY_CPU) != 0;
             var fresh = field.Consume(out var cells, out var domainToEffect);
             var flows = fresh && collected && cells.Length == grid.CellCount * 4;
             if (registered && !flows && (collected || !flowing)) return;
@@ -42,7 +42,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Cannot hand a fluid to the World Field: " + result + ".");
             fluidFieldSources[source] = flows;
             if (registered) return;
-            ScopeFieldSource(host, NativeInstance.NativeSpawnableHostBase.FieldSourceFluid, source);
+            ScopeFieldSource(host, LiberaNative.LIBERA_FIELD_SOURCE_FLUID, source);
             result = host.SetFluidGrid(source, grid.gpu.dims, out var gridId);
             if (result != NativeResult.Ok)
                 throw new InvalidOperationException("Cannot name the grid of a fluid of the World Field: " + result + ".");

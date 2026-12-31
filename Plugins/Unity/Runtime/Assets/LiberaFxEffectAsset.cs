@@ -110,7 +110,7 @@ namespace LiberaFx.Unity
             if (ReferenceEquals(planBytes[place], bytes)) return;
             var plan = IntPtr.Zero;
             fixed (byte* data = bytes)
-                if (LiberaNative.libera_effect_plan_hold(data, (ulong)(bytes?.LongLength ?? 0), out plan) != NativeDescriptions.Ok) plan = IntPtr.Zero;
+                if (LiberaNative.libera_effect_plan_hold(data, (ulong)(bytes?.LongLength ?? 0), out plan) != NativeResult.Ok) plan = IntPtr.Zero;
             ReleasePlan(place); // after the new one: the same bytes keep their plan
             plans[place] = plan;
             planBytes[place] = bytes;

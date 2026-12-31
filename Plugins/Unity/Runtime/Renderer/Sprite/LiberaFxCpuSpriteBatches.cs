@@ -182,7 +182,7 @@ namespace LiberaFx.Unity
             to.priority = (int)member.sort.globalOrder;
             to.variant = (member.sort.framebuffer ? 1u : 0u) | (member.procedural ? 2u : 0u) |
                 (member.viewGroup >= 0 && member.viewCamera ? 4u : 0u) | (uint)member.sort.mode << 3;
-            to.flags = member.drew ? NativeDrawBatches.MemberDrew : 0;
+            to.flags = member.drew ? LiberaNative.LIBERA_DRAW_BATCH_MEMBER_DREW : 0u;
             var matrix = member.effectToWorld;
             for (var row = 0; row < 3; ++row)
             {
@@ -263,7 +263,7 @@ namespace LiberaFx.Unity
             var needed = choice.NeedMaterial(drawing.Count);
             for (var index = 0; index < drawing.Count; ++index)
                 if (needed[index] != 0) described[index].material = MaterialKey(drawing[index]);
-            var result = choice.Group(drawing.Count, NativeDrawBatches.LoneDrawsItself); // a batch of one costs more than the plain draw
+            var result = choice.Group(drawing.Count, LiberaNative.LIBERA_DRAW_BATCHES_LONE_DRAWS_ITSELF); // a batch of one costs more than the plain draw
             for (var index = 0; index < drawing.Count; ++index) drawing[index].alone = result.lone[index] != 0;
             for (var index = 0u; index < result.releasedCount; ++index)
                 if (batches.Remove(result.released[index], out var gone)) gone.Dispose();
@@ -284,7 +284,7 @@ namespace LiberaFx.Unity
                     chosen.Add(member);
                 }
                 if (!batches.TryGetValue(next.id, out var batch)) batches.Add(next.id, batch = new Batch());
-                if ((next.flags & NativeDrawBatches.BatchChanged) == 0 && batch.submission != null)
+                if ((next.flags & LiberaNative.LIBERA_DRAW_BATCH_CHANGED) == 0 && batch.submission != null)
                 {
                     foreach (var member in chosen) member.drawn = true;
                     continue;

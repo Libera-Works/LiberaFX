@@ -36,6 +36,25 @@ There is no list of exceptions. **Every other form is refused**, with file, line
 Whoever does not want an `out` value writes `out _`; NULL needs no form of its own. All parameters and records are blittable: numbers,
 pointers and references to them. A call copies nothing, converts nothing and allocates nothing.
 
+## The checked calls of the Unity package
+
+The same tool writes `Plugins/Unity/Runtime/Interop/LiberaCalls.generated.cs` (rules: `Tools/liberatools/csharp_calls.py`): every function
+of a host, of a GPU payload and of a render description with arrays and texts instead of pointers. It is for the Unity package alone.
+
+| C | C# |
+|---|---|
+| the handle in front | left out: `Host`, `Handle` |
+| `const uint8_t id[16]` | `byte[] id`; another length is refused before the handle is asked for; null goes through |
+| `const T* x, uint32_t width`; `const char* x, uint64_t length` | `T[] x`; `byte[] x` |
+| `const T* x` and any other number | both, as they are: one of the number may be several `T` |
+| `const char* x` | `string x`, on the stack |
+| `T* outX` | `out T x` |
+| `uint8_t* bytes, capacity, outSize` | `out byte[] values`: asked for its size first, then copied |
+
+A call of a host returns the `NativeResult`; one of a description throws and names the function. What a game sees (`LiberaFxNative.cs`)
+stands on them and keeps by hand only what the header cannot say: a null that is refused, `instance` 0, a cache of names.
+`Plugins/Unity/Tests/InteropAnswers.txt` holds what every one of those methods answers to wrong arguments and on a disposed host.
+
 ## What the header changes for its readers
 
 The forms are for people first: the declaration alone says whether `values` takes one number or many. Only names of parameters changed,

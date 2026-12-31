@@ -65,7 +65,7 @@ namespace LiberaFx.Unity
             this.allocate = allocate;
             this.destroy = destroy;
             self = GCHandle.Alloc(this);
-            NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_create(Marshal.GetFunctionPointerForDelegate(allocateCallback),
+            NativeDescriptions.Require(LiberaNative.libera_fluid_grid_pool_create(Marshal.GetFunctionPointerForDelegate(allocateCallback),
                 Marshal.GetFunctionPointerForDelegate(destroyCallback), GCHandle.ToIntPtr(self), out pool), "libera_fluid_grid_pool_create");
             ApplyLimits();
         }
@@ -78,7 +78,7 @@ namespace LiberaFx.Unity
             get
             {
                 var native = new NativeFluidGridPoolStatistics { structSize = (uint)Marshal.SizeOf<NativeFluidGridPoolStatistics>() };
-                NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_statistics(pool, ref native), "libera_fluid_grid_pool_statistics");
+                NativeDescriptions.Require(LiberaNative.libera_fluid_grid_pool_statistics(pool, ref native), "libera_fluid_grid_pool_statistics");
                 return new LiberaFxFluidPoolStatistics
                 {
                     allocations = (long)native.allocations, reuses = (long)native.reuses, drops = (long)native.drops,
@@ -96,18 +96,18 @@ namespace LiberaFx.Unity
             var native = key.Native;
             var result = LiberaNative.libera_fluid_grid_pool_acquire(pool, &native, out var token, out var outcome);
             Rethrow();
-            NativeFluid.Require(result, "libera_fluid_grid_pool_acquire");
+            NativeDescriptions.Require(result, "libera_fluid_grid_pool_acquire");
             grid = null;
-            if (outcome != NativeFluid.GridReused && outcome != NativeFluid.GridAllocated)
-                return outcome == NativeFluid.GridDropped ? LiberaFluidGridAcquire.Dropped : LiberaFluidGridAcquire.Failed;
+            if (outcome != LiberaNative.LIBERA_FLUID_GRID_REUSED && outcome != LiberaNative.LIBERA_FLUID_GRID_ALLOCATED)
+                return outcome == LiberaNative.LIBERA_FLUID_GRID_DROPPED ? LiberaFluidGridAcquire.Dropped : LiberaFluidGridAcquire.Failed;
             grid = grids[token];
-            return outcome == NativeFluid.GridReused ? LiberaFluidGridAcquire.Reused : LiberaFluidGridAcquire.Allocated;
+            return outcome == LiberaNative.LIBERA_FLUID_GRID_REUSED ? LiberaFluidGridAcquire.Reused : LiberaFluidGridAcquire.Allocated;
         }
 
         internal void Release(LiberaFluidGridKey key, LiberaFluidGrid grid)
         {
             var native = key.Native;
-            NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_release(pool, &native, Token(grid)), "libera_fluid_grid_pool_release");
+            NativeDescriptions.Require(LiberaNative.libera_fluid_grid_pool_release(pool, &native, Token(grid)), "libera_fluid_grid_pool_release");
             Rethrow();
         }
 
@@ -116,7 +116,7 @@ namespace LiberaFx.Unity
         {
             grids.Remove(Token(grid));
             var native = key.Native;
-            NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_forget(pool, &native), "libera_fluid_grid_pool_forget");
+            NativeDescriptions.Require(LiberaNative.libera_fluid_grid_pool_forget(pool, &native), "libera_fluid_grid_pool_forget");
         }
 
         internal int Prewarm(LiberaFluidGridKey key, int count)
@@ -124,19 +124,19 @@ namespace LiberaFx.Unity
             var native = key.Native;
             var result = LiberaNative.libera_fluid_grid_pool_prewarm(pool, &native, (uint)Math.Max(0, count), out var idle);
             Rethrow();
-            NativeFluid.Require(result, "libera_fluid_grid_pool_prewarm");
+            NativeDescriptions.Require(result, "libera_fluid_grid_pool_prewarm");
             return (int)idle;
         }
 
         internal void Trim()
         {
-            NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_trim(pool), "libera_fluid_grid_pool_trim");
+            NativeDescriptions.Require(LiberaNative.libera_fluid_grid_pool_trim(pool), "libera_fluid_grid_pool_trim");
             Rethrow();
         }
 
         private void ApplyLimits()
         {
-            NativeFluid.Require(LiberaNative.libera_fluid_grid_pool_set_limits(pool, (ulong)capacity, (ulong)idleLimit),
+            NativeDescriptions.Require(LiberaNative.libera_fluid_grid_pool_set_limits(pool, (ulong)capacity, (ulong)idleLimit),
                 "libera_fluid_grid_pool_set_limits");
             Rethrow();
         }

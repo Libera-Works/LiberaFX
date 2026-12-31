@@ -107,7 +107,7 @@ namespace LiberaFx.Unity
         {
             var index = (uint)Array.IndexOf(resources, definition);
             var query = LiberaNative.libera_render_description_procedural_asset_name(Handle, index, null, 0, out var bytes);
-            if (query != NativeDescriptions.InsufficientWork) LiberaProceduralNative.Check(query, "asset name");
+            if (query != NativeResult.InsufficientWork) LiberaProceduralNative.Check(query, "asset name");
             var name = new byte[bytes];
             fixed (byte* destination = name)
                 LiberaProceduralNative.Check(LiberaNative.libera_render_description_procedural_asset_name(
@@ -167,7 +167,7 @@ namespace LiberaFx.Unity
                         // The size query answers LIBERA_INSUFFICIENT_WORK with the byte count (the usual copy rule).
                         var query = LiberaNative.libera_render_description_procedural_identity(
                             description.Handle, index, null, 0, out var bytes);
-                        if (query != NativeDescriptions.InsufficientWork) LiberaProceduralNative.Check(query, "identity");
+                        if (query != NativeResult.InsufficientWork) LiberaProceduralNative.Check(query, "identity");
                         var identity = new byte[bytes];
                         fixed (byte* destination = identity)
                             LiberaProceduralNative.Check(LiberaNative.libera_render_description_procedural_identity(

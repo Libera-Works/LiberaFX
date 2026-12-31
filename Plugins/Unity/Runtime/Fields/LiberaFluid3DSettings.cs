@@ -73,7 +73,7 @@ namespace LiberaFx.Unity
             return settings;
         }
 
-        // The grids (LIBERA_FLUID_FIELD_*; Published, two float4 a cell, is NativeFluid.FieldPublished).
+        // The grids (LIBERA_FLUID_FIELD_*; Published, two float4 a cell, is LiberaNative.LIBERA_FLUID_FIELD_PUBLISHED).
         internal const int FieldCount = 8;
 
         /// <summary>The settings as Core reads them (Fields.h LiberaFluid3DSettings).</summary>

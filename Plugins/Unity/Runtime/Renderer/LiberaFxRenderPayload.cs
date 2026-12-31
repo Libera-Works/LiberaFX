@@ -212,7 +212,7 @@ namespace LiberaFx.Unity
                     nodeId = NativeDescriptions.Guid(binding.nodeId), producerNodeId = NativeDescriptions.Guid(binding.producer),
                     output = binding.output, slot = binding.slot, association = binding.association,
                     index = binding.index, mainTexture = binding.mainTexture != 0,
-                    name = payload.String(NativeDescriptions.StringGeneratedDrawName, 0, index)
+                    name = payload.String(LiberaNative.LIBERA_GPU_STRING_GENERATED_DRAW_NAME, 0, index)
                 };
             }
             return bindings;
@@ -223,7 +223,7 @@ namespace LiberaFx.Unity
         {
             if (payload.Info.parentScopeCount == 0) return null;
             // One element per scope: 16 id bytes (capacity counts elements, not bytes); System.Guid only carries them.
-            var ids = payload.Values<Guid>(NativeDescriptions.ValuesParentScopes);
+            var ids = payload.Values<Guid>(LiberaNative.LIBERA_GPU_VALUES_PARENT_SCOPES);
             var scopes = new string[ids.Length];
             fixed (Guid* first = ids)
             {
@@ -251,11 +251,11 @@ namespace LiberaFx.Unity
                 nodeId = NativeDescriptions.Guid(info.nodeId),
                 settings = LiberaFluid2DSettings.FromCore(payload.Fluid2DSettings(index)),
                 sizeScale = (float)info.sizeScale,
-                automaticPlane = (info.flags & NativeDescriptions.FluidAutomaticPlane) != 0,
-                drawMatrixRowNodeBytes = (info.flags & NativeDescriptions.FluidHasDrawMatrix) != 0
+                automaticPlane = (info.flags & LiberaNative.LIBERA_GPU_FLUID_AUTOMATIC_PLANE) != 0,
+                drawMatrixRowNodeBytes = (info.flags & LiberaNative.LIBERA_GPU_FLUID_HAS_DRAW_MATRIX) != 0
                     ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
-                fluidField = FluidField(payload, info, NativeDescriptions.StringFluid2DFieldTag, index),
-                texture = FlowMapTexture(payload.String(NativeDescriptions.StringFluid2DTexture, index))
+                fluidField = FluidField(payload, info, LiberaNative.LIBERA_GPU_STRING_FLUID2D_FIELD_TAG, index),
+                texture = FlowMapTexture(payload.String(LiberaNative.LIBERA_GPU_STRING_FLUID2D_TEXTURE, index))
             };
         }
 
@@ -266,15 +266,15 @@ namespace LiberaFx.Unity
             {
                 nodeId = NativeDescriptions.Guid(info.nodeId),
                 settings = LiberaFluid3DSettings.FromCore(payload.Fluid3DSettings(index)),
-                drawMatrixRowNodeBytes = (info.flags & NativeDescriptions.FluidHasDrawMatrix) != 0
+                drawMatrixRowNodeBytes = (info.flags & LiberaNative.LIBERA_GPU_FLUID_HAS_DRAW_MATRIX) != 0
                     ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
-                fieldSource = (info.flags & NativeDescriptions.FluidHasFieldSource) == 0 ? null : new LiberaGpuFieldSourcePayload
+                fieldSource = (info.flags & LiberaNative.LIBERA_GPU_FLUID_HAS_FIELD_SOURCE) == 0 ? null : new LiberaGpuFieldSourcePayload
                 {
                     tags = Enumerable.Range(0, (int)info.fieldSourceTagCount)
-                        .Select(tag => payload.String(NativeDescriptions.StringFluid3DSourceTag, 0, index, (uint)tag)).ToArray(),
+                        .Select(tag => payload.String(LiberaNative.LIBERA_GPU_STRING_FLUID3D_SOURCE_TAG, 0, index, (uint)tag)).ToArray(),
                     cell = info.fieldSourceCell
                 },
-                fluidField = FluidField(payload, info, NativeDescriptions.StringFluid3DFieldTag, index),
+                fluidField = FluidField(payload, info, LiberaNative.LIBERA_GPU_STRING_FLUID3D_FIELD_TAG, index),
                 surfaceEvents = SurfaceEvents(payload, index, info.surfaceEventCount)
             };
         }

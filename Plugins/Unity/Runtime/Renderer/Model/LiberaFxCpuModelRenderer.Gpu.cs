@@ -105,12 +105,12 @@ namespace LiberaFx.Unity
             // scene-wide box.
             var mode = definition.sort.mode;
             var measure = total > 0 && (mode == LiberaFxBoundsMode.Auto || mode == LiberaFxBoundsMode.Engine) &&
-                program.positionSource != NativeCpuSpriteGpu.PositionNone;
+                program.positionSource != LiberaNative.LIBERA_CPU_SPRITE_GPU_POSITION_NONE;
             Bounds bounds;
             var positions = default(NativeCpuSpriteGpuBox);
             if (measure)
             {
-                var toWorld = program.positionSource == NativeCpuSpriteGpu.PositionDrawnParticle ? effectToWorld * drawMatrix : effectToWorld;
+                var toWorld = program.positionSource == LiberaNative.LIBERA_CPU_SPRITE_GPU_POSITION_DRAWN_PARTICLE ? effectToWorld * drawMatrix : effectToWorld;
                 positions = gpu.PositionBox(renderParticles, total, toWorld);
                 gpu.Measure(total, positions, effectToWorld);
             }

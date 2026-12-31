@@ -9,7 +9,7 @@ namespace LiberaFx.Unity
         // #290: a Signal or a changed Output Property, after the frame that sent it.
         internal void TellGameIo(in NativePlayerEvent told, LiberaFxStage from)
         {
-            if (told.kind == NativePlayer.Property && PropertyChanged == null) return;
+            if (told.kind == LiberaNative.LIBERA_PLAYER_EVENT_PROPERTY && PropertyChanged == null) return;
             var sender = host;
             if (sender == null || sender.HandleOrZero != told.host)
             {
@@ -17,7 +17,7 @@ namespace LiberaFx.Unity
                 sender.GiveToPlayer();
             }
             // Nobody listens: only a script action of the effect itself that is not bound has something to say.
-            if (told.kind == NativePlayer.Signal && SignalReceived == null && (signalBindings == null || signalBindings.Count == 0) &&
+            if (told.kind == LiberaNative.LIBERA_PLAYER_EVENT_SIGNAL && SignalReceived == null && (signalBindings == null || signalBindings.Count == 0) &&
                 (told.gameIo.instanceId != 0 || sender.GetEventPort(told.gameIo, out var port) == NativeResult.Ok && !IsScriptAction(port.Text))) return;
             var result = sender.MakeEvent(told.gameIo, out var item);
             if (result != NativeResult.Ok)

@@ -74,7 +74,6 @@ namespace LiberaFx.Unity
             fixed (byte* id = Encoding.UTF8.GetBytes(renderer + "\0"))
                 return LiberaNative.libera_package_read_needs(data, (ulong)bytes.LongLength, id, out needs) == NativeResult.Ok ? needs : 0;
         }
-        internal const uint SeedShared = 1, SeedTrulyRandom = 2; // LIBERA_SEED_*
 
         /// <summary>#416: where the seed of a play comes from when the placed effect sets none; false when it is no package.</summary>
         internal static unsafe bool ReadSeedSource(byte[] bytes, out uint source, out bool takesShared, out bool takesTrulyRandom)

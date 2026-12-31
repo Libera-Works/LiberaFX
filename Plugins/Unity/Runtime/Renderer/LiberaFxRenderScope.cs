@@ -187,8 +187,8 @@ namespace LiberaFx.Unity
                         scope.ribbons.Add(new LiberaFxRibbonRenderer(
                             renderParent, node.ribbon, statistics,
                             node.generatedTextures.Length == 0 ? null : Resolve(node.generatedTextures[0].producerNodeId, node.generatedTextures[0].output),
-                            node.generatedTextures.Length != 0 && node.generatedTextures[0].output == NativeDescriptions.OutputDye,
-                            node.generatedTextures.Length != 0 && node.generatedTextures[0].output == NativeDescriptions.OutputField,
+                            node.generatedTextures.Length != 0 && node.generatedTextures[0].output == LiberaNative.LIBERA_GPU_OUTPUT_DYE,
+                            node.generatedTextures.Length != 0 && node.generatedTextures[0].output == LiberaNative.LIBERA_GPU_OUTPUT_FIELD,
                             scope.proceduralResources));
                     }
                     else if (node.debugDraw != null && !suppressDebugDraw)
@@ -219,7 +219,7 @@ namespace LiberaFx.Unity
                         if (!scope.TryGetGeneratedOutput(reference.producerNodeId, reference.output, out var texture) || !texture)
                             throw new InvalidOperationException("Generated GPU texture producer is unavailable in this scope.");
                         textures.Add(new LiberaGpuTextureBinding { resourceId = reference.resourceId, texture = texture,
-                            premultipliedAlpha = reference.output == NativeDescriptions.OutputDye });
+                            premultipliedAlpha = reference.output == LiberaNative.LIBERA_GPU_OUTPUT_DYE });
                     }
                     var gpuObject = new GameObject("Libera FX GPU " + gpu.nodeId);
                     gpuObject.layer = scope.scopeObject.layer;
@@ -782,9 +782,9 @@ namespace LiberaFx.Unity
                     // Core's output kind (LIBERA_GPU_OUTPUT_*), not a name, picks the texture.
                     texture = output switch
                     {
-                        NativeDescriptions.OutputDye => fluid.Output,
-                        NativeDescriptions.OutputColor => fluid.ColorOutput,
-                        NativeDescriptions.OutputField => fluid.FieldOutput,
+                        LiberaNative.LIBERA_GPU_OUTPUT_DYE => fluid.Output,
+                        LiberaNative.LIBERA_GPU_OUTPUT_COLOR => fluid.ColorOutput,
+                        LiberaNative.LIBERA_GPU_OUTPUT_FIELD => fluid.FieldOutput,
                         _ => null
                     };
                     return texture;
@@ -845,7 +845,7 @@ namespace LiberaFx.Unity
                 if (result != NativeResult.Ok)
                     throw new InvalidOperationException("Cannot hand GPU particles to the World Field: " + result + ".");
                 fieldSources[source] = ids.Length != 0;
-                if (!registered) ScopeFieldSource(host, NativeInstance.NativeSpawnableHostBase.FieldSourceGpuPoints, source);
+                if (!registered) ScopeFieldSource(host, LiberaNative.LIBERA_FIELD_SOURCE_GPU_POINTS, source);
                 if (!registered) PlaceFieldSource(host, source, prepared.drawMatrixRowNodeBytes);
             }
         }

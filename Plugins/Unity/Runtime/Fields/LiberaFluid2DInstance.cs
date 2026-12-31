@@ -71,7 +71,7 @@ namespace LiberaFx.Unity
             sourceMap = prepared.texture;
             drawRows = prepared.drawMatrixRowNodeBytes;
             var native = settings.Native();
-            NativeFluid.Require(LiberaNative.libera_fluid2d_validate(&native), "libera_fluid2d_validate");
+            NativeDescriptions.Require(LiberaNative.libera_fluid2d_validate(&native), "libera_fluid2d_validate");
             work = new LiberaGpuKeptBuffers { readBack = _ => FluidField.Taken() };
             if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
             PlaceDomain();
@@ -157,7 +157,7 @@ namespace LiberaFx.Unity
             if (delta == 0) return;
             // A Flow Map stands still: it is made once for each of its readers. One that went away and comes back is served again.
             var native = settings.Native();
-            NativeFluid.Require(LiberaNative.libera_gpu_work_fluid2d_needs_step(&native, ref state, FluidField?.Readers ?? 0,
+            NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid2d_needs_step(&native, ref state, FluidField?.Readers ?? 0,
                 FluidField != null && FluidField.TakeLost() ? 1u : 0u, out var needed), "libera_gpu_work_fluid2d_needs_step");
             if (needed == 0) return;
             if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
@@ -210,7 +210,7 @@ namespace LiberaFx.Unity
             }
             LastSubsteps = (int)item.substeps;
             DiscardedDelta = state.discarded - discarded;
-            if (toGpu) FluidField.Made(buffers[NativeFluid.FieldDivergence]);
+            if (toGpu) FluidField.Made(buffers[LiberaNative.LIBERA_FLUID_FIELD_DIVERGENCE]);
         }
 
         // Unity streams a texture in for the renderers that draw it. Nothing draws a Flow Map, so it asks by itself.

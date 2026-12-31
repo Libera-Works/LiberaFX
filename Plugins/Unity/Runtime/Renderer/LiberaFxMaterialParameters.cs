@@ -28,12 +28,12 @@ namespace LiberaFx.Unity
         }
 
         internal static LiberaFxMaterialParameters Read(NativeRenderDescription description, uint draw) =>
-            Of(description.Values<NativeMaterialParameterBlock>(draw, NativeDescriptions.ListMaterialParameters),
-                block => description.ListString(draw, NativeDescriptions.ListMaterialParameters, block, 0));
+            Of(description.DrawValues<NativeMaterialParameterBlock>(draw, LiberaNative.LIBERA_DRAW_LIST_MATERIAL_PARAMETERS),
+                block => description.DrawListString(draw, LiberaNative.LIBERA_DRAW_LIST_MATERIAL_PARAMETERS, block, 0));
 
         internal static LiberaFxMaterialParameters Read(NativeGpuPayload payload, uint program, uint renderer) =>
-            Of(payload.Values<NativeMaterialParameterBlock>(NativeDescriptions.ValuesRendererMaterialParameters, program, renderer),
-                block => payload.String(NativeDescriptions.StringRendererMaterialParameter, program, renderer, block));
+            Of(payload.Values<NativeMaterialParameterBlock>(LiberaNative.LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS, program, renderer),
+                block => payload.String(LiberaNative.LIBERA_GPU_STRING_RENDERER_MATERIAL_PARAMETER, program, renderer, block));
 
         private static unsafe LiberaFxMaterialParameters Of(NativeMaterialParameterBlock[] blocks, Func<uint, string> name)
         {

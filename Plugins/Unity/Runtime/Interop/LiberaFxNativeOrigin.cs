@@ -20,11 +20,7 @@ namespace LiberaFx.Unity
             public NativeResult SetOrigin(Vector3 position) =>
                 SetOrigin(new double[] { position.x, position.y, position.z });
 
-            public NativeResult SetOrigin(double[] hostPosition)
-            {
-                if (hostPosition == null || hostPosition.Length != 3) return NativeResult.InvalidArgument;
-                fixed (double* lanes = hostPosition) return LiberaNative.libera_spawnable_host_set_origin(Alive, lanes);
-            }
+            public NativeResult SetOrigin(double[] hostPosition) => hostPosition == null ? NativeResult.InvalidArgument : Core.SetOrigin(hostPosition);
 
             // O in host coordinates (double); fixed = false while O is not chosen yet (it reads zero then).
             public NativeResult GetHostOrigin(double[] hostPosition, out bool fixedOrigin)
@@ -40,7 +36,7 @@ namespace LiberaFx.Unity
                 uint isFixed;
                 NativeResult result;
                 fixed (double* lanes = hostPosition)
-                    result = LiberaNative.libera_spawnable_host_get_origin(Alive, null, lanes, out isFixed);
+                    result = Core.GetOrigin(null, lanes, out isFixed);
                 if (result != NativeResult.Ok) return result;
                 fixedOrigin = isFixed != 0;
                 if (fixedOrigin)

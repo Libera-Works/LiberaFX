@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
     public static partial class LiberaFxRenderTargetSlots
     {
         public const string Distortion = "Distortion"; // the slot that the module Distortion reads
-        public const int MaximumSlots = NativeDescriptions.RenderTargetSlots;
+        public const int MaximumSlots = LiberaNative.LIBERA_RENDER_TARGET_SLOTS;
 
         sealed class Binding
         {

@@ -32,59 +32,59 @@ namespace LiberaFx.Unity
             var draw = new DescribedDraw
             {
                 index = index, info = info, nodeId = NativeDescriptions.Guid(info.nodeId),
-                materials = Materials(description, index, NativeDescriptions.ListMaterials),
-                textures = Textures(description, index, NativeDescriptions.ListTextures),
-                inputs = Inputs(description, index, NativeDescriptions.ListInputs),
-                drawRows = (info.flags & NativeDescriptions.DrawHasDrawMatrix) != 0 ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null
+                materials = Materials(description, index, LiberaNative.LIBERA_DRAW_LIST_MATERIALS),
+                textures = Textures(description, index, LiberaNative.LIBERA_DRAW_LIST_TEXTURES),
+                inputs = Inputs(description, index, LiberaNative.LIBERA_DRAW_LIST_INPUTS),
+                drawRows = (info.flags & LiberaNative.LIBERA_DRAW_HAS_DRAW_MATRIX) != 0 ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null
             };
-            if (info.kind != NativeDescriptions.DrawDebugText && info.kind != NativeDescriptions.DrawDebugModel)
+            if (info.kind != LiberaNative.LIBERA_DRAW_DEBUG_TEXT && info.kind != LiberaNative.LIBERA_DRAW_DEBUG_MODEL)
                 draw.sort = LiberaFxDrawSort.FromCore(info.targetKind, info.slotBlend, info.sortGroup, info.globalOrder, info.order,
-                    description.DrawString(index, NativeDescriptions.DrawStringTargetSlot), true, info.boundsMode, info.boundsPadding,
+                    description.DrawString(index, LiberaNative.LIBERA_DRAW_STRING_TARGET_SLOT), true, info.boundsMode, info.boundsPadding,
                     new double[] { info.boundsCenter[0], info.boundsCenter[1], info.boundsCenter[2] },
                     new double[] { info.boundsExtent[0], info.boundsExtent[1], info.boundsExtent[2] }).InView(renderView)
-                    .WithLevels(levels, description.LevelsEntry(index)); // #146/#185
+                    .WithLevels(levels, description.DrawLevelsEntry(index)); // #146/#185
             return draw;
         }
 
         private static unsafe LiberaFxRenderInputPayload[] Inputs(NativeRenderDescription description, uint draw, uint list)
         {
-            var count = description.ListCount(draw, list);
+            var count = description.DrawListCount(draw, list);
             var inputs = new LiberaFxRenderInputPayload[count];
             for (var index = 0u; index < count; ++index)
             {
                 var input = new NativeDrawInput { structSize = (uint)sizeof(NativeDrawInput) };
                 NativeDescriptions.Require(LiberaNative.libera_render_description_draw_input(description.Handle, draw, list, index,
                     ref input), "libera_render_description_draw_input");
-                inputs[index] = Input(input, description.ListString(draw, list, index, 0),
-                    input.hasParameter != 0 ? description.ListString(draw, list, index, 1) : null);
+                inputs[index] = Input(input, description.DrawListString(draw, list, index, 0),
+                    input.hasParameter != 0 ? description.DrawListString(draw, list, index, 1) : null);
             }
             return inputs;
         }
 
         private static unsafe LiberaFxRenderMaterialPayload[] Materials(NativeRenderDescription description, uint draw, uint list)
         {
-            var count = description.ListCount(draw, list);
+            var count = description.DrawListCount(draw, list);
             var materials = new LiberaFxRenderMaterialPayload[count];
             for (var index = 0u; index < count; ++index)
             {
                 var resource = new NativeDrawResource { structSize = (uint)sizeof(NativeDrawResource) };
                 NativeDescriptions.Require(LiberaNative.libera_render_description_draw_resource(description.Handle, draw, list,
                     index, ref resource), "libera_render_description_draw_resource");
-                materials[index] = new LiberaFxRenderMaterialPayload { slot = resource.slot, path = description.ListString(draw, list, index, 0) };
+                materials[index] = new LiberaFxRenderMaterialPayload { slot = resource.slot, path = description.DrawListString(draw, list, index, 0) };
             }
             return materials;
         }
 
         private static unsafe LiberaFxRenderTexturePayload[] Textures(NativeRenderDescription description, uint draw, uint list)
         {
-            var count = description.ListCount(draw, list);
+            var count = description.DrawListCount(draw, list);
             var textures = new LiberaFxRenderTexturePayload[count];
             for (var index = 0u; index < count; ++index)
             {
                 var resource = new NativeDrawResource { structSize = (uint)sizeof(NativeDrawResource) };
                 NativeDescriptions.Require(LiberaNative.libera_render_description_draw_resource(description.Handle, draw, list,
                     index, ref resource), "libera_render_description_draw_resource");
-                textures[index] = Texture(resource, description.ListString(draw, list, index, 0), description.ListString(draw, list, index, 1));
+                textures[index] = Texture(resource, description.DrawListString(draw, list, index, 0), description.DrawListString(draw, list, index, 1));
             }
             return textures;
         }
@@ -143,18 +143,18 @@ namespace LiberaFx.Unity
             for (var index = 0u; index < description.Info.drawCount; ++index)
             {
                 var draw = Describe(description, index, renderView, scopeLevels);
-                var reason = description.DrawString(index, NativeDescriptions.DrawStringUnmerged);
+                var reason = description.DrawString(index, LiberaNative.LIBERA_DRAW_STRING_UNMERGED);
                 if (!string.IsNullOrEmpty(reason)) reasons.Add(reason);
                 var own = generated.Where(binding => binding.nodeId == draw.nodeId).ToArray();
                 switch (draw.info.kind)
                 {
-                    case NativeDescriptions.DrawSprite:
+                    case LiberaNative.LIBERA_DRAW_SPRITE:
                         var sprite = ResolveCpuSprite(description, draw);
-                        sprite.mayShareBatch = description.MayShareBatch(index, gpuParticles);
+                        sprite.mayShareBatch = description.DrawMayShareBatch(index, gpuParticles ? 1u : 0u) != 0;
                         particles.Add(sprite);
                         break;
-                    case NativeDescriptions.DrawMetaball: particles.Add(ResolveCpuMetaball(description, draw, own)); break;
-                    case NativeDescriptions.DrawModel:
+                    case LiberaNative.LIBERA_DRAW_METABALL: particles.Add(ResolveCpuMetaball(description, draw, own)); break;
+                    case LiberaNative.LIBERA_DRAW_MODEL:
                         var prepared = ResolveCpuModel(description, draw, own);
                         if (prepared.cpuSpriteGpu != null && prepared.proceduralModel == null &&
                             LiberaFxCpuModelExpansion.Unsupported(prepared.model.mesh, prepared.materialParameters != null || prepared.proceduralMaterial != null ||
@@ -163,16 +163,16 @@ namespace LiberaFx.Unity
                             reasons.Add("Model " + draw.nodeId + ": " + LiberaFxCpuModelExpansion.RowChannelUsed + ": one draw for every particle");
                         particles.Add(prepared);
                         break;
-                    case NativeDescriptions.DrawDecal: particles.Add(ResolveCpuDecal(description, draw, own)); break;
-                    case NativeDescriptions.DrawRibbon:
+                    case LiberaNative.LIBERA_DRAW_DECAL: particles.Add(ResolveCpuDecal(description, draw, own)); break;
+                    case LiberaNative.LIBERA_DRAW_RIBBON:
                         nodes.Add(RibbonNode(description, draw, own));
                         kept = true;
                         break;
-                    case NativeDescriptions.DrawDebugText:
-                    case NativeDescriptions.DrawDebugModel: nodes.Add(DebugNode(description, draw)); break;
+                    case LiberaNative.LIBERA_DRAW_DEBUG_TEXT:
+                    case LiberaNative.LIBERA_DRAW_DEBUG_MODEL: nodes.Add(DebugNode(description, draw)); break;
                     // #302: nothing registers a project's renderer in Unity yet, so its draw is left out, counted and named.
-                    case NativeDescriptions.DrawProject: missing.Add(description.DrawString(index, NativeDescriptions.DrawStringRenderer)); break;
-                    case NativeDescriptions.DrawLight:
+                    case LiberaNative.LIBERA_DRAW_PROJECT: missing.Add(description.DrawString(index, LiberaNative.LIBERA_DRAW_STRING_RENDERER)); break;
+                    case LiberaNative.LIBERA_DRAW_LIGHT:
                         particles.Add(CpuLight(draw, description));
                         kept = true;
                         break;
@@ -188,24 +188,24 @@ namespace LiberaFx.Unity
         private unsafe LiberaFxPreparedCpuParticleRenderer ResolveCpuSprite(NativeRenderDescription description, DescribedDraw draw)
         {
             var info = draw.info;
-            var spriteMaterial = ResolveSpriteMaterial(description.DrawString(draw.index, NativeDescriptions.DrawStringMaterial),
-                OptionalId(info.flags, NativeDescriptions.DrawHasProceduralMaterial, info.proceduralMaterial),
+            var spriteMaterial = ResolveSpriteMaterial(description.DrawString(draw.index, LiberaNative.LIBERA_DRAW_STRING_MATERIAL),
+                OptionalId(info.flags, LiberaNative.LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL, info.proceduralMaterial),
                 draw.materials, draw.textures, draw.inputs, "CPU Sprite " + draw.nodeId,
                 new Vector3((float)info.softDistance, (float)info.cameraFadeStart, (float)info.cameraFadeLength));
             ParticleSpriteAnimation animation = null;
-            if ((info.flags & NativeDescriptions.DrawHasSpriteAnimation) != 0)
+            if ((info.flags & LiberaNative.LIBERA_DRAW_HAS_SPRITE_ANIMATION) != 0)
             {
                 animation = new ParticleSpriteAnimation
                 {
                     version = (int)info.spriteAnimationVersion, partCount = (int)info.spriteAnimationPartCount,
-                    values = description.Values<double>(draw.index, NativeDescriptions.ListSpriteAnimation)
+                    values = description.DrawValues<double>(draw.index, LiberaNative.LIBERA_DRAW_LIST_SPRITE_ANIMATION)
                 };
                 animation.Validate();
                 var atlas = spriteMaterial.FirstTexture;
                 if (atlas && !animation.TextureMatches(atlas.width, atlas.height))
                     throw new InvalidOperationException("CPU particle sprite source image dimensions do not match its authored cells.");
             }
-            var custom = description.Values<int>(draw.index, NativeDescriptions.ListMaterialCustomSlots);
+            var custom = description.DrawValues<int>(draw.index, LiberaNative.LIBERA_DRAW_LIST_MATERIAL_CUSTOM_SLOTS);
             return new LiberaFxPreparedCpuParticleRenderer
             {
                 materialCustomSlots = custom.Length == 0 ? null : custom.Select(slot => (uint)slot).ToArray(),
@@ -219,14 +219,14 @@ namespace LiberaFx.Unity
                 sortMethod = info.sortMethod,
                 sortResolution = info.sortResolution,
                 viewDependent = info.viewDependent,
-                sortBox = info.boundsMode == NativeDescriptions.BoundsFixed,
+                sortBox = info.boundsMode == LiberaNative.LIBERA_DRAW_BOUNDS_FIXED,
                 sortBoxCenter = new double[] { info.boundsCenter[0], info.boundsCenter[1], info.boundsCenter[2] },
                 sortBoxExtent = new double[] { info.boundsExtent[0], info.boundsExtent[1], info.boundsExtent[2] },
                 cpuSpriteGpu = LiberaFxCpuSpriteGpuProgram.Read(description, draw.index),
                 renderGraph = description.RenderGraph(draw.index),
                 materialParameters = LiberaFxMaterialParameters.Read(description, draw.index),
                 spriteMaterial = spriteMaterial,
-                frameBlend = (info.flags & NativeDescriptions.DrawFrameBlend) != 0,
+                frameBlend = (info.flags & LiberaNative.LIBERA_DRAW_FRAME_BLEND) != 0,
                 drawRows = draw.drawRows,
                 sort = draw.sort
             };
@@ -253,7 +253,7 @@ namespace LiberaFx.Unity
                 metaballVoxelSize = info.metaballVoxelSize,
                 metaballMaxGridResolution = (int)info.metaballMaxGridResolution,
                 metaballMaterial = ResolveMetaballMaterial(draw.nodeId,
-                    OptionalId(info.flags, NativeDescriptions.DrawHasProceduralMaterial, info.proceduralMaterial),
+                    OptionalId(info.flags, LiberaNative.LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL, info.proceduralMaterial),
                     draw.materials, draw.textures, draw.inputs, generated, "CPU Metaball Renderer " + draw.nodeId)
             };
         }
@@ -303,18 +303,18 @@ namespace LiberaFx.Unity
             LiberaFxGeneratedRenderTexturePayload[] generated)
         {
             var info = draw.info;
-            var proceduralModel = OptionalId(info.flags, NativeDescriptions.DrawHasProceduralModel, info.proceduralModel);
-            var asset = description.DrawString(draw.index, NativeDescriptions.DrawStringModelAsset);
+            var proceduralModel = OptionalId(info.flags, LiberaNative.LIBERA_DRAW_HAS_PROCEDURAL_MODEL, info.proceduralModel);
+            var asset = description.DrawString(draw.index, LiberaNative.LIBERA_DRAW_STRING_MODEL_ASSET);
             var node = new LiberaFxRenderNodePayload
             {
                 nodeId = draw.nodeId, kind = "model",
                 assetPath = asset.Length == 0 && proceduralModel != null ? "builtin:procedural-model" : asset,
-                materials = Materials(description, draw.index, NativeDescriptions.ListModelMaterials),
-                textures = Textures(description, draw.index, NativeDescriptions.ListModelTextures),
-                inputs = Inputs(description, draw.index, NativeDescriptions.ListModelInputs),
+                materials = Materials(description, draw.index, LiberaNative.LIBERA_DRAW_LIST_MODEL_MATERIALS),
+                textures = Textures(description, draw.index, LiberaNative.LIBERA_DRAW_LIST_MODEL_TEXTURES),
+                inputs = Inputs(description, draw.index, LiberaNative.LIBERA_DRAW_LIST_MODEL_INPUTS),
                 generatedTextures = generated
             };
-            var proceduralMaterial = OptionalId(info.flags, NativeDescriptions.DrawHasProceduralMaterial, info.proceduralMaterial);
+            var proceduralMaterial = OptionalId(info.flags, LiberaNative.LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL, info.proceduralMaterial);
             var model = ResolveRenderNode(node, false, proceduralModel != null, proceduralMaterial != null);
             if (model.mesh == null && proceduralModel == null)
                 throw new InvalidOperationException("CPU model renderer requires a bound Unity Mesh.");
@@ -331,7 +331,7 @@ namespace LiberaFx.Unity
                 viewDependent = info.viewDependent,
                 // #285 stage 2: the model's GPU chain (null: the CPU path) and its Cells / Buckets box.
                 cpuSpriteGpu = LiberaFxCpuSpriteGpuProgram.Read(description, draw.index),
-                sortBox = info.boundsMode == NativeDescriptions.BoundsFixed,
+                sortBox = info.boundsMode == LiberaNative.LIBERA_DRAW_BOUNDS_FIXED,
                 sortBoxCenter = new double[] { info.boundsCenter[0], info.boundsCenter[1], info.boundsCenter[2] },
                 sortBoxExtent = new double[] { info.boundsExtent[0], info.boundsExtent[1], info.boundsExtent[2] },
                 renderGraph = description.RenderGraph(draw.index),
@@ -355,9 +355,9 @@ namespace LiberaFx.Unity
             return new LiberaFxRenderNodePayload
             {
                 nodeId = draw.nodeId, kind = "ribbon",
-                assetPath = description.DrawString(draw.index, NativeDescriptions.DrawStringMaterial),
-                proceduralTexture = OptionalId(info.flags, NativeDescriptions.DrawHasProceduralTexture, info.proceduralTexture),
-                proceduralMaterial = OptionalId(info.flags, NativeDescriptions.DrawHasProceduralMaterial, info.proceduralMaterial),
+                assetPath = description.DrawString(draw.index, LiberaNative.LIBERA_DRAW_STRING_MATERIAL),
+                proceduralTexture = OptionalId(info.flags, LiberaNative.LIBERA_DRAW_HAS_PROCEDURAL_TEXTURE, info.proceduralTexture),
+                proceduralMaterial = OptionalId(info.flags, LiberaNative.LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL, info.proceduralMaterial),
                 materials = draw.materials, textures = draw.textures, inputs = draw.inputs,
                 generatedTextures = generated,
                 sort = draw.sort,
@@ -373,9 +373,9 @@ namespace LiberaFx.Unity
             new LiberaFxRenderNodePayload
             {
                 nodeId = draw.nodeId,
-                kind = draw.info.kind == NativeDescriptions.DrawDebugText ? "debugText" : "debugModel",
-                assetPath = description.DrawString(draw.index, NativeDescriptions.DrawStringMaterial),
-                text = description.DrawString(draw.index, NativeDescriptions.DrawStringText),
+                kind = draw.info.kind == LiberaNative.LIBERA_DRAW_DEBUG_TEXT ? "debugText" : "debugModel",
+                assetPath = description.DrawString(draw.index, LiberaNative.LIBERA_DRAW_STRING_MATERIAL),
+                text = description.DrawString(draw.index, LiberaNative.LIBERA_DRAW_STRING_TEXT),
                 size = draw.info.textSize,
                 previewOnly = true,
                 inputs = draw.inputs,

@@ -58,7 +58,7 @@ namespace LiberaFx.Unity
         internal uint StepOrder => settings.stepOrder;
         internal int LastSubsteps { get; private set; }
         internal double SimulationTime => state.time;
-        public ComputeBuffer Published => fields?[NativeFluid.FieldPublished];
+        public ComputeBuffer Published => fields?[LiberaNative.LIBERA_FLUID_FIELD_PUBLISHED];
         internal LiberaFluid3DSettings Settings => settings;
         internal LiberaFluid3DSurfaceEvents[] SurfaceEvents => surfaceEvents;
         internal Matrix4x4 DomainToWorld => domainToWorld;
@@ -85,7 +85,7 @@ namespace LiberaFx.Unity
             settings = prepared.settings;
             fluidGrids = new LiberaFluidGridReader(settings.inLoop != 0);
             var native = settings.Native();
-            NativeFluid.Require(LiberaNative.libera_fluid3d_validate(&native), "libera_fluid3d_validate");
+            NativeDescriptions.Require(LiberaNative.libera_fluid3d_validate(&native), "libera_fluid3d_validate");
             memoryCounter = statistics;
             surfaceEvents = new LiberaFluid3DSurfaceEvents[prepared.surfaceEvents.Length];
             try
@@ -101,7 +101,7 @@ namespace LiberaFx.Unity
                 grid = LiberaFxFluidPool.Acquire(gridKey);
                 fields = grid.buffers;
                 nodes = new ComputeBuffer(32, 16, ComputeBufferType.Structured);
-                NativeFluid.Require(LiberaNative.libera_fluid3d_nodes(&native, out var nodeVectors), "libera_fluid3d_nodes");
+                NativeDescriptions.Require(LiberaNative.libera_fluid3d_nodes(&native, out var nodeVectors), "libera_fluid3d_nodes");
                 var nodeData = new Vector4[32];
                 for (var index = 0; index < nodeData.Length; index++) nodeData[index] = Vector(nodeVectors.vectors, index);
                 nodes.SetData(nodeData);
@@ -211,7 +211,7 @@ namespace LiberaFx.Unity
             LastSubsteps = (int)item.substeps;
             if (item.recorded == 0) return;
             light?.SmokeMoved();
-            if (toGpu) FluidField.Made(fields[NativeFluid.FieldDivergence]);
+            if (toGpu) FluidField.Made(fields[LiberaNative.LIBERA_FLUID_FIELD_DIVERGENCE]);
         }
 
         static Vector4 Vector(float* vectors, int index) =>
@@ -255,7 +255,7 @@ namespace LiberaFx.Unity
             view.cells[0] = (uint)volumeSource.Width; view.cells[1] = (uint)volumeSource.Height; view.cells[2] = (uint)volumeSource.Depth;
             var native = settings.Native();
             var draw = new NativeFluid3DDraw { structSize = (uint)sizeof(NativeFluid3DDraw) };
-            NativeFluid.Require(LiberaNative.libera_fluid3d_draw(&native, &view, ref draw), "libera_fluid3d_draw");
+            NativeDescriptions.Require(LiberaNative.libera_fluid3d_draw(&native, &view, ref draw), "libera_fluid3d_draw");
             return draw;
         }
 

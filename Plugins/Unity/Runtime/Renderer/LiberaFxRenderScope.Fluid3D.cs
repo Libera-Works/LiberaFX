@@ -94,7 +94,7 @@ namespace LiberaFx.Unity
                 if (result != NativeResult.Ok)
                     throw new InvalidOperationException("Cannot hand a Fluid 3D to the World Field: " + result + ".");
                 fieldSources[source] = ids.Length != 0;
-                if (!registered) ScopeFieldSource(host, NativeInstance.NativeSpawnableHostBase.FieldSourceGpuPoints, source);
+                if (!registered) ScopeFieldSource(host, LiberaNative.LIBERA_FIELD_SOURCE_GPU_POINTS, source);
             }
         }
     }
