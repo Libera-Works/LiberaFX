@@ -301,6 +301,8 @@ all steps of Godot.
 **Rule for all three engines: before a step starts, try it on one file and count.** The trial is the smallest honest version, it compiles, and it is not landed. The count replaces the estimate of the reading in this document. Beside the lines it says
 what else the step gives: one place for a new feature, fewer faults, speed. A step may be worth it without many lines, or not worth it with them.
 
+**Which step brings "one addition touches one place"** is answered from the changes since batch 16: [places-per-change.md](shared-plugin-code-left/places-per-change.md). F2 first, then F3, F5 and F6.
+
 ## 3. Pyxis, one language
 
 ### 3.1 Today
