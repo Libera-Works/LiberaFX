@@ -78,7 +78,7 @@ public static partial class ParticleSamples
         var glitter = FireGpu(root, "Glitter", 2048, OnEvents("Sparkle", 1), WillowGlitter());
         var glint = FireMaterial(root, "Glint material", GlintMaterial);
         root.WireGpu(glint, rockets);
-        root.WireGpu(FireMaterial(root, "Star material", StarMaterial), stars);
+        root.WireGpu(root.AddProcedural("ProceduralMaterial", "Star material", StarMaterial), stars);
         root.WireGpu(glint, glitter);
         root.WireGpu(FireMaterial(root, "Soft glow material", SoftMaterial), flash);
         var trail = FireMaterial(root, "Trail material", GlowingLineMaterial.Create([1, .5f, .13f], soft: GlowingLineMaterial.SoftEnds.None, cooling: true));
@@ -520,24 +520,29 @@ public static partial class ParticleSamples
     ]);
 
     // The star at the tip of a trail: the round end of the same glowing line, and the glint on top.
-    private static readonly ProceduralRecipe StarMaterial = Star(GlowingLineMaterial.Create([1, .5f, .13f], cooling: true, round: true));
+    private static (ProceduralRecipe, PictureSteps) StarMaterial => Star(GlowingLineMaterial.Create([1, .5f, .13f], cooling: true, round: true));
 
-    private static ProceduralRecipe Star(ProceduralRecipe end)
+    private static (ProceduralRecipe, PictureSteps) Star(ProceduralRecipe end)
     {
         var first = (uint)end.Operations.Length;
         var result = first + 10;
-        return end with
+        var blocks = new PictureSteps(0);
+        blocks.Block(0, "Round end of the trail", "The same glowing line as in the trail: a white core, a coloured glow, and both cool down with the alpha.\n尾と同じ、光る線です。白い芯と色の付いた光が、アルファに合わせて冷めます。");
+        blocks.Block((int)first, "Flat glint on top", "A thin, wide light through the middle. It fades with the alpha too.\n中心を横切る、細くて長い光です。これもアルファに合わせて消えます。");
+        return (end with
         {
             Operations =
             [
                 .. end.Operations,
-                Pixel(3, 0, 0, [1, 39, 0, 0, 0, .5f, .5f]), Pixel(5, first + 1, 0, [.5f, .5f, 2]), Pixel(25, first + 2, 0, []), Pixel(23, first + 3, 0, [4.5f]),
-                Pixel(1, 0, 0, [4.2f, 2.2f, .6f, 0]), Pixel(18, first + 4, first + 5, []), // 6: glint
-                Pixel(37, 0, 0, []), Pixel(28, first + 7, 0, [3]), Pixel(18, first + 6, first + 8, []), Pixel(17, end.OutputRegister, first + 9, [])
+                Called("Very flat", Pixel(3, 0, 0, [1, 39, 0, 0, 0, .5f, .5f])), Called("Distance in the flat shape", Pixel(5, first + 1, 0, [.5f, .5f, 2])),
+                Called("Bright in the middle", Pixel(25, first + 2, 0, [])), Called("Thin", Pixel(23, first + 3, 0, [4.5f])),
+                Called("Color of the glint", Pixel(1, 0, 0, [4.2f, 2.2f, .6f, 0])), Called("Glint", Pixel(18, first + 4, first + 5, [])), // 6
+                Called("Color of the star", Pixel(37, 0, 0, [])), Called("Heat of the star", Pixel(28, first + 7, 0, [3])),
+                Called("Glint fades", Pixel(18, first + 6, first + 8, [])), Called("Star and glint", Pixel(17, end.OutputRegister, first + 9, []))
             ],
             OutputRegister = result,
             OutputChannels = [.. end.OutputChannels!.Select(channel => channel.Register == end.OutputRegister ? channel with { Register = result } : channel)]
-        };
+        }, blocks);
     }
 
     private static readonly ProceduralRecipe SoftMaterial = Light([Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(25, 1, 0, []), Pixel(23, 2, 0, [3.6f])]);

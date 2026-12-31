@@ -108,11 +108,17 @@ public static partial class ParticleSamples
     {
         List<AttributeDeclaration> attributes = [.. ParticleAbi.Attributes, .. own];
         var options = new DslLoweringOptions { AttributeDeclarations = attributes };
+        return GlowGpuParticle(root, name, capacity, rate, burst, attributes, [GpuDsl.Compile(spawn, "spawn", KernelStage.Spawn, options: options), GpuDsl.Compile(update, "update", KernelStage.Update, options: options)], []);
+    }
+
+    /// <param name="groups">The Graph Groups that the kernels use.</param>
+    private static Guid GlowGpuParticle(Builder root, string name, uint capacity, double rate, double burst, List<AttributeDeclaration> attributes, List<KernelGraph> kernels, IReadOnlyList<GraphNodeSnapshot> groups)
+    {
         var program = GpuSamples.CreateEmitter(capacity) with
         {
             Attributes = attributes,
             Id = "glow" + name.Replace(" ", string.Empty, StringComparison.Ordinal),
-            Kernels = [GpuDsl.Compile(spawn, "spawn", KernelStage.Spawn, options: options), GpuDsl.Compile(update, "update", KernelStage.Update, options: options)]
+            Kernels = kernels
         };
         var state = new GpuEditorState
         {
@@ -120,7 +126,7 @@ public static partial class ParticleSamples
             RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) }
         };
         var emission = ParticleEmission.Create(Guid.NewGuid(), rate, burst);
-        var child = new GraphSnapshot([emission], []);
+        var child = new GraphSnapshot([emission, .. groups], []);
         state = GpuParticleEditorService.WithEmissionDefaults(state, child);
         return root.AddChild("GpuParticle", name, child,
             (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));

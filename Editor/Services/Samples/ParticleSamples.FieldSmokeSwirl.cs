@@ -180,6 +180,7 @@ public static partial class ParticleSamples
         var tick = update.Add("CpuParticleStageEvent", "Update");
         var input = update.Add("CpuParticleAttributesInput", "Particle attributes");
         var updated = update.Add("CpuParticleAttributesOutput", "Update output");
+        update.Block("Move with the Flow", "The Field Flow pushes, Drag brakes, and the smoke stays on the ground.\nField の Flow が押し、Drag が弱め、煙は地面に沿って動きます。");
         // Velocity += Flow's Force × step, Drag, no vertical speed, move.
         var field = update.Add("CpuParticleWorldField", "Flow", ("field", "string", SmokeSwirlFlow));
         var step = update.Add("ScalarToVector3", "Step");
@@ -202,6 +203,7 @@ public static partial class ParticleSamples
         update.Wire(motion, updated, "position", "position");
         update.Wire(motion, updated, "velocity", "velocity");
         // The hole: smaller and darker near it, gone inside.
+        update.Block("The hole in the middle", "Near it the smoke gets smaller, inside it is gone.\n近づくと煙は小さくなり、中に入ると消えます。");
         Guid Ramp(string label, Guid source, string? port, double from, double to)
         {
             var ramp = update.Add("Smoothstep", label, ("b", "float", from), ("c", "float", to));
@@ -223,6 +225,7 @@ public static partial class ParticleSamples
         update.Wire(sized.Node.Id, finalSize, "a", sized.Out("Size"));
         update.Wire(small2, finalSize, "b");
         update.Wire(finalSize, updated, "size");
+        update.Block("For the material, and the output", "Light: dark near the hole. Left: 1 is whole, 0 is eaten away; it grows at birth and goes at the end.\nLight は穴の近くで暗くなります。Left は 1 で全部残り、0 で消えます。生まれた時に広がり、最後に消えていきます。");
         // The two values the material reads: Light (dark near the hole) and Left (1 = whole, 0 = eaten away).
         var light = Ramp("Darker near the hole", distance, "value", 1.2, 3.6);
         var tone = update.Add("RandomFloat", "Own tone", ("sampleIndex", "float", 8d), ("min", "float", .84), ("max", "float", 1d));

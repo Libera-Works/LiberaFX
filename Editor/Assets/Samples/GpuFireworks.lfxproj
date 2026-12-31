@@ -177,7 +177,7 @@
         "toColor": "9497346d-47fd-a97e-91ae-f272e23b4268",
         "scalar": "351ec8ea-2c96-6f1c-1b02-8ed8a9dee986",
         "vector2_": "04180047-622f-ed69-ea34-d7ba19069811",
-        "startOnTheGround": "f9444224-640c-400d-8ed9-32d730e44bb5",
+        "startOnTheGround": "7246bf6b-8ffc-480c-b5b3-f0403769744f",
         "random": "fdc4c2ac-6e74-b330-bb08-bdda2bc6484a",
         "particleAttributes": "40ff5f72-44e4-53f3-95e9-fbea869d63f7",
         "add": "188e9733-06fb-a169-2450-748635d65a39",
@@ -229,22 +229,22 @@
         "Velocity": {"x":1440,"y":453}
       },
       "ids": {
-        "Left or right": "49ea160f-78ed-49ce-815b-93063a5929a8",
-        "_10M": "93d90f0e-0995-4adf-bbb8-dae0982788b0",
-        "_5MToTheLeftOrRight": "cd6a3d26-26e8-420b-a7be-8b99eab12367",
-        "Near or far": "e5e3f0bd-0903-4d4f-ba01-12805c613302",
-        "_4M": "97f580d3-4ee5-4058-9a4e-758625795d90",
-        "_2MNearOrFar": "2a91e606-8d82-40e1-9c8a-d21800b1206f",
-        "onTheGround": "266131a3-23fe-425e-a04c-88b823a76a7f",
-        "Place": "1b8a3e54-6d94-4be1-b4f8-85197577c58b",
-        "Slant": "73a9ddb6-578b-4dc8-af93-868c5b97f870",
-        "_3MS": "efef8c2a-a428-4708-857c-e3581db7acff",
-        "_15MSToASide": "c59d1975-01b0-49b4-8545-b5e52d9c7bd4",
-        "Slow or fast": "3dd1ec75-08e7-4f02-b916-fde1f34f5dd8",
-        "upTo3More": "7d8478a1-086c-4bab-a93a-ea5cb1f0dbf3",
-        "_19To22MSUp": "1ec309e1-a7ec-48fc-8c3e-be353e99491b",
-        "upALittleSlanted": "c17065b4-b51b-460a-ac51-12afc7c1c825",
-        "Velocity": "4aff1a80-49c5-42f0-8043-9c61b1f77db5"
+        "Left or right": "eec93b70-b1d1-4590-8dc2-cd604a99279a",
+        "_10M": "b43d2c4f-f0c1-4067-becb-fb2bdf97c704",
+        "_5MToTheLeftOrRight": "75e3388e-21cb-4b0e-bab5-4d75b7c52548",
+        "Near or far": "b54e9b54-427b-48b1-b3a0-86a9b7486ad6",
+        "_4M": "1fec1d8a-94fe-4904-9e61-b9f87a86b5c5",
+        "_2MNearOrFar": "1db27ffd-884f-4a26-ad46-8a31199d6ee6",
+        "onTheGround": "b600774e-2847-4d76-93d0-a24a57409a75",
+        "Place": "ad651b3e-a203-4c89-bf95-f3d87d9fe285",
+        "Slant": "b83ecc89-5e55-4cee-bb12-9cd0ee64cc88",
+        "_3MS": "9f90eeeb-b2dd-4912-83f5-9caab2a89c08",
+        "_15MSToASide": "ac11f5c2-5590-4349-aefd-9cd290093166",
+        "Slow or fast": "24c14951-d32f-4e05-b78f-545ca74594cb",
+        "upTo3More": "5ba1767b-2f0f-47bd-8790-50db30e6d0de",
+        "_19To22MSUp": "25be13f9-bc48-4406-9b81-955807f003d3",
+        "upALittleSlanted": "da8ea15a-48ba-4556-9174-36f7a2f125d1",
+        "Velocity": "991098e4-641b-4318-9bc3-941e6d4a9e65"
       }
     },
     "Rockets/update": {
@@ -672,12 +672,12 @@
         "toColor": "f71f7305-84a3-10e0-6146-89f18ae67b58",
         "vector2_": "9ac2fbce-495c-eed0-65d0-94cb77e34257",
         "burst": "a772ea25-4cf7-7a24-3961-9f73c90d51e8",
-        "whichRocketWhichStar": "50f8df0c-3626-4bf7-bb09-a940616ffe44",
+        "whichRocketWhichStar": "66293355-67af-47a7-b6e3-93d26fefc94e",
         "readPointAttributes": "a596967e-59b1-b6f1-98b9-277cc6548973",
         "toTheEmitter": "b5f9ebc6-4f3f-42c6-ab6c-4c9626500385",
         "emitterInput": "ce64f039-2c6f-1286-7c61-26b1e2bf56cd",
-        "ownSpeedAndLife": "62178584-5971-4a93-9e37-e0f1b4405283",
-        "evenOnABall": "4ea78c53-9481-45c5-b382-14c7047957b8",
+        "ownSpeedAndLife": "4efa03ac-e30b-4647-913c-80b1687ae56f",
+        "evenOnABall": "c291450c-3bf9-4013-abd7-f46b95894bd8",
         "random": "510591db-4ec3-7712-fe6c-b1c0b80b590e",
         "particleAttributes": "0b96ea17-9554-58e6-468a-455fc443d299",
         "add": "ce926b8b-4852-453e-7977-cce654a1d21e",
@@ -707,13 +707,13 @@
         "Star": {"x":1810,"y":5}
       },
       "ids": {
-        "numberOfThisStar": "545089ce-fc3f-4ac8-9e03-dd2745814bc6",
-        "_96StarsForEachRocket": "1a49554f-4dd0-4a97-a6ce-b09563407954",
-        "itsRocket": "35625abd-7a17-4eb2-ba26-7ac67991c7b6",
-        "Rocket": "9ca1ed00-4550-4169-abef-55a76b21bebe",
-        "starsOfTheRocketsBefore": "e8723032-0fef-4268-8fe4-291033cb7ebe",
-        "numberInItsRocket": "82d3aeaf-ea84-4bcb-8b6a-920ec7381783",
-        "Star": "4a062934-2e2a-4be2-87b7-19573caba5be"
+        "numberOfThisStar": "7396990e-d19d-4102-80ed-9b4a003d58d9",
+        "_96StarsForEachRocket": "b87f3706-5b9b-4174-bb3a-e44896746607",
+        "itsRocket": "01f658e0-da66-48f2-b8d1-5b5a36d51693",
+        "Rocket": "c51b022a-e9d3-4d35-9d06-54b3be0f3997",
+        "starsOfTheRocketsBefore": "54e1355d-5a4a-43d4-8212-640b7589356d",
+        "numberInItsRocket": "8d15b0dd-bc3d-4fb1-ada7-1d3735d2d50a",
+        "Star": "d089f2ed-1f35-4887-b92c-30d678c435da"
       }
     },
     "Stars/spawn/ownSpeedAndLife": {
@@ -742,16 +742,16 @@
         "Life": {"x":1147,"y":324}
       },
       "ids": {
-        "Direction": "7aabae64-b760-4644-a3d1-dfe331df414d",
-        "Slow or fast": "df159eec-b5b2-4180-8972-305c71637ae8",
-        "upTo25More": "cfd8b698-7047-4b77-a879-498ca2966076",
-        "_115To14MS": "3916b064-0b28-4813-b41c-688f735ab117",
-        "thrownOut": "7b4a3ff3-f9d8-4e36-a1bc-884f5b5d60ef",
-        "Velocity": "93389f3b-9a99-4862-a4fb-1f228b78ff8a",
-        "Short or long": "01d76c5e-19a3-4f13-8ac3-58bf86da4c40",
-        "upTo08More": "7527451e-4ca2-47b1-be10-91858076544d",
-        "_2To28Seconds": "5bc504c3-8920-40c1-a68d-6a61992aeb8c",
-        "Life": "fa2ad130-6588-41f1-9a24-c8a81b2932e6"
+        "Direction": "9ed03a4e-b107-4cce-b9f0-bfd15a349f86",
+        "Slow or fast": "e20512ce-602d-45d5-b85f-c3ce5f2cdeb3",
+        "upTo25More": "c0ed3250-ceab-4e88-bbbb-326b10031068",
+        "_115To14MS": "5f8fb9e8-cd56-41f2-be52-21bce983bb5a",
+        "thrownOut": "5b93edd5-2fb3-4e7a-b69c-7f1279a56d72",
+        "Velocity": "61479c42-fcd6-462a-a0aa-bad4c9b9b617",
+        "Short or long": "b27fbf5d-ad56-4c2a-a039-0cab468e53a8",
+        "upTo08More": "9ab7c910-ff9d-49e7-b3fa-8e79f132f64f",
+        "_2To28Seconds": "91737407-9cab-4a64-9021-483d82c3d44e",
+        "Life": "a89dbf14-b001-4b0b-99db-a0f102303f6d"
       }
     },
     "Stars/spawn/evenOnABall": {
@@ -790,21 +790,21 @@
         "Direction": {"x":3660,"y":130}
       },
       "ids": {
-        "Star": "b76a3583-6d6f-4e1e-a436-5d132c343be5",
-        "twice": "df348282-468f-4b08-9e85-eceac642d3dc",
-        "middleOfItsStep": "c3ba0b5b-ce53-470e-84b4-87375a871f77",
-        "wayFromTheTop": "bdc97402-2fe2-4742-8cb7-6b78feb0ab52",
-        "heightOnTheBall1To1": "a78207c4-20d6-421d-ba4f-d33b5ca001a2",
-        "heightSquared": "8d7cd79d-f48d-4813-8dd0-e87b21625722",
-        "restToTheRadius1": "f6193eb1-3dc8-481c-b118-c6fa1a35dbdb",
-        "radiusThere": "4d7e7ec2-33d0-4127-b3d4-51943f042801",
-        "goldenAngle": "d8fac7e1-47bc-425d-8f38-b0124705d9c4",
-        "cosine": "1e380a31-91e0-4c5b-8e93-ef7fcfa465c7",
-        "toTheSide": "b9fd3530-18e6-49c6-98f9-15497699fecc",
-        "sine": "d7ebe1f6-8fff-477a-a5f7-6364bcc57b0d",
-        "forward": "37c906c9-1c4e-4d12-9aaf-ec268408c2c1",
-        "direction": "e7c5507f-a3a9-44e6-82d5-cabf5a15642a",
-        "Direction": "dc522623-6adb-4049-a242-8ffb7cda028b"
+        "Star": "8e34e8e8-85b7-4dce-97fb-4cdd4e7e9e3a",
+        "twice": "cbd0d65d-a497-4647-a55b-0d1803bc9b08",
+        "middleOfItsStep": "7ba27e73-85ad-497c-974a-ce2bda009ee2",
+        "wayFromTheTop": "5e24eecd-b04e-4722-a977-d3e64ea0dcf7",
+        "heightOnTheBall1To1": "9a9d30be-2fae-4975-ac2c-1ebea502377f",
+        "heightSquared": "802f72f7-bf76-4046-bde2-e887dd8937de",
+        "restToTheRadius1": "cd50c12e-5a4f-4e35-a5a3-3041b7f5d5ad",
+        "radiusThere": "2899f7a7-9e93-4dcf-95ec-3f7296ba3482",
+        "goldenAngle": "877c0799-349e-43c6-8e84-8c77d3575990",
+        "cosine": "26e0da4a-b143-4db5-95fe-05b5abe3a5b7",
+        "toTheSide": "a3405bcc-ea2f-4557-a6a1-97db0962c5f7",
+        "sine": "6f16788c-07ca-4358-8a80-2f38252b0ca9",
+        "forward": "5a99c179-2130-452c-92f0-5ee5eae7a5e2",
+        "direction": "727c9d37-4391-477a-a76a-16300c3901e9",
+        "Direction": "b28bc4dc-5471-49b9-be04-a47a67746cff"
       }
     },
     "Stars/update": {
@@ -841,13 +841,13 @@
       "ids": {
         "update": "fc74df57-0f46-d4a5-cf18-6ae1b10a3b23",
         "write": "b00dea00-8d5a-a788-f70d-a233ff3c43de",
-        "fallBrakedByTheAir": "1d3a978a-1692-4c1b-81d8-1fab56ad06ae",
+        "fallBrakedByTheAir": "84ccd2bb-b388-4700-8da5-f37cdd9ac34a",
         "particleAttributes": "b405795d-4860-9bdc-a0d9-3fd268fce200",
-        "darkAtTheEnd": "6ddd894d-ece9-44e2-9b02-a224fe1f0d61",
+        "darkAtTheEnd": "36b19f98-ba6b-4b6c-8d13-a5c2b23b75f7",
         "toVector4": "5b29e63f-7131-76cc-0461-cfb9b14e4e5b",
         "toColor": "44295775-ce24-9e80-5d8d-86e6b802735e",
         "emitsAnEvent": "82912971-e4c3-f8d3-e8db-e21417303e53",
-        "threeTimesASecond": "dfc31aca-9745-4628-8232-fa7cda0f4efb",
+        "threeTimesASecond": "94aed944-7903-483a-9f42-916e2427c750",
         "scalar": "86f86bed-4457-fcce-41b3-2e47d64658a3",
         "emitEvent": "0b32731b-0531-e730-a7c4-fd23a0233419"
       }
@@ -884,19 +884,19 @@
         "Place": {"x":2704,"y":122}
       },
       "ids": {
-        "particle": "242ff951-5fe8-42d0-b9a5-217dfb0c5fcc",
-        "Velocity": "839d0548-bce5-40b3-b2b9-99d0cbe71c4d",
-        "airInThisStep": "91866bc6-4893-4819-89ae-a1ff71b41abf",
-        "speedThatStays": "52dd92f0-9bbf-47fd-a113-7e1ca982b9c8",
-        "brakedByTheAir": "d33ce1e5-2eb1-4054-b13c-75218f6e460f",
-        "gravity": "b4e16741-20c1-45f9-a340-375ef6d5b70c",
-        "fallInThisStep": "2acccb0a-8fe5-456f-8fe5-c6a7dc0f1e88",
-        "speedNow": "c2667401-5d3b-4b91-99f4-b5dd38df0870",
-        "Velocity2": "c7999a81-a112-4646-8ec9-e93690c437d6",
-        "Position": "8f584e3c-0f24-45aa-ab56-409f95f8a48f",
-        "wayInThisStep": "dc9193d4-1ab8-456c-9442-7901369822ca",
-        "placeNow": "54499fc3-8d80-48ff-8b88-1fb428a46c04",
-        "Place": "96e4e2dc-70f9-470f-a375-ed615a78755c"
+        "particle": "c2905944-8031-498a-ba06-ed516f4b2c12",
+        "Velocity": "02ac4522-606b-4e68-b7a1-4d37e549e2e2",
+        "airInThisStep": "ddc2c884-898d-4094-935e-5945f7b16f86",
+        "speedThatStays": "89b8dc31-8bc9-4b40-9fe6-fa59d9fb49dc",
+        "brakedByTheAir": "d6e6804e-d87e-456b-9f89-0ad159b82c3e",
+        "gravity": "df4c8e87-540c-477d-afd3-388488524754",
+        "fallInThisStep": "68678fa8-59a1-4f81-abb6-6c03fb82d290",
+        "speedNow": "fbb825e9-9174-4370-9d53-de63a14ed0ca",
+        "Velocity2": "59170220-c023-41f0-a092-02309995bf45",
+        "Position": "d12eba84-fcc4-4cd3-afc3-01b052b5c2ff",
+        "wayInThisStep": "2c28c7c8-342b-47fe-9d59-5ad8b2e63812",
+        "placeNow": "76ccb67e-8e45-4cba-a35d-439f9908821d",
+        "Place": "a76c819b-899e-44b3-949f-d7f3931505ca"
       }
     },
     "Stars/update/darkAtTheEnd": {
@@ -925,16 +925,16 @@
         "Faded": {"x":2337,"y":87}
       },
       "ids": {
-        "Color": "6087b7cc-a648-401c-8ab0-3b01c095103e",
-        "redGreenBlue": "69d9210c-f2a3-446b-966f-be4eb4a99b37",
-        "particle": "fb0ccb9c-839b-4973-9d53-8cdbfd4a3af3",
-        "particle2": "81de5955-c7b2-4420-9ebc-8cae1023f335",
-        "partOfItsLife": "e2f9e0b6-7caf-4fba-85d7-5db99290bd82",
-        "partOfItsLife0To1": "cc47a7c3-c899-4139-888f-129b869792b8",
-        "squared": "46e4ca2d-5d1e-462d-a108-493a132961cb",
-        "brightForLong": "e269dc50-5370-45e9-a1b8-c9c290d79d76",
-        "withTheNewAlpha": "36fa2711-0ca6-443c-a776-e963f1fb345c",
-        "Faded": "ff4867db-6917-421d-b34f-761b9a7e6b1d"
+        "Color": "575d7325-8d81-4470-85fa-44e281e482a5",
+        "redGreenBlue": "f6507f8e-a04a-4479-8fba-f0eab35953a7",
+        "particle": "1c13eaae-6079-4c45-90c2-79be64fa6d78",
+        "particle2": "cb94ee3c-4245-49d2-b163-704eda633b91",
+        "partOfItsLife": "e02e42d6-1966-4105-9b21-3e4ff5343201",
+        "partOfItsLife0To1": "7ed9f781-ab20-4807-b447-7db3529b696b",
+        "squared": "9ce702b6-ecea-4b03-afeb-77572fb0b674",
+        "brightForLong": "c8981452-79a7-43aa-91ad-eee8fa42b410",
+        "withTheNewAlpha": "83a2916d-11d9-424e-9079-c22ee4b514e1",
+        "Faded": "d3938a75-0fd0-404e-9d63-6ffc1e7dabb5"
       }
     },
     "Stars/update/threeTimesASecond": {
@@ -965,17 +965,17 @@
         "Now": {"x":2180,"y":380}
       },
       "ids": {
-        "particle": "3d8167eb-018a-4e57-906b-dce443b59fe8",
-        "threeASecond": "77734a67-55c5-4687-baae-c0936ef46c8d",
-        "Twinkle": "f52fcd03-7e46-47bd-9190-c969c11a56c6",
-        "turnsSoFar": "bb43d409-45cf-4027-be2c-2056c356043c",
-        "particle2": "1f574fda-a7d3-4d6d-acf1-0c1df60deda7",
-        "turnsInThisStep": "b61987d9-fb4c-4e34-8bc3-f1ffaedc036b",
-        "turnsBeforeThisStep": "2dd0899b-8eca-4855-b36f-11f92b586bc4",
-        "wholeTurns": "18ea16e5-5308-4a50-904f-f062079d469f",
-        "wholeTurnsBefore": "440e003f-138d-4395-a0af-d25f35b171e5",
-        "_1WhenATurnIsFull": "7cf9307c-3292-4d6e-8352-cc9e02a9c779",
-        "Now": "80a133bc-3d00-4de3-968d-d7ab9bd8b3ba"
+        "particle": "bae739e6-1ead-4dd5-9502-5d7cab3948eb",
+        "threeASecond": "8abbf951-e25a-47bf-be4e-9282e73f37cb",
+        "Twinkle": "c1192b65-9e32-4bc2-8578-f2ae55c3a1bd",
+        "turnsSoFar": "dac0f303-b4a0-4929-80a6-d92c7f9750d1",
+        "particle2": "91e0260d-d4a3-4ae3-a782-3ec03d677a41",
+        "turnsInThisStep": "cc329646-3f85-4d2d-8836-9a88bbcc66a3",
+        "turnsBeforeThisStep": "354c348d-7e26-49ef-929a-2b3303a3907a",
+        "wholeTurns": "df50f2c0-f138-45fb-972f-78e45ed0244e",
+        "wholeTurnsBefore": "73862b2b-3dc4-481b-a6a0-3afe0f1b5800",
+        "_1WhenATurnIsFull": "def40fe0-aa4c-4285-b7ae-076904dc9ed0",
+        "Now": "8428f973-f959-4d77-ae30-a45c73a21f0e"
       }
     },
     "Glitter": {
@@ -1116,7 +1116,7 @@
         "toTheEmitter": "9b3a7dad-a506-978e-a516-79295c168fc6",
         "emitterInput": "f98d241a-529d-443d-4d51-a08290e8eb79",
         "vector2_": "cae4d366-94c1-cfe3-9de5-3954fe81f04f",
-        "aSmallPushAShortLife": "bfa020fe-3a21-4b03-b051-cecd4aeea84d",
+        "aSmallPushAShortLife": "15bbe1f5-6473-4e68-9eb2-7b9c2d0ce42c",
         "random": "cca78b1f-3180-a47e-4682-8ed44180999e",
         "particleAttributes": "be2cdfb5-af47-320b-c350-dae5b005db29",
         "add": "f3b00d17-e67e-726e-1484-b283de56cc4c",
@@ -1160,19 +1160,19 @@
         "Life": {"x":1070,"y":510}
       },
       "ids": {
-        "Left or right, 0 to 1": "6da6d3d1-34e8-4460-901c-5f608a17ef33",
-        "leftOrRight": "2ad0905d-0eda-4ecb-b574-398acc19ca90",
-        "Down or up, 0 to 1": "a59df048-b43b-4ecd-88ec-77474d43370f",
-        "downOrUp": "ec1aec6b-47dc-4c83-a09c-f51ef903338f",
-        "Near or far, 0 to 1": "5c8b9f2b-89b5-44b3-a1d0-bc1e432244ee",
-        "nearOrFar": "eb75e956-93d0-4b1c-9e28-2566fb03525b",
-        "toAnySide": "166608cd-9354-43e0-a58f-8db8e1398070",
-        "upTo03MS": "6c675744-6d5b-4855-bb0e-0b41692f273d",
-        "Velocity": "7da94152-4fd0-4a43-afec-4701c9b3206a",
-        "Short or long": "404f3c6c-31ac-422f-aad4-019b3910bde5",
-        "upTo05More": "0703c037-0bdf-487d-bb2d-a131d61aa68a",
-        "_035To085Seconds": "279caf09-3c5b-48a8-8155-7ea98a6d2577",
-        "Life": "a8b6afee-6d7e-4eeb-bbc4-9a8ef5addb60"
+        "Left or right, 0 to 1": "d6998b74-d584-4c1d-9bdc-41ace40721a1",
+        "leftOrRight": "7b2d373c-6851-43de-bfc7-22ef8bfe6dbc",
+        "Down or up, 0 to 1": "60f76b43-5619-4149-921d-27cf886ca3b0",
+        "downOrUp": "e7019234-a53b-409e-b8de-70a9e83df7d5",
+        "Near or far, 0 to 1": "6403ee5f-16f6-4df4-9ef6-de189dacc8ac",
+        "nearOrFar": "80430197-feba-4b82-89e2-27ab4bcac5d1",
+        "toAnySide": "ac3af494-14c9-4082-8d84-615afc899020",
+        "upTo03MS": "02c4c937-015b-411d-8a44-237224f56b55",
+        "Velocity": "fd19785e-04d8-44db-99af-2202381f19c9",
+        "Short or long": "8b50d335-11ca-49b6-a664-7457a6c7aa60",
+        "upTo05More": "5333eb6d-15ab-4108-8554-71a197aa01f4",
+        "_035To085Seconds": "191fb189-e2d8-4186-9bbb-673faf53061c",
+        "Life": "f8f3907b-3cd3-4559-bf0e-306d375e337f"
       }
     },
     "Glitter/update": {
@@ -1308,17 +1308,17 @@
         "coolingDown = image.colorRamp(alpha, startRed: 0, startGreen: 0, startBlue: 0, startAlpha: 1, endRed: 3, endGreen: 2.8, endBlue: 2, endAlpha: 1, lower: 0, upper: 1, keys: @, between: 'linear')",
         "lightThatCools = glowAndWhiteCore * coolingDown",
         "dimmedByTheRibbon = lightThatCools * particleColor",
-        "imageTransformUV = image.transformUV(scaleU: 1, scaleV: 39, offsetU: 0, offsetV: 0, angle: 0, centerU: 0.5, centerV: 0.5)",
-        "imageRadial = image.radial(uv: imageTransformUV, centerU: 0.5, centerV: 0.5, scale: 2)",
-        "imageInvert = image.invert(imageRadial)",
-        "imagePower = image.power(imageInvert, power: 4.5)",
-        "imageConstant = image.constant(red: 4.2, green: 2.2, blue: 0.6, alpha: 0)",
-        "imageMultiply = imagePower * imageConstant",
-        "imageParticleColor = image.particleColor()",
-        "imageChannel = image.channel(imageParticleColor, channel: 3)",
-        "imageMultiply2 = imageMultiply * imageChannel",
-        "imageAdd = dimmedByTheRibbon + imageMultiply2",
-        "image.result(color: imageAdd, r: imageAdd, g: imageAdd, b: imageAdd, channels: true, rComponent: 0, rConstant: 0, gComponent: 1, gConstant: 0, bComponent: 2, bConstant: 0, aComponent: 0, aConstant: 1)"
+        "veryFlat = image.transformUV(scaleU: 1, scaleV: 39, offsetU: 0, offsetV: 0, angle: 0, centerU: 0.5, centerV: 0.5)",
+        "distanceInTheFlatShape = image.radial(uv: veryFlat, centerU: 0.5, centerV: 0.5, scale: 2)",
+        "brightInTheMiddle = image.invert(distanceInTheFlatShape)",
+        "thin = image.power(brightInTheMiddle, power: 4.5)",
+        "colorOfTheGlint = image.constant(red: 4.2, green: 2.2, blue: 0.6, alpha: 0)",
+        "glint = thin * colorOfTheGlint",
+        "colorOfTheStar = image.particleColor()",
+        "heatOfTheStar = image.channel(colorOfTheStar, channel: 3)",
+        "glintFades = glint * heatOfTheStar",
+        "starAndGlint = dimmedByTheRibbon + glintFades",
+        "image.result(color: starAndGlint, r: starAndGlint, g: starAndGlint, b: starAndGlint, channels: true, rComponent: 0, rConstant: 0, gComponent: 1, gConstant: 0, bComponent: 2, bConstant: 0, aComponent: 0, aConstant: 1)"
       ],
       "data": {
         "softCourse": {
@@ -1425,32 +1425,50 @@
         }
       },
       "layout": {
-        "distanceFromTheMiddle": {"x":330,"y":212,"title":"Distance from the middle"},
-        "softCourse": {"x":660,"y":212,"title":"Soft course"},
-        "particleColor": {"x":0,"y":564,"title":"Particle Color"},
-        "alpha": {"x":330,"y":499,"title":"Alpha"},
-        "widthOverTheHeat": {"x":660,"y":470,"title":"Width over the heat"},
-        "narrowerAsItCools": {"x":990,"y":328,"title":"Narrower as it cools"},
-        "lineColor": {"x":1320,"y":0,"title":"Line color"},
-        "glow": {"x":1320,"y":258,"title":"Glow"},
-        "coloredGlow": {"x":1650,"y":117,"title":"Colored glow"},
-        "whiteCore": {"x":1650,"y":399,"title":"White core"},
-        "glowAndWhiteCore": {"x":1980,"y":246,"title":"Glow and white core"},
-        "coolingDown": {"x":1980,"y":528,"title":"Cooling down"},
-        "lightThatCools": {"x":2310,"y":532,"title":"Light that cools"},
-        "dimmedByTheRibbon": {"x":2640,"y":606,"title":"Dimmed by the ribbon"},
-        "imageTransformUV": {"x":990,"y":786,"title":"Image Transform UV"},
-        "imageRadial": {"x":1320,"y":786,"title":"Image Radial"},
-        "imageInvert": {"x":1650,"y":786,"title":"Image Invert"},
-        "imagePower": {"x":1980,"y":786,"title":"Image Power"},
-        "imageConstant": {"x":1980,"y":1008,"title":"Image Constant"},
-        "imageMultiply": {"x":2310,"y":814,"title":"Image Multiply"},
-        "imageParticleColor": {"x":1980,"y":1230,"title":"Image Particle Color"},
-        "imageChannel": {"x":2310,"y":1060,"title":"Image Channel"},
-        "imageMultiply2": {"x":2640,"y":888,"title":"Image Multiply"},
-        "imageAdd": {"x":2970,"y":735,"title":"Image Add"},
-        "result": {"x":3300,"y":699,"title":"Image Result"}
+        "distanceFromTheMiddle": {"x":360,"y":332,"title":"Distance from the middle"},
+        "softCourse": {"x":690,"y":332,"title":"Soft course"},
+        "particleColor": {"x":30,"y":569,"title":"Particle Color"},
+        "alpha": {"x":360,"y":619,"title":"Alpha"},
+        "widthOverTheHeat": {"x":690,"y":590,"title":"Width over the heat"},
+        "narrowerAsItCools": {"x":1020,"y":448,"title":"Narrower as it cools"},
+        "lineColor": {"x":1350,"y":120,"title":"Line color"},
+        "glow": {"x":1350,"y":378,"title":"Glow"},
+        "coloredGlow": {"x":1680,"y":237,"title":"Colored glow"},
+        "whiteCore": {"x":1680,"y":519,"title":"White core"},
+        "glowAndWhiteCore": {"x":2010,"y":366,"title":"Glow and white core"},
+        "coolingDown": {"x":2010,"y":648,"title":"Cooling down"},
+        "lightThatCools": {"x":2340,"y":495,"title":"Light that cools"},
+        "dimmedByTheRibbon": {"x":2670,"y":495,"title":"Dimmed by the ribbon"},
+        "veryFlat": {"x":3090,"y":120,"title":"Very flat"},
+        "distanceInTheFlatShape": {"x":3420,"y":120,"title":"Distance in the flat shape"},
+        "brightInTheMiddle": {"x":3750,"y":120,"title":"Bright in the middle"},
+        "thin": {"x":4080,"y":120,"title":"Thin"},
+        "colorOfTheGlint": {"x":4080,"y":378,"title":"Color of the glint"},
+        "glint": {"x":4410,"y":276,"title":"Glint"},
+        "colorOfTheStar": {"x":4080,"y":636,"title":"Color of the star"},
+        "heatOfTheStar": {"x":4410,"y":558,"title":"Heat of the star"},
+        "glintFades": {"x":4740,"y":405,"title":"Glint fades"},
+        "starAndGlint": {"x":5070,"y":381,"title":"Star and glint"},
+        "result": {"x":5400,"y":345,"title":"Image Result"}
       },
+      "comments": [
+        {
+          "title": "Round end of the trail",
+          "x": 0,
+          "y": 0,
+          "values": {
+            "text": ["The same glowing line as in the trail: a white core, a coloured glow, and both cool down with the alpha.","尾と同じ、光る線です。白い芯と色の付いた光が、アルファに合わせて冷めます。"],
+            "width": 2940,
+            "height": 906
+          }
+        },
+        {
+          "title": "Flat glint on top",
+          "x": 3060,
+          "y": 0,
+          "values": {"text":["A thin, wide light through the middle. It fades with the alpha too.","中心を横切る、細くて長い光です。これもアルファに合わせて消えます。"],"width":2610,"height":894}
+        }
+      ],
       "ids": {
         "distanceFromTheMiddle": "a36fc31d-c7f6-3f52-b13c-6e7aacb1bf61",
         "softCourse": "eadc3baa-8cb2-6ff2-171d-b475cab0106e",
@@ -1466,16 +1484,16 @@
         "coolingDown": "baa99caa-d77b-5b93-41a8-c66b27786ca8",
         "lightThatCools": "c76d94bf-67e8-214e-e2ca-91fd97f94ea9",
         "dimmedByTheRibbon": "1f0450da-c1a4-a1b2-0cc8-a07c29fc7864",
-        "imageTransformUV": "87433bd9-a0ff-c701-cda9-229f361bba77",
-        "imageRadial": "8e977744-86e6-c89e-27b1-63fc33426220",
-        "imageInvert": "b675d8fd-3b38-ea2a-eeaf-999870502f19",
-        "imagePower": "8aac2fd2-e134-ba09-291c-e49fac3bb5b8",
-        "imageConstant": "919b25d4-58d8-c5b3-fc03-96486abde084",
-        "imageMultiply": "fe016c29-e018-0e74-8a2a-787433951111",
-        "imageParticleColor": "75cde78d-ae1e-d27d-cdc1-ed976cc900be",
-        "imageChannel": "42c1cc2a-1ac8-8c7c-f1c3-13b91d589bf5",
-        "imageMultiply2": "c7ab94ea-068e-8d5c-5460-90408222cfb8",
-        "imageAdd": "20b21342-7ab7-d227-e7c6-b39e2a6310eb",
+        "veryFlat": "ec647889-ae15-3099-bd6b-0ea7d56b3ecf",
+        "distanceInTheFlatShape": "0b3edb33-7e03-99a3-4b96-919189150c01",
+        "brightInTheMiddle": "5cd99ede-05fd-703a-8732-dfdd1eb25195",
+        "thin": "c3f96a66-1dda-ca99-5eb4-7818353191ca",
+        "colorOfTheGlint": "1eafd620-64a5-7f74-93b0-74a611cda02a",
+        "glint": "94ed371a-b334-0bab-f457-402c0cbeb03e",
+        "colorOfTheStar": "92703c9e-4113-0491-33d2-7e0ebe99ca78",
+        "heatOfTheStar": "b33e30ee-5d0a-4179-c6ba-53a31a6aaef1",
+        "glintFades": "ff9fde64-f995-0b6b-a9c5-94362350c57e",
+        "starAndGlint": "1e5170ae-0ee6-0911-8b54-18c659048960",
         "result": "e3e9cc07-5548-8787-532d-7867ce3b59da"
       }
     },
@@ -1703,13 +1721,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "0d6d9eb9-fb08-4659-b368-614003fe8d9d",
-    "CurrentNodeId": "0d6d9eb9-fb08-4659-b368-614003fe8d9d",
-    "TimelineRevisionId": "47426f41-5030-4305-b403-9f7c1138a52d",
+    "RootId": "04bebc52-884a-419b-bf76-c71c09a53bbc",
+    "CurrentNodeId": "04bebc52-884a-419b-bf76-c71c09a53bbc",
+    "TimelineRevisionId": "3b693993-bcc6-4413-be99-f159a8243712",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "0d6d9eb9-fb08-4659-b368-614003fe8d9d",
+        "Id": "04bebc52-884a-419b-bf76-c71c09a53bbc",
         "Description": "Start",
         "BranchName": "Main"
       }

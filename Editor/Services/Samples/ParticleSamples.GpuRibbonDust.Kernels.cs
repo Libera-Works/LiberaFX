@@ -67,10 +67,12 @@ public static partial class ParticleSamples
     private static GraphNodeSnapshot DustLook(bool squared)
     {
         var part = new KernelPart("Colour and size");
-        var (heat, width, brightness) = (part.In("Heat"), part.In("Width"), part.In("Brightness"));
+        part.Block("Blink", "Every grain gets brighter and darker at its own pace, by a fifth around 0.8.\n粒ごとに違う速さで明るくなったり暗くなったりします。0.8 を中心に、上下 0.2 です。");
         var pace = part.Add("Own pace", 1d, part.Times("Up to 3 more", 3d, part.Random("Slow or fast", 20)));
         var turn = part.Add("Where it is in its blink", part.Times("Time at its pace", part.Make("Time", "Time"), pace), part.Times("Own start", 6.2832, part.Random("Early or late", 21)));
         var blink = part.Add("Blink", .8, part.Times("A fifth", .2, part.Make("Sin", "Up and down", ("a", turn))));
+        part.Block("Colour", "Between cold blue and hot gold or pink by the Heat, then darker or brighter with the blink. Change the colours here.\nHeat に応じて、冷たい青から、熱い金色かピンクになります。そこに明滅を掛けます。色はここで変えます。");
+        var (heat, brightness) = (part.In("Heat"), part.In("Brightness"));
         var cold = part.Times("Cold colour", part.Make("LerpVector3", "Blue or light blue", ("a", new[] { .13, .45, 1.35 }), ("b", new[] { .5, .9, 1.45 }), ("c", part.Random("Which blue", 22))), brightness);
         var hot = part.Make("LerpVector3", "Gold or pink", ("a", new[] { 3.4, .95, .12 }), ("b", new[] { 3, .5, .75 }), ("c", part.Random("Which hot colour", 23)));
         var still = part.Times("Cold part", cold, part.Less("Less blue when hot", 1d, part.Times("Heat takes 60 %", .6, heat)));
@@ -79,7 +81,8 @@ public static partial class ParticleSamples
         var shine = part.Times("Colour now", part.Add("Cold and hot", still, glow), blink);
         var lanes = part.Make("BreakVector3", "Red, green, blue", ("a", shine)).Node;
         part.Out("Color", part.Make("ComposeVector4", "Opaque", ("r", new Pin(lanes, "x")), ("g", new Pin(lanes, "y")), ("b", new Pin(lanes, "z")), ("a", 1d)), "Vector4");
-        var side = part.Times("Side", width, part.Add("Larger when hot", 1d, part.Times("Heat adds", 1.1, heat)));
+        part.Block("Size", "A hot grain is about twice as wide.\n熱い粒は、約 2 倍の幅になります。");
+        var side = part.Times("Side", part.In("Width"), part.Add("Larger when hot", 1d, part.Times("Heat adds", 1.1, heat)));
         part.Out("Size", part.Make("ScalarToVector2", "Both sides", ("a", side)), "Vector2");
         return part.Group;
     }

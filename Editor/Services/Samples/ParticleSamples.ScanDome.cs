@@ -64,7 +64,7 @@ public static partial class ParticleSamples
         var age = update.G.Add("Multiply", "Age: 0 while the dome stays", ("b", "float", DomeGoesSeconds));
         update.G.Wire(end, age, "a");
         update.Set("age", age, null);
-        var jointMaterial = FireMaterial(root, "Material of the joints", DomeJointMaterial(out var jointGone));
+        var jointMaterial = root.AddProcedural("ProceduralMaterial", "Material of the joints", DomeJointMaterial(out var jointGone));
         root.Wire(gone, jointMaterial, MaterialPin(jointMaterial, jointGone, 0), "value");
         var joints = FireSystem(root, "Joints", 4096, OnePerPoint(DomePoints), spawn, update, jointMaterial);
         root.Wire(gone, joints, CpuParticleSchema.PortId(end), "value");
@@ -195,30 +195,34 @@ public static partial class ParticleSamples
     }
 
     // A small light, a weak glow, and on some of the joints a thin square standing on its corner.
-    private static ProceduralRecipe DomeJointMaterial(out Guid gone)
+    private static (ProceduralRecipe, PictureSteps) DomeJointMaterial(out Guid gone)
     {
         var steps = new List<ProceduralPixelOperation>();
+        var blocks = new PictureSteps(0);
         uint Add(uint kind, string name, uint a = 0, uint b = 0, params float[] values)
         {
             steps.Add(Called(name, Pixel(kind, a, b, values)));
             return (uint)steps.Count;
         }
-        uint Grey(float value) => Add(1, "Number", 0, 0, value, value, value, value);
+        uint Grey(string name, float value) => Add(1, name, 0, 0, value, value, value, value);
+        blocks.Block(0, "Light", "A small light in the middle with a weak glow around it.\n中心の小さな光と、そのまわりの弱い光です。");
         var away = Add(5, "Distance from the middle", 0, 0, .5f, .5f, 2);
         var core = Add(25, "Small light", Add(26, "Its edge", away, 0, .05f, .24f));
-        var glow = Add(18, "Weak glow", Add(23, "Soft", Add(24, "None in the corners", Add(25, "To the rim", away)), 0, 3), Grey(.10f));
+        var glow = Add(18, "Weak glow", Add(23, "Soft", Add(24, "None in the corners", Add(25, "To the rim", away)), 0, 3), Grey("How strong the glow is", .10f));
+        blocks.Block(steps.Count, "Thin square", "It stands on its corner, on not quite half of the joints. Added to the light, weaker.\n角で立つ細い四角です。半分弱の結び目にだけ出て、弱めて光に足します。");
         Add(ProceduralResourceSchema.ShapeKind, "Square on its corner", 0, 0, .5f, .5f, .36f, 45, 4, .45f, 0, 0, .02f, .05f);
-        var mark = Add(18, "On some joints", PixelSource.Of((uint)steps.Count, 1), Add(ProceduralResourceSchema.StepKind, "Which", Add(36, "Particle Seed"), Grey(.55f)));
-        var sum = Add(17, "All", Add(17, "Light and glow", Add(18, "Bright", core, Grey(1.5f)), glow), Add(18, "Weaker mark", mark, Grey(.32f)));
+        var mark = Add(18, "On some joints", PixelSource.Of((uint)steps.Count, 1), Add(ProceduralResourceSchema.StepKind, "Which", Add(36, "Particle Seed"), Grey("Joints without it", .55f)));
+        var sum = Add(17, "All", Add(17, "Light and glow", Add(18, "Bright", core, Grey("How bright the light is", 1.5f)), glow), Add(18, "Weaker mark", mark, Grey("How bright the square is", .32f)));
+        blocks.Block(steps.Count, "Going dark, and color", "Nothing right before the camera. Gone, from the effect, takes the light away patch by patch. Change the color at the end.\nカメラのすぐ前では消えます。エフェクトから来る Gone が、場所ごとに光を消します。色は最後で変えます。");
         var near = Add(18, "Not right before the camera", sum, Add(ProceduralResourceSchema.CameraFadeKind, "Far enough", 0, 0, .8f, 1.8f));
         var late = Add(28, "Which patch", Add(37, "Numbers of the joint"), 0, 3);
         near = Add(ProceduralResourceSchema.DivideKind, "Goes dark", Add(18, "With what is left", near, DomeFade(Add, steps, late, out gone)), late);
         var result = Add(18, "Colored", near, Add(1, "Color of the joints", 0, 0, .55f, 1.05f, 1.0f, 1));
-        return ProceduralResourceSchema.Default("ProceduralMaterial") with
+        return (ProceduralResourceSchema.Default("ProceduralMaterial") with
         {
             Operations = [.. steps], OutputRegister = result, Blend = "additive", DoubleSided = true,
             OutputChannels = [new() { Register = result, Channel = 0 }, new() { Register = result, Channel = 1 }, new() { Register = result, Channel = 2 }, new() { Constant = 1 }]
-        };
+        }, blocks);
     }
 
     // The Render Graphs of the lines and the joints. Move is the same in both.
