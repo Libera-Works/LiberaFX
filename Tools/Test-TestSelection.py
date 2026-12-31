@@ -481,6 +481,19 @@ def system_scripts() -> None:
           f'--check does not refuse the scripts {new}: {lines}')
 
 
+def files_without_a_rule() -> None:
+    """--check refuses a tracked file that no rule of test-impact.json matches: a change of it ran every suite of every engine, and
+    that was seen only by who wondered at the time it took."""
+    real = test_selection.git_paths
+    new = ['Editor/Services/NewFolder/New.cs', 'Converter/NewPart/New.cs', 'some/new.thing']
+    with mock.patch.object(test_selection, 'git_paths', lambda *words: [*real(*words), *new, 'Editor/Services/Language/New.cs']):
+        passed, lines = test_selection.check_ownership(paths.REPOSITORY, graph, impact)
+    named = [line for line in lines if line.endswith(test_selection.NO_RULE_NOTE)]
+    check(not passed and named == [f'  {path} {test_selection.NO_RULE_NOTE}' for path in new], f'--check does not name the files without a rule: {named}')
+    completion = selection('Editor/Services/Language/Completion.cs')
+    check(completion.selected == ['dotnet-smoke'], f'The completion of the editor selects {completion.selected}.')
+
+
 # --- Runs of made-up suites ------------------------------------------------------------------------------------------
 def python(code: str, **more) -> dict:
     return {'run': ['{python}', '-c', code], **more}
@@ -634,6 +647,7 @@ def main() -> int:
     names_of_gone_tests()
     questions()
     system_scripts()
+    files_without_a_rule()
     smoke_packages()
     with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:
         root = Path(scratch)

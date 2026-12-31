@@ -264,4 +264,4 @@ def _gap_lines(gaps: list[str], last: _Check) -> list[str]:
 def _gap_text(gaps: list[str], tail: list[str]) -> list[str]:
     if _BROKEN in gaps:
         return tail
-    return [gap if gap.endswith(test_selection.SYSTEM_SCRIPT_NOTE) else f'in no feature of Tools/test-features.json: {gap}' for gap in gaps[:15]]
+    return [gap if gap.endswith(test_selection.GAP_NOTES) else f'in no feature of Tools/test-features.json: {gap}' for gap in gaps[:15]]

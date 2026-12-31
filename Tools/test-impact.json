@@ -461,7 +461,7 @@
     {
       "name": "Compiler, package and format writers, node and schema definitions",
       "globs": [
-        "Converter/Cpu/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Bake/**", "Editor/Services/Files/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**",
+        "Converter/Cpu/**", "Editor/Services/Globals/**", "Editor/Services/GeneratedFiles.cs", "Editor/Assets/RenderTargets/**", "Editor/Assets/Textures/**", "SDK/LiberaFx.Nodes.Abstractions/**", "Editor/Services/Gpu/**", "Editor/Services/Procedural/**", "Editor/Services/PointSets/**", "Editor/Services/Bake/**", "Editor/Services/Files/**", "Editor/Services/Materials/**", "Editor/Services/Sprite/**",
         "Editor/Services/Assets/EnginePackageExport.cs", "Editor/Services/Assets/EngineResourceBindings.cs", "Editor/Services/Assets/ResourceIdentity*.cs",
         "Editor/Models/Graph/**", "Editor/Models/Resources/**", "Editor/Models/Dependencies/**", "Editor/Services/Dependencies/**",
         "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Modules/**", "Editor/Assets/Polymorphism/**", "Editor/Assets/Tags/**", "Editor/Assets/Engines/**",
@@ -491,7 +491,7 @@
       "globs": [
         "Editor/App.axaml", "Editor/App.axaml.cs", "Editor/Program.cs", "Editor/ViewLocator.cs", "Editor/app.manifest",
         "Editor/Views/**", "Editor/ViewModels/**", "Editor/Models/*.cs", "Editor/Models/Appearance/**", "Editor/Models/Commands/**", "Editor/Models/Project/**",
-        "Tools/write-animated-glb.gd", "Tools/write-exr-pictures.gd", "Editor/Services/Assets/**", "Editor/Services/Crash/**", "Editor/Services/Extensions/**", "Editor/Services/Mcp/**", "Editor/Services/Project/**", "Editor/Services/Settings/**",
+        "Tools/write-animated-glb.gd", "Tools/write-butterfly-glb.gd", "Tools/write-exr-pictures.gd", "Editor/Services/CardPictures/**", "Editor/Services/Language/**", "Editor/Services/Recovery/**", "Editor/Services/Assets/**", "Editor/Services/Crash/**", "Editor/Services/Extensions/**", "Editor/Services/Mcp/**", "Editor/Services/Project/**", "Editor/Services/Settings/**",
         "SDK/LiberaFx.Extensions.Abstractions/**", "SDK/LiberaFx.Inspector.Abstractions/**", "Editor/Extensions/**", "Samples/**", "Skills/**",
         "Editor/Assets/ColorSchemes/**", "Editor/Assets/Brand/**", "Editor/Assets/Translations/**", "Editor/Assets/*.ico"
       ],
@@ -542,6 +542,21 @@
       "name": "GPU contract tests",
       "globs": ["Converter/Gpu.Tests/**"],
       "suites": ["gpu-core"]
+    },
+    {
+      "name": "The node pack of the tests",
+      "globs": ["Converter/Gpu.Tests.Pack/**"],
+      "suites": ["gpu-core", "dotnet-smoke"]
+    },
+    {
+      "name": "What every .NET build reads",
+      "globs": ["Directory.Build.props"],
+      "suites": ["shader-sdk", "dotnet-smoke", "gpu-core", "engine-parity", "fixtures-regen", "sample-programs", "unity-interop"]
+    },
+    {
+      "name": "Writers of generated tables and data (generated-code compares what they wrote)",
+      "globs": ["Tools/Write-BlueNoise.py", "Tools/Write-LimitsHeader.py", "Tools/Write-ShellPointFile.py", "Tools/Write-VertexAnimationData.py"],
+      "suites": ["generated-code"]
     },
     {
       "name": "GPU Unreal export",
@@ -776,7 +791,7 @@
     },
     {
       "name": "Notes, agent procedures and other tools (no automated check)",
-      "globs": ["Tools/Stress-UnrealReadbacks.py", "Tools/Benchmarks/measure-gpu-live.py", "Tools/Benchmarks/Unity/**", "Tools/Benchmarks/Godot/**", "Tools/Benchmarks/Unreal/**", "Tools/Benchmarks/summarize-unreal-scaling.py",
+      "globs": ["Tools/Stress-UnrealReadbacks.py", "Tools/Test-PackagedEditor.py", "Tools/Benchmarks/Measure-ProjectShader.py", "Tools/Benchmarks/measure-gpu-live.py", "Tools/Benchmarks/Unity/**", "Tools/Benchmarks/Godot/**", "Tools/Benchmarks/Unreal/**", "Tools/Benchmarks/summarize-unreal-scaling.py",
         ".agents/**", "AGENTS.md", "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE", "docs/design/gpu-editor.md",
         "Core/*.md", "Core/*.txt", "Core/Source/**/*.md", "Core/include/**/*.md", "Plugins/**/*.txt", "Plugins/**/*.md", "Converter/**/*.txt", "Converter/**/*.md", "Editor/Assets/**/*.txt", "Editor/Assets/**/*.md",
         "Tools/Generate-ProjectIcon.py"

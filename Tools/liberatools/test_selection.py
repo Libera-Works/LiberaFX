@@ -21,6 +21,8 @@ REQUIRED_BY = 'required by'
 # #315: the main logic of every script is Python, for all systems.
 SYSTEM_SCRIPT = re.compile(r'\.(ps1|psm1|psd1|sh|bash|zsh|bat|cmd|vbs)', re.IGNORECASE)
 SYSTEM_SCRIPT_NOTE = '(a script for one system; write it in Python)'
+NO_RULE_NOTE = '(no rule in Tools/test-impact.json: a change of it runs every suite of every engine)'
+GAP_NOTES = (SYSTEM_SCRIPT_NOTE, NO_RULE_NOTE)   # a line of --check without one names a file in no feature
 UNREAL_TEST = re.compile(r'IMPLEMENT_\w*TEST\w*\s*\([^"]*"([\w.]+)"')
 TRANSLATION = re.compile(r'Editor/Assets/Translations/([A-Za-z0-9]+)\.[A-Za-z-]+\.json')
 
@@ -173,9 +175,9 @@ def narrowed_files(graph: FeatureGraph, tracked: list[str]) -> list[str]:
         [f'{path}: {name} gives a reason, but does not take it out' for name, path in given if (name, path) not in found]
 
 
-def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[str]]:
-    """--check: every engine test and every file of the required areas belongs to a feature, and every script is Python. Returns
-    the lines to print."""
+def check_ownership(repository: Path, graph: FeatureGraph, impact: ImpactMap | None = None) -> tuple[bool, list[str]]:
+    """--check: every engine test and every file of the required areas belongs to a feature, a rule says which suites every tracked
+    file needs, and every script is Python. Returns the lines to print."""
     # An engine test in no feature never runs and nobody notices (#305): a feature lists it, or "unassigned" says why not.
     # The other way round, a name whose test is gone looks like a test that runs (#602).
     unlisted, gone = [], []
@@ -219,13 +221,17 @@ def check_ownership(repository: Path, graph: FeatureGraph) -> tuple[bool, list[s
         lines += [f'FAIL: {len(narrowed)} time(s) a feature in Tools/test-features.json takes a file out of the ones that run every test '
                   '(ownership.everything): an owner\'s tests run instead of all. Leave the file out of the feature, or give the reason '
                   'in the feature\'s "narrows":', *(f'  {line}' for line in narrowed)]
+    # The fail safe of a change is every suite of every engine: right for a file nobody knows yet, far too much once it is tracked.
+    rules = (impact or ImpactMap(repository / 'Tools/test-impact.json')).rules
+    if unmapped := [path for path in tracked if not any(globs.match(path) and not exclude.match(path) for _, globs, exclude, _ in rules)]:
+        lines += [f'FAIL: {len(unmapped)} file(s) match no rule in Tools/test-impact.json; add them to one:', *(f'  {path} {NO_RULE_NOTE}' for path in unmapped)]
     scripts = [path for path in tracked if SYSTEM_SCRIPT.fullmatch(Path(path).suffix)]
     if scripts:
         lines += [f'FAIL: {len(scripts)} script(s) run on one system only (.agents/skills/liberafx-local-test-suites, "Scripts are Python"):',
                   *(f'  {path} {SYSTEM_SCRIPT_NOTE}' for path in scripts)]
-    if unlisted or gone or questions or orphans or narrowed or scripts:
+    if unlisted or gone or questions or orphans or narrowed or unmapped or scripts:
         return False, lines
-    return True, [*lines, 'OK: every file in the required areas belongs to a feature, and every script is Python.']
+    return True, [*lines, 'OK: every file in the required areas belongs to a feature, every tracked file has a rule, and every script is Python.']
 
 
 # --- One selection ---------------------------------------------------------------------------------------------------

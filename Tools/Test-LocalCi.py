@@ -1674,7 +1674,7 @@ MUTATIONS = [
     ('isolate', "gaps or [_BROKEN] if code", "gaps if code", the_check_breaks, 'a check that breaks passes'),
     ('isolate', "    if code:\n", "    if False:\n", a_file_in_no_feature, 'the file in no feature is not named'),
     ('isolate', "mine = [gap for gap in still_open if gap not in before.gaps]", "mine = still_open", a_file_in_no_feature, 'the last request is blamed for every gap'),
-    ('isolate', "gap.endswith(test_selection.SYSTEM_SCRIPT_NOTE)", "False", a_file_in_no_feature, 'a script is called a file in no feature'),
+    ('isolate', "gap.endswith(test_selection.GAP_NOTES)", "False", a_file_in_no_feature, 'a script is called a file in no feature'),
     ('runner', "gap.excerpt) for gap in gaps]", "gap.excerpt) for gap in []]", a_file_in_no_feature, 'a gap of the batch is kept quiet'),
     ('kept', "needed += [test for test in step.open if not known(test)]", "pass", a_repair_after_a_stop, 'a test that failed counts as passed'),
     ('kept', "if any(map(_JUDGES.fullmatch, changed)):", "if False:", nothing_is_kept_in_doubt, 'a change of the build or the test tools keeps passes'),
