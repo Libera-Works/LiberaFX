@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-00000000001a",
   "namespace": "LiberaFx",
   "kind": "DotVector2",
+  "descriptionKey": "NodeHelp.Dot",
   "name": "DotVector2",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

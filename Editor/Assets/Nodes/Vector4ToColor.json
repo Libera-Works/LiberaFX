@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "Vector4ToColor",
   "name": "Vector4 to Color",
+  "descriptionKey": "NodeHelp.Vector4ToColor",
   "displayNameKey": "Vectors.Node.Vector4ToColor",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000019",
   "namespace": "LiberaFx",
   "kind": "LengthVector2",
+  "descriptionKey": "NodeHelp.Length",
   "name": "LengthVector2",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

@@ -65,6 +65,7 @@ public sealed class ParameterEditorHost : ContentControl
             editorKind == "font" ? CreateFontEditor(parameter) :
             editorKind == "slider" ? CreateSlider(parameter) : CreateStandard(parameter));
         editor.Bind(IsEnabledProperty, new Binding(nameof(parameter.CanEditValue)));
+        var input = parameter.CanHaveFormula ? FormulaField.Wrap(parameter, editor) : editor;
         editor.Bind(AutomationProperties.NameProperty, new Binding(nameof(parameter.Name)));
         editor.Bind(AutomationProperties.HelpTextProperty, new Binding(nameof(parameter.HelpText)));
         var status = new TextBlock { Name = "ParameterStatus", TextWrapping = TextWrapping.Wrap };
@@ -73,7 +74,18 @@ public sealed class ParameterEditorHost : ContentControl
         status.Bind(IsVisibleProperty, new Binding(nameof(parameter.Status)) { Converter = StringConverters.IsNotNullOrEmpty });
         if (Compact)
         {
-            Content = new StackPanel { Spacing = 2, Children = { editor, status } };
+            var parts = new StackPanel { Spacing = 2, Children = { input, status } };
+            if (input != editor)
+            {
+                // A card says only what is wrong; the value now is in the Inspector.
+                var mistake = new TextBlock { Name = "FormulaMistake", TextWrapping = TextWrapping.Wrap };
+                mistake.Bind(TextBlock.TextProperty, new Binding(nameof(parameter.FormulaMistake)));
+                mistake.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("FormulaMistakeBrush"));
+                mistake.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension("EditorSmallFontSize"));
+                mistake.Bind(IsVisibleProperty, new Binding(nameof(parameter.HasFormulaMistake)));
+                parts.Children.Add(mistake);
+            }
+            Content = parts;
             RefreshLocalizedLabels(editorKind);
             return;
         }
@@ -148,9 +160,9 @@ public sealed class ParameterEditorHost : ContentControl
             Orientation = Avalonia.Layout.Orientation.Horizontal,
             // Beside an input of one line the buttons are in its middle, beside a higher one at its first line.
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
-            Children = { browseResource, revealResource, publish, disconnect, lockButton, reset }
+            Children = { browseResource, revealResource, FormulaField.CreateButton(parameter), publish, disconnect, lockButton, reset }
         };
-        var shell = new ParameterRow(label, editor, actions, status, missing);
+        var shell = new ParameterRow(label, input, actions, status, missing);
         var row = shell.Body;
         row.RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto");
         row.RowSpacing = 0;
@@ -173,7 +185,16 @@ public sealed class ParameterEditorHost : ContentControl
         Grid.SetColumnSpan(missingAsset, 2);
         Grid.SetRow(missingAsset, 4);
         row.Children.Add(missingAsset);
-        Grid.SetColumn(editor, 1);
+        if (input != editor)
+        {
+            var now = new FormulaNowLine(parameter);
+            row.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Grid.SetColumn(now, 1);
+            Grid.SetColumnSpan(now, 2);
+            Grid.SetRow(now, 5);
+            row.Children.Add(now);
+        }
+        Grid.SetColumn(input, 1);
         Grid.SetColumn(actions, 2);
         Grid.SetColumn(status, 1);
         Grid.SetRow(status, 1);

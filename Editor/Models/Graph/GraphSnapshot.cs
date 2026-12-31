@@ -140,8 +140,8 @@ public sealed record GraphSnapshot(
             var b = right.Nodes[index];
             if (ignorePlaces) b = b with { X = a.X, Y = a.Y };
             if (!ids.TryAdd(a.Id, b.Id) ||
-                a with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null } !=
-                b with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null } ||
+                a with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null, ReadsParameter = null } !=
+                b with { Id = Guid.Empty, Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null, ExpressionOwner = null, ReadsParameter = null } ||
                 !SignalTimeline.Equal(a.SignalKeys, b.SignalKeys) ||
                 !ParametersEqual(a.Parameters, b.Parameters) ||
                 !GroupExposedItems.OverridesEqual(a.GroupOverrides, b.GroupOverrides, ignoreKeyIds: true) ||
@@ -157,6 +157,10 @@ public sealed record GraphSnapshot(
             var (ao, bo) = (left.Nodes[index].ExpressionOwner, right.Nodes[index].ExpressionOwner);
             if ((ao is null) != (bo is null)) return false;
             if (ao is not null && (!ids.TryGetValue(ao.NodeId, out var ownerTarget) || ownerTarget != bo!.NodeId || ao.PortId != bo.PortId))
+                return false;
+            var (ar, br) = (left.Nodes[index].ReadsParameter, right.Nodes[index].ReadsParameter);
+            if ((ar is null) != (br is null)) return false;
+            if (ar is not null && (!ids.TryGetValue(ar.NodeId, out var readTarget) || readTarget != br!.NodeId || ar.ParameterId != br.ParameterId))
                 return false;
         }
         var leftNodes = left.Nodes.ToDictionary(node => node.Id);
@@ -181,6 +185,9 @@ public sealed record GraphSnapshot(
 
 public sealed record ExpressionOwner(Guid NodeId, string? PortId);
 
+/// <summary>#621: a value of another node that a formula reads by its name (<c>noise1.frequency</c>). The node with this mark is a constant with the same value.</summary>
+public sealed record ParameterReference(Guid NodeId, string ParameterId);
+
 public sealed record GraphNodeSnapshot(
     Guid Id,
     GraphNodeKind Kind,
@@ -198,6 +205,9 @@ public sealed record GraphNodeSnapshot(
 {
     public IReadOnlyList<SignalTimelineKey>? SignalKeys { get; init; }
     public ExpressionOwner? ExpressionOwner { get; init; }
+    public ParameterReference? ReadsParameter { get; init; }
+    /// <summary>#621: this node was a constant without inputs until its number became a formula. It keeps the look of that constant, and becomes it again.</summary>
+    public GraphNodeKind? ConstantKind { get; init; }
     public string KindDomain => Services.Gpu.GpuParticleEditorService.IsGpu(Kind) ? "GpuParticle" : "Cpu";
 }
 

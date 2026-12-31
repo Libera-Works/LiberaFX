@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "ATan",
   "call": "atan",
+  "descriptionKey": "NodeHelp.ATan",
   "name": "ATan",
   "group": "Math",
   "portType": "Float",

@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "MaskVector4",
   "name": "Mask Vector4",
+  "descriptionKey": "NodeHelp.Mask",
   "displayNameKey": "Vectors.Node.MaskVector4",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

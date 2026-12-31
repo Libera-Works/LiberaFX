@@ -24,6 +24,7 @@ internal static class HiddenGraphTests
         DragIntoAGroup();
         FaultyEditIsRefused();
         ChangeElsewhereIsRefused();
+        FormulasAreNotRefused();
         MeantRemovalsWork();
         UndoAndRedoAreNotChecked();
         Console.WriteLine("Hidden graphs: kept by edits, bakes and a drag, refused when lost on fault, and gone when meant.");
@@ -507,6 +508,40 @@ internal static class HiddenGraphTests
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>#621: a formula adds hidden nodes to its own canvas alone, whichever canvas that is.</summary>
+    private static void FormulasAreNotRefused()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var particle = Fill(graph);
+        var before = Hidden(graph);
+        void Set(string canvas, bool hidden)
+        {
+            foreach (var (kind, id) in new[] { ("Clamp", "a"), ("Float", "value"), ("FloatX3", "value") })
+            {
+                if (!graph.CanCreateNode(new(kind), out _)) continue;
+                before = Hidden(graph);
+                var node = graph.CreateNode(new(kind));
+                var parameter = node.RowParameters.First(item => item.Id == id);
+                var with = Hidden(graph);
+                graph.SetFormula(node, parameter, kind == "FloatX3" ? "vector3(sin(1), 2, 3)" : "sin(1) * 2");
+                node = graph.GetNode(node.Id);
+                Require(graph.FormulaOf(node, parameter) is not null, $"{canvas}: the formula of {kind} is set.");
+                if (!hidden) Require(Hidden(graph).SequenceEqual(with), $"{canvas}: a formula changes no hidden graph.");
+                graph.RemoveFormula(node, parameter, JsonSerializer.SerializeToElement(kind == "FloatX3" ? new[] { 1d, 2, 3 } : (object)1d));
+                Require(graph.FormulaOf(graph.GetNode(node.Id), parameter) is null, $"{canvas}: the formula of {kind} is a number again.");
+            }
+        }
+        Set("Effect Graph", hidden: false);
+        Require(graph.EnterGraph(graph.GetNode(particle)), "The particle opens.");
+        Require(graph.EnterGraph(graph.Nodes.Single(node => CpuParticleSchema.Name(node.BaseDefinition.Kind) == "CpuParticleUpdate")), "Its Update opens.");
+        Set("Update", hidden: false);
+        Require(graph.EnterLayer(GraphLayer.Attribute), "The Attribute graph opens.");
+        Set("Attribute", hidden: true);
+        Require(graph.EnterLocalFieldGraph([]), "The Local Field graph opens.");
+        Set("Local Field", hidden: true);
+        graph.EnterLayer(GraphLayer.Effect);
     }
 
     private static void UndoAndRedoAreNotChecked()

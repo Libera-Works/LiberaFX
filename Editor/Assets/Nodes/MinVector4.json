@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-00000000002c",
   "namespace": "LiberaFx",
   "kind": "MinVector4",
+  "descriptionKey": "NodeHelp.Min.Vector",
   "name": "MinVector4",
   "group": "Vectors",
   "portType": "FloatX4",

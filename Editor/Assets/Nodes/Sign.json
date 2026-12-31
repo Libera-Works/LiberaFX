@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000004",
   "namespace": "LiberaFx",
   "kind": "Sign",
+  "descriptionKey": "NodeHelp.Sign",
   "name": "Sign",
   "group": "Math",
   "portType": "Float",

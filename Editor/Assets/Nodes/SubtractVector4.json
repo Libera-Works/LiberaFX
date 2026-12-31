@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "SubtractVector4",
   "name": "Subtract Vector4",
+  "descriptionKey": "NodeHelp.Subtract.Vector",
   "displayNameKey": "Vectors.Node.SubtractVector4",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

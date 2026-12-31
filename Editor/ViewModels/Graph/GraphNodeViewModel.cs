@@ -77,6 +77,10 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         }
     }
     public bool IsExpressionNode => _expressionOwner is not null;
+    /// <summary>#621: the value of another node that this hidden constant has.</summary>
+    public ParameterReference? ReadsParameter { get; internal set; }
+    /// <summary>#621: the constant that this node was, and still looks like, while its number is a formula.</summary>
+    public GraphNodeKind? ConstantKind { get; }
     public IReadOnlyList<NodeParameterSnapshot>? Parameters => _parameters;
     public GraphSnapshot? ChildGraph { get; private set; }
     public IReadOnlyList<GroupInstanceValue>? GroupOverrides { get; private set; }
@@ -257,18 +261,20 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool IsReroute => BaseDefinition.Kind.Value == "Reroute";
     public bool IsNamedRerouteDeclaration => BaseDefinition.Kind.Value == "NamedRerouteDeclaration";
     public bool IsNamedRerouteUsage => BaseDefinition.Kind.Value == "NamedRerouteUsage";
-    public bool IsNamedReroute => IsNamedRerouteDeclaration || IsNamedRerouteUsage;
-    public bool IsAnyReroute => IsReroute || IsNamedReroute;
+    public bool IsNamedReroute => (IsNamedRerouteDeclaration || IsNamedRerouteUsage) && ConstantKind is null;
+    public bool IsAnyReroute => IsReroute || IsNamedRerouteDeclaration || IsNamedRerouteUsage;
+    // #621: a constant with a formula is another node inside; its card stays the one of the constant.
+    private GraphNodeDefinition ShownDefinition => ConstantKind is { } constant && GraphNodeDefinition.Find(constant) is { } definition ? definition : BaseDefinition;
     public bool ShowStandardNodeBody => !IsComment && !IsReroute;
     public GraphInputPortDefinition? RerouteInputPort => IsReroute ? InputPorts.FirstOrDefault() : null;
     public GraphOutputPortDefinition? RerouteOutputPort => IsReroute ? OutputPorts.FirstOrDefault() : null;
     public bool HasPorts => !IsComment && (!IsGraphGroup ||
         IsSpawnableGroup || Definition.InputPorts is { Count: > 0 } || Definition.OutputPorts is { Count: > 0 });
     // An image node is already as high as its picture, so it repeats its type only when it was renamed.
-    public bool ShowPortType => HasPorts && !IsAnyReroute && Definition.Kind != GraphNodeKind.GraphGroup &&
+    public bool ShowPortType => HasPorts && (!IsAnyReroute || ConstantKind is not null) && Definition.Kind != GraphNodeKind.GraphGroup &&
         (!HasPicture || DisplayName != OriginalNodeName);
     /// <summary>What the node is, under the name that the author gave it. A sealed card says what it holds.</summary>
-    public string OriginalNodeName => IsUnreadLine ? LocalizationService.Shared.Get("Editor.UnreadLine.Name") : !IsSealedNode ? KindLabel(BaseDefinition)
+    public string OriginalNodeName => IsUnreadLine ? LocalizationService.Shared.Get("Editor.UnreadLine.Name") : !IsSealedNode ? KindLabel(ShownDefinition)
         : UnknownNodes.AboutSealed(_parameters).Kind is var inside && GraphNodeDefinition.TryFind(inside, out var known) ? KindLabel(known!) : inside;
     private static string KindLabel(GraphNodeDefinition definition) => LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, definition.Name);
     public int InputColumnSpan => Definition.OutputPorts is not null && OutputPorts.Count == 0 ? 3 : 1;
@@ -278,7 +284,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         BaseDefinition.Kind.Value is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool" or "Signal" or "OwnerMatrix");
     public bool HasVisibleLegacyInput => HasLegacyInput && (IsAdvancedExpanded ||
         !Definition.IsAdvancedInput(null) || _workspace.Connections.Any(c => c.Target == this && c.TargetPortId is null));
-    public bool HasCustomInputs => HasPorts && Definition.InputPorts is { Count: > 0 };
+    public bool HasCustomInputs => HasPorts && ConstantKind is null && Definition.InputPorts is { Count: > 0 };
     public bool ShowInlineDynamicInputs => HasDynamicInputs;
     public bool ShowInlineDynamicOutputs => HasDynamicOutputs;
 
@@ -424,7 +430,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public double CommentFontSize => IsComment && Definition.Parameters.FirstOrDefault(item => item.Id == "fontSize") is { } size
         && GetParameterValue(size).TryGetDouble(out var value) && value > 0 ? Math.Clamp(value, 6, 96) : 0;
     public bool HasParameters => InlineParameters.Count > 0;
-    public bool HasConstantEditor => BaseDefinition.Kind.Value is
+    public bool HasConstantEditor => ShownDefinition.Kind.Value is
         "Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool";
     public bool HasExpandableParameters => HasParameters && !HasConstantEditor;
     public IReadOnlyList<NodeParameterEditorViewModel> InlineParameters { get; private set; }
@@ -497,7 +503,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
 
     private bool IsWired(string port) => _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port);
 
-    public IReadOnlyList<GraphInputPortDefinition> VisibleInputPorts => InputPorts.Where(port =>
+    public IReadOnlyList<GraphInputPortDefinition> VisibleInputPorts => ConstantKind is not null ? [] : InputPorts.Where(port =>
         !(port.Hidden && !IsWired(port.Id)) && !(IsOffOnGpu(port.Category) && !IsWired(port.Id)) && !(IsTextureResult && port.Id == ProceduralPixelGraph.NormalPort && !IsWired(port.Id)) && (port.After is not { } before || IsWired(port.Id) || IsWired(before)) &&
         (port.EnabledWhen is not { } condition || IsWired(port.Id) || condition.IsMet(GetParameterValue(Definition.Parameters.First(item => item.Id == condition.Parameter)))) &&
         !(IsGpuParticle && port.Id == "emitterPosition" &&
@@ -670,7 +676,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             if (Name == BaseDefinition.Name && (VariableSchema.Is(BaseDefinition.Kind) ? VariableSchema.NameOf(Parameters, BaseDefinition.Kind) :
                 ParticleAttributeSchema.IsUse(BaseDefinition.Kind) ? ParticleAttributeSchema.NameOf(Parameters) : "") is { Length: > 0 } variable)
                 return $"{text.GetNodeLabel(BaseDefinition.DisplayNameKey, Name)}: {variable}";
-            return Name == BaseDefinition.Name ? text.GetNodeLabel(BaseDefinition.DisplayNameKey, Name) : Name;
+            return Name == ShownDefinition.Name ? text.GetNodeLabel(ShownDefinition.DisplayNameKey, Name) : Name;
         }
     }
 
@@ -788,7 +794,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         bool isPolymorphic = false,
         IReadOnlyList<GroupInstanceValue>? groupOverrides = null,
         IReadOnlyList<SignalTimelineKey>? signalKeys = null,
-        ExpressionOwner? expressionOwner = null)
+        ExpressionOwner? expressionOwner = null,
+        ParameterReference? readsParameter = null,
+        GraphNodeKind? constantKind = null)
     {
         _workspace = workspace;
         _baseDefinition = definition;
@@ -801,6 +809,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         _curve = definition.Kind == GraphNodeKind.FloatFCurve ? curve ?? FCurve.CreateDefault() : null;
         _signalKeys = signalKeys;
         _expressionOwner = expressionOwner;
+        ReadsParameter = readsParameter;
+        ConstantKind = constantKind;
         ChildGraph = definition.Kind == GraphNodeKind.GraphGroup || definition.Kind == GraphNodeKind.SpawnableGroup ||
             (CpuParticleSchema.HasChild(definition.Kind) || GpuParticleEditorService.IsGpu(definition.Kind))
             ? childGraph ?? (ProceduralGraph.IsOwner(definition.Kind) ? ProceduralGraph.CreateDefault(definition.Kind, Id) :
@@ -944,6 +954,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 OnPropertyChanged(nameof(VisibleOutputPorts));
             }
             foreach (var parameter in InlineParameters) parameter.Refresh();
+            _workspace.FollowReadValues(this);
             OnPropertyChanged(nameof(DisplayName));
             OnPropertyChanged(nameof(ShowPortType));
             OnPropertyChanged(nameof(ShowGroupHint));
@@ -1028,6 +1039,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(InlineParameters));
     }
 
+    /// <summary>The values that a row stands for: of a constant with a formula, the one of the constant.</summary>
+    internal IReadOnlyList<NodeParameterDefinition> RowParameters => ConstantKind is not null ? ShownDefinition.Parameters : Definition.Parameters;
+
     internal void ApplyResolvedDefinition(GraphNodeDefinition definition)
     {
         if (definition == _definition) return;
@@ -1061,7 +1075,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             childGraph), childGraph);
 
     private IReadOnlyList<NodeParameterDefinition> VisibleParameters(GraphNodeDefinition definition) =>
-        definition.Parameters.Where(parameter =>
+        ConstantKind is not null ? ShownDefinition.Parameters : definition.Parameters.Where(parameter =>
             !parameter.Hidden && !(parameter.EnabledWhen is { Parameter: RunsOnSetting.ParameterId } side && !side.IsMet(GetParameterValue(definition.Parameters.First(item => item.Id == RunsOnSetting.ParameterId)))) &&
             !SharedPointCard.HasNoField(definition.Kind, parameter.Id) &&
             (!IsGpuParticle || parameter.Type != "gpuState") &&

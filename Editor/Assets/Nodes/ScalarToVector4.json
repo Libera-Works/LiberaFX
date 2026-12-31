@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "ScalarToVector4",
   "name": "Scalar to Vector4",
+  "descriptionKey": "NodeHelp.ScalarToVector",
   "displayNameKey": "Vectors.Node.ScalarToVector4",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "InstanceRemaining",
   "name": "Instance Remaining",
+  "descriptionKey": "NodeHelp.InstanceRemaining",
   "displayNameKey": "Editor.Node.InstanceRemaining",
   "group": "Lifecycle",
   "groupNameKey": "Editor.NodeGroup.Lifecycle",

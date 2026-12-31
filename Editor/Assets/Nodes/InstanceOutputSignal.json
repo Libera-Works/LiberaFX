@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "InstanceOutputSignal",
   "name": "Instance Output Signal",
+  "descriptionKey": "NodeHelp.InstanceOutputSignal",
   "displayNameKey": "Editor.Node.InstanceOutputSignal",
   "groupNameKey": "Editor.NodeGroup.InstanceGameIO",
   "group": "Instance Game I/O",

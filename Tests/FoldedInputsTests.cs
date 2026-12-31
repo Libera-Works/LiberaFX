@@ -23,11 +23,51 @@ internal static class FoldedInputsTests
         Card(pictures);
         DrawnWire(pictures);
         OwnValues();
+        Formulas(pictures);
         EveryKind();
         Groups();
         SavedAndOpened();
         SamePackages();
         Console.WriteLine("Folded inputs: the card, a drawn wire, groups, the saved project and the packages of the samples passed.");
+    }
+
+    /// <summary>#621: an input with a formula is in use, also while the formula has a mistake.</summary>
+    private static void Formulas(string? pictures)
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var node = graph.CreateNode(new("Fbm"), 80, 80);
+        var all = node.VisibleInputPorts.Count;
+        var numbers = node.RowParameters.Where(item => item.Type == "float" && node.VisibleInputPorts.Any(port => port.Id == item.Id)).Select(item => item.Id).ToArray();
+        var (first, second) = (numbers[0], numbers[^1]);
+        NodeParameterEditorViewModel Row(string id) => new(graph, graph.GetNode(node.Id), graph.GetNode(node.Id).RowParameters.First(item => item.Id == id));
+        using var shown = new Shown(graph, 700, 700);
+        node.FoldInputs(true);
+        shown.Pump();
+        Require(Rows(node).SequenceEqual(["+" + all]) && all >= 4, "The card is folded: " + string.Join(" ", Rows(node)));
+        using (var row = Row(first)) row.ValueText = "=time * 2";
+        shown.Pump();
+        node = graph.GetNode(node.Id);
+        Require(graph.GetExpressionText(node, first) is not null && node.AreInputsFolded && Rows(node).SequenceEqual([first, "+" + (all - 1)]), "An input with a formula is in use: " + string.Join(" ", Rows(node)));
+        if (pictures is not null) shown.Save(pictures, "folded-formula");
+        Require(shown.Card(node).GetVisualDescendants().OfType<Control>().Any(field => field.Name == "FormulaInput" && field.IsEffectivelyVisible), "The folded card shows the field of the formula.");
+        node.FoldInputs(false);
+        node.FoldInputs(true);
+        Require(Rows(node).SequenceEqual([first, "+" + (all - 1)]), "A new fold leaves the formula in sight: " + string.Join(" ", Rows(node)));
+        using (var row = Row(second))
+        {
+            row.ValueText = "=tmie";
+            Require(row.FormulaMistake is not null, "'tmie' is no mistake.");
+        }
+        node = graph.GetNode(node.Id);
+        node.FoldInputs(false);
+        node.FoldInputs(true);
+        shown.Pump();
+        Require(Rows(node).SequenceEqual([first, second, "+" + (all - 2)]), "A formula with a mistake stays in sight: " + string.Join(" ", Rows(node)));
+        graph.RemoveFormula(node, graph.GetNode(node.Id).RowParameters.First(item => item.Id == first), JsonSerializer.SerializeToElement(0));
+        node = graph.GetNode(node.Id);
+        node.FoldInputs(false);
+        node.FoldInputs(true);
+        Require(Rows(node).SequenceEqual([second, "+" + (all - 1)]), "Without its formula the input folds away: " + string.Join(" ", Rows(node)));
     }
 
     /// <summary>A group with 17 inputs, as a designer publishes them.</summary>

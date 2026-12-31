@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000003",
   "namespace": "LiberaFx",
   "kind": "Round",
+  "descriptionKey": "NodeHelp.Round",
   "name": "Round",
   "group": "Math",
   "portType": "Float",

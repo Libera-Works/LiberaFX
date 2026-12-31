@@ -27,7 +27,7 @@ internal static class LineNames
             if ((known.GetValueOrDefault(node.Id) ?? (closed ? node.Name : null)) is { } name && !string.IsNullOrWhiteSpace(name) &&
                 (closed || Own(node) is not { } own || IsOf(name, own)) && taken.Add(name)) names[index] = name;
         }
-        var read = wires.Select(wire => wire.SourceNodeId).ToHashSet();
+        var read = wires.Select(wire => wire.SourceNodeId).Concat(nodes.Select(item => item.Node.ReadsParameter?.NodeId).OfType<Guid>()).ToHashSet();
         foreach (var index in Enumerable.Range(0, nodes.Count).Where(index => names[index] is null).OrderBy(index => Own(nodes[index].Node) is null).ToArray())
         {
             var node = nodes[index].Node;

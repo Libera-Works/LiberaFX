@@ -150,6 +150,9 @@ public sealed class GraphSceneLayer : Control
             if (_hiddenConnections?.Contains(connection) == true) continue;
             DrawConnection(context, connection);
         }
+        foreach (var wire in _workspace.ExpressionInputWires)
+            DrawFormulaWire(context, new Point(wire.SourceNode.DisplayX, wire.SourceNode.DisplayY) + wire.SourceNode.OutputAnchor(wire.SourcePortId) + _graphOrigin,
+                new Point(wire.OwnerNode.DisplayX, wire.OwnerNode.DisplayY) + wire.OwnerNode.InputAnchor(wire.OwnerPortId) + _graphOrigin);
         foreach (var connection in _workspace.Connections.Where(item =>
                      item.SignalOrder > 0 && !item.Source.IsExpressionNode && !item.Target.IsExpressionNode))
             DrawSignalOrder(context, connection);
@@ -356,6 +359,22 @@ public sealed class GraphSceneLayer : Control
         context.DrawText(text, new Point(point.X - text.Width / 2, point.Y - text.Height / 2));
     }
 
+    // #621: a formula reads this card. The line is thin and dotted, and nobody can pull it off: it goes with the name in the text.
+    private static readonly IPen FormulaPen = new Pen(ParameterConnectionPen.Brush, 1.25, new DashStyle([1, 3], 0), PenLineCap.Round);
+
+    private static void DrawFormulaWire(DrawingContext context, Point start, Point end)
+    {
+        var offset = Math.Max(48, Math.Abs(end.X - start.X) * 0.5);
+        var line = new StreamGeometry();
+        using (var draw = line.Open())
+        {
+            draw.BeginFigure(start, isFilled: false);
+            draw.CubicBezierTo(start + new Vector(offset, 0), end - new Vector(offset, 0), end, isStroked: true);
+            draw.EndFigure(isClosed: false);
+        }
+        context.DrawGeometry(null, FormulaPen, line);
+    }
+
     internal static void DrawConnection(DrawingContext context, Point start, Point end, Models.Graph.GraphPortCategory category,
         bool debugFlow = false, bool selected = false, double zoom = 1)
     {
@@ -380,7 +399,7 @@ public sealed class GraphSceneLayer : Control
 
     private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(GraphWorkspaceViewModel.ConnectionPreviewPoint) or
+        if (e.PropertyName is nameof(GraphWorkspaceViewModel.ExpressionInputWires) or nameof(GraphWorkspaceViewModel.ConnectionPreviewPoint) or
             nameof(GraphWorkspaceViewModel.PendingOutputNode) or
             nameof(GraphWorkspaceViewModel.PendingOutputPortId) or
             nameof(GraphWorkspaceViewModel.PendingInputNode) or

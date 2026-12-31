@@ -162,13 +162,27 @@
 
 - **A help text holds the key of a node, pin or setting, not its name; the name in the chosen node language is put in when the text is shown (user, 2026-12-30).** *Why:* the language of the node names is chosen apart from that of the window, so a name written in the text would not match the screen, and a renamed node would leave old names behind.
 
-## Formula in a number field (#621, after the release)
+## Formula in a number field (#621, version 2)
 
 - **A number field takes numbers only until its row is switched to a formula (user, 2026-12-30).** One `fx` button for each row, never one for each of X, Y, Z and W. *Why:* numbers and text always mixed confuse, and four buttons in a row are a nuisance.
 - **No curve inside the field (user, 2026-12-30, from a mock-up).** *Why:* it is in the way of the text. A small curve stands below, beside the value now, only while the row is hovered or edited.
 - **Values are shown by the digits that count, at any size (user, 2026-12-30):** 5273, 5.88, 0.00038, never 0.00 for a small one. Each axis has a scale of its own with its range as numbers, and a colour may go above 1.
 - **`=` typed first in the field of one component makes a Carina formula of that one alone (user, 2026-12-30).** The others stay numbers, and no button is added. *Why:* often only one axis is to move.
-- Proposed with it, not decided: while a formula is wrong, the last good one plays on.
+- **While a formula is wrong, the last good one plays on (user, from the mock-up; confirmed 2026-12-31).** The message stands below the field in red, with a near name when there is one.
+- **The look is the mock-up that the user tried and approved.** A change of it is a new decision of the user. `fx` is seen quietly in every row and clearly while the row is hovered or edited.
+- **A formula is ordinary hidden nodes, one for each calculation; the text is made from them each time.** Nothing saves the text and nothing makes one instruction of several nodes. `layout` says which field owns a node. *Why:* the field and the graph can never differ, and a formula costs what the cards cost.
+- **Lines (user, 2026-12-31):** a thin dotted line from the output that a formula reads to the pin of the field. Nobody can pull it off; it goes with the name in the text. No output pin, no line.
+- **`node.parameter` follows the number on the other card (user, 2026-12-31).** A parameter that a wire or a formula gives is no number, and the message says so.
+- **A constant without inputs keeps its card, id and wires (user, 2026-12-31).** Inside it is a Compose node (one component) or a named value (the whole); back to numbers makes it the constant again.
+- By recommendation, 2026-12-31:
+  - `time` needs no brackets in a field; a card called `time` goes first, and then the time of the effect is `time()`.
+  - Typing in one visit of a field is one undo step.
+  - A formula that is only a number becomes that number when the field is left.
+  - Right-click on `fx`: Expand to nodes, and each number on its own. Rare, so no button.
+  - The card shows the field and a mistake; the value now and the curve stand in the Inspector only.
+  - The value now is calculated by Core from the nodes of the formula, never by a second calculator in the editor. What only a playing effect has shows no number.
+  - One completion popup (`CompletionPopup`, `ICompletionSource`) for the fields, the Code node (#612) and kernel texts. Its words come from the node definitions; there is no list by hand. A value of the wrong type stands lower and pale.
+  - Tools set a formula with `libera_graph_set_parameter` and a string that starts with `=`.
 
 ## Copies of unsaved work (#575, 2026-12-26)
 

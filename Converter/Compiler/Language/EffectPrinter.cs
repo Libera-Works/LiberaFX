@@ -269,6 +269,7 @@ public static class EffectPrinter
                 var place = new JsonObject { ["x"] = card.Node.X, ["y"] = card.Node.Y };
                 if (card.Node.Name != card.Name) place["title"] = card.Node.Name;
                 if (IsNamed(card) && Parameter(card, NamedValues.Name) is var given && given != card.Name) place[NamedValues.Name] = given;
+                if (card.Node.ConstantKind is { } constant) place[ParameterReads.ConstantKey] = constant.Value;
                 if (card.Node.ExpressionOwner is { } exprOwner && _byId.TryGetValue(exprOwner.NodeId, out var ownerCard) && !ownerCard.Closed)
                     place[EffectReader.ExpressionKey] = new JsonObject
                     {
@@ -363,6 +364,11 @@ public static class EffectPrinter
         private (string Text, string? Nameless) Line(Card card, EffectGraphText text, HashSet<Guid> read, bool marks)
         {
             var data = new JsonObject();
+            if (card.Node.ReadsParameter is { } reads && _byId.TryGetValue(reads.NodeId, out var other))
+            {
+                read.Add(reads.NodeId);
+                return ($"{Words.Name(card.Name)} = {Words.Name(other.Name)}.{Words.Pin(reads.ParameterId)}", null);
+            }
             if (card.Closed)
             {
                 if (card.Node.Parameters?.FirstOrDefault(item => item.Id == EffectReader.ClosedData) is { } saved) text.Data[card.Name] = Json(saved.Value);
@@ -486,7 +492,7 @@ public static class EffectPrinter
         /// <summary>What a line does not say: a curve, the module that a group came from, and whatever a node gets in future.</summary>
         private static void Rest(Card card, JsonObject data)
         {
-            var node = card.Node with { ChildGraph = null, Parameters = null, ExpressionOwner = null, GroupOverrides = Overrides(card) is null ? card.Node.GroupOverrides : null };
+            var node = card.Node with { ChildGraph = null, Parameters = null, ExpressionOwner = null, ReadsParameter = null, ConstantKind = null, GroupOverrides = Overrides(card) is null ? card.Node.GroupOverrides : null };
             // Most nodes have nothing more than what their definition says.
             if (card.Definition is { } own && node with { IsPolymorphic = false } == new GraphNodeSnapshot(node.Id, node.Kind, node.Name, node.X, node.Y, own.PortType, own.PortCategory) &&
                 (!node.IsPolymorphic || GraphPolymorphism.TryFamily(node.Kind, out _))) return;

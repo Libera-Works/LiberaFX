@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "Abs",
   "name": "Abs",
+  "descriptionKey": "NodeHelp.Abs",
   "displayNameKey": "Editor.Node.Abs",
   "groupNameKey": "Editor.NodeGroup.Math",
   "group": "Math",

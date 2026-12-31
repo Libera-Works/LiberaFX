@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000022",
   "namespace": "LiberaFx",
   "kind": "CrossVector3",
+  "descriptionKey": "NodeHelp.Cross",
   "name": "CrossVector3",
   "group": "Vectors",
   "portType": "FloatX3",

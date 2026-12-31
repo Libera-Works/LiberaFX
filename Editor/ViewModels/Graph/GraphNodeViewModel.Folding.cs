@@ -58,8 +58,8 @@ public sealed partial class GraphNodeViewModel
         }
     }
 
-    /// <summary>A wire, or a value of its own.</summary>
-    private bool IsInUse(GraphInputPortDefinition port) => IsWired(port.Id) ||
+    /// <summary>A wire, a formula (#621), also one with a mistake, or a value of its own.</summary>
+    private bool IsInUse(GraphInputPortDefinition port) => IsWired(port.Id) || _workspace.HasDraft(this, port.Id) ||
         Definition.Parameters.FirstOrDefault(parameter => parameter.Id == port.Id) is { } parameter &&
             !NodeParameter.ValuesEqual(GetParameterValue(parameter), parameter.DefaultValue) ||
         BaseDefinition.Kind == GraphNodeKind.GraphGroup && ChildGraph is { } group && group.Nodes.FirstOrDefault(node =>

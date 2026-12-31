@@ -242,7 +242,7 @@ public partial class NodePropertiesView : UserControl
     {
         var shown = (DataContext as NodePropertiesPaneViewModel)?.VisibleParameters ?? [];
         var parts = shown.Select(parameter => parameter.Type switch { "vector4" => 4, "vector3" => 3, "vector2" => 2, _ => 1 }).DefaultIfEmpty(1).Max();
-        var buttons = shown.Any(parameter => parameter.ShowPublish) ? 4 : 3;
+        var buttons = 3 + (shown.Any(parameter => parameter.ShowPublish) ? 1 : 0) + (shown.Any(parameter => parameter.CanHaveFormula) ? 1 : 0);
         var labelWidth = new GridLength(ParameterRow.LabelWidth(_preferredLabelWidth, width, parts, buttons));
         // With no values shown there is no width of the list to go by.
         NodeNameRow.ColumnDefinitions[0].Width = width > 0 ? labelWidth : new GridLength(_preferredLabelWidth);

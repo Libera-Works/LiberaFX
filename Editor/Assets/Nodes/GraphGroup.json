@@ -5,6 +5,7 @@
   "kind": "GraphGroup",
   "call": "group",
   "name": "Graph Group",
+  "descriptionKey": "NodeHelp.GraphGroup",
   "displayNameKey": "Editor.Node.GraphGroup",
   "groupNameKey": "Editor.NodeGroup.Graphs",
   "group": "Graph nodes",

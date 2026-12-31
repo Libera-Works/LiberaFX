@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000005",
   "namespace": "LiberaFx",
   "kind": "Sqrt",
+  "descriptionKey": "NodeHelp.Sqrt",
   "name": "Sqrt",
   "group": "Math",
   "portType": "Float",

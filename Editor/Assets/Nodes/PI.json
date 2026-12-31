@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000017",
   "namespace": "LiberaFx",
   "kind": "PI",
+  "descriptionKey": "NodeHelp.PI",
   "name": "PI",
   "group": "Math",
   "portType": "Float",

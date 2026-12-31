@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "AddVector2",
   "name": "Add Vector2",
+  "descriptionKey": "NodeHelp.Add.Vector",
   "displayNameKey": "Vectors.Node.AddVector2",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

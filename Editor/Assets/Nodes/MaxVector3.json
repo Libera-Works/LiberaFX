@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000029",
   "namespace": "LiberaFx",
   "kind": "MaxVector3",
+  "descriptionKey": "NodeHelp.Max.Vector",
   "name": "MaxVector3",
   "group": "Vectors",
   "portType": "FloatX3",

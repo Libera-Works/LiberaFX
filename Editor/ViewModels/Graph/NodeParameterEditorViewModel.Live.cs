@@ -10,7 +10,7 @@ public sealed partial class NodeParameterEditorViewModel
     internal void ShowLive(string property, string? text)
     {
         // A value of a group's instance, and one whose edit changes more than itself, follow when they are set.
-        if (_disposed || _exposed is not null || _graph.IsPointFileSetting(_node, Id) || SharedPointCard.Is(_node.BaseDefinition.Kind) ||
+        if (_disposed || _exposed is not null || IsFormula || _graph.IsPointFileSetting(_node, Id) || SharedPointCard.Is(_node.BaseDefinition.Kind) ||
             GlobalGameIoCard.KindOf(_node.BaseDefinition.Kind) is not null || VariableSchema.Is(_node.Definition.Kind)) return;
         if (text is null)
         {

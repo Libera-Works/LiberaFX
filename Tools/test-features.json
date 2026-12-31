@@ -123,6 +123,8 @@
   },
   "translations": {
     "Conversion": "file-conversion",
+    "Formula": "effect-language",
+    "NodeHelp": "builtin-nodes",
     "PlayError": "preview-report",
     "PlayNote": "preview-report",
     "SentSignals": "preview-report",
@@ -220,6 +222,7 @@
     {"paths": ["Editor/Views/Controls/CommentMarkupView.cs", "Editor/Assets/Translations/Comments.*.json"], "tests": ["--runtime-integration"]},
     {"paths": ["Editor/Views/Controls/IconButton.cs", "Editor/Views/Controls/EditorIconView.cs", "Editor/Views/Controls/ColorSwatch.cs", "Editor/Views/Controls/UeColorPickerView*", "Editor/Views/Controls/UeColorWheel.cs"], "tests": ["--gpu-editor", "--settings-fonts", "--window-layout"]},
     {"paths": ["Editor/Views/Controls/FontNameText.cs", "Editor/Views/Controls/LocalizedOptionText.cs", "Editor/Views/Controls/NumberCell.cs", "Editor/Views/Controls/ParameterRow.cs"], "tests": ["--gpu-editor", "--settings-fonts"], "driven": false, "note": "shared controls that no test constructs directly"},
+    {"paths": ["Editor/Views/Controls/CompletionPopup.cs", "Editor/Views/Controls/FormulaField.cs", "Editor/Views/Controls/FormulaInk.cs", "Editor/Views/Controls/FormulaNowLine.cs"], "tests": ["--formula-fields"]},
     {"paths": ["Editor/Views/Controls/ParameterEditorHost.cs"], "tests": ["--inspector-plugins", "--lifecycle-authoring-ui", "--standard-modules-ui", "--picture-nodes", "--parameter-rows"]},
     {"paths": ["Editor/Views/Controls/CurveKeysEditor.cs"], "tests": ["--gpu-editor", "--procedural-graphs", "--picture-node-controls"]},
     {"paths": ["Editor/Views/Procedural/NoiseCardTools.cs", "Editor/Views/Procedural/ProceduralWorkspaceView.Noise.cs"], "tests": ["--noise-card", "--tile-card"]},
@@ -486,6 +489,19 @@
         "Tests/EffectLanguageTests.cs",
         "Tests/EffectExpressionTests.cs",
         "Tests/ExpressionNodesTests.cs",
+        "Editor/Services/Language/Completion.cs",
+        "Editor/Services/Language/FormulaCompletion.cs",
+        "Editor/Services/Preview/FormulaClock.cs",
+        "Editor/Services/Preview/FormulaSampler.cs",
+        "Editor/ViewModels/Graph/FormulaValue.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Formulas.cs",
+        "Editor/ViewModels/Graph/NodeParameterEditorViewModel.Formula.cs",
+        "Editor/Views/Controls/CompletionPopup.cs",
+        "Editor/Views/Controls/FormulaField.cs",
+        "Editor/Views/Controls/FormulaInk.cs",
+        "Editor/Views/Controls/FormulaNowLine.cs",
+        "Tests/FormulaFieldTests.cs",
+        "Tests/FormulaPictures.cs",
         "Tests/ProjectTextTests.cs",
         "Tests/SaveBesideWindowTests.cs",
         "Editor/Services/Project/ProjectFileService.cs",
@@ -498,7 +514,7 @@
       ],
       "dependsOn": ["graph-model", "vfx-program"],
       "tests": {
-        "dotnet": ["--effect-language", "--expression-nodes", "--project-text", "--project-save"]
+        "dotnet": ["--effect-language", "--expression-nodes", "--formula-fields", "--project-text", "--project-save"]
       },
       "smoke": {
         "dotnet": ["--effect-language", "--expression-nodes"]

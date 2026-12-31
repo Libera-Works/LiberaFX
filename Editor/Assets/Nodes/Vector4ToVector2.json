@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "Vector4ToVector2",
   "name": "Vector4 to Vector2",
+  "descriptionKey": "NodeHelp.VectorToVector",
   "displayNameKey": "Vectors.Node.Vector4ToVector2",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

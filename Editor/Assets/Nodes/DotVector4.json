@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000020",
   "namespace": "LiberaFx",
   "kind": "DotVector4",
+  "descriptionKey": "NodeHelp.Dot",
   "name": "DotVector4",
   "group": "Vectors",
   "portType": "Float",

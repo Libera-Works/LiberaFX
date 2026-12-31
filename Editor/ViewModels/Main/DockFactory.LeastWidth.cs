@@ -8,8 +8,8 @@ namespace LiberaFx.ViewModels.Main;
 // #599: an Inspector is never narrower than a row of four numbers needs, docked or in its own window, and it does not push the graph away.
 public sealed partial class DockFactory
 {
-    /// <summary>The names keep 56, four number boxes 48 each, four small buttons 20 each; with the spaces and the frame of the pane.</summary>
-    public const double LeastInspectorWidth = 380;
+    /// <summary>The names keep 56, four number boxes 48 each, five small buttons 20 each; with the spaces and the frame of the pane.</summary>
+    public const double LeastInspectorWidth = 400;
     public const double LeastDocumentWidth = 320;
 
     /// <summary>Gives every dock the smallest width of what is in it. The panel that shares out the width keeps to it.</summary>

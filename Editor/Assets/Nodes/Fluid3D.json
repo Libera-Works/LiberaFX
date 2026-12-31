@@ -5,6 +5,7 @@
   "kind": "Fluid3D",
   "call": "fluid3D",
   "name": "Fluid 3D",
+  "descriptionKey": "NodeHelp.Fluid3D",
   "displayNameKey": "Fluid3D.Node",
   "groupNameKey": "Gpu.Group",
   "group": "GPU",

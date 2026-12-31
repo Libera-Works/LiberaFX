@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "InstanceAge",
   "name": "Instance Age",
+  "descriptionKey": "NodeHelp.InstanceAge",
   "displayNameKey": "Editor.Node.InstanceAge",
   "group": "Spawnable Group",
   "portType": "Float",

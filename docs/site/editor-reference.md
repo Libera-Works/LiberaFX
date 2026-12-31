@@ -261,7 +261,8 @@ selection while examining another with a separate inspector slot.
 
 Drag left or right on a number box to change its value: **Shift** is 10 times as
 fast, **Ctrl** a tenth, and **Esc** gives the old value back. One drag is one undo.
-Click the box to type a number instead.
+Click the box to type a number instead. **fx** at the end of a row turns its value into a formula:
+see [Write a formula in a number field](authoring.md#formulas).
 
 The **Quality** button of the Outliner makes the nodes that the checked quality
 levels leave out half transparent. See

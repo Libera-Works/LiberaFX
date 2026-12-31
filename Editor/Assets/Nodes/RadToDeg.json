@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-00000000000f",
   "namespace": "LiberaFx",
   "kind": "RadToDeg",
+  "descriptionKey": "NodeHelp.RadToDeg",
   "name": "RadToDeg",
   "group": "Math",
   "portType": "Float",

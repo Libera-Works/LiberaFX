@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "DeltaTime",
   "name": "Delta Time",
+  "descriptionKey": "NodeHelp.DeltaTime",
   "displayNameKey": "Editor.Node.DeltaTime",
   "group": "Lifecycle",
   "groupNameKey": "Editor.NodeGroup.Lifecycle",

@@ -606,6 +606,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             _rootSnapshot = document._rootSnapshot;
         }
 
+        ObserveFormulas();
         if (document is null)
         {
             _history.StateChanged += (_, _) =>
@@ -958,7 +959,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     internal void AddNode(GraphNodeViewModel node, int index)
     {
         Nodes.Insert(Math.Clamp(index, 0, Nodes.Count), node);
-        SelectNode(node);
+        if (!node.IsExpressionNode) SelectNode(node); // the card with the formula stays selected, and its row stays where it is
         RefreshTypeDiagnostics();
     }
 

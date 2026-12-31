@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000014",
   "namespace": "LiberaFx",
   "kind": "Clamp",
+  "descriptionKey": "NodeHelp.Clamp",
   "name": "Clamp",
   "group": "Math",
   "portType": "Float",

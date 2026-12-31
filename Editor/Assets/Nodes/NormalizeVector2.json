@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-00000000001b",
   "namespace": "LiberaFx",
   "kind": "NormalizeVector2",
+  "descriptionKey": "NodeHelp.Normalize",
   "name": "NormalizeVector2",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

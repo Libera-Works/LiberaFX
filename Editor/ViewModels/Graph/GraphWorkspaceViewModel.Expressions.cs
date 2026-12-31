@@ -106,7 +106,8 @@ public sealed partial class GraphWorkspaceViewModel
                 isPolymorphic: spec.IsPolymorphic,
                 groupOverrides: spec.GroupOverrides,
                 signalKeys: spec.SignalKeys,
-                expressionOwner: spec.ExpressionOwner);
+                expressionOwner: spec.ExpressionOwner,
+                readsParameter: spec.ReadsParameter);
             addedById.Add(created.Id, created);
             commands.Add(new AddGraphNodeCommand(this, created, remainingNodesCount + index));
         }
@@ -135,7 +136,7 @@ public sealed partial class GraphWorkspaceViewModel
                 LocalizationService.Shared.Get("Messages.History.SetExpression"), commands));
         }
         RefreshTypeDiagnostics();
-        if (Nodes.Contains(owner)) SelectNode(owner);
+        KeepSelected(owner);
     }
 
     public void RemoveExpression(GraphNodeViewModel owner, string? portId, JsonElement literalValue)
@@ -176,7 +177,13 @@ public sealed partial class GraphWorkspaceViewModel
         ExecuteEdit(new CompositeUndoableCommand(
             LocalizationService.Shared.Get("Messages.History.RemoveExpression"), commands));
         RefreshTypeDiagnostics();
-        if (Nodes.Contains(owner)) SelectNode(owner);
+        KeepSelected(owner);
+    }
+
+    // Selecting it again would build its rows anew under the hands of who types in one.
+    private void KeepSelected(GraphNodeViewModel node)
+    {
+        if (Nodes.Contains(node) && (SelectedNode != node || _selectedNodes.Count != 1)) SelectNode(node);
     }
 
     private static NodeParameterDefinition? FindInputParameter(GraphNodeDefinition definition, string? portId)

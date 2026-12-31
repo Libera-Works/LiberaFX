@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000027",
   "namespace": "LiberaFx",
   "kind": "AbsVector3",
+  "descriptionKey": "NodeHelp.Abs.Vector",
   "name": "AbsVector3",
   "group": "Vectors",
   "portType": "FloatX3",

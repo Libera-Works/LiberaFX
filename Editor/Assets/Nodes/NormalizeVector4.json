@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000021",
   "namespace": "LiberaFx",
   "kind": "NormalizeVector4",
+  "descriptionKey": "NodeHelp.Normalize",
   "name": "NormalizeVector4",
   "group": "Vectors",
   "portType": "FloatX4",

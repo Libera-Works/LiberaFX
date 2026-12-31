@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-00000000000e",
   "namespace": "LiberaFx",
   "kind": "DegToRad",
+  "descriptionKey": "NodeHelp.DegToRad",
   "name": "DegToRad",
   "group": "Math",
   "portType": "Float",

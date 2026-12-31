@@ -75,7 +75,7 @@ public sealed partial class GraphWorkspaceViewModel
         node.Parameters,
         node.GroupAsset,
         node.IsPolymorphic,
-        node.GroupOverrides) { SignalKeys = node.SignalKeys, ExpressionOwner = node.ExpressionOwner };
+        node.GroupOverrides) { SignalKeys = node.SignalKeys, ExpressionOwner = node.ExpressionOwner, ReadsParameter = node.ReadsParameter, ConstantKind = node.ConstantKind };
 
     public GraphSnapshot CreateCurrentSnapshot()
     {
@@ -187,7 +187,8 @@ public sealed partial class GraphWorkspaceViewModel
                     ? new ExpressionOwner(newOwnerId, graph.Nodes.FirstOrDefault(item => item.Id == eo.NodeId) is { } ownerSpec
                         ? SpawnableGroupSchema.RemapPort(ownerSpec, clonedChildren[ownerSpec.Id], eo.PortId)
                         : eo.PortId)
-                    : node.ExpressionOwner
+                    : node.ExpressionOwner,
+                ReadsParameter = Remap(node.ReadsParameter, ids)
             }).ToArray();
             return graph with
             {
@@ -497,6 +498,7 @@ public sealed partial class GraphWorkspaceViewModel
                     node.SetChildGraphValue(spec.ChildGraph);
                 if (!Equals(node.ExpressionOwner, spec.ExpressionOwner))
                     node.ExpressionOwner = spec.ExpressionOwner;
+                node.ReadsParameter = spec.ReadsParameter;
             }
         }
         _restoringGraph = true;
@@ -570,7 +572,8 @@ public sealed partial class GraphWorkspaceViewModel
                 specification.Parameters,
                 specification.GroupAsset,
                 specification.IsPolymorphic,
-                specification.GroupOverrides, specification.SignalKeys, specification.ExpressionOwner)
+                specification.GroupOverrides, specification.SignalKeys, specification.ExpressionOwner,
+                specification.ReadsParameter, specification.ConstantKind)
             {
                 IsDetailsExpanded = expandedNodes.Contains(specification.Id)
             };

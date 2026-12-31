@@ -32,6 +32,15 @@ internal static class McpParameterTests
         Require(graph.History.Redo() &&
             graph.Nodes.Single(item => item.Id == node.Id).GetParameterValue(definition).GetDouble() == 7,
             "Parameter edits must be redoable.");
+        // #621: a text with "=" is a formula, a mistake changes nothing, and a number ends it.
+        var clamp = provider.Graph.CreateNode(new("Clamp"));
+        Complete(LiberaFxMcpTools.SetParameter(provider, clamp.Id.ToString("D"), "a", JsonSerializer.SerializeToElement("=time * 2")));
+        if (provider.Graph.GetExpressionText(clamp, "a") is var made && made?.Replace("()", "") != "time * 2") throw new InvalidOperationException($"The tool sets no formula, but '{made}'.");
+        Reject(() => LiberaFxMcpTools.SetParameter(provider, clamp.Id.ToString("D"), "a", JsonSerializer.SerializeToElement("=time *")));
+        if (provider.Graph.GetExpressionText(clamp, "a") != made) throw new InvalidOperationException("A mistake changed the formula.");
+        Complete(LiberaFxMcpTools.SetParameter(provider, clamp.Id.ToString("D"), "a", JsonSerializer.SerializeToElement(3)));
+        if (provider.Graph.GetExpressionText(clamp, "a") is not null || provider.Graph.Nodes.Any(item => item.IsExpressionNode)) throw new InvalidOperationException("A number does not end the formula.");
+        provider.Graph.DeleteNode(clamp);
     }
 
     private static T Complete<T>(Task<T> task)

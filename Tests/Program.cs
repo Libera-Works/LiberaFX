@@ -1786,6 +1786,12 @@ internal static class Program
             ParameterRowTests.Run();
             return;
         }
+        if (args is ["--formula-fields"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.FormulaFieldTests.Run();
+            return;
+        }
         if (args is ["--color-schemes"])
         {
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT")))

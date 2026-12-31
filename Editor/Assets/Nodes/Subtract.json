@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "Subtract",
   "name": "Subtract",
+  "descriptionKey": "NodeHelp.Subtract",
   "displayNameKey": "Editor.Node.Subtract",
   "groupNameKey": "Editor.NodeGroup.Math",
   "group": "Math",

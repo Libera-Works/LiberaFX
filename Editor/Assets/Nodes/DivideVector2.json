@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "DivideVector2",
   "name": "Divide Vector2",
+  "descriptionKey": "NodeHelp.Divide.Vector",
   "displayNameKey": "Vectors.Node.DivideVector2",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

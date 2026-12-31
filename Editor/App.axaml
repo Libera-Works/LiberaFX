@@ -12,6 +12,33 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <!-- #621: the letters of a formula; those of the light theme are dark enough to be read on it. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="FormulaFunctionBrush" Color="{DynamicResource SystemAccentColorLight2}" />
+                    <SolidColorBrush x:Key="FormulaNumberBrush" Color="#FFC58A" />
+                    <SolidColorBrush x:Key="FormulaValueBrush" Color="#7FE0D2" />
+                    <SolidColorBrush x:Key="FormulaMistakeBrush" Color="#FF9C8F" />
+                    <SolidColorBrush x:Key="FormulaButtonBrush" Color="{DynamicResource SystemAccentColorDark2}" />
+                    <SolidColorBrush x:Key="FormulaAxisXBrush" Color="#FF9A92" />
+                    <SolidColorBrush x:Key="FormulaAxisYBrush" Color="#8FDC8F" />
+                    <SolidColorBrush x:Key="FormulaAxisZBrush" Color="#93B9FF" />
+                    <SolidColorBrush x:Key="FormulaAxisWBrush" Color="#C4C4C4" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="FormulaFunctionBrush" Color="{DynamicResource SystemAccentColorDark2}" />
+                    <SolidColorBrush x:Key="FormulaNumberBrush" Color="#8A4600" />
+                    <SolidColorBrush x:Key="FormulaValueBrush" Color="#00665C" />
+                    <SolidColorBrush x:Key="FormulaMistakeBrush" Color="#B3261E" />
+                    <SolidColorBrush x:Key="FormulaButtonBrush" Color="{DynamicResource SystemAccentColorDark1}" />
+                    <SolidColorBrush x:Key="FormulaAxisXBrush" Color="#B3261E" />
+                    <SolidColorBrush x:Key="FormulaAxisYBrush" Color="#1E6E1E" />
+                    <SolidColorBrush x:Key="FormulaAxisZBrush" Color="#1D4FBF" />
+                    <SolidColorBrush x:Key="FormulaAxisWBrush" Color="#555555" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <SolidColorBrush x:Key="FormulaFieldBrush" Color="{DynamicResource SystemAccentColor}" Opacity="0.2" />
+            <SolidColorBrush x:Key="FormulaBorderBrush" Color="{DynamicResource SystemAccentColor}" />
             <SolidColorBrush x:Key="EffectWindowBackgroundBrush"
                              Color="{DynamicResource SystemRegionColor}" />
             <SolidColorBrush x:Key="EffectSurfaceBrush"

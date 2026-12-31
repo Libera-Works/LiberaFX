@@ -226,6 +226,45 @@
         <Setter Property="Opacity" Value="1" />
         <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
+    <!-- A formula in the field of a value (#621). Its letters are drawn over the box in their colours (FormulaInk). -->
+    <Style Selector="TextBox.formula, .editor-inspector TextBox.formula">
+        <Setter Property="Background" Value="{DynamicResource FormulaFieldBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FormulaBorderBrush}" />
+        <Setter Property="Foreground" Value="Transparent" />
+        <Setter Property="CaretBrush" Value="{DynamicResource EffectForegroundBrush}" />
+        <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,monospace" />
+    </Style>
+    <Style Selector="TextBox.formula:pointerover /template/ Border#PART_BorderElement, TextBox.formula:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource FormulaFieldBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FormulaBorderBrush}" />
+    </Style>
+    <Style Selector="TextBox.formula.mistake, .editor-inspector TextBox.formula.mistake">
+        <Setter Property="BorderBrush" Value="{DynamicResource FormulaMistakeBrush}" />
+    </Style>
+    <Style Selector="TextBox.formula.mistake:pointerover /template/ Border#PART_BorderElement, TextBox.formula.mistake:focus /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource FormulaMistakeBrush}" />
+    </Style>
+    <!-- Always seen, but quietly, so that nobody has to look for it; clear in the row with the pointer or the keyboard. -->
+    <Style Selector="Button.fx">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource EffectMutedForegroundBrush}" />
+        <Setter Property="FontSize" Value="{DynamicResource EditorBodyFontSize}" />
+    </Style>
+    <Style Selector="Border.parameter-row:pointerover Button.fx, Border.parameter-row:focus-within Button.fx, Border.parameter-row.selected Button.fx">
+        <Setter Property="BorderBrush" Value="{DynamicResource EditorRowLineBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource EffectForegroundBrush}" />
+    </Style>
+    <Style Selector="Button.fx.pressed, Border.parameter-row:pointerover Button.fx.pressed, Border.parameter-row:focus-within Button.fx.pressed, Border.parameter-row.selected Button.fx.pressed">
+        <Setter Property="Background" Value="{DynamicResource FormulaButtonBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FormulaBorderBrush}" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Button.fx.pressed:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource FormulaButtonBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FormulaBorderBrush}" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
     <!-- Several lines take the room that there is. -->
     <Style Selector="TextBox[AcceptsReturn=True], TextBox[TextWrapping=Wrap]">
         <Setter Property="VerticalAlignment" Value="Stretch" />

@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "Multiply",
   "name": "Multiply",
+  "descriptionKey": "NodeHelp.Multiply",
   "displayNameKey": "Editor.Node.Multiply",
   "groupNameKey": "Editor.NodeGroup.Math",
   "group": "Math",

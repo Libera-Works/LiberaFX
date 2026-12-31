@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-00000000002f",
   "namespace": "LiberaFx",
   "kind": "ComposeVector4", "call": "vector4",
+  "descriptionKey": "NodeHelp.ComposeVector4",
   "name": "Compose Vector4",
   "group": "Vectors",
   "portType": "FloatX4",

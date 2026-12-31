@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "EffectAge",
   "name": "Effect Age",
+  "descriptionKey": "NodeHelp.EffectAge",
   "displayNameKey": "Editor.Node.EffectAge",
   "group": "Lifecycle",
   "groupNameKey": "Editor.NodeGroup.Lifecycle",

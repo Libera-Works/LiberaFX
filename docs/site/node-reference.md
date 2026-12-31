@@ -906,7 +906,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 <span id="node-floor"></span>
 ##### Floor
 
-`Floor` — Round toward negative infinity.
+`Floor` — Round down to a multiple of Multiple.
 
 - **Inputs:** Src `a`: `Float`, Multiple `b`: `Float`
 - **Outputs:** Value `value`: `Float`

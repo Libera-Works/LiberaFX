@@ -22,6 +22,7 @@ public partial class MainViewModel
     {
         if (_previewRangeWired) return;
         _previewRangeWired = true;
+        FormulaClock.Follow(Playback); // #621: the fields with a formula show their value at this time
         Playback.UserRangeChanged += (_, range) =>
         {
             // Typing a range or choosing Auto is a document edit: it is saved with the effect and can be undone.

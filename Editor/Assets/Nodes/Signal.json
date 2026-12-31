@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "Signal",
   "name": "Signal",
+  "descriptionKey": "NodeHelp.Signal",
   "displayNameKey": "Editor.Node.Signal",
   "groupNameKey": "Editor.NodeGroup.Signals",
   "group": "Signal nodes",

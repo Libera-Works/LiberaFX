@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-00000000001c",
   "namespace": "LiberaFx",
   "kind": "LengthVector3",
+  "descriptionKey": "NodeHelp.Length",
   "name": "LengthVector3",
   "group": "Vectors",
   "portType": "Float",

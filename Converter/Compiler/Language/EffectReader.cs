@@ -39,7 +39,7 @@ public sealed record EffectRead(GraphSnapshot Graph, IReadOnlyDictionary<Guid, s
 /// #395 stage 2: the effect language into today's graph. A line that cannot be read never stops the others: it becomes a closed card (a node of an unknown
 /// kind, #117) that has its text, and gives it back unchanged when the graph is printed. Damaged JSON around the code is refused (<see cref="EffectFile.Read"/>).
 /// </summary>
-public static class EffectReader
+public static partial class EffectReader
 {
     /// <summary>The kind of a closed line. Unknown nodes of one kind share their pins, so each text has a kind of its own.</summary>
     public const string ClosedPrefix = "UnreadLine:";
@@ -365,13 +365,15 @@ public static class EffectReader
         /// <summary>The 'on' that this one stands in, where it cannot.</summary>
         public Row? Nested { get; set; }
         public GraphNodeSnapshot Node { get; set; } = null!;
+        /// <summary>The value of another card that this line reads (<see cref="ParameterReads"/>).</summary>
+        public (Row Source, NodeParameterDefinition Parameter)? Reads { get; set; }
         /// <summary>How many keys of curves have their ids.</summary>
         public int Keys { get; set; }
         public NodePins Pins { get; set; } = null!;
         public bool IsBlock => Closed is null && Line?.Form is LineForm.On or LineForm.End;
     }
 
-    private sealed class GraphReading(Reading all, string path, EffectGraphText text, GraphNodeKind? owner, int depth)
+    private sealed partial class GraphReading(Reading all, string path, EffectGraphText text, GraphNodeKind? owner, int depth)
     {
         private readonly List<Row> _rows = [];
         private readonly Dictionary<string, Row> _byName = new(StringComparer.Ordinal);
@@ -403,6 +405,7 @@ public static class EffectReader
                 _notes.Clear();
                 Blocks();
                 foreach (var row in _rows.Where(row => !row.IsBlock)) Make(row);
+                Readers();
                 Connect();
                 // An 'on' or a } that is closed is a card too. They get their names last and in their order.
                 if (_changed) continue;
@@ -636,7 +639,7 @@ public static class EffectReader
                             _problems.RemoveAll(problem => problem.Line == inner.Number);
                         }
                     }
-                if (row.Closed is not null) continue;
+                if (row.Closed is not null || row.Reads is not null) continue;
                 var index = -1;
                 foreach (var argument in Arguments(row))
                 {
@@ -729,6 +732,7 @@ public static class EffectReader
                 if (Number(place?["x"]) is { } x && Number(place?["y"]) is { } y) node = node with { X = x, Y = y };
                 else missing.Add(node.Id);
                 if (Text(place?["title"]) is { } title && !string.IsNullOrWhiteSpace(title)) node = node with { Name = title };
+                if (ReadConstant(place) is { } constant) node = node with { ConstantKind = constant };
                 nodes.Add(node);
             }
             for (var index = 0; index < rows.Length; index++)
@@ -1141,11 +1145,11 @@ public static class EffectReader
         return Words.Raw(value.Pin);
     }
 
-    internal static string? WireTypeProblem(IReadOnlyDictionary<Guid, GraphNodeDefinition> resolved, GraphNodeSnapshot source, GraphNodeSnapshot target, GraphConnectionSnapshot wire)
+    internal static string? WireTypeProblem(IReadOnlyDictionary<Guid, GraphNodeDefinition> resolved, GraphNodeSnapshot source, GraphNodeSnapshot target, GraphConnectionSnapshot wire, string? said = null)
     {
         var gives = resolved[source.Id].GetOutputPortType(wire.SourcePortId);
         var takes = resolved[target.Id].GetInputPortType(wire.TargetPortId);
         if (gives is null || takes is null || GraphMatrixTypes.Compatible(gives, takes) || GraphPolymorphism.CanBroadcast(target, wire.TargetPortId, gives, takes)) return null;
-        return $"This pin takes {GraphNodeDefinition.DisplayPortType(takes)}, and '{source.Name}' gives {GraphNodeDefinition.DisplayPortType(gives)}.";
+        return $"This pin takes {GraphNodeDefinition.DisplayPortType(takes)}, and '{said ?? source.Name}' gives {GraphNodeDefinition.DisplayPortType(gives)}.";
     }
 }

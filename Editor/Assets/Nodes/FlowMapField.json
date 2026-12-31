@@ -5,6 +5,7 @@
   "kind": "FlowMapField",
   "call": "flowMapField",
   "name": "Flow Map Field",
+  "descriptionKey": "NodeHelp.FlowMapField",
   "displayNameKey": "LocalField.FlowMap.Node",
   "groupNameKey": "Gpu.Group",
   "group": "GPU",

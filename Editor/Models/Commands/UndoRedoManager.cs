@@ -71,7 +71,8 @@ public sealed partial class UndoRedoManager : IDisposable
         ResetToCurrentState();
     }
 
-    public void Execute(IUndoableCommand command)
+    /// <param name="into">The step that this edit belongs to, when it is still the last one: typing one text is one undo (#621).</param>
+    public void Execute(IUndoableCommand command, Guid? into = null)
     {
         if (_disposed) return;
         ArgumentNullException.ThrowIfNull(command);
@@ -83,6 +84,16 @@ public sealed partial class UndoRedoManager : IDisposable
         }
         var current = RequireCurrent();
         command.Execute();
+        if (into == current.Id && current is { Parent: { } before, Children.Count: 0, IsPinned: false, UncompressedState: not null })
+        {
+            current.UncompressedState = GraphSharing.Share(before.State, CaptureState());
+            current.EstimatedUncompressedBytes = EstimateBytes(current.UncompressedState, before.UncompressedState);
+            current.CompressionSkipped = false;
+            _timelineRevisionId = Guid.NewGuid();
+            EnforceMemoryBudgetCore(UndoHistoryPreferences.MemoryBudgetBytes, notify: false);
+            OnStateChanged();
+            return;
+        }
 
         var branchName = current.Children.Count == 0
             ? current.BranchName

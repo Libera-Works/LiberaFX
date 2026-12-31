@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "Comment",
   "name": "Comment",
+  "descriptionKey": "NodeHelp.Comment",
   "displayNameKey": "Editor.Node.Comment",
   "groupNameKey": "Editor.NodeGroup.Utilities",
   "group": "Utilities",

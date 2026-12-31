@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000011",
   "namespace": "LiberaFx",
   "kind": "NormalizeDeg",
+  "descriptionKey": "NodeHelp.NormalizeDeg",
   "name": "NormalizeDeg",
   "group": "Math",
   "portType": "Float",

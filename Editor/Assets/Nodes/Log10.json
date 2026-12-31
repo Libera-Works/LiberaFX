@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000008",
   "namespace": "LiberaFx",
   "kind": "Log10",
+  "descriptionKey": "NodeHelp.Log10",
   "name": "Log10",
   "group": "Math",
   "portType": "Float",

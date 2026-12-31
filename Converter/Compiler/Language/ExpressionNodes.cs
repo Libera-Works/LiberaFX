@@ -8,7 +8,7 @@ internal sealed record ConvertedExpression(
     IReadOnlyList<GraphConnectionSnapshot> Wires);
 
 /// <summary>Turns an <see cref="EffectExpression"/> into ordinary graph nodes and wires for one input of a node, and back into text.</summary>
-internal static class ExpressionNodes
+internal static partial class ExpressionNodes
 {
     public static ConvertedExpression ToNodes(
         GraphSnapshot graph,
@@ -94,6 +94,49 @@ internal static class ExpressionNodes
         var createdWires = new List<(GraphConnectionSnapshot Wire, int Column)>();
         var total = linesToBuild.Count;
 
+        // A mistake says the part of the formula, as nobody knows the names of the hidden nodes.
+        string Said(GraphNodeSnapshot node)
+        {
+            if (node.ReadsParameter is { } read) return $"{idToName[read.NodeId]}.{read.ParameterId}";
+            if (linesToBuild.Any(line => line.Name == node.Name) && createdNodes.Contains(node))
+                return EffectExpression.Write(new WireOperand(node.Name, null, 1), wire => wire.Pin is null ? linesToBuild.FirstOrDefault(line => line.Name == wire.Name) : null);
+            return createdNodes.Contains(node) ? EffectCalls.Name(node.Kind) ?? node.Name : node.Name;
+        }
+
+        // node.value, where that is no output: a constant that follows the number on the card of that node. Read twice, it is one node.
+        (GraphNodeSnapshot Node, NodePins Pins, bool Closed) Source(ref WireOperand value)
+        {
+            // A value that takes nothing needs no brackets: time is time(). A node of that name goes first.
+            if (value.Pin is null && !exprByName.ContainsKey(value.Name) && !existingByName.ContainsKey(value.Name) && Alone(value.Name) is { } alone)
+            {
+                if (createdNodes.FirstOrDefault(node => node.Kind == alone.Kind && node.Parameters is null or { Count: 0 }) is not { } own)
+                {
+                    var name = NextName(0);
+                    own = new(Guid.NewGuid(), alone.Kind, name, owner.X - 280 * (total + 1), owner.Y + 80 * createdNodes.Count, alone.PortType, alone.PortCategory) { ExpressionOwner = mark };
+                    idToName[own.Id] = name;
+                    exprByName[name] = (own, NodePins.Of(alone, null, idToName.GetValueOrDefault));
+                    createdNodes.Add(own);
+                }
+                value = value with { Name = idToName[own.Id] };
+            }
+            var found = ResolveSource(value, exprByName, existingByName);
+            if (value.Pin is not { } pin || found.Closed || exprByName.ContainsKey(value.Name) || found.Pins.Output(pin) is not null ||
+                ParameterReads.Find(found.Pins.Definition, pin) is not { } parameter) return found;
+            if (baseWires.Any(wire => wire.TargetNodeId == found.Node.Id && (wire.TargetPortId ?? ParameterReads.Value) == parameter.Id))
+                throw LineParser.Error(value.Column, $"'{value.Name}.{pin}' has no number: a wire or a formula gives its value.");
+            var made = createdNodes.FirstOrDefault(node => node.ReadsParameter == new ParameterReference(found.Node.Id, parameter.Id));
+            if (made is null)
+            {
+                var name = NextName(0);
+                made = ParameterReads.Make(found.Node, parameter, Guid.NewGuid(), name) with { X = owner.X - 280 * (total + 1), Y = owner.Y + 80 * createdNodes.Count, ExpressionOwner = mark };
+                idToName[made.Id] = name;
+                exprByName[name] = (made, NodePins.Of(GraphNodeDefinition.Find(made.Kind), null, idToName.GetValueOrDefault));
+                createdNodes.Add(made);
+            }
+            value = value with { Name = idToName[made.Id], Pin = null };
+            return (made, exprByName[value.Name].Pins, false);
+        }
+
         for (var lineIndex = 0; lineIndex < linesToBuild.Count; lineIndex++)
         {
             var line = linesToBuild[lineIndex];
@@ -143,13 +186,13 @@ internal static class ExpressionNodes
                 if (inputPin is not null && built.Parameters?.Any(parameter => parameter.Id == inputPin) == true)
                     throw LineParser.Error(argument.Column, $"'{inputPin}' has two values.");
 
-                var (sourceNode, sourcePins, sourceClosed) = ResolveSource(wireValue, exprByName, existingByName);
+                var (sourceNode, sourcePins, sourceClosed) = Source(ref wireValue);
                 if (downstreamOfOwner.Contains(sourceNode.Id))
                     throw LineParser.Error(wireValue.Column, sourceNode.Id == ownerId ? "A line cannot use its own value." : "The wires would make a cycle.");
 
                 var outputPin = EffectReader.ResolveLineOutput(sourcePins, sourceClosed, wireValue, signal: false, any: false, allowPinIdNote: false, out _);
                 if (sourcePins.Definition is { } sourceDef && sourceDef.GetOutputPortCategory(outputPin) == GraphPortCategory.Signal)
-                    throw LineParser.Error(wireValue.Column, $"This pin takes a value, and '{wireValue.Name}' gives a Signal.");
+                    throw LineParser.Error(wireValue.Column, $"This pin takes a value, and '{Said(sourceNode)}' gives a Signal.");
 
                 createdWires.Add((new GraphConnectionSnapshot(sourceNode.Id, node.Id, inputPin, outputPin), wireValue.Column));
             }
@@ -160,13 +203,13 @@ internal static class ExpressionNodes
         }
 
         var resultWire = (WireOperand)resultOperand;
-        var (rootSource, rootPins, rootClosed) = ResolveSource(resultWire, exprByName, existingByName);
+        var (rootSource, rootPins, rootClosed) = Source(ref resultWire);
         if (downstreamOfOwner.Contains(rootSource.Id))
             throw LineParser.Error(resultWire.Column, rootSource.Id == ownerId ? "A line cannot use its own value." : "The wires would make a cycle.");
 
         var rootOutputPin = EffectReader.ResolveLineOutput(rootPins, rootClosed, resultWire, signal: false, any: false, allowPinIdNote: false, out _);
         if (rootPins.Definition is { } rootDef && rootDef.GetOutputPortCategory(rootOutputPin) == GraphPortCategory.Signal)
-            throw LineParser.Error(resultWire.Column, $"This pin takes a value, and '{resultWire.Name}' gives a Signal.");
+            throw LineParser.Error(resultWire.Column, $"This pin takes a value, and '{Said(rootSource)}' gives a Signal.");
         createdWires.Add((new GraphConnectionSnapshot(rootSource.Id, ownerId, portId, rootOutputPin), resultWire.Column));
 
         var combined = baseGraph with
@@ -185,7 +228,7 @@ internal static class ExpressionNodes
         var allById = combined.Nodes.ToDictionary(node => node.Id);
         foreach (var (wire, column) in createdWires)
         {
-            if (EffectReader.WireTypeProblem(resolved, allById[wire.SourceNodeId], allById[wire.TargetNodeId], wire) is { } problem)
+            if (EffectReader.WireTypeProblem(resolved, allById[wire.SourceNodeId], allById[wire.TargetNodeId], wire, Said(allById[wire.SourceNodeId])) is { } problem)
                 throw LineParser.Error(column, problem);
         }
 
@@ -253,7 +296,7 @@ internal static class ExpressionNodes
             if (changed) nodes = updatedChildren;
         }
 
-        if (!nodes.Any(node => node.ExpressionOwner is not null))
+        if (!nodes.Any(node => node.ExpressionOwner is not null || node.ReadsParameter is not null || node.ConstantKind is not null))
             return changed ? snapshot with { Nodes = nodes } : snapshot;
 
         var byId = nodes.ToDictionary(node => node.Id);
@@ -315,20 +358,18 @@ internal static class ExpressionNodes
             }
         }
 
+        // A card looks like a constant only while something of it is a formula.
+        var formulas = nodes.Where(node => validMarkedIds.Contains(node.Id)).Select(node => node.ExpressionOwner!.NodeId).ToHashSet();
         var dropped = false;
         var resultNodes = new GraphNodeSnapshot[nodes.Count];
         for (var index = 0; index < nodes.Count; index++)
         {
             var node = nodes[index];
-            if (node.ExpressionOwner is not null && !validMarkedIds.Contains(node.Id))
-            {
-                resultNodes[index] = node with { ExpressionOwner = null };
-                dropped = true;
-            }
-            else
-            {
-                resultNodes[index] = node;
-            }
+            var kept = ParameterReads.Follow(node, byId);
+            if (node.ExpressionOwner is not null && !validMarkedIds.Contains(node.Id)) kept = kept with { ExpressionOwner = null };
+            if (node.ConstantKind is not null && !formulas.Contains(node.Id)) kept = kept with { ConstantKind = null };
+            resultNodes[index] = kept;
+            dropped |= !ReferenceEquals(kept, node);
         }
 
         if (!dropped)
@@ -353,6 +394,47 @@ internal static class ExpressionNodes
         if (existingByName.TryGetValue(value.Name, out var externalSource) && !externalSource.Closed)
             return externalSource;
         throw LineParser.Error(value.Column, $"There is no line '{value.Name}'.");
+    }
+
+    /// <summary>The node of a call that gives one value and takes none, such as the time; null for another word.</summary>
+    internal static GraphNodeDefinition? Alone(string call) => EffectCalls.Find(call) is { InputPorts: { Count: 0 }, Parameters.Count: 0, PortCategory: GraphPortCategory.Parameter } definition &&
+        !UnknownNodes.IsUnknown(definition) && !EffectReader.NeedsGraph(definition.Kind) && definition.OutputPorts is null or { Count: 1 } ? definition : null;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"`[^`]*`|'[^']*'|(?<![\w.])(?<word>[A-Za-z_]\w*)\(\)")]
+    private static partial System.Text.RegularExpressions.Regex EmptyCalls();
+
+    /// <summary>The text of an expression as somebody writes it in a field: time in place of time(), as long as no node has that name.</summary>
+    public static string Bare(string text, GraphSnapshot graph, GraphNodeKind? graphOwner, IReadOnlyDictionary<Guid, string>? knownNames)
+    {
+        if (!text.Contains("()", StringComparison.Ordinal)) return text;
+        HashSet<string>? taken = null;
+        return EmptyCalls().Replace(text, call =>
+        {
+            if (call.Groups["word"] is not { Success: true, Value: var word } || Alone(word) is null) return call.Value;
+            taken ??= [.. AllNames(graph, graphOwner, knownNames)];
+            return taken.Contains(word) ? call.Value : word;
+        });
+    }
+
+    private static string[] AllNames(GraphSnapshot graph, GraphNodeKind? graphOwner, IReadOnlyDictionary<Guid, string>? knownNames)
+    {
+        var nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && node.ExpressionOwner is null).Select(node => (node, EffectReader.IsClosed(node.Kind))).ToArray();
+        var shown = nodes.Select(item => item.node.Id).ToHashSet();
+        return [.. LineNames.Of(nodes, [.. graph.Connections.Where(wire => shown.Contains(wire.SourceNodeId) && shown.Contains(wire.TargetNodeId))], knownNames ?? graph.Lines?.Names ?? new Dictionary<Guid, string>(), root: graphOwner is null, nameUnwired: true)];
+    }
+
+    /// <summary>The nodes whose values an expression can name, by the names it says: all but the ones that are calculated from this input.</summary>
+    internal static IReadOnlyList<(string Name, GraphNodeSnapshot Node, GraphNodeDefinition Definition, NodePins Pins)> Readable(GraphSnapshot graph, Guid ownerId, GraphNodeKind? graphOwner, IReadOnlyDictionary<Guid, string>? knownNames)
+    {
+        var nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && node.ExpressionOwner is null).Select(node => (node, EffectReader.IsClosed(node.Kind))).ToArray();
+        var hidden = graph.Nodes.Where(node => node.ExpressionOwner is not null).Select(node => node.Id).ToHashSet();
+        var wires = graph.Connections.Where(wire => !hidden.Contains(wire.SourceNodeId) && !hidden.Contains(wire.TargetNodeId)).ToArray();
+        var names = LineNames.Of(nodes, wires, knownNames ?? graph.Lines?.Names ?? new Dictionary<Guid, string>(), root: graphOwner is null, nameUnwired: true);
+        var ids = nodes.Select((item, index) => (item.node.Id, names[index])).ToDictionary(item => item.Id, item => item.Item2);
+        var later = ReachableDownstream(ownerId, graph.Connections);
+        var resolved = GraphPolymorphism.Resolve(graph);
+        return [.. nodes.Select((item, index) => (item.node, item.Item2, Name: names[index])).Where(item => !item.Item2 && !later.Contains(item.node.Id))
+            .Select(item => (item.Name, item.node, resolved[item.node.Id], NodePins.Of(resolved[item.node.Id], item.node.ChildGraph, ids.GetValueOrDefault)))];
     }
 
     private static HashSet<Guid> ReachableDownstream(Guid startId, IReadOnlyList<GraphConnectionSnapshot> wires)

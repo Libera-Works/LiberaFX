@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "MultiplyVector2",
   "name": "Multiply Vector2",
+  "descriptionKey": "NodeHelp.Multiply.Vector",
   "displayNameKey": "Vectors.Node.MultiplyVector2",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

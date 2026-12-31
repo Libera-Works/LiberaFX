@@ -200,13 +200,18 @@ public sealed partial class GraphWorkspaceViewModel
                 GpuParticleEditorService.RemapReferences(node, ids, cloneRendererIdentity: true), ids)),
             ChildGraph = node.ChildGraph is { } child ? RemapGraph(child, ids) : null,
             ExpressionOwner = node.ExpressionOwner is { } eo && ids.TryGetValue(eo.NodeId, out var newOwnerId)
-                ? eo with { NodeId = newOwnerId } : node.ExpressionOwner
+                ? eo with { NodeId = newOwnerId } : node.ExpressionOwner,
+            ReadsParameter = Remap(node.ReadsParameter, ids)
         }).ToArray(),
         Connections = graph.Connections.Select(edge => edge with
         {
             SourceNodeId = ids[edge.SourceNodeId], TargetNodeId = ids[edge.TargetNodeId]
         }).ToArray()
     };
+
+    // A copy reads the copy of the node when that was copied too, else the same node as before.
+    private static ParameterReference? Remap(ParameterReference? read, IReadOnlyDictionary<Guid, Guid> ids) =>
+        read is not null && ids.TryGetValue(read.NodeId, out var copy) ? read with { NodeId = copy } : read;
 
     public void PasteSnapshot(GraphSnapshot snapshot, double x, double y) => PasteSnapshotCore(snapshot, x, y, null);
 
@@ -247,7 +252,8 @@ public sealed partial class GraphWorkspaceViewModel
                 curve: specification.Curve, childGraph: specification.ChildGraph is null ? null : CloneGraph(specification.ChildGraph, nestedIds),
                 parameters: specification.Parameters, groupAsset: specification.GroupAsset,
                 isPolymorphic: specification.IsPolymorphic, groupOverrides: specification.GroupOverrides,
-                signalKeys: specification.SignalKeys, expressionOwner: specification.ExpressionOwner);
+                signalKeys: specification.SignalKeys, expressionOwner: specification.ExpressionOwner,
+                readsParameter: specification.ReadsParameter, constantKind: specification.ConstantKind);
             nodesByOldId.Add(specification.Id, node);
             commands.Add(new AddGraphNodeCommand(this, node, Nodes.Count + commands.Count));
         }
@@ -292,6 +298,7 @@ public sealed partial class GraphWorkspaceViewModel
                     replacement.ExpressionOwner = null;
                 }
             }
+            replacement.ReadsParameter = Remap(original.ReadsParameter, pastedNodeIds);
             WithParticleAttributes(replacement);
         }
         WithFreeSeeds(nodesByOldId.Values);

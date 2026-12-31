@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "InputSignal",
   "name": "Input Signal",
+  "descriptionKey": "NodeHelp.InputSignal",
   "displayNameKey": "Editor.Node.InputSignal",
   "groupNameKey": "Editor.NodeGroup.GameIO",
   "group": "Game I/O",

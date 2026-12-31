@@ -28,7 +28,8 @@ internal static class NumberCell
         };
         // Where the box has its text: inside the border and the padding.
         display.Bind(Layoutable.MarginProperty, new Binding(nameof(box.Padding)) { Source = box, Converter = new FuncValueConverter<Thickness, Thickness>(padding => padding + new Thickness(1)) });
-        display.Bind(TextBlock.TextProperty, new Binding(nameof(box.Text)) { Source = box }); // follows a drag on the box too
+        // Follows a drag on the box too. A formula (#621) draws itself in its colours.
+        display.Bind(TextBlock.TextProperty, new Binding(nameof(box.Text)) { Source = box, Converter = new FuncValueConverter<string?, string>(text => text?.TrimStart().StartsWith('=') == true ? "" : text ?? "") });
         display.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectForegroundBrush"));
         display.Bind(Visual.OpacityProperty, new Binding(nameof(box.IsEffectivelyEnabled)) { Source = box, Converter = new FuncValueConverter<bool, double>(enabled => enabled ? 1 : .5) });
         box.Bind(ToolTip.TipProperty, new Binding(nameof(box.Text)) { Source = box, StringFormat = (axis is null ? "" : axis + ": ") + "{0}" });

@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "BreakVector3",
   "name": "Break Vector3",
+  "descriptionKey": "NodeHelp.Break",
   "displayNameKey": "Vectors.Node.BreakVector3",
   "groupNameKey": "Vectors.Group",
   "group": "Vectors",

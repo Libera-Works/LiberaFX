@@ -108,7 +108,7 @@ public sealed partial class GraphWorkspaceViewModel
         _document.CreateSnapshot();
         EnsurePathEditable(containingInstanceValue);
         if (command is not ReplaceGraphSnapshotCommand) LostOuterWires = [];
-        _history.Execute(new InlineGraphEditCommand(command, () =>
+        ExecuteStep(new InlineGraphEditCommand(command, () =>
         {
             var before = _document._rootSnapshot;
             try

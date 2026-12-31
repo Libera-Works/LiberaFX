@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000026",
   "namespace": "LiberaFx",
   "kind": "LerpVector2",
+  "descriptionKey": "NodeHelp.Lerp.Vector",
   "name": "LerpVector2",
   "group": "Vectors",
   "portType": "FloatX2",

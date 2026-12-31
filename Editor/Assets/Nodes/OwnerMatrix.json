@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "OwnerMatrix",
   "name": "Owner Matrix",
+  "descriptionKey": "NodeHelp.OwnerMatrix",
   "displayNameKey": "Matrix.Node.Owner",
   "groupNameKey": "Matrix.Group",
   "group": "Matrices / Transforms",

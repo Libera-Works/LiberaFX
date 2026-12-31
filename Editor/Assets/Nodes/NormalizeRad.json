@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000010",
   "namespace": "LiberaFx",
   "kind": "NormalizeRad",
+  "descriptionKey": "NodeHelp.NormalizeRad",
   "name": "NormalizeRad",
   "group": "Math",
   "portType": "Float",

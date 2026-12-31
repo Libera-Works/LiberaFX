@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000016",
   "namespace": "LiberaFx",
   "kind": "Mad",
+  "descriptionKey": "NodeHelp.Mad",
   "name": "Mad",
   "group": "Math",
   "portType": "Float",

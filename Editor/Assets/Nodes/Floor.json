@@ -3,6 +3,7 @@
   "typeId": "74305ac1-91b2-4c33-8d44-000000000002",
   "namespace": "LiberaFx",
   "kind": "Floor",
+  "descriptionKey": "NodeHelp.Floor",
   "name": "Floor",
   "group": "Math",
   "portType": "Float",

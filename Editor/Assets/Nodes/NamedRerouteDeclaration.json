@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "NamedRerouteDeclaration",
   "name": "Named Reroute Declaration",
+  "descriptionKey": "NodeHelp.NamedRerouteDeclaration",
   "displayNameKey": "Editor.Node.NamedRerouteDeclaration",
   "group": "Flow",
   "portType": "Float",

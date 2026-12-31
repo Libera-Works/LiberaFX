@@ -4,6 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "InstanceNormalizedAge",
   "name": "Instance Normalized Age",
+  "descriptionKey": "NodeHelp.InstanceNormalizedAge",
   "displayNameKey": "Editor.Node.InstanceNormalizedAge",
   "group": "Lifecycle",
   "groupNameKey": "Editor.NodeGroup.Lifecycle",

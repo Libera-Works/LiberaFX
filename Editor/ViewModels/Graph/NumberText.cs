@@ -16,6 +16,19 @@ public static class NumberText
     public static string Show(double value, int decimals, CultureInfo culture) =>
         value.ToString("0.0" + new string('#', decimals - 1), culture);
 
+    /// <summary>#621: a number to read and not to edit, by its digits that count: 5273, 5.88, 0.00038, and never 0.00.</summary>
+    public static string Brief(double value, CultureInfo culture)
+    {
+        var size = Math.Abs(value);
+        if (!double.IsFinite(value)) return value.ToString(culture);
+        if (size < 1e-9) return "0";
+        if (size < 1e-6 || size >= 1e9) return value.ToString("0.0e+0", culture);
+        if (size >= 999.5) return Math.Round(value).ToString("0", culture);
+        var digits = size < .001 ? 2 : 3;
+        var places = Math.Max(0, digits - 1 - (int)Math.Floor(Math.Log10(size)));
+        return value.ToString("F" + places, culture);
+    }
+
     /// <summary>The text of a number, with ".0" behind it when it has neither a point nor an exponent.</summary>
     public static string WithPoint(string text, CultureInfo culture) =>
         text.Length > 0 && char.IsAsciiDigit(text[^1]) && text.All(letter => char.IsAsciiDigit(letter) || culture.NumberFormat.NegativeSign.Contains(letter))

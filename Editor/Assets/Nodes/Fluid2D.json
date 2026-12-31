@@ -5,6 +5,7 @@
   "kind": "Fluid2D",
   "call": "fluid2D",
   "name": "Fluid 2D",
+  "descriptionKey": "NodeHelp.Fluid2D",
   "displayNameKey": "Fluid.Node",
   "groupNameKey": "Gpu.Group",
   "group": "GPU",

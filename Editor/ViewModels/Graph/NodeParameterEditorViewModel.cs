@@ -48,7 +48,8 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     private GraphConnectionViewModel? InputConnection => _exposed is not null ? null : _graph.Connections.FirstOrDefault(connection =>
         connection.Target == _node && (connection.TargetPortId == Id ||
         connection.TargetPortId is null && _node.Definition.InputPorts is null && _node.Definition.Parameters.Count == 1));
-    public bool HasConnection => InputConnection is not null;
+    /// <summary>A wire that somebody drew. The one of a formula is part of the field.</summary>
+    public bool HasConnection => InputConnection is { Source.IsExpressionNode: false };
     public bool IsNodeLocked => _node.IsLocked;
     public bool IsParameterLocked => _node.IsParameterLocked(Id);
     public bool IsEffectiveLocked => IsNodeLocked || IsParameterLocked;
@@ -292,7 +293,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
     public string InlineDisplayValue => IsAdvanced && HasConnection
         ? LocalizationService.Shared.Get("Panels.AdvancedConnectedFallback", DisplayValue)
         : DisplayValue;
-    private JsonElement Value => _exposed is { } item
+    private JsonElement Value => _node.ConstantKind is not null ? ConstantNumbers() : _exposed is { } item
         ? _node.GroupOverrides?.FirstOrDefault(value => value.ItemId == item.Id)?.Components[0].Value ?? _definition.DefaultValue
         : _node.GetParameterValue(_definition);
 
@@ -361,6 +362,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         (_shownConnection, _shownReadOnly) = (InputConnection, _graph.IsReadOnly);
         if (_exposed is null) _graph.Connections.CollectionChanged += OnGraphConnectionsChanged;
         AttachEngineAssets();
+        if (_exposed is null) AttachFormula();
     }
 
     public string ValueText
@@ -376,7 +378,7 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         };
         set
         {
-            if (Type == "commentImage") return;
+            if (Type == "commentImage" || TakeFormula(value)) return;
             if (Type == "string")
                 SetValue(JsonSerializer.SerializeToElement(value ?? string.Empty));
             else if (Type == "int" && int.TryParse(value, NumberStyles.Integer, CultureInfo.CurrentCulture, out var integer))
@@ -527,16 +529,19 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         OnPropertyChanged(nameof(ColorComponents));
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(InlineDisplayValue));
+        RaiseFormula();
     }
 
     private string Component(int index)
     {
+        if (FormulaPartShown(index) is { } formula) return formula;
         if (Value.ValueKind != JsonValueKind.Array || index >= Value.GetArrayLength()) return string.Empty;
         return NumberText.Show(Value[index].GetDouble(), CultureInfo.CurrentCulture);
     }
 
     private void SetComponent(int index, string? text)
     {
+        if (TakePartFormula(index, text)) return;
         var values = Value.EnumerateArray().Select(item => item.GetDouble()).ToArray();
         if (!NumberText.Read(text, index < values.Length ? values[index] : 0, CultureInfo.CurrentCulture, out var number))
         {
@@ -544,8 +549,12 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
             return;
         }
         if (index >= values.Length) return;
-        values[index] = number;
-        SetValue(JsonSerializer.SerializeToElement(values));
+        if (IsFormula) SetPart(index, new(null, number));
+        else
+        {
+            values[index] = number;
+            SetValue(JsonSerializer.SerializeToElement(values));
+        }
     }
 
     // #115: the points change with the setting, and a big file takes a while.
@@ -617,5 +626,6 @@ public sealed partial class NodeParameterEditorViewModel : ObservableObject, IDi
         if (_exposed is null) _graph.Connections.CollectionChanged -= OnGraphConnectionsChanged;
         DetachEngineAssets();
         ClearStatus();
+        DetachFormula();
     }
 }

@@ -39,6 +39,29 @@ Nodes that define variable pins (such as **Ribbon Point List**) show
 adds numbered pins up to the node's limit; decreasing it also disconnects any
 edges on the removed pins.
 
+## Write a formula in a number field {#formulas}
+
+A value that follows a short calculation needs no cards of its own: write it in the field.
+
+![A Position with a formula: its value now, a small curve and the range below the field](images/editor/formula-field-en.png)
+
+1. Point at the row and press **fx**. The numbers become one formula, such as `vector3(0, 6, 0)`.
+2. Change the text, for example to `vector3(0, sin(time * 4) * 3 + 5, 0)`. The effect follows while you type.
+3. Press **fx** again to go back to numbers. The value of this moment stays in the field.
+
+For one of X, Y, Z and W, type `=` first in its box, such as `=sin(time) * 3`. The other boxes stay numbers. In a field with one number, `=` works like **fx**.
+
+- **Below the field** stands the value now. While you point at the row or type, a small curve shows one second before and three seconds after it, with the lowest and the highest value of each axis. A value that needs a playing effect, such as the age of a particle, has no number here.
+- **What you can write:** numbers, `+` `-` `*` `/`, brackets, `time`, and every node that gives a value, by its call name, such as `clamp(time, 0, 1)`.
+- **Other cards:** write the name of a card to read its output, and `limits.c` to read the number **c** on the card `limits`. A thin dotted line shows which output a formula reads. When you change the number, the formula follows.
+- **The list:** it opens while you type and holds the words with your letters that fit there, each with a few words that say what it does. **Tab** or **Enter** takes a word, **Esc** closes the list, **Ctrl+Space** opens it. Inside the brackets of a call you see its arguments.
+- **A mistake** is said below the field in red. The last formula without a mistake plays on until the text is right.
+- **Right-click fx** for **Expand to nodes**, which makes ordinary cards of the formula, and to show each number in its own box again.
+
+A constant such as **Vector3** takes a formula too, and keeps its look and its wires.
+
+Each calculation in a formula is one ordinary node, so a formula costs the same as the cards would. To write the text of whole graphs, see [Carina](carina.md).
+
 ## Use time, curves, and lifetime
 
 - **Time** follows the current scope; inside a Spawnable instance it is local to
