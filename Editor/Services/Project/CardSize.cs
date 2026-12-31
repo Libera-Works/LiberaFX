@@ -66,7 +66,7 @@ internal static class CardSize
         if (node.Kind.Value == "CpuParticle" && node.ChildGraph?.Nodes.Any(item => CpuParticleSchema.IsRendererInput(item.Kind)) != true) (minWidth, extra) = (0, 0);
         if (node.Kind.Value == "CpuParticle" && outputs.Length > 0) minWidth = 620; // the pins of its outputs get as much room as its long inputs
         // The rows of a particle's renderers are a little taller, those of its numbers are not: seen from the third one on.
-        extra += 10 * Math.Max(0, inputs.Count(port => port.Id.StartsWith("cpu:", StringComparison.Ordinal) && port.PortType != "Float") - 2);
+        extra += 10 * Math.Max(0, inputs.Count(port => port.Id.StartsWith("cpu:", StringComparison.Ordinal) && !(port.PortType ?? "").StartsWith("Float", StringComparison.Ordinal)) - 2);
         // An image node with a name of its own shows its kind below it (20), and may have the mark that says how often it runs (16).
         if (node.Kind.Value.StartsWith("Image", StringComparison.Ordinal) && !ProceduralPixelGraph.IsResult(node.Kind) && node.Name != definition.Name) extra += 36;
         var height = Math.Max(y, top + Math.Max(1, outputs.Length) * Row) + Header - 58 + (constant ? 50 : 0) + extra + (pictures ?? 0);
