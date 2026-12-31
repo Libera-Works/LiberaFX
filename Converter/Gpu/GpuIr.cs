@@ -67,7 +67,7 @@ internal static class GpuIr
     }
 
     /// <summary>Fills the words of the instructions: aux, integer and the four floats of the immediate, all as bits.</summary>
-    public static void Bind(GpuIrKernel kernel, GpuEncoding encoding, NamedOffsets named)
+    public static void Bind(GpuIrKernel kernel, GpuEncoding encoding, NamedOffsets named, GpuRememberedAttributes? remembered = null)
     {
         var before = kernel.Before?.Instructions.ToDictionary(item => item.Id);
         foreach (var item in kernel.Program.Instructions)
@@ -76,6 +76,9 @@ internal static class GpuIr
             {
                 AttributeWrite write => new((uint)WriteSlot(write.Attribute, kernel.Graph.Stage, named)),
                 GpuNode node when GpuNodePacks.Table.Instruction(node.Op) is { } handler => handler.Encode(node, encoding),
+                GpuNode { Op: GpuOp.ReadAttributeById or GpuOp.ReadParticleFound } node => new(
+                    node.Op == GpuOp.ReadParticleFound ? 0 : AttributeSlot(node.Attribute!, named),
+                    (node.Op == GpuOp.ReadParticleFound ? 0 : (uint)remembered![node.Attribute!]) | AttributeSlot(GpuBirthNumber.Attribute, named) << 16), // #562
                 GpuNode node => Words(node, kernel.Graph.Stage, named),
                 _ => throw new InvalidOperationException("An instruction without its node.")
             };

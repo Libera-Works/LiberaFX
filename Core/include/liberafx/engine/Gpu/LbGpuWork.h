@@ -526,10 +526,16 @@ struct ParticleStepInput {
     std::uint32_t eventSpawn = 0, takeEvents = 0; // #212: the GPU decides the range; this step takes the events
     std::uint32_t clearEvents = 0;                // the events begin as zeros: the first step after their snapshot was read
     std::uint32_t spawnPerSlot = 0;               // tests: Spawn has one thread a slot, not one a spawn (#309)
+    std::uint32_t remembers = 0;                  // #562: a bit for each stage whose packet reads other particles by their ID (packetRemembers)
     float deltaTime = 0, time = 0;
     float emitterPosition[3] = {}, emitterRows[4][4] = {};
     const float* fieldMappings = nullptr;         // gpu_batch::kLbFieldMappingRows rows of four; none: zeros
 };
+// ParticleStepInput::remembers of the Spawn and the Update packet (LGPK header word 14, bit 1).
+inline auto packetRemembers(const std::uint8_t* spawn, const std::uint8_t* update) noexcept -> std::uint32_t
+{
+    return (spawn[56] >> 1 & 1u) | (update[56] >> 1 & 1u) << 1;
+}
 // The external buffers and textures, by index. The sampler of the textures is linear and clamps: its binding is kLbUnbound.
 struct ParticleStepBuffers {
     std::uint32_t particles = 0;

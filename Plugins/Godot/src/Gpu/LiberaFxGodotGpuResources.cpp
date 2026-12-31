@@ -701,6 +701,7 @@ auto stepInput(const Emitter& emitter, const GpuParticleStep& step) -> gpu_work:
     input.spawnTotal = step.births.bornBefore;
     input.emitterSeed = emitter.seed;
     input.spawnPerSlot = gpuLiveOnly() ? 0u : 1u;
+    input.remembers = emitter.remembers;
     input.deltaTime = step.delta;
     input.time = step.time;
     // Simulation is emitter-local (the position stays zero); the authored Matrix applies only to presentation.

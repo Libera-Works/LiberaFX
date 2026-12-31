@@ -71,6 +71,7 @@ static_assert(sizeof(LiberaGpuWorkStepValues) == sizeof(work::ParticleStepInput)
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, takeEvents) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, clearEvents) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, spawnPerSlot) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, remembers) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, deltaTime) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, time) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, emitterPosition) &&

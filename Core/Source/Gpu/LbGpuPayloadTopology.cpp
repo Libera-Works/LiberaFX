@@ -235,7 +235,7 @@ auto recordsEvents(Reader& reader, const std::string& where, const Program& prog
         const auto& packet = kernel.packet;
         const auto flag = packet.size() >= 60 ? std::uint32_t{packet[56]} | std::uint32_t{packet[57]} << 8 |
                                                     std::uint32_t{packet[58]} << 16 | std::uint32_t{packet[59]} << 24 : 0u;
-        if ((flag != 0) != wanted)
+        if (((flag & 1u) != 0) != wanted)
             return reader.fail(where + ".registerKernels", "the packets record events only for Event Points (pointSetPublishes events)");
     }
     return true;

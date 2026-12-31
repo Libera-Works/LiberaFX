@@ -67,8 +67,8 @@
     // #309 (docs/design/gpu-live-particles.md): 0xffffffff = a Spawn dispatch over the spawn ranges only, thread n the
     // n-th spawn (Instances mode: row 7.y of a slot is its first thread); 0 = one thread per slot.
     { "name": "SpawnRange", "type": "uint" },
-    // Free: engines send 0. It keeps EmitterPosition at 48.
-    { "name": "Reserved", "type": "uint" },
+    // #562 Read Particle By ID: 1 = a dispatch before the step that keeps what the packet reads of other particles (LiberaGpuKeepForOthers).
+    { "name": "Remember", "type": "uint" },
     // #109: the live quality tier + 1 (1 Low .. 5 Cinematic); 0 = not provided, read as High. Fills the
     // padding before EmitterPosition, so the block stays 128 bytes.
     { "name": "QualityTier", "type": "uint" },

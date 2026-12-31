@@ -81,6 +81,7 @@ struct EmitterConfig {
     bool hasSpriteAnimation = false;
     ParticleSpriteAnimation spriteAnimation;
     std::array<Kernel, 2> kernels;
+    std::uint32_t remembers = 0; // gpu_work::packetRemembers: the packets themselves are gone after the upload
     std::uint32_t capacity = 0;
     std::uint32_t seed = 0;
     float sizeScale = 1.0f;

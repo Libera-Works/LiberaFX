@@ -107,6 +107,7 @@ step_work::ParticleStepInput LiberaGpuParticleStep(const FLiberaGpuFrame& frame,
     input.spawnTotal = frame.SpawnTotal; // #213: ids continue across the ring wrap
     input.emitterSeed = frame.Seed;
     input.spawnPerSlot = GLiberaGpuLiveOnly ? 0 : 1;
+    input.remembers = frame.Remembers;
     input.deltaTime = frame.Delta;
     input.time = frame.Time;
     for (auto axis = 0; axis < 3; ++axis) input.emitterPosition[axis] = frame.Position[axis];

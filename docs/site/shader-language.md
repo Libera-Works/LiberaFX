@@ -106,7 +106,7 @@ For a `raster` profile, each entry in `passes` defines:
   - `blend`: `"alpha"` (default), `"additive"`, `"premultiplied"`, `"opaque"`, or `"dynamic"` (per-draw blend controlled via `_LiberaBlendOp`, `_LiberaSrcBlend`, `_LiberaDstBlend`, `_LiberaSrcBlendAlpha`, `_LiberaDstBlendAlpha`).
   - `cull`: `"off"` (default), `"back"`, or `"front"`.
   - `depthWrite`: `false` (default) or `true`.
-  - `depthTest`: `"always"` (default) or `"lessEqual"`.
+  - `depthTest`: `"always"` (default), `"lessEqual"`, `"less"` or `"greaterEqual"`.
   - `depthOutput`: `false` (default) or `true` (requires `depthWrite: true`; writes pixel `.x` to `SV_Depth` / `gl_FragDepth` and disables color writes with `ColorMask 0` in Unity).
 
 ### `profiles` and `backends` options

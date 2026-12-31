@@ -270,7 +270,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkStepBuffers {
 } LiberaGpuWorkStepBuffers;
 
 /* What one system does in one step. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStepValues {
+typedef struct LiberaGpuWorkStepValues {
     uint32_t structSize;
     uint32_t capacity;                 /* particles; 0: nothing runs. Of a batch the first five after structSize are not read, but qualityTier is */
     uint32_t particleBase;             /* the first in its pool */
@@ -282,6 +282,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStepValues {
     uint32_t eventSpawn, takeEvents;   /* 0 or 1 (#212): the GPU decides the range; this step takes the installed events */
     uint32_t clearEvents;              /* 1: the events begin as zeros (LiberaGpuWorkResource.clear) */
     uint32_t spawnPerSlot;             /* tests: 1: Spawn has a thread for each slot and not for each birth */
+    uint32_t remembers;                /* bit 0 the Spawn, bit 1 the Update packet reads other particles by their ID: bit 1 of its header word 14 */
     float deltaTime, time;             /* time: after the step */
     float emitterPosition[3], emitterRows[16]; /* 4 x 4 row-major */
     const float* fieldMappings;        /* 35 rows of four floats; NULL: zeros */
@@ -290,7 +291,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStepValues {
 enum { LIBERA_GPU_WORK_STEP_ALL = 0, LIBERA_GPU_WORK_STEP_SPAWN = 1, LIBERA_GPU_WORK_STEP_UPDATE = 2 };
 
 /* A step of one GPU particle system. Spawn and Update come in two lists when constraints stand between them. */
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStep {
+typedef struct LiberaGpuWorkStep {
     uint32_t structSize;
     uint32_t owner;
     uint32_t part;                     /* LIBERA_GPU_WORK_STEP_... */

@@ -166,6 +166,7 @@ auto simulation(const payload::Program& program, const String& view, EmitterConf
         out.kernels[stage].id = String::utf8(program.kernels[stage].id.c_str());
         out.kernels[stage].packet = bytes(program.kernels[stage].packet);
     }
+    out.remembers = liberafx::gpu_work::packetRemembers(out.kernels[0].packet.ptr(), out.kernels[1].packet.ptr());
     for (const auto& c : program.constraints)
         out.constraints.push_back(GpuConstraintConfig{c.iterations, c.substeps, c.compliance, c.bendCompliance, c.damping,
             c.breakStretch, c.idOffset, c.prevOffset, c.restOffset, c.invMassOffset, c.linkOffset, c.restScaleOffset,

@@ -17,7 +17,7 @@ namespace LiberaFx.Unity
                 new LiberaGpuModule.Constant("_SpawnTotal", false, 24, 4, false),
                 new LiberaGpuModule.Constant("_WorldFieldWordCount", false, 28, 4, false),
                 new LiberaGpuModule.Constant("_SpawnRange", false, 32, 4, false),
-                new LiberaGpuModule.Constant("_Reserved", false, 36, 4, false),
+                new LiberaGpuModule.Constant("_Remember", false, 36, 4, false),
                 new LiberaGpuModule.Constant("_QualityTier", false, 40, 4, false),
                 new LiberaGpuModule.Constant("_ParticleBase", false, 44, 4, false),
                 new LiberaGpuModule.Constant("_EmitterPosition", true, 48, 16, false),

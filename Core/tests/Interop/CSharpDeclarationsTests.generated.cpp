@@ -2255,7 +2255,7 @@ static_assert(offsetof(LiberaGpuWorkStepBuffers, textures) == 20, "LiberaGpuWork
 static_assert(offsetof(LiberaGpuWorkStepBuffers, events) == 36, "LiberaGpuWorkStepBuffers.events");
 static_assert(offsetof(LiberaGpuWorkStepBuffers, spawnState) == 40, "LiberaGpuWorkStepBuffers.spawnState");
 static_assert(offsetof(LiberaGpuWorkStepBuffers, fieldMappings) == 44, "LiberaGpuWorkStepBuffers.fieldMappings");
-static_assert(sizeof(LiberaGpuWorkStepValues) == (sizeof(void*) == 8 ? 152 : 144), "LiberaGpuWorkStepValues");
+static_assert(sizeof(LiberaGpuWorkStepValues) == (sizeof(void*) == 8 ? 152 : 148), "LiberaGpuWorkStepValues");
 static_assert(offsetof(LiberaGpuWorkStepValues, structSize) == 0, "LiberaGpuWorkStepValues.structSize");
 static_assert(offsetof(LiberaGpuWorkStepValues, capacity) == 4, "LiberaGpuWorkStepValues.capacity");
 static_assert(offsetof(LiberaGpuWorkStepValues, particleBase) == 8, "LiberaGpuWorkStepValues.particleBase");
@@ -2270,12 +2270,13 @@ static_assert(offsetof(LiberaGpuWorkStepValues, eventSpawn) == 40, "LiberaGpuWor
 static_assert(offsetof(LiberaGpuWorkStepValues, takeEvents) == 44, "LiberaGpuWorkStepValues.takeEvents");
 static_assert(offsetof(LiberaGpuWorkStepValues, clearEvents) == 48, "LiberaGpuWorkStepValues.clearEvents");
 static_assert(offsetof(LiberaGpuWorkStepValues, spawnPerSlot) == 52, "LiberaGpuWorkStepValues.spawnPerSlot");
-static_assert(offsetof(LiberaGpuWorkStepValues, deltaTime) == 56, "LiberaGpuWorkStepValues.deltaTime");
-static_assert(offsetof(LiberaGpuWorkStepValues, time) == 60, "LiberaGpuWorkStepValues.time");
-static_assert(offsetof(LiberaGpuWorkStepValues, emitterPosition) == 64, "LiberaGpuWorkStepValues.emitterPosition");
-static_assert(offsetof(LiberaGpuWorkStepValues, emitterRows) == 76, "LiberaGpuWorkStepValues.emitterRows");
-static_assert(offsetof(LiberaGpuWorkStepValues, fieldMappings) == (sizeof(void*) == 8 ? 144 : 140), "LiberaGpuWorkStepValues.fieldMappings");
-static_assert(sizeof(LiberaGpuWorkStep) == (sizeof(void*) == 8 ? 216 : 208), "LiberaGpuWorkStep");
+static_assert(offsetof(LiberaGpuWorkStepValues, remembers) == 56, "LiberaGpuWorkStepValues.remembers");
+static_assert(offsetof(LiberaGpuWorkStepValues, deltaTime) == 60, "LiberaGpuWorkStepValues.deltaTime");
+static_assert(offsetof(LiberaGpuWorkStepValues, time) == 64, "LiberaGpuWorkStepValues.time");
+static_assert(offsetof(LiberaGpuWorkStepValues, emitterPosition) == 68, "LiberaGpuWorkStepValues.emitterPosition");
+static_assert(offsetof(LiberaGpuWorkStepValues, emitterRows) == 80, "LiberaGpuWorkStepValues.emitterRows");
+static_assert(offsetof(LiberaGpuWorkStepValues, fieldMappings) == 144, "LiberaGpuWorkStepValues.fieldMappings");
+static_assert(sizeof(LiberaGpuWorkStep) == (sizeof(void*) == 8 ? 216 : 212), "LiberaGpuWorkStep");
 static_assert(offsetof(LiberaGpuWorkStep, structSize) == 0, "LiberaGpuWorkStep.structSize");
 static_assert(offsetof(LiberaGpuWorkStep, owner) == 4, "LiberaGpuWorkStep.owner");
 static_assert(offsetof(LiberaGpuWorkStep, part) == 8, "LiberaGpuWorkStep.part");

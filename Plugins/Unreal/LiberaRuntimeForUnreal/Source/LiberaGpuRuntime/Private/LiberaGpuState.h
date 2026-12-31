@@ -25,6 +25,7 @@ struct FLiberaGpuFrame
     // #213: particles born before this frame (mod 2^32); the shader makes each newborn's id and Seed from it.
     uint32 SpawnTotal = 0;
     uint32 ConstraintSpawnTotal = 0; // gpu_work::constraintSpawnTotal after this step
+    uint32 Remembers = 0; // FLiberaGpuState::Remembers
     float Delta = 0;
     float Time = 0;
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
@@ -228,6 +229,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     int32 Capacity = 0;
     FString ProfileName;
     uint32 MaximumRegisters = 0;
+    uint32 Remembers = 0; // liberafx::gpu_work::packetRemembers
     // #225: which rows a particle of this program has (LbGpuLayout.generated.h). Every step of Flow has the same word.
     uint32 ParticleLayout = liberafx::gpu::kLbGpuFullParticleLayout;
     uint32 ParticleBytes() const { return liberafx::gpu::gpuParticleBytes(ParticleLayout); }

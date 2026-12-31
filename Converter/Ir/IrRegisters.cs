@@ -17,9 +17,11 @@ public sealed class IrRegisters
 
     /// <param name="width">The words of a type.</param>
     /// <param name="align">A place starts at a multiple of this for a value of that many words.</param>
-    public static IrRegisters Assign(IrProgram program, Func<int, int> width, Func<int, int> align)
+    /// <param name="kept">The first words, which belong to something else.</param>
+    public static IrRegisters Assign(IrProgram program, Func<int, int> width, Func<int, int> align, int kept = 0)
     {
-        var result = new IrRegisters();
+        var result = new IrRegisters { Words = kept };
+        for (var word = 0; word < kept; word++) result._free.Add(false);
         var last = new Dictionary<IrInstruction, int>();
         for (var index = 0; index < program.Instructions.Count; index++)
             foreach (var input in program.Instructions[index].Inputs) last[input.Value] = index;

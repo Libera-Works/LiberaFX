@@ -6737,7 +6737,7 @@
         "Tests/KernelConversionTests.cs",
         "Tests/RunsOnEditorTests.cs",
         "Tests/RenderValuesFixture.cs",
-        "Tests/RunsOnTests.cs", "Tests/ShapeNormalFixture.cs", "Tests/StageInputFixture.cs",
+        "Tests/RunsOnTests.cs", "Tests/ReadByIdFixture.cs", "Tests/ShapeNormalFixture.cs", "Tests/StageInputFixture.cs",
         "Tests/StageTrialTests.cs"
       ],
       "dependsOn": ["cpu-particles", "gpu-particles", "node-availability", "bounds"],
@@ -6747,6 +6747,7 @@
       },
       "questions": {
         "render_values": {},
+        "read_by_id": {},
         "shape_normal": {},
         "stage_inputs": {}
       },

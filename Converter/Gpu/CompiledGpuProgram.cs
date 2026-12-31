@@ -91,7 +91,8 @@ public sealed class CompiledGpuProgram
         PointSets = Array.AsReadOnly(pointSets.ToArray());
         EventNames = GpuEventNames.Checked(GpuEventNames.Of(p), "this particle system");
         Record = GpuStoredAttributes.Record(p);
-        RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, Record, worldFields, pointSets, p.Seed ?? 1, EventNames)).ToArray());
+        var remembered = GpuRememberedAttributes.Of(p);
+        RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, Record, worldFields, pointSets, p.Seed ?? 1, EventNames, remembered)).ToArray());
     }
     /// <summary>What every engine needs besides the register packets: capacity, flow, resources and
     /// emitter settings. The shaders are the shared interpreter (shader SDK module GpuParticle).</summary>

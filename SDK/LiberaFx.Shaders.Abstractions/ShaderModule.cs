@@ -170,7 +170,7 @@ public sealed record ShaderModule
         string Read(string relative, string? root = null)
         {
             var path = Path.GetFullPath(Path.Combine(directory, relative));
-            if (!path.StartsWith(root ?? directory, StringComparison.OrdinalIgnoreCase))
+            if (!path.StartsWith((root ?? directory) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) // not a neighbour whose name begins the same
                 throw new InvalidDataException($"{declarationPath}: '{relative}' leaves the {(root is null ? "module folder" : "shaders root")}.");
             return Each(File.ReadAllText(path).Replace("\r\n", "\n"), repeated);
         }
@@ -330,10 +330,16 @@ public sealed record ShaderModule
             foreach (var varying in pass.Varyings)
                 if (!Identifier(varying.Name) || !varyings.Add(varying.Name) || !Identifier(varying.Type))
                     throw new InvalidDataException($"{path}: pass '{pass.Name}' varying '{varying.Name}' must be a unique identifier with a type.");
-            if (pass.State is { } state && (state.Blend is not ("alpha" or "additive" or "premultiplied" or "opaque" or "dynamic") ||
-                state.Cull is not ("off" or "back" or "front") || state.DepthTest is not ("always" or "lessEqual" or "less" or "greaterEqual") ||
-                state.DepthOutput && (!state.DepthWrite || state.DepthCompare)))
-                throw new InvalidDataException($"{path}: pass '{pass.Name}' has unknown raster state.");
+            if (pass.State is not { } state) continue;
+            void Known(string name, string? value, params string[] words)
+            {
+                if (!words.Contains(value)) throw new InvalidDataException($"{path}: pass '{pass.Name}' has the {name} '{value}'. Write one of these: {string.Join(", ", words)}.");
+            }
+            Known("blend", state.Blend, "alpha", "additive", "premultiplied", "opaque", "dynamic");
+            Known("cull", state.Cull, "off", "back", "front");
+            Known("depthTest", state.DepthTest, "always", "lessEqual", "less", "greaterEqual");
+            if (state.DepthOutput && !state.DepthWrite) throw new InvalidDataException($"{path}: pass '{pass.Name}' has depthOutput, which needs depthWrite: true.");
+            if (state.DepthOutput && state.DepthCompare) throw new InvalidDataException($"{path}: pass '{pass.Name}' has depthOutput and depthCompare. Keep one of them.");
         }
         foreach (var profile in Profiles.Keys)
             if (profile is not (ShaderProfiles.Compute or ShaderProfiles.Material or ShaderProfiles.Raster))

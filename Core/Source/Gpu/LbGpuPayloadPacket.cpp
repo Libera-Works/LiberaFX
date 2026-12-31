@@ -182,7 +182,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     if (stage > 1 || word(bytes + 8) != kInstruction || word(bytes + 20) != stage ||
         count > gpu::kLbGpuMaxInstructions ||
         constantWords > gpu::kLbGpuMaxConstantWords ||
-        word(bytes + 48) > 2 || word(bytes + 56) > 1 || word(bytes + 60) >= (1u << 24) ||
+        word(bytes + 48) > 2 || word(bytes + 56) > 3 || word(bytes + 60) >= (1u << 24) ||
         gpu::gpuPacketBytes(count, constantWords) != static_cast<std::uint64_t>(size))
         return failed(message, "invalid LGPK layout or stage");
     use.particleLayout = word(bytes + 52);
@@ -198,7 +198,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     constexpr std::uint32_t uniformTypes[] = {0u, 0u, 5u, 6u, 6u, 6u, 6u};
     auto words = Words(bytes + kHeader + std::size_t{kInstruction} * count, constantWords, registerWords);
     auto& writes = use.writes;
-    auto stores = false;
+    auto stores = false, remembers = false;
     auto ownCalls = std::map<std::string, std::set<std::string>>{}; // the calls of each project pack, once
     for (auto i = 0u; i < count; ++i)
     {
@@ -389,6 +389,15 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         else if (op == 77)
             valid = type == 0 && argType(0) == 0 && validCurveLut(words, aux, instruction.integer, args[3]);
+        else if (op == 46 || op == 47)
+        {
+            // #562 Read Particle By ID: any whole number or Float as the ID; Integer0 = the kept word | the slot of the Particle ID << 16.
+            const auto kept = instruction.integer & 0xffffu;
+            valid = argType(0) <= 2 && gpu::validGpuAttribute(instruction.integer >> 16, 2, use.particleLayout) &&
+                (op == 47 ? type == 3 && aux == 0 && kept == 0
+                    : gpu::validGpuAttribute(aux, type, use.particleLayout) && kept != 0 && kept + lanes(type) <= registerWords);
+            remembers = true;
+        }
         else if (op == 69)
             // #175 Emit Event: a Float condition; the result is unused (0). Integer = the number of its name (#347).
             valid = aux == 0 && type == 0 && argType(0) == 0 && instruction.integer < gpu_point_set::kLbMaxEventNames;
@@ -422,10 +431,11 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         if (!valid) return invalid("invalid operand type, attribute/uniform slot, or store");
         // The integer word belongs to the ops that read it.
-        const auto usesInteger = (op >= 54 && op <= 59) || op == 69 || op == 77 || (op == 2 && aux == 14);
+        const auto usesInteger = (op >= 54 && op <= 59) || op == 46 || op == 47 || op == 69 || op == 77 || (op == 2 && aux == 14);
         if (!usesInteger && instruction.integer != 0) return invalid("nonzero inactive integer field");
         if (op != 18 && !words.write(dst, type)) return invalid("invalid or misaligned destination word");
     }
+    if (remembers != ((word(bytes + 56) & 2u) != 0)) return failed(message, "the packet header does not say whether it reads other particles");
     if (!ownCalls.empty())
     {
         auto ownPacks = std::vector<std::pair<std::string, std::uint32_t>>{{gpu::kLbGpuBuiltInPack, gpu::kLbGpuBuiltInTableHash}};

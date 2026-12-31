@@ -11,13 +11,13 @@ enum ParticleKernel : std::uint32_t { SimulateKernel, ClearEventsKernel, Prepare
 enum ParticleSlot : std::uint32_t { ParticlesSlot, RegistersSlot, InstructionsSlot, WorldFieldSlot, EventsSlot, FieldMappingsSlot,
     InstancesSlot, SamplerSlot, TextureSlot, SpawnStateSlot = TextureSlot + kLbStepTextures, ParticleSlots };
 // In the order they run; the constraint solver may stand between Spawn and Update.
-enum ParticleStepNumber : std::uint32_t { PrepareStep, SpawnStep, UpdateStep };
+enum ParticleStepNumber : std::uint32_t { RememberStep, PrepareStep, SpawnStep, UpdateStep };
 
 // GpuParticle.shader.json: the constants in its order.
 struct ParticleConstants {
     std::uint32_t capacity, spawnStart, spawnCount;
     float deltaTime, time;
-    std::uint32_t emitterSeed, spawnTotal, worldFieldWords, spawnRange, reserved, qualityTier, particleBase;
+    std::uint32_t emitterSeed, spawnTotal, worldFieldWords, spawnRange, remember, qualityTier, particleBase;
     float emitterPosition[4], emitterRows[4][4];
 };
 static_assert(sizeof(ParticleConstants) == 128 && offsetof(ParticleConstants, emitterPosition) == 48);
@@ -40,7 +40,7 @@ struct SpawnRange { std::uint32_t start = 0, count = 0; };
 inline auto rangeOf(const ParticleStepInput& step, std::uint32_t capacity) noexcept -> SpawnRange
 {
     const auto count = std::min(step.spawnCount, capacity);
-    return {count != 0 ? step.spawnStart % capacity : 0u, count};
+    return {step.spawnStart % capacity, count}; // without births too: the place of a particle follows from it (#562)
 }
 
 // What Spawn and Update share. A buffer that the caller has not is one element of zeros.
@@ -79,6 +79,18 @@ struct ParticleBindings {
         builder.bindings.insert(builder.bindings.end(), bound, bound + ParticleSlots);
         addDispatch(builder, Module::Particles, kernel, Stage::None, step, first, append(builder.data, &constants, sizeof constants), sizeof constants,
             groups);
+    }
+
+    // #562: what the packets read of other particles, before anything changes them. Both packets keep an attribute in the same word.
+    void remember(Builder& builder, const ParticleStepBuffers& buffers, std::uint32_t stages, ParticleConstants constants, std::uint32_t groups)
+    {
+        constants.remember = 1;
+        for (auto stage = 0u; stage < 2; ++stage)
+        {
+            if ((stages >> stage & 1u) == 0) continue;
+            bound[InstructionsSlot] = given(builder, stage == 0 ? buffers.spawnProgram : buffers.updateProgram, Module::Particles, InstructionsSlot);
+            add(builder, SimulateKernel, RememberStep, constants, groups);
+        }
     }
 };
 
@@ -137,6 +149,7 @@ auto addParticleStep(Builder& builder, const ParticleStepInput& input, const Par
     const auto full = groupsFor(input.capacity); // one thread a slot
     if (part != ParticleStepPart::Update)
     {
+        bindings.remember(builder, buffers, input.remembers, constants, full);
         bound[InstructionsSlot] = given(builder, buffers.spawnProgram, Module::Particles, InstructionsSlot);
         if (input.eventSpawn != 0)
         {
@@ -209,6 +222,7 @@ void addParticleBatch(Builder& builder, const ParticleBatchInput& input, const P
     constants.spawnCount = gpu_batch::kLbBatchedSpawnCount;
     constants.particleBase = first * input.capacity;
     const auto full = groupsFor(slots * input.capacity);
+    bindings.remember(builder, buffers, input.members[0].step->remembers, constants, full); // one program: all read the same
     if (spawnThreads != 0)
     {
         auto spawn = constants;

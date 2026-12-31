@@ -206,8 +206,6 @@ public static partial class GpuOperationRegistry
             { op = d.Op; return true; }
         op = default; return false;
     }
-    /// <summary>#562: false for the operators that read another particle; no shader has code for them yet, so the compiler refuses them.</summary>
-    public static bool HasShaderCode(GpuOp op) => op is not (GpuOp.ReadAttributeById or GpuOp.ReadParticleFound);
     /// <summary>The numbers of a value.</summary>
     public static int Width(GpuType t) => Components(t);
     internal static int Components(GpuType t) => t switch { GpuType.Float2 => 2, GpuType.Float3 => 3, GpuType.Float4 => 4, GpuType.Matrix => 16, _ => 1 };

@@ -1719,7 +1719,7 @@ namespace LiberaFx
     internal unsafe partial struct NativeGpuWorkStepValues
     {
         internal uint structSize, capacity, particleBase, particleStride, worldFieldWords, qualityTier, spawnStart, spawnCount, spawnTotal;
-        internal uint emitterSeed, eventSpawn, takeEvents, clearEvents, spawnPerSlot;
+        internal uint emitterSeed, eventSpawn, takeEvents, clearEvents, spawnPerSlot, remembers;
         internal float deltaTime, time;
         internal fixed float emitterPosition[3];
         internal fixed float emitterRows[16];

@@ -333,8 +333,8 @@ public static class GpuCompiler
                 n.RadiusFromSize is { } sizeFactor && !(payload.SizeRadius && double.IsFinite(sizeFactor) && Math.Abs(sizeFactor) <= 1e6))
                 Add("Payload", "Unexpected operation payload.", n.Id);
             checks?.Validate(n, check);
-            if (!GpuOperationRegistry.HasShaderCode(n.Op)) // #562
-                Add("NoShaderCode", "Reading another particle by its ID does not work on the graphics card yet. Use a CPU particle for it.", n.Id);
+            if (GpuRememberedAttributes.Reads(n) && k.Stage == KernelStage.Render)
+                Add("ReadByIdStage", "Spawn and Update can read another particle by its ID, a Render Graph cannot. Store the value in an attribute.", n.Id);
             if (n.Op == GpuOp.EmitEvent && k.Stage == KernelStage.Render)
                 Add("EmitEventStage", "Emit Event records particles in Spawn and Update kernels, not in render kernels.", n.Id);
             if (n.Op == GpuOp.ReadUniform && n.Uniform == GpuScalabilityLowering.TierUniform && k.Stage == KernelStage.Render)

@@ -150,7 +150,7 @@ layout(push_constant,std430) uniform Parameters
     uint SpawnTotal;
     uint WorldFieldWordCount;
     uint SpawnRange;
-    uint Reserved;
+    uint Remember;
     uint QualityTier;
     uint ParticleBase;
     vec4 EmitterPosition;
@@ -3198,7 +3198,7 @@ uvec4 LiberaGpuSceneCollide(uint mapBase, uint aux, uint selector, float thickne
 // #175 GPU Event Points: header word 14 = 1 when an Event Points set reads this system.
 bool LiberaGpuRecordsEvents()
 {
-    return _Instructions[3u].z != 0u;
+    return (_Instructions[3u].z & 1u) != 0u;
 }
 // `names`: a bit for the name of an Emit Event, 1 for a death. A slot has one copy, which keeps the names of all its events of the frame (#347).
 void LiberaGpuRecordEvent(uint index, LiberaParticle p, uint names)
@@ -3361,6 +3361,52 @@ vec4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
     return vec4(left, end.w - dot(left, start));
 }
 
+// #562 Read Particle By ID: other particles are read as they were before the step, as on the CPU. A dispatch before the step keeps what the
+// packet reads in the first register words of every thread, which no value of a kernel of the program uses: word 0 the Particle ID (0: no living
+// particle), then the attributes.
+void LiberaGpuKeepForOthers(uint i, LiberaGpuStep sim)
+{
+    if (sim.local >= pc.Capacity || i >= sim.stride || !sim.inStep) return;
+    uint at = pc.ParticleBase + i;
+    LiberaParticle p = LiberaLoad__Particles(at);
+    _Registers[i]=0u;
+    if (!LiberaParticleGetAlive(p)) return;
+    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+    {
+        uvec4 first = _Instructions[4u + n * 2u];
+        uvec4 second = _Instructions[5u + n * 2u];
+        uint op = first.x & 0xffffu;
+        if (op != 46u && op != 47u) continue;
+        _Registers[i]=LiberaGpuAttribute(p, second.w >> 16u, at, 2u).x;
+        uint type = (first.x >> 16u) & 0xffu;
+        if (op == 46u) LiberaGpuStoreResult(second.w & 0xffffu, type, sim.stride, i, LiberaGpuAttribute(p, second.z, at, type));
+    }
+}
+
+// The nearest whole number of a Particle ID; 0, which no particle has, for anything that is none.
+uint LiberaGpuWholeId(uint operand, uint bits)
+{
+    uint type = LiberaGpuOperandType(operand);
+    if (type == 2u) return bits;
+    if (type != 0u) return (bits & 0x80000000u) != 0u ? 0u : bits;
+    float value = asfloat(bits);
+    if (!(value > 0.0 && value < 4294967296.0)) return 0u;
+    float below = floor(value);
+    return uint(below) + (value - below >= 0.5 ? 1u : 0u);
+}
+
+// The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
+// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
+{
+    uint capacity = pc.Capacity;
+    uint born = LiberaGpuRangeBornBefore(sim);
+    if (id == 0u || id > born) return 0xffffffffu;
+    uint place = (LiberaGpuRangeStart(sim) % capacity + capacity - 1u - (born - id) % capacity) % capacity;
+    uint thread = i - sim.local + place;
+    return _Registers[thread] == id ? thread : 0xffffffffu;
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (#278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
@@ -3433,7 +3479,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uint integer = second.w;
-        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
+)LFX"
+R"LFX(        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
         uvec4 b = LiberaGpuLoadOperand(first.w, sim.stride, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, sim.stride, i);
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
@@ -3460,8 +3507,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
             else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
                 aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
-)LFX"
-R"LFX(            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
             else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u)
                 result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
             // #502: a birth that is not spread is where the emitter is now, which has not moved since.
@@ -3496,6 +3542,14 @@ R"LFX(            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Pos
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
         else if (op == 59u) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
+        // #562 Read Particle By ID: a = the ID, integer = the first kept word of the attribute (LiberaGpuKeepForOthers).
+        else if (op == 46u || op == 47u)
+        {
+            uint thread = LiberaGpuRememberedBy(i, LiberaGpuWholeId(first.z, a.x), sim);
+            if (op == 47u) result.x = thread != 0xffffffffu ? 1u : 0u;
+            else if (thread != 0xffffffffu)
+                result = LiberaGpuLoadOperand((integer & 0xffffu) | (type << 24u), sim.stride, thread);
+        }
         // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step); integer = the number of its name.
         else if (op == 69u)
         {
@@ -3540,6 +3594,11 @@ uint LiberaGpuSpawnThread(uint n)
 
 void SimulateMain(uvec3 id)
 {
+    if (pc.Remember != 0u)
+    {
+        LiberaGpuKeepForOthers(id.x, LiberaGpuLoadStep(id.x));
+        return;
+    }
     uint i = pc.SpawnRange == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;
     if (i == 0xffffffffu) return;
     LiberaGpuRunParticle(i, LiberaGpuLoadStep(i));
@@ -3732,7 +3791,7 @@ layout(push_constant,std430) uniform Parameters
     uint SpawnTotal;
     uint WorldFieldWordCount;
     uint SpawnRange;
-    uint Reserved;
+    uint Remember;
     uint QualityTier;
     uint ParticleBase;
     vec4 EmitterPosition;
@@ -6780,7 +6839,7 @@ uvec4 LiberaGpuSceneCollide(uint mapBase, uint aux, uint selector, float thickne
 // #175 GPU Event Points: header word 14 = 1 when an Event Points set reads this system.
 bool LiberaGpuRecordsEvents()
 {
-    return _Instructions[3u].z != 0u;
+    return (_Instructions[3u].z & 1u) != 0u;
 }
 // `names`: a bit for the name of an Emit Event, 1 for a death. A slot has one copy, which keeps the names of all its events of the frame (#347).
 void LiberaGpuRecordEvent(uint index, LiberaParticle p, uint names)
@@ -6943,6 +7002,52 @@ vec4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
     return vec4(left, end.w - dot(left, start));
 }
 
+// #562 Read Particle By ID: other particles are read as they were before the step, as on the CPU. A dispatch before the step keeps what the
+// packet reads in the first register words of every thread, which no value of a kernel of the program uses: word 0 the Particle ID (0: no living
+// particle), then the attributes.
+void LiberaGpuKeepForOthers(uint i, LiberaGpuStep sim)
+{
+    if (sim.local >= pc.Capacity || i >= sim.stride || !sim.inStep) return;
+    uint at = pc.ParticleBase + i;
+    LiberaParticle p = LiberaLoad__Particles(at);
+    _Registers[i]=0u;
+    if (!LiberaParticleGetAlive(p)) return;
+    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+    {
+        uvec4 first = _Instructions[4u + n * 2u];
+        uvec4 second = _Instructions[5u + n * 2u];
+        uint op = first.x & 0xffffu;
+        if (op != 46u && op != 47u) continue;
+        _Registers[i]=LiberaGpuAttribute(p, second.w >> 16u, at, 2u).x;
+        uint type = (first.x >> 16u) & 0xffu;
+        if (op == 46u) LiberaGpuStoreResult(second.w & 0xffffu, type, sim.stride, i, LiberaGpuAttribute(p, second.z, at, type));
+    }
+}
+
+// The nearest whole number of a Particle ID; 0, which no particle has, for anything that is none.
+uint LiberaGpuWholeId(uint operand, uint bits)
+{
+    uint type = LiberaGpuOperandType(operand);
+    if (type == 2u) return bits;
+    if (type != 0u) return (bits & 0x80000000u) != 0u ? 0u : bits;
+    float value = asfloat(bits);
+    if (!(value > 0.0 && value < 4294967296.0)) return 0u;
+    float below = floor(value);
+    return uint(below) + (value - below >= 0.5 ? 1u : 0u);
+}
+
+// The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
+// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
+{
+    uint capacity = pc.Capacity;
+    uint born = LiberaGpuRangeBornBefore(sim);
+    if (id == 0u || id > born) return 0xffffffffu;
+    uint place = (LiberaGpuRangeStart(sim) % capacity + capacity - 1u - (born - id) % capacity) % capacity;
+    uint thread = i - sim.local + place;
+    return _Registers[thread] == id ? thread : 0xffffffffu;
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (#278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
@@ -7015,7 +7120,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uint integer = second.w;
-        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
+)LFX"
+R"LFX(        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
         uvec4 b = LiberaGpuLoadOperand(first.w, sim.stride, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, sim.stride, i);
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
@@ -7042,8 +7148,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
             else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
                 aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
-)LFX"
-R"LFX(            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
             else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u)
                 result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
             // #502: a birth that is not spread is where the emitter is now, which has not moved since.
@@ -7078,6 +7183,14 @@ R"LFX(            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Pos
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
         else if (op == 59u) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
+        // #562 Read Particle By ID: a = the ID, integer = the first kept word of the attribute (LiberaGpuKeepForOthers).
+        else if (op == 46u || op == 47u)
+        {
+            uint thread = LiberaGpuRememberedBy(i, LiberaGpuWholeId(first.z, a.x), sim);
+            if (op == 47u) result.x = thread != 0xffffffffu ? 1u : 0u;
+            else if (thread != 0xffffffffu)
+                result = LiberaGpuLoadOperand((integer & 0xffffu) | (type << 24u), sim.stride, thread);
+        }
         // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step); integer = the number of its name.
         else if (op == 69u)
         {
@@ -7122,6 +7235,11 @@ uint LiberaGpuSpawnThread(uint n)
 
 void SimulateMain(uvec3 id)
 {
+    if (pc.Remember != 0u)
+    {
+        LiberaGpuKeepForOthers(id.x, LiberaGpuLoadStep(id.x));
+        return;
+    }
     uint i = pc.SpawnRange == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;
     if (i == 0xffffffffu) return;
     LiberaGpuRunParticle(i, LiberaGpuLoadStep(i));
@@ -7314,7 +7432,7 @@ layout(push_constant,std430) uniform Parameters
     uint SpawnTotal;
     uint WorldFieldWordCount;
     uint SpawnRange;
-    uint Reserved;
+    uint Remember;
     uint QualityTier;
     uint ParticleBase;
     vec4 EmitterPosition;
@@ -10362,7 +10480,7 @@ uvec4 LiberaGpuSceneCollide(uint mapBase, uint aux, uint selector, float thickne
 // #175 GPU Event Points: header word 14 = 1 when an Event Points set reads this system.
 bool LiberaGpuRecordsEvents()
 {
-    return _Instructions[3u].z != 0u;
+    return (_Instructions[3u].z & 1u) != 0u;
 }
 // `names`: a bit for the name of an Emit Event, 1 for a death. A slot has one copy, which keeps the names of all its events of the frame (#347).
 void LiberaGpuRecordEvent(uint index, LiberaParticle p, uint names)
@@ -10525,6 +10643,52 @@ vec4 LiberaGpuBirthDelta(LiberaGpuStep sim, float part, uint row)
     return vec4(left, end.w - dot(left, start));
 }
 
+// #562 Read Particle By ID: other particles are read as they were before the step, as on the CPU. A dispatch before the step keeps what the
+// packet reads in the first register words of every thread, which no value of a kernel of the program uses: word 0 the Particle ID (0: no living
+// particle), then the attributes.
+void LiberaGpuKeepForOthers(uint i, LiberaGpuStep sim)
+{
+    if (sim.local >= pc.Capacity || i >= sim.stride || !sim.inStep) return;
+    uint at = pc.ParticleBase + i;
+    LiberaParticle p = LiberaLoad__Particles(at);
+    _Registers[i]=0u;
+    if (!LiberaParticleGetAlive(p)) return;
+    for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
+    {
+        uvec4 first = _Instructions[4u + n * 2u];
+        uvec4 second = _Instructions[5u + n * 2u];
+        uint op = first.x & 0xffffu;
+        if (op != 46u && op != 47u) continue;
+        _Registers[i]=LiberaGpuAttribute(p, second.w >> 16u, at, 2u).x;
+        uint type = (first.x >> 16u) & 0xffu;
+        if (op == 46u) LiberaGpuStoreResult(second.w & 0xffffu, type, sim.stride, i, LiberaGpuAttribute(p, second.z, at, type));
+    }
+}
+
+// The nearest whole number of a Particle ID; 0, which no particle has, for anything that is none.
+uint LiberaGpuWholeId(uint operand, uint bits)
+{
+    uint type = LiberaGpuOperandType(operand);
+    if (type == 2u) return bits;
+    if (type != 0u) return (bits & 0x80000000u) != 0u ? 0u : bits;
+    float value = asfloat(bits);
+    if (!(value > 0.0 && value < 4294967296.0)) return 0u;
+    float below = floor(value);
+    return uint(below) + (value - below >= 0.5 ? 1u : 0u);
+}
+
+// The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
+// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
+{
+    uint capacity = pc.Capacity;
+    uint born = LiberaGpuRangeBornBefore(sim);
+    if (id == 0u || id > born) return 0xffffffffu;
+    uint place = (LiberaGpuRangeStart(sim) % capacity + capacity - 1u - (born - id) % capacity) % capacity;
+    uint thread = i - sim.local + place;
+    return _Registers[thread] == id ? thread : 0xffffffffu;
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (#278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
@@ -10597,7 +10761,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uint integer = second.w;
-        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
+)LFX"
+R"LFX(        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
         uvec4 b = LiberaGpuLoadOperand(first.w, sim.stride, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, sim.stride, i);
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
@@ -10624,8 +10789,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
             else if (aux == 22u) result = asuint(vec4(sim.qualityTier == 0u ? 2.0 : float(min(sim.qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             else if (aux >= 3u && aux <= 6u) result = asuint(aux == 3u ? sim.emitterRow0 :
                 aux == 4u ? sim.emitterRow1 : aux == 5u ? sim.emitterRow2 : sim.emitterRow3);
-)LFX"
-R"LFX(            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
+            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
             else if (aux >= 7u && aux <= 11u && part >= 0.0 && _Instructions[1u].y != 0u)
                 result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
             // #502: a birth that is not spread is where the emitter is now, which has not moved since.
@@ -10660,6 +10824,14 @@ R"LFX(            // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Pos
         else if (op == 57u) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
         else if (op == 58u) result = asuint(LiberaPointSetRead(asfloat(a), integer));
         else if (op == 59u) result = asuint(vec4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
+        // #562 Read Particle By ID: a = the ID, integer = the first kept word of the attribute (LiberaGpuKeepForOthers).
+        else if (op == 46u || op == 47u)
+        {
+            uint thread = LiberaGpuRememberedBy(i, LiberaGpuWholeId(first.z, a.x), sim);
+            if (op == 47u) result.x = thread != 0xffffffffu ? 1u : 0u;
+            else if (thread != 0xffffffffu)
+                result = LiberaGpuLoadOperand((integer & 0xffffu) | (type << 24u), sim.stride, thread);
+        }
         // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step); integer = the number of its name.
         else if (op == 69u)
         {
@@ -10704,6 +10876,11 @@ uint LiberaGpuSpawnThread(uint n)
 
 void SimulateMain(uvec3 id)
 {
+    if (pc.Remember != 0u)
+    {
+        LiberaGpuKeepForOthers(id.x, LiberaGpuLoadStep(id.x));
+        return;
+    }
     uint i = pc.SpawnRange == 0xffffffffu ? LiberaGpuSpawnThread(id.x) : id.x;
     if (i == 0xffffffffu) return;
     LiberaGpuRunParticle(i, LiberaGpuLoadStep(i));

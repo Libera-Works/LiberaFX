@@ -347,7 +347,7 @@ internal static class GpuKernelGroupTests
     // #562: the Update of a Particle card that runs on the GPU has them (--stage-trial, --runs-on); an old kernel does not.
     private static readonly string[] OnlyInStages = ["ReadVariable", "EmitFromShape", "CpuParticlePosition", "CpuParticleVelocity", "CpuParticleColor", "CpuParticleSize", "CpuParticleLife",
         "CpuParticleSeed", "CpuParticleStepDelta", "CpuParticleCustomRead", "CpuParticleEmitterRuntimeBox", "CpuParticleEmitterRuntimeSphere", "CpuParticleEmitterRuntimeCircle",
-        "EffectAge", "InstanceAge", "InstanceNormalizedAge", "PhaseTime"];
+        "EffectAge", "InstanceAge", "InstanceNormalizedAge", "PhaseTime", "CurrentPhase", "CpuParticleReadById"];
 
     /// <summary>What the editor offers in a group of an Update kernel also compiles there.</summary>
     private static void VerifyEveryNode()
@@ -368,7 +368,7 @@ internal static class GpuKernelGroupTests
                     // A matrix does not leave a group: a node that takes it and gives a number shows it.
                     next = usable.SelectMany(item => (item.InputPorts ?? []).Where(input => item.GetInputPortType(input.Id) is { } taken && (taken == portType || taken == "Matrix" && portType.StartsWith(taken, StringComparison.Ordinal))).SelectMany(input => (item.OutputPorts ?? [])
                         .Where(output => GpuKernelGroups.Type(item.GetOutputPortType(output.Id)) is not null).Select(output => ((GraphNodeSnapshot, string, string?, string)?)(Named(item.TypeName), input.Id, output.Id, item.GetOutputPortType(output.Id)!)))).FirstOrDefault();
-                    if (next is null && portType == "Location") continue; // a place in the scene is no number: no kernel has it
+                    if (next is null && (portType == "Location" || definition.TypeName == "CurrentPhase")) continue; // a place in the scene is no number: no kernel has it; a phase goes to an Enum Select (--runs-on, stage_inputs)
                     if (next is null) { failed.Add($"{name}: nothing takes {portType}"); continue; }
                     portType = next.Value.Type;
                 }

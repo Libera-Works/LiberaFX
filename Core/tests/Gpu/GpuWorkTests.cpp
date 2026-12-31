@@ -704,7 +704,26 @@ int main()
         step.spawnCount = 0;
         builder.reset();
         work::addParticleStep(builder, step, buffers);
-        LIBERAFX_CHECK(builder.view().dispatchCount == 1 && word(builder.view(), builder.view().dispatches[0], 1) == 0);
+        LIBERAFX_CHECK(builder.view().dispatchCount == 1 && word(builder.view(), builder.view().dispatches[0], 1) == 198); // the place of a particle follows from it
+
+        // #562 Read Particle By ID: what each packet reads of the others is kept before the births, in the first of two parts.
+        for (const auto part : {work::ParticleStepPart::All, work::ParticleStepPart::Spawn, work::ParticleStepPart::Update})
+        {
+            step.remembers = 3;
+            builder.reset();
+            work::addParticleStep(builder, step, buffers, part);
+            list = liberafx::test::checkedSlots(builder.view());
+            const auto kept = part == work::ParticleStepPart::Update ? 0u : 2u;
+            LIBERAFX_CHECK(list.dispatchCount == kept + (part == work::ParticleStepPart::Spawn ? 0u : 1u));
+            for (auto index = 0u; index < list.dispatchCount; ++index)
+            {
+                const auto& dispatch = list.dispatches[index];
+                LIBERAFX_CHECK(word(list, dispatch, 9) == (index < kept ? 1u : 0u) && dispatch.groups[0] == 4);
+                LIBERAFX_CHECK(bound(dispatch, 2).external == (index == 0 && kept != 0 ? 4u : 5u) && bound(dispatch, 1).external == 2);
+                LIBERAFX_CHECK(index < kept || kept == 0 || list.dispatches[0].step < dispatch.step);
+            }
+            step.remembers = 0;
+        }
         step.spawnCount = 900; // more than the ring has
         step.spawnPerSlot = 1;
         builder.reset();

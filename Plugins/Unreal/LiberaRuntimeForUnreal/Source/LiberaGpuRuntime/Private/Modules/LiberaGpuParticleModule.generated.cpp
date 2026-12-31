@@ -26,12 +26,12 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuParameters, )
     SHADER_PARAMETER(uint32, LiberaGpuSpawnTotal)
     SHADER_PARAMETER(uint32, LiberaGpuWorldFieldWordCount)
     SHADER_PARAMETER(uint32, LiberaGpuSpawnRange)
-    SHADER_PARAMETER(uint32, LiberaGpuReserved)
+    SHADER_PARAMETER(uint32, LiberaGpuRemember)
     SHADER_PARAMETER(uint32, LiberaGpuQualityTier)
     SHADER_PARAMETER(uint32, LiberaGpuParticleBase)
     SHADER_PARAMETER(FVector4f, LiberaGpuEmitterPosition)
     SHADER_PARAMETER_ARRAY(FVector4f, LiberaGpuEmitterRows, [4])
-    SHADER_PARAMETER(uint32, L177ec48eLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, L3e4e4d7dLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuStage, FLiberaGpuParameters)
@@ -74,7 +74,7 @@ const FLiberaGpuModule& LiberaGpuModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuSpawnTotal), 24, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuWorldFieldWordCount), 28, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuSpawnRange), 32, 4},
-            {STRUCT_OFFSET(FParameters, LiberaGpuReserved), 36, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuRemember), 36, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuQualityTier), 40, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuParticleBase), 44, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuEmitterPosition), 48, 16},

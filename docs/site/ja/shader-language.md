@@ -106,7 +106,7 @@ Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](car
   - `blend`：`"alpha"`（既定）、`"additive"`、`"premultiplied"`、`"opaque"`、`"dynamic"`（描画ごとに `_LiberaBlendOp`・`_LiberaSrcBlend`・`_LiberaDstBlend`・`_LiberaSrcBlendAlpha`・`_LiberaDstBlendAlpha` で切替）。
   - `cull`：`"off"`（既定）、`"back"`、`"front"`。
   - `depthWrite`：`false`（既定）または `true`。
-  - `depthTest`：`"always"`（既定）または `"lessEqual"`。
+  - `depthTest`：`"always"`（既定）、`"lessEqual"`、`"less"`、または `"greaterEqual"`。
   - `depthOutput`：`false`（既定）または `true`（`depthWrite: true` が必要。ピクセル関数の `.x` を `SV_Depth` / `gl_FragDepth` として書き込み、Unity では `ColorMask 0` を出力）。
 
 ### `profiles` と `backends` の設定

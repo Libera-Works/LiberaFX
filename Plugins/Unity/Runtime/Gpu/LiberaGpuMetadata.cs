@@ -20,6 +20,7 @@ namespace LiberaFx.Unity
     {
         public int capacity;
         public uint particleLayout; // which rows a particle has (LiberaGpuLayout)
+        internal uint remembers; // NativeGpuWorkStepValues.remembers
         public string programId, contentHash;
         public bool hasSpawnRate, dynamicSpawnRate;
         public float spawnRate;
@@ -156,6 +157,7 @@ namespace LiberaFx.Unity
                     "libera_gpu_payload_kernel");
                 registerCounts[stage] = (int)kernel.registers;
                 kernelWords[stage] = Words(payload.Values<byte>(NativeDescriptions.ValuesKernelPacket, index, stage));
+                metadata.remembers |= (kernelWords[stage][14] >> 1 & 1u) << (int)stage;
             }
             if (rendererIndex >= info.rendererCount) return;
             var renderer = new NativeGpuRendererInfo { structSize = (uint)sizeof(NativeGpuRendererInfo) };

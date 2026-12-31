@@ -50,6 +50,8 @@ enum class LbGpuInstruction : std::uint32_t {
     CurlNoise = 40,
     GreaterThan = 42,
     LessThan = 43,
+    ReadAttributeById = 46,
+    ReadParticleFound = 47,
     Ease = 48,
     WorldField = 54,
     SceneDepth = 55,
@@ -88,7 +90,7 @@ struct LbGpuInstructionInfo final {
     const char* cpu; // empty when there is no CPU twin
 };
 
-inline constexpr LbGpuInstructionInfo kLbGpuInstructions[63] = {
+inline constexpr LbGpuInstructionInfo kLbGpuInstructions[65] = {
     {LbGpuInstruction::Constant, "Constant", ""},
     {LbGpuInstruction::ReadAttribute, "ReadAttribute", ""},
     {LbGpuInstruction::ReadUniform, "ReadUniform", ""},
@@ -132,6 +134,8 @@ inline constexpr LbGpuInstructionInfo kLbGpuInstructions[63] = {
     {LbGpuInstruction::CurlNoise, "CurlNoise", ""},
     {LbGpuInstruction::GreaterThan, "GreaterThan", ""},
     {LbGpuInstruction::LessThan, "LessThan", ""},
+    {LbGpuInstruction::ReadAttributeById, "ReadAttributeById", ""},
+    {LbGpuInstruction::ReadParticleFound, "ReadParticleFound", ""},
     {LbGpuInstruction::Ease, "Ease", ""},
     {LbGpuInstruction::WorldField, "WorldField", ""},
     {LbGpuInstruction::SceneDepth, "SceneDepth", ""},
@@ -200,6 +204,8 @@ constexpr auto gpuInstructionInKernel(std::uint32_t op) noexcept -> bool
     case LbGpuInstruction::CurlNoise:
     case LbGpuInstruction::GreaterThan:
     case LbGpuInstruction::LessThan:
+    case LbGpuInstruction::ReadAttributeById:
+    case LbGpuInstruction::ReadParticleFound:
     case LbGpuInstruction::Ease:
     case LbGpuInstruction::WorldField:
     case LbGpuInstruction::SceneDepth:

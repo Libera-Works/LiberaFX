@@ -61,6 +61,8 @@ public sealed class CompiledRegisterKernel
     public uint SystemSeed { get; }
     /// <summary>#225: register words per particle in the packet (header word 4), at most GpuEncodedKernel.MaxRegisterWords.</summary>
     public uint RegisterWords => Encoded.RegisterWords;
+    /// <summary>#562: it reads other particles by their ID, so a step keeps them first.</summary>
+    public bool Remembers { get; }
     /// <summary>The packet form: constants in the pool, values in reused register words.</summary>
     public GpuEncodedKernel Encoded { get; }
     /// <summary>#395: the instructions after the passes, constants and lanes included, in the order of the packet.</summary>
@@ -75,7 +77,7 @@ public sealed class CompiledRegisterKernel
     /// <summary>#270: the F-Curve tables CurveLut instructions name by Aux (their words go to the constant pool).</summary>
     public IReadOnlyList<GpuCurveTable> CurveTables { get; }
     internal CompiledRegisterKernel(GpuIrKernel kernel, IReadOnlyList<ResourceDeclaration> resources, GpuParticleRecord record,
-        IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1, IReadOnlyList<string>? eventNames = null)
+        IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1, IReadOnlyList<string>? eventNames = null, GpuRememberedAttributes? remembered = null)
     {
         var (k, program, _) = kernel;
         SystemSeed = systemSeed;
@@ -90,14 +92,15 @@ public sealed class CompiledRegisterKernel
             Packs = [.. Packs, .. ProjectOperators.GroupBy(name => name[..name.IndexOf('/')], name => name[(name.IndexOf('/') + 1)..]).Select(pack => ProjectNodePacks.PacketPack(pack.Key, pack))];
         }
         var encoding = new GpuEncoding(resources, worldFields ?? [], pointSets ?? [], eventNames ?? []);
-        GpuIr.Bind(kernel, encoding, record.Named);
+        GpuIr.Bind(kernel, encoding, record.Named, remembered);
         // Lowered nodes (Collide Shape, F-Curve, Goal) repeat constants and parts of a calculation.
         IrPasses.ShareEqual(program);
         Instructions = program.Instructions;
+        Remembers = program.Instructions.Any(item => item.Opcode is GpuInstructionOpcode.ReadAttributeById or GpuInstructionOpcode.ReadParticleFound);
         CurveTables = encoding.CurveTables.AsReadOnly();
         var projectKeys = ProjectOperators.Select((name, index) => (name, index)).ToDictionary(item => item.name, item => (uint)(GpuBuiltInPack.Numbers + item.index), StringComparer.Ordinal);
         Encoded = GpuEncodedKernel.Create(program, CurveTables, number => projectKeys.Count > 0 && GpuOperatorNames.IsFromPack((GpuOp)number)
-            ? projectKeys[GpuOperatorNames.FullName((GpuOp)number)] : number);
+            ? projectKeys[GpuOperatorNames.FullName((GpuOp)number)] : number, remembered?.Words ?? 0);
         if (kernel.Before is { } before) GpuIr.Watch?.Compiled(new(k, before, Encoded.Program));
     }
 
@@ -106,8 +109,8 @@ public sealed class CompiledRegisterKernel
     /// <summary>
     /// LE packet header (#225, docs/design/vm-typed-values.md): magic 'LGPK'@0, version1@4, instruction bytes 32@8,
     /// instruction count@12, register words@16, stage@20, instruction table hash@24 (#294, GpuOperatorNames.PacketHash), constant words@28,
-    /// canonical big-endian GUID@32, default-age flag@48, layout word of the particle@52, records-events flag@56 (#175: 1 when
-    /// an Event Points set reads the system), system Seed@60 (#213). The encoded instructions follow at 64, then the
+    /// canonical big-endian GUID@32, default-age flag@48, layout word of the particle@52, flags@56 (1: records events, #175, when
+    /// an Event Points set reads the system; 2: reads other particles by their ID, #562), system Seed@60 (#213). The encoded instructions follow at 64, then the
     /// constant pool padded to 16 bytes; int/bool constants never pass through float conversion.
     /// Host lifecycle initialization/age/death rules must match the exported compute entry points.
     /// </summary>
@@ -126,7 +129,7 @@ public sealed class CompiledRegisterKernel
         KernelKey.TryWriteBytes(s.Slice(32, 16), bigEndian: true, out _);
         UInt(48, HoldsAge ? 2u : AdvanceDefaultAge ? 1u : 0u);
         UInt(52, ParticleLayout);
-        UInt(56, recordsEvents ? 1u : 0u);
+        UInt(56, (recordsEvents ? 1u : 0u) | (Remembers ? 2u : 0u));
         UInt(60, SystemSeed);
         for (int i = 0; i < encoded.Instructions.Count; i++)
             for (int k = 0; k < GpuEncodedKernel.InstructionWords; k++)

@@ -249,6 +249,23 @@ internal static partial class ShaderSdkTests
                 return string.Concat(shaders.Select(item => item.AllText()));
             }
             Require(From("lf", "\n") == From("crlf", "\r\n"), "A module gives the same files from LF and from CRLF.");
+
+            // A module names files of its own folder. A neighbour whose name begins the same is another folder.
+            string Refused(string from, string to)
+            {
+                var path = Path.Combine(folder.FullName, "lf", "Raster.shader.json");
+                var text = File.ReadAllText(path);
+                Require(text.Contains(from, StringComparison.Ordinal), $"The fixture has {from}.");
+                File.WriteAllText(path, text.Replace(from, to));
+                try { ShaderModule.Load(path); return ""; }
+                catch (InvalidDataException error) { return error.Message; }
+                finally { File.WriteAllText(path, text); }
+            }
+            Directory.CreateDirectory(Path.Combine(folder.FullName, "lf2"));
+            File.Copy(Path.Combine(folder.FullName, "lf", "Raster.lsl"), Path.Combine(folder.FullName, "lf2", "Raster.lsl"));
+            Require(Refused("\"Raster.lsl\"", "\"../lf2/Raster.lsl\"").Contains("leaves the module folder"), "A file of the neighbour folder is refused.");
+            var wrong = Refused("\"blend\": \"", "\"blend\": \"un");
+            Require(wrong.Contains("blend 'un") && wrong.Contains("premultiplied"), "A wrong blend is named with the words that are allowed: " + wrong);
         }
         finally { folder.Delete(true); }
     }

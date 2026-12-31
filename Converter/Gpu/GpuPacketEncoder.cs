@@ -42,17 +42,18 @@ public sealed class GpuEncodedKernel
     /// vector then lives until its last lane is read; a kernel that does not fit in the registers that way copies its lanes as before.
     /// </summary>
     /// <param name="number">The number of an operation in the packet, from its number in the program.</param>
-    internal static GpuEncodedKernel Create(IrProgram program, IReadOnlyList<GpuCurveTable>? curveTables = null, Func<uint, uint>? number = null)
+    /// <param name="kept">The first register words, which hold other particles (GpuRememberedAttributes).</param>
+    internal static GpuEncodedKernel Create(IrProgram program, IReadOnlyList<GpuCurveTable>? curveTables = null, Func<uint, uint>? number = null, int kept = 0)
     {
         var lanes = program.Copy();
         IrPasses.ReadLanes(lanes);
-        var direct = new GpuEncodedKernel(lanes, curveTables, number);
+        var direct = new GpuEncodedKernel(lanes, curveTables, number, kept);
         if (direct.RegisterWords <= MaxRegisterWords) return direct;
-        var copied = new GpuEncodedKernel(program, curveTables, number);
+        var copied = new GpuEncodedKernel(program, curveTables, number, kept);
         return copied.RegisterWords < direct.RegisterWords ? copied : direct;
     }
 
-    private GpuEncodedKernel(IrProgram program, IReadOnlyList<GpuCurveTable>? curveTables, Func<uint, uint>? number)
+    private GpuEncodedKernel(IrProgram program, IReadOnlyList<GpuCurveTable>? curveTables, Func<uint, uint>? number, int kept)
     {
         var constants = new List<uint>();
         var pool = new Dictionary<string, uint>(StringComparer.Ordinal);
@@ -68,7 +69,7 @@ public sealed class GpuEncodedKernel
 
         // Float2 starts on an even word, Float3 and Float4 on a multiple of 4 (a value never straddles a 16-byte row).
         // The registers grow past MaxRegisterWords on purpose: GpuProgramBudget reports the excess with the kernel id.
-        var registers = IrRegisters.Assign(program, type => (int)Lanes((GpuType)type), words => words <= 2 ? words : 4);
+        var registers = IrRegisters.Assign(program, type => (int)Lanes((GpuType)type), words => words <= 2 ? words : 4, kept);
         var pooled = new Dictionary<IrInstruction, uint>();
         var encoded = new List<uint[]>(program.Instructions.Count);
         var sources = new List<IrInstruction>(program.Instructions.Count);

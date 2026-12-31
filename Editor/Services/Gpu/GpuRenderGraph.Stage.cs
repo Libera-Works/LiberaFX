@@ -180,6 +180,17 @@ public static partial class GpuRenderGraph
             Add("CpuParticleStepDelta", t => t.Output(t.Builder.Emit(GpuOp.ReadUniform, GpuType.Float, uniform: "deltaTime")));
             Add("CpuParticleSeed", t => t.Output(t.Builder.Attribute("Seed", GpuType.UInt)));
             Add("CpuParticleCustomRead", t => t.Output(t.Builder.StageRead($"Custom_{t.Default("slot", 1)[0]:0}", GpuType.Float)));
+            Add("CpuParticleReadById", t =>
+            {
+                var id = t.Input("id", GpuType.Float);
+                foreach (var port in t.ReadPorts.Where(port => port != "found"))
+                {
+                    var (attribute, type) = StageAttribute(port) ?? Own(t.Node, port) ?? throw new InvalidDataException($"'{t.Node.Name}' reads '{port}', which no particle has.");
+                    if (GpuParticleAttribute(attribute) is null) t.Builder._custom[attribute] = type;
+                    t.Output(t.Builder.Raw(new() { Op = GpuOp.ReadAttributeById, Type = type, Attribute = attribute, Inputs = [id] }), port);
+                }
+                if (t.ReadPorts.Contains("found")) t.Output(t.Emit(GpuType.Float, GpuOp.Select, t.Builder.Raw(new() { Op = GpuOp.ReadParticleFound, Type = GpuType.Bool, Inputs = [id] }), t.Scalar(1), t.Scalar(0)), "found"); // a Bool is the number 0 or 1 here
+            });
             string Turn(Translation t, string draw, GpuOp op) => t.Emit(GpuType.Float, op, t.Emit(GpuType.Float, GpuOp.Mul, draw, t.Scalar(2 * Math.PI)));
             Add("CpuParticleEmitterRuntimeSphere", t => Shape(t, "radius", draw =>
             {

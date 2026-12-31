@@ -33,7 +33,7 @@ internal static partial class KernelConversionTests
         [GpuOp.Constant] = InFiles, [GpuOp.ReadAttribute] = InFiles, [GpuOp.ReadUniform] = InFiles, [GpuOp.Random] = InFiles, [GpuOp.Reroute] = InFiles, [GpuOp.WorldField] = InFiles,
         [GpuOp.PointSetSample] = InFiles, [GpuOp.PointSetRead] = InFiles, [GpuOp.CollideShape] = InFiles, [GpuOp.EmitEvent] = InFiles, [GpuOp.Group] = InFiles, [GpuOp.GroupOutput] = InFiles,
         [GpuOp.FCurve] = "its own check below", [GpuOp.SceneCollide] = "its own check below", [GpuOp.PointSetCount] = "its own check below",
-        [GpuOp.SceneDepth] = "refused: there is no node that reads the depth", [GpuOp.ReadAttributeById] = "refused: no shader has it", [GpuOp.ReadParticleFound] = "refused: no shader has it",
+        [GpuOp.SceneDepth] = "refused: there is no node that reads the depth", [GpuOp.ReadAttributeById] = "refused: no kernel of a file has it", [GpuOp.ReadParticleFound] = "refused: no kernel of a file has it",
         [GpuOp.DecomposeTransform] = "refused", [GpuOp.TransformPoint] = "refused", [GpuOp.TransformDirection] = "refused",
         [GpuOp.And] = "refused", [GpuOp.Or] = "refused", [GpuOp.Xor] = "refused", [GpuOp.Not] = "refused", [GpuOp.Choose] = "refused", [GpuOp.Variable] = "refused",
         [GpuOp.ReadVariable] = "refused", [GpuOp.SetVariable] = "refused",

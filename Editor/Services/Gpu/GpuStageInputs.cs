@@ -10,13 +10,13 @@ namespace LiberaFx.Services.Gpu;
 /// #561, #562 (docs/design/cpu-gpu-parity.md §3): the values of the Effect Graph that the Spawn and Update of a Particle card on the GPU read.
 /// They travel in the six rows of an Owner Discontinuity (<see cref="GpuDiscontinuityLowering"/>), which an engine already uploads for each
 /// instance and each step: a card of its own has no other use for them. So this needs nothing of an engine. A pin without a wire is a constant.
-/// The ages of the effect and of its scope and the time of the phase come the same way, from a node beside the card.
+/// The ages of the effect and of its scope, the phase and its time come the same way, from a node beside the card. A phase is its number in the kernel.
 /// </summary>
 internal sealed class GpuStageInputs
 {
     public const int MostNumbers = 22;
 
-    private static readonly HashSet<string> Clocks = new(StringComparer.Ordinal) { "EffectAge", "InstanceAge", "InstanceNormalizedAge", "PhaseTime" };
+    private static readonly HashSet<string> Clocks = new(StringComparer.Ordinal) { "EffectAge", "InstanceAge", "InstanceNormalizedAge", "PhaseTime", "CurrentPhase" };
 
     /// <summary>Where a number travels: a uniform of the kernel and its component, or null for a uniform that is a number.</summary>
     private readonly record struct Lane(int Row, string Uniform, GpuType Type, int? Component);
@@ -136,7 +136,7 @@ internal sealed class GpuStageInputs
             if (lanes.Length == 1)
             {
                 var type = OutputType(types[source.Node], source.Port);
-                numbers = [type == "Bool" ? b.Op("BoolToFloat", "number" + part, ("a", from)) : from];
+                numbers = [type == "Bool" ? b.Op("BoolToFloat", "number" + part, ("a", from)) : GraphEnumDefinition.TryGetTypeId(type ?? "", out var choices) ? Number(b, from, choices, "number" + part) : from];
             }
             else
             {
@@ -160,6 +160,14 @@ internal sealed class GpuStageInputs
         b.Wire(new(rows[5], output), number, "a");
         foreach (var (port, lane) in new[] { (GpuDiscontinuityLowering.HappenedPort, "x"), (GpuDiscontinuityLowering.KindPort, "y"), (GpuDiscontinuityLowering.DistancePort, "z") })
             b.Wire(new(number, lane), particle.Id, port);
+    }
+
+    /// <summary>A choice as its number: no wire takes an Enum for a number, so an Enum Select gives it.</summary>
+    private static CameraLoweringBuilder.Source Number(CameraLoweringBuilder b, CameraLoweringBuilder.Source choice, Guid choices, string role)
+    {
+        var select = GraphEnumBranchSchema.NodeDefinitions.First(item => item.PortType == "Float" && GraphEnumBranchSchema.TryGetSelector(item.Kind, out var type, out _, out _) && type == choices);
+        _ = GraphEnumBranchSchema.TryGetSelector(select.Kind, out _, out _, out var cases);
+        return b.Op(select.Kind.Value, role, [("selector", choice), .. cases.Select(item => (GraphEnumBranchSchema.CasePortId(item.Value), b.Float($"{role}.{item.Value}", item.Value)))]);
     }
 
     private static string? OutputType(GraphNodeSnapshot node, string? port) =>

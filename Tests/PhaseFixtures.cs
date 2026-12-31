@@ -22,6 +22,20 @@ internal static class PhaseFixtures
         File.WriteAllBytes(Path.Combine(directory, "CpuPhase.ids"), ids.SelectMany(id => id.ToByteArray(bigEndian: true)).ToArray());
     }
 
+    /// <summary>#562: the root's "select" and "time" system as they are, "cpu", and on the GPU, "gpu": phases-cpu.lfxp and phases-gpu.lfxp of --effect-node-fixtures.</summary>
+    internal static void WriteBoth(string directory)
+    {
+        var (graph, ids) = Create();
+        File.WriteAllBytes(Path.Combine(directory, "phases-cpu.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+        File.WriteAllText(Path.Combine(directory, "phases-cpu.txt"), $"select {ids[0]:D}\ntime {ids[1]:D}\n");
+        for (var number = 0; number < 2; number++)
+        {
+            graph = graph with { Nodes = [.. graph.Nodes.Select(node => node.Id != ids[number] ? node : node with { Parameters = [.. node.Parameters!.Where(value => value.Id != "capacity"), Parameter("capacity", "int", 21 + number)] })] };
+            _ = RunsOnTests.Switch(graph, ids[number], out graph);
+        }
+        File.WriteAllBytes(Path.Combine(directory, "phases-gpu.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
+    }
+
     internal static (GraphSnapshot Graph, Guid[] Ids) Create()
     {
         var loop = Node("SpawnInputSignal") with { Name = "Loop" };

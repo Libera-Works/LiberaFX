@@ -27,7 +27,8 @@ public static class GpuBirthNumber
     public static GpuProgram Lower(GpuProgram program)
     {
         static bool Reads(GpuNode node) => node.Op == GpuOp.ReadUniform && node.Uniform == Uniform;
-        if (program.Attributes.All(attribute => attribute.Id != Attribute) && !program.Kernels.Any(kernel => kernel.Stage == KernelStage.Update && kernel.Nodes.Any(Reads))) return program;
+        if (program.Attributes.All(attribute => attribute.Id != Attribute) && !program.Kernels.Any(kernel => kernel.Stage == KernelStage.Update && kernel.Nodes.Any(Reads) ||
+            kernel.Nodes.Any(GpuRememberedAttributes.Reads))) return program;
         var spawn = program.Flow.FirstOrDefault(flow => flow.Kind == FlowKind.Spawn)?.Kernel;
         return program with
         {

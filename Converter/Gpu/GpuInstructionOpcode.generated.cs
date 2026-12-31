@@ -51,6 +51,10 @@ public enum GpuInstructionOpcode : uint
     CurlNoise = 40,
     GreaterThan = 42,
     LessThan = 43,
+    /// <summary>#562 another particle as it was before the step: a = its Particle ID, Aux = the attribute; Integer0 = the register word that a step keeps the attribute in | the attribute slot of the Particle ID &lt;&lt; 16. Word 0 keeps the ID.</summary>
+    ReadAttributeById = 46,
+    /// <summary>#562 whether that particle lived; Integer0 as for 46 with word 0</summary>
+    ReadParticleFound = 47,
     Ease = 48,
     /// <summary>Aux = index in the effect's Field table; Integer0 = output selector (0 influence … 19 capture order, 20 velocity).</summary>
     WorldField = 54,
@@ -137,8 +141,8 @@ public static class GpuBuiltInPack
         "libera.nodes.gpu/LessThan",
         "",
         "",
-        "",
-        "",
+        "libera.nodes.gpu/ReadAttributeById",
+        "libera.nodes.gpu/ReadParticleFound",
         "libera.nodes.gpu/Ease",
         "",
         "",
@@ -233,8 +237,8 @@ public static class GpuBuiltInPack
         IrFlags.LaneByLane,
         IrFlags.None,
         IrFlags.None,
-        IrFlags.None,
-        IrFlags.None,
+        IrFlags.ReadsOutside,
+        IrFlags.ReadsOutside,
         IrFlags.None,
         IrFlags.None,
         IrFlags.None,

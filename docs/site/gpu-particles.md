@@ -20,7 +20,7 @@ LIBERA FX has one **Particle** card. Its first Inspector setting, **Runs on**, s
 
 ## When to choose the GPU, and how to switch
 
-Choose **GPU** when an effect fills space with many particles — sandstorms, snow, mist, sparks from a fluid, or thousands of embers — and does not need per-particle CPU Signals, neighbour searches (**Nearby Particles** / **Read Particle By ID**), or values sent back out to the Effect Graph.
+Choose **GPU** when an effect fills space with many particles — sandstorms, snow, mist, sparks from a fluid, or thousands of embers — and does not need per-particle CPU Signals, neighbour searches (**Nearby Particles**), or values sent back out to the Effect Graph.
 
 To create or switch a **Particle** card:
 
@@ -37,7 +37,7 @@ Inside a **Particle** card with **Runs on** set to **GPU**:
 - Anything already in the graph that cannot run on the GPU (after switching **Runs on** or pasting nodes) stays in place, drawn in **grey** with a sentence explaining why. The card shows how many items do not run, and the **Problems** / diagnostics list names each one and jumps to it when clicked.
 - **Signals and Signal pins** in Spawn or Update do not run on the GPU: the editor marks them as a warning, leaves out that Signal chain, and plays the rest of the effect. Nodes that write values (**Set Particle Custom Attribute**, **Particle Stage Output**, **Spring**, **Collide**) run every step using a **Condition** Bool input instead of Signal wires.
 - **Outputs to the Effect Graph** (**Particle Output**) do not run on the GPU: they stop compilation with an error.
-- **CPU-only stage nodes** (**Nearby Particles**, **Read Particle By ID**, **Loop Clock**, **Signal Capture**, **Previous Value**, **Follow Curve**, **Current Phase**, **Enum Branch Time**, **Debug Model**, **Debug Text**) do not run on the GPU. Nodes that read a **Point Set** or a **World Field** pick it by name on the node rather than by a wire changed at runtime.
+- **CPU-only stage nodes** (**Nearby Particles**, **Loop Clock**, **Signal Capture**, **Previous Value**, **Follow Curve**, **Enum Branch Time**, **Debug Model**, **Debug Text**) do not run on the GPU. Nodes that read a **Point Set** or a **World Field** pick it by name on the node rather than by a wire changed at runtime.
 - **Whole numbers (`Int` nodes)** are exact up to `16,777,216` on the GPU and rounded above that (on CPU they reach `2,147,483,647`). Noise **Seed** and **Octaves** must be fixed numbers rather than calculated per particle.
 
 See [Particles](cpu-particles.md#speed) for how stages execute on the CPU.

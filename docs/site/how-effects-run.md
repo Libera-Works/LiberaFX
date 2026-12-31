@@ -102,7 +102,7 @@ LIBERA FX uses three small VMs:
 
 The CPU VM processes many particles at a time, running one instruction after another across them. Core never creates threads of its own; the engine lends its own.
 
-The GPU VM is a single compute shader that reads its instructions from a buffer. Most operations share one common formula between CPU and GPU, though small rounding differences between them are normal. Errors differ between the two. The CPU VM stops the effect with an error message, such as for a division by zero. The GPU VM writes `0` and goes on, because a shader cannot stop an effect.
+The GPU VM is a single compute shader that reads its instructions from a buffer. Most operations share one common formula between CPU and GPU, though small rounding differences between them are normal. A wrong value, such as a division by zero, never stops an effect on either of them: the node goes on with `0` or the nearest value that makes sense. On the CPU a warning also names the node.
 
 A project can add its own operators with a [node pack](node-packs.md). When a node pack adds shader functions, the project makes its own copy of the interpreter, and makes it again when the pack changes.
 

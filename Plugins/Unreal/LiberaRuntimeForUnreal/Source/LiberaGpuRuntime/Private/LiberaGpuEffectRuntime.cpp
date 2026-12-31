@@ -974,6 +974,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         }
         for (const auto& kernel : state->Kernels)
             state->MaximumRegisters = FMath::Max(state->MaximumRegisters, ComponentPacketWord(kernel.Bytes, 16));
+        state->Remembers = liberafx::gpu_work::packetRemembers(state->Kernels[0].Bytes.GetData(), state->Kernels[1].Bytes.GetData());
         TopologyValues.Reset();
         for (const auto& draw : Effect->GetTopologyDraws())
         {
@@ -1225,6 +1226,7 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.Seed = uint32(EmitterSeed);
     frame.Frame = births.frame;
     frame.SpawnTotal = births.bornBefore;
+    frame.Remembers = State->Remembers;
     frame.Delta = deltaTime;
     frame.Time = float(FMath::Min(Elapsed, double(MAX_flt)));
     frame.Position = position;

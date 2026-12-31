@@ -556,6 +556,18 @@
         "flags": ["laneByLane"]
       },
       {
+        "op": 46,
+        "id": "ReadAttributeById",
+        "flags": ["readsOutside"],
+        "comment": "#562 another particle as it was before the step: a = its Particle ID, Aux = the attribute; Integer0 = the register word that a step keeps the attribute in | the attribute slot of the Particle ID << 16. Word 0 keeps the ID."
+      },
+      {
+        "op": 47,
+        "id": "ReadParticleFound",
+        "flags": ["readsOutside"],
+        "comment": "#562 whether that particle lived; Integer0 as for 46 with word 0"
+      },
+      {
         "op": 48,
         "id": "Ease"
       },
@@ -677,14 +689,6 @@
       {
         "op": 45,
         "id": "Reroute"
-      },
-      {
-        "op": 46,
-        "id": "ReadAttributeById"
-      },
-      {
-        "op": 47,
-        "id": "ReadParticleFound"
       },
       {
         "op": 60,

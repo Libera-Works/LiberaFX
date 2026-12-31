@@ -34,7 +34,7 @@ Read in the code, not tried in an engine.
 | Division of whole numbers | **Done** 2026-12-26: on the graphics cards here (one built in, one not) 82,891 of 262,144 quotients that are whole numbers came out just below, so Floor and Frac after them were wrong. Now all are whole. Modulo does not divide (it works on the bits), so it did not need this | `GpuSupport.lsl` | S, shader | done |
 | Lifetime that no kernel writes | **Done** 2026-12-26: 2 s on both; the GPU had 1 s. All 73 programs with a Spawn kernel in this repository, past assets included, write a Lifetime. A project does not say which build saved it last, so where a Lifetime is missing the conversion cannot tell whether 1 or 2 seconds were meant: it writes nothing, and its report asks the author to look | `GpuLifetimeBound.DefaultLifetime` | S, shader | done |
 | Particle ID | **Done** 2026-12-26: the number of the birth from 1 on both. Spawn stores it (4 bytes a particle, a whole number) only when a later kernel reads it. Only the Float of the pin is rounded past 16,777,216, as on the CPU. The slot is a pin of its own, **Slot**; in files it still has the name `particleId`, which the conversion of old projects changes | `GpuBirthNumber.cs` | S, shader | done |
-| Read Particle By ID | The operators Read By ID and Exists By ID compiled, but no shader has code for them. Since 2026-12-26 the compiler refuses them with a reason. They need the particles as they were before the step | `Operations.json`, `withoutInstruction` | M, shader, all engines | 4b |
+| Read Particle By ID | **Done** (#562): a dispatch before the step keeps what a packet reads of other particles in the first register words of each thread, so both read the particles as they were before the step. The place follows from the ID, and the ID that is kept there says whether the particle still lives | `ParticleStepInput::remembers`, `GpuRememberedAttributes` | M, shader, all engines | 4b |
 | Emit from Shape | **Done** 2026-12-31: the node gives Position, Normal and Location in the Spawn of a card on the GPU, as on the CPU (shared question `shape_normal`). The setting of the Spawn step stays for old GPU particle cards | `EmitShapeLowering.cs` | M | done |
 | Vertex Animation on a model | An error | `GpuProgramDelivery.cs:870` | planned in `docs/design/vat-model.md`, section 3 (work of #351) | #351 |
 | Matrix pin of a Constraint Shape | An error | `CpuParticleCompilation.Constraints.cs:168` | M | later |
@@ -121,7 +121,7 @@ S: under about 150 lines, M: under about 600, L: more. All nine before the RC (a
 | 2 | Quaternion and matrix nodes, made of the operators that are there | **done** 2026-12-26 | no | no |
 | 3 | Inputs from the Effect Graph, and the ages (#561, section 3) | **done** 2026-12-31 | no | no |
 | 4 | Collision, Compare, Integrate Motion, Spring, Arrive, Point Sets, World Field and named attributes in modules | **done** 2026-12-26 | no | no |
-| 4b | Variables, Collide Scene Depth and Read Particle By ID in modules | M | yes | no |
+| 4b | Variables, Collide Scene Depth and Read Particle By ID in modules | **done** 2026-12-31 | yes | no |
 | 5 | Render Graph: noise, random numbers, Delta Time, ages, ID (with #479) | **done** 2026-12-31 | yes | yes |
 | 6 | Ribbon: Width and Tint, attributes of points, exposure compensation on the CPU | **done** 2026-12-31 | yes | perhaps |
 | 7 | Warm-up | **done** 2026-12-31 (#562) | no | no |
@@ -292,7 +292,7 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 171 | 1 | 8 | 10 | 12 |
+| Nodes in Spawn and Update | 173 | 1 | 6 | 10 | 12 |
 | Operators of a kernel | 56 | 26 | 1 | 0 | 0 |
 | Nodes in a Render Graph | 148 | 0 | 0 | 0 | 4 |
 | Render Particle of a sprite | 12 | 0 | 0 | 0 | 0 |
@@ -303,20 +303,12 @@ worth having, and the project format would have to change after the RC. So d sho
 | Settings, pins and Render Outputs of the cards that both have | 138 | 5 | 0 | 0 | 6 |
 | Settings and pins of the particle card | 12 | 11 | 0 | 1 | 3 |
 | Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 631 | 68 | 14 | 11 | 28 |
-
-### Item 3: Inputs from the Effect Graph, ages and phase (#561)
-
-| Where | What | Only on | Why |
-| --- | --- | --- | --- |
-| stage | `CurrentPhase`, `EnumBranchTime` | CPU | The kernels do not know the phase. |
-| emitter | `rate` | CPU | Rate changes while the effect plays. |
+| **Together** | 633 | 68 | 12 | 11 | 28 |
 
 ### Item 4: What a kernel has, in modules too
 
 | Where | What | Only on | Why |
 | --- | --- | --- | --- |
-| stage | `CpuParticleReadById` | CPU | No shader has code for the kernel operators Read By ID and Exists By ID; the compiler refuses them. |
 | stage | `PreviousValue` | CPU | The kernel operators Variable, Read Variable and Set Variable. Not in a module. |
 
 ### After the RC
@@ -326,10 +318,12 @@ worth having, and the project format would have to change after the RC. So d sho
 | stage | `CpuParticleDeltaPosition` | CPU | No kernel has the movement of the particle in this step. |
 | stage | `CpuParticleNeighbors` | CPU | The solver has a grid of neighbours on the GPU, but no kernel can read it. |
 | stage | `CpuParticlePathPosition` | CPU | No kernel knows the place of a particle in its birth order. Marked experimental on the CPU. |
+| stage | `EnumBranchTime` | CPU | A kernel keeps no time for each case of an Enum Select. |
 | stage | `LoopClock` | CPU | Its values are arithmetic on an age; its three events are Signals. |
 | stage | `PointSet` | CPU | A kernel names its Point Set; a wire cannot choose one while the effect plays. |
 | kernel | `SceneDepth` | GPU | A CPU stage can collide with the depth of the scene but cannot read it. |
 | attribute | `location` | CPU | A GPU attribute has no type Location. A FloatX4 holds the same four numbers. |
+| emitter | `rate` | CPU | Rate changes while the effect plays. |
 | type | `Int`, `Quaternion`, `UInt` | GPU | A CPU attribute is a number, a vector, a color or a Bool. A FloatX4 holds a quaternion. |
 
 ### The other side has it under another name or as a setting
@@ -351,7 +345,8 @@ worth having, and the project format would have to change after the RC. So d sho
 | kernel | `Random` | GPU | The Random nodes. |
 | kernel | `RandomInteger` | GPU | The node Random Integer. |
 | kernel | `ReadAttribute` | GPU | Particle Stage Input and Read Attribute. |
-| kernel | `ReadAttributeById`, `ReadParticleFound` | GPU | Read by ID. |
+| kernel | `ReadAttributeById` | GPU | Read Particle By ID. |
+| kernel | `ReadParticleFound` | GPU | Read Particle By ID, pin Found. |
 | kernel | `ReadUniform` | GPU | Emitter State Input, Delta Time, Time. |
 | kernel | `Remap` | GPU | Inverse Lerp and Lerp. |
 | kernel | `SceneCollide` | GPU | Collide Scene Depth. |

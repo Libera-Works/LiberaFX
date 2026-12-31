@@ -1566,7 +1566,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "f4c59ccbd32afc47b78691e94deb6625804b2c37cc1c413fc9eee7e5bd9c5b0d",
+      "textHash": "0d6d638d3dd4cac76544ad2f937114c05c0725add7f6bb1ab048af6ff97067b0",
       "sources": [
         "Runtime/Resources/LiberaGpuParticleD3D12.compute",
         "Runtime/Gpu/Modules/LiberaGpuParticleModule.generated.cs"
@@ -1683,8 +1683,8 @@
           "slot": -1
         },
         {
-          "name": "Reserved",
-          "engineName": "_Reserved",
+          "name": "Remember",
+          "engineName": "_Remember",
           "slot": -1
         },
         {
