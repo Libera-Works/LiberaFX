@@ -91,7 +91,7 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
         TestEqual(TEXT("An instance without a group is refused"), component->AccessHost(FGuid(), firstChild).Result, ELiberaRuntimeResult::InvalidArgument);
         auto value = FVector4{};
         auto width = int32{};
-        TestNotEqual(TEXT("A child that does not live has no values"), component->ReadChildValue(id(0), 99, id(16), value, width), ELiberaRuntimeResult::Ok);
+        TestEqual(TEXT("A child that does not live has no values"), component->ReadChildValue(id(0), 99, id(16), value, width), ELiberaRuntimeResult::InvalidHandle);
     }
     auto generation = component->GetDebuggerGeneration();
     controller.Restart();
