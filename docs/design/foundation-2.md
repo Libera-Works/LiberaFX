@@ -265,6 +265,24 @@ What stands in the way:
 - **F6:** the light and the ribbon are in the wanted form already (`LiberaFxLightCard`, `libera_ribbon_adapter_*`). What is left is Unity's own: meshes and their upload, materials, submissions, projectors, models written out into one mesh, one mesh for each group of cameras.
 - F6 moves lines into Core. How many Core gets, and whether Unreal and Godot save theirs, was not counted.
 
+**F2, F7 and G4 of Unity, tried in the same way.** The three trials compile for Unity 6.3 and 7.0; they were not run and are not landed, and the calls into Core are stubs.
+
+| Trial | Before | After | The whole step: estimate | Now |
+| --- | ---: | ---: | ---: | ---: |
+| F2, all places that read a step's values: `LiberaFxRenderScope.cs` 953 to 807, the Emitter Delta file (130) goes, and eight more | | **318 away** | 750 | **about 320** |
+| F7, `LiberaFluid2DInstance.cs` | 352 | 304 | 220 | **about 90** (the 3D fluid has the placing, but no water mesh) |
+| G4, `LiberaFxRenderTargetDraw.cs`, the largest file | 374 | 372 | 350 | **about 40** (mostly the key under which procedural resources are shared) |
+
+What each step gives beside the lines:
+
+| Step | One place for a new feature | Fewer faults | Speed | Worth it? |
+| --- | --- | --- | --- | --- |
+| F2 | **Yes.** A new value of a step is read, checked and passed on in three plugins today, in Unity twice: once for a frame, once for a fixed step | **Yes.** Unity has the rule of the Emitter Delta in C# beside Core's. Of the last four faults mended in `LiberaFxRenderScope.cs`, two had to be mended in all three plugins | Calls from C# into Core for a GPU system with all inputs: about 20 a step, then one. The time was not measured | **Yes, for the rules, not for the lines** |
+| F7 | A little: the water mesh and the placing of the domain stand in each engine | A little: the work of a fluid is in Core already | No | **Not as a step of its own.** The mesh and the placing fit into F1, which gives the settings as Core takes them |
+| G4 | A little: size, clearing and order of a slot are three short rules | No fault was mended in this file since September 2026 | No | **No, for Unity.** Look at Godot first, where the estimate is 900 lines |
+
+F2 was tried with one block of values for each system. The interface that Core has got on `feat/f2-frame-values` gives whole frames, with the World Fields and the steps; it may take some more lines away, and needs some to take and give back a frame.
+
 **The goals.** The first version of this section compared numbers with different bases: the reading of section 2.8 starts from 35,978 lines with development files, the goals of section 2.7 from 34,507 without them. This table has one base, the runtime of
 `Tools/Count-PluginLines.py` at the commit of the reading.
 
@@ -272,12 +290,13 @@ What stands in the way:
 | --- | ---: | ---: |
 | At the reading | 34,470 | 43,016 |
 | All planned steps, as estimated, with G3 and G6 as counted | 25,200 | 34,000 |
-| The same with F1 and F6 as above | **27,300** | not tried |
+| The same with F1 and F6 as above | 27,300 | not tried |
+| The same with F2, F7 and G4 as above | **28,200** | not tried |
 | First goal | 26,200 | 36,400 |
-| Against the goal | **1,100 above** | 2,400 below |
+| Against the goal | **2,000 above** | 2,400 below |
 
-**Unity does not reach 26,200 with the planned steps.** The larger steps of section 2.8 without H2 take about 880 more, which gives about 26,500. F2 to F5, F7, G1, G2 and G4 (5,170 lines away in Unity) were estimated by the same kind of reading and may shrink too, and so may Godot's
-F1 and F6 (2,350).
+**Unity does not reach 26,200 with the planned steps.** The larger steps of section 2.8 without H2 take about 880 more, which gives about 27,300. F3, F4, F5, G1 and G2 (3,850 lines away in Unity) were estimated by the same kind of reading and may shrink too, and so may
+all steps of Godot.
 
 **Rule for all three engines: before a step starts, try it on one file and count.** The trial is the smallest honest version, it compiles, and it is not landed. The count replaces the estimate of the reading in this document. Beside the lines it says
 what else the step gives: one place for a new feature, fewer faults, speed. A step may be worth it without many lines, or not worth it with them.

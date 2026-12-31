@@ -26,17 +26,17 @@ Nothing was built or run. Every file was read, in a dense form that cuts lines a
 | Step | Lines | Away (estimate) | The plan |
 | --- | ---: | ---: | ---: |
 | F1 | 2,136 | 1,500 (about 600 after a trial: [section 2.9](../foundation-2.md)) | 150 |
-| F2 | 1,096 | **750** (650 to 850) | 1,070 |
+| F2 | 1,096 | **750** (650 to 850; about 320 after a trial: section 2.9) | 1,070 |
 | F3 | 1,598 | 800 | 940 |
 | F4 | 1,389 | 750 | 410 |
 | F5 | 3,090 | 1,500 | 840 |
 | F6 | 3,529 | 1,800 (about 540 after a trial: section 2.9) | not estimated |
-| F7 | 428 | 220 | 310 |
+| F7 | 428 | 220 (about 90 after a trial: section 2.9) | 310 |
 | **F1 to F7** | **13,266** | **7,320** | **3,720 without F6** |
 | G1 | 883 | 500 | in section 2.7 |
 | G2 | 555 | 300 | |
 | G3 | 3,644 | 2,300 | it became 818: [section 2.9](../foundation-2.md) |
-| G4 | 801 | 350 | |
+| G4 | 801 | 350 (about 40 after a trial: section 2.9) | |
 | **G1 to G4** | **5,883** | **3,450** | **4,580** |
 | **All** | **19,149** | **10,770** | **8,300** |
 
