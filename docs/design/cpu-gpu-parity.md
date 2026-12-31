@@ -50,6 +50,17 @@ Read in the code, not tried in an engine.
 The same on both: rate, burst, Spawn per Unit Distance and the Emission graph, births spread over the step, Quality and LOD, Finish State, seeds, sort modes,
 soft particles, When life ends, time scale and fixed steps.
 
+### What still differs in a picture
+
+`runs_on_smoke.gd` plays every Particle card of the samples on the CPU and on the GPU (199 pairs, 2026-12-31). The particles are at the same places in all but
+the first two of these; what is left:
+
+- What reads a GPU particle's result on the CPU (its Point Set, its events, a field of it) sees it two to three frames late, and so do births from it.
+- Collide Scene Depth on the CPU sees the picture of an earlier frame.
+- **Without Sort** particles are drawn in the order of their places in memory. A CPU particle takes the first free place, a GPU particle the next one of the
+  ring, so once particles have died another one of two that overlap is in front. With a Sort mode the order is the same.
+- The strip of a ribbon has 32-bit lengths on the GPU: a pattern along it can be one pixel aside.
+
 ### Known limits of World Fields
 
 The CPU reads a field in 64-bit numbers, the GPU in 32-bit ones. What pushes a particle falls to 0 at the limit of the field, so rounding does not show there. These can differ for a single particle, or for one step, and stay as they are (2026-12-26):

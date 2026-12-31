@@ -338,7 +338,7 @@ public sealed partial class LayerFlowView
     // A refresh builds the cards anew: the field that had the keyboard gets it back, with the text and the caret.
     private FieldState? FocusedField() => TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control control && _canvas.IsVisualAncestorOf(control) &&
         AutomationProperties.GetAutomationId(control) is { } id && id.StartsWith("Shape.", StringComparison.Ordinal)
-            ? control is TextBox box ? new(id, box.Text != box.Tag as string ? box.Text : null, box.CaretIndex, box.SelectionStart, box.SelectionEnd) : new(id, null, 0, 0, 0) : null;
+            ? control is TextBox box ? new(id, box.Text != (box.Tag as string) ? box.Text : null, box.CaretIndex, box.SelectionStart, box.SelectionEnd) : new(id, null, 0, 0, 0) : null;
 
     private void FocusField(FieldState? state)
     {
