@@ -671,7 +671,7 @@
       ],
       "dependsOn": ["vfx-program"],
       "tests": {
-        "dotnet": ["--quaternion-random", "--noise-nodes", "--math-precision", "--ease-speeds"],
+        "dotnet": ["--quaternion-random", "--noise-nodes", "--math-precision", "--operation-differences", "--ease-speeds"],
         "ctest": ["liberafx_builtin_math_tests", "liberafx_vector_math_tests", "liberafx_quaternion_random_tests", "liberafx_noise_node_tests"]
       },
       "alsoAsks": ["gpu_arithmetic"],

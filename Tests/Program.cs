@@ -464,6 +464,11 @@ internal static class Program
             EaseSpeedsTests.Run(easePictures is [var easeFolder] ? easeFolder : null);
             return;
         }
+        if (args is ["--operation-differences"] or ["--operation-differences", _])
+        {
+            LiberaFx.Tests.OperationDifferenceTests.Run(args.Length == 2 ? args[1] : null);
+            return;
+        }
         if (args is ["--node-pack-cpu"])
         {
             InitializeIsolatedUi();

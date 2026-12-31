@@ -254,6 +254,23 @@ double   libera_random_unit(uint32_t seed, uint32_t sampleIndex, uint32_t stream
   behaviour (division, subnormals).
 - Replaces the digest-only `FastMathTwinTests`.
 
+**As built (2027-01-01), the first part:** `--operation-differences` (`Tests/OperationDifferenceTests.cs`) needs no list of its own. It takes every node that is one operation of the GPU
+(`GpuOperationRegistry.RenderNodes`, 66 nodes) and compares an effect that plays with the shader's text in `liberafx_native`, over 100,355 vectors: signed zeros, the ends of a float, subnormal numbers, angles and drawn numbers.
+48 nodes have the same bits. The others have the differences below; any other one is red. Nothing was changed on either side for it.
+
+| Nodes | Difference | Size | Cause |
+| --- | --- | --- | --- |
+| + − × ÷, with vectors | the result is larger than a float | CPU 0 with a message, GPU ∞ | the GPU's four operations have no check; Mad, Length and the others do. The [page for users](../site/scalar-math-nodes.md) promises 0 on both |
+| ÷ | the quotient is one step beside a whole number | 1 step: 1 / 0.001 is 999.99994 on the CPU, 1000 on the GPU | the GPU takes the whole number when that times b is a, for cards that divide inexactly (#562) |
+| Sin, Cos, exact, up to 65,536 | last digits | at most 4e-7 | the CPU calculates in double, the GPU in float |
+| Sin, Cos, exact, beyond 65,536 | grows with the angle | 8e-5 at 1e6, 1.3e-3 at 8e6, anything from 1e10 on | the GPU wraps such angles in float, so that every card gives the same |
+| Pow, exact | last digits; the largest float to the power 1 | relative 1.2e-5; GPU 0 | the exponent is rounded in float, and then lies above the largest one |
+| Exp, Log, exact | last digit | 1 step | as Sin |
+| ATan2, exact | last digits | 6e-7 | the GPU has only the fast one ([told to users](../site/scalar-math-nodes.md#precision)) |
+
+The fast formulas, which a project uses unless it says otherwise, have the same bits. Not in it: real graphics cards, operations that a node makes several of, whole numbers, and noise, Ease, random numbers and Decompose Transform,
+which have tests of their own.
+
 ## 6. Naming (decision 1): options and impact
 
 ### 6.1 What exists
