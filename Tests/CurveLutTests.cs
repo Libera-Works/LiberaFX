@@ -11,6 +11,8 @@ internal static class CurveLutTests
         VerifyRoundToFloat();
         VerifySamplesAndClamp();
         VerifyErrorBounds();
+        VerifyOvershoot();
+        VerifyPool();
         VerifySteps();
         VerifySettings();
         VerifyCoreCurveSample();
@@ -210,6 +212,43 @@ internal static class CurveLutTests
             if (worst > bound)
                 throw new InvalidOperationException($"F-Curve table ({bits} bit) error {worst} exceeds {bound}.");
         }
+    }
+
+    // A cubic whose tangents carry it past its keys: the levels lie between the smallest and the largest sample, not
+    // between the keys, so the overshoot is not cut off; the error at a sample stays within half a level.
+    private static void VerifyOvershoot()
+    {
+        var curve = new FCurveSnapshot([
+            new(Guid.NewGuid(), 0, 0, 0, 12, CurveInterpolation.Cubic),
+            new(Guid.NewGuid(), 1, 1, 12, 0, CurveInterpolation.Linear)]);
+        const int samples = 512;
+        var exact = Enumerable.Range(0, samples).Select(index => FCurve.Evaluate(curve, index / (double)(samples - 1))).ToArray();
+        if (exact.Max() < 1.2 || exact.Min() > -0.2) throw new InvalidOperationException("The curve of this check must leave the range of its keys on both sides.");
+        foreach (var bits in new[] { 8, 16, 24 })
+        {
+            var lut = FCurveLut.Bake(curve, samples, bits);
+            var levelSize = lut.Unit * (double)FCurveLut.SubSteps;
+            if (levelSize > 2 * (exact.Max() - exact.Min()) / ((1 << bits) - 1))
+                throw new InvalidOperationException($"F-Curve table ({bits} bit): level {levelSize} is coarser than twice the range per level.");
+            for (var index = 0; index < samples; index++)
+                if (Math.Abs(lut.Sample(index) - exact[index]) > levelSize / 2 + 1e-6)
+                    throw new InvalidOperationException($"F-Curve table ({bits} bit): sample {index} is {lut.Sample(index)}, the curve {exact[index]}.");
+        }
+    }
+
+    // A program stores equal tables once; another precision, sample count or time range is another table.
+    private static void VerifyPool()
+    {
+        FCurveSnapshot Ramp(double end) => Curve((0, 0, CurveInterpolation.Linear), (end, 1, CurveInterpolation.Linear));
+        var pool = new LiberaFx.Converter.Cpu.CurveLutPool();
+        if (pool.ToBytes().Length != 0) throw new InvalidOperationException("A program without a table must have an empty CLUT block.");
+        var first = pool.Add(FCurveLut.Bake(Ramp(1)));
+        var bytes = pool.ToBytes();
+        if (pool.Add(FCurveLut.Bake(Ramp(1))) != first || pool.Count != 1 || !pool.ToBytes().AsSpan().SequenceEqual(bytes))
+            throw new InvalidOperationException("Two F-Curves with equal tables must share one.");
+        var others = new[] { pool.Add(FCurveLut.Bake(Ramp(1), bits: 8)), pool.Add(FCurveLut.Bake(Ramp(1), samples: 64)), pool.Add(FCurveLut.Bake(Ramp(2))) };
+        if (!others.SequenceEqual([1u, 2u, 3u]) || pool.Count != 4)
+            throw new InvalidOperationException("Tables that differ in precision, samples or time range must stay apart.");
     }
 
     // A step (a Constant key's jump, two keys at one time) lands on the sample nearest the key, as a hard edge: the

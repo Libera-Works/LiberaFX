@@ -742,7 +742,7 @@ at the effect's resolution and precision (before, a 17-sample unrolled lerp). A 
 the CPU VM's table, so both give the same bits; with the table off it unrolls the keys as before. Core's LGPK
 validators check the header, the sizes and that the samples lie inside the pool.
 
-Tests: `--gpu-core` (an F-Curve lowers to one CurveLut with its words in the pool; the effect resolution reaches GPU particles), `CpuSpriteGpuCurveTests` (the CPU sprite kernel gives the table's bits), `--curve-lut` (rounding against the IEEE conversion, sample reads, clamp, error bounds per precision,
+Tests: `--gpu-core` (an F-Curve lowers to one CurveLut with its words in the pool; the effect resolution reaches GPU particles), `CpuSpriteGpuCurveTests` (the CPU sprite kernel gives the table's bits), `--curve-lut` (rounding against the IEEE conversion, sample reads, clamp, error bounds per precision, a cubic that leaves the range of its keys, equal tables stored once,
 settings), `liberafx_curve_lut_tests` (Core and the .lsl compiled as C++ give the same bits for 8, 16 and 24 bit tables,
 words crossed, edges and NaN), and the Timeline's curve compilation (table by default, keys when off).
 
