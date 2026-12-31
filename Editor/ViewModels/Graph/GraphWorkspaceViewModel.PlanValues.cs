@@ -39,7 +39,7 @@ public sealed partial class GraphWorkspaceViewModel
             second.ApplyPlan(plan with { Changes = null, Nodes = [.. plan.Nodes.Select(node =>
                 node with { Values = null, Parameters = made[node.Id!.Value].Parameters, ChildGraph = made[node.Id!.Value].ChildGraph })] });
         }
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, second._document.CreateSnapshot(), "Apply graph plan"));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, second._document.CreateSnapshot(), "Apply graph plan") { Canvas = [.. _graphPath] });
         return CreateCurrentSnapshot();
     }
 
@@ -54,7 +54,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (name is not null) copy.RenameNode(node, name);
         var refused = (values ?? new Dictionary<string, JsonElement>()).Select(value => copy.Refuses(new(node.Id, $"'{node.Name}'", value.Key, value.Value))).OfType<string>().ToArray();
         if (refused.Length > 0) throw new ArgumentException("Nothing was changed. " + string.Join(" ", refused));
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, copy._document.CreateSnapshot(), $"Add {node.Definition.Name} node"));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, copy._document.CreateSnapshot(), $"Add {node.Definition.Name} node") { Canvas = [.. _graphPath] });
         return node.Id;
     }
 

@@ -99,7 +99,7 @@ public sealed partial class GraphWorkspaceViewModel
         var after = ReplaceGraph(before, _graphPath, 0, parent with { ExposedItems = items });
         ValidateSnapshot(after);
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
-            LocalizationService.Shared.Get("Messages.History.PublishGroupParameter")));
+            LocalizationService.Shared.Get("Messages.History.PublishGroupParameter")) { Canvas = [.. _graphPath] });
         return item.Id;
     }
 
@@ -174,7 +174,7 @@ public sealed partial class GraphWorkspaceViewModel
         }
 
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
-            LocalizationService.Shared.Get("Messages.History.ConfigureGroupParameter")));
+            LocalizationService.Shared.Get("Messages.History.ConfigureGroupParameter")) { Canvas = [.. _graphPath] });
     }
 
     private void EnsureAssetUnlocked(GroupAssetReference? reference)

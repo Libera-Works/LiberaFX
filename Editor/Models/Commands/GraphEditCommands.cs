@@ -57,6 +57,10 @@ public sealed class ReplaceGraphSnapshotCommand(
 
     public string Description => description ?? "Update linked groups";
 
+    /// <summary>The path of the canvas that this edit belongs to. The inside of a hidden graph elsewhere must then stay as it is (#604). Null: the
+    /// edit may change the whole document, as a rename that its readers follow or the update of a group does.</summary>
+    public IReadOnlyList<Guid>? Canvas { get; init; }
+
     public void Execute()
     {
         if (!_executed)
@@ -68,6 +72,14 @@ public sealed class ReplaceGraphSnapshotCommand(
                 throw new InvalidOperationException(
                     LocalizationService.Shared?.Get("Messages.HiddenGraphRemoved", names)
                     ?? $"The edit was refused because {names} would be lost.");
+            }
+            if (Canvas is { } canvas && FindChangedHiddenContainers(before, after, canvas) is { Count: > 0 } changed)
+            {
+                var names = string.Join(", ", changed.Distinct(StringComparer.Ordinal));
+                graph.SetConnectionStatus("Messages.HiddenGraphChanged", names);
+                if (!ReferenceEquals(graph.Document, graph)) graph.Document.SetConnectionStatus("Messages.HiddenGraphChanged", names);
+                throw new InvalidOperationException(LocalizationService.Shared?.Get("Messages.HiddenGraphChanged", names)
+                    ?? $"The edit was refused because {names} would change.");
             }
             _executed = true;
         }
@@ -124,6 +136,41 @@ public sealed class ReplaceGraphSnapshotCommand(
                 CheckBefore(child, node.Id, hidden ? ownerName : node.Name, afterAllIds, afterHiddenIds, allowRemovingHidden, lost);
             }
         }
+    }
+
+    /// <summary>
+    /// The hidden graphs away from <paramref name="canvas"/> (owner ids from the document root) whose inside differs. The graphs that the canvas lies
+    /// in, and those of the nodes that it shows, belong to it. What an edit leaves alone is the same object, so this reads next to nothing.
+    /// </summary>
+    internal static List<string> FindChangedHiddenContainers(GraphSnapshot before, GraphSnapshot after, IReadOnlyList<Guid> canvas)
+    {
+        var changed = new List<string>();
+        string? ownerName = null;
+        for (var depth = 0; ; depth++)
+        {
+            var shown = depth == canvas.Count;
+            foreach (var node in before.Nodes)
+            {
+                if (!shown && node.Id == canvas[depth] || shown && !GraphLayers.IsHidden(node.Kind)) continue;
+                if (after.Nodes.FirstOrDefault(other => other.Id == node.Id) is { } now) Compare(node, now, ownerName, changed);
+            }
+            if (shown || before.Nodes.FirstOrDefault(node => node.Id == canvas[depth]) is not { ChildGraph: { } inside } owner ||
+                after.Nodes.FirstOrDefault(node => node.Id == canvas[depth])?.ChildGraph is not { } insideNow) return changed;
+            if (!GraphLayers.IsHidden(owner.Kind)) ownerName = owner.Name;
+            (before, after) = (inside, insideNow);
+        }
+    }
+
+    private static void Compare(GraphNodeSnapshot node, GraphNodeSnapshot now, string? ownerName, List<string> changed)
+    {
+        if (ReferenceEquals(node, now) || node.ChildGraph is not { } graph || now.ChildGraph is not { } graphNow || ReferenceEquals(graph, graphNow)) return;
+        if (GraphLayers.IsHidden(node.Kind))
+        {
+            if (!GraphSnapshot.ContentEquals(graph, graphNow)) changed.Add(DescribeHiddenContainer(node, ownerName));
+            return;
+        }
+        foreach (var item in graph.Nodes)
+            if (item.ChildGraph is not null && graphNow.Nodes.FirstOrDefault(other => other.Id == item.Id) is { } other) Compare(item, other, node.Name, changed);
     }
 
     private static string DescribeHiddenContainer(GraphNodeSnapshot node, string? ownerName)

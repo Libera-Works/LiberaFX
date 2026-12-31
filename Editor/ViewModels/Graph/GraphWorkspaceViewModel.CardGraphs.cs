@@ -124,7 +124,7 @@ public sealed partial class GraphWorkspaceViewModel
         ProceduralResourceSchema.Validate(next, ProceduralResourceSchema.Name(owner.Kind)!);
         var after = DropLostPins(ReplaceGraph(before, _graphPath, 0, ProceduralPixelGraph.FromRecipe(next, owner.Id, owner.ChildGraph)));
         ValidateSnapshot(after);
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("Procedural.Edit")));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("Procedural.Edit")) { Canvas = [.. _graphPath] });
     }
 
     // An edit on the canvas of a card graph can take pins away from its owner: the wires to them go in the same step, as

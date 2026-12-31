@@ -41,7 +41,7 @@ public sealed partial class GraphWorkspaceViewModel
         ValidateSnapshot(after);
         CpuParticleSchema.ValidateContext(after);
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
-            LocalizationService.Shared.Get("Inline.History.MoveIntoGraph")));
+            LocalizationService.Shared.Get("Inline.History.MoveIntoGraph")) { Canvas = [.. _graphPath] });
         return true;
     }
 }

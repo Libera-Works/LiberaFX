@@ -42,7 +42,7 @@ public sealed partial class GraphWorkspaceViewModel
         };
         var after = ReplaceGraph(before, _graphPath, 0, updated);
         ValidateSnapshot(after);
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("Editor.Bake.FlowMapHistory")));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("Editor.Bake.FlowMapHistory")) { Canvas = [.. _graphPath] });
         return png;
     }
 
@@ -145,6 +145,6 @@ public sealed partial class GraphWorkspaceViewModel
         };
         var after = ReplaceGraph(before, _graphPath, 0, updated);
         ValidateSnapshot(after);
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get(historyKey)));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get(historyKey)) { Canvas = [.. _graphPath] });
     }
 }

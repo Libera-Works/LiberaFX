@@ -53,6 +53,6 @@ public sealed partial class GraphWorkspaceViewModel
         var changed = original with { ChildGraph = original.ChildGraph! with { GroupPlaces = GroupPlaces.Store(original.ChildGraph!, places) } };
         var after = ReplaceGraph(before, _graphPath, 0, current with { Nodes = current.Nodes.Select(node => node.Id == group.Id ? changed : node).ToArray() });
         if (GraphSnapshot.ContentEquals(before, after)) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("NodeAvailability.History.GroupPlaces")));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("NodeAvailability.History.GroupPlaces")) { Canvas = [.. _graphPath] });
     }
 }

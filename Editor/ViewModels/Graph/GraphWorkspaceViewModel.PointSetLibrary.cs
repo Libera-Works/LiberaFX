@@ -121,6 +121,6 @@ public sealed partial class GraphWorkspaceViewModel
         var before = CreateSnapshot();
         var after = ReplaceGraph(before, _graphPath, 0, updated);
         ValidateSnapshot(after);
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, label));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, label) { Canvas = [.. _graphPath] });
     }
 }

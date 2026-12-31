@@ -23,6 +23,7 @@ internal static class HiddenGraphTests
         WhatIsRemovedStaysRemoved();
         DragIntoAGroup();
         FaultyEditIsRefused();
+        ChangeElsewhereIsRefused();
         MeantRemovalsWork();
         UndoAndRedoAreNotChecked();
         Console.WriteLine("Hidden graphs: kept by edits, bakes and a drag, refused when lost on fault, and gone when meant.");
@@ -330,6 +331,61 @@ internal static class HiddenGraphTests
             localization.SelectedLanguage = originalLanguage;
         }
     }
+
+    /// <summary>#604, second step: an edit of one canvas does not change what is inside a hidden graph elsewhere.</summary>
+    private static void ChangeElsewhereIsRefused()
+    {
+        var localization = LocalizationService.Shared;
+        var language = localization.SelectedLanguage;
+        try
+        {
+            foreach (var (id, text) in new[] { ("en", "would change"), ("ja", "この画面にない") })
+            {
+                localization.SelectedLanguage = localization.Languages.Single(item => item.Id == id);
+                var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+                var particle = Fill(graph);
+                var group = graph.CreateNode(GraphNodeKind.SpawnableGroup).Id;
+                Require(graph.EnterLocalFieldGraph([group]), "The group's Local Field opens.");
+                graph.EnterLayer(GraphLayer.Effect);
+                var before = graph.CreateSnapshot();
+                var field = GraphLayers.Find(before, GraphLayer.Field)!.Id;
+                var inGroup = GraphLayers.LocalField(before.Nodes.Single(node => node.Id == group).ChildGraph!)!.Id;
+                var card = ParticleConnect.Topologies(graph.ParticleAt([], particle)!).Single().Id;
+                // canvas, hidden graph that changes, whether that is refused, its name
+                foreach (var (canvas, hidden, refused, name) in new (Guid[], Guid, bool, string)[]
+                {
+                    ([], field, true, "World Field"), ([field], field, false, ""), ([particle], field, true, "World Field"),
+                    ([particle], card, true, "Connect"), ([group], card, true, "Connect"), ([group], inGroup, true, "Local Field"),
+                    ([group, inGroup], inGroup, false, ""), ([field], inGroup, true, "Local Field"),
+                    ([], card, false, ""), ([], inGroup, false, "") // the graphs of a node that the canvas shows are its own
+                })
+                {
+                    var after = ChangeInside(before, hidden);
+                    var steps = graph.History.GetItems().Count;
+                    InvalidOperationException? thrown = null;
+                    try { graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, after, "Edit") { Canvas = canvas }); }
+                    catch (InvalidOperationException ex) { thrown = ex; }
+                    Require(thrown is not null == refused, $"A canvas {canvas.Length} deep, a change in {name} ({hidden}): {thrown?.Message ?? "it went through"}");
+                    if (refused)
+                        Require(thrown!.Message.Contains(text, StringComparison.Ordinal) && thrown.Message.Contains(name, StringComparison.Ordinal) &&
+                            graph.ConnectionStatus == thrown.Message && graph.History.GetItems().Count == steps, "The refusal names the graph: " + thrown.Message);
+                    else Require(graph.History.Undo(), "An edit of its own graph is one step.");
+                    Require(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "The document is as it was.");
+                }
+                // Without a canvas an edit is meant for the whole document, as a rename that its readers follow.
+                graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, ChangeInside(before, field), "Rename"));
+                Require(graph.History.Undo(), "Undo of an edit of the whole document.");
+            }
+        }
+        finally { localization.SelectedLanguage = language; }
+    }
+
+    private static GraphSnapshot ChangeInside(GraphSnapshot graph, Guid id) => graph with
+    {
+        Nodes = [.. graph.Nodes.Select(node => node.ChildGraph is not { } child ? node
+            : node with { ChildGraph = node.Id == id ? child with { AutoDestroyWhenIdle = !child.AutoDestroyWhenIdle, Nodes = [.. child.Nodes.Select(item => item with { X = item.X + 1 })] }
+                : ChangeInside(child, id) })]
+    };
 
     private static void MeantRemovalsWork()
     {
