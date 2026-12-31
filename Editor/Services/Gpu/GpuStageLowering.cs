@@ -26,7 +26,8 @@ public static partial class GpuKernelGroups
 
     internal static GpuProgram LowerStages(GraphNodeSnapshot particle, uint seed, uint capacity)
     {
-        var graphs = new[] { "CpuParticleSpawn", "CpuParticleUpdate" }.Select(name => Flat(particle.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == name).ChildGraph!)).ToArray();
+        var graphs = new[] { "CpuParticleSpawn", "CpuParticleUpdate" }.Select(name => Flat(particle.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == name).ChildGraph!))
+            .Select((graph, index) => WithoutSignals(graph, index == 0 ? NodePlace.GpuSpawn : NodePlace.GpuUpdate)).ToArray();
         if (graphs.Any(CpuParticleCompilation.GoalReadsHome) && !CpuParticleCompilation.GoalWritesHome(graphs[0])) graphs[0] = CpuParticleCompilation.RecordGoalHome(graphs[0]);
         if (graphs.Any(CpuParticleCompilation.GoalReadsSourceColor) && !CpuParticleCompilation.GoalWritesSourceColor(graphs[0])) graphs[0] = CpuParticleCompilation.RecordGoalSourceColor(graphs[0]);
         var program = new GpuProgram { Id = "stage", Capacity = capacity, Seed = seed };
@@ -52,6 +53,25 @@ public static partial class GpuKernelGroups
         {
             Attributes = [.. program.Attributes, .. attributes.Select(item => new AttributeDeclaration(item.Key, item.Value))], Kernels = kernels,
             Flow = [new() { Id = "f0", Kind = FlowKind.Spawn, Kernel = "spawn" }, new() { Id = "f1", Kind = FlowKind.Update, Kernel = "update" }, new() { Id = "f2", Kind = FlowKind.RenderSprite }]
+        };
+    }
+
+    /// <summary>The stage without the Signals that run on the CPU only, and without what nothing else starts. The rest plays (§4).</summary>
+    private static GraphSnapshot WithoutSignals(GraphSnapshot stage, NodePlace place)
+    {
+        var gone = stage.Nodes.Where(node => NodeAvailability.IsSignalOnly(node) && !NodeAvailability.IsUsable(GraphNodeDefinition.ByKind[node.Kind], place)).Select(node => node.Id).ToHashSet();
+        if (gone.Count == 0) return stage;
+        var nodes = stage.Nodes.ToDictionary(node => node.Id);
+        bool IsSignal(GraphConnectionSnapshot edge) => GraphNodeDefinition.ByKind[nodes[edge.TargetNodeId].Kind] is var target &&
+            (target.InputPorts?.FirstOrDefault(port => port.Id == edge.TargetPortId)?.Category ?? target.PortCategory) == GraphPortCategory.Signal;
+        var started = stage.Connections.Where(IsSignal).ToLookup(edge => edge.TargetNodeId, edge => edge.SourceNodeId);
+        while (stage.Nodes.FirstOrDefault(node => !gone.Contains(node.Id) && started[node.Id].Any() && started[node.Id].All(gone.Contains)) is { } next) gone.Add(next.Id);
+        if (stage.Connections.FirstOrDefault(edge => gone.Contains(edge.SourceNodeId) && !gone.Contains(edge.TargetNodeId) && !IsSignal(edge)) is { } needed)
+            throw new InvalidDataException($"'{nodes[needed.TargetNodeId].Name}' reads a value of '{nodes[needed.SourceNodeId].Name}', which a Signal starts. Signals run on the CPU only.");
+        return stage with
+        {
+            Nodes = stage.Nodes.Where(node => !gone.Contains(node.Id)).ToArray(),
+            Connections = stage.Connections.Where(edge => !gone.Contains(edge.SourceNodeId) && !gone.Contains(edge.TargetNodeId)).ToArray()
         };
     }
 

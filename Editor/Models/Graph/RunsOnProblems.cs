@@ -46,12 +46,27 @@ public static class RunsOnProblems
         return problem.PortType is { } type ? new("Type", GraphNodeDefinition.DisplayPortType(type)) : new("Node");
     }
 
+    /// <summary>The Render Graph of a card on the GPU is one of the GPU's: what does not run there runs on the CPU.</summary>
+    private static RunsOnReason? InRenderGraph(GraphSnapshot root, NodeAvailabilityProblem problem)
+    {
+        if (problem.Place != NodePlace.GpuRender || problem.Why is not null) return null;
+        var graph = root;
+        foreach (var id in problem.Path)
+        {
+            if (graph.Nodes.FirstOrDefault(node => node.Id == id) is not { } owner) return null;
+            if (RunsOnSetting.OnGpu(owner)) return problem.PortType is { } type ? new("Type", GraphNodeDefinition.DisplayPortType(type)) : new("Node");
+            if (owner.ChildGraph is not { } child) return null;
+            graph = child;
+        }
+        return null;
+    }
+
     /// <summary>Everything that does not run on the GPU in the document, each with its reason. The kernels of a card are asked only when nothing else is wrong in it.</summary>
     public static IReadOnlyList<(NodeAvailabilityProblem Problem, RunsOnReason Reason)> All(GraphSnapshot root)
     {
         if (!RunsOnSetting.Uses(root)) return [];
         var found = NodeAvailability.Problems(root, NodePlace.Effect, []).Concat(Across(root))
-            .Select(problem => (Problem: problem, Reason: Reason(problem)!)).Where(item => item.Reason is not null).ToList();
+            .Select(problem => (Problem: problem, Reason: (Reason(problem) ?? InRenderGraph(root, problem))!)).Where(item => item.Reason is not null).ToList();
         foreach (var (card, path, error) in RunsOnLowering.Refused(root))
         {
             if (found.Any(item => !item.Problem.Plays && item.Problem.Path.Contains(card.Id))) continue;
@@ -171,8 +186,11 @@ public static class RunsOnProblems
         }
     }
 
+    // A renderer that says nothing has the bounds of its definition, as the compiler reads it.
     private static bool Automatic(GraphNodeSnapshot renderer) =>
-        renderer.Parameters?.FirstOrDefault(parameter => parameter.Id == RendererBounds.ModeParameterId)?.Value is { ValueKind: JsonValueKind.String } mode && mode.GetString() == RendererBounds.Auto;
+        (renderer.Parameters?.FirstOrDefault(parameter => parameter.Id == RendererBounds.ModeParameterId)?.Value ??
+            GraphNodeDefinition.Find(renderer.Kind)?.Parameters.FirstOrDefault(parameter => parameter.Id == RendererBounds.ModeParameterId)?.DefaultValue)
+        is { ValueKind: JsonValueKind.String } mode && mode.GetString() == RendererBounds.Auto;
 
     private static IEnumerable<GraphNodeSnapshot> Upstream(GraphSnapshot graph, GraphNodeSnapshot node)
     {

@@ -745,12 +745,12 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             problems.Add(new GraphProblemViewModel(target, text));
         }
         // #121: nodes that are not usable here (pasted or loaded), and owners whose graphs hold such nodes.
+        FindNotOnGpu(); // before the places: what this says is not said twice
         foreach (var (nodeId, message) in AvailabilityProblems(snapshot))
         {
             if (byId.TryGetValue(nodeId, out var target)) problems.Add(new GraphProblemViewModel(target, message));
         }
         // #562: what does not run in a Particle card on the GPU. What the effect plays without is a warning: the node is grey, without a red frame.
-        FindNotOnGpu();
         var warnings = new HashSet<GraphProblemViewModel>();
         foreach (var node in Nodes)
             if (NotOnGpuAt(node.Id) is { } state)

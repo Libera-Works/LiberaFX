@@ -263,7 +263,7 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 152 | 10 | 16 | 11 | 12 |
+| Nodes in Spawn and Update | 162 | 2 | 15 | 10 | 12 |
 | Operators of a kernel | 56 | 25 | 1 | 0 | 0 |
 | Nodes in a Render Graph | 135 | 0 | 13 | 0 | 4 |
 | Render Particle of a sprite | 11 | 0 | 1 | 0 | 0 |
@@ -272,9 +272,9 @@ worth having, and the project format would have to change after the RC. So d sho
 | Types of a custom attribute | 5 | 0 | 3 | 0 | 1 |
 | Renderer cards | 6 | 0 | 0 | 0 | 0 |
 | Settings, pins and Render Outputs of the cards that both have | 137 | 5 | 1 | 0 | 6 |
-| Settings and pins of the particle card | 11 | 10 | 0 | 1 | 4 |
+| Settings and pins of the particle card | 11 | 11 | 0 | 1 | 4 |
 | Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 596 | 75 | 37 | 12 | 29 |
+| **Together** | 606 | 68 | 36 | 11 | 29 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 
@@ -292,7 +292,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | stage | `CollideSceneDepth` | CPU | The kernel operators Collide (Scene Depth) and Scene Depth. Not in a module. |
 | stage | `CpuParticleReadById` | CPU | No shader has code for the kernel operators Read By ID and Exists By ID; the compiler refuses them. |
 | stage | `PointSetCurveFollow` | CPU | It moves the particle after a Signal. Sample Curve and Particle Age give the place; a kernel ends a particle with Lifetime 0. |
-| stage | `PreviousValue`, `ReadVariable`, `SetVariable`, `Variable` | CPU | The kernel operators Variable, Read Variable and Set Variable. Not in a module. |
+| stage | `PreviousValue` | CPU | The kernel operators Variable, Read Variable and Set Variable. Not in a module. |
 
 ### Item 5: Noise, random numbers and times in the Render Graph (#479)
 
@@ -313,7 +313,6 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | Where | What | Only on | Why |
 | --- | --- | --- | --- |
-| stage | `EmitFromShape` | CPU | A setting of the Spawn step does the place, but gives no Normal and no Location. |
 | stage | `RandomInt` | CPU | The number is another one than Random with Floor: the CPU rejects words to stay fair. |
 
 ### After the RC
@@ -333,11 +332,6 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | Where | What | Only on | Why |
 | --- | --- | --- | --- |
-| stage | `CpuParticleAttributesOutput` | CPU | The kernel writes each attribute; the frame of the stage writes several at once. |
-| stage | `CpuParticleEmitEvent` | CPU | The kernel operator Emit Event, with a condition where this one has a Signal. |
-| stage | `CpuParticleMove` | CPU | The modules Euler Velocity Step and Euler Position Step, which work on both. |
-| stage | `CpuParticleSetAttribute` | CPU | The kernel writes an attribute by its name. |
-| stage | `CpuParticleSetMaterial` | CPU | The links from an attribute to a material parameter on the renderer. |
 | kernel | `Arrive`, `ArriveColor`, `ArriveProgress` | GPU | The node Arrive. |
 | kernel | `Choose` | GPU | Select with a Bool. |
 | kernel | `CollideShape` | GPU | Collide Plane, Sphere and Box. |
@@ -373,6 +367,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | setting | `Sprite.drawScale` | CPU | Size Scale in the state of the GPU particle card. |
 | particle | `particle pin discontinuityDelta`, `particle pin discontinuityDistance`, `particle pin discontinuityHappened`, `particle pin discontinuityKind`, `particle pin discontinuityOffset` | GPU | A particle input takes the values of Owner Discontinuity. |
 | particle | `particle.attributes`, `particle.burst`, `particle.capacity`, `particle.rate`, `particle.seed` | CPU | In the state of the GPU particle card. |
+| particle | `particle.runsOn` | CPU | It is the choice between the two; the old GPU particle card is always on the GPU. |
 
 ### Different on purpose: Signals
 
@@ -380,7 +375,6 @@ worth having, and the project format would have to change after the RC. So d sho
 | --- | --- | --- | --- |
 | stage | `Branch` | CPU | Sends a Signal to True or False. Select with a Bool works on both. |
 | stage | `CpuParticleOutputFloat` | CPU | Particle Output of every type: Signals go out of CPU particles only, and an output value goes with its Signal. |
-| stage | `CpuParticleStageEvent` | CPU | Signals go into and out of CPU particles only, and an output value goes with its Signal. |
 | stage | `ForceCurrent`, `ForceEffect` | CPU | A Signal that ends the effect. |
 | stage | `Sequence`, `Signal`, `SignalAnd`, `SignalCaptureVector4`, `SignalOr`, `SignalToNumber` | CPU | A Signal inside a stage. In a kernel a condition does this. |
 | particle | `particle.queueCapacity` | CPU | The queue of the Signals. |

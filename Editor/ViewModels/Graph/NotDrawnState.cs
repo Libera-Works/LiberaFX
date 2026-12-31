@@ -57,7 +57,7 @@ public sealed record NotDrawnState(RendererJudge? Judge, RendererVerdict? Own, N
         }
         if (StillUsed.Length > 0) yield return StillUsed;
         if (Inside.Count == 0) yield break;
-        yield return Inside.Count == 1 ? Get("NotDrawn.InsideOne", Names(Judge!.In(Inside.Missing))) : Get("NotDrawn.Inside", Inside.Count, Names(Judge.In(Inside.Missing)));
+        yield return Inside.Count == 1 ? Get("NotDrawn.InsideOne", Names(Judge!.In(Inside.Missing))) : Get("NotDrawn.Inside", Inside.Count, Names(Judge!.In(Inside.Missing)));
         if (!Inside.Stops.IsZero) yield return Get("NotDrawn.InsideStops", Names(Judge!.In(Inside.Stops)));
     }
 

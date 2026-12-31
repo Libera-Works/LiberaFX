@@ -38,7 +38,7 @@ internal static class RunsOnTests
             foreach (var id in Cards(graph).ToArray())
             {
                 var (card, verdict) = (Switch(graph, id, out var switched), broken is null ? "RUNS" : "BROKEN BEFORE");
-                var text = "";
+                var text = broken?.ReplaceLineEndings(" ") ?? "";
                 // What the editor says about the switched card, without compiling it.
                 var found = RunsOnProblems.All(switched).Where(item => !item.Problem.Plays).Select(item => NodeAvailability.Describe(item.Problem)).ToArray();
                 if (broken is null)

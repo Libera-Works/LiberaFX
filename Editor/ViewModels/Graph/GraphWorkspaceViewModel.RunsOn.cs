@@ -20,6 +20,10 @@ public sealed partial class GraphWorkspaceViewModel
             : [.. RunsOnProblems.All(_document.CreateSnapshot()).Select(item => new NotOnGpu([.. item.Problem.Path, item.Problem.Node.Id], RunsOnMessage(item.Problem, item.Reason), !item.Problem.Plays))];
     }
 
+    /// <summary>Whether the sentence of the GPU says this problem already.</summary>
+    private bool SaysNotOnGpu(NodeAvailabilityProblem problem) => RunsOnProblems.Reason(problem) is not null ||
+        _notOnGpu.Any(item => item.Path.Count == problem.Path.Count + 1 && item.Path[^1] == problem.Node.Id && item.Path.Take(problem.Path.Count).SequenceEqual(problem.Path));
+
     /// <summary>What the node of the open graph says of the GPU: itself, and what is inside it. Null when all of it runs.</summary>
     private NotOnGpuState? NotOnGpuAt(Guid node)
     {

@@ -37,11 +37,22 @@ public static class RunsOnLowering
         return refused;
     }
 
-    private static GraphSnapshot Visit(GraphSnapshot graph, IReadOnlyList<Guid> path, Action<GraphNodeSnapshot, IReadOnlyList<Guid>, InvalidDataException>? refused = null) => graph with
+    private static GraphSnapshot Visit(GraphSnapshot graph, IReadOnlyList<Guid> path, Action<GraphNodeSnapshot, IReadOnlyList<Guid>, InvalidDataException>? refused = null) => WithoutSignalPins(graph) with
     {
         Nodes = graph.Nodes.Select(node => RunsOnSetting.OnGpu(node) ? Made(node, path, refused)
             : node.ChildGraph is { } child ? node with { ChildGraph = Visit(child, [.. path, node.Id], refused) } : node).ToArray()
     };
+
+    /// <summary>Without the wires of the Signal pins of cards on the GPU: those pins are not there any more.</summary>
+    private static GraphSnapshot WithoutSignalPins(GraphSnapshot graph)
+    {
+        var pins = graph.Nodes.Where(RunsOnSetting.OnGpu).SelectMany(card => card.ChildGraph!.Nodes.Where(stage => CpuParticleSchema.IsStage(stage.Kind))
+            .SelectMany(stage => Boundaries(stage.ChildGraph!)).Where(NodeAvailability.IsSignalOnly).Select(node => (card.Id, CpuParticleSchema.PortId(node.Id)))).ToHashSet();
+        return pins.Count == 0 ? graph : graph with
+        {
+            Connections = graph.Connections.Where(edge => !pins.Contains((edge.TargetNodeId, edge.TargetPortId ?? "")) && !pins.Contains((edge.SourceNodeId, edge.SourcePortId ?? ""))).ToArray()
+        };
+    }
 
     private static GraphNodeSnapshot Made(GraphNodeSnapshot card, IReadOnlyList<Guid> path, Action<GraphNodeSnapshot, IReadOnlyList<Guid>, InvalidDataException>? refused)
     {
@@ -59,7 +70,7 @@ public static class RunsOnLowering
         var flow = program.Flow.Where(step => step.Kind != FlowKind.RenderSprite).ToList();
         var settings = new Dictionary<string, GpuRendererSettings>(StringComparer.Ordinal);
         var nodes = new List<GraphNodeSnapshot>();
-        if (Inputs(card.ChildGraph!).FirstOrDefault() is { } input)
+        if (Inputs(card.ChildGraph!) is { } input)
             throw Refuse(input, "is a value of the Effect Graph, which GPU particles do not read yet (#561). Run the card on the CPU.");
         foreach (var node in card.ChildGraph!.Nodes)
         {
@@ -100,9 +111,15 @@ public static class RunsOnLowering
         }
     }
 
-    /// <summary>The pins of the card that only a CPU particle has: values and Signals between the Effect Graph and a stage.</summary>
-    private static IEnumerable<GraphNodeSnapshot> Inputs(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
-        CpuParticleSchema.IsBoundary(node.Kind) && !CpuParticleSchema.IsRendererInput(node.Kind) ? [node] : node.ChildGraph is { } child ? Inputs(child) : []);
+    /// <summary>A pin of the card that GPU particles do not have yet. A Signal of a stage is left out there, and the rest plays.</summary>
+    private static GraphNodeSnapshot? Inputs(GraphSnapshot card)
+    {
+        var signals = card.Nodes.Where(node => CpuParticleSchema.IsStage(node.Kind)).SelectMany(stage => Boundaries(stage.ChildGraph!)).Where(NodeAvailability.IsSignalOnly).Select(node => node.Id).ToHashSet();
+        return Boundaries(card).FirstOrDefault(node => !signals.Contains(node.Id));
+    }
+
+    private static IEnumerable<GraphNodeSnapshot> Boundaries(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
+        CpuParticleSchema.IsBoundary(node.Kind) && !CpuParticleSchema.IsRendererInput(node.Kind) ? [node] : node.ChildGraph is { } child ? Boundaries(child) : []);
 
     internal static GraphNodeKind? RendererKind(string name) => name switch
     {

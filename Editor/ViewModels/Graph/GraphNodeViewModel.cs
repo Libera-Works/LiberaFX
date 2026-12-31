@@ -934,6 +934,15 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 string.IsNullOrEmpty(TopologyName(oldParameters)) != string.IsNullOrEmpty(TopologyName(_parameters));
             if (!SchemaValuesEqual(oldSchema, SchemaValue(_parameters)) || IsAnyReroute || topologyChanged)
                 RefreshEffectiveDefinition();
+            if (CpuParticleSchema.IsContainer(_baseDefinition.Kind) && RunsOnSetting.OnGpu(oldParameters, Name) != RunsOnSetting.OnGpu(_parameters, Name))
+            {
+                // #562: a setting or a Signal pin that only one side has.
+                RefreshInlineParameters(_definition);
+                OnPropertyChanged(nameof(HasParameters));
+                OnPropertyChanged(nameof(VisibleInputPortItems));
+                OnPropertyChanged(nameof(VisibleInputPorts));
+                OnPropertyChanged(nameof(VisibleOutputPorts));
+            }
             foreach (var parameter in InlineParameters) parameter.Refresh();
             OnPropertyChanged(nameof(DisplayName));
             OnPropertyChanged(nameof(ShowPortType));

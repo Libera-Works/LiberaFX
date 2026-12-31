@@ -359,7 +359,34 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
     private void Wire(Value from, JsonObject to, string? pin)
     {
         if (from.Node is null) throw new CouldNotConvertException("a number stands where a wire is needed");
-        _wires.Add(new JsonObject { ["SourceNodeId"] = (string)from.Node["Id"]!, ["TargetNodeId"] = (string)to["Id"]!, ["TargetPortId"] = pin, ["SourcePortId"] = from.Pin });
+        var (gives, wants) = (IsColor(from.Node, from.Pin), IsColor(to, pin));
+        if (gives != wants)
+        {
+            // A kernel had only four numbers; between nodes a color is a type of its own.
+            var (kind, name, type) = wants ? ("Vector4ToColor", "To Color", "Color") : ("ColorToVector4", "To Vector4", "FloatX4");
+            var source = from;
+            from = new(4, null, Shared(kind + " " + Key(from), () =>
+            {
+                var made = Add(kind, name, type);
+                Join(source, made, "a");
+                return made;
+            }), null);
+        }
+        Join(from, to, pin);
+    }
+
+    private static bool IsColor(JsonObject node, string? pin) => (string)node["Kind"]! switch
+    {
+        "CpuParticleAttributesInput" or "CpuParticleAttributesOutput" or "CpuParticleWorldField" => pin is "color" or "targetColor" or "sourceColor",
+        "PointSetRead" => pin == "Color",
+        // The pin of a group is named after the card inside that stands for it.
+        _ => pin?.StartsWith("p_", StringComparison.Ordinal) == true && Guid.TryParse(pin[2..], out var id) && node["ChildGraph"]?["Nodes"] is JsonArray inside &&
+            inside.Any(item => Guid.TryParse((string?)item!["Id"], out var one) && one == id && (string?)item["PortType"] == "Color")
+    };
+
+    private void Join(Value from, JsonObject to, string? pin)
+    {
+        _wires.Add(new JsonObject { ["SourceNodeId"] = (string)from.Node!["Id"]!, ["TargetNodeId"] = (string)to["Id"]!, ["TargetPortId"] = pin, ["SourcePortId"] = from.Pin });
         if (_column[to] <= _column[from.Node]) Place(to, _column[from.Node] + 1);
     }
 

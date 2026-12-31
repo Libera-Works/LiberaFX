@@ -1,3 +1,4 @@
+using System.Text;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -48,8 +49,9 @@ internal static class RunsOnEditorTests
             graph.InitializeFromSnapshot(loaded);
             var before = graph.CreateSnapshot();
             var bytes = Saved(before);
-            foreach (var card in graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.BaseDefinition.Kind)).ToArray())
+            foreach (var id in graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.BaseDefinition.Kind)).Select(node => node.Id).ToArray())
             {
+                var card = graph.GetNode(id)!;
                 cards++;
                 var pins = (card.VisibleInputPorts.Select(port => port.Id).ToArray(), card.VisibleOutputPorts.Select(port => port.Id).ToArray());
                 graph.SetParameter(card, RunsOnSetting.ParameterId, Gpu);
@@ -59,10 +61,11 @@ internal static class RunsOnEditorTests
                 RunsOnProblems.All(there);
                 if (watch.Elapsed.TotalMilliseconds is var time && time > slowest && cards > 1) (slowest, slowestName) = (time, name + "/" + card.Name);
                 history.Undo();
-                Require(Same(Saved(graph.CreateSnapshot()), bytes), $"{name}/{card.Name}: Undo is one step back.");
+                Require(Same(Saved(graph.CreateSnapshot()), bytes), $"{name}/{card.Name}: Undo is one step back. {Difference(Saved(graph.CreateSnapshot()), bytes)}");
                 history.Redo();
+                card = graph.GetNode(id)!; // Undo and Redo make the cards again
                 graph.SetParameter(card, RunsOnSetting.ParameterId, Cpu);
-                Require(Same(Saved(graph.CreateSnapshot()), bytes), $"{name}/{card.Name}: back on the CPU the file is another one.");
+                Require(Same(Saved(graph.CreateSnapshot()), bytes), $"{name}/{card.Name}: back on the CPU the file is another one. {Difference(Saved(graph.CreateSnapshot()), bytes)}");
                 Require(card.VisibleInputPorts.Select(port => port.Id).SequenceEqual(pins.Item1) && card.VisibleOutputPorts.Select(port => port.Id).SequenceEqual(pins.Item2),
                     $"{name}/{card.Name}: back on the CPU the pins are as they were.");
                 Require(card.NotDrawn?.OnGpu is null, $"{name}/{card.Name}: back on the CPU nothing is grey.");
@@ -77,7 +80,17 @@ internal static class RunsOnEditorTests
         fresh.InitializeFromSnapshot(graph);
         using var stream = new MemoryStream();
         new ProjectFileService().SaveAsync(stream, fresh).GetAwaiter().GetResult();
-        return stream.ToArray();
+        // The history of a new document has new ids each time; what is compared is the effect.
+        var file = JsonNode.Parse(stream.ToArray())!.AsObject();
+        file.Remove("history"); file.Remove("assetId"); // a file without one gets a new one
+        return Encoding.UTF8.GetBytes(file.ToJsonString());
+    }
+
+    private static string Difference(byte[] now, byte[] before)
+    {
+        var at = now.AsSpan().CommonPrefixLength(before);
+        string Around(byte[] file) => Encoding.UTF8.GetString(file.AsSpan(Math.Max(0, Math.Min(at, file.Length) - 80)..Math.Min(file.Length, at + 80)));
+        return $"Now: {Around(now)} Before: {Around(before)}";
     }
 
     private static bool Same(byte[] a, byte[] b) => a.AsSpan().SequenceEqual(b);

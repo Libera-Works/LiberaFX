@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using LiberaFx.Conversion;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
+using LiberaFx.Converter.Language;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
 
@@ -23,14 +24,12 @@ internal static class KernelConversionTests
         {
             var name = Path.GetRelativePath(root, file).Replace('\\', '/');
             if (only is not null && !name.Contains(only, StringComparison.OrdinalIgnoreCase)) continue;
-            var text = File.ReadAllText(file);
-            var json = JsonNode.Parse(text)!.AsObject();
-            var result = ConversionChain.Default.ConvertGraph(json, 1);
+            var old = AsSaved(file);
+            var (made, result) = With(new([], [new GpuKernelsToNodesStep()]), () => EarlierForm.Steps(old)!.Value);
             if (!result.Changed && result.Notes.Count == 0) continue;
             foreach (var note in result.Notes.Where(note => note.Kind == ConversionNoteKind.CouldNotConvert)) { refused++; Console.WriteLine($"{note.Kind}\t{name}\t{note.Path}\t{note.Text}"); }
-            if (folder is not null) File.WriteAllText(Path.Combine(folder, Path.GetFileName(file)), json.ToJsonString());
+            if (folder is not null) File.WriteAllText(Path.Combine(folder, Path.GetFileName(file)), EffectPrinter.Print(made).Write());
             if (result.Notes.Any(note => note.Kind == ConversionNoteKind.CouldNotConvert)) continue;
-            var (old, made) = (Load(text), Load(json.ToJsonString()));
             foreach (var note in result.Notes.Where(note => note.Kind == ConversionNoteKind.Changed))
             {
                 string verdict;
@@ -52,22 +51,40 @@ internal static class KernelConversionTests
     /// <summary>A Spawn kernel without a Lifetime may mean 1 or 2 seconds, so the conversion writes none and asks.</summary>
     private static void AsksAboutLifetime(string root)
     {
-        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "Editor/Assets/Samples/GpuPointSetBand.lfxproj")))!.AsObject();
-        foreach (var node in json["Nodes"]!.AsArray().Where(node => (string?)node!["Kind"] == "GpuParticle"))
+        var graph = AsSaved(Path.Combine(root, "Editor/Assets/Samples/GpuPointSetBand.lfxproj"));
+        graph = graph with
         {
-            var writes = node!["Parameters"]!.AsArray().First(item => (string?)item!["Id"] == "gpuState")!["Value"]!["program"]!["kernels"]!.AsArray()
-                .First(kernel => (string?)kernel!["id"] == "spawn")!["writes"]!.AsArray();
-            writes.Remove(writes.First(write => (string?)write!["attribute"] == "Lifetime"));
-        }
-        var notes = ConversionChain.Default.ConvertGraph(json, 1).Notes;
-        if (notes.Count(note => note.Kind == ConversionNoteKind.PleaseCheck && note.Text.Contains("Lifetime", StringComparison.Ordinal)) != 1 || json.ToJsonString().Contains("\"TargetPortId\":\"life\"", StringComparison.Ordinal))
+            Nodes = [.. graph.Nodes.Select(node => node.Kind.Value != "GpuParticle" ? node : node with
+            {
+                Parameters = [.. node.Parameters!.Select(item =>
+                {
+                    if (item.Id != "gpuState") return item;
+                    var state = JsonNode.Parse(item.Value.GetRawText())!;
+                    var writes = state["program"]!["kernels"]!.AsArray().First(kernel => (string?)kernel!["id"] == "spawn")!["writes"]!.AsArray();
+                    writes.Remove(writes.First(write => (string?)write!["attribute"] == "Lifetime"));
+                    return item with { Value = System.Text.Json.JsonSerializer.SerializeToElement(state) };
+                })]
+            })]
+        };
+        var (made, result) = With(new([], [new GpuKernelsToNodesStep()]), () => EarlierForm.Steps(graph)!.Value);
+        static bool WritesLife(GraphSnapshot level) => level.Connections.Any(wire => wire.TargetPortId == "life") || level.Nodes.Any(node => node.ChildGraph is { } child && WritesLife(child));
+        if (result.Notes.Count(note => note.Kind == ConversionNoteKind.PleaseCheck && note.Text.Contains("Lifetime", StringComparison.Ordinal)) != 1 || WritesLife(made))
             throw new InvalidOperationException("The conversion must ask about a missing Lifetime and write none.");
     }
 
-    private static GraphSnapshot Load(string text)
+    /// <summary>The graph as the file has it: opening a file runs the steps (#564), and here they are what is tested.</summary>
+    private static GraphSnapshot AsSaved(string file) => With(new([], []), () =>
     {
-        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+        using var stream = File.OpenRead(file);
         return Task.Run(() => ProjectDocumentReader.LoadAsync(stream)).GetAwaiter().GetResult().Graph;
+    });
+
+    private static T With<T>(ConversionChain chain, Func<T> work)
+    {
+        var usual = FileConversion.Chain;
+        FileConversion.Chain = chain;
+        try { return work(); }
+        finally { FileConversion.Chain = usual; }
     }
 
     private static GraphNodeSnapshot? Find(GraphSnapshot graph, Guid id) =>
