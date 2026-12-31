@@ -1,12 +1,10 @@
 // Scene Depth capture and slot mapping (docs/design/world-layers.md W7c).
 #include "LiberaFxGodotSceneDepth.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "Shaders/LiberaSceneDepth.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
-#include <godot_cpp/classes/rd_sampler_state.hpp>
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
 #include <godot_cpp/classes/render_scene_buffers_rd.hpp>
 #include <godot_cpp/classes/render_scene_data.hpp>
@@ -25,7 +23,7 @@ namespace liberafx::godot_adapter {
 using namespace godot;
 
 namespace {
-RenderingDevice* device() { return RenderingServer::get_singleton() ? RenderingServer::get_singleton()->get_rendering_device() : nullptr; }
+using raster::device;
 
 // (Re)creates the depth texture at width × height; storage + sampling.
 bool ensureTexture(RenderingDevice& rd, int width, int height)
@@ -35,17 +33,9 @@ bool ensureTexture(RenderingDevice& rd, int width, int height)
     if (state.texture.is_valid()) rd.free_rid(state.texture);
     state.texture = RID{};
     state.width = state.height = 0;
-    auto format = Ref<RDTextureFormat>{};
-    format.instantiate();
-    format->set_format(RenderingDevice::DATA_FORMAT_R32_SFLOAT);
-    format->set_width(width); format->set_height(height); format->set_depth(1);
-    format->set_array_layers(1); format->set_mipmaps(1);
-    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
-                           RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    state.texture = rd.texture_create(format, view);
+    state.texture = raster::texture(rd, RenderingDevice::DATA_FORMAT_R32_SFLOAT, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
+        RenderingDevice::TEXTURE_USAGE_STORAGE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT |
+        RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT, {width, height});
     if (!state.texture.is_valid()) return false;
     state.width = width;
     state.height = height;
@@ -53,16 +43,7 @@ bool ensureTexture(RenderingDevice& rd, int width, int height)
     return true;
 }
 
-Ref<RDUniform> uniform(RenderingDevice::UniformType type, int binding, const RID& a, const RID& b = RID{})
-{
-    auto value = Ref<RDUniform>{};
-    value.instantiate();
-    value->set_uniform_type(type);
-    value->set_binding(binding);
-    value->add_id(a);
-    if (b.is_valid()) value->add_id(b);
-    return value;
-}
+using raster::uniform;
 }
 
 SceneDepthState& kLbSceneDepth()
@@ -206,9 +187,7 @@ void LiberaSceneDepthEffect::_render_callback(int32_t type, RenderData* data)
         auto error = String{};
         if (!liberafx::godot_adapter::sharedCompute(*rd, liberafx::gpu::shaders::kLbSceneDepth, "LiberaFX Scene Depth", shader_, pipeline_, error))
             return;
-        auto samplerState = Ref<RDSamplerState>{};
-        samplerState.instantiate();
-        sampler_ = rd->sampler_create(samplerState);
+        sampler_ = raster::sampler(*rd, false);
     }
     const auto size = buffers->get_internal_size();
     if (size.x <= 0 || size.y <= 0 || !ensureTexture(*rd, size.x, size.y)) return;
@@ -262,16 +241,8 @@ void LiberaSceneDepthEffect::recordCpuCopy(RenderingDevice& rd, const RID& depth
     if (width <= 0 || height <= 0) return;
     if (!copy.texture.is_valid() || copy.width != width || copy.height != height) {
         if (copy.texture.is_valid()) rd.free_rid(copy.texture);
-        auto format = Ref<RDTextureFormat>{};
-        format.instantiate();
-        format->set_format(RenderingDevice::DATA_FORMAT_R32_SFLOAT);
-        format->set_width(width); format->set_height(height); format->set_depth(1);
-        format->set_array_layers(1); format->set_mipmaps(1);
-        format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-        format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_STORAGE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT);
-        auto view = Ref<RDTextureView>{};
-        view.instantiate();
-        copy.texture = rd.texture_create(format, view);
+        copy.texture = raster::texture(rd, RenderingDevice::DATA_FORMAT_R32_SFLOAT, RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
+            RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT, {width, height});
         copy.width = copy.texture.is_valid() ? width : 0;
         copy.height = copy.texture.is_valid() ? height : 0;
         if (!copy.texture.is_valid()) return;

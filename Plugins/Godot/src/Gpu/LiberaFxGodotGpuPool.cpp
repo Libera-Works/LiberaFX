@@ -1,5 +1,6 @@
 // #278: the shared GPU particle pools (LiberaFxGodotGpuPool.h, docs/design/gpu-children.md §8).
 #include "LiberaFxGodotGpuPool.h"
+#include "LiberaFxGodotRaster.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 
 #include <algorithm>
@@ -38,8 +39,7 @@ auto seconds() -> double
 
 void trimOnRenderThread()
 {
-    auto* server = RenderingServer::get_singleton();
-    if (auto* device = server ? server->get_rendering_device() : nullptr) trimGpuPools(*device);
+    if (auto* device = raster::device()) trimGpuPools(*device);
 }
 
 void publish()
@@ -55,11 +55,7 @@ void publish()
     waiting = pools().waiting();
 }
 
-void freeRid(RenderingDevice& device, RID& rid)
-{
-    if (rid.is_valid()) device.free_rid(rid);
-    rid = RID{};
-}
+using raster::freeRid;
 
 auto clearSlot(RenderingDevice& device, const GpuPoolChunk& chunk, std::uint32_t slot) -> bool
 {
@@ -145,8 +141,7 @@ void trimGpuPools(RenderingDevice& device)
 
 static void freeEmptyChunksOnRenderThread()
 {
-    auto* server = RenderingServer::get_singleton();
-    if (auto* device = server ? server->get_rendering_device() : nullptr) freeEmptyChunks(*device, 0);
+    if (auto* device = raster::device()) freeEmptyChunks(*device, 0);
 }
 
 void releaseGpuPools()

@@ -5,22 +5,14 @@
 // Lights of GPU particles are put behind those of the CPU by compute passes (Core/Shared/Shaders/FakeLightRows), which also count
 // them: the passes above are then drawn indirectly, with no vertex where no light lives.
 #include "LiberaFxGodotFakeLights.h"
+#include "../../Gpu/LiberaFxGodotRaster.h"
 #include "LiberaFxGodotColourTarget.h"
 #include "LiberaFxGodotGpuWork.h"
-#include "LiberaFxGodotShaderCache.h"
 #include "liberafx/engine/Renderer/LbFakeLight.h"
 #include "Shaders/LiberaFakeLight.h"
 
-#include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_color_blend_state_attachment.hpp>
-#include <godot_cpp/classes/rd_pipeline_depth_stencil_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_multisample_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_rasterization_state.hpp>
-#include <godot_cpp/classes/rd_sampler_state.hpp>
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
 #include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
+#include <godot_cpp/classes/rd_pipeline_color_blend_state_attachment.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
 #include <godot_cpp/classes/render_scene_buffers_rd.hpp>
 #include <godot_cpp/classes/render_scene_data.hpp>
@@ -52,17 +44,7 @@ enum Binding : int { Lights, SceneDepth, SceneNormal, Picture, SmallNormal, Sum 
 
 using Constants = draw::FakeLightConstants; // a push constant
 
-auto device() -> RD*
-{
-    auto* server = RenderingServer::get_singleton();
-    return server ? server->get_rendering_device() : nullptr;
-}
-
-void release(RD& rd, RID& rid)
-{
-    if (rid.is_valid()) rd.free_rid(rid);
-    rid = RID{};
-}
+using raster::device;
 
 struct Bound final {
     Binding binding;
@@ -94,9 +76,9 @@ struct Pass final {
         auto* rd = device();
         if (!rd) return;
         freeTargets(*rd);
-        for (auto& [key, rid] : pipelines) release(*rd, rid);
-        for (auto& [key, rid] : shaders) release(*rd, rid);
-        release(*rd, sampler);
+        for (auto& [key, rid] : pipelines) raster::freeRid(*rd, rid);
+        for (auto& [key, rid] : shaders) raster::freeRid(*rd, rid);
+        raster::freeRid(*rd, sampler);
     }
 
     void freeTargets(RD& rd)
@@ -106,7 +88,7 @@ struct Pass final {
         for (auto& [id, item] : framebuffers)
             if (item.second.is_valid() && rd.framebuffer_is_valid(item.second)) rd.free_rid(item.second);
         framebuffers.clear();
-        for (auto* rid : {&copy, &normals, &sum, &lights, &counts}) release(rd, *rid);
+        for (auto* rid : {&copy, &normals, &sum, &lights, &counts}) raster::freeRid(rd, *rid);
         copySize = sumSize = Vector2i{};
         lightCapacity = 0;
         copyFormat = -1;
@@ -135,19 +117,9 @@ struct Pass final {
             fragment = fragment.replace("uniform sampler2D _SceneDepth", "uniform sampler2DMS _SceneDepth");
             fragment = fragment.replace("texelFetch(_SceneDepth,ivec2(pixel),0)", "texelFetch(_SceneDepth,ivec2(pixel),gl_SampleID)");
         }
-        auto source = Ref<RDShaderSource>{};
-        source.instantiate();
-        source->set_stage_source(RD::SHADER_STAGE_VERTEX, String::utf8(sources[program][0]));
-        source->set_stage_source(RD::SHADER_STAGE_FRAGMENT, fragment);
-        const auto spirv = cachedSpirv(rd, source);
-        for (const auto stage : {RD::SHADER_STAGE_VERTEX, RD::SHADER_STAGE_FRAGMENT})
-            if (const auto message = spirv.is_null() ? String("no SPIR-V") : spirv->get_stage_compile_error(stage); !message.is_empty())
-            {
-                fail(message);
-                return RID{};
-            }
-        rid = rd.shader_create_from_spirv(spirv, names[program]);
-        if (!rid.is_valid()) fail("a shader was not made.");
+        auto error = String{};
+        rid = raster::shader(rd, String::utf8(sources[program][0]), fragment, names[program], error);
+        if (!rid.is_valid()) fail(error);
         return rid;
     }
 
@@ -167,15 +139,7 @@ struct Pass final {
 
     auto texture(RD& rd, Vector2i size, RD::DataFormat format) -> RID
     {
-        auto wanted = Ref<RDTextureFormat>{};
-        wanted.instantiate();
-        wanted->set_format(format);
-        wanted->set_width(static_cast<std::uint32_t>(size.x));
-        wanted->set_height(static_cast<std::uint32_t>(size.y));
-        wanted->set_usage_bits(RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT);
-        auto view = Ref<RDTextureView>{};
-        view.instantiate();
-        return rd.texture_create(wanted, view);
+        return raster::texture(rd, format, RD::TEXTURE_USAGE_SAMPLING_BIT | RD::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT, {size.x, size.y});
     }
 
     auto prepare(RD& rd, Vector2i size, Vector2i small, RD::DataFormat format, const std::vector<float>& rows,
@@ -183,21 +147,19 @@ struct Pass final {
     {
         if (!sampler.is_valid())
         {
-            auto nearest = Ref<RDSamplerState>{};
-            nearest.instantiate();
-            sampler = rd.sampler_create(nearest);
+            sampler = raster::sampler(rd, false);
         }
         if (copySize != size || copyFormat != format)
         {
-            release(rd, copy);
+            raster::freeRid(rd, copy);
             copy = texture(rd, size, format);
             copySize = size;
             copyFormat = format;
         }
         if (sumSize != small)
         {
-            release(rd, normals);
-            release(rd, sum);
+            raster::freeRid(rd, normals);
+            raster::freeRid(rd, sum);
             normals = texture(rd, small, RD::DATA_FORMAT_A2B10G10R10_UNORM_PACK32);
             sum = texture(rd, small, RD::DATA_FORMAT_R16G16B16A16_SFLOAT);
             sumSize = small;
@@ -205,7 +167,7 @@ struct Pass final {
         const auto bytes = static_cast<std::uint32_t>(rows.size() * sizeof(float));
         if (const auto wanted = bytes + gpuLights * kLbLightBytes; lightCapacity < wanted)
         {
-            release(rd, lights);
+            raster::freeRid(rd, lights);
             lightCapacity = std::max(gpuLights ? wanted : wanted * 2, 1024u);
             lights = rd.storage_buffer_create(lightCapacity);
         }
@@ -263,20 +225,11 @@ struct Pass final {
     {
         auto& rid = pipelines[{program, manySamples, format, static_cast<int>(samples)}];
         if (rid.is_valid()) return rid;
-        auto raster = Ref<RDPipelineRasterizationState>{};
-        raster.instantiate();
+        auto options = raster::PipelineOptions{};
         // FakeLight.shader.json, "cull": "front". Only the far side of a ball is drawn, so it also works from inside (#558).
-        raster->set_cull_mode(program == Light ? RD::POLYGON_CULL_FRONT : RD::POLYGON_CULL_DISABLED);
-        auto multisample = Ref<RDPipelineMultisampleState>{};
-        multisample.instantiate();
-        multisample->set_sample_count(samples);
-        if (samples != RD::TEXTURE_SAMPLES_1)
-        {
-            multisample->set_enable_sample_shading(true);
-            multisample->set_min_sample_shading(1);
-        }
-        auto depth = Ref<RDPipelineDepthStencilState>{};
-        depth.instantiate();
+        if (program == Light) options.cull = RD::POLYGON_CULL_FRONT;
+        options.samples = samples;
+        options.everySample = samples != RD::TEXTURE_SAMPLES_1;
         auto attachment = Ref<RDPipelineColorBlendStateAttachment>{};
         attachment.instantiate();
         attachment->set_enable_blend(program == Light || program == Resolve);
@@ -284,13 +237,7 @@ struct Pass final {
         attachment->set_dst_color_blend_factor(RD::BLEND_FACTOR_ONE);
         attachment->set_src_alpha_blend_factor(RD::BLEND_FACTOR_ZERO); // the picture keeps its alpha
         attachment->set_dst_alpha_blend_factor(RD::BLEND_FACTOR_ONE);
-        auto attachments = TypedArray<RDPipelineColorBlendStateAttachment>{};
-        attachments.append(attachment);
-        auto blend = Ref<RDPipelineColorBlendState>{};
-        blend.instantiate();
-        blend->set_attachments(attachments);
-        rid = rd.render_pipeline_create(shader(rd, program, manySamples), format, RD::INVALID_FORMAT_ID, RD::RENDER_PRIMITIVE_TRIANGLES,
-            raster, multisample, depth, blend);
+        rid = raster::pipeline(rd, shader(rd, program, manySamples), format, raster::blendState(attachment), options);
         return rid;
     }
 
@@ -310,13 +257,9 @@ struct Pass final {
         auto uniforms = TypedArray<RDUniform>{};
         for (auto binding = 0; binding <= Sum; ++binding)
         {
-            auto value = Ref<RDUniform>{};
-            value.instantiate();
-            value->set_binding(binding);
-            value->set_uniform_type(binding == Lights ? RD::UNIFORM_TYPE_STORAGE_BUFFER : RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE);
-            if (binding != Lights) value->add_id(sampler);
-            value->add_id(bound[static_cast<std::size_t>(binding)]);
-            uniforms.append(value);
+            const auto& given = bound[static_cast<std::size_t>(binding)];
+            uniforms.append(binding == Lights ? raster::uniform(RD::UNIFORM_TYPE_STORAGE_BUFFER, binding, given)
+                : raster::uniform(RD::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, binding, sampler, given));
         }
         const auto set = rd.uniform_set_create(uniforms, made, 0);
         if (!state.is_valid() || !set.is_valid()) return fail("a pass was not made.");

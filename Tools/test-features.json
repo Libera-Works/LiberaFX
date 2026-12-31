@@ -1684,6 +1684,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaEffectGpuPlayback.cpp",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpu.cpp",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuCreate.cpp",
+        "Plugins/Godot/src/Gpu/LiberaFxGodotRaster.*",
         "Plugins/Godot/src/Gpu/LiberaFxGodotShaderCache.*",
         "Plugins/Godot/src/Gpu/LiberaFxGodotComputeFiles.*",
         "Plugins/Godot/Tests/compute_files_smoke.gd",

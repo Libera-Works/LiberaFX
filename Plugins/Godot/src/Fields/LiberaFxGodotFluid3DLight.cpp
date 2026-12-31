@@ -1,9 +1,7 @@
 #include "LiberaFxGodotFluid3DLight.h"
+#include "../Gpu/LiberaFxGodotRaster.h"
 #include "../Gpu/LiberaFxGodotGpuWork.h"
 #include "liberafx/engine/Gpu/LbGpuWorkFluids.h"
-#include <godot_cpp/classes/rd_sampler_state.hpp>
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
 
 namespace liberafx::godot_adapter::fluid3d {
 struct LightWork final {
@@ -19,18 +17,8 @@ using namespace godot;
 
 auto texture(RenderingDevice& device, std::uint32_t x, std::uint32_t y, std::uint32_t z) -> RID
 {
-    auto format = Ref<RDTextureFormat>{};
-    format.instantiate();
-    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_3D);
-    format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
-    format->set_width(x);
-    format->set_height(y);
-    format->set_depth(z);
-    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
-        RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    return device.texture_create(format, view);
+    return raster::texture(device, RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
+        RenderingDevice::TEXTURE_USAGE_STORAGE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT, {x, y, z});
 }
 
 } // namespace
@@ -48,14 +36,7 @@ auto createLightGrid(RenderingDevice& device, const liberafx::gpu::Fluid3DSettin
         return false;
     }
     const auto cells = liberafx::gpu::fluid3DLightCells(settings);
-    auto state = Ref<RDSamplerState>{};
-    state.instantiate();
-    state->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-    state->set_mag_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-    state->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-    state->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-    state->set_repeat_w(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-    work.sampler = work.kept.sampler = device.sampler_create(state);
+    work.sampler = work.kept.sampler = raster::sampler(device, true);
     out.grid = texture(device, cells[0], cells[1], cells[2]);
     // One texel each: what a kernel declares and does not use. A texture is never read and written in one dispatch.
     work.unread = texture(device, 1, 1, 1);

@@ -1,5 +1,6 @@
 // LiberaFxFluidPool: the process-wide fluid grid pool, prewarm by package and the script API (#123).
 #include "LiberaFxGodotFluidPool.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotFluid2DBridge.h"
 #include "LiberaFxGodotFluid3DBridge.h"
 #include "LiberaFxGodotSceneLight.h"
@@ -36,8 +37,7 @@ liberafx::gpu::FluidGridPool<Grid>& pool()
 // Render thread: the global device frees the RIDs of a destroyed set.
 void destroy(Grid&& grid)
 {
-    auto* server = RenderingServer::get_singleton();
-    auto* device = server ? server->get_rendering_device() : nullptr;
+    auto* device = raster::device();
     if (!device) return;
     for (const auto& rid : grid.textures) if (rid.is_valid()) device->free_rid(rid);
     for (const auto& rid : grid.buffers) if (rid.is_valid()) device->free_rid(rid);

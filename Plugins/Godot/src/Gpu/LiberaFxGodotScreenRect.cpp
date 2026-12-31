@@ -1,9 +1,8 @@
 #include "../Host/LiberaFxGodotEditor.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotScreenRect.h"
 #include "LiberaFxGodotPostProcessController.h"
 
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
@@ -23,10 +22,7 @@ namespace {
 constexpr const char* kLbShaders[] = {"distortion", "radial_blur", "chromatic_aberration", "negative", "vignette", "flash"};
 static_assert(std::size(kLbShaders) == post_process::kLbModules, "a new module needs its shader");
 
-auto device() -> RenderingDevice*
-{
-    return RenderingServer::get_singleton() ? RenderingServer::get_singleton()->get_rendering_device() : nullptr;
-}
+using raster::device;
 
 } // namespace
 
@@ -140,16 +136,8 @@ auto LiberaScreenRect::copyFor(const Vector2i& size) -> RID
     auto* rd = device();
     if (!rd || size.x <= 0 || size.y <= 0) return {};
     releaseCopy();
-    auto format = Ref<RDTextureFormat>{};
-    format.instantiate();
-    format->set_width(size.x);
-    format->set_height(size.y);
-    format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
-    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT |
-        RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    copy_ = rd->texture_create(format, view);
+    copy_ = raster::texture(*rd, RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
+        RenderingDevice::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT, {size.x, size.y});
     if (!copy_.is_valid()) return {};
     rd->texture_clear(copy_, Color(0, 0, 0, 0), 0, 1, 0, 1);
     copySize_ = size;

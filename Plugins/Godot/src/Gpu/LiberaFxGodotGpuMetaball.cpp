@@ -1,5 +1,6 @@
 // GPU Metaball Renderer in Godot. See LiberaFxGodotGpuMetaball.h.
 #include "LiberaFxGodotGpuMetaball.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotMetaballShaders.h"
@@ -8,10 +9,6 @@
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
@@ -101,19 +98,7 @@ auto setupSurfaceBuffers(RenderingDevice& device, std::uint32_t maxVertices, Gpu
         return fail(error, "The GPU surface vertex budget exceeds this device's texture limits", Result::InsufficientWork);
     out.drawArgs = buffer(device, 4u * 4u);
     out.vertices = buffer(device, std::uint64_t{out.maxVertices} * 64u);
-    auto format = Ref<RDTextureFormat>{};
-    format.instantiate();
-    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-    format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-    format->set_width(imageWidth);
-    format->set_height(out.rows + 1u);
-    format->set_depth(1);
-    format->set_array_layers(1);
-    format->set_mipmaps(1);
-    format->set_usage_bits(usage);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    out.output = device.texture_create(format, view);
+    out.output = raster::texture(device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, usage, {imageWidth, out.rows + 1u});
     if (!out.drawArgs.is_valid() || !out.vertices.is_valid() || !out.output.is_valid())
         return fail(error, "Could not allocate GPU surface buffers", Result::InsufficientWork);
     // Nothing is drawn until the first step publishes: the count texel starts at zero.

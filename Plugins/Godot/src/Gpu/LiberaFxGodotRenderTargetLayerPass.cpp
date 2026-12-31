@@ -1,24 +1,16 @@
 // Render target layers in Godot (#132): depth and colour hand-over between the main view and its layer views, and the
 // layer composite into a slot. See LiberaFxGodotRenderTargetLayerPass.h.
 #include "LiberaFxGodotRenderTargetLayerPass.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotColourTarget.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotRenderTargetPass.h"
 
 #include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_depth_stencil_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_multisample_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_rasterization_state.hpp>
-#include <godot_cpp/classes/rd_sampler_state.hpp>
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
 #include <godot_cpp/classes/render_scene_buffers_rd.hpp>
 #include <godot_cpp/classes/render_scene_data.hpp>
 #include <godot_cpp/classes/rendering_device.hpp>
-#include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -81,46 +73,16 @@ void main()
     imageStore(target_image, texel, )" + (depth ? "vec4(value.r)" : "value * params.scale") + ");\n}\n";
 }
 
-auto uniform(RenderingDevice::UniformType type, int binding, const RID& a, const RID& b = RID{}) -> Ref<RDUniform>
-{
-    auto value = Ref<RDUniform>{};
-    value.instantiate();
-    value->set_uniform_type(type);
-    value->set_binding(binding);
-    value->add_id(a);
-    if (b.is_valid()) value->add_id(b);
-    return value;
-}
-
-void freeRid(RenderingDevice& rd, RID& rid)
-{
-    if (rid.is_valid()) rd.free_rid(rid);
-    rid = RID{};
-}
-
-auto device() -> RenderingDevice*
-{
-    auto* server = RenderingServer::get_singleton();
-    return server ? server->get_rendering_device() : nullptr;
-}
+using raster::device;
+using raster::freeRid;
+using raster::uniform;
 
 auto compileRaster(RenderingDevice& rd, const char* fragment, const char* name) -> RID
 {
-    auto source = Ref<RDShaderSource>{};
-    source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_VERTEX, fullViewVertex);
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_FRAGMENT, fragment);
-    const auto spirv = liberafx::godot_adapter::cachedSpirv(rd, source);
-    for (const auto stage : {RenderingDevice::SHADER_STAGE_VERTEX, RenderingDevice::SHADER_STAGE_FRAGMENT})
-    {
-        const auto message = spirv.is_null() ? String("no SPIR-V") : spirv->get_stage_compile_error(stage);
-        if (!message.is_empty())
-        {
-            UtilityFunctions::push_error("LiberaFX render target layer shader: ", message);
-            return RID{};
-        }
-    }
-    return rd.shader_create_from_spirv(spirv, name);
+    auto error = String{};
+    const auto rid = raster::shader(rd, fullViewVertex, fragment, name, error);
+    if (!rid.is_valid()) UtilityFunctions::push_error("LiberaFX render target layer shader: ", error);
+    return rid;
 }
 
 // #311: shared by every layer and freed by the cache only.
@@ -133,29 +95,12 @@ auto copyProgram(RenderingDevice& rd, bool depth, RID& shader, RID& pipeline) ->
     return false;
 }
 
-auto nearestSampler(RenderingDevice& rd) -> RID
-{
-    auto state = Ref<RDSamplerState>{};
-    state.instantiate();
-    state->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-    state->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-    return rd.sampler_create(state);
-}
-
 // A storage + sampled texture of `format`, reallocated when the size changes.
 auto ensureTexture(RenderingDevice& rd, RID& texture, Vector2i& current, Vector2i size, RenderingDevice::DataFormat format) -> bool
 {
     if (texture.is_valid() && current == size) return true;
     freeRid(rd, texture);
-    auto textureFormat = Ref<RDTextureFormat>{};
-    textureFormat.instantiate();
-    textureFormat->set_format(format);
-    textureFormat->set_width(size.x);
-    textureFormat->set_height(size.y);
-    textureFormat->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    texture = rd.texture_create(textureFormat, view);
+    texture = raster::texture(rd, format, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT, {size.x, size.y});
     current = texture.is_valid() ? size : Vector2i{};
     return texture.is_valid();
 }
@@ -291,7 +236,7 @@ auto LayerComposite::ensure(RenderingDevice& rd) -> bool
     if (failed_) return false;
     compositeShader_ = compileRaster(rd, compositeFragment, "LiberaFX Layer Composite");
     const auto copies = copyProgram(rd, true, copyShader_, copyPipeline_);
-    sampler_ = nearestSampler(rd);
+    sampler_ = raster::sampler(rd, false);
     failed_ = !compositeShader_.is_valid() || !copies || !sampler_.is_valid();
     return !failed_;
 }
@@ -318,15 +263,7 @@ auto LayerComposite::prepare(RenderingDevice& rd, std::int64_t framebufferFormat
     auto& pipeline = pipelines_[{blend, framebufferFormat}];
     if (!pipeline.is_valid())
     {
-        auto raster = Ref<RDPipelineRasterizationState>{};
-        raster.instantiate();
-        raster->set_cull_mode(RenderingDevice::POLYGON_CULL_DISABLED);
-        auto multisample = Ref<RDPipelineMultisampleState>{};
-        multisample.instantiate();
-        auto depth = Ref<RDPipelineDepthStencilState>{};
-        depth.instantiate();
-        pipeline = rd.render_pipeline_create(compositeShader_, framebufferFormat, RenderingDevice::INVALID_FORMAT_ID,
-            RenderingDevice::RENDER_PRIMITIVE_TRIANGLES, raster, multisample, depth, slotBlendState(blend));
+        pipeline = raster::pipeline(rd, compositeShader_, framebufferFormat, slotBlendState(blend));
         if (!pipeline.is_valid()) return false;
     }
     auto bindings = TypedArray<RDUniform>{};
@@ -368,7 +305,7 @@ auto LiberaRenderTargetLayerEffect::ensure(RenderingDevice& rd) -> bool
     if (failed_) return false;
     if (capture_) render_targets::copyProgram(rd, false, shader_, pipeline_);
     else shader_ = render_targets::compileRaster(rd, render_targets::depthFragment, "LiberaFX Layer Depth");
-    sampler_ = render_targets::nearestSampler(rd);
+    sampler_ = liberafx::godot_adapter::raster::sampler(rd, false);
     failed_ = !shader_.is_valid() || !sampler_.is_valid() || (capture_ && !pipeline_.is_valid());
     return !failed_;
 }
@@ -421,20 +358,11 @@ void LiberaRenderTargetLayerEffect::_render_callback(int32_t type, RenderData* d
     }
     if (!pipeline_.is_valid())
     {
-        auto raster = Ref<RDPipelineRasterizationState>{};
-        raster.instantiate();
-        raster->set_cull_mode(RenderingDevice::POLYGON_CULL_DISABLED);
-        auto multisample = Ref<RDPipelineMultisampleState>{};
-        multisample.instantiate();
-        auto depthState = Ref<RDPipelineDepthStencilState>{};
-        depthState.instantiate();
-        depthState->set_enable_depth_test(true);
-        depthState->set_enable_depth_write(true);
-        depthState->set_depth_compare_operator(RenderingDevice::COMPARE_OP_GREATER);
-        auto blend = Ref<RDPipelineColorBlendState>{};
+        auto blend = Ref<RDPipelineColorBlendState>{}; // no colour attachment
         blend.instantiate();
-        pipeline_ = rd->render_pipeline_create(shader_, framebufferFormat_, RenderingDevice::INVALID_FORMAT_ID,
-            RenderingDevice::RENDER_PRIMITIVE_TRIANGLES, raster, multisample, depthState, blend);
+        auto options = raster::PipelineOptions{};
+        options.depthGreater = true;
+        pipeline_ = raster::pipeline(*rd, shader_, framebufferFormat_, blend, options);
         if (!pipeline_.is_valid()) return;
     }
     auto bindings = TypedArray<RDUniform>{};

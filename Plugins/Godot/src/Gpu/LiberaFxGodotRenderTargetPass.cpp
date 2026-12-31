@@ -1,20 +1,13 @@
 // Render targets in Godot (#131): slot textures and the RenderTargetSprite draws of one view.
 #include "LiberaFxGodotRenderTargetPass.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotRenderTarget.h"
-#include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotRenderTargetSlots.h"
 #include "Shaders/LiberaRenderTargetSprite.h"
 
+#include <godot_cpp/classes/rd_texture_format.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state_attachment.hpp>
-#include <godot_cpp/classes/rd_pipeline_depth_stencil_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_multisample_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_rasterization_state.hpp>
-#include <godot_cpp/classes/rd_sampler_state.hpp>
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
 #include <godot_cpp/classes/render_scene_buffers_rd.hpp>
 #include <godot_cpp/classes/render_scene_data.hpp>
@@ -37,22 +30,8 @@ using namespace godot;
 // The module's constants as a std140 uniform buffer: ViewProjection, Origin, Info, ProgramInfo, Options, DepthMap.
 constexpr auto constantBytes = 64u + 16u * 5;
 
-auto uniform(RenderingDevice::UniformType type, int binding, const RID& a, const RID& b = RID{}) -> Ref<RDUniform>
-{
-    auto value = Ref<RDUniform>{};
-    value.instantiate();
-    value->set_uniform_type(type);
-    value->set_binding(binding);
-    value->add_id(a);
-    if (b.is_valid()) value->add_id(b);
-    return value;
-}
-
-void freeRid(RenderingDevice& rd, RID& rid)
-{
-    if (rid.is_valid()) rd.free_rid(rid);
-    rid = RID{};
-}
+using raster::freeRid;
+using raster::uniform;
 
 auto viewSize(const Vector2i& internal, float scale) -> Vector2i
 {
@@ -126,12 +105,7 @@ auto slotBlendState(std::int8_t blend) -> Ref<RDPipelineColorBlendState>
             RenderingDevice::BLEND_FACTOR_ONE, RenderingDevice::BLEND_OP_ADD);
         break;
     }
-    auto state = Ref<RDPipelineColorBlendState>{};
-    state.instantiate();
-    auto attachments = TypedArray<RDPipelineColorBlendStateAttachment>{};
-    attachments.append(attachment);
-    state->set_attachments(attachments);
-    return state;
+    return raster::blendState(attachment);
 }
 
 namespace {
@@ -166,8 +140,7 @@ void viewProjection(RenderSceneData& scene, float* out)
 
 RenderTargetPass::~RenderTargetPass()
 {
-    auto* server = RenderingServer::get_singleton();
-    auto* rd = server ? server->get_rendering_device() : nullptr;
+    auto* rd = raster::device();
     if (!rd) return;
     for (auto& [name, slot] : slots_) release(*rd, slot);
     for (auto& [key, rid] : pipelines_) freeRid(*rd, rid);
@@ -187,49 +160,23 @@ auto RenderTargetPass::ensureShared(RenderingDevice& rd) -> bool
 {
     if (shader_.is_valid()) return true;
     if (failed_) return false;
-    auto source = Ref<RDShaderSource>{};
-    source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_VERTEX, String::utf8(liberafx::gpu::shaders::kLbRenderTargetSpriteSpriteVertex));
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_FRAGMENT, String::utf8(liberafx::gpu::shaders::kLbRenderTargetSpriteSpriteFragment));
-    const auto spirv = liberafx::godot_adapter::cachedSpirv(rd, source);
-    for (const auto stage : {RenderingDevice::SHADER_STAGE_VERTEX, RenderingDevice::SHADER_STAGE_FRAGMENT})
+    auto error = String{};
+    shader_ = raster::shader(rd, String::utf8(liberafx::gpu::shaders::kLbRenderTargetSpriteSpriteVertex),
+        String::utf8(liberafx::gpu::shaders::kLbRenderTargetSpriteSpriteFragment), "LiberaFX Render Target Sprite", error);
+    if (!shader_.is_valid())
     {
-        const auto message = spirv.is_null() ? String("no SPIR-V") : spirv->get_stage_compile_error(stage);
-        if (!message.is_empty())
-        {
-            failed_ = true;
-            UtilityFunctions::push_error("LiberaFX render target sprite shader: ", message);
-            return false;
-        }
+        failed_ = true;
+        UtilityFunctions::push_error("LiberaFX render target sprite shader: ", error);
+        return false;
     }
-    shader_ = rd.shader_create_from_spirv(spirv, "LiberaFX Render Target Sprite");
-    auto linear = Ref<RDSamplerState>{};
-    linear.instantiate();
-    linear->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-    linear->set_mag_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-    linear->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_REPEAT);
-    linear->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_REPEAT);
-    linearSampler_ = rd.sampler_create(linear);
-    auto point = Ref<RDSamplerState>{};
-    point.instantiate();
-    point->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-    point->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-    pointSampler_ = rd.sampler_create(point);
-    auto format = Ref<RDTextureFormat>{};
-    format.instantiate();
-    format->set_format(RenderingDevice::DATA_FORMAT_R8G8B8A8_UNORM);
-    format->set_width(1);
-    format->set_height(1);
-    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT);
+    linearSampler_ = raster::sampler(rd, true, true);
+    pointSampler_ = raster::sampler(rd, false);
     auto texel = PackedByteArray{};
     texel.resize(4);
     texel.fill(255);
-    auto data = TypedArray<PackedByteArray>{};
-    data.append(texel);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    white_ = rd.texture_create(format, view, data);
-    if (!shader_.is_valid() || !linearSampler_.is_valid() || !pointSampler_.is_valid() || !white_.is_valid())
+    white_ = raster::texture(rd, RenderingDevice::DATA_FORMAT_R8G8B8A8_UNORM, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
+        RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT, {}, texel);
+    if (!linearSampler_.is_valid() || !pointSampler_.is_valid() || !white_.is_valid())
     {
         failed_ = true;
         UtilityFunctions::push_error("LiberaFX render targets: could not create the sprite pass resources.");
@@ -241,18 +188,8 @@ auto RenderTargetPass::ensureShared(RenderingDevice& rd) -> bool
 auto RenderTargetPass::pipeline(RenderingDevice& rd, std::int8_t blend, std::int64_t framebufferFormat) -> RID
 {
     auto& rid = pipelines_[{blend, framebufferFormat}];
-    if (rid.is_valid()) return rid;
-    auto raster = Ref<RDPipelineRasterizationState>{};
-    raster.instantiate();
-    raster->set_cull_mode(RenderingDevice::POLYGON_CULL_DISABLED);
-    auto multisample = Ref<RDPipelineMultisampleState>{};
-    multisample.instantiate();
-    auto depth = Ref<RDPipelineDepthStencilState>{};
-    depth.instantiate();
-    depth->set_enable_depth_test(false); // the pixel stage tests against the scene depth
-    depth->set_enable_depth_write(false);
-    rid = rd.render_pipeline_create(shader_, framebufferFormat, RenderingDevice::INVALID_FORMAT_ID,
-        RenderingDevice::RENDER_PRIMITIVE_TRIANGLES, raster, multisample, depth, slotBlendState(blend));
+    // No depth test: the pixel stage tests against the scene depth.
+    if (!rid.is_valid()) rid = raster::pipeline(rd, shader_, framebufferFormat, slotBlendState(blend));
     return rid;
 }
 

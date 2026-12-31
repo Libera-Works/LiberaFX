@@ -1,6 +1,5 @@
 #include "LiberaFxGodotFluid3DBridge.h"
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
+#include "../Gpu/LiberaFxGodotRaster.h"
 #include <godot_cpp/classes/thread.hpp>
 #include <algorithm>
 #include <cstring>
@@ -62,8 +61,7 @@ auto Bridge::initialize(String& detail) -> Result
 
 auto Bridge::initializeOnRenderThread(String& detail) -> Result
 {
-    auto* server = RenderingServer::get_singleton();
-    device_ = server ? server->get_rendering_device() : nullptr;
+    device_ = raster::device();
     if (!device_)
         return fail(detail, "Godot Fluid 3D requires a RenderingDevice renderer (Forward+ or Mobile); "
             "Compatibility and headless/null devices are unsupported");
@@ -125,19 +123,9 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
     }
     // fluid-3d.md §5.1: the volume textures the ray march samples, W x H x D rgba16f.
     {
-        auto format = Ref<RDTextureFormat>{};
-        format.instantiate();
-        format->set_texture_type(RenderingDevice::TEXTURE_TYPE_3D);
-        format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
-        format->set_width(settings.width);
-        format->set_height(settings.height);
-        format->set_depth(settings.depth);
-        format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
-            RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT);
-        auto view = Ref<RDTextureView>{};
-        view.instantiate();
-        resources.volumeFields = device_->texture_create(format, view);
-        resources.volumeHeat = device_->texture_create(format, view);
+        for (auto* texture : {&resources.volumeFields, &resources.volumeHeat})
+            *texture = raster::texture(*device_, RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
+                RenderingDevice::TEXTURE_USAGE_STORAGE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT, {settings.width, settings.height, settings.depth});
         if (!resources.volumeFields.is_valid() || !resources.volumeHeat.is_valid())
         {
             releaseOnRenderThread(resources);

@@ -1,5 +1,6 @@
 // GPU particles as Topology sources in Godot (#82 W8-4). See LiberaFxGodotGpuTopology.h.
 #include "LiberaFxGodotGpuTopology.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotRenderTargetLayers.h"
@@ -9,10 +10,6 @@
 #include "Shaders/LiberaGpuTopologyStrip.h"
 
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/core/object.hpp>
@@ -242,19 +239,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
                 return fail(error, "Could not allocate GPU Custom Topology buffers", Result::InsufficientWork);
         }
         topology.pointRows = buffer(device, 48u);
-        auto format = Ref<RDTextureFormat>{};
-        format.instantiate();
-        format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-        format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-        format->set_width(topology.width);
-        format->set_height(height);
-        format->set_depth(1);
-        format->set_array_layers(1);
-        format->set_mipmaps(1);
-        format->set_usage_bits(usage);
-        auto view = Ref<RDTextureView>{};
-        view.instantiate();
-        topology.output = device.texture_create(format, view);
+        topology.output = raster::texture(device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, usage, {topology.width, height});
         if (!topology.history.is_valid() || !topology.meta.is_valid() || !topology.points.is_valid() ||
             !topology.segments.is_valid() || !topology.counters.is_valid() || !topology.output.is_valid() ||
             !topology.pointRows.is_valid() || !topology.built.points.is_valid() || !topology.built.segments.is_valid() ||

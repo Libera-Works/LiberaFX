@@ -1,7 +1,7 @@
 // LiberaFxEffect verification hooks (LIBERAFX_GODOT_TEST_HOOKS).
 #include "LiberaFxGodotSceneDepth.h"
+#include "../Gpu/LiberaFxGodotRaster.h"
 #include <godot_cpp/classes/rendering_device.hpp>
-#include <godot_cpp/classes/rendering_server.hpp>
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuBatch.h"
@@ -295,8 +295,7 @@ Dictionary LiberaFxEffect::_test_scene_depth_info()
         rows.append(state.worldToView.origin[row]);
     }
     info["rows"] = rows;
-    auto* server = godot::RenderingServer::get_singleton();
-    auto* device = server ? server->get_rendering_device() : nullptr;
+    auto* device = raster::device();
     if (device && state.texture.is_valid()) {
         const auto bytes = device->texture_get_data(state.texture, 0);
         const auto index = (int64_t(state.height / 2) * state.width + state.width / 2) * 4;

@@ -1,10 +1,9 @@
 // #574 the executor of Core's GPU work lists (LiberaFxGodotGpuWork.h).
 #include "LiberaFxGodotGpuWork.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotShaderCache.h"
 
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -159,14 +158,7 @@ auto GpuKeptBuffers::uniforms(RenderingDevice& device, const RID& shader, std::v
     // Two textures: Godot refuses one that a set reads and writes.
     const auto texture = [&](RID& made, std::int64_t usage) {
         if (made.is_valid()) return made;
-        auto format = Ref<RDTextureFormat>{};
-        format.instantiate();
-        format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
-        format->set_usage_bits(usage);
-        auto view = Ref<RDTextureView>{};
-        view.instantiate();
-        made = device.texture_create(format, view);
-        return made;
+        return made = raster::texture(device, RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT, usage);
     };
     for (auto slot = std::size_t{}; slot < buffers.size(); ++slot)
     {
@@ -191,15 +183,7 @@ auto GpuKeptBuffers::uniforms(RenderingDevice& device, const RID& shader, std::v
             : gpu_runtime_detail::storageUniform(binding, buffers[slot]));
         ++binding;
     }
-    if (parameters.is_valid())
-    {
-        auto uniform = Ref<RDUniform>{};
-        uniform.instantiate();
-        uniform->set_uniform_type(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER);
-        uniform->set_binding(binding);
-        uniform->add_id(parameters);
-        bindings.append(uniform);
-    }
+    if (parameters.is_valid()) bindings.append(raster::uniform(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER, binding, parameters));
     const auto made = device.uniform_set_create(bindings, shader, 0);
     if (made.is_valid()) sets.push_back({shader, made, parameters, buffers});
     return made;

@@ -1,5 +1,6 @@
 // LiberaPostProcessEffect (#131, #526): the buffers of one camera, before the entries that read them.
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotRenderTargetPass.h"
 #include "LiberaFxGodotScreenDraw.h"
 #include "LiberaFxGodotScreenEffect.h"
@@ -7,18 +8,13 @@
 #include <godot_cpp/classes/render_scene_buffers_rd.hpp>
 #include <godot_cpp/classes/render_scene_data.hpp>
 #include <godot_cpp/classes/rendering_device.hpp>
-#include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
 namespace liberafx::godot_adapter {
 using namespace godot;
 
 namespace {
-RenderingDevice* device()
-{
-    return RenderingServer::get_singleton() ? RenderingServer::get_singleton()->get_rendering_device() : nullptr;
-}
-
+using raster::device;
 }
 
 void LiberaPostProcessEffect::_bind_methods()

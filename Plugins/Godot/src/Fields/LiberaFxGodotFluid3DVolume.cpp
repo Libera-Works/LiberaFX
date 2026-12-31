@@ -1,23 +1,15 @@
 #include "LiberaFxGodotFluid3DVolume.h"
+#include "../Gpu/LiberaFxGodotRaster.h"
 #include "../Gpu/LiberaFxGodotColourTarget.h"
-#include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "LiberaFluid3DExtentShader.h"
 #include "LiberaFluid3DVolumeLitShader.h"
 #include "LiberaFluid3DVolumeShader.h"
 #include "LiberaFxGodotWaterExtent.h"
 #include "liberafx/engine/Fields/LbFluid3DDraw.h"
+#include <godot_cpp/classes/rd_texture_format.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
-#include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
 #include <godot_cpp/classes/rd_pipeline_color_blend_state_attachment.hpp>
-#include <godot_cpp/classes/rd_pipeline_depth_stencil_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_multisample_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_rasterization_state.hpp>
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_sampler_state.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
 #include <godot_cpp/classes/render_scene_buffers_rd.hpp>
 #include <godot_cpp/classes/render_scene_data.hpp>
@@ -49,11 +41,8 @@ std::vector<std::weak_ptr<VolumeDraw>>& registry()
     return volumes;
 }
 
-RenderingDevice* device()
-{
-    auto* server = RenderingServer::get_singleton();
-    return server ? server->get_rendering_device() : nullptr;
-}
+using raster::device;
+using raster::uniform;
 
 void putMatrix(std::uint8_t* target, const float* columns)
 {
@@ -88,38 +77,16 @@ auto compile(RenderingDevice& rd, Kind kind, bool manySamples = false) -> RID
     auto fragment = String::utf8(text[1]);
     // Of a multisampled depth the first sample counts: the last argument of texelFetch is the sample then.
     if (manySamples) fragment = fragment.replace("uniform sampler2D _SceneDepth", "uniform sampler2DMS _SceneDepth");
-    auto source = Ref<RDShaderSource>{};
-    source.instantiate();
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_VERTEX, String::utf8(text[0]));
-    source->set_stage_source(RenderingDevice::SHADER_STAGE_FRAGMENT, fragment);
-    const auto spirv = liberafx::godot_adapter::cachedSpirv(rd, source);
-    if (spirv.is_null()) return RID{};
-    for (const auto stage : {RenderingDevice::SHADER_STAGE_VERTEX, RenderingDevice::SHADER_STAGE_FRAGMENT})
-    {
-        const auto message = spirv->get_stage_compile_error(stage);
-        if (!message.is_empty())
-        {
-            ERR_PRINT("LiberaFX Fluid 3D volume shader: " + message);
-            return RID{};
-        }
-    }
-    return rd.shader_create_from_spirv(spirv, "LiberaFX Fluid 3D volume");
+    auto error = String{};
+    const auto rid = raster::shader(rd, String::utf8(text[0]), fragment, "LiberaFX Fluid 3D volume", error);
+    if (!rid.is_valid()) ERR_PRINT("LiberaFX Fluid 3D volume shader: " + error);
+    return rid;
 }
 
 // light: what the target stores for 1.0 of light; 0: the values are written as they are.
 auto pipeline(RenderingDevice& rd, const RID& shader, std::int64_t format, float light,
     RenderingDevice::TextureSamples samples = RenderingDevice::TEXTURE_SAMPLES_1) -> RID
 {
-    auto raster = Ref<RDPipelineRasterizationState>{};
-    raster.instantiate();
-    raster->set_cull_mode(RenderingDevice::POLYGON_CULL_DISABLED);
-    auto multisample = Ref<RDPipelineMultisampleState>{};
-    multisample.instantiate();
-    multisample->set_sample_count(samples);
-    auto depth = Ref<RDPipelineDepthStencilState>{};
-    depth.instantiate();
-    depth->set_enable_depth_test(false);
-    depth->set_enable_depth_write(false);
     // Premultiplied: colour + destination × (1 - alpha).
     auto attachment = Ref<RDPipelineColorBlendStateAttachment>{};
     attachment.instantiate();
@@ -130,24 +97,11 @@ auto pipeline(RenderingDevice& rd, const RID& shader, std::int64_t format, float
     attachment->set_src_alpha_blend_factor(RenderingDevice::BLEND_FACTOR_ONE);
     attachment->set_dst_alpha_blend_factor(RenderingDevice::BLEND_FACTOR_ONE_MINUS_SRC_ALPHA);
     attachment->set_alpha_blend_op(RenderingDevice::BLEND_OP_ADD);
-    auto blend = Ref<RDPipelineColorBlendState>{};
-    blend.instantiate();
+    const auto blend = raster::blendState(attachment);
     blend->set_blend_constant(Color(light, light, light, 1));
-    auto attachments = TypedArray<RDPipelineColorBlendStateAttachment>{};
-    attachments.append(attachment);
-    blend->set_attachments(attachments);
-    return rd.render_pipeline_create(shader, format, RenderingDevice::INVALID_FORMAT_ID, RenderingDevice::RENDER_PRIMITIVE_TRIANGLES,
-        raster, multisample, depth, blend);
-}
-
-auto uniform(RenderingDevice::UniformType type, int binding, std::initializer_list<RID> ids) -> Ref<RDUniform>
-{
-    auto value = Ref<RDUniform>{};
-    value.instantiate();
-    value->set_uniform_type(type);
-    value->set_binding(binding);
-    for (const auto& id : ids) value->add_id(id);
-    return value;
+    auto options = raster::PipelineOptions{};
+    options.samples = samples;
+    return raster::pipeline(rd, shader, format, blend, options);
 }
 
 auto framebuffer(RenderingDevice& rd, const RID& wanted, RID& target, RID& own) -> bool
@@ -326,43 +280,23 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
     {
         constants_ = rd->uniform_buffer_create(litConstantBytes + sceneBytes);
         extentConstants_ = rd->uniform_buffer_create(extentConstantBytes);
-        auto point = Ref<RDSamplerState>{};
-        point.instantiate();
-        nearest_ = rd->sampler_create(point);
+        nearest_ = raster::sampler(*rd, false);
         if (!constants_.is_valid() || !extentConstants_.is_valid() || !nearest_.is_valid()) return;
     }
     if (!sampler_.is_valid())
     {
         // Hardware trilinear, clamped: the shader keeps uvw inside the outer cell centres.
-        auto state = Ref<RDSamplerState>{};
-        state.instantiate();
-        state->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-        state->set_mag_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-        state->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-        state->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-        state->set_repeat_w(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-        sampler_ = rd->sampler_create(state);
+        sampler_ = raster::sampler(*rd, true);
         if (!sampler_.is_valid()) return;
     }
     if (!blackVolume_.is_valid())
     {
         // The Heat stand-in of an asset source without one.
-        auto format = Ref<RDTextureFormat>{};
-        format.instantiate();
-        format->set_texture_type(RenderingDevice::TEXTURE_TYPE_3D);
-        format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
-        format->set_width(1);
-        format->set_height(1);
-        format->set_depth(1);
-        format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT);
         auto zero = PackedByteArray{};
         zero.resize(8);
         zero.fill(0);
-        auto layers = TypedArray<PackedByteArray>{};
-        layers.append(zero);
-        auto view = Ref<RDTextureView>{};
-        view.instantiate();
-        blackVolume_ = rd->texture_create(format, view, layers);
+        blackVolume_ = raster::texture(*rd, RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT,
+            {1, 1, 1}, zero);
         if (!blackVolume_.is_valid()) return;
     }
     // World to clip: the render projection (already Vulkan-corrected: y down, reversed [0, 1] depth) after the view.
@@ -433,12 +367,12 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
         constexpr auto sampled = RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE;
         const auto heat = source.heat.is_valid() ? source.heat : blackVolume_;
         auto bindings = TypedArray<RDUniform>{};
-        bindings.append(uniform(sampled, 0, {sampler_, source.fields}));
-        bindings.append(uniform(sampled, 1, {sampler_, heat}));
-        if (lit) bindings.append(uniform(sampled, 2, {sampler_, source.light}));
+        bindings.append(uniform(sampled, 0, sampler_, source.fields));
+        bindings.append(uniform(sampled, 1, sampler_, heat));
+        if (lit) bindings.append(uniform(sampled, 2, sampler_, source.light));
         const auto next = lit ? 3 : 2;
-        bindings.append(uniform(sampled, next, {nearest_, depth}));
-        bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER, next + 1, {constants_}));
+        bindings.append(uniform(sampled, next, nearest_, depth));
+        bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER, next + 1, constants_));
         drawBox(*rd, framebuffer_, pipelineRid, program.shader, bindings, size);
         if (!early) continue;
         // Where this water begins and ends, for the particles that are drawn next. Of two waters the last one counts.
@@ -456,8 +390,8 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
         std::memcpy(own.ptrw() + 192, draw.forward.data(), sizeof(draw.forward));
         if (rd->buffer_update(extentConstants_, 0, extentConstantBytes, own) != OK) continue;
         auto few = TypedArray<RDUniform>{};
-        few.append(uniform(sampled, 0, {sampler_, heat}));
-        few.append(uniform(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER, 1, {extentConstants_}));
+        few.append(uniform(sampled, 0, sampler_, heat));
+        few.append(uniform(RenderingDevice::UNIFORM_TYPE_UNIFORM_BUFFER, 1, extentConstants_));
         drawBox(*rd, extentFramebuffer_, extentPipeline, extent_.shader, few, half);
         water_extent::written(true);
     }

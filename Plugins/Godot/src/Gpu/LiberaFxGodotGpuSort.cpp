@@ -1,13 +1,10 @@
 // #168 GPU per-particle sort in Godot (LiberaFxGodotGpuSort.h, docs/design/particle-sort.md).
 #include "LiberaFxGodotGpuDetail.h"
-#include "LiberaFxGodotShaderCache.h"
+#include "LiberaFxGodotRaster.h"
 #include "Shaders/LiberaGpuParticleSort.h"
 
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 
-#include <godot_cpp/classes/rendering_server.hpp>
 
 #include <algorithm>
 #include <cstring>
@@ -56,21 +53,10 @@ auto setupParticleSort(RenderingDevice& device, Emitter& emitter, String& error)
     slots.resize(static_cast<std::int64_t>(instances) * 4);
     slots.fill(0);
     sort.drawnSlots = device.storage_buffer_create(static_cast<std::uint32_t>(slots.size()), slots);
-    auto format = Ref<RDTextureFormat>{};
-    format.instantiate();
-    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-    format->set_format(RenderingDevice::DATA_FORMAT_R32_SFLOAT);
-    format->set_width(sprites::kLbInstancesPerRow);
-    format->set_height(static_cast<std::uint32_t>(sprites::channelRows(instances)));
-    format->set_depth(1);
-    format->set_array_layers(1);
-    format->set_mipmaps(1);
-    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
-        RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT |
-        RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    sort.slotImage = device.texture_create(format, view);
+    sort.slotImage = raster::texture(device, RenderingDevice::DATA_FORMAT_R32_SFLOAT, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
+        RenderingDevice::TEXTURE_USAGE_STORAGE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT |
+        RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT, {sprites::kLbInstancesPerRow,
+        static_cast<std::uint32_t>(sprites::channelRows(instances))});
     if (!sort.drawnSlots.is_valid() || !sort.slotImage.is_valid() ||
         device.texture_clear(sort.slotImage, Color(0, 0, 0, 0), 0, 1, 0, 1) != OK)
         return fail(error, "Could not allocate the GPU sprite drawn slots", Result::InsufficientWork);

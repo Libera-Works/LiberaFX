@@ -1,5 +1,6 @@
 // #268: the per-process SPIR-V cache (LiberaFxGodotShaderCache.h).
 #include "LiberaFxGodotShaderCache.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotComputeFiles.h"
 
 #include <godot_cpp/classes/os.hpp>
@@ -96,8 +97,7 @@ auto makeProgram(godot::RenderingDevice& device, const godot::PackedByteArray& b
 
 void freeProgramsOnRenderThread()
 {
-    auto* server = godot::RenderingServer::get_singleton();
-    if (auto* device = server ? server->get_rendering_device() : nullptr) releaseSharedCompute(*device);
+    if (auto* device = raster::device()) releaseSharedCompute(*device);
 }
 
 } // namespace shader_cache_detail

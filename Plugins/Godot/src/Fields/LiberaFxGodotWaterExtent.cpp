@@ -1,10 +1,9 @@
 #include "LiberaFxGodotWaterExtent.h"
+#include "../Gpu/LiberaFxGodotRaster.h"
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/texture2drd.hpp>
@@ -51,16 +50,9 @@ void grow()
         size = own.wanted;
     }
     if (!device || !own.registered || size.x < 1 || size.y < 1) return; // the last water may be gone since
-    auto format = godot::Ref<godot::RDTextureFormat>{};
-    format.instantiate();
-    format->set_format(godot::RenderingDevice::DATA_FORMAT_R32G32_SFLOAT);
-    format->set_width(static_cast<std::uint32_t>(size.x));
-    format->set_height(static_cast<std::uint32_t>(size.y));
-    format->set_usage_bits(godot::RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | godot::RenderingDevice::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT |
-        godot::RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT);
-    auto view = godot::Ref<godot::RDTextureView>{};
-    view.instantiate();
-    const auto image = device->texture_create(format, view);
+    const auto image = raster::texture(*device, godot::RenderingDevice::DATA_FORMAT_R32G32_SFLOAT,
+        godot::RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | godot::RenderingDevice::TEXTURE_USAGE_COLOR_ATTACHMENT_BIT |
+        godot::RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT, {size.x, size.y});
     if (!image.is_valid()) return;
     device->texture_clear(image, godot::Color(kLbNoWater, kLbNoWater, 0, 0), 0, 1, 0, 1);
     if (own.shared.is_null()) own.shared.instantiate();

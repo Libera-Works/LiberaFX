@@ -1,5 +1,6 @@
 // #151 fix 2b: CPU sprites through Godot's GPU sprite chain (LiberaFxGodotGpuCpuSprites.h).
 #include "LiberaFxGodotGpuCpuSpritesState.h"
+#include "LiberaFxGodotRaster.h"
 
 namespace liberafx::godot_adapter {
 namespace gpu_detail {
@@ -65,21 +66,9 @@ auto storage(RenderingDevice& device, std::uint64_t bytes) -> RID
 
 auto texture(RenderingDevice& device, RenderingDevice::DataFormat format, std::uint32_t width, std::uint32_t height) -> RID
 {
-    auto description = Ref<RDTextureFormat>{};
-    description.instantiate();
-    description->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-    description->set_format(format);
-    description->set_width(width);
-    description->set_height(height);
-    description->set_depth(1);
-    description->set_array_layers(1);
-    description->set_mipmaps(1);
-    description->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
+    const auto rid = raster::texture(device, format, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
         RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT |
-        RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    const auto rid = device.texture_create(description, view);
+        RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT, {width, height});
     if (rid.is_valid()) device.texture_clear(rid, Color(0, 0, 0, 0), 0, 1, 0, 1);
     return rid;
 }

@@ -1,5 +1,6 @@
 // #300 material parameter values on the GPU (LiberaFxGodotGpuMaterialParameters.h).
 #include "LiberaFxGodotGpuMaterialParameters.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotGpuCpuSpritesState.h"
 #include "LiberaFxGodotShaderCache.h"
 #include "Shaders/LiberaGpuInstanceParameters.h"
@@ -229,8 +230,7 @@ auto growParameterTexture(std::uint32_t rows) -> RID
     auto made = RID{};
     if (!cpu_sprite_gpu_detail::enqueue([&made, rows]() {
             auto& state = store();
-            auto* server = RenderingServer::get_singleton();
-            state.device = server ? server->get_rendering_device() : nullptr;
+            state.device = raster::device();
             if (!state.device) return;
             const auto image = cpu_sprite_gpu_detail::texture(*state.device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, kLbTextureWidth, rows);
             if (!image.is_valid()) return;

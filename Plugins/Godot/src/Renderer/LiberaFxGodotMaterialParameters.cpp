@@ -1,5 +1,6 @@
 // #300 the shared texture of material parameter values (LiberaFxGodotMaterialParameters.h).
 #include "LiberaFxGodotMaterialParameters.h"
+#include "../Gpu/LiberaFxGodotRaster.h"
 #include "LiberaFxGodotSharedMaterials.h"
 #include "../Gpu/LiberaFxGodotGpuMaterialParameters.h"
 
@@ -50,11 +51,7 @@ auto store() -> Store&
 
 auto uniformName() -> godot::StringName { return godot::StringName("libera_parameter_values"); }
 
-auto device() -> godot::RenderingDevice*
-{
-    auto* server = godot::RenderingServer::get_singleton();
-    return server ? server->get_rendering_device() : nullptr;
-}
+using raster::device;
 
 void addOpen(Store& state, std::uint32_t first, std::uint32_t count)
 {

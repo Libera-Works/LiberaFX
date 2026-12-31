@@ -1,6 +1,6 @@
 // PackageGpuRenderer::create: builds the GPU renderer (programs, emitters, resources) from a package.
 #include "liberafx/engine/Host/LbFrameInputs.h"
-#include "LiberaFxGodotShaderCache.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotGpuImpl.h"
 #include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotMetaballShaders.h"
@@ -210,32 +210,20 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
     }
 
     impl->unreadParameters = unreadParameters;
-    auto* server = godot::RenderingServer::get_singleton();
     const auto hasParticles = !impl->emitters.empty() ||
         std::any_of(impl->templates.begin(), impl->templates.end(),
             [](const auto& definition) { return !definition.emitters.empty(); });
     if (hasParticles) {
         result = impl->runOnRenderThread([&]() -> Result {
-            impl->device = server ? server->get_rendering_device() : nullptr;
+            impl->device = raster::device();
             if (!impl->device) {
                 return fail(error, "Godot GPU particles require the global RenderingDevice; "
                     "Compatibility and headless/null devices are not supported", Result::NotReady);
             }
-            auto sampler = Ref<RDSamplerState>{};
-            sampler.instantiate(); sampler->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-            sampler->set_mag_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-            sampler->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-            sampler->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-            impl->fieldSampler = impl->device->sampler_create(sampler);
-            auto format = Ref<RDTextureFormat>{}; format.instantiate();
-            format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-            format->set_width(1); format->set_height(1); format->set_depth(1); format->set_array_layers(1);
-            format->set_mipmaps(1); format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-            format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT);
-            auto view = Ref<RDTextureView>{}; view.instantiate();
+            impl->fieldSampler = raster::sampler(*impl->device, true);
             auto blank = PackedByteArray{}; blank.resize(16); blank.fill(0);
-            auto images = TypedArray<PackedByteArray>{}; images.append(blank);
-            impl->emptyField = impl->device->texture_create(format, view, images);
+            impl->emptyField = raster::texture(*impl->device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT,
+                RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT, {}, blank);
             if (!impl->fieldSampler.is_valid() || !impl->emptyField.is_valid())
                 return fail(error, "Could not create native generated-field sampling bindings", Result::NotReady);
             if (const auto made = impl->createPrograms(package.fixedStepRate != 0, error); made != Result::Ok) return made;

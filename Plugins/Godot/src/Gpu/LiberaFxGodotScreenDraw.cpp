@@ -1,19 +1,10 @@
 #include "LiberaFxGodotScreenDraw.h"
-#include "LiberaFxGodotShaderCache.h"
+#include "LiberaFxGodotRaster.h"
 #include "Shaders/LiberaPostModulesDraw.h"
 
-#include <godot_cpp/classes/rd_pipeline_color_blend_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_color_blend_state_attachment.hpp>
-#include <godot_cpp/classes/rd_pipeline_depth_stencil_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_multisample_state.hpp>
-#include <godot_cpp/classes/rd_pipeline_rasterization_state.hpp>
-#include <godot_cpp/classes/rd_sampler_state.hpp>
-#include <godot_cpp/classes/rd_shader_source.hpp>
-#include <godot_cpp/classes/rd_shader_spirv.hpp>
 #include <godot_cpp/classes/rd_texture_format.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
 #include <godot_cpp/classes/rendering_device.hpp>
-#include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -68,50 +59,15 @@ auto shared() -> Shared&
 
 auto makeShader(RenderingDevice& rd, const Source& code) -> RID
 {
-    auto stages = Ref<RDShaderSource>{};
-    stages.instantiate();
-    stages->set_stage_source(RenderingDevice::SHADER_STAGE_VERTEX, String::utf8(code.vertex));
-    stages->set_stage_source(RenderingDevice::SHADER_STAGE_FRAGMENT, String::utf8(code.fragment));
-    const auto spirv = cachedSpirv(rd, stages);
-    for (const auto stage : {RenderingDevice::SHADER_STAGE_VERTEX, RenderingDevice::SHADER_STAGE_FRAGMENT})
-    {
-        const auto message = spirv.is_null() ? String("no SPIR-V") : spirv->get_stage_compile_error(stage);
-        if (message.is_empty()) continue;
-        UtilityFunctions::push_error("Libera FX Post Process: ", message);
-        return {};
-    }
-    return rd.shader_create_from_spirv(spirv, "LiberaFX Post Process");
-}
-
-auto makePipeline(RenderingDevice& rd, const RID& shader, std::int64_t format) -> RID
-{
-    auto raster = Ref<RDPipelineRasterizationState>{};
-    raster.instantiate();
-    raster->set_cull_mode(RenderingDevice::POLYGON_CULL_DISABLED);
-    auto multisample = Ref<RDPipelineMultisampleState>{};
-    multisample.instantiate();
-    auto depth = Ref<RDPipelineDepthStencilState>{};
-    depth.instantiate();
-    auto attachment = Ref<RDPipelineColorBlendStateAttachment>{};
-    attachment.instantiate(); // writes every channel, no blending
-    auto attachments = TypedArray<RDPipelineColorBlendStateAttachment>{};
-    attachments.append(attachment);
-    auto blend = Ref<RDPipelineColorBlendState>{};
-    blend.instantiate();
-    blend->set_attachments(attachments);
-    return rd.render_pipeline_create(shader, format, RenderingDevice::INVALID_FORMAT_ID,
-        RenderingDevice::RENDER_PRIMITIVE_TRIANGLES, raster, multisample, depth, blend);
+    auto error = String{};
+    const auto rid = raster::shader(rd, String::utf8(code.vertex), String::utf8(code.fragment), "LiberaFX Post Process", error);
+    if (!rid.is_valid()) UtilityFunctions::push_error("Libera FX Post Process: ", error);
+    return rid;
 }
 
 auto sampled(int binding, const RID& sampler, const RID& texture) -> Ref<RDUniform>
 {
-    auto value = Ref<RDUniform>{};
-    value.instantiate();
-    value->set_uniform_type(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE);
-    value->set_binding(binding);
-    value->add_id(sampler);
-    value->add_id(texture);
-    return value;
+    return raster::uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, binding, sampler, texture);
 }
 
 auto draw(RenderingDevice& rd, std::size_t number, const RID& from, const RID& to, const RID& buffer, float light, const float* values) -> bool
@@ -121,11 +77,7 @@ auto draw(RenderingDevice& rd, std::size_t number, const RID& from, const RID& t
     auto& pass = state.passes[number];
     if (!state.sampler.is_valid())
     {
-        auto sampler = Ref<RDSamplerState>{};
-        sampler.instantiate(); // clamps by default
-        sampler->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-        sampler->set_mag_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-        state.sampler = rd.sampler_create(sampler);
+        state.sampler = raster::sampler(rd, true);
     }
     if (!pass.shader.is_valid()) pass.shader = makeShader(rd, source(number));
     pass.failed = !pass.shader.is_valid() || !state.sampler.is_valid();
@@ -136,7 +88,7 @@ auto draw(RenderingDevice& rd, std::size_t number, const RID& from, const RID& t
     if (!framebuffer.is_valid()) return false;
     const auto format = rd.framebuffer_get_format(framebuffer);
     auto& pipeline = pass.pipelines[format];
-    if (!pipeline.is_valid()) pipeline = makePipeline(rd, pass.shader, format);
+    if (!pipeline.is_valid()) pipeline = raster::pipeline(rd, pass.shader, format, raster::blendState());
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(sampled(0, state.sampler, from));
     bindings.append(sampled(1, state.sampler, buffer.is_valid() ? buffer : from)); // every pass declares it, and Godot wants every binding
@@ -177,7 +129,7 @@ auto copy(RenderingDevice& rd, const RID& from, const RID& to) -> bool
 
 void release()
 {
-    auto* rd = RenderingServer::get_singleton() ? RenderingServer::get_singleton()->get_rendering_device() : nullptr;
+    auto* rd = raster::device();
     auto& state = shared();
     if (rd)
     {

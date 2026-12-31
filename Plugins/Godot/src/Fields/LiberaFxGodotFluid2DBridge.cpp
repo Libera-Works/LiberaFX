@@ -1,4 +1,5 @@
 #include "LiberaFxGodotFluid2DBridge.h"
+#include "../Gpu/LiberaFxGodotRaster.h"
 #include "../Gpu/LiberaFxGodotGpuDetail.h"
 
 namespace {
@@ -112,8 +113,7 @@ void FluidRenderBridge::shutdown()
 
 auto FluidRenderBridge::initializeOnRenderThread(String& detail) -> Result
 {
-    auto* server = RenderingServer::get_singleton();
-    device_ = server ? server->get_rendering_device() : nullptr;
+    device_ = raster::device();
     if (!device_) {
         detail = "Godot GPU fluid requires a RenderingDevice renderer (Forward+ or Mobile); "
             "Compatibility and headless/null devices are unsupported";
@@ -121,13 +121,7 @@ auto FluidRenderBridge::initializeOnRenderThread(String& detail) -> Result
     }
     // #311: shared by every fluid and freed by the cache only.
     if (programs_.create(*device_, liberafx::gpu_work::Module::Fluid2D, detail) != Result::Ok) return Result::NotReady;
-    auto sampler = Ref<RDSamplerState>{};
-    sampler.instantiate();
-    sampler->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-    sampler->set_mag_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-    sampler->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-    sampler->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE);
-    sampler_ = device_->sampler_create(sampler);
+    sampler_ = raster::sampler(*device_, true);
     if (!sampler_.is_valid()) {
         releasePipelineResources();
         return error(detail, "Could not create the sampler of Fluid2D");
@@ -318,21 +312,8 @@ auto FluidRenderBridge::allocateGrid(const liberafx::gpu::FluidGridKey& key, flu
     // Dye (RGBA16F), fields (RGBA32F) and straight colour (RGBA16F). The first list of a fluid writes all.
     const RenderingDevice::DataFormat formats[3] = {RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT,
         RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT};
-    auto format = Ref<RDTextureFormat>{};
-    format.instantiate();
-    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-    format->set_width(key.width);
-    format->set_height(key.height);
-    format->set_depth(1);
-    format->set_array_layers(1);
-    format->set_mipmaps(1);
-    format->set_samples(RenderingDevice::TEXTURE_SAMPLES_1);
-    format->set_usage_bits(outputTextureUsage);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
     for (auto index = 0; index < 3; ++index) {
-        format->set_format(formats[index]);
-        const auto texture = device_->texture_create(format, view);
+        const auto texture = raster::texture(*device_, formats[index], outputTextureUsage, {key.width, key.height});
         if (!texture.is_valid()) {
             return discard();
         }

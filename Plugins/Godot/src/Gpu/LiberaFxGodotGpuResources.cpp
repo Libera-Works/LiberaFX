@@ -1,6 +1,7 @@
 // GPU resources of one emitter on the shared interpreter: uniform sets, flow maps, World Fields,
 // setup, and the recording of simulation, Render Graph and presentation passes.
 #include "LiberaFxGodotGpuPool.h"
+#include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuEventSpawn.h"
@@ -48,12 +49,7 @@ using liberafx::gpu::Fluid2DSettings;
 
 auto storageUniform(std::int32_t binding, const RID& resource) -> Ref<RDUniform>
 {
-    auto uniform = Ref<RDUniform>{};
-    uniform.instantiate();
-    uniform->set_uniform_type(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER);
-    uniform->set_binding(binding);
-    uniform->add_id(resource);
-    return uniform;
+    return raster::uniform(RenderingDevice::UNIFORM_TYPE_STORAGE_BUFFER, binding, resource);
 }
 
 auto verifyEmitterOwnership() -> bool
@@ -180,18 +176,8 @@ auto uploadFlowMap(RenderingDevice& device, const Ref<Texture2D>& texture, RID& 
             return fail(error, "Godot GPU FlowMap contains nonfinite RG data", Result::NonFinite);
         }
     }
-    auto format = Ref<RDTextureFormat>{};
-    format.instantiate();
-    format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-    format->set_width(width); format->set_height(height); format->set_depth(1);
-    format->set_array_layers(1); format->set_mipmaps(1);
-    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    auto data = TypedArray<PackedByteArray>{};
-    data.append(samples);
-    rid = device.texture_create(format, view, data);
+    rid = raster::texture(device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
+        RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT, {width, height}, samples);
     if (!rid.is_valid()) {
         return fail(error, "Could not upload Godot GPU FlowMap texture", Result::NotReady);
     }
@@ -235,23 +221,12 @@ auto publishParticleTexture(RenderingDevice& device, const RID& pipeline, const 
 
 auto samplerUniform(std::int32_t binding, const RID& sampler, const RID& texture) -> Ref<RDUniform>
 {
-    auto uniform = Ref<RDUniform>{};
-    uniform.instantiate();
-    uniform->set_uniform_type(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE);
-    uniform->set_binding(binding);
-    uniform->add_id(sampler);
-    uniform->add_id(texture);
-    return uniform;
+    return raster::uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, binding, sampler, texture);
 }
 
 auto imageUniform(std::int32_t binding, const RID& texture) -> Ref<RDUniform>
 {
-    auto uniform = Ref<RDUniform>{};
-    uniform.instantiate();
-    uniform->set_uniform_type(RenderingDevice::UNIFORM_TYPE_IMAGE);
-    uniform->set_binding(binding);
-    uniform->add_id(texture);
-    return uniform;
+    return raster::uniform(RenderingDevice::UNIFORM_TYPE_IMAGE, binding, texture);
 }
 
 auto packetRegisters(const PackedByteArray& packet) -> std::uint32_t
@@ -411,24 +386,13 @@ static auto setupPresentation(RenderingDevice& device, const RID& publishShader,
     {
         return fail(error, "GPU particle presentation requires RGBA32Float storage and sampling", Result::UnsupportedBinary);
     }
-    auto format = Ref<RDTextureFormat>{};
     emitter.presentationColumns = liberafx::gpu::gpuPresentationColumns(emitter.capacity, emitter.particleLayout,
         device.limit_get(RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D));
     emitter.presentationStride = liberafx::gpu::gpuPresentationStride(emitter.particleLayout);
     if (!emitter.presentationColumns) return fail(error, "GPU particle data exceeds this device's texture limits", Result::InsufficientWork);
-    format.instantiate();
-    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-    format->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-    format->set_width(emitter.presentationStride * emitter.presentationColumns);
     const auto height = (emitter.capacity + emitter.presentationColumns - 1u) / emitter.presentationColumns;
-    format->set_height(height);
-    format->set_depth(1);
-    format->set_array_layers(1);
-    format->set_mipmaps(1);
-    format->set_usage_bits(usage);
-    auto view = Ref<RDTextureView>{};
-    view.instantiate();
-    resourceOwner.output = device.texture_create(format, view);
+    resourceOwner.output = raster::texture(device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT, usage,
+        {emitter.presentationStride * emitter.presentationColumns, height});
     if (!resourceOwner.output.is_valid())
     {
         return fail(error, "Could not allocate GPU particle presentation texture", Result::InsufficientWork);
@@ -441,20 +405,10 @@ static auto setupPresentation(RenderingDevice& device, const RID& publishShader,
     {
         return fail(error, "GPU Render Graph rows exceed this device's texture limits", Result::InsufficientWork);
     }
-    auto renderFormat = Ref<RDTextureFormat>{};
-    renderFormat.instantiate();
-    renderFormat->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-    renderFormat->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-    renderFormat->set_width(static_cast<std::uint32_t>(renderWidth));
-    renderFormat->set_height((emitter.capacity + emitter.presentationColumns - 1u) / emitter.presentationColumns);
-    renderFormat->set_depth(1);
-    renderFormat->set_array_layers(1);
-    renderFormat->set_mipmaps(1);
-    renderFormat->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
-        RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT);
-    auto renderView = Ref<RDTextureView>{};
-    renderView.instantiate();
-    resourceOwner.renderOutput = device.texture_create(renderFormat, renderView);
+    resourceOwner.renderOutput = raster::texture(device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT,
+        RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
+        RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT,
+        {static_cast<std::uint32_t>(renderWidth), (emitter.capacity + emitter.presentationColumns - 1u) / emitter.presentationColumns});
     if (!resourceOwner.renderOutput.is_valid() ||
         device.texture_clear(resourceOwner.renderOutput, Color(0, 0, 0, 0), 0, 1, 0, 1) != OK)
     {
@@ -479,21 +433,10 @@ static auto setupPresentation(RenderingDevice& device, const RID& publishShader,
         custom.resize(static_cast<std::int64_t>(instances) * gpu::kLbSpriteChannelsBytes);
         custom.fill(0);
         resourceOwner.spriteCustom = device.storage_buffer_create(static_cast<std::uint32_t>(custom.size()), custom);
-        auto channelFormat = Ref<RDTextureFormat>{};
-        channelFormat.instantiate();
-        channelFormat->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-        channelFormat->set_format(RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT);
-        channelFormat->set_width(sprites::kLbInstancesPerRow * gpu::kLbSpriteChannelsRowCount);
-        channelFormat->set_height(rows);
-        channelFormat->set_depth(1);
-        channelFormat->set_array_layers(1);
-        channelFormat->set_mipmaps(1);
-        channelFormat->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
+        resourceOwner.spriteChannels = raster::texture(device, RenderingDevice::DATA_FORMAT_R32G32B32A32_SFLOAT,
+            RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
             RenderingDevice::TEXTURE_USAGE_CAN_UPDATE_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT |
-            RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT);
-        auto channelView = Ref<RDTextureView>{};
-        channelView.instantiate();
-        resourceOwner.spriteChannels = device.texture_create(channelFormat, channelView);
+            RenderingDevice::TEXTURE_USAGE_CAN_COPY_TO_BIT, {sprites::kLbInstancesPerRow * gpu::kLbSpriteChannelsRowCount, rows});
         if (!resourceOwner.spriteTimeline.is_valid() || !resourceOwner.spriteCustom.is_valid() ||
             !resourceOwner.spriteChannels.is_valid() ||
             device.texture_clear(resourceOwner.spriteChannels, Color(0, 0, 0, 0), 0, 1, 0, 1) != OK)

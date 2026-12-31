@@ -1,5 +1,6 @@
 // CPU particle batches: Render Graph evaluation into MultiMesh instance data and bounds.
 #include "LiberaFxGodotSurface.h"
+#include "../Gpu/LiberaFxGodotRaster.h"
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotRenderViews.h"
@@ -577,8 +578,7 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
     auto extraLayout = procedural::ParticleCustomTextureLayout{};
     if (!draw.model && !draw.proceduralMaterial.empty() && extraCount)
     {
-        auto* renderServer = godot::RenderingServer::get_singleton();
-        auto* device = renderServer ? renderServer->get_rendering_device() : nullptr;
+        auto* device = raster::device();
         if (!device) return Result::UnsupportedBinary;
         extraLayout = procedural::particleCustomTextureLayout(sourceCount, extraCount, device->limit_get(godot::RenderingDevice::LIMIT_MAX_TEXTURE_SIZE_2D));
         if (!extraLayout) return Result::InsufficientWork;

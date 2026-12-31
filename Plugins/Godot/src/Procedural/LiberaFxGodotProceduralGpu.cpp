@@ -1,9 +1,7 @@
 #include "LiberaFxGodotProceduralGpu.h"
+#include "../Gpu/LiberaFxGodotRaster.h"
 #include "../Gpu/LiberaFxGodotGpuWork.h"
 #include "LiberaFxGodotRenderTaskQueue.h"
-#include <godot_cpp/classes/rd_texture_format.hpp>
-#include <godot_cpp/classes/rd_texture_view.hpp>
-#include <godot_cpp/classes/rd_sampler_state.hpp>
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
@@ -56,22 +54,10 @@ auto makeShared(RenderingDevice& device, String& detail) -> std::shared_ptr<Shar
     {
         return {};
     }
-    auto format = Ref<RDTextureFormat>{}; format.instantiate();
-    format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-    format->set_width(1); format->set_height(1); format->set_depth(1); format->set_array_layers(1); format->set_mipmaps(1);
-    format->set_format(RenderingDevice::DATA_FORMAT_R8G8B8A8_UNORM);
-    format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT);
-    auto view = Ref<RDTextureView>{}; view.instantiate();
     auto whiteBytes = PackedByteArray{}; whiteBytes.resize(4);
     std::memset(whiteBytes.ptrw(), 255, 4);
-    auto data = TypedArray<PackedByteArray>{}; data.append(whiteBytes);
-    shared->white = device.texture_create(format, view, data);
-    auto sampler = Ref<RDSamplerState>{}; sampler.instantiate();
-    sampler->set_min_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-    sampler->set_mag_filter(RenderingDevice::SAMPLER_FILTER_LINEAR);
-    sampler->set_repeat_u(RenderingDevice::SAMPLER_REPEAT_MODE_REPEAT);
-    sampler->set_repeat_v(RenderingDevice::SAMPLER_REPEAT_MODE_REPEAT);
-    shared->sampler = device.sampler_create(sampler);
+    shared->white = raster::texture(device, RenderingDevice::DATA_FORMAT_R8G8B8A8_UNORM, RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT, {}, whiteBytes);
+    shared->sampler = raster::sampler(device, true, true);
     if (!shared->white.is_valid() || !shared->sampler.is_valid())
     {
         detail = "Cannot create the procedural GPU shader.";
@@ -208,14 +194,9 @@ auto ProceduralGpu::initialize(const procedural_adapter::Definition& definition,
             return;
         }
         state->buffer = device->storage_buffer_create(bytes);
-        auto format = Ref<RDTextureFormat>{}; format.instantiate();
-        format->set_texture_type(RenderingDevice::TEXTURE_TYPE_2D);
-        format->set_width(state->resolution); format->set_height(state->resolution);
-        format->set_format(RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT);
-        format->set_usage_bits(RenderingDevice::TEXTURE_USAGE_STORAGE_BIT | RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT |
-            RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT); // #357: an import reads it back
-        auto view = Ref<RDTextureView>{}; view.instantiate();
-        state->image = device->texture_create(format, view);
+        // #357: an import reads it back
+        state->image = raster::texture(*device, RenderingDevice::DATA_FORMAT_R16G16B16A16_SFLOAT, RenderingDevice::TEXTURE_USAGE_STORAGE_BIT |
+            RenderingDevice::TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice::TEXTURE_USAGE_CAN_COPY_FROM_BIT, {state->resolution, state->resolution});
         if (!state->image.is_valid())
         {
             *detail = vformat("Cannot create a Procedural Texture of %d x %d pixels (%d KiB of graphics memory).", state->resolution,
