@@ -50,6 +50,32 @@ check(core_compile.failures('[1/1] Linking error.exe\n') == [], 'A build without
 searched = core_compile.environment(str(Path('some') / 'bin' / 'g++'))['PATH'].split(os.pathsep)
 check(searched == [str(Path('some') / 'bin'), *os.environ['PATH'].split(os.pathsep)], f'The folder of the compiler is not the first in the PATH: {searched[:3]}')
 
+# Two web builds must never clear the cache of each other: the same Python and the same folder, whatever the PATH is.
+with tempfile.TemporaryDirectory() as temporary:
+    sdk = Path(temporary).resolve()
+    web = sdk / 'upstream/emscripten/em++.exe'
+    for file, text in ((web, ''), (web.parent / 'emscripten-version.txt', '"1.2.3"\n'), (sdk / 'python/3.13_64bit/python.exe', '')):
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding='utf-8')
+    before = {name: os.environ.pop(name, None) for name in ('EM_CACHE', 'EMSDK_PYTHON', 'PATH')}
+    try:
+        def seen(path: str) -> tuple[str, str]:
+            os.environ['PATH'] = path
+            return tuple(core_compile.environment(str(web))[name] for name in ('EM_CACHE', 'EMSDK_PYTHON'))
+        first = seen('one')
+        check(first == seen('two') and Path(first[1]) == sdk / 'python/3.13_64bit/python.exe', f'The PATH decides which Python runs Emscripten: {first}')
+        check(sdk not in Path(first[0]).parents, f'The web build uses the cache inside the SDK, which others clear: {first[0]}')
+        (web.parent / 'emscripten-version.txt').write_text('"1.2.4"\n', encoding='utf-8')
+        check(seen('one')[0] != first[0], 'Two versions of Emscripten share a cache and clear it in turn.')
+        os.environ['EM_CACHE'] = 'mine'
+        check(seen('one')[0] == 'mine', 'A cache that the caller names is not used.')
+        check('EM_CACHE' in core_compile.environment('g++') and 'EMSDK_PYTHON' not in core_compile.environment('g++'), 'GCC gets the variables of Emscripten.')
+    finally:
+        for name, value in before.items():
+            os.environ.pop(name, None)
+            if value is not None:
+                os.environ[name] = value
+
 # A name in LEFT_OUT that no test has any more would hide nothing and tell a lie.
 registered = ''.join(file.read_text(encoding='utf-8') for file in (paths.REPOSITORY / 'Core/tests/cmake').glob('*.cmake'))
 words = f" {' '.join(registered.split())} "

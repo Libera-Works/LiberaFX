@@ -6,13 +6,15 @@ Only what can differ from the everyday build is done: everything is compiled and
 with GCC. On Windows GCC is MinGW and Clang uses the library of Visual Studio, so a fault of the Linux or macOS library alone still
 shows on GitHub only."""
 import dataclasses
+import hashlib
 import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
-from . import processes
+from . import paths, processes
 from .test_skips import Skip
 
 SUITE = 'core-compile'
@@ -96,7 +98,24 @@ def find_compiler(name: str) -> str:
 def environment(compiler: str) -> dict[str, str]:
     """The environment for a build and its tests: the compiler's own folder comes first in the PATH. GCC on Windows starts programs of its
     own that look for their DLLs there. With another MinGW program earlier in the PATH they take its older DLLs and end with 1, silently."""
-    return {**os.environ, 'PATH': str(Path(compiler).parent) + os.pathsep + os.environ.get('PATH', '')}
+    given = {**os.environ, 'PATH': str(Path(compiler).parent) + os.pathsep + os.environ.get('PATH', '')}
+    return {**web_environment(compiler), **given} if Path(compiler).stem == 'em++' else given
+
+
+def web_environment(compiler: str) -> dict[str, str]:
+    """Emscripten keeps the headers and libraries it made in one cache, and clears it when the version or the folder of its LLVM is not
+    what the cache was made with. It compares the folder as text, and the text depends on the Python that runs it: the one of MSYS2
+    writes c:/emsdk, every other one c:\\emsdk. So two builds started with another PATH cleared the cache of each other, also while one
+    was reading it. Hence always the Python of the SDK, and a cache that only these builds use, one for each version of each SDK: a
+    program that calls the SDK by itself cannot clear it. All worktrees share it; Emscripten locks it while it adds to it. What the
+    caller has set (EMSDK_PYTHON, EM_CACHE) stays."""
+    folder = web_folder(compiler)
+    version = folder / 'emscripten-version.txt'
+    text = f"{version.read_text(encoding='utf-8').strip() if version.is_file() else ''}|{os.path.normcase(folder)}"
+    key = hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]
+    pythons = sorted(folder.parents[1].glob('python/*/python.exe')) if len(folder.parents) > 1 else []
+    return {'EMSDK_PYTHON': str(pythons[-1] if pythons else sys.executable),
+            'EM_CACHE': str(paths.workspace_or_temp('.emscripten-cache', 'liberafx-emscripten-cache') / key)}
 
 
 def missing(name: str) -> Skip:
