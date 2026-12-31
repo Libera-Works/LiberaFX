@@ -155,13 +155,18 @@ the effect's data lives and how it flows:
   card selected, or a list of Point Sets when there are several: a Constraint on
   shared points counts here, one on this effect's own points counts in Local
   Graph, and a particle's own Topologies and Constraints are inside the particle, in its stage [Connect](constraints.md#connect). The arrows between the corners turn bright when the effect uses them, for example
-  a topology Source that names a remembering Field. The order line says what
+  a topology Source that names a remembering Field. The tip of the card's title says what
   runs first: Fields at the start of the frame, then the effect step, then
   Constraints, then topologies.
 * **Effect Graph** (middle) is how the effect looks: particles, renderers and
-  Spawnable Groups. Most of the work happens here. The card shows how many
-  Direct Draw, **Particle** and Spawnable Group nodes there are,
-  with those inside Spawnable Groups; a 0 is muted. Between it and World or
+  Spawnable Groups. Most of the work happens here. The card has a
+  small drawing of the whole graph, with CPU particles, GPU particles and Direct
+  Draw in their own colours; press it, or **Edit Graph**, to open the graph.
+  The line below is for a comment: it is the first line of the top Comment card
+  in the Effect Graph (a comment with cards inside is passed over), and writing
+  here changes that card or makes one. The three icons count CPU particles, GPU
+  particles and Direct Draw, with those inside Spawnable Groups; a 0 is faint.
+  Between it and World or
   Local, a solid line means the effect reads (a Field read, a ◆ name drawn) and
   a dashed line means it writes (tagged particles collected into a Field, or
   particles used as a topology Source); like every arrow, it is bright only when

@@ -513,5 +513,11 @@
   "Layers.Shape.Facing.Up": "上向き",
   "Layers.Shape.Facing.Forward": "前向き",
   "Layers.Shape.Facing.Tip": "向き: 「上向き」は地面に寝ます（X と Z）。「前向き」は立ちます（X と Y）。",
-  "Layers.Card.ParticlesNone": "パーティクルを選んでください。"
+  "Layers.Card.ParticlesNone": "パーティクルを選んでください。",
+  "Root.Graph.Empty": "まだ何もありません",
+  "Root.Graph.Open": "Effect Graph を開く",
+  "Root.Comment": "コメント",
+  "Root.Comment.Write": "コメントを書く…",
+  "Root.Comment.Help": "Effect Graph のいちばん上にあるコメントの1行目です。ここでも、グラフの中でも変えられます。",
+  "Root.Comment.History": "エフェクトのコメントを編集"
 }

@@ -17,7 +17,7 @@ namespace LiberaFx.Views.Graph;
 // faint; the ones the effect uses are strong (class "used"). Each tile holds its name, count and Edit button.
 public partial class EffectOverviewView
 {
-    private const double TriangleWidth = 240, TriangleHeight = 196, TileWidth = 104, TileHeight = 72;
+    private const double TriangleWidth = 240, TriangleHeight = 182, TileWidth = 104, TileHeight = 72;
 
     /// <summary>A triangle tile's Edit button: the graph tag it opens, its control name, tooltip key and whether it is enabled.</summary>
     private sealed record TileEdit(string Tag, string Name, string TipKey, bool Enabled);
@@ -111,30 +111,28 @@ public partial class EffectOverviewView
         return tile;
     }
 
-    // The Effect card's line for one kind of node: its display name and how many there are, muted when there are none.
-    private static Control CountLine(string kind, int count, string? nameKey = null)
+    // How many nodes of one kind the effect has: an icon in the colour that they have in the drawing, and the number; faint when there are none.
+    private Control CountMark(string kind, int count, Models.Appearance.EditorIcon icon, AvaloniaProperty<IBrush?> colour, string? nameKey = null)
     {
         var definition = GraphNodeDefinition.Find(new GraphNodeKind(kind))!;
         var name = LocalizationService.Shared.GetNodeLabel(nameKey ?? definition.DisplayNameKey, definition.Name);
         var number = count.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
-        foreach (var (text, column) in new[] { (name, 0), (number, 1) })
+        var view = new Controls.EditorIconView { Icon = icon, VerticalAlignment = VerticalAlignment.Center };
+        view.Bind(Shape.StrokeProperty, EffectMiniature.GetObservable(colour).ToBinding());
+        var text = new TextBlock { Text = number, FontSize = 14, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        // A screen reader reads the mark as one.
+        AutomationProperties.SetAccessibilityView(text, AccessibilityView.Raw);
+        var mark = new Border
         {
-            var block = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-            if (count == 0) block.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
-            // A screen reader reads the line as one.
-            AutomationProperties.SetAccessibilityView(block, AccessibilityView.Raw);
-            Grid.SetColumn(block, column);
-            row.Children.Add(block);
-        }
-        var line = new Border { Name = "EffectCount_" + kind, Padding = new Thickness(10, 4), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = row };
-        line.Classes.Set("none", count == 0);
-        line.Bind(Border.BackgroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectWindowBackgroundBrush"));
-        line.Bind(Border.BorderBrushProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectBorderBrush"));
-        AutomationProperties.SetName(line, $"{name}: {number}");
-        AutomationProperties.SetControlTypeOverride(line, AutomationControlType.Text);
-        AutomationProperties.SetAccessibilityView(line, AccessibilityView.Content);
-        return line;
+            Name = "EffectCount_" + kind, Width = 56, Background = Brushes.Transparent, Opacity = count == 0 ? .35 : 1,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { view, text } }
+        };
+        mark.Classes.Set("none", count == 0);
+        ToolTip.SetTip(mark, $"{name}: {number}");
+        AutomationProperties.SetName(mark, $"{name}: {number}");
+        AutomationProperties.SetControlTypeOverride(mark, AutomationControlType.Text);
+        AutomationProperties.SetAccessibilityView(mark, AccessibilityView.Content);
+        return mark;
     }
 
     // Read = solid line toward Effect, write = dashed line toward World / Local. Both always show; the used ones are strong.

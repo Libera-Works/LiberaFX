@@ -119,6 +119,9 @@ public sealed class IconButton : Button
             EditorIcon.Skeleton => "M7.2 3.8A1.8 1.8 0 1 1 10.8 3.8A1.8 1.8 0 1 1 7.2 3.8Z M9 5.6V10.4 M4.6 7.4H13.4 M9 10.4L6 15.6 M9 10.4L12 15.6",
             EditorIcon.Spline => "M2.2 13.4A1.4 1.4 0 1 1 5 13.4A1.4 1.4 0 1 1 2.2 13.4Z M13 4.6A1.4 1.4 0 1 1 15.8 4.6A1.4 1.4 0 1 1 13 4.6Z M5 13.4C11.5 13.4 6.5 4.6 13 4.6",
             EditorIcon.Gamepad => "M5.6 5H12.4A3.8 4 0 0 1 12.4 13H5.6A3.8 4 0 0 1 5.6 5Z M5.8 7.4V10.6 M4.2 9H7.4 M11 9.9V10.1 M12.8 7.9V8.1",
+            EditorIcon.Cpu => "M5 5H13V13H5Z M7.3 7.3H10.7V10.7H7.3Z M6.6 5V2.6 M11.4 5V2.6 M6.6 15.4V13 M11.4 15.4V13 M5 6.6H2.6 M5 11.4H2.6 M15.4 6.6H13 M15.4 11.4H13",
+            EditorIcon.Gpu => "M2.4 4.6H15.6V12.6H2.4Z M12 8.6A2.6 2.6 0 1 1 6.8 8.6A2.6 2.6 0 1 1 12 8.6Z M4.6 12.6V15 M7.4 12.6V15",
+            EditorIcon.DirectDraw => "M3.8 3.8H14.2V14.2H3.8Z M6.6 9L8.4 10.8L11.6 7.2",
             _ => throw new ArgumentOutOfRangeException(nameof(Icon))
         });
 }

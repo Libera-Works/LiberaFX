@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewsControls="using:LiberaFx.Views.Controls"
+             xmlns:viewsGraph="using:LiberaFx.Views.Graph"
              xmlns:vmGraph="using:LiberaFx.ViewModels.Graph"
              x:Class="LiberaFx.Views.Graph.EffectOverviewView"
              x:DataType="vmGraph:GraphWorkspaceViewModel">
@@ -12,6 +13,23 @@
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="16" />
             <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <!-- World, Effect and Local: one fixed height, whatever they hold. -->
+        <Style Selector="Border.overview-card.middle">
+            <Setter Property="Height" Value="238" />
+            <Setter Property="Padding" Value="12" />
+        </Style>
+        <Style Selector="TextBox.overview-comment">
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBox.overview-comment:not(:focus-within):not(:empty)">
+            <Setter Property="Opacity" Value="0" />
         </Style>
         <Style Selector="Border.overview-card:pointerover">
             <Setter Property="BorderBrush" Value="{DynamicResource DockApplicationAccentBrushIndicator}" />
@@ -79,43 +97,57 @@
                            ToolTip.Tip="{DynamicResource Text.Root.AttributeToLocal}" />
 
                 <!-- Middle left: the World Graph (shared with every effect in the world). -->
-                <Border x:Name="WorldCard" Classes="overview-card" Grid.Row="2" Grid.Column="0" PointerPressed="OnCardPointerPressed">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Text.Root.World}" FontSize="16" FontWeight="SemiBold" />
-                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Root.WorldDescription}" />
+                <Border x:Name="WorldCard" Classes="overview-card middle" Grid.Row="2" Grid.Column="0" PointerPressed="OnCardPointerPressed">
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="WorldTitle" Text="{DynamicResource Text.Root.World}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Left" />
                         <ContentControl x:Name="WorldTriangle" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WorldOrder" Classes="overview-muted" FontSize="11" />
                     </StackPanel>
                 </Border>
                 <ContentControl x:Name="WorldEffectLines" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" />
                 <!-- Middle: the Effect Graph. -->
-                <Border x:Name="EffectCard" Classes="overview-card" Grid.Row="2" Grid.Column="2" PointerPressed="OnCardPointerPressed">
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal">
+                <Border x:Name="EffectCard" Classes="overview-card middle" Grid.Row="2" Grid.Column="2" PointerPressed="OnCardPointerPressed">
+                    <Grid RowDefinitions="24,8,118,8,20,8,*">
+                        <DockPanel>
+                            <Button x:Name="EditEffect" DockPanel.Dock="Right" Tag="Effect" Click="OnEditGraphClick" MinHeight="0" Height="24" Padding="10,0"
+                                    VerticalContentAlignment="Center" FontSize="12" Background="{DynamicResource EffectBorderBrush}"
+                                    Content="{DynamicResource Text.Layers.EditGraph}" />
                             <viewsControls:NotDrawnMark x:Name="EffectNotDrawn" Open="OnNotDrawnOpen" />
-                            <TextBlock Text="{DynamicResource Text.Layers.Effect}" FontSize="16" FontWeight="SemiBold" />
-                        </StackPanel>
-                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.EffectDescription}" />
-                        <!-- Always four lines; a 0 is muted. -->
-                        <StackPanel x:Name="EffectCounts" Spacing="4" />
-                        <!-- #257: End automatically when idle is off: the effect waits for signals until the game stops it. -->
-                        <Border x:Name="EffectWaitsBadge" Padding="6,1" CornerRadius="8" BorderThickness="1"
-                                HorizontalAlignment="Left" BorderBrush="{DynamicResource EffectMutedForegroundBrush}"
-                                ToolTip.Tip="{DynamicResource Text.Root.WaitsHelp}">
-                            <TextBlock Text="{DynamicResource Text.Root.Waits}" FontSize="11" />
-                        </Border>
-                        <Button x:Name="EditEffect" Tag="Effect" Click="OnEditGraphClick"
-                                Content="{DynamicResource Text.Layers.EditGraph}" />
-                    </StackPanel>
+                            <TextBlock Text="{DynamicResource Text.Layers.Effect}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       ToolTip.Tip="{DynamicResource Text.Layers.EffectDescription}" />
+                        </DockPanel>
+                        <Button x:Name="EffectPicture" Grid.Row="2" Tag="Effect" Click="OnEditGraphClick" Padding="0" BorderThickness="0" CornerRadius="4"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                Background="{DynamicResource EffectWindowBackgroundBrush}" ToolTip.Tip="{DynamicResource Text.Root.Graph.Open}"
+                                AutomationProperties.Name="{DynamicResource Text.Root.Graph.Open}">
+                            <Panel>
+                                <viewsGraph:GraphMiniature x:Name="EffectMiniature" />
+                                <TextBlock x:Name="EffectEmpty" Text="{DynamicResource Text.Root.Graph.Empty}" FontSize="12" IsHitTestVisible="False"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                            </Panel>
+                        </Button>
+                        <TextBox x:Name="EffectComment" Classes="overview-comment" Grid.Row="4" MaxLength="200" PlaceholderText="{DynamicResource Text.Root.Comment.Write}"
+                                 ToolTip.Tip="{DynamicResource Text.Root.Comment.Help}" AutomationProperties.Name="{DynamicResource Text.Root.Comment}"
+                                 LostFocus="OnCommentLostFocus" KeyDown="OnCommentKeyDown" />
+                        <!-- What a box cannot do: end a long line with "…". It stands there until the line is edited. -->
+                        <TextBlock x:Name="EffectCommentLine" Grid.Row="4" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"
+                                   Text="{Binding #EffectComment.Text}" IsVisible="{Binding !#EffectComment.IsKeyboardFocusWithin}" />
+                        <DockPanel Grid.Row="6" LastChildFill="False">
+                            <!-- #257: End automatically when idle is off: the effect waits for signals until the game stops it. -->
+                            <Border x:Name="EffectWaitsBadge" DockPanel.Dock="Right" Background="Transparent" VerticalAlignment="Center"
+                                    ToolTip.Tip="{DynamicResource Text.Root.WaitsHelp}" AutomationProperties.Name="{DynamicResource Text.Root.Waits}">
+                                <viewsControls:EditorIconView Icon="Clock" />
+                            </Border>
+                            <!-- Always the same three places; a 0 is faint. -->
+                            <StackPanel x:Name="EffectCounts" Orientation="Horizontal" />
+                        </DockPanel>
+                    </Grid>
                 </Border>
                 <ContentControl x:Name="LocalEffectLines" Grid.Row="2" Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Center" />
                 <!-- Middle right: the Local Graph (this effect only, per scope). -->
-                <Border x:Name="LocalCard" Classes="overview-card" Grid.Row="2" Grid.Column="4" PointerPressed="OnCardPointerPressed">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Text.Root.Local}" FontSize="16" FontWeight="SemiBold" />
-                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Root.LocalDescription}" />
+                <Border x:Name="LocalCard" Classes="overview-card middle" Grid.Row="2" Grid.Column="4" PointerPressed="OnCardPointerPressed">
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="LocalTitle" Text="{DynamicResource Text.Root.Local}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Left" />
                         <ContentControl x:Name="LocalTriangle" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="LocalOrder" Classes="overview-muted" FontSize="11" />
                     </StackPanel>
                 </Border>
 

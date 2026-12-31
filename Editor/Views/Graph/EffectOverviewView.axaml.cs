@@ -35,11 +35,16 @@ public partial class EffectOverviewView : UserControl
     private void Observe()
     {
         LocalizationService.Shared.LanguageChanged -= OnLanguageChanged;
-        if (_graph is not null) _graph.PropertyChanged -= OnGraphChanged;
+        if (_graph is not null)
+        {
+            _graph.PropertyChanged -= OnGraphChanged;
+            _graph.History.StateChanged -= OnHistoryChanged;
+        }
         Services.PointSets.PointSetCardStats.Changed -= OnStatsChanged;
         _graph = _attached ? DataContext as GraphWorkspaceViewModel : null;
         if (_graph is null) return;
         _graph.PropertyChanged += OnGraphChanged;
+        _graph.History.StateChanged += OnHistoryChanged;
         Services.PointSets.PointSetCardStats.Changed += OnStatsChanged;
         LocalizationService.Shared.LanguageChanged += OnLanguageChanged;
     }
@@ -65,6 +70,37 @@ public partial class EffectOverviewView : UserControl
             Refresh();
         }
     }
+    // An edit from elsewhere (an agent, Undo) while the page is open: once for all steps of it.
+    private bool _historyRefreshQueued;
+    private void OnHistoryChanged(object? sender, EventArgs e)
+    {
+        if (_historyRefreshQueued || _graph is not { IsRootOverview: true }) return;
+        _historyRefreshQueued = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _historyRefreshQueued = false;
+            Refresh();
+        });
+    }
+
+    private void OnCommentLostFocus(object? sender, RoutedEventArgs e) => CommitComment();
+
+    private void OnCommentKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Escape)) return;
+        if (e.Key == Key.Escape) EffectComment.Text = _graph?.EffectComment;
+        CommitComment();
+        EffectPicture.Focus();
+        e.Handled = true;
+    }
+
+    private void CommitComment()
+    {
+        if (_graph is not { CanEditEffectComment: true } graph || (EffectComment.Text ?? "").Trim() == graph.EffectComment) return;
+        graph.RunAuthoringAction(() => graph.SetEffectComment(EffectComment.Text ?? ""));
+        EffectComment.Text = graph.EffectComment;
+    }
+
     private void OnStatsChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
 
     private void OnGraphChanged(object? sender, PropertyChangedEventArgs e)
@@ -115,14 +151,18 @@ public partial class EffectOverviewView : UserControl
             new TileEdit("LocalField", "EditLocalField", "Layers.LocalFieldDescription", true),
             new TileEdit("LocalTopology", "EditLocalTopology", "Layers.LocalTopologyDescription", true),
             new TileEdit("LocalConstraint", "EditLocalConstraint", "Root.LocalConstraintHelp", attribute));
-        WorldOrder.Text = LocalOrder.Text = text.Get("Root.Order");
+        ToolTip.SetTip(WorldTitle, text.Get("Root.WorldDescription") + "\n" + text.Get("Root.Order"));
+        ToolTip.SetTip(LocalTitle, text.Get("Root.LocalDescription") + "\n" + text.Get("Root.Order"));
         WorldEffectLines.Content = EffectLines("World", reads: flow.EffectReadsWorld, writes: flow.EffectWritesWorld, effectOnRight: true);
         LocalEffectLines.Content = EffectLines("Local", reads: flow.EffectReadsLocal, writes: flow.EffectWritesLocal, effectOnRight: false);
         EffectCounts.Children.Clear();
-        EffectCounts.Children.Add(CountLine(DirectDrawSchema.KindName, flow.Effect.DirectDraws));
-        EffectCounts.Children.Add(CountLine("CpuParticle", flow.Effect.CpuParticles, "EffectOverview.OnCpu"));
-        EffectCounts.Children.Add(CountLine("GpuParticle", flow.Effect.GpuParticles));
-        EffectCounts.Children.Add(CountLine(GraphNodeKind.SpawnableGroup.Value, flow.Effect.SpawnableGroups));
+        EffectMiniature.Graph = _graph.CreateSnapshot();
+        EffectEmpty.IsVisible = EffectMiniature.IsEmpty;
+        EffectCounts.Children.Add(CountMark("CpuParticle", flow.Effect.CpuParticles, Models.Appearance.EditorIcon.Cpu, GraphMiniature.CpuProperty, "EffectOverview.OnCpu"));
+        EffectCounts.Children.Add(CountMark("GpuParticle", flow.Effect.GpuParticles, Models.Appearance.EditorIcon.Gpu, GraphMiniature.GpuProperty));
+        EffectCounts.Children.Add(CountMark(DirectDrawSchema.KindName, flow.Effect.DirectDraws, Models.Appearance.EditorIcon.DirectDraw, GraphMiniature.DrawProperty));
+        if (!EffectComment.IsKeyboardFocusWithin) EffectComment.Text = _graph.EffectComment;
+        EffectComment.IsReadOnly = !_graph.CanEditEffectComment;
         EffectWaitsBadge.IsVisible = _graph.StaysUntilStopped; // #257: seen without opening the inspector
         DrawOrderSummary.Text = _graph.DrawOrderSummary();
         QualityLodSummary.Text = _graph.QualityLodSummary();

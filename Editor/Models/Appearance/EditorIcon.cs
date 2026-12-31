@@ -7,5 +7,6 @@ public enum EditorIcon
     Info, Play, Stop, Export, Check, Pin, Unpin, Image, Link, Disconnect, Reset, Pause, Edit,
     Document, Previous, Next, StepBack, StepForward, Clock, SignalPreview, SignalRuntime, Solo, Mute,
     Model, Material, NotDrawn,
-    Particles, Burst, Topology, Skeleton, Spline, Gamepad
+    Particles, Burst, Topology, Skeleton, Spline, Gamepad,
+    Cpu, Gpu, DirectDraw
 }

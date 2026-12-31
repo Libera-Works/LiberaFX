@@ -233,7 +233,7 @@
     {"paths": ["Editor/Views/Gpu/GpuCurveCanvas.cs", "Editor/Views/Gpu/GpuGraphViewport.cs"], "tests": ["--gpu-editor"], "driven": false},
     {"paths": ["Editor/Views/Graph/DrawStackView.cs"], "tests": ["--draw-order"]},
     {"paths": ["Editor/Views/Graph/QualityLodView.cs", "Editor/Views/Graph/QualityLodInspector.cs", "Editor/Assets/Translations/QualityLod.*.json"], "tests": ["--quality-lod"]},
-    {"paths": ["Editor/Views/Graph/EffectOverviewView*"], "tests": ["--draw-order", "--graph-layers", "--local-topology", "--point-set-sort"]},
+    {"paths": ["Editor/Views/Graph/EffectOverviewView*", "Editor/Views/Graph/GraphMiniature.cs", "Editor/ViewModels/Graph/GraphWorkspaceViewModel.EffectComment.cs"], "tests": ["--effect-card", "--draw-order", "--graph-layers", "--local-topology", "--point-set-sort"]},
     {"paths": ["Editor/Views/Graph/GraphComparisonView.cs"], "tests": ["--graph-revision-diff"]},
     {"paths": ["Editor/Views/Graph/GraphNodeView.Picture.cs"], "tests": ["--procedural-graphs", "--graph-ux"]},
     {"paths": ["Editor/Views/Graph/GraphNodeView.Folding.cs", "Editor/ViewModels/Graph/GraphNodeViewModel.Folding.cs"], "tests": ["--folded-inputs"]},
@@ -6601,6 +6601,7 @@
         "Editor/Views/Graph/GraphSceneLayer.cs",
         "Editor/Views/Graph/PortSnapFeedback.cs",
         "Editor/Views/Graph/EffectOverviewView*",
+        "Editor/Views/Graph/GraphMiniature.cs",
         "Editor/Views/Graph/TagPickerView*",
         "Editor/ViewModels/Graph/ActiveGraphProvider.cs",
         "Editor/ViewModels/Graph/GraphConnectionViewModel.cs",
@@ -6666,9 +6667,9 @@
         "Tests/LocalProjectCatalogTests.cs"
       ],
       "dependsOn": ["graph-model"],
-      "ui": ["--graph-ux", "--graph-cards", "--folded-inputs", "--graph-reroute", "--first-steps"],
+      "ui": ["--graph-ux", "--graph-cards", "--folded-inputs", "--effect-card", "--graph-reroute", "--first-steps"],
       "tests": {
-        "dotnet": ["--graph-ux", "--graph-cards", "--folded-inputs", "--hidden-graphs", "--graph-reroute", "--first-steps", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
+        "dotnet": ["--graph-ux", "--graph-cards", "--folded-inputs", "--effect-card", "--hidden-graphs", "--graph-reroute", "--first-steps", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-reroute"]

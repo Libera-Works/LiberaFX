@@ -302,31 +302,32 @@ internal static class LocalTopologyTests
             string[] shown = [.. lines.Select(line => Avalonia.Automation.AutomationProperties.GetName(line) ?? "")];
             Require(shown.SequenceEqual(expected.Select(item => $"{item.Name}: {item.Count}")), $"{when}: {string.Join(", ", shown)}");
             Require(lines.Zip(expected).All(pair => pair.First.Classes.Contains("none") == (pair.Second.Count == 0) &&
-                pair.First.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).SequenceEqual([pair.Second.Name, pair.Second.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)])),
-                when + ": each line has its name and number; only a 0 is muted.");
+                pair.First.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).SequenceEqual([pair.Second.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)])),
+                when + ": each mark has its icon and number; only a 0 is faint.");
             var world = overview.FindControl<Border>("WorldCard")!;
             var effect = overview.FindControl<Border>("EffectCard")!;
-            Require(effect.Bounds.Height == world.Bounds.Height && effect.Bounds.Width == 280 && ((Control)effect.Child!).DesiredSize.Height <= ((Control)world.Child!).DesiredSize.Height,
-                when + ": the lines fit into the card as high as World and Local.");
+            Require(effect.Bounds.Height == world.Bounds.Height && Math.Abs(effect.Bounds.Width - 280) < 1 &&
+                new[] { world, effect, overview.FindControl<Border>("LocalCard")! }.All(card => Math.Abs(card.Bounds.Height - 238) < 1 && ((Control)card.Child!).DesiredSize.Height <= 238 - 2 * 13 + 1),
+                when + ": World, Effect and Local have one height, and what they hold fits.");
         }
         try
         {
-            Shows("New", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 0), ("Spawnable Group", 0));
+            Shows("New", ("CPU Particle", 0), ("GPU Particle", 0), ("Direct Draw", 0));
             graph.EnterLayer(GraphLayer.Effect);
             graph.CreateNode(new GraphNodeKind("GpuParticle"), 0, 0);
-            Shows("One GPU Particle", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 1), ("Spawnable Group", 0));
+            Shows("One GPU Particle", ("CPU Particle", 0), ("GPU Particle", 1), ("Direct Draw", 0));
             graph.EnterLayer(GraphLayer.Effect);
             graph.CreateNode(GraphNodeKind.SpawnableGroup, 400, 0);
-            Shows("A group", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 1), ("Spawnable Group", 1));
+            Shows("A group", ("CPU Particle", 0), ("GPU Particle", 1), ("Direct Draw", 0));
             graph.AutoDestroyWhenIdle = false;
-            Shows("A group and the badge", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 1), ("Spawnable Group", 1));
+            Shows("A group and the badge", ("CPU Particle", 0), ("GPU Particle", 1), ("Direct Draw", 0));
             history.Undo();
             history.Undo();
-            Shows("Undo", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 1), ("Spawnable Group", 0));
+            Shows("Undo", ("CPU Particle", 0), ("GPU Particle", 1), ("Direct Draw", 0));
             history.Undo();
-            Shows("Undo again", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 0), ("Spawnable Group", 0));
+            Shows("Undo again", ("CPU Particle", 0), ("GPU Particle", 0), ("Direct Draw", 0));
             history.Redo();
-            Shows("Redo", ("Direct Draw", 0), ("CPU Particle", 0), ("GPU Particle", 1), ("Spawnable Group", 0));
+            Shows("Redo", ("CPU Particle", 0), ("GPU Particle", 1), ("Direct Draw", 0));
         }
         finally { window.Close(); }
     }

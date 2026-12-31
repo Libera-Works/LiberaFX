@@ -1293,6 +1293,12 @@ internal static class Program
             CardCornersTests.Run();
             return;
         }
+        if (args is ["--effect-card"])
+        {
+            InitializeIsolatedUi();
+            EffectCardTests.Run();
+            return;
+        }
         if (args is ["--folded-inputs"])
         {
             InitializeIsolatedUi();
