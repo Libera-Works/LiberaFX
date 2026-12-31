@@ -190,7 +190,8 @@ internal static class FinishFixtures
         };
     }
 
-    internal static GraphNodeSnapshot Gpu(double life, double rate)
+    // finish: its Update writes the Finish State; a file with that cannot be brought to a card of today (no node for isFinishing).
+    internal static GraphNodeSnapshot Gpu(double life, double rate, bool finish = true)
     {
         var spawn = GpuDsl.Compile(FormattableString.Invariant($"""
             @Position = float3({Side}, 0, 0);
@@ -199,7 +200,8 @@ internal static class FinishFixtures
             @Size = float2(0.5, 0.5);
             @Color = float4(1, 1, 1, 1);
             """), "spawn", KernelStage.Spawn);
-        var update = GpuDsl.Compile(FormattableString.Invariant($"@Position = float3({Side} + isFinishing, timeSinceFinish, finishProgress);"),
+        var update = GpuDsl.Compile(finish ? FormattableString.Invariant($"@Position = float3({Side} + isFinishing, timeSinceFinish, finishProgress);")
+            : "@Position += @Velocity * dt;",
             "update", KernelStage.Update);
         var state = new GpuEditorState();
         var program = state.Program with { Capacity = 256, InitialBurst = Burst, SpawnRate = rate, Kernels = [spawn, update] };

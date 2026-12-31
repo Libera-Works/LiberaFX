@@ -99,7 +99,7 @@ auto Instance::deferredDue(const DeferredSignal &item) const noexcept -> double 
   return ticks::add(time_, std::max(0.0, ticks::elapsedSeconds(item.time, readDouble(clock))));
 }
 
-auto Instance::nextDeferredSignal(double &time, bool &hasSignal) const noexcept
+auto Instance::nextDeferredSignal(double &time, bool &hasSignal, std::uint32_t *node) const noexcept
     -> Result {
   if (dispatching_ ||
       phase_.load(std::memory_order_acquire) == Phase::Running) {
@@ -119,6 +119,7 @@ auto Instance::nextDeferredSignal(double &time, bool &hasSignal) const noexcept
     if (due < earliest) {
       earliest = due;
       hasSignal = true;
+      if (node) *node = item.nodeIndex;
     }
   }
   if (hasSignal) {

@@ -234,6 +234,10 @@ auto findSignalNodes(const std::vector<std::uint8_t> &bytes, const std::uint8_t 
                      std::size_t &matches) noexcept -> Result;
 auto enqueueSpawn(CustomNodeInvocation &call) noexcept -> Result;
 auto dispatchTemplateSignal(CustomNodeInvocation &call) noexcept -> Result;
+// By node of a scope's program: whether a Signal that leaves the node can start a group or reach an instance of one.
+// outputs: the nodes that send a Signal out of the scope, which may start a group there.
+auto groupStarters(const Program &program, const std::vector<std::array<std::uint8_t, 16>> &outputs = {})
+    -> std::vector<std::uint8_t>;
 auto dispatchCpuParticleSignal(CustomNodeInvocation &call) noexcept -> Result;
 auto passthroughDescriptor(CustomNodeDescriptor &out) noexcept -> void;
 } // namespace liberafx::spawnable_host_detail
@@ -412,6 +416,7 @@ struct SpawnableHost::Impl final {
     // #290: a Destroy or a Signal of its instances is wired in the owner's graph, so they can start something there.
     bool leadsOn = false;
     bool ownsTemplates = false; // a Spawnable Group sits in its graph
+    std::vector<std::uint8_t> startsGroups; // groupStarters(program), empty without a group
     bool draws = false;         // it has a renderer (see lifetimeless)
     std::vector<GpuBirthSystem> gpuBirths; // #437
     // #369: the live inputs whose source is the value of a Signal, and their values for the delivery that runs.
@@ -583,6 +588,7 @@ struct SpawnableHost::Impl final {
   std::vector<CustomNodeDescriptor> parentDescriptors;
   std::vector<CustomNodeBinding> parentBindings;
   Program parentProgram;
+  std::vector<std::uint8_t> startsGroups; // groupStarters(parentProgram), empty without a group
   spawnable_host_detail::AlignedBuffer rootWork;
   spawnable_host_detail::AlignedBuffer rootDefaults;
   std::optional<Instance> rootInstance;

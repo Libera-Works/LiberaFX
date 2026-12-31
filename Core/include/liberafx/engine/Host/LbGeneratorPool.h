@@ -200,7 +200,7 @@ public:
     // their next due time. Other lifecycles retain random-access evaluation.
     Result evaluate(GeneratorInstanceId id, double time) noexcept;
     // Due time is in the effect clock (instance start + local deadline).
-    Result nextDeferredSignal(GeneratorInstanceId id, double& time, bool& hasSignal) noexcept;
+    Result nextDeferredSignal(GeneratorInstanceId id, double& time, bool& hasSignal, std::uint32_t* node = nullptr) noexcept;
     Result dispatchDeferredSignal(GeneratorInstanceId id, double time, std::size_t instructionBudget,
                                   bool drop = false) noexcept; // drop: as Instance::dispatchDeferredSignal
     // #376: in every instance, the Signals that are due before `time` (effect clock) are due then.

@@ -47,6 +47,7 @@ internal static class RootDelayTests
         }
         if (IdleEndHints.GoesOn(new([WaitForSignalTests.System(0, false, rate: 30)], [])) is not [{ Cause: IdleEndHints.Cause.Rate }]) wrong.Add("a rate goes on");
         Unfinished(wrong);
+        BesideGroups(library, wrong);
         if (wrong.Count != 0) throw new InvalidOperationException(string.Join("\n", wrong));
         Console.WriteLine("The root ends after a Delay.");
 
@@ -103,6 +104,87 @@ internal static class RootDelayTests
         }
     }
 
+    // #562: a graph with a Spawnable Group. A Delay that only gives birth to particles does so in the step that ends with it, on the CPU
+    // as on the GPU. One that can start the group comes after the particles have advanced, and what waits behind it stays behind it.
+    private static void BesideGroups(string library, List<string> wrong)
+    {
+        const int On = 30; // the step that ends with a Delay of 0.5 s
+        Same("a Delay each", (start, cpu, gpu, group) =>
+        {
+            var (first, second) = (Delay(0.5), Delay(0.5));
+            return new([start, first, second, cpu, gpu, group], [new(start.Id, first.Id, "signal", "then"), new(start.Id, second.Id, "signal", "then"),
+                new(first.Id, cpu.Id, Port(cpu, "burstSignal"), "then"), new(first.Id, gpu.Id, Port(gpu, "burstSignal"), "then"), new(second.Id, group.Id, "spawn", "then")]);
+        }, On, On);
+        Same("nothing starts the group", (start, cpu, gpu, group) =>
+        {
+            var delay = Delay(0.5);
+            return new([start, delay, cpu, gpu, group], [new(start.Id, delay.Id, "signal", "then"),
+                new(delay.Id, cpu.Id, Port(cpu, "burstSignal"), "then"), new(delay.Id, gpu.Id, Port(gpu, "burstSignal"), "then")]);
+        }, On, null);
+        Same("one Delay after the other", (start, cpu, gpu, group) =>
+        {
+            var (first, second) = (Delay(0.25), Delay(0.25));
+            return new([start, first, second, cpu, gpu, group], [new(start.Id, first.Id, "signal", "then"), new(first.Id, second.Id, "signal", "then"),
+                new(first.Id, group.Id, "spawn", "then"), new(second.Id, cpu.Id, Port(cpu, "burstSignal"), "then"), new(second.Id, gpu.Id, Port(gpu, "burstSignal"), "then")]);
+        }, On, On / 2);
+        Same("one Delay for both", (start, cpu, gpu, group) =>
+        {
+            var delay = Delay(0.5);
+            return new([start, delay, cpu, gpu, group], [new(start.Id, delay.Id, "signal", "then"), new(delay.Id, group.Id, "spawn", "then"),
+                new(delay.Id, cpu.Id, Port(cpu, "burstSignal"), "then"), new(delay.Id, gpu.Id, Port(gpu, "burstSignal"), "then")]);
+        }, On + 1, On);
+        Same("the group's Delay waits in front", (start, cpu, gpu, group) =>
+        {
+            var (first, second) = (Delay(0.5), Delay(0.5));
+            return new([start, first, second, cpu, gpu, group], [new(start.Id, first.Id, "signal", "then"), new(start.Id, second.Id, "signal", "then"),
+                new(first.Id, group.Id, "spawn", "then"),
+                new(second.Id, cpu.Id, Port(cpu, "burstSignal"), "then"), new(second.Id, gpu.Id, Port(gpu, "burstSignal"), "then")]);
+        }, On + 1, On);
+
+        // A Signal that goes to several nodes does so through a Sequence, in the order of the wires.
+        static GraphSnapshot Branched(GraphSnapshot graph)
+        {
+            var (nodes, edges) = (graph.Nodes.ToList(), new List<GraphConnectionSnapshot>());
+            foreach (var from in graph.Connections.GroupBy(edge => (edge.SourceNodeId, edge.SourcePortId)))
+            {
+                if (from.Count() == 1) { edges.Add(from.Single()); continue; }
+                var branch = FinishFixtures.Node("Sequence", FinishFixtures.Parameter("outputs", "int", from.Count()));
+                nodes.Add(branch);
+                edges.Add(new(from.Key.SourceNodeId, branch.Id, "signal", from.Key.SourcePortId));
+                edges.AddRange(from.Select((edge, index) => edge with { SourceNodeId = branch.Id, SourcePortId = $"then_{index}" }));
+            }
+            return graph with { Nodes = nodes, Connections = edges };
+        }
+
+        // cpu: the step of the first CPU particle; the GPU's births are always counted at the end of step On. started: the group's.
+        void Same(string name, Func<GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot, GraphSnapshot> build, int cpu, int? started)
+        {
+            var group = FinishFixtures.Node("SpawnableGroup") with { ChildGraph = new([WaitForSignalTests.System(0, false)], []) };
+            GraphNodeSnapshot? root = null, counted = null;
+            var graph = Fed(false, (start, system) =>
+            {
+                _ = Fed(true, (_, other) => { counted = other; return new([other], []); });
+                root = system;
+                return Branched(build(start, system, counted!, group));
+            });
+            var package = SpawnableGroupPackage.Compile(graph);
+            var count = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Encoding.UTF8.GetString(package.RootRenderConfiguration))!["gpuBurstTriggers"]!
+                .AsArray().Single()!["countNodeId"]!.GetValue<Guid>();
+            using var session = new EditorNativeHostSession(package, library);
+            int? cpuBorn = null, gpuBorn = null, groupBorn = null;
+            for (var step = 0; step < On + 5; ++step)
+            {
+                session.Advance(step / 60.0, step == 0 ? 0 : 1 / 60.0);
+                if (cpuBorn is null && session.ReadStatistics().CpuParticles > 0) cpuBorn = step;
+                if (gpuBorn is null && session.ReadRoot(count).Lanes[0] > 0) gpuBorn = step;
+                if (groupBorn is null && session.ActiveCount > 0) groupBorn = step;
+            }
+            Console.WriteLine($"beside a group, {name}: CPU {cpuBorn}, GPU {gpuBorn}, group {groupBorn}");
+            if (cpuBorn != cpu || gpuBorn != On || groupBorn != started)
+                wrong.Add($"beside a group, {name}: CPU {cpuBorn} (not {cpu}), GPU {gpuBorn} (not {On}), group {groupBorn} (not {started?.ToString() ?? "any"})");
+        }
+    }
+
     // The hints of an open graph never throw, and an edit elsewhere works out no GPU program again.
     private static void Unfinished(List<string> wrong)
     {
@@ -143,7 +225,7 @@ internal static class RootDelayTests
 
     private static GraphSnapshot Fed(bool gpu, Func<GraphNodeSnapshot, GraphNodeSnapshot, GraphSnapshot> build)
     {
-        var system = gpu ? FinishFixtures.Gpu(GpuLife, rate: 0) : WaitForSignalTests.System(0, true);
+        var system = gpu ? FinishFixtures.Gpu(GpuLife, rate: 0, finish: false) : WaitForSignalTests.System(0, true);
         if (gpu)
         {
             var stage = ParticleEmission.Stage(system.ChildGraph)!;

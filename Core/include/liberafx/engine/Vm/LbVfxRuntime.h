@@ -568,7 +568,8 @@ public:
     Result setDeferredSignalStorage(std::vector<DeferredSignal>& storage, std::atomic<std::uint32_t>* pending = nullptr) noexcept;
     Result setDeferredSignalStorage(DeferredSignal* storage, std::size_t capacity,
                                     std::atomic<std::uint32_t>* pending = nullptr) noexcept;
-    Result nextDeferredSignal(double& time, bool& hasSignal) const noexcept;
+    // node: the Delay that waits.
+    Result nextDeferredSignal(double& time, bool& hasSignal, std::uint32_t* node = nullptr) const noexcept;
     // #376: the Signals that are due before `time` are due at `time`, in the order they had.
     Result postponeDeferredSignals(double time) noexcept;
     // Evaluate at the due time first. Consumes the continuation before dispatch.

@@ -761,7 +761,7 @@ bool GeneratorPool::hasDeferredSignals() const noexcept
 }
 
 auto GeneratorPool::nextDeferredSignal(GeneratorInstanceId id, double &time,
-                                       bool &hasSignal) noexcept -> Result
+                                       bool &hasSignal, std::uint32_t *node) noexcept -> Result
 {
     auto lock = std::lock_guard<std::mutex>(impl_->mutex);
     if (impl_->executing)
@@ -774,7 +774,7 @@ auto GeneratorPool::nextDeferredSignal(GeneratorInstanceId id, double &time,
         return Result::InvalidHandle;
     }
     auto due = double{};
-    auto result = slot->instance->nextDeferredSignal(due, hasSignal);
+    auto result = slot->instance->nextDeferredSignal(due, hasSignal, node);
     if (result == Result::Ok && hasSignal)
     {
         time = ticks::add(slot->start, due);

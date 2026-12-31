@@ -288,6 +288,9 @@ auto SpawnableHost::Impl::initialize() -> Result {
         state.outputIds.push_back(port.templateNodeId);
       }
     }
+    if (state.ownsTemplates) {
+      state.startsGroups = groupStarters(state.program, state.outputIds);
+    }
     if (!state.outputIds.empty()) {
       result = state.pool->setSignalOutputs(
           reinterpret_cast<const std::uint8_t *>(state.outputIds.data()),
@@ -472,6 +475,9 @@ auto SpawnableHost::Impl::initialize() -> Result {
     return result;
   }
   parentProgram.tellsValuesTo(&rootNotePlace);
+  if (!templates.empty()) {
+    startsGroups = groupStarters(parentProgram);
+  }
   if (parentProgram.gameIoPortCount() != packageData.gameIoPorts.size()) {
     return Result::InvalidBinary;
   }

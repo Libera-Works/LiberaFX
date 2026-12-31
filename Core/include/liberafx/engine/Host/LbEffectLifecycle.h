@@ -55,7 +55,7 @@ public:
     Result takeScheduled(ScheduledEvent& out, bool& hasEvent) noexcept;
     // Signal continuations use this effect's local clock and retain the effect
     // after its deadline. The owner evaluates at the due time before dispatch.
-    Result nextDeferredSignal(double& time, bool& hasSignal) const noexcept;
+    Result nextDeferredSignal(double& time, bool& hasSignal, std::uint32_t* node = nullptr) const noexcept;
     // #376: a host that does not stop at every due time moves what is due before `elapsed` there first.
     Result postponePending(double elapsed) noexcept;
     Result dispatchDeferredSignal(double time, std::size_t instructionBudget, bool drop = false) noexcept;

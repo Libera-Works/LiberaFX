@@ -4,6 +4,7 @@
 #include "LbSpawnableHostCpuStep.h"
 #include "LbPhaseTimers.h"
 #include "LbTicks.h"
+#include "../Vm/LbVfxProgramAccess.h"
 
 #include <algorithm>
 #include <cmath>
@@ -31,6 +32,43 @@ auto runCpuStep(void *context, Instance &instance) noexcept -> Result {
     *step.hostFailure = result; // also QueueRejected: here it is not the host's event queue being full
   }
   return result;
+}
+
+auto groupStarters(const Program &program, const std::vector<std::array<std::uint8_t, 16>> &outputs)
+    -> std::vector<std::uint8_t> {
+  using namespace vfx_runtime_detail;
+  const auto view = ProgramAccess::view(program);
+  auto starts = std::vector<std::uint8_t>(view.nodeCount);
+  auto logical = std::vector<std::uint8_t>(view.nodeCount); // a Signal that leaves it reaches a node that keeps a value
+  const auto isLogical = [&](std::uint32_t node) { return view.node(node).kind == NodeKind::Logical; };
+  const auto isGroup = [&](std::uint32_t node) {
+    const auto *descriptor = view.bindings ? view.bindings[node].descriptor : nullptr;
+    return (descriptor && (descriptor->function == enqueueSpawn || descriptor->function == dispatchTemplateSignal)) ||
+           std::any_of(outputs.begin(), outputs.end(), [&](const auto &output) { return sameId(output.data(), view.nodeId(node)); });
+  };
+  for (auto changed = true; changed;) { // the wires may go round
+    changed = false;
+    for (auto route = 0u; route < view.routeCount; ++route) {
+      const auto *record = view.bytes + view.routes + std::size_t{route} * kLbLogicalSignalRouteRecordSize;
+      const auto from = read32(record), to = read32(record + 8);
+      const auto group = starts[to] || isGroup(to), value = logical[to] || isLogical(to);
+      if ((group && !starts[from]) || (value && !logical[from])) {
+        starts[from] = starts[from] || group;
+        logical[from] = logical[from] || value;
+        changed = true;
+      }
+    }
+  }
+  // Such a value can make another of these nodes send a Signal of its own, which no wire of a Signal shows.
+  for (auto node = 0u; node < view.nodeCount; ++node) {
+    if (starts[node] && isLogical(node)) {
+      for (auto other = std::size_t{}; other < starts.size(); ++other) {
+        starts[other] = starts[other] || logical[other];
+      }
+      break;
+    }
+  }
+  return starts;
 }
 } // namespace liberafx::spawnable_host_detail
 
@@ -172,17 +210,28 @@ auto SpawnableHost::Impl::enterInstance(const ScopeRef &scope, double at, CpuSte
 // #562: a Delay that ends with the frame gives its Signal before the particles of its scope advance, so they are born in this
 // frame. After them, as every Signal that comes later, they would be born one frame late, and only on the CPU: the count of
 // GPU particles is read when the frame is over. A Delay that ends within a frame cuts it, and the rest of the frame is theirs.
-// Not where the Signal could start a group: that begins after everything has advanced, in the order of all waiting Signals.
+// Not a Signal that could start a group: that begins after everything has advanced. What waits behind it for the same time
+// waits with it, so the order of the Signals stays.
 auto SpawnableHost::Impl::dispatchDelaysAtFrameEnd(const ScopeRef &scope, double at) -> Result {
-  if (at != frameEnd || !scope.world || (scope.state ? scope.state->ownsTemplates : !templates.empty())) {
+  if (at != frameEnd || !scope.world) {
     return Result::Ok;
+  }
+  const auto &held = scope.state ? scope.state->startsGroups : startsGroups;
+  if (!scope.state && !held.empty()) { // a group that starts at this time after the end of another one comes before every Delay
+    auto route = ScheduledEvent{};
+    auto waits = false;
+    const auto result = lifecycle->nextScheduled(route, waits);
+    if (result != Result::Ok || (waits && route.time == at)) {
+      return result;
+    }
   }
   for (auto round = std::size_t{}; round < kLbMaxScheduledRounds; ++round) {
     auto due = double{};
     auto pending = false;
-    auto result = scope.state ? scope.state->pool->nextDeferredSignal(scope.instance->id, due, pending)
-                              : lifecycle->nextDeferredSignal(due, pending);
-    if (result != Result::Ok || !pending || due != at) {
+    auto node = std::uint32_t{};
+    auto result = scope.state ? scope.state->pool->nextDeferredSignal(scope.instance->id, due, pending, &node)
+                              : lifecycle->nextDeferredSignal(due, pending, &node);
+    if (result != Result::Ok || !pending || due != at || (node < held.size() && held[node])) {
       return result;
     }
     if (scope.state) {

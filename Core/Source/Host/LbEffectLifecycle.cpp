@@ -332,7 +332,7 @@ auto EffectLifecycle::takeScheduled(ScheduledEvent &out, bool &hasEvent) noexcep
     return Result::Ok;
 }
 
-auto EffectLifecycle::nextDeferredSignal(double &time, bool &hasSignal) const noexcept -> Result
+auto EffectLifecycle::nextDeferredSignal(double &time, bool &hasSignal, std::uint32_t *node) const noexcept -> Result
 {
     if (phase_ == Phase::Busy)
     {
@@ -342,7 +342,7 @@ auto EffectLifecycle::nextDeferredSignal(double &time, bool &hasSignal) const no
     {
         return Result::NotReady;
     }
-    return instance_->nextDeferredSignal(time, hasSignal);
+    return instance_->nextDeferredSignal(time, hasSignal, node);
 }
 
 auto EffectLifecycle::postponePending(double elapsed) noexcept -> Result
