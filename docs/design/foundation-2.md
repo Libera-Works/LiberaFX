@@ -173,6 +173,7 @@ Four kinds of code, each with its place:
 
 The first survey read 39,379 lines. The other 86,323 (840 files, with the headers and Unreal's editor-only blocks in them) are read now: [playback](shared-plugin-code-left/left-play.md),
 [drawing](shared-plugin-code-left/left-render.md), [GPU and Fields](shared-plugin-code-left/left-gpu.md); one row for each file is in the `.tsv` beside each.
+What Core does not count yet of the memory on the GPU, so that the converter still has a sum of its own: [gpu-memory-count.md](shared-plugin-code-left/gpu-memory-count.md).
 
 | | Unreal | Unity | Godot |
 | --- | ---: | ---: | ---: |
