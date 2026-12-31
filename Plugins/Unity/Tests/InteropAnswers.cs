@@ -147,7 +147,7 @@ namespace LiberaFx.Unity.Tests
                     (item.Name + "[15]", () => Bytes(15, 7)), (item.Name + "[17]", () => Bytes(17, 7)), (item.Name + " zero", () => Bytes(16)), (item.Name + " unknown", () => Bytes(16, 7)) };
             if (type == typeof(double[])) return Lengths<double>(1, 0, 3, 12, 16, 17);
             if (type == typeof(float[])) return Lengths<float>(36, 0, 17, 18, 48);
-            if (type == typeof(uint[])) return Lengths<uint>(16, 0, 3, 15);
+            if (type == typeof(uint[])) return Lengths<uint>(16, 0, 3, 15, 17);
             if (type == typeof(ulong[])) return Lengths<ulong>(1, 0, 4);
             if (type == typeof(ushort[])) return Lengths<ushort>(8, 0);
             if (type == typeof(string)) return new (string, Func<object>)[] { (item.Name + " port", () => port ?? "spawn"), (item.Name + " null", () => null), (item.Name + " ''", () => ""),

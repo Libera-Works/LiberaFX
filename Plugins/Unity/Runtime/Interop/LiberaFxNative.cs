@@ -560,7 +560,14 @@ namespace LiberaFx.Unity
                     written = 0;
                     if (systemId == null || values == null || values.Length is < 1 or > 256 || customSlots != null && customSlots.Length < 16) return NativeResult.InvalidArgument;
                     if (customSlots == null) return Core.ScopedCpuParticleReadMaterial(containerId ?? RootScope, instance, systemId, first, values, (uint)values.Length, out written);
-                    return Core.ScopedCpuParticleReadMaterialMapped(containerId ?? RootScope, instance, systemId, first, customSlots, values, (uint)values.Length, out written);
+                    // Not through Core.: its call wants exactly 16 slots. A material can have more, and Core reads the first 16 (CpuParticleReadMaterialCustom the rest).
+                    containerId ??= RootScope;
+                    if (containerId.Length != 16 || systemId.Length != 16) return NativeResult.InvalidArgument;
+                    fixed (byte* container = containerId)
+                    fixed (byte* system = systemId)
+                    fixed (uint* slots = customSlots)
+                    fixed (NativeCpuParticleMaterialValues* batch = values)
+                        return LiberaNative.libera_spawnable_host_scoped_cpu_particle_read_material_mapped(Alive, container, instance, system, first, slots, batch, (uint)values.Length, out written);
                 }
                 internal NativeResult CpuParticleReadMaterialCustom(byte[] containerId, ulong instance, byte[] systemId, uint first,
                     uint[] slots, float[] values, out uint written)
