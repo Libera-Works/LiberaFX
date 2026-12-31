@@ -239,7 +239,7 @@ Render Graph come from it and no longer from the graph of one target. This was w
 
 ### 3.5 Rules that stay
 
-- One node keeps its own instructions. No pass and no target makes one instruction of several nodes, and `--ir-owners` proves it.
+- One node keeps its own instructions. No pass and no target makes one instruction of several nodes, and `--ir-owners` proves it. Only a value that two nodes calculate exactly alike is calculated once, as decided on 2026-12-29 ([effect-ir.md](effect-ir.md), section 2.2).
 - The VM is the reference. Whatever comes later is compared with it.
 - Authors see Carina only.
 
