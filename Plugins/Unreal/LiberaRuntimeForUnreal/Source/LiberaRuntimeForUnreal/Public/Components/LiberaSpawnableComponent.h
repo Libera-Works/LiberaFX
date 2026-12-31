@@ -53,6 +53,7 @@ struct FLiberaPrepareDraws;
 struct FLiberaDebugRequest;
 struct ILiberaStepDebugger;
 struct FLiberaHostAccess;
+struct FLiberaPostProcessKept;
 struct LiberaParticleMaterialValues;
 struct FLiberaGpuDrawBoxLog;
 
@@ -879,6 +880,7 @@ private:
     void ReleaseDebugger();
     FLiberaSpawnableRenderStatePtr RenderState;
     TSharedPtr<ILiberaStepDebugger, ESPMode::NotThreadSafe> DebugState;
+    mutable TSharedPtr<FLiberaPostProcessKept, ESPMode::NotThreadSafe> PostProcessKept; // null until the effect has a post process
     uint64 DebugPackageIdentity = 0;
     uint64 HostGeneration = 0;
     bool bPlayingAssetOverride = false;

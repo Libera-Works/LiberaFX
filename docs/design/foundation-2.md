@@ -304,6 +304,27 @@ what else the step gives: one place for a new feature, fewer faults, speed. A st
 
 **Which step brings "one addition touches one place"** is answered from the changes since batch 16: [places-per-change.md](shared-plugin-code-left/places-per-change.md). F2 first, then F3, F5 and F6.
 
+### 2.10 What H1, G5 and H2 really took away in Unreal, and the distance to the goal (2027-01-01)
+
+Counted with `Tools/Count-PluginLines.py` on the branch, each step before and after.
+
+| Step | Estimate | Runtime lines away | Why |
+| --- | ---: | ---: | --- |
+| H1 | 284 | **489** | The mixed GPU path had no user left, nor had the functions around it |
+| G5, made larger | 1,500 move | **595**, of which about 570 moved to development | The live game endpoint and the debugger's public functions stay as small classes, because Blueprints hold them. The asset override itself stays: the runtime plays it |
+| H2 | 1,150 | **491** | The guard was only two to five lines in each wrapper. The draws still need their own small reads (`LiberaSpawnableRenderRead.cpp`), and the functions that a game calls stay |
+
+H2 is at 43 % of its estimate, under the half where rule 3 says to look. It is worth it for its rule, not for its lines: `ULiberaSpawnableComponent::AccessHost` is the one place that knows when nobody may touch the host.
+While the step debugger's worker has it, every reader is refused (`Busy`). The post process and the places of the radial blur then keep their last answer, so a halt does not change the picture.
+
+**Distance.** The runtime of Unreal has 40,303 lines; the first goal is 35,300, so 5,003 are left. **All numbers below are estimates by reading, of 2027-01-01**, none was tried on a file:
+
+| Step | F1 | F2 | F3 | F4 | F5, made larger | F6 | F7 | G1, G2, G4 | H3 | Sum |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lines away | 1,100 | 700 | 400 | 150 | 1,300 | 1,100 | 150 | 700 | 600 | 6,200 |
+
+At 70 % of this sum the runtime ends near 36,000. The goal needs F5, F6 and H3 all together; F1 to F4 alone end near 38,000. The trials in Unity (section 2.9) reached less than their estimates in F1 and F6, so these two are the least sure here too.
+
 ## 3. Pyxis, one language
 
 ### 3.1 Today

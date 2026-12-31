@@ -6161,6 +6161,7 @@
         "Tests/ExecutionDebuggerFixtures.cs",
         "Tests/GodotBreakpointTests.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaPackageDebuggerTests.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPostProcessDebuggerTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaDebuggerResumeTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Public/LiberaTestDebugger.h",
         "Plugins/Godot/Tests/package_debug_*.gd",
@@ -6172,7 +6173,7 @@
         "debugger": {
           "godot": ["breakpoint_smoke", "package_debug_smoke", "package_debug_scene_smoke", "package_debug_gpu_scene_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaFxPackageDebuggerVerification.RunBatch"],
-          "unreal": ["Libera.Runtime.Debugger.PackageWorker", "Libera.Runtime.Debugger.Resume"],
+          "unreal": ["Libera.Runtime.Debugger.PackageWorker", "Libera.Runtime.Debugger.Resume", "Libera.Runtime.Debugger.PostProcessStays"],
           "byHand": "a process of its own, or a debugger, a window or a game at the other end"
         }
       },
