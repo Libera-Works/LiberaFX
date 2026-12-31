@@ -92,14 +92,14 @@ not a picture; the pictures are proved by our three plugins, which use the same 
 
 ### 2.5 Order, with what the survey expects
 
-Lines away are the estimates of the survey, made by reading. They are the upper end.
+Lines away are the estimates of the survey, made by reading. They are the upper end. F1 and F2 have the numbers of the second reading (section 2.8): the first one had put much of F1 into F2.
 
 | Step | Content (row of the survey) | Unreal | Unity | Godot | Danger |
 | --- | --- | ---: | ---: | ---: | --- |
 | E1 | Unreal: tests and editor code leave the runtime modules (section 2.6) | about 16,800 lines move, none go away | – | – | medium: saved assets, build of a Shipping game |
 | E2 | The same border in Unity and Godot, and the check in the CI | – | moves | moves | low |
-| F1 | Descriptions are read in place (9) | 200 | 150 | 340 | low |
-| F2 | Values of a step and of the emitter in Core (1, 2) | 1,900 | 1,070 | 1,300 | medium to high: threads, fixed steps |
+| F1 | Descriptions are read in place (9) | 1,600 | 1,500 | 1,200 | low |
+| F2 | Values of a step and of the emitter in Core (1, 2) | 1,000 | 750 | 450 | medium to high: threads, fixed steps |
 | F3 | Read-backs with a tag, field cells, constraints, topology settings (5, 6, 7) | 590 | 940 | 920 | low |
 | F4 | One frame and one compute list; the queues of the pools (10) | 70 | 410 | 130 | medium |
 | F5 | Draw list: **trial with sprites** (3, 8) | 1,080 | 840 | 1,060 | medium, the hottest path |
@@ -204,7 +204,22 @@ is the way in which our own classes are joined. All numbers are estimates, made 
 | H3 | One component for one effect (Unreal only) | 700 | with G1 |
 | F5, made larger | One primitive with two sources of rows, one way to make materials, one upload of values. The CPU way of today, which is also the fallback without compute shaders, becomes the second source | 730 more | F5 |
 
-The number of F2 in section 2.5 (Unreal 1,900) was found only for 796 lines in this module. It is checked in `LiberaGpuRuntime` before the plugin part of F2 begins; the stop rule then uses the checked number.
+The other parts were read with the same question: [why-unreal-gpu.md](shared-plugin-code-left/why-unreal-gpu.md), [why-unity.md](shared-plugin-code-left/why-unity.md), [why-godot.md](shared-plugin-code-left/why-godot.md).
+Development code is still in "today"; every number below it is an estimate, and those of Godot are the least sure.
+
+| Runtime lines | Unreal | Unity | Godot |
+| --- | ---: | ---: | ---: |
+| Today, without tests | 42,676 | 35,978 | 45,839 |
+| After the planned steps | 35,300 | 25,200 | 37,200 |
+| After H1 to H3 and the larger steps | 31,600 | 23,900 | 36,300 |
+| With development code moved out | 29,700 | 22,150 | 33,300 |
+
+What follows from it:
+
+- **Unity:** the layer between C# and Core, written by hand, is the largest piece (3,644 lines, about 2,300 away). So G3 comes right after E2.
+- **Godot:** H2 and H3 have nothing to do there. The code for raster shaders, pipelines, samplers and textures is written again and again: one helper takes about 400 lines away (**G6**, any time after E2). Its loop for CPU sprites
+  stays, as the Compatibility renderer has no compute.
+- **Godot needs twice the engine code of Unity** (16,623 lines): raster passes, copies into textures and the shader cache are its own work.
 
 ## 3. Pyxis, one language
 
