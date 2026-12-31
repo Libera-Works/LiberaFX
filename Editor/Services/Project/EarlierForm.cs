@@ -195,6 +195,7 @@ internal static class EarlierForm
     /// <summary>What a card of these nodes was called when nobody had named it. One number is a Scalar now (#395); a card that keeps the old word would count as named by its author. Inputs and outputs keep theirs: games and other cards know them by it.</summary>
     private static readonly Dictionary<string, string[]> FormerNames = new(StringComparer.Ordinal)
     {
+        ["CpuParticle"] = ["CPU Particle"], // #562: it runs on the CPU or the GPU
         ["BoolToFloat"] = ["Bool to Float"], ["Int32ToFloat"] = ["Int32 to Float"], ["FloatToInt32"] = ["Float to Int32 (Truncate)", "Float to Int32 (Truncate toward zero)"],
         ["FloatFCurve"] = ["Float F-Curve"], ["RandomFloat"] = ["Random Float"], ["RandomInt"] = ["Random Integer (Float)"]
     };

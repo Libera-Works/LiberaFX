@@ -261,7 +261,7 @@ public sealed class AssetMcpTools
                 throw new McpException("Unknown sample style. Styles: " + string.Join(", ", ParticleSamples.Names));
             }
             var registered = RegisterSharedNames(documents, style);
-            var sample = ParticleSamples.Create(style);
+            var sample = ParticleSamples.ForDocument(style);
             var before = graph.Graph.Nodes.Select(node => node.Id).ToHashSet();
             graph.Graph.PasteDocument(sample, 40, 40);
             if (autoplay)

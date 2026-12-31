@@ -112,10 +112,10 @@ public partial class EffectOverviewView
     }
 
     // The Effect card's line for one kind of node: its display name and how many there are, muted when there are none.
-    private static Control CountLine(string kind, int count)
+    private static Control CountLine(string kind, int count, string? nameKey = null)
     {
         var definition = GraphNodeDefinition.Find(new GraphNodeKind(kind))!;
-        var name = LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, definition.Name);
+        var name = LocalizationService.Shared.GetNodeLabel(nameKey ?? definition.DisplayNameKey, definition.Name);
         var number = count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
         foreach (var (text, column) in new[] { (name, 0), (number, 1) })

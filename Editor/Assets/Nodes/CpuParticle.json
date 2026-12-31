@@ -4,7 +4,7 @@
   "namespace": "LiberaFx",
   "kind": "CpuParticle",
   "call": "particles",
-  "name": "CPU Particle",
+  "name": "Particle",
   "displayNameKey": "Editor.Node.CpuParticle",
   "group": "CPU Particles",
   "groupNameKey": "Editor.NodeGroup.CpuParticles",

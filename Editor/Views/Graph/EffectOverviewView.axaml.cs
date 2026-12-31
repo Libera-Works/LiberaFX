@@ -120,7 +120,7 @@ public partial class EffectOverviewView : UserControl
         LocalEffectLines.Content = EffectLines("Local", reads: flow.EffectReadsLocal, writes: flow.EffectWritesLocal, effectOnRight: false);
         EffectCounts.Children.Clear();
         EffectCounts.Children.Add(CountLine(DirectDrawSchema.KindName, flow.Effect.DirectDraws));
-        EffectCounts.Children.Add(CountLine("CpuParticle", flow.Effect.CpuParticles));
+        EffectCounts.Children.Add(CountLine("CpuParticle", flow.Effect.CpuParticles, "EffectOverview.OnCpu"));
         EffectCounts.Children.Add(CountLine("GpuParticle", flow.Effect.GpuParticles));
         EffectCounts.Children.Add(CountLine(GraphNodeKind.SpawnableGroup.Value, flow.Effect.SpawnableGroups));
         EffectWaitsBadge.IsVisible = _graph.StaysUntilStopped; // #257: seen without opening the inspector

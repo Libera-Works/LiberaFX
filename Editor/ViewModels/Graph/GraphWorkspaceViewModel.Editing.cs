@@ -645,6 +645,10 @@ public sealed partial class GraphWorkspaceViewModel
     public GraphNodeViewModel CreateNode(GraphNodeKind kind, double? x = null, double? y = null, bool isPolymorphic = false)
         => CreateNodeCore(kind, x, y, isPolymorphic);
 
+    /// <summary>A new Particle card, which runs on the CPU or the GPU from the start (#562); one undo step.</summary>
+    public GraphNodeViewModel CreateParticle(bool onGpu, double? x = null, double? y = null) => CreateNodeCore(new("CpuParticle"), x, y, false,
+        onGpu ? [new(RunsOnSetting.ParameterId, RunsOnSetting.ParameterType, JsonSerializer.SerializeToElement(RunsOnSetting.Gpu))] : null);
+
     public GraphNodeViewModel CreateCommentAroundSelection(double fallbackX, double fallbackY)
     {
         var selection = SelectedNodes.ToArray();

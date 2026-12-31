@@ -457,7 +457,7 @@ public static partial class CpuParticleModuleLibrary
 
         var inputDef = GraphNodeDefinition.Find(new("GroupInputMatrix"))!;
         var identityDef = GraphNodeDefinition.Find(new("MatrixCompose"))!;
-        var particleDef = GraphNodeDefinition.Find(new(isGpu ? "GpuParticle" : "CpuParticle"))!;
+        var particleDef = GraphNodeDefinition.Find(new("CpuParticle"))!;
 
         var inputId = DeterministicId($"LiberaFx.CpuModule.{scope}.EmitterMatrix");
         var identityId = DeterministicId($"LiberaFx.CpuModule.{scope}.IdentityMatrix");
@@ -467,24 +467,9 @@ public static partial class CpuParticleModuleLibrary
             inputDef.PortType, inputDef.PortCategory);
         var identityNode = new GraphNodeSnapshot(identityId, identityDef.Kind, "World Space (Identity)", 40, 240,
             identityDef.PortType, identityDef.PortCategory);
-        var gpuBaseNode = new GraphNodeSnapshot(particleId, particleDef.Kind, "GPU Particle", 360, 120,
-            particleDef.PortType, particleDef.PortCategory);
-        var particleNode = isGpu
-            ? gpuBaseNode with
-            {
-                Parameters =
-                [
-                    new NodeParameterSnapshot(
-                        Gpu.GpuParticleEditorService.ParameterId,
-                        "gpuState",
-                        JsonSerializer.SerializeToElement(
-                            Gpu.GpuParticleEditorService.ReadState(gpuBaseNode),
-                            Gpu.GpuParticleEditorService.Json))
-                ]
-            }
-            : new GraphNodeSnapshot(particleId, particleDef.Kind, "CPU Particle", 360, 120,
-                particleDef.PortType, particleDef.PortCategory,
-                ChildGraph: CpuParticleSchema.CreateChild(particleDef.Kind));
+        var particleNode = new GraphNodeSnapshot(particleId, particleDef.Kind, particleDef.Name, 360, 120, particleDef.PortType, particleDef.PortCategory,
+            Parameters: isGpu ? [new(RunsOnSetting.ParameterId, RunsOnSetting.ParameterType, JsonSerializer.SerializeToElement(RunsOnSetting.Gpu))] : null,
+            ChildGraph: CpuParticleSchema.CreateChild(particleDef.Kind));
 
         return Project.SnapshotLayout.ArrangeAll(new GraphSnapshot(
             [inputNode, identityNode, particleNode],

@@ -19,6 +19,7 @@
   "Editor.Favorites": "お気に入り",
   "Editor.AddFavorite": "お気に入りに追加",
   "Editor.RemoveFavorite": "お気に入りから外す",
+  "EffectOverview.OnCpu": "CPU Particle",
   "Editor.NewCpuParticle": "CPU Particle を追加",
   "Editor.NewGpuParticle": "GPU Particle を追加",
   "Editor.SignalSend.Send": "送信",

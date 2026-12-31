@@ -20,6 +20,6 @@ public static class EffectTemplates
     public static IReadOnlyList<string> Names { get; } = [.. Items.Select(item => item.Name)];
 
     public static GraphSnapshot Create(string name) =>
-        Items.Single(item => item.Name == name).Sample is { } sample ? ParticleSamples.Create(sample)
+        Items.Single(item => item.Name == name).Sample is { } sample ? ParticleSamples.ForDocument(sample)
             : GameEffectTemplates.Create("HitImpact", GameEffectTemplates.DefaultDuration("HitImpact"));
 }

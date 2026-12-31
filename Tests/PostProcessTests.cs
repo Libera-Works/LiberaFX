@@ -155,7 +155,7 @@ internal static class PostProcessTests
         void Project(string name, GraphSnapshot graph)
         {
             var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager()) { AutoDestroyWhenIdle = false };
-            workspace.PasteSnapshot(graph, 0, 0);
+            workspace.PasteSnapshot(LiberaFx.Services.Project.EarlierForm.Steps(graph)?.Graph ?? graph, 0, 0);
             using var project = new MemoryStream();
             new LiberaFx.Services.Project.ProjectFileService().SaveAsync(project, workspace).GetAwaiter().GetResult();
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxproj"), project.ToArray());

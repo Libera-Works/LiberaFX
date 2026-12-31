@@ -25,6 +25,29 @@ public sealed class GpuParticleMcpTools
             catch (Exception e) when (e is ArgumentException or FormatException or JsonException or InvalidDataException or KeyNotFoundException or InvalidOperationException)
             { throw new McpException(e.Message); }
         });
+
+    /// <summary>A node as the compiler sees it: a Particle card on the GPU with the kernels that are made of it (#562).</summary>
+    private static GraphNodeSnapshot Seen(ActiveGraphProvider active, string nodeId)
+    {
+        var id = Guid.Parse(nodeId);
+        var node = active.Graph.GetNode(id);
+        if (!CpuParticleSchema.IsContainer(node.Definition.Kind)) return active.Graph.CreateCurrentSnapshot().Nodes.Single(item => item.Id == id);
+        if (!RunsOnSetting.OnGpu(node.Parameters, node.Name)) throw new ArgumentException($"'{node.Name}' runs on the CPU and has no GPU program. Set its parameter {RunsOnSetting.ParameterId} to {RunsOnSetting.Gpu} first.");
+        var document = active.Graph.DocumentSnapshot();
+        if (LiberaFx.Converter.Cpu.RunsOnLowering.Refused(document).FirstOrDefault(item => item.Card.Id == id).Error is { } error) throw error;
+        return Find(LiberaFx.Converter.Cpu.RunsOnLowering.InEditor(document), id) is { } made && GpuParticleEditorService.IsGpu(made.Kind) ? made
+            : throw new InvalidDataException($"'{node.Name}' has no GPU program while the effect does not compile; libera_graph_compile says why.");
+    }
+
+    private static GraphNodeSnapshot? Find(GraphSnapshot graph, Guid id) =>
+        graph.Nodes.FirstOrDefault(node => node.Id == id) ?? graph.Nodes.Select(node => node.ChildGraph is { } child ? Find(child, id) : null).FirstOrDefault(found => found is not null);
+
+    private static void Kernels(GraphNodeViewModel node)
+    {
+        if (CpuParticleSchema.IsContainer(node.Definition.Kind))
+            throw new ArgumentException($"'{node.Name}' is a Particle card: its kernels are made of its Spawn and Update graphs. Open one with libera_graph_enter and edit it with the libera_graph tools; gpu_read_program shows the kernels.");
+    }
+
     [McpServerTool(Name = "gpu_describe"), Description("Discover GPU-only operation arities/type policies, fixed attributes/uniforms, limits, Particle Goal (Spring/Arrive/Arrive Color, Home/Target/SourceColor attributes) Constraints (XPBD ropes/cloth) conventions, Scalability (value per quality tier) and source-export capability. Also the operators of the project's node packs, by full name (studio.nodes.fx/Pulse); the guide page node-packs (libera_docs_read) says how to write one. No CPU Signal/host nodes.")]
     public static string Describe() => Json(new
     {
@@ -149,29 +172,29 @@ public sealed class GpuParticleMcpTools
         }
     });
 
-    [McpServerTool(Name = "gpu_create_particle"), Description("Create a persistent GPU Particle CPU container with valid Spawn/Update/Billboard starter IR. Returns stable node ID; no GPU execution.")]
+    [McpServerTool(Name = "gpu_create_particle"), Description("Create a Particle card that runs on the GPU (runsOn = 1). Its Spawn and Update are ordinary graphs: libera_graph_enter opens them and every libera_graph tool edits them. Set runsOn with libera_graph_set_parameter to move it to the CPU and back. No GPU execution.")]
     public static async Task<string> Create(ActiveGraphProvider activeGraph,
         [Description("Horizontal graph coordinate.")] double x = 80,
         [Description("Vertical graph coordinate.")] double y = 80) =>
         await OnUi(() =>
         {
-            var node = GpuParticleEditorService.Create(activeGraph.Graph, x, y);
-            return Json(new { nodeId = node.Id, state = GpuParticleEditorService.ReadState(node), runtimeExecuted = false });
+            var node = activeGraph.Graph.CreateParticle(onGpu: true, x, y);
+            return Json(new { nodeId = node.Id, stages = (node.ChildGraph?.Nodes ?? []).Where(item => CpuParticleSchema.IsStage(item.Kind)).Select(item => new { nodeId = item.Id, name = item.Name }), runtimeExecuted = false });
         });
 
-    [McpServerTool(Name = "gpu_read_program"), Description("Read one GPU Particle's portable IR, authoring positions/text drafts and node/kernel/span diagnostics in the active graph.")]
+    [McpServerTool(Name = "gpu_read_program"), Description("Read the kernels that the compiler makes of a Particle card on the GPU, or the program of a Fluid2D / Fluid3D node, with diagnostics. The kernels of a card are only to read: edit its Spawn and Update graphs.")]
     public static async Task<string> Read(ActiveGraphProvider activeGraph,
         [Description("GUID of a GPU container node in the active graph.")] string nodeId) =>
         await OnUi(() =>
         {
-            var node = activeGraph.Graph.GetNode(Guid.Parse(nodeId));
+            var node = Seen(activeGraph, nodeId);
             var state = GpuKernelGroups.WithPins(GpuParticleEditorService.ReadState(node), node.ChildGraph);
             var draft = ParticleTopology.Read(node.Parameters);
             return Json(new { nodeId, state, diagnostics = GpuParticleEditorService.Diagnostics(state, node.ChildGraph),
                 trailChainDraft = draft, warning = draft is null ? null : ParticleTopology.UnsupportedMessage });
         });
 
-    [McpServerTool(Name = "gpu_apply_plan"), Description("Apply a bounded JSON array of GPU edits as one undo operation. Read editSchema from gpu_describe before constructing the plan. Invalid typed visual graphs may be retained; requireValid rejects the entire plan. Failed text replacement preserves original IR plus draft diagnostics.")]
+    [McpServerTool(Name = "gpu_apply_plan"), Description("Apply a bounded JSON array of GPU edits to a Fluid2D / Fluid3D node as one undo operation (a Particle card is edited with the libera_graph tools). Read editSchema from gpu_describe before constructing the plan. Invalid typed visual graphs may be retained; requireValid rejects the entire plan. Failed text replacement preserves original IR plus draft diagnostics.")]
     public static async Task<string> ApplyPlan(ActiveGraphProvider activeGraph,
         [Description("GUID of a GPU container node in the active graph.")] string nodeId,
         [Description("JSON string containing an array of edit objects matching gpu_describe's editSchema.")] string editsJson,
@@ -182,6 +205,7 @@ public sealed class GpuParticleMcpTools
                 throw new ArgumentException("Plan exceeds byte limit.");
             var edits = JsonSerializer.Deserialize<List<GpuEdit>>(editsJson, GpuParticleEditorService.Json)
                 ?? throw new ArgumentException("An edit array is required.");
+            Kernels(activeGraph.Graph.GetNode(Guid.Parse(nodeId)));
             if (requireValid) ParticleTopology.RejectUnsupported(activeGraph.Graph.GetNode(Guid.Parse(nodeId)).Parameters);
             var state = GpuParticleEditorService.Apply(activeGraph.Graph, Guid.Parse(nodeId), edits, requireValid);
             var draft = ParticleTopology.Read(activeGraph.Graph.GetNode(Guid.Parse(nodeId)).Parameters);
@@ -196,7 +220,7 @@ public sealed class GpuParticleMcpTools
         [Description("Include the exported source in addition to metadata.")] bool includeSource = false) =>
         await OnUi(() =>
         {
-            var node = activeGraph.Graph.GetNode(Guid.Parse(nodeId));
+            var node = Seen(activeGraph, nodeId);
             ParticleTopology.RejectUnsupported(node.Parameters);
             var state = GpuParticleEditorService.ReadState(node);
             var errors = GpuParticleEditorService.Diagnostics(state, node.ChildGraph);
@@ -237,7 +261,7 @@ public sealed class GpuParticleMcpTools
         [Description("Output format: json for IR; packets for the register packets the shared interpreter runs; resources for the resource-plan source contract.")] string format = "json") =>
         await OnUi(() =>
         {
-            var node = activeGraph.Graph.GetNode(Guid.Parse(nodeId));
+            var node = Seen(activeGraph, nodeId);
             ParticleTopology.RejectUnsupported(node.Parameters);
             var state = GpuParticleEditorService.ReadState(node);
             var source = GpuParticleEditorService.Export(state, format);
@@ -257,7 +281,7 @@ public sealed class GpuParticleMcpTools
             if (lfxgpuPath.Length != 0 && (!Path.IsPathFullyQualified(lfxgpuPath) || new Uri(Path.GetFullPath(lfxgpuPath)).IsUnc ||
                 !lfxgpuPath.EndsWith(".lfxgpu", StringComparison.OrdinalIgnoreCase)))
                 throw new ArgumentException("lfxgpuPath must be an absolute local path that ends in .lfxgpu.");
-            var node = activeGraph.Graph.CreateCurrentSnapshot().Nodes.Single(n => n.Id == Guid.Parse(nodeId));
+            var node = Seen(activeGraph, nodeId);
             if (node.KindDomain != "GpuParticle") throw new ArgumentException("Node is not a GPU Particle.");
             if (GpuParticleEditorService.ReadState(node).IsFluid)
             {
@@ -276,6 +300,7 @@ public sealed class GpuParticleMcpTools
         await OnUi(() =>
         {
             var node = activeGraph.Graph.GetNode(Guid.Parse(nodeId));
+            Kernels(node);
             if (!node.IsGpuParticle) throw new ArgumentException("Node is not a GPU Particle.");
             activeGraph.Graph.OpenGpuEditor(node);
             return Json(new { nodeId, requestedMode = "GpuParticleFlow" });

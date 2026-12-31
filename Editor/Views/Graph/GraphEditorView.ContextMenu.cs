@@ -148,13 +148,17 @@ public partial class GraphEditorView : UserControl
         try { graph.CreateNode(GraphNodeKind.SpawnableGroup, _pastePosition.X, _pastePosition.Y); }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { graph.ReportStatus(ex.Message); }
     }
-    private void OnAddCpuParticleClick(object? sender, RoutedEventArgs e) => AddParticle("CpuParticle");
-    private void OnAddGpuParticleClick(object? sender, RoutedEventArgs e) => AddParticle("GpuParticle");
-    private void OnAddDirectDrawClick(object? sender, RoutedEventArgs e) => AddParticle(DirectDrawSchema.KindName);
-    private void AddParticle(string kind)
+    private void OnAddCpuParticleClick(object? sender, RoutedEventArgs e) => AddParticle(onGpu: false);
+    private void OnAddGpuParticleClick(object? sender, RoutedEventArgs e) => AddParticle(onGpu: true);
+    private void OnAddDirectDrawClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is GraphWorkspaceViewModel graph)
-            graph.RunAuthoringAction(() => graph.CreateNode(new(kind), _pastePosition.X, _pastePosition.Y));
+            graph.RunAuthoringAction(() => graph.CreateNode(new(DirectDrawSchema.KindName), _pastePosition.X, _pastePosition.Y));
+    }
+    private void AddParticle(bool onGpu)
+    {
+        if (DataContext is GraphWorkspaceViewModel graph)
+            graph.RunAuthoringAction(() => graph.CreateParticle(onGpu, _pastePosition.X, _pastePosition.Y));
     }
 
     private void OnNodeTagsClick(object? sender, RoutedEventArgs e)

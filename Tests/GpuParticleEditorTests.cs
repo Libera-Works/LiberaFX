@@ -650,8 +650,28 @@ internal static class GpuParticleEditorTests
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var provider = new ActiveGraphProvider(graph);
-        using var created = JsonDocument.Parse(Complete(GpuParticleMcpTools.Create(provider)));
-        var id = created.RootElement.GetProperty("nodeId").GetGuid();
+        using (var card = JsonDocument.Parse(Complete(GpuParticleMcpTools.Create(provider))))
+        {
+            // #562: a Particle card on the GPU. Its kernels are there to read, and its graphs to edit.
+            var cardId = card.RootElement.GetProperty("nodeId").GetString()!;
+            Check(card.RootElement.GetProperty("stages").GetArrayLength() >= 2 && RunsOnSetting.OnGpu(graph.CreateSnapshot().Nodes.Single()), "MCP creates a Particle card on the GPU with its stages");
+            using var read = JsonDocument.Parse(Complete(GpuParticleMcpTools.Read(provider, cardId)));
+            Check(read.RootElement.GetProperty("diagnostics").GetArrayLength() == 0 && read.RootElement.GetProperty("state").GetProperty("program").GetProperty("kernels").GetArrayLength() == 2, "MCP reads the kernels of a card");
+            using var made = JsonDocument.Parse(Complete(GpuParticleMcpTools.Compile(provider, cardId)));
+            Check(made.RootElement.GetProperty("success").GetBoolean(), "MCP compiles the kernels of a card");
+            Check(Complete(GpuParticleMcpTools.ExportBundle(provider, cardId)).Length > 100, "MCP exports the program of a card");
+            foreach (var (told, call) in new (string, Func<Task<string>>)[]
+            {
+                ("libera_graph_enter", () => GpuParticleMcpTools.ApplyPlan(provider, cardId, "[]")), ("libera_graph_enter", () => GpuParticleMcpTools.Open(provider, cardId)),
+                ("runs on the CPU", () => { graph.SetParameter(graph.GetNode(Guid.Parse(cardId)), RunsOnSetting.ParameterId, JsonSerializer.SerializeToElement(RunsOnSetting.Cpu)); return GpuParticleMcpTools.Read(provider, cardId); })
+            })
+            {
+                try { Complete(call()); throw new Exception("A Particle card has no kernels to edit"); }
+                catch (McpException refused) { Check(refused.Message.Contains(told), "MCP says where a card is edited: " + refused.Message); }
+            }
+            graph.DeleteNode(graph.GetNode(Guid.Parse(cardId)));
+        }
+        var id = GpuParticleEditorService.Create(graph).Id;
         var kernel = GpuParticleEditorService.ReadProgram(graph.GetNode(id)).Kernels.Single(k => k.Stage == KernelStage.Update).Id;
         var before = graph.CreateSnapshot();
         var plan = JsonSerializer.Serialize(new GpuEdit[]

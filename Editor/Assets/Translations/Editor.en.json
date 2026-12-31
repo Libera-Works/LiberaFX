@@ -19,6 +19,7 @@
   "Editor.Favorites": "Favorites",
   "Editor.AddFavorite": "Add to favorites",
   "Editor.RemoveFavorite": "Remove from favorites",
+  "EffectOverview.OnCpu": "CPU Particle",
   "Editor.NewCpuParticle": "New CPU Particle",
   "Editor.NewGpuParticle": "New GPU Particle",
   "Editor.SignalSend.Send": "Send",

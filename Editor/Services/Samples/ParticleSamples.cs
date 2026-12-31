@@ -25,6 +25,9 @@ public static partial class ParticleSamples
 
     public static GraphSnapshot Create(string name) => Place(CreateAuthored(name), name);
 
+    /// <summary>A sample as a document has it: the GPU particles that are written here as kernels are Particle cards (#562).</summary>
+    public static GraphSnapshot ForDocument(string name) => Create(name) is var made && Project.EarlierForm.Steps(made) is { } steps ? steps.Graph : made;
+
     /// <summary>Places the graph at the owner and lays it out, as every bundled sample is.</summary>
     internal static GraphSnapshot Place(GraphSnapshot graph, string name) => Services.Project.SnapshotLayout.ArrangeAll(SampleOwnerWiring.Wire(graph, name));
 
