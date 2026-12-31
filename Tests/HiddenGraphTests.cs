@@ -27,6 +27,7 @@ internal static class HiddenGraphTests
         FormulasAreNotRefused();
         MeantRemovalsWork();
         UndoAndRedoAreNotChecked();
+        HiddenGraphWorkTests.Run();
         Console.WriteLine("Hidden graphs: kept by edits, bakes and a drag, refused when lost on fault, and gone when meant.");
     }
 

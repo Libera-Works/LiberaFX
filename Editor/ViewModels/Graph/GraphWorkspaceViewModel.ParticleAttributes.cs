@@ -37,7 +37,7 @@ public sealed partial class GraphWorkspaceViewModel
             Nodes = [.. graph.Nodes.Select(item => item.Id == path[^1] ? ParticleAttributeSchema.Synchronize(item, attributes, renamed) : item)]
         });
         ValidateSnapshot(after);
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("ParticleAttribute.History")));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("ParticleAttribute.History")) { Canvas = owner });
     }
 
     /// <summary>What a right click on a card offers: the text key of its conversion between a variable and an attribute, or null.</summary>
@@ -68,7 +68,7 @@ public sealed partial class GraphWorkspaceViewModel
                 : ParticleAttributeConversion.ToVariable(particle, inner, ParticleAttributeSchema.NameOf(node.Parameters));
             var after = ReplaceGraph(before, owner, 0, graph with { Nodes = [.. graph.Nodes.Select(item => item.Id == particle.Id ? converted : item)] });
             ValidateSnapshot(after);
-            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get(text)));
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get(text)) { Canvas = owner });
         }
         catch (ParticleAttributeConversion.RefusedException refused)
         {

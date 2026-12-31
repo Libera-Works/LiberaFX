@@ -505,11 +505,13 @@ public sealed partial class GraphWorkspaceViewModel
         ExecuteEdit(new ReplaceGraphSnapshotCommand(_document, before, after, $"Edit {node.Name}: tags"));
     }
 
-    private static GraphSnapshot MapNode(GraphSnapshot scope, Guid id, Func<GraphNodeSnapshot, GraphNodeSnapshot> map) => scope with
+    // A graph without the node stays the same object: the check of the hidden graphs (#604) then has nothing to compare there.
+    private static GraphSnapshot MapNode(GraphSnapshot scope, Guid id, Func<GraphNodeSnapshot, GraphNodeSnapshot> map)
     {
-        Nodes = scope.Nodes.Select(node => node.Id == id ? map(node)
-            : node.ChildGraph is { } child ? node with { ChildGraph = MapNode(child, id, map) } : node).ToArray()
-    };
+        var nodes = scope.Nodes.Select(node => node.Id == id ? map(node)
+            : node.ChildGraph is { } child && MapNode(child, id, map) is var mapped && !ReferenceEquals(mapped, child) ? node with { ChildGraph = mapped } : node).ToArray();
+        return nodes.Zip(scope.Nodes).All(pair => ReferenceEquals(pair.First, pair.Second)) ? scope : scope with { Nodes = nodes };
+    }
 }
 
 /// <summary>An Add Node entry for one named thing of the document (a Field or a topology).</summary>

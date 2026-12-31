@@ -77,7 +77,7 @@ public sealed partial class GraphWorkspaceViewModel
         var allowed = allowRemovingHidden?.Invoke(particle);
         var after = edit(particle);
         if (!ReferenceEquals(after, particle))
-            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, MapNode(before, particleId, _ => after), $"{particle.Name}: {label}", allowed));
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, MapNode(before, particleId, _ => after), $"{particle.Name}: {label}", allowed) { Canvas = [.. parentPath] });
     }
 
     /// <summary>Opens the graph of one card.</summary>

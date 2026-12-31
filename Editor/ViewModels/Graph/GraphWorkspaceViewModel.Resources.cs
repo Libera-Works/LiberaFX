@@ -26,7 +26,7 @@ public sealed partial class GraphWorkspaceViewModel
         var before = root.CreateSnapshot();
         var after = before with { ResourceIdentities = identities };
         if (GraphSnapshot.ContentEquals(before, after)) return;
-        root.ExecuteEdit(new ReplaceGraphSnapshotCommand(root, before, after, description));
+        root.ExecuteEdit(new ReplaceGraphSnapshotCommand(root, before, after, description) { Canvas = [] });
     }
 
     private ResourceIdentityDocument? _pendingResourceIdentities;
@@ -46,7 +46,7 @@ public sealed partial class GraphWorkspaceViewModel
         var after = before with { TargetEngines = normalized };
         if (GraphSnapshot.ContentEquals(before, after)) return false;
         root.ExecuteEdit(new ReplaceGraphSnapshotCommand(root, before, after,
-            Services.Settings.LocalizationService.Shared.Get("Messages.History.TargetEngines")));
+            Services.Settings.LocalizationService.Shared.Get("Messages.History.TargetEngines")) { Canvas = [] });
         OnPropertyChanged(nameof(TargetEngines));
         return true;
     }

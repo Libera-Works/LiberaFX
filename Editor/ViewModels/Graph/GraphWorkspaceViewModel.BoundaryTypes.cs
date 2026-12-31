@@ -118,7 +118,7 @@ public sealed partial class GraphWorkspaceViewModel
             Connections = [.. graph.Connections, new(source.Id, target.Id, taken.TargetPortId, taken.SourcePortId)]
         }));
         ValidateSnapshot(after);
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, $"Connect {source.Name} to {target.Name}"));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, $"Connect {source.Name} to {target.Name}") { Canvas = [.. _graphPath] });
         ReportBoundaryType(taken.Node.Id, taken.Type, result);
     }
 }

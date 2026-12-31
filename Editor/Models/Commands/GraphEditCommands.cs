@@ -55,6 +55,18 @@ public sealed class ReplaceGraphSnapshotCommand(
 {
     private bool _executed;
 
+    /// <summary>The work of the check of the hidden graphs, for the test that counts it (#604): nodes read to find lost graphs, and graphs and the nodes in
+    /// them whose content was compared.</summary>
+    internal sealed class CheckWork
+    {
+        public int Checks, Read, Graphs, Compared;
+        public long Bytes;
+    }
+
+    [ThreadStatic] internal static CheckWork? Counted;
+
+    private static int CountNodes(GraphSnapshot graph) => graph.Nodes.Sum(node => 1 + (node.ChildGraph is { } child ? CountNodes(child) : 0));
+
     public string Description => description ?? "Update linked groups";
 
     /// <summary>The path of the canvas that this edit belongs to. The inside of a hidden graph elsewhere must then stay as it is (#604). Null: the
@@ -65,6 +77,7 @@ public sealed class ReplaceGraphSnapshotCommand(
     {
         if (!_executed)
         {
+            var bytes = Counted is null ? 0 : GC.GetAllocatedBytesForCurrentThread();
             if (FindLostHiddenContainers(before, after, allowRemovingHidden) is { Count: > 0 } lost)
             {
                 var names = string.Join(", ", lost.Distinct(StringComparer.Ordinal));
@@ -81,6 +94,7 @@ public sealed class ReplaceGraphSnapshotCommand(
                 throw new InvalidOperationException(LocalizationService.Shared?.Get("Messages.HiddenGraphChanged", names)
                     ?? $"The edit was refused because {names} would change.");
             }
+            if (Counted is { } work) (work.Checks, work.Bytes) = (work.Checks + 1, work.Bytes + GC.GetAllocatedBytesForCurrentThread() - bytes);
             _executed = true;
         }
         graph.RestoreSnapshotForCommand(after);
@@ -96,6 +110,7 @@ public sealed class ReplaceGraphSnapshotCommand(
         var afterAllIds = new HashSet<Guid>();
         var afterHiddenIds = new HashSet<Guid>();
         CollectAfter(after, afterAllIds, afterHiddenIds);
+        if (Counted is { } work) work.Read += afterAllIds.Count;
 
         var lost = new List<string>();
         CheckBefore(before, ownerId: null, ownerName: null, afterAllIds, afterHiddenIds, allowRemovingHidden, lost);
@@ -123,6 +138,7 @@ public sealed class ReplaceGraphSnapshotCommand(
     {
         foreach (var node in snapshot.Nodes)
         {
+            if (Counted is { } work) work.Read++;
             var hidden = GraphLayers.IsHidden(node.Kind);
             if (hidden &&
                 !afterHiddenIds.Contains(node.Id) &&
@@ -166,6 +182,7 @@ public sealed class ReplaceGraphSnapshotCommand(
         if (ReferenceEquals(node, now) || node.ChildGraph is not { } graph || now.ChildGraph is not { } graphNow || ReferenceEquals(graph, graphNow)) return;
         if (GraphLayers.IsHidden(node.Kind))
         {
+            if (Counted is { } work) (work.Graphs, work.Compared) = (work.Graphs + 1, work.Compared + CountNodes(graph));
             if (!GraphSnapshot.ContentEquals(graph, graphNow)) changed.Add(DescribeHiddenContainer(node, ownerName));
             return;
         }

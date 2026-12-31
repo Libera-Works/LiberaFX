@@ -26,7 +26,7 @@ public sealed partial class GraphWorkspaceViewModel
         ValidateSnapshot(after);
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
             LocalizationService.Shared.Get("Editor.UnknownNode.ReplaceHistory"),
-            allowRemovingHidden: HiddenIds(node.ChildGraph))); // the graphs of the unknown node go with it
+            allowRemovingHidden: HiddenIds(node.ChildGraph)) { Canvas = [.. _graphPath] }); // the graphs of the unknown node go with it
         return dropped;
     }
 

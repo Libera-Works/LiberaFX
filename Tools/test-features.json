@@ -6701,7 +6701,7 @@
         "Tests/EditorInterfaceTests.cs",
         "Tests/ProjectNodeCatalogTests.cs",
         "Tests/LogViewerTests.cs",
-        "Tests/HiddenGraphTests.cs",
+        "Tests/HiddenGraph*Tests.cs",
         "Tests/LocalProjectCatalogTests.cs"
       ],
       "dependsOn": ["graph-model"],

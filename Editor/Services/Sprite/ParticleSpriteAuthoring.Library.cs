@@ -114,6 +114,6 @@ public static partial class ParticleSpriteAuthoring
         else if (IsSpriteDraw(node.Kind))
             nodes[index] = SpriteAnimationLibrary.WithLink(node, link, animation, composition);
         else throw new InvalidOperationException("Select a Sprite renderer.");
-        graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, before with { Nodes = nodes }, label));
+        graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, before with { Nodes = nodes }, label) { Canvas = [] });
     }
 }
