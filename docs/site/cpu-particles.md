@@ -32,7 +32,7 @@ Select **Particle** to set **Runs on** (**CPU** or **GPU**), **Particle capacity
 
 ### 2. Inside Particle: the Flow
 
-Double-click the particle to open its Flow. Each card opens the graph or settings for one stage. The order of the stages is fixed; inside each stage you wire nodes freely. **Flow notes** keeps comments for the particle. **Connect** is empty at first: **+ Add** puts [Topology and Constraint cards](constraints.md#connect) into it, in the order you choose.
+Double-click the particle to open its Flow. Each card opens the graph or settings for one stage. The order of the stages is fixed; inside each stage you wire nodes freely. **Connect** is empty at first: **+ Add** puts [Topology and Constraint cards](constraints.md#connect) into it, in the order you choose.
 
 [![CPU Particle Flow with the stages Emission, Spawn, Update and Connect, and the renderer under Target: Framebuffer](images/editor/cpu-particles-stages-en.png)](images/editor/cpu-particles-stages-en.png)
 
@@ -53,7 +53,7 @@ Update runs for every living particle on every simulation step. The default grap
 <a id="5-renderers-choose-how-particles-look"></a>
 ### 5. Renderers: choose how particles look
 
-The renderer cards come last. Choose **+ Add Renderer** to add another, and **Remove** to delete one:
+The renderer cards come last. Choose **+ Add Renderer** to add another. Right-click a card for **Move Up**, **Move Down** and **Remove**:
 
 | Renderer | Draws |
 |---|---|

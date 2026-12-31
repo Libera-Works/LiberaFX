@@ -251,7 +251,7 @@ A card with four or more unused inputs has a button with three lines in its head
 | --- | --- |
 | ![Outliner listing the nodes of CpuFountain](images/editor/outliner-en.png) | ![Node List with search and built-in entries](images/editor/node-list-en.png) |
 
-![The Inspector showing the selected Fountain CPU Particle](images/editor/inspector-en.png)
+![The Inspector showing the selected particle Fountain](images/editor/inspector-en.png)
 
 Use **Outliner** to select a node already in the active graph. Switch to
 **Inspector** to inspect that node. With nothing selected, the inspector shows
@@ -534,8 +534,8 @@ the asset you assign there is recorded for that engine only.
 
 ![Engine Connection panel showing zero connected clients and runtime debugger controls](images/editor/engine-connection-en.png)
 
-The panel's tab is named **Debug** (**Window → Debug**). Start with **Preview transport**. In the screenshot the local server is running,
-but **Connected clients: 0** means no external viewer is connected. After
+The panel's tab is named **Debug** (**Window → Debug**). Start with **Preview transport**. In the screenshot the preview has just started (**Starting**),
+and **Connected clients: 0** means no external viewer is connected. After
 connecting, check the target and transfer status before diagnosing an invisible
 effect as a graph problem. See [Engine integration](engine-integration.md) for
 engine setup.
@@ -707,7 +707,7 @@ If a copy cannot be written, for example because the disk is full, the status li
 
 ![Servers settings with separate MCP and preview port fields](images/editor/settings-servers-en.png)
 
-**Servers** shows separate ports for MCP and preview. Use **Save server settings** and read
+**Servers** shows separate ports for MCP and preview. Save with the disk button (**Save server settings**) and read
 the status after changing a port. Restart the editor and update the
 client configuration to match. A port number is not an access token.
 

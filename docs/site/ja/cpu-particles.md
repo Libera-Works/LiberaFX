@@ -33,7 +33,7 @@ translation_url: /cpu-particles/
 
 ### 2. Particle の中：Flow
 
-パーティクルをダブルクリックすると Flow が開きます。各カードから、そのステージのグラフや設定を開きます。ステージの順番は固定で、中は自由にノードをつなげます。**Flow のメモ** にはパーティクルについてのコメントを残せます。**Connect** は最初は空です。**+ 追加** で、[Topology と Constraint のカード](constraints.md#connect)を好きな順番に置けます。
+パーティクルをダブルクリックすると Flow が開きます。各カードから、そのステージのグラフや設定を開きます。ステージの順番は固定で、中は自由にノードをつなげます。**Connect** は最初は空です。**+ 追加** で、[Topology と Constraint のカード](constraints.md#connect)を好きな順番に置けます。
 
 [![Emission・生成・更新・Connect のステージと、フレームバッファーの描画が並ぶ CPU Particle の Flow](../images/editor/cpu-particles-stages-ja.png)](../images/editor/cpu-particles-stages-ja.png)
 
@@ -54,7 +54,7 @@ translation_url: /cpu-particles/
 <a id="5-renderers-choose-how-particles-look"></a>
 ### 5. 描画：見た目を選ぶ
 
-描画（Renderer）のカードは最後に並びます。**+ Renderer を追加** で増やし、**削除** で取り除けます。
+描画（Renderer）のカードは最後に並びます。**+ Renderer を追加** で増やします。カードを右クリックすると、順番の入れ替えと **削除** ができます。
 
 | Renderer | 描くもの |
 |---|---|
