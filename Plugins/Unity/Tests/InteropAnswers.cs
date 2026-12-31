@@ -94,14 +94,26 @@ namespace LiberaFx.Unity.Tests
             {
                 for (var at = 0; at < values.Length; ++at)
                     if (method.GetParameters()[at].ParameterType.IsPointer) values[at] = Pointer.Box(room, method.GetParameters()[at].ParameterType);
-                try { answer = Show(method.Invoke(host, values), 0); }
+                try
+                {
+                    var result = method.Invoke(host, values);
+                    answer = method.Name.Contains("Handle", StringComparison.Ordinal) && result is ulong handle ? Known(handle) : Show(result, 0);
+                }
                 catch (TargetInvocationException error) { answer = error.InnerException is ObjectDisposedException ? "disposed" : error.InnerException.GetType().Name + ": " + error.InnerException.Message.Replace("\r\n", " ").Replace('\n', ' '); }
             }
             text.Append("  ").Append(string.Join(", ", chosen.Select((choice, at) => choices[at][choice].name).Where(name => name.Length > 0))).Append(" -> ").Append(answer);
             foreach (var (value, item) in values.Zip(method.GetParameters()))
-                if (item.ParameterType.IsByRef) text.Append(", ").Append(item.Name).Append(' ').Append(Show(value, 0));
+                if (item.ParameterType.IsByRef) text.Append(", ").Append(item.Name).Append(' ').Append(value switch
+                {
+                    ulong number when item.Name == "generation" => Known(number),
+                    byte[] id when item.Name == "containerId" && id.Any(part => part != 0) => "Byte[" + id.Length + "] known", // another one in each build of the fixture
+                    _ => Show(value, 0)
+                });
             text.Append('\n');
         }
+
+        // A handle or a generation counts what the process made before, so its number is another one in the next run.
+        private static string Known(ulong value) => value == 0 ? "0" : "known";
 
         private static string Show(object value, int depth)
         {
@@ -143,7 +155,7 @@ namespace LiberaFx.Unity.Tests
             if (typeof(IEnumerable<string>).IsAssignableFrom(type)) return new (string, Func<object>)[] { (item.Name + "[1]", () => new[] { "a" }), (item.Name + " null", () => null),
                 (item.Name + "[0]", () => Array.Empty<string>()), (item.Name + "[2]", () => new[] { "a", "" }) };
             if (type == typeof(ulong)) return (item.Name == "instance" ? new[] { instance, 0ul, 999ul } : item.Name == "generation" ? new[] { generation, 0ul } : new[] { 1ul, 0ul, new LiberaFxName(port ?? "").Id })
-                .Select(value => (item.Name + " " + value, (Func<object>)(() => value))).ToArray();
+                .Select(value => (item.Name + " " + (item.Name == "generation" ? Known(value) : value.ToString()), (Func<object>)(() => value))).ToArray();
             if (type == typeof(uint)) return (item.Name.EndsWith("Count", StringComparison.Ordinal) ? new[] { 1u, 0u } : new[] { 0u, 1u, 2u }).Select(value => (item.Name + " " + value, (Func<object>)(() => value))).ToArray();
             if (type == typeof(int)) return new[] { 1, 0, -1 }.Select(value => (item.Name + " " + value, (Func<object>)(() => value))).ToArray();
             if (type == typeof(double)) return new[] { 0.5, 0, -1, double.NaN }.Select(value => (item.Name + " " + value.ToString(CultureInfo.InvariantCulture), (Func<object>)(() => value))).ToArray();

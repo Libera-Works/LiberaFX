@@ -11,9 +11,9 @@ ApplyParameterDelta(Byte[] jsonUtf8)
   gone: disposed <- (jsonUtf8[4]); jsonUtf8[3]
   gone: InvalidArgument <- jsonUtf8[0]; jsonUtf8 null
 AttachDebugger(UInt64 generation, Byte[] container, UInt64 instance, String invitation)
-  InvalidArgument <- (generation 454, container known, instance 1, invitation port); container null; container[0]; container[15]; container[17]; container zero; instance 0; invitation null; invitation ''; invitation with 0; invitation guid; invitation guid 0
+  InvalidArgument <- (generation known, container known, instance 1, invitation port); container null; container[0]; container[15]; container[17]; container zero; instance 0; invitation null; invitation ''; invitation with 0; invitation guid; invitation guid 0
   InvalidHandle <- generation 0; container unknown; instance 999
-  gone: InvalidHandle <- (generation 454, container known, instance 1, invitation port); generation 0; container null; container zero; container unknown; instance 0; instance 999; invitation null; invitation ''; invitation with 0; invitation guid; invitation guid 0
+  gone: InvalidHandle <- (generation known, container known, instance 1, invitation port); generation 0; container null; container zero; container unknown; instance 0; instance 999; invitation null; invitation ''; invitation with 0; invitation guid; invitation guid 0
   gone: InvalidArgument <- container[0]; container[15]; container[17]
 ClearGameProperty(LiberaFxName name)
   NodeNotFound <- (name 'spawn'); name ''; name 'nobody'
@@ -77,7 +77,7 @@ CpuParticleTiming(Byte[] containerId, UInt64 instance, Byte[] systemId, UInt32 i
   gone: disposed, age null, life null <- (containerId known, instance 1, systemId known, index 0); containerId null; containerId zero; containerId unknown; instance 0; instance 999; systemId zero; systemId unknown; index 1; index 2
   gone: InvalidArgument, age 0, life 0 <- containerId[0]; containerId[15]; containerId[17]; systemId null; systemId[0]; systemId[15]; systemId[17]
 DebugGeneration(out UInt64 generation)
-  Ok, generation 468 <- ()
+  Ok, generation known <- ()
   gone: InvalidHandle, generation 0 <- ()
 DetachDebugger()
   Ok <- ()
@@ -124,28 +124,28 @@ FireGameSignal(String name, Double[] values, Nullable`1 kind)
   gone: disposed <- (name port, values[1], kind null); name ''; name with 0; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector; kind 99
   gone: InvalidArgument <- name null; values null
 FireInstanceSignal(UInt64 generation, Byte[] container, UInt64 instance, LiberaFxName name)
-  NodeNotFound <- (generation 477, container known, instance 1, name 'spawn'); name ''; name 'nobody'
+  NodeNotFound <- (generation known, container known, instance 1, name 'spawn'); name ''; name 'nobody'
   InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
   InvalidArgument <- container null; container[0]; container[15]; container[17]
-  gone: disposed <- (generation 477, container known, instance 1, name 'spawn'); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'
+  gone: disposed <- (generation known, container known, instance 1, name 'spawn'); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'
   gone: InvalidArgument <- container null; container[0]; container[15]; container[17]
 FireInstanceSignal(UInt64 generation, Byte[] container, UInt64 instance, LiberaFxName name, Double[] values, Nullable`1 kind)
-  NodeNotFound <- (generation 478, container known, instance 1, name 'spawn', values[1], kind null); name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector
+  NodeNotFound <- (generation known, container known, instance 1, name 'spawn', values[1], kind null); name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector
   InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
   InvalidArgument <- container null; container[0]; container[15]; container[17]; values null; kind 99
-  gone: disposed <- (generation 478, container known, instance 1, name 'spawn', values[1], kind null); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector; kind 99
+  gone: disposed <- (generation known, container known, instance 1, name 'spawn', values[1], kind null); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector; kind 99
   gone: InvalidArgument <- container null; container[0]; container[15]; container[17]; values null
 FireInstanceSignal(UInt64 generation, Byte[] container, UInt64 instance, String name)
-  NodeNotFound <- (generation 479, container known, instance 1, name port); name ''; name guid; name guid 0
+  NodeNotFound <- (generation known, container known, instance 1, name port); name ''; name guid; name guid 0
   InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
   InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0
-  gone: disposed <- (generation 479, container known, instance 1, name port); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0
+  gone: disposed <- (generation known, container known, instance 1, name port); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0
   gone: InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0
 FireInstanceSignal(UInt64 generation, Byte[] container, UInt64 instance, String name, Double[] values, Nullable`1 kind)
-  NodeNotFound <- (generation 480, container known, instance 1, name port, values[1], kind null); name ''; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector
+  NodeNotFound <- (generation known, container known, instance 1, name port, values[1], kind null); name ''; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector
   InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
   InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0; values null; kind 99
-  gone: disposed <- (generation 480, container known, instance 1, name port, values[1], kind null); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector; kind 99
+  gone: disposed <- (generation known, container known, instance 1, name port, values[1], kind null); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector; kind 99
   gone: InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0; values null
 FluidFieldSourceReaders(UInt32 source)
   0 <- (source 0); source 1; source 2
@@ -202,19 +202,19 @@ GetInstanceGameIoPortName(Byte[] container, UInt32 index, out String name)
   gone: disposed, name null <- (container known, index 0); container zero; container unknown; index 1; index 2
   gone: InvalidArgument, name null <- container null; container[0]; container[15]; container[17]
 GetInstanceProperty(UInt64 generation, Byte[] container, UInt64 instance, LiberaFxName name, out Double[] values)
-  NodeNotFound, values null <- (generation 493, container known, instance 1, name 'spawn'); name ''; name 'nobody'
+  NodeNotFound, values null <- (generation known, container known, instance 1, name 'spawn'); name ''; name 'nobody'
   InvalidHandle, values null <- generation 0; container zero; container unknown; instance 0; instance 999
   InvalidArgument, values null <- container null; container[0]; container[15]; container[17]
-  gone: disposed, values null <- (generation 493, container known, instance 1, name 'spawn'); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'
+  gone: disposed, values null <- (generation known, container known, instance 1, name 'spawn'); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'
   gone: InvalidArgument, values null <- container null; container[0]; container[15]; container[17]
 GetInstanceProperty(UInt64 generation, Byte[] container, UInt64 instance, String name, out Double[] values)
-  NodeNotFound, values null <- (generation 494, container known, instance 1, name port); name ''; name guid; name guid 0
+  NodeNotFound, values null <- (generation known, container known, instance 1, name port); name ''; name guid; name guid 0
   InvalidHandle, values null <- generation 0; container zero; container unknown; instance 0; instance 999
   InvalidArgument, values null <- container null; container[0]; container[15]; container[17]; name null; name with 0
-  gone: disposed, values null <- (generation 494, container known, instance 1, name port); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0
+  gone: disposed, values null <- (generation known, container known, instance 1, name port); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0
   gone: InvalidArgument, values null <- container null; container[0]; container[15]; container[17]; name null; name with 0
 GetInstanceTarget(Byte[] container, UInt64 instance, out UInt64 generation)
-  Ok, generation 495 <- (container known, instance 1)
+  Ok, generation known <- (container known, instance 1)
   InvalidArgument, generation 0 <- container null; container[0]; container[15]; container[17]; container zero; instance 0
   InvalidHandle, generation 0 <- container unknown; instance 999
   gone: disposed, generation null <- (container known, instance 1); container zero; container unknown; instance 999
@@ -262,7 +262,7 @@ GetTemplateCount(out UInt64 count)
   gone: disposed, count null <- ()
 GetTemplateId(UInt64 index, out Byte[] containerId)
   InvalidArgument, containerId null <- (index 1); index 4839389974674415512
-  Ok, containerId Byte[16]{73 246 217 200 232 154 64 15 147 235 5 232 250 3 40 127} <- index 0
+  Ok, containerId Byte[16] known <- index 0
   gone: disposed, containerId null <- (index 1); index 0; index 4839389974674415512
 GetTemplatePayload(Byte[] containerId, SpawnableTemplatePayloadKind kind, out Byte[] payload)
   Ok, payload Byte[198] <- (containerId known, kind RenderConfiguration)
@@ -454,16 +454,16 @@ SetHostQuality(HostQualitySnapshot snapshot)
   Ok <- (snapshot default)
   gone: disposed <- (snapshot default)
 SetInstanceProperty(UInt64 generation, Byte[] container, UInt64 instance, LiberaFxName name, Double[] values)
-  NodeNotFound <- (generation 554, container known, instance 1, name 'spawn', values[1]); name ''; name 'nobody'; values[3]; values[12]; values[16]; values[17]
+  NodeNotFound <- (generation known, container known, instance 1, name 'spawn', values[1]); name ''; name 'nobody'; values[3]; values[12]; values[16]; values[17]
   InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
   InvalidArgument <- container null; container[0]; container[15]; container[17]; values[0]; values null
-  gone: disposed <- (generation 554, container known, instance 1, name 'spawn', values[1]); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]
+  gone: disposed <- (generation known, container known, instance 1, name 'spawn', values[1]); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]
   gone: InvalidArgument <- container null; container[0]; container[15]; container[17]; values null
 SetInstanceProperty(UInt64 generation, Byte[] container, UInt64 instance, String name, Double[] values)
-  NodeNotFound <- (generation 555, container known, instance 1, name port, values[1]); name ''; name guid; name guid 0; values[3]; values[12]; values[16]; values[17]
+  NodeNotFound <- (generation known, container known, instance 1, name port, values[1]); name ''; name guid; name guid 0; values[3]; values[12]; values[16]; values[17]
   InvalidHandle <- generation 0; container zero; container unknown; instance 0; instance 999
   InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0; values[0]; values null
-  gone: disposed <- (generation 555, container known, instance 1, name port, values[1]); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]
+  gone: disposed <- (generation known, container known, instance 1, name port, values[1]); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]
   gone: InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0; values null
 SetNodeParameter(String containerGuid, String nodeGuid, UInt32 inputSlot, UInt32 component, Boolean isInt32, Int32 intValue, Double floatValue)
   FormatException: Unrecognized Guid format. <- (containerGuid port, nodeGuid port, inputSlot 0, component 0, isInt32 False, intValue 1, floatValue 0.5); containerGuid null; containerGuid ''; containerGuid with 0; containerGuid guid; containerGuid guid 0; nodeGuid null; nodeGuid ''; nodeGuid with 0; nodeGuid guid; nodeGuid guid 0; inputSlot 1; inputSlot 2; component 1; component 2; isInt32 True; intValue 0; intValue -1; floatValue 0; floatValue -1; floatValue NaN
@@ -617,7 +617,7 @@ get_FinishState()
   HostFinishState{'False' 0 0 'False'} <- ()
   gone: disposed <- ()
 get_HandleOrZero()
-  586 <- ()
+  known <- ()
   gone: 0 <- ()
 get_HasDeliveries()
   'False' <- ()
@@ -629,7 +629,7 @@ get_IsLent()
   'False' <- ()
   gone: 'False' <- ()
 get_RuntimeHandle()
-  590 <- ()
+  known <- ()
   gone: disposed <- ()
 get_UsesPreparedStorage()
   'False' <- ()
