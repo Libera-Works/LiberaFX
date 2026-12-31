@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "RenderGraphFwd.h"
 
+class FRHITexture;
 class FSceneView;
 struct FPostProcessingInputs;
 
