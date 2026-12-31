@@ -12,6 +12,10 @@ foreach(name packet operation)
     target_link_libraries(liberafx_pixel_program_${name}_tests PRIVATE liberafx_runtime)
     add_test(NAME liberafx_pixel_program_${name}_tests COMMAND liberafx_pixel_program_${name}_tests)
 endforeach()
+# The steps of a Repeat against the interpreter, bit by bit.
+add_executable(liberafx_pixel_repeat_tests tests/Procedural/PixelRepeatTests.cpp)
+target_link_libraries(liberafx_pixel_repeat_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_pixel_repeat_tests COMMAND liberafx_pixel_repeat_tests)
 add_test(NAME liberafx_pixel_shader_current
     COMMAND "${CMAKE_COMMAND}" -DCHECK=1 -P "${CMAKE_CURRENT_SOURCE_DIR}/Source/Procedural/PixelShaderCpp.cmake")
 # #357, #348 the noises and tiles of the image nodes (Procedural/PixelNoise.lsl, PixelTiles.lsl), compiled as C++ from the shader source.

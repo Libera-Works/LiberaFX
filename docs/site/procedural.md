@@ -37,6 +37,7 @@ A soft shape gets some noise, is bent upward, and takes its colours at the end: 
 | only the rim of a shield or a bubble to glow | [Fresnel](#fresnel) |
 | light and shadow that you paint yourself, in clear tones | [Surface Normal](#surface-normal) |
 | bumps that are painted, not modelled | [The Normal slot](#normal-slot) |
+| a pattern that grows by itself: frost, spots, cracks | [Repeat and Last Picture](#repeat-picture) |
 | no hard line where smoke meets the ground | [Depth Fade](#soft) |
 
 ## Make one and use it {#use}
@@ -236,6 +237,45 @@ LIBERA's materials know no light, so the slot alone changes nothing that you see
 - A Transform UV that turns the picture does not turn the direction of its bumps.
 - A normal picture must have X in red, Y in green and Z in blue, with green towards V = 1. That is what Normal Map makes.
 - A Normal Map calculates its height four times. Put a heavy height into a Procedural Texture.
+
+### Repeat and Last Picture {#repeat-picture}
+
+Runs the graph of a Procedural Texture again and again. Each step looks at the picture of the step before, so a pattern grows out of a simple rule.
+
+**Use it for:** frost and ice, spots that spread, mazes, the game of life.
+
+Turn on **Repeat** on the **Image Result** of the texture. Two inputs appear, and the node **Last Picture** has something to read.
+
+| Input of the Result | What to connect |
+| --- | --- |
+| **Start** | The picture before the first step |
+| **Next** | One step: what each cell becomes. It reads the step before with Last Picture |
+| **Color** | What you see at the end. Here Last Picture is the finished picture |
+
+| Setting | Meaning |
+| --- | --- |
+| **Steps** | How often Next runs. It ends early when nothing changes any more |
+| **Cells** | How fine the pattern is, a side. With the six-fold mirror: from the middle to a tip |
+| **Mirror** | **Six-fold** calculates a twelfth on hexagons and mirrors the rest, for ice and flowers |
+| **Around the picture** | What a cell at the edge sees beside it: **The picture again**, so that it tiles, or the **Start**. With the six-fold mirror it is always the Start |
+| **Pictures** | Makes several at once. The output **Number** of Last Picture tells them apart, and its input **Picture number** chooses one at the end |
+
+In Next, each Last Picture reads one cell: its own, or the one so many **Cells right** and **Cells up**. On hexagons, up is the direction 60 degrees from right.
+
+**Try it:** a crystal of frost.
+
+1. Repeat on, Steps 60, Cells 80, Mirror Six-fold.
+2. **Start:** a small white dot in the middle.
+3. **Next:** six Last Pictures, with the cells (1, 0), (-1, 0), (0, 1), (0, -1), (1, -1) and (-1, 1). Add them: that is the number of frozen neighbours. A cell freezes when it is 1: a **Step** at 0.5 minus a **Step** at 1.5. Take the **Max** of that and a Last Picture of the cell itself, so that ice stays ice.
+4. **Color:** a Last Picture.
+
+**Tip:** the steps run when the effect is exported, and in the editor while you work. While the effect plays they cost nothing: the finished picture is part of the texture. LIBERA FX keeps finished pictures, so only a change of the steps calculates again.
+
+**Limits:**
+
+- Nothing in Start and Next can change while the effect plays: no Time, and no wire from the effect graph.
+- At most 256 cells a side, 100,000 steps and 64 pictures. Many cells with many channels can be too large for one texture; the message then says how much Last Picture takes. The outputs X, Y, Z and W read one channel each, and only what is read is kept.
+- A Procedural Material does not repeat. Read the texture in it.
 
 ### Depth Fade {#soft}
 

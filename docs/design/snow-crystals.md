@@ -1,8 +1,8 @@
 # Snow crystals that grow by calculation (#542)
 
-**A proposal with a trial outside the product. Nothing of it is built.** It keeps the decision of 2026-12-30: a Procedural Texture can **repeat** its graph and
+**Built: Repeat, Last Picture and the run of the steps (2027-01-01). Not built: the two groups and the sample.** The pictures below come from the trial outside the product. The design keeps the decision of 2026-12-30: a Procedural Texture can **repeat** its graph and
 read its **Last Picture**, the crystal is a ready-made group, and there is no node that only makes snow. New is **where the steps run: at export**.
-Then no plugin and no part of Core has to change.
+Then no plugin has to change. Core got one function, which only the converter and the editor call.
 
 ## What the author sees
 
@@ -62,16 +62,35 @@ The engine then bakes the texture with operations that it has. An engine never s
 
 - A pattern without mirrors is limited. One number a cell at 256 x 256 needs 16,384 rows (and two curves, since one holds 65,535 samples), so three numbers are the most.
 - The seed is fixed at export. An effect cannot get new crystals while the game runs.
-- The first export takes time. The result has to be kept by the content of the graph, so that only a change of the crystal calculates again.
+- The first export takes time (see Cost). The result is kept, so only a change of the steps calculates again.
 
 Steps on the graphics card, at import or while the effect runs, stay possible later with the same nodes. **They need code in all three plugins.**
+
+### As built
+
+- **Last Picture** has the number 1062 in `Editor/Assets/Vm/Operations.json`, marked `atExport`: Core and the converter know it, the shaders do not. A package
+  that contains it is refused.
+- `libera_procedural_pixel_repeat` runs the steps (`LbPixelRepeat.inl`). It reads the program once and works on blocks of 256 cells. What does not depend on the
+  last picture is calculated once, channels that nobody reads are left out, and a block sleeps while it and its neighbours stay the same. The run ends when
+  nothing changes. **The bits are those of the interpreter**; `PixelRepeatTests.cpp` compares them.
+- `Converter/Cpu/PictureRepeats.cs` calls it. Several pictures of a texture, and several textures of an effect, run side by side.
+- **Where results are kept:** in memory (the last 32), and in `LiberaFx/RepeatedPictures` of the application data (the last 512), which the editor and the
+  command line share. The name is a hash of both programs, the cells, the steps and Core's own library. Seeds are part of the programs.
+- Each channel that is read becomes a curve of 16-bit numbers. Whole numbers stay exact. Even rings at the rim are not kept.
+- After the steps Last Picture is made of ordinary operations: the cell from the UV, one Curve for each channel, and a blend of four cells (three hexagons).
+  No operation does the work of several nodes.
+- **Pictures** on the Result makes several with the same steps. The output Number tells them apart, and the input Picture number chooses one. So one texture can hold
+  several crystals.
 
 ## Cost
 
 | What | Measured |
 | --- | --- |
 | Growing, compiled C++, one core, 24 crystals with 120 cells from the middle to the tip | 110 to 527 ms, mean 280 ms, for 3,209 to 16,728 steps |
-| Growing through the interpreter with mirrors | About 4 s for one star in the trial of 2026-12-25. **Not measured for these crystals** |
+| The same crystal cell by cell through the interpreter: 6,724 cells, 145 operations, 11,442 steps | 21.6 ms a step, so about 4 minutes (calculated from 10 steps) |
+| Core's function, the same crystal | 2.2 s with one thread, 1.1 s with four |
+| Export of a texture whose crystals are made of image nodes, radius 120 cells, 32 logical processors | 1 crystal 0.8 s, 4 crystals 1.0 s, 12 crystals 3.8 s |
+| The same export again | 4 ms, 20 ms, 31 ms, from memory or from the files |
 | While the effect runs | One texture read and about 30 to 40 simple operations a pixel (estimated from the trial's formula). Nothing is calculated again |
 
 ## What the trial shows
@@ -96,8 +115,6 @@ the route above: numbers, texture of 256 x 256, one read a pixel. It ran in Pyth
 
 ## Order of work
 
-1. Repeat and Last Picture in the converter and in the preview, with the store for finished pictures. Tests: a pattern on a square lattice and a crystal, both compared with a plain calculation.
-2. The two groups and a sample that shows growth.
+1. Done: Repeat and Last Picture in the converter and in the preview, with the store for finished pictures.
+2. The two groups and a sample that shows growth. The glitter of small flakes has to be solved first.
 3. The near flakes of `WeatherSnow`, seen in all three engines.
-
-Step 1 changes `PixelProgramCompiler.cs`, so it waits for the work that is under way there.

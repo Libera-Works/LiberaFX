@@ -121,6 +121,8 @@ internal enum PixelStepKind
     SurfaceNormal = 1060,
     /// <summary>the normal of the material in LIBERA's axes of the world, of length 1, from what its Normal slot reads: a as a normal picture (0 to 1, red along U, green along V) or, variant 1, as a direction in the world. It never points away from the camera</summary>
     BendNormal = 1061,
+    /// <summary>only in a step of a repeated picture, which runs at export (libera_procedural_pixel_repeat): the cell of the step before that lies a.x and a.y cells beside this one. a is a constant row of whole numbers. No package and no engine has it (#542)</summary>
+    LastPicture = 1062,
 }
 
 internal static class PixelOperations
@@ -198,6 +200,7 @@ internal static class PixelOperations
         PixelStepKind.Fresnel => new(IrOp.Fresnel, 1059, IrFlags.ReadsOutside),
         PixelStepKind.SurfaceNormal => new(IrOp.SurfaceNormal, 1060, IrFlags.ReadsOutside),
         PixelStepKind.BendNormal => new(IrOp.BendNormal, 1061, IrFlags.ReadsOutside),
+        PixelStepKind.LastPicture => new(IrOp.LastPicture, 1062, IrFlags.ReadsOutside),
         _ => throw new System.ArgumentOutOfRangeException(nameof(kind))
     };
 }

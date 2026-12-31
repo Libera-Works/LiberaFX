@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "typeId": "89e9b18d-9ea2-48c0-bb26-a8910000004d",
+  "namespace": "LiberaFx",
+  "kind": "ImageLastPicture",
+  "name": "Image Last Picture",
+  "displayNameKey": "Procedural.Pixel.LastPicture",
+  "descriptionKey": "Procedural.PixelDesc.LastPicture",
+  "group": "Procedural",
+  "groupNameKey": "Procedural.Group",
+  "portType": "FloatX4",
+  "portCategory": "Parameter",
+  "places": { "proceduralTexture": "usable" },
+  "pixelOperator": "libera.nodes.image/LastPicture",
+  "inputPorts": [
+    {"id": "uv", "name": "UV", "portType": "FloatX4"},
+    {"id": "picture", "name": "Picture number", "displayNameKey": "PictureNodes.LastPicture.Picture", "portType": "FloatX4"}
+  ],
+  "outputPorts": [
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"},
+    {"id": "x", "name": "X", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "y", "name": "Y", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "z", "name": "Z", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "w", "name": "W", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "number", "name": "Number", "displayNameKey": "PictureNodes.LastPicture.Number", "portType": "FloatX4", "singleValue": "always"}
+  ],
+  "parameters": [
+    {"id": "cellsRight", "name": "Cells right", "displayNameKey": "PictureNodes.LastPicture.CellsRight", "type": "int", "defaultValue": 0, "editor": {"kind": "slider", "minimum": -16, "maximum": 16, "step": 1}},
+    {"id": "cellsUp", "name": "Cells up", "displayNameKey": "PictureNodes.LastPicture.CellsUp", "type": "int", "defaultValue": 0, "editor": {"kind": "slider", "minimum": -16, "maximum": 16, "step": 1}},
+    {"id": "betweenCells", "name": "Between cells", "displayNameKey": "PictureNodes.LastPicture.BetweenCells", "type": "string", "defaultValue": "blend", "editor": {"kind": "choices", "choices": [{"value": "blend", "name": "Blend", "displayNameKey": "PictureNodes.LastPicture.Blend"}, {"value": "nearest", "name": "Nearest cell", "displayNameKey": "PictureNodes.LastPicture.Nearest"}]}}
+  ]
+}

@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 485 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 486 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -67,7 +67,7 @@ title: 標準ノード図鑑
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Set (16)](#family-group-point-sets)
   - [プレビュー (1)](#family-group-preview)
-  - [Procedural (93)](#family-group-procedural)
+  - [Procedural (94)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
 - [標準 Group モジュール (47)](#standard-modules)
@@ -5303,6 +5303,19 @@ title: 標準ノード図鑑
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
+<span id="node-imagelastpicture"></span>
+#### 前の絵
+
+`ImageLastPicture` — 1 つ前の回の絵を読みます。結果ノードの「繰り返す」がオンのテクスチャで使います。「次の絵」の計算では、マスを 1 つ読みます。同じ場所のマスか、「右へのマス数」「上へのマス数」だけ離れたマスです。ミラーが「六方向」なら、2 つめの向きは 1 つめから 60 度です。それ以外の場所では、できあがった絵を UV の位置で読みます。「値」は 4 チャンネル全部、X から W は 1 つずつです。「番号」は、何枚か作るときの今の絵の番号で、「最初の絵」のノイズのシードなどに使えます。できあがった絵は「絵の番号」の入力で選びます。
+
+- **入力:** UV `uv`: `FloatX4`, 絵の番号 `picture`: `FloatX4`
+- **出力:** 値 `value`: `FloatX4`, X `x`: `FloatX4`, Y `y`: `FloatX4`, Z `z`: `FloatX4`, W `w`: `FloatX4`, 番号 `number`: `FloatX4`
+- **使える場所:** Procedural Texture
+- **設定と既定値:**
+  - 右へのマス数 `cellsRight` (`int`): `0`
+  - 上へのマス数 `cellsUp` (`int`): `0`
+  - マスの間 `betweenCells` (`string`): `"blend"`
+
 <span id="node-imagelength"></span>
 #### 長さ
 
@@ -5557,12 +5570,18 @@ title: 標準ノード図鑑
 <span id="node-imageresult"></span>
 #### 結果
 
-`ImageResult` — 画像グラフの結果です。色を Color につなぐか、チャンネル別の出力をオンにして R、G、B、A をつなぐか数値で指定します。マテリアルの Normal は、面が向いて見える方向です。フレネルとサーフェス法線が読みます。変わるのは見た目だけで、モデルから出るパーティクルは、モデル自身の法線に従います。
+`ImageResult` — 画像グラフの結果です。色を Color につなぐか、チャンネル別の出力をオンにして R、G、B、A をつなぐか数値で指定します。マテリアルの Normal は、面が向いて見える方向です。フレネルとサーフェス法線が読みます。変わるのは見た目だけで、モデルから出るパーティクルは、モデル自身の法線に従います。テクスチャの「繰り返す」は、グラフを自分の絵の上で何度も動かします。「最初の絵」は 1 回目の前の絵、「次の絵」は 1 回分の計算です。
 
-- **入力:** 出力 `color`: `FloatX4`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`, Normal `normal`: `FloatX4`
+- **入力:** 出力 `color`: `FloatX4`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`, Normal `normal`: `FloatX4`, 最初の絵 `start`: `FloatX4`, 次の絵 `next`: `FloatX4`
 - **出力:** なし
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
+  - 繰り返す `repeat` (`bool`): `false`
+  - 回数 `repeatSteps` (`int`): `100`
+  - マスの数 `repeatCells` (`int`): `128`
+  - ミラー `repeatMirror` (`string`): `"none"`
+  - 絵のまわり `repeatOutside` (`string`): `"repeats"`
+  - 絵の枚数 `repeatPictures` (`int`): `1`
   - Normal の種類 `normalIs` (`string`): `"picture"`
   - R・G・B・A を個別に割り当てる (レンダーターゲット用) `channels` (`bool`): `false`
   - R：使う成分（0 = X/R 〜 3 = W/A） `rComponent` (`int`): `0`

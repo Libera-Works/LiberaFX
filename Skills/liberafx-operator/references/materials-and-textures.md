@@ -49,6 +49,15 @@
 - Keep the texture of lines still (no time, no wired pin): then it is computed once, at the engine's import or by the
   first effect, and shared. With time or a wired value every playing effect computes its own. Motion, colour and
   fading belong in the material.
+- **A pattern that grows** (#542: frost, spots, cellular automata), in a Procedural Texture only: on `ImageResult` set
+  `repeat`, wire `start` (the picture before the first step) and `next` (one step), and set `repeatSteps` (to 100000; it ends
+  early when nothing changes), `repeatCells` (4 to 256 a side), `repeatMirror` (`none`, or `sixFold`: hexagons, `repeatCells`
+  from the middle to a tip, a twelfth is calculated), `repeatOutside` (`repeats` or `start`) and `repeatPictures`. In `next`,
+  `ImageLastPicture` reads one cell of the step before, `cellsRight` and `cellsUp` beside this one, without wires; for `color`
+  it reads the finished picture at `uv`, `betweenCells` `blend` or `nearest`. Its output `number` is the number of the picture
+  that is being made, for example for a noise's `seed` in `start`; its input `picture` chooses one at the end. `x` to `w` give one
+  channel, and only what is read is kept. The steps run at export and in the editor, never in a game: Time and wires
+  from the effect graph are refused in `start` and `next`.
 - **Colour, curve and displacement in a picture** (#356), inside the graph of a Procedural Texture or Material.
   `ImageColorRamp`: the first key is `lower` with `startRed`..`startAlpha`, the last is `upper` with
   `endRed`..`endAlpha` (these can be pins), and `keys` holds any number of keys between them:

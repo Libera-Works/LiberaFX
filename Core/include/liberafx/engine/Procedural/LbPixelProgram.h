@@ -51,4 +51,8 @@ inline constexpr std::uint32_t kPixelMaximumLineCells = 64; // a side
 // Curve levels are the 16-bit samples of a #270 table (docs/design/vm-speed.md), four in a row. A sample that holds its
 // value up to the next one (a step) has 65536 added. Equal curves share their levels.
 inline constexpr std::uint32_t kPixelCurveHolds = 65536;
+// A repeated picture (libera_procedural_pixel_repeat): cells a side, or from the middle to a tip; steps; how far a Last Picture reads.
+inline constexpr std::uint32_t kPixelMaximumRepeatSize = 512;
+inline constexpr std::uint32_t kPixelMaximumRepeatSteps = 100000;
+inline constexpr float kPixelMaximumRepeatOffset = 16;
 } // namespace liberafx::procedural

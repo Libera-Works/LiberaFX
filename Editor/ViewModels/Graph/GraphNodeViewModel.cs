@@ -1081,6 +1081,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             (!IsGpuParticle || parameter.Type != "gpuState") &&
             (!IsSequence || parameter.Id != SequenceSchema.OutputCountParameter) &&
             (parameter.Id != ProceduralPixelGraph.NormalIsParameter || !IsTextureResult) &&
+            (!ProceduralPixelGraph.IsResult(definition.Kind) || !ProceduralPixelGraph.IsRepeatParameter(parameter.Id) || IsTextureResult) &&
             (!IsComment || parameter.Id is not ("image" or "width" or "height")) &&
             (!SelectSchema.IsNode(definition.Kind) || SelectSchema.ShowsNumber(definition, parameter.Id)) &&
             (!RenderNodeSchema.IsRenderNode(definition) ||

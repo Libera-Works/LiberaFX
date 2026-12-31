@@ -4048,6 +4048,10 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_procedural_pixel_draw_sized_lines(NativeProceduralPixelProgram* program, float* rows, uint rowCount, double time, uint width, uint height, uint firstLine, uint lineCount, IntPtr sampleTexture, IntPtr context, NativeParticleMaterialValues* particle, float* rgba);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern uint libera_procedural_pixel_repeat_cells(uint size, uint sixFold);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_procedural_pixel_repeat(NativeProceduralPixelProgram* start, float* startRows, uint startRowCount, NativeProceduralPixelProgram* next, float* nextRows, uint nextRowCount, uint size, uint sixFold, uint keepsStart, uint steps, uint threads, float* rgba, ulong capacity, out uint outSteps);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_description_procedural_count(IntPtr description, out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_description_procedural(IntPtr description, uint index, ref NativeProceduralResource outResource);

@@ -323,6 +323,15 @@
       "fix": "Make a part of the picture a texture."
     },
     {
+      "id": "repeated-picture",
+      "class": "constraint",
+      "title": "Repeat in a Procedural Texture",
+      "value": "256 cells a side, 100,000 steps, 64 pictures",
+      "behavior": "compileError",
+      "description": "A Procedural Texture that repeats has 4 to 256 cells a side (with the six-fold mirror: from the middle to a tip), at most 100,000 steps and at most 64 pictures. The steps run at export, and what they make is kept in the program of the texture, which has 65,536 rows for everything: one channel of 256 x 256 cells takes 16,384 of them.",
+      "fix": "Use fewer cells: Last Picture blends between them. Read only the channels that the result needs."
+    },
+    {
       "id": "material-textures",
       "class": "constraint",
       "title": "Textures per Procedural Material",

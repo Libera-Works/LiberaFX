@@ -736,7 +736,9 @@ void testEveryOperationRan()
         std::printf("No test runs operation %u.\n", operation);
         ++missing;
     };
-    for (auto operation = 1024u; operation < static_cast<std::uint32_t>(PixelOperation::End); ++operation) need(operation);
+    // Last Picture is only in the steps of a repeated picture (PixelRepeatTests.cpp).
+    for (auto operation = 1024u; operation < static_cast<std::uint32_t>(PixelOperation::End); ++operation)
+        if (operation != static_cast<std::uint32_t>(PixelOperation::LastPicture)) need(operation);
     for (auto operation = 0u; operation < 3000u; ++operation)
     {
         for (auto inputs = 1; inputs <= 3 && (operation < 1024 || operation >= 2000); ++inputs)

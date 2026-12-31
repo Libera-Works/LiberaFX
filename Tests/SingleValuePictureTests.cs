@@ -47,7 +47,8 @@ internal static class SingleValuePictureTests
                     var op = ProceduralResourceSchema.CreatePixel(kind, 0) with { InputA = 0, InputB = 0, InputC = 0, Mode = mode };
                     foreach (var input in rule.Inputs)
                         op = ProceduralResourceSchema.WithPixelInput(op, definition.InputPorts!.TakeWhile(item => item.Id != input).Count(), 1);
-                    var recipe = new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(Radial, 0), op], OutputRegister = PixelSource.Of(2, output) };
+                    var recipe = new ProceduralRecipe { Operations = [ProceduralResourceSchema.CreatePixel(Radial, 0), op], OutputRegister = PixelSource.Of(2, output),
+                        Repeat = kind == ProceduralResourceSchema.LastPictureKind ? new() { Start = 1, Next = 1, Steps = 1, Cells = 16 } : null };
                     ProceduralTexturePreviewFrame frame;
                     try { frame = Render(graph, ProceduralResourceSchema.IsTextureOnly(kind) ? texture : material, recipe); }
                     catch (InvalidDataException) when (mode > 0) { break; } // no such choice

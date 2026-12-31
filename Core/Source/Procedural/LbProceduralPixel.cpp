@@ -65,6 +65,7 @@ constexpr Rule kLbRules[] = {
     {number(Op::ExposureCompensation), kLbAB, 0, 0, false, true},
     {number(Op::Lines), kLbA, 0, 1, true, false}, {number(Op::Fresnel), kLbB, kLbA, 1, false, true},
     {number(Op::SurfaceNormal), 0, kLbA, 1, false, true}, {number(Op::BendNormal), kLbA, 0, 1, false, true},
+    {number(Op::LastPicture), kLbA, 0, 0, false, false},
 };
 
 auto whole(float value, float low, float high) -> bool { return value >= low && value <= high && value == std::floor(value); }
@@ -199,7 +200,7 @@ auto tableForm(const Program& program, const Step& step, Visit visit) -> bool
 auto valuesAreRight(const Program& program, const Step& step) -> bool
 {
     const auto constant = [&](int input) { return step.inputs[input] < 0 ? program.constant(static_cast<std::uint32_t>(-1 - step.inputs[input])) : nullptr; };
-    const auto *b = constant(1), *c = constant(2);
+    const auto *a = constant(0), *b = constant(1), *c = constant(2);
     const auto seed = [](const float* low) { return whole(low[0], 0, 65535) && whole(low[1], 0, 65535); };
     switch (static_cast<Op>(step.operation))
     {
@@ -211,6 +212,8 @@ auto valuesAreRight(const Program& program, const Step& step) -> bool
     case Op::DistortionRing: return !b || (within(b[0], 0, 2) && b[1] > 0 && b[1] <= 2);
     case Op::TextureSample:
     case Op::SpriteFlipbook: return b && whole(b[0], 0, procedural::kPixelTextureSlots - 1);
+    case Op::LastPicture:
+        return a && whole(a[0], -procedural::kPixelMaximumRepeatOffset, procedural::kPixelMaximumRepeatOffset) && whole(a[1], -procedural::kPixelMaximumRepeatOffset, procedural::kPixelMaximumRepeatOffset);
     case Op::Swizzle: return b && whole(b[0], 0, 3) && whole(b[1], 0, 3) && whole(b[2], 0, 3) && whole(b[3], 0, 3);
     case Op::DepthFade: return b && b[0] > 0 && b[0] <= 100;
     case Op::Fresnel: return !b || within(b[0], 0.01f, 100);
@@ -226,7 +229,8 @@ auto findRule(std::uint32_t operation) -> const Rule*
     return found != std::end(kLbRules) && found->operation == operation ? found : nullptr;
 }
 
-auto check(const Program& program) -> LiberaResult
+// `repeats`: a step of a repeated picture, the only place where Last Picture may stand.
+auto check(const Program& program, bool repeats = false) -> LiberaResult
 {
     const auto& header = program.header;
     if (!headerIsRight(header)) return LIBERA_INVALID_ARGUMENT;
@@ -244,6 +248,7 @@ auto check(const Program& program) -> LiberaResult
         const auto* rule = findRule(step.operation);
         if (!rule || step.destination >= header.registerCount || step.variant > rule->variants || (!rule->table && step.table != 0) ||
             (rule->material && header.kind != LIBERA_PROCEDURAL_KIND_MATERIAL) ||
+            (step.operation == number(Op::LastPicture) && !repeats) ||
             (step.operation == number(Op::Lines) && header.kind != LIBERA_PROCEDURAL_KIND_TEXTURE)) return LIBERA_INVALID_ARGUMENT;
         for (auto n = 0; n < 4; ++n)
         {
@@ -446,4 +451,26 @@ extern "C" LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural
             if (result != LIBERA_OK) return result;
         }
     return LIBERA_OK;
+}
+
+extern "C" LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_repeat_cells(uint32_t size, uint32_t sixFold)
+{
+    if (size < 4 || size > liberafx::procedural::kPixelMaximumRepeatSize) return 0;
+    // Ring n of a twelfth has n / 2 + 1 cells.
+    return sixFold ? (size + 2) * (size + 2) / 4 : size * size;
+}
+
+extern "C" LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_repeat(
+    const LiberaProceduralPixelProgram* start, const float* startRows, uint32_t startRowCount, const LiberaProceduralPixelProgram* next, const float* nextRows,
+    uint32_t nextRowCount, uint32_t size, uint32_t sixFold, uint32_t keepsStart, uint32_t steps, uint32_t threads, float* rgba, uint64_t capacity, uint32_t* outSteps)
+{
+    using namespace liberafx::procedural_pixel_detail;
+    const auto cells = libera_procedural_pixel_repeat_cells(size, sixFold);
+    if (!cells || sixFold > 1 || keepsStart > 1 || (sixFold && !keepsStart) || steps > liberafx::procedural::kPixelMaximumRepeatSteps || !rgba ||
+        capacity < cells || !outSteps || !sizeIsRight(start, startRows, startRowCount) || !sizeIsRight(next, nextRows, nextRowCount) ||
+        start->kind != LIBERA_PROCEDURAL_KIND_TEXTURE || next->kind != LIBERA_PROCEDURAL_KIND_TEXTURE) return LIBERA_INVALID_ARGUMENT;
+    auto result = check(Program{*start, startRows});
+    if (result == LIBERA_OK) result = check(Program{*next, nextRows}, true);
+    if (result != LIBERA_OK) return result;
+    return repeat(*start, startRows, startRowCount, *next, nextRows, nextRowCount, size, sixFold != 0, keepsStart != 0, steps, threads, rgba, *outSteps);
 }

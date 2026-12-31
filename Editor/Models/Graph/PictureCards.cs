@@ -85,7 +85,7 @@ public static class PictureCards
     /// <summary>Whether its second input is an extra seed, which means nothing without a wire.</summary>
     public static bool HasSeedInput(uint kind) => HasStretch(kind);
     /// <summary>Whether its second input does nothing without a wire; other kinds then read the UV.</summary>
-    public static bool SecondInputMayBeEmpty(uint kind) => HasSeedInput(kind) || kind == ProceduralResourceSchema.PolarUvKind;
+    public static bool SecondInputMayBeEmpty(uint kind) => HasSeedInput(kind) || kind is ProceduralResourceSchema.PolarUvKind or ProceduralResourceSchema.LastPictureKind;
 
     /// <summary>Whether a value does something with the node's other choices. One that does not is not shown and is no pin.</summary>
     public static bool Uses(ProceduralPixelOperation op, int value) => NoiseCard.Uses(op, value) && TileCard.Uses(op, value) &&

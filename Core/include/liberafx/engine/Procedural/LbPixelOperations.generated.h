@@ -149,6 +149,9 @@ enum class PixelOperation : std::uint32_t
     // the normal of the material in LIBERA's axes of the world, of length 1, from what its Normal slot reads: a as a normal picture (0 to 1, red
     // along U, green along V) or, variant 1, as a direction in the world. It never points away from the camera
     BendNormal = 1061,
+    // only in a step of a repeated picture, which runs at export (libera_procedural_pixel_repeat): the cell of the step before that lies a.x and
+    // a.y cells beside this one. a is a constant row of whole numbers. No package and no engine has it (#542)
+    LastPicture = 1062,
     End // not an operation: the first free number
 };
 

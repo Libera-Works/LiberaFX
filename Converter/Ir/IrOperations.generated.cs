@@ -186,6 +186,7 @@ public enum IrOp : ushort
     Fresnel = 155,
     SurfaceNormal = 156,
     BendNormal = 157,
+    LastPicture = 158,
 }
 
 public static partial class IrCatalogue
@@ -351,6 +352,7 @@ public static partial class IrCatalogue
         new(1, false, [[IrType.Float4], [IrType.Float4]], [IrType.Float4]), // Fresnel
         new(0, false, [[IrType.Float4]], [IrType.Float4]), // SurfaceNormal
         new(0, false, [[IrType.Float4]], [IrType.Float4]), // BendNormal
+        new(1, false, [[IrType.Float4]], [IrType.Float4]), // LastPicture
     ];
 
     private static IrType[] OfFloats => [IrType.Float, IrType.Float2, IrType.Float3, IrType.Float4];

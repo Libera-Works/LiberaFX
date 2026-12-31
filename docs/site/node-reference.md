@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 485 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 486 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -67,7 +67,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
   - [Point Attributes (3)](#family-group-point-attributes)
   - [Point Sets (16)](#family-group-point-sets)
   - [Preview (1)](#family-group-preview)
-  - [Procedural (93)](#family-group-procedural)
+  - [Procedural (94)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
 - [Standard Group Modules (47)](#standard-modules)
@@ -5303,6 +5303,19 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 
+<span id="node-imagelastpicture"></span>
+#### Last Picture
+
+`ImageLastPicture` — The picture of the step before, in a texture that has Repeat turned on at its Result. In Next it reads one whole cell: this one, or the one so many Cells right and Cells up. With the six-fold mirror the second direction is 60 degrees from the first. In the rest of the graph it reads the finished picture at the UV. Value has all four channels, X to W have one each. Number tells which of several pictures is being made, for example as the Seed of a noise in Start; the input Picture number chooses one of them when they are finished.
+
+- **Inputs:** UV `uv`: `FloatX4`, Picture number `picture`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX4`, X `x`: `FloatX4`, Y `y`: `FloatX4`, Z `z`: `FloatX4`, W `w`: `FloatX4`, Number `number`: `FloatX4`
+- **Usable in:** Procedural Texture
+- **Settings and defaults:**
+  - Cells right `cellsRight` (`int`): `0`
+  - Cells up `cellsUp` (`int`): `0`
+  - Between cells `betweenCells` (`string`): `"blend"`
+
 <span id="node-imagelength"></span>
 #### Length
 
@@ -5557,12 +5570,18 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 <span id="node-imageresult"></span>
 #### Result
 
-`ImageResult` — The result of the image graph: wire a colour to Color, or turn on separate channels and wire or set R, G, B and A. Normal, in a material, is where its surface seems to face: Fresnel and Surface Normal see it. It changes the look only; particles that leave the model follow the model's own normals.
+`ImageResult` — The result of the image graph: wire a colour to Color, or turn on separate channels and wire or set R, G, B and A. Normal, in a material, is where its surface seems to face: Fresnel and Surface Normal see it. It changes the look only; particles that leave the model follow the model's own normals. Repeat, in a texture, runs the graph again and again over its own picture: Start is the picture before the first step, and Next is one step.
 
-- **Inputs:** Output `color`: `FloatX4`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`, Normal `normal`: `FloatX4`
+- **Inputs:** Output `color`: `FloatX4`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`, Normal `normal`: `FloatX4`, Start `start`: `FloatX4`, Next `next`: `FloatX4`
 - **Outputs:** None
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
+  - Repeat `repeat` (`bool`): `false`
+  - Steps `repeatSteps` (`int`): `100`
+  - Cells `repeatCells` (`int`): `128`
+  - Mirror `repeatMirror` (`string`): `"none"`
+  - Around the picture `repeatOutside` (`string`): `"repeats"`
+  - Pictures `repeatPictures` (`int`): `1`
   - Normal is `normalIs` (`string`): `"picture"`
   - Map R, G, B, A separately (render targets) `channels` (`bool`): `false`
   - R: channel (0 = X/R to 3 = W/A) `rComponent` (`int`): `0`

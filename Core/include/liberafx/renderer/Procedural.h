@@ -252,6 +252,19 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw
     uint32_t firstLine, uint32_t lineCount, LiberaProceduralPixelSampleTexture sampleTexture, void* context,
     const LiberaParticleMaterialValues* particle, float rgba[]);
 
+/* A repeated picture, for the export and an editor (#542): `next` runs `steps` times over the picture of the step before, which it reads
+   with Last Picture; the first step reads the picture of `start`. It ends early when a step changes nothing; outSteps is what ran.
+   size is the cells a side, 4 to 512, line by line. With sixFold the cells are hexagons, size is their number from the middle to a
+   tip, and rgba gets one twelfth, which the rest mirrors: ring by ring from the middle, and in ring n the cells (n - k, k) for k from
+   0 to n / 2, along two axes 60 degrees apart. keepsStart: around the picture is what `start` says there, else it repeats; sixFold
+   needs it. rgba has 4 floats a cell; repeat_cells tells how many cells there are, or 0 for a wrong size. `threads` of
+   them share each step, 0 or 1 for the caller's own; their number changes no bit. */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_procedural_pixel_repeat_cells(uint32_t size, uint32_t sixFold);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_repeat(
+    const LiberaProceduralPixelProgram* start, const float* startRows, uint32_t startRowCount,
+    const LiberaProceduralPixelProgram* next, const float* nextRows, uint32_t nextRowCount,
+    uint32_t size, uint32_t sixFold, uint32_t keepsStart, uint32_t steps, uint32_t threads, float rgba[], uint64_t capacity, uint32_t* outSteps);
+
 /* ---- Procedural resources (Procedural Model, Texture and Material nodes) ---- */
 
 typedef struct LiberaProceduralAdapter* LiberaProceduralAdapterHandle;

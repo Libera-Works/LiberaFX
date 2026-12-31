@@ -1669,6 +1669,8 @@ FUNCTION(libera_procedural_pixel_sample_particle, LiberaResult, const LiberaProc
 FUNCTION(libera_procedural_pixel_sample_particle_custom, LiberaResult, const LiberaProceduralPixelProgram*, const float*, uint32_t, float, float, double, LiberaProceduralPixelSampleTexture, void*, const LiberaParticleMaterialValues*, const float*, uint32_t, float*);
 FUNCTION(libera_procedural_pixel_draw_lines, LiberaResult, const LiberaProceduralPixelProgram*, const float*, uint32_t, double, uint32_t, uint32_t, LiberaProceduralPixelSampleTexture, void*, float*);
 FUNCTION(libera_procedural_pixel_draw_sized_lines, LiberaResult, const LiberaProceduralPixelProgram*, const float*, uint32_t, double, uint32_t, uint32_t, uint32_t, uint32_t, LiberaProceduralPixelSampleTexture, void*, const LiberaParticleMaterialValues*, float*);
+FUNCTION(libera_procedural_pixel_repeat_cells, uint32_t, uint32_t, uint32_t);
+FUNCTION(libera_procedural_pixel_repeat, LiberaResult, const LiberaProceduralPixelProgram*, const float*, uint32_t, const LiberaProceduralPixelProgram*, const float*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, float*, uint64_t, uint32_t*);
 static_assert(sizeof(LiberaProceduralResource) == 80, "LiberaProceduralResource");
 static_assert(offsetof(LiberaProceduralResource, structSize) == 0, "LiberaProceduralResource.structSize");
 static_assert(offsetof(LiberaProceduralResource, kind) == 4, "LiberaProceduralResource.kind");

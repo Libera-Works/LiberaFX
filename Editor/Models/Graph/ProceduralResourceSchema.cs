@@ -126,6 +126,28 @@ public sealed record ProceduralRecipe
     /// <summary>The slot reads a direction in the world, not a normal picture.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool NormalInWorld { get; init; }
+    /// <summary>A Procedural Texture whose graph runs again and again over its own last picture before the result is made (#542). Null: it does not.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ProceduralRepeat? Repeat { get; init; }
+}
+
+/// <summary>The steps of a repeated picture (#542): they run at export, and Last Picture nodes read what they made.</summary>
+public sealed record ProceduralRepeat
+{
+    /// <summary>What the picture is before the first step, and what one step makes: <see cref="PixelSource"/>s. A Last Picture in Next is the step before.</summary>
+    public uint Start { get; init; }
+    public uint Next { get; init; }
+    public int Steps { get; init; } = 100;
+    /// <summary>Cells a side, or from the middle to a tip with the six-fold mirror.</summary>
+    public int Cells { get; init; } = 128;
+    /// <summary>Hexagons, of which a twelfth is calculated.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SixFold { get; init; }
+    /// <summary>A square picture sees its start around itself, not itself again. With the six-fold mirror it is always so.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool KeepsStart { get; init; }
+    /// <summary>How many pictures the same steps make, each with its own Number.</summary>
+    public int Pictures { get; init; } = 1;
 }
 
 public static class ProceduralResourceSchema
@@ -175,7 +197,9 @@ public static class ProceduralResourceSchema
         // 75: 0 to 1 from the angle between the surface and the camera (#410), section 5 of the same design.
         "Fresnel",
         // 76: the surface's normal in the axes of the world (#490).
-        "SurfaceNormal"];
+        "SurfaceNormal",
+        // 77: the picture of the step before, while a texture repeats, and then the finished one (#542).
+        "LastPicture"];
     public const uint OutputChannelsKind = 46;
     public const uint DistortionRingKind = 47;
     public const uint DepthFadeKind = 48;
@@ -203,6 +227,7 @@ public static class ProceduralResourceSchema
     public const uint LinesKind = 74;
     public const uint FresnelKind = 75;
     public const uint SurfaceNormalKind = 76;
+    public const uint LastPictureKind = 77;
 
     /// <summary>The choices of a kind that has a list: the node's parameter and its values, in the order of <see cref="ProceduralPixelOperation.Mode"/>.</summary>
     public static (string Parameter, string[] Names)? PixelMode(uint kind) => kind switch
@@ -221,6 +246,7 @@ public static class ProceduralResourceSchema
         LinesKind => ("corners", ["sharp", "round"]),
         FresnelKind => ("glow", ["rim", "middle"]),
         SurfaceNormalKind => ("space", ["world", "camera"]),
+        LastPictureKind => ("betweenCells", ["blend", "nearest"]),
         _ => null
     };
     /// <summary>The compiler's Output Channels operation: a fixed stage id, distinct from every authored one.</summary>
@@ -236,7 +262,8 @@ public static class ProceduralResourceSchema
     /// <summary>Whether an operation sees what the Normal slot of its material says.</summary>
     public static bool ReadsNormal(ProceduralPixelOperation op) => HasNormalChoice(op.Kind) && !op.OfSurface;
     /// <summary>Pixel operations that are too heavy to run at each pixel of a draw: Procedural Texture only.</summary>
-    public static bool IsTextureOnly(uint kind) => kind == LinesKind;
+    public const int MinimumRepeatCells = 4, MaximumRepeatCells = 256, MaximumRepeatSteps = 100000, MaximumRepeatPictures = 64, MaximumCellsBeside = 16;
+    public static bool IsTextureOnly(uint kind) => kind is LinesKind or LastPictureKind;
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
     public static bool SamplesTexture(uint kind) => kind is 30 or 43;
     /// <summary>The slots a material can name while it is edited. The export gives the textures it reads the first slots, and refuses more than <see cref="MaximumTextures"/>.</summary>
@@ -247,7 +274,7 @@ public static class ProceduralResourceSchema
     /// <summary>How many different textures a material can read in every engine (#356).</summary>
     public static int MaximumTextures => LimitRegistry.Count("material-textures");
     public static bool IsPixelSource(uint kind) => kind is 0 or 1 or 2 or >= 33 and <= 38 or 45 or OutputChannelsKind or LodFadeKind or FresnelKind or SurfaceNormalKind;
-    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind or TilesKind or PolarUvKind or DivideKind or StepKind or DotKind or CrossKind;
+    public static bool IsPixelBinary(uint kind) => kind is 16 or >= 17 and <= 22 or 29 or >= 39 and <= 42 or NoiseKind or CurlNoiseKind or TilesKind or PolarUvKind or DivideKind or StepKind or DotKind or CrossKind or LastPictureKind;
     public static int PixelInputCount(uint kind) => IsPixelSource(kind) ? 0 : kind == 42 ? 4 : kind is 41 or DisplaceKind or ClampKind ? 3 : IsPixelBinary(kind) ? 2 : 1;
     // Compose3/4 retain the 64-byte native ABI: values[0/1] hold Z/W source registers.
     /// <summary>The row that an input reads, counted from 1; 0: none.</summary>
@@ -514,6 +541,14 @@ public static class ProceduralResourceSchema
                 if (LineStripsParameter.Problem(op.Strips) is { } problem) throw new InvalidDataException($"'{called}': {problem}" + (LineStripsParameter.Pieces(op.Strips) > LineStripsParameter.MaximumPieces ? LimitRegistry.Cite("picture-line-pieces") : ""));
                 if (op.Values is { Length: 12 } && !(op.Values[0] is > 0 and <= 2)) throw new InvalidDataException($"'{called}' has a reach of {op.Values[0]}; it is more than 0 and at most 2 pictures.");
             }
+            if (op is { Kind: LastPictureKind })
+            {
+                var called = string.IsNullOrWhiteSpace(op.Name) ? "Last Picture" : op.Name.Trim();
+                if (kind != "ProceduralTexture")
+                    throw new InvalidDataException($"'{called}' reads the last picture of a Procedural Texture that repeats, and a material does not repeat. Put it in a Procedural Texture and read that in the material.");
+                if (op.Values is { Length: 12 } && op.Values.Take(2).Any(cells => cells is not (>= -MaximumCellsBeside and <= MaximumCellsBeside) || cells != MathF.Floor(cells)))
+                    throw new InvalidDataException($"'{called}' reads a cell {op.Values[0]} to the right and {op.Values[1]} up. Both are whole numbers from -{MaximumCellsBeside} to {MaximumCellsBeside}.");
+            }
             if (op is null || op.Id == Guid.Empty || !ids.Add(op.Id) || op.Kind >= (uint)PixelNames.Length || IsRetired(op.Kind) ||
                 !PixelSource.IsValid(op.InputA, r.Operations, i) || !PixelSource.IsValid(op.InputB, r.Operations, i) || !PixelSource.IsValid(op.InputC, r.Operations, i) ||
                 op.Mode < 0 || op.Mode >= (PixelMode(op.Kind)?.Names.Length ?? 1) ||
@@ -569,6 +604,20 @@ public static class ProceduralResourceSchema
             throw new InvalidDataException("The Normal of the Result belongs to a Procedural Material: a texture has no surface. Take the wire away, and put the picture into the Normal of the material that uses it.");
         if (r.NormalRegister != 0 && (PixelSource.Row(r.NormalRegister) < 1 || !PixelSource.IsValid(r.NormalRegister, r.Operations, r.Operations.Length)))
             throw new InvalidDataException("The Normal of the Result reads an operation that is not there.");
+        if (r.Repeat is { } repeat)
+        {
+            if (kind != "ProceduralTexture")
+                throw new InvalidDataException("Repeat of the Result belongs to a Procedural Texture. Turn it off here, and read a texture that repeats.");
+            foreach (var (source, slot) in new[] { (repeat.Start, "Start"), (repeat.Next, "Next") })
+                if (PixelSource.Row(source) < 1 || !PixelSource.IsValid(source, r.Operations, r.Operations.Length))
+                    throw new InvalidDataException($"Repeat is on, and nothing is wired to {slot} of the Result. " + (slot == "Start" ? "Start is the picture before the first step." : "Next is one step: what the next picture is, made of Last Picture."));
+            if (repeat.Steps is < 1 or > MaximumRepeatSteps)
+                throw new InvalidDataException($"Repeat of the Result has {repeat.Steps} steps; it can have 1 to {MaximumRepeatSteps}." + LimitRegistry.Cite("repeated-picture"));
+            if (repeat.Cells is < MinimumRepeatCells or > MaximumRepeatCells)
+                throw new InvalidDataException($"Repeat of the Result has {repeat.Cells} cells; it can have {MinimumRepeatCells} to {MaximumRepeatCells}." + LimitRegistry.Cite("repeated-picture"));
+            if (repeat.Pictures is < 1 or > MaximumRepeatPictures)
+                throw new InvalidDataException($"Repeat of the Result makes {repeat.Pictures} pictures; it can make 1 to {MaximumRepeatPictures}." + LimitRegistry.Cite("repeated-picture"));
+        }
         if (kind == "ProceduralModel") GeometryBudget.Check(ProceduralGeometryGraph.Rows(r), _ => 0);
     }
     /// <summary>The pins of a Sweep node stand beside those of the modifiers, under the next number after theirs.</summary>
@@ -633,13 +682,13 @@ public static class ProceduralResourceSchema
             (int)PolarUvKind => ["CenterU", "CenterV", "Scale", "Angle"], (int)ExposureCompensationKind => ["ExposureCompensation"],
             // Those of an input without a wire have its id, as in every graph.
             (int)DivideKind or (int)StepKind => ["B"], (int)ClampKind => ["B", "C"], (int)RemapKind => ["InLower", "InUpper", "OutLower", "OutUpper"],
-            (int)LinesKind => ["Reach"], (int)FresnelKind => ["Exponent"], _ => []
+            (int)LinesKind => ["Reach"], (int)FresnelKind => ["Exponent"], (int)LastPictureKind => ["CellsRight", "CellsUp"], _ => []
         };
         return index < names.Length ? names[index] : null;
     }
 
-    /// <summary>Whether a value of an image node can be a pin of its Procedural Texture or Material: all but a texture slot, a choice from a list and the reach that the compiler sorts lines by.</summary>
-    public static bool CanExpose(uint kind, int index) => !SamplesTexture(kind) && kind != LinesKind && !(kind == NoiseKind && index == 6) && !(kind == TilesKind && index == 3) && PixelParameterName((int)kind, index) is not null;
+    /// <summary>Whether a value of an image node can be a pin of its Procedural Texture or Material: all but a texture slot, a choice from a list, the cell of a Last Picture and the reach that the compiler sorts lines by.</summary>
+    public static bool CanExpose(uint kind, int index) => !SamplesTexture(kind) && kind is not (LinesKind or LastPictureKind) && !(kind == NoiseKind && index == 6) && !(kind == TilesKind && index == 3) && PixelParameterName((int)kind, index) is not null;
 
     /// <summary>Whether a value of an image node is a pin of its Procedural Texture or Material: only if the user exposed it.</summary>
     public static bool IsOuterPin(ProceduralPixelOperation op, int index) => CanExpose(op.Kind, index) && (op.Exposed >> index & 1) != 0 && PictureCards.Uses(op, index);

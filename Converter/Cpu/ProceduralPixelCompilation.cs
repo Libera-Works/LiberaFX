@@ -42,10 +42,18 @@ internal static class ProceduralPixelCompilation
         // The Normal slot runs only for a node of the picture that looks at the normal (#490).
         var normal = operations.Any(ProceduralResourceSchema.ReadsNormal) ? recipe.NormalRegister : 0;
         Take(normal);
+        // The steps of a Repeat run only for a picture that reads the last one (#542).
+        var repeat = operations.Any(op => op.Kind == ProceduralResourceSchema.LastPictureKind) ? recipe.Repeat : null;
+        if (repeat is not null)
+        {
+            Take(repeat.Start);
+            Take(repeat.Next);
+            repeat = repeat with { Start = PixelSource.Map(repeat.Start, row => mapping[row]), Next = PixelSource.Map(repeat.Next, row => mapping[row]) };
+        }
         return recipe with
         {
             Operations = operations.ToArray(), OutputRegister = PixelSource.Map(recipe.OutputRegister, row => mapping[row]),
-            NormalRegister = PixelSource.Map(normal, row => mapping[row])
+            NormalRegister = PixelSource.Map(normal, row => mapping[row]), Repeat = repeat
         };
     }
     /// <summary>A texture that a material reads.</summary>

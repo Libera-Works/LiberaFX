@@ -5324,7 +5324,7 @@
         "Editor/Views/Controls/EffectOrbit.cs",
         "Editor/Views/Procedural/**",
         "Editor/ViewModels/Procedural/**",
-        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NormalSlotTests.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "docs/site/images/word-rim.png", "docs/site/images/editor/draw-lines-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests*.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
+        "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NormalSlotTests.cs", "Tests/PictureRepeatTests*.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "docs/site/images/word-rim.png", "docs/site/images/editor/draw-lines-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests*.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Procedural.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Procedural/LiberaProcedural*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaProceduralMeshTests.cpp",
@@ -5342,7 +5342,7 @@
         "Tests/ModelInPlanTests.cs", "Tests/ProceduralResourceTests.cs",
         "Tests/ProceduralTexturePreviewTests.cs",
         "Tests/ProceduralProgramBytesTests.cs", "Tests/PixelProgramCompilerTests.cs", "Tests/PixelProgramOptimiserTests.cs",
-        "Converter/Cpu/PixelProgram*.cs", "Converter/Cpu/PixelIr*.cs", "Converter/Cpu/PictureLine*.cs", "Converter/Cpu/PictureCurveLines.cs",
+        "Converter/Cpu/PixelProgram*.cs", "Converter/Cpu/PixelIr*.cs", "Converter/Cpu/PictureLine*.cs", "Converter/Cpu/PictureCurveLines.cs", "Converter/Cpu/PictureRepeats.cs",
         "Tests/ProceduralGraphTests.cs",
         "Editor/Models/Graph/CardGraph.cs", "Editor/Models/Graph/PictureTexture.cs", "Editor/Models/Graph/NormalSlot.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.CardGraphs.cs",
@@ -5360,7 +5360,7 @@
         "Tests/Fixtures/Procedural/GeometryPlans.json",
         "Tests/Fixtures/Procedural/PixelPrograms.json",
         "Core/tests/Procedural/ProceduralResourceTests.cpp", "Core/tests/Procedural/PixelNoiseTests.cpp", "Core/tests/Procedural/PixelTileTests.cpp",
-        "Core/tests/Procedural/PixelProgramBuilder.h", "Core/tests/Procedural/PixelProgramOperationTests.cpp",
+        "Core/tests/Procedural/PixelProgramBuilder.h", "Core/tests/Procedural/PixelProgramOperationTests.cpp", "Core/tests/Procedural/PixelRepeatTests.cpp", "Core/Source/Procedural/LbPixelRepeat.inl",
         "Core/Source/Procedural/LbPixelInterpreter.cpp", "Core/Source/Procedural/LbPixelInterpreter.h", "Core/Source/Procedural/LbPixelShader.generated.inl", "Core/Source/Procedural/LbPixelShaderForm.inl", "Core/Source/Procedural/PixelShaderCpp.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaNativeRenderRhiTests.cpp",
         "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralPixelCost.cs",
@@ -5371,8 +5371,8 @@
       "dependsOn": ["geometry-plan", "runtime-host", "shader-sdk", "engine-resources"],
       "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes"],
       "tests": {
-        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs"],
-        "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_tile_tests", "liberafx_pixel_program_packet_tests", "liberafx_pixel_program_operation_tests", "liberafx_pixel_shader_current", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"]
+        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats"],
+        "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_tile_tests", "liberafx_pixel_program_packet_tests", "liberafx_pixel_program_operation_tests", "liberafx_pixel_repeat_tests", "liberafx_pixel_shader_current", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"]
       },
       "questions": {
         "exposure": {

@@ -48,6 +48,8 @@ internal enum PictureKind
     Fresnel,
     /// <summary>No values. Variant: 0 the axes of the world, 1 those of the camera. Input: as Fresnel. A material only.</summary>
     SurfaceNormal,
+    /// <summary>Inputs: UV, which picture (0: the first). Values: cells to the right, cells up. Variant: 0 blended between cells, 1 the nearest one. <see cref="PictureNode.Last"/>. A texture only.</summary>
+    LastPicture,
     /// <summary>Input: the position. <see cref="PictureNode.Keys"/>; variant 0 linear, 1 smooth, 2 step.</summary>
     ColorRamp,
     /// <summary>Not a node of the author: the Normal slot of a material's result. Input: what the slot reads. Variant: 0 a normal picture, 1 a direction in the world.</summary>
@@ -73,6 +75,8 @@ internal sealed record PictureNode(Guid Id, PictureKind Kind, int[] Inputs, floa
     public GpuCurveTable? Curve { get; init; }
     public PictureKey[] Keys { get; init; } = [];
     public PictureLineStrip[] Strips { get; init; } = [];
+    /// <summary>What a Last Picture reads; null outside of a Repeat.</summary>
+    public PictureLast? Last { get; init; }
 }
 
 /// <summary>
@@ -93,6 +97,7 @@ internal sealed class PixelProgramCompiler
     private readonly Dictionary<(int Node, IrInstruction Uv), IrInstruction> _results = [];
     // Another output of a node at the same UV is not another run.
     private readonly HashSet<(int Node, IrInstruction Uv)> _counted = [];
+    private readonly Dictionary<(PictureChannel Channel, int First), int> _heldTables = [];
     /// <summary>The node that made a UV to ask others at.</summary>
     private readonly Dictionary<IrInstruction, Guid> _moved = [];
     private readonly Dictionary<Guid, (long Runs, List<Guid> AskedBy)> _runs = [];
@@ -172,7 +177,55 @@ internal sealed class PixelProgramCompiler
             Strips = op.Strips ?? [],
             Wired = op.Kind == ProceduralResourceSchema.OutputChannelsKind ? [] : [wired(op.Id, 0), wired(op.Id, 1), wired(op.Id, 2)]
         })];
+        if (recipe.Operations.Any(op => op.Kind == ProceduralResourceSchema.LastPictureKind)) nodes = Repeated(nodes, recipe);
         return recipe.NormalRegister == 0 ? nodes : WithNormal(nodes, (int)recipe.NormalRegister, recipe.NormalInWorld, row => ProceduralResourceSchema.ReadsNormal(recipe.Operations[row]));
+    }
+
+    // The rows that an output needs, its own last.
+    private static List<int> Reached(PictureNode[] nodes, uint output)
+    {
+        var seen = new HashSet<int>();
+        var open = new Stack<int>([(int)PixelSource.Row(output) - 1]);
+        while (open.TryPop(out var row))
+            if (row >= 0 && row < nodes.Length && seen.Add(row)) foreach (var input in nodes[row].Inputs) if (input > 0) open.Push((int)PixelSource.Row((uint)input) - 1);
+        return [.. seen.Order()];
+    }
+
+    /// <summary>The nodes after the steps of a Repeat (#542): each Last Picture has the finished pictures. Without one that the result reads, no step runs.</summary>
+    private static PictureNode[] Repeated(PictureNode[] nodes, ProceduralRecipe recipe)
+    {
+        if (!Reached(nodes, recipe.OutputRegister).Any(row => nodes[row].Kind == PictureKind.LastPicture)) return nodes;
+        if (recipe.Repeat is not { } repeat)
+        {
+            // Without a node between them, the Result itself reads it.
+            var (reader, read) = Reached(nodes, recipe.OutputRegister).SelectMany(row => nodes[row].Inputs.Where(input => input > 0).Select(input => (nodes[row], nodes[(int)PixelSource.Row((uint)input) - 1])))
+                .Append((null!, nodes[(int)PixelSource.Row(recipe.OutputRegister) - 1])).First(wire => wire.Item2.Kind == PictureKind.LastPicture);
+            throw new InvalidDataException($"{(reader is null ? "The Result" : $"'{reader.Name}'")} reads '{read.Name}', and there is no last picture: nothing repeats here. Turn on Repeat on the Result of this texture.");
+        }
+        var cells = new PictureCells(repeat.Cells, repeat.SixFold, repeat.SixFold || repeat.KeepsStart);
+        byte[] Program(uint output, int number, bool start)
+        {
+            PictureNode[] step = [.. nodes.Select(node => node.Kind == PictureKind.LastPicture ? node with { Last = new(number, start, cells.SixFold, null) } : node)];
+            PixelProgram Compiled(uint at) => Compile(step, (int)at, PixelProgram.BakeRegisters);
+            var program = Compiled(output);
+            var where = start ? "Start" : "Next";
+            if (program.Bindings.FirstOrDefault() is { } wire)
+                throw new InvalidDataException($"'{nodes.First(node => node.Id == wire.Node).Name}' has a wire from the effect graph and belongs to {where} of the Result. The steps run once, at export, so nothing there can change while the effect plays.");
+            if (program.Cost.UsesTime)
+                // The first node that moves by itself: those before it do not.
+                throw new InvalidDataException($"'{nodes[Reached(step, output).First(row => row + 1 == PixelSource.Row(output) || Compiled((uint)row + 1).Cost.UsesTime)].Name}' moves with the time and belongs to {where} of the Result. The steps run once, at export: there is no time.");
+            return program.Encode("ProceduralTexture", new ProceduralRecipe());
+        }
+        var held = PictureRepeats.Run(cells, repeat.Steps, repeat.Pictures, number => (Program(repeat.Start, number, true), Program(repeat.Next, number, false)));
+        return [.. nodes.Select(node => node.Kind == PictureKind.LastPicture ? node with { Last = new(0, false, cells.SixFold, held) } : node)];
+    }
+
+    /// <summary>Runs the steps of a repeated picture, so that <see cref="Compile(string, ProceduralRecipe, GraphNodeSnapshot, ILookup{Guid, GraphConnectionSnapshot}, bool)"/> finds them done.</summary>
+    public static void Prepare(ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
+    {
+        if (recipe.Repeat is null) return;
+        try { Nodes(ProceduralResourceSchema.WithOutputChannels(recipe), node, Wired(node, incoming)); }
+        catch (InvalidDataException) { } // it is said where the picture is compiled
     }
 
     private static readonly Guid NormalSlotId = new("89e9b18d-9ea2-48c0-bb26-a890000000f1");
@@ -651,6 +704,124 @@ internal sealed class PixelProgramCompiler
                 // The last output has all four distances in one value.
                 if (output < LineStripsParameter.Sets) result = Lanes(result, output);
                 break;
+            case PictureKind.LastPicture:
+            {
+                const int numberOutput = 5;
+                var last = node.Last ?? throw new InvalidDataException($"'{node.Name}' is not in a Repeat, so there is no last picture. Turn on Repeat on the Result of this texture.");
+                // The first output has all channels, the next four have one each.
+                if (last.Held is null)
+                {
+                    if (output == numberOutput) { result = Splat(last.Number); break; }
+                    if (last.InStart) throw new InvalidDataException($"'{node.Name}' belongs to Start of the Result, and there is no last picture before the first step. Only its Number can be read there.");
+                    if (node.Inputs.Any(input => input > 0))
+                        throw new InvalidDataException($"'{node.Name}' has a wire and belongs to Next of the Result. While the steps run it reads whole cells of its own picture: take the wire away, and choose the cell with Cells right and Cells up.");
+                    result = Step(PixelStepKind.LastPicture, Row(node.Values[0], last.Up(node.Values[1])));
+                    if (output > 0) result = Lanes(result, output - 1);
+                    break;
+                }
+                var held = last.Held;
+                var which = held.Pictures == 1 || node.Inputs[1] <= 0 ? null
+                    : Step(PixelStepKind.Clamp, Step(PixelStepKind.Round, Lanes(In(1), 0)), Splat(0), Splat(held.Pictures - 1));
+                if (output == numberOutput) { result = which ?? Splat(0); break; }
+                var (places, lines, weights) = held.Cells.SixFold ? SixFoldCells() : SquareCells();
+                if (output > 0) result = Channel(output - 1);
+                else result = Step(PixelStepKind.Compose, Channel(0), Channel(1), Channel(2), Channel(3));
+                break;
+
+                // The number of a cell within its line, for up to four cells, their lines (null: the first), and how much each counts (null: one cell).
+                (IrInstruction Places, IrInstruction? Lines, IrInstruction? Weights) SquareCells()
+                {
+                    float size = held.Cells.Cells, right = node.Values[0], up = node.Values[1];
+                    var at = Step(PixelStepKind.Add, In(0), Row(right / size, -up / size));
+                    if (!held.Cells.KeepsStart) at = Step(PixelStepKind.Frac, at);
+                    at = Step(PixelStepKind.Multiply, at, Row(size, size));
+                    IrInstruction x, y;
+                    IrInstruction? weight = null;
+                    if (node.Variant == 1)
+                    {
+                        at = Step(PixelStepKind.Clamp, Step(PixelStepKind.Floor, at), Splat(0), Splat(size - 1));
+                        (x, y) = (Lanes(at, 0), Lanes(at, 1));
+                    }
+                    else
+                    {
+                        at = Step(PixelStepKind.Subtract, at, Splat(.5f));
+                        var corner = Step(PixelStepKind.Floor, at);
+                        var part = Step(PixelStepKind.Subtract, at, corner);
+                        IrInstruction Wrapped(IrInstruction cell) => held.Cells.KeepsStart ? Step(PixelStepKind.Clamp, cell, Splat(0), Splat(size - 1))
+                            : Step(PixelStepKind.Subtract, Step(PixelStepKind.Add, cell, Step(PixelStepKind.Multiply, Step(PixelStepKind.Less, cell, Splat(0)), Splat(size))),
+                                Step(PixelStepKind.Multiply, Step(PixelStepKind.Less, Splat(size - 1), cell), Splat(size)));
+                        x = Wrapped(Step(PixelStepKind.Add, Lanes(corner, 0), Row(0, 1, 0, 1)));
+                        y = Wrapped(Step(PixelStepKind.Add, Lanes(corner, 1), Row(0, 0, 1, 1)));
+                        weight = Step(PixelStepKind.Multiply, Step(PixelStepKind.Abs, Step(PixelStepKind.Subtract, Row(1, 0, 1, 0), Lanes(part, 0))),
+                            Step(PixelStepKind.Abs, Step(PixelStepKind.Subtract, Row(1, 1, 0, 0), Lanes(part, 1))));
+                    }
+                    return (x, which is null ? y : Step(PixelStepKind.Add, y, Step(PixelStepKind.Multiply, which, Splat(size))), weight);
+                }
+
+                (IrInstruction Places, IrInstruction? Lines, IrInstruction? Weights) SixFoldCells()
+                {
+                    // Steps along two axes 60 degrees apart, from the middle.
+                    const float height = .866025404f;
+                    float size = held.Cells.Cells, right = node.Values[0], up = node.Values[1];
+                    var y = Step(PixelStepKind.Linear, In(0), Row(0, -2 * size / height, size / height + up));
+                    var x = Step(PixelStepKind.Linear, In(0), Row(2 * size, size / height, -size - .5f * size / height + right));
+                    IrInstruction? weight = null;
+                    if (node.Variant == 1)
+                    {
+                        // Rounded along all three axes; the one that was moved the most follows from the others.
+                        var z = Step(PixelStepKind.Subtract, Splat(0), Step(PixelStepKind.Add, x, y));
+                        var all = Pick(x, y, z, [0, 0, 0, -1]);
+                        var cell = Step(PixelStepKind.Round, all);
+                        var moved = Step(PixelStepKind.Abs, Step(PixelStepKind.Subtract, cell, all));
+                        var tooMuch = Step(PixelStepKind.Linear, cell, Pick(Row(1, 1), Row(1, 1), cell, [0, 1, 2, -1]));
+                        var first = Step(PixelStepKind.Multiply, Step(PixelStepKind.Less, Lanes(moved, 1), Lanes(moved, 0)), Step(PixelStepKind.Less, Lanes(moved, 2), Lanes(moved, 0)));
+                        var second = Step(PixelStepKind.Multiply, Step(PixelStepKind.Subtract, Splat(1), first), Step(PixelStepKind.Less, Lanes(moved, 2), Lanes(moved, 1)));
+                        x = Step(PixelStepKind.Subtract, Lanes(cell, 0), Step(PixelStepKind.Multiply, tooMuch, first));
+                        y = Step(PixelStepKind.Subtract, Lanes(cell, 1), Step(PixelStepKind.Multiply, tooMuch, second));
+                    }
+                    else
+                    {
+                        // The triangle of three cells around the place.
+                        var at = Pick(x, y, null, [0, 0, -1, -1]);
+                        var corner = Step(PixelStepKind.Floor, at);
+                        var part = Step(PixelStepKind.Subtract, at, corner);
+                        var sum = Step(PixelStepKind.Linear, part, Row(1, 1));
+                        var far = Step(PixelStepKind.Subtract, Splat(1), Step(PixelStepKind.Less, sum, Splat(1)));
+                        var beside = Step(PixelStepKind.Lerp, part, Step(PixelStepKind.Subtract, Splat(1), Step(PixelStepKind.Swizzle, part, Row(1, 0, 2, 3))), far);
+                        weight = Pick(Step(PixelStepKind.Abs, Step(PixelStepKind.Subtract, Splat(1), sum)), beside, beside, [0, 0, 1, -1]);
+                        x = Step(PixelStepKind.Add, Lanes(corner, 0), Pick(far, far, null, [0, -1, -1, -1], [0, 1, 0, 0]));
+                        y = Step(PixelStepKind.Add, Lanes(corner, 1), Pick(far, far, far, [0, -1, -1, -1], [0, 0, 1, 0]));
+                    }
+                    // Mirrored into the twelfth: the ring is the largest of the three distances, the place in it the smallest.
+                    var (a, b, c) = (Step(PixelStepKind.Abs, x), Step(PixelStepKind.Abs, y), Step(PixelStepKind.Abs, Step(PixelStepKind.Add, x, y)));
+                    var ring = Step(PixelStepKind.Min, Step(PixelStepKind.Max, Step(PixelStepKind.Max, a, b), c), Splat(size));
+                    var place = Step(PixelStepKind.Min, Step(PixelStepKind.Min, Step(PixelStepKind.Min, a, b), c), Step(PixelStepKind.Floor, Step(PixelStepKind.Multiply, ring, Splat(.5f))));
+                    var next = Step(PixelStepKind.Add, ring, Splat(1));
+                    var number = Step(PixelStepKind.Add, Step(PixelStepKind.Floor, Step(PixelStepKind.Multiply, Step(PixelStepKind.Multiply, next, next), Splat(.25f))), place);
+                    return (Step(PixelStepKind.Min, number, Splat(held.Kept - 1)), which, weight);
+                }
+
+                IrInstruction Channel(int lane)
+                {
+                    var channel = held.Channels[lane];
+                    if (channel.Levels is null) return Splat(channel.Bias);
+                    // A register holds no number above 65,504, so a curve has no more samples, and only whole lines.
+                    var line = held.Cells.SixFold ? held.Kept : held.Cells.Cells;
+                    var linesInOne = 65504 / line;
+                    IrInstruction? value = null;
+                    for (var firstLine = 0; firstLine * line < channel.Levels.Length; firstLine += linesInOne)
+                    {
+                        var position = lines is null ? places
+                            : Step(PixelStepKind.Add, Step(PixelStepKind.Multiply, firstLine == 0 ? lines : Step(PixelStepKind.Subtract, lines, Splat(firstLine)), Splat(line)), places);
+                        var read = Step(PixelStepKind.Curve, position, table: HeldTable(channel, firstLine * line, Math.Min(linesInOne * line, channel.Levels.Length - firstLine * line)));
+                        value = value is null ? read : Step(PixelStepKind.Lerp, read, value, Step(PixelStepKind.Less, lines!, Splat(firstLine)));
+                    }
+                    if (weights is null) return Lanes(value!, 0);
+                    // Linear has two products; the others come in as its third number.
+                    var others = Step(PixelStepKind.Linear, Step(PixelStepKind.Swizzle, value!, Row(2, 3, 0, 1)), Pick(weights, weights, null, [2, 3, -1, -1]));
+                    return Step(PixelStepKind.Linear, value!, Pick(weights, weights, others, [0, 1, 0, -1]));
+                }
+            }
             case PictureKind.Curve: result = Step(PixelStepKind.Curve, In(0), table: CurveTable(node.Curve ?? throw new InvalidDataException("A Curve has no curve."), node.Variant != 0)); break;
             case PictureKind.ColorRamp:
             {
@@ -716,6 +887,14 @@ internal sealed class PixelProgramCompiler
         return _tables.Rows([new(0, 256, 1f / (256 * BlueNoise.Count), .5f / BlueNoise.Count), new(BlueNoise.Count, 0, 0, 0)], links: [new(1, 1, levels)]);
     }
 
+    // Position n is sample n.
+    private int HeldTable(PictureChannel channel, int first, int count)
+    {
+        if (_heldTables.TryGetValue((channel, first), out var known)) return known;
+        var levels = _tables.Rows([.. Packed(channel.Levels!.AsSpan(first, count).ToArray().Select(level => (float)level))]);
+        return _heldTables[(channel, first)] = _tables.Rows([new(0, 256, channel.Unit / 256, channel.Bias), new(count, 0, 0, 0)], links: [new(1, 1, levels)]);
+    }
+
     private int CurveTable(GpuCurveTable curve, bool repeat)
     {
         if (curve.Bits > 16) throw new InvalidDataException("A picture's curve has samples of at most 16 bits.");
@@ -779,7 +958,8 @@ internal sealed class PixelProgramCompiler
         if (before is not null) PixelIr.Watch?.Compiled(_owners.Values, before, program, [.. steps.Select((step, at) => (form.Items[step.Value], result[at]))]);
         var written = new PixelProgram(result, [.. rows], outputRegister, used, [.. bindings], Cost(form, steps, owners));
         return written.Rows <= PixelProgram.MaximumRows ? written
-            : throw Limit($"The picture's program has {written.Rows} rows; a program can have {PixelProgram.MaximumRows}." + LimitRegistry.Cite("pixel-program-rows"), null);
+            : throw Limit($"The picture's program has {written.Rows} rows; a program can have {PixelProgram.MaximumRows}." +
+                (_heldTables.Count == 0 ? "" : $" {_heldTables.Keys.Select(table => table.Channel).Distinct().Sum(channel => channel.Levels!.Length) / 4} of them keep what Last Picture reads: repeat with fewer cells or pictures, or read fewer of its channels.") + LimitRegistry.Cite("pixel-program-rows"), null);
     }
 
     private static InvalidDataException Limit(string message, PictureNode? node) => new(message) { Data = { [LimitKey] = node?.Id ?? Guid.Empty } };

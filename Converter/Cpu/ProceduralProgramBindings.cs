@@ -77,6 +77,9 @@ internal static class ProceduralProgramBindings
                     if (texture is { Producer: { } textureId, Output: null }) used.Add(textureId);
             }
         }
+        // The steps of repeated pictures (#542) take seconds, so those of all textures run side by side, before their turn.
+        Parallel.ForEach(nodes.Values.Where(node => used.Contains(node.Id) && ProceduralResourceSchema.Name(node.Kind) == "ProceduralTexture").Select(node => (node, recipe: Recipe(node)))
+            .Where(texture => texture.recipe.Repeat is not null).ToArray(), texture => PixelProgramCompiler.Prepare(texture.recipe, texture.node, incoming));
         foreach (var node in nodes.Values.Where(n => used.Contains(n.Id)))
         {
             if (result.Count >= 64) throw new InvalidDataException("A scope supports at most 64 procedural resources." + LimitRegistry.Cite("procedural-resources"));

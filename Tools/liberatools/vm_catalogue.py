@@ -9,7 +9,7 @@ import re
 FLAGS = ("laneByLane", "readsParticle", "readsOutside", "hasEffect", "idempotent", "constant", "lane", "noValue", "passesOn")
 KEYS = {"id", "inputs", "result", "flags", "comment", "cpu", "gpu", "picture"}
 TARGET_KEYS = {"cpu": {"flags", "forms", "group", "number", "operands", "as", "place"}, "gpu": {"flags", "number", "name", "operator", "inPackets", "comment", "vela"},
-               "picture": {"flags", "number", "name", "comment", "place"}}
+               "picture": {"flags", "number", "name", "comment", "place", "atExport"}}
 MAX_CPU_INPUTS = MAX_CPU_OUTPUTS = 4
 IDENTIFIER = re.compile(r"[A-Z][A-Za-z0-9]*")
 VALUE = re.compile(r"(?:([A-Za-z][A-Za-z0-9]*)(\?|\.\.\.)?: )?([A-Z][A-Za-z0-9]*)")
@@ -183,7 +183,7 @@ class Catalogue:
             picture = entry["picture"]
             number = picture["number"]
             require(number >= SHARED_WITH_PICTURES or gpu.get(entry["id"]) == number, f"{entry['id']}: a picture's number below {SHARED_WITH_PICTURES} is the GPU's")
-            found.append({"number": number, "id": picture.get("name", entry["id"]), "op": entry["id"], "flags": self.flags(entry, "picture"), "comment": picture.get("comment", "")})
+            found.append({"number": number, "id": picture.get("name", entry["id"]), "op": entry["id"], "flags": self.flags(entry, "picture"), "comment": picture.get("comment", ""), "atExport": picture.get("atExport", False)})
         found.sort(key=lambda item: item["number"])
         for key in ("number", "id"):
             values = [item[key] for item in found]

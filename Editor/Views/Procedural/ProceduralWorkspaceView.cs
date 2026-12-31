@@ -933,6 +933,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                     Choice(_inspector, "Output", sources.Select(source => source.Label), Array.FindIndex(sources, source => source.Source == r.OutputRegister),
                         v => Save(Recipe with { OutputRegister = sources[v].Source }));
                 }
+                if (!Model && ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralTexture") RepeatEditor(r);
                 if (!Model && ProceduralResourceSchema.Name(_node.Definition.Kind) == "ProceduralMaterial")
                 {
                     NormalSlotEditor(r);
@@ -949,6 +950,30 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         RefreshTexturePreview();
     }
     private static string L(string key) => LocalizationService.Shared.Get(key);
+    // The steps of a texture (#542).
+    private void RepeatEditor(ProceduralRecipe r)
+    {
+        var box = new CheckBox { Content = L("PictureNodes.Repeat"), IsChecked = r.Repeat is not null };
+        box.IsCheckedChanged += (_, _) =>
+        {
+            if (!_refreshing) Save(Recipe with { Repeat = box.IsChecked == true ? new() { Start = Recipe.OutputRegister, Next = Recipe.OutputRegister } : null });
+        };
+        _inspector.Children.Add(box);
+        if (r.Repeat is { } repeat)
+        {
+            void Set(Func<ProceduralRepeat, ProceduralRepeat> edit) => Save(Recipe with { Repeat = edit(Recipe.Repeat!) });
+            var sources = Sources(r, r.Operations.Length);
+            ChoiceText(_inspector, L("PictureNodes.Repeat.Start"), sources.Select(source => source.Label), Array.FindIndex(sources, source => source.Source == repeat.Start), v => Set(x => x with { Start = sources[v].Source }));
+            ChoiceText(_inspector, L("PictureNodes.Repeat.Next"), sources.Select(source => source.Label), Array.FindIndex(sources, source => source.Source == repeat.Next), v => Set(x => x with { Next = sources[v].Source }));
+            Number(_inspector, L("PictureNodes.Repeat.Steps"), repeat.Steps, v => Set(x => x with { Steps = (int)v }), whole: (1, ProceduralResourceSchema.MaximumRepeatSteps));
+            Number(_inspector, L("PictureNodes.Repeat.Cells"), repeat.Cells, v => Set(x => x with { Cells = (int)v }), whole: (ProceduralResourceSchema.MinimumRepeatCells, ProceduralResourceSchema.MaximumRepeatCells));
+            ChoiceText(_inspector, L("PictureNodes.Repeat.Mirror"), new[] { L("PictureNodes.Repeat.NoMirror"), L("PictureNodes.Repeat.SixFold") }, repeat.SixFold ? 1 : 0, v => Set(x => x with { SixFold = v == 1 }));
+            if (!repeat.SixFold)
+                ChoiceText(_inspector, L("PictureNodes.Repeat.Outside"), new[] { L("PictureNodes.Repeat.Again"), L("PictureNodes.Repeat.KeepsStart") }, repeat.KeepsStart ? 1 : 0, v => Set(x => x with { KeepsStart = v == 1 }));
+            Number(_inspector, L("PictureNodes.Repeat.Pictures"), repeat.Pictures, v => Set(x => x with { Pictures = (int)v }), whole: (1, ProceduralResourceSchema.MaximumRepeatPictures));
+        }
+        _inspector.Children.Add(new TextBlock { Text = L("PictureNodes.Repeat.Tip"), FontSize = 11.5, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+    }
     // The Normal slot of a material (#490).
     private void NormalSlotEditor(ProceduralRecipe r)
     {
@@ -1094,6 +1119,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             Operations = next.Select((op, i) => ProceduralResourceSchema.MapPixelInputs(op, row => MapRow(row, (uint)i))).ToArray(),
             OutputRegister = output != 0 ? output : (uint)next.Length,
             NormalRegister = Map(old.NormalRegister, (uint)next.Length),
+            Repeat = old.Repeat is { } repeat ? repeat with { Start = Map(repeat.Start, (uint)next.Length), Next = Map(repeat.Next, (uint)next.Length) } : null,
             // A mapped channel whose operation was removed becomes the constant 0.
             OutputChannels = old.OutputChannels?.Select(channel => channel.Register is { } register
                 ? Map(register, (uint)next.Length) is var mapped and not 0 ? channel with { Register = mapped } : channel with { Register = null, Constant = 0 }

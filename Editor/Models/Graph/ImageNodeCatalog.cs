@@ -85,6 +85,7 @@ public static class ImageNodeCatalog
         ("0000004a", "ImageDistanceToLines"),
         ("0000004b", "ImageFresnel"),
         ("0000004c", "ImageSurfaceNormal"),
+        ("0000004d", "ImageLastPicture"),
         ("000000ff", "ImageResult"),
     ];
 }

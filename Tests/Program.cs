@@ -342,6 +342,14 @@ internal static class Program
             LiberaFx.Tests.FluidMaterialTests.Run();
             return;
         }
+        // #542; with a folder it measures large snow crystals and saves their pictures there.
+        if (args is ["--picture-repeats"] or ["--picture-repeats", _])
+        {
+            InitializeIsolatedUi();
+            if (args.Length > 1) LiberaFx.Tests.PictureRepeatTests.Measure(args[1]);
+            else LiberaFx.Tests.PictureRepeatTests.Run();
+            return;
+        }
         if (args is ["--picture-nodes"] or ["--picture-nodes", _])
         {
             InitializeIsolatedUi();

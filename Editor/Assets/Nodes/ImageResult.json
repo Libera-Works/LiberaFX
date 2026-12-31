@@ -17,10 +17,22 @@
     {"id": "g", "name": "G", "portType": "FloatX4"},
     {"id": "b", "name": "B", "portType": "FloatX4"},
     {"id": "a", "name": "A", "portType": "FloatX4"},
-    {"id": "normal", "name": "Normal", "displayNameKey": "PictureNodes.Normal", "portType": "FloatX4"}
+    {"id": "normal", "name": "Normal", "displayNameKey": "PictureNodes.Normal", "portType": "FloatX4"},
+    {"id": "start", "name": "Start", "displayNameKey": "PictureNodes.Repeat.Start", "portType": "FloatX4", "enabledWhen": {"parameter": "repeat", "equals": true}},
+    {"id": "next", "name": "Next", "displayNameKey": "PictureNodes.Repeat.Next", "portType": "FloatX4", "enabledWhen": {"parameter": "repeat", "equals": true}}
   ],
   "outputPorts": [],
   "parameters": [
+    {"id": "repeat", "name": "Repeat", "displayNameKey": "PictureNodes.Repeat", "type": "bool", "defaultValue": false},
+    {"id": "repeatSteps", "name": "Steps", "displayNameKey": "PictureNodes.Repeat.Steps", "type": "int", "defaultValue": 100, "enabledWhen": {"parameter": "repeat", "equals": true}},
+    {"id": "repeatCells", "name": "Cells", "displayNameKey": "PictureNodes.Repeat.Cells", "type": "int", "defaultValue": 128,
+      "enabledWhen": {"parameter": "repeat", "equals": true}, "editor": {"kind": "slider", "minimum": 4, "maximum": 256, "step": 1}},
+    {"id": "repeatMirror", "name": "Mirror", "displayNameKey": "PictureNodes.Repeat.Mirror", "type": "string", "defaultValue": "none", "enabledWhen": {"parameter": "repeat", "equals": true},
+      "editor": {"kind": "choices", "choices": [{"value": "none", "name": "None", "displayNameKey": "PictureNodes.Repeat.NoMirror"}, {"value": "sixFold", "name": "Six-fold", "displayNameKey": "PictureNodes.Repeat.SixFold"}]}},
+    {"id": "repeatOutside", "name": "Around the picture", "displayNameKey": "PictureNodes.Repeat.Outside", "type": "string", "defaultValue": "repeats", "enabledWhen": {"parameter": "repeat", "equals": true},
+      "editor": {"kind": "choices", "choices": [{"value": "repeats", "name": "The picture again", "displayNameKey": "PictureNodes.Repeat.Again"}, {"value": "start", "name": "Start", "displayNameKey": "PictureNodes.Repeat.KeepsStart"}]}},
+    {"id": "repeatPictures", "name": "Pictures", "displayNameKey": "PictureNodes.Repeat.Pictures", "type": "int", "defaultValue": 1,
+      "enabledWhen": {"parameter": "repeat", "equals": true}, "editor": {"kind": "slider", "minimum": 1, "maximum": 64, "step": 1}},
     {"id": "normalIs", "name": "Normal is", "displayNameKey": "PictureNodes.NormalIs", "type": "string", "defaultValue": "picture", "editor": {"kind": "choices", "choices": [{"value": "picture", "name": "Picture", "displayNameKey": "PictureNodes.NormalIs.Picture"}, {"value": "world", "name": "World direction", "displayNameKey": "PictureNodes.NormalIs.World"}]}},
     {"id": "channels", "name": "Map R, G, B, A separately", "displayNameKey": "Procedural.OutputChannels.Custom", "type": "bool", "defaultValue": false},
     {"id": "rComponent", "name": "R component", "displayNameKey": "Procedural.Result.RComponent", "type": "int", "defaultValue": 0,

@@ -27,6 +27,11 @@ public static class ProceduralPixelGraph
     // Particle Param's values 0-3, 4-7 and 8-11, which the compiler sets between its passes.
     private static readonly string[] ParticleParamBlocks = ["source", "lanes", "laneComponents"];
 
+    /// <summary>The slots and the settings of a texture that repeats (#542).</summary>
+    public const string StartPort = "start", NextPort = "next", RepeatParameter = "repeat";
+    private static readonly string[] RepeatMirrors = ["none", "sixFold"], RepeatOutside = ["repeats", "start"];
+    public static bool IsRepeatParameter(string id) => id.StartsWith(RepeatParameter, StringComparison.Ordinal);
+
     public static bool IsResult(GraphNodeKind kind) => kind.Value == ResultKind;
 
     /// <summary>The operator kind an image node runs (an index of <see cref="ProceduralResourceSchema.PixelNames"/>), or null.</summary>
@@ -131,6 +136,13 @@ public static class ProceduralPixelGraph
         var values = new List<NodeParameterSnapshot>();
         if (recipe.OutputRegister > 0) edges.Add(new(ids[PixelSource.Row(recipe.OutputRegister) - 1], result, "color", OutputPort(recipe, recipe.OutputRegister)));
         if (recipe.NormalRegister > 0) edges.Add(new(ids[PixelSource.Row(recipe.NormalRegister) - 1], result, NormalPort, OutputPort(recipe, recipe.NormalRegister)));
+        if (recipe.Repeat is { } repeat)
+        {
+            foreach (var (source, port) in new[] { (repeat.Start, StartPort), (repeat.Next, NextPort) })
+                if (source > 0) edges.Add(new(ids[PixelSource.Row(source) - 1], result, port, OutputPort(recipe, source)));
+            values.AddRange([Value(RepeatParameter, "bool", true), Value("repeatSteps", "int", repeat.Steps), Value("repeatCells", "int", repeat.Cells),
+                Value("repeatMirror", "string", RepeatMirrors[repeat.SixFold ? 1 : 0]), Value("repeatOutside", "string", RepeatOutside[repeat.KeepsStart ? 1 : 0]), Value("repeatPictures", "int", repeat.Pictures)]);
+        }
         if (recipe.NormalInWorld) values.Add(Value(NormalIsParameter, "string", NormalIs[1]));
         if (recipe.OutputChannels is { } channels)
         {
@@ -167,7 +179,7 @@ public static class ProceduralPixelGraph
         int[] Sources(IEnumerable<uint> sources) => sources.Select(PixelSource.Row).Where(register => register > 0).Select(register => (int)register - 1).Distinct().ToArray();
         var sources = recipe.Operations.Select((op, row) => Sources(Enumerable.Range(0, ProceduralResourceSchema.PixelInputCount(op.Kind))
             .Select(input => ProceduralResourceSchema.PixelInput(op, input)).Where(register => register <= row)))
-            .Append(Sources([recipe.OutputRegister, .. (recipe.OutputChannels ?? []).Select(channel => channel.Register ?? 0), recipe.NormalRegister])).ToArray();
+            .Append(Sources([recipe.OutputRegister, .. (recipe.OutputChannels ?? []).Select(channel => channel.Register ?? 0), recipe.NormalRegister, recipe.Repeat?.Start ?? 0, recipe.Repeat?.Next ?? 0])).ToArray();
         var column = new int[count + 1];
         for (var i = 0; i < count; i++) column[i] = sources[i].Select(source => column[source] + 1).DefaultIfEmpty().Max();
         column[count] = column.Max() + 1;
@@ -210,6 +222,13 @@ public static class ProceduralPixelGraph
             Operations = rows.Operations.ToArray(),
             OutputRegister = output,
             NormalRegister = rows.Read(result, NormalPort),
+            Repeat = !Read(result.Parameters, resultDefinition, RepeatParameter).GetBoolean() ? null : new()
+            {
+                Start = rows.Read(result, StartPort), Next = rows.Read(result, NextPort),
+                Steps = Whole(result.Parameters, resultDefinition, "repeatSteps"), Cells = Whole(result.Parameters, resultDefinition, "repeatCells"),
+                SixFold = Mode(result, resultDefinition, ("repeatMirror", RepeatMirrors)) == 1, KeepsStart = Mode(result, resultDefinition, ("repeatOutside", RepeatOutside)) == 1,
+                Pictures = Whole(result.Parameters, resultDefinition, "repeatPictures")
+            },
             NormalInWorld = Mode(result, resultDefinition, (NormalIsParameter, NormalIs)) == 1,
             OutputChannels = !Read(result.Parameters, resultDefinition, "channels").GetBoolean() ? null :
                 Lanes.Select(lane => new ProceduralOutputChannel

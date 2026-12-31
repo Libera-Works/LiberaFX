@@ -22,7 +22,7 @@ struct CounterEntry final {
     bool engine;        // reported by the engine glue (SpawnableHost::addEngineCount)
 };
 
-inline constexpr std::uint32_t kLbLimitCount = 43;
+inline constexpr std::uint32_t kLbLimitCount = 44;
 inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"cpu-particle-capacity", LimitClass::Constraint, "CPU particle capacity", "Capacity of each CPU Particle system (set on the node)"},
     {"cpu-particle-signal-queue", LimitClass::Constraint, "CPU particle signal queue", "The system's signal queue capacity"},
@@ -57,6 +57,7 @@ inline constexpr LimitEntry kLbLimits[kLbLimitCount] = {
     {"gpu-interpolated-points", LimitClass::Constraint, "Interpolated points of a GPU ribbon", "1,048,576 points of one GPU ribbon after Interpolate"},
     {"procedural-texture-size", LimitClass::Constraint, "Procedural Texture size", "8,192 pixels a side (512 MiB of graphics memory)"},
     {"pixel-program-rows", LimitClass::Constraint, "Picture program size", "65,536 rows (1 MiB), about 32,000 steps"},
+    {"repeated-picture", LimitClass::Constraint, "Repeat in a Procedural Texture", "256 cells a side, 100,000 steps, 64 pictures"},
     {"material-textures", LimitClass::Constraint, "Textures per Procedural Material", "12 different textures"},
     {"picture-line-pieces", LimitClass::Constraint, "Lines of a Distance to Lines node", "4,096 pieces"},
     {"procedural-model-size", LimitClass::Constraint, "Size of a Procedural Model", "65,536 vertices and 131,072 triangles, or 16,384 and 32,768 when it changes while playing; 64 nodes"},

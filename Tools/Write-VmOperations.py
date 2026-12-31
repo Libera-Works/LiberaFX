@@ -517,7 +517,8 @@ def scan_interpreters(catalogue) -> list[str]:
     named = set(re.findall(PIXEL_NAME + r"(\w+)", "\n".join(code_lines(PIXEL_INTERPRETER))))
     steps = {shader_name("", entry["op"]): entry for entry in catalogue.pictures}
     problems += [f"{PIXEL_INTERPRETER}: {name} is no step of a picture in {SOURCE.name}" for name in sorted(named - steps.keys())]
-    problems += [f"{entry['op']} ({entry['number']}) is not handled by {PIXEL_INTERPRETER}" for name, entry in steps.items() if name not in named and entry["op"] != PIXEL_FALL_THROUGH]
+    problems += [f"{entry['op']} ({entry['number']}) is not handled by {PIXEL_INTERPRETER}" for name, entry in steps.items() if name not in named and entry["op"] != PIXEL_FALL_THROUGH and not entry["atExport"]]
+    problems += [f"{PIXEL_INTERPRETER}: {name} runs at export and never in an engine" for name, entry in steps.items() if name in named and entry["atExport"]]
     return problems
 
 
@@ -541,7 +542,7 @@ def main() -> int:
                (PIXEL_CSHARP_TARGET, render_pixel_csharp(catalogue)), (VELA_TARGET, render_vela_calls(catalogue)),
                (GPU_SHADER_TARGET, render_shader_names(catalogue.gpu, GPU_NAME, "pyxis", "op",
                 "// The operations of a GPU packet (LGPK): `op` of an instruction. The numbers stand in packages. A range (op >= .. && op <= ..) needs numbers without a gap.")),
-               (PIXEL_SHADER_TARGET, render_shader_names(catalogue.pictures, PIXEL_NAME, "op", "number",
+               (PIXEL_SHADER_TARGET, render_shader_names([entry for entry in catalogue.pictures if not entry["atExport"]], PIXEL_NAME, "op", "number",
                 "// The steps of a picture (LbPixelOperations.generated.h): `op` of a step. The numbers stand in packages; those below 1000 are the GPU's instructions."))]
     problems = scan_interpreters(catalogue) + scan_core(catalogue)
     for problem in problems:

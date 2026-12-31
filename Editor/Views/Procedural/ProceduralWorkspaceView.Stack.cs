@@ -20,6 +20,7 @@ public sealed partial class ProceduralWorkspaceView
             ? channels.Select(channel => channel.Register).OfType<uint>().Select(source => (int)PixelSource.Row(source) - 1).Distinct().ToArray()
             : [(int)PixelSource.Row(r.OutputRegister) - 1];
         if (r.NormalRegister != 0) outputs = [.. outputs.Append((int)PixelSource.Row(r.NormalRegister) - 1).Distinct()];
+        if (r.Repeat is { } repeat) outputs = [.. outputs.Concat([(int)PixelSource.Row(repeat.Start) - 1, (int)PixelSource.Row(repeat.Next) - 1]).Where(row => row >= 0).Distinct()];
         return CardGraph.Stack(inputs, outputs, row => IsCalculation(r.Operations[row].Kind));
     }
 

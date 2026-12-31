@@ -63,6 +63,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `gpu-interpolated-points` | real constraint | 1,048,576 points of one GPU ribbon after [Interpolate](particle-topology.md#interpolate) (capacity x points of the rule x Pieces per link) |
 | `procedural-texture-size` | real constraint | 8,192 pixels a side for a [Procedural Texture](procedural-resources.md), 512 MiB of graphics memory; a device can have a lower limit |
 | `pixel-program-rows` | real constraint | 65,536 rows (about 32,000 steps) in the program of a Procedural Texture or Material; the number of nodes is not limited |
+| `repeated-picture` | real constraint | [Repeat](procedural.md#repeat-picture) in a Procedural Texture: 256 cells a side, 100,000 steps, 64 pictures |
 | `material-textures` | real constraint | 12 different textures in one [Procedural Material](procedural-resources.md); the same texture in two places counts once |
 | `picture-line-pieces` | real constraint | 4,096 lines from point to point in one [Distance to Lines](procedural-resources.md#lines) node |
 | `procedural-model-size` | real constraint | 65,536 vertices and 131,072 triangles in one [Procedural Model](procedural-resources.md#merge-and-copy-to-points), or 16,384 and 32,768 when it changes while playing; 64 nodes. The message names the node |

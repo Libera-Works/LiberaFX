@@ -67,6 +67,7 @@ public static class NoisePresets
                 .. recipe.Operations[(index + 1)..].Select(op => ProceduralResourceSchema.MapPixelWires(op, MovedSource))],
             OutputRegister = MovedSource(recipe.OutputRegister),
             NormalRegister = MovedSource(recipe.NormalRegister),
+            Repeat = recipe.Repeat is { } repeat ? repeat with { Start = MovedSource(repeat.Start), Next = MovedSource(repeat.Next) } : null,
             OutputChannels = recipe.OutputChannels?.Select(channel => channel.Register is { } register ? channel with { Register = MovedSource(register) } : channel).ToArray()
         };
     }

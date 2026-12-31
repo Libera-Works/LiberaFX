@@ -24,7 +24,7 @@ internal static class CardSize
         var definition = GroupBoundarySchema.Effective(SpawnableGroupSchema.Effective(
             DynamicPinSchema.Effective(SequenceSchema.Effective(GameIoSchema.Effective(
                 RenderNodeSchema.Effective(found, node.Parameters), node.Parameters), node.Parameters), node.Parameters), node.ChildGraph), node.ChildGraph);
-        var inputs = (definition.InputPorts ?? []).Where(port => wiredInputs.Contains(port.Id) ||
+        var inputs = (definition.InputPorts ?? []).Where(port => wiredInputs.Contains(port.Id) || Enabled(port) &&
             !port.Hidden && !port.Advanced && !definition.IsAdvancedInput(port.Id) && (port.After is not { } before || wiredInputs.Contains(before))).ToArray();
         var outputs = (definition.OutputPorts ?? []).Where(port => !port.Advanced || wiredOutputs.Contains(port.Id)).ToArray();
         var parameters = definition.Parameters.Where(parameter => !parameter.Hidden && !SharedPointCard.HasNoField(definition.Kind, parameter.Id)).ToArray();
@@ -71,6 +71,9 @@ internal static class CardSize
         if (node.Kind.Value.StartsWith("Image", StringComparison.Ordinal) && !ProceduralPixelGraph.IsResult(node.Kind) && node.Name != definition.Name) extra += 36;
         var height = Math.Max(y, top + Math.Max(1, outputs.Length) * Row) + Header - 58 + (constant ? 50 : 0) + extra + (pictures ?? 0);
 
+        // A pin that a setting switches off is not on the card, unless it has a wire.
+        bool Enabled(GraphInputPortDefinition port) => port.EnabledWhen is not { } condition ||
+            condition.IsMet(node.Parameters?.FirstOrDefault(value => value.Id == condition.Parameter)?.Value ?? definition.Parameters.First(parameter => parameter.Id == condition.Parameter).DefaultValue);
         static double Names(IEnumerable<string> names) => names.Select(name => name.Length * 7.5 + 32).DefaultIfEmpty(0).Max();
         var left = definition.InputPorts is null ? 77 : Names(inputs.Select(port => Label(node, port)));
         var right = definition.OutputPorts is null ? 77 : Names(outputs.Select(port => port.Name));
