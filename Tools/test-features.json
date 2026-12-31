@@ -6721,6 +6721,7 @@
         "Editor/Models/Graph/RunsOnSetting.cs",
         "Editor/Assets/Enums/ParticleRunsOn.json",
         "Editor/Services/Gpu/GpuRenderGraph.Stage.cs",
+        "Editor/Services/Gpu/GpuStageInputs.cs",
         "Editor/Services/Gpu/GpuStageLowering.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.RunsOn.cs",
         "Plugins/Godot/Tests/runs_on_smoke.gd",

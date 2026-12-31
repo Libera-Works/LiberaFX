@@ -24,12 +24,16 @@ public static partial class GpuKernelGroups
     /// <summary>A Bool is the number 0 or 1, as on the CPU.</summary>
     internal static GpuType AttributeType(string type) => type == "Bool" ? GpuType.Float : Type(type) ?? throw new InvalidDataException($"A custom attribute of the type {type} does not exist on the GPU.");
 
-    internal static GpuProgram LowerStages(GraphNodeSnapshot particle, uint seed, uint capacity)
+    internal static GpuProgram LowerStages(GraphNodeSnapshot particle, uint seed, uint capacity) => LowerStages(particle, seed, capacity, new Dictionary<Guid, GraphConnectionSnapshot>(), out _);
+
+    /// <param name="wires">The wires of the card's pins, by the input nodes inside its Spawn and Update.</param>
+    internal static GpuProgram LowerStages(GraphNodeSnapshot particle, uint seed, uint capacity, IReadOnlyDictionary<Guid, GraphConnectionSnapshot> wires, out GpuStageInputs inputs)
     {
         var graphs = new[] { "CpuParticleSpawn", "CpuParticleUpdate" }.Select(name => Flat(particle.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == name).ChildGraph!))
             .Select((graph, index) => WithoutSignals(graph, index == 0 ? NodePlace.GpuSpawn : NodePlace.GpuUpdate)).ToArray();
         if (graphs.Any(CpuParticleCompilation.GoalReadsHome) && !CpuParticleCompilation.GoalWritesHome(graphs[0])) graphs[0] = CpuParticleCompilation.RecordGoalHome(graphs[0]);
         if (graphs.Any(CpuParticleCompilation.GoalReadsSourceColor) && !CpuParticleCompilation.GoalWritesSourceColor(graphs[0])) graphs[0] = CpuParticleCompilation.RecordGoalSourceColor(graphs[0]);
+        inputs = new(wires, graphs);
         var program = new GpuProgram { Id = "stage", Capacity = capacity, Seed = seed };
         var kernels = new List<KernelGraph>();
         var attributes = new SortedDictionary<string, GpuType>(StringComparer.Ordinal);
@@ -43,6 +47,7 @@ public static partial class GpuKernelGroups
             // Only what a card that writes needs.
             var ends = graph.Nodes.Where(node => node.PortCategory == GraphPortCategory.Signal || GraphNodeDefinition.ByKind[node.Kind].InputPorts?.Any(port => port.Category == GraphPortCategory.Signal) == true).Select(node => node.Id);
             graph = GraphPolymorphism.Lower(ParticleRandomLowering.Lower(Read(graph, ends), place));
+            inputs.Read(graph, id + "_", sources, emitter);
             var made = GpuRenderGraph.TranslateStage(particle, graph, id, index == 0, sources);
             foreach (var (name, type) in made.Attributes)
                 if (attributes.TryGetValue(name, out var before) && before != type) throw new InvalidDataException($"The attribute '{name}' has two types.");
@@ -77,7 +82,7 @@ public static partial class GpuKernelGroups
 
     private static GraphSnapshot Flat(GraphSnapshot stage)
     {
-        var graph = PackNodeLowering.Lower(GroupBoundaryLowering.Lower(RerouteLowering.Lower(stage)));
+        var graph = GroupBoundaryLowering.Lower(RerouteLowering.Lower(stage));
         return FixedChoiceLowering.Again(graph with { Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment).ToArray() }, new HashSet<Guid>());
     }
 

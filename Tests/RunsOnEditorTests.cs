@@ -105,7 +105,7 @@ internal static class RunsOnEditorTests
         graph.RenameNode(graph.GetNode(card), "Sparks");
         var update = Stage(graph.CreateSnapshot().Nodes.Single(node => node.Id == card), "CpuParticleUpdate").Id;
         graph.EnterScopeGraph([card, update]);
-        var wind = graph.CreateNode(new("CpuParticleInputFloat"), 0, 500);
+        var wind = graph.CreateNode(new("CpuParticleOutputFloat"), 0, 500);
         graph.RenameNode(wind, "Wind strength");
         var start = graph.CreateNode(new("CpuParticleInputSignal"), 0, 600);
         var windId = wind.Id;
@@ -115,7 +115,7 @@ internal static class RunsOnEditorTests
 
         var answer = JsonNode.Parse(ChatRun(LiberaFxMcpTools.SetParameter(new ActiveGraphProvider(graph), card.ToString(), RunsOnSetting.ParameterId, Gpu)))!;
         var told = answer["notRunning"]!.AsArray();
-        Require(told.Count == 2 && told.Any(item => (string?)item!["reason"] == "'Wind strength' does not run on the GPU: it reads a value of the Effect Graph." && !(bool)item["effectStillPlays"]!) &&
+        Require(told.Count == 2 && told.Any(item => (string?)item!["reason"] == "'Wind strength' does not run on the GPU: it gives a value to the Effect Graph." && !(bool)item["effectStillPlays"]!) &&
             told.Any(item => (string?)item!["nodeId"] == start.Id.ToString("D") && (bool)item["effectStillPlays"]!), $"MCP says what does not run: {told.ToJsonString()}");
         var sparks = graph.GetNode(card);
         Require(sparks is { HasOnGpuText: true, HasNotDrawnMark: true, IsNotDrawn: false, NotDrawn.Count: 2 } && sparks.OnGpuText.Contains("Wind strength", StringComparison.Ordinal),
@@ -131,7 +131,7 @@ internal static class RunsOnEditorTests
         try { Converter.Cpu.SpawnableGroupPackage.Compile(graph.DocumentSnapshot()); throw new Exception("A missing value is an error."); }
         catch (InvalidDataException error)
         {
-            Require(error.Message.Contains("'Wind strength' does not run on the GPU: it reads a value of the Effect Graph.", StringComparison.Ordinal), $"The compiler says the same: {error.Message}");
+            Require(error.Message.Contains("'Wind strength' does not run on the GPU: it gives a value to the Effect Graph.", StringComparison.Ordinal), $"The compiler says the same: {error.Message}");
         }
         graph.DeleteNode(graph.GetNode(windId));
         Converter.Cpu.SpawnableGroupPackage.Compile(graph.DocumentSnapshot());
@@ -159,9 +159,9 @@ internal static class RunsOnEditorTests
         graph.EnterScopeGraph([]);
         graph.SetParameter(graph.GetNode(card), RunsOnSetting.ParameterId, Gpu);
         var onGpu = Offered();
-        Require(onGpu.IsSubsetOf(onCpu) && onGpu.Contains(new("CpuParticleSetPosition")) && onGpu.Contains(new("Multiply")) && !onGpu.Contains(new("CpuParticleInputFloat")),
+        Require(onGpu.IsSubsetOf(onCpu) && onGpu.Contains(new("CpuParticleSetPosition")) && onGpu.Contains(new("Multiply")) && onGpu.Contains(new("CpuParticleInputFloat")) && !onGpu.Contains(new("CpuParticleOutputFloat")),
             $"The GPU offers {onGpu.Count} of {onCpu.Count} nodes; not on the CPU: {string.Join(' ', onGpu.Except(onCpu))}");
-        var definition = GraphNodeDefinition.Find(new("CpuParticleInputFloat"))!;
+        var definition = GraphNodeDefinition.Find(new("CpuParticleOutputFloat"))!;
         var found = NodeCatalogViewModel.NamedButNotHere(graph, definition.Name, GraphNodeDefinition.Core, null);
         Require(found is [{ CanCreate: false } entry] && entry.UnavailableText!.Contains(definition.Name, StringComparison.Ordinal), $"The exact name finds the node with its reason: {found.Count}.");
         Console.WriteLine($"Nodes in the Update of a card: {onCpu.Count} on the CPU, {onGpu.Count} on the GPU.");

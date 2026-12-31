@@ -345,7 +345,8 @@ internal static class GpuKernelGroupTests
 
     // #562: the Update of a Particle card that runs on the GPU has them (--stage-trial, --runs-on); an old kernel does not.
     private static readonly string[] OnlyInStages = ["ReadVariable", "EmitFromShape", "CpuParticlePosition", "CpuParticleVelocity", "CpuParticleColor", "CpuParticleSize", "CpuParticleLife",
-        "CpuParticleSeed", "CpuParticleStepDelta", "CpuParticleCustomRead", "CpuParticleEmitterRuntimeBox", "CpuParticleEmitterRuntimeSphere", "CpuParticleEmitterRuntimeCircle"];
+        "CpuParticleSeed", "CpuParticleStepDelta", "CpuParticleCustomRead", "CpuParticleEmitterRuntimeBox", "CpuParticleEmitterRuntimeSphere", "CpuParticleEmitterRuntimeCircle",
+        "EffectAge", "InstanceAge", "InstanceNormalizedAge", "PhaseTime"];
 
     /// <summary>What the editor offers in a group of an Update kernel also compiles there.</summary>
     private static void VerifyEveryNode()

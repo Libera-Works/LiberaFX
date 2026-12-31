@@ -79,6 +79,16 @@ internal static class KernelNodes
 
     internal static readonly string[] PointDomains = ["vertex", "surface", "curve", "sweep", "uniform"];
 
+    /// <summary>A node beside the card.</summary>
+    internal static JsonObject Card(Guid id, string kind, string name, string portType, string category = "Parameter") => new()
+    {
+        ["Id"] = id.ToString("D"), ["Kind"] = kind, ["Name"] = name, ["X"] = 0, ["Y"] = 0, ["PortType"] = portType, ["PortCategory"] = category, ["Curve"] = null, ["ChildGraph"] = null,
+        ["Parameters"] = new JsonArray(), ["GroupAsset"] = null, ["IsPolymorphic"] = false, ["GroupOverrides"] = null, ["SignalKeys"] = null, ["KindDomain"] = "Cpu"
+    };
+
+    internal static JsonObject Wire(string from, string? output, string to, string? input) =>
+        new() { ["SourceNodeId"] = from, ["TargetNodeId"] = to, ["TargetPortId"] = input, ["SourcePortId"] = output };
+
     internal static JsonObject Parameter(string id, JsonNode value, string? type = null) => new()
     {
         ["Id"] = id, ["Type"] = type ?? (value is JsonArray list ? "vector" + list.Count : value.GetValueKind() switch

@@ -10,7 +10,6 @@
   "RunsOn.Why.Node": "it has no form for the GPU.",
   "RunsOn.Why.Type": "it carries {0} values.",
   "RunsOn.Why.Signal": "Signals run on the CPU only. What it starts does not happen; the rest plays.",
-  "RunsOn.Why.Input": "it reads a value of the Effect Graph.",
   "RunsOn.Why.Output": "it gives a value to the Effect Graph.",
   "RunsOn.Why.Renderer": "it draws CPU particles only.",
   "RunsOn.Why.Events": "'{0}' counts the events of this card on the CPU. Run '{0}' on the GPU too.",

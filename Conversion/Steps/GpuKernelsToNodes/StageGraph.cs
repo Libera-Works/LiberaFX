@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace LiberaFx.Conversion;
 
 /// <summary>One old kernel as the nodes of a stage. Each operator becomes the node of the same meaning; a number goes on the pin itself.</summary>
-internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kernel, JsonObject program, Func<Guid, JsonObject?> groupCard)
+internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kernel, JsonObject program, Func<Guid, JsonObject?> groupCard, HashSet<string> jumps, bool turned)
 {
     private const double ColumnWidth = 300, RowHeight = 170;
 
@@ -35,13 +35,17 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
         foreach (var (attribute, from) in writes)
         {
             var value = Of(from);
-            if (IsSpawn && attribute == "Position") value = Placed(from, value);
+            if (IsSpawn && attribute == "Position") value = Placed(value);
             var (pin, width) = Pin(attribute);
             if (attribute is "Seed" or "Alive") throw new CouldNotConvertException($"a kernel writes '{attribute}'");
             if (value.Width != width) throw new CouldNotConvertException($"the value of '{attribute}' has {value.Width} numbers, not {width}");
             Wire(value.Number is null ? value : Constant(value.Number), output, pin);
         }
-        if (IsSpawn && writes.All(write => write.Attribute != "Position")) Wire(Placed(null, EmitterPosition()), output, "position");
+        if (IsSpawn && writes.All(write => write.Attribute != "Position")) 
+        {
+            var place = Placed(new(3, [0, 0, 0], null, null));
+            if (place.Number is null) Wire(place, output, "position");
+        }
         foreach (var node in _operators.Values.Where(node => Op(node) == "EmitEvent"))
         {
             var compare = Compare("Emits an event", [KernelNodes.Parameter("operation", 5, KernelNodes.CompareOperation), KernelNodes.Parameter("mode", 1, KernelNodes.CompareMode)]);
@@ -56,23 +60,36 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
 
     public IReadOnlySet<string> MovedGroups => _moved;
 
-    // What the Spawn step added to the position that the kernel wrote.
-    private Value Placed(string? from, Value position)
+    // What the Spawn step did with the position that the kernel wrote: it added a place of the shape, and then the matrix of the emitter
+    // moved the sum when the card had a wire on it. The kernel's own "emitter position" was always 0.
+    private Value Placed(Value position)
     {
         var shape = program["flow"]!.AsArray().FirstOrDefault(step => (string?)step!["kind"] == "Spawn")?["spawnShape"]?.AsObject();
-        var turned = (bool?)program["transformEmitterShape"] == true;
         var set = (string?)shape?["pointSet"];
         var kind = (string?)shape?["kind"] ?? "Point";
         if (string.IsNullOrEmpty(set))
-            return kind == "Point" ? position : throw new CouldNotConvertException($"particles come from the shape {kind} of the Spawn step");
-        var atEmitter = from is null || (string?)_operators[from]["uniform"] == "emitterPosition";
+        {
+            if (kind != "Point") throw new CouldNotConvertException($"particles come from the shape {kind} of the Spawn step");
+            return !turned ? position : IsZero(position) ? EmitterPosition() : Moved(position);
+        }
+        var alone = IsZero(position);
         var emit = Add("EmitFromShape", "Emit from Shape", "FloatX3",
-            [KernelNodes.Parameter("pointSet", set), KernelNodes.Parameter("pick", (string?)shape!["picked"] ?? "surface"), KernelNodes.Parameter("followEmitter", turned)]);
+            [KernelNodes.Parameter("pointSet", set), KernelNodes.Parameter("pick", (string?)shape!["picked"] ?? "surface"), KernelNodes.Parameter("followEmitter", turned && alone)]);
         var place = new Value(3, null, emit, "position");
-        if (turned && atEmitter) return place;
-        if (turned) place = Node(new("SubtractVector3", "From the emitter", "FloatX3", ["a", "b"], null), 3, place, EmitterPosition());
-        return Node(new("AddVector3", "Add", "FloatX3", ["a", "b"], null), 3, position, place);
+        if (alone) return place;
+        place = Node(new("AddVector3", "Add", "FloatX3", ["a", "b"], null), 3, position, place);
+        return turned ? Moved(place) : place;
     }
+
+    private Value Moved(Value point)
+    {
+        var moved = Add("TransformPoint", "To the emitter", "FloatX3");
+        Wire(EmitterMatrix(), moved, "matrix");
+        Give(point, moved, "point", 3);
+        return new(3, null, moved, "value");
+    }
+
+    private static bool IsZero(Value value) => value.Number?.All(number => number == 0) == true;
 
     private static string Op(JsonObject node) { var op = (string)node["op"]!; return op.StartsWith("libera.nodes.gpu/", StringComparison.Ordinal) ? op[17..] : op; }
     private static string Input(JsonObject node, int index) => (string)node["inputs"]![index]!;
@@ -107,6 +124,7 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
                 var lane = (int)node["componentIndex"]!;
                 return Lane(whole, lane);
             case "Random": return Random(inputs);
+            case "Add" when inputs.Select(Of).ToArray() is [var one, var two] && one.Width == two.Width && (IsZero(one) || IsZero(two)): return IsZero(one) ? two : one;
             case "LessThan" or "GreaterThan":
                 var compare = Compare("Compare", [KernelNodes.Parameter("operation", op == "LessThan" ? 0 : 5, KernelNodes.CompareOperation)]);
                 Give(Of(inputs[0]), compare, "a", 1, false);
@@ -123,17 +141,22 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
                 var from = Of(inputs[0]);
                 if ((string?)node["resource"] is { Length: > 0 } named)
                 {
-                    var own = Add("PointSetReadAttribute", named, "FloatX4", [KernelNodes.Parameter("attribute", named), KernelNodes.Parameter("type", KernelNodes.PortType(KernelNodes.Width(type)))]);
-                    Wire(from, own, "location");
-                    return new(KernelNodes.Width(type), null, own, "value");
+                    var column = Add("PointSetReadAttribute", named, "FloatX4", [KernelNodes.Parameter("attribute", named), KernelNodes.Parameter("type", KernelNodes.PortType(KernelNodes.Width(type)))]);
+                    Wire(from, column, "location");
+                    return new(KernelNodes.Width(type), null, column, "value");
                 }
                 return new(KernelNodes.Width(type), null, Shared("read " + Key(from), () => { var made = Add("PointSetRead", "Read Point Attributes", "FloatX3"); Wire(from, made, "location"); return made; }),
                     KernelNodes.PointColumns[(int)node["componentIndex"]!]);
             case "WorldField":
-                if (TypeOf(inputs[0]) != "Float3" || (string?)_operators[inputs[0]]["attribute"] != "Position") throw new CouldNotConvertException("a World Field is read at another place than the particle's");
+                var own = TypeOf(inputs[0]) == "Float3" && (string?)_operators[inputs[0]]["attribute"] == "Position";
                 var (pin, lanes) = KernelNodes.Field[(int)node["componentIndex"]!];
                 var field = (string)node["resource"]!;
-                return new(lanes, null, Shared("field " + field, () => Add("CpuParticleWorldField", field, "Float", [KernelNodes.Parameter("field", field)])), pin);
+                return new(lanes, null, Shared("field " + field + (own ? "" : " at " + inputs[0]), () =>
+                {
+                    var read = Add("CpuParticleWorldField", field, "Float", [KernelNodes.Parameter("field", field)]);
+                    if (!own) Wire(Of(inputs[0]), read, "position");
+                    return read;
+                }), pin);
             case "CollideShape": return Collide(node, inputs);
             case "Spring":
                 var spring = Shared("spring " + string.Join(' ', inputs), () =>
@@ -148,7 +171,7 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
                 return new(KernelNodes.Width(type), null, Group(_operators[inputs[0]]), (string)node["attribute"]!);
             case "EmitEvent": throw new CouldNotConvertException("a kernel uses the result of Emit Event");
         }
-        var form = KernelNodes.Of(op, type, [.. inputs.Select(TypeOf)]) ?? throw new CouldNotConvertException(op.Contains('/') ? $"a kernel uses '{op}' of a node pack" : $"a kernel uses the operator {op} with {type}");
+        var form = KernelNodes.Of(op, type, [.. inputs.Select(TypeOf)]) ?? throw new CouldNotConvertException(op.Contains('/') ? $"a kernel uses '{op}' of a node pack. Make the particle again and add the card of that operator to its Spawn or Update" : $"a kernel uses the operator {op} with {type}");
         return Node(form, KernelNodes.Width(type), [.. inputs.Select(Of)]);
     }
 
@@ -200,6 +223,9 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
         return list.Count == 0 ? [] : [KernelNodes.Parameter("attributes", list.ToJsonString())];
     }
 
+    /// <summary>The list of the author's attributes, as the card of the particle has it too.</summary>
+    public JsonObject[] Attributes => OwnAttributes();
+
     private bool Uses(string attribute) => program["kernels"]!.AsArray().Any(one => one!["writes"]!.AsArray().Any(write => (string?)write!["attribute"] == attribute)
         || one["nodes"]!.AsArray().Any(node => (string?)node!["attribute"] == attribute));
 
@@ -215,17 +241,31 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
                 return new(1, null, Shared("slot", () => Node(new("Modulo", "Slot", "Float", ["a", "b"]), 1,
                     Node(new("Subtract", "Births before", "Float", ["a", "b"], null), 1, Uniform("birthNumber"), new(1, [1], null, null)),
                     new(1, [program["capacity"]!.GetValue<double>()], null, null)).Node!), "value");
-            case "emitterPosition": return EmitterPosition();
+            case "emitterPosition": return new(3, [0, 0, 0], null, null);
+            case "discontinuity" or "discontinuityKind" or "discontinuityDistance": return Jump(name, 1);
+            case "discontinuityOffset": return Jump(name, 3);
+            case "discontinuityDeltaRow0" or "discontinuityDeltaRow1" or "discontinuityDeltaRow2" or "discontinuityDeltaRow3": return Jump(name, 4);
             default: throw new CouldNotConvertException($"a kernel reads the engine's value '{name}', which has no node yet");
         }
     }
 
+    // A value of the owner's jump is an ordinary input of the card; OwnerJump gives it its wire.
+    private Value Jump(string name, int width) => new(width, null, Shared(name, () =>
+    {
+        jumps.Add(name);
+        var made = Add(width switch { 1 => "CpuParticleInputFloat", 3 => "CpuParticleInputVector3", _ => "CpuParticleInputVector4" }, OwnerJump.Name(name), KernelNodes.PortType(width));
+        made["Id"] = OwnerJump.Input(particle, kernelId, name).ToString("D");
+        return made;
+    }), null);
+
     private Value EmitterPosition() => new(3, null, Shared("emitterPosition", () =>
     {
         var axes = Add("MatrixAxes", "Emitter position", "FloatX3");
-        Wire(new(1, null, Shared("emitter", () => Add("CpuParticleEmitterInput", "Emitter Input", "Matrix")), "matrix"), axes, "matrix");
+        Wire(EmitterMatrix(), axes, "matrix");
         return axes;
     }), "translation");
+
+    private Value EmitterMatrix() => new(1, null, Shared("emitter", () => Add("CpuParticleEmitterInput", "Emitter Input", "Matrix")), "matrix");
 
     private Value Random(string[] inputs)
     {
@@ -318,12 +358,8 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
 
     private JsonObject Add(string kind, string name, string portType, IReadOnlyList<JsonObject>? parameters = null, string category = "Parameter")
     {
-        var node = new JsonObject
-        {
-            ["Id"] = GraphLevel.NewId(GpuKernelsToNodesStep.StepId, particle, $"{kernelId}:{_made++}").ToString("D"), ["Kind"] = kind, ["Name"] = name, ["X"] = 0, ["Y"] = 0,
-            ["PortType"] = portType, ["PortCategory"] = category, ["Curve"] = null, ["ChildGraph"] = null, ["Parameters"] = new JsonArray([.. parameters ?? []]),
-            ["GroupAsset"] = null, ["IsPolymorphic"] = false, ["GroupOverrides"] = null, ["SignalKeys"] = null, ["KindDomain"] = "Cpu"
-        };
+        var node = KernelNodes.Card(GraphLevel.NewId(GpuKernelsToNodesStep.StepId, particle, $"{kernelId}:{_made++}"), kind, name, portType, category);
+        node["Parameters"] = new JsonArray([.. parameters ?? []]);
         _nodes.Add(node);
         Place(node, 0);
         return node;

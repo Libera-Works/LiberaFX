@@ -535,6 +535,7 @@ public sealed record GraphNodeDefinition(
          TypeName is "CpuParticleReadByIdScalar" or "CpuParticleReadByIdVec2" or "CpuParticleReadByIdVec3" or "CpuParticleReadByIdColor" ||
          TypeName is "CpuParticleReadByIdBool" or "CpuParticlePathScalar" or "CpuParticlePathBool" ||
          TypeName is "CpuParticleWorldFieldScalar" or "CpuParticleWorldFieldVec3" or "CpuParticleWorldFieldColor" ||
+         TypeName is "CpuParticleWorldFieldScalarAt" or "CpuParticleWorldFieldVec3At" or "CpuParticleWorldFieldColorAt" ||
          TypeName is PreviewMotionGraph.ContainerKind or GraphLayers.FieldLayerKind or GraphLayers.TopologyLayerKind or GraphLayers.AttributeLayerKind or GraphLayers.ParticleConnectLayerKind or GraphLayers.ParticleTopologyLayerKind or GraphLayers.ParticleConstraintLayerKind or GraphLayers.LocalFieldLayerKind ||
          TypeName.StartsWith("CpuParticlePointSetRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith("CpuParticleLocationRuntime", StringComparison.Ordinal) ||

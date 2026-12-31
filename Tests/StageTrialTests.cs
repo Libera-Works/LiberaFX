@@ -238,10 +238,14 @@ internal static class StageTrialTests
             float[] Uniform(string name) => name switch
             {
                 "deltaTime" => [(float)delta], "time" => [(float)time], "birthNumber" => [_id], "particleId" => [_id - 1], "spawnIndex" => [spawnIndex is { } index ? index : -1],
+                // An engine gives no emitter position; the matrix of the emitter turns and moves.
+                "emitterPosition" when _pretend => [0, 0, 0], "emitterRow0" when _pretend => [0, -1, 0, (float)_emitter[0]], "emitterRow1" when _pretend => [1, 0, 0, (float)_emitter[1]],
                 "emitterRow0" => [1, 0, 0, (float)_emitter[0]], "emitterRow1" => [0, 1, 0, (float)_emitter[1]], "emitterRow2" => [0, 0, 1, (float)_emitter[2]],
                 "emitterDeltaRow0" => [1, 0, 0, 0], "emitterDeltaRow1" => [0, 1, 0, 0], "emitterDeltaRow2" => [0, 0, 1, 0], "emitterRow3" or "emitterDeltaRow3" => [0, 0, 0, 1],
                 "emitterPosition" => [.. _emitter.Select(value => (float)value)], "emitterDeltaPosition" => [0, 0, 0], "qualityTier" => [2],
-                "isFinishing" or "timeSinceFinish" or "finishProgress" => [0], _ => throw new InvalidDataException($"uniform {name}")
+                "isFinishing" or "timeSinceFinish" or "finishProgress" => [0],
+                // The same number everywhere: a card may read a value of the jump in another row than its kernel did.
+                _ when _pretend && ParticleAbi.IsDiscontinuityUniform(name) => [1, 1, 1, 1], _ => throw new InvalidDataException($"uniform {name}")
             };
             (uint Type, uint[] Words) Value(string key)
             {

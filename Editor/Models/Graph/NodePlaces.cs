@@ -100,12 +100,9 @@ public sealed class NodePlaces
 
     public static NodePlaces Default { get; } = new(Every.ToDictionary(place => place,
         place => DefaultPlaces.Contains(place) ? PlaceUse.Usable : PlaceUse.Unusable));
-    /// <summary>The default places and the graphs that the GPU computes (#360: the Enum nodes, which have no JSON).</summary>
+    /// <summary>The default places and the graphs that the GPU computes (#360: the Enum nodes, which have no JSON; #411: the nodes made from a node pack).</summary>
     public static NodePlaces DefaultAndGpu { get; } = new(Every.ToDictionary(place => place,
         place => DefaultPlaces.Contains(place) || place == NodePlace.GpuRender || IsGpuStage(place) ? PlaceUse.Usable : PlaceUse.Unusable));
-    /// <summary>The default places and GPU Render Graphs: the nodes made from a node pack (#411).</summary>
-    public static NodePlaces DefaultAndGpuRender { get; } = new(Every.ToDictionary(place => place,
-        place => DefaultPlaces.Contains(place) || place == NodePlace.GpuRender ? PlaceUse.Usable : PlaceUse.Unusable));
     public static NodePlaces All { get; } = new(Every.ToDictionary(place => place, _ => PlaceUse.Usable));
     /// <summary>Every node canvas of the Effect layer, not the World Field, Topology, Attribute or Constraint flows (Reroutes, group boundaries).</summary>
     public static NodePlaces EffectLayer { get; } = new(Every.ToDictionary(place => place,

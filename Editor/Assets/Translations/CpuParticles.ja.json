@@ -10,7 +10,6 @@
   "RunsOn.Why.Node": "GPU 用の形がありません。",
   "RunsOn.Why.Type": "{0} の値を運ぶためです。",
   "RunsOn.Why.Signal": "Signal は CPU だけで動きます。この先の処理は起きませんが、ほかはそのまま再生されます。",
-  "RunsOn.Why.Input": "エフェクトグラフの値を読んでいます。",
   "RunsOn.Why.Output": "エフェクトグラフへ値を渡しています。",
   "RunsOn.Why.Renderer": "CPU パーティクルだけを描きます。",
   "RunsOn.Why.Events": "「{0}」が、このカードのイベントを CPU で数えています。「{0}」も GPU で動かしてください。",

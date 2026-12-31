@@ -47,7 +47,7 @@ public static class PackNodes
         return new(new(id.ToString("D")), id, node.Node[..dot], item.Descriptor.DisplayName, Port(result), GraphPortCategory.Parameter, pack)
         {
             TypeName = node.Node[(dot + 1)..], NodePack = pack,
-            Places = NodePlaces.DefaultAndGpuRender, // where the CPU computes, the operator's "cpu" decides (NodeAvailability)
+            Places = NodePlaces.DefaultAndGpu, // where the CPU computes, the operator's "cpu" decides (NodeAvailability)
             InputPorts = [.. ports.Zip(inputs, (port, input) => new GraphInputPortDefinition(port, port, Port(input.DefaultType), GraphPortCategory.Parameter))],
             OutputPorts = [new("value", "Value", Port(result), GraphPortCategory.Parameter)],
             Parameters = [.. ports.Zip(inputs, (port, input) => new NodeParameterDefinition(port, port,

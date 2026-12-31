@@ -732,6 +732,10 @@ auto System::buildTables(const CustomNodeDescriptor* registry, std::size_t regis
     add(0x70, 1, false, {1, 1}, false);
     add(0x72, 3, false, {1, 1}, false);
     add(0x75, 4, false, {1, 1}, true);
+    // #562 The same three at a place that the graph gives {selector, field, position}.
+    add(0x77, 1, false, {1, 1, 3}, false);
+    add(0x78, 3, false, {1, 1, 3}, false);
+    add(0x79, 4, false, {1, 1, 3}, true);
     // #175 Collide Scene Depth {position, velocity, radius, bounce, friction, thickness} -> position, velocity, hit.
     add(0x76, 3, false, {3, 3, 1, 1, 1, 1}, false);
     descriptors.back().outputCount = 3;
@@ -816,7 +820,8 @@ auto System::buildTables(const CustomNodeDescriptor* registry, std::size_t regis
                     }
                     traits.usesPath = true;
                 }
-                if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75)
+                if (callback->operation == 0x70 || callback->operation == 0x72 || callback->operation == 0x75 ||
+                    (callback->operation >= 0x77 && callback->operation <= 0x79))
                 {
                     traits.usesWorldField = true;
                     tables->fieldRows.push_back(fieldRow(stage.program, static_cast<std::uint32_t>(node)));

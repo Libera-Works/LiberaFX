@@ -343,6 +343,8 @@ public static partial class CpuParticleCompilation
         var scalar = GraphNodeDefinition.Find(new("CpuParticleWorldFieldScalar"))!;
         var vector = GraphNodeDefinition.Find(new("CpuParticleWorldFieldVec3"))!;
         var color = GraphNodeDefinition.Find(new("CpuParticleWorldFieldColor"))!;
+        // #562: the same reads at a place that the graph gives.
+        var at = new[] { scalar, vector, color }.ToDictionary(item => item, item => GraphNodeDefinition.Find(new(item.TypeName + "At"))!);
         var toVector4 = GraphNodeDefinition.Find(new("ColorToVector4"))!;
         foreach (var field in fields)
         {
@@ -351,6 +353,7 @@ public static partial class CpuParticleCompilation
             if (name.Length == 0) throw new InvalidDataException($"World Field '{field.Name}' needs the name of a Field from this effect's World Field graph.");
             var index = world.IndexOf(name, field.Name);
             var readers = new Dictionary<string, Guid>(StringComparer.Ordinal);
+            var place = connections.FirstOrDefault(edge => edge.TargetNodeId == field.Id && edge.TargetPortId == "position");
             foreach (var edge in connections.Where(edge => edge.SourceNodeId == field.Id).ToArray())
             {
                 var port = edge.SourcePortId ?? "influence";
@@ -367,6 +370,7 @@ public static partial class CpuParticleCompilation
                         _ => throw new InvalidDataException($"Unknown World Field output '{port}'.")
                     };
                     var definition = port is "color" or "channels" ? color : isVector ? vector : scalar;
+                    if (place is not null) definition = at[definition];
                     reader = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.WorldField.v1:{field.Id:D}:{port}")).AsSpan(0, 16), true);
                     nodes.Add(new GraphNodeSnapshot(reader, definition.Kind, definition.Name, field.X, field.Y,
                         definition.PortType, definition.PortCategory, Parameters:
@@ -374,6 +378,7 @@ public static partial class CpuParticleCompilation
                             new("kind", "int", JsonSerializer.SerializeToElement(kind)),
                             new("field", "int", JsonSerializer.SerializeToElement(index))
                         ]));
+                    if (place is not null) connections.Add(place with { TargetNodeId = reader, TargetPortId = "position" });
                     if (port == "channels")
                     {
                         var conversion = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Cpu.WorldField.v1:{field.Id:D}:channels-vector")).AsSpan(0, 16), true);

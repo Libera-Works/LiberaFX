@@ -18,8 +18,8 @@ public sealed record NodePackOperator(string Id, GpuOperationDescriptor Descript
     public IReadOnlyList<NodePackNode> RenderNodes { get; init; } = [];
     /// <summary>#325: the pack's DLL makes it (<see cref="NodePackFile.Assembly"/>), instead of <see cref="Graph"/>.</summary>
     public bool Handler { get; init; }
-    /// <summary>#411: the type a node made from this operator gives; null when none can be made: not a formula, or a value that no wire of a CPU graph carries.</summary>
-    public GpuType? MadeNode => Lsl is null && !Handler && Cpu is null or NodePackCpu.Graph && Descriptor.Inputs.All(input => NodePackCpu.Carries(input.DefaultType)) &&
+    /// <summary>#411: the type a node made from this operator gives; null when none can be made: its C++ version is a node of its own, or no wire carries a value of it.</summary>
+    public GpuType? MadeNode => Cpu is null or NodePackCpu.Graph && Descriptor.Inputs.All(input => NodePackCpu.Carries(input.DefaultType)) &&
         GpuOperationRegistry.TryInferType(Descriptor, [.. Descriptor.Inputs.Select(input => input.DefaultType)], out var type) && NodePackCpu.Carries(type) ? type : null;
     internal DslExpression Formula { get; init; } = new DslLiteral(0, GpuType.Float, new(0, 0));
 }

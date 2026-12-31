@@ -22,7 +22,6 @@ public static class RunsOnProblems
         ["Node"] = "it has no form for the GPU.",
         ["Type"] = "it carries {0} values.",
         ["Signal"] = "Signals run on the CPU only. What it starts does not happen; the rest plays.",
-        ["Input"] = "it reads a value of the Effect Graph.",
         ["Output"] = "it gives a value to the Effect Graph.",
         ["Renderer"] = "it draws CPU particles only.",
         ["Events"] = "'{0}' counts the events of this card on the CPU. Run '{0}' on the GPU too.",
@@ -38,7 +37,6 @@ public static class RunsOnProblems
         if (problem.Reason is { } known) return known;
         if (problem.Why is not null || problem.Place != NodePlace.GpuCard && !NodePlaces.IsGpuStage(problem.Place)) return null;
         var kind = problem.Node.Kind;
-        if (CpuParticleSchema.IsInput(kind) && !CpuParticleSchema.Name(kind).EndsWith("Signal", StringComparison.Ordinal)) return new("Input");
         if (CpuParticleSchema.IsOutput(kind) && !CpuParticleSchema.Name(kind).EndsWith("Signal", StringComparison.Ordinal)) return new("Output");
         if (problem.SignalOnly) return new("Signal");
         if (GraphNodeDefinition.Find(kind) is { RendererTarget: "Cpu" }) return new("Renderer");

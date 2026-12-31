@@ -95,7 +95,7 @@ S: under about 150 lines, M: under about 600, L: more. All nine before the RC (a
 | --- | --- | --- | --- | --- |
 | 1 | Nodes that only miss a row in the translation; noise in modules; F-Curve in the Render Graph | **done** 2026-12-26 | no | no |
 | 2 | Quaternion and matrix nodes, made of the operators that are there | **done** 2026-12-26 | no | no |
-| 3 | Inputs from the Effect Graph; Rate, ages and phase on the same way (#561, section 3) | L | yes | yes |
+| 3 | Inputs from the Effect Graph, and the ages (#561, section 3) | **done** 2026-12-31 | no | no |
 | 4 | Collision, Compare, Integrate Motion, Spring, Arrive, Point Sets, World Field and named attributes in modules | **done** 2026-12-26 | no | no |
 | 4b | Variables, Collide Scene Depth and Read Particle By ID in modules | M | yes | no |
 | 5 | Render Graph: noise, random numbers, Delta Time, ages, ID (with #479) | M | yes | yes |
@@ -132,32 +132,22 @@ which `GraphMatrixLowering` makes of vector nodes (#156). `--kernel-groups` comp
 
 ## 3. Inputs of a GPU particle (#561)
 
-The Owner Discontinuity already goes this way: the Effect Graph computes values, Core records them for each fixed step
-(`fixedStepValue`), and the engine writes them into the FieldMappings rows of the instance. Inputs become more rows of the same buffer.
+**Built 2026-12-31 (#562), without a change of an engine, a shader or the package.** `GpuStageInputs.cs`.
 
-- **Same frame, same step.** A CPU particle samples its inputs once per step; the recorded values are those of the same step.
-- **Per instance.** Every slot of a batch has its own FieldMappings rows, so instances with other values stay in one batch
-  (`gpu-children.md`). The program knows its number of rows, and a batch has one program. Row 7.x of the Instances rows already gives the
-  first row of a slot, so the shader needs no other stride.
-- **Spawnable Groups and Effect nodes** compute their graph per instance. Nothing more is needed.
-- **In the kernel** an input is a Read Uniform with a number from 128 up: row 35 + n. No new instruction and no change of the instruction's form.
-- **In the package** the render configuration gets `gpuInputs`: name, type, row and the ids of the values, beside `gpuDiscontinuity`.
-- **Engines.** Unreal, Unity and Godot each fill the rows where they fill the Emitter Delta rows. Core gives the finished rows of a
-  step, so that an engine of one's own copies bytes and knows no types.
-- **Rate, Effect Age, Instance Age and phase** are inputs that the converter adds when a kernel reads them. No engine knows of them.
+A GPU particle already has six rows of values that the Effect Graph computes, that Core records for each step and that every engine uploads for each
+instance: those of an Owner Discontinuity (FieldMappings rows 16 to 21). A Particle card on the GPU has no other use for them, because a card has
+ordinary pins for such values. So the inputs of its Spawn and Update travel there.
 
-About 1,100 lines with tests: Core 150, converter 250, engines 80 each, editor 150, tests 300. It touches the buffers near #225 and #394 but not the particle record.
+- **Room:** 22 numbers for a card. A value stays in one row, the widest are placed first, and a value that goes to both stages travels once. When
+  they do not fit, the error names the card and says what to do. A pin without a wire is a constant of the kernel and takes no room.
+- **Types:** Scalar, Bool (0 or 1), Vector 3 and Vector 4, as a CPU particle has them.
+- **Same frame, same step, per instance**, as the discontinuity: a kernel reads the values of its own step, in a fixed step and in a Warmup too.
+- **Ages:** Effect Age, Instance Age, Normalized Age and Phase Time in a stage come the same way, from a node that the converter puts beside the card.
+- **In a Render Graph** there are none, as on the CPU; an attribute carries the value.
 
-| | Choice | Recommendation |
-| --- | --- | --- |
-| 1 | Where the values are | **More FieldMappings rows.** A buffer of their own costs every engine a binding and an upload per system. |
-| 2 | Types | **Those of a CPU input, and Vector2, Int, Enum and Matrix on both sides.** Matrix takes 4 rows, all others one. Int and Bool go as bits. |
-| 3 | Limit | **64 rows** (1 KiB per instance and step), checked when the effect is converted; the error names the card. It is a guard, not a budget. |
-| 4 | Who packs the rows | **Core**, once. Three engines that pack are three chances for a difference. |
-| 5 | Inputs in a Render Graph | **Not in this step.** A CPU Render Graph has none either; an attribute carries the value. If it comes, then for both. |
-| 6 | Order | **Before section 4.** It is needed in both ways of doing that. |
+The first plan was rows of their own (35 and up, at most 64), filled by each engine: about 1,100 lines. It is the way to go when 22 numbers are not enough.
 
-The test: one effect as CPU and as GPU particle, three instances with different values that change in every step, at 30 and 144 frames a second; positions are compared.
+The test: `Tests/Engines/stage_inputs.py`, one card as CPU and as GPU particle in three effects whose owners move apart, with two steps in a frame.
 
 ## 4. One Particle card: "Runs on: CPU / GPU"
 
@@ -262,7 +252,7 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 163 | 2 | 14 | 10 | 12 |
+| Nodes in Spawn and Update | 168 | 2 | 9 | 10 | 12 |
 | Operators of a kernel | 56 | 25 | 1 | 0 | 0 |
 | Nodes in a Render Graph | 135 | 0 | 13 | 0 | 4 |
 | Render Particle of a sprite | 11 | 0 | 1 | 0 | 0 |
@@ -273,15 +263,13 @@ worth having, and the project format would have to change after the RC. So d sho
 | Settings, pins and Render Outputs of the cards that both have | 137 | 5 | 1 | 0 | 6 |
 | Settings and pins of the particle card | 11 | 11 | 0 | 1 | 4 |
 | Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 607 | 68 | 35 | 11 | 29 |
+| **Together** | 612 | 68 | 30 | 11 | 29 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 
 | Where | What | Only on | Why |
 | --- | --- | --- | --- |
-| stage | `CpuParticleInputFloat` | CPU | Particle Input of every type: a GPU particle has no inputs from the Effect Graph. A Signal stays on the CPU. |
-| stage | `CurrentPhase`, `EnumBranchTime`, `PhaseTime` | CPU | The kernels do not know the phase. |
-| stage | `EffectAge`, `InstanceAge`, `InstanceNormalizedAge` | CPU | The kernels get the time of the emitter only. |
+| stage | `CurrentPhase`, `EnumBranchTime` | CPU | The kernels do not know the phase. |
 | emitter | `rate` | CPU | Rate changes while the effect plays. |
 
 ### Item 4: What a kernel has, in modules too

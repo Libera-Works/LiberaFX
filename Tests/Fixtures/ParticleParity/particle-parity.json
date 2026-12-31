@@ -1,10 +1,5 @@
 [
-  {"id": "stage:CpuParticleInputFloat", "has": "CPU", "verdict": "gap", "why": "Particle Input of every type: a GPU particle has no inputs from the Effect Graph. A Signal stays on the CPU.", "item": "3"},
-  {"id": "stage:EffectAge", "has": "CPU", "verdict": "gap", "why": "The kernels get the time of the emitter only.", "item": "3"},
-  {"id": "stage:InstanceAge", "has": "CPU", "verdict": "gap", "why": "The kernels get the time of the emitter only.", "item": "3"},
-  {"id": "stage:InstanceNormalizedAge", "has": "CPU", "verdict": "gap", "why": "The kernels get the time of the emitter only.", "item": "3"},
   {"id": "stage:CurrentPhase", "has": "CPU", "verdict": "gap", "why": "The kernels do not know the phase.", "item": "3"},
-  {"id": "stage:PhaseTime", "has": "CPU", "verdict": "gap", "why": "The kernels do not know the phase.", "item": "3"},
   {"id": "stage:EnumBranchTime", "has": "CPU", "verdict": "gap", "why": "The kernels do not know the phase.", "item": "3"},
   {"id": "emitter:rate", "has": "CPU", "verdict": "gap", "why": "Rate changes while the effect plays.", "item": "3"},
   {"id": "stage:CollideSceneDepth", "has": "CPU", "verdict": "named", "why": "The kernel operators Collide (Scene Depth) and Scene Depth. Not in a module.", "item": "4"},
@@ -139,7 +134,6 @@
   {"id": "setting:Decal.particleMaterialBindings", "has": "GPU", "verdict": "other", "why": "Nothing reads it: a Decal takes no Procedural Material. It can go."},
   {"id": "particle:particle.liberafxCpuSpriteTopology", "has": "CPU", "verdict": "other", "why": "Kept for the picture of the editor."},
   {"id": "particle:particle.gpuState", "has": "GPU", "verdict": "other", "why": "The kernels and settings of the GPU particle card."},
-  {"id": "particle:particle.fieldCell", "has": "GPU", "verdict": "other", "why": "The cell size of a particle that writes a Field on the GPU; the CPU needs none."},
   {"id": "particle:particle pin emitterPosition", "has": "GPU", "verdict": "other", "why": "An old pin. A wire to it is an error, and the place of the card does the same."},
   {"id": "module:Sphere Glow Texture", "has": "CPU", "verdict": "other", "why": "Not made for a stage."}
 ]

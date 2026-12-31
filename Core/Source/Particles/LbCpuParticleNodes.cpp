@@ -497,7 +497,8 @@ auto System::ParticleOps::worldField(System& system, const Callback& context, st
     // 0x72 (Vector3) takes the first of three: 4, 7, 10, 14 or 20.
     // #103: 23-26 the nearest point's carried colour (Points shape); 0x75 (Color) reads 23.
     // #100: 27-30 the nearest external shape's channels; 0x75 reads 27 too. #455: 31 density, 32 temperature.
-    const auto width = operation == 0x75 ? 4 : operation == 0x72 ? 3 : 1;
+    // #562: 0x77, 0x78 and 0x79 are 0x70, 0x72 and 0x75 at the place of the third input.
+    const auto width = operation == 0x75 || operation == 0x79 ? 4 : operation == 0x72 || operation == 0x78 ? 3 : 1;
     for (auto lane = 0; lane < width; ++lane) call.outputs[lane] = 0.0;
     const auto selector = call.inputs[0];
     const auto field = call.inputs[4];
@@ -509,8 +510,10 @@ auto System::ParticleOps::worldField(System& system, const Callback& context, st
     {
         return Result::InvalidArgument;
     }
-    const double position[3] = {particleData.position[0][particle], particleData.position[1][particle],
-        particleData.position[2][particle]};
+    const auto* const place = operation >= 0x77 ? call.inputs + 8 : nullptr;
+    if (place && !(std::isfinite(place[0]) && std::isfinite(place[1]) && std::isfinite(place[2]))) return Result::InvalidArgument;
+    const double position[3] = {place ? place[0] : particleData.position[0][particle], place ? place[1] : particleData.position[1][particle],
+        place ? place[2] : particleData.position[2][particle]};
     const auto index = static_cast<std::size_t>(field);
     // Unbound (a host advanced outside an EffectWorld): nothing collected.
     // #292: only the parts this selector reads are computed.
@@ -927,7 +930,7 @@ auto System::particleOperation(std::uint32_t operation) noexcept -> ParticleOper
 {
     if (operation == 0x6B || operation == 0x6C) return &ParticleOps::pathPosition;
     if (operation == 0x76) return &ParticleOps::collideSceneDepth;
-    if (operation == 0x70 || operation == 0x72 || operation == 0x75) return &ParticleOps::worldField;
+    if (operation == 0x70 || operation == 0x72 || operation == 0x75 || (operation >= 0x77 && operation <= 0x79)) return &ParticleOps::worldField;
     if (operation >= 0x67 && operation <= 0x69) return &ParticleOps::neighbors;
     if (operation >= 0x5c && operation <= 0x5f) return &ParticleOps::deltaEmitterMatrixRow;
     if (operation == 0x60) return &ParticleOps::deltaEmitterPosition;

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using LiberaFx.Conversion;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Language;
@@ -90,17 +91,25 @@ internal static class KernelConversionTests
     private static GraphNodeSnapshot? Find(GraphSnapshot graph, Guid id) =>
         graph.Nodes.FirstOrDefault(node => node.Id == id) ?? graph.Nodes.Select(node => node.ChildGraph is { } child ? Find(child, id) : null).FirstOrDefault(node => node is not null);
 
+    private static bool Wired(GraphSnapshot graph, Guid id) => graph.Connections.Any(wire => wire.TargetNodeId == id && wire.TargetPortId == "emitterMatrix") ||
+        graph.Nodes.Any(node => node.ChildGraph is { } child && Wired(child, id));
+
     private static string Compare(GraphSnapshot old, GraphSnapshot made, Guid id)
     {
         var before = GpuParticleEditorService.ReadState(Find(GpuKernelGroups.PrepareStages(GpuKernelGroups.Expand(old)), id)!).Program;
-        var after = GpuKernelGroups.LowerStages(Find(GpuKernelGroups.PrepareStages(made), id)!, before.Seed ?? 0, before.Capacity);
+        // A wire on the matrix of the emitter turned what the Spawn wrote (GpuProgramDelivery).
+        if (Wired(old, id)) before = before with { TransformEmitterShape = true };
+        // Today's card as the compiler makes a GPU particle of it.
+        var lowered = RunsOnLowering.Lower(VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(GpuKernelGroups.Expand(ConstraintMatrixLowering.Lower(made))))));
+        var after = GpuParticleEditorService.ReadState(Find(lowered, id)!).Program;
+        if (after.Capacity != before.Capacity || (after.Seed ?? 1) != (before.Seed ?? 1)) return "DIFFERS in its capacity or its seed";
         GpuProgram one = GpuCompiler.Lower(before), two = GpuCompiler.Lower(after);
         var worst = 0d;
         var where = "";
         var shown = false;
         for (var particle = 1ul; particle <= Particles; particle++)
         {
-            StageTrialTests.Twin Twin(GpuProgram program) => new(program, before.Seed ?? 0, particle, particle - 1, 0.5, [1, 2, 3], true);
+            StageTrialTests.Twin Twin(GpuProgram program) => new(program, before.Seed ?? 1, particle, particle - 1, 0.5, [1, 2, 3], true);
             var (first, second) = (Twin(one), Twin(two));
             for (var step = 0; step < Steps && (first.Alive || second.Alive); step++)
             {

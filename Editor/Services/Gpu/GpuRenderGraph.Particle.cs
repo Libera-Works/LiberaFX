@@ -32,7 +32,7 @@ public static partial class GpuRenderGraph
                 foreach (var port in t.ReadPorts)
                 {
                     var selector = GpuWorldFields.Outputs[port.Length == 0 ? "influence" : port];
-                    t.Output(t.Builder.Raw(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [t.Builder.Attribute("Position", GpuType.Float3)],
+                    t.Output(t.Builder.Raw(new() { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(selector), Inputs = [t.Source("position") is null ? t.Builder.Attribute("Position", GpuType.Float3) : t.Input("position", GpuType.Float3)],
                         Resource = Text(t, "field"), ComponentIndex = selector }), port);
                 }
             });
