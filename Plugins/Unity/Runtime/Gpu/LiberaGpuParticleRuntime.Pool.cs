@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
         static Vector4[] defaultFieldMappings;
 
         // Decals evaluate their Render Graph right after the step.
-        bool PutsOff(LiberaGpuParticleResources state) => state.poolSlot != null && LiberaGpuPool.InScope && decalProjectors == null;
+        bool PutsOff(LiberaGpuParticleResources state) => state.poolSlot != null && LiberaGpuPool.InScope && decalProjectors == null && !lender;
 
         bool PutOffStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values)
         {
@@ -43,6 +43,7 @@ namespace LiberaFx.Unity
         // Every particle dead (the slot's range of a pooled system).
         void ClearParticles(LiberaGpuParticleResources state)
         {
+            if (lender) return; // its own runtime clears them
             FlushPooledStep(state);
             var rows = LiberaGpuLayout.Rows(program.particleLayout);
             state.particles.SetData(new Vector4[program.capacity * rows], 0, state.ParticleBase * rows, program.capacity * rows);

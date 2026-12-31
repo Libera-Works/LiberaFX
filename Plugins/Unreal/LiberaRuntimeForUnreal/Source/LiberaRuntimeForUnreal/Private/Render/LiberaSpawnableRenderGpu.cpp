@@ -635,17 +635,6 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
         return false;
     }
     const auto boundaryOnly = bGpuBoundaryOnlyStaged; // presents only
-    // #140: every GPU Point Set source's snapshot is recorded before any system of the frame steps.
-    {
-        static auto runtimes = TArray<ULiberaGpuEffectRuntime*>{}; // game thread; keeps its memory (#388)
-        for (const auto& dispatch : PendingGpuDispatches)
-        {
-            const auto runtime = GpuScopes.FindChecked(dispatch.Key);
-            if (!boundaryOnly && runtime->WantsStep(dispatch.Delta)) runtimes.Add(runtime); // else its events wait for its next step
-        }
-        ULiberaGpuEffectRuntime::RecordPointSetSnapshots(runtimes);
-        runtimes.Reset();
-    }
     // #250: a fixed-step effect that interpolates draws its GPU particles between the step before the last and the last
     // step: the particles are copied just before the frame's last step and mixed by the clock's alpha after it.
     auto fixedSteps = int32{};
@@ -669,16 +658,32 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
     }
     for (auto round = 0; round < rounds; ++round)
     {
+        // #140: every GPU Point Set source's snapshot is recorded before any system of the round steps. CPU readers get that of
+        // the last step (#562).
+        static auto earlier = TArray<ULiberaGpuEffectRuntime*>{}; // game thread; they keep their memory (#388)
+        static auto lasts = TArray<ULiberaGpuEffectRuntime*>{};
+        for (const auto& dispatch : PendingGpuDispatches)
+        {
+            if (boundaryOnly || round >= FMath::Max(dispatch.Steps.Num(), dispatch.bSteps ? 0 : 1)) continue;
+            const auto runtime = GpuScopes.FindChecked(dispatch.Key);
+            if (!runtime->WantsStep(dispatch.bSteps ? dispatch.Steps[round].Delta : dispatch.Delta)) continue; // its events wait for its next step
+            (round + 1 < dispatch.Steps.Num() ? earlier : lasts).Add(runtime);
+        }
+        ULiberaGpuEffectRuntime::RecordPointSetSnapshots(earlier, false);
+        ULiberaGpuEffectRuntime::RecordPointSetSnapshots(lasts, true);
+        earlier.Reset();
+        lasts.Reset();
         FBatchScope batch;
         for (const auto& dispatch : PendingGpuDispatches)
         {
             const auto runtime = GpuScopes.FindChecked(dispatch.Key);
-            if (!dispatch.Steps.IsEmpty())
+            if (dispatch.bSteps)
             {
                 // #147: one simulation per fixed step, each with its own burst and spawn rate.
                 if (round >= dispatch.Steps.Num()) continue;
                 const auto& step = dispatch.Steps[round];
                 const auto last = round + 1 == dispatch.Steps.Num();
+                runtime->SetWorldFieldData(step.WorldFields);
                 if (!runtime->SetEmitterTransform(step.Emitter) || !runtime->SetEffectValues(step.Effect))
                     return Fail(runtime->LastError, ELiberaRuntimeResult::InvalidArgument);
                 if (step.Burst > 0) runtime->QueueBurst(step.Burst);

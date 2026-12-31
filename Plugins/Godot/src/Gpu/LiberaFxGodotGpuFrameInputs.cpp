@@ -36,17 +36,6 @@ auto readEmitterValue(const Emitter& emitter, SpawnableHost& host, const NodeId&
         : host.childValue(emitter.containerId.data(), emitter.instanceId, node.data(), values.data(), width);
 }
 
-auto watchFixedStepInputs(const Emitter& emitter, SpawnableHost& host) -> Result
-{
-    auto result = Result::Ok;
-    const auto watch = [&](const NodeId& node) { if (result == Result::Ok) result = host.watchFixedStepValue(node.data()); };
-    if (emitter.hasBurstTrigger) { watch(emitter.burstCountNode); watch(emitter.burstValueNode); }
-    if (emitter.dynamicSpawnRate) watch(emitter.spawnRateNode);
-    if (emitter.hasEmitterMatrix) for (const auto& row : emitter.emitterRows) watch(row);
-    if (emitter.hasDiscontinuity) for (const auto& row : emitter.discontinuityRows) watch(row);
-    return result;
-}
-
 namespace {
 
 auto readValue(const Emitter& emitter, SpawnableHost& host, const NodeId& node, std::array<double, 4>& values,

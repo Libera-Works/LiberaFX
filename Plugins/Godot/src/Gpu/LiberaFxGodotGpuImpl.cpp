@@ -73,6 +73,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
                 *resource = RID{};
             }
         }
+        if (std::exchange(emitter.borrowed, false)) emitter.particles = emitter.drawnParticles = RID{}; // #562
         if (emitter.pooled()) gpu_runtime_detail::releaseGpuPoolSlot(emitter); // #278: the chunk's, not ours
         if (emitter.particles.is_valid())
         {

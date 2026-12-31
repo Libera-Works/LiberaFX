@@ -127,7 +127,11 @@ struct EmitterConfig {
     draw::LightType lightType = draw::LightType::Fake;
     std::uint32_t lightMaximum = 0;
     // Its rows become objects of the scene or of the picture: there is no draw node.
-    auto withoutNode() const -> bool { return decal || light; }
+    auto withoutNode() const -> bool { return decal || light || nothing; }
+    // #562: a program has any number of renderers. The first emitter of a program simulates and has everything that belongs to the
+    // particles; each further renderer is an emitter behind it that borrows its particles and only draws them.
+    bool nothing = false; // no renderer: only simulated, with its ribbons
+    std::uint32_t borrows = 0; // places back to the emitter whose particles these are (0: its own)
     // GPU constraint solver (#108, #469, metadata.constraints): the Constraints in the order they run; none = no solver passes.
     std::vector<GpuConstraintConfig> constraints;
     draw::Model modelSource;
@@ -287,6 +291,7 @@ struct EmitterResources {
         swap(stepList, other.stepList);
         swap(previousParticles, other.previousParticles);
         swap(drawnParticles, other.drawnParticles);
+        swap(borrowed, other.borrowed);
         swap(previousValid, other.previousValid);
         swap(output, other.output);
         swap(publishUniforms, other.publishUniforms);
@@ -363,6 +368,7 @@ struct EmitterResources {
     // the clock's alpha, or a copy of the last step. Not allocated without a fixed step: the draws read particles.
     godot::RID previousParticles, drawnParticles;
     bool previousValid = false;
+    bool borrowed = false; // #562: particles and drawnParticles belong to the emitter in front (EmitterConfig::borrows)
     auto drawParticles() const -> const godot::RID& { return drawnParticles.is_valid() ? drawnParticles : particles; }
     // #278: a pooled system (poolPlace.chunk set) reads its particles from particleBase; drawnParticles is its own (base 0).
     GpuPoolPlace poolPlace;
@@ -412,6 +418,8 @@ struct EmitterFrame {
     NodeId containerId{};
     GeneratorInstanceId instanceId = 0;
     double startTime = 0.0;
+    double stepDelta = 0.0; // of the step that advance simulates
+    bool waits = false;     // #147: its scope began after that step
     std::array<float, 16> emitterTransform{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
     double sampledSpawnRate = 0;
     // #147: the fixed step this advance dispatches (its inputs are that step's, SpawnableHost::fixedStepValue); -1 =
@@ -523,7 +531,6 @@ void readBurstInputs(Emitter& emitter, SpawnableHost& host);
 auto readEmitterValue(const Emitter& emitter, SpawnableHost& host, const NodeId& node, std::array<double, 4>& values,
     std::uint8_t& width) -> Result;
 // #147: asks the host to record, after each fixed step, every value the emitter's inputs read.
-auto watchFixedStepInputs(const Emitter& emitter, SpawnableHost& host) -> Result;
 auto readFrameInputs(Emitter& emitter, SpawnableHost& host, godot::String& error) -> Result;
 // The gpu-particle FieldMappings buffer (binding 7): four float4 rows per texture slot (4 slots), then at
 // kLbDiscontinuityRow the six #128 Owner Discontinuity rows (LiberaGpuDiscontinuityRow() in GpuParticle.lsl).

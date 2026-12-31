@@ -27,7 +27,7 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
             seen = node->is_visible_in_tree() && visibility.sees(node->get_aabb(), node->get_global_transform());
         if (const auto& lights = emitter.particleResources().lights) // #150
             seen = needsGpuLights(emitter, !root || (root->is_visible_in_tree() && visibility.sees(lights->box, godot::Transform3D())));
-        const auto kind = emitter.metaball ? 5u : 4u;
+        const auto kind = (emitter.metaball ? 5u : 4u) | emitter.borrows << 8; // #562: a program has a draw for each renderer
         const auto* container = emitter.instanceId != 0 ? emitter.containerId.data() : nullptr;
         // #236 (quality-lod.md §8.1.5): no camera's band draws the emitter this frame (the same key and anchor as the
         // layer mask placeSortedDraws just set, which hides it). Decals and slot draws follow LOD themselves.
@@ -67,7 +67,7 @@ void PackageGpuRenderer::Impl::decideVisibility(godot::Node3D* root, bool budget
                 emitter.sortAnchor, emitter.lodTier);
         const auto lightsOff = emitter.light && emitter.particleResources().lights && emitter.sort.levels.table && emitter.sort.levels.entry >= 0 &&
             !draw_order::drawnAnywhere(emitter.sort, emitter.particleResources().lights->key, emitter.lodUnitsPerMetre, emitter.sortAnchor, emitter.lodTier);
-        emitter.buildRender = visibility.build(
+        emitter.buildRender = emitter.nothing || visibility.build(
             visibility::Tracker::key(emitter.nodeId.data(), container, emitter.instanceId, kind), seen,
             emitter.light ? "gpuLight" : emitter.metaball ? "gpuMetaball" : "gpuParticle", emitter.nodeId.data(), lodOff || lightsOff);
     }

@@ -493,18 +493,6 @@ double ULiberaSpawnableComponent::ReadFixedStep(int32& steps) const
     return info.stepSeconds;
 }
 
-auto ULiberaSpawnableComponent::WatchFixedStepValue(FGuid nodeId) -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    check(IsInGameThread());
-    if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-    if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
-    if (!nodeId.IsValid()) return ELiberaRuntimeResult::InvalidArgument;
-    uint8 nodeBytes[16]{};
-    LiberaNodeIdBytes(nodeId, nodeBytes);
-    return ToLiberaResult(NativeHost()->watchFixedStepValue(nodeBytes));
-}
-
 float ULiberaSpawnableComponent::ReadRenderBlend() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -523,15 +511,22 @@ auto ULiberaSpawnableComponent::SetRenderInterpolation(bool bOn) -> ELiberaRunti
     return ToLiberaResult(NativeHost()->setRenderInterpolation(bOn));
 }
 
-auto ULiberaSpawnableComponent::ReadFixedStepTime(int32 step, double& time) const -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::ReadGpuStep(FGuid containerId, int64 instanceId, int32 step, liberafx::GpuStep& ran) const
+    -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    time = 0;
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
     if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
     if (step < 0) return ELiberaRuntimeResult::InvalidArgument;
-    return ToLiberaResult(NativeHost()->fixedStepTime(static_cast<uint32>(step), time));
+    auto scope = liberafx::SpawnableScope{};
+    if (containerId.IsValid())
+    {
+        scope.kind = liberafx::SpawnableScopeKind::Instance;
+        LiberaNodeIdBytes(containerId, scope.containerId);
+        scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
+    }
+    return ToLiberaResult(NativeHost()->gpuStep(scope, static_cast<uint32>(step), ran));
 }
 
 auto ULiberaSpawnableComponent::ReadFixedStepValue(FGuid containerId, int64 instanceId, FGuid nodeId, int32 step,

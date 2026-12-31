@@ -283,11 +283,24 @@ auto uploadWorldFields(RenderingDevice& device, EmitterResources& resourceOwner)
         resourceOwner.worldFieldFrame, false);
 }
 
-auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& publishPipeline, Emitter& emitter, String& error) -> Result
+// What the draws of an emitter need besides its particles.
+static auto setupPresentation(RenderingDevice& device, const RID& publishShader, const RID& publishPipeline, Emitter& emitter, String& error) -> Result;
+
+auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& publishPipeline, Emitter& emitter, const Emitter* lender,
+    String& error) -> Result
 {
     auto& resourceOwner = emitter.particleResources();
     auto initial = PackedByteArray{};
     const auto bytes = emitter.capacity * emitter.particleStride();
+    if (lender) // #562: it draws the particles of another emitter
+    {
+        const auto& owned = lender->particleResources();
+        resourceOwner.borrowed = true;
+        resourceOwner.particles = owned.particles;
+        resourceOwner.drawnParticles = owned.drawnParticles;
+        resourceOwner.particleBase = owned.particleBase;
+        return setupPresentation(device, publishShader, publishPipeline, emitter, error);
+    }
     if (initial.resize(bytes) != OK) {
         return fail(error, "Could not allocate Godot GPU particle staging storage", Result::InsufficientWork);
     }
@@ -363,6 +376,12 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
         }
         kernel.packet.clear();
     }
+    return setupPresentation(device, publishShader, publishPipeline, emitter, error);
+}
+
+static auto setupPresentation(RenderingDevice& device, const RID& publishShader, const RID& publishPipeline, Emitter& emitter, String& error) -> Result
+{
+    auto& resourceOwner = emitter.particleResources();
     // Render Graph: packet, registers and output rows; the list's passes use them (#574). Fixtures without a sprite
     // Render Graph keep a one-float output row that publication ignores.
     const auto renderRegisterCount = packetRegisters(emitter.renderPacket);
@@ -441,7 +460,7 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
     {
         return fail(error, "Could not allocate the GPU Render Graph presentation texture", Result::InsufficientWork);
     }
-    if (!emitter.model)
+    if (!emitter.model && !emitter.nothing)
     {
         // GPU sprites: the timeline records (one dummy record without one), channels 4-19 of every quad
         // instance and their RGBA32F data texture (sprites::kLbInstancesPerRow instances per row).

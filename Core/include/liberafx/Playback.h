@@ -251,19 +251,29 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_notify_end_request(
     LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
     LiberaGeneratorInstance instance, const uint8_t userSignalNodeId[16]);
-/* #147: the fixed-step clock (all zero when the effect steps once per advance). An engine dispatches the GPU programs
-   of a fixed-step effect once per step of the last advance, each with stepSeconds, and reads that step's inputs with
-   fixed_step_value (fixed_step_time: the effect time at the end of that step): watch the nodes once (burst count and value, spawn rate, Emitter Matrix rows), then read step 0 ..
-   stepsLastAdvance - 1. containerId NULL = the root. An unrecorded value (not watched, child not alive yet) reads
-   the current value. 40 bytes. */
+/* #147: the steps of the last advance (all zero when the effect stepped once). While stepsLastAdvance is not 0, an engine
+   dispatches the GPU programs of each scope once per step 0 .. stepsLastAdvance - 1, as gpu_step says, and reads that
+   step's inputs (burst count and value, spawn rate, rows of the Emitter Matrix and Owner Discontinuity) with
+   fixed_step_value. stepSeconds is not 0 only with a fixed step: an Effect Warmup leaves its steps here too, for the
+   advance that ran it (#562). containerId NULL = the root. Another node, or a child that was not alive yet, reads the
+   current value. 40 bytes. */
 typedef struct LiberaFixedStepInfo {
     double stepSeconds, alpha, droppedSeconds;
     uint32_t stepsLastAdvance, maxSteps;
 } LiberaFixedStepInfo;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_info(
     LiberaSpawnableHostHandle host, LiberaFixedStepInfo* outInfo);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_time(
-    LiberaSpawnableHostHandle host, uint32_t step, double* outTime);
+/* What the GPU programs of a scope do in one step: time is the effect time at its end; delta is 0 in the step in which a
+   system starts; emissionSeconds is the part of it before the scope's emission ends. runs 0: the scope began later.
+   emissionOpen 0: no emission input is read and waiting bursts are dropped. fluids 0: fluids do not step (they do only in
+   the last step of an Effect Warmup). 40 bytes. */
+typedef struct LiberaGpuStep {
+    double time, delta, emissionSeconds;
+    int32_t runs, emissionOpen, fluids;
+    uint32_t reserved;
+} LiberaGpuStep;
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_step(
+    LiberaSpawnableHostHandle host, const uint8_t* containerId, uint64_t instance, uint32_t step, LiberaGpuStep* outStep);
 /* #250: render interpolation of a fixed-step effect (on = nonzero; a new host starts on). On, the CPU particle
    readers (cpu_particle_at, _timing, _read, _read_render, _read_material) return each particle mixed between the
    step before the last and the last step by LiberaFixedStepInfo.alpha (one step behind the engine's time, smooth
@@ -277,8 +287,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render
    renderer copies its particles just before the last step of an advance and draws them mixed by it. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_blend(
     LiberaSpawnableHostHandle host, double* outBlend);
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_watch_fixed_step_value(
-    LiberaSpawnableHostHandle host, const uint8_t nodeId[16]);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(
     LiberaSpawnableHostHandle host, const uint8_t* containerId, uint64_t instance, const uint8_t nodeId[16],
     uint32_t step, LiberaValue* outValue);

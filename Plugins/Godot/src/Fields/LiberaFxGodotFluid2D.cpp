@@ -649,7 +649,7 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         const std::uint32_t* words = nullptr;
         auto wordCount = std::size_t{};
         auto bytes = PackedByteArray{};
-        const auto fields = state->program.settings.pushedBy >= 0 ? host.worldFieldGpuData(scope, words, wordCount)
+        const auto fields = state->program.settings.pushedBy >= 0 ? host.worldFieldGpuData(scope, -1, words, wordCount)
             : Result::InvalidHandle;
         if (fields == Result::Ok && wordCount != 0) {
             if (bytes.resize(static_cast<std::int64_t>(wordCount * 4)) != OK) {

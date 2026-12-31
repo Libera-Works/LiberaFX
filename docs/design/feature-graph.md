@@ -1316,7 +1316,7 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 
 #### Fixed step in the engines (GPU per step) (`fixed-step-engines`)
 
-#147: Core records the GPU inputs after every fixed step (watchFixedStepValue / fixedStepValue / fixedStepTime, C ABI); the engines run each GPU program once per step with that step's inputs, so CPU and GPU results are bit-identical at 30, 60 and 144 fps. Also the editor preview's Game FPS. #250: render interpolation between the last two steps (CPU render readers, GPU draw-side copy mixed by the shader SDK gpu-particle-blend kernel, C ABI switch). #283: owner-attached Draw Matrices (compiler ownerDrawRows) are drawn at the owner's present pose between steps (Core owner correction in the value reads). #277: GPU ribbons are built once per drawn frame from the drawn particles, with the links of the last step.
+#147: Core records the GPU inputs after every fixed step and every step of an Effect Warmup, with the World Fields and Point Sets of that step (fixedStepValue / gpuStep / worldFieldGpuData, C ABI); the engines run each GPU program once per step with them, so CPU and GPU results are bit-identical at 30, 60 and 144 fps. Also the editor preview's Game FPS. #250: render interpolation between the last two steps (CPU render readers, GPU draw-side copy mixed by the shader SDK gpu-particle-blend kernel, C ABI switch). #283: owner-attached Draw Matrices (compiler ownerDrawRows) are drawn at the owner's present pose between steps (Core owner correction in the value reads). #277: GPU ribbons are built once per drawn frame from the drawn particles, with the links of the last step.
 
 - Depends on: `spawn-timing`, `lifecycle-signals`
 - Used by: `game-api`, `spread-births`
@@ -2167,7 +2167,7 @@ Also asks: `soft_sprites`
 
 #### Several renderers in one system (`many-renderers`)
 
-#420: a CPU Particle or Direct Draw with several renderers: each draw has its card's id (nodeId) and names the system whose particles it shows (systemNodeId); copies of a system, group or placed effect have cards of their own.
+#420, #562: a Particle on the CPU or the GPU, or a Direct Draw, with several renderers or none: each draw has its card's id (nodeId) and names the system whose particles it shows (systemNodeId); copies of a system, group or placed effect have cards of their own.
 
 - Depends on: `render-graph`, `cpu-particles`, `effect-node`
 - Used by: nothing

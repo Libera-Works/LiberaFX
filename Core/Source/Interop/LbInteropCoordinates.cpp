@@ -146,20 +146,24 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_blend(LiberaSpawna
         return LIBERA_OK;
     });
 }
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_time(LiberaSpawnableHostHandle host, uint32_t step,
-    double* time) {
-    if (!time) return LIBERA_INVALID_ARGUMENT;
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_step(LiberaSpawnableHostHandle host,
+    const uint8_t* containerId, uint64_t instance, uint32_t step, LiberaGpuStep* outStep) {
+    if (!outStep) return LIBERA_INVALID_ARGUMENT;
+    *outStep = {};
     return guardedSpawnable(host, [&]() -> LiberaResult {
         const auto native = findSpawnableHost(host);
-        return native ? toLiberaResult(native->fixedStepTime(step, *time)) : LIBERA_INVALID_HANDLE;
-    });
-}
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_watch_fixed_step_value(LiberaSpawnableHostHandle host,
-    const uint8_t nodeId[16]) {
-    if (!nodeId) return LIBERA_INVALID_ARGUMENT;
-    return guardedSpawnable(host, [&]() -> LiberaResult {
-        const auto native = findSpawnableHost(host);
-        return native ? toLiberaResult(native->watchFixedStepValue(nodeId)) : LIBERA_INVALID_HANDLE;
+        if (!native) return LIBERA_INVALID_HANDLE;
+        auto scope = liberafx::SpawnableScope{};
+        if (containerId) {
+            scope.kind = liberafx::SpawnableScopeKind::Instance;
+            std::memcpy(scope.containerId, containerId, 16);
+            scope.instanceId = instance;
+        }
+        auto ran = liberafx::GpuStep{};
+        const auto result = native->gpuStep(scope, step, ran);
+        if (result == liberafx::Result::Ok)
+            *outStep = {ran.time, ran.delta, ran.emissionSeconds, ran.runs, ran.emissionOpen, ran.fluids, 0};
+        return toLiberaResult(result);
     });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(LiberaSpawnableHostHandle host,

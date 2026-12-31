@@ -132,12 +132,24 @@ struct EffectTimeSnapshot final {
 // #147 (docs/design/time-determinism.md, "Fixed step"): the fixed-step clock of an effect that chose one.
 // stepSeconds 0 = the effect steps once per advance. alpha is the effect time not yet stepped as a fraction of a step
 // (0 to <1): where the drawn frame sits between the last step and the next, for an engine that interpolates.
+// An Effect Warmup (#419) leaves its steps here too, for the advance that ran it: step 0 is the start of the effect, without a
+// delta. stepsLastAdvance is all an engine asks for; stepSeconds stays 0 when the effect has no fixed step.
 struct FixedStepInfo final {
     double stepSeconds = 0;
     double alpha = 0;
     double droppedSeconds = 0;       // effect time skipped because an advance needed more than maxSteps steps
     std::uint32_t stepsLastAdvance = 0;
     std::uint32_t maxSteps = 0;
+};
+
+// What the GPU programs of one scope do in one step of the last advance (#147, #562).
+struct GpuStep final {
+    double time = 0;            // the effect time at its end
+    double delta = 0;           // 0: a system that has not stepped yet starts
+    double emissionSeconds = 0; // of the step before the scope's emission ends
+    bool runs = false;          // false: the scope began after this step
+    bool emissionOpen = false;  // false: no emission input is read and waiting bursts are dropped
+    bool fluids = false;        // fluids step only in the last step of an Effect Warmup
 };
 
 // #290: the most seconds SpawnableHost::advanceBy takes in one call; more is given in several calls.
@@ -223,15 +235,12 @@ public:
     // #250: the alpha the CPU readers mix by now, for a GPU renderer that mixes its own copy the same way: 0 to < 1 while
     // a fixed-step effect interpolates, else exactly 1 (draw the last step).
     double renderBlend() const noexcept;
-    // #147: an engine that runs GPU programs of a fixed-step effect dispatches them once per step of the last advance
-    // (fixedStepInfo().stepsLastAdvance), each with stepSeconds. The inputs it reads for a dispatch (burst triggers,
-    // spawn rate, Emitter Matrix rows) must be that step's: watch those nodes once after creating the host, then read
-    // fixedStepValue(scope, node, step) for step 0 .. stepsLastAdvance - 1. Values are recorded for the root and every
-    // live child that has the node; a scope or node with no record for that step (not watched, the child did not exist
-    // yet) reads its current value, as rootValue/childValue. step past the last advance's steps is InvalidArgument.
-    Result watchFixedStepValue(const std::uint8_t nodeId[16]);
-    // The effect time at the end of step (0 .. stepsLastAdvance - 1): the elapsed time of that step's GPU dispatch.
-    Result fixedStepTime(std::uint32_t step, double& time) const;
+    // #147: when fixedStepInfo().stepsLastAdvance is not 0, an engine dispatches the GPU programs of each scope once per step
+    // of the last advance, as gpuStep says, with that step's inputs: fixedStepValue gives what the package names as an input
+    // of a GPU program (burst triggers, spawn rate, Emitter Matrix and Owner Discontinuity rows) as that step left it, for the
+    // root and every live child. Another node, or a child that did not exist yet, reads its current value, as
+    // rootValue/childValue. A step past the last advance's is InvalidArgument.
+    Result gpuStep(const SpawnableScope& scope, std::uint32_t step, GpuStep& out) const;
     Result fixedStepValue(const SpawnableScope& scope, const std::uint8_t nodeId[16], std::uint32_t step, double out[4],
                           std::uint8_t& width) const;
     // #437 (docs/design/spread-births.md): the 8 rows of 4 floats that a GPU particle kernel reads from FieldMappings (row
@@ -664,7 +673,7 @@ public:
     // W6-1: the scope's World Field bindings packed for the GPU (world_field::pack
     // layout) as of its last advance; empty when no Field is read by GPU
     // particles. The pointer is valid until the next advance, stop or release.
-    Result worldFieldGpuData(const SpawnableScope& scope, const std::uint32_t*& data, std::size_t& words) const noexcept;
+    Result worldFieldGpuData(const SpawnableScope& scope, std::int64_t step, const std::uint32_t*& data, std::size_t& words) const noexcept;
     // #140 GPU sources (docs/design/gpu-point-set-sources.md): whether a CPU reader reads Point Set `set` of the scope (read
     // its region back only then), and hand over a read-back region (owner thread, between advances).
     Result gpuPointSetReadBack(const SpawnableScope& scope, std::uint32_t set, bool& wanted) const noexcept;

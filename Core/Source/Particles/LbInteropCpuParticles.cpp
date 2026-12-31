@@ -624,7 +624,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_field_read(
     });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_gpu_data(
-    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, int32_t step,
     uint32_t* out, uint32_t capacity, uint32_t* words)
 {
     if (words) *words = 0;
@@ -634,7 +634,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_gpu_data(
     {
         const std::uint32_t* data = nullptr;
         auto size = std::size_t{};
-        const auto result = findSpawnableHost(host)->worldFieldGpuData(scope, data, size);
+        const auto result = findSpawnableHost(host)->worldFieldGpuData(scope, step, data, size);
         if (result == liberafx::Result::InvalidHandle) return LIBERA_OK; // no CPU world: nothing to upload
         if (result != liberafx::Result::Ok) return toLiberaResult(result);
         if (size > UINT32_MAX) return LIBERA_INVALID_ARGUMENT;

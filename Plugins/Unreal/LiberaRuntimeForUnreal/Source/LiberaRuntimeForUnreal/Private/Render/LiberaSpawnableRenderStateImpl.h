@@ -538,6 +538,7 @@ struct FInstance
     int64 Id = 0;
     int64 ParentInstance = 0; // the spawning instance of the parent template (0 = the effect root)
     double Started = 0, Previous = 0;
+    double StepsUntil = -1; // #147: its GPU programs have run the steps of the advances up to this effect time
     double GpuEmissionSeconds = 0;
     TOptional<FVector> FieldOrigin; // #377: where its effect's Fields stand; constant while it lives, so it is read once
     bool bGpuEmissionOpen = true;
@@ -929,8 +930,7 @@ struct FLiberaSpawnableRenderState::FImpl
     void FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind, FLiberaNativePrimitiveSortInfo& info) const;
     bool StageUpdate(double time, bool boundaryOnly = false);
     // #147: one dispatch step per fixed step of the advance, each with its step's emission window, burst and spawn rate.
-    bool StageFixedSteps(FInstance& instance, int32 gpuIndex, int32 steps, FLiberaScopedGpuDispatch& dispatch);
-    bool WatchFixedStepInputs();
+    bool StageFixedSteps(FInstance& instance, int32 gpuIndex, int32 steps, const double fieldDraw[16], FLiberaScopedGpuDispatch& dispatch);
 
     bool ValidatePendingGpuDispatches();
 

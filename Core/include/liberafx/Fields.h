@@ -90,9 +90,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_fi
    (world_field::pack layout) as of the last advance. Copies min(capacity, words)
    words to out (out may be null when capacity is 0); *outWords is the full size,
    0 when no Field is read by GPU particles or the scope has no CPU world.
-   A zero container UUID and instanceId=0 select the root effect. */
+   A zero container UUID and instanceId=0 select the root effect. step: as that step of the last advance had them
+   (libera_spawnable_host_gpu_step); -1: as they are now. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_world_field_gpu_data(
-    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId, int32_t step,
     uint32_t out[], uint32_t capacity, uint32_t* outWords);
 /* #479: the edges of the scope's Point Set `set` as the gpu-topology kernels read them (point_set::packSurface), for a GPU ribbon
    whose rule is Surface Edges: *outPoints corners and *outCount floats, of which min(capacity, *outCount) go to out. While *outRevision is

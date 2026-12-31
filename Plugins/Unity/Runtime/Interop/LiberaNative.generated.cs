@@ -699,6 +699,14 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuStep
+    {
+        internal double time, delta, emissionSeconds;
+        internal int runs, emissionOpen, fluids;
+        internal uint reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeSpawnableHostOptions
     {
         internal uint structSize, maxActivePerTemplate;
@@ -3515,15 +3523,13 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_fixed_step_info(ulong host, out NativeFixedStepInfo outInfo);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_fixed_step_time(ulong host, uint step, out double outTime);
+        internal static extern NativeResult libera_spawnable_host_gpu_step(ulong host, byte* containerId, ulong instance, uint step, out NativeGpuStep outStep);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_set_render_interpolation(ulong host, int on);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_render_interpolation(ulong host, out int outOn);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_render_blend(ulong host, out double outBlend);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_watch_fixed_step_value(ulong host, byte* nodeId);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_fixed_step_value(ulong host, byte* containerId, ulong instance, byte* nodeId, uint step, out NativeValue outValue);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -3669,7 +3675,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_cpu_field_read(ulong host, byte* containerId, ulong instanceId, uint field, uint first, NativeCpuParticleSnapshot* @out, uint capacity, out uint outWritten);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_world_field_gpu_data(ulong host, byte* containerId, ulong instanceId, uint* @out, uint capacity, out uint outWords);
+        internal static extern NativeResult libera_spawnable_host_world_field_gpu_data(ulong host, byte* containerId, ulong instanceId, int step, uint* @out, uint capacity, out uint outWords);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_surface_rows(ulong host, byte* containerId, ulong instanceId, uint set, ulong known, float* @out, uint capacity, out ulong outRevision, out uint outPoints, out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

@@ -50,12 +50,20 @@ internal static class WarmupTests
         }
     }
 
-    // For the engines: a bundled effect as it is, and with an Effect Warmup of 3.5 s (210 steps).
+    // For the engines: a bundled effect as it is, and with an Effect Warmup of 3.5 s (210 steps); then on the GPU, a fountain and a
+    // group whose particles begin in the warm-up (#562).
     internal static void WriteFixtures(string directory)
     {
         var graph = (EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "ReferenceSmoke.lfxproj")).Root with
             { WarmupTime = 0, AutoDestroyWhenIdle = false }).Alike();
-        foreach (var (name, effect) in new[] { ("warmup-none", graph), ("warmup", graph with { WarmupTime = 3.5, WarmupFps = 60 }) })
+        static GraphSnapshot Sample(string name) => EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", name + ".lfxproj")).Root with { WarmupTime = 0 };
+        var fountain = Sample("CpuFountain");
+        var (start, wait) = (FinishFixtures.Node("OnStart"), Seconds("Delay", 1.21));
+        var late = FinishFixtures.Node("SpawnableGroup") with { ChildGraph = Sample("CpuRadial") };
+        var gpu = ManyRenderersFixture.OnGpu((Graph([.. fountain.Nodes, start, wait, late], [.. fountain.Connections,
+            new(start.Id, wait.Id, "signal", "then"), new(wait.Id, late.Id, "spawn", "then")]) with { AutoDestroyWhenIdle = false }).Alike());
+        foreach (var (name, effect) in new[] { ("warmup-none", graph), ("warmup", graph with { WarmupTime = 3.5, WarmupFps = 60 }),
+                     ("warmup-gpu-none", gpu), ("warmup-gpu", gpu with { WarmupTime = 3.5, WarmupFps = 60 }) })
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect)));
     }
 
@@ -127,9 +135,9 @@ internal static class WarmupTests
         var grouped = Graph([start, group], [new(start.Id, group.Id, "spawn", "then")]);
         Refused(grouped, "Warmup");
         if (WarmupHints.Of(grouped, 0).Single() != (group.Id, WarmupHints.GroupText)) throw new InvalidOperationException("The Problems list does not name the group.");
-        var gpu = FinishFixtures.Node("GpuParticle");
-        if (WarmupHints.Of(Graph([gpu], []), 1).Single() != (gpu.Id, WarmupHints.GpuText) || WarmupHints.Of(Graph([gpu], []), 0).Any())
-            throw new InvalidOperationException("The Problems list does not name the GPU particle.");
+        var (gpu, fluid) = (FinishFixtures.Node("GpuParticle"), new GraphNodeSnapshot(Guid.NewGuid(), LiberaFx.Services.Gpu.GpuParticleEditorService.FluidKind, "Water", 0, 0, FinishFixtures.Node("GpuParticle").PortType, FinishFixtures.Node("GpuParticle").PortCategory));
+        if (WarmupHints.Of(Graph([gpu, fluid], []), 1).Single() != (fluid.Id, WarmupHints.FluidText) || WarmupHints.Of(Graph([fluid], []), 0).Any())
+            throw new InvalidOperationException("The Problems list does not name the fluid, or it names the GPU particle.");
 
         static void Refused(GraphSnapshot graph, string part)
         {

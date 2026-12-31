@@ -193,6 +193,7 @@ namespace LiberaFx.Unity
                 }
                 var effect = prepared.gpuPrograms.Length == 0 ? null : renderParent.GetComponentInParent<LiberaFxEffect>(true);
                 var drawBoxes = effect ? effect.DrawBoxes : null;
+                LiberaGpuParticleRuntime simulated = null;
                 foreach (var gpu in prepared.gpuPrograms)
                 {
                     var textures = new List<LiberaGpuTextureBinding>(gpu.textures);
@@ -210,7 +211,8 @@ namespace LiberaFx.Unity
                     var systemSeed = unchecked((uint)seed);
                     if (seeds != null) NativeInstance.Check(seeds.SystemSeed(gpu.nodeIdBytes, systemSeed, out systemSeed)); // #416
                     runtime.ConfigureForSpawnable(gpu.program, null, textures.ToArray(),
-                        systemSeed, gpu.spawnRate, gpu.sizeScale);
+                        systemSeed, gpu.spawnRate, gpu.sizeScale, gpu.borrows ? simulated : null);
+                    if (!gpu.borrows) simulated = runtime;
                     if (gpu.proceduralModel != null || gpu.proceduralModelMaterial != null)
                         runtime.ConfigureProceduralModel(gpu.proceduralModel, gpu.proceduralModelMaterial, gpu.model, scope.proceduralResources);
                     else if (gpu.model != null) runtime.ConfigureModel(gpu.model);
@@ -223,7 +225,7 @@ namespace LiberaFx.Unity
                     // #150 a GPU Light Renderer: fake lights straight from its rows, or engine lights from the read-back rows.
                     else if (gpu.program.IsLight) runtime.ConfigureLight(gpu.nodeId, gpu.sort);
                     // A sprite's material (sprite-materials.md): built-in default, procedural or Engine Material.
-                    else runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend, metresPerUnit);
+                    else if (gpu.draws) runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend, metresPerUnit);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyMaterials, scope.proceduralResources, Resolve);
                     runtime.ConfigurePointSetPublishes(gpu.pointSetPublishes); // #140, after its topologies
@@ -256,6 +258,7 @@ namespace LiberaFx.Unity
         public void Initialize(NativeInstance.NativeSpawnableHostBase host, double effectTime)
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFxRenderScope));
+            fixedSteps = FixedSteps(host, out _);
             Apply(host, effectTime);
             HoldStoppedFluids(host);
             foreach (var volume in volumePrograms)
@@ -263,7 +266,12 @@ namespace LiberaFx.Unity
             foreach (var gpu in gpuPrograms) gpu.StartSimulation();
             if (scopeObject) scopeObject.SetActive(true);
             var localTime = LocalTime(effectTime);
-            if (localTime > 0)
+            if (fixedSteps > 0)
+            {
+                RunSteps(host, -1, false);
+                fixedSteps = 0;
+            }
+            else if (localTime > 0)
             {
                 if (localTime > float.MaxValue)
                     throw new InvalidOperationException("GPU scope initial age exceeds Unity float range.");
@@ -318,7 +326,7 @@ namespace LiberaFx.Unity
             var localTime = LocalTime(effectTime);
             if (fixedSteps > 0)
             {
-                StepFixed(host, oldLocalTime, stepSeconds);
+                RunSteps(host, oldLocalTime, stepSeconds > 0);
                 fixedSteps = 0;
                 previousLocalTime = localTime;
                 BlendFixed(host, stepSeconds);
@@ -405,7 +413,7 @@ namespace LiberaFx.Unity
             if (host != null && gpuPrograms.Count == 0 && fluidPrograms.Exists(fluid => fluid.UsesWorldFields))
             {
                 // The Field that pushes a fluid is read as of this frame's advance.
-                var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, ref worldFieldWords, out var fieldWords);
+                var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, -1, ref worldFieldWords, out var fieldWords);
                 if (fields != NativeResult.Ok)
                     throw new InvalidOperationException("Cannot read the World Fields of a fluid: " + fields + ".");
                 foreach (var fluid in fluidPrograms) fluid.SetWorldFieldData(worldFieldWords, fieldWords);
@@ -426,28 +434,8 @@ namespace LiberaFx.Unity
                 // (none without a host, as in the package verifications).
                 if (host != null)
                 {
-                    var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, ref worldFieldWords, out var fieldWords);
-                    if (fields != NativeResult.Ok)
-                        throw new InvalidOperationException("Cannot read the World Fields of GPU particles: " + fields + ".");
-                    // #92: each GPU system samples in its simulation space, mapped by its Draw Matrix as rendering.
-                    // Fluids place their domain in effect world themselves and keep the identity header.
-                    foreach (var fluid in fluidPrograms) fluid.SetWorldFieldData(worldFieldWords, fieldWords);
-                    if (fieldWords > 0 && (consumerFieldWords == null || consumerFieldWords.Length < fieldWords))
-                        consumerFieldWords = new uint[worldFieldWords.Length];
-                    foreach (var gpu in gpuPrograms)
-                    {
-                        if (fieldWords > 0)
-                        {
-                            Array.Copy(worldFieldWords, consumerFieldWords, fieldWords);
-                            var draw = ReadDrawTransform(host, rootScope, containerId, instanceId, gpuDrawTransforms[gpu].drawMatrixRowNodeBytes);
-                            if (!SetWorldFieldConsumerMatrix(consumerFieldWords, fieldWords, draw))
-                                throw new InvalidOperationException("A GPU Draw Matrix cannot map World Fields (singular or not finite).");
-                        }
-                        gpu.SetWorldFieldData(consumerFieldWords, fieldWords);
-                    }
                     ReadTopologySurfaces(host);
-                    // #140: GPU Point Set sources: snapshot, install into every reader, read back for CPU readers.
-                    PublishGpuPointSets(host, LocalTime(effectTime) - previousLocalTime);
+                    if (fixedSteps == 0) ReadStepFields(host, -1, LocalTime(effectTime) - previousLocalTime, true);
                 }
             }
             // Domain to world: the coordinate basis and O times the Draw Matrix (identity when unconnected). A scope
@@ -483,7 +471,7 @@ namespace LiberaFx.Unity
                     gpu.SetTopologyDrawMatrix(index, ReadDrawTransform(host, rootScope, containerId, instanceId,
                         prep.topologyDraws[index].DrawRowBytes));
                 // A stopped scope never samples or validates emission inputs again. A fixed-step frame reads them per
-                // step (StepFixed).
+                // step (RunSteps).
                 if (fixedSteps > 0) continue;
                 if (prep.spawnRateNodeBytes != null && gpuEmissionOpen)
                 {
@@ -499,6 +487,33 @@ namespace LiberaFx.Unity
                     ReadBurst(host, gpu, prep, -1);
             }
             previousLocalTime = localTime;
+        }
+
+        // The World Fields and Point Sets that the GPU programs read in their next step, as that step of the advance had them (-1: now).
+        private void ReadStepFields(NativeInstance.NativeSpawnableHostBase host, int step, double delta, bool last)
+        {
+            var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, step, ref worldFieldWords, out var fieldWords);
+            if (fields != NativeResult.Ok)
+                throw new InvalidOperationException("Cannot read the World Fields of GPU particles: " + fields + ".");
+            // #92: each GPU system samples in its simulation space, mapped by its Draw Matrix as rendering.
+            // Fluids place their domain in effect world themselves and keep the identity header.
+            foreach (var fluid in fluidPrograms) fluid.SetWorldFieldData(worldFieldWords, fieldWords);
+            if (fieldWords > 0 && (consumerFieldWords == null || consumerFieldWords.Length < fieldWords))
+                consumerFieldWords = new uint[worldFieldWords.Length];
+            foreach (var gpu in gpuPrograms)
+            {
+                if (!gpu || gpu.Borrows) continue; // #562: it has no step
+                if (fieldWords > 0)
+                {
+                    Array.Copy(worldFieldWords, consumerFieldWords, fieldWords);
+                    var draw = ReadDrawTransform(host, rootScope, containerId, instanceId, gpuDrawTransforms[gpu].drawMatrixRowNodeBytes);
+                    if (!SetWorldFieldConsumerMatrix(consumerFieldWords, fieldWords, draw))
+                        throw new InvalidOperationException("A GPU Draw Matrix cannot map World Fields (singular or not finite).");
+                }
+                gpu.SetWorldFieldData(consumerFieldWords, fieldWords);
+            }
+            // #140: GPU Point Set sources: snapshot, install into every reader, read back for CPU readers.
+            PublishGpuPointSets(host, delta, last);
         }
 
         // Core's rule (#139, libera_spawnable_host_emission_window): births are limited to the part of
@@ -534,37 +549,31 @@ namespace LiberaFx.Unity
 
         private int fixedSteps;
 
-        // #147: the steps a fixed-step effect's last advance ran (0: no fixed step, or no step this frame).
+        // #147, #562: the steps the last advance ran one by one (0: it was a single one, or no step of a fixed step fell into it).
         private static int FixedSteps(NativeInstance.NativeSpawnableHostBase host, out double stepSeconds)
         {
             stepSeconds = 0;
-            if (host == null || host.GetFixedStepInfo(out var info) != NativeResult.Ok || info.stepSeconds <= 0) return 0;
+            if (host == null || host.GetFixedStepInfo(out var info) != NativeResult.Ok) return 0;
             stepSeconds = info.stepSeconds;
             return (int)info.stepsLastAdvance;
         }
 
-        // One simulation per fixed step, each at the step's time with the inputs Core recorded after it (burst counter,
-        // spawn rate, Emitter Matrix, Owner Discontinuity) and the step's emission window. Every step has the same delta,
-        // so a step does not depend on how steps fall into frames.
-        private void StepFixed(NativeInstance.NativeSpawnableHostBase host, double oldLocalTime, double stepSeconds)
+        // One simulation per step of the advance (of a fixed step or an Effect Warmup), as Core says, with the inputs Core
+        // recorded after it: burst counter, spawn rate, Emitter Matrix, Owner Discontinuity. Those up to oldLocalTime have run.
+        private void RunSteps(NativeInstance.NativeSpawnableHostBase host, double oldLocalTime, bool betweenSteps)
         {
-            var origin = rootScope ? 0 : startTime;
             // #250: the particles before the last step are the previous step the draws mix from.
-            if (host.GetRenderInterpolation(out var interpolate) != NativeResult.Ok) interpolate = false;
+            if (host.GetRenderInterpolation(out var interpolate) != NativeResult.Ok || !betweenSteps) interpolate = false;
             for (var step = 0; step < fixedSteps; ++step)
             {
-                var result = host.GetFixedStepTime((uint)step, out var end);
-                if (result != NativeResult.Ok) throw new InvalidOperationException("Could not read the fixed step time: " + result);
-                var localEnd = LocalTime(end);
-                if (localEnd <= oldLocalTime) continue; // the scope began after this step
-                if (gpuPrograms.Count != 0)
-                {
-                    result = NativeFrameInputs.EmissionWindow(host, rootScope ? null : containerId, instanceId,
-                        origin + localEnd - stepSeconds, origin, origin + localEnd, out gpuEmissionOpen, out gpuEmissionSeconds);
-                    if (result != NativeResult.Ok) throw new InvalidOperationException("GPU scope emission end could not be read: " + result);
-                    if (!gpuEmissionOpen) ClearBursts();
-                }
-                StepFluids(host, stepSeconds);
+                var result = host.GetGpuStep(rootScope ? null : containerId, instanceId, (uint)step, out var ran);
+                if (result != NativeResult.Ok) throw new InvalidOperationException("Could not read a step of the advance: " + result);
+                if (ran.runs == 0 || LocalTime(ran.time) <= oldLocalTime) continue;
+                gpuEmissionOpen = ran.emissionOpen != 0;
+                gpuEmissionSeconds = ran.emissionSeconds;
+                if (!gpuEmissionOpen) ClearBursts();
+                if (gpuPrograms.Count != 0) ReadStepFields(host, step, ran.delta, step + 1 == fixedSteps);
+                if (ran.fluids != 0) StepFluids(host, ran.delta);
                 foreach (var gpu in gpuPrograms)
                 {
                     if (!gpu || !gpu.IsRunning) continue;
@@ -586,8 +595,8 @@ namespace LiberaFx.Unity
                     if (gpuEmissionOpen && prep.burstCountNodeBytes != null && prep.burstValueNodeBytes != null)
                         ReadBurst(host, gpu, prep, step);
                     if (interpolate && step + 1 == fixedSteps) gpu.CaptureRenderPrevious();
-                    gpu.StepSpawnable((float)stepSeconds, Vector3.zero,
-                        emissionDelta: (float)gpuEmissionSeconds);
+                    if (gpu.WantsStep(ran.delta) && !HoldStopped(host, gpu, (float)ran.delta))
+                        gpu.StepSpawnable((float)ran.delta, Vector3.zero, emissionDelta: (float)gpuEmissionSeconds);
                 }
             }
         }

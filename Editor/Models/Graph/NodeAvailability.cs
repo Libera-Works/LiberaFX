@@ -205,7 +205,6 @@ public static class NodeAvailability
         IReadOnlyList<Guid> path, bool recursive = true)
     {
         IReadOnlyDictionary<Guid, GraphNodeDefinition>? effective = null;
-        if (place == NodePlace.GpuCard) foreach (var problem in RunsOnProblems.Renderers(scope, path)) yield return problem;
         foreach (var node in scope.Nodes)
         {
             if (GraphNodeDefinition.Find(node.Kind) is { } definition && !UnknownNodes.IsUnknown(definition))

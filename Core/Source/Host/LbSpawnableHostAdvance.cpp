@@ -173,9 +173,7 @@ auto SpawnableHost::holdForEffectWorld() noexcept -> Result {
   if (host.failure != Result::Ok) return host.failure;
   host.valuedSignalFirings = 0;
   host.frameDelta = host.realFrameDelta = host.fixedInputDelta = 0;
-  host.fixedStepsLast = 0;
-  host.fixedStepValues.clear();
-  host.fixedStepTimes.clear();
+  host.clearFixedSteps();
   host.updateOwnerCorrection();
   host.noteStillOwner();
   return Result::Ok;
@@ -224,6 +222,11 @@ auto SpawnableHost::warmUp(double at, double delta, bool effectWorld, bool allSt
   {
     const auto quiet = Quiet{host};
     result = advanceFrameImpl(at, delta, effectWorld, allSteps);
+    // #562: GPU programs run these steps one after the other when the engine gets to them, from the start of the effect on.
+    host.warmSteps = true;
+    if (host.packageData.fixedStepRate == 0) host.recordGpuBirths(0);
+    host.recordStepFields(host.fixedStepsLast);
+    host.recordFixedStep(0);
     const auto plain = Plain{host};
     const auto rate = host.packageData.fixedStepRate ? host.packageData.fixedStepRate : host.packageData.warmupRate;
     const auto step = ticks::kLbTicksPerSecond / rate;
@@ -238,6 +241,11 @@ auto SpawnableHost::warmUp(double at, double delta, bool effectWorld, bool allSt
       result = Result::QueueRejected;
       for (auto attempt = 0; result == Result::QueueRejected && attempt < kLbRetries; ++attempt)
         result = advanceFrameImpl(next, seconds, effectWorld, true);
+      if (host.packageData.fixedStepRate == 0 && result == Result::Ok) {
+        host.recordGpuBirths(host.fixedStepsLast);
+        host.recordStepFields(host.fixedStepsLast);
+        host.recordFixedStep(seconds);
+      }
     }
   }
   host.warmWind = effectWorld && host.selfLinger && host.selfLinger->size() != 0;
@@ -267,7 +275,11 @@ auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, 
     if (const auto moved = moveBonePoints(seconds); moved != Result::Ok) return moved;
   }
   const auto fixed = impl_->packageData.fixedStepRate != 0;
-  impl_->gpuBirthRows.clear(); // #437
+  if (!impl_->warmingUp) {
+    impl_->gpuBirthRows.clear(); // #437
+    impl_->clearFixedSteps();
+    impl_->warmSteps = false;
+  }
   const auto still = impl_->timeScale == 0;
   if (still) impl_->noteStillOwner();
   const auto result = [&] {
@@ -275,7 +287,7 @@ auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, 
     return fixed ? advanceFixedImpl(at, delta, effectWorld, allSteps) : advanceStepImpl(at, delta, effectWorld);
   }();
   impl_->endCpuGroupFrame();
-  if (!fixed && result == Result::Ok) impl_->recordGpuBirths(0);
+  if (!fixed && result == Result::Ok && !impl_->warmingUp) impl_->recordGpuBirths(0);
   // A jump of the owner counts for the steps of one advance; without a step it waits for the next.
   if (result == Result::Ok && !still && (!fixed || impl_->fixedStepsLast != 0)) impl_->ownerJumped = false;
   return result;
@@ -312,9 +324,7 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, 
       host.fixedInputTicks = inputTicks;
       host.fixedInputDelta = delta;
       host.fixedPendingTicks = 0;
-      host.fixedStepsLast = 0;
-      host.fixedStepValues.clear();
-  host.fixedStepTimes.clear();
+      host.clearFixedSteps();
       host.stepOwnerMatrix = host.ownerMatrix; // #283
       host.updateOwnerCorrection();
     }
@@ -324,9 +334,6 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, 
   host.fixedInputTicks = inputTicks;
   host.fixedInputDelta = delta;
   host.fixedPendingTicks += scaledTicks;
-  host.fixedStepsLast = 0;
-  host.fixedStepValues.clear();
-  host.fixedStepTimes.clear();
   auto steps = host.fixedPendingTicks / stepTicks;
   const auto maxSteps = static_cast<std::uint64_t>(host.packageData.fixedStepMaxSteps);
   if (steps > maxSteps && !allSteps) {
@@ -352,9 +359,9 @@ auto SpawnableHost::advanceFixedImpl(double at, double delta, bool effectWorld, 
     const auto result = advanceStepImpl(ticks::secondsFromTicks(host.realTicks + stepTicks), stepSeconds, effectWorld);
     if (result == Result::Ok || result == Result::QueueRejected) {
       host.fixedPendingTicks -= stepTicks; // the step's clock moved; queued work finishes on the next advance
-      host.recordFixedStepValues(host.fixedStepsLast);
       host.recordGpuBirths(host.fixedStepsLast);
-      ++host.fixedStepsLast;
+      if (step + 1 != steps || host.warmingUp) host.recordStepFields(host.fixedStepsLast);
+      host.recordFixedStep(stepSeconds);
       host.stepOwnerMatrix = host.ownerMatrix; // #283: the owner this step read
     }
     if (result != Result::Ok) {

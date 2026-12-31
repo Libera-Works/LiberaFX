@@ -1,14 +1,48 @@
 // #147 (docs/design/time-determinism.md, "Fixed step"): per-step values for engines that dispatch the GPU programs of a
 // fixed-step effect once per step. #250: render interpolation between the last two steps.
 #include "LbSpawnableHostInternal.h"
+#include "liberafx/engine/Host/LbFrameInputs.h"
 #include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 
 namespace liberafx {
 
 using spawnable_host_detail::sameId;
 
-void SpawnableHost::Impl::recordFixedStepValues(std::uint32_t step) {
-  fixedStepTimes.push_back(rootScope.age);
+void SpawnableHost::Impl::clearFixedSteps() noexcept {
+  fixedStepsLast = 0;
+  fixedSteps.clear();
+  fixedStepValues.clear();
+  stepFieldCount = stepFieldWords = 0;
+}
+
+void SpawnableHost::Impl::recordStepFields(std::uint32_t step) {
+  const auto keep = [&](const std::array<std::uint8_t, 16> &container, GeneratorInstanceId instance, const CpuParticleWorld *world) {
+    if (!world || world->gpuFieldData().empty()) return;
+    const auto &words = world->gpuFieldData();
+    for (auto index = stepFieldCount; index-- > 0;) {
+      const auto &before = stepFields[index];
+      if (before.instance != instance || before.container != container) continue;
+      if (before.words == words) return;
+      break;
+    }
+    if (stepFieldWords + words.size() > kLbStepFieldWords) return;
+    if (stepFieldCount == stepFields.size()) stepFields.emplace_back();
+    auto &kept = stepFields[stepFieldCount++];
+    kept.container = container;
+    kept.instance = instance;
+    kept.step = step;
+    kept.words.assign(words.begin(), words.end());
+    stepFieldWords += words.size();
+  };
+  keep({}, 0, cpuParticles.get());
+  for (const auto &state : templates)
+    if (state)
+      for (const auto &instance : state->instances) keep(state->data->containerId, instance.id, instance.cpuParticles.get());
+}
+
+void SpawnableHost::Impl::recordFixedStep(double delta) {
+  const auto step = fixedStepsLast++;
+  fixedSteps.push_back({rootScope.age, delta, fixedStepValues.size()});
   if (fixedStepWatches.empty()) return;
   auto record = FixedStepValue{};
   record.step = step;
@@ -31,30 +65,38 @@ void SpawnableHost::Impl::recordFixedStepValues(std::uint32_t step) {
   }
 }
 
-auto SpawnableHost::watchFixedStepValue(const std::uint8_t nodeId[16]) -> Result {
-  if (!nodeId) return Result::InvalidArgument;
-  if (impl_->operationActive) return Result::Busy;
-  auto node = std::array<std::uint8_t, 16>{};
-  std::copy(nodeId, nodeId + 16, node.begin());
-  for (const auto &watched : impl_->fixedStepWatches)
-    if (watched == node) return Result::Ok;
-  impl_->fixedStepWatches.push_back(node);
-  return Result::Ok;
+auto SpawnableHost::gpuStep(const SpawnableScope &scope, std::uint32_t step, GpuStep &out) const -> Result {
+  out = {};
+  if (step >= impl_->fixedSteps.size()) return Result::InvalidArgument;
+  const auto &ran = impl_->fixedSteps[step];
+  out.time = ran.time;
+  out.fluids = !impl_->warmSteps || step + 1 == impl_->fixedSteps.size();
+  auto start = 0.0;
+  if (scope.kind == SpawnableScopeKind::Instance) {
+    const auto state = impl_->findTemplate(scope.containerId);
+    const auto instance = state ? impl_->findInstance(*state, scope.instanceId) : nullptr;
+    // One that is over emits nothing; its particles live on.
+    start = instance ? instance->start : -std::numeric_limits<double>::infinity();
+  }
+  if (ran.time < start) return Result::Ok;
+  out.runs = true;
+  out.delta = std::min(ran.delta, ran.time - start);
+  auto window = host::EmissionWindow{};
+  const auto result = host::scopeEmissionWindow(*this, scope, ran.time - out.delta, start, ran.time, window);
+  out.emissionOpen = window.open;
+  out.emissionSeconds = window.seconds;
+  return result;
 }
-
-auto SpawnableHost::fixedStepTime(std::uint32_t step, double &time) const -> Result {
-  if (step >= impl_->fixedStepTimes.size()) return Result::InvalidArgument;
-  time = impl_->fixedStepTimes[step];
-  return Result::Ok;
-}
-
 auto SpawnableHost::fixedStepValue(const SpawnableScope &scope, const std::uint8_t nodeId[16], std::uint32_t step,
     double out[4], std::uint8_t &width) const -> Result {
   if (!nodeId || !out) return Result::InvalidArgument;
-  if (impl_->packageData.fixedStepRate == 0 || step >= impl_->fixedStepsLast) return Result::InvalidArgument;
+  if (step >= impl_->fixedStepsLast) return Result::InvalidArgument;
   const auto root = scope.kind == SpawnableScopeKind::Effect;
-  for (const auto &value : impl_->fixedStepValues) {
-    if (value.step != step || !sameId(value.node.data(), nodeId)) continue;
+  const auto &steps = impl_->fixedSteps;
+  const auto end = step + 1 < steps.size() ? steps[step + 1].firstValue : impl_->fixedStepValues.size();
+  for (auto index = steps[step].firstValue; index < end; ++index) {
+    const auto &value = impl_->fixedStepValues[index];
+    if (!sameId(value.node.data(), nodeId)) continue;
     if (root ? value.instance != 0
              : value.instance != scope.instanceId || !sameId(value.container.data(), scope.containerId))
       continue;
@@ -116,6 +158,18 @@ auto SpawnableHost::Impl::readScopeFacts(const blocks::Block &draws, RenderFacts
   const auto &root = draws.table<blocks::DrawScopeRecord>()[0];
   scope.draws = root.renderers.count != 0;
   loadGpuBirths(draws, scope.births);
+  const auto input = [&scope](const auto &node) {
+    if (std::find(scope.gpuInputs.begin(), scope.gpuInputs.end(), node) == scope.gpuInputs.end()) scope.gpuInputs.push_back(node);
+  };
+  for (const auto &burst : draws.rows(root.burstTriggers)) {
+    input(burst.countNodeId);
+    input(burst.valueNodeId);
+  }
+  for (const auto &rate : draws.rows(root.spawnRates)) input(rate.sourceNodeId);
+  for (const auto &matrix : draws.rows(root.emitterTransforms))
+    for (const auto &row : matrix.rows) input(row);
+  for (const auto &jump : draws.rows(root.discontinuity))
+    for (const auto &row : jump.rows) input(row);
   for (const auto &group : draws.rows(root.ownerDrawRows)) facts.ownerDrawRows.push_back(group.rows);
   return Result::Ok;
 }

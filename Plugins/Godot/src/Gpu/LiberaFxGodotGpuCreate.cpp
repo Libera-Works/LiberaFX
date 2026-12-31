@@ -32,7 +32,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
                 if (read != Result::Ok)
                     return fail(error, "The GPU ribbon renderer's material or its textures are unbound", read);
             }
-            if (config.light) // #150: it has no material
+            if (config.light || config.nothing) // #150: it has no material
             {
                 config.spriteMaterial = sprites::MaterialChoice{};
                 continue;
@@ -246,8 +246,9 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
             if (!impl->emptyWorldFields.is_valid())
                 return fail(error, "Could not create GPU particle stand-in buffers", Result::NotReady);
             for (auto& emitter : impl->emitters) {
-                impl->activeCapacity += emitter.capacity;
-                result = setupEmitter(*impl->device, impl->publishShader, impl->publishPipeline, emitter, error);
+                if (emitter.borrows == 0) impl->activeCapacity += emitter.capacity;
+                result = setupEmitter(*impl->device, impl->publishShader, impl->publishPipeline, emitter,
+                    emitter.borrows == 0 ? nullptr : &emitter - emitter.borrows, error);
                 if (result == Result::Ok) {
                     result = setupTopologies(*impl->device, impl->topologyPipelines, emitter.particles, emitter.drawParticles(),
                         emitter.particleLayout, emitter.capacity,

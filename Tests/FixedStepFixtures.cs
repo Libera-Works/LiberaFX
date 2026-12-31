@@ -257,7 +257,6 @@ internal static class FixedStepFixtures
             var advance = Export<Advance>("libera_spawnable_host_advance");
             var release = Export<Release>("libera_spawnable_host_release");
             var info = Export<Info>("libera_spawnable_host_fixed_step_info");
-            var watch = Export<Watch>("libera_spawnable_host_watch_fixed_step_value");
             var value = Export<StepValue>("libera_spawnable_host_fixed_step_value");
             Check(create(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host), "create");
             var node = counterNode.ToByteArray(true);
@@ -265,7 +264,6 @@ internal static class FixedStepFixtures
             maxSteps = 0;
             try
             {
-                Check(watch(host, node), "watch");
                 Check(advance(host, 0, 0), "start step");
                 Check(info(host, out var start), "start info");
                 Require(start.StepsLastAdvance == 0 && value(host, IntPtr.Zero, 0, node, 0, out _) != 0,
@@ -295,7 +293,6 @@ internal static class FixedStepFixtures
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Info(ulong host, out FixedStepInfo info);
-        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Watch(ulong host, byte[] node);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int StepValue(ulong host, IntPtr container, ulong instance, byte[] node, uint step, out Value value);
     }
 }

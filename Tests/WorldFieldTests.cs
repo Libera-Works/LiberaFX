@@ -183,9 +183,9 @@ internal static partial class WorldFieldTests
                         Check(advanceWorld(world, frames, 2, frames.Max(entry => entry.Delta)));
                         Check(frames[0].Result);
                     }
-                    Check(gpuData(gpuHost, new byte[16], 0, null, 0, out var size));
+                    Check(gpuData(gpuHost, new byte[16], 0, -1, null, 0, out var size));
                     var words = new uint[size];
-                    Check(gpuData(gpuHost, new byte[16], 0, words, size, out _));
+                    Check(gpuData(gpuHost, new byte[16], 0, -1, words, size, out _));
                     float F(uint word) => BitConverter.Int32BitsToSingle((int)word);
                     Require(size > 32 && words[0] == 0x3146574Cu && words[1] == 2, $"The GPU-only effect packs its two Fields ({size} words).");
                     var kiBase = 32 + 24 * 1; // Ki is the second Field (Pull, Ki)
@@ -193,7 +193,7 @@ internal static partial class WorldFieldTests
                     var xs = new[] { F(words[words[kiBase + 5]]), F(words[words[kiBase + 5] + 4]) }.Order().ToArray();
                     Require(xs.SequenceEqual([4f, 5f]), $"Ki's points are in world space: {string.Join(", ", xs)}");
                     uint none = 0;
-                    Check(gpuData(auraHost, new byte[16], 0, null, 0, out none));
+                    Check(gpuData(auraHost, new byte[16], 0, -1, null, 0, out none));
                     Require(none == 0, "An effect whose GPU particles read no Field packs nothing.");
                 }
                 finally { Check(release(gpuHost)); }
@@ -793,6 +793,6 @@ internal static partial class WorldFieldTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int CreateWorld(uint maximumEffects, ulong workerThreads, out ulong world); // #251: 0 = one thread
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int AdvanceWorld(ulong world, [In, Out] EffectFrame[] frames, uint count, double worldDelta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReleaseWorld(ulong world);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, uint[]? output, uint capacity, out uint words);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, int step, uint[]? output, uint capacity, out uint words);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int FieldRead(ulong host, byte[] container, ulong instanceId, uint field, uint first, nint output, uint capacity, out uint written);
 }

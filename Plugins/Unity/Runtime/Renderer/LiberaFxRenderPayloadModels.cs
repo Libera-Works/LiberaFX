@@ -107,6 +107,7 @@ namespace LiberaFx.Unity
         public float spawnRate;
         public string nodeId;
         public byte[] nodeIdBytes; // the same, as Core reads it
+        public bool draws, borrows; // #562: false: only simulated, with its ribbons; true: draws the particles of the entry in front
         public string rendererId; // #413: the flow id of its sprite, model or other renderer
         public LiberaGpuTextureBinding[] textures; // the static ones; a fluid's are in generatedResources
         public LiberaGpuProgram program;

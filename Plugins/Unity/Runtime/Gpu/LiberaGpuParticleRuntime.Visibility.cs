@@ -20,6 +20,7 @@ namespace LiberaFx.Unity
         // Once per step, before the cameras of this frame draw.
         void DecideVisibility()
         {
+            if (gpuProgram?.HasRenderGraph != true) return; // #562: no renderer, only its ribbons
             var kind = gpuProgram?.IsModel == true ? "gpuModel" : gpuProgram?.IsMetaball == true ? "gpuMetaball" : "gpuSprite";
             // Slot draws are drawn by Libera's own pass: always build.
             var seen = seenSinceStep || slotSprites != null || slotRenderer != null;

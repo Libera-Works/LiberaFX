@@ -61,7 +61,7 @@ void ULiberaGpuEffectRuntime::SetPointSetScope(TConstArrayView<ULiberaGpuEffectR
             PointSetInstalls.Append(runtime->State->PointSetPublishes);
 }
 
-void ULiberaGpuEffectRuntime::RecordPointSetSnapshots(TConstArrayView<ULiberaGpuEffectRuntime*> runtimes)
+void ULiberaGpuEffectRuntime::RecordPointSetSnapshots(TConstArrayView<ULiberaGpuEffectRuntime*> runtimes, bool readBack)
 {
     check(IsInGameThread());
     const auto publishes = [](const ULiberaGpuEffectRuntime* runtime)
@@ -73,12 +73,12 @@ void ULiberaGpuEffectRuntime::RecordPointSetSnapshots(TConstArrayView<ULiberaGpu
     auto states = FStates::Get().Take();
     for (const auto* runtime : runtimes)
         if (publishes(runtime)) states.Add(runtime->State);
-    // One render command ahead of the frame's simulation commands: every reader sees its sources' previous frame.
-    ENQUEUE_RENDER_COMMAND(LiberaGpuPointSetSnapshots)([states = MoveTemp(states)](FRHICommandListImmediate& commandList) mutable
+    // One render command ahead of the frame's simulation commands: every reader sees its sources' previous step.
+    ENQUEUE_RENDER_COMMAND(LiberaGpuPointSetSnapshots)([states = MoveTemp(states), readBack](FRHICommandListImmediate& commandList) mutable
     {
         static auto leases = TArray<FLiberaGpuParticleConsumerLease>{}; // render thread; empty between frames, keeps its memory (#388)
         FRDGBuilder graph(commandList);
-        for (const auto& state : states) state->AddPointSetSnapshotPasses(graph, true, leases);
+        for (const auto& state : states) state->AddPointSetSnapshotPasses(graph, readBack, leases);
         graph.Execute();
         leases.Reset();
         FStates::Get().GiveBack(MoveTemp(states));

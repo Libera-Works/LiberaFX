@@ -98,9 +98,9 @@ internal static partial class WorldFieldTests
                 var crowdId = effect.Nodes.Single(node => node.Name == "Crowd").Id.ToByteArray(true);
                 Check(Export<Count>("libera_spawnable_host_cpu_particle_count")(host, crowdId, out var alive));
                 Require(alive == LargeFrameCrowd, $"Every crowd particle lives for the whole run ({alive}).");
-                Check(gpuData(host, new byte[16], 0, null, 0, out var size));
+                Check(gpuData(host, new byte[16], 0, -1, null, 0, out var size));
                 var words = new uint[size];
-                Check(gpuData(host, new byte[16], 0, words, size, out _));
+                Check(gpuData(host, new byte[16], 0, -1, words, size, out _));
                 // Field 2 (Pull): word 4 its attractor count, word 5 where they start.
                 const int pullBase = 32 + 24 * 2;
                 Require(size > 4096 && words[0] == 0x3146574Cu && words[1] == 3 && words[32 + 4] == LargeFrameCrowd &&

@@ -166,7 +166,8 @@ namespace LiberaFx.Unity
             if (info.fluid3DCount != 0) LiberaFluid3DInstance.ValidateAssets();
             // Programs in node id order, as the GPU scopes were always created.
             var programs = Enumerable.Range(0, (int)info.programCount)
-                .Select(index => ResolveGpuProgram(payload, (uint)index, renderView))
+                .SelectMany(index => Enumerable.Range(0, Math.Max(1, (int)payload.Program((uint)index).rendererCount))
+                    .Select(place => ResolveGpuProgram(payload, (uint)index, (uint)place, renderView)))
                 .OrderBy(program => program.nodeId, StringComparer.Ordinal).ToArray();
             var nodes = renderNodes.Select(ResolveRenderNode).ToArray();
             for (var index = 0; index < nodes.Length; ++index)

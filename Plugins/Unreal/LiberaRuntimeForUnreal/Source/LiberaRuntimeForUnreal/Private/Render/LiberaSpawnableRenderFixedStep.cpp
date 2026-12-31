@@ -3,6 +3,7 @@
 // burst counter (every GPU spawn, rate and bursts, goes through it) and the dynamic spawn rate, with the emission
 // window of that step, so a burst is born in the step that holds its trigger at any frame rate.
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "liberafx/engine/Fields/LbWorldFieldPack.h"
 
 ELiberaRuntimeResult FLiberaSpawnableRenderState::FImpl::ReadScopeValue(FGuid container, int64 instance, FGuid node,
     int32 fixedStep, FVector4& value, int32& width) const
@@ -13,27 +14,7 @@ ELiberaRuntimeResult FLiberaSpawnableRenderState::FImpl::ReadScopeValue(FGuid co
                                : Owner.ReadRootValue(node, value, width);
 }
 
-// Every scope's GPU inputs (the root's and every Spawnable Group template's, whether an instance runs yet or not) are
-// watched from the start step on, so Core records them from the first step of every instance.
-bool FLiberaSpawnableRenderState::FImpl::WatchFixedStepInputs()
-{
-    auto ok = true;
-    for (const auto& definition : Definitions)
-    {
-        for (const auto& burst : definition.Value->GpuBurstTriggers)
-            ok = ok && Owner.WatchFixedStepValue(burst.Value.Key) == ELiberaRuntimeResult::Ok &&
-                Owner.WatchFixedStepValue(burst.Value.Value) == ELiberaRuntimeResult::Ok;
-        for (const auto& rate : definition.Value->GpuSpawnRates)
-            ok = ok && Owner.WatchFixedStepValue(rate.Value.Key) == ELiberaRuntimeResult::Ok;
-        for (const auto& rows : definition.Value->GpuEmitterTransforms)
-            for (const auto& row : rows.Value) ok = ok && Owner.WatchFixedStepValue(row) == ELiberaRuntimeResult::Ok;
-        for (const auto& rows : definition.Value->GpuDiscontinuity)
-            for (const auto& row : rows.Value) ok = ok && Owner.WatchFixedStepValue(row) == ELiberaRuntimeResult::Ok;
-    }
-    return ok || Fail(TEXT("Could not watch the fixed-step GPU inputs."));
-}
-
-bool FLiberaSpawnableRenderState::FImpl::StageFixedSteps(FInstance& instance, int32 gpuIndex, int32 steps,
+bool FLiberaSpawnableRenderState::FImpl::StageFixedSteps(FInstance& instance, int32 gpuIndex, int32 steps, const double fieldDraw[16],
     FLiberaScopedGpuDispatch& dispatch)
 {
     const auto& system = instance.GpuRuntimeNodeIds[gpuIndex];
@@ -45,25 +26,35 @@ bool FLiberaSpawnableRenderState::FImpl::StageFixedSteps(FInstance& instance, in
     };
     dispatch.Burst = 0;
     dispatch.Steps.Reset();
+    dispatch.bSteps = true;
+    const uint32* stepWords = nullptr;
+    auto stepFields = TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe>{};
     auto counter = instance.GpuBurstCounters.FindRef(system);
-    // The first step starts where the instance's last frame ended (or where it began this frame).
-    auto previousEnd = instance.Previous;
     for (auto index = 0; index < steps; ++index)
     {
-        auto end = 0.0;
-        if (Owner.ReadFixedStepTime(index, end) != ELiberaRuntimeResult::Ok)
-            return Fail(TEXT("Could not read the fixed step time."));
-        const auto start = FMath::Max(previousEnd, instance.Previous);
-        previousEnd = end;
-        if (end <= instance.Previous) continue; // the instance began after this step
-        auto open = false;
-        auto seconds = 0.0;
-        if (Owner.ReadScopeEmissionWindow(instance.Container, instance.Id, start, instance.Started, end, open, seconds) !=
+        auto ran = liberafx::GpuStep{};
+        if (Owner.ReadGpuStep(instance.Container, instance.Id, index, ran) != ELiberaRuntimeResult::Ok)
+            return Fail(TEXT("Could not read a step of the advance."));
+        if (!ran.runs || ran.time <= instance.StepsUntil || (instance.GpuRuntimeIsFluid[gpuIndex] && !ran.fluids)) continue;
+        const auto open = ran.emissionOpen;
+        const uint32* words = nullptr;
+        auto wordCount = int32{};
+        if (Owner.ReadWorldFieldGpuData(instance.Container, instance.Container.IsValid() ? instance.Id : 0, index, words, wordCount) !=
             ELiberaRuntimeResult::Ok)
-            return Fail(TEXT("GPU scope emission end could not be read."));
+            return Fail(TEXT("Cannot read the World Fields of GPU particles."));
+        if (wordCount == 0) stepFields.Reset();
+        else if (!stepFields || words != stepWords) // steps with the same Fields share them
+        {
+            auto consumer = MakeShared<TArray<uint32>, ESPMode::ThreadSafe>(words, wordCount);
+            if (!liberafx::world_field_pack::setConsumerMatrix(consumer->GetData(), consumer->Num(), fieldDraw))
+                return Fail(TEXT("GPU Draw Matrix cannot map World Fields (singular or not finite)."));
+            stepFields = consumer;
+        }
+        stepWords = words;
         auto next = FLiberaScopedGpuDispatch::FStep{};
-        next.Delta = static_cast<float>(end - start);
-        next.EmissionDelta = static_cast<float>(FMath::Min(end - start, seconds));
+        next.WorldFields = stepFields;
+        next.Delta = static_cast<float>(ran.delta);
+        next.EmissionDelta = static_cast<float>(ran.emissionSeconds);
         auto connected = false;
         if (!ReadGpuDrawTransform(*instance.Definition, system, instance.Container, instance.Id, next.Emitter, connected, true,
                 false, index) ||

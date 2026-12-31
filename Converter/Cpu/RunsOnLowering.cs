@@ -127,6 +127,7 @@ public static class RunsOnLowering
         "CpuParticleModelDraw" => GpuRenderGraph.ModelRendererKind,
         "CpuParticleMetaballRenderer" => GpuRenderGraph.MetaballRendererKind,
         "CpuParticleDecalRenderer" => GpuRenderGraph.DecalRendererKind,
+        LightRenderer.TypeName => GpuRenderGraph.LightRendererKind,
         "CpuParticleRibbonRenderer" => new("GpuParticleRibbonRenderer"),
         _ => null
     };
@@ -139,7 +140,7 @@ public static class RunsOnLowering
             SpriteAnimation: sprite ? SpriteAnimationData.Deserialize(Value("spriteData") ?? default) : null,
             SpriteComposition: sprite ? SpriteCompositionData.Deserialize(Value("compositionData") ?? default) : null,
             Renderer: kind == GpuRenderGraph.ModelRendererKind ? GpuSpriteRenderer.Model : kind == GpuRenderGraph.MetaballRendererKind ? GpuSpriteRenderer.Metaball
-                : kind == GpuRenderGraph.DecalRendererKind ? GpuSpriteRenderer.Decal : GpuSpriteRenderer.Sprite) { Name = node.Name };
+                : kind == GpuRenderGraph.DecalRendererKind ? GpuSpriteRenderer.Decal : kind == GpuRenderGraph.LightRendererKind ? GpuSpriteRenderer.Light : GpuSpriteRenderer.Sprite) { Name = node.Name };
     }
 
     /// <summary>The parameters of a renderer: the ones of a sprite's pictures are settings now, and a material link names an attribute by its key.</summary>

@@ -91,6 +91,9 @@ auto SpawnableHost::Impl::useFacts(const RenderFacts &facts) -> Result
         templates[index]->draws = facts.scopes[1 + index].draws;
         births(facts.scopes[1 + index], templates[index]->gpuBirths);
     }
+    if (packageData.fixedStepRate != 0 || packageData.warmupTime > 0)
+        for (const auto &scope : facts.scopes)
+            fixedStepWatches.insert(fixedStepWatches.end(), scope.gpuInputs.begin(), scope.gpuInputs.end());
     ownerDrawRows = facts.ownerDrawRows;
     rootGpuBirthTracks.reserve(rootGpuBirths.size());
     gpuBirthRows.reserve(rootGpuBirths.size() *

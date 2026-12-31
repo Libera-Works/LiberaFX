@@ -223,6 +223,7 @@ public:
     // W6-1: the effect's World Field bindings packed for the GPU (world_field::pack layout),
     // as of the native advance that precedes this tick. Null or empty clears them.
     void SetWorldFieldData(const uint32* words, int32 count);
+    void SetWorldFieldData(const TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe>& words) { WorldFieldData = words; }
     // W6-3: the program's World Field source (tags, cell), or null. While enabled (a Field
     // collected the tags in the last advance) each step reduces the particles on the GPU and
     // queues an async readback; ConsumeFieldPoints returns the newest finished one once:
@@ -258,13 +259,13 @@ public:
     // #140 GPU Point Set sources (docs/design/gpu-point-set-sources.md): the Point Sets this program publishes (the
     // asset's pointSetPublishes, in order). Readers: SetPointSetScope gives a runtime the sources of its scope (every GPU
     // particle runtime of the scope, itself included); each step installs their snapshots into its World Field data.
-    // RecordPointSetSnapshots records the snapshot of every source among `runtimes` in one render command: call it once
-    // a frame before the first Tick of the frame. While SetPointSetReadBack(index, true) (a CPU reader reads the set),
-    // the snapshot is read back asynchronously; ConsumePointSet returns the newest region once (regionWords words).
+    // RecordPointSetSnapshots records the snapshot of every source among `runtimes` in one render command: call it
+    // before the first Tick of each step. While SetPointSetReadBack(index, true) (a CPU reader reads the set),
+    // the snapshot is read back asynchronously when `readBack` (the last step of a frame); ConsumePointSet returns the newest region once (regionWords words).
     int32 GetPointSetPublishCount() const;
     const FLiberaGpuPointSetPublishDesc* GetPointSetPublish(int32 index) const;
     void SetPointSetScope(TConstArrayView<ULiberaGpuEffectRuntime*> scope);
-    static void RecordPointSetSnapshots(TConstArrayView<ULiberaGpuEffectRuntime*> runtimes);
+    static void RecordPointSetSnapshots(TConstArrayView<ULiberaGpuEffectRuntime*> runtimes, bool readBack);
     void SetPointSetReadBack(int32 index, bool readBack);
     bool ConsumePointSet(int32 index, TArray<uint32>& words);
     // #549: the system is switched off (quality tier) and begins anew later: the set is empty for its GPU readers, `words`

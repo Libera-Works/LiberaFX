@@ -142,7 +142,9 @@ struct GpuStepContext
 // Uploads the staged World Field words, growing the buffer when needed.
 auto uploadWorldFields(RenderingDevice& device, EmitterResources& resourceOwner) -> bool;
 
-auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& publishPipeline, Emitter& emitter, String& error) -> Result;
+// lender: the emitter whose particles it draws (#562, EmitterConfig::borrows), or null.
+auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& publishPipeline, Emitter& emitter, const Emitter* lender,
+    String& error) -> Result;
 
 // Main thread, each frame after publishParticles: the depth picture and its mapping for the Scene Depth slots of this frame.
 auto updateFieldMappings(Emitter& emitter, godot::Node3D* root, const godot::Transform3D& consumer, String& error) -> Result;

@@ -17,7 +17,7 @@
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; } }
-namespace liberafx { enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+namespace liberafx { enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct GpuStep; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
 namespace LiberaSharedEffects { struct FState; }
 class FLiberaStage;
 // #593: a name for this component's calls: a text or a FLiberaName. (Those of ULiberaEffectComponent have the text as an overload,
@@ -684,12 +684,10 @@ public:
     ELiberaRuntimeResult ReadScopeEmissionWindow(FGuid containerId, int64 instanceId, double stepStart, double scopeStart,
         double now, bool& bOpen, double& seconds) const;
     // #147 (docs/design/time-determinism.md, "Fixed step"): a fixed-step effect's step (0 = none) and how many steps the
-    // last advance ran. The GPU programs are dispatched once per step, each with the inputs that step recorded
-    // (WatchFixedStepValue once per node, then ReadFixedStepValue for step 0 .. steps - 1).
+    // last advance ran one by one, of a fixed step or an Effect Warmup (0: it was a single one). The GPU programs of a scope
+    // are dispatched once per step 0 .. steps - 1 as ReadGpuStep says, with the inputs that ReadFixedStepValue gives.
     double ReadFixedStep(int32& steps) const;
-    ELiberaRuntimeResult WatchFixedStepValue(FGuid nodeId);
-    // The effect time at the end of step (the step's simulation time; exact, from Core's tick clock).
-    ELiberaRuntimeResult ReadFixedStepTime(int32 step, double& time) const;
+    ELiberaRuntimeResult ReadGpuStep(FGuid containerId, int64 instanceId, int32 step, liberafx::GpuStep& ran) const;
     ELiberaRuntimeResult ReadFixedStepValue(FGuid containerId, int64 instanceId, FGuid nodeId, int32 step, FVector4& value,
         int32& componentCount) const;
     // #437: how the births of a GPU system in a step of the last advance are spread along the way of its Emitter Matrix
@@ -713,10 +711,11 @@ public:
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, liberafx::CpuParticleTiming* timings,
         SIZE_T capacity, SIZE_T& written) const;
     // Field topology (W4): what Field `field` (index in the effect's Field table) captured, in capture order.
-    // W6-1: the scope's World Field bindings packed for GPU particles; empty when none read a Field.
+    // W6-1: the scope's World Field bindings packed for GPU particles, as step `step` of
+    // the last advance had them (-1: as they are now); empty when none read a Field.
     // Valid until the next native advance. Bound in effect world: set each consumer's Draw Matrix in a copy
     // (liberafx/engine/Fields/LbWorldFieldPack.h) before uploading it (#92).
-    ELiberaRuntimeResult ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, const uint32*& words, int32& count) const;
+    ELiberaRuntimeResult ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, int32 step, const uint32*& words, int32& count) const;
     // #140 GPU Point Set sources: whether a CPU reader of the scope reads Point Set `set` (false when the scope has no CPU
     // world), and a read-back region (gpu_point_set::regionWords words) handed to the CPU readers from the next advance.
     ELiberaRuntimeResult ReadGpuPointSetReadBack(FGuid containerId, int64 instanceId, uint32 set, bool& wanted) const;

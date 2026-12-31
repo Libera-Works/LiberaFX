@@ -373,7 +373,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
             }
             const std::uint32_t* data = nullptr;
             auto count = std::size_t{};
-            const auto fields = host.worldFieldGpuData(scope, data, count);
+            const auto fields = host.worldFieldGpuData(scope, -1, data, count);
             if (fields == Result::Ok && count != 0)
             {
                 if (words.resize(static_cast<std::int64_t>(count * 4)) != OK)

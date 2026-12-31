@@ -13,7 +13,6 @@
   "RunsOn.Why.Input": "it reads a value of the Effect Graph.",
   "RunsOn.Why.Output": "it gives a value to the Effect Graph.",
   "RunsOn.Why.Renderer": "it draws CPU particles only.",
-  "RunsOn.Why.OneRenderer": "a particle on the GPU has one renderer, and here that is '{0}'.",
   "RunsOn.Why.Events": "'{0}' counts the events of this card on the CPU. Run '{0}' on the GPU too.",
   "RunsOn.Why.LateEvents": "it counts the points of '{0}' some frames late, while the particles read the newest ones. Add Events so far into the Requested total instead.",
   "RunsOn.Why.LineVelocity": "the Field '{0}' needs the velocity of its lines, which it reads from CPU particles only.",

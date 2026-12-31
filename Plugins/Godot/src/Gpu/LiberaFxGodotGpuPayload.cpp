@@ -152,24 +152,14 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
     return Result::Ok;
 }
 
-auto emitter(const payload::Program& program, const Textures& textures, const String& view, EmitterConfig& out, String& error)
-    -> Result
+// What belongs to the particles of a program, not to one of its renderers.
+auto simulation(const payload::Program& program, const String& view, EmitterConfig& out, String& error) -> Result
 {
-    // Godot runs one renderer per GPU program (Spawn, Update, RenderSprite).
-    if (program.renderers.size() != 1)
-        return fail(error, "Godot GPU requires one Spawn, Update and RenderSprite per GPU program", Result::UnsupportedBinary);
-    const auto& renderer = program.renderers[0];
-    out.nodeId = program.nodeId;
-    out.rendererId = renderer.flowId;
     out.batchFallback = static_cast<std::uint8_t>(liberafx::gpu_batch::programFallback(program)); // #274
-    out.capacity = program.capacity;
-    out.particleLayout = program.particleLayout;
     out.spawnRate = program.spawnRate.value_or(-1.0);
     out.dynamicSpawnRate = program.dynamicSpawnRate;
     out.spawnRateNode = program.spawnRateSource;
     out.spawnRateComponent = program.spawnRateComponent;
-    // #213: the instance seed (EmitterSeed) arrives with the scope: the root's from the host, a spawn's in its event.
-    out.seed = 0;
     for (auto stage = 0u; stage < 2u; ++stage)
     {
         out.kernels[stage].id = String::utf8(program.kernels[stage].id.c_str());
@@ -179,6 +169,62 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
         out.constraints.push_back(GpuConstraintConfig{c.iterations, c.substeps, c.compliance, c.bendCompliance, c.damping,
             c.breakStretch, c.idOffset, c.prevOffset, c.restOffset, c.invMassOffset, c.linkOffset, c.restScaleOffset,
             c.tensionOffset, c.collideRadius, c.collideFriction, {c.shapes.begin(), c.shapes.begin() + c.shapeCount * 8}});
+    if (program.emitterMatrix)
+    {
+        out.hasEmitterMatrix = true;
+        out.emitterRows = matrix(*program.emitterMatrix);
+    }
+    if (program.discontinuity)
+    {
+        out.hasDiscontinuity = true;
+        std::copy(program.discontinuity->begin(), program.discontinuity->end(), out.discontinuityRows.begin());
+    }
+    if (program.burstTrigger)
+    {
+        out.hasBurstTrigger = true;
+        out.burstCountNode = program.burstTrigger->countNode;
+        out.burstValueNode = program.burstTrigger->valueNode;
+    }
+    for (const auto& draw : program.topologyDraws)
+    {
+        out.topologyDraws.emplace_back();
+        if (const auto read = topologyDraw(draw, program.capacity, view, out.topologyDraws.back(), error); read != Result::Ok) return read;
+    }
+    out.fieldSource = fieldSource(program.fieldSource);
+    for (const auto& row : program.particleFields)
+        out.particleFields.push_back({row.field, row.boxMin, row.cell, row.dims, row.channel, row.customOffset, row.customWidth});
+    for (const auto& publish : program.pointSetPublishes) // #140
+        out.pointSetPublishes.push_back({publish.set, publish.topology, publish.points, publish.primitives, publish.slots,
+            publish.regionWords, publish.scratchWords, publish.events});
+    if (program.eventSpawn) // #212
+    {
+        out.eventSpawnSet = program.eventSpawn->set;
+        out.eventSpawnPerEvent = program.eventSpawn->perEvent;
+    }
+    return Result::Ok;
+}
+
+// The emitter of the renderer at `place` (#562: the first one simulates too; without a renderer it only does that).
+auto emitter(const payload::Program& program, std::size_t place, const Textures& textures, const String& view, EmitterConfig& out, String& error)
+    -> Result
+{
+    static const auto none = payload::Renderer{};
+    out.nothing = program.renderers.empty();
+    out.borrows = static_cast<std::uint32_t>(place);
+    const auto& renderer = out.nothing ? none : program.renderers[place];
+    out.nodeId = program.nodeId;
+    out.rendererId = renderer.flowId;
+    out.capacity = program.capacity;
+    out.particleLayout = program.particleLayout;
+    // #213: the instance seed (EmitterSeed) arrives with the scope: the root's from the host, a spawn's in its event.
+    out.seed = 0;
+    if (program.drawMatrix)
+    {
+        out.hasMatrix = true;
+        out.matrixRows = matrix(*program.drawMatrix);
+    }
+    if (out.borrows == 0)
+        if (const auto read = simulation(program, view, out, error); read != Result::Ok) return read;
     if (renderer.kind != payload::RendererKind::Sprite && renderer.kind != payload::RendererKind::Model &&
         renderer.kind != payload::RendererKind::Metaball && renderer.kind != payload::RendererKind::Decal &&
         renderer.kind != payload::RendererKind::Light)
@@ -197,7 +243,7 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
         switch (resource.kind)
         {
         case payload::ResourceKind::SceneDepth:
-            out.sceneDepthSlots[slot] = true;
+            out.sceneDepthSlots[slot] = out.borrows == 0;
             break;
         case payload::ResourceKind::Texture2D:
             // A sprite's generated texture slot (a fluid output declared on the program): bound but never drawn,
@@ -250,43 +296,6 @@ auto emitter(const payload::Program& program, const Textures& textures, const St
         out.spriteSource.soft = renderer.soft; // #219
         out.frameBlend = renderer.frameBlend;
     }
-    if (program.drawMatrix)
-    {
-        out.hasMatrix = true;
-        out.matrixRows = matrix(*program.drawMatrix);
-    }
-    if (program.emitterMatrix)
-    {
-        out.hasEmitterMatrix = true;
-        out.emitterRows = matrix(*program.emitterMatrix);
-    }
-    if (program.discontinuity)
-    {
-        out.hasDiscontinuity = true;
-        std::copy(program.discontinuity->begin(), program.discontinuity->end(), out.discontinuityRows.begin());
-    }
-    if (program.burstTrigger)
-    {
-        out.hasBurstTrigger = true;
-        out.burstCountNode = program.burstTrigger->countNode;
-        out.burstValueNode = program.burstTrigger->valueNode;
-    }
-    for (const auto& draw : program.topologyDraws)
-    {
-        out.topologyDraws.emplace_back();
-        if (const auto read = topologyDraw(draw, program.capacity, view, out.topologyDraws.back(), error); read != Result::Ok) return read;
-    }
-    out.fieldSource = fieldSource(program.fieldSource);
-    for (const auto& row : program.particleFields)
-        out.particleFields.push_back({row.field, row.boxMin, row.cell, row.dims, row.channel, row.customOffset, row.customWidth});
-    for (const auto& publish : program.pointSetPublishes) // #140
-        out.pointSetPublishes.push_back({publish.set, publish.topology, publish.points, publish.primitives, publish.slots,
-            publish.regionWords, publish.scratchWords, publish.events});
-    if (program.eventSpawn) // #212
-    {
-        out.eventSpawnSet = program.eventSpawn->set;
-        out.eventSpawnPerEvent = program.eventSpawn->perEvent;
-    }
     return Result::Ok;
 }
 
@@ -308,16 +317,19 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
     for (const auto& program : scope.programs)
     {
         out.nodePacks.insert(out.nodePacks.end(), program.nodePacks.begin(), program.nodePacks.end());
-        out.emitters.emplace_back();
-        if (const auto read = emitter(program, textures, view, out.emitters.back(), error); read != Result::Ok)
+        for (auto place = std::size_t{}; place < std::max<std::size_t>(program.renderers.size(), 1); ++place)
         {
-            error = "GPU emitter " + String::utf8(program.programId.c_str()) + ": " + error;
-            return read;
+            out.emitters.emplace_back();
+            auto& configured = out.emitters.back();
+            if (const auto read = emitter(program, place, textures, view, configured, error); read != Result::Ok)
+            {
+                error = "GPU emitter " + String::utf8(program.programId.c_str()) + ": " + error;
+                return read;
+            }
+            if (!configured.nothing) configured.sort.levels = {levels, program.renderers[place].target.levels};
+            for (auto index = std::size_t{}; index < configured.topologyDraws.size() && index < program.topologyDraws.size(); ++index)
+                configured.topologyDraws[index].sort.levels = {levels, program.topologyDraws[index].target.levels};
         }
-        auto& configured = out.emitters.back();
-        configured.sort.levels = {levels, program.renderers[0].target.levels};
-        for (auto index = std::size_t{}; index < configured.topologyDraws.size() && index < program.topologyDraws.size(); ++index)
-            configured.topologyDraws[index].sort.levels = {levels, program.topologyDraws[index].target.levels};
     }
     for (const auto& fluid : scope.fluids2D)
     {

@@ -138,9 +138,9 @@ internal static partial class PointSetCompilationTests
         rockets.Clear();
         Run(Map(capped, node => node.Name == "Sparks" ? With(node, RunsOnSetting.ParameterId, 1) : node), "Rockets", .3, rockets, "Rockets", host =>
         {
-            Check(gpuData(host, new byte[16], 0, null, 0, out var size));
+            Check(gpuData(host, new byte[16], 0, -1, null, 0, out var size));
             var words = new uint[size];
-            Check(gpuData(host, new byte[16], 0, words, size, out _));
+            Check(gpuData(host, new byte[16], 0, -1, words, size, out _));
             read.Add(words[words[26] + 1]);
         });
         Require(rockets[first - 1] == 0 && read[first - 1] == 0 && read[first] == 4096 && read[first + 1] == 0,
@@ -193,5 +193,5 @@ internal static partial class PointSetCompilationTests
         var element = JsonSerializer.SerializeToElement(value is int number && type == "float" ? (double)number : value);
         return node with { Parameters = [.. node.Parameters?.Where(parameter => parameter.Id != id) ?? [], new NodeParameterSnapshot(id, type, element)] };
     }
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, uint[]? output, uint capacity, out uint words);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, int step, uint[]? output, uint capacity, out uint words);
 }

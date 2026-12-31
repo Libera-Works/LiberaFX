@@ -442,7 +442,7 @@ auto SpawnableHost::timeSnapshot() const noexcept -> EffectTimeSnapshot {
 }
 auto SpawnableHost::fixedStepInfo() const noexcept -> FixedStepInfo {
   const auto rate = impl_->packageData.fixedStepRate;
-  if (rate == 0) return {};
+  if (rate == 0) return {0, 0, 0, impl_->fixedStepsLast, 0}; // those of an Effect Warmup (#562)
   const auto stepTicks = ticks::kLbTicksPerSecond / rate;
   return {ticks::secondsFromTicks(stepTicks),
       static_cast<double>(std::min(impl_->fixedPendingTicks, stepTicks - 1)) / static_cast<double>(stepTicks),

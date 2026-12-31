@@ -181,18 +181,17 @@ Built 2026-12-14.
   effect graph, timeline, Delays: fixed in Core. GPU particles (and the GPU topologies, GPU Field and fluids that run
   with them): the engines run them once per step of the advance (below). In an EffectWorld the shared World Field
   frame is captured once per engine frame.
-- **GPU per step (2026-12-16).** Core records the values the GPU glue reads (burst counter and burst value, spawn
-  rate, Emitter Matrix rows, Owner Discontinuity rows) after every fixed step: the glue registers them with
-  `SpawnableHost::watchFixedStepValue` (C: `libera_spawnable_host_watch_fixed_step_value`) before the first stepped
-  advance, for the root and every template, and reads them with `fixedStepValue(scope, node, step)` and
-  `fixedStepTime(step)` (C: `..._fixed_step_value`, `..._fixed_step_time`, `..._fixed_step_info`). An unrecorded value
-  falls back to the current one. The engine then dispatches each GPU program once per step with that step's delta,
+- **GPU per step (2026-12-16, #562).** Core records the values the engines' GPU code reads (burst counter and burst value, spawn
+  rate, Emitter Matrix rows, Owner Discontinuity rows) after every step, of its own accord: it knows them from the package. The engine
+  reads them with `fixedStepValue(scope, node, step)`, and asks `gpuStep(scope, step)` (C: `libera_spawnable_host_gpu_step`) for the step's
+  end, delta and emission window. The World Fields and Point Sets that the GPU programs read are recorded too, up to 64 MB for an advance:
+  `worldFieldGpuData(scope, step, ..)` gives those of the step, step -1 those of now. Above the limit a step reads those of now. The engine then dispatches each GPU program once per step with that step's delta,
   emission window, burst triggers (counter difference) and spawn rate, so a burst or spawn-rate change inside a
   30 fps frame lands in the step whose time window holds it, as at 60 fps. A frame with no step dispatches nothing
   (draws the last step). Every step has the same delta at every frame rate (Godot: the step length; Unreal: step end
   minus the previous step end, the same values at every rate). Unreal: `LiberaSpawnableRenderFixedStep.cpp`
   (`FLiberaScopedGpuDispatch::Steps`); Godot: `Player::advanceGpu` (`EmitterFrame::inputStep`); Unity:
-  `LiberaFxRenderScope.StepFixed` and `LiberaFxEffect.FixedStep.cs`. Godot's game player and execution
+  `LiberaFxRenderScope.RunSteps`. Godot's game player and execution
   debugger share `PackageGpuRenderer::advanceFrame`. Not changed: no GPU shader or particle layout.
 - **Tests.** `--fixed-step`: settings, package block, CpuFountain at 60 Hz bit-identical at 30/60/144 fps over 2 s
   (and different without the fixed step), a 1 s hitch runs 4 steps. `--fixed-step-gpu`: the recorded per-step
@@ -247,13 +246,14 @@ spawn place in the Play frame and frame N shows N engine deltas of motion.
   its own World Fields, in an effect world too: the world's time has not moved. The wind that its Fields leave
   behind (Linger) goes into the world's grid once, at the next frame before that grid's step, to the nearest cell when the effect
   does not stand at the Field origin.
-- **Not in it:** GPU particles and fluids, and the history of Trail ribbons, which the drawing side keeps per drawn frame.
-- **For GPU particles** an engine would have to dispatch each GPU program once per warm-up step before its first draw, with the
-  inputs of that step. The fixed step already does this for the steps of one frame: Core records the inputs per step
-  (`watchFixedStepValue`, `fixedStepTime`), but only for the last advance, and event readbacks come frames later.
+- **GPU particles (#562).** Core records the steps of the warm-up as it does those of a fixed step ("GPU per step" above), step 0 being the
+  start with a delta of 0. The engine dispatches each GPU program once per step before its first draw. A scope that begins within the
+  warm-up runs from its own first step.
+- **Not in it:** fluids, which take one step at its end; what comes back from the GPU, which comes frames later (events, World Fields and
+  Point Sets that GPU particles make for the CPU); and the history of Trail ribbons, which the drawing side keeps per drawn frame.
 - **Groups** have none: an instance that runs ahead would need its own time in the host's queue of Delays, which has one clock.
 - **Tests:** `--warmup` (every bundled effect, alone and in an effect world), `liberafx_cpu_particle_stage_time_tests`,
-  `liberafx_spawnable_package_version_tests`, and the effect node test of each engine.
+  `liberafx_spawnable_package_version_tests`, and `Tests/Engines/effect_nodes.py` (CPU and GPU).
 
 ## Later
 

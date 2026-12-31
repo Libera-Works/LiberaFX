@@ -486,6 +486,7 @@ struct SpawnableHost::Impl final {
   struct ScopeFacts final {
     bool draws = false; // the scope has a renderer
     std::vector<GpuBirthSystem> births;
+    std::vector<std::array<std::uint8_t, 16>> gpuInputs; // the nodes that a GPU program reads for each step (fixedStepValue)
   };
   struct RenderFacts final {
     Result result = Result::Ok; // why no host can be made of the package
@@ -671,12 +672,19 @@ struct SpawnableHost::Impl final {
   // or the start, whichever comes first, and never rebased; child Spawnables share it. Every value inside the effect
   // is relative to O.
   std::array<double, 3> origin{};
+  // What the rounding below took from O. The effect's Fields stand at O + this, where the owner was at the start: a particle
+  // born there is at the centre of its Field, not a few micrometres beside it.
+  std::array<double, 3> originRest{};
   // O is rounded to binary32, so the world identity T(-O) an unconnected placement reads is exact in float and
   // an engine adding O back in double lands on the world origin bit for bit.
   auto fixOrigin() noexcept -> Result {
     if (originFixed) return Result::Ok;
     originFixed = true;
-    for (auto &axis : origin) axis = static_cast<double>(static_cast<float>(axis));
+    for (auto axis = 0u; axis < 3; ++axis) {
+      const auto rounded = static_cast<double>(static_cast<float>(origin[axis]));
+      originRest[axis] = origin[axis] - rounded;
+      origin[axis] = rounded;
+    }
     return publishOrigin();
   }
   auto publishOrigin() noexcept -> Result {
@@ -699,6 +707,12 @@ struct SpawnableHost::Impl final {
   auto fieldOffset(const world_field::Frame &frame) const noexcept -> world_field::Matrix {
     const auto &field = frame.origin();
     return {1, 0, 0, origin[0] - field[0], 0, 1, 0, origin[1] - field[1], 0, 0, 1, origin[2] - field[2], 0, 0, 0, 1};
+  }
+  // The same for the Fields of the effect itself (originRest).
+  auto fieldPlaceIn(const world_field::Frame &frame) const noexcept -> world_field::Matrix {
+    auto place = fieldOffset(frame);
+    for (auto axis = 0u; axis < 3; ++axis) place[axis * 4 + 3] += originRest[axis];
+    return place;
   }
   // #377: the same for the Fields of the placed effect that an instance is in: where that one started.
   static auto fieldPlaceIn(const world_field::Frame &frame, const InstanceInfo &instance) noexcept -> world_field::Matrix {
@@ -766,6 +780,7 @@ struct SpawnableHost::Impl final {
   // #419: how much of the package's warm-up has run. The engine's times do not know of it: they are this much later here.
   std::uint64_t warmedTicks = 0;
   bool warmingUp = false; // the first advance of an effect with a warm-up: nothing goes to the game
+  bool warmSteps = false; // the steps of the last advance are those of a warm-up
   bool warmWind = false;  // selfLinger holds the wind of a warm-up that the effect world has not taken yet
   auto warmupLeft() const noexcept -> bool { return packageData.warmupTime > 0 && warmedTicks < warmupTicks(); }
   auto warmupTicks() const noexcept -> std::uint64_t;
@@ -808,8 +823,25 @@ struct SpawnableHost::Impl final {
   };
   std::vector<std::array<std::uint8_t, 16>> fixedStepWatches;
   std::vector<FixedStepValue> fixedStepValues;
-  std::vector<double> fixedStepTimes; // effect time at the end of each step of the last advance
-  void recordFixedStepValues(std::uint32_t step);
+  struct FixedStep final {
+    double time = 0, delta = 0; // effect time at its end
+    std::size_t firstValue = 0; // of fixedStepValues, which has the steps in order
+  };
+  std::vector<FixedStep> fixedSteps;
+  void recordFixedStep(double delta);
+  // The World Fields and Point Sets that GPU programs of a scope read in a step (worldFieldGpuData). The last step reads those of now.
+  // The lists keep their memory: stepFieldCount and stepFieldWords say what of them is used.
+  struct StepFields final {
+    std::array<std::uint8_t, 16> container{};
+    GeneratorInstanceId instance = 0; // 0: the effect
+    std::uint32_t step = 0;           // up to the next one of the scope
+    std::vector<std::uint32_t> words;
+  };
+  static constexpr std::size_t kLbStepFieldWords = 16u << 20; // 64 MB; a step after them reads the ones before it
+  std::vector<StepFields> stepFields;
+  std::size_t stepFieldCount = 0, stepFieldWords = 0;
+  void recordStepFields(std::uint32_t step);
+  void clearFixedSteps() noexcept;
   // #250 render interpolation (LbSpawnableHostFixedStep.cpp): on by kLbRenderInterpolationDefault; renderBlend is the
   // alpha the render readers mix by (1 = read the current step), captureRenderPrevious runs before the last step.
   double renderBlend() const noexcept;

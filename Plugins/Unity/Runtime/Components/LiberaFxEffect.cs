@@ -747,8 +747,7 @@ namespace LiberaFx.Unity
                         : "Native Spawnable initialization failed: " + result + ".");
                 if (inGame) LiberaFxGlobals.WarnOfMismatches(this, current);
                 rootRenderScope.QualityTier = GpuQualityTier();
-                WatchFixedStepInputs(current);
-                rootRenderScope.Initialize(current, 0);
+                rootRenderScope.Initialize(current, EffectTime); // 0, or the end of an Effect Warmup (#562)
                 frameInputsFrame = -1; // #449: an animation can still move the owner before the first step of this frame
                 stage.ApplyScopes(player);
                 return host == current || State != LiberaFxEffectState.Failed ? NativeResult.Ok : NativeResult.InternalError; // or the game has stopped it

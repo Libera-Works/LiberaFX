@@ -10,6 +10,7 @@ void PackageGpuRenderer::costs(std::uint64_t& capacity, std::uint64_t& bytes, st
 {
     for (const auto& emitter : impl_->emitters)
     {
+        if (emitter.borrows != 0) continue; // #562: counted with the emitter that has them
         capacity += emitter.capacity;
         bytes += std::uint64_t{emitter.capacity} * emitter.particleStride();
     }

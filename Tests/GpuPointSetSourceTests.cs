@@ -73,9 +73,9 @@ internal static class GpuPointSetSourceTests
             {
                 Check(Export<Advance>("libera_spawnable_host_advance")(host, 0, 1.0 / 60));
                 var gpuData = Export<GpuData>("libera_spawnable_host_world_field_gpu_data");
-                Check(gpuData(host, new byte[16], 0, null, 0, out var size));
+                Check(gpuData(host, new byte[16], 0, -1, null, 0, out var size));
                 var words = new uint[size];
-                Check(gpuData(host, new byte[16], 0, words, size, out _));
+                Check(gpuData(host, new byte[16], 0, -1, words, size, out _));
                 var block = words[26];
                 var tail = words[27];
                 var pointsHeader = block + 1 + 26 * (uint)points;
@@ -397,7 +397,7 @@ internal static class GpuPointSetSourceTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadPayload(byte[] gpu, ulong gpuBytes,
         byte[] render, ulong renderBytes, uint featureLevel, out nint payload, byte[] message, ulong messageCapacity);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void DestroyPayload(nint payload);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, uint[]? output, uint capacity, out uint words);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, int step, uint[]? output, uint capacity, out uint words);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReadBack(ulong host, byte[] container, ulong instanceId, uint set, out uint wanted);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetGpu(ulong host, byte[] container, ulong instanceId, uint set, uint[] words, ulong count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ReferenceParticles(byte[] particles, uint slots, uint points, uint events, uint[]? output, ulong capacity, out ulong words);

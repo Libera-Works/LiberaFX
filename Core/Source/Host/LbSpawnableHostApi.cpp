@@ -52,8 +52,9 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
   // #144 stage 5: everything this effect adds crosses into the frame's Field space with O - F (double).
   const auto offset = host.fieldOffset(frame);
+  const auto ownPlace = host.fieldPlaceIn(frame);
   if (host.cpuParticles && !host.rootScope.finished && host.cpuParticles->usesWorldFields())
-    host.cpuParticles->captureWorldFields(frame, instance, host.rootScope.age, nullptr, offset.data());
+    host.cpuParticles->captureWorldFields(frame, instance, host.rootScope.age, nullptr, offset.data(), ownPlace.data());
   // Local Fields (#120): a child's scope ages, nearest first up to the root, by the parent instance chain
   // (a child's ownerTag is its parent instance's scopeTag).
   // The scratch vectors are reserved at pool preparation, so this does not allocate per frame.
@@ -83,7 +84,7 @@ void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepColle
           }
           scopeTimes.push_back(host.rootScope.age);
           if (child.fieldEffect == 0) {
-            child.cpuParticles->captureWorldFields(frame, instance, age, &scopeTimes, offset.data());
+            child.cpuParticles->captureWorldFields(frame, instance, age, &scopeTimes, offset.data(), ownPlace.data());
           } else {
             const auto place = Impl::fieldPlaceIn(frame, child);
             child.cpuParticles->captureWorldFields(frame, {instance, child.fieldEffect}, age, &scopeTimes, offset.data(), place.data());
@@ -309,8 +310,9 @@ void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
   // Field memory (W4) is kept in effect time. #144 stage 5: bindings resolve in the frame's Field space, reached
   // with O - F.
   const auto offset = frame ? host.fieldOffset(*frame) : world_field::kLbIdentity;
+  const auto ownPlace = frame ? host.fieldPlaceIn(*frame) : world_field::kLbIdentity;
   if (host.cpuParticles && host.cpuParticles->usesWorldFields())
-    host.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data());
+    host.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data(), ownPlace.data());
   // #455: a Field of a scope that reads a fluid takes the one of its own instance, so the readers name their scopes.
   const auto fluids = frame && !host.fluidFieldSources.empty();
   if (fluids) host.gatherFieldOwners();
@@ -330,7 +332,7 @@ void SpawnableHost::bindWorldFields(world_field::Frame *frame) {
         }
         const auto *scopeTags = fluids ? &scopes : nullptr;
         if (child.fieldEffect == 0 || !frame) {
-          child.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data(), nullptr, scopeTags);
+          child.cpuParticles->bindWorldFields(frame, instance, host.rootScope.age, offset.data(), ownPlace.data(), scopeTags);
         } else {
           const auto place = Impl::fieldPlaceIn(*frame, child);
           child.cpuParticles->bindWorldFields(frame, {instance, child.fieldEffect},

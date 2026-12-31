@@ -51,9 +51,11 @@ particles, groups, Delays and Life Time.
 * **The game hears nothing of it.** Signals to the game that fall into the
   warmup are not sent. The owner stands at its starting place, and the game's
   values are those of the start. Fields of other effects are not felt yet.
-* **GPU particles and fluids are not warmed up.** They start at the beginning.
-  **Graph problems** names them. The same goes for the line of a **Trail** ribbon:
-  it remembers only the frames that were drawn, so it grows from the start.
+* **Particles on the GPU are warmed up too.** The GPU runs the same steps in the
+  first frame, so many steps of many particles make that frame long there as well.
+* **Fluids are not warmed up.** They start at the beginning, and **Graph problems**
+  names them. The same goes for the line of a **Trail** ribbon: it remembers only
+  the frames that were drawn, so it grows from the start.
 * A Spawnable Group has no warmup of its own, and an Effect node plays its
   effect from the beginning.
 

@@ -10,15 +10,14 @@ namespace LiberaFx.Unity
     // texture bindings, the identity strings resolved into Unity assets and the project's render target slots.
     internal sealed partial class LiberaFxUnityBindingLookup
     {
-        private unsafe LiberaFxPreparedGpuProgram ResolveGpuProgram(NativeGpuPayload payload, uint index, string renderView)
+        private unsafe LiberaFxPreparedGpuProgram ResolveGpuProgram(NativeGpuPayload payload, uint index, uint place, string renderView)
         {
             var info = payload.Program(index);
             var nodeId = NativeDescriptions.Guid(info.nodeId);
-            // Unity runs one renderer per GPU program (Spawn, Update, RenderSprite).
-            if (info.rendererCount != 1)
-                throw new NotSupportedException("The Unity GPU backend requires exactly one sprite renderer per GPU node.");
-            var renderer = payload.Renderer(index, 0);
-            var gpuProgram = LiberaGpuProgram.FromCore(payload, index, 0, effectName);
+            var simulates = place == 0; // #562: each further renderer borrows the particles of the first one
+            var draws = place < info.rendererCount;
+            var renderer = draws ? payload.Renderer(index, place) : default;
+            var gpuProgram = LiberaGpuProgram.FromCore(payload, index, place, effectName);
             LiberaFxProjectShaders.Require(gpuProgram); // #327
             var metadata = gpuProgram.Metadata;
             var isModel = gpuProgram.IsModel;
@@ -35,9 +34,9 @@ namespace LiberaFx.Unity
             var programTextures = (configured.textures ?? Array.Empty<LiberaGpuTextureBinding>())
                 .Where(texture => texture != null && Array.Exists(metadata.resources, resource => resource.id == texture.resourceId)).ToArray();
             ValidateGpuTextures(metadata, programTextures, nodeId, generatedIds, gpuProgram);
-            var materials = RendererMaterials(payload, index, NativeDescriptions.ListMaterials, renderer.materialCount);
-            var textures = RendererTextures(payload, index, NativeDescriptions.ListTextures, renderer.textureCount);
-            var inputs = RendererInputs(payload, index, NativeDescriptions.ListInputs, renderer.inputCount);
+            var materials = RendererMaterials(payload, index, place, NativeDescriptions.ListMaterials, renderer.materialCount);
+            var textures = RendererTextures(payload, index, place, NativeDescriptions.ListTextures, renderer.textureCount);
+            var inputs = RendererInputs(payload, index, place, NativeDescriptions.ListInputs, renderer.inputCount);
             var proceduralMaterial = (renderer.flags & NativeDescriptions.RendererHasProceduralMaterial) != 0
                 ? NativeDescriptions.Guid(renderer.proceduralMaterial) : null;
             var sizeScale = 1f;
@@ -55,10 +54,10 @@ namespace LiberaFx.Unity
                 model = ResolveRenderNode(new LiberaFxRenderNodePayload
                 {
                     nodeId = nodeId, kind = "model",
-                    assetPath = payload.String(NativeDescriptions.StringRendererModelAsset, index, 0),
-                    materials = RendererMaterials(payload, index, NativeDescriptions.ListModelMaterials, renderer.modelMaterialCount),
-                    textures = RendererTextures(payload, index, NativeDescriptions.ListModelTextures, renderer.modelTextureCount),
-                    inputs = RendererInputs(payload, index, NativeDescriptions.ListModelInputs, renderer.modelInputCount)
+                    assetPath = payload.String(NativeDescriptions.StringRendererModelAsset, index, place),
+                    materials = RendererMaterials(payload, index, place, NativeDescriptions.ListModelMaterials, renderer.modelMaterialCount),
+                    textures = RendererTextures(payload, index, place, NativeDescriptions.ListModelTextures, renderer.modelTextureCount),
+                    inputs = RendererInputs(payload, index, place, NativeDescriptions.ListModelInputs, renderer.modelInputCount)
                 }, false, proceduralModel != null, proceduralMaterial != null);
                 if (model.mesh == null && proceduralModel == null)
                     throw new InvalidOperationException("Unity GPU model renderer " + nodeId + " requires a bound Unity Mesh.");
@@ -77,10 +76,10 @@ namespace LiberaFx.Unity
                 decalMaterial = materials.Length == 0 ? null : ResolveMetaballMaterial(nodeId, null, materials, textures, inputs, null,
                     "GPU Decal Renderer " + nodeId);
             }
-            else if (!isModel && !gpuProgram.IsLight)
+            else if (draws && !isModel && !gpuProgram.IsLight)
             {
                 sizeScale = (float)renderer.sizeScale;
-                spriteMaterial = ResolveSpriteMaterial(payload.String(NativeDescriptions.StringRendererMaterial, index, 0),
+                spriteMaterial = ResolveSpriteMaterial(payload.String(NativeDescriptions.StringRendererMaterial, index, place),
                     proceduralMaterial, materials, textures, inputs, "GPU Renderer " + nodeId,
                     new Vector3((float)renderer.softDistance, (float)renderer.cameraFadeStart, (float)renderer.cameraFadeLength));
                 if ((renderer.flags & NativeDescriptions.RendererHasSpriteAnimation) != 0)
@@ -88,7 +87,7 @@ namespace LiberaFx.Unity
                     spriteAnimation = new ParticleSpriteAnimation
                     {
                         version = (int)renderer.spriteAnimationVersion, partCount = (int)renderer.spriteAnimationPartCount,
-                        values = payload.Values<double>(NativeDescriptions.ValuesRendererSpriteAnimation, index, 0)
+                        values = payload.Values<double>(NativeDescriptions.ValuesRendererSpriteAnimation, index, place)
                     };
                     spriteAnimation.Validate();
                     var atlas = spriteMaterial.FirstTexture;
@@ -105,7 +104,7 @@ namespace LiberaFx.Unity
             {
                 throw new InvalidOperationException("Unity GPU binding " + nodeId + " is invalid: " + error.Message, error);
             }
-            var topologyDraws = new LiberaGpuTopologyDrawPayload[info.topologyDrawCount];
+            var topologyDraws = new LiberaGpuTopologyDrawPayload[simulates ? info.topologyDrawCount : 0];
             var topologyMaterials = new LiberaFxPreparedMetaballMaterial[topologyDraws.Length];
             for (var draw = 0u; draw < topologyDraws.Length; ++draw)
             {
@@ -124,14 +123,14 @@ namespace LiberaFx.Unity
                     TopologyInputs(payload, index, draw, described.inputCount), null, "GPU Ribbon Renderer " + topology.nodeId);
             }
             LiberaGpuFieldSourcePayload fieldSource = null;
-            if ((info.flags & NativeDescriptions.ProgramHasFieldSource) != 0)
+            if (simulates && (info.flags & NativeDescriptions.ProgramHasFieldSource) != 0)
                 fieldSource = new LiberaGpuFieldSourcePayload
                 {
                     tags = Enumerable.Range(0, (int)info.fieldSourceTagCount)
                         .Select(tag => payload.String(NativeDescriptions.StringFieldSourceTag, index, 0, (uint)tag)).ToArray(),
                     cell = info.fieldSourceCell
                 };
-            var particleFields = new LiberaGpuParticleFieldPayload[info.particleFieldCount];
+            var particleFields = new LiberaGpuParticleFieldPayload[simulates ? info.particleFieldCount : 0];
             for (var field = 0u; field < particleFields.Length; ++field)
             {
                 var value = payload.ParticleField(index, field);
@@ -144,11 +143,11 @@ namespace LiberaFx.Unity
                 };
             }
             // #140: the Point Sets this program publishes (particles or a publish-only topology), checked by Core.
-            var pointSetPublishes = new LiberaGpuPointSetPublishPayload[info.pointSetPublishCount];
+            var pointSetPublishes = new LiberaGpuPointSetPublishPayload[simulates ? info.pointSetPublishCount : 0];
             for (var publish = 0u; publish < pointSetPublishes.Length; ++publish)
                 pointSetPublishes[publish] = LiberaGpuPointSetPublishPayload.FromCore(payload.PointSetPublish(index, publish),
                     topologyDraws.Length);
-            static byte[] OptionalId(uint flags, uint flag, byte* id) => (flags & flag) != 0 ? NativeDescriptions.Bytes(id) : null;
+            byte[] OptionalId(uint flags, uint flag, byte* id) => simulates && (flags & flag) != 0 ? NativeDescriptions.Bytes(id) : null;
             return new LiberaFxPreparedGpuProgram
             {
                 fieldSource = fieldSource,
@@ -156,23 +155,24 @@ namespace LiberaFx.Unity
                 pointSetPublishes = pointSetPublishes,
                 // #212: K children per event of an Event Points set, decided on the GPU (perEvent 0: none).
                 eventSpawnSet = (info.flags & NativeDescriptions.ProgramHasEventSpawn) != 0 ? info.eventSpawnSet : 0u,
-                eventSpawnPerEvent = (info.flags & NativeDescriptions.ProgramHasEventSpawn) != 0 ? info.eventSpawnPerEvent : 0u,
-                sort = Sort(renderer.targetKind, renderer.slotBlend, renderer.sortGroup, renderer.globalOrder, renderer.order,
-                    payload.String(NativeDescriptions.StringRendererTargetSlot, index, 0),
+                eventSpawnPerEvent = simulates && (info.flags & NativeDescriptions.ProgramHasEventSpawn) != 0 ? info.eventSpawnPerEvent : 0u,
+                sort = !draws ? LiberaFxDrawSort.None : Sort(renderer.targetKind, renderer.slotBlend, renderer.sortGroup, renderer.globalOrder, renderer.order,
+                    payload.String(NativeDescriptions.StringRendererTargetSlot, index, place),
                     (renderer.flags & NativeDescriptions.RendererHasBounds) != 0, renderer.boundsMode, renderer.boundsPadding,
                     renderer.boundsCenter, renderer.boundsExtent).InView(renderView)
-                    .WithLevels(scopeLevels, payload.LevelsEntry(index, 0, 0)), // #146/#185
+                    .WithLevels(scopeLevels, payload.LevelsEntry(index, 0, place)), // #146/#185
                 topologyDraws = topologyDraws,
                 topologyMaterials = topologyMaterials,
                 nodeId = nodeId, nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
-                rendererId = payload.String(NativeDescriptions.StringRendererFlowId, index, 0),
+                draws = draws, borrows = !simulates,
+                rendererId = draws ? payload.String(NativeDescriptions.StringRendererFlowId, index, place) : null,
                 textures = programTextures,
                 program = gpuProgram,
                 packageMetadata = metadata,
                 spawnRate = metadata.AuthoredSpawnRate ? metadata.spawnRate : configured.spawnRate,
                 sizeScale = sizeScale,
                 spriteMaterial = spriteMaterial,
-                frameBlend = !isModel && !isMetaball && !isDecal && (renderer.flags & NativeDescriptions.RendererFrameBlend) != 0,
+                frameBlend = draws && !isModel && !isMetaball && !isDecal && (renderer.flags & NativeDescriptions.RendererFrameBlend) != 0,
                 spriteAnimation = spriteAnimation,
                 metaballMaterial = metaballMaterial,
                 decal = isDecal,
@@ -187,9 +187,9 @@ namespace LiberaFx.Unity
                 // The render configuration's bindings of this program, matched to it by Core.
                 drawMatrixRowNodeBytes = (info.flags & NativeDescriptions.ProgramHasDrawMatrix) != 0
                     ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
-                emitterMatrixRowNodeBytes = (info.flags & NativeDescriptions.ProgramHasEmitterMatrix) != 0
+                emitterMatrixRowNodeBytes = simulates && (info.flags & NativeDescriptions.ProgramHasEmitterMatrix) != 0
                     ? NativeDescriptions.Rows(info.emitterMatrixRows, 4) : null,
-                discontinuityRowNodeBytes = (info.flags & NativeDescriptions.ProgramHasDiscontinuity) != 0
+                discontinuityRowNodeBytes = simulates && (info.flags & NativeDescriptions.ProgramHasDiscontinuity) != 0
                     ? NativeDescriptions.Rows(info.discontinuityRows, LiberaGpuParticleRuntime.EffectValueRowCount) : null,
                 burstCountNodeBytes = OptionalId(info.flags, NativeDescriptions.ProgramHasBurstTrigger, info.burstCountNode),
                 burstValueNodeBytes = OptionalId(info.flags, NativeDescriptions.ProgramHasBurstTrigger, info.burstValueNode),
@@ -219,24 +219,24 @@ namespace LiberaFx.Unity
             return generated.ToArray();
         }
 
-        private static LiberaFxRenderMaterialPayload[] RendererMaterials(NativeGpuPayload payload, uint program, uint list, uint count)
+        private static LiberaFxRenderMaterialPayload[] RendererMaterials(NativeGpuPayload payload, uint program, uint renderer, uint list, uint count)
         {
             var materials = new LiberaFxRenderMaterialPayload[count];
             for (var index = 0u; index < count; ++index)
                 materials[index] = new LiberaFxRenderMaterialPayload
                 {
-                    slot = payload.RendererResource(program, 0, list, index).slot,
-                    path = payload.RendererListString(program, 0, list, index, 0)
+                    slot = payload.RendererResource(program, renderer, list, index).slot,
+                    path = payload.RendererListString(program, renderer, list, index, 0)
                 };
             return materials;
         }
 
-        private static LiberaFxRenderTexturePayload[] RendererTextures(NativeGpuPayload payload, uint program, uint list, uint count)
+        private static LiberaFxRenderTexturePayload[] RendererTextures(NativeGpuPayload payload, uint program, uint renderer, uint list, uint count)
         {
             var textures = new LiberaFxRenderTexturePayload[count];
             for (var index = 0u; index < count; ++index)
-                textures[index] = Texture(payload.RendererResource(program, 0, list, index),
-                    payload.RendererListString(program, 0, list, index, 0), payload.RendererListString(program, 0, list, index, 1));
+                textures[index] = Texture(payload.RendererResource(program, renderer, list, index),
+                    payload.RendererListString(program, renderer, list, index, 0), payload.RendererListString(program, renderer, list, index, 1));
             return textures;
         }
 
@@ -276,14 +276,14 @@ namespace LiberaFx.Unity
             return inputs;
         }
 
-        private static LiberaFxRenderInputPayload[] RendererInputs(NativeGpuPayload payload, uint program, uint list, uint count)
+        private static LiberaFxRenderInputPayload[] RendererInputs(NativeGpuPayload payload, uint program, uint renderer, uint list, uint count)
         {
             var inputs = new LiberaFxRenderInputPayload[count];
             for (var index = 0u; index < count; ++index)
             {
-                var input = payload.RendererInput(program, 0, list, index);
-                inputs[index] = Input(input, payload.RendererListString(program, 0, list, index, 0),
-                    input.hasParameter != 0 ? payload.RendererListString(program, 0, list, index, 1) : null);
+                var input = payload.RendererInput(program, renderer, list, index);
+                inputs[index] = Input(input, payload.RendererListString(program, renderer, list, index, 0),
+                    input.hasParameter != 0 ? payload.RendererListString(program, renderer, list, index, 1) : null);
             }
             return inputs;
         }

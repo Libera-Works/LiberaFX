@@ -24,7 +24,6 @@ Read in the code, not tried in an engine.
 | What | GPU today | Where | Needs | Item |
 | --- | --- | --- | --- | --- |
 | Full buffer | New particles take the oldest slots; the CPU drops the new ones | limit `gpu-particle-capacity` in `Limits.json` | S, shader | choice 14 |
-| Warm-up | GPU particles start at the beginning | `LbSpawnableHostAdvance.cpp:198` | L, all engines | 7 |
 | Ribbon | Width and Tint take no wire | `RibbonRendererCompiler.cs:532` | M, shader | 6 |
 | Ribbon | Points have no velocity or rotation. The attributes of the author: **done** 2026-12-30 (#507) | `GpuRenderGraph.cs:616` | M, shader | 6 |
 | Ribbon | **Done** 2026-12-30: a material takes every attribute by its name, 16 numbers | `GpuRibbonValues.cs` | S | done |
@@ -101,7 +100,7 @@ S: under about 150 lines, M: under about 600, L: more. All nine before the RC (a
 | 4b | Variables, Collide Scene Depth and Read Particle By ID in modules | M | yes | no |
 | 5 | Render Graph: noise, random numbers, Delta Time, ages, ID (with #479) | M | yes | yes |
 | 6 | Ribbon: Width and Tint, attributes and velocity of points | M to L | yes | perhaps |
-| 7 | Warm-up | L | no | no |
+| 7 | Warm-up | **done** 2026-12-31 (#562) | no | no |
 | 8 | Light Renderer for GPU particles (#150) | **done** 2026-12-27 | yes | yes |
 | 9 | Random Int; Emit from Shape with Normal and Location | M | yes | no |
 
@@ -134,7 +133,7 @@ which `GraphMatrixLowering` makes of vector nodes (#156). `--kernel-groups` comp
 ## 3. Inputs of a GPU particle (#561)
 
 The Owner Discontinuity already goes this way: the Effect Graph computes values, Core records them for each fixed step
-(`watchFixedStepValue`), and the engine writes them into the FieldMappings rows of the instance. Inputs become more rows of the same buffer.
+(`fixedStepValue`), and the engine writes them into the FieldMappings rows of the instance. Inputs become more rows of the same buffer.
 
 - **Same frame, same step.** A CPU particle samples its inputs once per step; the recorded values are those of the same step.
 - **Per instance.** Every slot of a batch has its own FieldMappings rows, so instances with other values stay in one batch

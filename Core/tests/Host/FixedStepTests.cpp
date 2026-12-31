@@ -1,7 +1,7 @@
 // #147 Fixed step, the C ABI the engines use to run GPU programs once per step (docs/design/time-determinism.md,
-// "GPU per step"): libera_spawnable_host_fixed_step_info / _fixed_step_time / _watch_fixed_step_value /
-// _fixed_step_value. The fixture's GPU emission total (30 per second, bursts of 5 and 3 inside a 30 fps frame) is
-// watched at Play; at 30 and 60 fps every step reports its end time n / 60 and the counter Core recorded after it,
+// "GPU per step"): libera_spawnable_host_fixed_step_info / _gpu_step /
+// _fixed_step_value. The fixture's GPU emission total (30 per second, bursts of 5 and 3 inside a 30 fps frame) is an
+// input of a GPU program; at 30 and 60 fps every step reports its end time n / 60 and the counter Core recorded after it,
 // the same at both rates. Fixture: `CommentImageSmokeTests --fixed-step-fixtures <root>/fixed-step` (fixed-step.lfxp
 // and fixed-step.txt). Without the fixture folder the test skips (77).
 #include "liberafx/LiberaFX.h"
@@ -49,28 +49,27 @@ std::vector<double> play(const std::vector<std::uint8_t>& bytes, const std::arra
 {
     auto host = LiberaSpawnableHostHandle{};
     LIBERAFX_CHECK(libera_spawnable_host_create(bytes.data(), bytes.size(), 32, 64 * 1024 * 1024, 4096, 10000, &host) == LIBERA_OK);
-    LIBERAFX_CHECK(libera_spawnable_host_watch_fixed_step_value(host, counter.data()) == LIBERA_OK);
-    LIBERAFX_CHECK(libera_spawnable_host_watch_fixed_step_value(host, counter.data()) == LIBERA_OK); // watching twice is fine
     LIBERAFX_CHECK(libera_spawnable_host_advance(host, 0, 0) == LIBERA_OK);
     auto info = LiberaFixedStepInfo{};
     LIBERAFX_CHECK(libera_spawnable_host_fixed_step_info(host, &info) == LIBERA_OK);
     LIBERAFX_CHECK(info.stepSeconds == 1.0 / kLbRate && info.stepsLastAdvance == 0);
     auto value = LiberaValue{};
-    auto time = 0.0;
+    auto step0 = LiberaGpuStep{};
     LIBERAFX_CHECK(libera_spawnable_host_fixed_step_value(host, nullptr, 0, counter.data(), 0, &value) != LIBERA_OK);
-    LIBERAFX_CHECK(libera_spawnable_host_fixed_step_time(host, 0, &time) != LIBERA_OK);
+    LIBERAFX_CHECK(libera_spawnable_host_gpu_step(host, nullptr, 0, 0, &step0) != LIBERA_OK);
     auto counters = std::vector<double>{};
     for (auto frame = 1; frame <= fps; ++frame) {
         LIBERAFX_CHECK(libera_spawnable_host_advance(host, static_cast<double>(frame) / fps, 1.0 / fps) == LIBERA_OK);
         LIBERAFX_CHECK(libera_spawnable_host_fixed_step_info(host, &info) == LIBERA_OK);
         for (auto step = 0u; step < info.stepsLastAdvance; ++step) {
-            LIBERAFX_CHECK(libera_spawnable_host_fixed_step_time(host, step, &time) == LIBERA_OK);
+            LIBERAFX_CHECK(libera_spawnable_host_gpu_step(host, nullptr, 0, step, &step0) == LIBERA_OK);
+            LIBERAFX_CHECK(step0.runs && step0.emissionOpen && step0.fluids && std::abs(step0.delta - 1.0 / kLbRate) < 1e-12);
             const auto n = counters.size() + 1;
-            LIBERAFX_CHECK(std::abs(time - static_cast<double>(n) / kLbRate) < 1e-9);
+            LIBERAFX_CHECK(std::abs(step0.time - static_cast<double>(n) / kLbRate) < 1e-9);
             LIBERAFX_CHECK(libera_spawnable_host_fixed_step_value(host, nullptr, 0, counter.data(), step, &value) == LIBERA_OK);
             counters.push_back(value.x);
         }
-        LIBERAFX_CHECK(libera_spawnable_host_fixed_step_time(host, info.stepsLastAdvance, &time) != LIBERA_OK);
+        LIBERAFX_CHECK(libera_spawnable_host_gpu_step(host, nullptr, 0, info.stepsLastAdvance, &step0) != LIBERA_OK);
     }
     LIBERAFX_CHECK(libera_spawnable_host_fixed_step_info(LiberaSpawnableHostHandle{}, &info) != LIBERA_OK);
     LIBERAFX_CHECK(libera_spawnable_host_release(host) == LIBERA_OK);

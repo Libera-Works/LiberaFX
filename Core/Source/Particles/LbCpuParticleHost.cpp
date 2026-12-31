@@ -193,7 +193,7 @@ auto SpawnableHost::cpuSurfaceEdges(const SpawnableScope& scope, std::size_t set
     return instance && instance->cpuParticles ? instance->cpuParticles->surfaceEdges(set, edges) : Result::InvalidHandle;
 }
 
-auto SpawnableHost::worldFieldGpuData(const SpawnableScope& scope, const std::uint32_t*& data, std::size_t& words) const noexcept -> Result
+auto SpawnableHost::worldFieldGpuData(const SpawnableScope& scope, std::int64_t step, const std::uint32_t*& data, std::size_t& words) const noexcept -> Result
 {
     data=nullptr; words=0;
     if (!spawnable_host_detail::validScope(scope)) return Result::InvalidArgument;
@@ -208,8 +208,17 @@ auto SpawnableHost::worldFieldGpuData(const SpawnableScope& scope, const std::ui
         world=instance ? instance->cpuParticles.get() : nullptr;
     }
     if (!world) return Result::InvalidHandle;
-    data=world->gpuFieldData().data();
-    words=world->gpuFieldData().size();
+    auto* from=&world->gpuFieldData();
+    const auto root=scope.kind==SpawnableScopeKind::Effect;
+    const auto earlier=step>=0 && step+1<static_cast<std::int64_t>(impl_->fixedStepsLast);
+    for (auto index=std::size_t{}; earlier && index<impl_->stepFieldCount; ++index)
+    {
+        const auto& kept=impl_->stepFields[index];
+        if (kept.step>step) break;
+        if (root ? kept.instance==0 : kept.instance==scope.instanceId && spawnable_host_detail::sameId(kept.container.data(),scope.containerId)) from=&kept.words;
+    }
+    data=from->data();
+    words=from->size();
     return Result::Ok;
 }
 

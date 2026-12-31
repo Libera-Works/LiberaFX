@@ -59,7 +59,7 @@ namespace LiberaFx.Unity
             if (host == null || volumePrograms.Count == 0) return;
             if (volumePrograms.Exists(volume => volume.UsesWorldFields))
             {
-                var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, ref worldFieldWords, out var fieldWords);
+                var fields = host.WorldFieldGpuData(rootScope ? null : containerId, rootScope ? 0 : instanceId, -1, ref worldFieldWords, out var fieldWords);
                 if (fields != NativeResult.Ok)
                     throw new InvalidOperationException("Cannot read the World Fields of a Fluid 3D: " + fields + ".");
                 foreach (var volume in volumePrograms) volume.SetWorldFieldData(worldFieldWords, fieldWords);

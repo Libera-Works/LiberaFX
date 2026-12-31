@@ -13,7 +13,6 @@
   "RunsOn.Why.Input": "エフェクトグラフの値を読んでいます。",
   "RunsOn.Why.Output": "エフェクトグラフへ値を渡しています。",
   "RunsOn.Why.Renderer": "CPU パーティクルだけを描きます。",
-  "RunsOn.Why.OneRenderer": "GPU のパーティクルが持てるレンダラーは 1 つで、ここでは「{0}」です。",
   "RunsOn.Why.Events": "「{0}」が、このカードのイベントを CPU で数えています。「{0}」も GPU で動かしてください。",
   "RunsOn.Why.LateEvents": "「{0}」の点を数フレーム遅れて数えますが、パーティクルは最新の点を読みます。代わりに「これまでのイベント数」を Requested total に足してください。",
   "RunsOn.Why.LineVelocity": "フィールド「{0}」は線の速度が必要で、CPU パーティクルからしか読めません。",

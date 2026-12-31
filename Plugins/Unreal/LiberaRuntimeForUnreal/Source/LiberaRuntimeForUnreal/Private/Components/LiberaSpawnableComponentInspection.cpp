@@ -66,7 +66,7 @@ auto ULiberaSpawnableComponent::ReadCpuParticleBatch(FGuid containerId, int64 in
     return ToLiberaResult(NativeHost()->cpuParticleRead(scope,bytes,first,snapshots,timings,capacity,written));
 }
 
-auto ULiberaSpawnableComponent::ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, const uint32*& words, int32& count) const -> ELiberaRuntimeResult
+auto ULiberaSpawnableComponent::ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, int32 step, const uint32*& words, int32& count) const -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread()); words=nullptr; count=0;
@@ -76,7 +76,7 @@ auto ULiberaSpawnableComponent::ReadWorldFieldGpuData(FGuid containerId, int64 i
     auto scope=liberafx::SpawnableScope{};
     if (containerId.IsValid()) { scope.kind=liberafx::SpawnableScopeKind::Instance; LiberaNodeIdBytes(containerId,scope.containerId); scope.instanceId=instanceId; }
     const std::uint32_t* data=nullptr; std::size_t size=0;
-    const auto result=NativeHost()->worldFieldGpuData(scope,data,size);
+    const auto result=NativeHost()->worldFieldGpuData(scope,step,data,size);
     // No CPU world in this scope (no CPU package): nothing to upload.
     if (result==liberafx::Result::InvalidHandle) return ELiberaRuntimeResult::Ok;
     if (result!=liberafx::Result::Ok) return ToLiberaResult(result);

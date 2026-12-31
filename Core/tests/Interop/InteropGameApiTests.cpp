@@ -508,9 +508,9 @@ auto play(const Bytes &bytes, const Id &system, const Pattern &pattern, int unit
         const auto info = stepsOf(host.value);
         for (auto step = 0u; step < info.stepsLastAdvance; ++step)
         {
-            auto time = 0.0;
-            check(libera_spawnable_host_fixed_step_time(host.value, step, &time), "step time");
-            out.stepTimes.push_back(time);
+            auto ran = LiberaGpuStep{};
+            check(libera_spawnable_host_gpu_step(host.value, nullptr, 0, step, &ran), "step");
+            out.stepTimes.push_back(ran.time);
         }
     }
     out.particles = particlesOf(host.value, system);

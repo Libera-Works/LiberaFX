@@ -59,6 +59,7 @@ namespace LiberaFx.Unity
         // #278: a pooled system's particles are a slot of a shared pool chunk (LiberaGpuPool.cs):
         // particles [particleBase, particleBase + count). Null and 0 for storage of its own.
         internal readonly LiberaGpuPool.Slot poolSlot;
+        readonly bool borrowed; // #562: particles and poolSlot belong to another runtime
         internal int ParticleBase => poolSlot?.ParticleBase ?? 0;
         internal int ParticleCount => poolSlot?.chunk.pool.capacity ?? LiberaGpuLayout.ParticleCount(particles, particleLayout);
         internal readonly uint particleLayout; // the program's: which rows a particle has
@@ -134,8 +135,9 @@ namespace LiberaFx.Unity
 
         internal LiberaGpuParticleResources(ComputeBuffer particles, uint particleLayout,
             ComputeBuffer mappings, ComputeBuffer args, Mesh quad, ComputeBuffer sprite = null,
-            LiberaGpuPool.Slot poolSlot = null)
+            LiberaGpuPool.Slot poolSlot = null, bool borrowed = false)
         {
+            this.borrowed = borrowed;
             this.poolSlot = poolSlot;
             this.particles = particles;
             this.particleLayout = particleLayout;
@@ -179,7 +181,8 @@ namespace LiberaFx.Unity
 
         void Release()
         {
-            if (poolSlot != null) LiberaGpuPool.Free(poolSlot); // the chunk's buffers stay with the pool
+            if (borrowed) { }
+            else if (poolSlot != null) LiberaGpuPool.Free(poolSlot); // the chunk's buffers stay with the pool
             else particles?.Release();
             mappings?.Release();
             Draw.Release();

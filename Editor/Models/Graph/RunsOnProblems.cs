@@ -25,7 +25,6 @@ public static class RunsOnProblems
         ["Input"] = "it reads a value of the Effect Graph.",
         ["Output"] = "it gives a value to the Effect Graph.",
         ["Renderer"] = "it draws CPU particles only.",
-        ["OneRenderer"] = "a particle on the GPU has one renderer, and here that is '{0}'.",
         ["Events"] = "'{0}' counts the events of this card on the CPU. Run '{0}' on the GPU too.",
         ["LateEvents"] = "it counts the points of '{0}' some frames late, while the particles read the newest ones. Add Events so far into the Requested total instead.",
         ["LineVelocity"] = "the Field '{0}' needs the velocity of its lines, which it reads from CPU particles only.",
@@ -76,18 +75,6 @@ public static class RunsOnProblems
             found.Add((new(card, path, NodePlace.Effect, null) { Reason = reason }, reason));
         }
         return found;
-    }
-
-    /// <summary>The renderers of a card on the GPU after the first that draws each particle.</summary>
-    internal static IEnumerable<NodeAvailabilityProblem> Renderers(GraphSnapshot card, IReadOnlyList<Guid> path)
-    {
-        GraphNodeSnapshot? first = null;
-        foreach (var node in card.Nodes)
-        {
-            if (!CpuParticleSchema.IsRenderer(node.Kind) || RunsOnLowering.RendererKind(CpuParticleSchema.Name(node.Kind)) is null) continue;
-            if (first is null) first = node;
-            else yield return new(node, path, NodePlace.GpuCard, null) { Reason = new("OneRenderer", first.Name) };
-        }
     }
 
     /// <summary>What the cards on the GPU take away from other cards of the document. Fast without such a card.</summary>

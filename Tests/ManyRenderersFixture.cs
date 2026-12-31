@@ -9,12 +9,14 @@ namespace LiberaFx.Tests;
 /// many-renderers.lfxp is a picture for the engines (beside scope-draws.lfxp, seen from above), still, without a Signal:
 ///   "Two sprites" (z = 3): a red square of 2 m at x = -1 and a green one of 1 m at x = 1.5;
 ///   "Sprite and model" (z = -2): a red square of 2 m at x = -1 and a blue box of 1 m at x = 1.5.
+/// many-renderers-gpu.lfxp (#562) is the same picture from cards that run on the GPU, with a card that has no renderer; trail-lights-gpu.lfxp is the
+/// sample CpuTrailLights the same way (a sprite, a ribbon and a light in one card).
 /// many-renderers-kinds.lfxp is for Core: two renderers of every kind in one system, once in a CPU Particle and once in a
 /// Direct Draw.
 /// </summary>
 internal static class ManyRenderersFixture
 {
-    public const string File = "many-renderers.lfxp", KindsFile = "many-renderers-kinds.lfxp";
+    public const string File = "many-renderers.lfxp", KindsFile = "many-renderers-kinds.lfxp", GpuFile = "many-renderers-gpu.lfxp", GpuSampleFile = "trail-lights-gpu.lfxp";
     public const double SecondX = 1.5, SpritesZ = 3, ModelZ = -2;
     public static readonly string[] Kinds =
         ["CpuParticleSpriteDraw", "CpuParticleModelDraw", "CpuParticleMetaballRenderer", DecalRenderer.TypeName, LightRenderer.TypeName];
@@ -22,7 +24,10 @@ internal static class ManyRenderersFixture
 
     public static void Write(string directory)
     {
-        foreach (var (file, graph) in new[] { (File, Picture()), (KindsFile, AllKinds()) })
+        var picture = Picture();
+        foreach (var (file, graph) in new[] { (File, Picture()), (KindsFile, AllKinds()), 
+                     (GpuFile, OnGpu(picture with { Nodes = [.. picture.Nodes, Particles("No renderer", ModelZ)] })),
+                     (GpuSampleFile, OnGpu(Services.Samples.ParticleSamples.Create(Services.Samples.ParticleSamples.CpuTrailLights))) })
         {
             GraphValidator.ValidateDocument(graph);
             System.IO.File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
@@ -46,6 +51,12 @@ internal static class ManyRenderersFixture
         var model = Card(Kinds[1], Blue, "scale", [1, 1, 1], ModelZ);
         var mixed = Particles("Sprite and model", ModelZ, Card(Kinds[0], Red, "size", [2, 2], null), model);
         return new GraphSnapshot([box, sprites, mixed], [ModelWire(box, mixed, model)]) { AutoDestroyWhenIdle = false }.Alike();
+    }
+
+    public static GraphSnapshot OnGpu(GraphSnapshot graph)
+    {
+        foreach (var card in RunsOnTests.Cards(graph).ToArray()) RunsOnTests.Switch(graph, card, out graph);
+        return graph;
     }
 
     public static GraphSnapshot AllKinds()

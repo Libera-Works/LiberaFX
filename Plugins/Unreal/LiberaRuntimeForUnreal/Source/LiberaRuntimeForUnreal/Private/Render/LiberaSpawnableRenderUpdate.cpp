@@ -30,10 +30,9 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     // tier baked into the package, else -1 (High).
     const auto qualityTier = Owner.HostQualityTier();
     const auto finish = Owner.HostFinishState(); // #290
-    // #147: a fixed-step effect dispatches its GPU programs once per step the advance ran (StageFixedSteps).
+    // #147, #562: the GPU programs are dispatched once per step of an advance that ran several (StageFixedSteps).
     auto fixedSteps = int32{};
-    const auto fixedStep = boundaryOnly ? 0.0 : Owner.ReadFixedStep(fixedSteps);
-    if (fixedStep > 0 && !WatchFixedStepInputs()) return false;
+    if (!boundaryOnly) Owner.ReadFixedStep(fixedSteps);
     auto gpuCount = 0;
     for (const auto& instance : Instances)
     {
@@ -434,7 +433,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 // W6-1: World Fields the GPU particles read, as of this frame's native advance.
                 const uint32* words = nullptr;
                 auto wordCount = int32{};
-                if (Owner.ReadWorldFieldGpuData(instance->Container, instance->Container.IsValid() ? instance->Id : 0,
+                if (Owner.ReadWorldFieldGpuData(instance->Container, instance->Container.IsValid() ? instance->Id : 0, -1,
                         words, wordCount) != ELiberaRuntimeResult::Ok)
                     return Fail(TEXT("Cannot read the World Fields of GPU particles."));
                 auto consumer = TArray<uint32>(words, wordCount);
@@ -529,13 +528,13 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                     {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]}, 0.f, 0.f, 0u, !boundaryOnly});
                 return true;
             };
-            if (fixedStep > 0 && fixedSteps > 0)
+            if (fixedSteps > 0)
             {
                 auto dispatch = FLiberaScopedGpuDispatch{
                     {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]},
                     static_cast<float>(delta), static_cast<float>(FMath::Min(delta, instance->GpuEmissionSeconds)), 0,
                     !instance->bGpuEmissionOpen};
-                if (!StageFixedSteps(*instance, gpuIndex, fixedSteps, dispatch)) return false;
+                if (!StageFixedSteps(*instance, gpuIndex, fixedSteps, fieldDraw, dispatch)) return false;
                 if (stopped)
                 {
                     if (!stageStopped()) return false;
@@ -592,6 +591,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         instance->PresentationRootTransform = FTransform::Identity;
         instance->bHasPresentationRootTransform = true;
         instance->Previous = time;
+        if (!boundaryOnly) instance->StepsUntil = time;
     }
     // All root/template instances and all system inputs/material/presentation
     // bindings have been resolved before the first simulation submission.

@@ -597,7 +597,11 @@ namespace LiberaFx.Unity
                     fixed (FixedStepInfo* target = &info)
                         return LiberaNative.libera_spawnable_host_fixed_step_info(Alive, out *(NativeFixedStepInfo*)target);
                 }
-                public NativeResult GetFixedStepTime(uint step, out double time) => LiberaNative.libera_spawnable_host_fixed_step_time(Alive, step, out time);
+                // #147, #562: what the GPU programs of a scope (container null: the effect) do in one step of the last advance.
+                internal NativeResult GetGpuStep(byte[] container, ulong instance, uint step, out NativeGpuStep ran)
+                {
+                    fixed (byte* scope = container) return LiberaNative.libera_spawnable_host_gpu_step(Alive, scope, instance, step, out ran);
+                }
                 // #250: fixed-step render interpolation (draws between the last two steps) and this frame's blend.
                 public NativeResult SetRenderInterpolation(bool on) => LiberaNative.libera_spawnable_host_set_render_interpolation(Alive, on ? 1 : 0);
                 public NativeResult GetRenderInterpolation(out bool on)
@@ -607,12 +611,6 @@ namespace LiberaFx.Unity
                     return result;
                 }
                 public NativeResult GetRenderBlend(out double blend) => LiberaNative.libera_spawnable_host_render_blend(Alive, out blend);
-                internal NativeResult WatchFixedStepValue(byte[] id)
-                {
-                    if (id == null || id.Length != 16) return NativeResult.InvalidArgument;
-                    fixed (byte* node = id)
-                        return LiberaNative.libera_spawnable_host_watch_fixed_step_value(Alive, node);
-                }
                 /// <summary>containerId null = the root scope.</summary>
                 internal NativeResult ReadFixedStepValue(byte[] containerId, ulong instance, byte[] id, uint step, out NativeValue value)
                 {
@@ -912,7 +910,7 @@ namespace LiberaFx.Unity
                 internal bool GpuFieldSourceCollected(uint source) =>
                     LiberaNative.libera_spawnable_host_gpu_field_source_collected(Alive, source, out var collected) == NativeResult.Ok && collected != 0;
                 // W6-1: this scope's World Field bindings packed for GPU particles; grows words as needed.
-                internal NativeResult WorldFieldGpuData(byte[] containerId, ulong instance, ref uint[] words, out int count)
+                internal NativeResult WorldFieldGpuData(byte[] containerId, ulong instance, int step, ref uint[] words, out int count)
                 {
                     count = 0;
                     var containerBytes = containerId ?? CpuRootScopeContainer;
@@ -923,13 +921,13 @@ namespace LiberaFx.Unity
                         uint size;
                         NativeResult result;
                         fixed (uint* output = words)
-                            result = LiberaNative.libera_spawnable_host_world_field_gpu_data(Alive, container, instance, output, (uint)words.Length, out size);
+                            result = LiberaNative.libera_spawnable_host_world_field_gpu_data(Alive, container, instance, step, output, (uint)words.Length, out size);
                         if (result != NativeResult.Ok) return result;
                         if (size > words.Length)
                         {
                             words = new uint[Math.Max(size, (uint)words.Length * 2)];
                             fixed (uint* output = words)
-                                result = LiberaNative.libera_spawnable_host_world_field_gpu_data(Alive, container, instance, output, (uint)words.Length, out size);
+                                result = LiberaNative.libera_spawnable_host_world_field_gpu_data(Alive, container, instance, step, output, (uint)words.Length, out size);
                             if (result != NativeResult.Ok) return result;
                         }
                         count = (int)size;

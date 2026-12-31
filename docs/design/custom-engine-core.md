@@ -116,8 +116,9 @@ Where the engines' readers differed, Core takes the stricter rule. Unknown keys 
 an error with the place of the value (the only optional default: a renderer's `sizeScale`, 1). An object that repeats a member
 name is malformed JSON.
 
-- A program has exactly two kernels (Spawn, Update) and one or more RenderSprite steps; Core returns every renderer.
-  An engine that draws one renderer per program rejects more itself (Godot does).
+- A program has exactly two kernels (Spawn, Update) and any number of RenderSprite steps; Core returns every renderer.
+  All of them show the same particles, which are simulated once, also without a renderer (#562). In Godot and Unity the first renderer's
+  emitter simulates, and each further one borrows its particles.
 - Kernel packets: the shared interpreter's opcode table (including Ease, 48).
 - Resources: Texture2D (path or `builtin:white`, or a generated fluid output), SceneDepth (`builtin:sceneDepth`). The producer of
   every generated slot (Texture2D) must be a local or ancestor fluid of the kind its output names

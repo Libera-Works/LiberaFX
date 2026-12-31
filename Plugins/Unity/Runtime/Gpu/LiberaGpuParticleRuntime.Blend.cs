@@ -25,9 +25,10 @@ namespace LiberaFx.Unity
             DrawParticleLayoutId = Shader.PropertyToID("_LiberaParticleLayout");
 
         // What the draws read: the drawn particles of a fixed-step effect, else the particles.
-        ComputeBuffer DrawParticles(LiberaGpuParticleResources state) => blendDrawn ?? state.particles;
+        ComputeBuffer DrawParticles(LiberaGpuParticleResources state) => DrawnCopy ?? state.particles;
+        ComputeBuffer DrawnCopy => lender ? lender.blendDrawn : blendDrawn;
         // #278: where the drawn particles start (a pool slot's base, 0 for the drawn copy).
-        int DrawBase(LiberaGpuParticleResources state) => blendDrawn != null ? 0 : state.ParticleBase;
+        int DrawBase(LiberaGpuParticleResources state) => DrawnCopy != null ? 0 : state.ParticleBase;
 
         // #278: what a pooled system has put off runs before anything reads or writes its particles.
         void FlushPooledStep(LiberaGpuParticleResources state)
@@ -42,7 +43,7 @@ namespace LiberaFx.Unity
         // Before the advance's last step: the particles become the previous step.
         public void CaptureRenderPrevious()
         {
-            if (!running || resources == null) return;
+            if (!running || resources == null || lender) return;
             EnsureBlend();
             if (PutsOff(resources)) LiberaGpuPool.AddCopy(this, resources.poolSlot);
             else
@@ -56,7 +57,7 @@ namespace LiberaFx.Unity
         // After the advance: drawn = the mix by blend (0 to < 1, with a previous step), else a copy of the last step.
         public void BlendRender(double blend)
         {
-            if (!running || resources == null) return;
+            if (!running || resources == null || lender) return;
             EnsureBlend();
             if (!(blend >= 0 && blend < 1) || !blendPreviousValid) blend = 1;
             if (PutsOff(resources))

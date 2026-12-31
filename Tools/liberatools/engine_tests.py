@@ -142,7 +142,7 @@ LIMITED = ('godot.gl_compatibility', 'unreal.mobile')
 
 
 def asks(scene: 'Scene', column: str) -> bool:
-    return scene.only in ('', column.split('.')[0]) and (column not in LIMITED or column in scene.also)
+    return scene.only in ('', column.split('.')[0]) and (column not in LIMITED or column in scene.also) and (column != 'unity.urp' or scene.view is not None)
 
 
 class Scene:
@@ -658,7 +658,7 @@ def _apart(one: dict, other: dict, most: float) -> str:
 
 def _elsewhere(test: Test, column: str) -> str:
     """Unity takes pictures in both pipelines, and plays everything else in the built-in one."""
-    if column == 'unity.urp' and not any(scene.view for scene in test.scenes.values()):
+    if column == 'unity.urp' and not any(asks(scene, column) for scene in test.scenes.values()):
         return 'nothing is drawn: asked in the other pipeline'
     if not any(asks(scene, column) for scene in test.scenes.values()):
         return 'every scene needs the GPU particles or textures that this renderer has not'

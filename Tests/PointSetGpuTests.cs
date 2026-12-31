@@ -86,9 +86,9 @@ internal static partial class PointSetGpuTests
             {
                 Check(Export<Advance>("libera_spawnable_host_advance")(host, .5, .5));
                 var gpuData = Export<GpuData>("libera_spawnable_host_world_field_gpu_data");
-                Check(gpuData(host, new byte[16], 0, null, 0, out var size));
+                Check(gpuData(host, new byte[16], 0, -1, null, 0, out var size));
                 var words = new uint[size];
-                Check(gpuData(host, new byte[16], 0, words, size, out _));
+                Check(gpuData(host, new byte[16], 0, -1, words, size, out _));
                 Require(size > 32 && words[0] == 0x3146574Cu && words[1] == 0 && F(words[2]) == 1 && F(words[7]) == 1,
                     "With no World Field the block starts with an identity header.");
                 var block = words[26];
@@ -125,9 +125,9 @@ internal static partial class PointSetGpuTests
                 {
                     Check(Export<Advance>("libera_spawnable_host_advance")(host, time, delta));
                     var gpuData = Export<GpuData>("libera_spawnable_host_world_field_gpu_data");
-                    Check(gpuData(host, new byte[16], 0, null, 0, out var size));
+                    Check(gpuData(host, new byte[16], 0, -1, null, 0, out var size));
                     var words = new uint[size];
-                    Check(gpuData(host, new byte[16], 0, words, size, out _));
+                    Check(gpuData(host, new byte[16], 0, -1, words, size, out _));
                     const int count = ParticleSamples.PointSetBandColumns * ParticleSamples.PointSetBandRows;
                     Require(words[words[26] + 1] == count, $"The band is its grid of points: {words[words[26] + 1]} of {count}.");
                     return new Reference(words);
@@ -151,9 +151,9 @@ internal static partial class PointSetGpuTests
             {
                 Check(Export<Advance>("libera_spawnable_host_advance")(host, .5, .5));
                 var gpuData = Export<GpuData>("libera_spawnable_host_world_field_gpu_data");
-                Check(gpuData(host, new byte[16], 0, null, 0, out var size));
+                Check(gpuData(host, new byte[16], 0, -1, null, 0, out var size));
                 var words = new uint[size];
-                Check(gpuData(host, new byte[16], 0, words, size, out _));
+                Check(gpuData(host, new byte[16], 0, -1, words, size, out _));
                 Require(words[words[26] + 1 + 16] != 0, "A weighted set carries its point weight table.");
                 var reference = new Reference(words);
                 for (var particle = 0u; particle < 2000; particle++)
@@ -182,9 +182,9 @@ internal static partial class PointSetGpuTests
             try
             {
                 Check(advance(host, .5, .5));
-                Check(gpuData(host, new byte[16], 0, null, 0, out var size));
+                Check(gpuData(host, new byte[16], 0, -1, null, 0, out var size));
                 var words = new uint[size];
-                Check(gpuData(host, new byte[16], 0, words, size, out _));
+                Check(gpuData(host, new byte[16], 0, -1, words, size, out _));
                 return words;
             }
             finally { Check(release(host)); }
@@ -856,5 +856,5 @@ internal static partial class PointSetGpuTests
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] data, ulong bytes, uint active, ulong budget, uint events, uint instructions, out ulong host);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Advance(ulong host, double time, double delta);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Release(ulong host);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, uint[]? output, uint capacity, out uint words);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int GpuData(ulong host, byte[] container, ulong instanceId, int step, uint[]? output, uint capacity, out uint words);
 }
