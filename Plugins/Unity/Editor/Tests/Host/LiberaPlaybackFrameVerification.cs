@@ -183,7 +183,7 @@ namespace LiberaFx.Unity.Editor
         // (OnTransformChildrenChanged) or a render pipeline of the game are the same.
         static IEnumerator<object> DestroysWhileDrawing()
         {
-            var first = Place("fixed-step/playback-loop");
+            var first = Place("samples/ReferenceFire");
             var second = Place("samples/ReferenceFire");
             var third = Place("samples/ReferenceFire");
             var fourth = Place("fixed-step/playback-loop");
@@ -200,7 +200,10 @@ namespace LiberaFx.Unity.Editor
                 time = fourth.EffectTime;
             }
             Application.logMessageReceived += Log;
-            typeof(LiberaFxEffect).GetField("timeScale", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(first, -1f); // no property takes it, and no frame goes on with it
+            // No content fails in the middle (#581), so the draw gets a time that cannot be.
+            var hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            var scope = typeof(LiberaFxEffect).GetField("rootRenderScope", hidden).GetValue(first);
+            scope.GetType().GetField("previousLocalTime", hidden).SetValue(scope, double.PositiveInfinity);
             for (var frame = 0; frame < 60 && done == 0; ++frame) yield return null;
             Application.logMessageReceived -= Log;
             Require(done == 1 && first.State == LiberaFxEffectState.Failed, "The first effect failed, and the log said it once: " + done + ", " + first.State);
