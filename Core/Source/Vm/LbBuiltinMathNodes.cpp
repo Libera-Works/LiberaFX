@@ -1,8 +1,7 @@
+// Maths nodes that no formula of Core/Shared/Vm/Formulas.lsl can express: Pi and 2 Pi have no input, Compose Vector 4 makes a vector of floats.
 #include "LbBuiltinNodesInternal.h"
-#include "LbVmFormulaNode.h"
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -60,43 +59,13 @@ auto composeDescriptor(std::uint8_t id) noexcept -> CustomNodeDescriptor
     descriptor.outputTypes[0] = 4;
     return descriptor;
 }
-
-auto arithmeticNodeDescriptors() noexcept -> const builtin_node_detail::ArithmeticNodeDescriptors&
-{
-    static const auto descriptors = builtin_node_detail::ArithmeticNodeDescriptors{
-
-        vm_formula::descriptor<vm_formula::Abs, 1>(1),           vm_formula::descriptor<vm_formula::Floor, 1>(2),
-        vm_formula::descriptor<vm_formula::Round, 1>(3),         vm_formula::descriptor<vm_formula::Sign, 1>(4),
-        vm_formula::descriptor<vm_formula::Sqrt, 1>(5),          vm_formula::descriptor<vm_formula::Pow, 1>(6),
-        vm_formula::descriptor<vm_formula::Log, 1>(7),           vm_formula::descriptor<vm_formula::Log10, 1>(8),
-        vm_formula::descriptor<vm_formula::Sin, 1>(9),           vm_formula::descriptor<vm_formula::Cos, 1>(10),
-        vm_formula::descriptor<vm_formula::Tan, 1>(11),          vm_formula::descriptor<vm_formula::ATan, 1>(12),
-        vm_formula::descriptor<vm_formula::ATan2, 1>(13),        vm_formula::descriptor<vm_formula::DegToRad, 1>(14),
-        vm_formula::descriptor<vm_formula::RadToDeg, 1>(15),     vm_formula::descriptor<vm_formula::NormalizeRad, 1>(16),
-        vm_formula::descriptor<vm_formula::NormalizeDeg, 1>(17), vm_formula::descriptor<vm_formula::Min, 1>(18),
-        vm_formula::descriptor<vm_formula::Max, 1>(19),          vm_formula::descriptor<vm_formula::Clamp, 1>(20),
-        vm_formula::descriptor<vm_formula::Lerp, 1>(21),   vm_formula::descriptor<vm_formula::Mad, 1>(22),
-        constantDescriptor(23, piNode<1>, piColumns<1>),           constantDescriptor(24, piNode<2>, piColumns<2>),
-        vm_formula::descriptor<vm_formula::Length, 2>(25),       vm_formula::descriptor<vm_formula::Dot, 2>(26),
-        vm_formula::descriptor<vm_formula::Normalize, 2>(27),    vm_formula::descriptor<vm_formula::Length, 3>(28),
-        vm_formula::descriptor<vm_formula::Dot, 3>(29),          vm_formula::descriptor<vm_formula::Normalize, 3>(30),
-        vm_formula::descriptor<vm_formula::Length, 4>(31),       vm_formula::descriptor<vm_formula::Dot, 4>(32),
-        vm_formula::descriptor<vm_formula::Normalize, 4>(33),    vm_formula::descriptor<vm_formula::Cross, 3>(34),
-        vm_formula::descriptor<vm_formula::Abs, 2>(35),          vm_formula::descriptor<vm_formula::Min, 2>(36),
-        vm_formula::descriptor<vm_formula::Max, 2>(37),          vm_formula::descriptor<vm_formula::Lerp, 2>(38),
-        vm_formula::descriptor<vm_formula::Abs, 3>(39),          vm_formula::descriptor<vm_formula::Min, 3>(40),
-        vm_formula::descriptor<vm_formula::Max, 3>(41),          vm_formula::descriptor<vm_formula::Lerp, 3>(42),
-        vm_formula::descriptor<vm_formula::Abs, 4>(43),          vm_formula::descriptor<vm_formula::Min, 4>(44),
-        vm_formula::descriptor<vm_formula::Max, 4>(45),          vm_formula::descriptor<vm_formula::Lerp, 4>(46),
-        composeDescriptor(47)};
-    return descriptors;
-}
 } // namespace liberafx::builtin_math_detail
 
 namespace liberafx::builtin_node_detail
 {
-auto arithmeticNodeDescriptors() noexcept -> const ArithmeticNodeDescriptors&
+auto plainNodeDescriptors() noexcept -> PlainNodeDescriptors
 {
-    return builtin_math_detail::arithmeticNodeDescriptors();
+    using namespace builtin_math_detail;
+    return {constantDescriptor(23, piNode<1>, piColumns<1>), constantDescriptor(24, piNode<2>, piColumns<2>), composeDescriptor(47)};
 }
 } // namespace liberafx::builtin_node_detail

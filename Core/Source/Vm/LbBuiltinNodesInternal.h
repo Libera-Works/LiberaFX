@@ -8,8 +8,7 @@
 
 namespace liberafx::builtin_node_detail
 {
-constexpr auto kLbArithmeticNodeCount = 47;
-constexpr auto kLbScalarNodeCount = 11;
+constexpr auto kLbPlainNodeCount = 3;
 constexpr auto kLbSignalNodeCount = 2;
 constexpr auto kLbLifetimeNodeCount = 2;
 constexpr auto kLbHostTimeNodeCount = 5;
@@ -17,21 +16,21 @@ constexpr auto kLbDelayNodeCount = 1;
 constexpr auto kLbForceNodeCount = 2;
 constexpr auto kLbPhaseNodeCount = 3;
 constexpr auto kLbQualityNodeCount = 6; // Scalability, Quality Tier, #101 Point Set Count, #290 Finish State x3
-using ArithmeticNodeDescriptors = std::array<CustomNodeDescriptor, kLbArithmeticNodeCount>;
+using PlainNodeDescriptors = std::array<CustomNodeDescriptor, kLbPlainNodeCount>;
 using SignalNodeDescriptors = std::array<CustomNodeDescriptor, kLbSignalNodeCount>;
 using LifetimeNodeDescriptors = std::array<CustomNodeDescriptor, kLbLifetimeNodeCount>;
 using HostTimeNodeDescriptors = std::array<CustomNodeDescriptor, kLbHostTimeNodeCount>;
 using ForceNodeDescriptors = std::array<CustomNodeDescriptor, kLbForceNodeCount>;
 using PhaseNodeDescriptors = std::array<CustomNodeDescriptor, kLbPhaseNodeCount>;
 using QualityNodeDescriptors = std::array<CustomNodeDescriptor, kLbQualityNodeCount>;
-constexpr auto kLbBuiltinNodeCount = kLbArithmeticNodeCount + kLbSignalNodeCount +
+constexpr auto kLbBuiltinNodeCount = kLbPlainNodeCount + kLbSignalNodeCount +
                                   kLbLifetimeNodeCount + kLbHostTimeNodeCount + kLbDelayNodeCount + kLbForceNodeCount +
-                                  kLbPhaseNodeCount + kLbQualityNodeCount + kLbScalarNodeCount +
+                                  kLbPhaseNodeCount + kLbQualityNodeCount +
                                   quaternion_random_node_detail::kLbQuaternionRandomNodeCount +
                                   noise_node_detail::kLbNoiseNodeCount +
                                   collide_node_detail::kLbCollideNodeCount;
 
-auto arithmeticNodeDescriptors() noexcept -> const ArithmeticNodeDescriptors&;
+auto plainNodeDescriptors() noexcept -> PlainNodeDescriptors; // Pi, 2 Pi, Compose Vector 4
 auto signalNodeDescriptors() noexcept -> const SignalNodeDescriptors&;
 auto lifetimeNodeDescriptors() noexcept -> const LifetimeNodeDescriptors&;
 auto hostTimeNodeDescriptors() noexcept -> const HostTimeNodeDescriptors&;

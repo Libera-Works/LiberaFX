@@ -22,7 +22,7 @@ materials. The third already has one source: its CPU form is generated from the 
 | | Count |
 | --- | --- |
 | CPU table operations, one for each combination of types | 115, in 24 groups |
-| CPU maths nodes called as custom nodes | 47 in `LbBuiltinMathNodes.cpp`, more in `ScalarNodes`, noise and quaternions |
+| CPU maths nodes called as custom nodes | 56 from `Formulas.lsl` (`LbVmFormulaNodes.generated.h`, #629) and 3 in `LbBuiltinMathNodes.cpp`, more in `ScalarNodes`, noise and quaternions |
 | GPU instructions in packets | 62 |
 | ... of these, pure (only read their operands) | 49 |
 | ... of these, particle state, textures, Fields, Point Sets, events | 13 |
@@ -135,7 +135,7 @@ reference for tools. For the kernels:
 ### The trial's form
 
 `Core/Shared/Vm/Formulas.lsl` is the definition file: a function of single numbers in the portable shader language, and above it the node's number, the
-allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormulas.generated.h` and `VmFormulas.generated.lsl`. One C++ template
+allowed inputs and the tolerance. `Tools/Write-VmFormulas.py` writes `LbVmFormulas.generated.h`, the table of the CPU's nodes `LbVmFormulaNodes.generated.h` and `VmFormulas.generated.lsl`. One C++ template
 (`LbVmFormulaNode.h`) makes the node and its batch loop from any formula. `FormulaReference.txt` has the recorded results.
 
 ### Where stage 1 stands

@@ -1,13 +1,15 @@
 // #395: the one source of the VM's operations. Each formula is written here once; Tools/Write-VmFormulas.py makes from it
 //   Core/Source/Vm/LbVmFormulas.generated.h                         for the CPU VM (Core)
+//   Core/Source/Vm/LbVmFormulaNodes.generated.h                     the table of its nodes: a new node needs no other source of Core
 //   Core/Shared/Shaders/GpuShared/VmFormulas.generated.lsl          for the GPU VM (every engine's shaders)
 //   Converter/Gpu/VmFormulas.generated.cs                           for the nodes without a GPU instruction of their own
-// Never edit those three. After a change here run the tool, then `LiberaFxConverter shaders`; the CI refuses old files.
+// Never edit those four. After a change here run the tool, then `LiberaFxConverter shaders`; the CI refuses old files.
 //
 // The language is the portable shader language (docs/design/shader-sdk.md). A function of floats is one lane: both VMs run it for
 // each lane of a vector. A function of float4 (or float3) is for whole vectors; a node with fewer lanes gives 0 for the others.
 // Above each function:
-//   operation NAME: id of the CPU node (of float4: the nodes for 2, 3 and 4 lanes); the GPU instruction has the same name in
+//   operation NAME: id of the CPU node (of a float function also the nodes that run it for 2, 3 and 4 lanes: `nodes 1, 35, 39, 43`; of float4:
+//              the nodes for 2, 3 and 4 lanes); the GPU instruction has the same name in
 //              Editor/Assets/Vm/Operations.json. `no node`: only the GPU has the operation as one. `table operation`: the CPU has it as
 //              operations of its table (LbCpuParticleBatchKernels.cpp, LbVfxInstanceEvaluation.cpp), which call the function
 //   gpu:       for a node without a GPU instruction. `formula`: the converter makes it of other instructions, so the function is one
@@ -52,7 +54,7 @@ float LiberaFormulaMul(float x, float y) { return x * y; }
 // tolerance: 3
 float LiberaFormulaDiv(float x, float y) { return x / y; }
 
-// operation Abs: node 1
+// operation Abs: nodes 1, 35, 39, 43
 // result: finite
 // tolerance: 0
 float LiberaFormulaAbs(float x) { return abs(x); }
@@ -89,12 +91,12 @@ float LiberaFormulaRound(float x)
 // tolerance: 4
 float LiberaFormulaSqrt(float x) { return sqrt(x); }
 
-// operation Min: node 18
+// operation Min: nodes 18, 36, 40, 44
 // result: finite
 // tolerance: 0
 float LiberaFormulaMin(float x, float y) { return y < x ? y : x; }
 
-// operation Max: node 19
+// operation Max: nodes 19, 37, 41, 45
 // result: finite
 // tolerance: 0
 float LiberaFormulaMax(float x, float y) { return x < y ? y : x; }
@@ -110,7 +112,7 @@ float LiberaFormulaClamp(float x, float low, float high)
 }
 
 // Exactly x at 0 and exactly y at 1.
-// operation Lerp: node 21
+// operation Lerp: nodes 21, 38, 42, 46
 // shared: t
 // terms: abs(x * (1.0 - t)) + abs(y * t)
 // tolerance: 4

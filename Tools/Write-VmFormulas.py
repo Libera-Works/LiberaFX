@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Write the CPU's and the GPU's form of the VM operations from their one source, Core/Shared/Vm/Formulas.lsl (#395):
-Core/Source/Vm/LbVmFormulas.generated.h, Core/Shared/Shaders/GpuShared/VmFormulas.generated.lsl and, for the nodes that the
+Core/Source/Vm/LbVmFormulas.generated.h, the table of the CPU's nodes in Core/Source/Vm/LbVmFormulaNodes.generated.h (#629),
+Core/Shared/Shaders/GpuShared/VmFormulas.generated.lsl and, for the nodes that the
 converter makes of several GPU instructions, Converter/Gpu/VmFormulas.generated.cs. Also writes the constraint solver's
 shared formulas from Core/Shared/Vm/ConstraintFormulas.lsl to Core/Source/Constraints/LbConstraintFormulas.generated.h
 and Core/Shared/Shaders/GpuShared/ConstraintFormulas.generated.lsl.
@@ -17,6 +18,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Core" / "Shared" / "Vm" / "Formulas.lsl"
 CPU_TARGET = ROOT / "Core" / "Source" / "Vm" / "LbVmFormulas.generated.h"
+NODES_TARGET = ROOT / "Core" / "Source" / "Vm" / "LbVmFormulaNodes.generated.h"
 GPU_TARGET = ROOT / "Core" / "Shared" / "Shaders" / "GpuShared" / "VmFormulas.generated.lsl"
 GRAPH_TARGET = ROOT / "Converter" / "Gpu" / "VmFormulas.generated.cs"
 CONSTRAINT_SOURCE = ROOT / "Core" / "Shared" / "Vm" / "ConstraintFormulas.lsl"
@@ -83,7 +85,7 @@ def parse(text: str, gpu_numbers: dict[str, int]) -> list[dict]:
     if current:
         raise Problem(f"{current['name']}: no function follows its description")
     names = [operation["name"] for operation in operations]
-    nodes = [node for operation in operations for node in operation["nodes"] if node != 0]
+    nodes = [node for operation in operations for node, _ in operation["table nodes"]]
     for key, values in (("name", names), ("node", nodes)):
         if len(set(values)) != len(values):
             raise Problem(f"two operations have the same {key}")
@@ -106,8 +108,14 @@ def finish(operation: dict, result: str, parameters: str, gpu_numbers: dict[str,
     lanes = LANES[vector]
     if result not in ("float", vector):
         raise Problem(f"{name}: the result can only be a float or {vector}")
-    if len(operation["nodes"]) != (3 if lanes == 4 else 1):
-        raise Problem(f"{name}: a function of {vector} has {'three nodes, for 2, 3 and 4 lanes' if lanes == 4 else 'one node'}")
+    nodes = operation["nodes"]
+    if len(nodes) not in {1: (1, 4), 3: (1,), 4: (3,)}[lanes]:
+        raise Problem(f"{name}: a function of {vector} has {({1: 'one node, or four for 1, 2, 3 and 4 lanes', 3: 'one node', 4: 'three nodes, for 2, 3 and 4 lanes'})[lanes]}")
+    if any(node > 255 or node == 0 and len(nodes) > 1 for node in nodes):
+        raise Problem(f"{name}: the number of a node is 1 to 255")
+    table = [] if nodes == [0] else list(zip(nodes, {1: (1, 2, 3, 4), 3: (3,), 4: (2, 3, 4)}[lanes]))
+    if lanes == 1:
+        operation = operation | {"nodes": nodes[:1]}  # the recorded reference looks at one lane
     if lanes > 1 and (others := [key for key in ("packet", "shared", "allowed") if key in operation]):
         raise Problem(f"{name}: {others[0]} is only for functions of float")
     packet, fixed, operands = [], {}, []
@@ -149,7 +157,7 @@ def finish(operation: dict, result: str, parameters: str, gpu_numbers: dict[str,
     graph = None
     if operation.get("gpu") == "formula" or fixed or operation["nodes"] == [0] and not operation["table"]:
         graph = graph_text(name, operation["body"], inputs)
-    return operation | {"type": vector, "lanes": lanes, "resultLanes": LANES[result], "inputs": inputs, "packet": packet, "fixed": fixed, "operands": operands, "graph": graph, "gpu": gpu_numbers.get(name), "tolerance": int(operation["tolerance"])}
+    return operation | {"table nodes": table, "type": vector, "lanes": lanes, "resultLanes": LANES[result], "inputs": inputs, "packet": packet, "fixed": fixed, "operands": operands, "graph": graph, "gpu": gpu_numbers.get(name), "tolerance": int(operation["tolerance"])}
 
 
 def graph_text(name: str, body: list[str], inputs: list[str]) -> str:
@@ -283,6 +291,16 @@ def render_cpu(operations: list[dict]) -> str:
     return "\n".join(lines + ["};", "} // namespace liberafx::vm_formula", ""])
 
 
+def render_nodes(operations: list[dict]) -> str:
+    """The nodes that are a formula, by their number. A width of 1 is the template's own."""
+    nodes = sorted((node, width, operation["name"]) for operation in operations for node, width in operation["table nodes"])
+    return "\n".join([NOTE, "// The nodes of the CPU VM that are a formula, in the order of their numbers. LbBuiltinNodes.cpp puts them with the others.", "#pragma once", "",
+                      '#include "LbVmFormulaNode.h"', "", "#include <array>", "", "namespace liberafx::vm_formula", "{",
+                      f"inline auto formulaNodes() noexcept -> std::array<CustomNodeDescriptor, {len(nodes)}>", "{", "    return {",
+                      *(f"        descriptor<{name}{f', {width}' if width > 1 else ''}>({node})," for node, width, name in nodes),
+                      "    };", "}", "} // namespace liberafx::vm_formula", ""])
+
+
 def render_gpu(operations: list[dict]) -> str:
     lines = [NOTE, "// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.",
              "// Portable Libera shader source: see docs/design/shader-sdk.md.", "",
@@ -323,7 +341,7 @@ def render_graph(operations: list[dict]) -> str:
 
 
 def targets(operations: list[dict]) -> tuple:
-    return (CPU_TARGET, render_cpu(operations)), (GPU_TARGET, render_gpu(operations)), (GRAPH_TARGET, render_graph(operations))
+    return (CPU_TARGET, render_cpu(operations)), (NODES_TARGET, render_nodes(operations)), (GPU_TARGET, render_gpu(operations)), (GRAPH_TARGET, render_graph(operations))
 
 
 def parse_functions(text: str) -> list[dict]:
@@ -438,7 +456,7 @@ def gpu_numbers() -> dict[str, int]:
 def reads() -> list[str]:
     """What --check reads, as globs of Tools/test-impact.json: the suite generated-code runs for a change to any of it."""
     return ["Tools/Write-VmFormulas.py", *(path.relative_to(ROOT).as_posix() for path in (
-        SOURCE, OPERATIONS, CPU_TARGET, GPU_TARGET, GRAPH_TARGET, CONSTRAINT_SOURCE, CONSTRAINT_CPU_TARGET, CONSTRAINT_GPU_TARGET))]
+        SOURCE, OPERATIONS, CPU_TARGET, NODES_TARGET, GPU_TARGET, GRAPH_TARGET, CONSTRAINT_SOURCE, CONSTRAINT_CPU_TARGET, CONSTRAINT_GPU_TARGET))]
 
 
 def main() -> int:

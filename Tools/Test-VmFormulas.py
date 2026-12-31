@@ -82,6 +82,17 @@ class Formulas(unittest.TestCase):
         self.assertIn("float LiberaGpuSum(float4 v)", gpu)
         self.assertIn("return LiberaFinite(a) && LiberaFinite(b) ? LiberaFormulaTurn(a, b) : float3(0.0, 0.0, 0.0);", gpu)
 
+    def test_the_table_of_the_nodes(self):
+        table = tool.render_nodes(tool.parse(SUM + "\n" + TURN + "\n" + RANGE + "\n" + HALF.replace("node 1", "nodes 1, 2, 8, 9"), NUMBERS))
+        self.assertIn("std::array<CustomNodeDescriptor, 8>", table)
+        self.assertEqual([line.strip() for line in table.splitlines() if line.strip().startswith("descriptor<")],
+                         ["descriptor<Half>(1),", "descriptor<Half, 2>(2),", "descriptor<Sum, 2>(4),", "descriptor<Sum, 3>(5),", "descriptor<Sum, 4>(6),",
+                          "descriptor<Turn, 3>(7),", "descriptor<Half, 3>(8),", "descriptor<Half, 4>(9),"])
+        self.assertIn('{"Half", 1, 7,', tool.render_cpu(tool.parse(HALF.replace("node 1", "nodes 1, 2, 8, 9"), NUMBERS)))
+        self.refuse(HALF.replace("node 1", "nodes 1, 2"), "Half: a function of float has one node, or four")
+        self.refuse(HALF.replace("node 1", "node 256"), "Half: the number of a node is 1 to 255")
+        self.refuse(HALF.replace("node 1", "nodes 1, 2, 8, 9") + "\n" + SUM.replace("4, 5, 6", "4, 5, 9"), "two operations have the same node")
+
     def test_a_finite_result_is_not_looked_at_again(self):
         gpu = tool.render_gpu(tool.parse(HALF.replace("// tolerance", "// result: finite\n// tolerance"), NUMBERS))
         self.assertIn("return LiberaFinite(x) ? LiberaFormulaHalf(x) : 0.0;", gpu)

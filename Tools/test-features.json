@@ -693,6 +693,7 @@
         "Core/Source/Vm/LbValueRules.cpp",
         "Core/Source/Vm/LbValueRules.h",
         "Core/Source/Vm/LbVmFormulas.generated.h",
+        "Core/Source/Vm/LbVmFormulaNodes.generated.h",
         "Converter/Gpu/VmFormulas.cs",
         "Converter/Gpu/VmFormulas.generated.cs",
         "Core/Source/Vm/LbVmFormulaNode.h",
