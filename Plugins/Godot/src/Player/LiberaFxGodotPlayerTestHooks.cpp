@@ -7,7 +7,7 @@
 #include "LiberaFxGodotGpuBatch.h"
 #include "LiberaFxGodotGpuWorldBatch.h"
 #include "LiberaFxGodotGpuPool.h"
-#include "../Gpu/LiberaFxGodotFluidFieldReadback.h"
+#include "../Gpu/LiberaFxGodotGpuWork.h"
 #include "../Gpu/LiberaFxGodotShaderCache.h"
 #include "../Gpu/LiberaFxGodotComputeFiles.h"
 #include "../Renderer/Sprite/LiberaFxGodotCpuSpriteBatches.h"
@@ -409,7 +409,7 @@ Array LiberaFxEffect::_test_particle_fields()
 
 void LiberaFxEffect::_test_lose_fluid_readbacks(int count)
 {
-    gpu_detail::loseFluidReadbacks = count;
+    gpu_detail::loseReadbacks = count;
 }
 
 int LiberaFxEffect::_test_disable_fluid_source_and_zero_forces()

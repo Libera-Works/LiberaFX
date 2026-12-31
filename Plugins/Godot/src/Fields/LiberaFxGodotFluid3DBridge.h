@@ -1,8 +1,7 @@
 // Fluid3DBridge: Fluid 3D domains' GPU resources on Godot's RenderingDevice (render thread). Core makes the work of a frame as one list
 // (docs/design/fluid-lists.md, LbGpuWorkFluids.h), and LiberaFxGodotGpuWork records it. Methods are in LiberaFxGodotFluid3DBridge.cpp.
 #pragma once
-#include "LiberaFxGodotFluidFieldReadback.h"
-#include "LiberaFxGodotGpuFieldReadback.h"
+#include "LiberaFxGodotFluidGrids.h"
 #include "LiberaFxGodotFluid3DEvents.h"
 #include "LiberaFxGodotFluid3DLight.h"
 #include "LiberaFxGodotFluidPool.h"
@@ -39,10 +38,9 @@ struct Resources final {
     std::shared_ptr<Simulation> simulation = std::make_shared<Simulation>();
     std::uint32_t worldFieldWords = 0; // main thread: of the newest frame
     std::uint64_t frame = 0;           // main thread: fluidGridFrame of the newest step
-    // W6-3: the Collect table and its downloads while the volume is a World Field source.
-    std::shared_ptr<gpu_detail::GpuFieldReadbackState> readback;
-    // Fluid Field (field-kinds.md §7.1): the coarse grid's downloads while a Field collects the tags.
-    std::shared_ptr<gpu_detail::FluidFieldReadbackState> fluidField;
+    // W6-3: its dense cells as points of a World Field. Null: it is no such source.
+    std::shared_ptr<gpu_detail::HostSource> cells;
+    std::shared_ptr<gpu_detail::FluidField> fluidField; // field-kinds.md §7.1; null: it has no tags
     // #123: the pooled grid set holding `fields` (returned to the pool on release).
     liberafx::gpu::FluidGridKey gridKey{};
     bool pooled = false;
@@ -60,9 +58,7 @@ public:
     Bridge() { queue_.instantiate(); }
 
     auto initialize(godot::String& detail) -> Result;
-    // collect: the World Field source configuration (no tags: not a source).
-    // events: the Point Sets that the water fills.
-    auto allocate(const liberafx::gpu::Fluid3DSettings& settings, const gpu_detail::GpuFieldSourceConfig& collect, const std::vector<SurfaceEventsConfig>& events, Resources& output,
+    auto allocate(const liberafx::gpu::Fluid3DSettings& settings, const std::shared_ptr<const gpu_payload::Fluid3D>& described, Resources& output,
         godot::String& detail) -> Result;
     // One frame. delta 0 starts a fluid that has not started, and else only clears the spray of the frame before.
     // domainToEffect: column-major domain metres to effect space.
@@ -84,7 +80,7 @@ public:
 
 private:
     auto initializeOnRenderThread(godot::String& detail) -> Result;
-    auto allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settings, const gpu_detail::GpuFieldSourceConfig& collect, const std::vector<SurfaceEventsConfig>& events, Resources& resources,
+    auto allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settings, const std::shared_ptr<const gpu_payload::Fluid3D>& described, Resources& resources,
         godot::String& detail) -> Result;
     auto stepOnRenderThread(const Resources& resources, const liberafx::gpu::Fluid3DSettings& settings, double delta, std::uint32_t seed,
         godot::PackedByteArray& worldFields, const std::array<float, 16>& domainToEffect) -> bool;

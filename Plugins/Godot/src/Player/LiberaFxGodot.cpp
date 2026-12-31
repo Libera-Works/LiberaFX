@@ -18,7 +18,6 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include "LiberaFxGodotDevelopment.h"
-#include "LiberaFxGodotGpuFieldReadback.h"
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotFakeLights.h"

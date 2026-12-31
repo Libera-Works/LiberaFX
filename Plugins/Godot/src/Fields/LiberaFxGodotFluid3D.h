@@ -9,8 +9,7 @@
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
 #include "LiberaFxGodotFluid3DEvents.h"
-#include "LiberaFxGodotFluidFieldReadback.h"
-#include "LiberaFxGodotGpuFieldReadback.h"
+#include "LiberaFxGodotFluidGrids.h"
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/variant/rid.hpp>
@@ -36,12 +35,7 @@ struct Fluid3DProgram final {
     std::array<Fluid3DNodeId, 4> matrixRows{};
     bool hasMatrix = false;
     liberafx::gpu::Fluid3DSettings settings{};
-    // W6-3: dense cells become World Field points while a Field collects these tags.
-    std::vector<std::string> fieldTags;
-    float fieldCell = 0.5f;
-    // Fluid Field (field-kinds.md §7.1): the coarse grid Collect Libera Fluids Fields read by these tags.
-    gpu_detail::FluidFieldConfig fluidField;
-    std::vector<fluid3d::SurfaceEventsConfig> surfaceEvents; // #399: the Point Sets its water fills
+    std::shared_ptr<const gpu_payload::Fluid3D> described; // in the package
     GeneratorInstanceId instanceId = 0;
     std::uint32_t instanceSeed = 0; // of a spawned instance; the root's comes from the host
     double startTime = 0.0;
@@ -50,18 +44,6 @@ struct Fluid3DProgram final {
 struct Fluid3DTemplate final {
     Fluid3DNodeId containerId{};
     std::vector<Fluid3DProgram> programs;
-};
-
-// A volume publishing its dense cells to the World Field (W6-3): engine source id, tags and table downloads.
-struct Fluid3DFieldSource final {
-    std::uint32_t id = 0;
-    const std::vector<std::string>* tags = nullptr;
-    std::shared_ptr<gpu_detail::GpuFieldReadbackState> readback;
-    // #92: simulation -> effect world (row-major, 16 lanes); null = identity (a Fluid 3D's Collect points
-    // are already in effect world through its DomainToEffect).
-    const float* drawRows = nullptr;
-    SpawnableScope scope{}; // #377: whose source it is
-    bool stopped = false; // #391: it has no points
 };
 
 void registerFluid3DClasses();
@@ -80,9 +62,6 @@ public:
     auto isEmpty() const noexcept -> bool;
     // #128: grid bytes of the running fluids (added to bytes) and every fluid the pool cap dropped (added to dropped).
     void costs(std::uint64_t& bytes, std::uint64_t& dropped) const noexcept;
-    auto fieldSources() const -> std::vector<Fluid3DFieldSource>;
-    // Fluid Field sources: each tagged volume's coarse grid downloads.
-    auto fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>;
     // #399: the waters' Point Sets of the running fluids, for recordPointSetPublishes of this frame. They live until the
     // render thread releases the fluid; one released before then has no records any more.
     auto pointSets() const -> std::vector<std::shared_ptr<fluid3d::SurfaceEvents>>;

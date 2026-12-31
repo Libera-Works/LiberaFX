@@ -1,7 +1,6 @@
 // PackageFluid2DRenderer: Fluid 2D domains of a package, their scopes, presentation and test controls.
 #include "LiberaFxGodotFluid2DBridge.h"
 #include "../Renderer/LiberaFxGodotWorld.h"
-#include "LiberaFxGodotGpuFieldReadback.h"
 #include <cstring>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -211,7 +210,7 @@ struct PackageFluid2DRenderer::Impl {
         state->fieldTexture.instantiate();
         state->fieldTexture->set_texture_rd_rid(state->resources.fieldOutput);
         state->colorTexture.instantiate(); state->colorTexture->set_texture_rd_rid(state->resources.colorOutput);
-        state->resources.fluidField = gpu_detail::makeFluidFieldReadback(program.fluidField);
+        state->resources.fluidField = gpu_detail::makeFluidField(program.described->field);
         reservedBytes += bytes;
         memory->add(bytes);
         output = std::move(state);
@@ -618,7 +617,9 @@ auto PackageFluid2DRenderer::advance(SpawnableHost& host, double elapsed, double
         columns[15] = 1;
         // A fluid that is off or takes no step is a Field source where it stands, too.
         if (state->resources.fluidField) {
-            state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
+            auto& field = *state->resources.fluidField;
+            if (const auto added = field.add(host, state->program.containerId, state->program.instanceId, state->program.nodeId, detail); added != Result::Ok) return added;
+            field.source->place(gpu_detail::rowMajor(columns).data());
         }
         const auto stopped = host.gpuSystemStopped(state->program.instanceId == 0 ? nullptr : state->program.containerId.data(),
             state->program.nodeId.data());
@@ -743,17 +744,6 @@ auto PackageFluid2DRenderer::outputTexture(const FluidNodeId& node, const FluidN
     return {};
 }
 
-auto PackageFluid2DRenderer::fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>
-{
-    auto sources = std::vector<gpu_detail::FluidFieldSource>{};
-    for (const auto& state : impl_->active)
-        if (state->resources.fluidField)
-            sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
-                state->resources.fluidField, gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId),
-                state->stopped});
-    return sources;
-}
-
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
 void PackageFluid2DRenderer::testFluidTimes(Array& out) const
 {
@@ -768,12 +758,11 @@ void PackageFluid2DRenderer::testFluidFields(Array& out) const
         const auto& field = state->resources.fluidField;
         if (!field) continue;
         auto item = Dictionary{};
-        const auto counts = field->copies.counts();
         item["kind"] = "Fluid 2D";
-        item["tag"] = String::utf8(field->config.tags.front().c_str());
-        item["deliveries"] = static_cast<int>(counts.deliveries);
+        item["tag"] = String::utf8(state->program.described->field.tags.front().c_str());
+        item["deliveries"] = static_cast<int>(field->source->counts().deliveries);
         item["grids"] = field->grids.load();
-        item["max_speed"] = counts.fastest;
+        item["max_speed"] = field->source->fastest();
         item["map"] = static_cast<std::int64_t>(state->resources.sourceMap.get_id());
         out.append(item);
     }

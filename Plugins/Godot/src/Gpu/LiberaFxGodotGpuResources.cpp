@@ -327,7 +327,7 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
     }
     // #175: the Event Points copies (cleared before every frame's first step), or one zeroed copy for binding 5.
     resourceOwner.eventCopies = 0;
-    for (const auto& publish : emitter.pointSetPublishes)
+    for (const auto& publish : emitter.simulated().pointSetPublishes)
         if (gpu_point_set::eventKinds(publish.events) != 0) resourceOwner.eventCopies = std::max(resourceOwner.eventCopies, gpu_point_set::publishCopies(publish.events));
     const auto eventBytes = std::max(emitter.capacity * resourceOwner.eventCopies, 1u) * liberafx::gpu::kLbGpuFullParticleBytes;
     resourceOwner.events = device.storage_buffer_create(eventBytes);
@@ -703,7 +703,7 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const
         emitter.eventSpawnTake = false;
     }
     const auto record = [&](gpu_work::ParticleStepPart part) { return recordParticleStep(device, list, context, emitter, input, part); };
-    if (!constraints || !constraints->ready() || !topologies || emitter.constraints.empty() || !resources.constraintSolver.ready())
+    if (!constraints || !constraints->ready() || !topologies || emitter.simulated().constraints.empty() || !resources.constraintSolver.ready())
         return record(gpu_work::ParticleStepPart::All);
 
     // #108: Begin binds this step's spawns to their spawn ids and stores the step-start positions; the first Constraint's
@@ -711,17 +711,17 @@ auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const
     const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.particleLayout, step.births.constraintTotal, step.births.count, step.delta};
     const auto linkConstraint = [&](std::size_t constraint)
     {
-        return recordConstraintLinks(device, list, *constraints, *topologies, emitter.constraints, constraint, resources.constraintSolver,
+        return recordConstraintLinks(device, list, *constraints, *topologies, *emitter.program, constraint, resources.constraintSolver,
             constraintStep, static_cast<float>(elapsed), emitter.topologyDraws, resources.topologies);
     };
     if (!record(gpu_work::ParticleStepPart::Spawn) ||
-        !recordConstraintBegin(device, list, *constraints, emitter.constraints, resources.constraintSolver, constraintStep) || !linkConstraint(0) ||
+        !recordConstraintBegin(device, list, *constraints, *emitter.program, resources.constraintSolver, constraintStep) || !linkConstraint(0) ||
         !record(gpu_work::ParticleStepPart::Update))
         return false;
     // Each Constraint, a further one behind its links, so every later pass sees the constrained particles.
-    for (auto constraint = std::size_t{}; constraint < emitter.constraints.size(); ++constraint)
+    for (auto constraint = std::size_t{}; constraint < emitter.program->constraints.size(); ++constraint)
         if ((constraint > 0 && !linkConstraint(constraint)) ||
-            !recordConstraintSolve(device, list, *constraints, emitter.constraints, constraint, resources.constraintSolver, constraintStep))
+            !recordConstraintSolve(device, list, *constraints, *emitter.program, constraint, resources.constraintSolver, constraintStep))
             return false;
     return true;
 }

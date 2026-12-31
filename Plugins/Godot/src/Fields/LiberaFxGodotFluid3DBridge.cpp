@@ -72,15 +72,15 @@ auto Bridge::initializeOnRenderThread(String& detail) -> Result
     return Result::Ok;
 }
 
-auto Bridge::allocate(const liberafx::gpu::Fluid3DSettings& settings, const gpu_detail::GpuFieldSourceConfig& collect, const std::vector<SurfaceEventsConfig>& events, Resources& output,
+auto Bridge::allocate(const liberafx::gpu::Fluid3DSettings& settings, const std::shared_ptr<const gpu_payload::Fluid3D>& described, Resources& output,
     String& detail) -> Result
 {
     auto result = std::make_shared<Result>(Result::NotReady);
     auto message = std::make_shared<String>();
     auto resources = std::make_shared<Resources>();
     auto self = shared_from_this();
-    enqueue([self, settings, collect, events, resources, result, message]() {
-        *result = self->allocateOnRenderThread(settings, collect, events, *resources, *message);
+    enqueue([self, settings, described, resources, result, message]() {
+        *result = self->allocateOnRenderThread(settings, described, *resources, *message);
     });
     sync();
     detail = *message;
@@ -88,7 +88,7 @@ auto Bridge::allocate(const liberafx::gpu::Fluid3DSettings& settings, const gpu_
     return *result;
 }
 
-auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settings, const gpu_detail::GpuFieldSourceConfig& collect, const std::vector<SurfaceEventsConfig>& events, Resources& resources,
+auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settings, const std::shared_ptr<const gpu_payload::Fluid3D>& described, Resources& resources,
     String& detail) -> Result
 {
     if (!device_) return fail(detail, "Godot Fluid 3D RenderingDevice is not initialized");
@@ -116,11 +116,6 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
         return fail(detail, "Could not allocate the Fluid 3D node buffer", Result::InsufficientWork);
     }
     // Pushing Fields (#191): no World Field buffer yet; the first frame with words makes one of that size.
-    if (!collect.tags.empty())
-    {
-        const auto created = gpu_detail::createFieldReadback(*device_, collect, resources.readback, detail);
-        if (created != Result::Ok) { releaseOnRenderThread(resources); return created; }
-    }
     // fluid-3d.md §5.1: the volume textures the ray march samples, W x H x D rgba16f.
     {
         for (auto* texture : {&resources.volumeFields, &resources.volumeHeat})
@@ -138,7 +133,7 @@ auto Bridge::allocateOnRenderThread(const liberafx::gpu::Fluid3DSettings& settin
             return Result::InsufficientWork;
         }
     }
-    if (!createSurfaceEvents(*device_, settings, events, resources.surfaceEvents, detail))
+    if (!createSurfaceEvents(*device_, settings, described, resources.surfaceEvents, detail))
     {
         releaseOnRenderThread(resources);
         return Result::InsufficientWork;
@@ -185,44 +180,35 @@ auto Bridge::stepOnRenderThread(const Resources& resources, const liberafx::gpu:
     input.seed = seed;
     // #399: the points that the water throws in this frame, or none, which clears those of the frame before.
     simulation.sprays.clear();
-    for (const auto& item : resources.surfaceEvents) simulation.sprays.push_back({item->config.events, give(item->records)});
+    for (const auto& item : resources.surfaceEvents) simulation.sprays.push_back({item->config->events, give(item->records)});
     input.sprays = simulation.sprays.data();
     input.sprayCount = static_cast<std::uint32_t>(simulation.sprays.size());
     input.volumeFields = give(resources.volumeFields);
     input.volumeHeat = give(resources.volumeHeat);
-    // W6-3 and Fluid Field (field-kinds.md §7.1), once per frame while a Field collects the tags: dense cells into the table, the coarse
+    // W6-3 and Fluid Field (field-kinds.md §7.1), once per frame while a Field collects the tags: dense cells into a table, the coarse
     // grids into the Divergence scratch.
-    auto cellsSlot = steps && resources.readback ? gpu_detail::beginFieldReadback(*resources.readback) : -1;
-    if (cellsSlot >= 0)
+    if (steps && resources.cells) input.cellsTag = resources.cells->source->ask();
+    if (input.cellsTag != 0)
     {
-        input.cells = give(resources.readback->cells);
-        input.cellSlots = gpu_detail::GpuFieldReadbackState::Slots;
-        input.cellSize = resources.readback->cell;
-        input.cellsTag = Cells;
+        input.cellsMade = 1;
+        input.cellSlots = resources.cells->source->slots();
+        input.cellSize = static_cast<float>(resources.cells->source->cell());
     }
-    const auto readers = steps && resources.fluidField ? resources.fluidField->readers.load() : 0u;
-    auto gridSlot = readers != 0 ? resources.fluidField->copies.begin(readers, placed) : -1;
-    input.cpuGrid = gridSlot >= 0 ? 1 : 0;
-    input.cpuGridTag = Grid;
-    input.gpuGrid = (readers & liberafx::gpu::kLbFluidReadByGpu) != 0 ? 1 : 0;
+    if (steps && resources.fluidField) input.cpuGridTag = resources.fluidField->source->ask(placed);
+    input.cpuGrid = input.cpuGridTag != 0 ? 1 : 0;
+    input.gpuGrid = steps && resources.fluidField && (resources.fluidField->source->readers() & liberafx::gpu::kLbFluidReadByGpu) != 0 ? 1 : 0;
 
     simulation.builder.reset();
     const auto made = gpu_work::addFluid3DStep(simulation.builder, simulation.work, settings, input);
     const auto list = simulation.builder.view();
     auto unused = RID{};
-    // Whoever queues a copy frees its slot when that fails.
-    const auto readBack = [&](const gpu_work::Readback& wanted, const RID& buffer) {
-        if (wanted.tag == Cells) gpu_detail::queueFieldReadback(*device_, resources.readback, std::exchange(cellsSlot, -1));
-        else gpu_detail::queueFluidFieldReadback(*device_, resources.fluidField, buffer, std::exchange(gridSlot, -1));
-    };
     const auto done = made.valid && (list.dispatchCount == 0 || gpu_detail::recordGpuWork(*device_, programs_, list, given.data(),
-        static_cast<std::uint32_t>(given.size()), simulation.kept, gpu_work::kLbUnbound, unused, nullptr, -1, std::ref(readBack)));
-    if (cellsSlot >= 0)
+        static_cast<std::uint32_t>(given.size()), simulation.kept, gpu_work::kLbUnbound, unused));
+    if (made.recorded == 0) // the list has no copies then
     {
-        std::lock_guard<std::mutex> guard(resources.readback->lock);
-        resources.readback->pending[cellsSlot] = false;
+        if (resources.cells) resources.cells->source->lose(input.cellsTag);
+        if (resources.fluidField) resources.fluidField->source->lose(input.cpuGridTag);
     }
-    if (gridSlot >= 0) resources.fluidField->copies.abandon(gridSlot);
     if (done && input.gpuGrid != 0)
         gpu_detail::fluidGridMade(*resources.fluidField, resources.fields[static_cast<std::size_t>(Fluid3DField::Divergence)], placed);
     return done;
@@ -238,8 +224,7 @@ void Bridge::stop(const Resources& resources, const liberafx::gpu::Fluid3DSettin
 
 auto Bridge::stopOnRenderThread(const Resources& resources, const liberafx::gpu::Fluid3DSettings& settings) -> bool
 {
-    if (resources.fluidField) gpu_detail::forgetFluidGrid(*device_, *resources.fluidField);
-    if (resources.readback) gpu_detail::forgetFieldReadback(*resources.readback); // its points
+    if (resources.fluidField) gpu_detail::removeFluidGrid(*device_, *resources.fluidField);
     auto& simulation = *resources.simulation;
     auto& given = simulation.given;
     given.assign(1, resources.fields[static_cast<std::size_t>(Fluid3DField::Published)]);
@@ -247,7 +232,7 @@ auto Bridge::stopOnRenderThread(const Resources& resources, const liberafx::gpu:
     simulation.sprays.clear();
     for (const auto& item : resources.surfaceEvents)
     {
-        simulation.sprays.push_back({item->config.events, static_cast<std::uint32_t>(given.size())});
+        simulation.sprays.push_back({item->config->events, static_cast<std::uint32_t>(given.size())});
         given.push_back(item->records);
     }
     input.sprays = simulation.sprays.data();
@@ -285,7 +270,6 @@ void Bridge::releaseOnRenderThread(Resources& resources)
     resources.simulation->kept.release(*device_);
     resources.simulation->worldFields.release(*device_);
     if (resources.fluidField) gpu_detail::removeFluidGrid(*device_, *resources.fluidField);
-    gpu_detail::releaseFieldReadback(*device_, resources.readback);
     releaseLightGrid(*device_, resources.light);
     releaseSurfaceEvents(*device_, resources.surfaceEvents);
     for (auto* rid : {&resources.nodes, &resources.volumeFields, &resources.volumeHeat})

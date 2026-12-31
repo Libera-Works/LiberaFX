@@ -3,7 +3,7 @@
 #include "liberafx/engine/Host/LbEffectMemory.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Fields/LbFluid2D.h"
-#include "LiberaFxGodotFluidFieldReadback.h"
+#include "LiberaFxGodotFluidGrids.h"
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/node3d.hpp>
@@ -52,8 +52,7 @@ struct Fluid2DProgram final {
     GeneratorInstanceId instanceId = 0;
     double startTime = 0.0;
     bool automaticPlane = true;
-    // Fluid Field (field-kinds.md §7.1): the coarse grid Collect Libera Fluids Fields read by these tags.
-    gpu_detail::FluidFieldConfig fluidField;
+    std::shared_ptr<const gpu_payload::Fluid2D> described; // in the package
     godot::Ref<godot::Texture2D> texture; // of a Flow Map
 };
 
@@ -81,7 +80,6 @@ public:
     auto outputTexture(const FluidNodeId& node, const FluidNodeId& container,
         GeneratorInstanceId instance, bool fields = false, bool straight = false) const -> godot::Ref<godot::Texture2D>;
     // Fluid Field sources: each tagged fluid's coarse grid downloads.
-    auto fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>;
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     // Each Fluid Field source: kind, first tag, grids received the newest grid's fastest cell and the texture of a Flow Map.
     void testFluidFields(godot::Array& out) const;

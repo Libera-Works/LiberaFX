@@ -12,8 +12,7 @@
 #include "LiberaFxGodotGpuDrawBox.h"
 #include "LiberaFxGodotGpuMaterialParameters.h"
 #include "LiberaFxGodotMaterialParameters.h"
-#include "LiberaFxGodotGpuFieldReadback.h"
-#include "LiberaFxGodotGpuParticleField.h"
+#include "LiberaFxGodotGpuSources.h"
 #include "LiberaFxGodotGpuPointSets.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "liberafx/engine/Renderer/LbParticleSprite.h"
@@ -73,6 +72,14 @@ struct Kernel {
 
 // Copyable authored settings and borrowed asset references; never owns device RIDs.
 struct EmitterConfig {
+    std::shared_ptr<const gpu_payload::ScopePayload> payload; // keeps the next one
+    const gpu_payload::Program* program = nullptr;
+    // What belongs to the particles: an empty program for an emitter that borrows them.
+    auto simulated() const -> const gpu_payload::Program&
+    {
+        static const auto none = gpu_payload::Program{};
+        return program && borrows == 0 ? *program : none;
+    }
     std::uint32_t particleLayout = liberafx::gpu::kLbGpuFullParticleLayout; // which rows a particle has
     auto particleStride() const -> std::uint32_t { return liberafx::gpu::gpuParticleBytes(particleLayout); }
     // #250: the package has a fixed step, so the draws read drawnParticles (LiberaFxGodotGpuBlend.cpp).
@@ -133,8 +140,6 @@ struct EmitterConfig {
     // particles; each further renderer is an emitter behind it that borrows its particles and only draws them.
     bool nothing = false; // no renderer: only simulated, with its ribbons
     std::uint32_t borrows = 0; // places back to the emitter whose particles these are (0: its own)
-    // GPU constraint solver (#108, #469, metadata.constraints): the Constraints in the order they run; none = no solver passes.
-    std::vector<GpuConstraintConfig> constraints;
     draw::Model modelSource;
     // #181: a Procedural Model on the Model pin (its scope's mesh, bound by bindProceduralMaterials), drawn with
     // proceduralMaterial or white, or with modelMaterial (#380, an Engine Material: the node's override).
@@ -164,12 +169,6 @@ struct EmitterConfig {
     std::string rendererId; // Its one renderer (the flow id in the package).
     // #274: why this program's instances cannot share one dispatch per step (Core gpu_batch; 0 = they can).
     std::uint8_t batchFallback = 2; // Disabled until the payload says
-    // World Field source through GPU readback (#82 W8-5); no tags: not a source.
-    GpuFieldSourceConfig fieldSource;
-    // Particle Fields this system feeds (#120, GPU gather + readback); empty: none.
-    std::vector<GpuParticleFieldConfig> particleFields;
-    // Point Sets these particles or their publish-only topologies publish (#140); at most 8.
-    std::vector<GpuPointSetPublishConfig> pointSetPublishes;
     // #212: K children per event of the Event Points set at scope index eventSpawnSet, on the GPU (perEvent 0: none).
     std::uint32_t eventSpawnSet = 0, eventSpawnPerEvent = 0;
     // Scene Depth slots (W7c): the captured linear depth, mapping rows refreshed every frame.
@@ -309,8 +308,7 @@ struct EmitterResources {
         swap(decals, other.decals);
         swap(lights, other.lights);
         swap(constraintSolver, other.constraintSolver);
-        swap(fieldReadback, other.fieldReadback);
-        swap(particleGathers, other.particleGathers);
+        swap(fieldSources, other.fieldSources);
         swap(pointSetSnapshots, other.pointSetSnapshots);
         swap(events, other.events);
         swap(eventCopies, other.eventCopies);
@@ -395,11 +393,10 @@ struct EmitterResources {
     // A GPU Decal Renderer's readback ring and Decal nodes (EmitterConfig::decal); released by releaseGpuDecals.
     std::shared_ptr<GpuDecalState> decals;
     std::shared_ptr<GpuLightState> lights; // #150 (EmitterConfig::light); released by releaseGpuLights
-    // The constraint solver's scratch and uniform sets (EmitterConfig::constraints); released by releaseConstraints.
+    // The constraint solver's scratch and uniform sets; released by releaseConstraints.
     GpuConstraintResources constraintSolver;
-    std::shared_ptr<GpuFieldReadbackState> fieldReadback; // When EmitterConfig::fieldSource has tags.
-    std::vector<std::shared_ptr<GpuParticleGatherState>> particleGathers; // One per EmitterConfig::particleFields.
-    std::vector<std::shared_ptr<GpuPointSetSnapshot>> pointSetSnapshots; // One per EmitterConfig::pointSetPublishes (#140).
+    std::vector<GpuParticleSource> fieldSources; // of World Fields (#82 W8-5) and Particle Fields (#120)
+    std::vector<std::shared_ptr<GpuPointSetSnapshot>> pointSetSnapshots; // One per publish of the program (#140).
     // Physical owner and logical scope have independent revocation domains.
     // Resources never own logical cancellation authority. The controller's
     // stop/removal path closes scopeEpoch explicitly before releasing resources.

@@ -28,8 +28,7 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
         releaseTopologies(*device, emitter.topologies);
         releaseMetaball(*device, emitter.metaballSurface);
         releaseConstraints(*device, emitter.constraintSolver);
-        releaseFieldReadback(*device, emitter.fieldReadback);
-        releaseParticleFields(*device, emitter.particleGathers);
+        releaseParticleSources(*device, emitter.fieldSources);
         releasePointSetPublishes(*device, emitter.pointSetSnapshots);
         // Godot frees a uniform set with any resource it references: free only live sets.
         emitter.stepWork.release(*device);
@@ -131,75 +130,23 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
     emitter.topologies.clear();
 }
 
-auto PackageGpuRenderer::Impl::handOffFieldSources(SpawnableHost& host, String& error) -> Result
+auto PackageGpuRenderer::Impl::publishSources(SpawnableHost& host, String& error) -> Result
 {
-    auto seen = std::unordered_set<std::uint32_t>{};
-    // GPU particle systems and Fluid 3D volumes (Collect) hand points over the same way.
-    auto items = volumes ? volumes->fieldSources() : std::vector<Fluid3DFieldSource>{};
     for (auto& emitter : emitters)
-        if (emitter.fieldReadback)
-            items.push_back({fieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId), &emitter.fieldSource.tags,
-                emitter.fieldReadback, emitter.renderRows.data() + 16, fieldSourceScope(emitter.containerId, emitter.instanceId), emitter.qualityStopped});
-    for (auto& item : items)
     {
-        const auto source = item.id;
-        seen.insert(source);
-        auto tags = std::vector<const char*>{};
-        for (const auto& tag : *item.tags) tags.push_back(tag.c_str());
-        auto points = std::vector<double>{};
-        auto ids = std::vector<std::uint64_t>{};
-        auto latency = 0;
-        const auto registered = fieldSources.count(source) != 0;
-        const auto collected = registered && !item.stopped && host.gpuFieldSourceCollected(source);
-        item.readback->enabled.store(collected);
-        const auto fresh = item.readback->consume(points, ids, latency);
-        // Points arrive a few frames late; nobody collecting clears them.
-        if (!registered || (fresh && collected) || (!collected && fieldSourcesWithPoints.count(source) != 0))
-        {
-            if (!collected)
-            {
-                points.clear();
-                ids.clear();
-            }
-            if (host.setGpuFieldSource(source, tags.data(), tags.size(), points.data(), ids.data(), ids.size()) != Result::Ok)
-                return fail(error, "Cannot hand GPU particles to the World Field", Result::NotReady);
-            if (!registered && host.setFieldSourceScope(FieldSourceKind::GpuPoints, source, item.scope) != Result::Ok)
-                return fail(error, "Cannot tell which effect GPU particles of the World Field belong to", Result::NotReady);
-            fieldSources.insert(source);
-            if (ids.empty()) fieldSourcesWithPoints.erase(source);
-            else fieldSourcesWithPoints.insert(source);
-        }
         // #92: a GPU system's points are in its simulation space; its Draw Matrix places them in effect world.
-        auto draw = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-        if (item.drawRows)
-            for (auto index = 0; index < 16; ++index) draw[index] = item.drawRows[index];
-        if (host.setGpuFieldSourceDrawMatrix(source, draw.data()) != Result::Ok)
-            return fail(error, "Cannot place GPU particles in the World Field", Result::NotReady);
-    }
-    for (auto item = fieldSources.begin(); item != fieldSources.end();)
-    {
-        if (seen.count(*item) != 0)
+        auto draw = std::array<double, 16>{};
+        std::copy_n(emitter.renderRows.begin() + 16, draw.size(), draw.begin());
+        for (auto& item : emitter.fieldSources)
         {
-            ++item;
-            continue;
+            if (const auto added = item.add(host, emitter.containerId, emitter.instanceId, emitter.nodeId, error); added != Result::Ok) return added;
+            if (!item.source->place(draw.data())) return fail(error, "Cannot place GPU particles in the World Field", Result::NotReady);
         }
-        host.setGpuFieldSource(*item, nullptr, 0, nullptr, nullptr, 0); // the system's instance is gone
-        fieldSourcesWithPoints.erase(*item);
-        item = fieldSources.erase(item);
+        for (const auto& snapshot : emitter.particleResources().pointSetSnapshots)
+            if (const auto added = snapshot->add(host, emitter.containerId, emitter.instanceId, emitter.nodeId, error); added != Result::Ok) return added;
     }
-    // Particle Field (#120): each GPU system's gathered grids, a few frames late.
-    auto particleItems = std::vector<ParticleFieldHandOffItem>{};
-    for (auto& emitter : emitters)
-        for (const auto& gather : emitter.particleGathers)
-            particleItems.push_back({particleFieldSourceId(emitter.containerId, emitter.instanceId, emitter.nodeId, gather->config.field), gather,
-                fieldSourceScope(emitter.containerId, emitter.instanceId), emitter.qualityStopped});
-    if (const auto particles = particleFieldHandOff.handOff(host, particleItems, error); particles != Result::Ok) return particles;
-    // Fluid Field (field-kinds.md §7.1): each tagged fluid's newest coarse grid.
-    auto fluidItems = fluids ? fluids->fluidFieldSources() : std::vector<FluidFieldSource>{};
-    if (volumes)
-        for (auto& item : volumes->fluidFieldSources()) fluidItems.push_back(std::move(item));
-    if (const auto fluid = fluidFieldHandOff.handOff(host, fluidItems, error); fluid != Result::Ok) return fluid;
-    return handOffPointSets(host, emitters, error); // #140: GPU Point Sets CPU readers read, a few frames late
+    const auto published = host.publishGpuSources();
+    return published == Result::Ok ? published : fail(error, "Cannot hand GPU particles or a fluid to the effect", published);
 }
 
 void PackageGpuRenderer::Impl::stop()

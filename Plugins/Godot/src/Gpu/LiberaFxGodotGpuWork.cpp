@@ -3,7 +3,9 @@
 #include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotShaderCache.h"
+#include "liberafx/engine/Gpu/LbReadbacks.h"
 
+#include <godot_cpp/variant/callable_custom.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -278,13 +280,13 @@ void dispatchRange(RenderingDevice& device, Entered& entered, const gpu_work::Li
 
 // A list with Repeats or read-backs: a compute list for each part between them and for each round, as neither an upload of constants nor a
 // copy can be inside one. Godot sets the barriers between compute lists.
-auto dispatchParts(RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& work, GpuKeptBuffers& kept, const GpuWorkReadBack& readBack) -> bool
+auto dispatchParts(RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& work, GpuKeptBuffers& kept) -> bool
 {
     auto entered = Entered{programs};
     auto run = 0u, repeat = 0u, copy = 0u;
     const auto copies = [&](std::uint32_t after) {
         for (; copy < work.readbackCount && work.readbacks[copy].after <= after; ++copy)
-            readBack(work.readbacks[copy], kept.listBuffers[work.readbacks[copy].resource]);
+            copyForCpu(device, kept.listBuffers[work.readbacks[copy].resource], work.readbacks[copy].bytes, work.readbacks[copy].tag);
     };
     const auto part = [&](std::uint32_t begin, std::uint32_t end, std::uint32_t further) {
         const auto list = device.compute_list_begin();
@@ -334,7 +336,7 @@ auto prepareGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const 
     GpuKeptBuffers& kept, bool contents) -> bool
 {
     if (!contents && (work.repeatCount != 0 || work.readbackCount != 0)) return refuse("a repeat or a read-back inside a compute list");
-    if (work.dispatchCount == 0) return false;
+    if (work.dispatchCount == 0 && std::none_of(work.resources, work.resources + work.resourceCount, [](const auto& item) { return item.clear != 0; })) return false;
     // All buffers first: one that grows takes its sets along, and contents cannot be uploaded inside a compute list.
     auto& buffers = kept.listBuffers; // reused: a RID is not a plain number here, each copy and comparison is a call into the engine
     buffers.clear();
@@ -404,27 +406,72 @@ auto dispatchGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const
     return true;
 }
 
-auto recordGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& work, const RID* given,
-    std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, RID& resultBuffer, std::int64_t* open, std::int64_t into,
-    const GpuWorkReadBack& readBack) -> bool
+namespace {
+auto record(RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& work, const RID* given, std::uint32_t givenCount,
+    GpuKeptBuffers& kept, std::int64_t* open, std::int64_t into) -> bool
 {
     const auto parts = work.repeatCount != 0 || work.readbackCount != 0;
     if (parts && (open || into >= 0)) return refuse("a repeat or a read-back inside a compute list");
-    if (work.readbackCount != 0 && !readBack) return refuse("a read-back that nobody takes");
     if (!prepareGpuWork(device, programs, work, given, givenCount, kept, into < 0)) return false;
-    if (parts)
+    if (parts) return dispatchParts(device, programs, work, kept);
+    if (work.dispatchCount == 0) return true; // it only clears
+    const auto list = into >= 0 ? into : device.compute_list_begin();
+    if (!dispatchGpuWork(device, programs, work, kept, list, into >= 0)) return false;
+    if (into >= 0) return true;
+    if (open) *open = list;
+    else device.compute_list_end();
+    return true;
+}
+
+// The callback of a copy. Godot owns it, so it outlives whoever asked; the tag then finds nobody.
+class CopyCallable final : public CallableCustom {
+public:
+    explicit CopyCallable(std::uint32_t tag) : tag_(tag) {}
+    uint32_t hash() const override { return tag_; }
+    String get_as_text() const override { return "LiberaFX readback"; }
+    CompareEqualFunc get_compare_equal_func() const override { return [](const CallableCustom* a, const CallableCustom* b) { return a == b; }; }
+    CompareLessFunc get_compare_less_func() const override { return [](const CallableCustom* a, const CallableCustom* b) { return a < b; }; }
+    bool is_valid() const override { return true; }
+    ObjectID get_object() const override { return ObjectID{}; }
+    int get_argument_count(bool& valid) const override
     {
-        if (!dispatchParts(device, programs, work, kept, readBack)) return false;
+        valid = true;
+        return 1;
     }
-    else
+    void call(const Variant** arguments, int count, Variant&, GDExtensionCallError& error) const override
     {
-        const auto list = into >= 0 ? into : device.compute_list_begin();
-        if (!dispatchGpuWork(device, programs, work, kept, list, into >= 0)) return false;
-        if (into < 0)
+        error.error = GDEXTENSION_CALL_OK;
+        auto bytes = PackedByteArray{};
+        if (count > 0 && arguments[0]->get_type() == Variant::PACKED_BYTE_ARRAY) bytes = *arguments[0];
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+        if (loseReadbacks.load() > 0)
         {
-            if (open) *open = list;
-            else device.compute_list_end();
+            --loseReadbacks;
+            bytes = {};
         }
+#endif
+        liberafx::gpu::loneReadbacks()->give(tag_, bytes.is_empty() ? nullptr : bytes.ptr(), static_cast<std::size_t>(bytes.size()));
+    }
+
+private:
+    std::uint32_t tag_;
+};
+} // namespace
+
+auto copyForCpu(RenderingDevice& device, const RID& buffer, std::uint32_t bytes, std::uint32_t tag) -> bool
+{
+    if (buffer.is_valid() && device.buffer_get_data_async(buffer, Callable(memnew(CopyCallable(tag))), 0, bytes) == OK) return true;
+    liberafx::gpu::loneReadbacks()->give(tag, nullptr, 0);
+    return false;
+}
+
+auto recordGpuWork(RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& work, const RID* given,
+    std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, RID& resultBuffer, std::int64_t* open, std::int64_t into) -> bool
+{
+    if (!record(device, programs, work, given, givenCount, kept, open, into))
+    {
+        for (auto index = 0u; index < work.readbackCount; ++index) liberafx::gpu::loneReadbacks()->give(work.readbacks[index].tag, nullptr, 0);
+        return false;
     }
     if (result != gpu_work::kLbUnbound) resultBuffer = kept.listBuffers[result];
     return true;

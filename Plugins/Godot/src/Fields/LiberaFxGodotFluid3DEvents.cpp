@@ -6,10 +6,10 @@ namespace liberafx::godot_adapter::fluid3d {
 using namespace godot;
 
 auto createSurfaceEvents(RenderingDevice& device, const liberafx::gpu::Fluid3DSettings& settings,
-    const std::vector<SurfaceEventsConfig>& configs, SurfaceEventsList& out, String& error) -> bool
+    const std::shared_ptr<const gpu_payload::Fluid3D>& described, SurfaceEventsList& out, String& error) -> bool
 {
     out.clear();
-    if (configs.empty()) return true;
+    if (described->surfaceEvents.empty()) return true;
     const auto bytes = liberafx::gpu::fluid3DEventPoints(settings) * liberafx::gpu::kLbGpuFullParticleBytes;
     auto zero = PackedByteArray{};
     if (zero.resize(bytes) != OK)
@@ -18,11 +18,11 @@ auto createSurfaceEvents(RenderingDevice& device, const liberafx::gpu::Fluid3DSe
         return false;
     }
     zero.fill(0);
-    for (const auto& config : configs)
+    for (const auto& config : described->surfaceEvents)
     {
         auto item = std::make_shared<SurfaceEvents>();
         out.push_back(item);
-        item->config = config;
+        item->config = {described, &config};
         item->records = device.storage_buffer_create(bytes, zero);
         if (!item->records.is_valid())
         {
@@ -30,7 +30,7 @@ auto createSurfaceEvents(RenderingDevice& device, const liberafx::gpu::Fluid3DSe
             error = "Could not allocate the spray of a Fluid 3D";
             return false;
         }
-        item->source.config = config.publish;
+        item->source.config = {described, &config.publish};
         item->source.records = item->records;
     }
     return true;

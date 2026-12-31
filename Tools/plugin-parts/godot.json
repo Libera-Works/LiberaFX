@@ -114,7 +114,7 @@
     "src/Fields/LiberaFxGodotFluid3D.h": {
       "LIBERAFX_GODOT_TEST_HOOKS": "member"
     },
-    "src/Gpu/LiberaFxGodotFluidFieldReadback.h": {
+    "src/Gpu/LiberaFxGodotGpuWork.h": {
       "LIBERAFX_GODOT_TEST_HOOKS": "member"
     },
     "src/Gpu/LiberaFxGodotGpu.h": {
@@ -154,7 +154,7 @@
     "src/Gpu/LiberaFxGodotComputeFiles.cpp": {
       "LIBERAFX_GODOT_TEST_HOOKS": "step"
     },
-    "src/Gpu/LiberaFxGodotFluidFieldReadback.cpp": {
+    "src/Gpu/LiberaFxGodotGpuWork.cpp": {
       "LIBERAFX_GODOT_TEST_HOOKS": "step"
     },
     "src/Gpu/LiberaFxGodotGpuCpuSprites.cpp": {

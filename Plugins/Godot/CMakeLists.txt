@@ -134,7 +134,6 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotShaderCache.cpp
     src/Gpu/LiberaFxGodotComputeFiles.cpp
     src/Gpu/LiberaFxGodotProjectShader.cpp
-    src/Gpu/LiberaFxGodotGpuParticleField.cpp
     src/Gpu/LiberaFxGodotGpuPointSets.cpp
     src/Gpu/LiberaFxGodotGpuEventSpawn.cpp
     src/Gpu/LiberaFxGodotGpuDecals.cpp
@@ -160,8 +159,8 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotGpuFrameInputs.cpp
     src/Gpu/LiberaFxGodotGpuMetaball.cpp
     src/Gpu/LiberaFxGodotGpuConstraints.cpp
-    src/Gpu/LiberaFxGodotGpuFieldReadback.cpp
-    src/Gpu/LiberaFxGodotFluidFieldReadback.cpp
+    src/Gpu/LiberaFxGodotGpuSources.cpp
+    src/Gpu/LiberaFxGodotFluidGrids.cpp
     src/Gpu/LiberaFxGodotFluidPool.cpp
     src/Fields/LiberaFxGodotFluid2D.cpp
     src/Fields/LiberaFxGodotFluid2DBridge.cpp

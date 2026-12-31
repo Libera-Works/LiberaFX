@@ -132,55 +132,15 @@ auto replaceSurface(RenderingDevice& device, GpuTopologyResources& topology) -> 
 // The draw's settings and the values of this step.
 auto topologyInput(const GpuTopologyDraw& draw, const GpuTopologyResources& topology, std::uint32_t capacity, float time, TopologyStage stage) -> gpu_work::TopologyInput
 {
-    auto input = gpu_work::TopologyInput{};
+    auto input = gpu_work::topologyInput(*draw.settings, capacity);
     input.stage = stage == TopologyStage::All ? gpu_work::TopologyStage::All : stage == TopologyStage::Step ? gpu_work::TopologyStage::Step : gpu_work::TopologyStage::Frame;
-    input.capacity = capacity;
-    input.builtCapacity = draw.builtCapacity(capacity);
     input.reset = topology.reset ? 1u : 0u;
-    input.rule = draw.rule;
-    input.metric = draw.metric;
-    input.falloff = draw.falloff;
-    input.aggregate = draw.aggregate;
-    input.passes = draw.passes;
-    input.includeSelf = draw.includeSelf;
-    input.trailPoints = draw.trailPoints;
-    input.maxNeighbors = draw.maxNeighbors;
-    input.subdivisions = draw.subdivisions;
-    input.curve = draw.curve;
-    input.crossRibbon = draw.crossRibbon;
-    input.loop = draw.loop;
-    input.valueRows = draw.valueRows;
-    input.pointValues = draw.pointValues.data();
-    input.pointValueCount = static_cast<std::uint32_t>(draw.pointValues.size());
     input.particleLayout = topology.particleLayout;
-    input.uvMode = draw.uvMode;
-    input.maxAge = draw.maxAge;
-    input.minDistance = draw.minDistance;
-    input.maxSegment = draw.maxSegment;
-    input.maxLength = draw.maxLength;
-    input.tailWidth = draw.tailWidth;
-    input.tailAlpha = draw.tailAlpha;
-    input.width = draw.width;
-    input.radius = draw.radius;
-    input.maxDistance = draw.maxDistance;
-    input.blendWeight = draw.blendWeight;
-    input.filterLength = draw.filterLength;
-    input.links = draw.links;
     input.time = time;
-    std::copy(draw.uv.begin(), draw.uv.end(), input.uv);
+    input.width = draw.width;
     std::copy(draw.tint.begin(), draw.tint.end(), input.tint);
-    std::copy(draw.center.begin(), draw.center.end(), input.center);
     std::copy(topology.pointsToEffect.begin(), topology.pointsToEffect.end(), &input.pointRows[0][0]);
-    if (!draw.custom()) return input;
-    input.custom.program = CustomProgram;
-    input.custom.registers = draw.customRegisters;
-    input.custom.outputStride = draw.customStride;
-    input.custom.linkTo = draw.customLinkTo;
-    input.custom.width = draw.customWidth;
-    input.custom.color = draw.customColor;
-    input.custom.wrap = draw.customWrap;
-    input.custom.inputCount = static_cast<std::uint32_t>(draw.customInputs.size());
-    input.custom.inputs = draw.customInputs.empty() ? nullptr : draw.customInputs.front().data();
+    if (draw.custom()) input.custom.program = CustomProgram;
     return input;
 }
 } // namespace

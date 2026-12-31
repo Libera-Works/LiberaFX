@@ -77,9 +77,9 @@ auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dict
     for (const auto& shared : emitter.particleResources().pointSetSnapshots)
     {
         auto& snapshot = *shared;
-        const auto& config = snapshot.config;
+        const auto& config = *snapshot.config;
         auto region = PackedByteArray{}, source = PackedByteArray{}, segments = PackedByteArray{}, counters = PackedByteArray{};
-        const GpuTopologyResources* topology = config.particles() ? nullptr : &emitter.particleResources().topologies.at(config.topology);
+        const GpuTopologyResources* topology = snapshot.particles() ? nullptr : &emitter.particleResources().topologies.at(config.topology);
         // A fresh snapshot of the source as it is now, and the very buffers it read: the CPU reference sees the same input.
         const auto result = impl_->runOnRenderThread([&]() {
             auto& device = *impl_->device;
@@ -120,7 +120,7 @@ auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dict
         }
         auto item = Dictionary{};
         item["set"] = static_cast<std::int64_t>(config.set);
-        item["topology"] = config.particles() ? std::int64_t{-1} : static_cast<std::int64_t>(config.topology);
+        item["topology"] = snapshot.particles() ? std::int64_t{-1} : static_cast<std::int64_t>(config.topology);
         item["points"] = static_cast<std::int64_t>(config.points);
         item["primitives"] = static_cast<std::int64_t>(config.primitives);
         item["region_words"] = static_cast<std::int64_t>(config.regionWords);
@@ -130,12 +130,10 @@ auto PackageGpuRenderer::testReadPointSets(std::size_t emitterIndex, godot::Dict
         item["segments"] = static_cast<std::int64_t>(topologyCounts[1]);
         item["region"] = region;
         item["reference"] = bytesOf(reference);
-        item["read_back"] = snapshot.readBack.load();
-        {
-            std::lock_guard<std::mutex> guard(snapshot.lock);
-            item["queued"] = static_cast<std::int64_t>(snapshot.queued);
-        }
-        item["handed_over"] = static_cast<std::int64_t>(snapshot.handedOver);
+        const auto counts = snapshot.source->counts();
+        item["read_back"] = snapshot.source->readers() != 0;
+        item["queued"] = static_cast<std::int64_t>(counts.deliveries + counts.pending);
+        item["handed_over"] = static_cast<std::int64_t>(counts.deliveries);
         publishes.push_back(item);
     }
     fields["publishes"] = publishes;
@@ -157,10 +155,10 @@ auto PackageGpuRenderer::testReadDecals(std::size_t emitterIndex, godot::Diction
         sizes.push_back(Vector3(transform.basis.get_column(0).length(), transform.basis.get_column(1).length(),
             transform.basis.get_column(2).length()));
     }
-    std::lock_guard<std::mutex> guard(state->lock);
+    const auto counts = state->rows->counts();
     fields["active"] = static_cast<std::int64_t>(state->active);
-    fields["queued"] = static_cast<std::int64_t>(state->queued);
-    fields["received"] = static_cast<std::int64_t>(state->received);
+    fields["queued"] = static_cast<std::int64_t>(counts.deliveries + counts.pending);
+    fields["received"] = static_cast<std::int64_t>(counts.deliveries);
     fields["positions"] = positions;
     fields["sizes"] = sizes;
     return Result::Ok;
@@ -286,20 +284,12 @@ void PackageGpuRenderer::testParticleFields(godot::Array& out) const
 {
     if (!impl_) return;
     for (const auto& emitter : impl_->emitters)
-    {
-        for (const auto& gather : emitter.particleGathers)
+        for (const auto& item : emitter.fieldSources)
         {
-            auto item = godot::Dictionary{};
-            std::lock_guard<std::mutex> guard(gather->lock);
-            item["grids"] = gather->deliveries;
-            out.append(item);
+            auto counted = godot::Dictionary{};
+            counted[item.source->kind() == gpu::GpuSourceKind::Points ? "points" : "grids"] = static_cast<int>(item.source->counts().deliveries);
+            out.append(counted);
         }
-        if (!emitter.fieldReadback) continue;
-        auto item = godot::Dictionary{};
-        std::lock_guard<std::mutex> guard(emitter.fieldReadback->lock);
-        item["points"] = emitter.fieldReadback->deliveries;
-        out.append(item);
-    }
 }
 
 auto PackageGpuRenderer::testReadFluid3D(godot::Dictionary& fields, godot::String& error) -> Result

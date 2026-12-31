@@ -183,7 +183,7 @@ void FluidRenderBridge::restartOnRenderThread(const FluidResources& resources, c
     if (!device_) {
         return;
     }
-    if (resources.fluidField) gpu_detail::forgetFluidGrid(*device_, *resources.fluidField);
+    if (resources.fluidField) gpu_detail::removeFluidGrid(*device_, *resources.fluidField);
     resources.simulation->work = {};
     auto noFields = PackedByteArray{};
     if (!stepOnRenderThread(resources, settings, 0, noFields, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1})) {
@@ -197,9 +197,9 @@ auto FluidRenderBridge::stepOnRenderThread(const FluidResources& resources, cons
     namespace gpu_work = liberafx::gpu_work;
     auto& simulation = *resources.simulation;
     const auto steps = delta > 0;
-    const auto readers = steps && resources.fluidField ? resources.fluidField->readers.load() : 0u;
+    const auto readers = steps && resources.fluidField ? resources.fluidField->source->readers() : 0u;
     // A Flow Map stands still: it is made once for each of its readers.
-    if (steps && !gpu_work::fluid2DNeedsStep(simulation.work, settings, readers, resources.fluidField && resources.fluidField->copies.takeLost()))
+    if (steps && !gpu_work::fluid2DNeedsStep(simulation.work, settings, readers, resources.fluidField && resources.fluidField->source->takeLost()))
         return true;
     auto blockWords = std::uint32_t{};
     if (steps && !worldFields.is_empty() &&
@@ -226,8 +226,8 @@ auto FluidRenderBridge::stepOnRenderThread(const FluidResources& resources, cons
     }
     if (resources.sourceMap.is_valid()) input.sourceMap = give(resources.sourceMap);
     // Fluid Field (field-kinds.md §7.1): once per frame while a Field collects the tags, the coarse grids into the Divergence scratch.
-    auto slot = readers != 0 ? resources.fluidField->copies.begin(readers, placed) : -1;
-    input.cpuGrid = slot >= 0 ? 1 : 0;
+    input.cpuGridTag = readers != 0 ? resources.fluidField->source->ask(placed) : 0;
+    input.cpuGrid = input.cpuGridTag != 0 ? 1 : 0;
     input.gpuGrid = (readers & liberafx::gpu::kLbFluidReadByGpu) != 0 ? 1 : 0;
 
     simulation.builder.reset();
@@ -235,12 +235,9 @@ auto FluidRenderBridge::stepOnRenderThread(const FluidResources& resources, cons
     const auto list = simulation.builder.view();
     simulation.kept.sampler = sampler_;
     auto unused = RID{};
-    const auto readBack = [&](const gpu_work::Readback&, const RID& buffer) {
-        gpu_detail::queueFluidFieldReadback(*device_, resources.fluidField, buffer, std::exchange(slot, -1));
-    };
     const auto done = made.valid && (list.dispatchCount == 0 || gpu_detail::recordGpuWork(*device_, programs_, list, given.data(),
-        static_cast<std::uint32_t>(given.size()), simulation.kept, gpu_work::kLbUnbound, unused, nullptr, -1, std::ref(readBack)));
-    if (slot >= 0) resources.fluidField->copies.arrived(slot, nullptr, 0);
+        static_cast<std::uint32_t>(given.size()), simulation.kept, gpu_work::kLbUnbound, unused));
+    if (made.recorded == 0 && input.cpuGridTag != 0) resources.fluidField->source->lose(input.cpuGridTag); // the list has no copy then
     if (done && input.gpuGrid != 0)
         gpu_detail::fluidGridMade(*resources.fluidField, resources.fields[static_cast<std::size_t>(Fluid2DField::Divergence)], placed);
     return done;

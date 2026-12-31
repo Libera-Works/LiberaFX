@@ -41,7 +41,7 @@ auto storageBytes(const liberafx::gpu::Fluid3DSettings& settings) -> std::uint64
 auto storageBytes(const Fluid3DProgram& program) -> std::uint64_t
 {
     auto bytes = storageBytes(program.settings);
-    for (const auto& item : program.surfaceEvents)
+    for (const auto& item : program.described->surfaceEvents)
         bytes += std::uint64_t{item.publish.slots} * liberafx::gpu::kLbGpuFullParticleBytes + (std::uint64_t{item.publish.regionWords} + item.publish.scratchWords) * 4;
     return bytes;
 }
@@ -107,10 +107,7 @@ struct PackageFluid3DRenderer::Impl {
             return fail(detail, String::utf8(refusal.c_str()), Result::InsufficientWork);
         auto state = std::make_unique<VolumeState>();
         state->program = program;
-        auto collect = gpu_detail::GpuFieldSourceConfig{};
-        collect.tags = program.fieldTags;
-        collect.cell = program.fieldCell;
-        const auto result = bridge->allocate(program.settings, collect, program.surfaceEvents, state->resources, detail);
+        const auto result = bridge->allocate(program.settings, program.described, state->resources, detail);
         if (result == fluid3d::kLbDroppedByPool)
         {
             if (!reportedDrop)
@@ -121,7 +118,12 @@ struct PackageFluid3DRenderer::Impl {
             return Result::Ok;
         }
         if (result != Result::Ok) return result;
-        state->resources.fluidField = gpu_detail::makeFluidFieldReadback(program.fluidField);
+        state->resources.fluidField = gpu_detail::makeFluidField(program.described->field);
+        if (program.described->fieldSource) // its points are in effect world already
+        {
+            state->resources.cells = std::make_shared<gpu_detail::HostSource>();
+            state->resources.cells->source = liberafx::gpu::GpuSource::points(liberafx::gpu::loneReadbacks(), *program.described->fieldSource);
+        }
         for (auto& item : state->resources.surfaceEvents)
         {
             item->source.containerId = program.containerId;
@@ -337,7 +339,10 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         }
         columns[15] = 1;
         // A fluid that is off or takes no step is a Field source where it stands, too.
-        if (state->resources.fluidField) state->resources.fluidField->placement = gpu_detail::rowMajor(columns);
+        for (auto* field : {static_cast<gpu_detail::HostSource*>(state->resources.fluidField.get()), state->resources.cells.get()})
+            if (field)
+                if (const auto added = field->add(host, state->program.containerId, state->program.instanceId, state->program.nodeId, detail); added != Result::Ok) return added;
+        if (state->resources.fluidField) state->resources.fluidField->source->place(gpu_detail::rowMajor(columns).data());
         impl_->updateLight(*state, domainToWorld);
         const auto stopped = host.gpuSystemStopped(state->program.instanceId == 0 ? nullptr : state->program.containerId.data(),
             state->program.nodeId.data());
@@ -415,31 +420,10 @@ auto PackageFluid3DRenderer::pointSets() const -> std::vector<std::shared_ptr<fl
 
 auto PackageFluid3DRenderer::fillsPointSets() const noexcept -> bool
 {
-    const auto fills = [](const Fluid3DProgram& program) { return !program.surfaceEvents.empty(); };
+    const auto fills = [](const Fluid3DProgram& program) { return !program.described->surfaceEvents.empty(); };
     return std::any_of(impl_->active.begin(), impl_->active.end(), [&](const auto& state) { return fills(state->program); }) ||
         std::any_of(impl_->templates.begin(), impl_->templates.end(), [&](const auto& definition) {
             return std::any_of(definition.programs.begin(), definition.programs.end(), fills); });
-}
-
-auto PackageFluid3DRenderer::fieldSources() const -> std::vector<Fluid3DFieldSource>
-{
-    auto sources = std::vector<Fluid3DFieldSource>{};
-    for (const auto& state : impl_->active)
-        if (state->resources.readback)
-            sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
-                &state->program.fieldTags, state->resources.readback, nullptr,
-                gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId), state->stopped});
-    return sources;
-}
-
-auto PackageFluid3DRenderer::fluidFieldSources() const -> std::vector<gpu_detail::FluidFieldSource>
-{
-    auto sources = std::vector<gpu_detail::FluidFieldSource>{};
-    for (const auto& state : impl_->active)
-        if (state->resources.fluidField)
-            sources.push_back({gpu_detail::fieldSourceId(state->program.containerId, state->program.instanceId, state->program.nodeId),
-                state->resources.fluidField, gpu_detail::fieldSourceScope(state->program.containerId, state->program.instanceId), state->stopped});
-    return sources;
 }
 
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
@@ -454,25 +438,20 @@ void PackageFluid3DRenderer::testFluidFields(Array& out) const
     for (const auto& state : impl_->active)
     {
         const auto& field = state->resources.fluidField;
-        const auto& points = state->resources.readback;
+        const auto& points = state->resources.cells;
         if (!field && !points) continue;
         auto item = Dictionary{};
         item["kind"] = "Fluid 3D";
-        if (points)
-        {
-            std::lock_guard<std::mutex> guard(points->lock);
-            item["points"] = points->deliveries;
-        }
+        if (points) item["points"] = static_cast<int>(points->source->counts().deliveries);
         if (!field)
         {
             out.append(item);
             continue;
         }
-        const auto counts = field->copies.counts();
-        item["tag"] = String::utf8(field->config.tags.front().c_str());
-        item["deliveries"] = static_cast<int>(counts.deliveries);
+        item["tag"] = String::utf8(state->program.described->field.tags.front().c_str());
+        item["deliveries"] = static_cast<int>(field->source->counts().deliveries);
         item["grids"] = field->grids.load();
-        item["max_speed"] = counts.fastest;
+        item["max_speed"] = field->source->fastest();
         out.append(item);
     }
 }

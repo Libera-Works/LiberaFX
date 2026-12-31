@@ -246,18 +246,11 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
                     result = setupMetaball(*impl->device, impl->metaballPipelines,
                         emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
                 }
-                if (result == Result::Ok && !emitter.constraints.empty()) {
+                if (result == Result::Ok && !emitter.simulated().constraints.empty()) {
                     result = setupConstraints(*impl->device, impl->constraintPrograms, emitter.particles,
-                        emitter.events, emitter.eventCopies, emitter.capacity, emitter.constraints, emitter.constraintSolver, error);
+                        emitter.events, emitter.capacity, *emitter.program, emitter.constraintSolver, error);
                 }
-                if (result == Result::Ok) {
-                    result = setupFieldReadback(*impl->device, impl->fieldReducePrograms, emitter.particles,
-                        emitter.fieldSource, emitter.fieldReadback, error);
-                }
-                if (result == Result::Ok) {
-                    result = setupParticleFields(*impl->device, impl->fieldGatherPrograms, emitter.particles,
-                        emitter.particleFields, emitter.particleGathers, error);
-                }
+                emitter.fieldSources = particleSources(emitter.simulated());
                 if (result == Result::Ok) result = setupPointSetPublishes(*impl->device, impl->pointSetPipelines, emitter, error);
                 if (result != Result::Ok) {
                     return result;

@@ -12,8 +12,8 @@
 #include <godot_cpp/variant/string.hpp>
 
 #include <array>
+#include <atomic>
 #include <cstdint>
-#include <functional>
 #include <type_traits>
 #include <vector>
 
@@ -149,15 +149,20 @@ struct GpuWorkProgramSpan {
     GpuWorkProgramSpan(const std::array<GpuWorkPrograms, Count>& several) : first(several.data()), count(static_cast<std::uint32_t>(Count)) {}
 };
 
-// Takes the read-backs of a list by their tag: queues the copy of the buffer now, between two compute lists.
-using GpuWorkReadBack = std::function<void(const gpu_work::Readback& wanted, const godot::RID& buffer)>;
+// Copies the first bytes of a buffer for the CPU (0: all of it), outside a compute list. Some frames later Core gets them with the tag
+// (gpu::loneReadbacks), or learns that they are lost: also when this returns false.
+auto copyForCpu(godot::RenderingDevice& device, const godot::RID& buffer, std::uint32_t bytes, std::uint32_t tag) -> bool;
+#ifdef LIBERAFX_GODOT_TEST_HOOKS
+inline std::atomic<int> loseReadbacks{0}; // the next copies come back empty
+#endif
 
 // Records a list in one compute list; with Repeats or read-backs in several, and then without open and into. given: the external buffers. result: a resource of the list,
 // whose buffer comes back in resultBuffer. open: the compute list stays open for passes of the caller, who ends it. into: a compute list that is
 // open already and has a barrier behind its last pass; it stays open, with a barrier behind. A list with contents or clears is refused there: Godot has none inside one.
+// False: nobody sees the list, and its read-backs are lost.
 auto recordGpuWork(godot::RenderingDevice& device, GpuWorkProgramSpan programs, const gpu_work::List& list, const godot::RID* given,
     std::uint32_t givenCount, GpuKeptBuffers& kept, std::uint32_t result, godot::RID& resultBuffer,
-    std::int64_t* open = nullptr, std::int64_t into = -1, const GpuWorkReadBack& readBack = {}) -> bool;
+    std::int64_t* open = nullptr, std::int64_t into = -1) -> bool;
 
 // The same in two parts, for several lists in one compute list: first the buffers, their contents and the sets of each, then their dispatches
 // into the open one. work and kept stay as they are in between. Without Repeats and read-backs.

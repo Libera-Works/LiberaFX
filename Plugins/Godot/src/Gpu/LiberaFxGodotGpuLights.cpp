@@ -16,6 +16,7 @@ void attachGpuLights(Emitter& emitter)
     if (state) return;
     state = std::make_shared<GpuLightState>();
     state->key = lod_views::nextDrawKey();
+    attachRows(emitter, *state);
     draw::LightCard::create(draw::LightSettings{emitter.lightType, emitter.lightMaximum}, state->card);
     if (emitter.lightType == draw::LightType::Fake) state->fake = fake_lights::create();
 }
@@ -31,11 +32,8 @@ auto recordGpuLights(RenderingDevice& device, Emitter& emitter) -> bool
 {
     const auto& state = emitter.particleResources().lights;
     if (!state) return true;
-    {
-        const auto guard = std::lock_guard(state->lock);
-        if (state->ticket == 0) return true;
-    }
-    return recordRowsReadback(device, emitter, state);
+    if (state->ticket.load() == 0) return true;
+    return recordRowsReadback(device, emitter, *state);
 }
 
 namespace {
@@ -87,10 +85,7 @@ auto placeGpuLights(Emitter& emitter, Node3D& root, bool visible) -> Result
     }
     if (const auto result = state.card->update(input); result != Result::Ok) return result;
     if (const auto* notice = state.card->notice()) UtilityFunctions::print(notice);
-    {
-        const auto guard = std::lock_guard(state.lock);
-        state.ticket = state.card->ticket();
-    }
+    state.ticket = state.card->ticket();
     const auto mode = state.card->mode();
     if (state.fake)
     {

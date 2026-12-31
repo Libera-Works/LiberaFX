@@ -30,9 +30,8 @@ void attachGpuDecals(Emitter& emitter)
         state.tint = material->get_albedo();
     }
     if (state.albedo.is_null()) state.albedo = decal_box::filledTexture();
-    // Max angle as Godot's normal fade (the CPU rule): beyond 90 degrees Godot projects on every surface.
-    state.normalFade = emitter.decalMaxAngle < 90
-        ? static_cast<float>(std::clamp(std::cos(emitter.decalMaxAngle * 3.14159265358979323846 / 180), 0.0, 0.999)) : 0.0f;
+    attachRows(emitter, state);
+    state.normalFade = decal::normalFade(emitter.decalMaxAngle);
 }
 
 namespace gpu_decals_detail {

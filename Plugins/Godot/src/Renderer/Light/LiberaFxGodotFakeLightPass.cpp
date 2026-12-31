@@ -319,16 +319,14 @@ struct Pass final {
             if (indirect && !collectRows(rd, list, eye, cpuLights, cpuLights + gpuLights)) return;
             // Clip = projection * (x, y, -forward, 1), y down, depth 1 near and 0 far.
             const auto projection = views > 1 ? scene.get_view_projection(view) : scene.get_cam_projection();
-            const auto& p = projection.columns;
-            const auto flat = p[2].w == 0; // orthographic
+            auto lanes = std::array<double, 16>{}; // for a camera that looks along z
+            for (auto lane = std::size_t{}; lane < lanes.size(); ++lane)
+                lanes[lane] = projection.columns[lane % 4][static_cast<int>(lane / 4)] * (lane % 4 == 2 ? -1 : 1);
             auto seen = draw::FakeLightView{};
             seen.width = static_cast<std::uint32_t>(size.x);
             seen.height = static_cast<std::uint32_t>(size.y);
             seen.step = step;
-            seen.orthographic = flat;
-            seen.scale = {p[0].x, p[1].y};
-            seen.shift = {flat ? p[3].x : -p[2].x, flat ? p[3].y : -p[2].y};
-            seen.depth = {flat ? p[3].z : -p[2].z, flat ? -p[2].z : p[3].z};
+            draw::setProjection(seen, lanes);
             seen.engineNormals = engineNormal.is_valid();
             seen.pictureLight = colourTargetLight(rd, picture);
             const auto c = draw::fakeLightConstants(seen);

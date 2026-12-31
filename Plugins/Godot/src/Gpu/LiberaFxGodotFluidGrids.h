@@ -1,0 +1,68 @@
+// The coarse grids of tagged fluids in Godot (docs/design/field-kinds.md §7.1): the fluid's FieldGrid kernels reduce its velocity and density
+// once per frame after its steps, into the Divergence scratch. GPU readers copy it on the GPU (#455, FluidGridShare); the CPU gets it as a source
+// of Core's (LiberaFxGodotGpuSources.h).
+#pragma once
+
+#include "LiberaFxGodotGpuSources.h"
+#include "liberafx/engine/Fields/LbFluidField.h"
+#include "liberafx/engine/Fields/LbFluidGridShare.h"
+
+#include <godot_cpp/classes/rendering_device.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
+#include <godot_cpp/variant/rid.hpp>
+#include <godot_cpp/variant/string.hpp>
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace liberafx::godot_adapter::gpu_detail {
+
+// A fluid with tags, as a source of Fluid Fields: Core reads its coarse grid for the CPU, and readers on the GPU copy the one that is made there.
+struct FluidField : HostSource {
+    gpu::FluidFieldGrid gpuGrid{};
+    std::atomic<std::uint64_t> frame{0}; // main thread: the frame of the step (fluidGridFrame)
+    std::atomic<int> grids{0}; // test hooks: grids made on the GPU
+};
+// Null: it has no tags.
+auto makeFluidField(const gpu_payload::FluidField& described) -> std::shared_ptr<FluidField>;
+
+// #455: the grids on the GPU, for the readers of every effect.
+auto fluidGridFrame() -> std::uint64_t; // main thread: the number of this frame
+// Render thread, before the fluid's first step of the frame.
+void beginFluidGrid(godot::RenderingDevice& device, FluidField& field);
+// Render thread, after FieldGridGpu wrote the grid into `grid`.
+void fluidGridMade(FluidField& field, const godot::RID& grid, const std::array<double, 16>& domainToEffect);
+// Render thread, before the fluid's buffers go.
+void removeFluidGrid(godot::RenderingDevice& device, FluidField& field);
+// Render thread: uploads a reader's words (the first `upload` of `count`) and copies the grids that they read behind them.
+// The buffer holds world_field_pack::blockWords. late: the reader is a fluid in a loop, which takes
+// the grids of the frame before.
+auto uploadWorldFieldWords(godot::RenderingDevice& device, const godot::RID& buffer, godot::PackedByteArray& words, std::uint32_t count,
+    std::uint32_t upload, std::uint64_t frame, bool late) -> bool;
+
+// The packed World Fields that push a fluid (world-layers.md §4.6, #191). Render thread. No buffer until the first frame that has words;
+// it has that size then, and grows geometrically. No frame is dropped.
+struct FluidWorldFields {
+    godot::RID buffer;
+    std::uint32_t capacity = 0; // words
+
+    // The words of this frame, with the grids that they read behind them; blockWords: of both.
+    auto upload(godot::RenderingDevice& device, godot::PackedByteArray& words, std::uint64_t frame, bool late, std::uint32_t& blockWords) -> bool;
+    void release(godot::RenderingDevice& device);
+};
+
+// Column-major domain -> effect (as the fluids pass it to their kernels) to row-major.
+template <typename T>
+auto rowMajor(const std::array<T, 16>& columns) -> std::array<double, 16>
+{
+    auto rows = std::array<double, 16>{};
+    for (auto row = 0; row < 4; ++row)
+        for (auto column = 0; column < 4; ++column) rows[row * 4 + column] = static_cast<double>(columns[column * 4 + row]);
+    return rows;
+}
+
+} // namespace liberafx::godot_adapter::gpu_detail

@@ -13,6 +13,7 @@
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotRenderTarget.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Renderer/LbRibbonUv.h"
@@ -44,6 +45,7 @@ void releaseTopologyShaders();
 
 // One validated topology draw (copyable authored settings; the material is borrowed).
 struct GpuTopologyDraw {
+    const gpu_payload::TopologyDraw* settings = nullptr; // in EmitterConfig::payload
     std::uint32_t rule = 0; // 0 chain, 1 trail, 2 radial, 3 spatial, 4 shortest path, 5 propagation, 6 sequential, 7 custom
     std::uint32_t trailPoints = 0;
     // Neighbour rules (3-5) and the Filter length (every rule).

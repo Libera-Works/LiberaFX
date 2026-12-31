@@ -33,12 +33,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     GpuWorkPrograms constraintPrograms; // Created only when a program has GPU constraints (#108).
     GpuWorkPrograms sortPrograms; // Created only when a renderer has a Sort Mode (#168).
     GpuWorkPrograms livePrograms; // Created only when a renderer draws sprites or models (#295).
-    GpuWorkPrograms fieldReducePrograms; // Created only when a program is a World Field source.
-    // Main thread: GPU Field sources handed to the host, and those that currently have points.
-    std::unordered_set<std::uint32_t> fieldSources, fieldSourcesWithPoints;
-    FluidFieldHandOff fluidFieldHandOff; // Fluid Field sources (field-kinds.md §7.1)
-    GpuWorkPrograms fieldGatherPrograms; // Created only when a program feeds a Particle Field (#120).
-    ParticleFieldHandOff particleFieldHandOff; // Main thread: GPU Particle Field sources (#120)
+    std::array<GpuWorkPrograms, 2> fieldPrograms; // FieldReduce and FieldGather: only when a program is a World Field source, or feeds a Particle Field (#120).
     GpuPointSetPipelines pointSetPipelines; // Created only when a program publishes a Point Set (#140).
     GpuWorkPrograms blendPrograms; // Created only for a fixed-step package (#250 render interpolation).
     godot::RID emptyWorldFields; // zeroed
@@ -117,7 +112,7 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     // source, enables its reduction while a Field collects its tags, hands fresh points to the host
     // and clears the points of sources nobody collects or whose instance is gone. Also hands read-back GPU Point Sets
     // to their CPU readers (#140).
-    auto handOffFieldSources(SpawnableHost& host, String& error) -> Result;
+    auto publishSources(SpawnableHost& host, String& error) -> Result;
 
     void release(Emitter& emitter)
     {

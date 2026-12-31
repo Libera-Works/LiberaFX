@@ -364,16 +364,10 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                     if (topologies == Result::Ok && emitter.metaball)
                         topologies = setupMetaball(*impl_->device, impl_->metaballPipelines,
                             emitter.metaballMaxGridResolution, emitter.metaballSurface, error);
-                    if (topologies == Result::Ok && !emitter.constraints.empty())
+                    if (topologies == Result::Ok && !emitter.simulated().constraints.empty())
                         topologies = setupConstraints(*impl_->device, impl_->constraintPrograms, emitter.particles,
-                            emitter.events, emitter.eventCopies, emitter.capacity, emitter.constraints,
-                            emitter.constraintSolver, error);
-                    if (topologies == Result::Ok)
-                        topologies = setupFieldReadback(*impl_->device, impl_->fieldReducePrograms,
-                            emitter.particles, emitter.fieldSource, emitter.fieldReadback, error);
-                    if (topologies == Result::Ok)
-                        topologies = setupParticleFields(*impl_->device, impl_->fieldGatherPrograms,
-                            emitter.particles, emitter.particleFields, emitter.particleGathers, error);
+                            emitter.events, emitter.capacity, *emitter.program, emitter.constraintSolver, error);
+                    emitter.fieldSources = particleSources(emitter.simulated());
                     return topologies != Result::Ok ? topologies : setupPointSetPublishes(*impl_->device, impl_->pointSetPipelines, emitter, error);
                 }, error);
                 if (result != Result::Ok) {
@@ -625,7 +619,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         if (result != Result::Ok) return result;
     }
     if (impl_->emitters.empty()) {
-        return impl_->handOffFieldSources(host, error); // fluids alone can be World Field sources
+        return impl_->publishSources(host, error); // fluids alone can be World Field sources
     }
     auto* root = Object::cast_to<Node3D>(ObjectDB::get_instance(impl_->rootId));
     const auto quality = host.hostQuality();
@@ -678,8 +672,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         }
     }
     if (impl_->drawBoxes) placeDrawBoxes(impl_->emitters, root, host); // #413
-    const auto fieldSources = impl_->handOffFieldSources(host, error);
-    if (fieldSources != Result::Ok) return fieldSources;
+    if (const auto published = impl_->publishSources(host, error); published != Result::Ok) return published;
     // Presentation: the Render Graph, then the model / sprite instance kernels that write the MultiMesh
     // buffers (sprite-materials.md), then the published particle texture.
     // Of the systems that are put off, or of the others.
@@ -713,7 +706,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             {
                 return fail(error, "Could not evaluate the GPU Render Graph", Result::NotReady);
             }
-            if (emitter.decal && !recordRowsReadback(device, emitter, emitter.particleResources().decals)) // #175
+            if (emitter.decal && !recordRowsReadback(device, emitter, *emitter.particleResources().decals)) // #175
                 return fail(error, "Could not read back the GPU decal rows", Result::NotReady);
             if (!recordGpuLights(device, emitter)) // #150
                 return fail(error, "Could not read back the GPU light rows", Result::NotReady);
@@ -823,7 +816,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         const auto waters = impl_->volumes ? impl_->volumes->pointSets() : std::vector<std::shared_ptr<fluid3d::SurfaceEvents>>{};
         auto waterSets = std::vector<GpuFluidPointSet*>{};
         for (const auto& water : waters) waterSets.push_back(&water->source);
-        if (!recordPointSetPublishes(device, impl_->pointSetPipelines, impl_->emitters, waterSets))
+        if (!recordPointSetPublishes(device, impl_->pointSetPipelines, impl_->emitters, waterSets, drawnStep))
             return fail(error, "Could not publish GPU Point Sets", Result::NotReady);
         // #175: the snapshots read the Event Points the last frame recorded; this frame's steps start from none.
         for (auto& emitter : impl_->emitters)
@@ -846,8 +839,6 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
                     device.buffer_clear(emitter.particleResources().particles, 0, emitter.capacity * emitter.particleStride()) != OK)
                 return fail(error, "Could not clear a stopped GPU system", Result::NotReady);
             emitter.particleResources().previousValid = false; // #250: nothing left to mix with
-            if (emitter.fieldReadback) forgetFieldReadback(*emitter.fieldReadback); // its points
-            for (const auto& gather : emitter.particleGathers) gather->forget(); // its grids
             emitter.births.stop();
             emitter.stopCleared = true;
         }
@@ -939,15 +930,7 @@ auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed, String& err
         {
             return fail(error, "Could not build GPU topologies", Result::NotReady);
         }
-        if (emitter.fieldReadback && !recordFieldReadback(device, impl_->fieldReducePrograms, emitter.capacity, emitter.fieldReadback))
-        {
-            return fail(error, "Could not reduce GPU particles for World Fields", Result::NotReady);
-        }
-        if (!emitter.particleGathers.empty() && !recordParticleFields(device, impl_->fieldGatherPrograms, emitter.capacity,
-                emitter.particleLayout, emitter.renderRows.data() + 16, emitter.particleGathers))
-        {
-            return fail(error, "Could not gather GPU particles into Particle Fields", Result::NotReady);
-        }
+        if (!recordParticleSources(device, impl_->fieldPrograms, emitter)) return fail(error, "Could not gather GPU particles for Fields", Result::NotReady);
     }
     return Result::Ok;
 }

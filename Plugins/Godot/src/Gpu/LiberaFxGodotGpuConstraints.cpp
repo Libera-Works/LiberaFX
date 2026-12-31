@@ -2,7 +2,6 @@
 #include "LiberaFxGodotGpuConstraints.h"
 #include "LiberaFxGodotGpuDetail.h"
 #include "LiberaFxGodotGpuTopology.h"
-#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 #include <godot_cpp/variant/packed_byte_array.hpp>
 
@@ -23,31 +22,15 @@ struct Pass {
     gpu_work::ConstraintStep step;
     gpu_work::ConstraintBuffers buffers{0, 1, 2, 3, 4, 5, 6};
 
-    Pass(const std::vector<GpuConstraintConfig>& constraints, std::size_t index, const GpuConstraintResources& resources, const GpuConstraintStep& from)
+    Pass(const gpu_payload::Program& program, std::size_t index, const GpuConstraintResources& resources, const GpuConstraintStep& from)
+        : settings(gpu_work::constraintSettings(program.constraints[index]))
     {
-        const auto& c = constraints[index];
-        settings.iterations = c.iterations;
-        settings.substeps = c.substeps;
-        settings.idOffset = c.idOffset;
-        settings.prevOffset = c.prevOffset;
-        settings.restOffset = c.restOffset;
-        settings.invMassOffset = c.invMassOffset;
-        settings.linkOffset = c.linkOffset;
-        settings.restScaleOffset = c.restScaleOffset;
-        settings.tensionOffset = c.tensionOffset;
-        settings.shapeCount = static_cast<std::uint32_t>(c.shapes.size() / 8);
-        settings.compliance = c.compliance;
-        settings.bendCompliance = c.bendCompliance;
-        settings.damping = c.damping;
-        settings.breakStretch = c.breakStretch;
-        settings.collideRadius = c.collideRadius;
-        settings.collideFriction = c.collideFriction;
         step.capacity = from.capacity;
         step.particleLayout = from.particleLayout;
         step.spawnTotal = from.spawnTotal;
         step.spawnCount = from.spawnCount;
         step.constraint = static_cast<std::uint32_t>(index);
-        step.breakEvents = resources.breakEvents;
+        step.breakEvents = gpu_work::constraintBreakEvents(program, from.capacity);
         step.deltaTime = from.deltaTime;
         if (!resources.shapes[index].is_valid()) buffers.shapes = gpu_work::kLbUnbound;
     }
@@ -77,17 +60,16 @@ auto record(RenderingDevice& device, std::int64_t list, const GpuWorkPrograms& p
 } // namespace
 
 auto setupConstraints(RenderingDevice& device, const GpuWorkPrograms& programs, const RID& particles,
-    const RID& events, std::uint32_t eventCopies, std::uint32_t capacity,
-    const std::vector<GpuConstraintConfig>& constraints,
+    const RID& events, std::uint32_t capacity, const gpu_payload::Program& program,
     GpuConstraintResources& out, String& error) -> Result
 {
     if (!programs.ready() || !particles.is_valid() || !events.is_valid())
         return fail(error, "GPU constraint pipelines or particle storage are not ready", Result::NotReady);
     out.particles = particles;
     out.events = events;
-    out.breakEvents = eventCopies == gpu_point_set::kLbLinkEventCopies ? capacity * gpu_point_set::kLbEventCopies : 0u;
+    const auto& constraints = program.constraints;
     const auto bytes = std::uint64_t{std::max(capacity, 1u)} * 5u * 16u;
-    const auto linkBytes = (4u + 9u * std::uint64_t{std::max(capacity, 1u)}) * 4u;
+    const auto linkBytes = std::uint64_t{gpu_work::constraintLinkWords(std::max(capacity, 1u))} * 4u;
     if (bytes > std::numeric_limits<std::uint32_t>::max() || linkBytes > std::numeric_limits<std::uint32_t>::max())
         return fail(error, "GPU constraint scratch exceeds the storage limit", Result::InsufficientWork);
     out.positions = device.storage_buffer_create(static_cast<std::uint32_t>(bytes));
@@ -104,9 +86,9 @@ auto setupConstraints(RenderingDevice& device, const GpuWorkPrograms& programs, 
     for (auto index = std::size_t{}; index < constraints.size(); ++index)
     {
         const auto& shapes = constraints[index].shapes;
-        if (shapes.empty()) continue;
+        if (constraints[index].shapeCount == 0) continue;
         auto data = PackedByteArray{};
-        const auto shapeBytes = static_cast<std::uint32_t>(shapes.size() * sizeof(float));
+        const auto shapeBytes = static_cast<std::uint32_t>(constraints[index].shapeCount * 8u * sizeof(float));
         if (data.resize(shapeBytes) != OK) return fail(error, "Could not allocate GPU constraint shapes", Result::InsufficientWork);
         std::memcpy(data.ptrw(), shapes.data(), shapeBytes);
         out.shapes[index] = device.storage_buffer_create(shapeBytes, data);
@@ -116,27 +98,27 @@ auto setupConstraints(RenderingDevice& device, const GpuWorkPrograms& programs, 
 }
 
 auto recordConstraintBegin(RenderingDevice& device, std::int64_t list, const GpuWorkPrograms& programs,
-    const std::vector<GpuConstraintConfig>& constraints, GpuConstraintResources& resources, const GpuConstraintStep& step) -> bool
+    const gpu_payload::Program& program, GpuConstraintResources& resources, const GpuConstraintStep& step) -> bool
 {
-    if (constraints.empty()) return true;
-    const auto pass = Pass(constraints, 0, resources, step);
+    if (program.constraints.empty()) return true;
+    const auto pass = Pass(program, 0, resources, step);
     auto& builder = madeBuilder();
     gpu_work::addConstraintBegin(builder, pass.settings, pass.step, pass.buffers);
     return record(device, list, programs, builder, 0, resources);
 }
 
 auto recordConstraintSolve(RenderingDevice& device, std::int64_t list, const GpuWorkPrograms& programs,
-    const std::vector<GpuConstraintConfig>& constraints, std::size_t index, GpuConstraintResources& resources,
+    const gpu_payload::Program& program, std::size_t index, GpuConstraintResources& resources,
     const GpuConstraintStep& step) -> bool
 {
-    const auto pass = Pass(constraints, index, resources, step);
+    const auto pass = Pass(program, index, resources, step);
     auto& builder = madeBuilder();
     gpu_work::addConstraintSolve(builder, pass.settings, pass.step, pass.buffers);
     return record(device, list, programs, builder, index, resources);
 }
 
 auto recordConstraintLinks(RenderingDevice& device, std::int64_t& list, const GpuWorkPrograms& programs,
-    const GpuTopologyPipelines& topologyPipelines, const std::vector<GpuConstraintConfig>& constraints, std::size_t index,
+    const GpuTopologyPipelines& topologyPipelines, const gpu_payload::Program& program, std::size_t index,
     GpuConstraintResources& resources, const GpuConstraintStep& step, float time, const std::vector<GpuTopologyDraw>& draws,
     std::vector<GpuTopologyResources>& topologies) -> bool
 {
@@ -165,7 +147,7 @@ auto recordConstraintLinks(RenderingDevice& device, std::int64_t& list, const Gp
         gathers.push_back({first, first + 1, first + 2, topology.pointCapacity, topology.pointCapacity, draws[draw].links == 2 ? 1u : 0u});
         buffers.insert(buffers.end(), {topology.points, topology.segments, topology.counters});
     }
-    const auto pass = Pass(constraints, index, resources, step);
+    const auto pass = Pass(program, index, resources, step);
     auto& builder = madeBuilder();
     gpu_work::addConstraintLinks(builder, pass.settings, pass.step, pass.buffers, gathers.data(), static_cast<std::uint32_t>(gathers.size()));
     return record(device, list, programs, builder, index, resources, buffers);

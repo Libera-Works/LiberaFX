@@ -56,30 +56,11 @@ auto bytes(const std::vector<std::uint8_t>& in) -> PackedByteArray
     return out;
 }
 
-auto fieldSource(const std::optional<payload::FieldSource>& in) -> GpuFieldSourceConfig
-{
-    auto out = GpuFieldSourceConfig{};
-    if (!in) return out;
-    out.tags = in->tags;
-    out.cell = static_cast<float>(in->cell);
-    return out;
-}
-
-auto fluidField(const payload::FluidField& in) -> FluidFieldConfig
-{
-    auto out = FluidFieldConfig{};
-    out.tags = in.tags;
-    if (!in.tags.empty()) {
-        out.grid = in.grid;
-        out.gpuGrid = in.gpuGrid;
-    }
-    return out;
-}
-
 auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const String& view, GpuTopologyDraw& out,
     String& error) -> Result
 {
     out = GpuTopologyDraw{};
+    out.settings = &in;
     out.nodeId = in.nodeId;
     out.rule = static_cast<std::uint32_t>(in.rule);
     out.trailPoints = in.trailPoints;
@@ -167,10 +148,6 @@ auto simulation(const payload::Program& program, const String& view, EmitterConf
         out.kernels[stage].packet = bytes(program.kernels[stage].packet);
     }
     out.remembers = liberafx::gpu_work::packetRemembers(out.kernels[0].packet.ptr(), out.kernels[1].packet.ptr());
-    for (const auto& c : program.constraints)
-        out.constraints.push_back(GpuConstraintConfig{c.iterations, c.substeps, c.compliance, c.bendCompliance, c.damping,
-            c.breakStretch, c.idOffset, c.prevOffset, c.restOffset, c.invMassOffset, c.linkOffset, c.restScaleOffset,
-            c.tensionOffset, c.collideRadius, c.collideFriction, {c.shapes.begin(), c.shapes.begin() + c.shapeCount * 8}});
     if (program.emitterMatrix)
     {
         out.hasEmitterMatrix = true;
@@ -192,12 +169,6 @@ auto simulation(const payload::Program& program, const String& view, EmitterConf
         out.topologyDraws.emplace_back();
         if (const auto read = topologyDraw(draw, program.capacity, view, out.topologyDraws.back(), error); read != Result::Ok) return read;
     }
-    out.fieldSource = fieldSource(program.fieldSource);
-    for (const auto& row : program.particleFields)
-        out.particleFields.push_back({row.field, row.boxMin, row.cell, row.dims, row.channel, row.customOffset, row.customWidth});
-    for (const auto& publish : program.pointSetPublishes) // #140
-        out.pointSetPublishes.push_back({publish.set, publish.topology, publish.points, publish.primitives, publish.slots,
-            publish.regionWords, publish.scratchWords, publish.events});
     if (program.eventSpawn) // #212
     {
         out.eventSpawnSet = program.eventSpawn->set;
@@ -323,6 +294,8 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
         {
             out.emitters.emplace_back();
             auto& configured = out.emitters.back();
+            configured.payload = shared;
+            configured.program = &program;
             if (const auto read = emitter(program, place, textures, view, configured, error); read != Result::Ok)
             {
                 error = "GPU emitter " + String::utf8(program.programId.c_str()) + ": " + error;
@@ -346,7 +319,7 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
             if (program.texture.is_null() && !withoutPicture()) // without a picture nothing reads it (#390)
                 return fail(error, "No Texture2D for the Flow Map texture " + String::utf8(fluid.texture.c_str()), Result::NotReady);
         }
-        program.fluidField = fluidField(fluid.field);
+        program.described = {shared, &fluid};
         if (fluid.drawMatrix)
         {
             program.hasMatrix = true;
@@ -359,13 +332,7 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
         auto program = Fluid3DProgram{};
         program.nodeId = fluid.nodeId;
         program.settings = fluid.settings;
-        const auto source = fieldSource(fluid.fieldSource);
-        program.fieldTags = source.tags;
-        program.fieldCell = source.cell;
-        program.fluidField = fluidField(fluid.field);
-        for (const auto& item : fluid.surfaceEvents) // #399
-            program.surfaceEvents.push_back({item.events, {item.publish.set, item.publish.topology, item.publish.points, item.publish.primitives,
-                item.publish.slots, item.publish.regionWords, item.publish.scratchWords, item.publish.events}});
+        program.described = {shared, &fluid};
         if (fluid.drawMatrix)
         {
             program.hasMatrix = true;

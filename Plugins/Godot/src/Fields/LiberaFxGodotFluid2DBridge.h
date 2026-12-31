@@ -74,8 +74,7 @@ struct FluidResources final {
     std::shared_ptr<FluidSimulation> simulation = std::make_shared<FluidSimulation>();
     std::uint32_t worldFieldWords = 0; // main thread: of the newest frame
     std::uint64_t frame = 0;           // main thread: fluidGridFrame of the newest step
-    // Fluid Field (field-kinds.md §7.1): the coarse grid's downloads.
-    std::shared_ptr<gpu_detail::FluidFieldReadbackState> fluidField;
+    std::shared_ptr<gpu_detail::FluidField> fluidField; // field-kinds.md §7.1; null: it has no tags
     // #123: the pooled grid set holding fields and the three outputs (returned to the pool on release).
     liberafx::gpu::FluidGridKey gridKey{};
     bool pooled = false;
