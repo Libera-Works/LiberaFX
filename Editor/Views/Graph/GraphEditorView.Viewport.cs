@@ -289,6 +289,33 @@ public partial class GraphEditorView : UserControl
         GraphScrollViewer.Offset = offset;
     }
 
+    /// <summary>#584: moves the view just as far as it takes to see the whole card, or its top left part when the view is smaller. The zoom stays.</summary>
+    internal void BringIntoSight(GraphNodeViewModel node)
+    {
+        // The card has its new size after the next layout.
+        Dispatcher.UIThread.Post(() =>
+        {
+            GraphScrollViewer.UpdateLayout();
+            var viewport = GraphScrollViewer.Viewport;
+            if (viewport.Width <= 0 || viewport.Height <= 0 || GraphCanvas.GetVisualDescendants().OfType<GraphNodeView>()
+                    .FirstOrDefault(card => ReferenceEquals(card.DataContext, node)) is not { } view) return;
+            var old = GraphScrollViewer.Offset;
+            var offset = new Vector(Along(old.X, viewport.Width, (node.DisplayX + _graphOrigin.X) * _zoom, view.Bounds.Width * _zoom),
+                Along(old.Y, viewport.Height, (node.DisplayY + _graphOrigin.Y) * _zoom, view.Bounds.Height * _zoom));
+            if (offset == old) return;
+            EnsureViewportExtent(offset);
+            GraphScrollViewer.UpdateLayout();
+            GraphScrollViewer.Offset = offset;
+        }, DispatcherPriority.Loaded);
+
+        static double Along(double offset, double view, double start, double length)
+        {
+            if (start >= offset && start + length <= offset + view) return offset;
+            var margin = Math.Clamp((view - length) / 2, 0, 12);
+            return Math.Max(0, start < offset || length > view ? start - margin : start + length + margin - view);
+        }
+    }
+
     private void SetZoom(double zoom, Point anchor)
     {
         zoom = Math.Clamp(zoom, 0.05, 4);

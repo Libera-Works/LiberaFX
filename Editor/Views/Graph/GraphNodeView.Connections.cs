@@ -173,8 +173,11 @@ public partial class GraphNodeView : UserControl
     private void OnToggleInlineClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is GraphNodeViewModel node)
+        {
             node.Workspace.RunAuthoringAction(() =>
                 node.Workspace.SetInlinePresentation(node, !node.IsInlineExpanded, node.InlineWidth, node.InlineHeight));
+            if (node.IsInlineExpanded) this.FindAncestorOfType<GraphEditorView>()?.BringIntoSight(node);
+        }
         e.Handled = true;
     }
 

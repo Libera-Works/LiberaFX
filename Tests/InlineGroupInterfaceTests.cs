@@ -19,6 +19,7 @@ internal static class InlineGroupInterfaceTests
 {
     public static void Run()
     {
+        OpenedGroupComesIntoSight();
         var main = new MainViewModel();
         var root = main.ActiveDocument!.Workspace;
         root.EnterLayer(GraphLayer.Effect); // A document opens on the root overview cards.
@@ -43,10 +44,6 @@ internal static class InlineGroupInterfaceTests
                 control.IsEffectivelyVisible && AutomationProperties.GetName(control) == resizeName);
             var initialWidth = root.GetNode(groupId).InlineWidth;
             var initialHeight = root.GetNode(groupId).InlineHeight;
-            // The graph opens with the group in the middle of the view, so the opened group reaches below its edge: scroll to the grip.
-            var scroller = editor.FindControl<ScrollViewer>("GraphScrollViewer")!;
-            scroller.Offset += grip.TranslatePoint(default, scroller)!.Value - new Rect(scroller.Bounds.Size).Center;
-            Pump(window);
             Drag(grip, window, new Point(grip.Bounds.Width / 2, grip.Bounds.Height / 2), new Vector(88, 52));
             Require(root.GetNode(groupId).InlineWidth > initialWidth &&
                 root.GetNode(groupId).InlineHeight > initialHeight, "The visible resize grip did not resize the group.");
@@ -115,6 +112,57 @@ internal static class InlineGroupInterfaceTests
             var button = editor.GetVisualDescendants().OfType<Button>()
                 .Single(control => control.IsEffectivelyVisible && AutomationProperties.GetName(control) == name);
             new ButtonAutomationPeer(button).GetProvider<IInvokeProvider>()!.Invoke();
+        }
+    }
+
+    /// <summary>#584: a group that is opened in the graph is in sight as a whole, or its top left part when the view is too small. The zoom stays, and so does
+    /// the view when there is nothing to move.</summary>
+    private static void OpenedGroupComesIntoSight()
+    {
+        foreach (var (width, height, fits) in new[] { (1200, 850, true), (460, 400, false) })
+        {
+            var main = new MainViewModel();
+            var root = main.ActiveDocument!.Workspace;
+            root.EnterLayer(GraphLayer.Effect);
+            var group = root.CreateNode(GraphNodeKind.GraphGroup, 40, 40);
+            var editor = new GraphEditorView { DataContext = root };
+            var window = new Window { Title = "LIBERA FX isolated inline verification", Width = width, Height = height, Content = editor };
+            try
+            {
+                window.Show();
+                Pump(window);
+                var scroller = editor.FindControl<ScrollViewer>("GraphScrollViewer")!;
+                var zoom = editor.FindControl<Slider>("ZoomSlider")!;
+                Rect Card()
+                {
+                    var card = editor.GetVisualDescendants().OfType<GraphNodeView>().Single(view => ReferenceEquals(view.DataContext, group));
+                    return new Rect(card.Bounds.Size).TransformToAABB(card.TransformToVisual(scroller)!.Value);
+                }
+                void Toggle()
+                {
+                    var name = LocalizationService.Shared.Get("Inline.Toggle");
+                    var button = editor.GetVisualDescendants().OfType<Button>().First(control => control.IsEffectivelyVisible && AutomationProperties.GetName(control) == name);
+                    new ButtonAutomationPeer(button).GetProvider<IInvokeProvider>()!.Invoke();
+                    Pump(window);
+                    Pump(window);
+                }
+                var (level, view) = (zoom.Value, new Rect(scroller.Viewport));
+                Toggle();
+                var opened = Card();
+                Require(root.GetNode(group.Id).IsInlineExpanded && zoom.Value == level, "Opening a group does not zoom.");
+                Require(fits ? view.Contains(opened) : view.Contains(opened.TopLeft) && !view.Contains(opened),
+                    $"The opened group is not in sight: {opened} in {view}.");
+                var offset = scroller.Offset;
+                Toggle();
+                Require(!root.GetNode(group.Id).IsInlineExpanded && scroller.Offset == offset, "Closing a group moves the view.");
+                Toggle();
+                Require(scroller.Offset == offset, $"A group that is in sight moves the view: {offset} to {scroller.Offset}.");
+            }
+            finally
+            {
+                window.Close();
+                main.DisposeStorageFiles();
+            }
         }
     }
 
