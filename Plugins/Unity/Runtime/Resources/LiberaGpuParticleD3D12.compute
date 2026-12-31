@@ -3090,10 +3090,10 @@ float4 LiberaGpuSampleFlowMap(uint textureIndex, float2 uv)
 {
     switch (textureIndex)
     {
-        case LIBERA_OP_CONSTANT: return _FlowMap0.SampleLevel(_FlowMapSampler_linear_clamp,uv,0.0);
-        case LIBERA_OP_READ_ATTRIBUTE: return _FlowMap1.SampleLevel(_FlowMapSampler_linear_clamp,uv,0.0);
-        case LIBERA_OP_READ_UNIFORM: return _FlowMap2.SampleLevel(_FlowMapSampler_linear_clamp,uv,0.0);
-        case LIBERA_OP_ADD: return _FlowMap3.SampleLevel(_FlowMapSampler_linear_clamp,uv,0.0);
+        case 0u: return _FlowMap0.SampleLevel(_FlowMapSampler_linear_clamp,uv,0.0);
+        case 1u: return _FlowMap1.SampleLevel(_FlowMapSampler_linear_clamp,uv,0.0);
+        case 2u: return _FlowMap2.SampleLevel(_FlowMapSampler_linear_clamp,uv,0.0);
+        case 3u: return _FlowMap3.SampleLevel(_FlowMapSampler_linear_clamp,uv,0.0);
         default: return float4(0.0, 0.0, 0.0, 0.0);
     }
 }

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from importlib import util
 
-from liberatools import gpu_operators, vm_catalogue
+from liberatools import gpu_operators, operation_names, vm_catalogue
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GPU = vm_catalogue.load(ROOT / "Editor/Assets/Vm/Operations.json").gpu_numbers()
@@ -169,6 +169,21 @@ class Catalogue(unittest.TestCase):
         data["gpuWithoutInstruction"]["operators"][0]["number"] = 1024
         with self.assertRaisesRegex(vm_catalogue.Problem, "not in 0..1023"):
             vm_catalogue.Catalogue(data)
+
+
+class OperationNames(unittest.TestCase):
+    def problems(self, text):
+        return operation_names.problems("X.lsl", text)
+
+    def test_names_stand_where_an_operation_is_meant(self):
+        self.assertEqual([], self.problems("switch (op) { case LIBERA_OP_ADD: a = 1; }\nswitch (slot)\n{\n  case 0u: b = 1; // case LIBERA_OP_ADD: is only a comment\n}\nif (op == LIBERA_OP_ADD) c = 1;"))
+
+    def test_an_operation_as_a_number_is_found(self):
+        self.assertIn("X.lsl:3: an operation is a number", self.problems("switch (op)\n{\n  case 3u: a = 1;\n}")[0])
+
+    def test_a_texture_slot_with_the_name_of_an_operation_is_found(self):
+        self.assertIn("X.lsl:2: LIBERA_OP_CONSTANT is the name of an operation, but 'textureIndex' is none", self.problems("switch (textureIndex) {\n  case LIBERA_OP_CONSTANT: return 1; }")[0])
+        self.assertIn("'slot' is no operation", self.problems("if (slot == LIBERA_OP_ADD) a = 1;")[0])
 
 
 if __name__ == "__main__":

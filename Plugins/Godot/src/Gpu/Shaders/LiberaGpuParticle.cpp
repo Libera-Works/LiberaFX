@@ -3157,10 +3157,10 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
 {
     switch (textureIndex)
     {
-        case LIBERA_OP_CONSTANT: return textureLod(_FlowMap0,uv,float(0.0));
-        case LIBERA_OP_READ_ATTRIBUTE: return textureLod(_FlowMap1,uv,float(0.0));
-        case LIBERA_OP_READ_UNIFORM: return textureLod(_FlowMap2,uv,float(0.0));
-        case LIBERA_OP_ADD: return textureLod(_FlowMap3,uv,float(0.0));
+        case 0u: return textureLod(_FlowMap0,uv,float(0.0));
+        case 1u: return textureLod(_FlowMap1,uv,float(0.0));
+        case 2u: return textureLod(_FlowMap2,uv,float(0.0));
+        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
         default: return vec4(0.0, 0.0, 0.0, 0.0);
     }
 }
@@ -3236,9 +3236,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     float lengthSquared = dot(normal, normal);
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
     // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
+    if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
 )LFX"
-R"LFX(    if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
-    // The surface point on the particle's view ray; the distance is along the view direction.
+R"LFX(    // The surface point on the particle's view ray; the distance is along the view direction.
     float side = LiberaGpuSceneSpread(projection, center.z) / spread;
     vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
@@ -3483,9 +3483,9 @@ uint LiberaGpuWholeId(uint operand, uint bits)
     return uint(below) + (value - below >= 0.5 ? 1u : 0u);
 }
 
+// The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
 )LFX"
-R"LFX(// The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
-// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+R"LFX(// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
 uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 {
     uint capacity = pc.Capacity;
@@ -3654,9 +3654,9 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
     // END Program
+    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
 )LFX"
-R"LFX(    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
-    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
+R"LFX(    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     // #581: as on the CPU, a size below 0 is 0.
@@ -6896,10 +6896,10 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
 {
     switch (textureIndex)
     {
-        case LIBERA_OP_CONSTANT: return textureLod(_FlowMap0,uv,float(0.0));
-        case LIBERA_OP_READ_ATTRIBUTE: return textureLod(_FlowMap1,uv,float(0.0));
-        case LIBERA_OP_READ_UNIFORM: return textureLod(_FlowMap2,uv,float(0.0));
-        case LIBERA_OP_ADD: return textureLod(_FlowMap3,uv,float(0.0));
+        case 0u: return textureLod(_FlowMap0,uv,float(0.0));
+        case 1u: return textureLod(_FlowMap1,uv,float(0.0));
+        case 2u: return textureLod(_FlowMap2,uv,float(0.0));
+        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
         default: return vec4(0.0, 0.0, 0.0, 0.0);
     }
 }
@@ -6975,9 +6975,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     float lengthSquared = dot(normal, normal);
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
     // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
+    if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
 )LFX"
-R"LFX(    if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
-    // The surface point on the particle's view ray; the distance is along the view direction.
+R"LFX(    // The surface point on the particle's view ray; the distance is along the view direction.
     float side = LiberaGpuSceneSpread(projection, center.z) / spread;
     vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
@@ -7222,9 +7222,9 @@ uint LiberaGpuWholeId(uint operand, uint bits)
     return uint(below) + (value - below >= 0.5 ? 1u : 0u);
 }
 
+// The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
 )LFX"
-R"LFX(// The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
-// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+R"LFX(// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
 uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 {
     uint capacity = pc.Capacity;
@@ -7393,9 +7393,9 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
     // END Program
+    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
 )LFX"
-R"LFX(    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
-    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
+R"LFX(    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     // #581: as on the CPU, a size below 0 is 0.
@@ -10635,10 +10635,10 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
 {
     switch (textureIndex)
     {
-        case LIBERA_OP_CONSTANT: return textureLod(_FlowMap0,uv,float(0.0));
-        case LIBERA_OP_READ_ATTRIBUTE: return textureLod(_FlowMap1,uv,float(0.0));
-        case LIBERA_OP_READ_UNIFORM: return textureLod(_FlowMap2,uv,float(0.0));
-        case LIBERA_OP_ADD: return textureLod(_FlowMap3,uv,float(0.0));
+        case 0u: return textureLod(_FlowMap0,uv,float(0.0));
+        case 1u: return textureLod(_FlowMap1,uv,float(0.0));
+        case 2u: return textureLod(_FlowMap2,uv,float(0.0));
+        case 3u: return textureLod(_FlowMap3,uv,float(0.0));
         default: return vec4(0.0, 0.0, 0.0, 0.0);
     }
 }
@@ -10714,9 +10714,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     float lengthSquared = dot(normal, normal);
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
     // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
+    if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
 )LFX"
-R"LFX(    if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
-    // The surface point on the particle's view ray; the distance is along the view direction.
+R"LFX(    // The surface point on the particle's view ray; the distance is along the view direction.
     float side = LiberaGpuSceneSpread(projection, center.z) / spread;
     vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
@@ -10961,9 +10961,9 @@ uint LiberaGpuWholeId(uint operand, uint bits)
     return uint(below) + (value - below >= 0.5 ? 1u : 0u);
 }
 
+// The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
 )LFX"
-R"LFX(// The thread that kept the particle with this ID, or 0xffffffff. The births take the places of the ring in turn, so the ID gives the place;
-// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
+R"LFX(// a later birth may have it by now, or the particle is dead: then the kept ID is another one.
 uint LiberaGpuRememberedBy(uint i, uint id, LiberaGpuStep sim)
 {
     uint capacity = pc.Capacity;
@@ -11132,9 +11132,9 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
     // END Program
+    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
 )LFX"
-R"LFX(    LiberaParticleSetAge(p, max(LiberaParticleGetAge(p), 0.0));
-    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
+R"LFX(    if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
     // #581: as on the CPU, a size below 0 is 0.

@@ -730,6 +730,7 @@
         "Core/Shared/Shaders/GpuShared/GpuOperations.generated.lsl",
         "Core/Shared/Shaders/Procedural/PixelOperations.generated.lsl",
         "Tools/liberatools/vm_catalogue.py",
+        "Tools/liberatools/operation_names.py",
         "Tools/liberatools/vela_calls.py",
         "Core/tests/Interop/InteropMathTests.cpp",
         "Core/tests/Gpu/GpuReferenceTests.cpp",

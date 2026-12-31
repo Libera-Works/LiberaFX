@@ -21,7 +21,7 @@ import pathlib
 import re
 import sys
 
-from liberatools import gpu_operators, vela_calls, vm_catalogue
+from liberatools import gpu_operators, operation_names, vela_calls, vm_catalogue
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "Editor" / "Assets" / "Vm" / "Operations.json"
@@ -57,7 +57,7 @@ GPU_NAME, PIXEL_NAME = "LIBERA_OP_", "LIBERA_STEP_"
 PIXEL_FALL_THROUGH = "LessThan"
 OP_EQUALS = re.compile(r"\bop\s*==\s*" + GPU_NAME + r"(\w+)")
 OP_RANGE = re.compile(r"\bop\s*>=\s*" + GPU_NAME + r"(\w+)\s*&&\s*op\s*<=\s*" + GPU_NAME + r"(\w+)")
-OP_NUMBER = re.compile(r"(?:\bop\s*(?:[=!]=|[<>]=?|=)|\bcase)\s*\d+u?\b")
+OP_NUMBER = re.compile(r"\bop\s*(?:[=!]=|[<>]=?|=)\s*\d+u?\b")
 MAX_INPUTS, MAX_OUTPUTS = vm_catalogue.MAX_CPU_INPUTS, vm_catalogue.MAX_CPU_OUTPUTS
 NOTE = "// Generated from Editor/Assets/Vm/Operations.json by Tools/Write-VmOperations.py. DO NOT EDIT."
 
@@ -493,7 +493,8 @@ def scan_interpreters(catalogue) -> list[str]:
     also the list of what an engine can do (#392)."""
     listed = {shader_name("", entry["pyxis"]): entry for entry in catalogue.gpu}
     order = {entry["op"]: name for name, entry in listed.items()}
-    handled, problems = set(), []
+    handled = set()
+    problems = [problem for relative in [*GPU_INTERPRETERS, PIXEL_INTERPRETER] for problem in operation_names.problems(relative, (ROOT / relative).read_text(encoding="utf-8"))]
     for relative in [*GPU_INTERPRETERS, PIXEL_INTERPRETER]:
         for number, line in enumerate(code_lines(relative), start=1):
             if OP_NUMBER.search(line):
@@ -526,7 +527,7 @@ def reads() -> list[str]:
     files = [SOURCE, GPU_OPERATORS, TARGET, CSHARP_TARGET, GPU_TARGET, GPU_CSHARP_TARGET, GPU_OPERATORS_TARGET, IR_TARGET, PIXEL_TARGET, PIXEL_CSHARP_TARGET,
              GPU_SHADER_TARGET, PIXEL_SHADER_TARGET, VELA_TARGET]
     return ["Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Tools/liberatools/vm_catalogue.py", "Tools/liberatools/vela_calls.py",
-            "Core/Shared/Shaders/**/*.lsl", "Editor/Assets/Nodes/**/*.json",
+            "Tools/liberatools/operation_names.py", "Core/Shared/Shaders/**/*.lsl", "Editor/Assets/Nodes/**/*.json",
             *(path.relative_to(ROOT).as_posix() for path in files), *GPU_INTERPRETERS, PIXEL_INTERPRETER, *CORE_PACKET_READERS]
 
 

@@ -52,10 +52,10 @@ float4 LiberaGpuSampleFlowMap(uint textureIndex, float2 uv)
 {
     switch (textureIndex)
     {
-        case LIBERA_OP_CONSTANT: return LIBERA_SAMPLE_LEVEL(FlowMap0, uv, 0.0);
-        case LIBERA_OP_READ_ATTRIBUTE: return LIBERA_SAMPLE_LEVEL(FlowMap1, uv, 0.0);
-        case LIBERA_OP_READ_UNIFORM: return LIBERA_SAMPLE_LEVEL(FlowMap2, uv, 0.0);
-        case LIBERA_OP_ADD: return LIBERA_SAMPLE_LEVEL(FlowMap3, uv, 0.0);
+        case 0u: return LIBERA_SAMPLE_LEVEL(FlowMap0, uv, 0.0);
+        case 1u: return LIBERA_SAMPLE_LEVEL(FlowMap1, uv, 0.0);
+        case 2u: return LIBERA_SAMPLE_LEVEL(FlowMap2, uv, 0.0);
+        case 3u: return LIBERA_SAMPLE_LEVEL(FlowMap3, uv, 0.0);
         default: return float4(0.0, 0.0, 0.0, 0.0);
     }
 }
