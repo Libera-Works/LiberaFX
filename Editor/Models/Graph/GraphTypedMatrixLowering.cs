@@ -290,6 +290,7 @@ public static class GraphTypedMatrixLowering
                                     var quaternion = Create("QuaternionFromEuler", Derived(node.Id, "quaternionFromEuler"), $"{node.Name}: quaternion", node);
                                     edges.Add(new(node.Id, quaternion.Id, "euler", "rotation"));
                                     redirect[(node.Id, "quaternion")] = (quaternion.Id, "value");
+                                    outputs[(node.Id, "quaternion")] = [new(quaternion.Id, "value")];
                                 }
                                 break;
                         }

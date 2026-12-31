@@ -418,8 +418,9 @@ internal static class MatrixNodeTests
         }
         Require(task.IsCompleted, "Runtime binding description must not hang.");
         using var mapping = JsonDocument.Parse(task.GetAwaiter().GetResult());
-        Require(mapping.RootElement.GetProperty("outputs")[0].GetProperty("bindings").GetArrayLength() == 4,
-            "MCP must expose four runtime row bindings for one authoring Matrix pin.");
+        var held = mapping.RootElement.GetProperty("outputs")[0].GetProperty("bindings");
+        Require(held.GetArrayLength() == 1 && held[0].GetProperty("runtimeNodeId").GetGuid() == transform.Id && held[0].GetProperty("row").ValueKind == JsonValueKind.Null,
+            "A Matrix that the effect calculates is one value of its own node.");
         workspace.SetSelection([workspace.GetNode(transform.Id), workspace.GetNode(decomposition.Id)]);
         var selection = workspace.CreateSelectionSnapshot();
         workspace.PasteSnapshot(selection, 1200, 600);

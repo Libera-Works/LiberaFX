@@ -318,7 +318,7 @@ public sealed partial class LiberaFxMcpTools
     }, JsonOptions);
 
     [McpServerTool(Name = "libera_graph_describe_runtime_outputs", ReadOnly = true, OpenWorld = false)]
-    [Description("Describe deterministic runtime value bindings for an authoring node's output pins. A Matrix maps to four FloatX4 rows, never one four-component value. Use runtimeNodeId with value watching and sourceComponent for scalar Break outputs. This does not evaluate the graph or create runtime instances.")]
+    [Description("Which runtime nodes hold the values of a node's output pins: runtimeNodeId for value watching, sourceComponent for scalar Break outputs. A Matrix of the game has four FloatX4 rows; any other is one value that cannot be watched: watch a Break Matrix. Evaluates nothing.")]
     public static async Task<string> DescribeRuntimeOutputs(ActiveGraphProvider activeGraph,
         [Description("GUID of the node whose runtime outputs should be described.")] string nodeId) =>
         await ChatMcpExecution.InvokeAsync(() =>
@@ -329,31 +329,36 @@ public sealed partial class LiberaFxMcpTools
             GraphValidator.Validate(snapshot);
             var problems = GraphTypeDiagnostics.Analyze(snapshot);
             if (problems.Count != 0) throw new McpException("Fix graph type mismatches before resolving runtime outputs.");
+            // The program that plays: matrices are typed values in it, and only the ones of the host are rows.
+            var program = GraphPolymorphism.LowerWithOutputs(GroupBoundaryLowering.LowerGroupContents(snapshot), typedMatrices: true);
+            object Output(string? portId, Guid source, string? sourcePort, string? type)
+            {
+                var rows = program.Outputs.TryGetValue((source, sourcePort), out var made) ? made : [new(source, sourcePort)];
+                return new
+                {
+                    portId,
+                    type,
+                    bindings = rows.Select((binding, index) =>
+                    {
+                        var runtime = program.Graph.Nodes.FirstOrDefault(item => item.Id == binding.NodeId) is { } lowered ? GraphNodeDefinition.Find(lowered.Kind) : null;
+                        var component = runtime?.TypeName.StartsWith("BreakVector", StringComparison.Ordinal) == true
+                            ? runtime.OutputPorts!.ToList().FindIndex(output => output.Id == binding.PortId) : 0;
+                        return new { row = rows.Count == 4 ? (int?)index : null, runtimeNodeId = binding.NodeId, runtimePortId = binding.PortId, sourceComponent = component };
+                    }).ToArray()
+                };
+            }
             if (node.Definition.Kind == GraphNodeKind.GraphGroup && node.ChildGraph is { } child)
             {
                 var outputs = child.Nodes.Where(item => GroupBoundarySchema.IsOutput(item.Kind) &&
                     item.PortCategory == GraphPortCategory.Parameter).ToArray();
                 if (outputs.Length == 0) throw new McpException("This group has no numeric output pins.");
-                var matrixOutputs = outputs.Any(item => GraphMatrixTypes.IsMatrix(item.PortType))
-                    ? GraphPolymorphism.LowerWithOutputs(GroupBoundaryLowering.LowerGroupContents(snapshot)) : null;
                 return JsonSerializer.Serialize(new
                 {
                     authoringNodeId = node.Id,
-                    outputs = outputs.Select(item => new
-                    {
-                        portId = GroupBoundarySchema.OutputPortId(item.Id),
-                        type = item.PortType,
-                        bindings = GraphMatrixTypes.IsMatrix(item.PortType)
-                            ? matrixOutputs!.Outputs[(item.Id, "value")].Select((binding, index) =>
-                                new { row = (int?)index, runtimeNodeId = binding.NodeId,
-                                    runtimePortId = binding.PortId, sourceComponent = 0 }).ToArray()
-                            : new[] { new { row = (int?)null, runtimeNodeId = item.Id,
-                                runtimePortId = (string?)null, sourceComponent = 0 } }
-                    })
+                    outputs = outputs.Select(item => Output(GroupBoundarySchema.OutputPortId(item.Id), item.Id,
+                        GraphMatrixTypes.IsMatrix(item.PortType) ? "value" : null, item.PortType))
                 }, JsonOptions);
             }
-            var result = GraphPolymorphism.LowerWithOutputs(GroupBoundaryLowering.LowerGroupContents(snapshot));
-            var lowered = result.Graph.Nodes.ToDictionary(item => item.Id);
             var definition = GraphPolymorphism.Resolve(snapshot)[node.Id];
             var ports = definition.OutputPorts?.Select(port => (string?)port.Id).ToArray() ?? [null];
             if (ports.Any(port => definition.GetOutputPortType(port) is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Color" or "Matrix" or "Matrix3x3" or "Matrix3x4" or "Matrix4x4")))
@@ -361,20 +366,8 @@ public sealed partial class LiberaFxMcpTools
             return JsonSerializer.Serialize(new
             {
                 authoringNodeId = node.Id,
-                outputs = ports.Select(port => new
-                {
-                    portId = port,
-                    type = definition.GetOutputPortType(port),
-                    bindings = result.Outputs[(node.Id,
-                        GroupBoundarySchema.IsInput(node.Definition.Kind) && GraphMatrixTypes.IsMatrix(node.PortType) ? "value" : port)].Select((binding, index) =>
-                    {
-                        var runtime = GraphNodeDefinition.All.Single(item => item.Kind == lowered[binding.NodeId].Kind);
-                        var component = runtime.TypeName.StartsWith("BreakVector", StringComparison.Ordinal)
-                            ? runtime.OutputPorts!.ToList().FindIndex(output => output.Id == binding.PortId) : 0;
-                        return new { row = GraphMatrixTypes.IsMatrix(definition.GetOutputPortType(port)) ? (int?)index : null,
-                            runtimeNodeId = binding.NodeId, runtimePortId = binding.PortId, sourceComponent = component };
-                    })
-                })
+                outputs = ports.Select(port => Output(port, node.Id,
+                    GroupBoundarySchema.IsInput(node.Definition.Kind) && GraphMatrixTypes.IsMatrix(node.PortType) ? "value" : port, definition.GetOutputPortType(port)))
             }, JsonOptions);
         });
 

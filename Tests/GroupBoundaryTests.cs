@@ -33,6 +33,7 @@ internal static class GroupBoundaryTests
         VerifyDefaultLabels();
         VerifyMatrixBoundary();
         VerifyNestedMatrixBoundary();
+        VerifyDescribedOutputs();
         VerifyAssetUpdate();
         if (Environment.GetEnvironmentVariable("LIBERAFX_UNREAL_GROUP_FIXTURE") is { Length: > 0 } directory)
             ExportUnrealFixture(directory);
@@ -588,8 +589,8 @@ internal static class GroupBoundaryTests
         var describe = LiberaFxMcpTools.DescribeRuntimeOutputs(new ActiveGraphProvider(graph), group.Id.ToString());
         Dispatcher.UIThread.RunJobs();
         using (var json = JsonDocument.Parse(describe.GetAwaiter().GetResult()))
-            if (json.RootElement.GetProperty("outputs")[0].GetProperty("bindings").GetArrayLength() != 4)
-                throw new InvalidOperationException("A Group Matrix output must expose four runtime rows.");
+            if (json.RootElement.GetProperty("outputs")[0].GetProperty("bindings").GetArrayLength() != 1)
+                throw new InvalidOperationException("A Matrix that a Group gives is one value.");
         var copy = new GraphWorkspaceViewModel(new UndoRedoManager());
         copy.PasteSnapshot(snapshot, 100, 100);
         _ = VfxProgram.Compile(copy.CreateSnapshot());
@@ -610,7 +611,7 @@ internal static class GroupBoundaryTests
         var nestedDescribe = LiberaFxMcpTools.DescribeRuntimeOutputs(new ActiveGraphProvider(graph), nested.Id.ToString());
         Dispatcher.UIThread.RunJobs();
         using var nestedJson = JsonDocument.Parse(nestedDescribe.GetAwaiter().GetResult());
-        if (nestedJson.RootElement.GetProperty("outputs")[0].GetProperty("bindings").GetArrayLength() != 4)
+        if (nestedJson.RootElement.GetProperty("outputs")[0].GetProperty("bindings").GetArrayLength() != 1)
             throw new InvalidOperationException("MCP could not resolve a nested Matrix group output.");
         var localInput = graph.GetNode(input.Id);
         var localPoint = graph.CreateNode(new GraphNodeKind("TransformPoint"));
@@ -621,9 +622,68 @@ internal static class GroupBoundaryTests
         Dispatcher.UIThread.RunJobs();
         using var inputJson = JsonDocument.Parse(inputDescribe.GetAwaiter().GetResult());
         using var pointJson = JsonDocument.Parse(pointDescribe.GetAwaiter().GetResult());
-        if (inputJson.RootElement.GetProperty("outputs")[0].GetProperty("bindings").GetArrayLength() != 4 ||
+        if (inputJson.RootElement.GetProperty("outputs")[0].GetProperty("bindings").GetArrayLength() != 1 ||
             pointJson.RootElement.GetProperty("outputs")[0].GetProperty("bindings").GetArrayLength() != 1)
             throw new InvalidOperationException("MCP could not resolve nodes connected to a local Matrix boundary.");
+    }
+
+    // #369: the tool that names runtime nodes looks at the whole graph, so an instance's own Matrix in a Spawnable Group may not stop it; and the
+    // nodes that it names are in the program that plays.
+    private static void VerifyDescribedOutputs()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var number = graph.CreateNode(GraphNodeKind.Float);
+        var host = graph.CreateNode(new GraphNodeKind("InputProperty"));
+        graph.SetParameter(host, "name", JsonSerializer.SerializeToElement("Place"));
+        graph.SetParameter(host, "valueType", JsonSerializer.SerializeToElement(5));
+        var inverse = graph.CreateNode(new GraphNodeKind("MatrixInverse"));
+        var rows = graph.CreateNode(new GraphNodeKind("MatrixBreak"));
+        if (!graph.TryConnectNodes(host, inverse, out _, "matrix", "value") || !graph.TryConnectNodes(inverse, rows, out _, "matrix", "value"))
+            throw new InvalidOperationException("Cannot connect the host's Matrix.");
+        var group = graph.CreateNode(GraphNodeKind.SpawnableGroup);
+        graph.EnterGraph(group);
+        var own = graph.CreateNode(new GraphNodeKind("InstanceInputProperty"));
+        graph.SetParameter(own, "name", JsonSerializer.SerializeToElement("Own"));
+        graph.SetParameter(own, "valueType", JsonSerializer.SerializeToElement(5));
+        var given = graph.CreateNode(new GraphNodeKind("InstanceOutputProperty"));
+        graph.SetParameter(given, "name", JsonSerializer.SerializeToElement("Given"));
+        graph.SetParameter(given, "valueType", JsonSerializer.SerializeToElement(5));
+        var inside = new List<GraphNodeViewModel>();
+        foreach (var (kind, port) in new[] { ("MatrixBreak", "matrix"), ("DecomposeTransform", "matrix"), ("MatrixInverse", "matrix"), ("TransformPoint", "matrix"), ("MatrixMultiply", "parent"),
+                     ("Transform", "parent"), ("MatrixAxes", "matrix"), ("ExtractTRMatrix", "matrix"), ("ToMatrix3x3", "matrix") })
+        {
+            inside.Add(graph.CreateNode(new GraphNodeKind(kind)));
+            if (!graph.TryConnectNodes(graph.GetNode(own.Id), inside[^1], out var problem, port, "value")) throw new InvalidOperationException($"An instance's Matrix does not go into {kind}: {problem}");
+        }
+        if (!graph.TryConnectNodes(inside.Single(node => node.Definition.Kind.Value == "MatrixMultiply"), graph.GetNode(given.Id), out _, "value", "value"))
+            throw new InvalidOperationException("A Matrix does not go into an instance's output.");
+        JsonElement[] Describe(Guid id)
+        {
+            var answer = LiberaFxMcpTools.DescribeRuntimeOutputs(new ActiveGraphProvider(graph), id.ToString());
+            Dispatcher.UIThread.RunJobs();
+            using var json = JsonDocument.Parse(answer.GetAwaiter().GetResult());
+            return [.. json.RootElement.GetProperty("outputs").EnumerateArray().Select(output => output.GetProperty("bindings").Clone())];
+        }
+        foreach (var node in inside)
+        {
+            var outputs = Describe(node.Id);
+            if (outputs.Length != Math.Max(node.Definition.OutputPorts?.Count ?? 1, 1) || outputs.Any(bindings => bindings.GetArrayLength() != 1))
+                throw new InvalidOperationException($"{node.Definition.Kind} behind an instance's Matrix: {string.Join(" ", outputs)}");
+        }
+        graph.NavigateToGraph(0);
+        if (Describe(number.Id) is not [var single] || single[0].GetProperty("runtimeNodeId").GetGuid() != number.Id)
+            throw new InvalidOperationException("A number beside a group with an instance's Matrix is its own node.");
+        var hostRows = Describe(host.Id).Single();
+        var inverted = Describe(inverse.Id);
+        if (hostRows.GetArrayLength() != 4 || inverted.Any(bindings => bindings.GetArrayLength() != 1) || Describe(rows.Id).Length != 4)
+            throw new InvalidOperationException("The host's Matrix is four rows, one that is calculated is one value.");
+        var whole = graph.CreateSnapshot();
+        var played = whole with { Nodes = [.. whole.Nodes.Where(node => node.Id != group.Id)] };
+        using var session = new NativeSpawnableSession(SpawnableGroupPackage.Compile(played) with { AutoDestroyWhenIdle = false }, TestEnvironment.NativeLibrary());
+        session.Advance(0);
+        for (var row = 0; row < 4; row++)
+            if (session.ReadRoot(hostRows[row].GetProperty("runtimeNodeId").GetGuid()) is not { Width: 4 } value || value.Lanes[row] != 1)
+                throw new InvalidOperationException($"Row {row} of the host's Matrix can be watched and is the identity's.");
     }
 
     private static void VerifyNestedMatrixBoundary()
