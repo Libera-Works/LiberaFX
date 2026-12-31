@@ -145,6 +145,18 @@ Four kinds of code, each with its place:
 
   The questions: a CPU sprite, a GPU particle, a ribbon, a model, a fluid, a Signal from the game. The full plugin gives the same values, so a difference shows what the runtime took from the editor.
   It runs after E1 and E2, at the end of the batch and before a release; the search for forbidden names runs on every change.
+- **Lines are counted for the runtime alone** (user, 2026-12-31). The start, at 518a7166de, all lines of C++, C# and GDScript without generated files, samples and shaders:
+
+  | Lines | Unreal | Unity | Godot |
+  | --- | ---: | ---: | ---: |
+  | **Runtime** | **42,469** | **34,507** | **44,119** |
+  | Development | 2,245 | 1,481 | 1,653 |
+  | Editor | 7,573 | 4,917 | 3,685 |
+  | Tests | 31,364 | 28,094 | 22,678 |
+
+  Sorted by folder, file name and editor-only blocks, so a few files may stand in the wrong row until E1 and E2 are in. E2 brings the count into `Tools`, by module, and each step gives the runtime row before and after.
+  Code that only moves from the runtime to another row is named apart: it makes the runtime clearer, but it is not code that went away.
+  The steps with an estimate take away at most 3,990, 3,720 and 4,450 lines of the runtime, about a tenth. F6 is not in that.
 - The example engine shows the same border: it has no editor part at all.
 
 ## 3. Pyxis, one language
