@@ -2275,7 +2275,7 @@
         "Converter/Cpu/BirthSpreadLowering.cs",
         "Core/tests/Particles/SpreadBirthsTests.cpp",
         "Core/tests/cmake/spread-births.cmake",
-        "Tests/SpreadBirthsFixtures.cs", "Tests/SpreadBirthsFixtures.LifeSteps.cs", "Tests/SpreadBirthsFixtures.Standing.cs"
+        "Tests/SpreadBirthsFixtures.cs", "Tests/SpreadBirthsFixtures.LifeSteps.cs", "Tests/SpreadBirthsFixtures.Standing.cs", "Tests/SpreadBirthsFixtures.Stopped.cs"
       ],
       "dependsOn": ["spawn-timing", "fixed-step-engines"],
       "tests": {

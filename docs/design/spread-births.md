@@ -65,7 +65,9 @@ the time since the birth, as above.
 ## When nothing is spread
 
 - the first step of a scope, and the first after its system was stopped (quality tier, budget). With a fixed step rate the effect
-  starts with a step of no time; that is its first one, so the first step that takes time spreads, on the CPU and on the GPU;
+  starts with a step of no time; that is its first one, so the first step that takes time spreads, on the CPU and on the GPU.
+  After a stop there is no Emitter Delta either: no particle is left that it would have to move, and births that inherit the velocity
+  would fly away with all that the emitter went meanwhile;
 - a step in which the owner jumped: the game reported a discontinuity, a new parent, or the teleport distance
   (`FrameInputs`, handed on by `SpawnableHost::setBoneOwner`). It counts for every system of the effect. A jump in a frame
   without a fixed step counts for the next step;

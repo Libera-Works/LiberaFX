@@ -1134,6 +1134,9 @@ auto cpu_particle_detail::System::holdStopped(Instance& root, double time) noexc
         eventPoints.clear();
         qualityStopped = true;
     }
+    // The emitter's way ends here, too: the first step after the stop has no Emitter Delta. Else births that inherit the velocity
+    // would fly away with all that the emitter went during the stop. No particle is left that the delta would have to move.
+    if (emitterMotion) emitterMotion->started = false;
     if (birthSpread) birthSpread->track.started = false;
     // The clock and the emission total move on, so the first step after the stop is one frame long, not the stop.
     lastTime = time;

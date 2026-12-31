@@ -27,6 +27,7 @@ void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {
     std::vector<birth_spread::Track> *tracks;
     std::uint64_t instance;
     std::uint32_t step;
+    const std::uint8_t *container; // null: the root
   };
   const auto record = [](void *pointer, Instance &instance) noexcept -> Result {
     auto &scope = *static_cast<Scope *>(pointer);
@@ -35,6 +36,10 @@ void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {
       for (auto index = std::size_t{}; index < scope.systems->size(); ++index) {
         auto &system = (*scope.systems)[index];
         auto &track = (*scope.tracks)[index];
+        if (scope.host->gpuStopped(scope.container, system.node.data())) { // the first step after a stop spreads nothing, as on the CPU
+          track.started = false;
+          continue;
+        }
         auto current = birth_spread::Matrix{};
         auto total = 0.0, whole = 0.0;
         auto known = system.found.read(instance, system.rates, total, whole);
@@ -61,13 +66,13 @@ void SpawnableHost::Impl::recordGpuBirths(std::uint32_t step) noexcept {
     return Result::Ok;
   };
   if (rootInstance && !rootGpuBirths.empty() && !rootScope.forced) {
-    auto scope = Scope{this, &rootGpuBirths, &rootGpuBirthTracks, 0, step};
+    auto scope = Scope{this, &rootGpuBirths, &rootGpuBirthTracks, 0, step, nullptr};
     (void)record(&scope, *rootInstance);
   }
   for (auto &state : templates) {
     if (state->gpuBirths.empty()) continue;
     for (auto &instance : state->instances) {
-      auto scope = Scope{this, &state->gpuBirths, &instance.gpuBirths, instance.id, step};
+      auto scope = Scope{this, &state->gpuBirths, &instance.gpuBirths, instance.id, step, state->data->containerId.data()};
       (void)state->pool->withInstance(instance.id, record, &scope);
     }
   }

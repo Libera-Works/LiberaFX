@@ -216,13 +216,18 @@ auto SpawnableHost::Impl::applyQualityStops() -> Result
 auto SpawnableHost::gpuSystemStopped(const std::uint8_t *containerId, const std::uint8_t systemId[16]) const noexcept
     -> bool
 {
+  return impl_->gpuStopped(containerId, systemId);
+}
+
+auto SpawnableHost::Impl::gpuStopped(const std::uint8_t *containerId, const std::uint8_t *systemId) const noexcept -> bool
+{
   if (!systemId) return false;
-  if (impl_->currentBudget().state == BudgetState::Stopped) return true; // #233
-  const auto tier = impl_->qualityStopTier();
-  for (const auto &stop : impl_->qualityStops) {
+  if (currentBudget().state == BudgetState::Stopped) return true; // #233
+  const auto tier = qualityStopTier();
+  for (const auto &stop : qualityStops) {
     if (stop.kind != 2 || stop.root != (containerId == nullptr)) continue;
     if (containerId && std::memcmp(containerId, stop.container.data(), 16) != 0) continue;
-    if (std::memcmp(systemId, stop.system.data(), 16) == 0) return ((impl_->stoppedTiersOf(stop) >> tier) & 1u) != 0;
+    if (std::memcmp(systemId, stop.system.data(), 16) == 0) return ((stoppedTiersOf(stop) >> tier) & 1u) != 0;
   }
   return false;
 }

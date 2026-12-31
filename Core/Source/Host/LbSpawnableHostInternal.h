@@ -454,6 +454,8 @@ struct SpawnableHost::Impl final {
   auto configureCpuStops(CpuParticleWorld &world, const std::uint8_t *container) noexcept -> Result;
   // The tier Stop rows follow: the host's (the game's, else the package default), else High.
   auto qualityStopTier() const noexcept -> std::uint32_t;
+  // Whether a GPU system of the group `containerId` (null: the root) is stopped now, by the quality tier, the Feature Level or the budget.
+  auto gpuStopped(const std::uint8_t *containerId, const std::uint8_t *systemId) const noexcept -> bool;
   // At each advance boundary: groups whose tier stops them end their instances and drop spawns from now on.
   auto applyQualityStops() -> Result;
   // #233 (quality-lod.md §8.3): the package's "budget" settings, the game's priority override and the world's last

@@ -302,7 +302,8 @@ setting. A Stop row is stopped where its **effective** membership (the row met w
 - **CPU Particle, Stop:** while off the system is not simulated and has no particles (they end at the boundary,
   journalled as deaths; its spawn carry, bursts and pending work restart). Its clock and emission total follow the
   effect while it is off, so when it turns back on it starts empty at the effect's current age and spawns from there
-  without a catch-up (a Burst at age 0 does not refire).
+  without a catch-up (a Burst at age 0 does not refire). The way of its emitter starts over, too: its first step has no Emitter
+  Delta and spreads no births.
 - **GPU Particle, Stop:** the same, done by each engine's GPU step: Core answers whether the system is stopped
   (`SpawnableHost::gpuSystemStopped`, C `libera_spawnable_host_gpu_system_stopped`); while it is, the engine does not
   simulate it, drops its bursts and, on the first stopped frame, clears its particles, spawn carry and cursor. Its clock

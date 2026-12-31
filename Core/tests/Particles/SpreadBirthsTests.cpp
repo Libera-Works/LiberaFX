@@ -100,6 +100,7 @@ public:
         for (auto frame = 1; frame <= frames; ++frame) advance(static_cast<double>(frame) / fps, 1.0 / fps, ownerAt(static_cast<double>(frame) / fps, speed, turn));
     }
     void drawLastStep() { LIBERAFX_CHECK(libera_spawnable_host_set_render_interpolation(host, 0) == LIBERA_OK); }
+    void quality(std::uint8_t tier) { LIBERAFX_CHECK(libera_spawnable_host_set_quality(host, 1, tier, 1, ++serial) == LIBERA_OK); }
     void freeze(bool on) { LIBERAFX_CHECK(libera_spawnable_host_set_frozen(host, on ? 1 : 0) == LIBERA_OK); }
     std::vector<Particle> read(const Id& system) const
     {
@@ -128,6 +129,7 @@ public:
 private:
     LiberaSpawnableHostHandle host{};
     LiberaFrameInputsHandle inputs = nullptr;
+    std::uint64_t serial = 0;
 };
 
 struct Fixture final {
@@ -407,6 +409,73 @@ void wholeSteps(const std::filesystem::path& directory)
     std::cout << "PASS: a life of whole steps ends with its last step\n";
 }
 
+// An emitter that goes 10 m while its system is off (a Stop row of the quality tier) or while the effect rests, and a late start: the births
+// after it are where the emitter is, not on a line over those 10 m. After a stop they do not inherit the 10 m as velocity either. After a
+// rest the Emitter Delta still has them (docs/design/spread-births.md): the particles that lived on follow the emitter by it.
+void away(const std::filesystem::path& directory)
+{
+    const auto names = directory / "stopped-births.txt";
+    const auto cpu = readId(names, "cpu"), gpu = readId(names, "gpu"), follow = readId(names, "follow"), inherit = readId(names, "inherit");
+    constexpr auto kLbFps = 60; // one fixed step a frame
+    constexpr auto kLbStep = kLbSpeed / kLbFps; // the way of one frame, metres
+    enum class Gap { Stop, Rest, LateStart };
+    for (const auto* name : {"stopped-births.lfxp", "stopped-births-fixed.lfxp"})
+        for (const auto gap : {Gap::Stop, Gap::Rest, Gap::LateStart}) {
+            auto player = Player(readFile(directory / name));
+            player.drawLastStep();
+            player.quality(2);
+            auto frame = gap == Gap::LateStart ? 90 : 0;
+            auto shift = 0.0, here = 0.0, origin = kLbStart[0] + frame * kLbStep; // the effect's origin is its owner's first place
+            const auto advance = [&] {
+                auto owner = ownerAt(static_cast<double>(frame) / kLbFps, kLbSpeed, 0);
+                owner[3] += shift;
+                here = owner[3] - origin;
+                player.advance(static_cast<double>(frame) / kLbFps, frame ? 1.0 / kLbFps : 0, owner);
+                ++frame;
+            };
+            const auto youngest = [&](const Id& system) {
+                const auto all = player.read(system);
+                return all.empty() ? std::uint64_t{0} : all.back().id;
+            };
+            if (gap != Gap::LateStart) {
+                while (frame < 20) advance();
+                gap == Gap::Stop ? player.quality(0) : player.freeze(true);
+                for (auto count = 0; count < 5; ++count) {
+                    shift += 2;
+                    advance();
+                    LIBERAFX_CHECK(player.read(cpu).empty() == (gap == Gap::Stop));
+                }
+                gap == Gap::Stop ? player.quality(2) : player.freeze(false);
+            }
+            const auto oldest = youngest(cpu), oldestInherited = youngest(inherit);
+            advance(); // the first frame back
+            if (gap == Gap::LateStart && player.read(cpu).empty()) advance(); // with a fixed step the start has no time
+            auto rows = std::array<float, 32>{};
+            if (gap != Gap::LateStart) LIBERAFX_CHECK(!player.gpu(gpu, 0, rows));
+            auto births = 0;
+            for (const auto& particle : player.read(cpu)) {
+                if (particle.id <= oldest) continue;
+                ++births;
+                LIBERAFX_CHECK(std::fabs(particle.position[0] - here) < (gap == Gap::LateStart ? kLbStep : 0) + kLbNear);
+            }
+            LIBERAFX_CHECK(births > 0);
+            for (const auto& particle : player.read(follow)) LIBERAFX_CHECK(std::fabs(particle.position[0] - here) < 1e-3);
+            const auto before = player.read(inherit);
+            LIBERAFX_CHECK(!before.empty() && before.back().id > oldestInherited);
+            advance();
+            // From now on births have the way of their own frame, and so has the GPU.
+            LIBERAFX_CHECK(player.gpu(gpu, 0, rows) && std::fabs(rows[19] - rows[7] - kLbStep) < 1e-4);
+            const auto after = player.read(inherit);
+            for (const auto& old : before) {
+                if (old.id <= oldestInherited || gap == Gap::Rest) continue;
+                const auto same = std::find_if(after.begin(), after.end(), [&](const Particle& particle) { return particle.id == old.id; });
+                LIBERAFX_CHECK(same != after.end());
+                LIBERAFX_CHECK(std::fabs(same->position[0] - old.position[0]) * kLbFps < kLbStep + 1e-3);
+            }
+        }
+    std::cout << "PASS: births after a stop, a rest and a late start are at the emitter, and those after a stop do not fly away\n";
+}
+
 // The way itself: exact ends, scale, half a turn, matrices that cannot be inverted or are mirrored.
 void way()
 {
@@ -462,5 +531,6 @@ int main(int argc, char** argv)
     gpuRows(fixture);
     wholeSteps(directory);
     standing(fixture, directory);
+    away(directory);
     return 0;
 }

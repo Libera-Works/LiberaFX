@@ -19,7 +19,8 @@ namespace LiberaFx.Tests;
 // Native: liberafx_spread_births_tests.
 // --spread-births-fixtures DIR writes spread-births.lfxp, spread-births-fixed.lfxp (the same with a 60 Hz fixed step),
 // spread-births-off.lfxp (the same with the switch off in every system, #502) and spread-births.txt ("<role> <node id>"),
-// life-steps.lfxp and life-steps.txt (SpreadBirthsFixtures.LifeSteps.cs), standing-births.lfxp and .txt (SpreadBirthsFixtures.Standing.cs).
+// life-steps.lfxp and life-steps.txt (SpreadBirthsFixtures.LifeSteps.cs), standing-births.lfxp and .txt (SpreadBirthsFixtures.Standing.cs),
+// stopped-births.lfxp and .txt (SpreadBirthsFixtures.Stopped.cs).
 internal static partial class SpreadBirthsFixtures
 {
     internal const double Rate = 600, BurstDelay = 0.5 + 1.0 / 240, ShortLife = 0.01;
@@ -40,6 +41,7 @@ internal static partial class SpreadBirthsFixtures
             Roles.Select(role => $"{role} {graph.Nodes.Single(node => node.Name == role).Id:D}"));
         WriteLifeSteps(directory);
         WriteStanding(directory);
+        WriteStopped(directory);
         Console.WriteLine($"Spread births fixtures written to {directory}.");
     }
 

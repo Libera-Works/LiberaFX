@@ -101,7 +101,7 @@ A fast sword or projectile moves far in one frame. Particles of an **Emitter Rat
 
 * An emitter that **stands still** spreads its births over the time of the frame, as soon as two or more fall in one frame. Without this, all particles of a long frame would appear at once and end at once. Their place is the same; only their age differs.
 * A **Burst** belongs to one moment: its particles stay together.
-* Nothing is spread in the first step and in a frame in which the owner teleports.
+* Nothing is spread in the first step, in the first one after a stop (**When off: Stop**, or the budget), and in a frame in which the owner teleports.
 * The births follow the **Emitter Matrix** pin. When it is not connected, or Spawn does not use it, the emitter counts as standing still.
 * The place goes straight from frame to frame and the rotation turns evenly. When a graph moves the matrix with a jump (a curve that starts over, for example), the births lie on the way of that jump.
 * The youngest particle lies up to one birth (1 / Rate seconds) behind the emitter. A ribbon drawn through the births ends there. When it must reach the blade, use a high Rate, or one birth a frame with the setting off, as the sample **SwordTrail** does.
@@ -144,7 +144,7 @@ Use these nodes in Spawn and Update:
 
 Each particle has its own **Seed**, made from the **Particle** card's **Seed** and the particle's ID, so the same graph and seed give the same result each time it plays. A Random node placed in Spawn or Update needs no wiring: an unconnected Seed is the particle's Seed, and each node gets its own Sample Index (see [seeded random nodes](quaternion-random.md#unconnected-seed)). Connect a constant to Seed when every particle should get the same value. A particle on the GPU born in the same order with the same Seed draws the same random numbers (see [random numbers on the GPU](gpu-particles.md#random)). Each instance of the effect also mixes its own instance seed into the Seed, so placed and spawned copies vary; the same instance seed repeats ([looks that repeat, looks that vary](time-and-determinism.md#seeds)). A Random node's **Node Seed** gives it its own sequence (see [Node Seed](quaternion-random.md#node-seed)).
 
-To make particles follow a moving emitter, connect a transform to **Particle → Emitter Matrix** and use the **Follow Emitter** module in Update (or connect **Emitter Input → Delta Matrix** yourself). On the first step, or with no Emitter Matrix, nothing moves. In its first Update a new particle gets only what the emitter moved since that particle was born, which is nothing for a Burst.
+To make particles follow a moving emitter, connect a transform to **Particle → Emitter Matrix** and use the **Follow Emitter** module in Update (or connect **Emitter Input → Delta Matrix** yourself). On the first step, on the first one after a stop (**When off: Stop**, or the budget), or with no Emitter Matrix, nothing moves. In its first Update a new particle gets only what the emitter moved since that particle was born, which is nothing for a Burst.
 
 Inside Spawn and Update:
 
