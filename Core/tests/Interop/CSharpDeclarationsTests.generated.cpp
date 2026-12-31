@@ -1329,6 +1329,14 @@ static_assert(offsetof(LiberaWorldFieldFluidGrid, cellCount) == 12, "LiberaWorld
 static_assert(offsetof(LiberaWorldFieldFluidGrid, otherEffect) == 16, "LiberaWorldFieldFluidGrid.otherEffect");
 FUNCTION(libera_world_field_fluid_grids, LiberaResult, const uint32_t*, uint32_t, LiberaWorldFieldFluidGrid*, uint32_t, uint32_t*, uint32_t*);
 FUNCTION(libera_world_field_place_fluid_grid, LiberaResult, uint32_t*, uint32_t, uint32_t, const double*, const double*, const double*, const uint32_t*);
+static_assert(sizeof(LiberaSdfShape) == 96, "LiberaSdfShape");
+static_assert(offsetof(LiberaSdfShape, operation) == 0, "LiberaSdfShape.operation");
+static_assert(offsetof(LiberaSdfShape, primitive) == 4, "LiberaSdfShape.primitive");
+static_assert(offsetof(LiberaSdfShape, smooth) == 8, "LiberaSdfShape.smooth");
+static_assert(offsetof(LiberaSdfShape, center) == 16, "LiberaSdfShape.center");
+static_assert(offsetof(LiberaSdfShape, rotation) == 40, "LiberaSdfShape.rotation");
+static_assert(offsetof(LiberaSdfShape, size) == 72, "LiberaSdfShape.size");
+FUNCTION(libera_sdf_shapes_distance, LiberaResult, const LiberaSdfShape*, uint32_t, const double*, uint64_t, double*);
 FUNCTION(libera_spawnable_host_set_signal_values_per_frame, LiberaResult, LiberaSpawnableHostHandle, uint32_t);
 FUNCTION(libera_spawnable_host_signal_values_per_frame, LiberaResult, LiberaSpawnableHostHandle, uint32_t*);
 static_assert(sizeof(LiberaSpawnableSignalInputBinding) == 72, "LiberaSpawnableSignalInputBinding");

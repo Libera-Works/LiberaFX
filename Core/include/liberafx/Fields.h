@@ -444,6 +444,20 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_world_field_fluid_gri
    dims than the words have. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_world_field_place_fluid_grid(uint32_t words[], uint32_t wordCount,
     uint32_t index, const double domainToEffect[16], const double boxMin[3], const double boxSize[3], const uint32_t dims[3]);
+/* One analytic shape of an SDF Field, in the Field's local space. operation: 0 union, 1 subtract, 2 intersect, 3-5 the same,
+   smooth. primitive: 0 sphere (size x: radius), 1 box (half size), 2 capsule (radius, half length along Y), 3 torus (major,
+   minor radius, in the XZ plane), 4 plane (normal +Y). rotation: unit quaternion x, y, z, w. */
+typedef struct LiberaSdfShape {
+    uint32_t operation, primitive;
+    double smooth;
+    double center[3];
+    double rotation[4];
+    double size[3];
+} LiberaSdfShape;
+/* The signed distance (local metres) of the shapes, folded first to last, at count local points (xyz doubles): what particles
+   read of an SDF Field. For tools that bake it. INVALID_ARGUMENT for no or more than 32 shapes or an unknown number. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_sdf_shapes_distance(const LiberaSdfShape shapes[], uint32_t shapeCount,
+    const double* positions, uint64_t count, double out[]);
 
 #pragma pack(pop)
 

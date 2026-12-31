@@ -39,16 +39,16 @@ internal static partial class WorldFieldTests
             new(cut.Id, surface.Id, "shapes", "shape"))), "chain loops");
         Expect(() => WorldFieldTable.Extract(Fields([Kind(WorldFieldTable.SdfKind, "B", ("source", 1d))])), "plays baked data but has none");
 
-        // Native samples (CPU particles' World Field) match the C# twin used by the bake.
+        // CPU particles read the distances that the bake writes; both from Core.
         var lanes = new (string, string?)[] { ("direction", "x"), ("direction", "y"), ("distance", null), ("inside", null) };
         var live = Reader("Leaf", fields, "Surface", lanes);
         var native = PreviewNativeLibrary.ResolveLibraryPath();
         double[] points = [2, 0, 0, 0, 0, 0, 0, 1.6, 0, .3, -.4, 1.2, -1.5, .5, .2];
         var samples = FieldSampler.Sample(live, "Surface", 0, points, native);
+        var baked = SdfBaker.ShapesDistance(shapes, points);
         for (var i = 0; i < points.Length / 3; ++i)
         {
-            var expected = SdfBaker.ShapesDistance(shapes, points[i * 3], points[i * 3 + 1], points[i * 3 + 2]);
-            Require(Close(samples[i * 8 + 4], expected, 1e-6), $"Native SDF distance {samples[i * 8 + 4]} = C# {expected} at point {i}.");
+            Require(Close(samples[i * 8 + 4], baked[i], 1e-6), $"A particle reads {samples[i * 8 + 4]}, the bake {baked[i]} at point {i}.");
         }
         Require(Close(samples[4], 1) && Close(samples[5], 1) && Close(samples[3], .5) && Close(samples[0], 1.5) &&
             Close(samples[8 + 4], -.5) && samples[16 + 4] > 0,

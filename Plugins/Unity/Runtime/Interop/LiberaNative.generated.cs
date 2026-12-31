@@ -1050,6 +1050,16 @@ namespace LiberaFx
         internal uint grid, header, cells, cellCount, otherEffect;
     }
 
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeSdfShape
+    {
+        internal uint operation, primitive;
+        internal double smooth;
+        internal fixed double center[3];
+        internal fixed double rotation[4];
+        internal fixed double size[3];
+    }
+
     // liberafx/GameIo.h
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeSpawnableSignalInputBinding
@@ -3775,6 +3785,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_world_field_fluid_grids(uint* words, uint wordCount, NativeWorldFieldFluidGrid* grids, uint capacity, out uint outCount, out uint outBlockWords);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_world_field_place_fluid_grid(uint* words, uint wordCount, uint index, double* domainToEffect, double* boxMin, double* boxSize, uint* dims);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_sdf_shapes_distance(NativeSdfShape* shapes, uint shapeCount, double* positions, ulong count, double* @out);
 
         // liberafx/GameIo.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

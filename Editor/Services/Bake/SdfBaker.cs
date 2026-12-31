@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
@@ -113,7 +114,7 @@ public static class SdfBaker
             high = (Math.Max(high.X, shape.Center.X + reach), Math.Max(high.Y, shape.Center.Y + reach), Math.Max(high.Z, shape.Center.Z + reach));
         }
         if (!double.IsFinite(low.X)) throw new InvalidDataException("The shapes have nothing to bake: the first shape must add.");
-        return Grid(low, high, resolution, padding, hash, (x, y, z) => ShapesDistance(shapes, x, y, z));
+        return Grid(low, high, resolution, padding, hash, positions => ShapesDistance(shapes, positions));
     }
 
     public static byte[] BakeMesh(Mesh mesh, int resolution, double padding, byte[] hash)
@@ -128,12 +129,13 @@ public static class SdfBaker
             high = (Math.Max(high.X, v.X), Math.Max(high.Y, v.Y), Math.Max(high.Z, v.Z));
         }
         var distance = new MeshDistance(mesh);
-        return Grid(low, high, resolution, padding, hash, distance.Signed);
+        return Grid(low, high, resolution, padding, hash,
+            positions => [.. Enumerable.Range(0, positions.Length / 3).Select(index => distance.Signed(positions[index * 3], positions[index * 3 + 1], positions[index * 3 + 2]))]);
     }
 
     // Cubic cells: `resolution` cells along the longest side of the padded bounds, each axis at most 64.
     private static byte[] Grid((double X, double Y, double Z) low, (double X, double Y, double Z) high, int resolution, double padding, byte[] hash,
-        Func<double, double, double, double> distance)
+        Func<double[], double[]> distances)
     {
         double[] min = [low.X - padding, low.Y - padding, low.Z - padding];
         double[] size = [high.X - low.X + 2 * padding, high.Y - low.Y + 2 * padding, high.Z - low.Z + 2 * padding];
@@ -150,84 +152,46 @@ public static class SdfBaker
         var values = new float[dims[0] * dims[1] * dims[2]];
         Parallel.For(0, dims[2], z =>
         {
+            var positions = new double[dims[1] * dims[0] * 3];
+            var at = 0;
             for (var y = 0; y < dims[1]; ++y)
                 for (var x = 0; x < dims[0]; ++x)
-                    values[(z * dims[1] + y) * dims[0] + x] = (float)distance(min[0] + (x + .5) * cell, min[1] + (y + .5) * cell, min[2] + (z + .5) * cell);
+                    (positions[at++], positions[at++], positions[at++]) = (min[0] + (x + .5) * cell, min[1] + (y + .5) * cell, min[2] + (z + .5) * cell);
+            var slice = distances(positions);
+            for (var index = 0; index < slice.Length; ++index) values[z * slice.Length + index] = (float)slice[index];
         });
         var maxDistance = values.Max(value => Math.Abs(value));
         var header = new BakeFile.Header(BakeFile.BakeKind.Sdf, 1, dims, 1, 0, false, [4, 0, 0, 0], min, size, maxDistance, hash);
         return BakeFile.Write(header, values);
     }
 
-    /// <summary>The distance of analytic shapes at a local point: the C# twin of world_field::detail::sdfShapesDistance.</summary>
-    public static double ShapesDistance(IReadOnlyList<WorldFieldSdfShape> shapes, double x, double y, double z)
+    /// <summary>The signed distance of analytic shapes at local points (xyz each): Core's own, which particles read (libera_sdf_shapes_distance).</summary>
+    public static double[] ShapesDistance(IReadOnlyList<WorldFieldSdfShape> shapes, double[] positions)
     {
-        var distance = 1e30;
-        for (var index = 0; index < shapes.Count; ++index)
+        var own = shapes.Select(shape => new NativeShape
         {
-            var shape = shapes[index];
-            var (px, py, pz) = RotateInverse(shape.Rotation, x - shape.Center.X, y - shape.Center.Y, z - shape.Center.Z);
-            var d = Primitive(shape, px, py, pz);
-            distance = index == 0 ? d : Fold(shape.Operation, distance, d, shape.Smooth);
-        }
-        return distance;
+            Operation = (uint)shape.Operation, Primitive = (uint)shape.Primitive, Smooth = shape.Smooth,
+            CenterX = shape.Center.X, CenterY = shape.Center.Y, CenterZ = shape.Center.Z,
+            RotationX = shape.Rotation.X, RotationY = shape.Rotation.Y, RotationZ = shape.Rotation.Z, RotationW = shape.Rotation.W,
+            SizeX = shape.Size.X, SizeY = shape.Size.Y, SizeZ = shape.Size.Z
+        }).ToArray();
+        var distances = new double[positions.Length / 3];
+        var status = Native.Value(own, (uint)own.Length, positions, (ulong)distances.Length, distances);
+        return status == 0 ? distances : throw new InvalidDataException($"Core refused the SDF shapes ({status}).");
     }
 
-    private static (double, double, double) RotateInverse((double X, double Y, double Z, double W) q, double vx, double vy, double vz)
-    {
-        double x = -q.X, y = -q.Y, z = -q.Z, w = q.W;
-        double tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
-        return (vx + w * tx + (y * tz - z * ty), vy + w * ty + (z * tx - x * tz), vz + w * tz + (x * ty - y * tx));
-    }
+    private static readonly Lazy<ShapesDistanceCall> Native = new(() => Marshal.GetDelegateForFunctionPointer<ShapesDistanceCall>(
+        NativeLibrary.GetExport(NativeLibrary.Load(Preview.PreviewNativeLibrary.ResolveLibraryPath()), "libera_sdf_shapes_distance")));
 
-    private static double Primitive(WorldFieldSdfShape shape, double x, double y, double z)
-    {
-        static double Length(double a, double b, double c) => Math.Sqrt(a * a + b * b + c * c);
-        switch (shape.Primitive)
-        {
-            case WorldFieldSdfPrimitive.Sphere: return Length(x, y, z) - shape.Size.X;
-            case WorldFieldSdfPrimitive.Box:
-            {
-                double qx = Math.Abs(x) - shape.Size.X, qy = Math.Abs(y) - shape.Size.Y, qz = Math.Abs(z) - shape.Size.Z;
-                return Length(Math.Max(qx, 0), Math.Max(qy, 0), Math.Max(qz, 0)) + Math.Min(Math.Max(qx, Math.Max(qy, qz)), 0);
-            }
-            case WorldFieldSdfPrimitive.Capsule: return Length(x, y - Math.Clamp(y, -shape.Size.Y, shape.Size.Y), z) - shape.Size.X;
-            case WorldFieldSdfPrimitive.Torus:
-            {
-                var ring = Math.Sqrt(x * x + z * z) - shape.Size.X;
-                return Math.Sqrt(ring * ring + y * y) - shape.Size.Y;
-            }
-            default: return y;
-        }
-    }
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int ShapesDistanceCall(NativeShape[] shapes, uint shapeCount, double[] positions, ulong count, [Out] double[] distances);
 
-    private static double Fold(WorldFieldSdfOperation op, double a, double b, double k)
+    // LiberaSdfShape (Fields.h)
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeShape
     {
-        var smooth = k > 0;
-        switch (op)
-        {
-            case WorldFieldSdfOperation.Union: return Math.Min(a, b);
-            case WorldFieldSdfOperation.Subtract: return Math.Max(a, -b);
-            case WorldFieldSdfOperation.Intersect: return Math.Max(a, b);
-            case WorldFieldSdfOperation.SmoothUnion:
-            {
-                if (!smooth) return Math.Min(a, b);
-                var h = Math.Clamp(.5 + .5 * (b - a) / k, 0, 1);
-                return b + (a - b) * h - k * h * (1 - h);
-            }
-            case WorldFieldSdfOperation.SmoothSubtract:
-            {
-                if (!smooth) return Math.Max(a, -b);
-                var h = Math.Clamp(.5 - .5 * (b + a) / k, 0, 1);
-                return a + (-b - a) * h + k * h * (1 - h);
-            }
-            default:
-            {
-                if (!smooth) return Math.Max(a, b);
-                var h = Math.Clamp(.5 - .5 * (b - a) / k, 0, 1);
-                return b + (a - b) * h + k * h * (1 - h);
-            }
-        }
+        public uint Operation, Primitive;
+        public double Smooth, CenterX, CenterY, CenterZ, RotationX, RotationY, RotationZ, RotationW, SizeX, SizeY, SizeZ;
     }
 
     /// <summary>The model of a file in the effect: the same places as the points of a Point File card with the same settings.</summary>

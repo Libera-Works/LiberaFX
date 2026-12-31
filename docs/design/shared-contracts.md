@@ -63,7 +63,7 @@ fine. What is missing is one record per **operation** that both number spaces ha
 ### 2.3 Values computed twice (C# and native)
 
 C# copies of runtime maths, all in the GPU converter project, as found on 2026-12-17. Production converter code did not
-call them; only tests and a few constants did. **Stage 1c removed every row below except the SDF bake** (§4).
+call them; only tests and a few constants did. **Stage 1c removed every row below except the SDF bake** (§4), and stage 3 that one.
 
 | C# | Native twin | Used by |
 |---|---|---|
@@ -73,7 +73,7 @@ call them; only tests and a few constants did. **Stage 1c removed every row belo
 | `GpuNoise.cs` (gradient / fractal noise) | `Core/Source/Math/LbNoiseNodes.*`, noise `.lsl` | `MathNoiseTests.cs`, `Tests/NoiseNodeTests.cs` |
 | `GpuRandom.cs` (sample streams, particle seed) | Core shared random (`docs/design/shared-random.md`), `Random.lsl` | stream **constants** in `GpuEmitterShapeLowering.cs` and `Editor/Services/Gpu/GpuRenderGraph.cs` (keep); value functions in `GpuRandomTests.cs`, `Tests/ParticleRandomTests.cs`, `Tests/GpuModuleTests.cs` |
 | `Editor/Models/Graph/FCurve.cs` `Evaluate` (key interpolation in double) | Core's curve evaluation (`LbVfxInstanceEvaluation.cpp`, exact-keys mode) | `FCurveLut.Bake` (the LUT is baked from the C# evaluation), curve previews |
-| `Converter/Cpu/WorldFieldTable.Sdf.cs`, `Editor/Services/Bake/SdfBaker.cs` | `Core/Source/Fields/LbWorldFieldSdf.cpp` | to check in stage 3: may be a bake-only computation with no runtime twin |
+| `Converter/Cpu/WorldFieldTable.Sdf.cs`, `Editor/Services/Bake/SdfBaker.cs` | `Core/Source/Fields/LbWorldFieldSdf.cpp` | **done (2027-01-01):** it was a second copy of the runtime's formula. The bake now asks Core (`libera_sdf_shapes_distance`), a slice of the grid at a time |
 
 Editor UI maths (colour wheel, timeline, viewport, preview motion pad) is not a runtime value and stays in C#.
 

@@ -3,8 +3,11 @@
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Renderer/LbRenderViews.h"
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
+#include "../Fields/LbWorldFieldSdf.h"
 
+#include <algorithm>
 #include <string_view>
+#include <vector>
 
 namespace interop_render_views_detail {
 
@@ -98,6 +101,33 @@ LiberaResult LIBERA_INTEROP_CALL libera_world_field_place_fluid_grid(uint32_t* w
 {
     return liberafx::world_field_pack::placeFluidGrid(words, wordCount, index, domainToEffect, boxMin, boxSize, dims)
         ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_sdf_shapes_distance(const LiberaSdfShape shapes[], uint32_t shapeCount,
+    const double* positions, uint64_t count, double out[])
+{
+    using namespace liberafx::world_field;
+    if (!shapes || shapeCount == 0 || shapeCount > kLbMaxSdfShapes || (count != 0 && (!positions || !out))) return LIBERA_INVALID_ARGUMENT;
+    try
+    {
+        std::vector<SdfShape> own(shapeCount);
+        for (std::uint32_t i = 0; i < shapeCount; ++i)
+        {
+            const auto &from = shapes[i];
+            if (from.operation > static_cast<std::uint32_t>(SdfOp::SmoothIntersect) ||
+                from.primitive > static_cast<std::uint32_t>(SdfPrimitive::Plane)) return LIBERA_INVALID_ARGUMENT;
+            auto &to = own[i];
+            to.op = static_cast<SdfOp>(from.operation);
+            to.primitive = static_cast<SdfPrimitive>(from.primitive);
+            to.smooth = from.smooth;
+            std::copy_n(from.center, 3, to.center.begin());
+            std::copy_n(from.rotation, 4, to.rotation.begin());
+            std::copy_n(from.size, 3, to.size.begin());
+        }
+        for (std::uint64_t i = 0; i < count; ++i) out[i] = detail::sdfShapesDistance(own, positions + i * 3);
+        return LIBERA_OK;
+    }
+    catch (...) { return LIBERA_INSUFFICIENT_WORK; } // no memory for the list of shapes
 }
 
 } // extern "C"
