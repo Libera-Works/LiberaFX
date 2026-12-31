@@ -64,7 +64,7 @@ internal static partial class EditorSpacingTests
         });
         Console.WriteLine($"  F-Curve: buttons {model:F1}, boxes {boxes:F1}; " + string.Join(", ", bars.Select(bar => $"{bar.Name} {bar.Height:F1}")));
         foreach (var (name, _, height) in bars) if (height > model) wrong.Add($"{name} is {height:F1} high, the row of buttons of the F-Curve window {model:F1}.");
-        if (bars.Count != 4 || model < 20) wrong.Add("Not every bar was seen.");
+        if (bars.Select(bar => bar.Name).Distinct().Count() != 4 || model < 20) wrong.Add("Not every bar was seen.");
         if (wrong.Count != 0) throw new InvalidOperationException("Spacing of the editor:\n" + string.Join("\n", wrong.Distinct()));
         Console.WriteLine("Editor spacing: bars, their buttons, the Resource window, buttons on grey and the numbers of a scale passed.");
     }
