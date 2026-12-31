@@ -6711,6 +6711,35 @@
       }
     },
     {
+      "id": "runs-on",
+      "title": "Runs on: CPU or GPU",
+      "group": "authoring",
+      "summary": "One Particle card for the CPU and the GPU: the switch, what the GPU leaves out and why, and the kernels made of the Spawn and Update graphs.",
+      "paths": [
+        "Converter/Cpu/RunsOnLowering.cs",
+        "Editor/Models/Graph/RunsOnProblems.cs",
+        "Editor/Models/Graph/RunsOnSetting.cs",
+        "Editor/Assets/Enums/ParticleRunsOn.json",
+        "Editor/Services/Gpu/GpuRenderGraph.Stage.cs",
+        "Editor/Services/Gpu/GpuStageLowering.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.RunsOn.cs",
+        "Plugins/Godot/Tests/runs_on_smoke.gd",
+        "Plugins/Godot/Tests/stage_trial_smoke.gd",
+        "Tests/KernelConversionTests.cs",
+        "Tests/RunsOnEditorTests.cs",
+        "Tests/RunsOnTests.cs",
+        "Tests/StageTrialTests.cs"
+      ],
+      "dependsOn": ["cpu-particles", "gpu-particles", "node-availability", "bounds"],
+      "ui": ["--runs-on-editor"],
+      "tests": {
+        "dotnet": ["--runs-on", "--runs-on-editor", "--stage-trial", "--kernel-conversion"]
+      },
+      "smoke": {
+        "dotnet": ["--runs-on"]
+      }
+    },
+    {
       "id": "graph-groups",
       "title": "Groups and Modules",
       "group": "authoring",

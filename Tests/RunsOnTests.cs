@@ -16,7 +16,7 @@ internal static class RunsOnTests
     }
 
     /// <summary>The effect leaves wind in the World, which the next one would feel.</summary>
-    private static bool Wind(string file) => File.ReadAllText(file).Contains("\"WorldFieldPublish", StringComparison.Ordinal);
+    private static bool Wind(GraphSnapshot graph) => graph.Nodes.Any(node => node.Kind.Value.StartsWith("WorldFieldPublish", StringComparison.Ordinal) || node.ChildGraph is { } child && Wind(child));
 
     public static void Run(string? only, string? directory = null)
     {
@@ -52,7 +52,7 @@ internal static class RunsOnTests
                             File.WriteAllBytes(pair + "-gpu.lfxp", other);
                             // The switched card, then every CPU particle of the root: only the root's can be counted.
                             var here = graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.Kind)).Select(node => node.Id).ToArray();
-                            File.WriteAllLines(pair + ".txt", [$"{Path.GetFileNameWithoutExtension(file)}/{card}", here.Contains(id) ? id.ToString("D") : "", Wind(file) ? "wind" : "", .. here.Select(one => one.ToString("D"))]);
+                            File.WriteAllLines(pair + ".txt", [$"{Path.GetFileNameWithoutExtension(file)}/{card}", here.Contains(id) ? id.ToString("D") : "", Wind(graph) ? "wind" : "", .. here.Select(one => one.ToString("D"))]);
                         }
                     }
                     catch (Exception error) when (error is not OutOfMemoryException) { (verdict, text) = ("REFUSED", $"{error.GetType().Name}: {error.Message}".ReplaceLineEndings(" ")); }

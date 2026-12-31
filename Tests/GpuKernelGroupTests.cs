@@ -343,6 +343,10 @@ internal static class GpuKernelGroupTests
         return [.. Value(kernel.Writes.Last(write => write.Attribute == attribute).Value).Words.Select(BitConverter.UInt32BitsToSingle)];
     }
 
+    // #562: the Update of a Particle card that runs on the GPU has them (--stage-trial, --runs-on); an old kernel does not.
+    private static readonly string[] OnlyInStages = ["ReadVariable", "EmitFromShape", "CpuParticlePosition", "CpuParticleVelocity", "CpuParticleColor", "CpuParticleSize", "CpuParticleLife",
+        "CpuParticleSeed", "CpuParticleStepDelta", "CpuParticleCustomRead", "CpuParticleEmitterRuntimeBox", "CpuParticleEmitterRuntimeSphere", "CpuParticleEmitterRuntimeCircle"];
+
     /// <summary>What the editor offers in a group of an Update kernel also compiles there.</summary>
     private static void VerifyEveryNode()
     {
@@ -373,7 +377,7 @@ internal static class GpuKernelGroupTests
                     ? new([node, reader.Node, output], [new(node.Id, reader.Node.Id, reader.Input, port.Id), new(reader.Node.Id, output.Id, null, reader.Output)])
                     : new([node, output], [new(node.Id, output.Id, null, port.Id)]) };
                 count++;
-                var refused = definition.TypeName == "CpuParticleAttributesInput" && port.Id is "seed" or "location" ||
+                var refused = OnlyInStages.Contains(definition.TypeName) || definition.TypeName == "CpuParticleAttributesInput" && port.Id is "seed" or "location" ||
                     definition.TypeName == "CpuParticleEmitterInput" && port.Id == "rate";
                 // An attribute that not every particle has: the author adds it to the list of the card.
                 (string Name, GpuType Type)? own = definition.TypeName == "CpuParticleReadAttribute" ? ("Heat", GpuType.Float) : definition.TypeName != "CpuParticleAttributesInput" ? null : port.Id switch
@@ -394,6 +398,7 @@ internal static class GpuKernelGroupTests
                     _ = GpuCompiler.Compile(program);
                     if (refused) failed.Add(name + " is accepted.");
                 }
+                catch (InvalidDataException error) when (OnlyInStages.Contains(definition.TypeName) && error.Message.Contains("has no GPU translation", StringComparison.Ordinal)) { }
                 catch (InvalidDataException error) when (refused && error.Message.Contains(port.Id == "seed" && definition.TypeName == "CpuParticleAttributesInput" ? "Seed" : port.Id, StringComparison.Ordinal)) { }
                 catch (Exception error) when (error is InvalidDataException or GpuValidationException) { failed.Add($"{name}: {error.Message}"); }
             }

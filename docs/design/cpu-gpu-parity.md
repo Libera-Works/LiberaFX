@@ -263,7 +263,7 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 162 | 2 | 15 | 10 | 12 |
+| Nodes in Spawn and Update | 163 | 2 | 14 | 10 | 12 |
 | Operators of a kernel | 56 | 25 | 1 | 0 | 0 |
 | Nodes in a Render Graph | 135 | 0 | 13 | 0 | 4 |
 | Render Particle of a sprite | 11 | 0 | 1 | 0 | 0 |
@@ -274,7 +274,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | Settings, pins and Render Outputs of the cards that both have | 137 | 5 | 1 | 0 | 6 |
 | Settings and pins of the particle card | 11 | 11 | 0 | 1 | 4 |
 | Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 606 | 68 | 36 | 11 | 29 |
+| **Together** | 607 | 68 | 35 | 11 | 29 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 
@@ -291,7 +291,6 @@ worth having, and the project format would have to change after the RC. So d sho
 | --- | --- | --- | --- |
 | stage | `CollideSceneDepth` | CPU | The kernel operators Collide (Scene Depth) and Scene Depth. Not in a module. |
 | stage | `CpuParticleReadById` | CPU | No shader has code for the kernel operators Read By ID and Exists By ID; the compiler refuses them. |
-| stage | `PointSetCurveFollow` | CPU | It moves the particle after a Signal. Sample Curve and Particle Age give the place; a kernel ends a particle with Lifetime 0. |
 | stage | `PreviousValue` | CPU | The kernel operators Variable, Read Variable and Set Variable. Not in a module. |
 
 ### Item 5: Noise, random numbers and times in the Render Graph (#479)
