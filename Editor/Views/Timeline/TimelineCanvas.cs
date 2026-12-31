@@ -108,10 +108,10 @@ public sealed class TimelineCanvas : Control
         var rawStep = 75 / Scale;
         var magnitude = Math.Pow(10, Math.Floor(Math.Log10(rawStep)));
         var step = Math.Ceiling(rawStep / magnitude) * magnitude;
-        for (var frame = Math.Ceiling(_start / step) * step; frame <= _end; frame += step)
+        foreach (var (_, frame) in ScaleText.Lines(_start, _end, step))
         {
             context.DrawLine(grid, new(X(frame), 0), new(X(frame), Bounds.Height));
-            DrawText(context, frame.ToString("0.##", CultureInfo.CurrentCulture), new(X(frame) + 3, 5), label);
+            DrawText(context, ScaleText.Of(frame, step), new(X(frame) + 3, 5), label);
         }
         for (var index = 0; index < _model.Tracks.Count; index++)
         {

@@ -8,7 +8,7 @@
              KeyDown="OnGraphKeyDown"
              x:DataType="vmGraph:GraphWorkspaceViewModel">
     <Grid RowDefinitions="Auto,*,Auto">
-        <Border Grid.Row="0" Classes="editor-bar" BorderThickness="0,0,0,1"
+        <Border x:Name="BreadcrumbBar" Grid.Row="0" Classes="editor-bar tight" BorderThickness="0,0,0,1"
                 IsVisible="{Binding ShowTopNavigationBar}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <StackPanel Orientation="Horizontal">
@@ -29,7 +29,7 @@
                                            VerticalAlignment="Center"
                                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                                 <Button Classes="editor-tool" Tag="{Binding}" AutomationProperties.Name="{Binding Name}"
-                                        Click="OnBreadcrumbClick" Padding="8,2">
+                                        Click="OnBreadcrumbClick" Padding="6,0">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <viewsControls:EditorIconView Icon="{Binding Icon}" />
                                         <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
@@ -54,7 +54,7 @@
                 </StackPanel>
             </Grid>
         </Border>
-        <Border x:Name="GraphToolbar" Grid.Row="2" Classes="editor-bar" BorderThickness="0,1,0,0"
+        <Border x:Name="GraphToolbar" Grid.Row="2" Classes="editor-bar tight" BorderThickness="0,1,0,0"
                 IsVisible="{Binding !IsCpuParticleOverview}">
             <StackPanel Spacing="3">
             <TextBlock Text="{DynamicResource Text.Inline.Locked}" IsVisible="{Binding IsReadOnly}"
@@ -65,7 +65,13 @@
                 <Slider x:Name="ZoomSlider" Width="105" Minimum="-4.321928094887363" Maximum="2"
                         Value="0" ValueChanged="OnZoomSliderChanged"
                         VerticalAlignment="Center" ToolTip.Tip="{DynamicResource Text.Editor.GraphZoom}"
-                        AutomationProperties.Name="{DynamicResource Text.Editor.GraphZoom}" />
+                        AutomationProperties.Name="{DynamicResource Text.Editor.GraphZoom}">
+        <Slider.Resources>
+            <GridLength x:Key="SliderPreContentMargin">2</GridLength>
+            <GridLength x:Key="SliderPostContentMargin">2</GridLength>
+            <x:Double x:Key="SliderHorizontalHeight">24</x:Double>
+        </Slider.Resources>
+    </Slider>
                 <Button x:Name="ZoomButton" Classes="editor-tool"
                         ToolTip.Tip="{DynamicResource Text.Editor.ResetZoom}"
                         AutomationProperties.Name="{DynamicResource Text.Editor.ResetZoom}"

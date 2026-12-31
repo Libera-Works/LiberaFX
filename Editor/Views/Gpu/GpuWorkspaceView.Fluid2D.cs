@@ -8,6 +8,7 @@ using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Gpu;
 
@@ -122,16 +123,14 @@ public partial class GpuWorkspaceView
                 Fluid2D = Fluid2DPresets.Create((Fluid2DModel)model.SelectedIndex, settings.Width, settings.Height) with
                     { ExposureCompensation = settings.ExposureCompensation } }));
         };
-        NodeInspector.Children.Add(Controls.ParameterRow.For("Fluid.SimulationModel", model));
-        NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.ModelHint"), TextWrapping = TextWrapping.Wrap });
+        NodeInspector.Children.Add(Controls.ParameterRow.For("Fluid.SimulationModel", model).ExplainedRow(text.Get("Fluid.ModelHint")));
         var plane = new CheckBox
         {
             Name = "FluidAutomaticPlane", Content = text.Get("Fluid.AutomaticPlane"), IsThreeState = true,
             IsChecked = vm.State.FluidAutomaticPlane, IsEnabled = !vm.Graph.IsReadOnly
         };
         plane.Click += (_, _) => Run(() => vm.Edit(new() { Action = "fluid-output", AutomaticPlane = plane.IsChecked }));
-        NodeInspector.Children.Add(plane);
-        NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.AutomaticPlaneHint"), TextWrapping = TextWrapping.Wrap });
+        NodeInspector.Children.Add(plane.Explained(text.Get("Fluid.AutomaticPlaneHint")));
         Add("Width", settings.Width, (s, v) => s with { Width = Integer(v) }, whole: true);
         Add("Height", settings.Height, (s, v) => s with { Height = Integer(v) }, whole: true);
         Add("DomainWidth", settings.DomainWidth, (s, v) => s with { DomainWidth = (float)v });
@@ -181,9 +180,9 @@ public partial class GpuWorkspaceView
         Add("ColorB", settings.ColorB, (s, v) => s with { ColorB = (float)v });
         Add("ColorA", settings.ColorA, (s, v) => s with { ColorA = (float)v });
         Add("ExposureCompensation", settings.ExposureCompensation, (s, v) => s with { ExposureCompensation = (float)v });
-        NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.ExposureCompensationHint"), TextWrapping = TextWrapping.Wrap });
+        ((ParameterRow)NodeInspector.Children[^1]).ExplainedRow(text.Get("Fluid.ExposureCompensationHint"));
         Add("FieldDepth", settings.FieldDepth, (s, v) => s with { FieldDepth = (float)v });
-        NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.FieldDepthHint"), TextWrapping = TextWrapping.Wrap });
+        ((ParameterRow)NodeInspector.Children[^1]).ExplainedRow(text.Get("Fluid.FieldDepthHint"));
         AddNumber("Scale", (vm.State.FluidRenderer ?? new("builtin:fluid-alpha", 100)).SizeScale,
             value => vm.Edit(new() { Action = "fluid-renderer", SizeScale = value }));
         NodeInspector.Children.Add(new TextBlock
@@ -219,8 +218,7 @@ public partial class GpuWorkspaceView
     private void BuildFluidForces(GpuWorkspaceViewModel vm)
     {
         var text = LocalizationService.Shared;
-        NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.Forces"), FontWeight = FontWeight.SemiBold });
-        NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.ForcesHint"), TextWrapping = TextWrapping.Wrap });
+        NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.Forces"), FontWeight = FontWeight.SemiBold }.Explained(text.Get("Fluid.ForcesHint")));
         foreach (var kind in Enum.GetValues<Fluid2DForceKind>())
         {
             var add = Button(text.Get("Fluid.AddForce") + " " + text.Get("Fluid.ForceKind." + kind), () => vm.Edit(new()
@@ -294,8 +292,7 @@ public partial class GpuWorkspaceView
     private void BuildFluidDrawConsumers(GpuWorkspaceViewModel vm)
     {
         var text = LocalizationService.Shared;
-        BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.DrawConsumers"), FontWeight = FontWeight.SemiBold });
-        BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.DrawConsumersHint"), TextWrapping = TextWrapping.Wrap });
+        BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.DrawConsumers"), FontWeight = FontWeight.SemiBold }.Explained(text.Get("Fluid.DrawConsumersHint")));
         var targets = GpuProgramDeliveryService.DrawTextureTargets(vm.Graph.CreateFluidScopeSnapshot());
         if (targets.Count != 0)
         {

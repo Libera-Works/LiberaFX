@@ -1,0 +1,36 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:viewsPanels="using:LiberaFx.Views.Panels"
+        x:Class="LiberaFx.Views.EditorBars">
+    <!-- #628: bars of one row as tight as those of the F-Curve window: 24 for a button, 2 above and below it, and the line. Test: the editor-spacing suite. -->
+    <Styles.Resources>
+        <ResourceDictionary>
+            <x:Double x:Key="EditorBarButtonHeight">24</x:Double>
+            <Thickness x:Key="EditorBarPadding">8,2</Thickness>
+            <x:Double x:Key="MenuBarHeight">24</x:Double>
+            <x:Double x:Key="TabItemMinHeight">28</x:Double>
+        </ResourceDictionary>
+    </Styles.Resources>
+    <Style Selector="Border.editor-bar.tight, viewsPanels|NodePropertiesView > Grid > Border.editor-bar">
+        <Setter Property="Padding" Value="{DynamicResource EditorBarPadding}" />
+    </Style>
+    <Style Selector="Border.editor-bar.tight Button.editor-tool, viewsPanels|NodePropertiesView > Grid > Border.editor-bar Button.editor-tool">
+        <Setter Property="MinHeight" Value="{DynamicResource EditorBarButtonHeight}" />
+        <Setter Property="MinWidth" Value="30" />
+        <Setter Property="Padding" Value="5,0" />
+    </Style>
+    <!-- A tool that cannot be used is faint. On a grey tile it looked more like a button than the others. -->
+    <Style Selector="Border.editor-bar.tight Button.editor-tool:disabled /template/ ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Border.editor-bar.tight Menu">
+        <Setter Property="Height" Value="{x:Static x:Double.NaN}" />
+        <Setter Property="MinHeight" Value="{DynamicResource EditorBarButtonHeight}" />
+    </Style>
+    <Style Selector="TabControl > TabItem">
+        <Setter Property="MinHeight" Value="{DynamicResource TabItemMinHeight}" />
+        <Setter Property="Padding" Value="10,0" />
+    </Style>
+</Styles>

@@ -348,22 +348,19 @@ public partial class GpuWorkspaceView : UserControl
         }
         if (n.Op == GpuOp.PointSetRead)
         {
-            NodeInspector.Children.Add(ParameterRow.For("PointSet.Attribute", pointSetAttributeBox));
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("PointSet.Help.Read"), TextWrapping = TextWrapping.Wrap });
+            NodeInspector.Children.Add(ParameterRow.For("PointSet.Attribute", pointSetAttributeBox).ExplainedRow(LocalizationService.Shared.Get("PointSet.Help.Read")));
         }
         if (n.Op == GpuOp.SceneCollide)
         {
-            NodeInspector.Children.Add(ParameterRow.For("Field.SceneDepthField", collideFieldBox));
+            NodeInspector.Children.Add(ParameterRow.For("Field.SceneDepthField", collideFieldBox).ExplainedRow(LocalizationService.Shared.Get("Field.CollideHelp")));
             NodeInspector.Children.Add(ParameterRow.For("Field.WorldOutput", collideOutputBox));
             AddCollideRadius();
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Field.CollideHelp"), TextWrapping = TextWrapping.Wrap });
         }
         if (n.Op == GpuOp.CollideShape)
         {
-            NodeInspector.Children.Add(ParameterRow.For("Collide.Shape", collideShapeBox));
+            NodeInspector.Children.Add(ParameterRow.For("Collide.Shape", collideShapeBox).ExplainedRow(LocalizationService.Shared.Get("Collide.ShapeHelp")));
             NodeInspector.Children.Add(ParameterRow.For("Field.WorldOutput", collideOutputBox));
             AddCollideRadius();
-            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Collide.ShapeHelp"), TextWrapping = TextWrapping.Wrap });
         }
         if (n.Op == GpuOp.WorldField)
         {

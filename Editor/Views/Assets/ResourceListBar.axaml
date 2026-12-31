@@ -7,5 +7,11 @@
     <Slider x:Name="SizeSlider" Width="110" Minimum="0" Maximum="{x:Static vmAssets:ResourceListViewModel.MaximumSize}"
             SmallChange="2" LargeChange="10" Value="{Binding Size}" VerticalAlignment="Center"
             ToolTip.Tip="{DynamicResource Text.Resources.ViewSize}"
-            AutomationProperties.Name="{DynamicResource Text.Resources.ViewSize}" />
+            AutomationProperties.Name="{DynamicResource Text.Resources.ViewSize}">
+        <Slider.Resources>
+            <GridLength x:Key="SliderPreContentMargin">2</GridLength>
+            <GridLength x:Key="SliderPostContentMargin">2</GridLength>
+            <x:Double x:Key="SliderHorizontalHeight">24</x:Double>
+        </Slider.Resources>
+    </Slider>
 </UserControl>

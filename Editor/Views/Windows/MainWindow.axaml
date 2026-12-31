@@ -19,7 +19,7 @@
     </Design.DataContext>
 
     <Grid RowDefinitions="Auto,*,Auto">
-        <Border Grid.Row="0" Classes="editor-bar" BorderThickness="0,0,0,1">
+        <Border x:Name="MenuBar" Grid.Row="0" Classes="editor-bar tight" BorderThickness="0,0,0,1">
         <Grid>
         <Menu>
             <MenuItem Header="{DynamicResource Text.Editor.File}">
@@ -151,7 +151,7 @@
         <dock:DockControl Grid.Row="1"
                           Layout="{Binding Layout}" />
 
-        <Border Grid.Row="2" Classes="editor-bar" BorderThickness="0,1,0,0">
+        <Border Grid.Row="2" Classes="editor-bar tight" BorderThickness="0,1,0,0">
             <StackPanel Spacing="4">
             <!-- A line of its own, only when there is something to say: beside the playback tools a narrow window has no room for it. -->
             <!-- #445: the error that stopped the effect, and the way to its node. -->
@@ -182,7 +182,7 @@
                                   ToolTip.Tip="{DynamicResource Text.Editor.RefreshPreviewTip}"
                                   AutomationProperties.Name="{DynamicResource Text.Editor.RefreshPreview}" />
                 <Button x:Name="PreviewConnectionsButton" Grid.Column="3" Classes="editor-tool" Content="{Binding PreviewConnectionSummary}"
-                        Tag="PreviewConnections" Click="OnDockPanelClick" Padding="8,4" VerticalAlignment="Center" />
+                        Tag="PreviewConnections" Click="OnDockPanelClick" Padding="8,0" VerticalAlignment="Center" />
             </Grid>
             </StackPanel>
         </Border>

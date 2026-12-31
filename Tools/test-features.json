@@ -224,6 +224,7 @@
     {"paths": ["Editor/Views/Controls/IconButton.cs", "Editor/Views/Controls/EditorIconView.cs", "Editor/Views/Controls/ColorSwatch.cs", "Editor/Views/Controls/UeColorPickerView*", "Editor/Views/Controls/UeColorWheel.cs"], "tests": ["--gpu-editor", "--settings-fonts", "--window-layout"]},
     {"paths": ["Editor/Views/Controls/FontNameText.cs", "Editor/Views/Controls/LocalizedOptionText.cs", "Editor/Views/Controls/NumberCell.cs", "Editor/Views/Controls/ParameterRow.cs"], "tests": ["--gpu-editor", "--settings-fonts"], "driven": false, "note": "shared controls that no test constructs directly"},
     {"paths": ["Editor/Views/Controls/CompletionPopup.cs", "Editor/Views/Controls/FormulaField.cs", "Editor/Views/Controls/FormulaInk.cs", "Editor/Views/Controls/FormulaNowLine.cs"], "tests": ["--formula-fields"]},
+    {"paths": ["Editor/Views/EditorBars*", "Editor/Views/Controls/Explanation.cs", "Editor/Views/Timeline/ScaleText.cs"], "tests": ["--editor-spacing"]},
     {"paths": ["Editor/Views/Controls/ParameterEditorHost.cs"], "tests": ["--inspector-plugins", "--lifecycle-authoring-ui", "--standard-modules-ui", "--picture-nodes", "--parameter-rows"]},
     {"paths": ["Editor/Views/Controls/CurveKeysEditor.cs"], "tests": ["--gpu-editor", "--procedural-graphs", "--picture-node-controls"]},
     {"paths": ["Editor/Views/Procedural/NoiseCardTools.cs", "Editor/Views/Procedural/ProceduralWorkspaceView.Noise.cs"], "tests": ["--noise-card", "--tile-card"]},
@@ -6921,12 +6922,16 @@
         "Editor/Views/Controls/ComboBoxTexts.cs",
         "Tests/SettingsFontsTests.cs",
         "Tests/AppUpdateServiceTests.cs",
-        "Tests/EditorAppearanceAudit.cs"
+        "Tests/EditorAppearanceAudit.cs",
+        "Editor/Views/EditorBars*",
+        "Editor/Views/Controls/Explanation.cs",
+        "Editor/Views/Timeline/ScaleText.cs",
+        "Tests/EditorSpacingTests*.cs"
       ],
       "dependsOn": ["graph-editor"],
-      "ui": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--parameter-rows", "--list-rows", "--color-schemes"],
+      "ui": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--parameter-rows", "--list-rows", "--color-schemes", "--editor-spacing"],
       "tests": {
-        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--parameter-rows", "--list-rows", "--color-schemes", "--authoring-batch"]
+        "dotnet": ["--window-layout", "--settings-fonts", "--language-startup", "--language-switch", "--language-windows", "--input-height", "--parameter-rows", "--list-rows", "--color-schemes", "--editor-spacing", "--authoring-batch"]
       },
       "smoke": {
         "dotnet": ["--window-layout"]

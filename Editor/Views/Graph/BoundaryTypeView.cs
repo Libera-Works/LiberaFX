@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Graph;
 
@@ -67,8 +68,7 @@ public sealed class BoundaryTypeView : UserControl
         };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,2*"), ColumnSpacing = 6 };
         Grid.SetColumn(type, 1);
-        row.Children.AddRange([new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center }, type]);
+        row.Children.AddRange([new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center }.Explained(LocalizationService.Shared.Get("Editor.BoundaryType.Hint")), type]);
         _rows.Children.Add(row);
-        _rows.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Editor.BoundaryType.Hint"), TextWrapping = TextWrapping.Wrap, Opacity = 0.7 });
     }
 }

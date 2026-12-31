@@ -9,6 +9,7 @@ using Avalonia.Media;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Graph;
 
@@ -23,7 +24,6 @@ namespace LiberaFx.Views.Graph;
 public sealed class QualityLodView : UserControl
 {
     private readonly StackPanel _list = new() { Spacing = 6, Margin = new Thickness(16, 0, 16, 24), HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 8), MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _title = new() { Margin = new Thickness(16, 10, 0, 4) };
     private readonly Button _drawOrderPage = new() { Name = "DrawOrderPage" };
     private readonly HashSet<Guid> _collapsed = [];
@@ -36,7 +36,6 @@ public sealed class QualityLodView : UserControl
 
     public QualityLodView()
     {
-        _hint.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
         _inlineInspector.Bind(Border.BorderBrushProperty, new DynamicResourceExtension("EffectPanelBorderBrush"));
         var scroller = new ScrollViewer
         {
@@ -54,9 +53,7 @@ public sealed class QualityLodView : UserControl
         titleRow.Children.Add(_title);
         titleRow.Children.Add(_drawOrderPage);
         DockPanel.SetDock(titleRow, Avalonia.Controls.Dock.Top);
-        DockPanel.SetDock(_hint, Avalonia.Controls.Dock.Top);
         root.Children.Add(titleRow);
-        root.Children.Add(_hint);
         root.Children.Add(scroller);
         Content = root;
         this.Bind(BackgroundProperty, new DynamicResourceExtension("EffectWindowBackgroundBrush"));
@@ -125,7 +122,7 @@ public sealed class QualityLodView : UserControl
         var text = LocalizationService.Shared;
         _title.Text = text.Get("QualityLod.Title");
         _drawOrderPage.Content = "← " + text.Get("QualityLod.DrawOrderTab");
-        _hint.Text = text.Get("QualityLod.Hint");
+        _title.Explained(text.Get("QualityLod.Hint"));
         foreach (var note in graph.QualityLodNotes())
         {
             var warning = new TextBlock { Text = "⚠ " + note, TextWrapping = TextWrapping.Wrap, MaxWidth = 900 };
@@ -134,16 +131,13 @@ public sealed class QualityLodView : UserControl
         }
         var rows = graph.QualityLodRows();
         var tiers = QualityLevels.UsedTiers();
-        _list.Children.Add(Heading(text.Get("QualityLod.Profiles")));
-        _list.Children.Add(Muted(text.Get("QualityLod.ProfilesHint"), 900));
+        _list.Children.Add(Heading(text.Get("QualityLod.Profiles")).Explained(text.Get("QualityLod.ProfilesHint")));
         _list.Children.Add(rows.Count == 0 ? Muted(text.Get("DrawOrder.NoRenderers")) : ProfileTable(graph, rows, tiers));
-        _list.Children.Add(Heading(text.Get("QualityLod.Lod")));
-        _list.Children.Add(Muted(text.Get("QualityLod.LodHint"), 900));
+        _list.Children.Add(Heading(text.Get("QualityLod.Lod")).Explained(text.Get("QualityLod.LodHint")));
         if (graph.SelectedQualityLodTier is { } stale && !tiers.Contains(stale)) graph.SelectedQualityLodTier = null;
         _list.Children.Add(TierCards(graph, tiers));
         // #233: the effect's budget group, priority and When over budget.
-        _list.Children.Add(Heading(text.Get("QualityLod.Budget")));
-        _list.Children.Add(Muted(text.Get("QualityLod.BudgetHint"), 900));
+        _list.Children.Add(Heading(text.Get("QualityLod.Budget")).Explained(text.Get("QualityLod.BudgetHint")));
         _list.Children.Add(QualityLodBudget.Build(graph, QueueRefresh));
         _inspector.ShowTitle = _inspectorProvider is null;
         if (graph.SelectedQualityLodTier is { } tier) _inspector.Show(graph, tier);
@@ -407,7 +401,7 @@ public sealed class QualityLodView : UserControl
         QueueRefresh();
     }
 
-    private static TextBlock Heading(string value) => new() { Text = value, FontSize = 16, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 14, 0, 0) };
+    private static TextBlock Heading(string value) => new() { Text = value, FontSize = 16, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
 
     private static void AddCell(Grid grid, Control control, int row, int column)
     {

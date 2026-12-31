@@ -16,6 +16,7 @@ using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Graph;
 
@@ -243,12 +244,16 @@ public sealed partial class LayerFlowView : UserControl
             : graph.IsConstraintLayer ? text.Get("Layers.ParticleConstraint")
             : graph.IsLocalFieldLayer ? text.Get("LocalField.GraphTitle", graph.CurrentLocalFieldScope?.Name ?? "")
             : graph.IsFieldLayer ? text.Get("Layers.Field") : graph.IsAttributeLayer ? text.Get("Layers.Attribute") : text.Get("Layers.Topology");
-        _hint.Text = graph.IsParticleTopologyGraph ? text.Get("Layers.FlowHint.ParticleTopology")
+        var hint = graph.IsParticleTopologyGraph ? text.Get("Layers.FlowHint.ParticleTopology")
             : graph.IsLocalTopologyGraph ? text.Get("Layers.FlowHint.LocalTopology")
             : graph.IsConstraintLayer ? text.Get("Layers.FlowHint.ParticleConstraint")
             : graph.IsLocalFieldLayer ? text.Get("Layers.FlowHint.LocalField")
             : graph.IsFieldLayer ? text.Get("Layers.FlowHint.Field") : graph.IsAttributeLayer ? text.Get("Layers.FlowHint.Attribute")
             : text.Get("Layers.FlowHint.Topology");
+        // An empty graph says what to do; one with cards has it as the tip of its title (#628).
+        _hint.Text = hint;
+        _hint.IsVisible = graph.Nodes.Count == 0;
+        _title.Explained(hint);
 
         var focused = FocusedField();
         _canvas.Children.Clear();

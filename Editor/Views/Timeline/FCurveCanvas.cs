@@ -145,17 +145,17 @@ public sealed class FCurveCanvas : Control
         var right = (Bounds.Width - _origin.X) / _scaleX;
         var bottom = (_origin.Y - Bounds.Height) / _scaleY;
         var top = _origin.Y / _scaleY;
-        for (var value = Math.Ceiling(left / stepX) * stepX; value <= right; value += stepX)
+        foreach (var (index, value) in ScaleText.Lines(left, right, stepX))
         {
             var x = _origin.X + value * _scaleX;
-            context.DrawLine(Math.Abs(value) < stepX * 0.001 ? axis : grid, new Point(x, 0), new Point(x, Bounds.Height));
-            DrawLabel(context, value, new Point(x + 3, 2), label);
+            context.DrawLine(index == 0 ? axis : grid, new Point(x, 0), new Point(x, Bounds.Height));
+            DrawLabel(context, ScaleText.Of(value, stepX), new Point(x + 3, 2), label);
         }
-        for (var value = Math.Ceiling(bottom / stepY) * stepY; value <= top; value += stepY)
+        foreach (var (index, value) in ScaleText.Lines(bottom, top, stepY))
         {
             var y = _origin.Y - value * _scaleY;
-            context.DrawLine(Math.Abs(value) < stepY * 0.001 ? axis : grid, new Point(0, y), new Point(Bounds.Width, y));
-            DrawLabel(context, value, new Point(3, y + 2), label);
+            context.DrawLine(index == 0 ? axis : grid, new Point(0, y), new Point(Bounds.Width, y));
+            DrawLabel(context, ScaleText.Of(value, stepY), new Point(3, y + 2), label);
         }
     }
 
@@ -167,9 +167,9 @@ public sealed class FCurveCanvas : Control
         return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 5 ? 5 : 10) * magnitude;
     }
 
-    private static void DrawLabel(DrawingContext context, double value, Point point, IBrush label)
+    private static void DrawLabel(DrawingContext context, string number, Point point, IBrush label)
     {
-        var text = new FormattedText(value.ToString("0.###", CultureInfo.CurrentCulture),
+        var text = new FormattedText(number,
             CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Arial"), 10, label);
         context.DrawText(text, point);
     }

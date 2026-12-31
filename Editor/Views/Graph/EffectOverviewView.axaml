@@ -67,21 +67,21 @@
     <ScrollViewer x:Name="OverviewContent" Background="{DynamicResource EffectWindowBackgroundBrush}"
                   HorizontalScrollBarVisibility="Auto" PointerPressed="OnBackgroundPointerPressed">
         <StackPanel Margin="32,24" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBlock x:Name="TitleText" Classes="flow-title" />
+            <TextBlock x:Name="TitleText" Classes="flow-title" HorizontalAlignment="Left" ToolTip.Tip="{DynamicResource Text.Layers.OverviewHint}" />
             <Grid ColumnDefinitions="300,72,280,72,300" RowDefinitions="Auto,48,Auto,48,Auto">
                 <!-- Top: the Attribute Graph, one card; each Point Set with a badge for where its points come from. -->
                 <Border x:Name="AttributeCard" Classes="overview-card" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5"
                         PointerPressed="OnCardPointerPressed">
                     <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
                             <viewsControls:NotDrawnMark x:Name="AttributeNotDrawn" Open="OnNotDrawnOpen" />
-                            <TextBlock Text="{DynamicResource Text.Layers.Attribute}" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="{DynamicResource Text.Layers.Attribute}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       HorizontalAlignment="Left" ToolTip.Tip="{DynamicResource Text.Layers.AttributeDescription}" />
+                            <Button x:Name="EditAttribute" Tag="Attribute" Click="OnEditGraphClick" Classes="editor-action"
+                                    Content="{DynamicResource Text.Layers.EditGraph}" />
                         </StackPanel>
-                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.Layers.AttributeDescription}" />
                         <TextBlock x:Name="AttributeSummary" />
                         <WrapPanel x:Name="PointSetBadges" Orientation="Horizontal" />
-                        <Button x:Name="EditAttribute" Tag="Attribute" Click="OnEditGraphClick" HorizontalAlignment="Left"
-                                Content="{DynamicResource Text.Layers.EditGraph}" />
                     </StackPanel>
                 </Border>
                 <TextBlock x:Name="AttributeToWorldArrow" Classes="overview-arrow" Grid.Row="1" Grid.Column="0" Text="↓"
@@ -107,8 +107,7 @@
                 <Border x:Name="EffectCard" Classes="overview-card middle" Grid.Row="2" Grid.Column="2" PointerPressed="OnCardPointerPressed">
                     <Grid RowDefinitions="24,8,118,8,Auto,8,*">
                         <DockPanel>
-                            <Button x:Name="EditEffect" DockPanel.Dock="Right" Tag="Effect" Click="OnEditGraphClick" MinHeight="0" Height="24" Padding="10,0"
-                                    VerticalContentAlignment="Center" FontSize="12" Background="{DynamicResource EffectBorderBrush}"
+                            <Button x:Name="EditEffect" DockPanel.Dock="Right" Tag="Effect" Click="OnEditGraphClick" Classes="editor-action"
                                     Content="{DynamicResource Text.Layers.EditGraph}" />
                             <viewsControls:NotDrawnMark x:Name="EffectNotDrawn" Open="OnNotDrawnOpen" />
                             <TextBlock Text="{DynamicResource Text.Layers.Effect}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
@@ -156,31 +155,34 @@
                 <Border x:Name="DrawOrderCard" Classes="overview-card" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="5"
                         PointerPressed="OnCardPointerPressed">
                     <StackPanel Spacing="8">
-                        <TextBlock Text="{DynamicResource Text.Root.Draw}" FontSize="16" FontWeight="SemiBold" />
-                        <TextBlock Classes="overview-muted" Text="{DynamicResource Text.DrawOrder.Description}" />
+                        <TextBlock Text="{DynamicResource Text.Root.Draw}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Left"
+                                   ToolTip.Tip="{DynamicResource Text.DrawOrder.Description}" />
                         <Grid ColumnDefinitions="*,16,*">
                             <Border x:Name="DrawStackCard" Classes="overview-card inner" Grid.Column="0" PointerPressed="OnCardPointerPressed">
                                 <StackPanel Spacing="8">
-                                    <TextBlock Text="{DynamicResource Text.DrawOrder.Title}" FontSize="15" FontWeight="SemiBold" />
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <TextBlock Text="{DynamicResource Text.DrawOrder.Title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Button x:Name="EditDrawOrder" Tag="DrawOrder" Click="OnEditGraphClick" Classes="editor-action"
+                                                Content="{DynamicResource Text.Layers.EditGraph}" />
+                                    </StackPanel>
                                     <TextBlock x:Name="DrawOrderSummary" TextWrapping="Wrap" />
-                                    <Button x:Name="EditDrawOrder" Tag="DrawOrder" Click="OnEditGraphClick"
-                                            Content="{DynamicResource Text.Layers.EditGraph}" />
                                 </StackPanel>
                             </Border>
                             <Border x:Name="QualityLodCard" Classes="overview-card inner" Grid.Column="2" PointerPressed="OnCardPointerPressed">
                                 <StackPanel Spacing="8">
-                                    <TextBlock Text="{DynamicResource Text.QualityLod.Title}" FontSize="15" FontWeight="SemiBold" />
-                                    <TextBlock Classes="overview-muted" Text="{DynamicResource Text.QualityLod.Description}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <TextBlock Text="{DynamicResource Text.QualityLod.Title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                   HorizontalAlignment="Left" ToolTip.Tip="{DynamicResource Text.QualityLod.Description}" />
+                                        <Button x:Name="EditQualityLod" Tag="QualityLod" Click="OnEditGraphClick" Classes="editor-action"
+                                                Content="{DynamicResource Text.Layers.EditGraph}" />
+                                    </StackPanel>
                                     <TextBlock x:Name="QualityLodSummary" TextWrapping="Wrap" />
-                                    <Button x:Name="EditQualityLod" Tag="QualityLod" Click="OnEditGraphClick"
-                                            Content="{DynamicResource Text.Layers.EditGraph}" />
                                 </StackPanel>
                             </Border>
                         </Grid>
                     </StackPanel>
                 </Border>
             </Grid>
-            <TextBlock Classes="overview-muted" HorizontalAlignment="Center" Text="{DynamicResource Text.Layers.OverviewHint}" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

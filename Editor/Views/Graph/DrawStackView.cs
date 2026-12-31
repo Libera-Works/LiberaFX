@@ -28,7 +28,6 @@ public sealed class DrawStackView : UserControl
 
     private readonly StackPanel _list = new() { Spacing = 6, Margin = new Thickness(16, 0, 16, 24), MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _title = new() { Margin = new Thickness(16, 10, 16, 4) };
-    private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 8) };
     private readonly Button _qualityLodPage = new() { Name = "QualityLodPage" };
     private readonly Border _indicator = new() { Height = 2, Margin = new Thickness(0, -1), IsHitTestVisible = false };
     private readonly ScrollViewer _scroller;
@@ -55,7 +54,6 @@ public sealed class DrawStackView : UserControl
     public DrawStackView()
     {
         _title.Classes.Add("flow-title");
-        _hint.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
         _indicator.Bind(Border.BackgroundProperty, new DynamicResourceExtension("DockApplicationAccentBrushIndicator"));
         _scroller = new ScrollViewer
         {
@@ -73,9 +71,7 @@ public sealed class DrawStackView : UserControl
         _qualityLodPage.Margin = new Thickness(0, 6, 0, 2);
         titleRow.Children.Add(_qualityLodPage);
         DockPanel.SetDock(titleRow, Avalonia.Controls.Dock.Top);
-        DockPanel.SetDock(_hint, Avalonia.Controls.Dock.Top);
         root.Children.Add(titleRow);
-        root.Children.Add(_hint);
         root.Children.Add(_scroller);
         Content = root;
         this.Bind(BackgroundProperty, new DynamicResourceExtension("EffectWindowBackgroundBrush"));
@@ -156,7 +152,7 @@ public sealed class DrawStackView : UserControl
         var text = LocalizationService.Shared;
         _title.Text = text.Get("DrawOrder.Title");
         _qualityLodPage.Content = text.Get("QualityLod.Tab") + " →";
-        _hint.Text = text.Get("DrawOrder.Hint");
+        _title.Explained(text.Get("DrawOrder.Hint"));
         foreach (var scope in graph.DrawOrderScopes()) AddScope(graph, scope);
     }
 

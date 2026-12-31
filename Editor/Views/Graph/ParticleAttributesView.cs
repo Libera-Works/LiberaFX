@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Graph;
 
@@ -62,8 +63,7 @@ public sealed class ParticleAttributesView : UserControl
             if (Node is { } current) _graph.EditParticleAttributes(current, next, renamed);
         }
         _rows.IsEnabled = !_graph.IsReadOnly && !node.IsLocked;
-        _rows.Children.Add(new TextBlock { Text = T("Title"), FontWeight = FontWeight.SemiBold });
-        _rows.Children.Add(Note(T("Hint")));
+        _rows.Children.Add(new TextBlock { Text = T("Title"), FontWeight = FontWeight.SemiBold }.Explained(T("Hint")));
         for (var row = 0; row < attributes.Count; ++row)
         {
             var (index, attribute) = (row, attributes[row]);

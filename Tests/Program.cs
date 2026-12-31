@@ -1306,6 +1306,13 @@ internal static class Program
             CardCornersTests.Run();
             return;
         }
+        if (args is ["--editor-spacing", ..])
+        {
+            InitializeIsolatedUi();
+            if (args.Length == 2) LiberaFx.Tests.EditorSpacingTests.Pictures(args[1]);
+            else LiberaFx.Tests.EditorSpacingTests.Run();
+            return;
+        }
         if (args is ["--effect-card"])
         {
             InitializeIsolatedUi();

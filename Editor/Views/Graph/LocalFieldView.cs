@@ -12,6 +12,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Graph;
 
@@ -28,7 +29,6 @@ public sealed class LocalFieldView : UserControl
     // Top-left like the other overview screens: in a large window the columns do not float in the middle.
     private readonly Canvas _canvas = new() { Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
     private readonly TextBlock _title = new() { FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(16, 10, 16, 4) };
-    private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16, 0, 16, 8) };
     private GraphWorkspaceViewModel? _graph;
     private bool _attached;
     private bool _refreshQueued;
@@ -36,12 +36,9 @@ public sealed class LocalFieldView : UserControl
     public LocalFieldView()
     {
         _title.Classes.Add("flow-title");
-        _hint.Bind(TextBlock.ForegroundProperty, new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("EffectMutedForegroundBrush"));
         var root = new DockPanel();
         DockPanel.SetDock(_title, Avalonia.Controls.Dock.Top);
-        DockPanel.SetDock(_hint, Avalonia.Controls.Dock.Top);
         root.Children.Add(_title);
-        root.Children.Add(_hint);
         root.Children.Add(new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
@@ -125,7 +122,7 @@ public sealed class LocalFieldView : UserControl
         if (_graph is not { IsLocalFieldOverview: true } graph) return;
         var text = LocalizationService.Shared;
         _title.Text = text.Get("Root.Local");
-        _hint.Text = text.Get("LocalField.Hint");
+        _title.Explained(text.Get("LocalField.Hint"));
         var tree = graph.LocalFieldScopeTree();
         var scopes = tree.DepthFirst().ToArray();
         var maxDepth = scopes.Max(scope => scope.Depth);

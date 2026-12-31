@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Gpu;
 
@@ -29,8 +30,7 @@ public partial class GpuWorkspaceView
         {
             Name = "FluidFlowTitle", FontSize = 20, FontWeight = FontWeight.SemiBold,
             Text = volume is not null ? text.Get("Fluid3D.Model." + volume.Model) : text.Get("Fluid.Model." + plane!.Model)
-        });
-        FlowPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.Flow.Hint"), TextWrapping = TextWrapping.Wrap, MaxWidth = 640 });
+        }.Explained(text.Get("Fluid.Flow.Hint")));
 
         string domain, source, forces;
         string prefix = volume is not null ? "Fluid3D" : "Fluid";

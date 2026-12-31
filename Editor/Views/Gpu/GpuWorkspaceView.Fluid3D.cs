@@ -7,6 +7,7 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Panels;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Gpu;
 
@@ -146,7 +147,7 @@ public partial class GpuWorkspaceView
         if (settings.Model == Fluid3DModel.Water) Add("Foam", settings.Foam, (s, v) => s with { Foam = (float)v });
         if (settings.Model != Fluid3DModel.Water) BuildFluid3DLight(vm);
         Add("ExposureCompensation", settings.ExposureCompensation, (s, v) => s with { ExposureCompensation = (float)v });
-        NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.ExposureCompensationHint"), TextWrapping = TextWrapping.Wrap });
+        ((ParameterRow)NodeInspector.Children[^1]).ExplainedRow(text.Get("Fluid.ExposureCompensationHint"));
         Add("PublishThreshold", settings.PublishThreshold, (s, v) => s with { PublishThreshold = (float)v });
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid3D.Units"), TextWrapping = TextWrapping.Wrap });
         BuildFluid3DForces(vm);
@@ -265,7 +266,6 @@ public partial class GpuWorkspaceView
     private void BuildFluidPushedBy()
     {
         var text = LocalizationService.Shared;
-        BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.PushedBy"), FontWeight = FontWeight.SemiBold });
-        BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.PushedByHint"), TextWrapping = TextWrapping.Wrap });
+        BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.PushedBy"), FontWeight = FontWeight.SemiBold }.Explained(text.Get("Fluid.PushedByHint")));
     }
 }

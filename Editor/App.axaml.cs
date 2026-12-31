@@ -35,6 +35,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        Styles.Add(new LiberaFx.Views.EditorBars());
         LocalizationService.Initialize(this);
         LiberaFx.Views.Controls.ComboBoxTexts.Follow();
         // The compiler reports type mismatches as data; the editor shows them in the user's language.

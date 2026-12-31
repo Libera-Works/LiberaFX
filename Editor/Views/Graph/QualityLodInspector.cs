@@ -8,6 +8,7 @@ using Avalonia.Media;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Graph;
 
@@ -133,8 +134,8 @@ public sealed class QualityLodInspector : UserControl
             var title = band < bands.Bands.Count
                 ? text.Get("QualityLod.LodRange", band, Distance(band == 0 ? 0 : bands.Bands[band - 1]), Distance(bands.Bands[band]))
                 : text.Get("QualityLod.Beyond", Distance(bands.Bands[^1]));
-            _panel.Children.Add(new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 10, 0, 0) });
-            if (band == bands.Bands.Count) _panel.Children.Add(QualityLodView.Muted(text.Get("QualityLod.BeyondHint"), 420));
+            var heading = new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 10, 0, 0) };
+            _panel.Children.Add(band == bands.Bands.Count ? heading.Explained(text.Get("QualityLod.BeyondHint")) : heading);
             var any = false;
             foreach (var place in DrawLevelsTree.Walk(rows))
             {

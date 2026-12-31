@@ -301,6 +301,9 @@ public sealed class ThemeSettingsService
         Set(controls?.InputBorder, "TextControlBorderBrush", "ComboBoxBorderBrush", "CheckBoxCheckBackgroundStrokeUnchecked");
         Set(controls?.InputBorderHover, "TextControlBorderBrushPointerOver", "ComboBoxBorderBrushPointerOver", "CheckBoxCheckBackgroundStrokeUncheckedPointerOver");
         Set(controls?.ButtonFill, "ButtonBackground", "RepeatButtonBackground", "ToggleButtonBackground");
+        // A button is seen as one on every grey (#628): its fill alone is near the panels. Quieter than the border of an input. Tools without a ground set their own.
+        Set(controls is { ButtonFill: { } fill, InputBorder: { } border } ? Mix(ParseColor(fill), ParseColor(border), .6).ToString() : null, "ButtonBorderBrush", "RepeatButtonBorderBrush", "ToggleButtonBorderBrush");
+        Set(controls?.InputBorderHover, "ButtonBorderBrushPointerOver", "RepeatButtonBorderBrushPointerOver", "ToggleButtonBorderBrushPointerOver");
         Set(controls?.GraphCanvas, "EditorGraphCanvasBrush");
         Set(controls?.RowLine, "EditorRowLineBrush");
         Set(controls?.InputHint, "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver", "TextControlPlaceholderForegroundFocused");
