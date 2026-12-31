@@ -65,7 +65,7 @@ public partial class GpuWorkspaceView
         var renderer = volume is not null ? text.Get("Fluid3D.Renderer." + volume.Model) : text.Get("Fluid.Renderer." + plane!.Model);
         AddCard("Display", "5. " + text.Get("Fluid.Flow.DisplayTitle"),
             renderer + "\n" + (consumers == 0 ? text.Get("Fluid.Flow.NoConsumers") : text.Get("Fluid.Flow.Consumers", consumers)),
-            text.Get("Fluid.DrawConsumers"));
+            volume is not null ? prefix + "ColorR" : text.Get("Fluid.DrawConsumers")); // a 3D fluid has no materials that read it: its colour, light and exposure
 
         var steps = new StackPanel { Spacing = 6 };
         steps.Children.Add(new TextBlock { Text = text.Get("Fluid.Summary"), TextWrapping = TextWrapping.Wrap, MaxWidth = 640 });
@@ -112,13 +112,16 @@ public partial class GpuWorkspaceView
         }
     }
 
-    // Scrolls the Inspector to a setting: a control's Name, or a section heading's text.
+    // Scrolls the Inspector to a setting: a control's Name, or a section heading's text. It then stands at the top, so that what follows it can be seen too.
     private void RevealFluidSetting(string target)
     {
         var control = NodeInspector.GetLogicalDescendants().Concat(BindingsPanel.GetLogicalDescendants()).OfType<Control>()
             .FirstOrDefault(item => item.Name == target || item is TextBlock block && block.Text == target);
         if (control is null) return;
         control.BringIntoView();
+        var row = control.GetSelfAndLogicalAncestors().OfType<Control>().First(item => item.Parent is null || item.Parent == NodeInspector || item.Parent == BindingsPanel);
+        if (GpuInspectorHost.Content is Visual settings && row.TranslatePoint(default, settings) is { } place)
+            GpuInspectorHost.Offset = GpuInspectorHost.Offset.WithY(place.Y);
         if (control is TextBox or CheckBox) control.Focus();
     }
 

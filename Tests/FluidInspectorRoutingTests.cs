@@ -96,11 +96,36 @@ internal static class FluidInspectorRoutingTests
                 var revealed = Find<Control>(view, target);
                 Require(revealed.IsFocused, $"{model}: Show settings on the {id} card reveals {target}.");
             }
+            foreach (var id in new[] { "Forces", "Display" })
+            {
+                var host = (ScrollViewer)window.GetLogicalDescendants().OfType<ScrollViewer>().First(item => item.Name == "GpuInspectorHost");
+                foreach (var start in new[] { 0, host.ScrollBarMaximum.Y })
+                {
+                    host.Offset = new(0, start);
+                    Pump(window);
+                    Invoke(Find<Button>(view, "FluidCard" + id + "Edit"));
+                    Pump(window);
+                    var first = FirstSetting(view, id);
+                    var top = first.TranslatePoint(default, host)!.Value.Y;
+                    // At the top, or as near to it as the end of the settings allows.
+                    var atEnd = host.Offset.Y >= host.ScrollBarMaximum.Y - 1;
+                    Require(top >= -1 && (top <= 40 || atEnd && top < host.Viewport.Height), $"{model}: Show settings on the {id} card shows its first settings: {(first as TextBlock)?.Text ?? first.Name} stands at {top:0} of {host.Viewport.Height:0}, scrolled {host.Offset.Y:0} of {host.ScrollBarMaximum.Y:0}.");
+                }
+            }
         }
         finally
         {
             window.Close();
         }
+    }
+
+    private static Control FirstSetting(GpuWorkspaceView view, string card)
+    {
+        if (card == "Display" && view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == "Fluid3DColorR") is { } color) return color;
+        var text = LiberaFx.Services.Settings.LocalizationService.Shared;
+        var name = text.Get(card == "Forces" ? "Fluid.Forces" : "Fluid.DrawConsumers");
+        return new[] { "NodeInspector", "BindingsPanel" }.SelectMany(panel => view.FindControl<StackPanel>(panel)!.GetLogicalDescendants())
+            .OfType<TextBlock>().First(block => block.Text == name);
     }
 
     private static bool HasSettings(GpuWorkspaceView view, string model, string width)
