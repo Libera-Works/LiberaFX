@@ -1,6 +1,6 @@
 # Foundation version 2
 
-**Status:** design, 2026-12-31. Nothing is built. Issues: #574 (shared code), #611 (one interface for drawing), #609 (asset adapters), #572 (package), and the review of
+**Status:** design, agreed with the user on 2026-12-31. Nothing is built. Issues: #574 (shared code), #611 (one interface for drawing), #609 (asset adapters), #572 (package), and the review of
 Carina, Pyxis and Vela (comment on #574 of the same day). It starts from [shared-plugin-code-left.md](shared-plugin-code-left.md), whose row numbers are used here.
 
 Aim: **the engine tells Core what only it knows, Core answers with finished lists, and the engine carries them out.** The converter does the same on its side: one instruction
@@ -173,9 +173,9 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
 - One comparison of times with the start of the batch at the end, with the computer quiet. Between, a time is taken only for F5 and P7.
 - The C API changes in F4 and F5. Both are done before the RC.
 
-## 6. To decide
+## 6. Decided (user, 2026-12-31)
 
-1. The frame of section 2.2 takes the place of the single functions of `GpuWork.h` in the C API. *Recommended: yes*, as there is one way for an own engine then.
-2. The draw list starts with sprites in Unreal and has the stop rule of section 2.5. *Recommended: yes.*
-3. A value that nobody reads no longer warns on the CPU (P5). *Recommended: yes*, it has no effect on what is seen.
-4. The trial P7 is part of version 2, the feature is not. *Recommended: yes.*
+1. The frame of section 2.2 takes the place of the single functions of `GpuWork.h` in the C API: an own engine has one way.
+2. The draw list starts with sprites in Unreal and has the stop rule of section 2.5.
+3. A value that nobody reads no longer warns on the CPU (P5). Nothing that is seen changes.
+4. The trial P7 (Pyxis → Vela) with its measurement is part of version 2, the feature is not. The numbers decide about it, and only then comes the content of node packs in Carina.
