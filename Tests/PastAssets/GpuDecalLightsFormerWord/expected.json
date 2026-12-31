@@ -1,0 +1,56 @@
+{
+  "asset": "GpuDecalLightsFormerWord",
+  "load": {
+    "problems": [],
+    "nodes": 63,
+    "connections": 67,
+    "historyEntries": 1
+  },
+  "compile": {
+    "ok": true,
+    "templates": 0,
+    "cpuSystems": 0,
+    "gpuContainers": 1,
+    "gameIoPorts": 1,
+    "warmupTime": 0,
+    "render": {
+      "gpuBirthSpread": 1,
+      "gpuBurstTriggers": 1,
+      "gpuEmitterTransforms": 1,
+      "sortGroups": 1
+    }
+  },
+  "info": {
+    "packageBytes": 8907,
+    "packageSha256": "65ebe953f0a26767362e14d4a6e9701754b3f99ff04ad7a9cffcc5993cd426a6"
+  },
+  "play": {
+    "step": "1/60",
+    "checkpoints": [
+      {
+        "time": 0.5,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 1,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 2,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      },
+      {
+        "time": 3,
+        "rootFinished": false,
+        "instances": [],
+        "particles": []
+      }
+    ]
+  }
+}

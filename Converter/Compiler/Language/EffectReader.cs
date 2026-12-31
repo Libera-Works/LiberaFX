@@ -571,7 +571,7 @@ public static partial class EffectReader
                     row.Pins = NodePins.Of(row.Definition is null ? null : NodePins.Effective(row.Node), row.Child, all.Name);
                     if (row.Pins.Open && RenderGraphSchema.RendererDefinition(row.Node.Parameters) is null && RenderGraphSchema.RendererType(row.Node.Parameters) is { } renderer)
                         Note(row, row.Line!.Arguments.FirstOrDefault(item => item.Pin == RenderGraphSchema.RendererTypeParameter)?.Value.Column ?? row.Line.WordColumn,
-                            $"There is no renderer with the id {renderer:D}. It is kept. There are: {string.Join(", ", EffectCalls.Renderers.Select(item => item.Call))}.");
+                            $"There is no renderer with the id {renderer:D}. It is kept. There are: {EffectCalls.RendererList}.");
                     return;
                 }
                 catch (LineSyntaxException error) { Close(row, error.Column, error.Message); }
@@ -952,7 +952,8 @@ public static partial class EffectReader
                 LiteralKind.Bool => new("Bool"),
                 _ => throw LineParser.Error(value.Column, "Only numbers, vectors, true and false can be a line of their own.")
             } : default),
-            _ => EffectCalls.Find(line.Word)
+            _ => EffectCalls.Find(line.Word) is { } called && EffectCalls.Today(called, owner) is { } today
+                ? throw LineParser.Error(line.WordColumn, $"There is no call '{line.Word}' here. It is called {today}.") : EffectCalls.Find(line.Word)
         };
         if (foundDefinition is { } known) return (known, known.Kind);
         var kind = new GraphNodeKind(line.Word);
@@ -1081,7 +1082,7 @@ public static partial class EffectReader
             if (value is { Kind: LiteralKind.Text, Type: null } && EffectCalls.IsRenderer(definition, parameterId) && JsonSerializer.Deserialize<string>(value.Json) is { } renderer && !IsRendererId(renderer))
             {
                 var found = EffectCalls.RendererId(renderer) ??
-                    throw LineParser.Error(value.Column, $"There is no renderer '{renderer}'. There are: {string.Join(", ", EffectCalls.Renderers.Select(entry => entry.Call))}.");
+                    throw LineParser.Error(value.Column, $"There is no renderer '{renderer}'. There are: {EffectCalls.RendererList}.");
                 Add(new(parameterId, "string", JsonSerializer.SerializeToElement(found)), value.Column);
                 continue;
             }

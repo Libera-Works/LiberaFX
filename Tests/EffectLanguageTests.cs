@@ -557,6 +557,14 @@ internal static class EffectLanguageTests
         foreach (var definition in GraphNodeDefinition.All.Where(item => item.RenderGraph is not null && !UnknownNodes.IsUnknown(item)))
             Require(EffectCalls.Renderer(definition.TypeId.ToString("D")) is { } call && call == EffectCalls.Name(definition.Kind) && EffectCalls.RendererId(call) == definition.TypeId.ToString("D"),
                 $"The renderer {definition.Kind.Value} has no name that leads back to it.");
+        // The words of the former GPU card: only files that have such a card use them, nobody is offered them.
+        Require(!EffectCalls.All.Concat(EffectCalls.RendererList.Split(", ")).Any(call => call.StartsWith("gpuParticle", StringComparison.Ordinal)), "A word of the former GPU card is offered.");
+        var former = EffectFile.Read(good);
+        var at = former.Graphs.First(pair => pair.Value.Code.Any(line => line.Contains("particle.spriteRenderer(", StringComparison.Ordinal)));
+        var row = at.Value.Code.FindIndex(line => line.Contains("particle.spriteRenderer(", StringComparison.Ordinal));
+        at.Value.Code[row] = at.Value.Code[row].Replace("particle.spriteRenderer(", "gpuParticle.spriteRenderer(", StringComparison.Ordinal);
+        Require(EffectReader.Read(former).Problems.Any(item => item.Graph == at.Key && item.Line == row + 1 && item.Message.EndsWith("It is called particle.spriteRenderer.", StringComparison.Ordinal)),
+            "A former word in the Particle card of today is not told.");
         // One that nobody knows keeps its id and its wires; an id in another writing stays as it is.
         const string unknown = "12345678-1234-4234-8234-123456789abc";
         var (file, column) = With($"'{unknown}'");

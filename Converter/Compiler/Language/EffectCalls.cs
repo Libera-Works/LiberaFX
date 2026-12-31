@@ -28,7 +28,15 @@ public static partial class EffectCalls
     /// <summary>The call of a node; null when its definition is missing.</summary>
     public static string? Name(GraphNodeKind kind) => Now.Names.GetValueOrDefault(kind);
     public static GraphNodeDefinition? Find(string call) => Now.Definitions.GetValueOrDefault(call);
-    public static IEnumerable<string> All => Now.Definitions.Keys;
+    public static IEnumerable<string> All => Now.Definitions.Where(item => !IsFormer(item.Value.Kind)).Select(item => item.Key);
+
+    /// <summary>A card that only old files have: a GPU particle was a card of its own with renderers of its own (gpuParticles, gpuParticle.*). Today it is
+    /// <c>particles(runsOn: .Gpu)</c> with <c>particle.*</c>. The upgrade reads the old files with this language, so the words stay known; nobody is offered them.</summary>
+    internal static bool IsFormer(GraphNodeKind kind) => kind.Value.StartsWith("GpuParticle", StringComparison.Ordinal) || GraphNodeDefinition.Find(kind)?.TypeName.StartsWith("GpuParticle", StringComparison.Ordinal) == true;
+
+    /// <summary>What a former card is called inside today's Particle card; null when the word is right there.</summary>
+    internal static string? Today(GraphNodeDefinition definition, GraphNodeKind? owner) =>
+        owner is { } card && CpuParticleSchema.IsContainer(card) && IsFormer(definition.Kind) && Name(definition.Kind) is { } call && call.IndexOf('.') is > 0 and var dot ? "particle" + call[dot..] : null;
 
     /// <summary>What <c>input</c> or <c>capture</c> calls the type of an input of the graph: the end of its kind, or of its call where that is an enum. Null for another node.</summary>
     internal static string? TypeWord(GraphNodeDefinition definition, string prefix) => !definition.TypeName.StartsWith(prefix, StringComparison.Ordinal) ? null
@@ -42,6 +50,8 @@ public static partial class EffectCalls
     internal static string? Renderer(string id) => Renderers.FirstOrDefault(item => item.Id == id).Call;
     internal static string? RendererId(string call) => Renderers.FirstOrDefault(item => item.Call == call).Id;
     internal static IEnumerable<(string Call, string Id)> Renderers => Now.Renderers;
+    /// <summary>The renderers that a message names.</summary>
+    internal static string RendererList => string.Join(", ", Renderers.Select(item => item.Call).Where(call => !IsFormer(Find(call)!.Kind)));
 
     private static Table Make(IReadOnlyList<GraphNodeDefinition> definitions)
     {
