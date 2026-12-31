@@ -357,11 +357,11 @@ bool FLiberaRibbonRenderer::Upload(FLiberaNativeRibbonPrimitive& primitive, FGeo
     const auto valued = !strip.material->rows.empty();
     auto box = liberafx::ribbon_adapter::StripBox{}; // the primitive measures its own
     const auto read = liberafx::ribbon_adapter::readStrip(strip, static_cast<uint32>(firstRow), box,
-        [&upload, valued](uint32, const liberafx::ribbon_adapter::StripVertex& vertex)
+        [&upload, valued, picture = definition_.bPicture](uint32, const liberafx::ribbon_adapter::StripVertex& vertex)
         {
             const auto vector = [](const float (&v)[3]) { return FVector3f(v[0], v[1], v[2]); };
             auto& out = upload.Vertices.Emplace_GetRef(vector(vertex.position), vector(vertex.tangent), vector(vertex.normal),
-                FVector2f(vertex.uv[0], vertex.uv[1]),
+                FVector2f(vertex.uv[0], picture ? 1 - vertex.uv[1] : vertex.uv[1]), // #626
                 FLinearColor(vertex.clamped[0], vertex.clamped[1], vertex.clamped[2], vertex.clamped[3]).ToFColor(false));
             if (valued) out.TextureCoordinate[1] = FVector2f(vertex.segment[0], vertex.segment[1]); // else the UV again
             // #223 colours may be HDR (brighter than white). The vertex colour is 8-bit, so the exact float colour travels

@@ -33,8 +33,6 @@ def check(records: dict[str, Record]) -> None:
     for name, (early, late) in WANTED.items():
         for when, wanted in (('early', early), ('late', late)):
             found = seen(records[name].pictures[when])
-            if name == 'generated-ribbon' and not records[name].column.startswith('unity'):
-                wanted = wanted[0], wanted[1], 198 - wanted[2]   # the picture on a ribbon is upside down there: issue 626
             if not same(found, wanted, TOLERANT.get(name, .06)):
                 wrong.append(f'{name}, {when}: (pixels, their middle) {found}, not {wanted}')
     stopped, again = (seen(records['fluid-only'].pictures[when]) for when in ('stopped', 'again'))

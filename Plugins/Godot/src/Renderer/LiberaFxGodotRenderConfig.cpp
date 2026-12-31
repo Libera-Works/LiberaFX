@@ -460,6 +460,7 @@ auto PackageRenderRenderer::readRibbon(const draw::Draw& described, const godot:
     }
     auto error = godot::String{};
     draw.ribbonViewDependent = described.viewDependent; // #285
+    draw.ribbonPicture = described.showsPicture();
     if (!RibbonRenderer::prepare(*described.ribbon, texture, draw.ribbonDefinition, error))
     {
         godot::UtilityFunctions::push_error(error);

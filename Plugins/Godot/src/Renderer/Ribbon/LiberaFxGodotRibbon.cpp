@@ -27,7 +27,8 @@ namespace {
 // colour (HDR: brighter than white) in CUSTOM0 as four floats; COLOR holds the same colour clamped to 8 bits.
 // The code of the built-in ribbon shader. Each renderer owns its Shader: a static cache would outlive the
 // RenderingServer and leak its RID at exit.
-auto builtInRibbonShaderCode(bool repeat, bool slotAdds) -> godot::String
+// picture (#626): the texture is a picture of the engine or of a fluid, whose V = 0 is on top.
+auto builtInRibbonShaderCode(bool repeat, bool slotAdds, bool picture) -> godot::String
 {
     const auto adds = surface::inView(surface::Blend::Alpha, 0, slotAdds);
     return godot::String("shader_type spatial;\n") +
@@ -38,7 +39,7 @@ auto builtInRibbonShaderCode(bool repeat, bool slotAdds) -> godot::String
             "varying vec4 ribbon_color;\n" +
             "void vertex() { ribbon_color = CUSTOM0; }\n" +
             "void fragment() {\n" +
-            "    vec4 albedo = texture(albedo_texture, UV);\n" +
+            "    vec4 albedo = texture(albedo_texture, " + (picture ? "vec2(UV.x, 1.0 - UV.y)" : "UV") + ");\n" +
             (slotAdds ? "    LIBERA_LIGHT(LiberaLinear(albedo.rgb) * ribbon_color.rgb, albedo.a * ribbon_color.a)\n"
                 : "    ALBEDO = LiberaOutput(LiberaLinear(albedo.rgb) * ribbon_color.rgb);\n"
                   "    ALPHA = albedo.a * ribbon_color.a;\n") +
@@ -68,7 +69,7 @@ auto RibbonRenderer::prepare(const ribbon_adapter::Definition& described,
 auto RibbonRenderer::create(godot::Node3D& scope,
     const ribbon_adapter::Definition& definition, const godot::Ref<godot::Texture2D>& texture,
     std::unique_ptr<RibbonRenderer>& output, godot::String& error,
-    const godot::Ref<godot::Material>& hostMaterial, bool slotAdds) -> bool
+    const godot::Ref<godot::Material>& hostMaterial, bool slotAdds, bool picture) -> bool
 {
     if (!godot::Thread::is_main_thread() || (!texture.is_valid() && hostMaterial.is_null()) ||
         !ribbon_adapter::validate(definition))
@@ -99,7 +100,7 @@ auto RibbonRenderer::create(godot::Node3D& scope,
     {
         instance->shader_.instantiate();
         instance->shader_->set_code(builtInRibbonShaderCode(definition.options.uvMode == LIBERA_RIBBON_UV_TILE ||
-            definition.options.uvMode == LIBERA_RIBBON_UV_TILE_WORLD, slotAdds));
+            definition.options.uvMode == LIBERA_RIBBON_UV_TILE_WORLD, slotAdds, picture));
         instance->material_->set_shader(instance->shader_);
         instance->material_->set_shader_parameter("albedo_texture", texture);
     }

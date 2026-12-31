@@ -47,6 +47,7 @@ struct FLiberaRibbonDefinition
     FString proceduralTexture;
     FString proceduralMaterial;
     FString hostMaterialPath;
+    bool bPicture = false; // liberafx::draw::Draw::showsPicture, with M_LiberaRibbon
     TArray<TPair<FName, FString>> hostTextures;
     TArray<FLiberaRibbonMaterialInput> materialInputs;
     FGuid nodeId;
@@ -114,7 +115,7 @@ private:
     explicit FLiberaRibbonRenderer(const FLiberaRibbonDefinition& definition);
     bool NativeCamera(const ULiberaSpawnableComponent& owner, const FTransform& worldTransform, const FLiberaRibbonCamera& view,
         liberafx::ribbon_adapter::Camera& out, FString& error) const;
-    static bool Upload(FLiberaNativeRibbonPrimitive& primitive, FGeometryUploadBuffer (&buffers)[2], int32& next,
+    bool Upload(FLiberaNativeRibbonPrimitive& primitive, FGeometryUploadBuffer (&buffers)[2], int32& next,
         const liberafx::ribbon_adapter::Strip& strip, const FTransform& worldTransform, FString& error, int32 firstRow);
     // #341: the value rows of every view's strip, one after the other, in the textures its material reads.
     struct FValues

@@ -140,6 +140,7 @@ private:
         std::string proceduralTexture;
         std::string proceduralMaterial;
         ribbon_adapter::Definition ribbonDefinition;
+        bool ribbonPicture = false; // draw::Draw::showsPicture
         std::uint32_t ribbonViewDependent = 0; // #285 draw::ViewDependence bits; 0: one strip for every camera
         godot::Ref<godot::Texture2D> ribbonTexture;
         std::unordered_map<std::int32_t, godot::Ref<godot::Material>> materials;

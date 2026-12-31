@@ -141,6 +141,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
                 auto materialError = FString{};
                 plane.Material.Reset(LiberaSpriteMaterials::DefaultRibbon(materialError));
                 if (!plane.Material.IsValid()) return Fail(materialError);
+                plane.Definition.bPicture = item.showsPicture();
             }
             if ((!plane.Texture.IsValid() && plane.Definition.assetPath != TEXT("builtin:generated-texture")) ||
                 !plane.Material.IsValid() ||
