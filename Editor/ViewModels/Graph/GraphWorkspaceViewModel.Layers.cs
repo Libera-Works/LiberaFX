@@ -428,7 +428,7 @@ public sealed partial class GraphWorkspaceViewModel
             Nodes = withLayer.Nodes.Select(node => node.Id == container.Id ? node with { Parameters = parameters } : node).ToArray()
         };
         if (GraphSnapshot.ContentEquals(before, after)) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Edit effect tags"));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Edit effect tags") { Canvas = [] });
         OnPropertyChanged(nameof(EffectTags));
     }
 
@@ -502,7 +502,7 @@ public sealed partial class GraphWorkspaceViewModel
         var before = _document.CreateSnapshot();
         var after = MapNode(before, nodeId, item => item with { Parameters = parameters });
         if (GraphSnapshot.ContentEquals(before, after)) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(_document, before, after, $"Edit {node.Name}: tags"));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(_document, before, after, $"Edit {node.Name}: tags") { Canvas = [.. _graphPath] });
     }
 
     // A graph without the node stays the same object: the check of the hidden graphs (#604) then has nothing to compare there.

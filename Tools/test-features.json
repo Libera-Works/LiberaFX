@@ -6701,6 +6701,7 @@
         "Tests/EditorInterfaceTests.cs",
         "Tests/ProjectNodeCatalogTests.cs",
         "Tests/LogViewerTests.cs",
+        "Editor/Models/Commands/HiddenGraphCheck.cs",
         "Tests/HiddenGraph*Tests.cs",
         "Tests/LocalProjectCatalogTests.cs"
       ],

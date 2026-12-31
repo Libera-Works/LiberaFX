@@ -44,7 +44,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             if (IsReadOnly) return false;
             var after = MapGraph(before, scopePath, graph => GraphLayers.EnsureLocalTopology(graph, out _));
-            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Add Local Topology graph"));
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Add Local Topology graph") { Canvas = [.. scopePath] });
         }
         var container = GraphLayers.LocalTopology(GraphAt(_rootSnapshot, scopePath)!)!;
         LeaveRootOverview();

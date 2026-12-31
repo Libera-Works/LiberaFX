@@ -90,15 +90,6 @@ public sealed partial class GraphWorkspaceViewModel
         }
     }
 
-    internal void ReportHiddenGraphRemoved(string names)
-    {
-        SetConnectionStatus("Messages.HiddenGraphRemoved", names);
-        if (!ReferenceEquals(_document, this))
-        {
-            _document.SetConnectionStatus("Messages.HiddenGraphRemoved", names);
-        }
-    }
-
     // Every existing editing command goes through this gate, including MCP/non-UI commands.
     // History captures the full document only after the edited level has been merged.
     internal void ExecuteEdit(IUndoableCommand command, bool containingInstanceValue = false,
@@ -122,6 +113,7 @@ public sealed partial class GraphWorkspaceViewModel
                         AutoDestroyWhenIdle = GetCurrentGraph().AutoDestroyWhenIdle
                     };
                     after = DropLostPins(ReplaceGraph(after, _graphPath, 0, current));
+                    HiddenGraphCheck.Require(this, before, after, _graphPath);
                     // Root-only document state (a root edit replaces the whole snapshot).
                     after = after with { ResourceIdentities = before.ResourceIdentities, TargetEngines = before.TargetEngines,
                         SortGroups = before.SortGroups, LodLevels = before.LodLevels, FixedStepRate = before.FixedStepRate,

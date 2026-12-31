@@ -38,7 +38,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             if (IsReadOnly) return false;
             var after = MapGraph(before, scopePath, graph => GraphLayers.EnsureLocalField(graph, out _));
-            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Add Local Field graph"));
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Add Local Field graph") { Canvas = [.. scopePath] });
         }
         var container = GraphLayers.LocalField(GraphAt(_rootSnapshot, scopePath)!)!;
         LeaveRootOverview();

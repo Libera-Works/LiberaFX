@@ -24,6 +24,7 @@ internal static class HiddenGraphTests
         DragIntoAGroup();
         FaultyEditIsRefused();
         ChangeElsewhereIsRefused();
+        FaultyOrdinaryEditIsRefused();
         FormulasAreNotRefused();
         MeantRemovalsWork();
         UndoAndRedoAreNotChecked();
@@ -380,6 +381,32 @@ internal static class HiddenGraphTests
             }
         }
         finally { localization.SelectedLanguage = language; }
+    }
+
+    // An edit of the canvas itself, as a card that gets another inside: no command of the whole document, the same check.
+    private sealed class SetInside(GraphNodeViewModel node, GraphSnapshot? before, GraphSnapshot after) : IUndoableCommand
+    {
+        public string Description => "Faulty inside";
+        public void Execute() => node.SetChildGraphValue(after);
+        public void Undo() => node.SetChildGraphValue(before);
+    }
+
+    private static void FaultyOrdinaryEditIsRefused()
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var id = Fill(graph);
+        var particle = graph.GetNode(id);
+        var inside = particle.ChildGraph!;
+        var (before, steps) = (graph.CreateSnapshot(), graph.History.GetItems().Count);
+        InvalidOperationException? thrown = null;
+        try { graph.ExecuteEdit(new SetInside(particle, inside, RemoveNodeById(inside, ParticleConnect.Stage(graph.ParticleAt([], id)!)!.Id))); }
+        catch (InvalidOperationException error) { thrown = error; }
+        Require(thrown is not null && thrown.Message.Contains("Connect", StringComparison.Ordinal), "An ordinary edit that loses the Connect is refused: " + thrown?.Message);
+        Require(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) && graph.History.GetItems().Count == steps && graph.ConnectionStatus == thrown!.Message,
+            "After the refusal the document, the canvas and the history are as before, and the status line says why: " + graph.ConnectionStatus);
+        Require(graph.GetNode(id).ChildGraph!.Nodes.Any(node => node.Kind == GraphLayers.ParticleConnectKind), "The card has its Connect again.");
+        graph.ExecuteEdit(new SetInside(graph.GetNode(id), inside, ChangeInside(inside, ParticleConnect.Topologies(graph.ParticleAt([], id)!).Single().Id)));
+        Require(graph.History.Undo(), "A card on the canvas may change its own hidden graphs.");
     }
 
     private static GraphSnapshot ChangeInside(GraphSnapshot graph, Guid id) => graph with

@@ -156,7 +156,23 @@
 - `--graph-cards` limits the number of controls of a card. A part that most cards do not show belongs into a `LazyPart`.
 - `Tools/Measure-GraphOpening.py` compares builds; let them take turns. What measures must not walk through the controls of all cards after each step: that was part of an apparent loss of 1.3 to 1.4 times.
 - Making cards beforehand in idle time gained nothing in a release build.
+- **A part of a card that is never shown stays outside the tree** (`LazyPart`, `LazyParts`; by recommendation, 2026-12-31): it is made when it is first shown and then stays.
 - Open: the longest pause of a first visit is about 0.1 s, and about half of it is the garbage collector. Only fewer controls in a card make that smaller; another size of its first generation did not in a short trial.
+
+## Graphs that no canvas shows (#604, by recommendation, 2026-12-31 and 2027-01-01)
+
+- **Every edit is checked once, when it is made**: the Field, Topology and Attribute graphs of a scope and the Connect of a particle are not lost while their owner stays, and not changed from another canvas. Else the edit is refused with the name of the graph and nothing changes. *Why:* nobody sees such a loss on the canvas. Undo and Redo are not checked. The check is `HiddenGraphCheck`, called for ordinary edits by `ExecuteEdit` and for the others by `ReplaceGraphSnapshotCommand`.
+- **An edit of the whole document says its canvas (`Canvas`)**, or leaves it out because it may change other graphs: a new path of an asset, the update of linked groups, library sprites and Effect nodes, Make Unique, the recipe of a shape card, a paste of whole layers, the preview motion. A new edit gives a canvas unless it is of that kind.
+- The hidden graphs of a card that the canvas shows belong to that canvas. A command that removes one on purpose names it (`allowRemovingHidden`).
+- **What an edit leaves alone stays the same object.** The check passes over it, so an edit reads the level that it changed and not the whole document. `--hidden-graphs` counts that for the largest sample and for 128 particles with a Connect; a helper that copies every graph makes it fail.
+
+## Cards and bars of the editor (#519, #584, #628)
+
+- **A card shows all its inputs until the user folds the unused ones** (#519, by recommendation, 2026-12-31): the button comes from 4 unused inputs on. It is saved as the node parameter `editor.inputs.folded`, is one step of the history, and changes no byte of a package. An input that gets a wire or a value while the card is folded stays in sight until the next fold. A canvas that cannot be edited folds for the session only. The arrangement keeps room for the whole card.
+- **Only the button that opens a group moves the view** (#584, by recommendation, 2026-12-31), just as far as it takes to see the card, with up to 12 around it. The zoom stays, closing moves nothing. Clear of the scroll bars counts as in sight, because they lie over the canvas.
+- **The Effect Graph card of the overview shows a small drawing of the whole graph** (#628; the user chose the drawing, the details by recommendation, 2026-12-31): 280 × 238, one control that is drawn from the data of the graph. GPU has the accent colour of the theme, turned away from the blue of CPU when they are close. The line below is the first line of the top comment card, without new data; comments that frame cards are passed over. The number of Spawnable Groups is not shown; "waits" is a small clock.
+- **An explanation is the tip of its title** (user, 2026-12-31, #628) and is read by a screen reader too. Warnings, and what to do on an empty screen, stay visible. Settings, dialogs and Help keep their texts (by recommendation, 2027-01-01).
+- **A bar is one row of 28, a tool in it 24 high and at least 30 wide** (#628, by recommendation, 2027-01-01; the F-Curve window is the model of the user). A button has a quiet outline and a fill that differs from the panel; a tool that cannot be used now is faint without a tile. Edit Graph stands beside its title, so that a narrow window shows it.
 
 ## Names of nodes and pins in help texts (#576)
 

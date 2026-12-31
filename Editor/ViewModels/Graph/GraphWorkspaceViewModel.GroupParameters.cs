@@ -254,7 +254,7 @@ public sealed partial class GraphWorkspaceViewModel
         var after = ReplaceGraph(before, path, 0, updated);
         ValidateSnapshot(after);
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
-            LocalizationService.Shared.Get("Messages.History.GroupInstanceValue")), containingInstanceValue: true);
+            LocalizationService.Shared.Get("Messages.History.GroupInstanceValue")) { Canvas = path }, containingInstanceValue: true);
     }
 
     public void ResetGroupInstanceValue(GraphNodeViewModel node, Guid itemId)

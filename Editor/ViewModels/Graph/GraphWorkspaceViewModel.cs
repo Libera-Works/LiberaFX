@@ -264,7 +264,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
 
             ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before,
                 before with { AutoDestroyWhenIdle = value },
-                LocalizationService.Shared.Get("Messages.History.AutoDestroyWhenIdle")));
+                LocalizationService.Shared.Get("Messages.History.AutoDestroyWhenIdle")) { Canvas = [] });
         }
     }
 
@@ -287,7 +287,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         if (before.WarmupTime.Equals(warmupTime) && before.WarmupFps == warmupFps) return;
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before,
             before with { WarmupTime = warmupTime, WarmupFps = warmupFps },
-            "Update Effect Warmup"));
+            "Update Effect Warmup") { Canvas = [] });
         OnPropertyChanged(nameof(WarmupTime));
         OnPropertyChanged(nameof(WarmupFps));
     }
@@ -312,7 +312,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         if (before.FixedStepRate == rate && before.FixedStepMaxSteps == maxSteps) return;
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before,
             before with { FixedStepRate = rate, FixedStepMaxSteps = maxSteps },
-            LocalizationService.Shared.Get("Messages.History.FixedStep")));
+            LocalizationService.Shared.Get("Messages.History.FixedStep")) { Canvas = [] });
         OnPropertyChanged(nameof(FixedStepRate));
         OnPropertyChanged(nameof(FixedStepMaxSteps));
     }
@@ -326,7 +326,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         var saved = SeedSetting.Saved(seed);
         if (before.Seed == saved) return;
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { Seed = saved },
-            LocalizationService.Shared.Get("Messages.History.Seed")));
+            LocalizationService.Shared.Get("Messages.History.Seed")) { Canvas = [] });
         OnPropertyChanged(nameof(Seed));
     }
 
@@ -341,7 +341,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         var before = CreateSnapshot();
         if ((before.GameTags ?? []).SequenceEqual(normalized ?? [], StringComparer.Ordinal)) return;
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { GameTags = normalized },
-            LocalizationService.Shared.Get("Messages.History.GameTags")));
+            LocalizationService.Shared.Get("Messages.History.GameTags")) { Canvas = [] });
         OnPropertyChanged(nameof(GameTags));
     }
 
@@ -359,7 +359,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         if ((before.CurveLut ?? CurveLutSettings.Default) == settings) return;
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before,
             before with { CurveLut = settings == CurveLutSettings.Default ? null : settings },
-            LocalizationService.Shared.Get("Messages.History.CurveLut")));
+            LocalizationService.Shared.Get("Messages.History.CurveLut")) { Canvas = [] });
         OnPropertyChanged(nameof(CurveLut));
     }
 
@@ -376,7 +376,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         var before = CreateSnapshot();
         if (before.PreviewRange == range) return;
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { PreviewRange = range },
-            LocalizationService.Shared.Get("Messages.History.PreviewRange")));
+            LocalizationService.Shared.Get("Messages.History.PreviewRange")) { Canvas = [] });
         OnPropertyChanged(nameof(PreviewRange));
     }
 
@@ -390,7 +390,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         var before = CreateSnapshot();
         if (before.PreviewMotion == motion) return;
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { PreviewMotion = motion },
-            LocalizationService.Shared.Get("Messages.History.PreviewMotion")));
+            LocalizationService.Shared.Get("Messages.History.PreviewMotion")) { Canvas = [] });
         OnPropertyChanged(nameof(PreviewMotion));
     }
 
@@ -402,7 +402,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         var normalized = RenderViews.Normalize(name);
         var before = CreateSnapshot();
         if (before.RenderView == normalized) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { RenderView = normalized }, "Update Render View"));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { RenderView = normalized }, "Update Render View") { Canvas = [] });
         OnPropertyChanged(nameof(RenderView));
     }
 
@@ -427,7 +427,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         var updatedScope = ReplaceNodeChild(before, scopeId.Value,
             child => child.RenderView == normalized ? null : child with { RenderView = normalized });
         if (updatedScope is null) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, updatedScope, "Update Spawnable Render View"));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, updatedScope, "Update Spawnable Render View") { Canvas = [] });
     }
 
     /// <summary>#127: every package scope (effect root first, then Spawnable Groups depth-first) and its Render View.</summary>
@@ -488,7 +488,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         var before = CreateSnapshot();
         var updatedScope = ReplaceNodeChildWarmup(before, spawnableNode.Id, warmupTime, warmupFps);
         if (updatedScope is null) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, updatedScope, "Update Spawnable Warmup"));
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, updatedScope, "Update Spawnable Warmup") { Canvas = [] });
     }
 
     private static GraphSnapshot? ReplaceNodeChildWarmup(GraphSnapshot graph, Guid targetId, double warmupTime, int warmupFps)
