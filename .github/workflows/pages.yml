@@ -151,7 +151,7 @@ jobs:
             grep -Fq 'id="gpu"' "$out/${lang}glossary.html"
             grep -Fq 'glossary.html#gpu' "$out/${lang}gpu-particles.html"
             grep -q 'gpu-particles.html' "$out/${lang}index.html"
-            grep -q 'images/editor/gpu-kernel-' "$out/${lang}gpu-particles.html"
+            grep -q 'cpu-particles.html' "$out/${lang}gpu-particles.html"
             grep -q 'procedural-resources.html' "$out/${lang}index.html"
             grep -q 'images/editor/procedural-model-flow-' "$out/${lang}procedural-resources.html"
             # Editor screenshots come in -en / -ja pairs; each language links its own.
