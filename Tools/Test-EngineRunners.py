@@ -572,8 +572,8 @@ def dotnet(root: Path) -> None:
     check(code == 0 and re.search(r'(?m)^failures:\s*\r?\nnone\s*$', text) is not None, f'.NET: a good run says so: {text}')
     module = load('run-dotnet-suites')
     suites = module.every_suite(module.known_switches())
-    check({'--budget', '--viewer-discovery', '--live-game-editor-ui'} <= suites and not {'--shader-sdk', '--all-documentation', '--real-rhi-fixtures', '--engine-parity'} & suites,
-          '.NET: a full run has the suites, not the writers and engine checks')
+    check({'--budget', '--viewer-discovery', '--live-game-editor-ui', '--recovery'} <= suites and not {'--recovery-child', '--shader-sdk', '--all-documentation', '--real-rhi-fixtures', '--engine-parity'} & suites,
+          '.NET: a full run has the suites, not the writers, the engine checks and the process a suite starts itself')
 
 
 def fixture_writers(root: Path) -> None:

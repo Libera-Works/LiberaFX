@@ -8,14 +8,14 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
-using LiberaFx.Views.Gpu;
+using LiberaFx.Views.Graph;
 
 /// <summary>
-/// Pages screenshots of the GPU Particle workspace, English and Japanese: the Flow (ending with a
-/// GPU Sprite renderer and a Ribbon renderer drawing ◆ Trail) and the Update kernel graph.
-/// Source: the bundled GpuCurlTurbulence sample with a Trail added to its Topology Graph.
+/// Pages screenshots of a Particle card that runs on the GPU, as the graph editor shows it: a node whose node pack is missing and
+/// a Render Graph that reads a named attribute (English and Japanese), and the Update stage of the README.
 /// </summary>
 internal static class GpuDocumentationCapture
 {
@@ -35,7 +35,8 @@ internal static class GpuDocumentationCapture
             {
                 text.SelectedLanguage = text.Languages.Single(item => item.Id == language);
                 text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == language);
-                CaptureLanguage(directory, language);
+                CaptureMissingNode(directory, language);
+                CaptureCustomAttribute(directory, language);
             }
             text.SelectedLanguage = text.Languages.Single(item => item.Id == "en");
             text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == "en");
@@ -48,81 +49,14 @@ internal static class GpuDocumentationCapture
         }
     }
 
-    private static void CaptureLanguage(string directory, string language)
-    {
-        var sample = LiberaFx.Services.Samples.ParticleSamples.Create("GpuCurlTurbulence");
-        var particle = sample.Nodes.First(node => GraphLayers.IsParticle(node.Kind));
-        var withTopology = GraphLayers.EnsureParticleTopology(particle, out var container);
-        var source = container.ChildGraph!.Nodes.Single(node => node.Kind == TopologyLayer.SourceKind);
-        var trail = Node(TopologyLayer.TrailKind, 0, 200);
-        var output = Node(TopologyLayer.OutputKind, 0, 400, (TopologyLayer.OutputParameter, "Trail"));
-        var topology = container with
-        {
-            ChildGraph = new GraphSnapshot([source, trail, output],
-                [new(source.Id, trail.Id, TopologyLayer.DrawPort), new(trail.Id, output.Id, TopologyLayer.DrawPort)])
-        };
-        var ribbon = Node(RibbonRendererSchema.GpuKind, 720, 600, (TopologyLayer.DrawParameter, "Trail"),
-            (RendererBounds.ModeParameterId, RendererBounds.Fixed)) with { Name = "GPU Ribbon Renderer" };
-        withTopology = ParticleConnect.WithGraph(withTopology, topology.Id, topology.ChildGraph!);
-        var child = withTopology.ChildGraph!;
-        particle = withTopology with
-        {
-            ChildGraph = child with { Nodes = [.. child.Nodes, ribbon] }
-        };
-        var graph = sample with { Nodes = sample.Nodes.Select(node => node.Id == particle.Id ? particle : node).ToArray() };
-        GraphValidator.ValidateDocument(graph);
-        _ = SpawnableGroupPackage.Compile(LiberaFx.Tests.RibbonTestGraphs.Direct(graph));
-
-        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(graph);
-        workspace.EnterLayer(GraphLayer.Effect);
-        var view = new GpuWorkspaceView();
-        var window = new Window { Content = view, Width = 1440, Height = 900, ShowActivated = false };
-        try
-        {
-            view.Open(workspace, particle.Id);
-            window.Show();
-            Pump(window);
-            var flow = view.FindControl<ScrollViewer>("FlowScroll")!;
-            flow.ScrollToEnd();
-            Pump(window);
-            Save(window, Path.Combine(directory, $"gpu-flow-{language}.png"));
-            var vm = view.Workspace!;
-            var update = vm.State.Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
-            vm.EnterKernel(update.Id);
-            Pump(window);
-            Save(window, Path.Combine(directory, $"gpu-kernel-{language}.png"));
-        }
-        finally
-        {
-            window.Close();
-        }
-        CaptureMissingOperator(directory, language);
-        CaptureCustomAttribute(directory, language);
-    }
-
-    /// <summary>The kernel of the README: a small one that is seen as a whole, Update of the glitter of GpuFireworks. English only.</summary>
+    /// <summary>The stage of the README: a small one that is seen as a whole, Update of the glitter of GpuFireworks. English only.</summary>
     private static void CaptureReadme(string directory)
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create("GpuFireworks"));
+        workspace.InitializeFromSnapshot(NodePackSampleTests.Load(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "GpuFireworks.lfxproj"))));
         workspace.EnterLayer(GraphLayer.Effect);
-        var glitter = workspace.CreateSnapshot().Nodes.Single(node => node.Name == "Glitter");
-        var view = new GpuWorkspaceView();
-        var window = new Window { Content = view, Width = 1600, Height = 900, ShowActivated = false };
-        try
-        {
-            view.Open(workspace, glitter.Id);
-            window.Show();
-            Pump(window);
-            view.Workspace!.EnterKernel(GpuParticleEditorService.ReadProgram(glitter).Kernels.Single(kernel => kernel.Stage == KernelStage.Update).Id);
-            Pump(window);
-            typeof(GpuWorkspaceView).GetMethod("OnFrameAll", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                .Invoke(view, [null, new Avalonia.Interactivity.RoutedEventArgs()]);
-            Pump(window);
-            Save(window, Path.Combine(directory, "readme-gpu-kernel-en.png"));
-        }
-        finally { window.Close(); }
+        Enter(workspace, "Glitter", "Update");
+        Draw(workspace, null, 1600, 700, Path.Combine(directory, "readme-gpu-kernel-en.png"));
     }
 
     /// <summary>#225: the Render Graph of a GPU Sprite Renderer whose colour is the named attribute Heat.</summary>
@@ -151,47 +85,49 @@ internal static class GpuDocumentationCapture
         workspace.InitializeFromSnapshot(new GraphSnapshot([gpu], []));
         workspace.EnterScopeGraph([gpu.Id, renderer.Id]);
         workspace.Nodes.Single(node => node.Id == heat.Id).IsDetailsExpanded = true;
-        var editor = new LiberaFx.Views.Graph.GraphEditorView { DataContext = workspace };
-        var window = new Window { Content = editor, Width = 1440, Height = 1000, ShowActivated = false };
+        Draw(workspace, null, 1440, 1000, Path.Combine(directory, $"gpu-render-attribute-{language}.png"));
+    }
+
+    /// <summary>#320: the Update of a card that runs on the GPU, with a node whose node pack is not installed.</summary>
+    private static void CaptureMissingNode(string directory, string language)
+    {
+        using var file = new MemoryStream(UnknownNodeTests.WithPackNode());
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(ProjectDocumentReader.LoadAsync(file).GetAwaiter().GetResult().Graph);
+        Enter(workspace, "Pulse (GPU)", "Update");
+        // The node with the cards before and after it: the whole stage would be too small to read.
+        var missing = workspace.Nodes.Single(node => node.IsUnknownNode);
+        var shown = workspace.Connections.Where(wire => wire.Source == missing || wire.Target == missing)
+            .SelectMany(wire => new[] { wire.Source, wire.Target }).Distinct().ToArray();
+        Draw(workspace, shown, 1440, 520,
+            Path.Combine(directory, $"gpu-missing-operator-{language}.png"));
+    }
+
+    private static void Enter(GraphWorkspaceViewModel workspace, params string[] path)
+    {
+        foreach (var name in path)
+            if (!workspace.EnterGraph(workspace.Nodes.Single(node => node.Name == name)))
+                throw new InvalidOperationException($"The graph of {name} did not open.");
+    }
+
+    /// <param name="shown">The cards that fill the picture; without it, all.</param>
+    private static void Draw(GraphWorkspaceViewModel workspace, GraphNodeViewModel[]? shown, double width, double height, string path)
+    {
+        var editor = new GraphEditorView { DataContext = workspace };
+        var window = new Window { Content = editor, Width = width, Height = height, ShowActivated = false };
         try
         {
             window.Show();
             Pump(window);
             editor.FrameAll();
             Pump(window);
-            Save(window, Path.Combine(directory, $"gpu-render-attribute-{language}.png"));
-        }
-        finally { window.Close(); }
-    }
-
-    /// <summary>#320: a GPU graph with a node whose node pack is not installed, selected.</summary>
-    private static void CaptureMissingOperator(string directory, string language)
-    {
-        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(UnknownNodeTests.WithMissingGpuOperator(out var particle));
-        var update = GpuParticleEditorService.ReadProgram(workspace.CreateSnapshot().Nodes.Single(node => node.Id == particle)).Kernels.Single(kernel => kernel.Id == "update");
-        GpuParticleEditorService.Apply(workspace, particle, [.. GpuGraphLayout.CreatePositions(update).Select(item =>
-            new GpuEdit { Action = "move", KernelId = "update", NodeId = item.Key[(item.Key.IndexOf('/') + 1)..], Position = item.Value })]);
-        var view = new GpuWorkspaceView();
-        // The main window shows this pane in its Inspector.
-        var inspector = new ContentControl { Content = view.FindControl<ScrollViewer>("GpuInspectorHost"), Margin = new Thickness(12) };
-        Grid.SetColumn(inspector, 1);
-        var window = new Window
-        {
-            Content = new Grid { ColumnDefinitions = new("*,320"), Children = { view, inspector } },
-            Width = 1440, Height = 520, ShowActivated = false
-        };
-        try
-        {
-            view.Open(workspace, particle);
-            window.Show();
-            Pump(window);
-            view.Workspace!.EnterKernel("update");
-            Pump(window);
-            typeof(GpuWorkspaceView).GetMethod("SelectVisualNode", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                .Invoke(view, ["pulse", false]);
-            Pump(window);
-            Save(window, Path.Combine(directory, $"gpu-missing-operator-{language}.png"));
+            if (shown is not null)
+            {
+                typeof(GraphEditorView).GetMethod("FrameNodes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                    .Invoke(editor, [shown, double.MaxValue]);
+                Pump(window);
+            }
+            Save(window, path);
         }
         finally { window.Close(); }
     }
@@ -210,14 +146,5 @@ internal static class GpuDocumentationCapture
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
         }
-    }
-
-    private static GraphNodeSnapshot Node(GraphNodeKind kind, double x, double y, params (string Id, string Value)[] parameters)
-    {
-        var definition = GraphNodeDefinition.Find(kind)!;
-        // A renderer always has a Render Graph; WithDefault gives one to renderers and leaves other nodes alone.
-        return RenderGraphSchema.WithDefault(new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, x, y,
-            definition.PortType, definition.PortCategory, Parameters: parameters.Length == 0 ? null : parameters
-                .Select(parameter => new NodeParameterSnapshot(parameter.Id, "string", JsonSerializer.SerializeToElement(parameter.Value))).ToArray()));
     }
 }

@@ -24,7 +24,7 @@
 <h3 align="center">Hello, total control.</h3>
 <p align="center">
   <a href="docs/site/images/editor/readme-gpu-kernel-en.png">
-    <img src="docs/site/images/editor/readme-gpu-kernel-en.png" width="1100" alt="The whole GPU kernel that moves and fades the glitter of the sample GpuFireworks: math nodes between the values of a particle and what is written back">
+    <img src="docs/site/images/editor/readme-gpu-kernel-en.png" width="1100" alt="The whole Update stage that moves and fades the glitter of the sample GpuFireworks on the GPU: math nodes between the values of a particle and what is written back">
   </a>
 </p>
 <p align="center">

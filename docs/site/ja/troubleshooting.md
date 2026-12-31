@@ -154,6 +154,8 @@ Unity は、以前の起動で使った Direct3D 12 のパイプラインを `%T
 
 入っていないノードパックのノードや、そのノードがないパックのノードも、Spawn・Update・Render Graph・Effect Graph で同じ印が付きます。設定と配線は同じように残り、**VFX を書き出す...** はカード、ノード、パックの名前を示して止まります。
 
+[![GPU で動くパーティクルの Update にある、ノードパックが入っていないノード](../images/editor/gpu-missing-operator-ja.png)](../images/editor/gpu-missing-operator-ja.png)
+
 <span id="missing-asset"></span>
 
 ## モデル・マテリアル・テクスチャ・レンダラーに「was saved by an older preview」と出る {#procedural-graphs}
