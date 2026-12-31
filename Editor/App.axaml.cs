@@ -38,6 +38,7 @@ public partial class App : Application
         Styles.Add(new LiberaFx.Views.EditorBars());
         LocalizationService.Initialize(this);
         LiberaFx.Views.Controls.ComboBoxTexts.Follow();
+        LiberaFx.Views.DocumentTabTemplates.Register();
         // The compiler reports type mismatches as data; the editor shows them in the user's language.
         GraphTypeDiagnostics.Presenter = GraphConversionPresentation.DescribeMismatches;
         // #192: whether an emitter can use the inside of a shape is seen on its faces, which Core makes.

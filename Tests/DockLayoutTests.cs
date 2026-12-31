@@ -25,6 +25,9 @@ internal static class DockLayoutTests
 {
     public static void Run()
     {
+        // First of all, while nothing has saved a layout yet: the state of a first start.
+        VerifyChatAfterClosedTabs();
+        VerifyLastPaneFloats();
         VerifyAuthoringDefault();
         VerifyCloseReopenAndDocuments();
         VerifyTopologyRoundtrip();
@@ -33,6 +36,122 @@ internal static class DockLayoutTests
         VerifyStatusLine();
         VerifyIndependentInspectors();
         VerifyHostedWindowReopening();
+        VerifyTabWidth();
+    }
+
+    /// <summary>The way of a person: close panes with the cross of their tab, then open another from the Window menu. The chat takes the empty place first and
+    /// then a window of its own, which takes the dock beside the documents apart.</summary>
+    private static void VerifyChatAfterClosedTabs() => WithWindow((main, factory, window) =>
+    {
+        foreach (var id in new[] { "Timeline", "Curves" }) CloseByTab(main, factory, window, id);
+        ClickWindowMenu("Chat");
+        var host = factory.FindRoot(factory.Tools.Single(item => item.Id == "Chat"))?.Window?.Host as Window;
+        Check(host is { IsVisible: true }, "Window > AI Chat did not open a window after Timeline and F-Curve were closed.");
+        host!.UpdateLayout();
+        Check(host.GetVisualDescendants().OfType<ChatWindow>().Any(view => view.Bounds.Width > 200), "The window of the AI Chat is empty.");
+        CheckGraph(window, "after the AI Chat opened");
+        foreach (var id in new[] { "Timeline", "Curves" })
+        {
+            ClickWindowMenu(id);
+            Check(Walk(main.Layout).Any(item => item.Id == id), $"The Window menu did not open {id} again.");
+        }
+        CheckGraph(window, "after the closed panes opened again");
+
+        void ClickWindowMenu(string id)
+        {
+            window.FindControl<MenuItem>("WindowMenu")!.Items.OfType<MenuItem>().Single(item => item.Tag as string == id)
+                .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Settle(window);
+        }
+    });
+
+    /// <summary>The last pane of a dock is pulled out into a window of its own, and the dock beside the documents is taken apart.</summary>
+    private static void VerifyLastPaneFloats() => WithWindow((main, factory, window) =>
+    {
+        main.WindowLayouts.Apply("Default");
+        Settle(window);
+        CloseByTab(main, factory, window, "Timeline");
+        var curves = factory.Tools.Single(item => item.Id == "Curves");
+        factory.FloatDockable(curves);
+        Settle(window);
+        Check(factory.FindRoot(curves)?.Window?.Host is Window { IsVisible: true }, "The F-Curve pane did not become a window of its own.");
+        CheckGraph(window, "after the last pane of the dock was pulled out");
+    });
+
+    private static void CheckGraph(Window window, string when) =>
+        Check(window.GetVisualDescendants().OfType<LiberaFx.Views.Graph.GraphEditorView>().Count(view => view.IsEffectivelyVisible && view.Bounds.Width > 200) == 1,
+            $"The graph is not shown once {when}.");
+
+    private static void WithWindow(Action<MainViewModel, DockFactory, MainWindow> check)
+    {
+        var main = new MainViewModel();
+        var window = new MainWindow { DataContext = main, Width = 1600, Height = 900 };
+        window.Show();
+        try
+        {
+            Settle(window);
+            check(main, Factory(main), window);
+        }
+        finally
+        {
+            foreach (var floating in main.Layout.Windows?.ToArray() ?? []) floating.Host?.Exit();
+            window.Close();
+            main.DisposeStorageFiles();
+        }
+    }
+
+    /// <summary>The tab of a document has room for the star that a change adds to its title.</summary>
+    private static void VerifyTabWidth() => WithWindow((main, factory, window) =>
+    {
+        main.WindowLayouts.Apply("Default");
+        Settle(window);
+        Measure("at the start");
+        main.RequireGraph().CreateNode(GraphNodeKind.Float);
+        Settle(window);
+        Measure("after a change");
+        foreach (var id in new[] { "Timeline", "Curves", "Resources", "History", "EngineConnection" }) CloseByTab(main, factory, window, id);
+        Measure("after panes were closed");
+        var inspector = factory.Tools.Single(item => item.Id == "Properties");
+        factory.SetActiveDockable(inspector);
+        factory.SetFocusedDockable((IDock)inspector.Owner!, inspector);
+        Settle(window);
+        Measure("with the focus in the Inspector");
+
+        void Measure(string when)
+        {
+            var title = main.ActiveDocument!.Title;
+            var texts = window.GetVisualDescendants().OfType<TextBlock>().Where(item => item.IsEffectivelyVisible &&
+                item.FindAncestorOfType<Dock.Avalonia.Controls.DocumentTabStripItem>() is not null).ToArray();
+            Check(texts.Any(item => item.Text == title && item.Bounds.Width + 0.5 >= item.TextLayout.WidthIncludingTrailingWhitespace),
+                $"The tab cuts off the title '{title}' {when}: " + string.Join("; ", texts.Select(item => $"'{item.Text}' {item.Bounds.Width:0.0} of {item.TextLayout.WidthIncludingTrailingWhitespace:0.0}")));
+        }
+    });
+
+    private static void CloseByTab(MainViewModel main, DockFactory factory, Window window, string id)
+    {
+        var tool = factory.Tools.Single(item => item.Id == id);
+        factory.SetActiveDockable(tool);
+        Settle(window);
+        // The cross stands in the tab, or in the frame of the pane when the dock shows no tabs.
+        var close = window.GetVisualDescendants().OfType<Dock.Avalonia.Controls.ToolTabStripItem>().Where(item => ReferenceEquals(item.DataContext, tool)).Cast<Control>()
+            .Concat(window.GetVisualDescendants().OfType<Dock.Avalonia.Controls.ToolChromeControl>().Where(item => item.DataContext is IDock dock && ReferenceEquals(dock.ActiveDockable, tool)))
+            .SelectMany(place => place.GetVisualDescendants().OfType<Button>()).FirstOrDefault(item => item.IsEffectivelyVisible && item.Name?.Contains("Close", StringComparison.Ordinal) == true);
+        Check(close is not null, $"No cross closes {id}.");
+        ((Avalonia.Automation.Provider.IInvokeProvider)new Avalonia.Automation.Peers.ButtonAutomationPeer(close!)).Invoke();
+        Settle(window);
+        Check(!Walk(main.Layout).Contains(tool), $"The cross of the tab did not close {id}.");
+    }
+
+    // Lets the layout, the rendering and the timers run, as between two actions of a person.
+    private static void Settle(Window window)
+    {
+        for (var turn = 0; turn < 12; turn++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            var frame = new DispatcherFrame();
+            using var timer = DispatcherTimer.RunOnce(() => frame.Continue = false, TimeSpan.FromMilliseconds(25));
+            Dispatcher.UIThread.PushFrame(frame);
+        }
     }
 
     private static void VerifyIndependentInspectors()
