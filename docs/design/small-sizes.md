@@ -1,9 +1,9 @@
 # Small sizes of a baked texture (#542)
 
-**A proposal. Nothing here is built.** A Procedural Texture is baked in one size. When a sprite is much smaller than its texture, each pixel reads one place out of many,
+**Decided on 2027-01-01, not built** (see Decisions). A Procedural Texture is baked in one size. When a sprite is much smaller than its texture, each pixel reads one place out of many,
 and thin shapes glitter while the sprite moves. This is true for every baked texture, not only for snow.
 
-**Recommended:** smaller copies (mip levels) as a setting of the texture that is off by default. Existing effects then keep their picture, and only a texture that asks for
+**The way:** smaller copies (mip levels) as a setting of the texture that is off by default. Existing effects then keep their picture, and only a texture that asks for
 copies pays for them. It needs code in all three plugins.
 
 ## The ways, at 8, 16, 32 and 48 pixels
@@ -91,9 +91,12 @@ The averaging program could also be shared text of Core and serve all three engi
 
 ## Decisions
 
-| Question | Recommended |
+Taken by the coordinator on 2027-01-01, by recommendation. The user can still change them.
+
+| Question | Decision |
 | --- | --- |
-| Which way? | Mip levels |
-| For all textures? | No. A setting of the texture, off by default |
-| Who makes the copies? | One shared compute program of Core, so that all engines have the same bits |
-| Until the plugins are free | The far layers of `WeatherSnow` keep their soft dots. Near flakes smaller than about 32 pixels fade into a soft dot |
+| Which way, and for all textures? | **Decided:** mip levels, as a setting of the texture that is off by default |
+| Who makes the copies? | **Decided:** one shared compute program of Core, so that all engines have the same bits |
+| When? | After F2 and F3 are in all three engines, because it touches the plugins |
+| What comes first? | Measure the time on the graphics card, and count the plugin lines again on the plugins of that day |
+| Near flakes smaller than about 32 pixels fade into a soft dot? | **Open.** It belongs to the snow sample, which waits for the user |
