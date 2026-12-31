@@ -191,6 +191,21 @@ New steps, beside those of section 2.5:
 | G4 | Render Targets: slots, life, order; procedural resources: plan and life; Render Views | Drawing, after F5 |
 | G5 | Code that only tests or the debugger use leaves the runtime | with E1 and E2 |
 
+### 2.8 Why the plugin has a line at all: steps H1 to H3 (2026-12-31)
+
+The module `LiberaRuntimeForUnreal` was read with one question, "why does the plugin need this?": [why-unreal.md](shared-plugin-code-left/why-unreal.md). A quarter is work that Core could do and a step has already. What no step had
+is the way in which our own classes are joined. All numbers are estimates, made by reading.
+
+| Step | Content | Lines away | When |
+| --- | --- | ---: | --- |
+| H1 | Dead code | 284 | after E1, before F2 |
+| G5, made larger | All that only development needs leaves the runtime: live game, asset override, editor connection, debug drawing, the debugger in the component | 1,500 move | after E1 and E2 |
+| H2 | One way to the host: the render state holds the Core host and a handle of its scope, with one guard (Unity too) | 1,150 | before F2, so that F2 writes no new wrappers |
+| H3 | One component for one effect (Unreal only) | 700 | with G1 |
+| F5, made larger | One primitive with two sources of rows, one way to make materials, one upload of values. The CPU way of today, which is also the fallback without compute shaders, becomes the second source | 730 more | F5 |
+
+The number of F2 in section 2.5 (Unreal 1,900) was found only for 796 lines in this module. It is checked in `LiberaGpuRuntime` before the plugin part of F2 begins; the stop rule then uses the checked number.
+
 ## 3. Pyxis, one language
 
 ### 3.1 Today
@@ -312,3 +327,5 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
    vertices and calls the engine to draw them. About 27,000 lines of ours do work that it has too (components, playback, assets, CPU sprites and models; sorted by file name, so roughly). So:
    - After E1 and before F2 and F5, these lines are read with one question: why does the plugin need this?
    - The trial F5 writes the smallest draw executor anew and adds only what is missing. It does not cut down the present code.
+9. Taken by recommendation on 2026-12-31, the user can still change them before H3: saved levels and Blueprints get a one-time upgrade when the two components of Unreal become one; the public components for the editor connection
+   and the live game go to the development module, with redirects; a GPU effect without a package stays until H3 and then uses the same way as every other effect.
