@@ -129,18 +129,21 @@ internal static class PreviewReportValueTests
                 select.Id, chosen == 0 ? null : "Divide", divide.Id);
         }
 
-        void Sized(string what, GraphNodeSnapshot[] nodes, GraphConnectionSnapshot[] edges, Guid value, string? note, Guid node)
+        void Sized(string what, GraphNodeSnapshot[] nodes, GraphConnectionSnapshot[] edges, Guid value, string? note, Guid node) => InParticles(library, what, 8, nodes, edges, value, note, node);
+    }
+
+    /// <summary>These nodes give the size of `count` CPU particles at their birth: all live on, and only `note` is told, at `node`.</summary>
+    internal static void InParticles(string library, string what, int count, GraphNodeSnapshot[] nodes, GraphConnectionSnapshot[] edges, Guid value, string? note, Guid node)
+    {
+        var (graph, _, _) = Emitting(stage => Constant(stage, "EmissionBurst", "value", count));
+        var both = Node("ScalarToVector2");
+        graph = InSystem(graph, "CpuParticleSpawn", stage =>
         {
-            var (graph, _, _) = Emitting(stage => Constant(stage, "EmissionBurst", "value", 8));
-            var both = Node("ScalarToVector2");
-            graph = InSystem(graph, "CpuParticleSpawn", stage =>
-            {
-                var output = stage.Nodes.Single(item => CpuParticleSchema.Name(item.Kind) == "CpuParticleAttributesOutput");
-                return stage with { Nodes = [.. stage.Nodes, .. nodes, both], Connections = [.. stage.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
-                    .. edges, new(value, both.Id, "a", GraphNodeDefinition.Find(nodes.Single(item => item.Id == value).Kind)!.OutputPorts?.FirstOrDefault()?.Id), new(both.Id, output.Id, "size")] };
-            });
-            Plays(what, graph, library, 8, note, node);
-        }
+            var output = stage.Nodes.Single(item => CpuParticleSchema.Name(item.Kind) == "CpuParticleAttributesOutput");
+            return stage with { Nodes = [.. stage.Nodes, .. nodes, both], Connections = [.. stage.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
+                .. edges, new(value, both.Id, "a", GraphNodeDefinition.Find(nodes.Single(item => item.Id == value).Kind)!.OutputPorts?.FirstOrDefault()?.Id), new(both.Id, output.Id, "size")] };
+        });
+        Plays(what, graph, library, count, note, node);
     }
 
     private static void Groups(string library)

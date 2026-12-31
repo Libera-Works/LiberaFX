@@ -259,6 +259,17 @@ internal static class NodePackCpuTests
             Require(got.Length == 3 && got.Take(item.Wide ? 3 : 1).All(value => BitConverter.SingleToInt32Bits(value) == BitConverter.SingleToInt32Bits(item.Want)), $"{item.Formula} of {item.A}: {Text([got])}, not {item.Want}");
             Require(notes.SequenceEqual(item.Told ? ["Divide"] : []), $"{item.Formula} of {item.A} tells [{string.Join(", ", notes)}]");
         }
+        // In a block of CPU particles, of which one has 0: the same formulas.
+        foreach (var item in played.Where(item => item.Formula.Contains("1 / a") && !item.Formula.Contains("- 1")).DistinctBy(item => item.Formula))
+        {
+            var (id, from, three, node, first) = (Node("CpuParticleId"), Node("Subtract", ("b", "float", 100d)), Node("ScalarToVector3"),
+                Node(GraphNodeDefinition.All.Single(found => found.QualifiedName == "Studio." + item.Name)), Node("BreakVector3"));
+            var size = Node("Abs"); // no size below 0
+            var guarded = item.Formula.Contains("), 1 / a", StringComparison.Ordinal);
+            PreviewReportValueTests.InParticles(TestEnvironment.NativeLibrary(), item.Formula + " in particles", 200, [id, from, three, node, first, size],
+                [new(id.Id, from.Id, "a", GraphNodeDefinition.Find(id.Kind)!.OutputPorts?.FirstOrDefault()?.Id), new(from.Id, three.Id, "a"), new(three.Id, node.Id, "a"), new(node.Id, first.Id, "a", "value"), new(first.Id, size.Id, "a", "x")],
+                size.Id, guarded ? null : "Divide", first.Id); // "in or beside" the next node: the formula's nodes are the converter's own
+        }
     }
 
     private static void Refusals(string root)
