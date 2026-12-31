@@ -1,0 +1,7 @@
+{
+  "name": "LiberaFx.Unity.Live",
+  "rootNamespace": "LiberaFx.Unity",
+  "references": ["LiberaFx.Unity"],
+  "allowUnsafeCode": true,
+  "defineConstraints": ["UNITY_EDITOR || DEVELOPMENT_BUILD"]
+}

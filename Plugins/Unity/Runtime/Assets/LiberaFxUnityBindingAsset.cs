@@ -107,9 +107,7 @@ namespace LiberaFx.Unity
                 index = pointSetTextureBakes.Length - 1;
             }
             pointSetTextureBakes[index] = bake;
-#if UNITY_EDITOR
-            UnityEditor.EditorUtility.SetDirty(this);
-#endif
+            LiberaFxEditor.Current?.Changed(this);
         }
 
         internal void StorePointSetMeshBake(LiberaFxUnityPointSetMeshBake bake)
@@ -121,9 +119,7 @@ namespace LiberaFx.Unity
                 index = pointSetMeshBakes.Length - 1;
             }
             pointSetMeshBakes[index] = bake;
-#if UNITY_EDITOR
-            UnityEditor.EditorUtility.SetDirty(this);
-#endif
+            LiberaFxEditor.Current?.Changed(this);
         }
     }
 }

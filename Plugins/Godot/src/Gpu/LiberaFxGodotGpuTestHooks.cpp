@@ -1,6 +1,7 @@
 // Verification only: particle/fluid readback and fluid test controls.
 #include "LiberaFxGodotGpuPool.h"
 #include "LiberaFxGodotGpuImpl.h"
+#include "LiberaFxGodotTestReadback.h"
 #include "Shaders/LiberaGpuMetaball.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
@@ -8,7 +9,18 @@
 
 namespace liberafx::godot_adapter {
 
-#ifdef LIBERAFX_GODOT_TEST_HOOKS
+namespace gpu_runtime_detail {
+// A system's own particles: its slot when pooled, else its whole buffer. Render thread.
+auto readOwnParticles(godot::RenderingDevice& device, const Emitter& emitter) -> godot::PackedByteArray
+{
+    const auto& resources = emitter.particleResources();
+    finishRecordedWork(device);
+    if (!resources.poolPlace.chunk) return device.buffer_get_data(resources.particles);
+    return device.buffer_get_data(resources.particles, resources.particleBase * emitter.particleStride(),
+        emitter.capacity * emitter.particleStride());
+}
+} // namespace gpu_runtime_detail
+
 auto PackageGpuRenderer::testReadTopology(std::size_t emitterIndex, std::size_t topologyIndex,
     godot::Dictionary& fields, godot::String& error) -> Result
 {
@@ -321,6 +333,5 @@ auto PackageGpuRenderer::testSetFluidDrawMatrix(const godot::PackedFloat64Array&
     }
     return impl_->fluids->testSetDrawMatrix(values, error);
 }
-#endif
 
 } // namespace liberafx::godot_adapter

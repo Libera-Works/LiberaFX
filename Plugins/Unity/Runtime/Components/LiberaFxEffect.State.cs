@@ -128,9 +128,7 @@ namespace LiberaFx.Unity
             failedWhenOff = false;
             if (player != 0) return NativeResult.Ok;
             inGame = game;
-#if UNITY_EDITOR
-            if (!Application.isPlaying) LiberaFxEditModeEffects.Add(this);
-#endif
+            if (!Application.isPlaying) LiberaFxEditor.Current?.PlaysInEditMode(this);
             stage = game ? LiberaFxStage.Game : LiberaFxStage.Preview;
             heard = 0;
             if (game) LiberaFxSharedSimulation.KeepAlive(); // its frame tells the end, also of a play that cannot begin
@@ -172,7 +170,7 @@ namespace LiberaFx.Unity
             playSeed = overrideSeed ? seed : null;
             playTrulyRandom = null;
             if (overrideSeed || !package || package.PackageBytes == null || package.PackageBytes.Length == 0) return;
-            if (!LiberaFxPackage.ReadSeedSource(LiberaFxAssetOverride.PlayedPackage(package.PackageBytes), out var source, out var takesShared, out var takesTrulyRandom)) return; // StartPlayback says why
+            if (!LiberaFxPackage.ReadSeedSource(LiberaFxDevelopment.PlayedPackage(package.PackageBytes), out var source, out var takesShared, out var takesTrulyRandom)) return; // StartPlayback says why
             if (takesShared)
             {
                 var shared = Application.isPlaying && !manualPreviewTime ? LiberaFxRandom.NextShared() : 0;

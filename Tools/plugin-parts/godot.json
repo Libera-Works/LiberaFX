@@ -1,0 +1,178 @@
+{
+  "about": "Which part of the Godot plugin a file is; the same form as unity.json, with paths below Plugins/Godot. library: what liberafx_godot_release (CMakeLists.txt) leaves out must be here as development or tests.",
+  "root": "Plugins/Godot",
+  "parts": {
+    "tests": [
+      "(^|/)Tests/",
+      "TestHooks",
+      "TestReadback"
+    ],
+    "development": [
+      "^src/Live/",
+      "Statistics\\.cpp$",
+      "^liberafx_(live_preview|statistics_overlay|preview_pictures|package_preview)\\.gd$"
+    ],
+    "editor": [
+      "^(?!liberafx_(package|parameter_node)\\.gd$)[^/]+\\.gd$"
+    ]
+  },
+  "blocks": {
+    "LIBERAFX_GODOT_TEST_HOOKS": "tests"
+  },
+  "leaveOut": [
+    "^liberafx_(?!package\\.gd$|parameter_node\\.gd$)\\w+\\.gd(\\.uid)?$",
+    "^doc_classes/",
+    "^bin/(lib)?liberafx_godot\\.(dll|so|dylib)$"
+  ],
+  "rules": [
+    {
+      "parts": [
+        "runtime"
+      ],
+      "files": "^src/",
+      "names": "\\bis_editor_hint\\b|\\bEditor(Interface|Plugin|FileSystem|UndoRedoManager|Inspector)\\b|\"editor_hint\"|\\bTOOLS_ENABLED\\b",
+      "why": "The library of finished games has no editor. The runtime asks inEditor() (src/Host/LiberaFxGodotEditor.h)."
+    },
+    {
+      "parts": [
+        "runtime"
+      ],
+      "files": "^src/",
+      "names": "\\bis_debug_build\\b|LiberaFxGodot(DebugPlayback|SpawnableDebug|LiveGame|LiveGameNode|PreviewConnection)\\.h|\\bLiberaFxDebugPlayer\\b|\\bLiberaLiveGameEndpoint\\b",
+      "why": "The debug player, the live game and the live preview are in the library for development only (src/Live)."
+    },
+    {
+      "parts": [
+        "runtime"
+      ],
+      "files": "^src/",
+      "names": "\\bLIBERAFX_GODOT_TEST_HOOKS\\b|LiberaFxGodotTestReadback\\.h",
+      "why": "What only tests need is compiled from *TestHooks.cpp, which a normal build does not have."
+    },
+    {
+      "parts": [
+        "runtime"
+      ],
+      "files": "^[^/]+\\.gd$",
+      "names": "\\bEditor[A-Z]\\w+|liberafx_(?!package\\.gd|parameter_node\\.gd)\\w+\\.gd",
+      "why": "A finished game has these scripts, and none of the editor's."
+    }
+  ],
+  "allowed": [
+    {
+      "file": "src/Fields/LiberaFxGodotFluid2D.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Fields/LiberaFxGodotFluid2DBridge.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Fields/LiberaFxGodotFluid3D.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Gpu/LiberaFxGodotFluidFieldReadback.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Gpu/LiberaFxGodotGpu.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Gpu/LiberaFxGodotGpuCpuSprites.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Gpu/LiberaFxGodotGpuCpuSpritesState.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Gpu/LiberaFxGodotGpuDetail.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Player/LiberaFxGodotPlayer.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Player/LiberaFxGodotViewPlace.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Procedural/LiberaFxGodotProcedural.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Renderer/LiberaFxGodotRender.h",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Declarations of hooks that are members of the class."
+    },
+    {
+      "file": "src/Fields/LiberaFxGodotFluid2D.cpp",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "The hooks read the private state of the renderer, whose type only this file knows."
+    },
+    {
+      "file": "src/Fields/LiberaFxGodotFluid3D.cpp",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS|TestReadback",
+      "why": "The hooks read the private state of the renderer, whose type only this file knows."
+    },
+    {
+      "file": "src/Procedural/LiberaFxGodotProcedural.cpp",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "The hooks read the private state of the renderer, whose type only this file knows."
+    },
+    {
+      "file": "src/Gpu/LiberaFxGodotComputeFiles.cpp",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Measures or changes one step in the middle of a function."
+    },
+    {
+      "file": "src/Gpu/LiberaFxGodotFluidFieldReadback.cpp",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Measures or changes one step in the middle of a function."
+    },
+    {
+      "file": "src/Gpu/LiberaFxGodotGpuCpuSprites.cpp",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Measures or changes one step in the middle of a function."
+    },
+    {
+      "file": "src/Player/LiberaFxGodot.cpp",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Measures or changes one step in the middle of a function."
+    },
+    {
+      "file": "src/Player/LiberaFxGodotPlayer.cpp",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Measures or changes one step in the middle of a function."
+    },
+    {
+      "file": "src/Player/LiberaFxGodotPlayerBindings.cpp",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Names the hooks for scripts, inside _bind_methods."
+    },
+    {
+      "file": "src/Player/LiberaFxGodotViewPlace.cpp",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "Names the hooks for scripts, inside _bind_methods."
+    },
+    {
+      "file": "src/Player/LiberaFxGodotViewPlaceLayout.cpp",
+      "names": "LIBERAFX_GODOT_TEST_HOOKS",
+      "why": "One hook of 12 lines beside the state it shows."
+    }
+  ]
+}

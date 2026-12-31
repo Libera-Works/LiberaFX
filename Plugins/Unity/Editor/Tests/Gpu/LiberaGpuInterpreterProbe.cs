@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace LiberaFx.Unity
+namespace LiberaFx.Unity.Editor
 {
     /// <summary>
     /// Verification only: runs one LGPK packet of the shared interpreter (kernel Simulate of

@@ -66,9 +66,6 @@ namespace LiberaFx.Unity
 
         // #574 the project's render target slots
         internal const int RenderTargetSlots = 8;
-#if UNITY_EDITOR
-        internal const int RenderTargetSlotBlockBytes = 808;
-#endif
 
         internal static string Message(byte* buffer)
         {

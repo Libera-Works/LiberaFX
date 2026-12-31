@@ -1,17 +1,13 @@
 #pragma once
 // Live Game on Godot (#139): the isolated local spool endpoint, for tuning effects while the real game runs.
-// Debug builds only, explicit opt-in, an existing private absolute session root; Core speaks the protocol.
+// Debug builds only, explicit opt-in, an existing private absolute session root; Core speaks the protocol. The library of finished
+// games has the class too, so that a scene with the node loads; it starts nothing there (LiberaFxGodotNoDevelopment.cpp).
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string.hpp>
 
 #include <memory>
-
-namespace liberafx::host {
-class LiveGameSession;
-class LiveGameEndpoint;
-}
 
 namespace liberafx::godot_adapter {
 
@@ -51,13 +47,9 @@ private:
     godot::String isolatedSessionRoot_;
     godot::Dictionary resourceBindings_;
     godot::String endpointDirectory_, lastError_;
-    std::unique_ptr<host::LiveGameSession> session_;
-    std::unique_ptr<Engine> engine_;
-    std::unique_ptr<host::LiveGameEndpoint> endpoint_;
+    struct Running; // Core's session; it is empty in the library of finished games
+    std::unique_ptr<Running> running_;
 };
 
-void registerLiveGameClasses();
-// LiberaPreviewConnection. The library of release templates has LiberaFxGodotNoPreview.cpp in place of the live preview.
-void registerPreviewConnection();
 
 } // namespace liberafx::godot_adapter

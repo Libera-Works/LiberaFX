@@ -164,8 +164,8 @@ namespace LiberaFx.Unity.Editor
             Require(LiberaFxProjectShaders.Shipped().name == Shipped + (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D12 ? "D3D12" : ""), "The shipped file of this API runs.");
             // The one long wait says so, and only that one.
             var source = Resources.Load<ComputeShader>(Shipped);
-            Require(LiberaComputeClone.Wait(source, GraphicsDeviceType.Direct3D11).Contains("Direct3D 11 (about") && LiberaComputeClone.Wait(source, GraphicsDeviceType.Direct3D12) == null
-                && LiberaComputeClone.Wait(Resources.Load<ComputeShader>(Shipped + "D3D12"), GraphicsDeviceType.Direct3D12) == null, "The message before a long compile.");
+            Require(LiberaFxEditorServices.Wait(source, GraphicsDeviceType.Direct3D11).Contains("Direct3D 11 (about") && LiberaFxEditorServices.Wait(source, GraphicsDeviceType.Direct3D12) == null
+                && LiberaFxEditorServices.Wait(Resources.Load<ComputeShader>(Shipped + "D3D12"), GraphicsDeviceType.Direct3D12) == null, "The message before a long compile.");
             Require(LiberaFxProjectShaderBuild.Needed(Slow, ShaderCompilerPlatform.D3D, twelve, false), "An export without the file for Direct3D 12 keeps its shader in a player.");
         }
 

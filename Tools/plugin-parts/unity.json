@@ -1,0 +1,80 @@
+{
+  "about": "Which part of the Unity plugin a file is (docs/design/foundation-2.md 2.6). Read by Tools/Count-PluginLines.py, Tools/Test-PluginParts.py and the trial of the runtime alone (Tools/Test-UnityFinishedGame.py --runtime-only). Paths are regular expressions below Plugins/Unity; the first part that fits counts, and what fits none is runtime. blocks: the lines below such an #if belong to that part. leaveOut: what the trial takes out of a copy of the plugin. rules: names that a part may not use in its code (comments do not count); allowed: the places that may, each with its reason. An entry that is not needed any more is an error too.",
+  "root": "Plugins/Unity",
+  "parts": {
+    "tests": [
+      "(^|/)Tests/",
+      "Verification",
+      "StandaloneTools",
+      "^Tools/"
+    ],
+    "development": [
+      "^Runtime/Live/",
+      "^Editor/Preview/.*(LivePreview|WssPreview|PreviewSocket|PreviewStatistics|StatisticsWindow|NativePreview)",
+      "^Runtime/Components/LiberaFxEffect\\.(PreviewDebug|PreviewWorld|Statistics)\\.cs$",
+      "^Runtime/Interop/(LiberaFxNativeStatistics|LiberaFxExecutionDebugger)\\.cs$",
+      "^Runtime/Renderer/(LiberaFxDebugDrawInstance|LiberaFxDrawInspection)\\.cs$"
+    ],
+    "editor": [
+      "^Editor/"
+    ]
+  },
+  "blocks": {
+    "UNITY_EDITOR": "editor",
+    "DEVELOPMENT_BUILD": "development"
+  },
+  "leaveOut": [
+    "^Editor/",
+    "^Runtime/Live/",
+    "^Tests/",
+    "^Tools/",
+    "liberafx_live_preview"
+  ],
+  "rules": [
+    {
+      "parts": [
+        "runtime",
+        "development"
+      ],
+      "files": "^Runtime/",
+      "names": "\\bUnityEditor\\b|\\bUNITY_EDITOR\\b|LiberaFx\\.Unity(\\.Universal)?\\.Editor\\b",
+      "why": "The runtime does not know the editor. What it needs from it stands in ILiberaFxEditor (Runtime/Host/LiberaFxEditor.cs), which LiberaFxEditorServices fills."
+    },
+    {
+      "parts": [
+        "runtime",
+        "development"
+      ],
+      "files": "^Runtime/(?!Live/)",
+      "names": "\\bDEVELOPMENT_BUILD\\b|LiberaFx\\.Unity\\.Live\\b|\\bLiberaFxAssetOverride\\b|\\bLiberaFxLiveGame(Session|Endpoint)\\b",
+      "why": "The live game is an assembly of its own, which a finished game does not have. The runtime asks LiberaFxDevelopment."
+    }
+  ],
+  "allowed": [
+    {
+      "file": "Runtime/Interop/LiberaFx.Unity.Internals.cs",
+      "names": "LiberaFx\\.Unity\\.(Editor|Live)",
+      "why": "The editor, the tests and the live game may use what is internal in the runtime."
+    },
+    {
+      "file": "Runtime/Universal/LiberaFxExposurePass.cs",
+      "names": "LiberaFx\\.Unity\\.Universal\\.Editor",
+      "why": "The same for the URP assembly."
+    },
+    {
+      "file": "Runtime/Live/LiberaFx.Unity.Live.Internals.cs",
+      "names": "LiberaFx\\.Unity\\.Editor",
+      "why": "The same for the live game."
+    },
+    {
+      "file": "Runtime/Live/LiberaFx.Unity.Live.asmdef",
+      "names": "UNITY_EDITOR",
+      "why": "This constraint is what keeps the assembly out of finished games."
+    },
+    {
+      "file": "Runtime/Interop/LiberaNative.generated.cs",
+      "names": "UNITY_EDITOR",
+      "why": "iOS links the native library into the program; an editor that is set to iOS still loads its own library file."
+    }
+  ]
+}

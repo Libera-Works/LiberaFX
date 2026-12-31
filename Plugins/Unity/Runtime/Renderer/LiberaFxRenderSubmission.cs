@@ -583,27 +583,7 @@ namespace LiberaFx.Unity
             {
                 return false;
             }
-#if UNITY_EDITOR
-            if (submission.owner)
-            {
-                var scene = submission.owner.gameObject.scene;
-                if (scene.IsValid())
-                {
-                    if (camera.overrideSceneCullingMask != 0)
-                    {
-                        return (camera.overrideSceneCullingMask &
-                            UnityEditor.SceneManagement.EditorSceneManager.GetSceneCullingMask(scene)) != 0;
-                    }
-                    var cameraScene = camera.scene;
-                    if (UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(scene) ||
-                        (cameraScene.IsValid() && UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(cameraScene)))
-                    {
-                        return cameraScene == scene;
-                    }
-                }
-            }
-#endif
-            return true;
+            return !submission.owner || (LiberaFxEditor.Current?.Shows(camera, submission.owner.gameObject.scene) ?? true);
         }
 
         private static void DrawInstancedGroup(Camera camera,

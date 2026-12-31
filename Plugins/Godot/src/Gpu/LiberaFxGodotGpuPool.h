@@ -37,9 +37,6 @@ void releaseGpuPoolSlot(EmitterResources& resources);
 // Zeroes the slot's particles (a quality-stopped system).
 auto clearGpuPoolSlot(godot::RenderingDevice& device, const Emitter& emitter) -> bool;
 
-// A system's own particles (readbacks of the test hooks): its slot when pooled, else its whole buffer. Render thread.
-auto readOwnParticles(godot::RenderingDevice& device, const Emitter& emitter) -> godot::PackedByteArray;
-
 // Render thread: frees the chunks empty for the hold (and pools left without one).
 void trimGpuPools(godot::RenderingDevice& device);
 // Main thread: when a chunk waits out its hold, asks the render thread to trim (at most twice a second).

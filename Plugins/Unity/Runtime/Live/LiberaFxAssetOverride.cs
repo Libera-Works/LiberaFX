@@ -1,4 +1,3 @@
-#if UNITY_5_3_OR_NEWER
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -13,13 +12,20 @@ namespace LiberaFx.Unity
     /// #141 Tune while playing: the Unity glue for Core's asset overrides (liberafx/Package.h).
     /// The editor transfers an effect asset over the Live Game link; Core keeps it until the game exits or the editor
     /// revokes it. Effects created from that asset afterwards play the transferred package; running effects are never
-    /// touched. Development builds only (the editor and DEVELOPMENT_BUILD players); other builds play the asset's own
-    /// bytes and never ask Core.
+    /// touched. Development builds only: this assembly is in the editor and in DEVELOPMENT_BUILD players; other builds play
+    /// the asset's own bytes and never ask Core.
     /// </summary>
     public static class LiberaFxAssetOverride
     {
-        // LiberaResult values (liberafx/LiberaFX.h) and LIBERA_ENGINE_ASSET_* (liberafx/Package.h).
-        internal const uint ModelKind = 0, TextureKind = 1, MaterialKind = 2;
+        internal const uint ModelKind = LiberaFxEngineAssets.ModelKind, TextureKind = LiberaFxEngineAssets.TextureKind, MaterialKind = LiberaFxEngineAssets.MaterialKind;
+
+        // The runtime plays what this says (LiberaFxDevelopment). In the editor LiberaFxEditorServices calls it before any game.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        internal static void Listen()
+        {
+            LiberaFxDevelopment.Played = PlayedPackage;
+            LiberaFxDevelopment.AddMissingBindings = AddMissingBindings;
+        }
 
         /// <summary>The package an effect created now from these asset bytes plays: the transferred override of
         /// the asset when the editor sent one, otherwise the bytes themselves.</summary>
@@ -28,7 +34,6 @@ namespace LiberaFx.Unity
         public static byte[] PlayedPackage(byte[] assetBytes, out bool overridden)
         {
             overridden = false;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (assetBytes == null || assetBytes.Length == 0) return assetBytes;
             if (LiberaNative.libera_asset_override_count(out var count, out var revision) != NativeResult.Ok || count == 0)
                 return assetBytes;
@@ -46,9 +51,6 @@ namespace LiberaFx.Unity
                 overridden = copy != null;
                 return copy ?? assetBytes;
             }
-#else
-            return assetBytes;
-#endif
         }
 
         /// <summary>How many transferred overrides the game holds, and the registry revision.</summary>
@@ -100,13 +102,10 @@ namespace LiberaFx.Unity
                 found = FromBindings(kind, identity, other);
                 if (found) return found;
             }
-#if UNITY_EDITOR
-            found = LiberaFxEngineAssetIdentity.LoadInEditor(identity, out _);
+            found = LiberaFxEditor.Current?.LoadAsset(identity);
             if (found is GameObject prefab && kind == ModelKind)
                 found = prefab.GetComponentInChildren<MeshFilter>()?.sharedMesh;
-            if (found && Matches(kind, found)) return found;
-#endif
-            return null;
+            return found && Matches(kind, found) ? found : null;
         }
 
         private static Object FromBindings(uint kind, string identity, LiberaFxUnityBindingAsset bindings)
@@ -143,7 +142,7 @@ namespace LiberaFx.Unity
         internal static void AddMissingBindings(LiberaFxUnityBindingLookup lookup, byte[] package,
             LiberaFxUnityBindingAsset bindings)
         {
-            foreach (var (kind, identity) in EngineAssets(package))
+            foreach (var (kind, identity) in LiberaFxEngineAssets.Of(package))
             {
                 if (lookup.Has(kind, identity)) continue;
                 var found = Resolve(kind, identity, bindings);
@@ -151,37 +150,6 @@ namespace LiberaFx.Unity
             }
         }
 
-        /// <summary>Every engine asset the package names, in every scope and renderer (LIBERA_ENGINE_ASSET_* kind and identity).</summary>
-        internal static IEnumerable<(uint Kind, string Identity)> EngineAssets(byte[] package)
-        {
-            if (EngineAssetCount(package, out var count) != NativeResult.Ok) yield break;
-            var buffer = new byte[512];
-            for (var index = 0u; index < count; ++index)
-            {
-                var result = EngineAsset(package, index, out var kind, buffer, out var bytes);
-                if (result == NativeResult.InsufficientWork)
-                {
-                    buffer = new byte[checked((int)bytes)];
-                    result = EngineAsset(package, index, out kind, buffer, out bytes);
-                }
-                if (result == NativeResult.Ok) yield return (kind, Encoding.UTF8.GetString(buffer, 0, (int)bytes));
-            }
-        }
-
-        // An iterator has no pointers in C# 9.
-        private static unsafe NativeResult EngineAssetCount(byte[] package, out uint count)
-        {
-            fixed (byte* bytes = package) return LiberaNative.libera_package_engine_asset_count(bytes, (ulong)package.LongLength, out count);
-        }
-
-        private static unsafe NativeResult EngineAsset(byte[] package, uint index, out uint kind, byte[] buffer, out ulong byteCount)
-        {
-            fixed (byte* bytes = package, path = buffer)
-                return LiberaNative.libera_package_engine_asset(bytes, (ulong)package.LongLength, index, out kind, path, (ulong)buffer.Length,
-                    out byteCount);
-        }
-
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private sealed class PlayedEntry { public ulong Revision; public byte[] Bytes; }
         private static readonly ConditionalWeakTable<byte[], PlayedEntry> Played = new ConditionalWeakTable<byte[], PlayedEntry>();
 
@@ -252,9 +220,5 @@ namespace LiberaFx.Unity
                     "LIBERA FX: " + count + " transferred asset override(s) active (development build)", style);
             }
         }
-#else
-        internal static void StartMarker() { }
-#endif
     }
 }
-#endif

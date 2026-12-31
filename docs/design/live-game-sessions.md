@@ -29,7 +29,8 @@ LiberaFxLiveGameEndpoint / ULiberaLiveGameEndpointComponent / LiberaLiveGameEndp
 isolated spool transports, deliberately SEPARATE from the preview TLS protocol.
 They do not listen on a network port, scan projects, broadcast discovery, read
 credentials, or introduce a password/token. Shipping UE, non-development
-Unity players and Godot release builds reject sessions. Explicitly provision a private same-user session
+Unity players and Godot release builds reject sessions: Unity leaves the assembly LiberaFx.Unity.Live out of such players,
+and Godot's library for release exports has the node without anything behind it. Explicitly provision a private same-user session
 root in isolated artifacts; NEVER use a project, upload folder, or shared folder.
 
 Core/tools/New-LiveGameSessionRoot.py creates a NEW directory: on Windows

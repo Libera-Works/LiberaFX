@@ -1,4 +1,3 @@
-#if UNITY_5_3_OR_NEWER
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -12,6 +11,8 @@ namespace LiberaFx.Unity
     /// No socket, discovery broadcast, token/credential, upload, or arbitrary path
     /// in a command. The caller provisions a private same-user session directory.
     /// Core's Live Game endpoint (liberafx/Live.h) speaks the spool protocol (#139).
+    /// Its assembly is in the editor and in Development Builds only: put a script that names this class below
+    /// #if UNITY_EDITOR || DEVELOPMENT_BUILD. In other builds Unity warns that the script of the component is missing, and goes on.
     /// </summary>
     public sealed class LiberaFxLiveGameEndpoint : MonoBehaviour
     {
@@ -99,4 +100,3 @@ namespace LiberaFx.Unity
         }
     }
 }
-#endif

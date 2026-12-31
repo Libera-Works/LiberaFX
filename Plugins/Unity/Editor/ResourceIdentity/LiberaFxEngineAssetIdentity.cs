@@ -1,8 +1,7 @@
-#if UNITY_EDITOR
 using System;
 using UnityEngine;
 
-namespace LiberaFx.Unity
+namespace LiberaFx.Unity.Editor
 {
     // How the editor resolves an engine asset identity a package names: a project path, a {"guid":...} binding, or
     // guid[:localId]; the main asset at that path. The importer's auto-resolved bindings (LiberaFxSpawnableImporter)
@@ -48,4 +47,3 @@ namespace LiberaFx.Unity
         [Serializable] private sealed class GuidBinding { public string guid; }
     }
 }
-#endif

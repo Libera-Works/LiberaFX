@@ -614,10 +614,7 @@ namespace LiberaFx.Unity
             noSpawnState = new ComputeBuffer(LiberaGpuParticleRuntime.EventSpawnStateWords, sizeof(uint));
             foreach (var buffer in new[] { noWorldFields, noEvents, noSpawnState }) buffer.SetData(new uint[buffer.count * buffer.stride / sizeof(uint)]);
             Application.quitting += Release;
-#if UNITY_EDITOR
-            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Release;
-            UnityEditor.EditorApplication.quitting += Release;
-#endif
+            LiberaFxEditor.Leaving += Release;
         }
 
         internal static void Run()
@@ -761,10 +758,7 @@ namespace LiberaFx.Unity
         static void Release()
         {
             Application.quitting -= Release;
-#if UNITY_EDITOR
-            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= Release;
-            UnityEditor.EditorApplication.quitting -= Release;
-#endif
+            LiberaFxEditor.Leaving -= Release;
             if (maker != 0) LiberaNative.libera_gpu_work_release(maker);
             maker = 0;
             noWorldFields?.Release();

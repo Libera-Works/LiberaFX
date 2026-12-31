@@ -1,3 +1,4 @@
+#include "../Host/LiberaFxGodotEditor.h"
 #include "LiberaFxGodotGlobals.h"
 #include "LiberaFxGodotGameIoEvent.h"
 #include "LiberaFxGodotGameValue.h"
@@ -64,7 +65,7 @@ void LiberaFxGlobals::uninitialize()
 std::shared_ptr<GlobalGameIo> LiberaFxGlobals::store()
 {
     const auto lock = std::lock_guard(mutex_);
-    if (store_ || godot::Engine::get_singleton()->is_editor_hint()) return store_; // no game runs in the editor
+    if (store_ || inEditor()) return store_; // no game runs in the editor
     auto made = std::shared_ptr<GlobalGameIo>{};
     if (GlobalGameIo::create(made) != Result::Ok || made->setCoordinateBasis(CoordinateBasis::godot()) != Result::Ok) return nullptr;
     if (const auto path = projectFile(); !path.is_empty()) {

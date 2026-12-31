@@ -1,5 +1,6 @@
 // LiberaFxEffect as the game sees it (#290, docs/design/game-api.md): the package on the node, play / finish / stop,
 // the states, the package's engine resources and libraries, and preparing it while the game loads.
+#include "../Host/LiberaFxGodotEditor.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGlobals.h"
 #include "LiberaFxGodotPostProcess.h"
@@ -22,7 +23,7 @@ namespace liberafx::godot_adapter {
 void LiberaFxEffect::ready()
 {
     set_process_internal(clipPreview_ || playing() || get_state() == STATE_LOADING);
-    if (godot::Engine::get_singleton()->is_editor_hint()) return;
+    if (inEditor()) return;
     if (active_) return beginClip();
     if (!autoplay_ || package_.is_null()) return;
     if (!static_cast<PackedByteArray>(package_->get("package_bytes")).is_empty()) play();
@@ -241,7 +242,7 @@ void LiberaFxEffect::chooseSeed(const PackedByteArray& packageBytes, bool inGame
     auto* random = LiberaFxRandom::get_singleton();
     if (!random || !readPackageSeedSource(played.bytes, played.count, setting)) return; // startPlayback says why
     if (setting.takesShared) {
-        const auto shared = inGame && !godot::Engine::get_singleton()->is_editor_hint() ? random->nextShared() : 0u;
+        const auto shared = inGame && !inEditor() ? random->nextShared() : 0u;
         if (setting.source == SeedSource::Shared) playSeed_ = shared;
     }
     if (setting.takesTrulyRandom) playTrulyRandom_ = random->nextTrulyRandom();

@@ -19,7 +19,7 @@
 #include "LiberaFxGodotGameValue.h"
 #include "LiberaFxGodotRender.h"
 #include "LiberaFxGodotGpu.h"
-#include "LiberaFxGodotDebugPlayback.h"
+#include "LiberaFxGodotHostInputs.h"
 #include "LiberaFxGodotFluid2D.h"
 #include "LiberaFxGodotSceneDepth.h"
 #include <godot_cpp/classes/node.hpp>
@@ -297,7 +297,7 @@ public:
     // Previews and tests (_play_package, _advance, _advance_together): package bytes without a LiberaFxPackage. Replaces
     // what plays; bytes that cannot play leave it playing.
     int play_package(const PackedByteArray& packageBytes);
-    // Every engine asset the package names, in every scope and renderer (LiberaFxGodotAssetOverride.cpp); for liberafx_resource_adapter.gd.
+    // Every engine asset the package names, in every scope and renderer (LiberaFxGodotPackageDependencies.cpp); for liberafx_resource_adapter.gd.
     static godot::PackedStringArray _package_resources(const PackedByteArray& packageBytes);
 
     int advance(double delta);

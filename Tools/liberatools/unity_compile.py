@@ -186,6 +186,11 @@ def version_symbols(assembly: Assembly, packages: dict[str, str]) -> set[str]:
     return symbols
 
 
+def constraint_met(wanted: str, symbols: set[str]) -> bool:
+    """One entry of defineConstraints: symbols with || between them, each perhaps with ! before it."""
+    return any((name.strip().lstrip('!') in symbols) != name.strip().startswith('!') for name in wanted.split('||'))
+
+
 def unknown_symbols(repository: Path, assembly: Assembly, defined: set[str]) -> list[str]:
     """The #if symbols this check cannot tell the value of. Guessing would leave the code behind them out without a word."""
     known = defined | {entry['define'] for entry in assembly.data.get('versionDefines', [])} | {'true', 'false'}
@@ -257,7 +262,7 @@ def compile_package(repository: Path, version: str, assemblies: list[Assembly], 
     for name in order.static_order():
         assembly = by_name[name]
         symbols = version_symbols(assembly, editor.packages)
-        unmet = [symbol for symbol in assembly.data.get('defineConstraints', []) if symbol not in editor.symbols | symbols]
+        unmet = [wanted for wanted in assembly.data.get('defineConstraints', []) if not constraint_met(wanted, editor.symbols | symbols)]
         blocked = [other for other in assembly.data.get('references', []) if other in by_name and other not in built]
         # Sources behind the symbol of a missing package are left out, or the whole assembly when that is its condition.
         missing = {entry['define']: entry['name'] for entry in assembly.data.get('versionDefines', []) if entry['name'] not in editor.packages}

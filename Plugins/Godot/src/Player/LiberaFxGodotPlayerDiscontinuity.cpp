@@ -7,7 +7,7 @@
 // KIND, PREVIOUS and NEXT keep the last report between discontinuities. Core decides and writes them (#139,
 // liberafx/engine/Host/LbFrameInputs.h); this file samples Godot.
 #include "LiberaFxGodotPlayer.h"
-#include "LiberaFxGodotDebugPlayback.h"
+#include "LiberaFxGodotHostInputs.h"
 
 namespace liberafx::godot_adapter {
 

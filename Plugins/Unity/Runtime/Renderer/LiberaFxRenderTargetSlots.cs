@@ -256,30 +256,10 @@ namespace LiberaFx.Unity
             return slots;
         }
 
-        static unsafe InvalidOperationException Refused(NativeResult result, byte* message)
+        internal static unsafe InvalidOperationException Refused(NativeResult result, byte* message)
         {
             var error = NativeDescriptions.Message(message);
             return new InvalidOperationException(error.Length > 0 ? error : "The render target slot list cannot be read (" + (NativeResult)result + ").");
         }
-
-#if UNITY_EDITOR
-        // For LiberaFxRenderTargetSlotList in the editor assembly, which has no unsafe code. A game reads no JSON.
-        internal static unsafe byte[] Convert(string json)
-        {
-            var text = System.Text.Encoding.UTF8.GetBytes(json);
-            if (text.Length == 0) throw new InvalidOperationException("The render target slot list is empty.");
-            var block = new byte[NativeDescriptions.RenderTargetSlotBlockBytes];
-            var message = stackalloc byte[1024];
-            message[0] = 0;
-            NativeResult result;
-            uint size;
-            fixed (byte* source = text)
-            fixed (byte* target = block)
-                result = LiberaNative.libera_render_target_slots_convert(source, (ulong)text.Length, target, (uint)block.Length, out size, message, 1024);
-            if (result != 0) throw Refused(result, message);
-            Array.Resize(ref block, (int)size);
-            return block;
-        }
-#endif
     }
 }

@@ -1,9 +1,9 @@
 // #290 (docs/design/game-api.md §10): the end of a play. When it comes is Core's (LbStage.h): never from inside a call or an
 // advance, so a handler may free the node.
+#include "../Host/LiberaFxGodotEditor.h"
 #include "LiberaFxGodotGlobals.h"
 #include "LiberaFxGodotPlayer.h"
 #include <algorithm>
-#include <godot_cpp/classes/engine.hpp>
 
 namespace liberafx::godot_adapter {
 
@@ -16,7 +16,7 @@ void LiberaFxEffect::set_when_finished(int choice)
 
 void LiberaFxEffect::tellError(const StageEvent& event)
 {
-    if (godot::Engine::get_singleton()->is_editor_hint()) return; // no game runs in the editor
+    if (inEditor()) return; // no game runs in the editor
     // What the engine's part found wrong says more than Core's name of the result.
     const auto own = event.play == player_->playNumber() && !gpuError_.is_empty();
     emit_signal("failed", code(event.result), own ? gpuError_ : String::utf8(event.message));
@@ -26,7 +26,7 @@ void LiberaFxEffect::tellFinished(const StageEvent& event)
 {
     const auto self = static_cast<std::uint64_t>(get_instance_id());
     if (!event.playsAgain) dropPlayback(); // its last frame is drawn
-    if (godot::Engine::get_singleton()->is_editor_hint()) return;
+    if (inEditor()) return;
     const auto play = event.play;
     emit_signal("finished", static_cast<int>(event.finish));
     if (!alive(self) || is_queued_for_deletion() || !player_ || play != player_->playNumber()) return; // or it plays again

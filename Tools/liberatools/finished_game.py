@@ -14,7 +14,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw
 
-from . import engine_run, files, packaging, paths, processes
+from . import engine_run, files, packaging, paths, plugin_parts, processes
 from .engine_run import RunError
 
 FOLDER = paths.REPOSITORY / 'Tools/FinishedGame'
@@ -24,6 +24,7 @@ FEWEST = 400        # so many changed pixels are an effect
 COARSE = (24, 14)   # the picture of the editor and that of the game are compared in fields: random values of a few particles do not count
 FARTHEST = 15       # so far may a picture be from the editor's; an effect upside down was 27
 CORES = 8
+RUNTIME_ONLY = "take the editor, development and test parts out of the project's plugin before the game is built: what the runtime took from them is missed then"
 ONLY: list[str] = []   # --only
 
 
@@ -67,6 +68,18 @@ def install_plugin(engine: str, options, target: Path) -> None:
             shutil.copy2(source, artifact / 'Native' / place)
         packaging.stage_copy_ready(paths.REPOSITORY, engine, artifact)
         files.copy_tree(artifact / packaging.COPY_READY[engine].folder, target)
+
+
+def take_out(engine: str, plugin: Path) -> int:
+    """Deletes what Tools/plugin-parts/<engine>.json calls leaveOut from a project's copy of the plugin. How many files went."""
+    parts, gone = plugin_parts.load(engine), 0
+    for file in [file for file in plugin.rglob('*') if file.is_file()]:
+        if parts.left_out(file.relative_to(plugin).as_posix()):
+            files.remove_file(file)
+            gone += 1
+    if not gone:
+        raise RunError(f'Nothing to take out of {plugin}.')
+    return gone
 
 
 def shots(alone: bool = False) -> list[dict]:

@@ -155,12 +155,7 @@ namespace LiberaFx.Unity
 
         static string CompilerMessage(ComputeShader shader)
         {
-#if UNITY_EDITOR
-            foreach (var message in UnityEditor.ShaderUtil.GetComputeShaderMessages(shader))
-                if (message.severity == UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error)
-                    return message.file + ", line " + message.line + ": " + message.message + ".";
-#endif
-            return null;
+            return LiberaFxEditor.Current?.CompilerError(shader);
         }
     }
 }

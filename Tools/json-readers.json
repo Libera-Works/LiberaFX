@@ -17,8 +17,7 @@
         "Core/Source/Renderer/LbRenderTargetSlots.cpp": 1,
         "Plugins/Godot/liberafx_globals_inspector.gd": 1,
         "Plugins/Godot/liberafx_resource_adapter.gd": 2,
-        "Plugins/Godot/samples/animations/humanoid_import.gd": 1,
-        "Plugins/Unity/Runtime/Renderer/LiberaFxEngineAssetIdentity.cs": 1
+        "Plugins/Godot/samples/animations/humanoid_import.gd": 1
       }
     },
     {

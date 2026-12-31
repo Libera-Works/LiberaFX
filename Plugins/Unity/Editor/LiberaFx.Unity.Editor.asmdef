@@ -1,7 +1,7 @@
 {
   "name": "LiberaFx.Unity.Editor",
   "rootNamespace": "LiberaFx.Unity.Editor",
-  "references": ["LiberaFx.Unity", "LiberaFx.Unity.Timeline", "Unity.Timeline", "Unity.Splines", "Unity.Mathematics"],
+  "references": ["LiberaFx.Unity", "LiberaFx.Unity.Live", "LiberaFx.Unity.Timeline", "Unity.Timeline", "Unity.Splines", "Unity.Mathematics"],
   "includePlatforms": ["Editor"],
   "allowUnsafeCode": true,
   "versionDefines": [

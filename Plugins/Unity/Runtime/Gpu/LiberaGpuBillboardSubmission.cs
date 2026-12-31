@@ -126,27 +126,7 @@ namespace LiberaFx.Unity
                 return false;
             }
 
-#if UNITY_EDITOR
-            var scene = owner.gameObject.scene;
-            if (scene.IsValid())
-            {
-                if (camera.overrideSceneCullingMask != 0 &&
-                    (camera.overrideSceneCullingMask &
-                     UnityEditor.SceneManagement.EditorSceneManager.GetSceneCullingMask(scene)) == 0)
-                {
-                    return false;
-                }
-                var cameraScene = camera.scene;
-                if (camera.overrideSceneCullingMask == 0 &&
-                    (UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(scene) ||
-                     cameraScene.IsValid() && UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(cameraScene)) &&
-                    cameraScene != scene)
-                {
-                    return false;
-                }
-            }
-#endif
-            return true;
+            return LiberaFxEditor.Current?.Shows(camera, owner.gameObject.scene) ?? true;
         }
 
         public void Dispose()

@@ -1,10 +1,9 @@
-#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-namespace LiberaFx.Unity
+namespace LiberaFx.Unity.Editor
 {
     // Constant procedural outputs (Core's identity) are shared between effects; animated ones are not; the last lease
     // releases the GPU output; a material retains the textures it samples.
@@ -126,4 +125,3 @@ namespace LiberaFx.Unity
         }
     }
 }
-#endif

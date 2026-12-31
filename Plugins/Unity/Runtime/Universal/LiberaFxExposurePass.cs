@@ -6,6 +6,7 @@ using UnityEngine.Rendering.Universal;
 // Nothing in a game names this assembly, unless a renderer has the feature of LiberaFxPostProcessFeature: its passes register themselves
 // (RuntimeInitializeOnLoadMethod). Without this line Unity's linker leaves such an assembly out of a built game.
 [assembly: UnityEngine.Scripting.AlwaysLinkAssembly]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("LiberaFx.Unity.Universal.Editor")]
 
 namespace LiberaFx.Unity.Universal
 {
@@ -19,11 +20,8 @@ namespace LiberaFx.Unity.Universal
         static readonly int ExposureId = Shader.PropertyToID("_LiberaExposure");
         static LiberaFxExposurePass pass;
 
-#if UNITY_EDITOR
-        [UnityEditor.InitializeOnLoadMethod]
-#endif
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Begin()
+        internal static void Begin()
         {
             RenderPipelineManager.beginCameraRendering -= Enqueue;
             RenderPipelineManager.beginCameraRendering += Enqueue;

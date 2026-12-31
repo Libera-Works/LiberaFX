@@ -26,6 +26,7 @@ MISSING = re.compile(r'.*(DllNotFound|EntryPointNotFound|MissingMethod|TypeLoadE
 
 SHADERS = '^Warning: Shader warning in'   # the editor says these when it compiles a shader
 KNOWN = SHADERS
+SCENE = 'Editor/FinishedGameScene.cs'   # it needs the editor part of the plugin
 BUILTIN = 'Decal Renderers need the Universal Render Pipeline'
 
 
@@ -54,6 +55,7 @@ class Project:
         finished_game.convert_effects(self.options.converter, 'Unity', self.options.output, self.folder / 'Assets/Effects')
         assets, own = self.folder / 'Assets', finished_game.FOLDER
         for source, target in ((own / 'Unity/FinishedGame.cs', 'FinishedGame.cs'), (own / 'Unity/Editor/FinishedGameBuild.cs', 'Editor/FinishedGameBuild.cs'),
+                               (own / 'Unity/Editor/FinishedGameScene.cs', SCENE),
                                (own / finished_game.PROFILE, finished_game.PROFILE)):
             (assets / target).write_bytes(source.read_bytes())
         if self.pipeline != 'builtin':
@@ -80,6 +82,16 @@ class Project:
         folder = engine_run.new_folder(self.pictures / f'{self.pipeline}-editor')
         self.editor('PlayInEditor', f'{self.pipeline}-editor', 60, ('-pictures', str(folder)))
         return finished_game.report(folder.name, *self.look(folder))
+
+    def runtime_alone(self) -> None:
+        """Takes the editor, development and test parts out of the project's copy of the plugin (docs/design/foundation-2.md 2.6). The effects stay as Unity assets."""
+        self.editor('StoreEffects', f'{self.pipeline}-store', 60, ('-quit',))
+        gone = finished_game.take_out('Unity', self.folder / 'Packages/works.libera.liberafx')
+        for file in [self.folder / 'Assets' / SCENE, *(self.folder / 'Assets/Effects').glob('*.lfxp')]:
+            for one in (file, file.with_name(file.name + '.meta')):
+                if one.exists():
+                    files.remove_file(one)
+        print(f'  the plugin without {gone} files of its editor, development and test parts')
 
     def look(self, folder: Path, reference: Path | None = None) -> tuple[list[str], list[str]]:
         if self.pipeline != 'builtin':
@@ -119,6 +131,7 @@ def main() -> int:
     finished_game.arguments(parser, 'Unity', processes.library_name('liberafx_native'))
     parser.add_argument('--games', default='builtin-mono,builtin-il2cpp,urp-il2cpp,urpalone-il2cpp', help=f"of {', '.join(GAMES)}")
     parser.add_argument('--keep-project', action='store_true', help='go on with the project of an earlier run (the plugin in it stays as it is)')
+    parser.add_argument('--runtime-only', action='store_true', help=finished_game.RUNTIME_ONLY)
     options = parser.parse_args()
     games = engine_run.split_names(options.games)
     if unknown := [name for name in games if name not in GAMES]:
@@ -133,6 +146,8 @@ def main() -> int:
             try:
                 project.sources() if options.keep_project and project.folder.is_dir() else project.make()
                 good &= project.reference()
+                if options.runtime_only:
+                    project.runtime_alone()
                 for name in games:
                     if name.split('-')[0] == pipeline:
                         good &= project.game(name.split('-')[1])

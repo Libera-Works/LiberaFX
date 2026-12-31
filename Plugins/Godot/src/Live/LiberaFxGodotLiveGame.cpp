@@ -105,32 +105,14 @@ private:
     LiberaLiveGameEndpoint& owner_;
 };
 
+struct LiberaLiveGameEndpoint::Running {
+    std::unique_ptr<host::LiveGameSession> session;
+    std::unique_ptr<Engine> engine;
+    std::unique_ptr<host::LiveGameEndpoint> endpoint;
+};
+
 LiberaLiveGameEndpoint::LiberaLiveGameEndpoint() = default;
 LiberaLiveGameEndpoint::~LiberaLiveGameEndpoint() { stop_endpoint(); }
-
-void LiberaLiveGameEndpoint::_bind_methods()
-{
-    using godot::ClassDB;
-    using godot::D_METHOD;
-    ClassDB::bind_method(D_METHOD("set_development_opt_in", "enabled"), &LiberaLiveGameEndpoint::set_development_opt_in);
-    ClassDB::bind_method(D_METHOD("get_development_opt_in"), &LiberaLiveGameEndpoint::get_development_opt_in);
-    ClassDB::bind_method(D_METHOD("set_isolated_session_root", "path"), &LiberaLiveGameEndpoint::set_isolated_session_root);
-    ClassDB::bind_method(D_METHOD("get_isolated_session_root"), &LiberaLiveGameEndpoint::get_isolated_session_root);
-    ClassDB::bind_method(D_METHOD("set_resource_bindings", "bindings"), &LiberaLiveGameEndpoint::set_resource_bindings);
-    ClassDB::bind_method(D_METHOD("get_resource_bindings"), &LiberaLiveGameEndpoint::get_resource_bindings);
-    ClassDB::bind_method(D_METHOD("start_endpoint"), &LiberaLiveGameEndpoint::start_endpoint);
-    ClassDB::bind_method(D_METHOD("pump_endpoint"), &LiberaLiveGameEndpoint::pump_endpoint);
-    ClassDB::bind_method(D_METHOD("stop_endpoint"), &LiberaLiveGameEndpoint::stop_endpoint);
-    ClassDB::bind_method(D_METHOD("get_endpoint_directory"), &LiberaLiveGameEndpoint::get_endpoint_directory);
-    ClassDB::bind_method(D_METHOD("get_last_error"), &LiberaLiveGameEndpoint::get_last_error);
-    ClassDB::bind_method(D_METHOD("list_instances"), &LiberaLiveGameEndpoint::list_instances);
-    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::BOOL, "development_opt_in"), "set_development_opt_in",
-        "get_development_opt_in");
-    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::STRING, "isolated_session_root", godot::PROPERTY_HINT_GLOBAL_DIR),
-        "set_isolated_session_root", "get_isolated_session_root");
-    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::DICTIONARY, "resource_bindings"), "set_resource_bindings",
-        "get_resource_bindings");
-}
 
 void LiberaLiveGameEndpoint::_ready()
 {
@@ -151,7 +133,7 @@ void LiberaLiveGameEndpoint::_exit_tree()
 
 bool LiberaLiveGameEndpoint::start_endpoint()
 {
-    if (session_) return true;
+    if (running_) return true;
     if (!developmentOptIn_) return false;
     if (!godot::OS::get_singleton()->is_debug_build()) {
         lastError_ = "Live Game endpoints run only in debug builds.";
@@ -161,17 +143,16 @@ bool LiberaLiveGameEndpoint::start_endpoint()
         lastError_ = "Add the endpoint to the scene tree first.";
         return false;
     }
-    session_ = host::LiveGameSession::create();
-    engine_ = std::make_unique<Engine>(*this);
-    endpoint_ = std::make_unique<host::LiveGameEndpoint>();
-    const auto opened = endpoint_->open(utf8(isolatedSessionRoot_), "Godot", *session_,
+    running_ = std::make_unique<Running>(Running{host::LiveGameSession::create(), std::make_unique<Engine>(*this),
+        std::make_unique<host::LiveGameEndpoint>()});
+    const auto opened = running_->endpoint->open(utf8(isolatedSessionRoot_), "Godot", *running_->session,
         static_cast<std::uint32_t>(godot::OS::get_singleton()->get_process_id()));
     if (opened != Result::Ok) {
-        lastError_ = godot::String::utf8(endpoint_->lastError().c_str());
+        lastError_ = godot::String::utf8(running_->endpoint->lastError().c_str());
         stop_endpoint();
         return false;
     }
-    endpointDirectory_ = godot::String::utf8(endpoint_->directory().c_str());
+    endpointDirectory_ = godot::String::utf8(running_->endpoint->directory().c_str());
     lastError_ = "";
     LiberaAssetOverrideMarker::ensure(*this); // #141: shows while transferred assets are in force
     return true;
@@ -179,31 +160,32 @@ bool LiberaLiveGameEndpoint::start_endpoint()
 
 void LiberaLiveGameEndpoint::pump_endpoint()
 {
-    if (!session_ || !endpoint_) return;
-    endpoint_->pump(*engine_);
-    lastError_ = godot::String::utf8(endpoint_->lastError().c_str());
+    if (!running_) return;
+    running_->endpoint->pump(*running_->engine);
+    lastError_ = godot::String::utf8(running_->endpoint->lastError().c_str());
 }
 
 void LiberaLiveGameEndpoint::stop_endpoint()
 {
-    if (endpoint_) endpoint_->close();
-    if (session_) session_->shutdown();
-    endpoint_.reset();
-    session_.reset();
-    engine_.reset();
+    if (!running_) return;
+    running_->endpoint->close();
+    running_->session->shutdown();
+    running_->endpoint.reset();
+    running_->session.reset();
+    running_.reset();
 }
 
 godot::Array LiberaLiveGameEndpoint::list_instances() const
 {
     auto result = godot::Array{};
-    if (!session_) return result;
-    for (const auto& live : session_->list()) {
+    if (!running_) return result;
+    for (const auto& live : running_->session->list()) {
         auto item = godot::Dictionary{};
         item["target"] = godot::String::utf8(host::liveGameTarget(live.id).c_str());
         item["label"] = godot::String::utf8(live.label.c_str());
         item["finished"] = live.finished;
         item["render_count"] = static_cast<std::int64_t>(live.renderCount);
-        auto* playback = static_cast<GodotPlayback*>(session_->find(live.id));
+        auto* playback = static_cast<GodotPlayback*>(running_->session->find(live.id));
         item["player"] = playback ? static_cast<godot::Object*>(playback->player()) : nullptr;
         result.push_back(item);
     }
@@ -221,12 +203,6 @@ void LiberaLiveGameEndpoint::applyBindings(LiberaFxEffect& player) const
         else if (auto material = godot::Ref<godot::Material>(value); material.is_valid())
             player.set_material_binding(key, material);
     }
-}
-
-void registerLiveGameClasses()
-{
-    godot::ClassDB::register_class<LiberaLiveGameEndpoint>();
-    registerAssetOverrideClasses();
 }
 
 } // namespace liberafx::godot_adapter

@@ -1,3 +1,4 @@
+#include "../Host/LiberaFxGodotEditor.h"
 #include "LiberaFxGodotSceneLight.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -72,7 +73,7 @@ auto brightness(const float* c) -> float { return std::max({c[0], c[1], c[2]}); 
 auto shines(const Light3D& light, float* out) -> bool
 {
     if (!light.is_inside_tree() || !light.is_visible_in_tree() || light.is_negative()) return false;
-    if (light.is_editor_only() && !Engine::get_singleton()->is_editor_hint()) return false;
+    if (light.is_editor_only() && !inEditor()) return false;
     if (int(light.get("sky_mode")) == 2) return false; // SKY_MODE_SKY_ONLY
     linear(light.get_color(), light.get_param(Light3D::PARAM_ENERGY), out);
     return brightness(out) > 0;

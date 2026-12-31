@@ -75,13 +75,8 @@ namespace LiberaFx.Unity
         }
 
         // A preview scene is a world of its own; all open scenes are one.
-        static Scene World(LiberaFxPostProcessController item)
-        {
-#if UNITY_EDITOR
-            if (UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(item.gameObject.scene)) return item.gameObject.scene;
-#endif
-            return default;
-        }
+        static Scene World(LiberaFxPostProcessController item) =>
+            LiberaFxEditor.Current?.IsPreviewScene(item.gameObject.scene) == true ? item.gameObject.scene : default;
 
         /// <summary>This Controller does nothing, because another one came first.</summary>
         internal bool IsSecond => active.IndexOf(this) is var own && own > 0 && active.FindIndex(item => item && World(item) == World(this)) < own;

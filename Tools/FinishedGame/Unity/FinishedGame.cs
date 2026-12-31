@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using LiberaFx;
 using LiberaFx.Unity;
 using UnityEngine;
 
@@ -22,6 +23,8 @@ public sealed class FinishedGame : MonoBehaviour
         public float[] times;
         public string[] modules;
         public bool screen;
+        public string signal;
+        public Vector3 signalAt;
     }
 
     [Serializable]
@@ -93,6 +96,11 @@ public sealed class FinishedGame : MonoBehaviour
         yield return Take(empty);
         yield return Begin(shot);
         var (first, said, frame) = (longest, played, 10);
+        if (!string.IsNullOrEmpty(shot.signal))
+        {
+            var sent = shot.effect.SendSignal(shot.signal, shot.effect.transform.position + shot.signalAt);
+            if (sent != NativeResult.Ok) results.said.Add("Error: SendSignal(" + shot.signal + ") said " + sent);
+        }
         for (var at = 0; at < shot.times.Length; at++)
         {
             for (; frame < shot.times[at] * Rate; frame++) yield return null;

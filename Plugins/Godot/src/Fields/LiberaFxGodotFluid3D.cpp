@@ -5,13 +5,13 @@
 #include "LiberaFxGodotCoordinates.h"
 #include "LiberaFxGodotSceneLight.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
-#include "../Gpu/LiberaFxGodotTestReadback.h"
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
+#include "../Gpu/LiberaFxGodotTestReadback.h"
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #endif
 #include <algorithm>

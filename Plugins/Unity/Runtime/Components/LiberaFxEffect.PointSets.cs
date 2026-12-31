@@ -57,10 +57,8 @@ namespace LiberaFx.Unity
                 {
                     if (skinned) fresh.boneNames = Array.ConvertAll(renderer.bones, bone => bone != null ? bone.name : "");
                     use = fresh;
-#if UNITY_EDITOR
                     var stored = engineBindings == null ? null : Array.Find(engineBindings.PointSetMeshBakes, entry => entry.assetIdentity == identity);
-                    if (engineBindings != null && !mesh.isReadable && (stored == null || !SameBake(stored, fresh))) engineBindings.StorePointSetMeshBake(fresh);
-#endif
+                    if (LiberaFxEditor.Current != null && engineBindings != null && !mesh.isReadable && (stored == null || !SameBake(stored, fresh))) engineBindings.StorePointSetMeshBake(fresh);
                 }
                 else if (engineBindings != null)
                     use = Array.Find(engineBindings.PointSetMeshBakes, entry => entry.assetIdentity == identity);
@@ -114,11 +112,9 @@ namespace LiberaFx.Unity
                 else if (texture != null && (Application.isEditor || stored == null))
                 {
                     use = BlitPointTexture(texture, identity);
-#if UNITY_EDITOR
-                    if (engineBindings != null && (stored == null || stored.width != use.width || stored.height != use.height ||
+                    if (LiberaFxEditor.Current != null && engineBindings != null && (stored == null || stored.width != use.width || stored.height != use.height ||
                         stored.srgb != use.srgb || !stored.pixels.AsSpan().SequenceEqual(use.pixels)))
                         engineBindings.StorePointSetTextureBake(use);
-#endif
                 }
                 else use = stored;
                 if (use == null)

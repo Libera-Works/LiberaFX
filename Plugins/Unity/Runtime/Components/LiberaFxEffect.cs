@@ -436,7 +436,7 @@ namespace LiberaFx.Unity
             if (!Application.isPlaying || manualPreviewTime || !package || package.PackageBytes == null) return NativeResult.NotReady;
             // #141: warm what the next Play will create (the transferred package while the editor sent one), with its soft
             // library slots bound (#244).
-            var played = LiberaFxAssetOverride.PlayedPackage(package.PackageBytes);
+            var played = LiberaFxDevelopment.PlayedPackage(package.PackageBytes);
             package.HoldPlan(played, false); // #394: Play finds it
             var bound = false;
             try
@@ -653,7 +653,7 @@ namespace LiberaFx.Unity
                 return FailPlayback(NativeResult.NotReady, "Assign a nonempty LiberaFx package.");
             NativeSpawnableHost candidate = null;
             // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
-            var packageBytes = LiberaFxAssetOverride.PlayedPackage(package.PackageBytes, out var overridden);
+            var packageBytes = LiberaFxDevelopment.PlayedPackage(package.PackageBytes, out var overridden);
             package.HoldPlan(packageBytes, false); // #394
             // #215/#244: soft Point Set library slots: the package is played bound to the asset's Soft Libraries (lazy entries
             // are loaded here; a loaded library asset registers itself). An unbound slot is named and the effect waits
@@ -770,7 +770,7 @@ namespace LiberaFx.Unity
             var packageInfo = LiberaFxPackage.ReadInfo(packageBytes);
             var bindings = new LiberaFxUnityBindingLookup(engineBindings, package) { effectName = name };
             // A transferred package may name engine assets the asset's import never resolved.
-            if (overridden) LiberaFxAssetOverride.AddMissingBindings(bindings, packageBytes, engineBindings);
+            if (overridden) LiberaFxDevelopment.AddMissingBindings(bindings, packageBytes, engineBindings);
             var renderResult = candidate.GetRootPayload(
                 SpawnableTemplatePayloadKind.RenderConfiguration, out var render);
             var rootRender = GetPayload(renderResult, render);
@@ -821,15 +821,13 @@ namespace LiberaFx.Unity
 
         private void OnDestroy() => ReleaseEverything();
 
-#if UNITY_EDITOR
         /// <summary>What OnDisable and OnDestroy do in a game, also for an object that is deleted already.</summary>
         internal void ReleaseInEditMode()
         {
-            LiberaFxEditModeEffects.Remove(this);
+            LiberaFxEditor.Current?.ReleasedInEditMode(this);
             LiberaFxRenderViewFilter.RegisterMapper(this, false);
             ReleaseEverything();
         }
-#endif
 
         private void ReleaseEverything()
         {

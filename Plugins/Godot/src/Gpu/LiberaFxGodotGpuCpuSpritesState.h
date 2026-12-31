@@ -132,6 +132,7 @@ void main() {
 
 // Render-thread work queue and resource helpers (LiberaFxGodotGpuCpuSprites.cpp).
 auto decodeReach(const PackedByteArray& bytes) -> double;
+auto runAndWait(std::function<Result()> task, String& error) -> Result;
 auto taskLock() -> std::mutex&;
 auto taskList() -> std::deque<std::function<void()>>&;
 void drainTasks();

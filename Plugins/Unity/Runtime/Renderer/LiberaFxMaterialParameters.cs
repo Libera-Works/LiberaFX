@@ -44,9 +44,7 @@ namespace LiberaFx.Unity
                 var block = blocks[index];
                 result.offsets[index] = block.offset;
                 result.values[index] = new Vector4(block.value[0], block.value[1], block.value[2], block.value[3]);
-#if UNITY_EDITOR
-                LiberaFxMaterialParameterFiles.Require(name((uint)index), (int)block.channel);
-#endif
+                LiberaFxEditor.Current?.RequireParameter(name((uint)index), (int)block.channel);
             }
             return result;
         }
@@ -66,43 +64,32 @@ namespace LiberaFx.Unity
         }
 
         /// <summary>For messages only: the shader is marked or, in the editor, its files include a parameter list.</summary>
-        internal static bool Reads(Material material)
-        {
-            if (!material) return false;
-#if UNITY_EDITOR
-            return Marked(material) || LiberaFxMaterialParameterFiles.IncludedBy(material.shader, LiberaFxMaterialParameterFiles.ParameterReader);
-#else
-            return Marked(material);
-#endif
-        }
+        internal static bool Reads(Material material) => material && (Marked(material) || LiberaFxEditor.Current?.ReadsParameters(material.shader) == true);
 
         private static readonly HashSet<string> unread = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>The editor says once per shader that a renderer passes parameters to a material that reads none.</summary>
         internal static void WarnUnread(LiberaFxMaterialParameters parameters, IReadOnlyList<Material> materials, string renderer)
         {
-#if UNITY_EDITOR
-            if (parameters == null || materials == null || materials.Count == 0 || !materials[0]) return;
+            if (LiberaFxEditor.Current == null || parameters == null || materials == null || materials.Count == 0 || !materials[0]) return;
             foreach (var material in materials) if (Reads(material)) return;
             if (unread.Add(materials[0].shader.name))
                 Debug.LogWarning("LiberaFX: " + renderer + " passes material parameters, but the shader '" + materials[0].shader.name +
                     "' reads none (LIBERA_PARAMETER, or the sub graph Libera Parameter).", materials[0]);
-#endif
         }
 
         /// <summary>#403 The editor says once per shader that a material reads the particle's transform without the mark, in an effect that
         /// passes no parameters: the copies then have no row, and the functions of ModelSpace.hlsl see the world.</summary>
         internal static void WarnUnmarked(IReadOnlyList<Material> materials, string renderer)
         {
-#if UNITY_EDITOR
+            if (LiberaFxEditor.Current == null) return;
             for (var index = 0; index < (materials?.Count ?? 0); ++index)
             {
                 var shader = materials[index] ? materials[index].shader : null;
-                if (LiberaFxMaterialParameterFiles.IncludedBy(shader, LiberaFxMaterialParameterFiles.ModelSpace) && unmarked.Add(shader.name))
+                if (LiberaFxEditor.Current.ReadsModelSpace(shader) && unmarked.Add(shader.name))
                     Debug.LogWarning("LiberaFX: " + renderer + " draws with the shader '" + shader.name + "', which reads the particle's transform (ModelSpace.hlsl), " +
                         "but LIBERA FX is not told so and it gets the world's. Give the shader a hidden Float property named _LiberaReadsParameters.", materials[index]);
             }
-#endif
         }
 
         private static readonly HashSet<string> unmarked = new HashSet<string>(StringComparer.Ordinal);
@@ -115,10 +102,7 @@ namespace LiberaFx.Unity
         private static readonly int ProgramRowsId = Shader.PropertyToID("_Rows");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-#if UNITY_EDITOR
-        [UnityEditor.InitializeOnLoadMethod]
-#endif
-        private static void BindNone()
+        internal static void BindNone()
         {
             if (!SystemInfo.supportsComputeShaders) return;
             if (none == null)
@@ -126,10 +110,7 @@ namespace LiberaFx.Unity
                 none = new ComputeBuffer(1, 16);
                 none.SetData(new Vector4[1]);
                 Application.quitting += Release;
-#if UNITY_EDITOR
-                UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += ReleaseNow; // also on the way into Play
-                UnityEditor.EditorApplication.quitting += ReleaseNow; // it can quit in Play
-#endif
+                LiberaFxEditor.Leaving += ReleaseNow; // also on the way into Play; it can quit in Play
             }
             Shader.SetGlobalBuffer(BufferId, none);
             Shader.SetGlobalBuffer(ModelInstancesId, none);
@@ -139,11 +120,8 @@ namespace LiberaFx.Unity
 
         private static void Release()
         {
-#if UNITY_EDITOR
             // Leaving Play raises Application.quitting too, and edit-mode draws still read the stand-in.
-            if (UnityEditor.EditorApplication.isPlaying) return;
-#endif
-            ReleaseNow();
+            if (LiberaFxEditor.Current == null) ReleaseNow();
         }
 
         private static void ReleaseNow()
@@ -303,102 +281,6 @@ namespace LiberaFx.Unity
             buffer = null;
         }
     }
-
-#if UNITY_EDITOR
-    // In the editor a package's parameter names are checked against the shader files the materials include, so a project that
-    // did not write its files again after a change is told which name is missing. A build has only the package's channels,
-    // which never change (append only).
-    internal static class LiberaFxMaterialParameterFiles
-    {
-        private static readonly Dictionary<string, (string path, long written, Dictionary<string, int> channels)> lists =
-            new Dictionary<string, (string, long, Dictionary<string, int>)>(StringComparer.Ordinal);
-
-        internal static void Require(string fullName, int channel)
-        {
-            if (string.IsNullOrEmpty(fullName)) return; // a gap between two parameters
-            var cut = fullName.IndexOf(".params/", StringComparison.Ordinal);
-            if (cut <= 0) throw new InvalidOperationException("Material parameter '" + fullName + "' is not an '<owner>.params/<name>'.");
-            var owner = fullName.Substring(0, cut);
-            var name = fullName.Substring(cut + 8);
-            var channels = Channels(owner, out var path);
-            var remedy = " Write the project's shader files again: LiberaFxConverter parameters --project <project.lfxsettings> --plugin unity --outdir Assets/LiberaFxProject/Params.";
-            if (channels == null)
-                throw new InvalidOperationException("Material parameter '" + fullName + "': the project has no " + owner + ".hlsl with its parameters." + remedy);
-            if (!channels.TryGetValue(name, out var found))
-                throw new InvalidOperationException("Material parameter '" + fullName + "' is not in " + path + "." + remedy);
-            if (found != channel)
-                throw new InvalidOperationException("Material parameter '" + fullName + "' has channel " + channel + " in the effect and " + found +
-                    " in " + path + "." + remedy);
-        }
-
-        private static readonly Dictionary<(Shader shader, string part), bool> included = new Dictionary<(Shader, string), bool>();
-        internal const string ParameterReader = "LIBERA_PARAMETER_READER", ModelSpace = "LIBERA_MODEL_SPACE_INCLUDED";
-
-        /// <summary>Whether the shader's source files include the file with this include guard (or use its sub graph).</summary>
-        internal static bool IncludedBy(Shader shader, string part)
-        {
-            if (!shader) return false;
-            if (included.TryGetValue((shader, part), out var known)) return known;
-            var path = UnityEditor.AssetDatabase.GetAssetPath(shader);
-            var result = false;
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            // A Shader Graph's dependencies name its sub graphs' files; a text shader's do not name its includes.
-            foreach (var file in string.IsNullOrEmpty(path) ? Array.Empty<string>() : UnityEditor.AssetDatabase.GetDependencies(path, true))
-                if (file.EndsWith(".shader", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".hlsl", StringComparison.OrdinalIgnoreCase))
-                    result = result || Includes(file, part, seen);
-            return included[(shader, part)] = result;
-        }
-
-        private static bool Includes(string file, string part, HashSet<string> seen)
-        {
-            var full = System.IO.Path.GetFullPath(file);
-            if (file.StartsWith("Packages/com.unity.", StringComparison.Ordinal) || !seen.Add(full) || !System.IO.File.Exists(full)) return false;
-            foreach (var line in System.IO.File.ReadAllLines(full))
-            {
-                if (line.IndexOf(part, StringComparison.Ordinal) >= 0) return true;
-                var text = line.TrimStart();
-                if (!text.StartsWith("#include", StringComparison.Ordinal)) continue;
-                var parts = text.Split('"');
-                if (parts.Length < 3) continue;
-                if (Includes(parts[1], part, seen) || Includes(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(full), parts[1]), part, seen)) return true;
-            }
-            return false;
-        }
-
-        private static Dictionary<string, int> Channels(string owner, out string path)
-        {
-            if (lists.TryGetValue(owner, out var known) && System.IO.File.Exists(known.path) &&
-                System.IO.File.GetLastWriteTimeUtc(known.path).Ticks == known.written)
-            {
-                path = known.path;
-                return known.channels;
-            }
-            lists.Remove(owner);
-            var file = owner == "libera" ? "Parameters" : owner;
-            foreach (var guid in UnityEditor.AssetDatabase.FindAssets(file))
-            {
-                path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-                if (!string.Equals(System.IO.Path.GetFileName(path), file + ".hlsl", StringComparison.Ordinal)) continue;
-                var full = System.IO.Path.GetFullPath(path);
-                var written = System.IO.File.GetLastWriteTimeUtc(full).Ticks;
-                var channels = new Dictionary<string, int>(StringComparer.Ordinal);
-                var prefix = "#define LIBERA_CHANNEL_" + owner + "_";
-                foreach (var line in System.IO.File.ReadAllLines(full))
-                {
-                    if (!line.StartsWith(prefix, StringComparison.Ordinal)) continue;
-                    var parts = line.Substring(prefix.Length).Split(' ');
-                    if (parts.Length == 2 && int.TryParse(parts[1], out var channel)) channels[parts[0]] = channel;
-                }
-                if (channels.Count == 0) continue;
-                path = full;
-                lists[owner] = (full, written, channels);
-                return channels;
-            }
-            path = null;
-            return null;
-        }
-    }
-#endif
 }
 
 namespace LiberaFx

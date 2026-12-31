@@ -88,10 +88,7 @@ namespace LiberaFx.Unity
             Application.quitting += Shutdown;
             AppDomain.CurrentDomain.DomainUnload += (sender, args) => Shutdown();
             AppDomain.CurrentDomain.ProcessExit += (sender, args) => Shutdown();
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.quitting += Shutdown;
-            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Shutdown;
-#endif
+            LiberaFxEditor.Leaving += Shutdown;
         }
     }
 }

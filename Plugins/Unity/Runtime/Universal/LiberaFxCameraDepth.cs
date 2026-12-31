@@ -8,11 +8,8 @@ namespace LiberaFx.Unity.Universal
     /// through reflection, which makes an object for each answer (#388).</summary>
     internal static class LiberaFxCameraDepth
     {
-#if UNITY_EDITOR
-        [UnityEditor.InitializeOnLoadMethod]
-#endif
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Begin() => LiberaFxSoftParticles.UniversalDepthTexture = Of;
+        internal static void Begin() => LiberaFxSoftParticles.UniversalDepthTexture = Of;
 
         static bool? Of(Camera camera)
         {

@@ -7,6 +7,7 @@ using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("LiberaFx.Unity.Universal.Editor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("LiberaFx.Unity.Editor.Tests")]
 
 namespace LiberaFx.Unity.Editor
 {

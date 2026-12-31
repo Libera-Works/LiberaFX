@@ -118,9 +118,7 @@ namespace LiberaFx.Unity
             if (Camera.allCamerasCount > cameras.Length) cameras = new Camera[Camera.allCamerasCount * 2];
             var count = Camera.GetAllCameras(cameras);
             for (var index = 0; index < count; index++) rendering.Add(cameras[index]);
-#if UNITY_EDITOR
-            foreach (var camera in UnityEditor.SceneView.GetAllSceneCameras()) rendering.Add(camera);
-#endif
+            LiberaFxEditor.Current?.AddSceneViewCameras(rendering);
             return rendering;
         }
 

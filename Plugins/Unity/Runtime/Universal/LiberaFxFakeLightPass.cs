@@ -29,11 +29,8 @@ namespace LiberaFx.Unity.Universal
             ConfigureInput(ScriptableRenderPassInput.Depth);
         }
 
-#if UNITY_EDITOR
-        [UnityEditor.InitializeOnLoadMethod]
-#endif
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Listen()
+        internal static void Listen()
         {
             RenderPipelineManager.beginCameraRendering -= Begin;
             RenderPipelineManager.beginCameraRendering += Begin;

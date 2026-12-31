@@ -32,6 +32,21 @@ namespace LiberaFx.Unity.Editor
     {
         /// <summary>json: the editor's project.lfxsettings. For LiberaFxGlobals.SetList of the same version of LIBERA FX. Throws with the
         /// entry that is wrong.</summary>
-        public static byte[] Convert(string json) => LiberaFxGlobals.Convert(json ?? throw new ArgumentNullException(nameof(json)));
+        public static unsafe byte[] Convert(string json)
+        {
+            var text = System.Text.Encoding.UTF8.GetBytes(json ?? throw new ArgumentNullException(nameof(json)));
+            var message = stackalloc byte[1024];
+            message[0] = 0;
+            fixed (byte* source = text)
+            {
+                var result = LiberaNative.libera_global_io_convert_list(source, (ulong)text.Length, null, 0, out var size, message, 1024);
+                var block = new byte[size];
+                if (result == NativeResult.InsufficientWork)
+                    fixed (byte* target = block) result = LiberaNative.libera_global_io_convert_list(source, (ulong)text.Length, target, size, out size, message, 1024);
+                if (result == NativeResult.Ok) return block;
+                var error = NativeDescriptions.Message(message);
+                throw new InvalidOperationException(error.Length > 0 ? error : "The list of globals cannot be read (" + result + ").");
+            }
+        }
     }
 }

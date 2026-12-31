@@ -1,8 +1,8 @@
+#include "../Host/LiberaFxGodotEditor.h"
 #include "LiberaFxGodotPostProcessController.h"
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotScreenValues.h"
 
-#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -117,7 +117,7 @@ Callable LiberaPostProcessController::addButton() const
 void LiberaPostProcessController::addToScene()
 {
     if (!is_inside_tree()) return;
-    auto* root = Engine::get_singleton()->is_editor_hint() ? get_tree()->get_edited_scene_root() : static_cast<Node*>(get_tree()->get_root());
+    auto* root = inEditor() ? get_tree()->get_edited_scene_root() : static_cast<Node*>(get_tree()->get_root());
     if (!root) return;
     auto owners = TypedArray<Node>{};
     for (const auto* type : {"WorldEnvironment", "Camera3D"})
@@ -147,8 +147,7 @@ void LiberaPostProcessController::addToScene()
     const auto added = add_passes(compositor);
     UtilityFunctions::print("LIBERA FX: the Compositor of '", owner->get_name(), "' ", added ? "has LIBERA's passes now. Move an entry in its list to change the order."
                                                                                            : "had every pass of LIBERA already.");
-    if (!added || !Engine::get_singleton()->has_singleton("EditorInterface")) return;
-    Engine::get_singleton()->get_singleton("EditorInterface")->call("mark_scene_as_unsaved");
+    if (added) sceneChangedInEditor();
 }
 
 PackedStringArray LiberaPostProcessController::_get_configuration_warnings() const
@@ -171,7 +170,7 @@ void LiberaPostProcessController::_notification(int what)
         screen_values::add(*this);
         if (!screen_values::isSecond(*this)) return;
         update_configuration_warnings();
-        if (!Engine::get_singleton()->is_editor_hint())
+        if (!inEditor())
             UtilityFunctions::push_warning("LIBERA FX: '", get_name(), "' does nothing, because the world already has a LiberaPostProcessController. Remove one of them.");
     }
     else if (what == NOTIFICATION_EXIT_TREE)

@@ -48,14 +48,14 @@ namespace LiberaFx.Unity
         // #141: whether an engine asset (LIBERA_ENGINE_ASSET_* kind) resolves, and adding one a transferred package
         // names that the effect asset's own bindings never saw (LiberaFxAssetOverride.AddMissingBindings).
         internal bool Has(uint kind, string identity) =>
-            kind == LiberaFxAssetOverride.MaterialKind
+            kind == LiberaFxEngineAssets.MaterialKind
                 ? materials.TryGetValue(identity, out var material) && material.material
                 : renderAssets.TryGetValue(identity, out var asset) &&
-                  (kind == LiberaFxAssetOverride.ModelKind ? (bool)asset.mesh : (bool)asset.texture);
+                  (kind == LiberaFxEngineAssets.ModelKind ? (bool)asset.mesh : (bool)asset.texture);
 
         internal void AddResolved(uint kind, string identity, UnityEngine.Object value)
         {
-            if (kind == LiberaFxAssetOverride.MaterialKind)
+            if (kind == LiberaFxEngineAssets.MaterialKind)
             {
                 if (value is Material material)
                     AddMaterials(new[] { new LiberaFxUnityMaterialBinding { assetIdentity = identity, material = material } },
@@ -69,8 +69,8 @@ namespace LiberaFx.Unity
                 defaultMaterials = existing?.defaultMaterials ?? Array.Empty<Material>(),
                 defaultTintPropertyNames = existing?.defaultTintPropertyNames ?? Array.Empty<string>()
             };
-            if (kind == LiberaFxAssetOverride.ModelKind && value is Mesh mesh) binding.mesh = mesh;
-            else if (kind == LiberaFxAssetOverride.TextureKind && value is Texture texture) binding.texture = texture;
+            if (kind == LiberaFxEngineAssets.ModelKind && value is Mesh mesh) binding.mesh = mesh;
+            else if (kind == LiberaFxEngineAssets.TextureKind && value is Texture texture) binding.texture = texture;
             else return;
             renderAssets[identity] = binding;
         }

@@ -110,26 +110,6 @@ namespace LiberaFx.Unity
             return result;
         }
 
-#if UNITY_EDITOR
-        // For LiberaFxGlobalList in the editor assembly, which has no unsafe code. A game reads no JSON.
-        internal static byte[] Convert(string json)
-        {
-            var text = Encoding.UTF8.GetBytes(json);
-            var message = stackalloc byte[1024];
-            message[0] = 0;
-            fixed (byte* source = text)
-            {
-                var result = LiberaNative.libera_global_io_convert_list(source, (ulong)text.Length, null, 0, out var size, message, 1024);
-                var block = new byte[size];
-                if (result == NativeResult.InsufficientWork)
-                    fixed (byte* target = block) result = LiberaNative.libera_global_io_convert_list(source, (ulong)text.Length, target, size, out size, message, 1024);
-                if (result == NativeResult.Ok) return block;
-                var error = NativeDescriptions.Message(message);
-                throw new InvalidOperationException(error.Length > 0 ? error : "The list of globals cannot be read (" + result + ").");
-            }
-        }
-#endif
-
         // ---- Properties ----
 
         /// <summary>Sets a global Input Property to 1, 2, 3, 4 or 16 numbers as they are. The value holds for every effect, also

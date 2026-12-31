@@ -1,8 +1,8 @@
 // What the running game is told of its effects: the State Signal (#352, docs/design/sound.md §2), and the one loop that calls every
 // handler of an effect. What is told and in which order is Core's (LbStage.h).
+#include "../Host/LiberaFxGodotEditor.h"
 #include "LiberaFxGodotGlobals.h"
 #include "LiberaFxGodotPlayer.h"
-#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <utility>
 
@@ -15,7 +15,7 @@ const std::shared_ptr<Stage>& LiberaFxGlobals::stage()
     if (stage_) return stage_;
     auto options = StageOptions{};
     // No game runs in the editor, so nobody hears of states there.
-    if (!godot::Engine::get_singleton()->is_editor_hint() && StateSignals::create(states_) == Result::Ok) options.signals = states_;
+    if (!inEditor() && StateSignals::create(states_) == Result::Ok) options.signals = states_;
     if (Stage::create(options, stage_) != Result::Ok) godot::UtilityFunctions::push_error("LIBERA FX: no memory for the effects of the game.");
     return stage_;
 }

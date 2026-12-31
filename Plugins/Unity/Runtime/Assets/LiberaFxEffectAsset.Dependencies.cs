@@ -64,11 +64,7 @@ namespace LiberaFx.Unity
                 if (list != null)
                     foreach (var binding in list)
                         if (binding != null && binding.assetIdentity == identity && binding.material) return true;
-#if UNITY_EDITOR
-            return LiberaFxEngineAssetIdentity.Exists(identity);
-#else
-            return false;
-#endif
+            return LiberaFxEditor.Current?.HasAsset(identity) ?? false;
         }
     }
 }

@@ -1,7 +1,7 @@
+#include "../Host/LiberaFxGodotEditor.h"
 #include "LiberaFxGodotScreenRect.h"
 #include "LiberaFxGodotPostProcessController.h"
 
-#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/rd_texture_format.hpp>
 #include <godot_cpp/classes/rd_texture_view.hpp>
 #include <godot_cpp/classes/rendering_device.hpp>
@@ -66,7 +66,7 @@ void LiberaScreenRect::set_module(int module)
 
 void LiberaScreenRect::_notification(int what)
 {
-    if (Engine::get_singleton()->is_editor_hint()) return; // the 2D editor has no picture for it
+    if (inEditor()) return; // the 2D editor has no picture for it
     if (what == NOTIFICATION_ENTER_TREE)
     {
         screen_values::add(*this);

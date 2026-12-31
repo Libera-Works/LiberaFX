@@ -1,9 +1,9 @@
 // LiberaFxEffect in an animation (#370, docs/design/clips.md §6): the property `active`, which an AnimationPlayer keys
 // (true plays, false finishes), and what `clip_player` tells about the end of such a range.
+#include "../Host/LiberaFxGodotEditor.h"
 #include "LiberaFxGodotPlayer.h"
 #include <godot_cpp/classes/animation.hpp>
 #include <godot_cpp/classes/animation_player.hpp>
-#include <godot_cpp/classes/engine.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -140,7 +140,7 @@ void LiberaFxEffect::set_active(bool on)
 {
     if (wrongThread("set_active") || on == active_) return;
     // In the editor the value alone plays nothing: previewClip shows the picture of the animation's time.
-    if (clipPreview_ || godot::Engine::get_singleton()->is_editor_hint()) {
+    if (clipPreview_ || inEditor()) {
         active_ = on;
         return;
     }
@@ -269,14 +269,14 @@ void LiberaFxEffect::endClipWithoutPlayer(std::int64_t serial)
 // The node leaves: at once when it is being freed, otherwise when it does not come back (stopUnlessBack).
 void LiberaFxEffect::clipOwnerLeaves(bool forGood)
 {
-    if (active_ && !clipWaits_ && !godot::Engine::get_singleton()->is_editor_hint() && (forGood || leavesForGood(this))) endClip(CLIP_END_OWNER_GONE);
+    if (active_ && !clipWaits_ && !inEditor() && (forGood || leavesForGood(this))) endClip(CLIP_END_OWNER_GONE);
 }
 
 void LiberaFxEffect::set_clip_player(const NodePath& path)
 {
     clipPlayer_ = path;
     toldClipPlayer_ = false;
-    if (godot::Engine::get_singleton()->is_editor_hint()) startClipPreview();
+    if (inEditor()) startClipPreview();
 }
 
 void LiberaFxEffect::startClipPreview()

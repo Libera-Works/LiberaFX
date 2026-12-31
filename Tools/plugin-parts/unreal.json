@@ -1,0 +1,29 @@
+{
+  "about": "Which part of the Unreal plugin a file is, for the count of lines (Tools/Count-PluginLines.py); the same form as unity.json. The rules of its modules are checked elsewhere.",
+  "root": "Plugins/Unreal",
+  "parts": {
+    "tests": [
+      "(^|/)Tests?/",
+      "[Vv]erification",
+      "TestHooks"
+    ],
+    "development": [
+      "LivePreview",
+      "/Live/",
+      "DebugDraw",
+      "PreviewDebug",
+      "PreviewWorld",
+      "Statistics"
+    ],
+    "editor": [
+      "Editor/"
+    ]
+  },
+  "blocks": {
+    "WITH_EDITOR": "editor",
+    "WITH_EDITORONLY_DATA": "editor"
+  },
+  "leaveOut": [],
+  "rules": [],
+  "allowed": []
+}

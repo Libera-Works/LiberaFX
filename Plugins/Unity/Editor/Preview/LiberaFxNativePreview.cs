@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace LiberaFx.Unity
+namespace LiberaFx.Unity.Editor
 {
     internal static unsafe class NativePreview
     {

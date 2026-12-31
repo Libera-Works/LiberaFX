@@ -48,10 +48,10 @@ namespace LiberaFx.Unity.Editor
             var assets = new List<LiberaFxUnityRenderAssetBinding>();
             var materials = new List<LiberaFxUnityMaterialBinding>();
             // #450: Core lists them, as for a transferred package: the texture of a sprite too, not only what a model names.
-            foreach (var (kind, identity) in LiberaFxAssetOverride.EngineAssets(bytes))
+            foreach (var (kind, identity) in LiberaFxEngineAssets.Of(bytes))
             {
                 var found = LoadEngineObject(identity, context, out _);
-                if (kind == LiberaFxAssetOverride.MaterialKind)
+                if (kind == LiberaFxEngineAssets.MaterialKind)
                 {
                     if (found is Material material)
                         materials.Add(new LiberaFxUnityMaterialBinding
@@ -88,7 +88,7 @@ namespace LiberaFx.Unity.Editor
             var reported = new HashSet<string>(StringComparer.Ordinal);
             foreach (var problem in asset.CheckDependencies(context.assetPath))
                 if (reported.Add(problem)) context.LogImportWarning("LIBERA FX: " + problem);
-            foreach (var (_, identity) in LiberaFxAssetOverride.EngineAssets(bytes))
+            foreach (var (_, identity) in LiberaFxEngineAssets.Of(bytes))
             {
                 bool Covered(string key) =>
                     LiberaFxEngineAssetIdentity.LoadInEditor(key, out _) != null ||

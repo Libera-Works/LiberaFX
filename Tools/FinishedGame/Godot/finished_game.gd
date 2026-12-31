@@ -42,6 +42,10 @@ func play(shot: Dictionary, effect: Node, title: String) -> void:
 	await take(title + "-empty.png")
 	var said := await begin(effect)
 	var first := longest
+	if shot.has("signal"):
+		var sent: int = effect.send_signal(shot["signal"], effect.global_position + at(shot["signalAt"]))
+		if sent != 0:
+			ear.said.append("Error: send_signal(%s) said %d" % [shot["signal"], sent])
 	var frame := 10
 	var times: Array = shot["times"]
 	for index in times.size():

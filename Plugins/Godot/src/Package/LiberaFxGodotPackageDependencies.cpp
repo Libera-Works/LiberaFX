@@ -167,4 +167,13 @@ void LiberaFxEffect::warnLeftOut(const godot::PackedByteArray& bytes) const
         ". The other parts of the effect play.");
 }
 
+godot::PackedStringArray LiberaFxEffect::_package_resources(const PackedByteArray& packageBytes)
+{
+    auto paths = godot::PackedStringArray{};
+    auto references = std::vector<host::EngineAssetReference>{};
+    if (host::packageEngineAssets(packageBytes.ptr(), static_cast<std::size_t>(packageBytes.size()), references) != Result::Ok) return paths;
+    for (const auto& reference : references) paths.push_back(godot::String::utf8(reference.path.c_str()));
+    return paths;
+}
+
 } // namespace liberafx::godot_adapter

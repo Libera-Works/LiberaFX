@@ -1,5 +1,6 @@
 // LiberaFxViewPlace (#125): the calls of the game, the stages and which places show something. What is drawn where is in
 // LiberaFxGodotViewPlaceLayout.cpp.
+#include "../Host/LiberaFxGodotEditor.h"
 #include "LiberaFxGodotViewPlace.h"
 #include "LiberaFxGodotViewPlaceNames.h"
 #include "../Renderer/LiberaFxGodotRenderViews.h"
@@ -7,7 +8,6 @@
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/canvas_layer.hpp>
-#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/node2d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/variant/callable_method_pointer.hpp>
@@ -212,7 +212,7 @@ void LiberaFxViewPlace::_notification(int what)
 
 void LiberaFxViewPlace::enter()
 {
-    if (godot::Engine::get_singleton()->is_editor_hint() || refused_) return;
+    if (inEditor() || refused_) return;
     if (!prepare()) {
         refused_ = true; // one message
         fail(refusal(view_));

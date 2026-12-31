@@ -704,8 +704,8 @@ Live Game の受け口は **転送（Transfer）** も扱います。開いて�
 <details markdown="1">
 <summary>Godot と Unity のリファレンス実装でのつなぎ方</summary>
 
-- **Godot**（`src/Live/LiberaFxGodotAssetOverride.cpp`、`OS.is_debug_build()` が true のときのみ有効）：`LiberaFxEffect.play`、`prewarm`、`LiberaFxFluidPool.prewarm` が上書きバイト列を読みます。`LiberaLiveGameEndpoint` は `resource_bindings`、シーン内 `LiberaFxEffect` のバインド、`res://` リソースの順で `hasAsset` に答えます。シーンルートノードが印とログを出し、`Tests/live_game_asset_override_smoke.gd` が実受け口で検証します。
-- **Unity**（`Runtime/Live/LiberaFxAssetOverride.cs`、C ABI のみ、エディターと Development Build で有効）：`LiberaFxEffect.Play`、`Prewarm`、`LiberaFxFluidPool.Prewarm` が上書きバイト列を読みます。`hasAsset` は受け口バインディング、読み込み済みエフェクトの解決済みバインディングと上書き、バインディングアセット、（エディターでは）インポーターの解決の順で確認し、`Play` が未登録アセットを補います。画面ラベルはシーン遷移後も残り、`LiberaFxAssetOverrideVerification` が実受け口で検証します。
+- **Godot**（`src/Live/LiberaFxGodotAssetOverride.cpp`、エディターとデバッグ書き出し用のライブラリーにだけあります。リリース書き出し用では `LiberaFxGodotNoDevelopment.cpp` がアセット自身のバイト列を再生します）：`LiberaFxEffect.play`、`prewarm`、`LiberaFxFluidPool.prewarm` が上書きバイト列を読みます。`LiberaLiveGameEndpoint` は `resource_bindings`、シーン内 `LiberaFxEffect` のバインド、`res://` リソースの順で `hasAsset` に答えます。シーンルートノードが印とログを出し、`Tests/live_game_asset_override_smoke.gd` が実受け口で検証します。
+- **Unity**（`Runtime/Live/LiberaFxAssetOverride.cs`、C ABI のみ。アセンブリ `LiberaFx.Unity.Live` はエディターと Development Build にだけあり、ランタイムの `LiberaFxDevelopment` に登録します）：`LiberaFxEffect.Play`、`Prewarm`、`LiberaFxFluidPool.Prewarm` が上書きバイト列を読みます。`hasAsset` は受け口バインディング、読み込み済みエフェクトの解決済みバインディングと上書き、バインディングアセット、（エディターでは）インポーターの解決の順で確認し、`Play` が未登録アセットを補います。画面ラベルはシーン遷移後も残り、`LiberaFxAssetOverrideVerification` が実受け口で検証します。
 
 </details>
 

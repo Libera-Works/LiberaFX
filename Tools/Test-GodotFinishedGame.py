@@ -19,8 +19,8 @@ from liberatools import crash_dialogs, engine_run, files, finished_game, process
 from liberatools.engine_run import RunError
 from liberatools.packaging import PackagingFailed
 
-LIBRARIES = {'release': 'liberafx_godot.release.dll', 'debug': 'liberafx_godot.dll'}   # only the second has the live preview
-PREVIEW = b'LiberaPreviewConnection'
+LIBRARIES = {'release': 'liberafx_godot.release.dll', 'debug': 'liberafx_godot.dll'}   # only the second has the parts for development
+DEVELOPMENT = (b'LiberaPreviewConnection', b'LiberaFxDebugPlayer')   # classes of the parts for development
 PREVIEW_SCENE = '''[gd_scene format=3]
 [ext_resource type="Script" path="res://addons/liberafx/liberafx_live_preview.gd" id="preview"]
 [node name="Game" type="Node3D"]
@@ -31,6 +31,16 @@ script = ExtResource("preview")
 LOADED = '''extends SceneTree
 func _init() -> void:
 	print("the editor's program has the live preview: ", ClassDB.class_exists(&"LiberaPreviewConnection"), ", debug: ", OS.has_feature("debug"))
+	quit()
+'''
+STORE = '''extends SceneTree
+func _init() -> void:
+	DirAccess.make_dir_absolute("res://stored")
+	for file: String in DirAccess.get_files_at("res://effects"):
+		if file.ends_with(".lfxp"):
+			var error := ResourceSaver.save(load("res://effects/" + file), "res://stored/" + file.get_basename() + ".res")
+			if error != OK:
+				printerr("ERROR: %s cannot be stored: %d" % [file, error])
 	quit()
 '''
 RENDERERS = ('forward_plus', 'mobile', 'gl_compatibility', 'headless')
@@ -120,6 +130,27 @@ def make_project(options, folder: Path) -> None:
         (folder / name).write_bytes(source.read_bytes())
 
 
+def runtime_alone(project: Path, godot) -> None:
+    """Takes the editor's scripts and the debug library out of the project's plugin (docs/design/foundation-2.md 2.6). The effects stay as Godot's
+    own resources: Godot no longer loads what an importer made when the importer is gone."""
+    (project / 'store.gd').write_text(STORE, encoding='utf-8', newline='\n')
+    if faults := godot('store', '--path', str(project), '--script', 'res://store.gd'):
+        raise RunError('\n'.join(faults))
+    for file in [*project.glob('store.gd*'), *(project / 'effects').glob('*.lfxp'), *(project / 'effects').glob('*.lfxp.import')]:
+        files.remove_file(file)
+    main = project / 'main.tscn'
+    main.write_text(re.sub(r'res://effects/([^"]*)\.lfxp"', r'res://stored/\1.res"', main.read_text('utf-8')), encoding='utf-8', newline='\n')
+    plugin = project / 'addons/liberafx'
+    gone = finished_game.take_out('Godot', plugin)
+    names = plugin / 'liberafx.gdextension'   # Godot's editor loads a library to export the scene: the one of finished games then
+    names.write_text(re.sub(r'(windows\.debug\S* = "\S*?)\.dll"', r'\1.release.dll"', names.read_text('utf-8')), encoding='utf-8', newline='\n')
+    settings, preset = project / 'project.godot', project / 'export_presets.cfg'
+    settings.write_text(settings.read_text('utf-8').split('[editor_plugins]')[0], encoding='utf-8', newline='\n')
+    # The export plugin adds the profile, also when the preset does not name it.
+    preset.write_text(preset.read_text('utf-8').replace('include_filter=""', 'include_filter="*.lfxprofile"'), encoding='utf-8', newline='\n')
+    print(f'  the plugin without {gone} files of its editor and development parts')
+
+
 class Runs:
     def __init__(self, options):
         self.options, self.logs, self.pictures = options, options.output / 'logs', options.output / 'pictures'
@@ -175,12 +206,12 @@ def exports_only(options, project: Path, runs: Runs) -> bool:
     for kind, wanted in LIBRARIES.items():
         program = engine_run.new_folder(options.output / f'game-{kind}') / 'Game.exe'
         faults = runs.godot(f'export-{kind}', '--path', str(project), f'--export-{kind}', 'Windows Desktop', str(program))
-        there = {file.name: PREVIEW in file.read_bytes() for file in program.parent.glob('liberafx_godot*')}
+        there = {file.name: [name in file.read_bytes() for name in DEVELOPMENT] for file in program.parent.glob('liberafx_godot*')}
         if not program.is_file():
             faults.append('there is no game')
-        if there != {wanted: kind == 'debug'}:
-            faults.append(f'it has these libraries of the plugin, with the live preview or not: {there}')
-        good &= finished_game.report(f'export for {kind}', faults, [f'{name}, {"with" if preview else "without"} the live preview' for name, preview in there.items()])
+        if there != {wanted: [kind == 'debug'] * len(DEVELOPMENT)}:
+            faults.append(f'it has these libraries of the plugin, with the live preview and the debug player or not: {there}')
+        good &= finished_game.report(f'export for {kind}', faults, [f'{name}, {"with" if any(found) else "without"} the parts for development' for name, found in there.items()])
     return good
 
 
@@ -191,6 +222,7 @@ def main() -> int:
     finished_game.arguments(parser, 'Godot', processes.library_name('liberafx_godot'))
     parser.add_argument('--renderers', default=','.join(RENDERERS))
     parser.add_argument('--exports-only', action='store_true', help='export for release and debug without a window, look at the libraries, start no game')
+    parser.add_argument('--runtime-only', action='store_true', help=finished_game.RUNTIME_ONLY)
     options = parser.parse_args()
     crash_dialogs.disable_crash_dialogs()
     if not options.exports_only:
@@ -204,6 +236,12 @@ def main() -> int:
             make_project(options, project)
             # With a window, as in the editor: without one no Procedural Texture gets its file, and Compatibility needs those.
             faults = runs.godot('import', '--path', str(project), '--import', window=True)
+            renderers = engine_run.split_names(options.renderers)
+            for renderer in renderers:
+                if renderer != 'headless':
+                    good &= runs.play(f'editor-{renderer}', [str(options.godot_exe), '--path', str(project)], renderer)
+            if options.runtime_only:
+                runtime_alone(project, runs.godot)
             program = engine_run.new_folder(options.output / 'game') / 'Game.exe'
             faults += runs.godot('export', '--path', str(project), '--export-release', 'Windows Desktop', str(program))
             made = sorted(f'{file.name} {file.stat().st_size // 1024} KB' for file in program.parent.iterdir())
@@ -212,9 +250,7 @@ def main() -> int:
             if [file.name for file in program.parent.glob('liberafx_godot*.dll')] != ['liberafx_godot.release.dll']:
                 faults.append('the library of the plugin for release exports, and it alone, is not beside the game')
             good &= finished_game.report('export', faults, made)
-            for renderer in engine_run.split_names(options.renderers):
-                if renderer != 'headless':
-                    good &= runs.play(f'editor-{renderer}', [str(options.godot_exe), '--path', str(project)], renderer)
+            for renderer in renderers:
                 good &= runs.play(f'game-{renderer}', [str(program)], renderer, f'editor-{renderer}')
         except (RunError, PackagingFailed) as error:
             print(f'FAIL: {error}')

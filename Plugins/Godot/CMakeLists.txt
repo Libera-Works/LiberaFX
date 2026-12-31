@@ -61,10 +61,11 @@ add_library(liberafx_godot SHARED
     src/Player/LiberaFxGodotPlayerPointSets.cpp
     src/Player/LiberaFxGodotPlayerPointSetCurves.cpp
     src/Player/LiberaFxGodotPlayerBoneSlots.cpp
-    src/Player/LiberaFxGodotPlayerTestHooks.cpp
     src/Player/LiberaFxGodotPlayerPostProcess.cpp
     src/Host/LiberaFxGodotQuality.cpp
+    src/Live/LiberaFxGodotDevelopment.cpp
     src/Live/LiberaFxGodotLiveGame.cpp
+    src/Live/LiberaFxGodotLiveGameNode.cpp
     src/Live/LiberaFxGodotAssetOverride.cpp
     src/Fields/LiberaFxGodotFieldNodes.cpp
     src/PointSets/LiberaFxGodotPointSource.cpp
@@ -148,7 +149,6 @@ add_library(liberafx_godot SHARED
     src/Renderer/Ribbon/LiberaFxGodotRibbonMaterial.cpp
     src/Gpu/LiberaFxGodotGpuStatistics.cpp
     src/Gpu/LiberaFxGodotGpuImpl.cpp
-    src/Gpu/LiberaFxGodotGpuTestHooks.cpp
     src/Gpu/LiberaFxGodotGpuPayload.cpp
     src/Gpu/LiberaFxGodotGpuWords.cpp
     src/Gpu/LiberaFxGodotGpuTopology.cpp
@@ -284,6 +284,13 @@ endif()
 option(LIBERAFX_GODOT_TEST_HOOKS "Compile isolated GPU verification hooks" OFF)
 if(LIBERAFX_GODOT_TEST_HOOKS)
     target_compile_definitions(liberafx_godot PRIVATE LIBERAFX_GODOT_TEST_HOOKS=1)
+    target_sources(liberafx_godot PRIVATE
+        src/Fields/LiberaFxGodotFluid2DTestHooks.cpp
+        src/Gpu/LiberaFxGodotGpuTestHooks.cpp
+        src/Gpu/LiberaFxGodotGpuSortTestHooks.cpp
+        src/Gpu/LiberaFxGodotGpuCpuSpritesTestHooks.cpp
+        src/Player/LiberaFxGodotPlayerTestHooks.cpp
+        src/Renderer/Sprite/LiberaFxGodotCpuSpritesTestHooks.cpp)
 endif()
 if(LIBERAFX_PROJECT_NODE_SOURCES)
     target_sources(liberafx_godot PRIVATE ${LIBERAFX_PROJECT_NODE_SOURCES})
@@ -293,10 +300,10 @@ set_target_properties(liberafx_godot PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
-# The same library for release templates, without the live preview (#574): the .gdextension names it for release exports. Everything
-# else is compiled once.
-add_library(liberafx_godot_release SHARED src/Live/LiberaFxGodotNoPreview.cpp
-    $<FILTER:$<TARGET_OBJECTS:liberafx_godot>,EXCLUDE,LiberaFxGodotPreviewConnection|doc_source>)
+# The same library for release templates, without the parts for development (#574, docs/design/foundation-2.md 2.6): the .gdextension
+# names it for release exports. Everything else is compiled once.
+add_library(liberafx_godot_release SHARED src/Live/LiberaFxGodotNoDevelopment.cpp
+    "$<FILTER:$<TARGET_OBJECTS:liberafx_godot>,EXCLUDE,LiberaFxGodot(PreviewConnection|Development|LiveGame|AssetOverride)[.]|doc_source>")
 target_include_directories(liberafx_godot_release PRIVATE src/Live src/Host)
 target_link_libraries(liberafx_godot_release PRIVATE godot::cpp LiberaRuntimeCore)
 target_compile_features(liberafx_godot_release PRIVATE cxx_std_17)

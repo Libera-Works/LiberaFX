@@ -27,12 +27,14 @@ namespace LiberaFx.Unity
         /// <summary>What a static class keeps on the GPU goes here: nobody else releases it before the scripts are gone.</summary>
         internal static event Action Ending;
 
-#if !UNITY_EDITOR
+        // Leaving Play mode raises Application.quitting too, and the editor goes on: it calls End itself.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void EndWithThePlayer() => Application.quitting += End;
-#endif
+        static void EndWithThePlayer()
+        {
+            if (LiberaFxEditor.Current == null) Application.quitting += End;
+        }
 
-        static void End()
+        internal static void End()
         {
             Ended = true;
             foreach (var item in new List<Held>(held)) Finish(item);
@@ -65,65 +67,19 @@ namespace LiberaFx.Unity
                 DontDestroyOnLoad(obj);
                 host = obj.AddComponent<LiberaGpuRetirement>();
             }
-#if UNITY_EDITOR
-            host.StartCoroutine(Noted(steps));
-#else
-            host.StartCoroutine(steps);
-#endif
+            host.StartCoroutine(LiberaFxEditor.Current?.GoOnAfterPlay(steps) ?? steps);
         }
 
-#if UNITY_EDITOR
-        // A coroutine stands still when the editor leaves Play mode, so what still waited for the GPU then would keep its
-        // memory until the next start of a game. The editor's own loop takes over the steps that are left.
-        static readonly List<IEnumerator> running = new List<IEnumerator>();
-
-        static IEnumerator Noted(IEnumerator steps)
+        /// <summary>The editor is out of Play mode: the object that ran the game's steps goes.</summary>
+        internal static void EndHost()
         {
-            running.Add(steps);
-            while (steps.MoveNext()) yield return null;
-            running.Remove(steps);
+            if (host != null) DestroyImmediate(host.gameObject);
         }
-
-        [UnityEditor.InitializeOnLoadMethod]
-        static void ContinueInEditMode()
-        {
-            UnityEditor.EditorApplication.quitting += End;
-            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += End;
-            UnityEditor.EditorApplication.playModeStateChanged += change =>
-            {
-                if (change != UnityEditor.PlayModeStateChange.EnteredEditMode) return;
-                if (host != null) DestroyImmediate(host.gameObject);
-                var left = running.ToArray();
-                running.Clear();
-                foreach (var steps in left) RunInEditor(steps);
-                RunInEditor(EmptyThePool());
-            };
-        }
-
-        // #549: the game's frames free the emptied chunks of the GPU pool. After the last one the editor's loop does it.
-        static IEnumerator EmptyThePool()
-        {
-            while (held.Count != 0 || LiberaGpuPool.Waiting)
-            {
-                LiberaGpuPool.Trim();
-                yield return null;
-            }
-        }
-
-        static void RunInEditor(IEnumerator steps)
-        {
-            UnityEditor.EditorApplication.CallbackFunction step = null;
-            step = () => { if (!steps.MoveNext()) UnityEditor.EditorApplication.update -= step; };
-            UnityEditor.EditorApplication.update += step;
-        }
-#endif
 
         static void Run(IEnumerator steps)
         {
-#if UNITY_EDITOR
-            if (!Application.isPlaying) { RunInEditor(steps); return; }
-#endif
-            RunInGame(steps);
+            if (!Application.isPlaying && LiberaFxEditor.Current != null) LiberaFxEditor.Current.RunInEditMode(steps);
+            else RunInGame(steps);
         }
 
         internal static void Retire(ComputeBuffer particles, ComputeBuffer args, Mesh mesh, bool queuedDraw)

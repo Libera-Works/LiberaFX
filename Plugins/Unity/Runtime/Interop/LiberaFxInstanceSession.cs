@@ -46,11 +46,7 @@ namespace LiberaFx.Unity
     {
         private static int mainThread;
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void MarkRuntimeThread() => mainThread = Thread.CurrentThread.ManagedThreadId;
-#if UNITY_EDITOR
-        [UnityEditor.InitializeOnLoadMethod]
-        private static void MarkEditorThread() => mainThread = Thread.CurrentThread.ManagedThreadId;
-#endif
+        internal static void MarkMainThread() => mainThread = Thread.CurrentThread.ManagedThreadId;
         internal static bool OnMainThread => mainThread != 0 && Thread.CurrentThread.ManagedThreadId == mainThread;
 
         public static void RequireMainThread()

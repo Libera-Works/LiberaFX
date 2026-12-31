@@ -14,7 +14,6 @@
 
 namespace liberafx::godot_adapter {
 
-#ifdef LIBERAFX_GODOT_TEST_HOOKS
 Dictionary LiberaFxEffect::_test_span_times()
 {
     auto& times = spanTimes();
@@ -442,6 +441,5 @@ int LiberaFxEffect::_test_set_fluid_draw_matrix(const PackedFloat64Array& values
     }
     return code(playback_->gpu->testSetFluidDrawMatrix(values, gpuError_));
 }
-#endif
 
 } // namespace liberafx::godot_adapter
