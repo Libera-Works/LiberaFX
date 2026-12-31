@@ -70,60 +70,12 @@ public static partial class ParticleSamples
     private static GraphSnapshot GpuWillow()
     {
         var root = new Builder();
-        var rockets = FireGpu(root, "Rockets", 16, ParticleEmission.Create(Guid.NewGuid(), .4, 1), """
-            @Position = emitterPosition + float3(random(@Seed + 1u) * 10 - 5, 0, random(@Seed + 2u) * 4 - 2);
-            @Velocity = float3(random(@Seed + 3u) * 3 - 1.5, 19 + random(@Seed + 4u) * 3, 0);
-            @Lifetime = 0.9;
-            @Size = float2(3.2, 3.2);
-            @Color = float4(5, 3.4, 1.2, 1);
-            """, """
-            @Velocity += float3(0, -21, 0) * dt;
-            @Position += @Velocity * dt;
-            """);
+        var rockets = FireGpu(root, "Rockets", 16, ParticleEmission.Create(Guid.NewGuid(), .4, 1), WillowRockets());
         root.SetParameter(rockets, TopologyLayer.ProducerParameter, "string", "Rockets");
-        var flash = FireGpu(root, "Flash", 8, OnEvents("Burst", 1), """
-            let at = pointSetSample("Burst:vertex", floor(spawnIndex));
-            @Position = pointSetRead("Position", at);
-            @Velocity = float3(0, 0, 0);
-            @Lifetime = 0.75;
-            @Size = float2(11, 11);
-            @Color = float4(3, 1.7, 0.5, 1);
-            """, """
-            @Color.a = pow(saturate(1 - @Age / @Lifetime), 5);
-            """);
-        var stars = FireGpu(root, "Stars", 1024, OnEvents("Burst", WillowStarsPerRocket), FormattableString.Invariant($"""
-            let at = pointSetSample("Burst:vertex", floor(spawnIndex / {WillowStarsPerRocket}));
-            let number = spawnIndex - floor(spawnIndex / {WillowStarsPerRocket}) * {WillowStarsPerRocket};
-            let height = 1 - (2 * number + 1) / {WillowStarsPerRocket};
-            let radius = sqrt(1 - height * height);
-            let angle = number * 2.399963;
-            @Position = pointSetRead("Position", at);
-            @Velocity = float3(cos(angle) * radius, height, sin(angle) * radius) * (11.5 + random(@Seed + 1u) * 2.5);
-            @Lifetime = 2 + random(@Seed + 2u) * 0.8;
-            @Size = float2(0.45, 0.45);
-            @Color = float4(1, 1, 1, 1);
-            @Twinkle = random(@Seed + 3u);
-            """), """
-            @Velocity = @Velocity * exp(-1.75 * dt) + float3(0, -4.8, 0) * dt;
-            @Position += @Velocity * dt;
-            let part = saturate(@Age / @Lifetime);
-            @Color.a = 1 - part * part;
-            let turns = @Age * 3 + @Twinkle;
-            let fired = emitEvent(floor(turns) - floor(turns - dt * 3));
-            """, new AttributeDeclaration("Twinkle", GpuType.Float));
+        var flash = FireGpu(root, "Flash", 8, OnEvents("Burst", 1), WillowFlash());
+        var stars = FireGpu(root, "Stars", 1024, OnEvents("Burst", WillowStarsPerRocket), WillowStars());
         root.SetParameter(stars, TopologyLayer.ProducerParameter, "string", "Stars");
-        var glitter = FireGpu(root, "Glitter", 2048, OnEvents("Sparkle", 1), """
-            let at = pointSetSample("Sparkle:vertex", floor(spawnIndex));
-            @Position = pointSetRead("Position", at);
-            @Velocity = float3(random(@Seed + 1u) - 0.5, random(@Seed + 2u) - 0.5, random(@Seed + 3u) - 0.5) * 0.6;
-            @Lifetime = 0.35 + random(@Seed + 4u) * 0.5;
-            @Size = float2(0.34, 0.34);
-            @Color = float4(6, 3.6, 1.2, 1);
-            """, """
-            @Velocity += float3(0, -0.7, 0) * dt;
-            @Position += @Velocity * dt;
-            @Color.a = 1 - saturate(@Age / @Lifetime);
-            """);
+        var glitter = FireGpu(root, "Glitter", 2048, OnEvents("Sparkle", 1), WillowGlitter());
         var glint = FireMaterial(root, "Glint material", GlintMaterial);
         root.WireGpu(glint, rockets);
         root.WireGpu(FireMaterial(root, "Star material", StarMaterial), stars);
@@ -148,16 +100,14 @@ public static partial class ParticleSamples
             ParticleEmission.Create(Guid.NewGuid(), 0, 0) with { ChildGraph = Emission(0, set, each) };
     }
 
-    private static Guid FireGpu(Builder root, string name, uint capacity, GraphNodeSnapshot emission, string spawn, string update, params AttributeDeclaration[] own)
+    private static Guid FireGpu(Builder root, string name, uint capacity, GraphNodeSnapshot emission, (KernelCards Spawn, KernelCards Update) stages)
     {
-        List<AttributeDeclaration> attributes = [.. ParticleAbi.Attributes, .. own];
-        var options = new DslLoweringOptions { AttributeDeclarations = attributes };
         var program = GpuSamples.CreateEmitter(capacity) with
         {
-            Id = "fireworks" + name, Attributes = attributes,
-            Kernels = [GpuDsl.Compile(spawn, "spawn", KernelStage.Spawn, options: options), GpuDsl.Compile(update, "update", KernelStage.Update, options: options)]
+            Id = "fireworks" + name, Attributes = name == "Stars" ? WillowStarAttributes : [.. ParticleAbi.Attributes],
+            Kernels = [stages.Spawn.Kernel, stages.Update.Kernel]
         };
-        var child = new GraphSnapshot([emission], []);
+        var child = new GraphSnapshot([emission, .. stages.Spawn.Groups, .. stages.Update.Groups], []);
         var state = GpuParticleEditorService.WithEmissionDefaults(new GpuEditorState { Program = program, RendererSettings = new() { ["renderStep"] = new(SizeScale: 1) } }, child);
         return root.AddChild("GpuParticle", name, child,
             (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));

@@ -8,7 +8,8 @@ namespace LiberaFx.Services.Samples;
 public static partial class ParticleSamples
 {
     /// <summary>A Graph Group in a kernel. A value is a Pin; a number in a call stands on the node.</summary>
-    private sealed class KernelPart(string title)
+    /// <param name="exact">Sine, Exp and Pow of the graphics card itself; false: as the project says, like a node that is placed by hand.</param>
+    private sealed class KernelPart(string title, bool exact = true)
     {
         private readonly Builder _graph = new();
 
@@ -28,12 +29,13 @@ public static partial class ParticleSamples
             (string, string, object)[] numbers = [.. inputs.Where(input => input.Value is not Pin).Select(input => (input.Input, input.Value is double[] ? "vector3" : "float", input.Value))];
             var node = _graph.Add(kind, name, numbers);
             // The GPU's own function, whatever the project setting for fast maths says.
-            if (kind is "Sin" or "Exp" or "Pow") _graph.SetParameter(node, "precision", "string", "exact");
+            if (exact && kind is ("Sin" or "Exp" or "Pow")) _graph.SetParameter(node, "precision", "string", "exact");
             // A number and a vector fit together, as in the editor.
             if (kind is "Add" or "Subtract" or "Multiply" or "Lerp") _graph.Change(node, made => made with { IsPolymorphic = true });
             foreach (var (input, value) in inputs) if (value is Pin from) _graph.Wire(from.Node, node, input, from.Port);
             return new(node, GraphNodeDefinition.Find(_graph.Node(node).Kind)!.OutputPorts?.FirstOrDefault()?.Id);
         }
+        public Pin Vector(string name, double x, double y, double z) => new(_graph.Add("FloatX3", name, ("value", "vector3", new[] { x, y, z })), null);
         public Pin Add(string name, object a, object b) => Make("Add", name, ("a", a), ("b", b));
         public Pin Less(string name, object a, object b) => Make("Subtract", name, ("a", a), ("b", b));
         public Pin Times(string name, object a, object b) => Make("Multiply", name, ("a", a), ("b", b));

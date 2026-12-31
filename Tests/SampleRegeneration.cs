@@ -34,7 +34,16 @@ internal static class SampleRegeneration
         var ids = new List<(Guid Made, Guid Saved)>();
         var before = new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph;
         Match(made, before);
-        return WithIds(made, ids) with { AssetId = before.AssetId, Lines = before.Lines };
+        var result = WithIds(made, ids);
+        // The cards of a stage are made when the sample is saved, with ids that count them: the name of an old card would stand on another one.
+        var kept = Ids(result).ToHashSet();
+        return result with
+        {
+            AssetId = before.AssetId,
+            Lines = before.Lines is { } lines ? lines with { Names = lines.Names.Where(line => kept.Contains(line.Key)).ToDictionary() } : null
+        };
+
+        static IEnumerable<Guid> Ids(GraphSnapshot graph) => graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? Ids(child).Prepend(node.Id) : [node.Id]);
 
         void Match(GraphSnapshot graph, GraphSnapshot saved)
         {
