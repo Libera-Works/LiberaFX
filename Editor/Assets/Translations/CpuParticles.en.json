@@ -3,7 +3,7 @@
   "RunsOn.Setting": "Runs on",
   "RunsOn.Cpu": "CPU",
   "RunsOn.Gpu": "GPU",
-  "RunsOn.Description": "Where the particles of this card are calculated. The GPU is for very many particles; Signals and values of the Effect Graph need the CPU. A switch keeps every graph of the card.",
+  "RunsOn.Description": "Where the particles of this card are calculated. The GPU is for very many particles; Signals and values given to the Effect Graph need the CPU. A switch keeps every graph of the card.",
   "RunsOn.DoesNotRun": "'{0}' does not run on the GPU: {1}",
   "RunsOn.AndMore": "And {0} more.",
   "RunsOn.Why.Kernel": "{0}",

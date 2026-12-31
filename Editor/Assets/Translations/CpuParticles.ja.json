@@ -3,7 +3,7 @@
   "RunsOn.Setting": "動かす場所",
   "RunsOn.Cpu": "CPU",
   "RunsOn.Gpu": "GPU",
-  "RunsOn.Description": "このカードのパーティクルを計算する場所です。GPU はとても多い粒に向きます。Signal と、エフェクトグラフの値を使うには CPU が要ります。切り替えても、カードの中のグラフはそのまま残ります。",
+  "RunsOn.Description": "このカードのパーティクルを計算する場所です。GPU はとても多い粒に向きます。Signal と、エフェクトグラフへ値を渡すには CPU が要ります。切り替えても、カードの中のグラフはそのまま残ります。",
   "RunsOn.DoesNotRun": "「{0}」は GPU では動きません：{1}",
   "RunsOn.AndMore": "ほかに {0} 件あります。",
   "RunsOn.Why.Kernel": "{0}",
