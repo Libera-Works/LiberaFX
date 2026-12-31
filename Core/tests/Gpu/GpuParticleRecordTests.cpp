@@ -30,7 +30,7 @@ template <class T> struct Rows
 Rows<uint4> gParticles, gEvents, gInstructions;
 Rows<uint> gRegisters, gSpawnState;
 Rows<float4> gFieldMappings, gInstances;
-uint cCapacity, cSpawnStart, cSpawnCount, cEmitterSeed, cSpawnTotal, cSpawnRange, cQualityTier, cParticleBase;
+uint cCapacity, cSpawnStart, cSpawnCount, cEmitterSeed, cSpawnTotal, cSpawnRange, cRemember, cQualityTier, cParticleBase;
 float cDeltaTime, cTime;
 float4 cEmitterPosition, cEmitterRows[4];
 

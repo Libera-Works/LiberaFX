@@ -12,14 +12,17 @@ internal static partial class Program
         {
             var read = new LiberaFx.Converter.Gpu.GpuNode { Id = "read", Op = LiberaFx.Converter.Gpu.GpuOp.ReadAttributeById,
                 Type = LiberaFx.Converter.Gpu.GpuType.Float3, Attribute = "Position", Inputs = ["id"] };
-            var program = WithWrite(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read), "Velocity", "read");
+            // A Spawn stores the ID that a reader looks for.
+            static GpuProgram Born(GpuProgram program) => program with { Kernels = [new() { Id = "s", Stage = KernelStage.Spawn }, .. program.Kernels], Flow = [new() { Id = "b", Kind = FlowKind.Spawn, Kernel = "s" }, .. program.Flow] };
+            var program = Born(WithWrite(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read), "Velocity", "read"));
             var words = LiberaFx.Converter.Gpu.GpuCompiler.Compile(program).RegisterKernels.Select(kernel => kernel.SerializeLittleEndian()).ToArray();
             Check(words.Count(packet => (BitConverter.ToUInt32(packet, 56) & 2) != 0) == 1, "The header of the packet that reads another particle says so.");
             Check(words.SelectMany(LiberaFx.Converter.Gpu.GpuPacketReader.Instructions).Where(item => item.Destination != uint.MaxValue).All(item => item.Destination >= 4),
                 "The words that keep the ID and the Position belong to no value.");
-            _ = LiberaFx.Converter.Gpu.GpuCompiler.Compile(WithWrite(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read with { Op = LiberaFx.Converter.Gpu.GpuOp.ReadParticleFound, Type = LiberaFx.Converter.Gpu.GpuType.Bool, Attribute = null }), "Alive", "read"));
-            Reject(WithWrite(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read with { Attribute = "Missing" }), "Velocity", "read"), "TypeMismatch");
-            Reject(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read with { Op = LiberaFx.Converter.Gpu.GpuOp.ReadParticleFound, Type = LiberaFx.Converter.Gpu.GpuType.Bool }), "Payload");
+            _ = LiberaFx.Converter.Gpu.GpuCompiler.Compile(Born(WithWrite(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read with { Op = LiberaFx.Converter.Gpu.GpuOp.ReadParticleFound, Type = LiberaFx.Converter.Gpu.GpuType.Bool, Attribute = null }), "Alive", "read")));
+            Reject(Born(WithWrite(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read with { Attribute = "Missing" }), "Velocity", "read")), "TypeMismatch");
+            Reject(Born(One(C("id", LiberaFx.Converter.Gpu.GpuType.Float, 0), read with { Op = LiberaFx.Converter.Gpu.GpuOp.ReadParticleFound, Type = LiberaFx.Converter.Gpu.GpuType.Bool })), "Payload");
+            Reject(program with { Kernels = [program.Kernels[1]], Flow = [program.Flow[1]] }, "ReadByIdSpawn");
         });
         Run("formulas made of other instructions give the CPU's recorded results (#395)", () =>
         {

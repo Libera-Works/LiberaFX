@@ -183,7 +183,7 @@ public static class GpuCompiler
             if (!attributes.ContainsKey(required.Id)) Add("AttributeAbi", $"Missing ABI attribute '{required.Id}'.");
         GpuConstraints.Validate(p, attributes, d);
         GpuOrientation.Validate(attributes, d);
-        GpuBirthNumber.Validate(attributes, d);
+        GpuBirthNumber.Validate(p, attributes, d);
         var resources = new Dictionary<string, ResourceDeclaration>(StringComparer.Ordinal);
         foreach (var r in p.Resources)
         {

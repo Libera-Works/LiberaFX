@@ -13,8 +13,10 @@ public static class GpuBirthNumber
     internal const string WholeUniform = "__birthNumber";
     public const string Attribute = "__ParticleId";
 
-    internal static void Validate(IReadOnlyDictionary<string, GpuType> attributes, List<GpuDiagnostic> diagnostics)
+    internal static void Validate(GpuProgram program, IReadOnlyDictionary<string, GpuType> attributes, List<GpuDiagnostic> diagnostics)
     {
+        if (program.Flow.All(flow => flow.Kind != FlowKind.Spawn) && program.Kernels.Any(kernel => kernel.Nodes.Any(GpuRememberedAttributes.Reads)))
+            diagnostics.Add(new("ReadByIdSpawn", "A particle is found by the ID that its Spawn kernel stores, and this program has no Spawn kernel."));
         if (attributes.TryGetValue(Attribute, out var type) && type != GpuType.UInt)
             diagnostics.Add(new("AttributeAbi", $"The attribute name '{Attribute}' is reserved for the Particle ID."));
     }

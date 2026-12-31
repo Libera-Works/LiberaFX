@@ -1553,6 +1553,7 @@
         "Plugins/Godot/Tests/project_shader_game_smoke.gd",
         "Converter/Gpu/ProjectNodePacks.cs",
         "Converter/Gpu/GpuOrientation.cs",
+        "Converter/Gpu/GpuRememberedAttributes.cs",
         "Converter/Gpu/GpuStoredAttributes.cs",
         "Converter/Gpu/GpuParticleRecord.cs",
         "Converter/Gpu/GpuBirthNumber.cs",
