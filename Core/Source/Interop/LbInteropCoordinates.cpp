@@ -48,7 +48,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_truly_random_seed(Lib
     });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_seed(
-    LiberaSpawnableHostHandle host, const uint8_t* systemId, uint32_t instanceSeed, uint32_t* seed) {
+    LiberaSpawnableHostHandle host, const uint8_t systemId[16], uint32_t instanceSeed, uint32_t* seed) {
     if (!systemId || !seed) return LIBERA_INVALID_ARGUMENT;
     return guardedSpawnable(host, [&]() -> LiberaResult {
         const auto native = findSpawnableHost(host);
@@ -147,7 +147,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_blend(LiberaSpawna
     });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_step(LiberaSpawnableHostHandle host,
-    const uint8_t* containerId, uint64_t instance, uint32_t step, LiberaGpuStep* outStep) {
+    const uint8_t containerId[16], uint64_t instance, uint32_t step, LiberaGpuStep* outStep) {
     if (!outStep) return LIBERA_INVALID_ARGUMENT;
     *outStep = {};
     return guardedSpawnable(host, [&]() -> LiberaResult {
@@ -167,7 +167,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_step(LiberaSpawnableH
     });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(LiberaSpawnableHostHandle host,
-    const uint8_t* containerId, uint64_t instance, const uint8_t nodeId[16], uint32_t step, LiberaValue* outValue) {
+    const uint8_t containerId[16], uint64_t instance, const uint8_t nodeId[16], uint32_t step, LiberaValue* outValue) {
     if (!nodeId || !outValue) return LIBERA_INVALID_ARGUMENT;
     *outValue = {};
     return guardedSpawnable(host, [&]() -> LiberaResult {
@@ -187,7 +187,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(LiberaSp
     });
 }
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_birth_spread(LiberaSpawnableHostHandle host,
-    const uint8_t* containerId, uint64_t instance, const uint8_t systemId[16], uint32_t step, float outRows[32], int32_t* outSpread) {
+    const uint8_t containerId[16], uint64_t instance, const uint8_t systemId[16], uint32_t step, float outRows[32], int32_t* outSpread) {
     if (!systemId || !outRows || !outSpread) return LIBERA_INVALID_ARGUMENT;
     *outSpread = 0;
     std::memset(outRows, 0, sizeof(float) * 32);

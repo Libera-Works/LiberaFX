@@ -111,7 +111,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_cpu_particle_count(
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_timing(
-    LiberaSpawnableHostHandle host, const uint8_t* containerId, uint64_t instanceId,
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instanceId,
     const uint8_t* systemId, uint32_t index, double* age, double* life)
 {
     if (!containerId || !systemId || !age || !life) return LIBERA_INVALID_ARGUMENT;
@@ -127,7 +127,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_timin
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_count(
-    LiberaSpawnableHostHandle host, const uint8_t* containerId,
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16],
     uint64_t instanceId, const uint8_t* systemId, uint32_t* outCount)
 {
     if (!containerId || !systemId || !outCount)
@@ -158,7 +158,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_count
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scoped_cpu_particle_at(
-    LiberaSpawnableHostHandle host, const uint8_t* containerId,
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16],
     uint64_t instanceId, const uint8_t* systemId, uint32_t index,
     LiberaCpuParticleSnapshot* out)
 {

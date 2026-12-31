@@ -66,6 +66,8 @@ namespace LiberaFx.Unity
 
         internal NativeResult SystemSeed(byte[] systemId, uint instanceSeed, out uint seed)
         {
+            seed = default;
+            if (systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
             fixed (byte* systemIdAt = systemId)
                 return LiberaNative.libera_spawnable_host_system_seed(Host, systemIdAt, instanceSeed, out seed);
         }
@@ -210,6 +212,8 @@ namespace LiberaFx.Unity
 
         internal NativeResult GpuStep(byte[] containerId, ulong instance, uint step, out NativeGpuStep answer)
         {
+            answer = default;
+            if (containerId != null && containerId.Length != 16) return NativeResult.InvalidArgument;
             fixed (byte* containerIdAt = containerId)
                 return LiberaNative.libera_spawnable_host_gpu_step(Host, containerIdAt, instance, step, out answer);
         }
@@ -232,7 +236,7 @@ namespace LiberaFx.Unity
         internal NativeResult FixedStepValue(byte[] containerId, ulong instance, byte[] nodeId, uint step, out LiberaFx.NativeValue value)
         {
             value = default;
-            if (nodeId != null && nodeId.Length != 16) return NativeResult.InvalidArgument;
+            if (containerId != null && containerId.Length != 16 || nodeId != null && nodeId.Length != 16) return NativeResult.InvalidArgument;
             fixed (byte* containerIdAt = containerId)
             fixed (byte* nodeIdAt = nodeId)
                 return LiberaNative.libera_spawnable_host_fixed_step_value(Host, containerIdAt, instance, nodeIdAt, step, out value);
@@ -241,7 +245,7 @@ namespace LiberaFx.Unity
         internal NativeResult GpuBirthSpread(byte[] containerId, ulong instance, byte[] systemId, uint step, float* outRows, out int spread)
         {
             spread = default;
-            if (systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
+            if (containerId != null && containerId.Length != 16 || systemId != null && systemId.Length != 16) return NativeResult.InvalidArgument;
             fixed (byte* containerIdAt = containerId)
             fixed (byte* systemIdAt = systemId)
                 return LiberaNative.libera_spawnable_host_gpu_birth_spread(Host, containerIdAt, instance, systemIdAt, step, outRows, out spread);
@@ -1210,7 +1214,7 @@ namespace LiberaFx.Unity
         internal NativeResult GpuBirths(uint burst, byte[] containerId, byte[] nodeId, double value, out double answer)
         {
             answer = default;
-            if (nodeId != null && nodeId.Length != 16) return NativeResult.InvalidArgument;
+            if (containerId != null && containerId.Length != 16 || nodeId != null && nodeId.Length != 16) return NativeResult.InvalidArgument;
             fixed (byte* containerIdAt = containerId)
             fixed (byte* nodeIdAt = nodeId)
                 return LiberaNative.libera_spawnable_host_gpu_births(Host, burst, containerIdAt, nodeIdAt, value, out answer);

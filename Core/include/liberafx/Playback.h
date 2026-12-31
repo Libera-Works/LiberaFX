@@ -110,7 +110,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_tr
 /* #416: the EmitterSeed of the GPU program with this 16-byte node id in an instance with this seed (instance_seed, or the seed of
    the Spawn event): the same seed, unless the system has a setting of its own. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_system_seed(
-    LiberaSpawnableHostHandle host, const uint8_t* systemId, uint32_t instanceSeed, uint32_t* outSeed);
+    LiberaSpawnableHostHandle host, const uint8_t systemId[16], uint32_t instanceSeed, uint32_t* outSeed);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_time_snapshot(
     LiberaSpawnableHostHandle host, LiberaEffectTimeSnapshot* outSnapshot);
 
@@ -273,7 +273,7 @@ typedef struct LiberaGpuStep {
     uint32_t reserved;
 } LiberaGpuStep;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_step(
-    LiberaSpawnableHostHandle host, const uint8_t* containerId, uint64_t instance, uint32_t step, LiberaGpuStep* outStep);
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instance, uint32_t step, LiberaGpuStep* outStep);
 /* #250: render interpolation of a fixed-step effect (on = nonzero; a new host starts on). On, the CPU particle
    readers (cpu_particle_at, _timing, _read, _read_render, _read_material) return each particle mixed between the
    step before the last and the last step by LiberaFixedStepInfo.alpha (one step behind the engine's time, smooth
@@ -288,13 +288,13 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_render_blend(
     LiberaSpawnableHostHandle host, double* outBlend);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fixed_step_value(
-    LiberaSpawnableHostHandle host, const uint8_t* containerId, uint64_t instance, const uint8_t nodeId[16],
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instance, const uint8_t nodeId[16],
     uint32_t step, LiberaValue* outValue);
 /* #437 (docs/design/spread-births.md): the 8 rows of 4 floats that a GPU particle kernel reads from FieldMappings (rows 27-34) to
    spread the births of `step` of the last advance (0 without a fixed step) along the way of the Emitter Matrix. systemId:
    the GPU program's node. All zero, and outSpread 0, when the births of that step are not spread. containerId NULL: the effect. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_birth_spread(
-    LiberaSpawnableHostHandle host, const uint8_t* containerId, uint64_t instance, const uint8_t systemId[16],
+    LiberaSpawnableHostHandle host, const uint8_t containerId[16], uint64_t instance, const uint8_t systemId[16],
     uint32_t step, float outRows[32], int32_t* outSpread);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_root_value(
     LiberaSpawnableHostHandle host, const uint8_t nodeId[16], LiberaValue* outValue);

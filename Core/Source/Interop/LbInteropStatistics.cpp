@@ -226,7 +226,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_preview_report(
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_births(
-    LiberaSpawnableHostHandle host, uint32_t burst, const uint8_t* containerId, const uint8_t nodeId[16], double value, double* out) {
+    LiberaSpawnableHostHandle host, uint32_t burst, const uint8_t containerId[16], const uint8_t nodeId[16], double value, double* out) {
   if (!nodeId || !out || burst > 1) return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(host, [&]() -> LiberaResult {
     auto native = findSpawnableHost(host);

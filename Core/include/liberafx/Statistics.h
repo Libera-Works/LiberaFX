@@ -211,7 +211,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_copy_p
    from 0 to 1000000, a burst rounded down; below 0 and not a number are 0. A wrong value is told once, like those of CPU
    particles. containerId: null at the root. nodeId: where the value was read. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_gpu_births(
-    LiberaSpawnableHostHandle host, uint32_t burst, const uint8_t* containerId, const uint8_t nodeId[16], double value, double* out);
+    LiberaSpawnableHostHandle host, uint32_t burst, const uint8_t containerId[16], const uint8_t nodeId[16], double value, double* out);
 /* #376: the name of a Spawnable Group or Effect node for a message, UTF-8 without a closing 0, its owners before it
    ("Rocket / Burst"); its id as text when the package has no name for it. destination 0: only the size.
    LIBERA_INSUFFICIENT_WORK: capacity is too small. LIBERA_NODE_NOT_FOUND: no such group. */

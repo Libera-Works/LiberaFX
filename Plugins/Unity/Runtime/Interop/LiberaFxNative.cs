@@ -109,12 +109,8 @@ namespace LiberaFx.Unity
                 /// ages in its Render Graphs read.</summary>
                 internal NativeScopeClock ScopeClock(byte[] containerId, ulong instance)
                 {
-                    fixed (byte* container = containerId)
-                    {
-                        NativeInstance.Check(LiberaNative.libera_spawnable_host_scope_clock(Alive, containerId == null ? 0u : 1u, container,
-                            containerId == null ? 0 : instance, out var clock));
-                        return clock;
-                    }
+                    NativeInstance.Check(Core.ScopeClock(containerId == null ? 0u : 1u, containerId, containerId == null ? 0 : instance, out var clock));
+                    return clock;
                 }
 
                 public NativeResult SetHostQuality(HostQualitySnapshot snapshot)
@@ -147,14 +143,8 @@ namespace LiberaFx.Unity
 
                 /// <summary>#231: whether the GPU Particle system (its 16-byte node id) of a scope (container null: the root)
                 /// is set to Stop and off at the host's quality tier; the scope then skips and clears it.</summary>
-                internal bool GpuSystemStopped(byte[] containerId, byte[] system)
-                {
-                    byte stopped = 0;
-                    fixed (byte* container = containerId)
-                    fixed (byte* pointer = system)
-                        return LiberaNative.libera_spawnable_host_gpu_system_stopped(Alive, containerId == null ? null : container, pointer,
-                            out stopped) == NativeResult.Ok && stopped != 0;
-                }
+                internal bool GpuSystemStopped(byte[] containerId, byte[] system) =>
+                    Core.GpuSystemStopped(containerId, system, out var stopped) == NativeResult.Ok && stopped != 0;
 
                 public NativeResult DispatchSignal(string nodeGuid) => Core.DispatchSignal(new NativeSignal(nodeGuid).Id);
 

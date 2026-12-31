@@ -197,13 +197,8 @@ namespace LiberaFx.Unity
                 Core.CopyPreviewReport(error, out var report) == NativeResult.Ok && report.Length > 0 ? System.Text.Encoding.UTF8.GetString(report) : null;
 
             /// <summary>#581: a wired rate, or the number of a burst, of GPU particles, as Core takes it. container: null at the root.</summary>
-            internal double GpuBirths(bool burst, byte[] container, byte[] node, double value)
-            {
-                fixed (byte* containerId = container)
-                fixed (byte* nodeId = node)
-                    return LiberaNative.libera_spawnable_host_gpu_births(Alive, burst ? 1u : 0u, containerId, nodeId, value, out var births) ==
-                        NativeResult.Ok ? births : 0;
-            }
+            internal double GpuBirths(bool burst, byte[] container, byte[] node, double value) =>
+                Core.GpuBirths(burst ? 1u : 0u, container, node, value, out var births) == NativeResult.Ok ? births : 0;
 
             internal NativeResult ReportEngineStatistics(NativeEngineStatistics values)
             {

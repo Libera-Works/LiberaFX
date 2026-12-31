@@ -183,7 +183,8 @@ GetGameProperty(String name, out Double[] values)
   gone: InvalidArgument, values null <- name null
 GetGpuStep(Byte[] container, UInt64 instance, UInt32 step, out NativeGpuStep ran)
   InvalidArgument, ran NativeGpuStep{0 0 0 0 0 0 0} <- (container known, instance 1, step 0); container null; container[0]; container[15]; container[17]; container zero; container unknown; instance 0; instance 999; step 1; step 2
-  gone: disposed, ran null <- (container known, instance 1, step 0); container null; container[0]; container[15]; container[17]; container zero; container unknown; instance 0; instance 999; step 1; step 2
+  gone: disposed, ran null <- (container known, instance 1, step 0); container null; container zero; container unknown; instance 0; instance 999; step 1; step 2
+  gone: InvalidArgument, ran NativeGpuStep{0 0 0 0 0 0 0} <- container[0]; container[15]; container[17]
 GetInstanceGameIoPort(Byte[] container, UInt32 index, out LiberaFxName name)
   Ok, name LiberaFxName{'speed' 2486349329025994304} <- (container known, index 0)
   InvalidArgument, name LiberaFxName{null 0} <- container null; container[0]; container[15]; container[17]
@@ -274,9 +275,10 @@ GetTimeSnapshot(out EffectTimeSnapshot snapshot)
   Ok, snapshot EffectTimeSnapshot{0 0 0 0 1} <- ()
   gone: disposed, snapshot null <- ()
 GpuBirths(Boolean burst, Byte[] container, Byte[] node, Double value)
-  0.5 <- (burst False, container known, node known, value 0.5); container null; container[0]; container[15]; container[17]; container zero; container unknown; node[15]; node[17]; node zero; node unknown
-  0 <- burst True; node null; node[0]; value 0; value -1; value NaN
-  gone: disposed <- (burst False, container known, node known, value 0.5); burst True; container null; container[0]; container[15]; container[17]; container zero; container unknown; node null; node[0]; node[15]; node[17]; node zero; node unknown; value 0; value -1; value NaN
+  0.5 <- (burst False, container known, node known, value 0.5); container null; container zero; container unknown; node zero; node unknown
+  0 <- burst True; container[0]; container[15]; container[17]; node null; node[0]; node[15]; node[17]; value 0; value -1; value NaN
+  gone: disposed <- (burst False, container known, node known, value 0.5); burst True; container null; container zero; container unknown; node null; node zero; node unknown; value 0; value -1; value NaN
+  gone: 0 <- container[0]; container[15]; container[17]; node[0]; node[15]; node[17]
 GpuFieldSourceCollected(UInt32 source)
   'False' <- (source 0); source 1; source 2
   gone: disposed <- (source 0); source 1; source 2
@@ -286,7 +288,8 @@ GpuPointSetReadBack(Byte[] containerId, UInt64 instance, UInt32 set)
   gone: 'False' <- containerId[0]; containerId[15]; containerId[17]
 GpuSystemStopped(Byte[] containerId, Byte[] system)
   'False' <- (containerId known, system known); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; system null; system[0]; system[15]; system[17]; system zero; system unknown
-  gone: disposed <- (containerId known, system known); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; system null; system[0]; system[15]; system[17]; system zero; system unknown
+  gone: disposed <- (containerId known, system known); containerId null; containerId zero; containerId unknown; system null; system zero; system unknown
+  gone: 'False' <- containerId[0]; containerId[15]; containerId[17]; system[0]; system[15]; system[17]
 InstanceSeed(out UInt32 seed)
   Ok, seed 0 <- ()
   gone: disposed, seed null <- ()
@@ -386,9 +389,10 @@ ReportEngineStatistics(NativeEngineStatistics values)
   gone: disposed <- (values default)
 ScopeClock(Byte[] containerId, UInt64 instance)
   NativeScopeClock{0 0 0 0 0 0} <- (containerId known, instance 1); containerId null
-  InvalidOperationException: LiberaFx: InvalidArgument <- containerId[0]; containerId zero; instance 0
-  InvalidOperationException: LiberaFx: InvalidHandle <- containerId[15]; containerId[17]; containerId unknown; instance 999
-  gone: disposed <- (containerId known, instance 1); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999
+  InvalidOperationException: LiberaFx: InvalidArgument <- containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0
+  InvalidOperationException: LiberaFx: InvalidHandle <- containerId unknown; instance 999
+  gone: disposed <- (containerId known, instance 1); containerId null; containerId zero; containerId unknown; instance 0; instance 999
+  gone: InvalidOperationException: LiberaFx: InvalidArgument <- containerId[0]; containerId[15]; containerId[17]
 SetCoordinateBasis(CoordinateBasis basis)
   Busy <- (basis default)
   gone: disposed <- (basis default)
@@ -584,11 +588,12 @@ SurfaceRows(Byte[] containerId, UInt64 instance, UInt32 set, ref UInt64 revision
   gone: disposed, revision 0, points null, rows null <- revision 0
   gone: disposed, revision 4839389974674415512, points null, rows null <- revision 4839389974674415512
 SystemSeed(Byte[] systemId, UInt32 instanceSeed, out UInt32 seed)
-  Ok, seed 0 <- (systemId known, instanceSeed 0); systemId[15]; systemId[17]; systemId zero; systemId unknown
-  InvalidArgument, seed 0 <- systemId null; systemId[0]
+  Ok, seed 0 <- (systemId known, instanceSeed 0); systemId zero; systemId unknown
+  InvalidArgument, seed 0 <- systemId null; systemId[0]; systemId[15]; systemId[17]
   Ok, seed 1 <- instanceSeed 1
   Ok, seed 2 <- instanceSeed 2
-  gone: disposed, seed null <- (systemId known, instanceSeed 0); systemId null; systemId[0]; systemId[15]; systemId[17]; systemId zero; systemId unknown; instanceSeed 1; instanceSeed 2
+  gone: disposed, seed null <- (systemId known, instanceSeed 0); systemId null; systemId zero; systemId unknown; instanceSeed 1; instanceSeed 2
+  gone: InvalidArgument, seed 0 <- systemId[0]; systemId[15]; systemId[17]
 WorldFieldGpuData(Byte[] containerId, UInt64 instance, Int32 step, ref UInt32[] words, out Int32 count)
   Ok, words UInt32[16]{0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0}, count 0 <- (containerId known, instance 1, step 1, words[16]); containerId unknown; instance 999; step 0; step -1
   InvalidArgument, words UInt32[16]{0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0}, count 0 <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0
