@@ -4569,6 +4569,7 @@
         "Plugins/Unity/Runtime/Resources/LiberaGpuSpriteInstances.compute",
         "Tests/ParticleSpriteAnimationTests.cs",
         "Tests/SpriteCompositionTests.cs",
+        "Tests/SpriteInsideTests.cs",
         "Tests/SpriteEditorTests.cs",
         "Core/tests/Renderer/Sprite/ParticleSpriteTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaCpuSpriteAlphaCandidateTests.cpp",
@@ -4581,7 +4582,7 @@
       "dependsOn": ["render-graph", "particle-material", "cpu-particles", "gpu-particles"],
       "ui": ["--sprite-editor"],
       "tests": {
-        "dotnet": ["--particle-sprite", "--sprite-composition", "--sprite-editor"],
+        "dotnet": ["--particle-sprite", "--sprite-composition", "--sprite-editor", "--sprite-inside"],
         "ctest": ["liberafx_particle_sprite_tests", "liberafx_draw_batches_tests"]
       },
       "questions": {

@@ -90,7 +90,8 @@ public static partial class ParticleSpriteAuthoring
     {
         if (!graph.Nodes.Contains(target) || !Supports(target)) throw new InvalidOperationException("Select a CPU Particle, GPU Particle or Direct Draw in the active graph.");
         var before = graph.CreateSnapshot();
-        var nodes = before.Nodes.ToList();
+        var level = graph.OpenLevel(before);
+        var nodes = level.Nodes.ToList();
         var index = nodes.FindIndex(n => n.Id == target.Id);
         var node = nodes[index];
         if (GpuParticleEditorService.IsGpu(node.Kind))
@@ -114,6 +115,6 @@ public static partial class ParticleSpriteAuthoring
         else if (IsSpriteDraw(node.Kind))
             nodes[index] = SpriteAnimationLibrary.WithLink(node, link, animation, composition);
         else throw new InvalidOperationException("Select a Sprite renderer.");
-        graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, before with { Nodes = nodes }, label) { Canvas = [] });
+        graph.ReplaceLevel(before, level with { Nodes = nodes }, label);
     }
 }

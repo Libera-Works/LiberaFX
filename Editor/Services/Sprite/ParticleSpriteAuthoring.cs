@@ -91,8 +91,9 @@ public static partial class ParticleSpriteAuthoring
         EngineAssetPath.Validate(asset.Path);
         _ = ParticleSpriteAnimation.Compile(animation, composition) ?? throw new InvalidDataException("Create a sprite animation first.");
         var before = graph.CreateSnapshot();
-        var nodes = before.Nodes.ToList();
-        var connections = before.Connections.ToList();
+        var level = graph.OpenLevel(before);
+        var nodes = level.Nodes.ToList();
+        var connections = level.Connections.ToList();
         var index = nodes.FindIndex(n => n.Id == target.Id);
         var node = nodes[index];
         string? materialPort;
@@ -120,7 +121,7 @@ public static partial class ParticleSpriteAuthoring
             // A renderer edited inside its particle: the texture is set on the particle's material from the parent graph.
             if (!IsSpriteDraw(node.Kind)) throw new InvalidOperationException("Select a Sprite renderer.");
             nodes[index] = WithSpriteData(node, animation, composition);
-            graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, before with { Nodes = nodes }, "Edit particle sprite") { Canvas = [] });
+            graph.ReplaceLevel(before, level with { Nodes = nodes }, "Edit particle sprite");
             return graph.GetNode(target.Id);
         }
         if (materialPort is null) throw new InvalidDataException("The Sprite renderer has no material input.");
@@ -139,8 +140,7 @@ public static partial class ParticleSpriteAuthoring
             // operations (sprite-materials.md): only the sprite data changes.
             if (ProceduralResourceSchema.Name(source.Kind) == "ProceduralMaterial")
             {
-                graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before,
-                    before with { Nodes = nodes, Connections = connections }, "Edit particle sprite") { Canvas = [] });
+                graph.ReplaceLevel(before, level with { Nodes = nodes, Connections = connections }, "Edit particle sprite");
                 return graph.GetNode(target.Id);
             }
             if (definition?.TypeName != "EngineMaterial")
@@ -151,8 +151,7 @@ public static partial class ParticleSpriteAuthoring
             nodes[sourceIndex] = source with { Parameters = Replace(source.Parameters,
                 new(texture.Id, "string", JsonSerializer.SerializeToElement(asset.Path))) };
         }
-        graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before,
-            before with { Nodes = nodes, Connections = connections }, "Edit particle sprite") { Canvas = [] });
+        graph.ReplaceLevel(before, level with { Nodes = nodes, Connections = connections }, "Edit particle sprite");
         return graph.GetNode(target.Id);
     }
 
