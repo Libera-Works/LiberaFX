@@ -227,6 +227,7 @@
             {"name": "custom", "type": "row:GpuCustomTopology", "optional": true},
             {"name": "pointValues", "type": "rows:GpuPointValue", "optional": true, "max": 16},
             {"name": "drawMatrixRowNodeIds", "type": "id[4]", "optional": true},
+            {"name": "lookNodeIds", "type": "id[2]", "optional": true},
             {"name": "direct", "type": "bool", "absent": false},
             {"name": "target", "type": "row:GpuTarget", "optional": true},
             {"name": "renderGraph", "type": "row:GpuRenderGraph", "optional": true},

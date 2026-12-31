@@ -69,9 +69,10 @@ enum class LbGpuInstruction : std::uint32_t {
     CurveLut = 77,
     EaseSpeeds = 88,
     Mad = 89,
+    RandomInteger = 90,
 };
 
-inline constexpr std::uint32_t kLbGpuInstructionLimit = 90;
+inline constexpr std::uint32_t kLbGpuInstructionLimit = 91;
 
 // #294: the pack these operators belong to by name, the first number of other packs, and this table's hash.
 inline constexpr char kLbGpuBuiltInPack[] = "libera.nodes.gpu";
@@ -87,7 +88,7 @@ struct LbGpuInstructionInfo final {
     const char* cpu; // empty when there is no CPU twin
 };
 
-inline constexpr LbGpuInstructionInfo kLbGpuInstructions[62] = {
+inline constexpr LbGpuInstructionInfo kLbGpuInstructions[63] = {
     {LbGpuInstruction::Constant, "Constant", ""},
     {LbGpuInstruction::ReadAttribute, "ReadAttribute", ""},
     {LbGpuInstruction::ReadUniform, "ReadUniform", ""},
@@ -150,7 +151,80 @@ inline constexpr LbGpuInstructionInfo kLbGpuInstructions[62] = {
     {LbGpuInstruction::CurveLut, "CurveLut", ""},
     {LbGpuInstruction::EaseSpeeds, "EaseSpeeds", ""},
     {LbGpuInstruction::Mad, "Mad", ""},
+    {LbGpuInstruction::RandomInteger, "RandomInteger", ""},
 };
+
+// The instructions of a Spawn or Update packet, without those of project packs.
+constexpr auto gpuInstructionInKernel(std::uint32_t op) noexcept -> bool
+{
+    switch (static_cast<LbGpuInstruction>(op)) {
+    case LbGpuInstruction::ReadAttribute:
+    case LbGpuInstruction::ReadUniform:
+    case LbGpuInstruction::Add:
+    case LbGpuInstruction::Sub:
+    case LbGpuInstruction::Mul:
+    case LbGpuInstruction::Div:
+    case LbGpuInstruction::Sin:
+    case LbGpuInstruction::Cos:
+    case LbGpuInstruction::Clamp:
+    case LbGpuInstruction::Min:
+    case LbGpuInstruction::Max:
+    case LbGpuInstruction::Normalize:
+    case LbGpuInstruction::Length:
+    case LbGpuInstruction::Compose:
+    case LbGpuInstruction::Select:
+    case LbGpuInstruction::Random:
+    case LbGpuInstruction::Component:
+    case LbGpuInstruction::WriteAttribute:
+    case LbGpuInstruction::Abs:
+    case LbGpuInstruction::Floor:
+    case LbGpuInstruction::Ceil:
+    case LbGpuInstruction::Round:
+    case LbGpuInstruction::Frac:
+    case LbGpuInstruction::Mod:
+    case LbGpuInstruction::Sign:
+    case LbGpuInstruction::Pow:
+    case LbGpuInstruction::Sqrt:
+    case LbGpuInstruction::Exp:
+    case LbGpuInstruction::Log:
+    case LbGpuInstruction::Lerp:
+    case LbGpuInstruction::Smoothstep:
+    case LbGpuInstruction::Remap:
+    case LbGpuInstruction::Dot:
+    case LbGpuInstruction::Cross:
+    case LbGpuInstruction::Distance:
+    case LbGpuInstruction::Saturate:
+    case LbGpuInstruction::GradientNoise3D:
+    case LbGpuInstruction::Fbm:
+    case LbGpuInstruction::Turbulence:
+    case LbGpuInstruction::CurlNoise:
+    case LbGpuInstruction::GreaterThan:
+    case LbGpuInstruction::LessThan:
+    case LbGpuInstruction::Ease:
+    case LbGpuInstruction::WorldField:
+    case LbGpuInstruction::SceneDepth:
+    case LbGpuInstruction::SceneCollide:
+    case LbGpuInstruction::PointSetSample:
+    case LbGpuInstruction::PointSetRead:
+    case LbGpuInstruction::PointSetCount:
+    case LbGpuInstruction::DecomposeTransform:
+    case LbGpuInstruction::EmitEvent:
+    case LbGpuInstruction::FSin:
+    case LbGpuInstruction::FCos:
+    case LbGpuInstruction::FTan:
+    case LbGpuInstruction::FExp:
+    case LbGpuInstruction::FLog:
+    case LbGpuInstruction::FAtan2:
+    case LbGpuInstruction::FPow:
+    case LbGpuInstruction::CurveLut:
+    case LbGpuInstruction::EaseSpeeds:
+    case LbGpuInstruction::Mad:
+    case LbGpuInstruction::RandomInteger:
+        return true;
+    default:
+        return false;
+    }
+}
 
 // The instructions of a Render-stage packet: those of the operators with renderGraph in Converter/Gpu.Nodes/operators.json, and
 // what the converter makes by itself. Constants stand in the pool, not in an instruction.
@@ -210,6 +284,7 @@ constexpr auto gpuInstructionInRenderGraph(std::uint32_t op) noexcept -> bool
     case LbGpuInstruction::CurveLut:
     case LbGpuInstruction::EaseSpeeds:
     case LbGpuInstruction::Mad:
+    case LbGpuInstruction::RandomInteger:
         return true;
     default:
         return false;

@@ -24,18 +24,18 @@ Read in the code, not tried in an engine.
 | What | GPU today | Where | Needs | Item |
 | --- | --- | --- | --- | --- |
 | Full buffer | New particles take the oldest slots; the CPU drops the new ones | limit `gpu-particle-capacity` in `Limits.json` | S, shader | choice 14 |
-| Ribbon | Width and Tint take no wire | `RibbonRendererCompiler.cs:532` | M, shader | 6 |
-| Ribbon | Points have no velocity or rotation. The attributes of the author: **done** 2026-12-30 (#507) | `GpuRenderGraph.cs:616` | M, shader | 6 |
+| Ribbon | **Done** 2026-12-31: Width and Tint take wires; the engines read two nodes in every frame (`lookNodeIds`) | `RibbonRendererCompiler.cs` | M | done |
+| Ribbon | The velocity and the rotation of a point are 0 in the Render Graph, on the CPU too: no difference. The attributes of the author: **done** 2026-12-30 (#507) | `GpuRenderGraph.cs` | | same |
 | Ribbon | **Done** 2026-12-30: a material takes every attribute by its name, 16 numbers | `GpuRibbonValues.cs` | S | done |
-| Render Particle ID | An error, though the kernels know it | `GpuRenderGraph.cs:479` | S, shader | 5 |
+| Render Particle ID | **Done** 2026-12-31 | `GpuRenderGraph.cs` | S, shader | done |
 | First Update | **Done** 2026-12-26: a new particle has a step of 0 there on both; the GPU had a whole one. In the Spawn stage the GPU still has the whole step as Delta Time, the CPU 0 | `GpuParticle.lsl` | S, shader | done |
-| Birth by a Delay that ends on a step | The GPU particle is born one step earlier. The CPU is right, the GPU follows (decided 2026-12-26) | the emission of a GPU particle | S | before #562 is closed |
+| Birth by a Delay that ends on a step | **Done** 2026-12-26: born in that step on both. Left: in a graph that has Spawnable Groups or Effect nodes the CPU particle is still born one step later, because the Signals that wait start there after everything has advanced | `dispatchDelaysAtFrameEnd` | S | see left |
 | Life of a whole number of steps | **Done** 2026-12-26: a particle ends in the step that ends within 1/20 of the present step of its Lifetime, on both. Before, of the lives of 1 to 600 steps at 60 steps a second, 317 on the CPU and 210 on the GPU lasted one step too long, and they differed in 307 (calculated). The rounding of the GPU's age stays below 1/20 step for lives up to 60 s at 24, 30 and 60 steps a second and up to 30 s at 120; a longer life can still end one step apart. A birth has a step of 0 and never ends early. Delay, Life Time, loops and the end of an effect need no such rule: they count whole ticks (`LbTicks.h`), on the CPU for both | `GpuParticle.lsl`, `LbCpuParticlesInternal.h` (`System::over`) | S, shader | done |
 | Division of whole numbers | **Done** 2026-12-26: on the graphics cards here (one built in, one not) 82,891 of 262,144 quotients that are whole numbers came out just below, so Floor and Frac after them were wrong. Now all are whole. Modulo does not divide (it works on the bits), so it did not need this | `GpuSupport.lsl` | S, shader | done |
 | Lifetime that no kernel writes | **Done** 2026-12-26: 2 s on both; the GPU had 1 s. All 73 programs with a Spawn kernel in this repository, past assets included, write a Lifetime. A project does not say which build saved it last, so where a Lifetime is missing the conversion cannot tell whether 1 or 2 seconds were meant: it writes nothing, and its report asks the author to look | `GpuLifetimeBound.DefaultLifetime` | S, shader | done |
 | Particle ID | **Done** 2026-12-26: the number of the birth from 1 on both. Spawn stores it (4 bytes a particle, a whole number) only when a later kernel reads it. Only the Float of the pin is rounded past 16,777,216, as on the CPU. The slot is a pin of its own, **Slot**; in files it still has the name `particleId`, which the conversion of old projects changes | `GpuBirthNumber.cs` | S, shader | done |
 | Read Particle By ID | The operators Read By ID and Exists By ID compiled, but no shader has code for them. Since 2026-12-26 the compiler refuses them with a reason. They need the particles as they were before the step | `Operations.json`, `withoutInstruction` | M, shader, all engines | 4b |
-| Emit from Shape | A setting of the Spawn step, without Normal and Location | `Model.cs`, `GpuSpawnShapeSettings` | M | 9 |
+| Emit from Shape | **Done** 2026-12-31: the node gives Position, Normal and Location in the Spawn of a card on the GPU, as on the CPU (shared question `shape_normal`). The setting of the Spawn step stays for old GPU particle cards | `EmitShapeLowering.cs` | M | done |
 | Vertex Animation on a model | An error | `GpuProgramDelivery.cs:870` | planned in `docs/design/vat-model.md`, section 3 (work of #351) | #351 |
 | Matrix pin of a Constraint Shape | An error | `CpuParticleCompilation.Constraints.cs:168` | M | later |
 | Topology | Neighbour rules and Custom Topology up to 8192 particles; 2 million trail points | `TopologyLayer.cs:520` | L, shader | later |
@@ -107,7 +107,7 @@ What still differs, on purpose:
 | --- | --- | --- |
 | Int Add, Subtract, Multiply; Float to Int, with a result outside of 32 bits | the nearest number of 32 bits | goes on, rounded above 16,777,216 |
 | Noise with a Seed that is not a whole number from 0 to 4,294,967,295 | the nearest one | the Seed has to be a number there, not a computed value |
-| Random Int with a limit that is not a whole number of 32 bits | the nearest one | no such node yet (item 9) |
+| Random Int with a limit that is not a whole number of 32 bits | the nearest one | the nearest one |
 | Find Neighbours with a radius that is not above 0 | finds nobody | other node (Neighbour rules) |
 | Point Set Sample with a stream or a duration that is not allowed | the nearest stream, the start of the curve | checked when the effect is made |
 
@@ -122,11 +122,11 @@ S: under about 150 lines, M: under about 600, L: more. All nine before the RC (a
 | 3 | Inputs from the Effect Graph, and the ages (#561, section 3) | **done** 2026-12-31 | no | no |
 | 4 | Collision, Compare, Integrate Motion, Spring, Arrive, Point Sets, World Field and named attributes in modules | **done** 2026-12-26 | no | no |
 | 4b | Variables, Collide Scene Depth and Read Particle By ID in modules | M | yes | no |
-| 5 | Render Graph: noise, random numbers, Delta Time, ages, ID (with #479) | M | yes | yes |
-| 6 | Ribbon: Width and Tint, attributes and velocity of points | M to L | yes | perhaps |
+| 5 | Render Graph: noise, random numbers, Delta Time, ages, ID (with #479) | **done** 2026-12-31 | yes | yes |
+| 6 | Ribbon: Width and Tint, attributes of points, exposure compensation on the CPU | **done** 2026-12-31 | yes | perhaps |
 | 7 | Warm-up | **done** 2026-12-31 (#562) | no | no |
 | 8 | Light Renderer for GPU particles (#150) | **done** 2026-12-27 | yes | yes |
-| 9 | Random Int; Emit from Shape with Normal and Location | M | yes | no |
+| 9 | Random Int; Emit from Shape with Normal and Location | **done** 2026-12-31 | yes | no |
 
 Emit from Shape is in 141 of the 354 CPU particles, so its part of item 9 comes before items 6 to 8. Integrate Motion is in 258; it came
 with item 4. #361 as it is planned takes no line of the group "another name" away; section 4 does.
@@ -292,18 +292,18 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 170 | 1 | 9 | 10 | 12 |
-| Operators of a kernel | 56 | 25 | 1 | 0 | 0 |
-| Nodes in a Render Graph | 147 | 0 | 1 | 0 | 4 |
+| Nodes in Spawn and Update | 171 | 1 | 8 | 10 | 12 |
+| Operators of a kernel | 56 | 26 | 1 | 0 | 0 |
+| Nodes in a Render Graph | 148 | 0 | 0 | 0 | 4 |
 | Render Particle of a sprite | 12 | 0 | 0 | 0 | 0 |
 | Attributes of a particle | 8 | 11 | 1 | 0 | 0 |
 | Values of the emitter and the step | 5 | 14 | 1 | 0 | 1 |
 | Types of a custom attribute | 5 | 0 | 3 | 0 | 1 |
 | Renderer cards | 6 | 0 | 0 | 0 | 0 |
-| Settings, pins and Render Outputs of the cards that both have | 137 | 5 | 1 | 0 | 6 |
+| Settings, pins and Render Outputs of the cards that both have | 138 | 5 | 0 | 0 | 6 |
 | Settings and pins of the particle card | 12 | 11 | 0 | 1 | 3 |
 | Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 628 | 67 | 17 | 11 | 28 |
+| **Together** | 631 | 68 | 14 | 11 | 28 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 
@@ -318,24 +318,6 @@ worth having, and the project format would have to change after the RC. So d sho
 | --- | --- | --- | --- |
 | stage | `CpuParticleReadById` | CPU | No shader has code for the kernel operators Read By ID and Exists By ID; the compiler refuses them. |
 | stage | `PreviousValue` | CPU | The kernel operators Variable, Read Variable and Set Variable. Not in a module. |
-
-### Item 5: Noise, random numbers and times in the Render Graph (#479)
-
-| Where | What | Only on | Why |
-| --- | --- | --- | --- |
-| render | `RandomInt` | CPU | The number is another one than Random with Floor: the CPU rejects words to stay fair. |
-
-### Item 6: Ribbons
-
-| Where | What | Only on | Why |
-| --- | --- | --- | --- |
-| setting | `Ribbon.exposureCompensation` | GPU | Only a GPU ribbon can be made brighter on its card. |
-
-### Item 9: Random Int and Emit from Shape
-
-| Where | What | Only on | Why |
-| --- | --- | --- | --- |
-| stage | `RandomInt` | CPU | The number is another one than Random with Floor: the CPU rejects words to stay fair. |
 
 ### After the RC
 
@@ -367,6 +349,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | kernel | `GreaterThan`, `LessThan` | GPU | Compare. |
 | kernel | `Group`, `GroupOutput` | GPU | Graph Group. |
 | kernel | `Random` | GPU | The Random nodes. |
+| kernel | `RandomInteger` | GPU | The node Random Integer. |
 | kernel | `ReadAttribute` | GPU | Particle Stage Input and Read Attribute. |
 | kernel | `ReadAttributeById`, `ReadParticleFound` | GPU | Read by ID. |
 | kernel | `ReadUniform` | GPU | Emitter State Input, Delta Time, Time. |

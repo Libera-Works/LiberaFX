@@ -629,7 +629,7 @@ public static class GpuDsl
         // The inputs of a function, with their types where only those fit; the others take several types (Float, Float3...).
         private static string InputsOf(GpuOperationDescriptor descriptor)
         {
-            var typed = descriptor.Policy is TypePolicy.GradientNoise or TypePolicy.FractalNoise or TypePolicy.Random;
+            var typed = descriptor.Policy is TypePolicy.GradientNoise or TypePolicy.FractalNoise or TypePolicy.Random or TypePolicy.RandomInteger;
             var text = "Its inputs: " + string.Join(", ", descriptor.Inputs.Select(input => typed ? $"{input.Id} {input.DefaultType}" : input.Id)) + ".";
             return typed ? text + " A whole number is written 2i (Int) or 7u (UInt)." : text;
         }

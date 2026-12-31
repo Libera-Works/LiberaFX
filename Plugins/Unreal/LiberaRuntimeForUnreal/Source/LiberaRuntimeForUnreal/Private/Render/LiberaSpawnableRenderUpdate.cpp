@@ -411,6 +411,20 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 }
                 if (!gpu->SetTopologyDrawTransforms(topologyDraws))
                     return Fail(gpu->LastError.IsEmpty() ? TEXT("GPU topology Draw Matrix is invalid.") : gpu->LastError);
+                for (auto topology = 0; topology < gpu->Effect->GetTopologyDraws().Num(); ++topology) // #562
+                {
+                    const auto& look = gpu->Effect->GetTopologyDraws()[topology].LookNodes;
+                    if (look.Num() != 2) continue;
+                    FVector4 values[2]{FVector4{}, FVector4{}};
+                    int32 widths[2]{};
+                    for (auto node = 0; node < 2; ++node)
+                        if ((instance->Container.IsValid() ? Owner.ReadChildValue(instance->Container, instance->Id, look[node], values[node], widths[node])
+                                : Owner.ReadRootValue(look[node], values[node], widths[node])) != ELiberaRuntimeResult::Ok)
+                            return Fail(TEXT("The Width and the Tint of a GPU ribbon could not be read."));
+                    if (widths[0] != 1 || widths[1] != 4 || !(values[0].X >= 0) || !FMath::IsFinite(static_cast<float>(values[0].X)) || !Finite(values[1]))
+                        return Fail(TEXT("The Width of a GPU ribbon needs a number of 0 or more, and its Tint finite numbers."));
+                    gpu->SetTopologyLook(topology, static_cast<float>(values[0].X), FLinearColor(values[1].X, values[1].Y, values[1].Z, values[1].W));
+                }
                 for (auto topology = 0; topology < gpu->Effect->GetTopologyDraws().Num(); ++topology) // #479
                 {
                     const auto set = gpu->Effect->GetTopologyDraws()[topology].SurfaceSet;

@@ -9,13 +9,15 @@ internal static class CpuEmitterMatrixLowering
     internal sealed record Binding(GraphSnapshot Graph, Guid[] Rows);
     private static Guid Id(Guid owner, string role) => new(SHA256.HashData(
         Encoding.UTF8.GetBytes($"LiberaFx.cpu-emitter.v1:{owner:D}:{role}")).AsSpan(0, 16), true);
-    private static GraphNodeSnapshot Node(string kind, Guid id, params (string Id, string Type, object Value)[] values)
+    internal static GraphNodeSnapshot Node(string kind, Guid id, params (string Id, string Type, object Value)[] values)
     {
         var definition = GraphNodeDefinition.All.Single(d => d.Kind.Value == kind);
         return new(id, definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
             Parameters: values.Length == 0 ? null : values.Select(v =>
                 new NodeParameterSnapshot(v.Id, v.Type, System.Text.Json.JsonSerializer.SerializeToElement(v.Value))).ToArray());
     }
+    /// <summary>#562: the nodes that hold the Width and the Tint of a ribbon of GPU particles.</summary>
+    internal static Guid[] LookIds(Guid ribbon) => [Id(ribbon, "width"), Id(ribbon, "tint")];
     internal static Guid[] RowIds(Guid system, string role)
     {
         if (role != "emitter") return Enumerable.Range(0, 4).Select(i => Id(system, role + "-row" + i)).ToArray();

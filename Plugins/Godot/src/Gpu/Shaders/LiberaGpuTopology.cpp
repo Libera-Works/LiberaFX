@@ -280,6 +280,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -409,7 +422,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
-// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+)LFX"
+R"LFX(// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
 // without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
@@ -422,8 +436,7 @@ float LiberaRibbonTail(float travelled, float total, float fallback)
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the strip's direction at a built point and the direction
-)LFX"
-R"LFX(// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
+// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
 // quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -621,7 +634,8 @@ uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y,
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+)LFX"
+R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -640,8 +654,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
-)LFX"
-R"LFX(    }
+    }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
     uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
@@ -919,7 +932,8 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
@@ -942,8 +956,7 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-)LFX"
-R"LFX(    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -1212,7 +1225,8 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
             a.color = _History[LiberaTopologyHistoryBase(slot) + colour];
             b.color = _History[LiberaTopologyHistoryBase(other) + colour];
         }
-        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
+)LFX"
+R"LFX(        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
     }
@@ -1232,8 +1246,7 @@ void LiberaTopologyBuildSurface(uint slot)
 {
     if (!LiberaTopologyAlive(slot)) return;
     vec4 head = _PointRows[3u];
-)LFX"
-R"LFX(    uint corners = uint(head.x);
+    uint corners = uint(head.x);
     uint born = uint(head.y) * 65536u + uint(head.z);
     uint capacity = pc.Capacity;
     if (corners == 0u || slot >= born) return;
@@ -1486,7 +1499,8 @@ void NeighborsMain(uvec3 id)
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
-        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
+)LFX"
+R"LFX(        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
@@ -1505,8 +1519,7 @@ void NeighborsMain(uvec3 id)
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
         if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
-)LFX"
-R"LFX(        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
+        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];
         _History[base + q]=asfloat(lanes);
     }
@@ -1886,6 +1899,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -2015,7 +2041,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
-// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+)LFX"
+R"LFX(// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
 // without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
@@ -2028,8 +2055,7 @@ float LiberaRibbonTail(float travelled, float total, float fallback)
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the strip's direction at a built point and the direction
-)LFX"
-R"LFX(// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
+// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
 // quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -2227,7 +2253,8 @@ uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y,
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+)LFX"
+R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -2246,8 +2273,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
-)LFX"
-R"LFX(    }
+    }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
     uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
@@ -2525,7 +2551,8 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
@@ -2548,8 +2575,7 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-)LFX"
-R"LFX(    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -2818,7 +2844,8 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
             a.color = _History[LiberaTopologyHistoryBase(slot) + colour];
             b.color = _History[LiberaTopologyHistoryBase(other) + colour];
         }
-        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
+)LFX"
+R"LFX(        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
     }
@@ -2838,8 +2865,7 @@ void LiberaTopologyBuildSurface(uint slot)
 {
     if (!LiberaTopologyAlive(slot)) return;
     vec4 head = _PointRows[3u];
-)LFX"
-R"LFX(    uint corners = uint(head.x);
+    uint corners = uint(head.x);
     uint born = uint(head.y) * 65536u + uint(head.z);
     uint capacity = pc.Capacity;
     if (corners == 0u || slot >= born) return;
@@ -3092,7 +3118,8 @@ void NeighborsMain(uvec3 id)
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
-        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
+)LFX"
+R"LFX(        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
@@ -3111,8 +3138,7 @@ void NeighborsMain(uvec3 id)
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
         if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
-)LFX"
-R"LFX(        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
+        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];
         _History[base + q]=asfloat(lanes);
     }
@@ -3492,6 +3518,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -3621,7 +3660,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
-// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+)LFX"
+R"LFX(// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
 // without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
@@ -3634,8 +3674,7 @@ float LiberaRibbonTail(float travelled, float total, float fallback)
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the strip's direction at a built point and the direction
-)LFX"
-R"LFX(// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
+// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
 // quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -3833,7 +3872,8 @@ uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y,
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+)LFX"
+R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -3852,8 +3892,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
-)LFX"
-R"LFX(    }
+    }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
     uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
@@ -4131,7 +4170,8 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
@@ -4154,8 +4194,7 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-)LFX"
-R"LFX(    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -4424,7 +4463,8 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
             a.color = _History[LiberaTopologyHistoryBase(slot) + colour];
             b.color = _History[LiberaTopologyHistoryBase(other) + colour];
         }
-        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
+)LFX"
+R"LFX(        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
     }
@@ -4444,8 +4484,7 @@ void LiberaTopologyBuildSurface(uint slot)
 {
     if (!LiberaTopologyAlive(slot)) return;
     vec4 head = _PointRows[3u];
-)LFX"
-R"LFX(    uint corners = uint(head.x);
+    uint corners = uint(head.x);
     uint born = uint(head.y) * 65536u + uint(head.z);
     uint capacity = pc.Capacity;
     if (corners == 0u || slot >= born) return;
@@ -4698,7 +4737,8 @@ void NeighborsMain(uvec3 id)
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
-        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
+)LFX"
+R"LFX(        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
@@ -4717,8 +4757,7 @@ void NeighborsMain(uvec3 id)
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
         if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
-)LFX"
-R"LFX(        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
+        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];
         _History[base + q]=asfloat(lanes);
     }
@@ -5098,6 +5137,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -5227,7 +5279,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
-// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+)LFX"
+R"LFX(// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
 // without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
@@ -5240,8 +5293,7 @@ float LiberaRibbonTail(float travelled, float total, float fallback)
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the strip's direction at a built point and the direction
-)LFX"
-R"LFX(// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
+// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
 // quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -5439,7 +5491,8 @@ uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y,
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+)LFX"
+R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -5458,8 +5511,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
-)LFX"
-R"LFX(    }
+    }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
     uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
@@ -5737,7 +5789,8 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
@@ -5760,8 +5813,7 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-)LFX"
-R"LFX(    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -6030,7 +6082,8 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
             a.color = _History[LiberaTopologyHistoryBase(slot) + colour];
             b.color = _History[LiberaTopologyHistoryBase(other) + colour];
         }
-        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
+)LFX"
+R"LFX(        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
     }
@@ -6050,8 +6103,7 @@ void LiberaTopologyBuildSurface(uint slot)
 {
     if (!LiberaTopologyAlive(slot)) return;
     vec4 head = _PointRows[3u];
-)LFX"
-R"LFX(    uint corners = uint(head.x);
+    uint corners = uint(head.x);
     uint born = uint(head.y) * 65536u + uint(head.z);
     uint capacity = pc.Capacity;
     if (corners == 0u || slot >= born) return;
@@ -6304,7 +6356,8 @@ void NeighborsMain(uvec3 id)
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
-        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
+)LFX"
+R"LFX(        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
@@ -6323,8 +6376,7 @@ void NeighborsMain(uvec3 id)
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
         if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
-)LFX"
-R"LFX(        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
+        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];
         _History[base + q]=asfloat(lanes);
     }
@@ -6704,6 +6756,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -6833,7 +6898,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
-// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+)LFX"
+R"LFX(// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
 // without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
@@ -6846,8 +6912,7 @@ float LiberaRibbonTail(float travelled, float total, float fallback)
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the strip's direction at a built point and the direction
-)LFX"
-R"LFX(// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
+// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
 // quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -7045,7 +7110,8 @@ uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y,
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+)LFX"
+R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -7064,8 +7130,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
-)LFX"
-R"LFX(    }
+    }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
     uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
@@ -7343,7 +7408,8 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
@@ -7366,8 +7432,7 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-)LFX"
-R"LFX(    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -7636,7 +7701,8 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
             a.color = _History[LiberaTopologyHistoryBase(slot) + colour];
             b.color = _History[LiberaTopologyHistoryBase(other) + colour];
         }
-        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
+)LFX"
+R"LFX(        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
     }
@@ -7656,8 +7722,7 @@ void LiberaTopologyBuildSurface(uint slot)
 {
     if (!LiberaTopologyAlive(slot)) return;
     vec4 head = _PointRows[3u];
-)LFX"
-R"LFX(    uint corners = uint(head.x);
+    uint corners = uint(head.x);
     uint born = uint(head.y) * 65536u + uint(head.z);
     uint capacity = pc.Capacity;
     if (corners == 0u || slot >= born) return;
@@ -7910,7 +7975,8 @@ void NeighborsMain(uvec3 id)
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
-        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
+)LFX"
+R"LFX(        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
@@ -7929,8 +7995,7 @@ void NeighborsMain(uvec3 id)
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
         if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
-)LFX"
-R"LFX(        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
+        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];
         _History[base + q]=asfloat(lanes);
     }
@@ -8310,6 +8375,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -8439,7 +8517,8 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
     return uv.z + (1.0 - uv.z - uv.w) * (d - head) / body;
 }
 
-// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
+)LFX"
+R"LFX(// How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
 // without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
@@ -8452,8 +8531,7 @@ float LiberaRibbonTail(float travelled, float total, float fallback)
 #define LIBERA_IMPORT_GPUTOPOLOGYSTRIP
 // The strip geometry of a GPU topology draw (#82 W6-2 / W8-4), shared by every engine's draw:
 // which quad corner a vertex is, the strip's direction at a built point and the direction
-)LFX"
-R"LFX(// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
+// across the strip. A quad runs between two stored points, and a corner depends on its point alone, so two neighbouring
 // quads share their edge bit by bit (#408). The functions read nothing: the including shader loads the points (from
 // buffers or a texture) and supplies its own camera and matrices.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -8651,7 +8729,8 @@ uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y,
 }
 
 // #128: a GPU ribbon point's Render Graph Normal (GpuTopologyRender), packed into the point's third vector's .y as
-// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
+)LFX"
+R"LFX(// octahedral lanes in the mantissa of a float in [1, 2) (x: 12 bits, y: 11 bits), so the value is always a finite
 // float (a texture copy may canonicalize NaN bit patterns). 0 = no Normal: the strip keeps the draw's facing there.
 // #301: a point without a Normal holds its spare direction in the same lanes as a float in [2, 4) instead.
 float LiberaTopologyStripSignNotZero(float value)
@@ -8670,8 +8749,7 @@ uint LiberaTopologyStripPackNormal(vec3 normal)
     {
         x = (1.0 - abs(n.y)) * LiberaTopologyStripSignNotZero(n.x);
         y = (1.0 - abs(n.x)) * LiberaTopologyStripSignNotZero(n.y);
-)LFX"
-R"LFX(    }
+    }
     uint qx = uint(round((clamp(x, -1.0, 1.0) * 0.5 + 0.5) * 4095.0));
     uint qy = uint(round((clamp(y, -1.0, 1.0) * 0.5 + 0.5) * 2047.0));
     return 1065353216u | (qx << 11u) | qy;
@@ -8949,7 +9027,8 @@ struct LiberaTopologyPoint
 uint LiberaTopologyHistoryIndex(uint slot, uvec4 meta, uint j)
 {
     uint points = pc.TrailPoints;
-    return (slot * points + (meta.x + j) % points) * 3u;
+)LFX"
+R"LFX(    return (slot * points + (meta.x + j) % points) * 3u;
 }
 
 uint LiberaTopologyRecordedIndex(uint trailPoint, uint row)
@@ -8972,8 +9051,7 @@ void LiberaTopologyStoreValues(uint index, uint source, uint recorded)
 
 LiberaTopologyPoint LiberaTopologyParticlePoint(uint slot)
 {
-)LFX"
-R"LFX(    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
+    LiberaParticle p = LiberaTopologyPlace(LiberaLoad__Drawn(slot));
     LiberaTopologyPoint result;
     result.position = LiberaParticleGetPosition(p);
     result.width = LiberaParticleGetSize(p).x;
@@ -9242,7 +9320,8 @@ void LiberaTopologyBuildPairs(uint slot, uint rule)
             a.color = _History[LiberaTopologyHistoryBase(slot) + colour];
             b.color = _History[LiberaTopologyHistoryBase(other) + colour];
         }
-        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
+)LFX"
+R"LFX(        bool older = LiberaParticleGetAge(p) > LiberaParticleGetAge(self);
         if (older) LiberaTopologyEmitPair(b, a);
         else LiberaTopologyEmitPair(a, b);
     }
@@ -9262,8 +9341,7 @@ void LiberaTopologyBuildSurface(uint slot)
 {
     if (!LiberaTopologyAlive(slot)) return;
     vec4 head = _PointRows[3u];
-)LFX"
-R"LFX(    uint corners = uint(head.x);
+    uint corners = uint(head.x);
     uint born = uint(head.y) * 65536u + uint(head.z);
     uint capacity = pc.Capacity;
     if (corners == 0u || slot >= born) return;
@@ -9516,7 +9594,8 @@ void NeighborsMain(uvec3 id)
         if (other == slot || !LiberaTopologyAlive(other)) continue;
         float d = distance(LiberaParticleGetPosition(self), LiberaParticleGetPosition(LiberaTopologyLoad(other)));
         if (d > radius) continue;
-        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
+)LFX"
+R"LFX(        if (count == wanted && (d > nearest[count - 1u] || (d == nearest[count - 1u] && other > slots[count - 1u]))) continue;
         uint at = count < wanted ? count : wanted - 1u;
         if (count < wanted) count += 1u;
         for (uint guard = 0u; guard < 64u && at > 0u; ++guard)
@@ -9535,8 +9614,7 @@ void NeighborsMain(uvec3 id)
         uvec4 lanes = uvec4(0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu);
         if (q * 4u < count) lanes.x = slots[q * 4u];
         if (q * 4u + 1u < count) lanes.y = slots[q * 4u + 1u];
-)LFX"
-R"LFX(        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
+        if (q * 4u + 2u < count) lanes.z = slots[q * 4u + 2u];
         if (q * 4u + 3u < count) lanes.w = slots[q * 4u + 3u];
         _History[base + q]=asfloat(lanes);
     }

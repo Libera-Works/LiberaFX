@@ -137,6 +137,8 @@ public sealed record GpuTopologyDraw(Guid NodeId, string Rule, int TrailPoints, 
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid[]? DrawMatrixRowNodeIds { get; init; }
+    /// <summary>#562: the nodes that have the Width (a Float) and the Tint (a FloatX4) of the frame, when one of the two pins has a wire.</summary>
+    public Guid[]? LookNodeIds { get; init; }
     /// <summary>
     /// #286: drawn by a Direct Draw's card: the topology is built with the card's own Draw Matrix alone (one Draw Matrix
     /// per point, the drawer's), in place of the system's Draw Matrix.

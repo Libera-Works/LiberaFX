@@ -318,6 +318,7 @@ namespace LiberaFx.Unity
                 links = (info.flags & NativeDescriptions.TopologyLinks) == 0 ? 0u : (info.flags & NativeDescriptions.TopologyLinksBend) != 0 ? 2u : 1u,
                 constraint = info.constraint, group = info.group, surfaceSet = info.surfaceSet, valueRows = info.valueRows,
                 pointValues = payload.Values<uint>(NativeDescriptions.ValuesTopologyPointValues, program, index),
+                LookNodeBytes = (info.flags & NativeDescriptions.TopologyHasLook) != 0 ? NativeDescriptions.Rows(info.lookNodes, 2) : null,
                 DrawRowBytes = (info.flags & NativeDescriptions.TopologyHasDrawMatrix) != 0 ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
                 sort = Sort(info.targetKind, info.slotBlend, info.sortGroup, info.globalOrder, info.order,
                     payload.String(NativeDescriptions.StringTopologyTargetSlot, program, index),

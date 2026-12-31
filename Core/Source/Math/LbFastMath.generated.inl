@@ -41,7 +41,7 @@ float LiberaMathScale(float value, int n)
 LIBERA_INLINE float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-    LIBERA_LOOP for (int round = 0; abs(y) > 65536.0f && round < 24; round++)
+    for (int round = 0; abs(y) > 65536.0f && round < 24; round++)
     {
         float m = asfloat(asuint(floor(y * 0.159154943f)) & 0xffff0000u);
         y = (y - m * 6.283203125f) - m * -1.7817598e-05f;

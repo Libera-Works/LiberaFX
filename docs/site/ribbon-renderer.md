@@ -125,7 +125,7 @@ The material runs in the ribbon's own pixels, as on a sprite or a model, and its
 | Camera facing | on | The ribbon turns to face the camera. Turn it off to use **Fixed up**. |
 | Cross ribbon (2 planes) | off | Adds a second plane at right angles, so the ribbon looks solid from the side. |
 | Loop | off | Joins each strip's last point to its first, closing a ring. See [Close a ring](#loop). |
-| Exposure compensation (no material) | 0 | **Ribbon Renderer** on the GPU without a material, in Unreal and in Unity with URP: 0 follows the camera's exposure, 1 looks the same at every exposure. See [Exposure compensation](fluid.md#exposure-compensation). |
+| Exposure compensation (no material) | 0 | For a ribbon without a material, in Unreal and in Unity with URP, on the CPU and on the GPU: 0 follows the camera's exposure, 1 looks the same at every exposure. See [Exposure compensation](fluid.md#exposure-compensation). |
 | Fixed up | `[0,1,0]` | The direction the ribbon's width follows when Camera facing is off. |
 | UV mode | Stretch | How the texture runs along the ribbon. See [UV modes](#uv-modes). |
 | Repeat length | 1 | Tile and Tile (World): length of one texture repeat, in scene units. |
@@ -150,7 +150,7 @@ A GPU particle's ribbon (a **Ribbon Renderer** on a **Particle** card with **Run
 
 A GPU particle ribbon is as wide as its particles' Size says: Size 1 is 1 m across, as for sprites and CPU ribbons. **Up to version 2026.12.583 it was drawn twice as wide, so existing GPU ribbons are now half as wide.** To get the old look back, double the card's **Width multiplier**.
 
-Width multiplier and Tint are constants on a GPU particle ribbon: do not wire them. An Engine Material with more than one material slot, or anything other than an Engine or Procedural Material on the pin, stops the build with a message.
+Width multiplier and Tint take wires here too, on a Direct Ribbon Renderer that draws the topology of GPU particles; the value of the frame counts for the whole ribbon. An Engine Material with more than one material slot, or anything other than an Engine or Procedural Material on the pin, stops the build with a message.
 
 In Godot, an Engine Material for a GPU particle ribbon must be a `ShaderMaterial` whose shader includes `libera_metaball.gdshaderinc` and calls `LIBERA_METABALL_VERTEX`, as for a GPU Metaball ([Engine materials](engine-integration.md#engine-materials)); with any other material Godot draws the built-in strip instead and warns once. Unreal and Unity take any surface material.
 

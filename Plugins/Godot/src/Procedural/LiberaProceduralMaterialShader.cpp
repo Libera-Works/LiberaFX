@@ -490,17 +490,30 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
-// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+)LFX"
+R"LFX(// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
-)LFX"
-R"LFX(// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
+// sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
 float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
@@ -803,7 +816,8 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     float high = lowToHigh.y;
     float toLow = toLowToToHigh.x;
     float toHigh = toLowToToHigh.y;
-    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+)LFX"
+R"LFX(    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
 
@@ -818,8 +832,7 @@ float LiberaGpuMad(float x, float y, float z)
 #ifndef LIBERA_IMPORT_DISTORTION
 #define LIBERA_IMPORT_DISTORTION
 // Distortion: the shock-wave ring of builtin:distortion-ring (a Procedural Material operation, imported by the
-)LFX"
-R"LFX(// Procedural module) and the screen offset of one fragment of a distortion quad.
+// Procedural module) and the screen offset of one fragment of a distortion quad.
 // Portable Libera shader source: see docs/design/shader-sdk.md and docs/design/post-process.md section 1.4.
 
 // A unit 2D direction, or the fallback when the projected axis has (almost) no length on screen
@@ -1048,7 +1061,8 @@ float LiberaNoiseGabor(vec2 p, vec2 period, uint seed, vec3 shape)
         vec2 place = vec2(float(column - (column / 3u) * 3u) - 1.0, float(column / 3u) - 1.0);
         uint salt = seed + (i - column * 4u) * 0x3c6ef372u;
         vec2 offset = f - place - LiberaNoisePair(LiberaNoiseHash(cell + place, period, salt));
-        float inside = max(1.0 - dot(offset, offset), 0.0);
+)LFX"
+R"LFX(        float inside = max(1.0 - dot(offset, offset), 0.0);
         if (inside > 0.0)
         {
             uint h = LiberaNoiseHash(cell + place, period, salt ^ 0x68bc21ebu);
@@ -1062,8 +1076,7 @@ float LiberaNoiseGabor(vec2 p, vec2 period, uint seed, vec3 shape)
     return sum;
 }
 
-)LFX"
-R"LFX(// Layers of Perlin noise. mode 0 fBm, 1 Turbulence, 2 Ridged multifractal; the contrast stays about the same with any
+// Layers of Perlin noise. mode 0 fBm, 1 Turbulence, 2 Ridged multifractal; the contrast stays about the same with any
 // number of octaves. Turned layers follow the whole-number matrix (2, -1; 1, 2), which tiles only when both periods are
 // equal; the others are doubled.
 float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gain, uint mode)
@@ -1300,15 +1313,15 @@ float LiberaSphereArc(float weight)
     return LiberaMathAtan2(x, sqrt(max(1.0 - x * x, 0.0)));
 }
 // Hexagons on a sphere: the places nearest to the points of a triangle grid on an icosahedron, one of whose 12 corners is at
-// each pole. The cells at the corners have five sides, as no sphere has hexagons alone. parts: how many cells an edge of the icosahedron
+)LFX"
+R"LFX(// each pole. The cells at the corners have five sides, as no sphere has hexagons alone. parts: how many cells an edge of the icosahedron
 // has; there are 5 * parts cells around the middle and 10 * parts * parts + 2 in all. The result is as that of LiberaTiles, with the
 // middle in UV and near the place, also over the seam. The sphere is folded to a tenth: half of one of the five sectors, above the equator.
 vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
 {
     float height = -LiberaMathCos(3.14159265 * saturate(uv.y));
     float reach = sqrt(max(1.0 - height * height, 0.0));
-)LFX"
-R"LFX(    // The lower half is the upper one, mirrored and turned by half a sector.
+    // The lower half is the upper one, mirrored and turned by half a sector.
     bool low = height < 0.0;
     float around = uv.x - floor(uv.x) + (low ? 0.1 : 0.0);
     float sector = floor(around * 5.0);
@@ -1524,7 +1537,8 @@ vec4 ParticleMaterialStandard(float age, float life, float seed)
 vec3 PixelSeenNormal(ParticleMaterialValues particle)
 {
     vec3 plane = cross(particle.acrossX, particle.acrossY);
-    // No plane outside a pixel shader: then the side is that of the camera.
+)LFX"
+R"LFX(    // No plane outside a pixel shader: then the side is that of the camera.
     float side = dot(plane, plane) > 0.0 ? dot(plane, particle.toward) * dot(plane, particle.normal) : dot(particle.toward, particle.normal);
     float size = dot(particle.normal, particle.normal);
     return size > 0.0 ? particle.normal * ((side < 0.0 ? -1.0 : 1.0) / sqrt(size)) : vec3(0.0, 0.0, 0.0);
@@ -1535,8 +1549,7 @@ vec3 PixelFromWorld(ParticleMaterialValues particle, vec3 value)
     return particle.axisX * value.x + particle.axisY * value.y + particle.axisZ * value.z;
 }
 vec3 PixelLengthOne(vec3 value)
-)LFX"
-R"LFX({
+{
     float size = dot(value, value);
     return size > 0.0 ? value / sqrt(size) : vec3(0.0, 0.0, 0.0);
 }
@@ -1786,7 +1799,8 @@ uint PixelNoiseSeed(vec4 scale, vec4 shape)
     return seed ^ (uint(saturate(shape.w) * 65535.0 + 0.5) * 0x9e3779b9u);
 }
 // A wired scale is rounded, so that every noise tiles (question 2 of the design).
-vec2 PixelNoiseScale(vec4 scale) { return clamp(floor(scale.xy + 0.5), vec2(1.0, 1.0), vec2(4096.0, 4096.0)); }
+)LFX"
+R"LFX(vec2 PixelNoiseScale(vec4 scale) { return clamp(floor(scale.xy + 0.5), vec2(1.0, 1.0), vec2(4096.0, 4096.0)); }
 vec4 PixelNoise(vec2 uv, uint kind, vec4 scale, vec4 shape, vec4 waves)
 {
     return LiberaNoise(uv, kind, PixelNoiseScale(scale), PixelNoiseSeed(scale, shape), uint(clamp(shape.z, 0.0, 2.0)),
@@ -1797,8 +1811,7 @@ vec4 PixelNoise(vec2 uv, uint kind, vec4 scale, vec4 shape, vec4 waves)
 vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
 {
     vec2 period = PixelNoiseScale(scale);
-)LFX"
-R"LFX(    uint seed = PixelNoiseSeed(scale, shape);
+    uint seed = PixelNoiseSeed(scale, shape);
     vec4 around = vec4(0.0, 0.0, 0.0, 0.0);
     for (uint i = 0u; i < 4u; ++i)
     {
@@ -2046,7 +2059,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
         break;
     }
     case 1057u: v = vec4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
-    case 1059u: v = vec4(PixelFresnel(dot(a.xyz, a.xyz) > 0.0 ? PixelFromWorld(particle, a.xyz) : particle.normal, particle.toward, b.x, variant == 1u)); break;
+)LFX"
+R"LFX(    case 1059u: v = vec4(PixelFresnel(dot(a.xyz, a.xyz) > 0.0 ? PixelFromWorld(particle, a.xyz) : particle.normal, particle.toward, b.x, variant == 1u)); break;
     case 1060u: v = PixelSurfaceNormal(particle, a.xyz, variant == 1u); break;
     case 1061u: v = PixelBendNormal(particle, a.xyz, variant == 1u, slope); break;
 #ifdef LIBERA_PIXEL_BAKE
@@ -2058,8 +2072,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     {
         uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
         v = PixelTexture(slot, place);
-)LFX"
-R"LFX(        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace), blend);
+        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace), blend);
     }
     return v;
 }

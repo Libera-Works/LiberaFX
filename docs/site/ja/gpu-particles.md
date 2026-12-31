@@ -39,7 +39,6 @@ LIBERA FX のパーティクルカードは **Particle** の 1 種類です。�
 - **エフェクトグラフへの出力（Particle Output）** は GPU では動かず、コンパイルエラーになります。
 - **CPU 専用のステージノード**（**近傍のパーティクル**・**ID 指定でパーティクルを読み取る**・**Loop Clock**・**Signal Capture**・**Previous Value**・**Follow Curve**・**Current Phase**・**Enum Branch Time**・**Debug Model**・**Debug Text**）は GPU では動きません。**Point Set** や **World Field** を読むノードは、再生中に線で切り替えるのではなくノード上の名前で指定します。
 - **整数（`Int` ノード）** は GPU では `16,777,216` まで正確で、それより大きい数は丸められます（CPU では `2,147,483,647` まで）。ノイズの **Seed** と **Octaves** には粒ごとの計算値ではなく固定の数を指定します。
-- **GPU の Render Graph** には **Random Int** ノードがありません。
 
 CPU 側でのステージの実行方法は [Particle](cpu-particles.md#speed) を参照してください。
 

@@ -78,6 +78,8 @@ internal static class EmitShapeLowering
         var edges = graph.Connections.ToList();
         foreach (var name in names)
         {
+            // The cards on the GPU are lowered before the others: both may read the inside of one shape.
+            if (nodes.Any(node => IsFilled(node) && PointSetTable.OutputName(node) == FilledName(name))) continue;
             if (PointSetTable.Names(root).Contains(FilledName(name), StringComparer.Ordinal))
                 throw new InvalidDataException($"The Point Set name '{FilledName(name)}' is taken by the inside of '{name}'. Give that Point Set another name.");
             var output = expanded.Nodes.First(node => node.Kind.Value == PointSetTable.OutputKind && PointSetTable.OutputName(node) == name);

@@ -29,7 +29,7 @@ namespace LiberaFx.Unity
             RendererHasBounds = 1u << 6, RendererHasProceduralModel = 1u << 7;
         internal const uint TopologyIncludeSelf = 1u << 0, TopologyCameraFacing = 1u << 1, TopologyCrossRibbon = 1u << 2,
             TopologyHasCustom = 1u << 4, TopologyCustomWrap = 1u << 5,
-            TopologyHasRenderGraph = 1u << 6, TopologyHasDrawMatrix = 1u << 7, TopologyHasBounds = 1u << 8,
+            TopologyHasRenderGraph = 1u << 6, TopologyHasDrawMatrix = 1u << 7, TopologyHasLook = 1u << 15, TopologyHasBounds = 1u << 8,
             TopologyPublishOnly = 1u << 9, TopologyHasProceduralMaterial = 1u << 10,
             TopologyLoop = 1u << 11, // #186: the renderer's Loop
             TopologyLinks = 1u << 12, TopologyLinksBend = 1u << 13, // #193: a Constraint Solver link topology (Bend links)

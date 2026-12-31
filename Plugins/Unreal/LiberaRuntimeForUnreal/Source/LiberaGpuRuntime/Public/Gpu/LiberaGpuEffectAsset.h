@@ -366,6 +366,8 @@ struct FLiberaGpuTopologyDraw
     // #92: the Ribbon renderer's own Draw Matrix rows (four FloatX4 values in the program's scope) when connected;
     // it applies on top of the system's Draw Matrix. Empty: identity.
     UPROPERTY() TArray<FGuid> DrawRows;
+    // #562: the nodes of Width (Float) and Tint (FloatX4), read in every frame; empty: the numbers above.
+    UPROPERTY() TArray<FGuid> LookNodes;
     // #128: the Ribbon renderer's non-default Render Graph (Render-stage register packet, Ribbon contract), its output
     // row of RenderStride floats (12, or 15 with a Width Direction, #494),
     // evaluated per built point by GpuTopologyRender. Empty: the default graph, the built points draw as they are.

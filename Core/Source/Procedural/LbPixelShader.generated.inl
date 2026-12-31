@@ -38,7 +38,7 @@ float LiberaMathScale(float value, int n)
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-    LIBERA_LOOP for (int round = 0; abs(y) > 65536.0f && round < 24; round++)
+    for (int round = 0; abs(y) > 65536.0f && round < 24; round++)
     {
         float m = asfloat(asuint(floor(y * 0.159154943f)) & 0xffff0000u);
         y = (y - m * 6.283203125f) - m * -1.7817598e-05f;
@@ -337,6 +337,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0f / 16777216.0f);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -525,7 +538,7 @@ float LiberaFormulaMod(float x, float y)
     if (last > 0) divisor = divisor | 0x00800000u;
     else last = 1;
     rest = rest % divisor;
-    LIBERA_LOOP for (int left = exponent - last; left > 0 && rest != 0u; left = left - 8)
+    for (int left = exponent - last; left > 0 && rest != 0u; left = left - 8)
         rest = (rest << uint(left < 8 ? left : 8)) % divisor;
     int power = last - 150;
     int part = power / 2;
@@ -825,13 +838,13 @@ float4 LiberaNoiseCells(float2 p, float2 period, uint seed, uint metric, uint re
     float second = 1000.0f;
     float2 nearest = float2(0.0f, 0.0f);
     float2 nearestCell = float2(0.0f, 0.0f);
-    LIBERA_LOOP for (int ring = 1; ring <= 3; ring++)
+    for (int ring = 1; ring <= 3; ring++)
     {
         if (ring == 1 || second > float(ring - 1) + side)
         {
-            LIBERA_LOOP for (int y = -ring; y <= ring; y++)
+            for (int y = -ring; y <= ring; y++)
             {
-                LIBERA_LOOP for (int x = -ring; x <= ring; x++)
+                for (int x = -ring; x <= ring; x++)
                 {
                     if (ring == 1 || max(abs(x), abs(y)) == ring)
                     {
@@ -855,13 +868,13 @@ float4 LiberaNoiseCells(float2 p, float2 period, uint seed, uint metric, uint re
     if (result == 3u)
     {
         away = 1000.0f;
-        LIBERA_LOOP for (int borderRing = 1; borderRing <= 3; borderRing++)
+        for (int borderRing = 1; borderRing <= 3; borderRing++)
         {
             if (borderRing == 1 || away * 2.0f > float(borderRing - 1) + side - first)
             {
-                LIBERA_LOOP for (int v = -borderRing; v <= borderRing; v++)
+                for (int v = -borderRing; v <= borderRing; v++)
                 {
-                    LIBERA_LOOP for (int u = -borderRing; u <= borderRing; u++)
+                    for (int u = -borderRing; u <= borderRing; u++)
                     {
                         if (borderRing == 1 || max(abs(u), abs(v)) == borderRing)
                         {
@@ -886,7 +899,7 @@ float LiberaNoiseGabor(float2 p, float2 period, uint seed, float3 shape)
     float2 cell = floor(p);
     float2 f = p - cell;
     float sum = 0.0f;
-    LIBERA_LOOP for (uint i = 0u; i < 36u; i++)
+    for (uint i = 0u; i < 36u; i++)
     {
         uint column = i / 4u;
         float2 place = float2(float(column - (column / 3u) * 3u) - 1.0f, float(column / 3u) - 1.0f);
@@ -918,7 +931,7 @@ float LiberaNoiseOctaves(float2 p, float2 period, uint seed, uint octaves, float
     float weight = 1.0f;
     float squares = 0.0f;
     float carried = 1.0f;
-    LIBERA_LOOP for (uint i = 0u; i < octaves; i++)
+    for (uint i = 0u; i < octaves; i++)
     {
         float n = LiberaNoisePerlin(at, size, seed + i * 7u);
         if (mode == 1u) n = abs(n);
@@ -1460,7 +1473,7 @@ float4 PixelMaths(uint op, float4 a, float4 b, float4 c, float4 d)
     if (op == 1004u) return PixelLimit(PixelLimit(a + b) + c) + d;
     if (op == 1005u) return max(max(a, b), max(c, d));
     float4 r = float4(0.0f, 0.0f, 0.0f, 0.0f);
-    LIBERA_LOOP for (uint lane = 0u; lane < 4u; ++lane)
+    for (uint lane = 0u; lane < 4u; ++lane)
     {
         float value = PixelScalar(op, PixelLane(a, lane), PixelLane(b, lane), PixelLane(c, lane));
         // A lane without an answer leaves the others.
@@ -1487,12 +1500,12 @@ float4 PixelColorRamp(float position, uint table, uint mode LIBERA_CONTEXT_PARAM
     float before = 0.0f;
     float after = 0.0f;
     bool ended = false;
-    LIBERA_LOOP for (uint i = 0u; i < positions; ++i)
+    for (uint i = 0u; i < positions; ++i)
     {
         if (!ended)
         {
             float4 four = PixelRow(table + 1u + i LIBERA_CONTEXT_ARGS);
-            LIBERA_LOOP for (uint lane = 0u; lane < 4u; ++lane)
+            for (uint lane = 0u; lane < 4u; ++lane)
             {
                 if (!ended && i * 4u + lane < keys)
                 {
@@ -1550,7 +1563,7 @@ float4 PixelCurve(float4 a, uint table, uint firstConstant LIBERA_CONTEXT_PARAMS
     float4 result = float4(0.0f, 0.0f, 0.0f, 0.0f);
     float value = 0.0f;
     float previous = 0.0f;
-    LIBERA_LOOP for (uint lane = 0u; lane < 4u; ++lane)
+    for (uint lane = 0u; lane < 4u; ++lane)
     {
         float position = PixelLane(a, lane);
         // A pattern has one number in all lanes: read its levels once.
@@ -1570,7 +1583,7 @@ float4 PixelParticleParam(ParticleMaterialValues particle, uint table LIBERA_CON
     float4 block = how.x < 0.5f ? particle.custom0 : how.x < 1.5f ? particle.custom1 : how.x < 2.5f ? particle.custom2 : particle.custom3;
     uint width = min(uint(how.z), 4u);
     float4 v = float4(0.0f, 0.0f, 0.0f, 0.0f);
-    LIBERA_LOOP for (uint c = 0u; c < 4u; ++c)
+    for (uint c = 0u; c < 4u; ++c)
     {
         if (how.w != 2.0f && (width == 1u || c < width))
         {
@@ -1605,7 +1618,7 @@ float4 PixelCurl(float2 uv, float4 scale, float4 shape)
     float2 period = PixelNoiseScale(scale);
     uint seed = PixelNoiseSeed(scale, shape);
     float4 around = float4(0.0f, 0.0f, 0.0f, 0.0f);
-    LIBERA_LOOP for (uint i = 0u; i < 4u; ++i)
+    for (uint i = 0u; i < 4u; ++i)
     {
         float2 offset = float2(i == 2u ? 0.015625f : i == 3u ? -0.015625f : 0.0f, i == 0u ? 0.015625f : i == 1u ? -0.015625f : 0.0f);
         around = PixelWithLane(around, i, LiberaNoiseOctaves(uv * period + offset, period, seed, uint(clamp(shape.x, 1.0f, 16.0f)),
@@ -1675,7 +1688,7 @@ float4 PixelLines(float2 uv, uint table, bool isRound LIBERA_CONTEXT_PARAMS)
     float inner = 65504.0f;
     float outer = 65504.0f;
     bool within = false;
-    LIBERA_LOOP for (uint i = 0u; i < count; ++i)
+    for (uint i = 0u; i < count; ++i)
     {
         uint at = first + i;
         if (i == 0u || at % 4u == 0u) four = PixelRow(entries + at / 4u LIBERA_CONTEXT_ARGS);
@@ -1695,7 +1708,7 @@ float4 PixelLines(float2 uv, uint table, bool isRound LIBERA_CONTEXT_PARAMS)
         {
             // Both sides, and an end only where the strip is open. A strip is one shape: its pieces are put together first.
             uint ends = uint(how.z);
-            LIBERA_LOOP for (uint side = 0u; side < 4u; ++side)
+            for (uint side = 0u; side < 4u; ++side)
             {
                 if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
@@ -1896,7 +1909,7 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle LIBERA_CONTEXT_P
     if (steps > 32768u) return float4(0.0f, 0.0f, 0.0f, 0.0f);
     uint firstConstant = steps * 2u;
     // One call site for each large body (#195): inlined copies made every shader that includes this take minutes to compile.
-    LIBERA_LOOP for (uint i = 0u; i < steps; ++i)
+    for (uint i = 0u; i < steps; ++i)
     {
         float4 first = PixelRow(i * 2u LIBERA_CONTEXT_ARGS);
         float4 second = PixelRow(i * 2u + 1u LIBERA_CONTEXT_ARGS);

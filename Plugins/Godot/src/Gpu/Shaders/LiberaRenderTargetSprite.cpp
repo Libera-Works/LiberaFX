@@ -473,6 +473,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -504,7 +517,8 @@ float LiberaFormulaMul(float x, float y) { return x * y; }
 
 float LiberaFormulaDiv(float x, float y) { return x / y; }
 
-float LiberaFormulaAbs(float x) { return abs(x); }
+)LFX"
+R"LFX(float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaAbs(x) : 0.0;
@@ -532,8 +546,7 @@ float LiberaFormulaRound(float x)
 }
 float LiberaGpuRound(float x)
 {
-)LFX"
-R"LFX(    return LiberaFinite(x) ? LiberaFormulaRound(x) : 0.0;
+    return LiberaFinite(x) ? LiberaFormulaRound(x) : 0.0;
 }
 
 float LiberaFormulaSqrt(float x) { return sqrt(x); }
@@ -822,7 +835,8 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
     float width = max(ringWidth, 0.0001);
     float bump = 1.0 - smoothstep(0.0, width, abs(r - ringRadius));
     float edge = 1.0 - smoothstep(1.0 - 0.5 * width, 1.0, r);
-    return r > 0.000001 ? p * (bump * edge / r) : vec2(0.0, 0.0);
+)LFX"
+R"LFX(    return r > 0.000001 ? p * (bump * edge / r) : vec2(0.0, 0.0);
 }
 
 // The UV offset (fraction of the view's width and height, signed) of one fragment of a distortion quad,
@@ -832,8 +846,7 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 //   screenUp     the quad's Up axis projected to screen UV (screen v grows downwards, so a world-up axis
 //                usually has a negative y here).
 //   normalRG     the RG of the material's Normal texture as stored (0..1; 0.5, 0.5 is flat). Engines whose
-)LFX"
-R"LFX(//                normal-map sampling already returns -1..1 pass rg * 0.5 + 0.5.
+//                normal-map sampling already returns -1..1 pass rg * 0.5 + 0.5.
 //   hasNormal    true when the card's Engine Material has a Normal texture; false draws the built-in
 //                shock-wave ring.
 //   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
@@ -1080,7 +1093,8 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
     }
     return sum / sqrt(squares);
 }
-
+)LFX"
+R"LFX(
 // A noise at uv, 0 to 1 in x. The Worley kinds and borders also give the cell's value in y and its point in UV in zw;
 // the others repeat x. scale is whole and 1 or more; Simplex raises an odd scale to the next even one.
 vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint octaves, float gain, vec3 shape)
@@ -1095,8 +1109,7 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
     vec4 result = vec4(0.0, 0.0, 0.0, 1.0);
     if (kind >= 4u && kind <= 7u)
     {
-)LFX"
-R"LFX(        result = LiberaNoiseCells(p, period, seed, kind == 7u ? 0u : metric, kind - 4u);
+        result = LiberaNoiseCells(p, period, seed, kind == 7u ? 0u : metric, kind - 4u);
         float size = kind == 7u ? 2.0 : kind == 5u ? 0.75 : 1.0;
         if (metric == 1u && kind != 7u) size = size * 0.75;
         result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
@@ -1312,7 +1325,8 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
         pointsUp = weights.x < 0.0;
         first = second;
         second = third;
-        third = vec3(0.894427191, -0.447213595, 0.0);
+)LFX"
+R"LFX(        third = vec3(0.894427191, -0.447213595, 0.0);
         if (pointsUp)
         {
             weights = vec3(0.5 * place.x + place.y + 0.363271264 * place.z, 0.809016994 * place.x - 0.618033989 * place.y - 0.587785252 * place.z,
@@ -1324,8 +1338,7 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     }
     // Arcs instead of straight lengths: the cells are nearly of one size.
     weights = vec3(LiberaSphereArc(weights.x), LiberaSphereArc(weights.y), LiberaSphereArc(weights.z));
-)LFX"
-R"LFX(    weights = weights * (parts / (weights.x + weights.y + weights.z));
+    weights = weights * (parts / (weights.x + weights.y + weights.z));
     // The nearest point of the grid: whole numbers whose sum is parts. The one that was rounded most makes up the sum.
     vec3 whole = floor(weights + 0.5);
     vec3 rounded = abs(whole - weights);
@@ -1535,7 +1548,8 @@ vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, ve
         float turned = area > 0.0 ? 1.0 : (area < 0.0 ? -1.0 : 0.0);
         vec3 alongU = (particle.acrossX * slope.w - particle.acrossY * slope.y) * turned;
         vec3 alongV = (particle.acrossY * slope.x - particle.acrossX * slope.z) * turned;
-        alongU = PixelLengthOne(alongU - surface * dot(surface, alongU));
+)LFX"
+R"LFX(        alongU = PixelLengthOne(alongU - surface * dot(surface, alongU));
         alongV = PixelLengthOne(alongV - surface * dot(surface, alongV));
         vec3 picture = value * 2.0 - 1.0;
         bent = PixelLengthOne(surface * picture.z + alongU * picture.x + alongV * picture.y);
@@ -1544,8 +1558,7 @@ vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, ve
     float away = dot(bent, particle.toward);
     if (away < 0.0) bent = PixelLengthOne(bent - particle.toward * (away / dot(particle.toward, particle.toward)));
     if (dot(bent, bent) <= 0.0) bent = surface;
-)LFX"
-R"LFX(    return vec4(dot(bent, particle.axisX), dot(bent, particle.axisY), dot(bent, particle.axisZ), 1.0);
+    return vec4(dot(bent, particle.axisX), dot(bent, particle.axisY), dot(bent, particle.axisZ), 1.0);
 }
 // In LIBERA's axes of the world, or in those of the camera that draws. bent: the normal of the material, or 0 for the surface's own.
 vec4 PixelSurfaceNormal(ParticleMaterialValues particle, vec3 bent, bool camera)
@@ -1801,7 +1814,8 @@ vec2 PixelLineNear(vec2 p, vec2 a, vec2 b)
     return vec2(dot(from, from), t);
 }
 // Whether a ray to the right crosses the line. The lower end comes first, so two pieces that share an end agree to the bit: no gap between them.
-bool PixelLineCrosses(vec2 p, vec2 a, vec2 b)
+)LFX"
+R"LFX(bool PixelLineCrosses(vec2 p, vec2 a, vec2 b)
 {
     if ((a.y > p.y) == (b.y > p.y)) return false;
     vec2 low = a.y < b.y ? a : b;
@@ -1816,8 +1830,7 @@ vec2 PixelRoundPiece(vec2 p, vec2 a, vec2 b, float radiusA, float radiusB)
     float narrower = radiusA - radiusB;
     float atA = radiusA - length(p - a);
     float atB = radiusB - length(p - b);
-)LFX"
-R"LFX(    // One end lies in the other one.
+    // One end lies in the other one.
     if (size <= abs(narrower)) return narrower >= 0.0 ? vec2(atA, 0.0) : vec2(atB, 1.0);
     along = along / size;
     vec2 from = p - a;
@@ -2053,12 +2066,12 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
 #else
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 r0 = vec4(uv, 0.0, 1.0); vec4 r1 = zero; vec4 r2 = zero; vec4 r3 = zero; vec4 r4 = zero; vec4 r5 = zero; vec4 r6 = zero; vec4 r7 = zero;
 #define LIBERA_PIXEL_READ(to, at) if (at < 8) to = at < 4 ? (at < 2 ? (at == 0 ? r0 : r1) : (at == 2 ? r2 : r3)) : (at < 6 ? (at == 4 ? r4 : r5) : (at == 6 ? r6 : r7));
-#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
+)LFX"
+R"LFX(#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
 #endif
 // A register, a constant row (negative), or what it was for an input that is not there. Most steps have two inputs or fewer, and
 // the first question is what makes the others free: without it a step took up to 45 % longer (#357, measured with FXC on one GPU).
-)LFX"
-R"LFX(#define LIBERA_PIXEL_INPUT(to, source) { int at = source; if (at < 8388607) { if (at < 0) to = PixelConstant(at, firstConstant); else LIBERA_PIXEL_READ(to, at) } }
+#define LIBERA_PIXEL_INPUT(to, source) { int at = source; if (at < 8388607) { if (at < 0) to = PixelConstant(at, firstConstant); else LIBERA_PIXEL_READ(to, at) } }
 
 vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 {
@@ -2740,6 +2753,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -2771,7 +2797,8 @@ float LiberaFormulaMul(float x, float y) { return x * y; }
 
 float LiberaFormulaDiv(float x, float y) { return x / y; }
 
-float LiberaFormulaAbs(float x) { return abs(x); }
+)LFX"
+R"LFX(float LiberaFormulaAbs(float x) { return abs(x); }
 float LiberaGpuAbs(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaAbs(x) : 0.0;
@@ -2799,8 +2826,7 @@ float LiberaFormulaRound(float x)
 }
 float LiberaGpuRound(float x)
 {
-)LFX"
-R"LFX(    return LiberaFinite(x) ? LiberaFormulaRound(x) : 0.0;
+    return LiberaFinite(x) ? LiberaFormulaRound(x) : 0.0;
 }
 
 float LiberaFormulaSqrt(float x) { return sqrt(x); }
@@ -3089,7 +3115,8 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
     float width = max(ringWidth, 0.0001);
     float bump = 1.0 - smoothstep(0.0, width, abs(r - ringRadius));
     float edge = 1.0 - smoothstep(1.0 - 0.5 * width, 1.0, r);
-    return r > 0.000001 ? p * (bump * edge / r) : vec2(0.0, 0.0);
+)LFX"
+R"LFX(    return r > 0.000001 ? p * (bump * edge / r) : vec2(0.0, 0.0);
 }
 
 // The UV offset (fraction of the view's width and height, signed) of one fragment of a distortion quad,
@@ -3099,8 +3126,7 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 //   screenUp     the quad's Up axis projected to screen UV (screen v grows downwards, so a world-up axis
 //                usually has a negative y here).
 //   normalRG     the RG of the material's Normal texture as stored (0..1; 0.5, 0.5 is flat). Engines whose
-)LFX"
-R"LFX(//                normal-map sampling already returns -1..1 pass rg * 0.5 + 0.5.
+//                normal-map sampling already returns -1..1 pass rg * 0.5 + 0.5.
 //   hasNormal    true when the card's Engine Material has a Normal texture; false draws the built-in
 //                shock-wave ring.
 //   strength     the card's Strength (UV units) and alpha the Render Graph colour's alpha.
@@ -3347,7 +3373,8 @@ float LiberaNoiseOctaves(vec2 p, vec2 period, uint seed, uint octaves, float gai
     }
     return sum / sqrt(squares);
 }
-
+)LFX"
+R"LFX(
 // A noise at uv, 0 to 1 in x. The Worley kinds and borders also give the cell's value in y and its point in UV in zw;
 // the others repeat x. scale is whole and 1 or more; Simplex raises an odd scale to the next even one.
 vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint octaves, float gain, vec3 shape)
@@ -3362,8 +3389,7 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
     vec4 result = vec4(0.0, 0.0, 0.0, 1.0);
     if (kind >= 4u && kind <= 7u)
     {
-)LFX"
-R"LFX(        result = LiberaNoiseCells(p, period, seed, kind == 7u ? 0u : metric, kind - 4u);
+        result = LiberaNoiseCells(p, period, seed, kind == 7u ? 0u : metric, kind - 4u);
         float size = kind == 7u ? 2.0 : kind == 5u ? 0.75 : 1.0;
         if (metric == 1u && kind != 7u) size = size * 0.75;
         result = vec4(saturate(result.x * size), result.y, result.z / period.x, result.w / period.y);
@@ -3579,7 +3605,8 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
         pointsUp = weights.x < 0.0;
         first = second;
         second = third;
-        third = vec3(0.894427191, -0.447213595, 0.0);
+)LFX"
+R"LFX(        third = vec3(0.894427191, -0.447213595, 0.0);
         if (pointsUp)
         {
             weights = vec3(0.5 * place.x + place.y + 0.363271264 * place.z, 0.809016994 * place.x - 0.618033989 * place.y - 0.587785252 * place.z,
@@ -3591,8 +3618,7 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     }
     // Arcs instead of straight lengths: the cells are nearly of one size.
     weights = vec3(LiberaSphereArc(weights.x), LiberaSphereArc(weights.y), LiberaSphereArc(weights.z));
-)LFX"
-R"LFX(    weights = weights * (parts / (weights.x + weights.y + weights.z));
+    weights = weights * (parts / (weights.x + weights.y + weights.z));
     // The nearest point of the grid: whole numbers whose sum is parts. The one that was rounded most makes up the sum.
     vec3 whole = floor(weights + 0.5);
     vec3 rounded = abs(whole - weights);
@@ -3802,7 +3828,8 @@ vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, ve
         float turned = area > 0.0 ? 1.0 : (area < 0.0 ? -1.0 : 0.0);
         vec3 alongU = (particle.acrossX * slope.w - particle.acrossY * slope.y) * turned;
         vec3 alongV = (particle.acrossY * slope.x - particle.acrossX * slope.z) * turned;
-        alongU = PixelLengthOne(alongU - surface * dot(surface, alongU));
+)LFX"
+R"LFX(        alongU = PixelLengthOne(alongU - surface * dot(surface, alongU));
         alongV = PixelLengthOne(alongV - surface * dot(surface, alongV));
         vec3 picture = value * 2.0 - 1.0;
         bent = PixelLengthOne(surface * picture.z + alongU * picture.x + alongV * picture.y);
@@ -3811,8 +3838,7 @@ vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, ve
     float away = dot(bent, particle.toward);
     if (away < 0.0) bent = PixelLengthOne(bent - particle.toward * (away / dot(particle.toward, particle.toward)));
     if (dot(bent, bent) <= 0.0) bent = surface;
-)LFX"
-R"LFX(    return vec4(dot(bent, particle.axisX), dot(bent, particle.axisY), dot(bent, particle.axisZ), 1.0);
+    return vec4(dot(bent, particle.axisX), dot(bent, particle.axisY), dot(bent, particle.axisZ), 1.0);
 }
 // In LIBERA's axes of the world, or in those of the camera that draws. bent: the normal of the material, or 0 for the surface's own.
 vec4 PixelSurfaceNormal(ParticleMaterialValues particle, vec3 bent, bool camera)
@@ -4068,7 +4094,8 @@ vec2 PixelLineNear(vec2 p, vec2 a, vec2 b)
     return vec2(dot(from, from), t);
 }
 // Whether a ray to the right crosses the line. The lower end comes first, so two pieces that share an end agree to the bit: no gap between them.
-bool PixelLineCrosses(vec2 p, vec2 a, vec2 b)
+)LFX"
+R"LFX(bool PixelLineCrosses(vec2 p, vec2 a, vec2 b)
 {
     if ((a.y > p.y) == (b.y > p.y)) return false;
     vec2 low = a.y < b.y ? a : b;
@@ -4083,8 +4110,7 @@ vec2 PixelRoundPiece(vec2 p, vec2 a, vec2 b, float radiusA, float radiusB)
     float narrower = radiusA - radiusB;
     float atA = radiusA - length(p - a);
     float atB = radiusB - length(p - b);
-)LFX"
-R"LFX(    // One end lies in the other one.
+    // One end lies in the other one.
     if (size <= abs(narrower)) return narrower >= 0.0 ? vec2(atA, 0.0) : vec2(atB, 1.0);
     along = along / size;
     vec2 from = p - a;
@@ -4320,12 +4346,12 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
 #else
 #define LIBERA_PIXEL_REGISTERS(uv) vec4 r0 = vec4(uv, 0.0, 1.0); vec4 r1 = zero; vec4 r2 = zero; vec4 r3 = zero; vec4 r4 = zero; vec4 r5 = zero; vec4 r6 = zero; vec4 r7 = zero;
 #define LIBERA_PIXEL_READ(to, at) if (at < 8) to = at < 4 ? (at < 2 ? (at == 0 ? r0 : r1) : (at == 2 ? r2 : r3)) : (at < 6 ? (at == 4 ? r4 : r5) : (at == 6 ? r6 : r7));
-#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
+)LFX"
+R"LFX(#define LIBERA_PIXEL_WRITE(at, value) if (at == 0u) r0 = value; else if (at == 1u) r1 = value; else if (at == 2u) r2 = value; else if (at == 3u) r3 = value; else if (at == 4u) r4 = value; else if (at == 5u) r5 = value; else if (at == 6u) r6 = value; else if (at == 7u) r7 = value;
 #endif
 // A register, a constant row (negative), or what it was for an input that is not there. Most steps have two inputs or fewer, and
 // the first question is what makes the others free: without it a step took up to 45 % longer (#357, measured with FXC on one GPU).
-)LFX"
-R"LFX(#define LIBERA_PIXEL_INPUT(to, source) { int at = source; if (at < 8388607) { if (at < 0) to = PixelConstant(at, firstConstant); else LIBERA_PIXEL_READ(to, at) } }
+#define LIBERA_PIXEL_INPUT(to, source) { int at = source; if (at < 8388607) { if (at < 0) to = PixelConstant(at, firstConstant); else LIBERA_PIXEL_READ(to, at) } }
 
 vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 {

@@ -584,8 +584,9 @@ public static partial class TopologyLayerTests
         Require(draw.GetProperty("rule").GetString() == "trail",
             "A Direct Ribbon Renderer of GPU particles is built by the GPU program.");
         var value = Node(GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.Float).TypeId.ToString());
-        Reject(() => EffectBinary.Compile(RibbonTestGraphs.Direct(direct with { Nodes = [.. direct.Nodes, value], Connections = [.. direct.Connections, new(value.Id, ribbonDraw.Id, "width")] })),
-            "must not be connected");
+        Require(!draw.TryGetProperty("lookNodeIds", out _), "A GPU ribbon without a wire has its Width and Tint in the program.");
+        draw = GpuTopologyDraws(direct with { Nodes = [.. direct.Nodes, value], Connections = [.. direct.Connections, new(value.Id, ribbonDraw.Id, "width")] }, out _).EnumerateArray().Single();
+        Require(draw.GetProperty("lookNodeIds").GetArrayLength() == 2, "A wire to the Width of a GPU ribbon names the nodes that the engines read (#562).");
     }
 
     // A World Topology route moved into the particle's own Topology Graph (Sources = this particle).

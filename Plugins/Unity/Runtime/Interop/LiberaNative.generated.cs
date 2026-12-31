@@ -429,6 +429,7 @@ namespace LiberaFx
         internal uint customStride, customLinkTo, customWidth, customColor, customInstructions, customRegisters, customInputCount;
         internal uint renderInstructions, renderRegisters;
         internal fixed byte drawMatrixRows[64];
+        internal fixed byte lookNodes[32];
         internal uint targetKind, slotBlend, sortGroup;
         internal int globalOrder;
         internal uint order, boundsMode;
@@ -2704,6 +2705,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_TOPOLOGY_LINKS = 4096;
         internal const int LIBERA_GPU_TOPOLOGY_LINKS_BEND = 8192;
         internal const int LIBERA_GPU_TOPOLOGY_DIRECT = 16384;
+        internal const int LIBERA_GPU_TOPOLOGY_HAS_LOOK = 32768;
         internal const int LIBERA_GPU_FLUID_HAS_DRAW_MATRIX = 1;
         internal const int LIBERA_GPU_FLUID_AUTOMATIC_PLANE = 2;
         internal const int LIBERA_GPU_FLUID_HAS_FIELD_SOURCE = 4;

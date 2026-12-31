@@ -596,14 +596,29 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
     // point, the drawer's: a Direct Draw's card builds with its own Draw Matrix alone, any other with this system's.
     for (auto index = std::size_t{}; index < resourceOwner.topologies.size() && index < emitter.topologyDraws.size(); ++index)
     {
-        const auto& draw = emitter.topologyDraws[index];
+        auto& draw = emitter.topologyDraws[index];
+        auto values = std::array<double, 4>{};
+        auto width = std::uint8_t{};
+        const auto read = [&](const std::array<std::uint8_t, 16>& node) {
+            return emitter.instanceId == 0 ? host.rootValue(node.data(), values.data(), width)
+                : host.childValue(emitter.containerId.data(), emitter.instanceId, node.data(), values.data(), width);
+        };
+        if (draw.look) // #562
+        {
+            if (read((*draw.look)[0]) != Result::Ok || width != 1 || !(values[0] >= 0) || !std::isfinite(static_cast<float>(values[0])))
+                return fail(error, "The Width of a GPU ribbon needs a number of 0 or more", Result::InvalidValueType);
+            draw.width = static_cast<float>(values[0]);
+            if (read((*draw.look)[1]) != Result::Ok || width != 4) return fail(error, "Could not read the Tint of a GPU ribbon", Result::InvalidValueType);
+            for (auto lane = 0u; lane < 4; ++lane)
+            {
+                draw.tint[lane] = static_cast<float>(values[lane]);
+                if (!std::isfinite(draw.tint[lane])) return fail(error, "The Tint of a GPU ribbon is not finite", Result::NonFinite);
+            }
+        }
         auto own = std::array<double, 12>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
         for (auto row = 0u; row < 3 && draw.hasDrawRows; ++row)
         {
-            auto values = std::array<double, 4>{};
-            auto width = std::uint8_t{};
-            const auto result = emitter.instanceId == 0 ? host.rootValue(draw.drawRows[row].data(), values.data(), width)
-                : host.childValue(emitter.containerId.data(), emitter.instanceId, draw.drawRows[row].data(), values.data(), width);
+            const auto result = read(draw.drawRows[row]);
             if (result != Result::Ok || width != 4)
                 return fail(error, "Could not read GPU topology Draw Matrix from its execution scope", Result::InvalidValueType);
             for (auto column = 0u; column < 4; ++column)

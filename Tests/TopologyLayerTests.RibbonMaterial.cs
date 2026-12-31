@@ -93,6 +93,15 @@ public static partial class TopologyLayerTests
         Require(procedural.GetProperty("material").GetString() == SpriteMaterial.Procedural &&
                 procedural.GetProperty("proceduralMaterial").GetGuid() == pixels.Id && !procedural.TryGetProperty("materials", out _),
             "A Procedural Material on a GPU Ribbon's Material pin names its resource: " + procedural);
+        // #562: a CPU ribbon that takes the exposure out has a Procedural Material that does it.
+        foreach (var amount in new[] { 0, .75, 1.5 })
+        {
+            var ribbon = MaterialParameterFixtures.CpuRibbon(new NodeParameterSnapshot("exposureCompensation", "float", JsonSerializer.SerializeToElement(amount)));
+            var text = "";
+            try { text = System.Text.Encoding.UTF8.GetString(SpawnableGroupPackage.Compile(ribbon).RootRenderConfiguration.AsSpan()); }
+            catch (InvalidDataException error) when (amount > 1 && error.Message.Contains("exposure compensation", StringComparison.Ordinal)) { continue; }
+            Require(amount <= 1 && text.Contains("builtin:procedural-material", StringComparison.Ordinal) == amount > 0, $"A CPU ribbon with an exposure compensation of {amount}: {text}");
+        }
         // Two engine materials cannot texture one surface.
         var two = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "/Game/M_A", "M_A", []), new EngineMaterial(1, "/Game/M_B", "M_B", [])]);
         var pair = RibbonEngineMaterial() with { Parameters = [new("materialSchema", "string", JsonSerializer.SerializeToElement(two))] };

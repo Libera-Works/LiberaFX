@@ -77,6 +77,7 @@ public enum GpuInstructionOpcode : uint
     CurveLut = 77,
     EaseSpeeds = 88,
     Mad = 89,
+    RandomInteger = 90,
 }
 
 /// <summary>#294: the pack the shipped operators belong to by name, the first number of other packs, and the
@@ -180,6 +181,7 @@ public static class GpuBuiltInPack
         "",
         "libera.nodes.gpu/EaseSpeeds",
         "libera.nodes.gpu/Mad",
+        "libera.nodes.gpu/RandomInteger",
     ];
 
     /// <summary>#395: what the passes know about every instruction, by number.</summary>
@@ -275,5 +277,6 @@ public static class GpuBuiltInPack
         IrFlags.None,
         IrFlags.None,
         IrFlags.LaneByLane,
+        IrFlags.None,
     ];
 }

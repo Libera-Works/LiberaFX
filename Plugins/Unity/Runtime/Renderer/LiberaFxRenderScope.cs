@@ -486,8 +486,21 @@ namespace LiberaFx.Unity
                 ReadDrivenModelInputs(host, gpu);
                 // #92: each Ribbon renderer of these particles applies its own Draw Matrix (when connected) on top.
                 for (var index = 0; prep.topologyDraws != null && index < prep.topologyDraws.Length; ++index)
+                {
                     gpu.SetTopologyDrawMatrix(index, ReadDrawTransform(host, rootScope, containerId, instanceId,
                         prep.topologyDraws[index].DrawRowBytes));
+                    if (prep.topologyDraws[index].LookNodeBytes is { } look) // #562
+                    {
+                        if (ReadScopeValue(host, rootScope, containerId, instanceId, look[0], -1, out var width) != NativeResult.Ok ||
+                            ReadScopeValue(host, rootScope, containerId, instanceId, look[1], -1, out var tint) != NativeResult.Ok ||
+                            width.ComponentCount != 1 || tint.ComponentCount != 4)
+                            throw new InvalidOperationException("The Width and the Tint of a GPU ribbon could not be read.");
+                        if (!(width.X >= 0) || !LiberaFxUnityBindingLookup.IsFiniteFloat(width.X) || !LiberaFxUnityBindingLookup.IsFiniteFloat(tint.X) ||
+                            !LiberaFxUnityBindingLookup.IsFiniteFloat(tint.Y) || !LiberaFxUnityBindingLookup.IsFiniteFloat(tint.Z) || !LiberaFxUnityBindingLookup.IsFiniteFloat(tint.W))
+                            throw new InvalidOperationException("The Width of a GPU ribbon needs a number of 0 or more, and its Tint finite numbers.");
+                        gpu.SetTopologyLook(index, (float)width.X, new Vector4((float)tint.X, (float)tint.Y, (float)tint.Z, (float)tint.W));
+                    }
+                }
                 // A stopped scope never samples or validates emission inputs again. A fixed-step frame reads them per
                 // step (RunSteps).
                 if (fixedSteps > 0) continue;

@@ -13,20 +13,7 @@ auto instanceSystemSeed(std::uint32_t systemSeed, std::uint32_t instanceSeed) no
 auto randomInteger(std::uint32_t seed, std::uint32_t sampleIndex, std::int32_t low, std::int32_t high,
     std::uint32_t streamBase) noexcept -> std::int32_t
 {
-    if (low > high)
-    {
-        std::swap(low, high);
-    }
-    auto count = static_cast<std::uint64_t>(static_cast<std::int64_t>(high) - low) + 1;
-    auto threshold = (std::uint64_t{1} << 32) % count;
-    auto stream = streamBase;
-    auto word = randomWord(seed, sampleIndex, stream);
-    while (word < threshold)
-    {
-        ++stream;
-        word = randomWord(seed, sampleIndex, stream);
-    }
-    return static_cast<std::int32_t>(static_cast<std::int64_t>(low) + static_cast<std::int64_t>(word % count));
+    return random_rule::LiberaRandomInteger(seed, sampleIndex, streamBase, low, high);
 }
 
 auto randomSphereDirection(std::uint32_t seed, std::uint32_t sampleIndex, std::uint32_t streamBase) noexcept -> LbVector

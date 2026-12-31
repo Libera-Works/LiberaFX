@@ -465,11 +465,27 @@ public static class RibbonRendererCompiler
     public static GraphSnapshot BindDrawMatrices(GraphSnapshot graph)
     {
         foreach (var node in graph.Nodes.Where(item => IsNode(item.Kind)).ToArray())
-            graph = CpuEmitterMatrixLowering.Bind(graph, node, "draw").Graph;
+            graph = BindLook(CpuEmitterMatrixLowering.Bind(graph, node, "draw").Graph, node);
         return graph with
         {
             Nodes = graph.Nodes.Select(node => node.ChildGraph is { } child && !RenderGraphSchema.IsRenderer(node.Kind)
                 ? node with { ChildGraph = BindDrawMatrices(child) } : node).ToArray()
+        };
+    }
+
+    // #562: a wire to Width or Tint of a ribbon of GPU particles ends at a node that the engines read in every frame, as they read the rows
+    // of a matrix; the other pin gets a node with the card's own number. A CPU ribbon reads the source of the wire itself.
+    private static GraphSnapshot BindLook(GraphSnapshot graph, GraphNodeSnapshot node)
+    {
+        var wires = graph.Connections.Where(edge => edge.TargetNodeId == node.Id && edge.TargetPortId is ("width" or "tint")).ToArray();
+        if (wires.Length == 0 || !IsGpuTopology(node)) return graph;
+        var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind), node.Parameters);
+        var ids = CpuEmitterMatrixLowering.LookIds(node.Id);
+        return graph with
+        {
+            Nodes = [.. graph.Nodes, CpuEmitterMatrixLowering.Node("Float", ids[0], ("value", "float", Parameter(node, "width", definition))),
+                CpuEmitterMatrixLowering.Node("FloatX4", ids[1], ("value", "vector4", Parameter(node, "tint", definition)))],
+            Connections = [.. graph.Connections.Except(wires), .. wires.Select(edge => edge with { TargetNodeId = ids[edge.TargetPortId == "width" ? 0 : 1], TargetPortId = null })]
         };
     }
 
@@ -519,7 +535,7 @@ public static class RibbonRendererCompiler
     /// <summary>
     /// The GPU program's copy of a Ribbon renderer of its particles (W6-2). The GPU builds the strips; with nothing on the
     /// Material pin it draws them with its fixed shader (white, blended as alpha), otherwise as a surface
-    /// with the pin's material (GpuProgramDelivery.WithRibbonMaterial, #181). Width and Tint are constants.
+    /// with the pin's material (GpuProgramDelivery.WithRibbonMaterial, #181).
     /// </summary>
     public static Services.Gpu.GpuTopologyDraw CreateGpuTopologyDraw(GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> connections,
         IRenderResourceBindingContext? resources, double sizeScale, Services.Gpu.GpuRenderProgram? renderGraph)
@@ -527,9 +543,6 @@ public static class RibbonRendererCompiler
         var route = TopologyLayer.ParticleRoute.Decode(node) is { Gpu: true } decoded ? decoded
             : throw new InvalidDataException("Expected a Ribbon renderer of GPU particles.");
         var definition = RenderNodeSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind), node.Parameters);
-        var wired = connections[node.Id].Select(edge => edge.TargetPortId).Where(port => port is "width" or "tint").ToArray();
-        if (wired.Length != 0)
-            throw new InvalidDataException($"Ribbon renderer '{node.Name}' draws GPU particles: '{wired[0]}' must not be connected (the GPU topology uses the Width and Tint values).");
         var width = Number(Parameter(node, "width", definition), "width");
         var tint = Vector(Parameter(node, "tint", definition), 4, "tint");
         var uv = ReadUv(node, definition);
@@ -568,6 +581,7 @@ public static class RibbonRendererCompiler
             // #92: the Ribbon renderer's own Draw Matrix (BindDrawMatrices made its rows when connected) on top.
             DrawMatrixRowNodeIds = connections[CpuEmitterMatrixLowering.RowIds(node.Id, "draw")[0]].Any()
                 ? CpuEmitterMatrixLowering.RowIds(node.Id, "draw") : null,
+            LookNodeIds = CpuEmitterMatrixLowering.LookIds(node.Id) is var look && look.Any(id => connections[id].Any()) ? look : null,
             // #286: a Direct Draw's card is built with its own Draw Matrix only (identity unconnected), not on top of the
             // system's.
             Direct = RibbonRendererSchema.IsDirect(node)

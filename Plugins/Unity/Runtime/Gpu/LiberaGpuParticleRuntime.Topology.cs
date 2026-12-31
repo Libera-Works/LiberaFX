@@ -65,6 +65,8 @@ namespace LiberaFx.Unity
             topologies[index].OwnDraw = matrix;
         }
 
+        internal void SetTopologyLook(int index, float width, Vector4 tint) => (topologies[index].Width, topologies[index].Tint) = (width, tint); // #562
+
         /// <summary>Tests only: reads back the counters and the first points topology `index` built.</summary>
         public bool ReadTopologyForTest(int index, int maxPoints, out uint[] counters, out Vector4[] points)
         {

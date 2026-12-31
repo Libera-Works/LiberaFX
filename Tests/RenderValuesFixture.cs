@@ -22,7 +22,7 @@ internal static class RenderValuesFixture
     private static readonly Row[] Rows =
     [
         new("RenderParticle", "id", 1.0 / 16),
-        new("RandomFloat", "value", 1, 0, Three), new("RandomVector3", "value", 1, 0, Three), new("RandomUnitSphere", "value", .5, .5), new("RandomInSphere", "value", .5, .5),
+        new("RandomFloat", "value", 1, 0, Three), new("RandomInt", "value", .1, 0, Three), new("RandomVector3", "value", 1, 0, Three), new("RandomUnitSphere", "value", .5, .5), new("RandomInSphere", "value", .5, .5),
         new("GradientNoise", "value", .5, .5), new("Fbm", "value", .5, .5), new("Turbulence", "value", .5), new("CurlNoise", "value", .5, .5),
         new("EffectAge", "value", .5), new("EffectAge", "real", .5), new("InstanceAge", "value", .5), new("InstanceAge", "real", .5),
         new("DeltaTime", "value", 30), new("InstanceNormalizedAge", null, 1)

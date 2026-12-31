@@ -37,7 +37,7 @@ internal static partial class KernelConversionTests
         [GpuOp.DecomposeTransform] = "refused", [GpuOp.TransformPoint] = "refused", [GpuOp.TransformDirection] = "refused",
         [GpuOp.And] = "refused", [GpuOp.Or] = "refused", [GpuOp.Xor] = "refused", [GpuOp.Not] = "refused", [GpuOp.Choose] = "refused", [GpuOp.Variable] = "refused",
         [GpuOp.ReadVariable] = "refused", [GpuOp.SetVariable] = "refused",
-        [GpuOp.FSin] = Inside, [GpuOp.FCos] = Inside, [GpuOp.FTan] = Inside, [GpuOp.FExp] = Inside, [GpuOp.FLog] = Inside, [GpuOp.FAtan2] = Inside, [GpuOp.FPow] = Inside
+        [GpuOp.FSin] = Inside, [GpuOp.FCos] = Inside, [GpuOp.FTan] = Inside, [GpuOp.FExp] = Inside, [GpuOp.FLog] = Inside, [GpuOp.FAtan2] = Inside, [GpuOp.FPow] = Inside, [GpuOp.RandomInteger] = Inside
     };
 
     private static void EveryOperator()

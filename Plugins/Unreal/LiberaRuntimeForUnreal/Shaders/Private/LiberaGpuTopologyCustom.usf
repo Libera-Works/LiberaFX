@@ -426,6 +426,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    [loop] for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -1271,6 +1284,13 @@ uint LiberaGpuWhole(uint operand, uint bits)
     return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
 }
 
+// #562: a calculated Min or Max of a random whole number: the whole number below it, as near as an int comes.
+int LiberaGpuWholeInt(float value)
+{
+    float below = floor(value);
+    return below >= 2147483648.0 ? 2147483647 : below > -2147483648.0 ? int(below) : -2147483647 - 1;
+}
+
 uint LiberaGpuConstantWord(uint k)
 {
     uint4 row = LiberaGpuTopologyCustomInstructions[4u + 2u * LiberaGpuInstructionCount() + (k >> 2u)];
@@ -1478,6 +1498,12 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
     else if (op == 14u) result = uint4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uint4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 90u) // #562: seed, sample, (min, max), stream
+    {
+        float2 ends = asfloat(c).xy;
+        int whole = LiberaRandomInteger(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), d.x, LiberaGpuWholeInt(ends.x), LiberaGpuWholeInt(ends.y));
+        result = uint4(asuint(float(whole)), 0u, 0u, 0u);
+    }
     else if (op == 17u) result = uint4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {

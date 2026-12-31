@@ -145,6 +145,8 @@ FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
     }
     if (source.drawMatrix)
         for (const auto& row : *source.drawMatrix) draw.DrawRows.Add(LiberaGpuGuid(row));
+    if (source.look)
+        for (const auto& node : *source.look) draw.LookNodes.Add(LiberaGpuGuid(node));
     if (source.renderGraph)
     {
         draw.RenderPacket = TArray<uint8>(source.renderGraph->packet.data(), static_cast<int32>(source.renderGraph->packet.size()));

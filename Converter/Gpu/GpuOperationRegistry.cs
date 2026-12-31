@@ -4,7 +4,7 @@ namespace LiberaFx.Converter.Gpu;
 
 public enum TypePolicy
 {
-    Literal, Attribute, Uniform, ArithmeticBroadcast, FloatUnary, VectorUnary, Length, Compose, Select, Random, Component,
+    Literal, Attribute, Uniform, ArithmeticBroadcast, FloatUnary, VectorUnary, Length, Compose, Select, Random, RandomInteger, Component,
     NumericUnary, FloatBroadcast, Dot, Cross, Distance, Remap, GradientNoise, FractalNoise, ScalarComparison, Identity,
     ReadById, ReadByIdFound, WorldField, SceneDepth, SceneCollide,
     PointSetSample, PointSetRead, PointSetCount, Spring, Arrive, ArriveProgress, Scalability, ArriveColor, CollideShape,
@@ -144,6 +144,8 @@ public static partial class GpuOperationRegistry
             TypePolicy.Compose => Float(result) && Components(result) == inputs.Count && inputs.All(t => t == GpuType.Float),
             TypePolicy.Select => inputs[0] == GpuType.Bool && inputs[1] == result && inputs[2] == result,
             TypePolicy.Random => inputs.Count is >= 1 and <= 3 && inputs.Take(2).All(t => t is GpuType.UInt or GpuType.Float) && inputs.Skip(2).All(t => t == GpuType.UInt),
+            TypePolicy.RandomInteger => inputs.Count is 3 or 4 && inputs.Take(2).All(t => t is GpuType.UInt or GpuType.Float) && inputs[2] == GpuType.Float2 &&
+                inputs.Skip(3).All(t => t == GpuType.UInt),
             TypePolicy.Component => inputs[0] is GpuType.Float2 or GpuType.Float3 or GpuType.Float4,
             TypePolicy.Identity => inputs[0] == result,
             TypePolicy.Dot => inputs[0] == inputs[1] && Float(inputs[0]) && Components(inputs[0]) > 1,

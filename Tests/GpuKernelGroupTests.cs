@@ -173,6 +173,7 @@ internal static class GpuKernelGroupTests
             ("Sine", One("Sin", "a"), true), ("Particle Age", One("CpuParticleAge", null), false), ("Time", clock, false),
             ("Random Scalar", One("RandomFloat", null, ("min", "float", 2d), ("max", "float", 5d), ("nodeSeed", "float", 7d)), false),
             ("Random Scalar from 0 to 1", One("RandomFloat", null, ("min", "float", 0d), ("max", "float", 1d), ("nodeSeed", "float", 7d)), false),
+            ("Random Integer", One("RandomInt", null, ("min", "float", -3d), ("max", "float", 3d), ("nodeSeed", "float", 7d)), false), ("Random Integer below a wire", One("RandomInt", "max", ("min", "float", -5d)), true),
             ("Random Vector", Lane("RandomVector3", "y"), false), ("Random Unit Sphere x", Lane("RandomUnitSphere", "x"), false),
             ("Random Unit Sphere y", Lane("RandomUnitSphere", "y"), false), ("Random In Sphere z", Lane("RandomInSphere", "z"), false),
             ("F-Curve over a wire", One("FloatFCurve", "time", ("lut", "string", "off")), true), ("F-Curve with a step", Stepped(), true), ("F-Curve over the time", One("FloatFCurve", null, ("lut", "string", "off")), false),
@@ -551,7 +552,7 @@ internal static class GpuKernelGroupTests
         Fails("Another type", "not Float3", Particle(item, true, type: GpuType.Float3));
         var particle = Particle(item, true);
         Fails("A group that is gone", "that is gone", particle with { ChildGraph = GpuKernelGroups.WithoutGroups(particle) });
-        Fails("A node without a translation", "Random", Particle(One("RandomInt", null), false));
+        Fails("A node without a translation", "Delta", Particle(One("CpuParticleDeltaPosition", null), false));
     }
 
     /// <summary>

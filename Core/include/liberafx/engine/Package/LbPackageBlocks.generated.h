@@ -542,6 +542,7 @@ struct GpuTopologyDrawRecord final
     Rows<GpuCustomTopologyRecord> custom;
     Rows<GpuPointValueRecord> pointValues;
     std::array<Id, 4> drawMatrixRowNodeIds; // or none
+    std::array<Id, 2> lookNodeIds; // or none
     std::uint32_t direct;
     Rows<GpuTargetRecord> target;
     Rows<GpuRenderGraphRecord> renderGraph;
@@ -553,7 +554,7 @@ struct GpuTopologyDrawRecord final
     std::uint32_t loop;
     std::uint32_t viewDependent;
 };
-static_assert(sizeof(GpuTopologyDrawRecord) == 356 && alignof(GpuTopologyDrawRecord) == 4 && std::is_trivially_copyable_v<GpuTopologyDrawRecord>);
+static_assert(sizeof(GpuTopologyDrawRecord) == 388 && alignof(GpuTopologyDrawRecord) == 4 && std::is_trivially_copyable_v<GpuTopologyDrawRecord>);
 static_assert(offsetof(GpuTopologyDrawRecord, nodeId) == 0);
 static_assert(offsetof(GpuTopologyDrawRecord, rule) == 16);
 static_assert(offsetof(GpuTopologyDrawRecord, trailPoints) == 20);
@@ -594,16 +595,17 @@ static_assert(offsetof(GpuTopologyDrawRecord, exposureCompensation) == 220);
 static_assert(offsetof(GpuTopologyDrawRecord, custom) == 224);
 static_assert(offsetof(GpuTopologyDrawRecord, pointValues) == 232);
 static_assert(offsetof(GpuTopologyDrawRecord, drawMatrixRowNodeIds) == 240);
-static_assert(offsetof(GpuTopologyDrawRecord, direct) == 304);
-static_assert(offsetof(GpuTopologyDrawRecord, target) == 308);
-static_assert(offsetof(GpuTopologyDrawRecord, renderGraph) == 316);
-static_assert(offsetof(GpuTopologyDrawRecord, bounds) == 324);
-static_assert(offsetof(GpuTopologyDrawRecord, publishOnly) == 332);
-static_assert(offsetof(GpuTopologyDrawRecord, links) == 336);
-static_assert(offsetof(GpuTopologyDrawRecord, constraint) == 340);
-static_assert(offsetof(GpuTopologyDrawRecord, group) == 344);
-static_assert(offsetof(GpuTopologyDrawRecord, loop) == 348);
-static_assert(offsetof(GpuTopologyDrawRecord, viewDependent) == 352);
+static_assert(offsetof(GpuTopologyDrawRecord, lookNodeIds) == 304);
+static_assert(offsetof(GpuTopologyDrawRecord, direct) == 336);
+static_assert(offsetof(GpuTopologyDrawRecord, target) == 340);
+static_assert(offsetof(GpuTopologyDrawRecord, renderGraph) == 348);
+static_assert(offsetof(GpuTopologyDrawRecord, bounds) == 356);
+static_assert(offsetof(GpuTopologyDrawRecord, publishOnly) == 364);
+static_assert(offsetof(GpuTopologyDrawRecord, links) == 368);
+static_assert(offsetof(GpuTopologyDrawRecord, constraint) == 372);
+static_assert(offsetof(GpuTopologyDrawRecord, group) == 376);
+static_assert(offsetof(GpuTopologyDrawRecord, loop) == 380);
+static_assert(offsetof(GpuTopologyDrawRecord, viewDependent) == 384);
 inline constexpr FieldInfo kLbGpuTopologyDrawFields[] = {
     {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
     {"rule", FieldType::Enum, false, 1u, 16u, 9u, 0u},
@@ -645,16 +647,17 @@ inline constexpr FieldInfo kLbGpuTopologyDrawFields[] = {
     {"custom", FieldType::Row, true, 1u, 224u, 15u, 1u},
     {"pointValues", FieldType::Rows, true, 1u, 232u, 14u, 16u},
     {"drawMatrixRowNodeIds", FieldType::Id, true, 4u, 240u, 0u, 0u},
-    {"direct", FieldType::Bool, false, 1u, 304u, 0u, 0u},
-    {"target", FieldType::Row, true, 1u, 308u, 31u, 1u},
-    {"renderGraph", FieldType::Row, true, 1u, 316u, 16u, 1u},
-    {"bounds", FieldType::Row, true, 1u, 324u, 32u, 1u},
-    {"publishOnly", FieldType::Bool, false, 1u, 332u, 0u, 0u},
-    {"links", FieldType::U32, false, 1u, 336u, 0u, 0u},
-    {"constraint", FieldType::U32, false, 1u, 340u, 0u, 0u},
-    {"group", FieldType::U32, false, 1u, 344u, 0u, 0u},
-    {"loop", FieldType::Bool, false, 1u, 348u, 0u, 0u},
-    {"viewDependent", FieldType::U32, false, 1u, 352u, 0u, 0u},
+    {"lookNodeIds", FieldType::Id, true, 2u, 304u, 0u, 0u},
+    {"direct", FieldType::Bool, false, 1u, 336u, 0u, 0u},
+    {"target", FieldType::Row, true, 1u, 340u, 31u, 1u},
+    {"renderGraph", FieldType::Row, true, 1u, 348u, 16u, 1u},
+    {"bounds", FieldType::Row, true, 1u, 356u, 32u, 1u},
+    {"publishOnly", FieldType::Bool, false, 1u, 364u, 0u, 0u},
+    {"links", FieldType::U32, false, 1u, 368u, 0u, 0u},
+    {"constraint", FieldType::U32, false, 1u, 372u, 0u, 0u},
+    {"group", FieldType::U32, false, 1u, 376u, 0u, 0u},
+    {"loop", FieldType::Bool, false, 1u, 380u, 0u, 0u},
+    {"viewDependent", FieldType::U32, false, 1u, 384u, 0u, 0u},
 };
 
 // A particle value that the points of a ribbon hold: a scalar attribute, or a word of a named one.
@@ -1739,7 +1742,7 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuConstraint", 68u, 0u, 16u, kLbGpuConstraintFields},
     {"GpuConstraintShape", 32u, 0u, 1u, kLbGpuConstraintShapeFields},
     {"GpuRenderer", 200u, 4u, 26u, kLbGpuRendererFields},
-    {"GpuTopologyDraw", 356u, 0u, 50u, kLbGpuTopologyDrawFields},
+    {"GpuTopologyDraw", 388u, 0u, 51u, kLbGpuTopologyDrawFields},
     {"GpuPointValue", 8u, 0u, 2u, kLbGpuPointValueFields},
     {"GpuCustomTopology", 52u, 0u, 9u, kLbGpuCustomTopologyFields},
     {"GpuRenderGraph", 36u, 0u, 5u, kLbGpuRenderGraphFields},

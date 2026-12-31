@@ -55,6 +55,13 @@ uint LiberaGpuWhole(uint operand, uint bits)
     return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
 }
 
+// #562: a calculated Min or Max of a random whole number: the whole number below it, as near as an int comes.
+int LiberaGpuWholeInt(float value)
+{
+    float below = floor(value);
+    return below >= 2147483648.0 ? 2147483647 : below > -2147483648.0 ? int(below) : -2147483647 - 1;
+}
+
 uint LiberaGpuConstantWord(uint k)
 {
     uint4 row = LIBERA_LOAD(Instructions, 4u + 2u * LiberaGpuInstructionCount() + (k >> 2u));
@@ -262,6 +269,12 @@ bool LiberaGpuPureOperation(uint op, uint type, uint4 first, uint4 second,
     else if (op == 14u) result = uint4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uint4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 90u) // #562: seed, sample, (min, max), stream
+    {
+        float2 ends = asfloat(c).xy;
+        int whole = LiberaRandomInteger(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), d.x, LiberaGpuWholeInt(ends.x), LiberaGpuWholeInt(ends.y));
+        result = uint4(asuint(float(whole)), 0u, 0u, 0u);
+    }
     else if (op == 17u) result = uint4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {

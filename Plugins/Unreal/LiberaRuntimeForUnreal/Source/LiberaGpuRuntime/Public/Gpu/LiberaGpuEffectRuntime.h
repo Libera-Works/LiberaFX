@@ -214,6 +214,8 @@ public:
     // #92: each topology draw's own Draw Matrix (effect space, column vectors; one per GetTopologyDraws()
     // entry). Topologies are built in effect world: this times the system's Draw Matrix.
     bool SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms);
+    // #562: the Width and the Tint of topology draw `index` in this frame.
+    void SetTopologyLook(int32 index, float width, const FLinearColor& tint);
     // #479: the edges that join the particles of topology draw `index` (its SurfaceSet), as of this frame.
     bool SetTopologySurface(int32 index, const std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges);
     // #413: where each topology draw's strips are seen from their Bounds (one per GetTopologyDraws() entry; unset: not

@@ -77,6 +77,23 @@ public static class RibbonRendererSchema
         !GraphLayers.IsLayer(node.Kind) && node.ChildGraph is { } child &&
         (IsContainer(node.Kind) && child.Nodes.Any(item => Is(item.Kind)) || Contains(child)));
 
+    // #562: a CPU card without a material that takes the camera's exposure out: a Procedural Material that does it, the colour of the point and
+    // Exposure Compensation. A GPU card has the setting in its own strip shader.
+    private static GraphNodeSnapshot? Compensation(GraphNodeSnapshot card, List<GraphConnectionSnapshot> connections)
+    {
+        if (card.Kind != CpuKind || card.Parameters?.FirstOrDefault(parameter => parameter.Id == "exposureCompensation") is not { } given) return null;
+        var amount = given.Value.GetDouble();
+        if (amount is not (>= 0 and <= 1)) throw new InvalidDataException($"Ribbon renderer '{card.Name}' needs an exposure compensation of 0 to 1.");
+        if (amount == 0 || connections.Any(edge => edge.TargetNodeId == card.Id && edge.TargetPortId == RendererInputs.MaterialPort)) return null;
+        var definition = GraphNodeDefinition.All.Single(item => ProceduralResourceSchema.Name(item.Kind) == "ProceduralMaterial");
+        Guid Id(string role) => new(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"LiberaFx.ribbon-exposure.v1:{card.Id:D}:{role}")).AsSpan(0, 16), true);
+        var ends = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.ExposureCompensationKind, 1);
+        ends.Values[0] = (float)amount;
+        return ProceduralGraph.WithRecipe(new(Id("material"), definition.Kind, card.Name, card.X - 240, card.Y, definition.PortType, definition.PortCategory),
+            ProceduralResourceSchema.Default("ProceduralMaterial") with { Operations = [ProceduralResourceSchema.CreatePixel(37, 0) with { Id = Id("colour") }, ends with { Id = Id("exposure") }], OutputRegister = 2 });
+    }
+
     /// <summary>
     /// For compilation: every Ribbon renderer card is drawn from its container's scope. The card moves next to its
     /// container with the wires that feed it: the Direct Draw's Points pin for the card (to the card's Points), the
@@ -149,6 +166,11 @@ public static class RibbonRendererSchema
                     var topology = !named || !direct ? null
                         : scope.Connections.FirstOrDefault(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == EffectPlaceLowering.TopologyMatrixPort);
                     // The one wire of the card: beside it the Direct Draw has the world identity only, which may be split into rows here.
+                    if (Compensation(card, connections) is { } own)
+                    {
+                        nodes.Add(own);
+                        connections.Add(new(own.Id, card.Id, RendererInputs.MaterialPort, "value"));
+                    }
                     if (topology is not null) connections.Add(topology with { TargetNodeId = card.Id, TargetPortId = "drawMatrix" });
                     else connections.AddRange(matrix
                         .Where(edge => !named || !IsWorldIdentity(edge.SourceNodeId))

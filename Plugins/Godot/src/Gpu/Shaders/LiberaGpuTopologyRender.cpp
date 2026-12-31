@@ -477,12 +477,26 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
-// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+)LFX"
+R"LFX(// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -492,8 +506,7 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
-)LFX"
-R"LFX(// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
 // LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -794,7 +807,8 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     return LiberaFinite(value) ? value : 0.0;
 }
 
-float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+)LFX"
+R"LFX(float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
 float LiberaGpuMad(float x, float y, float z)
 {
     float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
@@ -807,8 +821,7 @@ float LiberaGpuMad(float x, float y, float z)
 // The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
 // World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
 // for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
-)LFX"
-R"LFX(// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
 // Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
@@ -1007,7 +1020,8 @@ vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGp
 vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
-int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
+)LFX"
+R"LFX(int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
 uint LiberaGpuSign(uint a) { return a > 0u ? 1u : 0u; }
 // The interpreter runs these four lanes at once.
 vec4 LiberaGpuMin(vec4 a, vec4 b) { return vec4(LiberaGpuMin(a.x, b.x), LiberaGpuMin(a.y, b.y), LiberaGpuMin(a.z, b.z), LiberaGpuMin(a.w, b.w)); }
@@ -1018,8 +1032,7 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 }
 vec4 LiberaGpuMad(vec4 a, vec4 b, vec4 c)
 {
-)LFX"
-R"LFX(    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
+    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
@@ -1220,7 +1233,8 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
     return LiberaGpuIsFinite(vec4(LiberaParticleGetPosition(p), LiberaParticleGetAge(p))) &&
         LiberaGpuIsFinite(vec4(LiberaParticleGetVelocity(p), LiberaParticleGetLifetime(p))) &&
         LiberaGpuIsFinite(LiberaParticleGetColor(p)) &&
-        LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
+)LFX"
+R"LFX(        LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
 }
 
 // #581: float lanes that leave the program (an attribute, an output): what is not finite is 0, as on the CPU
@@ -1234,8 +1248,7 @@ uvec4 LiberaGpuLeaving(uvec4 bits)
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
-)LFX"
-R"LFX(// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
+// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
 uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 {
     float value = aux == 64u ? (time > 0.0 ? 1.0 : 0.0) : aux == 65u ? max(time - 1.0, 0.0) : progress;
@@ -1259,6 +1272,13 @@ uint LiberaGpuWhole(uint operand, uint bits)
     if (LiberaGpuOperandType(operand) != 0u) return bits;
     float value = asfloat(bits);
     return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
+// #562: a calculated Min or Max of a random whole number: the whole number below it, as near as an int comes.
+int LiberaGpuWholeInt(float value)
+{
+    float below = floor(value);
+    return below >= 2147483648.0 ? 2147483647 : below > -2147483648.0 ? int(below) : -2147483647 - 1;
 }
 
 uint LiberaGpuConstantWord(uint k)
@@ -1468,6 +1488,13 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 90u) // #562: seed, sample, (min, max), stream
+    {
+)LFX"
+R"LFX(        vec2 ends = asfloat(c).xy;
+        int whole = LiberaRandomInteger(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), d.x, LiberaGpuWholeInt(ends.x), LiberaGpuWholeInt(ends.y));
+        result = uvec4(asuint(float(whole)), 0u, 0u, 0u);
+    }
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -1495,8 +1522,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 z = asfloat(c);
             if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
-)LFX"
-R"LFX(                x = LiberaGpuFloatInput(a, first.z, type);
+                x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
                 if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
@@ -1691,7 +1717,8 @@ vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide
 }
 
 // #412: in a bend tighter than half the width, the lines across the strip at neighbouring points cross, and the quads
-// between them turn over and lie on each other. So a corner stops where its line meets the line of a neighbour.
+)LFX"
+R"LFX(// between them turn over and lie on each other. So a corner stops where its line meets the line of a neighbour.
 // The strip's direction at the neighbour m of a point, away from m through the point: link from m to the point, onward and
 // beyond the points that give m its direction (LiberaTopologyStripReach away from it, onward on the point's side). Zero (the
 // neighbour holds nothing) where m is the end of an open strip: there the end alone gives way, or the point before a trail's
@@ -1707,8 +1734,7 @@ vec3 LiberaTopologyStripAway(vec3 beyond, vec3 neighbour, vec3 onward, vec3 link
 vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint plane)
 {
     vec3 front = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
-)LFX"
-R"LFX(    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
+    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
 }
 
 // How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
@@ -1937,7 +1963,8 @@ void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
     {
         if (i > first) before += LiberaRibbonLink(i);
         float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(i - first) / float(last - first) : 0.0);
-        _Outputs[i * stride]=age;
+)LFX"
+R"LFX(        _Outputs[i * stride]=age;
         _Outputs[i * stride + 1u]=life;
     }
     if (closed && last > first) _Outputs[last * stride]=_Outputs[first * stride];
@@ -1973,8 +2000,7 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     for (uint back = 0u; back < 16u; ++back)
     {
         if (run <= first) break;
-)LFX"
-R"LFX(        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
+        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
         run -= 1u;
     }
     uint next = i + 1u;
@@ -2660,12 +2686,26 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
-// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+)LFX"
+R"LFX(// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -2675,8 +2715,7 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
-)LFX"
-R"LFX(// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
 // LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -2977,7 +3016,8 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     return LiberaFinite(value) ? value : 0.0;
 }
 
-float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+)LFX"
+R"LFX(float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
 float LiberaGpuMad(float x, float y, float z)
 {
     float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
@@ -2990,8 +3030,7 @@ float LiberaGpuMad(float x, float y, float z)
 // The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
 // World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
 // for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
-)LFX"
-R"LFX(// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
 // Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
@@ -3190,7 +3229,8 @@ vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGp
 vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
-int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
+)LFX"
+R"LFX(int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
 uint LiberaGpuSign(uint a) { return a > 0u ? 1u : 0u; }
 // The interpreter runs these four lanes at once.
 vec4 LiberaGpuMin(vec4 a, vec4 b) { return vec4(LiberaGpuMin(a.x, b.x), LiberaGpuMin(a.y, b.y), LiberaGpuMin(a.z, b.z), LiberaGpuMin(a.w, b.w)); }
@@ -3201,8 +3241,7 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 }
 vec4 LiberaGpuMad(vec4 a, vec4 b, vec4 c)
 {
-)LFX"
-R"LFX(    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
+    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
@@ -3403,7 +3442,8 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
     return LiberaGpuIsFinite(vec4(LiberaParticleGetPosition(p), LiberaParticleGetAge(p))) &&
         LiberaGpuIsFinite(vec4(LiberaParticleGetVelocity(p), LiberaParticleGetLifetime(p))) &&
         LiberaGpuIsFinite(LiberaParticleGetColor(p)) &&
-        LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
+)LFX"
+R"LFX(        LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
 }
 
 // #581: float lanes that leave the program (an attribute, an output): what is not finite is 0, as on the CPU
@@ -3417,8 +3457,7 @@ uvec4 LiberaGpuLeaving(uvec4 bits)
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
-)LFX"
-R"LFX(// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
+// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
 uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 {
     float value = aux == 64u ? (time > 0.0 ? 1.0 : 0.0) : aux == 65u ? max(time - 1.0, 0.0) : progress;
@@ -3442,6 +3481,13 @@ uint LiberaGpuWhole(uint operand, uint bits)
     if (LiberaGpuOperandType(operand) != 0u) return bits;
     float value = asfloat(bits);
     return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
+// #562: a calculated Min or Max of a random whole number: the whole number below it, as near as an int comes.
+int LiberaGpuWholeInt(float value)
+{
+    float below = floor(value);
+    return below >= 2147483648.0 ? 2147483647 : below > -2147483648.0 ? int(below) : -2147483647 - 1;
 }
 
 uint LiberaGpuConstantWord(uint k)
@@ -3651,6 +3697,13 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 90u) // #562: seed, sample, (min, max), stream
+    {
+)LFX"
+R"LFX(        vec2 ends = asfloat(c).xy;
+        int whole = LiberaRandomInteger(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), d.x, LiberaGpuWholeInt(ends.x), LiberaGpuWholeInt(ends.y));
+        result = uvec4(asuint(float(whole)), 0u, 0u, 0u);
+    }
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -3678,8 +3731,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 z = asfloat(c);
             if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
-)LFX"
-R"LFX(                x = LiberaGpuFloatInput(a, first.z, type);
+                x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
                 if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
@@ -3874,7 +3926,8 @@ vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide
 }
 
 // #412: in a bend tighter than half the width, the lines across the strip at neighbouring points cross, and the quads
-// between them turn over and lie on each other. So a corner stops where its line meets the line of a neighbour.
+)LFX"
+R"LFX(// between them turn over and lie on each other. So a corner stops where its line meets the line of a neighbour.
 // The strip's direction at the neighbour m of a point, away from m through the point: link from m to the point, onward and
 // beyond the points that give m its direction (LiberaTopologyStripReach away from it, onward on the point's side). Zero (the
 // neighbour holds nothing) where m is the end of an open strip: there the end alone gives way, or the point before a trail's
@@ -3890,8 +3943,7 @@ vec3 LiberaTopologyStripAway(vec3 beyond, vec3 neighbour, vec3 onward, vec3 link
 vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint plane)
 {
     vec3 front = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
-)LFX"
-R"LFX(    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
+    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
 }
 
 // How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
@@ -4120,7 +4172,8 @@ void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
     {
         if (i > first) before += LiberaRibbonLink(i);
         float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(i - first) / float(last - first) : 0.0);
-        _Outputs[i * stride]=age;
+)LFX"
+R"LFX(        _Outputs[i * stride]=age;
         _Outputs[i * stride + 1u]=life;
     }
     if (closed && last > first) _Outputs[last * stride]=_Outputs[first * stride];
@@ -4156,8 +4209,7 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     for (uint back = 0u; back < 16u; ++back)
     {
         if (run <= first) break;
-)LFX"
-R"LFX(        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
+        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
         run -= 1u;
     }
     uint next = i + 1u;
@@ -4843,12 +4895,26 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
 // A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
-// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
+)LFX"
+R"LFX(// #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
@@ -4858,8 +4924,7 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
-)LFX"
-R"LFX(// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
 // LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -5160,7 +5225,8 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     return LiberaFinite(value) ? value : 0.0;
 }
 
-float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
+)LFX"
+R"LFX(float LiberaFormulaMad(float x, float y, float z) { return x * y + z; }
 float LiberaGpuMad(float x, float y, float z)
 {
     float value = LiberaFinite(x) && LiberaFinite(y) && LiberaFinite(z) ? LiberaFormulaMad(x, y, z) : 0.0;
@@ -5173,8 +5239,7 @@ float LiberaGpuMad(float x, float y, float z)
 // The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
 // World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
 // for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
-)LFX"
-R"LFX(// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
 // Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
@@ -5373,7 +5438,8 @@ vec3 LiberaGpuDiv(vec3 a, vec3 b) { return vec3(LiberaGpuDiv(a.x, b.x), LiberaGp
 vec4 LiberaGpuDiv(vec4 a, vec4 b) { return vec4(LiberaGpuDiv(a.x, b.x), LiberaGpuDiv(a.y, b.y), LiberaGpuDiv(a.z, b.z), LiberaGpuDiv(a.w, b.w)); }
 int LiberaGpuAbs(int a) { return a == (-2147483647 - 1) ? a : abs(a); }
 uint LiberaGpuAbs(uint a) { return a; }
-int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
+)LFX"
+R"LFX(int LiberaGpuSign(int a) { return a > 0 ? 1 : (a < 0 ? -1 : 0); }
 uint LiberaGpuSign(uint a) { return a > 0u ? 1u : 0u; }
 // The interpreter runs these four lanes at once.
 vec4 LiberaGpuMin(vec4 a, vec4 b) { return vec4(LiberaGpuMin(a.x, b.x), LiberaGpuMin(a.y, b.y), LiberaGpuMin(a.z, b.z), LiberaGpuMin(a.w, b.w)); }
@@ -5384,8 +5450,7 @@ vec4 LiberaGpuClamp(vec4 a, vec4 low, vec4 high)
 }
 vec4 LiberaGpuMad(vec4 a, vec4 b, vec4 c)
 {
-)LFX"
-R"LFX(    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
+    return vec4(LiberaGpuMad(a.x, b.x, c.x), LiberaGpuMad(a.y, b.y, c.y), LiberaGpuMad(a.z, b.z, c.z), LiberaGpuMad(a.w, b.w, c.w));
 }
 int LiberaGpuMod(int a, int b) { if (b == 0 || (a == (-2147483647 - 1) && b == -1)) return 0; return a % b; }
 uint LiberaGpuMod(uint a, uint b) { return b == 0u ? 0u : a % b; }
@@ -5586,7 +5651,8 @@ bool LiberaGpuFiniteParticle(LiberaParticle p)
     return LiberaGpuIsFinite(vec4(LiberaParticleGetPosition(p), LiberaParticleGetAge(p))) &&
         LiberaGpuIsFinite(vec4(LiberaParticleGetVelocity(p), LiberaParticleGetLifetime(p))) &&
         LiberaGpuIsFinite(LiberaParticleGetColor(p)) &&
-        LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
+)LFX"
+R"LFX(        LiberaGpuIsFinite(vec4(LiberaParticleGetSize(p), LiberaParticleGetRotation(p), 0.0));
 }
 
 // #581: float lanes that leave the program (an attribute, an output): what is not finite is 0, as on the CPU
@@ -5600,8 +5666,7 @@ uvec4 LiberaGpuLeaving(uvec4 bits)
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
-)LFX"
-R"LFX(// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
+// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
 uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 {
     float value = aux == 64u ? (time > 0.0 ? 1.0 : 0.0) : aux == 65u ? max(time - 1.0, 0.0) : progress;
@@ -5625,6 +5690,13 @@ uint LiberaGpuWhole(uint operand, uint bits)
     if (LiberaGpuOperandType(operand) != 0u) return bits;
     float value = asfloat(bits);
     return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
+// #562: a calculated Min or Max of a random whole number: the whole number below it, as near as an int comes.
+int LiberaGpuWholeInt(float value)
+{
+    float below = floor(value);
+    return below >= 2147483648.0 ? 2147483647 : below > -2147483648.0 ? int(below) : -2147483647 - 1;
 }
 
 uint LiberaGpuConstantWord(uint k)
@@ -5834,6 +5906,13 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 90u) // #562: seed, sample, (min, max), stream
+    {
+)LFX"
+R"LFX(        vec2 ends = asfloat(c).xy;
+        int whole = LiberaRandomInteger(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), d.x, LiberaGpuWholeInt(ends.x), LiberaGpuWholeInt(ends.y));
+        result = uvec4(asuint(float(whole)), 0u, 0u, 0u);
+    }
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -5861,8 +5940,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 z = asfloat(c);
             if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
-)LFX"
-R"LFX(                x = LiberaGpuFloatInput(a, first.z, type);
+                x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
                 if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
@@ -6057,7 +6135,8 @@ vec3 LiberaTopologyStripHold(vec3 side, vec3 tangent, vec3 reference, vec3 guide
 }
 
 // #412: in a bend tighter than half the width, the lines across the strip at neighbouring points cross, and the quads
-// between them turn over and lie on each other. So a corner stops where its line meets the line of a neighbour.
+)LFX"
+R"LFX(// between them turn over and lie on each other. So a corner stops where its line meets the line of a neighbour.
 // The strip's direction at the neighbour m of a point, away from m through the point: link from m to the point, onward and
 // beyond the points that give m its direction (LiberaTopologyStripReach away from it, onward on the point's side). Zero (the
 // neighbour holds nothing) where m is the end of an open strip: there the end alone gives way, or the point before a trail's
@@ -6073,8 +6152,7 @@ vec3 LiberaTopologyStripAway(vec3 beyond, vec3 neighbour, vec3 onward, vec3 link
 vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint plane)
 {
     vec3 front = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
-)LFX"
-R"LFX(    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
+    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
 }
 
 // How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
@@ -6303,7 +6381,8 @@ void LiberaRibbonStoreLengths(uint first, uint last, bool closed, uint stride)
     {
         if (i > first) before += LiberaRibbonLink(i);
         float age = total > 0.0 ? total - before : (last > first ? 1.0 - float(i - first) / float(last - first) : 0.0);
-        _Outputs[i * stride]=age;
+)LFX"
+R"LFX(        _Outputs[i * stride]=age;
         _Outputs[i * stride + 1u]=life;
     }
     if (closed && last > first) _Outputs[last * stride]=_Outputs[first * stride];
@@ -6339,8 +6418,7 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     for (uint back = 0u; back < 16u; ++back)
     {
         if (run <= first) break;
-)LFX"
-R"LFX(        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
+        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
         run -= 1u;
     }
     uint next = i + 1u;

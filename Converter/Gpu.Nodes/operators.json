@@ -41,6 +41,17 @@
       "outputs": [{ "id": "result", "type": "Float" }]
     },
     {
+      "id": "RandomInteger", "displayName": "Random Integer", "typePolicy": "RandomInteger", "renderGraph": true,
+      "inputs": [
+        { "id": "seed", "type": "UInt" },
+        { "id": "sampleIndex", "type": "UInt" },
+        { "id": "range", "type": "Float2" },
+        { "id": "stream", "type": "UInt", "optional": true }
+      ],
+      "minInputs": 3,
+      "outputs": [{ "id": "result", "type": "Float" }]
+    },
+    {
       "id": "Component", "typePolicy": "Component", "renderGraph": true,
       "inputs": [{ "id": "value", "type": "Float3" }],
       "outputs": [{ "id": "result", "type": "Float" }]

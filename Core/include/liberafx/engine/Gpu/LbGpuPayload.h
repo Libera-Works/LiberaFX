@@ -230,6 +230,7 @@ struct TopologyDraw final {
     std::optional<CustomTopology> custom;     // rule Custom
     std::optional<RenderProgram> renderGraph; // the Ribbon renderer's own Render Graph; absent = the default graph
     std::optional<MatrixRows> drawMatrix;     // its own Draw Matrix rows, on top of the system's
+    std::optional<std::array<Id, 2>> look;    // #562: read these nodes for width (Float) and tint (FloatX4) in every frame
     draw::Target target;
     std::optional<draw::Bounds> bounds;
 

@@ -757,6 +757,18 @@ bool ULiberaGpuEffectRuntime::SetTopologyDrawTransforms(const TArray<FMatrix44f>
     return true;
 }
 
+void ULiberaGpuEffectRuntime::SetTopologyLook(int32 index, float width, const FLinearColor& tint)
+{
+    check(IsInGameThread());
+    if (!State) return;
+    ENQUEUE_RENDER_COMMAND(LiberaGpuSetTopologyLook)([state = State, index, width, tint](FRHICommandListImmediate&)
+    {
+        if (!liberafx::gpu::generationOpen(state->ScopeEpoch) || !state->Topologies.IsValidIndex(index)) return;
+        state->Topologies[index].Draw.Width = width;
+        state->Topologies[index].Draw.Tint = tint;
+    });
+}
+
 bool ULiberaGpuEffectRuntime::SetTopologySurface(int32 index, const std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges)
 {
     check(IsInGameThread());

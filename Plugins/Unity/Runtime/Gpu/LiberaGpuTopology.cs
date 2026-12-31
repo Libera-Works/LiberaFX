@@ -47,6 +47,7 @@ namespace LiberaFx.Unity
         // #92: the Ribbon renderer's own Draw Matrix rows (FloatX4 values in the program's scope) when connected; it
         // applies on top of the system's Draw Matrix. Null: identity.
         internal byte[][] DrawRowBytes;
+        internal byte[][] LookNodeBytes; // #562: the nodes of width and tint, read in every frame
         // #130 / #133: its target, draw order and bounds.
         internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
         // #128: the Ribbon renderer's own Render Graph (rows of RenderStride floats) when it is not the default; null: nothing to evaluate.
@@ -130,6 +131,8 @@ namespace LiberaFx.Unity
         // #92: the Ribbon renderer's own Draw Matrix (effect space; identity unconnected) and, per build,
         // simulation space -> effect world (OwnDraw x the system's Draw Matrix). Topologies live in effect world.
         internal Matrix4x4 OwnDraw = Matrix4x4.identity;
+        internal float Width;
+        internal Vector4 Tint;
         internal Matrix4x4 PointsToEffect { get; private set; } = Matrix4x4.identity;
         bool built, stepped; // stepped: the buffers hold a step (its Trail history, neighbours, ranks)
 
@@ -145,6 +148,7 @@ namespace LiberaFx.Unity
         internal LiberaGpuTopology(LiberaGpuTopologyDrawPayload draw, LiberaFxMetaballMaterialInstance surfaceMaterial = null)
         {
             this.draw = draw ?? throw new ArgumentNullException(nameof(draw));
+            (Width, Tint) = (draw.width, new Vector4(draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3]));
             // The shaders of its lists: here, not in the first step.
             LiberaGpuModules.Topology.Load();
             if (draw.Custom) LiberaGpuModules.TopologyCustom.Load();
@@ -266,11 +270,11 @@ namespace LiberaFx.Unity
                 trailPoints = draw.trailPoints, maxNeighbors = draw.maxNeighbors, subdivisions = draw.subdivisions, curve = draw.curve,
                 crossRibbon = draw.crossRibbon ? 1u : 0u, loop = draw.loop ? 1u : 0u, valueRows = draw.valueRows, uvMode = draw.uvMode, time = time,
                 maxAge = draw.maxAge, minDistance = draw.minDistance, maxSegment = draw.maxSegment, maxLength = draw.maxLength, tailWidth = draw.tailWidth,
-                tailAlpha = draw.tailAlpha, width = draw.width, radius = draw.radius, maxDistance = draw.maxDistance, blendWeight = draw.blendWeight,
+                tailAlpha = draw.tailAlpha, width = Width, radius = draw.radius, maxDistance = draw.maxDistance, blendWeight = draw.blendWeight,
                 filterLength = draw.filterLength
             };
             NativeGpuWork.Set(settings.uv, draw.Uv);
-            for (var lane = 0; lane < 4; ++lane) settings.tint[lane] = draw.tint[lane];
+            for (var lane = 0; lane < 4; ++lane) settings.tint[lane] = Tint[lane];
             for (var axis = 0; axis < 3; ++axis) settings.center[axis] = draw.center[axis];
             NativeGpuWork.Rows(settings.toEffect, PointsToEffect);
             if (!draw.Custom) return settings;

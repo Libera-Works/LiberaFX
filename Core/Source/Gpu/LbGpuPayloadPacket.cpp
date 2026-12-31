@@ -152,7 +152,7 @@ auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
     if (op == 24 || op == 26 || (op >= 33 && op <= 35) || op == 37 || op == 42 || op == 43 || op == 48 || op == 75 || op == 76)
         return 2;
     if ((op >= 30 && op <= 32) || op == 88 || op == 89) return 3;
-    if ((op >= 38 && op <= 40) || op == 66) return 4;
+    if ((op >= 38 && op <= 40) || op == 66 || op == 90) return 4; // 90 RandomInteger(seed, sample, range, stream), #562: stream optional
     if (op == 54 || op == 55 || op == 58 || op == 77) return 1;
     if (op == 57) return 2; // Point Set Sample(index, curve), #116: curve optional
     if (op == 59) return 0;
@@ -208,11 +208,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         const auto invalid = [&](const std::string& what, Result code = Result::InvalidBinary) {
             return failed(message, "LGPK instruction " + std::to_string(i) + ": " + what, code);
         };
-        // Opcodes 1..43, 48 (Ease, #99), 52..59, 66 (Decompose Transform, #182), 69 (Emit Event, #175), 70..76 (the
-        // Fast ops, #144; #252), 77 (CurveLut, #270), 88 (Ease with speeds, #448) and 89 (Mad, #395). #225: no Constant (0); constants are pool operands.
+        // gpuInstructionInKernel is generated from the converter's own list. #225: no Constant (0); constants are pool operands.
         const auto* own = ownOperators->find(op);
         if (own) ownCalls[own->pack].insert(own->call);
-        if (op == 0 || op == 41 || (!own && op > 43 && op != 48 && (op < 54 || op > 59) && op != 66 && (op < 69 || op > 77) && op != 88 && op != 89) || type > 6 ||
+        if ((!own && !gpu::gpuInstructionInKernel(op)) || type > 6 ||
             instruction.flags != 0)
             return invalid("unsupported opcode " + std::to_string(op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
         const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
@@ -227,7 +226,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
                     return invalid("expected a Float4 immediate constant");
                 continue;
             }
-            if ((op == 16 || op == 57) && j > 0 && args[j] == detail::kLbMissingRegister) continue;
+            if ((((op == 16 || op == 57) && j > 0) || (op == 90 && j == 3)) && args[j] == detail::kLbMissingRegister) continue;
             if ((j < operands && (!words.valid(args[j]) || !validConstants(words, args[j]))) ||
                 (j >= operands && args[j] != detail::kLbMissingRegister))
                 return invalid("invalid, stale or forward operand");
@@ -236,6 +235,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             return invalid("expected values followed by stores");
         stores |= op == 18;
         const auto argType = [&](std::uint32_t j) { return operandType(args[j]); };
+        const auto whole = [&](std::uint32_t j) { return argType(j) == 2 || argType(j) == 0; }; // #562: a calculated Seed is a float
         const auto constantWord = [&](std::uint32_t j, std::uint32_t k) { return words.constant(args[j], k); };
         const auto constantFloat = [&](std::uint32_t j, std::uint32_t k) {
             const auto bits = constantWord(j, k);
@@ -304,9 +304,13 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         else if (op == 16)
         {
-            valid = aux == 0 && type == 0 && argType(0) == 2 &&
-                (args[1] == kLbMissingRegister || argType(1) == 2) && (args[2] == kLbMissingRegister || argType(2) == 2) &&
+            valid = aux == 0 && type == 0 && whole(0) &&
+                (args[1] == kLbMissingRegister || whole(1)) && (args[2] == kLbMissingRegister || argType(2) == 2) &&
                 (args[1] != kLbMissingRegister || args[2] == kLbMissingRegister);
+        }
+        else if (op == 90)
+        {
+            valid = aux == 0 && type == 0 && whole(0) && whole(1) && argType(2) == 4 && (args[3] == kLbMissingRegister || argType(3) == 2);
         }
         else if (op == 17)
         {

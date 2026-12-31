@@ -117,6 +117,7 @@ public enum GpuOp
     EaseSpeeds = 88,
     /// <summary>#395: A * B + C, one instruction for the node Mad. No pass makes it from Mul and Add.</summary>
     Mad = 89,
+    RandomInteger = 90,
 }
 
 public static partial class GpuOperationRegistry
@@ -158,6 +159,8 @@ public static partial class GpuOperationRegistry
             [In("condition", GpuType.Bool, 0), In("trueValue", GpuType.Float, 0), In("falseValue", GpuType.Float, 0)], []),
         Op(GpuOp.Random, "libera.nodes.gpu/Random", "Random", "random", 1, 3, TypePolicy.Random,
             [In("seed", GpuType.UInt, 0), In("sampleIndex", GpuType.UInt, 0, optional: true), In("stream", GpuType.UInt, 0, optional: true)], [new("result", GpuType.Float)]),
+        Op(GpuOp.RandomInteger, "libera.nodes.gpu/RandomInteger", "Random Integer", "randominteger", 3, 4, TypePolicy.RandomInteger,
+            [In("seed", GpuType.UInt, 0), In("sampleIndex", GpuType.UInt, 0), In("range", GpuType.Float2, 0), In("stream", GpuType.UInt, 0, optional: true)], [new("result", GpuType.Float)]),
         Op(GpuOp.Component, "libera.nodes.gpu/Component", "Component", "component", 1, 1, TypePolicy.Component,
             [In("value", GpuType.Float3, 0)], [new("result", GpuType.Float)]),
         Op(GpuOp.Abs, "libera.nodes.gpu/Abs", "Abs", "abs", 1, 1, TypePolicy.NumericUnary,
@@ -345,7 +348,8 @@ public static partial class GpuOperationRegistry
         GpuOp.FAtan2 or
         GpuOp.FPow or
         GpuOp.EaseSpeeds or
-        GpuOp.Mad;
+        GpuOp.Mad or
+        GpuOp.RandomInteger;
 
     /// <summary>The nodes of a GPU Render Graph that are one operator: kind, operator, the input ports it takes.</summary>
     public static (string Node, GpuOp Op, string[] Inputs)[] RenderNodes() =>

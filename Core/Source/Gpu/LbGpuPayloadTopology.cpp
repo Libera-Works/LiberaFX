@@ -138,6 +138,8 @@ auto topologyDraw(const BlockReader& in, const blocks::GpuTopologyDrawRecord& en
         draw.drawMatrix = MatrixRows{matrix[0], matrix[1], matrix[2], matrix[3]};
     else if (given != 0)
         return reader.fail(where + ".drawMatrixRowNodeIds", "expected four row node ids");
+    if (isId(entry.lookNodeIds[0]) != isId(entry.lookNodeIds[1])) return reader.fail(where + ".lookNodeIds", "expected a node for Width and one for Tint");
+    if (isId(entry.lookNodeIds[0])) draw.look = entry.lookNodeIds;
     return target(in, entry.target, where, draw.target) && bounds(in, entry.bounds, where, draw.bounds);
 }
 

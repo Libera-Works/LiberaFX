@@ -9,7 +9,7 @@ set(target "${CMAKE_CURRENT_LIST_DIR}/../../include/liberafx/engine/Math/LbRando
 liberafx_lsl_as_cpp("${CMAKE_CURRENT_LIST_DIR}/../../Shared/Shaders/GpuShared/Random.lsl" part)
 liberafx_lsl_as_cpp("${CMAKE_CURRENT_LIST_DIR}/../../Shared/Shaders/GpuShared/LinkRandom.lsl" link)
 string(APPEND part "\n${link}")
-string(REGEX REPLACE "\n(uint|float) (Libera[A-Za-z]+\\([^)]*\\))" "\nconstexpr \\1 \\2 noexcept" part "${part}")
+string(REGEX REPLACE "\n(uint|int|float) (Libera[A-Za-z]+\\([^)]*\\))" "\nconstexpr \\1 \\2 noexcept" part "${part}")
 set(text "// Generated from Core/Shared/Shaders/GpuShared/Random.lsl and LinkRandom.lsl by Core/Source/Math/RandomCpp.cmake. DO NOT EDIT.
 #pragma once
 

@@ -30,7 +30,7 @@ internal static class NodePackFormula
     /// <summary>Whether the inputs alone decide the value: no setting, resource, particle or time.</summary>
     public static bool FollowsInputs(GpuOperationDescriptor operation) => operation.Op != GpuOp.FCurve && operation.Policy is
         TypePolicy.ArithmeticBroadcast or TypePolicy.FloatBroadcast or TypePolicy.FloatUnary or TypePolicy.NumericUnary or TypePolicy.VectorUnary or
-        TypePolicy.Length or TypePolicy.Compose or TypePolicy.Select or TypePolicy.Random or TypePolicy.Dot or TypePolicy.Cross or TypePolicy.Distance or
+        TypePolicy.Length or TypePolicy.Compose or TypePolicy.Select or TypePolicy.Random or TypePolicy.RandomInteger or TypePolicy.Dot or TypePolicy.Cross or TypePolicy.Distance or
         TypePolicy.Remap or TypePolicy.GradientNoise or TypePolicy.FractalNoise or TypePolicy.ScalarComparison or TypePolicy.Logic or TypePolicy.Choose;
 
     /// <summary>The types an operator can have. Throws InvalidDataException when its inputs do not fit its policy.</summary>

@@ -483,18 +483,31 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
-// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+)LFX"
+R"LFX(// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
-)LFX"
-R"LFX(float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
@@ -789,7 +802,8 @@ float LiberaFormulaEase(float t, float type)
     {
         // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
         float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
-        float root = sqrt(rest * (2.0 - rest));
+)LFX"
+R"LFX(        float root = sqrt(rest * (2.0 - rest));
         return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
     }
     if (k < 25)
@@ -804,8 +818,7 @@ float LiberaFormulaEase(float t, float type)
     }
     float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
     float rise = 0.0;
-)LFX"
-R"LFX(    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
     else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
     else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
     float value = 7.5625 * place * place + rise;
@@ -1016,14 +1029,14 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 
 bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
-bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
+)LFX"
+R"LFX(bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 // A sum or product that is too large stays infinite: these run too often for a test of their result.
 vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
 vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
-)LFX"
-R"LFX(vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
+vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 // #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
@@ -1206,7 +1219,8 @@ uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
         end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
 }
 // All bytes zero: no particle.
-LiberaParticle LiberaParticleEmpty()
+)LFX"
+R"LFX(LiberaParticle LiberaParticleEmpty()
 {
     LiberaParticle p;
     p.positionAge = vec4(0.0, 0.0, 0.0, 0.0);
@@ -1223,8 +1237,7 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 1u) return asuint(vec4(p.velocityLifetime.xyz, 0.0));
     if (slot == 2u) return asuint(p.color);
     if (slot == 3u) return asuint(vec4(p.sizeRotation.xy, 0.0, 0.0));
-)LFX"
-R"LFX(    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
+    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
@@ -1330,6 +1343,13 @@ uint LiberaGpuWhole(uint operand, uint bits)
     if (LiberaGpuOperandType(operand) != 0u) return bits;
     float value = asfloat(bits);
     return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
+// #562: a calculated Min or Max of a random whole number: the whole number below it, as near as an int comes.
+int LiberaGpuWholeInt(float value)
+{
+    float below = floor(value);
+    return below >= 2147483648.0 ? 2147483647 : below > -2147483648.0 ? int(below) : -2147483647 - 1;
 }
 
 uint LiberaGpuConstantWord(uint k)
@@ -1460,7 +1480,8 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
         float r = 0.0;
         if (op == 70u) r = LiberaMathFSin(a);
         else if (op == 71u) r = LiberaMathFCos(a);
-        else if (op == 72u) r = LiberaMathFTan(a);
+)LFX"
+R"LFX(        else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
         else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
         else if (op == 75u) r = LiberaMathFAtan2(a, b);
@@ -1482,8 +1503,7 @@ vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
 
-)LFX"
-R"LFX(// Every operation that only reads its operands (no particle, globals, outputs or textures).
+// Every operation that only reads its operands (no particle, globals, outputs or textures).
 // Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
 bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
@@ -1540,6 +1560,12 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 90u) // #562: seed, sample, (min, max), stream
+    {
+        vec2 ends = asfloat(c).xy;
+        int whole = LiberaRandomInteger(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), d.x, LiberaGpuWholeInt(ends.x), LiberaGpuWholeInt(ends.y));
+        result = uvec4(asuint(float(whole)), 0u, 0u, 0u);
+    }
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -1724,7 +1750,8 @@ float LiberaCustomNearest(uint slot, float radius, uint pick, out float found)
     for (uint j = 0u; j < capacity; ++j)
     {
         if (j == slot || !LiberaCustomAlive(j)) continue;
-        uint other = LiberaCustomRank(j);
+)LFX"
+R"LFX(        uint other = LiberaCustomRank(j);
         if ((pick == 1u && other > rank) || (pick == 2u && other < rank)) continue;
         float d = distance(LiberaParticleGetPosition(LiberaCustomLoad(j)), position);
         if (d > radius) continue;
@@ -1762,8 +1789,7 @@ void EvaluateMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity || !LiberaCustomAlive(i)) return;
-)LFX"
-R"LFX(    LiberaParticle p = LiberaCustomLoad(i);
+    LiberaParticle p = LiberaCustomLoad(i);
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 2u];
@@ -2347,18 +2373,31 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
-// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+)LFX"
+R"LFX(// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
-)LFX"
-R"LFX(float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
@@ -2653,7 +2692,8 @@ float LiberaFormulaEase(float t, float type)
     {
         // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
         float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
-        float root = sqrt(rest * (2.0 - rest));
+)LFX"
+R"LFX(        float root = sqrt(rest * (2.0 - rest));
         return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
     }
     if (k < 25)
@@ -2668,8 +2708,7 @@ float LiberaFormulaEase(float t, float type)
     }
     float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
     float rise = 0.0;
-)LFX"
-R"LFX(    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
     else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
     else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
     float value = 7.5625 * place * place + rise;
@@ -2880,14 +2919,14 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 
 bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
-bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
+)LFX"
+R"LFX(bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 // A sum or product that is too large stays infinite: these run too often for a test of their result.
 vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
 vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
-)LFX"
-R"LFX(vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
+vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 // #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
@@ -3070,7 +3109,8 @@ uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
         end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
 }
 // All bytes zero: no particle.
-LiberaParticle LiberaParticleEmpty()
+)LFX"
+R"LFX(LiberaParticle LiberaParticleEmpty()
 {
     LiberaParticle p;
     p.positionAge = vec4(0.0, 0.0, 0.0, 0.0);
@@ -3087,8 +3127,7 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 1u) return asuint(vec4(p.velocityLifetime.xyz, 0.0));
     if (slot == 2u) return asuint(p.color);
     if (slot == 3u) return asuint(vec4(p.sizeRotation.xy, 0.0, 0.0));
-)LFX"
-R"LFX(    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
+    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
@@ -3194,6 +3233,13 @@ uint LiberaGpuWhole(uint operand, uint bits)
     if (LiberaGpuOperandType(operand) != 0u) return bits;
     float value = asfloat(bits);
     return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
+// #562: a calculated Min or Max of a random whole number: the whole number below it, as near as an int comes.
+int LiberaGpuWholeInt(float value)
+{
+    float below = floor(value);
+    return below >= 2147483648.0 ? 2147483647 : below > -2147483648.0 ? int(below) : -2147483647 - 1;
 }
 
 uint LiberaGpuConstantWord(uint k)
@@ -3324,7 +3370,8 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
         float r = 0.0;
         if (op == 70u) r = LiberaMathFSin(a);
         else if (op == 71u) r = LiberaMathFCos(a);
-        else if (op == 72u) r = LiberaMathFTan(a);
+)LFX"
+R"LFX(        else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
         else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
         else if (op == 75u) r = LiberaMathFAtan2(a, b);
@@ -3346,8 +3393,7 @@ vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
 
-)LFX"
-R"LFX(// Every operation that only reads its operands (no particle, globals, outputs or textures).
+// Every operation that only reads its operands (no particle, globals, outputs or textures).
 // Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
 bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
@@ -3404,6 +3450,12 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 90u) // #562: seed, sample, (min, max), stream
+    {
+        vec2 ends = asfloat(c).xy;
+        int whole = LiberaRandomInteger(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), d.x, LiberaGpuWholeInt(ends.x), LiberaGpuWholeInt(ends.y));
+        result = uvec4(asuint(float(whole)), 0u, 0u, 0u);
+    }
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -3588,7 +3640,8 @@ float LiberaCustomNearest(uint slot, float radius, uint pick, out float found)
     for (uint j = 0u; j < capacity; ++j)
     {
         if (j == slot || !LiberaCustomAlive(j)) continue;
-        uint other = LiberaCustomRank(j);
+)LFX"
+R"LFX(        uint other = LiberaCustomRank(j);
         if ((pick == 1u && other > rank) || (pick == 2u && other < rank)) continue;
         float d = distance(LiberaParticleGetPosition(LiberaCustomLoad(j)), position);
         if (d > radius) continue;
@@ -3626,8 +3679,7 @@ void EvaluateMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity || !LiberaCustomAlive(i)) return;
-)LFX"
-R"LFX(    LiberaParticle p = LiberaCustomLoad(i);
+    LiberaParticle p = LiberaCustomLoad(i);
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 2u];
@@ -4211,18 +4263,31 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
-// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+)LFX"
+R"LFX(// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
 float LiberaParticleIdValue(uint id) { return float(id & 0xffff0000u) + float(id & 0xffffu); }
 // Reserved Sample Indices of the built-in draws (kLbRandom*Sample): 0xffffff01 emitter shape, 0xffffff02 Point Set
 // sample, 0xffffff03 the particle's random value (Particle Points UV0.y, material value, Render Particle Seed).
-)LFX"
-R"LFX(float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
+float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03u, 0u); }
 #endif
 
 #ifndef LIBERA_IMPORT_RIBBONMATERIALVALUES
@@ -4517,7 +4582,8 @@ float LiberaFormulaEase(float t, float type)
     {
         // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
         float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
-        float root = sqrt(rest * (2.0 - rest));
+)LFX"
+R"LFX(        float root = sqrt(rest * (2.0 - rest));
         return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
     }
     if (k < 25)
@@ -4532,8 +4598,7 @@ float LiberaFormulaEase(float t, float type)
     }
     float place = k == 28 ? 1.0 - x : (k == 29 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
     float rise = 0.0;
-)LFX"
-R"LFX(    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
+    if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
     else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
     else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
     float value = 7.5625 * place * place + rise;
@@ -4744,14 +4809,14 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 
 bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
-bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
+)LFX"
+R"LFX(bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
 float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 // A sum or product that is too large stays infinite: these run too often for a test of their result.
 vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
 vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
-)LFX"
-R"LFX(vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
+vec4 LiberaGpuMul(vec4 a, vec4 b) { return vec4(LiberaFormulaMul(a.x, b.x), LiberaFormulaMul(a.y, b.y), LiberaFormulaMul(a.z, b.z), LiberaFormulaMul(a.w, b.w)); }
 int LiberaGpuDiv(int a, int b) { if (b == 0) return 0; if (a == (-2147483647 - 1) && b == -1) return (-2147483647 - 1); return a / b; }
 uint LiberaGpuDiv(uint a, uint b) { return b == 0u ? 0u : a / b; }
 // #562: a graphics card may give a quotient that is a whole number as the number just below it (180 / 30 = 5.9999995), and Floor
@@ -4934,7 +4999,8 @@ uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
         end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
 }
 // All bytes zero: no particle.
-LiberaParticle LiberaParticleEmpty()
+)LFX"
+R"LFX(LiberaParticle LiberaParticleEmpty()
 {
     LiberaParticle p;
     p.positionAge = vec4(0.0, 0.0, 0.0, 0.0);
@@ -4951,8 +5017,7 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 1u) return asuint(vec4(p.velocityLifetime.xyz, 0.0));
     if (slot == 2u) return asuint(p.color);
     if (slot == 3u) return asuint(vec4(p.sizeRotation.xy, 0.0, 0.0));
-)LFX"
-R"LFX(    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
+    if (slot == 4u) return asuint(vec4(p.sizeRotation.z, 0.0, 0.0, 0.0));
     if (slot == 5u) return asuint(vec4(p.positionAge.w, 0.0, 0.0, 0.0));
     if (slot == 6u) return asuint(vec4(p.velocityLifetime.w, 0.0, 0.0, 0.0));
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
@@ -5058,6 +5123,13 @@ uint LiberaGpuWhole(uint operand, uint bits)
     if (LiberaGpuOperandType(operand) != 0u) return bits;
     float value = asfloat(bits);
     return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
+// #562: a calculated Min or Max of a random whole number: the whole number below it, as near as an int comes.
+int LiberaGpuWholeInt(float value)
+{
+    float below = floor(value);
+    return below >= 2147483648.0 ? 2147483647 : below > -2147483648.0 ? int(below) : -2147483647 - 1;
 }
 
 uint LiberaGpuConstantWord(uint k)
@@ -5188,7 +5260,8 @@ float LiberaGpuExtendedScalar(uint op, float a, float b, float c, vec2 sourceRan
         float r = 0.0;
         if (op == 70u) r = LiberaMathFSin(a);
         else if (op == 71u) r = LiberaMathFCos(a);
-        else if (op == 72u) r = LiberaMathFTan(a);
+)LFX"
+R"LFX(        else if (op == 72u) r = LiberaMathFTan(a);
         else if (op == 73u) r = LiberaMathFExp(a);
         else if (op == 74u) r = a > 0.0 ? LiberaMathFLog(a) : 0.0;
         else if (op == 75u) r = LiberaMathFAtan2(a, b);
@@ -5210,8 +5283,7 @@ vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
 
-)LFX"
-R"LFX(// Every operation that only reads its operands (no particle, globals, outputs or textures).
+// Every operation that only reads its operands (no particle, globals, outputs or textures).
 // Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
 bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
@@ -5268,6 +5340,12 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 90u) // #562: seed, sample, (min, max), stream
+    {
+        vec2 ends = asfloat(c).xy;
+        int whole = LiberaRandomInteger(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), d.x, LiberaGpuWholeInt(ends.x), LiberaGpuWholeInt(ends.y));
+        result = uvec4(asuint(float(whole)), 0u, 0u, 0u);
+    }
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -5452,7 +5530,8 @@ float LiberaCustomNearest(uint slot, float radius, uint pick, out float found)
     for (uint j = 0u; j < capacity; ++j)
     {
         if (j == slot || !LiberaCustomAlive(j)) continue;
-        uint other = LiberaCustomRank(j);
+)LFX"
+R"LFX(        uint other = LiberaCustomRank(j);
         if ((pick == 1u && other > rank) || (pick == 2u && other < rank)) continue;
         float d = distance(LiberaParticleGetPosition(LiberaCustomLoad(j)), position);
         if (d > radius) continue;
@@ -5490,8 +5569,7 @@ void EvaluateMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity || !LiberaCustomAlive(i)) return;
-)LFX"
-R"LFX(    LiberaParticle p = LiberaCustomLoad(i);
+    LiberaParticle p = LiberaCustomLoad(i);
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 2u];

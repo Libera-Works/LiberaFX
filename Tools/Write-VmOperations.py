@@ -314,6 +314,16 @@ def render_gpu() -> str:
     for entry in entries:
         lines.append(f'    {{LbGpuInstruction::{entry["id"]}, "{entry["id"]}", "{entry.get("cpu", "")}"}},')
     lines += ["};", "",
+              "// The instructions of a Spawn or Update packet, without those of project packs.",
+              "constexpr auto gpuInstructionInKernel(std::uint32_t op) noexcept -> bool",
+              "{",
+              "    switch (static_cast<LbGpuInstruction>(op)) {",
+              *(f"    case LbGpuInstruction::{entry['id']}:" for entry in entries if entry.get("inPackets", True) and entry["op"] != 0),
+              "        return true;",
+              "    default:",
+              "        return false;",
+              "    }",
+              "}", "",
               "// The instructions of a Render-stage packet: those of the operators with renderGraph in Converter/Gpu.Nodes/operators.json, and",
               "// what the converter makes by itself. Constants stand in the pool, not in an instruction.",
               "constexpr auto gpuInstructionInRenderGraph(std::uint32_t op) noexcept -> bool",

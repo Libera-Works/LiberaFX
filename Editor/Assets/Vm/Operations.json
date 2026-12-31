@@ -663,6 +663,10 @@
         "flags": [
           "laneByLane"
         ]
+      },
+      {
+        "op": 90,
+        "id": "RandomInteger"
       }
     ],
     "withoutInstruction": [

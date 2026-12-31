@@ -447,6 +447,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -527,7 +540,8 @@ float LiberaGpuMax(float x, float y)
     return LiberaFinite(x) && LiberaFinite(y) ? LiberaFormulaMax(x, y) : 0.0;
 }
 
-float LiberaFormulaClamp(float x, float low, float high)
+)LFX"
+R"LFX(float LiberaFormulaClamp(float x, float low, float high)
 {
     x = low < x ? x : low;
     return high < x ? high : x;
@@ -551,8 +565,7 @@ float LiberaGpuFrac(float x)
 }
 
 float LiberaFormulaCeil(float x) { return ceil(x); }
-)LFX"
-R"LFX(float LiberaGpuCeil(float x)
+float LiberaGpuCeil(float x)
 {
     return LiberaFinite(x) ? LiberaFormulaCeil(x) : 0.0;
 }
@@ -813,7 +826,8 @@ vec2 LiberaDistortionRing(vec2 quadUv, float ringRadius, float ringWidth)
 //   ringRadius   the ring's radius as a fraction of the quad's half size (0..1) and ringWidth its half
 //                width in the same units (> 0).
 // The ring pushes outwards from the quad centre with a smooth bump at ringRadius; the composite samples
-// the scene at uv - offset, so the scene behind the ring appears pushed outwards. A normal map's RG
+)LFX"
+R"LFX(// the scene at uv - offset, so the scene behind the ring appears pushed outwards. A normal map's RG
 // (* 2 - 1) gives the offset direction in the quad's Right / Up basis; a flat texel gives no offset.
 vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 normalRG, bool hasNormal,
     float strength, float alpha, float ringRadius, float ringWidth)
@@ -835,8 +849,7 @@ vec2 LiberaDistortionOffset(vec2 quadUv, vec2 screenRight, vec2 screenUp, vec2 n
 
 #ifndef LIBERA_IMPORT_EXPOSURE
 #define LIBERA_IMPORT_EXPOSURE
-)LFX"
-R"LFX(// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
+// Light that does not depend on the camera's exposure (#284, docs/design/fluid-3d.md, "exposure compensation"): the one formula of every
 // exposure compensation in a material. light x a mix of 1 and 1 / exposure, by compensation: 0 follows the exposure, 1 looks the same
 // at every exposure. exposure is what the engine multiplies this view's light by; 0 or less is a view that has none, as 1.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
@@ -1080,7 +1093,8 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
         if (kind == 0u) value = LiberaNoiseWhite(p, period, seed);
         else if (kind == 1u) value = LiberaNoiseValue(p, period, seed);
         else if (kind == 3u) value = 0.5 + 0.5 * LiberaNoiseSimplex(p, period, seed);
-        else if (kind == 8u) value = 0.5 + 0.35 * LiberaNoiseGabor(p, period, seed, shape);
+)LFX"
+R"LFX(        else if (kind == 8u) value = 0.5 + 0.35 * LiberaNoiseGabor(p, period, seed, shape);
         else
         {
             uint mode = kind < 10u ? 0u : kind - 9u;
@@ -1102,8 +1116,7 @@ vec4 LiberaNoise(vec2 uv, uint kind, vec2 scale, uint seed, uint metric, uint oc
 // Tiles: 0 Hexagons, 1 Bricks, 2 Triangles, 3 Rhombuses. repeat.x is the number of tiles in a row, repeat.y the number of rows.
 
 // How far the middle of a tile is from its nearest edge, in the picture's width: the distance that counts as 1.
-)LFX"
-R"LFX(float LiberaTileRadius(uint kind, vec2 repeat)
+float LiberaTileRadius(uint kind, vec2 repeat)
 {
     if (kind == 1u) return 0.5 / max(repeat.x, repeat.y);
     if (kind == 2u) return 1.0 / (repeat.y + 2.0 * length(vec2(repeat.x, repeat.y * 0.5)));
@@ -1307,7 +1320,8 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     else if (rounded.y >= rounded.z) whole.y = whole.y + left;
     else whole.z = whole.z + left;
     vec3 off = weights - whole;
-    float edge = 1.0 - max(abs(off.x - off.y), max(abs(off.y - off.z), abs(off.z - off.x)));
+)LFX"
+R"LFX(    float edge = 1.0 - max(abs(off.x - off.y), max(abs(off.y - off.z), abs(off.z - off.x)));
     // A whole number for each cell, the same from every face that has a part of it: the ring from the pole, and the place in the
     // ring in half cells.
     float ring = cap ? parts - whole.x : parts + whole.z + (pointsUp ? whole.y : 0.0);
@@ -1320,8 +1334,7 @@ vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
     float value = LiberaNoiseUnit(LiberaNoiseHash(vec2(column, ring), vec2(10.0 * parts, 4.0 * parts), seed ^ 0x68bc21ebu));
     // The middle: the arcs of the grid's point back to a direction.
     vec3 arcs = whole * (1.10714872 / parts);
-)LFX"
-R"LFX(    vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
+    vec3 middle = first * LiberaMathSin(arcs.x) + second * LiberaMathSin(arcs.y) + third * LiberaMathSin(arcs.z);
     float outward = length(vec2(middle.x, middle.z));
     float middleU = (sector + 0.5) * 0.2 - (low ? 0.1 : 0.0);
     if (outward > 0.00001) middleU = middleU + side * LiberaMathAtan2(middle.z, middle.x) * 0.159154943;
@@ -1531,7 +1544,8 @@ bool PixelFinite(vec4 value)
         (bits.z & 0x7f800000u) != 0x7f800000u && (bits.w & 0x7f800000u) != 0x7f800000u;
 }
 // Lanes are read and written with selects: D3D11 cannot write a dynamic vector component inside a loop.
-float PixelLane(vec4 v, uint lane) { return lane == 0u ? v.x : lane == 1u ? v.y : lane == 2u ? v.z : v.w; }
+)LFX"
+R"LFX(float PixelLane(vec4 v, uint lane) { return lane == 0u ? v.x : lane == 1u ? v.y : lane == 2u ? v.z : v.w; }
 vec4 PixelWithLane(vec4 v, uint lane, float value)
 {
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
@@ -1556,8 +1570,7 @@ float PixelScalar(uint op, float a, float b, float c)
         a = max(a, 0.000001);
         op = 26u;
     }
-)LFX"
-R"LFX(    if (op == 6u) return b == 0.0 ? 0.0 : LiberaFormulaDiv(a, b);
+    if (op == 6u) return b == 0.0 ? 0.0 : LiberaFormulaDiv(a, b);
     if (op == 7u) return LiberaFormulaSin(a);
     if (op == 8u) return LiberaFormulaCos(a);
     if (op == 22u) return LiberaFormulaRound(a);
@@ -1808,7 +1821,8 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
     uint pieces = entries + (uint(head.w) + 3u) / 4u;
     vec4 result = vec4(-reach);
     vec4 four = vec4(0.0, 0.0, 0.0, 0.0);
-    float inner = 65504.0;
+)LFX"
+R"LFX(    float inner = 65504.0;
     float outer = 65504.0;
     bool within = false;
     for (uint i = 0u; i < count; ++i)
@@ -1833,8 +1847,7 @@ vec4 PixelLines(vec2 uv, uint table, bool isRound)
             uint ends = uint(how.z);
             for (uint side = 0u; side < 4u; ++side)
             {
-)LFX"
-R"LFX(                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
+                if (side < 2u || (ends & (side == 2u ? 1u : 2u)) != 0u)
                 {
                     vec2 a = side == 0u ? left.xy : side == 1u ? right.xy : side == 2u ? left.xy : left.zw;
                     vec2 b = side == 0u ? left.zw : side == 1u ? right.zw : side == 2u ? right.xy : right.zw;
@@ -2049,7 +2062,8 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
         vec4 v = vec4(0.0, 0.0, 0.0, 0.0);
         if (op < 1024u) v = PixelMaths(op, a, b, c, d);
         else v = PixelImage(op, uint(second.w), uint(second.z), firstConstant, a, b, c, d, pixelSize, slope, particle);
-        // Half-float storage has a finite range, even when intermediate arithmetic overflows.
+)LFX"
+R"LFX(        // Half-float storage has a finite range, even when intermediate arithmetic overflows.
         // 256 in the destination saturates the result: the same limit, with other numbers.
         uint to = uint(first.y);
         bool unit = to >= 256u;
@@ -2068,8 +2082,7 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
 // What a Procedural Material's Blend does with a pixel's opacity (docs/design/opaque-masked.md), one rule for every engine.
 // surface: procedural_adapter::surfaceValue (LbProceduralAdapter.h): -2 Alpha or Additive, -1 Opaque, else a masked
 // material's cutoff. Portable Libera shader source: see docs/design/shader-sdk.md.
-)LFX"
-R"LFX(// Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
+// Whether a masked material leaves the pixel out: it draws where the opacity is the cutoff or more.
 bool LiberaSurfaceCut(float opacity, float surface) { return surface >= 0.0 && !(opacity >= surface); }
 // What is blended: an opaque material, and what a masked one keeps, covers all of the pixel.
 float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5 ? 1.0 : opacity; }

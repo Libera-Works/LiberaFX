@@ -256,6 +256,22 @@ void packets()
     require(randomAt(uintConstant(1), none) == Result::Ok);
     require(randomAt(none, none) == Result::Ok);
     require(randomAt(none, uintConstant(2)) == Result::InvalidBinary);
+    // #562: a calculated Sample Index is a float; a stream never is.
+    const auto floatNumber = [](std::uint32_t k) { return 0x80000000u | k; };
+    require(randomAt(floatNumber(1), uintConstant(2)) == Result::Ok);
+    require(randomAt(uintConstant(1), floatNumber(2)) == Result::InvalidBinary);
+    // RandomInteger(seed, sample, (min, max), stream): the stream may be left out.
+    const auto integerAt = [&](std::uint32_t range, std::uint32_t d) {
+        put(random, 64, 90);
+        put(random, 64 + 12, uintConstant(1));
+        put(random, 64 + 16, range);
+        put(random, 64 + 20, d);
+        return validateKernelPacket(random.data(), random.size(), spawnKernel, 0, use, &message);
+    };
+    const auto rangeConstant = 0x80000000u | 4u << 24 | 1u;
+    require(integerAt(rangeConstant, uintConstant(0)) == Result::Ok && integerAt(rangeConstant, none) == Result::Ok);
+    require(integerAt(uintConstant(1), none) == Result::InvalidBinary && integerAt(none, none) == Result::InvalidBinary);
+    require(integerAt(rangeConstant, floatNumber(0)) == Result::InvalidBinary);
     put(random, 60, (1u << 24) - 1);
     require(randomAt(uintConstant(1), uintConstant(2)) == Result::Ok);
     put(random, 60, 1u << 24);

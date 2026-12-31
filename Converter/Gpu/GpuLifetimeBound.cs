@@ -165,6 +165,12 @@ public static class GpuLifetimeBound
                     : condition == Range.Zero ? Lane(no, lane) : Lane(yes, lane).Join(Lane(no, lane))).ToArray();
             },
             [GpuOp.Random] = Unit, [GpuOp.Frac] = Unit, [GpuOp.Saturate] = Unit, [GpuOp.Smoothstep] = Unit, [GpuOp.ReadParticleFound] = Unit,
+            [GpuOp.RandomInteger] = (self, node, _) => // both ends are rounded down
+            {
+                var ends = self.Input(node, 2);
+                var both = Lane(ends, 0).Join(Lane(ends, 1));
+                return [new(Math.Floor(both.Low), Math.Floor(both.High))];
+            },
             [GpuOp.GreaterThan] = (self, node, _) => [Compare(self.Input(node, 1)[0], self.Input(node, 0)[0])],
             [GpuOp.LessThan] = (self, node, _) => [Compare(self.Input(node, 0)[0], self.Input(node, 1)[0])],
             [GpuOp.Sin] = Circular, [GpuOp.Cos] = Circular, [GpuOp.FSin] = Circular, [GpuOp.FCos] = Circular,

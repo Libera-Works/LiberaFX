@@ -77,7 +77,7 @@ one definition (`GpuKernelGroups`, `GpuRenderGraph.Kernels.cs`).
   Particle Stage Input gives what a GPU particle has too; another pin is an error that says to wire the attribute in from outside.
 - A pin that the group no longer has stays on the card while a wire uses it, and is an error there.
 - The text of a kernel with a group shows the nodes that run, and cannot be edited at first (**recommendation, not confirmed**).
-- Left out: **variables (D)** in such a group, because Set Variable needs a Signal and a kernel has none; Random Int, whose loop has no GPU form;
+- Left out: **variables (D)** in such a group, because Set Variable needs a Signal and a kernel has none;
   Emitter State Input, whose values the kernel can wire in.
 
 ## Wave

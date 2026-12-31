@@ -132,7 +132,8 @@ enum {
     LIBERA_GPU_TOPOLOGY_LINKS_BEND = 1u << 13,
     /* #286: drawn by a Direct Draw's card: build it with the card's Draw Matrix (drawMatrixRows, identity without
        HAS_DRAW_MATRIX) alone, in place of the system's Draw Matrix (one Draw Matrix per point, the drawer's) */
-    LIBERA_GPU_TOPOLOGY_DIRECT = 1u << 14
+    LIBERA_GPU_TOPOLOGY_DIRECT = 1u << 14,
+    LIBERA_GPU_TOPOLOGY_HAS_LOOK = 1u << 15 /* #562: read lookNodes for width and tint in every frame */
 };
 enum {
     LIBERA_GPU_FLUID_HAS_DRAW_MATRIX = 1u << 0,
@@ -298,6 +299,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuTopologyInfo {
     /* Ribbon Render Graph (LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH) */
     uint32_t renderInstructions, renderRegisters;
     uint8_t drawMatrixRows[4][16];
+    uint8_t lookNodes[2][16]; /* #562 the nodes of width (Float) and tint (FloatX4), with HAS_LOOK */
     uint32_t targetKind, slotBlend, sortGroup;
     int32_t globalOrder;
     uint32_t order, boundsMode;

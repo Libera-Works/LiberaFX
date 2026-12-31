@@ -55,6 +55,7 @@ public static partial class GpuRenderGraph
         {
             add(t => t.Output(t.Range("min", "max", GpuType.Float, t.Random(0)), "value"), ["RandomFloat"]);
             add(t => t.Output(t.Range("min", "max", GpuType.Float3, t.Emit(GpuType.Float3, GpuOp.Compose, t.Random(0), t.Random(1), t.Random(2))), "value"), ["RandomVector3"]);
+            add(t => t.Output(t.RandomInteger(), "value"), ["RandomInt"]);
             add(t => t.Output(Direction(t), "value"), ["RandomUnitSphere"]);
             add(t => t.Output(t.Emit(GpuType.Float3, GpuOp.Mul, Direction(t),
                 t.Emit(GpuType.Float, GpuOp.Pow, t.Random(2), t.Scalar(1d / 3))), "value"), ["RandomInSphere"]);
@@ -138,6 +139,16 @@ public static partial class GpuRenderGraph
                 var stream = GpuRandom.NodeSeedStream((uint)Number("nodeSeed", GpuRandom.NodeSeedMax)) + lane;
                 string[] inputs = [Whole("seed", calculated: true), Whole("sampleIndex", calculated: true)];
                 return Emit(GpuType.Float, GpuOp.Random, stream == 0 ? inputs : [.. inputs, builder.Constant(GpuType.UInt, stream)]); // without a stream it is 0
+            }
+
+            /// <summary>Core's randomInteger: the operator rounds Min and Max down and draws until the number is fair.</summary>
+            public string RandomInteger()
+            {
+                var stream = GpuRandom.NodeSeedStream((uint)Number("nodeSeed", GpuRandom.NodeSeedMax));
+                var range = Source("min") is null && Source("max") is null ? builder.Constant(GpuType.Float2, Default("min", 1)[0], Default("max", 1)[0])
+                    : Emit(GpuType.Float2, GpuOp.Compose, Input("min", GpuType.Float), Input("max", GpuType.Float));
+                string[] inputs = [Whole("seed", calculated: true), Whole("sampleIndex", calculated: true), range];
+                return Emit(GpuType.Float, GpuOp.RandomInteger, stream == 0 ? inputs : [.. inputs, builder.Constant(GpuType.UInt, stream)]);
             }
 
             /// <summary>The inputs of a noise. Seed and Octaves are whole numbers, so they cannot be computed in the kernel.</summary>

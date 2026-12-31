@@ -19,6 +19,7 @@ namespace LiberaFx.Tests;
 //                   the picture: 0.24 m (cpu, gpu-strip, and gpu-procedural for the surface)
 //   attributes-cpu  #517: the Render Graph takes the width 0.4 and the colour white from two custom attributes of the particles, which
 //                   are red and 1.5 wide themselves. The checks count green, so a red ribbon has no width
+//   wired-*         #562: wires to the card's Width (a sixth of the time, so half after 3 seconds: 0.2 m) and Tint (half of the red)
 internal static partial class MaterialParameterFixtures
 {
     internal static IEnumerable<(string Name, GraphSnapshot Graph)> RibbonWidths()
@@ -28,7 +29,8 @@ internal static partial class MaterialParameterFixtures
                      ("cpu", null), ("gpu-strip", null), ("gpu-engine", TopologyLayerTests.RibbonEngineMaterial()),
                      ("gpu-procedural", ProceduralGraph.WithRecipe(Node("ProceduralMaterial"), Pixel(37))),
                      ("slant-cpu", null), ("slant-gpu-strip", null),
-                     ("slant-gpu-procedural", ProceduralGraph.WithRecipe(Node("ProceduralMaterial"), Pixel(37))), ("attributes-cpu", null)
+                     ("slant-gpu-procedural", ProceduralGraph.WithRecipe(Node("ProceduralMaterial"), Pixel(37))), ("attributes-cpu", null),
+                     ("wired-cpu", null), ("wired-gpu-strip", null)
                  })
         {
             var owner = Node("OwnerMatrix");
@@ -37,11 +39,38 @@ internal static partial class MaterialParameterFixtures
                 system = Changed(system, RibbonRendererSchema.Is, card => Constant(card, "widthDirection",
                     Node("FloatX3", Parameter("value", "vector3", new double[] { 3, 0, 4 }))));
             if (name == "attributes-cpu") system = AttributeRibbon(system);
+            if (name.StartsWith("wired", StringComparison.Ordinal))
+            {
+                yield return ("ribbon-width-" + name, Wired(system, layer));
+                continue;
+            }
             var edges = new List<GraphConnectionSnapshot> { new(owner.Id, system.Id, "drawMatrix", "value") };
             if (material is not null) edges.Add(new(material.Id, system.Id, pin, "value"));
             yield return ("ribbon-width-" + name, new GraphSnapshot(material is null ? [owner, layer, system] : [owner, layer, system, material], edges)
                 { AutoDestroyWhenIdle = false });
         }
+    }
+
+    /// <summary>A CPU ribbon without a material, with <paramref name="settings"/> on its card.</summary>
+    internal static GraphSnapshot CpuRibbon(params NodeParameterSnapshot[] settings)
+    {
+        var (system, _, layer) = ParticleRibbon(false, Node("TopologyChain"), 1, settings);
+        return new([layer, system], []);
+    }
+
+    // The card in a Direct Draw, which has pins for Width and Tint: a sixth of the time in seconds, and half of the red.
+    private static GraphSnapshot Wired(GraphNodeSnapshot system, GraphNodeSnapshot layer)
+    {
+        var card = system.ChildGraph!.Nodes.Single(node => RibbonRendererSchema.Is(node.Kind));
+        system = system with { ChildGraph = system.ChildGraph with
+        {
+            Nodes = [.. system.ChildGraph.Nodes.Where(node => node != card)],
+            Connections = [.. system.ChildGraph.Connections.Where(edge => edge.TargetNodeId != card.Id)]
+        } };
+        var own = Node(RibbonRendererSchema.CpuKindName, [.. card.Parameters!]); // the colour of the particles, red
+        GraphNodeSnapshot time = Node("Time"), part = Node("Multiply", Parameter("b", "float", 1 / 6.0)), half = Node("FloatX4", Parameter("value", "vector4", new double[] { 0.5, 1, 1, 1 }));
+        return RibbonTestGraphs.Direct(new([layer, system, own, time, part, half],
+            [new(time.Id, part.Id, "a"), new(part.Id, own.Id, "width"), new(half.Id, own.Id, "tint")])) with { AutoDestroyWhenIdle = false };
     }
 
     private static GraphNodeSnapshot AttributeRibbon(GraphNodeSnapshot system)

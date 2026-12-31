@@ -90,6 +90,7 @@ struct GpuTopologyDraw {
     // it applies on top of the system's Draw Matrix.
     std::array<std::array<std::uint8_t, 16>, 4> drawRows{};
     bool hasDrawRows = false;
+    std::optional<std::array<std::array<std::uint8_t, 16>, 2>> look; // #562: the nodes of width and tint
     // #286: drawn by a Direct Draw's card: built with drawRows alone (identity without), not on top of the system's.
     bool direct = false;
     std::array<std::uint8_t, 16> nodeId{}; // The Ribbon Renderer's.

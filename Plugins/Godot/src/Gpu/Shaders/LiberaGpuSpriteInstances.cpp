@@ -560,6 +560,19 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 {
     return float(LiberaRandomWord(seed, sampleIndex, stream) >> 8u) * (1.0 / 16777216.0);
 }
+// A whole number from one to the other, both included, each as likely as the next: 2^32 words do not go evenly into every count, so the
+// first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
+int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
+{
+    uint low = uint(one < other ? one : other);
+    uint count = uint(one < other ? other : one) - low + 1u;
+    uint word = LiberaRandomWord(seed, sampleIndex, stream);
+    if (count == 0u) return int(word);
+    uint refused = (0u - count) % count;
+    for (uint next = 1u; next < 64u && word < refused; ++next)
+        word = LiberaRandomWord(seed, sampleIndex, stream + next);
+    return int(low + word % count);
+}
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
@@ -722,7 +735,8 @@ vec2 LiberaParticleCorner(vec2 corner, vec2 size, float angle, bool sprite, vec2
     shape *= 0.5 * size;
     float s = LiberaMathSin(angle);
     float c = LiberaMathCos(angle);
-    return vec2(c * shape.x - s * shape.y, s * shape.x + c * shape.y);
+)LFX"
+R"LFX(    return vec2(c * shape.x - s * shape.y, s * shape.x + c * shape.y);
 }
 
 // The texture coordinate of a quad corner (corner in [-1, 1], y up) inside a sprite cell, with a
@@ -743,8 +757,7 @@ void LiberaGpuSpriteStore(uint i, vec4 r0, vec4 r1, vec4 r2, vec4 color, vec4 a,
 {
     _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform0]=r0;
     _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform1]=r1;
-)LFX"
-R"LFX(    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform2]=r2;
+    _Instances[i * LiberaInstance_ROWS + LiberaInstance_Transform2]=r2;
     _Instances[i * LiberaInstance_ROWS + LiberaInstance_Color]=color;
     _Custom[i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_RectCurrent]=a;
     _Custom[i * LiberaSpriteChannels_ROWS + LiberaSpriteChannels_RectNext]=b;
