@@ -15,10 +15,10 @@ auto ULiberaSpawnableComponent::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeRe
     LiberaNodeIdBytes(nodeId, bytes);
     if (DebugState)
     {
-        auto request = FLiberaDebugRequest{};
+        auto request = ILiberaStepDebugger::FRequest{};
         request.operation = liberafx::host::SpawnableDebugOperation::Signal;
         FMemory::Memcpy(request.node.data(), bytes, 16);
-        return SubmitToDebugger(request);
+        return SubmitToDebugger({request});
     }
     auto result = NativeHost()->dispatchSignal(bytes);
     return Settle(static_cast<uint8>(result));
@@ -32,12 +32,12 @@ auto ULiberaSpawnableComponent::SendSignal(FLiberaAnyName name) -> ELiberaRuntim
     if (name.IsEmpty()) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (DebugState)
     {
-        auto request = FLiberaDebugRequest{};
+        auto request = ILiberaStepDebugger::FRequest{};
         const auto utf8Name = FTCHARToUTF8(name.Text);
         if (static_cast<size_t>(utf8Name.Length()) >= request.name.size()) return ELiberaRuntimeResult::InvalidArgument;
         request.operation = liberafx::host::SpawnableDebugOperation::GameSignal;
         FMemory::Memcpy(request.name.data(), utf8Name.Get(), utf8Name.Length());
-        return SubmitToDebugger(request);
+        return SubmitToDebugger({request});
     }
     auto result = NativeHost()->fireGameSignal(liberafx::NameId::of(name.Id));
     return Settle(static_cast<uint8>(result));

@@ -13,6 +13,7 @@
 #include "LiberaGlobalGameIo.h"
 #include "LiberaLibraryBinding.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
+#include "liberafx/engine/Live/LbLiveGame.h"
 #include "liberafx/engine/Vm/LbExecutionDebugProtocol.h"
 
 #include <string>
@@ -120,7 +121,7 @@ bool ULiberaSpawnableComponent::DebugJobPending() const
 auto ULiberaSpawnableComponent::SubmitToDebugger(const FLiberaDebugRequest& request) -> ELiberaRuntimeResult
 {
     if (Stage->IsTelling()) return ELiberaRuntimeResult::Busy;
-    const auto result = DebugState->Submit(request);
+    const auto result = DebugState->Submit(request.Job);
     if (result == liberafx::Result::Ok) SetComponentTickEnabled(true);
     return ToLiberaResult(result);
 }
@@ -350,10 +351,10 @@ auto ULiberaSpawnableComponent::Finish(float seconds) -> ELiberaRuntimeResult
     if (!Player || !Player->host()) return LastResult = ELiberaRuntimeResult::Ok;
     if (DebugState)
     {
-        auto request = FLiberaDebugRequest{};
+        auto request = ILiberaStepDebugger::FRequest{};
         request.operation = liberafx::host::SpawnableDebugOperation::Finish;
         request.time = seconds;
-        return SubmitToDebugger(request);
+        return SubmitToDebugger({request});
     }
     return Settle(static_cast<uint8>(Player->finish(seconds)));
 }
@@ -414,11 +415,11 @@ auto ULiberaSpawnableComponent::NotifyEndRequestScope(FGuid containerId, int64 i
     LiberaNodeIdBytes(userSignalNodeId, nodeBytes);
     if (DebugState)
     {
-        auto request = FLiberaDebugRequest{};
+        auto request = ILiberaStepDebugger::FRequest{};
         request.operation = liberafx::host::SpawnableDebugOperation::NotifyEnd;
         request.scope = scope;
         FMemory::Memcpy(request.node.data(), nodeBytes, 16);
-        return SubmitToDebugger(request);
+        return SubmitToDebugger({request});
     }
     return Settle(static_cast<uint8>(NativeHost()->notifyEndRequest(scope, nodeBytes)));
 }
@@ -452,7 +453,7 @@ void ULiberaSpawnableComponent::TickDebugger(float deltaTime)
         Follow();
         return;
     }
-    auto request = FLiberaDebugRequest{};
+    auto request = ILiberaStepDebugger::FRequest{};
     request.time = RealTimeSeconds + static_cast<double>(deltaTime);
     request.frameDelta = deltaTime;
     if (!FMath::IsFinite(request.time) || !FMath::IsFinite(TimeScale) || TimeScale < 0)

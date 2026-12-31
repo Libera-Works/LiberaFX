@@ -10,6 +10,7 @@ profile leaves it out (#537).
 
 --plugin: LiberaRuntimeForUnreal of Tools/Build-UnrealBinaryPlugin.py for that Unreal, as a release has it.
 --code: a project with a C++ module, Shipping only; without it a project with Blueprints only (#522).
+--development: with --code, a Development game too.
 --keep-packages: start the games that are in --work already.
 --work: the same folder each time. The Development game listens for Unreal's trace tools (TCP 1985, every address), and the engine has no switch
 for that, so Windows asks once for each new path whether it may use the network. It needs none: refuse. A Shipping game opens no port.
@@ -34,14 +35,16 @@ from liberatools.unreal_game import PackagedGame
 
 CODE = '''#include "LiberaEditorConnectionComponent.h"
 #include "LiberaEffectComponent.h"
+#include "LiberaLiveGameEndpointComponent.h"
 #include "Engine/World.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "UObject/UObjectIterator.h"
 
-// A game that uses the plugin's component from its own code links the plugin's library. It writes down what the level's component for
-// the live preview says, as a Shipping game has no log.
+// A game that uses the plugin's component from its own code links the plugin's library. It writes down what the components for the
+// development of effects say (one in the level, one in a Blueprint), and what a function of the debugger answers when it is called by its
+// name, as a Blueprint does: a Shipping game has no log.
 class FNAMEModule : public FDefaultGameModuleImpl
 {
     virtual void StartupModule() override
@@ -51,10 +54,23 @@ class FNAMEModule : public FDefaultGameModuleImpl
         {
             if (bTold || !World || !World->IsGameWorld() || !World->HasBegunPlay()) return;
             bTold = true;
-            auto Text = FString(TEXT("no component"));
+            FString Preview = TEXT("no component"), LiveGame = TEXT("no component"), Debugger = TEXT("no effect");
             for (TObjectIterator<ULiberaEditorConnectionComponent> Each; Each; ++Each)
-                if (Each->GetWorld() == World) Text = Each->Status;
-            FFileHelper::SaveStringToFile(Text, *(FPaths::ProjectSavedDir() / TEXT("preview.txt")));
+                if (Each->GetWorld() == World) Preview = Each->Status;
+            for (TObjectIterator<ULiberaLiveGameEndpointComponent> Each; Each; ++Each)
+                if (Each->GetWorld() == World) LiveGame = Each->LastError;
+            for (TObjectIterator<ULiberaEffectComponent> Each; Each; ++Each)
+            {
+                auto* Function = Each->FindFunction(TEXT("AttachPackageDebugger"));
+                if (Each->GetWorld() != World || !Each->Package || !Function) continue;
+                TArray<uint8> Values;
+                Values.SetNumZeroed(Function->ParmsSize);
+                Each->ProcessEvent(Function, Values.GetData());
+                Debugger = StaticEnum<ELiberaRuntimeResult>()->GetNameStringByValue(Values[Function->ReturnValueOffset]);
+                break;
+            }
+            FFileHelper::SaveStringToFile(FString::Join(TArray<FString>{Preview, LiveGame, Debugger}, TEXT("\n")),
+                *(FPaths::ProjectSavedDir() / TEXT("preview.txt")));
         });
     }
     UClass* Component = nullptr;
@@ -77,7 +93,10 @@ EFFECTS = (Effect('CpuFountain', 'CPU particles'), Effect('GpuCurlTurbulence', '
            Effect('FluidFire', '2D fluid', away=-1000), Effect('FieldFluidCarry', '3D fluid', away=-600), Effect('DistortionShockwave', 'post process (distortion)', bars=True),
            Effect('CpuFountain', "the project's limits", away=600, limited=True))
 PREVIEW = b'unrealPackagePreview'               # what the live preview says to the editor
-NO_PREVIEW = 'This build has no live preview.'  # what the component says in a Shipping game when the level starts
+# What the components for the live preview and the live game say when the level starts, and what a function of the debugger answers without
+# a debugger. In a development game the first one waits for the editor, in words that change.
+SAID = {'Shipping': ('This build has no live preview.', 'This build has no live game.', 'UnsupportedBinary'),
+        'Development': (None, 'Supply an existing absolute private isolated session root, never a project directory.', 'InvalidHandle')}
 COLUMNS = 4
 WIDTH, HEIGHT = 1280, 720
 DISTANCE, FIELD_OF_VIEW = 1500.0, 60.0          # cm and degrees
@@ -165,6 +184,17 @@ def live_preview_in(configuration: str, program: bytes) -> list[str]:
     return [] if there else [f'{configuration}: the game has no live preview, or this check does not find it']
 
 
+def wrong_answers(configuration: str, said: list[list[str]]) -> list[str]:
+    """said: the lines of each preview.txt that the game wrote."""
+    if len(said) != 1 or len(said[0]) != 3:
+        return [f'{configuration}: the game must write three answers once, but there is: {said}']
+    of = ('live preview', 'live game', 'debugger')
+    wrong = [f"{configuration}: the {name} must say '{right}', and not '{answer}'" for name, right, answer in zip(of, SAID[configuration], said[0]) if right and answer != right]
+    if configuration != 'Shipping' and said[0][0] in ('no component', SAID['Shipping'][0]):
+        wrong.append(f"{configuration}: the live preview says '{said[0][0]}'")
+    return wrong
+
+
 class Check(PackagedGame):
     def __init__(self, options: argparse.Namespace):
         super().__init__(options, 'LiberaPackCode' if options.code else 'LiberaPack')
@@ -231,10 +261,9 @@ r.DefaultFeature.AutoExposure=False
         wrong += [f'{configuration}: {line.strip()}' for line in dict.fromkeys(said) if 'Error: ' in line and 'libera' in line.lower()][:20]
         wrong += [f'{configuration}: a crash report: {file}' for place in places if place.is_dir() for file in place.rglob('CrashContext.runtime-xml')]
         if self.options.code:
-            said = [file.read_text(encoding='utf-8-sig') for place in places if place.is_dir() for file in place.rglob('preview.txt')]
-            print(f'{configuration}: the component for the live preview says: {said}')
-            if said != [NO_PREVIEW]:
-                wrong.append(f"{configuration}: the level's component for the live preview must say '{NO_PREVIEW}', but there is: {said}")
+            said = [file.read_text(encoding='utf-8-sig').splitlines() for place in places if place.is_dir() for file in place.rglob('preview.txt')]
+            print(f'{configuration}: the live preview, the live game and the debugger say: {said}')
+            wrong += wrong_answers(configuration, said)
         taken = pictures()[:FPS * SECONDS]
         print(f'{configuration}: {len(taken)} pictures')
         if len(taken) < FPS:
@@ -245,7 +274,7 @@ r.DefaultFeature.AutoExposure=False
         return moved, wrong
 
     def __call__(self) -> int:
-        configurations = ['Shipping'] if self.options.code else ['Development', 'Shipping']
+        configurations = ['Shipping'] if self.options.code and not self.options.development else ['Development', 'Shipping']
         if not self.options.keep_packages:
             self.make_project()
             self.package(configurations)
@@ -270,6 +299,7 @@ def main() -> int:
     for name in ('plugin', 'converter', 'work'):
         parser.add_argument(f'--{name}', type=files.full_path, required=True)
     parser.add_argument('--code', action='store_true')
+    parser.add_argument('--development', action='store_true')
     parser.add_argument('--keep-packages', action='store_true')
     options = parser.parse_args()
     try:

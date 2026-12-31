@@ -32,12 +32,16 @@ struct ILiberaDebugDraw
     virtual int32 Count() const = 0;
 };
 
-struct FLiberaDebugRequest final : liberafx::host::SpawnableDebugJob::Request {};
+/// Core's request under a name that the component's header can declare.
+struct FLiberaDebugRequest
+{
+    liberafx::host::SpawnableDebugJob::Request Job;
+};
 
 /// The editor's step debugger while it holds an effect: the effect's work runs on a worker then, which the editor can halt.
 struct ILiberaStepDebugger
 {
-    using FRequest = FLiberaDebugRequest;
+    using FRequest = liberafx::host::SpawnableDebugJob::Request;
     virtual ~ILiberaStepDebugger() = default; // disconnects, waits for the worker and gives the host back
     virtual liberafx::Result Submit(const FRequest& request) = 0;
     /// True while the worker has the host: nobody else may touch it.

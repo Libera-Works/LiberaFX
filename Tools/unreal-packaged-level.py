@@ -51,6 +51,20 @@ if not connection:
     raise SystemExit(f"LEVEL FAILED: no component for the live preview: {why}")
 connection.set_editor_property("auto_connect", True)
 
+# So may a Blueprint have the component for the live game. Its settings are saved in it.
+factory = unreal.BlueprintFactory()
+factory.set_editor_property("parent_class", unreal.Actor)
+blueprint = tools.create_asset("BP_LiveGame", plan["folder"], None, factory)
+made, why = subobjects.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=subobjects.k2_gather_subobject_data_for_blueprint(blueprint)[0],
+                                                                     new_class=unreal.LiberaLiveGameEndpointComponent, blueprint_context=blueprint))
+library = unreal.SubobjectDataBlueprintFunctionLibrary
+endpoint = library.get_object(library.get_data(made))
+if not isinstance(endpoint, unreal.LiberaLiveGameEndpointComponent):
+    raise SystemExit(f"LEVEL FAILED: the Blueprint has no component for the live game: {why}")
+endpoint.set_editor_property("development_opt_in", True)
+unreal.BlueprintEditorLibrary.compile_blueprint(blueprint)
+actors.spawn_actor_from_class(blueprint.generated_class(), unreal.Vector(0, 0, 0))
+
 if not unreal.EditorLoadingAndSavingUtils.save_map(world, plan["level"]):
     raise SystemExit(f"LEVEL FAILED: {plan['level']} cannot be saved")
 unreal.EditorAssetLibrary.save_directory(plan["folder"], only_if_is_dirty=False)

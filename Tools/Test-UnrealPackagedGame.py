@@ -60,6 +60,11 @@ check(packaged.missing_files(staged) == [], 'Files that are in the package are m
 check(len(packaged.missing_files('')) == len(packaged.NEEDED), 'An empty package has the files.')
 for configuration, program, good in (('Shipping', b'MZ', True), ('Shipping', b'MZ' + packaged.PREVIEW, False), ('Development', b'MZ', False), ('Development', packaged.PREVIEW, True)):
     check((packaged.live_preview_in(configuration, program) == []) == good, f'The live preview in a {configuration} game: {program!r}')
+for configuration in ('Shipping', 'Development'):
+    right = [said or 'waits for the editor' for said in packaged.SAID[configuration]]
+    check(packaged.wrong_answers(configuration, [right]) == [], f'The right answers of a {configuration} game fail.')
+    check(len(packaged.wrong_answers(configuration, [])) == 1, f'A {configuration} game without answers passes.')
+    check(len(packaged.wrong_answers(configuration, [['no component', 'no component', 'no effect']])) == 3, f'A {configuration} game without its components passes.')
 for effect in packaged.EFFECTS:
     check((paths.REPOSITORY / f'Editor/Assets/Samples/{effect.sample}.lfxproj').is_file(), f'There is no sample {effect.sample}.')
 
