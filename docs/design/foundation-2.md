@@ -245,19 +245,39 @@ Counted with `Tools/Count-PluginLines.py`, before and after. Generated files are
 **The tables of G3.** Unity's table of post process modules is generated already (`Tools/Write-PostProcessModules.py`); what is left in the three plugins is the camera and the materials of the engine. The files with
 `LIBERA_CHANNEL_` belong to the project, whose own parameters stand in them. No build of ours can know them, so a plugin has to read them. What is common to all in the values of materials is a piece of F5.
 
-What follows for the estimates of section 2.8; the first goals are those of section 2.7.
+**F1 and F6 of Unity, tried on one file each.** Both trials compile for Unity 6.3 and 7.0; they were not run and are not landed. The call into Core of the second one is a stub, because Core has no such card yet.
+
+| Trial | Lines before | After | Away |
+| --- | ---: | ---: | ---: |
+| F1, `LiberaGpuMetadata.cs`: C# keeps Core's structs, a name is a view of one line | 232 | 179 | **23 %** (the estimate: 70 %) |
+| F6, the CPU metaball renderer with its memory (257 + 55): Core reads the particles, evaluates, filters and builds the surface | 312 | 183 | **41 %** (the estimate: 51 %) |
+
+The metaball is the best case of F6, so its share does not hold for the others. The other files were read and estimated one by one:
+
+| Step | Estimate of the reading | Now | Of it |
+| --- | ---: | ---: | --- |
+| F1 | 1,500 | **about 600** | metadata 53 (counted); render description 110; GPU programs 120 (one reader of lists in place of three); payload classes 120; fluid settings 140 (if Core gives the struct that it takes); files not opened 60 |
+| F6 | 1,800 | **about 540** | metaball 129 (counted); models 150; materials that are resolved several times 120; topology on the GPU 60; decals 40; ribbon 40; lights 0 |
+
+What stands in the way:
+
+- **F1:** most of these lines do not copy. They look for the asset of a project, check it and say what is wrong with it, and that is C# in any design. Text ids stay where a project's binding is found by its text.
+- **F6:** the light and the ribbon are in the wanted form already (`LiberaFxLightCard`, `libera_ribbon_adapter_*`). What is left is Unity's own: meshes and their upload, materials, submissions, projectors, models written out into one mesh, one mesh for each group of cameras.
+- F6 moves lines into Core. How many Core gets, and whether Unreal and Godot save theirs, was not counted.
+
+**The goals.** The first version of this section compared numbers with different bases: the reading of section 2.8 starts from 35,978 lines with development files, the goals of section 2.7 from 34,507 without them. This table has one base, the runtime of
+`Tools/Count-PluginLines.py` at the commit of the reading.
 
 | Runtime lines | Unity | Godot |
 | --- | ---: | ---: |
-| After the planned steps, as estimated before | 25,200 | 37,200 |
-| With what was counted | **26,700** | **36,800** |
+| At the reading | 34,470 | 43,016 |
+| All planned steps, as estimated, with G3 and G6 as counted | 25,200 | 34,000 |
+| The same with F1 and F6 as above | **27,300** | not tried |
 | First goal | 26,200 | 36,400 |
-| Above the goal | **500** | **400** |
-| After H1 to H3 and the larger steps | 25,800 (was 23,900) | 36,300 (had G6 in it) |
-| With development code moved out | 24,000 (was 22,150) | 33,300 |
+| Against the goal | **1,100 above** | 2,400 below |
 
-So both goals are missed by a little with the planned steps alone, and reached with the larger ones. The two estimates that failed were made by reading files whole: a wrapper counts as gone although its signature stays. F1 and F6 of Unity
-were estimated in the same way (1,500 and 1,800), so they should be counted on one file before they are believed.
+**Unity does not reach 26,200 with the planned steps.** The larger steps of section 2.8 without H2 take about 880 more, which gives about 26,500. F2 to F5, F7, G1, G2 and G4 (5,170 lines away in Unity) were estimated by the same kind of reading and may shrink too, and so may Godot's
+F1 and F6 (2,350). So count one file before each of these steps starts.
 
 ## 3. Pyxis, one language
 
