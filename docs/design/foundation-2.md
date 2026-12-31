@@ -156,8 +156,40 @@ Four kinds of code, each with its place:
 
   Sorted by folder, file name and editor-only blocks, so a few files may stand in the wrong row until E1 and E2 are in. E2 brings the count into `Tools`, by module, and each step gives the runtime row before and after.
   Code that only moves from the runtime to another row is named apart: it makes the runtime clearer, but it is not code that went away.
-  The steps with an estimate take away at most 3,990, 3,720 and 4,450 lines of the runtime, about a tenth. F6 is not in that.
+  What the steps take away is in sections 2.5 and 2.7.
 - The example engine shows the same border: it has no editor part at all.
+
+### 2.7 The rest of the runtime, read on 2026-12-31
+
+The first survey read 39,379 lines. The other 86,323 (840 files, with the headers and Unreal's editor-only blocks in them) are read now: [playback](shared-plugin-code-left/left-play.md),
+[drawing](shared-plugin-code-left/left-render.md), [GPU and Fields](shared-plugin-code-left/left-gpu.md); one row for each file is in the `.tsv` beside each.
+
+| | Unreal | Unity | Godot |
+| --- | ---: | ---: | ---: |
+| Lines read | 31,508 | 24,534 | 30,281 |
+| Written in the other engines too, needs nothing of an engine (SAME) | 7,492 | 9,693 | 6,791 |
+| Lines away, the ten largest pieces of each part: playback | 1,510 | 2,050 | 1,220 |
+| drawing | 1,490 | 2,065 | 1,455 |
+| GPU and Fields | 223 | 462 | 624 |
+| **Lines away in this part** | **3,220** | **4,580** | **3,300** |
+| Lines away of section 2.5 | 3,990 | 3,720 | 4,450 |
+| **Runtime after both, from section 2.6** | **about 35,300** | **about 26,200** | **about 36,400** |
+
+These are upper ends again, and a few pieces of the two surveys touch each other. Not in them: what one draw executor takes away of the *engine* code of each renderer. Only the trial F5 can tell that.
+
+Checked by hand: `LiberaFluidGrids.cs` is Core's `LbFluidGridShare.h` written again in C#, though its GPU calls must stay; `EmitterDelta.cs` likewise. Only tests call `FLiberaRenderDispatcher` (Unreal, 126 lines).
+`LiberaFxDebugPlayer` of Godot (`LiberaFxGodotDebugPlayback.h`, 923 lines) is used by smoke tests only, yet every library registers it, also the one for finished games: G5 takes it out.
+Two pieces of code said to be unused are in use.
+
+New steps, beside those of section 2.5:
+
+| Step | Content | Lane |
+| --- | --- | --- |
+| G1 | Playback in Core: start, seed, limits, values kept until a start, Signal bindings, budget, tags, clips, bone slots, dangling reads | Frame, after F2 |
+| G2 | Fit messages, dependencies, checks of a package | Frame, any time |
+| G3 | Unity's constants, structs and wrappers are generated with `LiberaNative.generated.cs`; the tables of material channels and post process modules for all three | any time, alone |
+| G4 | Render Targets: slots, life, order; procedural resources: plan and life; Render Views | Drawing, after F5 |
+| G5 | Code that only tests or the debugger use leaves the runtime | with E1 and E2 |
 
 ## 3. Pyxis, one language
 
@@ -230,8 +262,8 @@ Three lanes that seldom touch the same files:
 | Lane | Steps | Files |
 | --- | --- | --- |
 | Converter | P1 → P8 | `Converter/`, `Editor/Assets/Vm`, `Tools/Write-Vm*` |
-| Frame | E1 → E2 → F1 → F2 → F4 → F7 | `Core/Source/Host`, `Core/Source/Gpu`, the playback part of the plugins |
-| Drawing | F3 → F5 → F6 | `Core/Source/Renderer`, the renderer part of the plugins |
+| Frame | E1 → E2 → F1 → F2 → G1, G2 → F4 → F7 | `Core/Source/Host`, `Core/Source/Gpu`, the playback part of the plugins |
+| Drawing | F3 → F5 → F6, G4 | `Core/Source/Renderer`, the renderer part of the plugins |
 
 F8 grows with each step. #609 (asset adapters) fits beside them at any time.
 
