@@ -31,6 +31,8 @@
 namespace liberafx {
 namespace point_set { struct SurfaceEdges; }
 class EffectWorld;
+namespace gpu { class GpuSource; }
+namespace gpu_payload { struct PointSetPublish; struct ParticleField; }
 class GlobalGameIo;
 namespace host { class EffectPlan; }
 namespace cost_timing { struct Totals; }
@@ -383,6 +385,14 @@ public:
     // Field counts from here: subtract it from the Draw Matrix given to gridFromSimulation. This is the only shift of that box:
     // the Draw Matrix holds the place of a placed effect (#396), and the box in the program stays as the Field defines it.
     Result fieldOrigin(const SpawnableScope& scope, double out[3]) const noexcept;
+    // Foundation 2, row 5: what the CPU reads of a GPU particle system or a fluid `node` of the scope (LbGpuSource.h). The host keeps no hold on
+    // it: when the engine lets go of the source, the next publishGpuSources takes it out, and so does the return to a pool.
+    // InvalidHandle: the scope's instance is not alive. Owner thread, between advances.
+    Result addGpuSource(const std::shared_ptr<gpu::GpuSource>& source, const SpawnableScope& scope, const std::uint8_t node[16]);
+    // Once a frame, after the advance and before the lists of its steps: hands over what came back, and says to each source whether the last
+    // advance read it. It asks the host itself what the engines had to ask (gpuSystemStopped, collected, readers, fieldOrigin). A source that
+    // fails leaves the others alone; the first failure is returned. Owner thread, between advances.
+    Result publishGpuSources() noexcept;
     Result setCoordinateBasis(const CoordinateBasis& basis);
     CoordinateBasis coordinateBasis() const noexcept;
     Result setGameSpatialProperty(NameId name, SpatialValueKind kind, const double* values, std::size_t width);
@@ -767,6 +777,9 @@ private:
         const std::uint32_t* indices, std::uint32_t indexCount) noexcept;
     Result publishBonePose(bone_points::Slot& slot); // #165: the slot's pose and velocities as new sets
     Result moveBonePoints(double seconds) noexcept; // #165: at the start of an advance, for the sets that read the velocity
+    Result retireGpuSource(std::uint32_t kind, std::uint32_t id) noexcept;
+    Result emptyGpuPointSet(const SpawnableScope& scope, const gpu_payload::PointSetPublish& set) noexcept;
+    Result emptyParticleGrid(std::uint32_t id, const gpu_payload::ParticleField& field) noexcept;
     bool reserveEffectWorldExecution() noexcept;
     void releaseEffectWorldExecution() noexcept;
     // lanes: the world's threads for this host's systems (#251 phase 2 and 3), or one lane (phase 1).

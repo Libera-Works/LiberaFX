@@ -44,6 +44,7 @@ struct Fluid3DStep {
     std::uint32_t cells = kLbUnbound, cellSlots = 0; // the table of dense cells for World Fields (GpuFieldReduce), which is read back
     float cellSize = 1;                           // metres
     std::uint32_t cellsTag = 0;
+    std::uint32_t cellsMade = 0;                  // 1: cells is UNBOUND, and the list has a table of its own
     std::uint32_t cpuGrid = 0, cpuGridTag = 0;    // 1: the coarse grid for the CPU, which is read back
     std::uint32_t gpuGrid = 0;                    // 1: the coarse grid for the GPU; Divergence holds it after the list
     std::uint32_t volumeFields = kLbUnbound, volumeHeat = kLbUnbound; // both or none: textures of the size of the grid, rgba16f

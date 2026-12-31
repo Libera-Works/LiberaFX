@@ -589,6 +589,8 @@ struct SpawnableHost::Impl final {
   std::array<std::uint64_t, kLbEngineCounts> engineCounts{};
   std::uint64_t advanceCount = 0, advanceLastNs = 0, advanceMaxNs = 0, advanceTotalNs = 0;
   void resetStatistics() noexcept;
+  // The sources outlive the host or its life: nobody reads them any more, so the lists leave them out (LbSpawnableHostParticleFields.cpp).
+  void disconnectGpuSources() noexcept;
   // #145: drops what the last user handed the host (LbSpawnableHostPool.cpp).
   Result resetUserInputsForPoolReuse() noexcept;
   std::vector<SpawnContextEntry> spawnContexts;
@@ -787,6 +789,17 @@ struct SpawnableHost::Impl final {
     FieldSourceScope scope;
   };
   std::vector<std::unique_ptr<ParticleFieldSource>> particleFieldSources;
+  // The sources that Core works itself (addGpuSource). id: their number in the lists above.
+  struct GpuSourceEntry {
+    std::weak_ptr<gpu::GpuSource> source;
+    SpawnableScope scope{};
+    std::array<std::uint8_t, 16> node{};
+    std::array<double, 3> origin{}; // fieldOrigin, which stays while the instance lives
+    std::uint32_t id = 0, kind = 0;
+    bool registered = false, filled = false, stopped = false;
+  };
+  std::vector<GpuSourceEntry> gpuSources;
+  std::uint32_t lastGpuSource = 0x80000000u; // above the numbers that an engine counts
   double frameDelta = 0;
   double realElapsed = 0, effectElapsed = 0, realFrameDelta = 0, timeScale = 1;
   // #144 stage 5: the clocks accumulate in exact ticks (Core/Source/Host/LbTicks.h); realElapsed and effectElapsed are their

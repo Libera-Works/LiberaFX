@@ -104,4 +104,14 @@ auto fakeLightConstants(const FakeLightView& view) noexcept -> FakeLightConstant
     return out;
 }
 
+void setProjection(FakeLightView& view, const std::array<double, 16>& projection) noexcept
+{
+    const auto& m = projection;
+    view.orthographic = m[14] == 0; // w does not follow the distance
+    const auto lane = view.orthographic ? std::size_t{3} : std::size_t{2};
+    view.scale = {m[0], m[5]};
+    view.shift = {m[lane], m[4 + lane]};
+    view.depth = {m[8 + lane], m[8 + (5 - lane)]};
+}
+
 } // namespace liberafx::draw

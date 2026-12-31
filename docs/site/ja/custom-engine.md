@@ -634,16 +634,17 @@ while (rb < list.readbackCount)
 
 #### GPU の Field ソースと流体のグリッド {#gpu-fields}
 
-GPU Particle や流体が他エフェクト向けの Field ソースになるときは、ホストへ登録し、Core を通してグリッドや読み戻しを共有します。
+GPU Particle や流体は、CPU が読む Field や Point Set の元になります。いつ必要かの判断、リストへの記録、バイト列の解読、エフェクトへの受け渡しは Core が行います。エンジンはバッファを写し、バイト列を返すだけです（`Readbacks.h`、C++ は `LbGpuSource.h`）。
 
 <details markdown="1">
-<summary>Field ソースのスコープ、流体の読み戻し、GPU 流体グリッド、Particle Field 原点</summary>
+<summary>ソース、タグによる読み戻し、GPU 流体グリッド</summary>
 
-- **ソースのスコープ**：`setGpuFieldSource`、`setFluidFieldSource`、`setParticleFieldSource` で登録した後、`libera_spawnable_host_set_field_source_scope`（`setFieldSourceScope`）を **1 回だけ** 呼び、再生中のコンテナとインスタンスを渡します。[Effect ノード](groups.md#effect-nodes)内の Field を区別するために必要です。呼ばなくてもエラーにはなりませんが、**Exclude this effect** で除かれず Particle Field も空のままになります（その恐れがあるときは Core が stderr へ 1 行出します）。
-- **流体の読み手と CPU 読み戻し**：`libera_spawnable_host_fluid_field_source_readers`（`fluidFieldSourceReaders`）が直前の進行で誰が読んだか（CPU、GPU、なし）を返します。読み手がいる間だけグリッドに縮め、CPU が読むときだけ読み戻してください。読み戻しの順序管理には `libera_fluid_readback_*`（C++ `LbFluidReadback.h` の `gpu::FluidReadback`）を使うと、最新グリッドを行列付きで 1 回だけ返し、再開始前の古い読み戻しを捨ててくれます。
-- **GPU 流体グリッド**：GPU 読み手向けにはグリッドを GPU 上に保ちます。ソース登録後に一度 `libera_spawnable_host_set_fluid_grid`（`setFluidGrid`）で番号を取り、読み手のワード列（`libera_world_field_fluid_grids` / `world_field_pack::fluidGrid`）が要求する `blockWords` 分のバッファを用意します。細かい GPU グリッドの大きさは `libera_fluid2d_field_grid` / `libera_fluid3d_field_grid` で取得し、`FIELD_GRID_GPU` で生成します（CPU と GPU の両方が読むときは、先に CPU 用グリッドを作って読み戻しを記録してから GPU 用を上書きします）。フレームの流体ステップ後に `libera_world_field_place_fluid_grid`（`placeFluidGrid`）で配置し、ワード列を送ってグリッドを写します。`otherEffect` が立っているか読み手が流体の場合は、エフェクト順に依存しないよう 1 フレーム前のグリッドを写します（C++ では `LbFluidGridShare.h` の `gpu::FluidGridShare` がこの表を管理します）。
-- **Particle Field の原点**：同じスコープで `libera_spawnable_host_field_origin`（`fieldOrigin`）を取得し、集めるパスの行（`liberafx::particle_field::gridFromSimulation`）を作る前に Draw Matrix の移動成分から引きます。配置エフェクトの外では `(0, 0, 0)` です。
-- **片付け**：インスタンスが終わったらソースを削除し（タグなしまたはセルを null）、実行中の読み戻しも破棄して別インスタンスの ID に混ざらないようにします。
+- **作る**：システムや流体と一緒に `libera_gpu_source_create` を呼びます。パッケージに書かれたソース（Field ソース、Particle Field ごと、流体のグリッド、Point Set ごと）につき 1 回です。再生中のコンテナとインスタンスを渡すと、[Effect ノード](groups.md#effect-nodes)内の Field がだれのソースかを区別できます。システムと一緒に解放します。
+- **毎フレーム**：進行の後に、シミュレーション空間（流体はドメイン）からエフェクトのワールドへの行列を `libera_gpu_source_place` で渡し、`libera_spawnable_host_publish_gpu_sources` を 1 回呼びます。その後、リストの項目（`LiberaGpuWorkFieldReduce`、`LiberaGpuWorkFieldGather`、`LiberaGpuWorkPointSet`、流体の `gridSource` とセル）にソースを入れます。だれも読まない間、リストは空です。
+- **バイト列を返す**：`list.readbacks` の各項目には `tag` があります。写しが届いたら、どのスレッドからでも `libera_effect_world_give(world, tag, bytes, size)` を呼びます。写しが失われたとき、リストを実行しなかったときは `NULL` を渡します。エフェクトが終わった後でも安全です。
+- **再開始**：システムが最初からやり直すときは `libera_gpu_source_forget` を呼びます。品質やゲームが止めたシステムでは Core が自分で行います。
+- **GPU 流体グリッド**：GPU 読み手向けにはグリッドを GPU 上に保ちます。番号（`grid`）と読み手（`readers`）は `libera_gpu_source_state` で取得します。読み手のワード列（`libera_world_field_fluid_grids` / `world_field_pack::fluidGrid`）が要求する `blockWords` 分のバッファを用意します。フレームの流体ステップ後に `libera_world_field_place_fluid_grid`（`placeFluidGrid`）で配置し、ワード列を送ってグリッドを写します。`otherEffect` が立っているか読み手が流体の場合は、エフェクト順に依存しないよう 1 フレーム前のグリッドを写します（C++ では `LbFluidGridShare.h` の `gpu::FluidGridShare` がこの表を管理します）。
+- **エンジン自身の読み戻し**：デカールやライトのように、行からエンジンのオブジェクトを作るときは `libera_readback_*` を使います。同時に最大 3 つまで写し、最新のものを 1 回だけ返します。
 
 </details>
 

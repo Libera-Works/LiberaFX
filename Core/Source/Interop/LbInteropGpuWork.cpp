@@ -1,5 +1,6 @@
 // #574 the GPU work lists through the C ABI (liberafx/GpuWork.h).
 #include "LbInteropFluidSettings.h"
+#include "LbInteropGpuWorkSettings.h"
 #include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
@@ -328,6 +329,15 @@ void addReach(work::Builder& builder, const LiberaGpuWorkInputs& inputs, LiberaG
 void addPointSet(work::Builder& builder, const LiberaGpuWorkPointSet& item)
 {
     builder.owner = item.owner;
+    if (item.source)
+    {
+        auto& source = *item.source->source;
+        if (item.particles != LIBERA_GPU_WORK_UNBOUND)
+            source.addPointSet(builder, work::PointSetParticlesBuffers{item.particles, item.region, item.scratch}, item.particleLayout, item.last != 0);
+        else
+            source.addPointSet(builder, work::PointSetTopologyBuffers{item.points, item.segments, item.counters, item.region, item.scratch}, item.last != 0);
+        return;
+    }
     if (item.particles != LIBERA_GPU_WORK_UNBOUND)
     {
         auto input = work::PointSetParticlesInput{};
@@ -347,30 +357,14 @@ void addPointSet(work::Builder& builder, const LiberaGpuWorkPointSet& item)
 
 void addConstraint(work::Builder& builder, const LiberaGpuWorkConstraint& item)
 {
-    auto settings = work::ConstraintSettings{};
-    settings.iterations = item.iterations;
-    settings.substeps = item.substeps;
-    settings.idOffset = item.idOffset;
-    settings.prevOffset = item.prevOffset;
-    settings.restOffset = item.restOffset;
-    settings.invMassOffset = item.invMassOffset;
-    settings.linkOffset = item.linkOffset;
-    settings.restScaleOffset = item.restScaleOffset;
-    settings.tensionOffset = item.tensionOffset;
-    settings.shapeCount = item.shapeCount;
-    settings.compliance = item.compliance;
-    settings.bendCompliance = item.bendCompliance;
-    settings.damping = item.damping;
-    settings.breakStretch = item.breakStretch;
-    settings.collideRadius = item.collideRadius;
-    settings.collideFriction = item.collideFriction;
+    const auto settings = constraintSettings(item);
     auto step = work::ConstraintStep{};
     step.capacity = item.capacity;
     step.particleLayout = item.particleLayout;
     step.spawnTotal = item.spawnTotal;
     step.spawnCount = item.spawnCount;
     step.constraint = item.constraint;
-    step.breakEvents = item.breakEvents;
+    step.breakEvents = breakEvents(item);
     step.deltaTime = item.deltaTime;
     const auto buffers = work::ConstraintBuffers{item.particles, item.positions, item.links, item.noPoints, item.noWords,
         item.events, item.shapes};
@@ -383,6 +377,9 @@ void addConstraint(work::Builder& builder, const LiberaGpuWorkConstraint& item)
 
 void addGather(work::Builder& builder, LiberaGpuWorkFieldGather& item)
 {
+    builder.owner = item.owner;
+    item.cells = LIBERA_GPU_WORK_UNBOUND;
+    if (item.source) return item.source->source->addGrid(builder, item.particles, item.count, item.particleLayout);
     auto input = work::FieldGatherInput{};
     input.particles = item.count;
     input.words = item.dims[0] * item.dims[1] * item.dims[2] * 4;
@@ -394,62 +391,7 @@ void addGather(work::Builder& builder, LiberaGpuWorkFieldGather& item)
     input.cell = item.cell;
     static_assert(sizeof input.gridRows == sizeof item.gridRows);
     std::memcpy(input.gridRows, item.gridRows, sizeof input.gridRows);
-    builder.owner = item.owner;
     item.cells = work::addFieldGather(builder, input, item.particles);
-}
-
-auto topologyInput(const LiberaGpuWorkTopology& item) -> work::TopologyInput
-{
-    auto input = work::TopologyInput{};
-    input.stage = static_cast<work::TopologyStage>(item.stage);
-    input.capacity = item.capacity;
-    input.particleLayout = item.particleLayout;
-    input.builtCapacity = item.builtCapacity;
-    input.reset = item.reset;
-    input.rule = item.rule;
-    input.metric = item.metric;
-    input.falloff = item.falloff;
-    input.aggregate = item.aggregate;
-    input.passes = item.passes;
-    input.includeSelf = item.includeSelf;
-    input.links = item.links;
-    input.trailPoints = item.trailPoints;
-    input.maxNeighbors = item.maxNeighbors;
-    input.subdivisions = item.subdivisions;
-    input.curve = item.curve;
-    input.crossRibbon = item.crossRibbon;
-    input.loop = item.loop;
-    input.valueRows = item.valueRows;
-    input.uvMode = item.uvMode;
-    input.time = item.time;
-    input.maxAge = item.maxAge;
-    input.minDistance = item.minDistance;
-    input.maxSegment = item.maxSegment;
-    input.maxLength = item.maxLength;
-    input.tailWidth = item.tailWidth;
-    input.tailAlpha = item.tailAlpha;
-    input.width = item.width;
-    input.radius = item.radius;
-    input.maxDistance = item.maxDistance;
-    input.blendWeight = item.blendWeight;
-    input.filterLength = item.filterLength;
-    std::copy_n(item.uv, 4, input.uv);
-    std::copy_n(item.tint, 4, input.tint);
-    std::copy_n(item.center, 3, input.center);
-    static_assert(sizeof input.pointRows == sizeof item.toEffect);
-    std::memcpy(input.pointRows, item.toEffect, sizeof input.pointRows);
-    input.custom.program = item.customProgram;
-    input.custom.registers = item.customRegisters;
-    input.custom.outputStride = item.customStride;
-    input.custom.linkTo = item.customLinkTo;
-    input.custom.width = item.customWidth;
-    input.custom.color = item.customColor;
-    input.custom.wrap = item.customWrap;
-    input.custom.inputCount = item.customInputCount;
-    input.custom.inputs = item.customInputs;
-    input.pointValues = item.pointValues;
-    input.pointValueCount = item.pointValueCount;
-    return input;
 }
 
 void addTopology(work::Builder& builder, const LiberaGpuWorkTopology& item)
@@ -520,16 +462,6 @@ void addTopologySurface(work::Builder& builder, LiberaGpuWorkTopologySurface& it
     item.drawArgs = made.drawArgs;
 }
 
-// A word that says which rows a particle has, of a program or of uploaded CPU particles.
-bool layoutKnown(std::uint32_t layout) { return liberafx::gpu::gpuParticleLayoutKnown(layout) || liberafx::gpu::gpuUploadLayoutKnown(layout); }
-
-bool topologyReadable(const LiberaGpuWorkTopology& item)
-{
-    return item.structSize == sizeof item && item.stage <= LIBERA_GPU_WORK_TOPOLOGY_FRAME && item.subdivisions != 0 &&
-        (item.customInputCount == 0 || item.customInputs) && item.customInputCount <= work::kLbTopologyInputs &&
-        item.valueRows <= liberafx::gpu::gpuPointValueRows(liberafx::gpu::kLbGpuMaxPointValues) && (item.pointValueCount == 0 || item.pointValues);
-}
-
 bool topologyFrameReadable(const LiberaGpuWorkTopologyFrame& item)
 {
     if (!item.frame || item.frame->structSize < sizeof *item.frame || item.frame->version != LIBERA_TOPOLOGY_COMPUTE_VERSION ||
@@ -588,12 +520,17 @@ void addStep(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
     for (auto index = 0u; index < inputs.reduceCount; ++index)
     {
         const auto& item = inputs.reduces[index];
+        builder.owner = item.owner;
+        if (item.source)
+        {
+            item.source->source->addPoints(builder, item.particles, item.count, item.particleLayout);
+            continue;
+        }
         auto input = work::FieldReduceInput{};
         input.capacity = item.count;
         input.slots = item.slots;
         input.cell = item.cell;
         input.particleLayout = item.particleLayout;
-        builder.owner = item.owner;
         work::addFieldReduce(builder, input, item.particles, item.cells);
     }
     for (auto index = 0u; index < inputs.gatherCount; ++index) addGather(builder, inputs.gathers[index]);
@@ -672,6 +609,12 @@ bool stepReadable(const LiberaGpuWorkInputs& inputs)
         return false;
     for (auto index = 0u; index < inputs.topologyCount; ++index)
         if (!topologyReadable(inputs.topologies[index])) return false;
+    for (auto index = 0u; index < inputs.constraintCount; ++index)
+        if (!constraintReadable(inputs.constraints[index])) return false;
+    for (auto index = 0u; index < inputs.reduceCount; ++index)
+        if (!sourceIs(inputs.reduces[index].source, liberafx::gpu::GpuSourceKind::Points)) return false;
+    for (auto index = 0u; index < inputs.pointSetCount; ++index)
+        if (!sourceIs(inputs.pointSets[index].source, liberafx::gpu::GpuSourceKind::PointSet)) return false;
     for (auto index = 0u; index < inputs.topologyFrameCount; ++index)
         if (!topologyFrameReadable(inputs.topologyFrames[index])) return false;
     for (auto index = 0u; index < inputs.topologyRenderCount; ++index)
@@ -686,6 +629,11 @@ bool stepReadable(const LiberaGpuWorkInputs& inputs)
     for (auto index = 0u; index < inputs.gatherCount; ++index)
     {
         const auto& item = inputs.gathers[index];
+        if (item.source)
+        {
+            if (!sourceIs(item.source, liberafx::gpu::GpuSourceKind::ParticleGrid) || !item.source->source->reads(item.particleLayout)) return false;
+            continue;
+        }
         if (item.channel > 2 || (item.channel == 2 && !liberafx::gpu::validGpuNamedWord(item.customOffset, item.customWidth, item.particleLayout))) return false;
         for (const auto cells : item.dims)
             if (cells == 0 || cells > 64) return false; // field-kinds.md: the most on an axis
@@ -725,6 +673,28 @@ bool rowsKnown(const LiberaGpuWorkInputs& inputs, bool made)
         rowsKnown(inputs, inputs.reaches, inputs.reachCount, made);
 }
 
+// A source of a fluid asks for its read-back before the step, which writes the entry; a tag without an entry is given up.
+class FluidTag final
+{
+public:
+    FluidTag(LiberaGpuSourceHandle source, const float (&domainToEffect)[16], bool wanted)
+        : source_(source ? source->source.get() : nullptr)
+    {
+        auto matrix = liberafx::gpu::ReadbackStamp{};
+        std::copy_n(domainToEffect, 16, matrix.begin());
+        if (source_ && wanted) tag = source_->ask(matrix);
+    }
+    void made(const work::Builder& builder)
+    {
+        if (tag != 0 && std::none_of(builder.readbacks.begin(), builder.readbacks.end(), [&](const auto& item) { return item.tag == tag; }))
+            source_->lose(tag);
+    }
+    std::uint32_t tag = 0;
+
+private:
+    liberafx::gpu::GpuSource* source_;
+};
+
 void addFluid3D(work::Builder& builder, LiberaGpuWorkFluid3D& item)
 {
     auto settings = liberafx::gpu::Fluid3DSettings{};
@@ -750,6 +720,21 @@ void addFluid3D(work::Builder& builder, LiberaGpuWorkFluid3D& item)
     input.gpuGrid = item.gpuGrid;
     input.volumeFields = item.volumeFields;
     input.volumeHeat = item.volumeHeat;
+    auto cells = FluidTag(item.cellsSource, item.domainToEffect, item.stop == 0), grid = FluidTag(item.gridSource, item.domainToEffect, item.stop == 0);
+    if (item.cellsSource)
+    {
+        const auto& source = *item.cellsSource->source;
+        input.cells = work::kLbUnbound;
+        input.cellsMade = cells.tag != 0;
+        input.cellsTag = cells.tag;
+        input.cellSlots = source.slots();
+        input.cellSize = static_cast<float>(source.cell());
+    }
+    if (item.gridSource)
+    {
+        input.cpuGrid = grid.tag != 0;
+        input.cpuGridTag = grid.tag;
+    }
     auto state = work::Fluid3DWork{};
     std::memcpy(&state, item.state, sizeof state);
     builder.owner = item.owner;
@@ -765,6 +750,8 @@ void addFluid3D(work::Builder& builder, LiberaGpuWorkFluid3D& item)
         item.recorded = made.recorded;
         item.substeps = made.substeps;
     }
+    cells.made(builder);
+    grid.made(builder);
     std::memcpy(item.state, &state, sizeof state);
 }
 
@@ -789,6 +776,12 @@ void addFluid2D(work::Builder& builder, LiberaGpuWorkFluid2D& item)
     input.cpuGrid = item.cpuGrid;
     input.cpuGridTag = item.cpuGridTag;
     input.gpuGrid = item.gpuGrid;
+    auto grid = FluidTag(item.gridSource, item.domainToEffect, true);
+    if (item.gridSource)
+    {
+        input.cpuGrid = grid.tag != 0;
+        input.cpuGridTag = grid.tag;
+    }
     auto state = work::Fluid2DWork{};
     std::memcpy(&state, item.state, sizeof state);
     builder.owner = item.owner;
@@ -796,6 +789,7 @@ void addFluid2D(work::Builder& builder, LiberaGpuWorkFluid2D& item)
     item.valid = made.valid;
     item.recorded = made.recorded;
     item.substeps = made.substeps;
+    grid.made(builder);
     std::memcpy(item.state, &state, sizeof state);
 }
 
@@ -803,11 +797,13 @@ bool fluidsReadable(const LiberaGpuWorkInputs& inputs)
 {
     if (!sized(inputs.fluid3Ds, inputs.fluid3DCount) || !sized(inputs.fluid2Ds, inputs.fluid2DCount)) return false;
     for (auto index = 0u; index < inputs.fluid2DCount; ++index)
-        if (!inputs.fluid2Ds[index].settings || !inputs.fluid2Ds[index].state) return false;
+        if (!inputs.fluid2Ds[index].settings || !inputs.fluid2Ds[index].state ||
+            !sourceIs(inputs.fluid2Ds[index].gridSource, liberafx::gpu::GpuSourceKind::FluidGrid)) return false;
     for (auto index = 0u; index < inputs.fluid3DCount; ++index)
     {
         const auto& item = inputs.fluid3Ds[index];
         if (!item.settings || !item.state || (item.sprayCount && !item.sprays) ||
+            !sourceIs(item.cellsSource, liberafx::gpu::GpuSourceKind::Points) || !sourceIs(item.gridSource, liberafx::gpu::GpuSourceKind::FluidGrid) ||
             (item.volumeFields == LIBERA_GPU_WORK_UNBOUND) != (item.volumeHeat == LIBERA_GPU_WORK_UNBOUND)) return false;
     }
     return true;
@@ -896,7 +892,7 @@ using namespace interop_gpu_work_detail;
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_topology_sizes(const LiberaGpuWorkTopology* topology, LiberaGpuWorkTopologySizes* outSizes)
 {
     if (!topology || !outSizes || outSizes->structSize != sizeof(LiberaGpuWorkTopologySizes) || topology->structSize != sizeof(LiberaGpuWorkTopology) ||
-        topology->subdivisions == 0)
+        (topology->payload ? !drawOf(*topology) : topology->subdivisions == 0))
         return LIBERA_INVALID_ARGUMENT;
     const auto sizes = work::topologySizes(topologyInput(*topology));
     *outSizes = {sizeof(LiberaGpuWorkTopologySizes), sizes.history, sizes.meta, sizes.points, sizes.segments, sizes.counters, sizes.drawnPoints,
@@ -962,6 +958,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     auto* builder = find(handle);
     if (!builder) return LIBERA_INVALID_HANDLE;
     builder->reset();
+    auto sources = ListSources(*inputs);
     try
     {
         for (auto index = 0u; index < inputs->fluid3DCount; ++index) addFluid3D(*builder, inputs->fluid3Ds[index]);
@@ -983,6 +980,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
         for (auto index = 0u; index < inputs->proceduralCount; ++index) addProcedural(*builder, inputs->procedurals[index]);
     }
     catch (const std::bad_alloc&) { return LIBERA_OUT_OF_MEMORY; }
+    sources.kept = true;
     const auto list = builder->view();
     outList->resourceCount = list.resourceCount;
     outList->bindingCount = list.bindingCount;

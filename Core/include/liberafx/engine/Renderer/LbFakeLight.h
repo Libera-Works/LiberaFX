@@ -5,9 +5,11 @@
 
 #include "liberafx/engine/Renderer/LbLights.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 #include <vector>
 
 #ifndef LIBERA_RUNTIME_CORE_API
@@ -72,5 +74,52 @@ static_assert(sizeof(FakeLightConstants) == 20 * sizeof(float));
 // Pixels of the sum along one side.
 constexpr auto fakeLightSide(std::uint32_t pixels, std::uint32_t step) noexcept -> std::uint32_t { return (pixels + step - 1) / step; }
 LIBERA_RUNTIME_CORE_API auto fakeLightConstants(const FakeLightView& view) noexcept -> FakeLightConstants;
+
+// scale, shift, depth and orthographic from the camera's projection: camera space (x right, y up, z forward) to clip space with the depth as it is
+// stored (0 to 1), row-major, for column vectors.
+LIBERA_RUNTIME_CORE_API void setProjection(FakeLightView& view, const std::array<double, 16>& projection) noexcept;
+
+// What stays of a camera from one picture to the next: how large its sum is. A camera is a number of the engine's, not 0. The drawing thread calls
+// next, any thread reads used: a lock.
+class FakeLightCameras final
+{
+public:
+    static constexpr auto kLbForgetFrames = std::uint64_t{120};
+
+    // Once a picture that has a size. Sets view.step from its width and height. seen: whether the camera sees a light. False: there is nothing to
+    // draw. frame counts up; a camera that has not come for 120 frames is forgotten.
+    auto next(std::uint64_t camera, std::uint64_t frame, double resolution, bool seen, FakeLightView& view) -> bool
+    {
+        const auto guard = std::lock_guard<std::mutex>(lock_);
+        cameras_.erase(std::remove_if(cameras_.begin(), cameras_.end(), [&](const auto& item) {
+            return (!seen && item.camera == camera) || (frame > item.frame && frame - item.frame > kLbForgetFrames);
+        }), cameras_.end());
+        if (!seen) return false;
+        auto known = std::find_if(cameras_.begin(), cameras_.end(), [&](const auto& item) { return item.camera == camera; });
+        if (known == cameras_.end()) known = cameras_.insert(cameras_.end(), Known{camera, frame, 0});
+        known->frame = frame;
+        known->step = std::max(fakeLightStep(resolution, view.width, view.height, known->step), 1u);
+        view.step = known->step;
+        return true;
+    }
+
+    // The part of the width and height that its last picture used; 0: it saw no light.
+    [[nodiscard]] auto used(std::uint64_t camera) const -> double
+    {
+        const auto guard = std::lock_guard<std::mutex>(lock_);
+        for (const auto& item : cameras_)
+            if (item.camera == camera) return 1.0 / item.step;
+        return 0;
+    }
+
+private:
+    struct Known final
+    {
+        std::uint64_t camera = 0, frame = 0;
+        std::uint32_t step = 0;
+    };
+    mutable std::mutex lock_;
+    std::vector<Known> cameras_;
+};
 
 } // namespace liberafx::draw

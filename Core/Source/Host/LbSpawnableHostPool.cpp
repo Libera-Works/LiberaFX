@@ -1,6 +1,7 @@
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
 #include "LbSpawnableHostInternal.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Gpu/LbGpuSource.h"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -112,6 +113,7 @@ Result SpawnableHost::Impl::resetUserInputsForPoolReuse() noexcept
     auto& host = *this;
     host.rootCurveOverrides.items.clear();
     host.rootCurveOverrides.views.clear();
+    host.disconnectGpuSources();
     host.gpuFieldSources.clear();
     host.fluidFieldSources.clear();
     host.particleFieldSources.clear();

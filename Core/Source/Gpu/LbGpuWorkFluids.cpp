@@ -153,13 +153,14 @@ auto addFluid3DStep(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSetti
     // ApplyForces has the words in its code, also when nothing pushes: a word of the list then.
     recorder.world = pushed ? given(builder, input.worldFields, Module::Fluid3D, WorldFields) : zeros(builder, 4, Module::Fluid3D, WorldFields);
 
+    const auto tabled = input.cells != kLbUnbound || input.cellsMade != 0;
     auto placed = gpu::Fluid3DConstants{};
     const auto volume = gpu::setFluid3DDomainToEffect(placed, domainToEffect);
     // delta 0: for the passes that move nothing.
     const auto constantsOf = [&](float delta)
     {
-        auto constants = Fluid3DStepConstants{gpu::makeFluid3DConstants(settings, delta, work.time), input.cells == kLbUnbound ? 0 : input.cellSlots,
-            input.cells == kLbUnbound ? 1.0f : input.cellSize, volume ? settings.publishThreshold : std::numeric_limits<float>::max(),
+        auto constants = Fluid3DStepConstants{gpu::makeFluid3DConstants(settings, delta, work.time), tabled ? input.cellSlots : 0,
+            tabled ? input.cellSize : 1.0f, volume ? settings.publishThreshold : std::numeric_limits<float>::max(),
             pushed ? input.worldFieldWords : 0};
         constants.fluid.domainToEffect = placed.domainToEffect;
         constants.fluid.effectToDomain = placed.effectToDomain;
@@ -187,15 +188,15 @@ auto addFluid3DStep(Builder& builder, Fluid3DWork& work, const gpu::Fluid3DSetti
     }
     recorder.spray(work, input, domainToEffect, static_cast<double>(frame.stepDelta) * frame.substeps);
 
-    if (input.cells != kLbUnbound || input.cpuGrid || input.gpuGrid)
+    if (tabled || input.cpuGrid || input.gpuGrid)
     {
         const auto constants = constantsOf(0);
-        if (input.cells != kLbUnbound)
+        if (tabled)
         {
             const auto cells = given(builder, input.cells, Module::Fluid3D, Cells);
             clear(builder, cells, 4, 4 + input.cellSlots * 5); // a head of four words, and five for each slot
             recorder.pass({Fluid3DPass::Output, Fluid3DField::Published}, constants, nullptr, cells);
-            recorder.readBack(cells, 0, input.cellsTag);
+            recorder.readBack(cells, input.cellsMade != 0 ? (4 + input.cellSlots * 5) * 4 : 0, input.cellsTag);
         }
         // The CPU's grid first: its copy is taken before the GPU's is written over it.
         if (input.cpuGrid)

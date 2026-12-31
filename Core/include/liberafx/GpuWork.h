@@ -7,6 +7,7 @@
 
 #include "liberafx/Base.h"
 #include "liberafx/Fields.h"
+#include "liberafx/Readbacks.h"
 #include "liberafx/renderer/Draw.h"
 #include "liberafx/renderer/Procedural.h"
 #include "liberafx/renderer/Ribbon.h"
@@ -229,7 +230,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkReach {
 
 /* A Point Set source of the GPU (#140): the particles, or the points and segments of a topology, written into the source's region. region and
    scratch are zeros at first, live as long as the source and have LiberaGpuPointSetPublish.regionWords and scratchWords. */
-typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkPointSet {
+typedef struct LiberaGpuWorkPointSet {
     uint32_t structSize;
     uint32_t owner;
     uint32_t particles;                /* external: the particles, or the copies of an events buffer; UNBOUND: the topology in the next three */
@@ -239,6 +240,9 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkPointSet {
     uint32_t pointCapacity, primitiveCapacity;
     uint32_t events;                   /* particles */
     uint32_t particleLayout;           /* particles, as in LiberaGpuWorkSort; the copies of an events buffer have every row, and it is not read */
+    uint32_t last;                     /* with source, 1: the last step of the frame, the one that is read back */
+    LiberaGpuSourceHandle source;      /* POINT_SET; not NULL: slots to events are not read. The list has the read-back when the CPU wants it. While the
+                                          system is stopped it clears the region once and does nothing else */
 } LiberaGpuWorkPointSet;
 
 /* Copies the region of a source into the World Field data of a reader. They come after all point sets. */
@@ -349,6 +353,9 @@ typedef struct LiberaGpuWorkTopology {
     float toEffect[12];                /* 3 x 4 row-major: simulation space to effect world */
     const float* customInputs;         /* four each */
     const uint32_t* pointValues;
+    LiberaGpuPayloadHandle payload;    /* not NULL: Core reads this topology draw of the program in the payload. Of the fields above only the buffers,
+                                          stage, capacity, particleLayout, reset, time, width, tint and toEffect are then read */
+    uint32_t program, draw;
 } LiberaGpuWorkTopology;
 
 /* The strips between CPU particles (#88): the kernels that a frame of libera_ribbon_topology_compute_prepare lists, and its buffers. Core
@@ -434,10 +441,13 @@ typedef struct LiberaGpuWorkConstraint {
     uint32_t topologyCount;            /* Links */
     uint32_t particleLayout;           /* as in LiberaGpuWorkSort */
     const LiberaGpuWorkLinks* topologies;
+    LiberaGpuPayloadHandle payload;    /* not NULL: Core reads this Constraint of the program in the payload. breakEvents, everything from iterations to
+                                          collideFriction are then not read */
+    uint32_t program, reserved;
 } LiberaGpuWorkConstraint;
 
 /* GPU particles as a source of a World Field (#82): their coarse cells. cells is all zero before. */
-typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldReduce {
+typedef struct LiberaGpuWorkFieldReduce {
     uint32_t structSize;
     uint32_t owner;
     uint32_t particles, cells;         /* external */
@@ -445,10 +455,12 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldReduce {
     uint32_t slots;                    /* of the table: cells has 4 + 5 * slots words */
     float cell;                        /* metres */
     uint32_t particleLayout;           /* as in LiberaGpuWorkSort */
+    LiberaGpuSourceHandle source;      /* POINTS; not NULL: cells, slots and cell are not read. The list has the table and its read-back, or nothing while
+                                          nobody reads it */
 } LiberaGpuWorkFieldReduce;
 
 /* GPU particles gathered into the grid of a Particle Field (#120). */
-typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldGather {
+typedef struct LiberaGpuWorkFieldGather {
     uint32_t structSize;
     uint32_t owner;
     uint32_t particles;                /* external */
@@ -458,7 +470,9 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkFieldGather {
     uint32_t dims[3];
     float cell;                        /* metres */
     float gridRows[12];                /* 3 x 4 row-major: simulation to grid */
-    uint32_t cells;                    /* out: the resource with four words a cell to read back; UNBOUND: no particles */
+    uint32_t cells;                    /* out: the resource with four words a cell to read back; UNBOUND: no particles, or a source */
+    LiberaGpuSourceHandle source;      /* PARTICLE_GRID; not NULL: only the first five fields are read. The list has the read-back, or nothing while nobody
+                                          reads it */
 } LiberaGpuWorkFieldGather;
 
 /* The memory of a Fluid 3D between frames. The engine keeps it and does not write into it; all zero: a fluid that has not started. */
@@ -504,6 +518,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid3D {
     uint32_t valid;                    /* out: 0: the settings, the delta or the matrix are not usable. Nothing is in the list for it */
     uint32_t recorded;                 /* out: 1: it wrote its fields, and what was asked for is made */
     uint32_t substeps;                 /* out */
+    LiberaGpuSourceHandle cellsSource; /* POINTS; not NULL: cells to cellsTag are not read, and the list has a table of its own */
+    LiberaGpuSourceHandle gridSource;  /* FLUID_GRID; not NULL: cpuGrid and cpuGridTag are not read */
 } LiberaGpuWorkFluid3D;
 
 /* The memory of a Fluid 2D between frames. The engine keeps it; all zero: a fluid that has not started, and so is one that begins anew. */
@@ -532,6 +548,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkFluid2D {
     uint32_t gpuGrid;                  /* 1: the coarse grid for the GPU; the Divergence field holds it after the list */
     uint32_t valid, recorded, substeps; /* out, as LiberaGpuWorkFluid3D */
     uint32_t reserved;
+    LiberaGpuSourceHandle gridSource;  /* as in LiberaGpuWorkFluid3D */
 } LiberaGpuWorkFluid2D;
 
 /* The particles of one GPU Light Renderer as fake lights. */

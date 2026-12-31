@@ -187,4 +187,42 @@ LiberaResult LIBERA_INTEROP_CALL libera_fake_light_constants(const LiberaFakeLig
     return LIBERA_OK;
 }
 
+static liberafx::draw::FakeLightCameras& fakeLightCameras()
+{
+    static auto cameras = liberafx::draw::FakeLightCameras{};
+    return cameras;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_fake_light_next(uint64_t camera, uint64_t frame, double resolution, uint32_t seen, const double projection[16],
+    LiberaFakeLightView* view, float constants[20], uint32_t* outDraw)
+{
+    if (!outDraw) return LIBERA_INVALID_ARGUMENT;
+    *outDraw = 0;
+    if (camera == 0 || seen > 1 || (seen && (!view || view->structSize < sizeof(LiberaFakeLightView) || !constants || !projection || !view->width ||
+        !view->height || view->reserved))) return LIBERA_INVALID_ARGUMENT;
+    try
+    {
+        auto next = liberafx::draw::FakeLightView{};
+        if (seen)
+        {
+            next.width = view->width;
+            next.height = view->height;
+        }
+        if (!fakeLightCameras().next(camera, frame, resolution, seen != 0, next)) return LIBERA_OK;
+        auto matrix = std::array<double, 16>{};
+        std::copy_n(projection, 16, matrix.begin());
+        liberafx::draw::setProjection(next, matrix);
+        view->step = next.step;
+        view->orthographic = next.orthographic ? 1u : 0u;
+        std::copy(next.scale.begin(), next.scale.end(), view->scale);
+        std::copy(next.shift.begin(), next.shift.end(), view->shift);
+        std::copy(next.depth.begin(), next.depth.end(), view->depth);
+        *outDraw = 1;
+        return libera_fake_light_constants(view, constants);
+    }
+    catch (const std::bad_alloc&) { return LIBERA_OUT_OF_MEMORY; }
+}
+
+double LIBERA_INTEROP_CALL libera_fake_light_used(uint64_t camera) { return fakeLightCameras().used(camera); }
+
 } // extern "C"

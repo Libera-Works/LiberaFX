@@ -1,5 +1,7 @@
 // The GPU constraint solver as work lists (#108, #193, #469, #574; docs/design/constraint-domain.md, GpuConstraint.lsl).
 #include "LbGpuWorkBuild.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 namespace liberafx::gpu_work {
 namespace gpu_work_detail {
@@ -120,6 +122,35 @@ void addConstraintSolve(Builder& builder, const ConstraintSettings& settings, co
     }
     passes.constants.pass = count;
     passes.add(FinishKernel, plain, passes.threads);
+}
+
+auto constraintSettings(const gpu_payload::Constraints& from) noexcept -> ConstraintSettings
+{
+    auto out = ConstraintSettings{};
+    out.iterations = from.iterations;
+    out.substeps = from.substeps;
+    out.idOffset = from.idOffset;
+    out.prevOffset = from.prevOffset;
+    out.restOffset = from.restOffset;
+    out.invMassOffset = from.invMassOffset;
+    out.linkOffset = from.linkOffset;
+    out.restScaleOffset = from.restScaleOffset;
+    out.tensionOffset = from.tensionOffset;
+    out.shapeCount = from.shapeCount;
+    out.compliance = from.compliance;
+    out.bendCompliance = from.bendCompliance;
+    out.damping = from.damping;
+    out.breakStretch = from.breakStretch;
+    out.collideRadius = from.collideRadius;
+    out.collideFriction = from.collideFriction;
+    return out;
+}
+
+auto constraintBreakEvents(const gpu_payload::Program& program, std::uint32_t capacity) noexcept -> std::uint32_t
+{
+    for (const auto& set : program.pointSetPublishes)
+        if (gpu_point_set::eventKinds(set.events) == gpu_point_set::kLbEventLinks) return capacity * gpu_point_set::kLbEventCopies;
+    return 0;
 }
 
 } // namespace liberafx::gpu_work

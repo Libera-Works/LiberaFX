@@ -18,6 +18,14 @@ struct Box final {
     std::array<float, 4> color{};
 };
 
+// For an engine that fades a decal by the cosine between its axis and the surface, 0 to 0.999: maxAngle in degrees; 90 and more: no fade.
+inline auto normalFade(double maxAngle) noexcept -> float
+{
+    if (!(maxAngle < 90)) return 0;
+    const auto cosine = std::cos(maxAngle * 3.14159265358979323846 / 180);
+    return static_cast<float>(cosine < 0.0 ? 0.0 : cosine > 0.999 ? 0.999 : cosine);
+}
+
 // A smaller box draws nothing. Cubic metres.
 inline constexpr auto kLbSmallestVolume = 1e-12;
 

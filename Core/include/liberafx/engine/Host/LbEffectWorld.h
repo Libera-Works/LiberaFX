@@ -1,5 +1,6 @@
 #pragma once
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
+#include "liberafx/engine/Gpu/LbReadbacks.h"
 #include "liberafx/engine/Host/LbEffectBudget.h"
 #include "liberafx/engine/PointSets/LbSharedPointSets.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
@@ -129,6 +130,9 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     // One budget group of the last decision (index < budgetUsage().groups; else InvalidArgument).
     Result budgetGroupUsage(std::size_t index, BudgetGroupUsage &out) const noexcept;
     EffectWorldStats stats() const noexcept;
+    // Foundation 2: where the engine gives back what the read-backs of this world's lists brought (LbReadbacks.h): give from any thread. It may
+    // outlive the world, which closes it: its sources get no tag any more and are made anew for another world. A host that no world advances uses gpu::loneReadbacks.
+    auto readbacks() const noexcept -> const std::shared_ptr<gpu::Readbacks>&;
     // #290: the Global Game I/O every effect of this world reads and sends to; null: none, and the effects go back to
     // their packages' values. Several worlds may share one. Owner thread, between advances.
     Result setGlobalGameIo(std::shared_ptr<GlobalGameIo> globals) noexcept;

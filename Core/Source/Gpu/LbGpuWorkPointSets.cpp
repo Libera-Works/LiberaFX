@@ -1,5 +1,6 @@
 // GPU Point Set sources as work lists (#140, #574; docs/design/gpu-point-set-sources.md).
 #include "LbGpuWorkBuild.h"
+#include "liberafx/engine/Gpu/LbGpuSource.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 
 namespace liberafx::gpu_work {
@@ -46,3 +47,52 @@ void addPointSetInstall(Builder& builder, std::uint32_t set, std::uint32_t regio
 }
 
 } // namespace liberafx::gpu_work
+
+// ---- What the CPU reads of them (LbGpuSource.h) ----
+
+namespace liberafx::gpu {
+
+// True: the system is stopped, and the region is all that the list may touch.
+auto GpuSource::clearRegion(gpu_work::Builder& builder, std::uint32_t region) -> bool
+{
+    if (clear_.exchange(false))
+    {
+        cleared_ = true;
+        using namespace gpu_work::gpu_work_detail;
+        clear(builder, given(builder, region, gpu_work::Module::PointSetInstall, 0), 4, set_.regionWords);
+    }
+    return stopped_.load();
+}
+
+void GpuSource::readRegion(gpu_work::Builder& builder, std::uint32_t region, bool last)
+{
+    const auto tag = last ? ask() : 0;
+    if (tag == 0) return;
+    const auto from = gpu_work::gpu_work_detail::given(builder, region, gpu_work::Module::PointSetInstall, 0);
+    builder.readbacks.push_back({static_cast<std::uint32_t>(builder.dispatches.size()), from, set_.regionWords * 4, tag});
+}
+
+void GpuSource::addPointSet(gpu_work::Builder& builder, const gpu_work::PointSetParticlesBuffers& buffers, std::uint32_t particleLayout, bool last)
+{
+    if (kind_ != GpuSourceKind::PointSet || clearRegion(builder, buffers.region)) return;
+    auto input = gpu_work::PointSetParticlesInput{};
+    input.slots = set_.slots;
+    input.points = set_.points;
+    input.events = set_.events;
+    input.particleLayout = particleLayout;
+    gpu_work::addPointSetParticles(builder, input, buffers);
+    readRegion(builder, buffers.region, last);
+}
+
+void GpuSource::addPointSet(gpu_work::Builder& builder, const gpu_work::PointSetTopologyBuffers& buffers, bool last)
+{
+    if (kind_ != GpuSourceKind::PointSet || clearRegion(builder, buffers.region)) return;
+    auto input = gpu_work::PointSetTopologyInput{};
+    input.slots = set_.slots;
+    input.points = set_.points;
+    input.primitives = set_.primitives;
+    gpu_work::addPointSetTopology(builder, input, buffers);
+    readRegion(builder, buffers.region, last);
+}
+
+} // namespace liberafx::gpu

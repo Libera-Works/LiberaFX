@@ -1,5 +1,6 @@
 #include <cstring>
 #include "LbInteropInternal.h"
+#include "LbInteropGpuSources.h"
 #include "LbInteropThreads.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
 
@@ -14,6 +15,16 @@ struct NativeEffectWorld final
     std::vector<liberafx::EffectFrame> frames;
 };
 static std::unordered_map<LiberaEffectWorldHandle, NativeEffectWorld> effectWorlds;
+// The tags of the worlds apart, with a lock of their own: a read-back may be given on any thread, also while a world advances.
+static std::mutex readbacksMutex;
+static std::unordered_map<LiberaEffectWorldHandle, std::shared_ptr<gpu::Readbacks>> worldReadbacks;
+auto findReadbacks(LiberaEffectWorldHandle world) -> std::shared_ptr<gpu::Readbacks>
+{
+    if (world == 0) return gpu::loneReadbacks();
+    const auto lock = std::lock_guard<std::mutex>(readbacksMutex);
+    const auto found = worldReadbacks.find(world);
+    return found == worldReadbacks.end() ? nullptr : found->second;
+}
 } // namespace liberafx::interop_detail
 using namespace liberafx::interop_detail;
 static_assert(LIBERA_FRAME_ALL_STEPS == liberafx::kLbFrameAllSteps && LIBERA_FRAME_HOLD == liberafx::kLbFrameHold &&
@@ -39,6 +50,10 @@ auto createEffectWorld(const liberafx::EffectWorldOptions &options, LiberaEffect
             }
             owner.frames.resize(maximumEffects);
             const auto handle = nextHandle++;
+            {
+                const auto lock = std::lock_guard<std::mutex>(readbacksMutex);
+                worldReadbacks.emplace(handle, owner.world->readbacks());
+            }
             effectWorlds.emplace(handle, std::move(owner));
             *outWorld = handle;
             return LIBERA_OK;
@@ -210,6 +225,10 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle 
                 return LIBERA_BUSY;
             }
             stagesForgetWorld(*found->second.world);
+            {
+                const auto lock = std::lock_guard<std::mutex>(readbacksMutex);
+                worldReadbacks.erase(handle);
+            }
             effectWorlds.erase(found);
             return LIBERA_OK;
         });

@@ -60,6 +60,31 @@ give(world, tag, bytes)                 what a read-back brought, at any later t
 - `cameras`: place, projection, what they see, and the few numbers that only an engine has (its scaling of the picture, no perspective or perspective).
 - `limits`: what this engine can do, asked once. A draw or a dispatch that is not possible there never comes; one message names what was left out.
 
+#### Read-backs, as step F3 makes them
+
+`liberafx/Readbacks.h` (C) and `LbReadbacks.h`, `LbGpuSource.h` (C++). F4 keeps this: only the lists move into the `Frame`.
+
+- **`libera_effect_world_give(world, tag, bytes, size)`** from any thread, also with a tag whose effect is gone. No bytes: the copy was lost. World 0 is for a host that no world advances: a preview, a
+  tool. The bytes only wait there; Core reads them in the next publish, on the thread of the host.
+- **A tag is a number of Core's**, not a place in a list of the engine's. The executors of version 1 used it as an index. Unity and Godot now give the bytes in the callback of the copy itself; Unreal gets one list of copy and tag for the whole device, asks it once a frame and gives.
+- **A source** is what the CPU reads of one GPU system or fluid: its coarse cells, the grid of a Particle Field, the coarse grid of a fluid, a Point Set. The engine makes it with the system, places it, puts it into its lists and
+  releases it with the system. `libera_spawnable_host_publish_gpu_sources` does the rest once a frame: whether somebody reads it, whether its system is stopped, its registration, where its box stands, what came back.
+- **A read-back of the engine's own** (`libera_readback_*`) for the rows of decals and engine lights, for which the engine still makes the objects. It goes with F6.
+- **Who owns what:** the points and registrations belong to the thread of the host, the entries to the thread that makes the lists. Between them are only atomics and the twelve numbers of a grid behind a lock. The read-backs
+  and points allocate nothing in a steady frame. Handing over a **grid** still makes one block for each delivery, as before F3: a binding of the last frame may still hold the one before.
+- **A list that is refused** (`libera_gpu_work_make` returns an error) gives its tags back by itself, and a region that it would have cleared is cleared by the next one.
+- **What goes first:** when the world is released, what is on its way is lost and its sources ask for nothing any more; make them anew for the next world. When the host goes, or goes back to its pool, its sources stay out of the lists.
+- **Constraints and topologies** name their place in the package (`payload`, `program`, `constraint` or `draw`) instead of 16 and 45 copied numbers. The values of the step stay in the record until F2.
+
+What the survey had not seen, or had otherwise:
+
+- The rows 5 to 7 were read as three rings. The larger part is the talk with the host around them, four kinds in three engines: is it collected, is it stopped, register it, say whose it is, name its grid, take it out. All of it is a
+  question whose answer goes back into Core.
+- The Draw Matrix still comes from the engine (`libera_gpu_source_place`), because its rows are values of the step: rows 1 and 2, F2.
+- The camera of the fake lights: Core keeps how large its sum is and reads the projection (`libera_fake_light_next`). The matrix into camera space and the passes stay.
+- Only Godot fades a decal by a cosine (`decal::normalFade`); Unity gives its projector two angles.
+- `libera_spawnable_host_set_gpu_field_source` stays in the C API: the preview without an engine hands its own points over.
+
 ### 2.3 The draw list (#611)
 
 One entry is one object of the engine's scene.
@@ -100,7 +125,7 @@ Lines away are the estimates of the survey, made by reading. They are the upper 
 | E2 | The same border in Unity and Godot, and the check in the CI | – | moves | moves | low |
 | F1 | Descriptions are read in place (9) | 1,600 | 1,500 | 1,200 | low |
 | F2 | Values of a step and of the emitter in Core (1, 2) | 1,000 | 750 | 450 | medium to high: threads, fixed steps |
-| F3 | Read-backs with a tag, field cells, constraints, topology settings (5, 6, 7) | 590 | 940 | 920 | low |
+| F3 | Read-backs with a tag, field cells, constraints, topology settings (5, 6, 7). Core, Unity (1,010 lines) and Godot (1,150) are done, Unreal follows; the functions that only it still calls go with it | 590 | 940 | 920 | low |
 | F4 | One frame and one compute list; the queues of the pools (10) | 70 | 410 | 130 | medium |
 | F5 | Draw list: **trial with sprites** (3, 8) | 1,080 | 840 | 1,060 | medium, the hottest path |
 | F6 | Draw list: models, ribbons, metaballs, decals, lights; views (11, #571) | not estimated | | | medium |

@@ -112,6 +112,14 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFakeLightView {
 } LiberaFakeLightView;
 /* The constants of the passes: Screen, Small, Unproject, DepthRead, Options. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fake_light_constants(const LiberaFakeLightView* view, float constants[20]);
+/* The same for the next picture of a camera, and all that Core keeps of the camera: the n of its last picture. Not read in the view, but written: step,
+   scale, shift, depth, orthographic. camera: a number of yours, not 0. frame counts up; a camera that has not come for 120 frames is forgotten.
+   resolution: as in libera_fake_light_step. seen 0: the camera sees no light, and view, projection and constants may be NULL. projection: camera space (x right, y up, z forward) to clip space with the
+   depth as it is stored (0 to 1), row-major, for column vectors. *outDraw 0: there is nothing to draw. Any thread. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fake_light_next(uint64_t camera, uint64_t frame, double resolution, uint32_t seen,
+    const double projection[16], LiberaFakeLightView* inOutView, float constants[20], uint32_t* outDraw);
+/* 1/n of the camera's last picture; 0: it saw no light. */
+LIBERA_INTEROP_API double LIBERA_INTEROP_CALL libera_fake_light_used(uint64_t camera);
 
 #pragma pack(pop)
 

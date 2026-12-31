@@ -709,6 +709,7 @@ SpawnableHost::SpawnableHost(std::unique_ptr<Impl> impl) noexcept
 SpawnableHost::~SpawnableHost()
 {
   if (impl_) endPlay(impl_->endReason());
+  if (impl_) impl_->disconnectGpuSources();
   // #289: a destroyed host leaves the effect world that kept it for game-tag operations.
   if (impl_ && impl_->effectWorld) impl_->effectWorld->forgetInstance(this);
   if (impl_ && !impl_->packageData.globals.empty()) (void)setGlobalGameIo(nullptr); // #290: while the ports live

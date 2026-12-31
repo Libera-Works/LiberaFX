@@ -102,7 +102,7 @@ inline auto nested() -> SpawnablePackage
     return data;
 }
 // GPU particles the CPU only knows a bound of, ending by itself or not.
-inline auto gpu(bool automatic) -> SpawnablePackage
+inline auto gpuParticles(bool automatic) -> SpawnablePackage
 {
     auto data = single();
     data.autoDestroyWhenIdle = automatic;

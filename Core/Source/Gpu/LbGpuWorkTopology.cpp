@@ -1,5 +1,6 @@
 // The strips between GPU particles as work lists (#82, #277, #409, #574; GpuTopology.lsl, GpuTopologyCustom.lsl, GpuTopologyInterpolate.lsl).
 #include "LbGpuWorkBuild.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "liberafx/renderer/Ribbon.h"
 
@@ -292,6 +293,57 @@ auto addTopologySurface(Builder& builder, const TopologySurfaceInput& input, std
     const auto drawArgs = made(builder, 4, 4, module, 3), vertices = made(builder, 64, input.maxVertices, module, 4);
     addStep(builder, module, 0, Stage::None, {rows, joined, counted, drawArgs, vertices}, constants, input.maxVertices / 6);
     return {vertices, drawArgs};
+}
+
+auto topologyInput(const gpu_payload::TopologyDraw& from, std::uint32_t capacity) noexcept -> TopologyInput
+{
+    auto out = TopologyInput{};
+    out.capacity = capacity;
+    out.builtCapacity = from.builtCapacity(capacity);
+    out.rule = static_cast<std::uint32_t>(from.rule);
+    out.metric = from.metric;
+    out.falloff = from.falloff;
+    out.aggregate = from.aggregate;
+    out.passes = from.passes;
+    out.includeSelf = from.includeSelf ? 1u : 0u;
+    out.links = from.links;
+    out.trailPoints = from.trailPoints;
+    out.maxNeighbors = from.maxNeighbors;
+    out.subdivisions = from.subdivisions;
+    out.curve = from.curve;
+    out.crossRibbon = from.crossRibbon ? 1u : 0u;
+    out.loop = from.loop ? 1u : 0u;
+    out.valueRows = from.valueRows;
+    out.uvMode = from.uvMode;
+    out.maxAge = from.maxAge;
+    out.minDistance = from.minDistance;
+    out.maxSegment = from.maxSegment;
+    out.maxLength = from.maxLength;
+    out.tailWidth = from.tailWidth;
+    out.tailAlpha = from.tailAlpha;
+    out.width = from.width;
+    out.radius = from.radius;
+    out.maxDistance = from.maxDistance;
+    out.blendWeight = from.blendWeight;
+    out.filterLength = from.filterLength;
+    std::copy(from.uv.begin(), from.uv.end(), out.uv);
+    std::copy(from.tint.begin(), from.tint.end(), out.tint);
+    std::copy(from.center.begin(), from.center.end(), out.center);
+    out.pointValues = from.pointValues.data();
+    out.pointValueCount = static_cast<std::uint32_t>(from.pointValues.size());
+    if (!from.custom) return out;
+    const auto& custom = *from.custom;
+    out.custom.packet = custom.packet.data();
+    out.custom.packetSize = static_cast<std::uint32_t>(custom.packet.size());
+    out.custom.registers = custom.registers;
+    out.custom.outputStride = custom.stride;
+    out.custom.linkTo = custom.linkTo;
+    out.custom.width = custom.width;
+    out.custom.color = custom.color;
+    out.custom.wrap = custom.wrap ? 1u : 0u;
+    out.custom.inputCount = static_cast<std::uint32_t>(custom.inputs.size());
+    out.custom.inputs = custom.inputs.empty() ? nullptr : custom.inputs.front().data();
+    return out;
 }
 
 } // namespace liberafx::gpu_work

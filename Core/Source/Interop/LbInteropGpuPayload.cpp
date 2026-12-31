@@ -1,5 +1,6 @@
 // #139 GPU payloads through the C ABI (liberafx/Gpu.h).
 #include "LbInteropInternal.h"
+#include "LbInteropGpuSources.h"
 #include "LbInteropMaterialParameters.h"
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
@@ -18,6 +19,8 @@ struct LiberaGpuPayload final {
     const liberafx::gpu_payload::ScopePayload& payload;
     explicit LiberaGpuPayload(std::shared_ptr<const liberafx::gpu_payload::ScopePayload> value) : shared(std::move(value)), payload(*shared) {}
 };
+
+auto liberafx::interop_detail::gpuPayloadOf(LiberaGpuPayloadHandle handle) noexcept -> const gpu_payload::ScopePayload& { return handle->payload; }
 
 namespace interop_gpu_payload_detail {
 using namespace liberafx::gpu_payload;

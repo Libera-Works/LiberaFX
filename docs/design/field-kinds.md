@@ -87,7 +87,7 @@
 - Core: ホストが流体ソースを持ち、Frame がタグで照合して Collect Libera Fluids に結ぶ。速度はキャプチャのときにワールドの軸へ回す。GPU の読み手には、流体ごとに見出し（28 語: ワールド→格子の行列、dims、セルの場所、速度をワールドへ回す行列）だけを詰める（WorldField.lsl の同じ補間）。
 - GPU の読み手（#455、[fluid-fields.md](fluid-fields.md)）: 格子は CPU を通らない。ホストは流体の格子に番号を付け（`libera_spawnable_host_set_fluid_grid`）、読み手のブロックの 31 語目が「要る格子の一覧」を指す。エンジンはその流体が進んだ後に、見出しを格子と同じフレームの行列で書き（`world_field_pack::placeFluidGrid`）、格子をブロックの後ろへ GPU で写す。同じエフェクトの粒はそのフレームの格子を読む。別のエフェクトの読み手と、流体が読み手のときは、順番が決まらないので 1 フレーム前の格子を読む（流体が「前の格子」を 1 枚持つ。間に合わない読み手が現れてから）。表は `gpu::FluidGridShare`（Unity は `LiberaFluidGrids`）。格子が無い流体と、つぶれた行列の流体は止まって見える。格子の大きさの上限は `LbFluidField.h` の 1 か所: CPU 用は各軸 64・全体 32768 セル、GPU 用は各軸 256・全体 262144 セル（Fluid 3D は 64³、Fluid 2D は 256²）。カーネルは `FieldGrid`（CPU）と `FieldGridGpu`（GPU）で、同じ作業バッファーに書くので、両方が読むときは CPU の読み戻しを先に積む。Fluid 2D の厚みは、どちらの格子でも設定 `fieldDepth`（0 = どれだけ離れていてもよい）。セルの 4 つ目の数は密度と温度を 15 ビットずつ詰めたもの（`gpu::packFluidCell`）。
 - 費用: 使われていなければゼロ。CPU が読んでいる間、1 流体あたり 1 フレーム最大 32768 × 16 バイト ≈ 512 KB（float）の読み戻し。GPU の読み手は、GPU の中の写しを 1 回（最大 262144 × 16 バイト = 4 MB。置き場所も読み手ごとに同じだけ要る）。エディターの収集ノードに「GPU 読み戻し · 2〜3 フレーム遅れ · 約 N KB/フレーム」を表示する（このエフェクトの一致する流体から計算）。
-- 実装（2026-12-09）: Core `LbWorldFieldFluids.cpp`、C ABI、各エンジンの読み戻し（UE `FLiberaGpuFluidFieldReadback`、Godot `LiberaFxGodotFluidFieldReadback`、Unity `LiberaFluidFieldReadback`）。登録は最初に静止した格子（速度 0）で行い、次の進行で集められたかを知る。集められている間は新しい格子を渡し、集められなくなったら静止した格子に戻す。
+- 実装（2026-12-09）: Core `LbWorldFieldFluids.cpp`、C ABI、各エンジンの読み戻し（UE `FLiberaGpuFluidFieldReadback`、Godot `LiberaFxGodotFluidGrids`、Unity `LiberaFluidGrids.cs`。Unity と Godot では Core の `LbGpuSource.h` が読み戻しを決めて解く、foundation-2.md §2.2）。登録は最初に静止した格子（速度 0）で行い、次の進行で集められたかを知る。集められている間は新しい格子を渡し、集められなくなったら静止した格子に戻す。
 - テスト: ネイティブ `liberafx_world_field_fluids_tests`、`--world-fields`（`WorldFieldTests.Fluids.cs`）、`Tests/Engines/fluid_field.py`（フィクスチャは `--world-field-fixtures` の `fluid-field.txt`）。
 
 ## 8. 未決事項
@@ -178,7 +178,7 @@ Local Field（エフェクトの中だけで読む Field）に、World Field と
 - **GPU の受け渡し:** コンパイラ（`GpuParticleFieldBinding`）が GPU プログラムに `particleFields`（行、`boxMin`、`cell`、`dims`、`channel`、`customOffset`、`customWidth`）を付ける。エンジンは行ごとに source を登録（ゼロの格子）し、`libera_spawnable_host_particle_field_source_collected` が真のあいだだけ集める（読み手がいなければ GPU の仕事も読み戻しも無い）。格子の行は `particle_field::gridFromSimulation(fieldDraw, boxMin, cell)`。ホストは同じ（インスタンス、行）の格子を全部足す（dims が違うものは捨てる）。インスタンスが消えた source は外す。
 - **CPU の元:** システムに内部タグ `_libera.gather.r<行>` を付け、Frame の取り込みで粒の位置（と Velocity / Attribute の値、`addGatherValues`）を持つ。bind で同じインスタンスの粒だけを散らし、（インスタンス、行）ごとにフレームの中でキャッシュする。
 - **パッケージ:** Field 表の行の後ろに u8 source（0 CPU / 1 GPU）、u8 channel、u32 attribute（CPU のスロット）、u8 width（Attribute 以外は 0）、f64 cell、f64 fullDensity。CPU の元は内部タグ 1 つ、GPU の元は問い合わせタグ無し。公開タグは持たない。
-- **エンジン:** UE（`LiberaGpuParticleFieldReadback`、`LiberaSpawnableRenderParticleFields.cpp`）、Godot（`LiberaFxGodotGpuParticleField`。クリアは `buffer_clear`）、Unity（`LiberaGpuParticleFieldGather.cs`、`LiberaFxRenderScope.ParticleField.cs`）。どれもコンパイルだけ確認（エンジンでの実行は未確認、§10.7）。
+- **エンジン:** UE（`LiberaGpuParticleFieldReadback`、`LiberaSpawnableRenderParticleFields.cpp`）、Godot（`LiberaFxGodotGpuSources`）、Unity（`LiberaGpuParticleRuntime.Sources.cs`）。どれもコンパイルだけ確認（エンジンでの実行は未確認、§10.7）。
 - **サンプル:** `FieldParticleVortex`（Spin が回す Swarm の速度の Particle Field を Dust が読み、Swarm の起こす風で回る）、`FieldParentExplosion`（ルートの Local Particle Field Wake を子の Spawnable Group の Debris が読み、親の爆発の火の粉に押し流される）。
 
 ### 10.7 検証と残り

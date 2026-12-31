@@ -19,6 +19,7 @@
 #include "liberafx/Collision.h"
 #include "liberafx/Renderer.h"
 #include "liberafx/Gpu.h"
+#include "liberafx/Readbacks.h"
 #include "liberafx/GpuPool.h"
 #include "liberafx/GpuWork.h"
 #include "liberafx/CustomNodes.h"

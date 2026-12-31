@@ -16,6 +16,7 @@
 #endif
 
 namespace liberafx::draw { struct MaterialParameterPass; } // Renderer/LbDrawDescription.h
+namespace liberafx::gpu_payload { struct Constraints; struct Program; struct TopologyDraw; } // Gpu/LbGpuPayload.h
 
 struct LiberaTopologyComputeFrame;
 
@@ -302,6 +303,11 @@ struct ConstraintGather {
     std::uint32_t bend = 0;                               // 1: Bend links, 0: Stretch links
 };
 
+// Of Constraint `constraint` of the program, which has it; and the break events for a step of `capacity` particles (ConstraintStep::breakEvents):
+// a program that publishes no links has 0.
+LIBERA_RUNTIME_CORE_API auto constraintSettings(const gpu_payload::Constraints& from) noexcept -> ConstraintSettings;
+LIBERA_RUNTIME_CORE_API auto constraintBreakEvents(const gpu_payload::Program& program, std::uint32_t capacity) noexcept -> std::uint32_t;
+
 inline constexpr auto constraintLinkWords(std::uint32_t capacity) noexcept -> std::uint32_t { return 4 + 9 * capacity; }
 
 // The absolute spawn count of the system after a step's spawns. The ring cursor equals it modulo capacity; when something else moved the
@@ -390,6 +396,9 @@ struct TopologyBuffers {
     std::uint32_t ranks = kLbUnbound, outputs = kLbUnbound;
 };
 
+// Everything of the description, for `capacity` particles. What a step adds: stage, particleLayout, reset, time, pointRows, custom.program, and width
+// and tint when the ribbon reads them in every frame (TopologyDraw::look). It points into the description.
+LIBERA_RUNTIME_CORE_API auto topologyInput(const gpu_payload::TopologyDraw& from, std::uint32_t capacity) noexcept -> TopologyInput;
 LIBERA_RUNTIME_CORE_API auto topologySizes(const TopologyInput& input) noexcept -> TopologySizes;
 // The registers a particle that the rule graph needs; 0: no rule graph, or one that needs too much memory and does not run.
 LIBERA_RUNTIME_CORE_API auto customTopologyRegisters(const TopologyInput& input) noexcept -> std::uint32_t;

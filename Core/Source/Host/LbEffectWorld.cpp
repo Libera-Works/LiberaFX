@@ -23,6 +23,11 @@ namespace liberafx
 struct EffectWorld::Impl final
 {
     EffectWorldOptions options;
+    struct Tags final // the sources keep the table; without the world nothing comes in any more
+    {
+        const std::shared_ptr<gpu::Readbacks> table = std::make_shared<gpu::Readbacks>();
+        ~Tags() { table->close(); }
+    } readbacks;
     std::thread::id owner = std::this_thread::get_id();
     bool active = false;
     std::size_t count = 0, rotation = 0, lastEffects = 0, lastExecutingLanes = 0;
@@ -499,6 +504,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count, double world
     impl.active = false;
     return Result::Ok;
 }
+auto EffectWorld::readbacks() const noexcept -> const std::shared_ptr<gpu::Readbacks>& { return impl_->readbacks.table; }
 EffectWorldStats EffectWorld::stats() const noexcept
 {
     auto stats = EffectWorldStats{};
