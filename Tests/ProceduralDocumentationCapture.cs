@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Dock.Model.Core;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Samples;
@@ -98,6 +100,17 @@ internal static class ProceduralDocumentationCapture
             graph.ApplyProceduralRecipe(graph.GetNode(material), new ProceduralRecipe { OutputRegister = 6, Operations =
                 [Operation("Radial"), Operation("Noise") with { Mode = NoiseCard.Fbm }, Operation("Invert", 1), Operation("Multiply", 3, 2), Operation("Saturate", 4), ramp] });
             graph.OpenCardDisplay(graph.GetNode(material), nodes: false);
+            // The cards and the settings have the room of the panes that have nothing to show here.
+            var factory = (DockFactory)main.Layout.Factory!;
+            foreach (var id in new[] { "Timeline", "Curves", "Resources", "History", "EngineConnection" }) factory.CloseDockable(factory.Tools.Single(item => item.Id == id));
+            // Both languages with the focus in the Inspector: a focused document has another tab.
+            var inspector = factory.Tools.Single(item => item.Id == "Properties");
+            factory.SetActiveDockable(inspector);
+            factory.SetFocusedDockable((IDock)inspector.Owner!, inspector);
+            // The tab keeps the width it had before the star of a changed document, and cuts the star off.
+            Pump(window);
+            foreach (var part in window.GetVisualDescendants().OfType<Layoutable>().ToArray()) part.InvalidateMeasure();
+
             Settle(window, 1500);
             Save("material-stack");
             graph.SwitchCardDisplay(nodes: true);

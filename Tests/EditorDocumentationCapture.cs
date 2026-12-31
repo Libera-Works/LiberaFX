@@ -122,7 +122,7 @@ internal static class EditorDocumentationCapture
             SaveTool(factory, "Curves", "f-curve");
             graph.SelectNode(graph.Nodes.Single(node => node.SignalKeys is { Count: > 0 }));
             SaveTool(factory, "Timeline", "timeline");
-            window.Height = 1420; // the tree with both branches
+            window.Height = 1500; // the tree with both branches
             SaveTool(factory, "History", "history");
             window.Height = 960;
             while (graph.History.Undo()) { }
