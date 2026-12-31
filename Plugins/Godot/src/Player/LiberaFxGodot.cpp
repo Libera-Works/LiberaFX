@@ -242,7 +242,11 @@ int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFra
             effect->apply_budget_visibility(item.host->displayHidden()); // #233, #289
             if (const auto drawn = effect->drawFrame(); drawn != 0) refuse(*effect, drawn);
         }
-        if (const auto batch = static_cast<int>(gpu_runtime_detail::endGpuWorldBatch()); first == 0) first = batch;
+        const auto batch = static_cast<int>(gpu_runtime_detail::endGpuWorldBatch());
+        if (first == 0) first = batch;
+        if (byFrame && batch != 0 && !stepsFailed_)
+            godot::UtilityFunctions::push_error("LIBERA FX: a step of the GPU particles did not run: ", batch); // once, until one runs again
+        stepsFailed_ = batch != 0;
     }
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     completeSpan.reset();

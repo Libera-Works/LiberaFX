@@ -8,6 +8,7 @@
 #include "liberafx/engine/Host/LbEffectMemory.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
+#include "liberafx/engine/Gpu/LbGpuFrame.h"
 #include "LiberaFxGodotFluid3DEvents.h"
 #include "LiberaFxGodotFluidGrids.h"
 #include <godot_cpp/variant/array.hpp>
@@ -35,7 +36,8 @@ struct Fluid3DProgram final {
     std::array<Fluid3DNodeId, 4> matrixRows{};
     bool hasMatrix = false;
     liberafx::gpu::Fluid3DSettings settings{};
-    std::shared_ptr<const gpu_payload::Fluid3D> described; // in the package
+    std::shared_ptr<const gpu_payload::ScopePayload> payload; // of the package
+    std::shared_ptr<const gpu_payload::Fluid3D> described;    // in it
     GeneratorInstanceId instanceId = 0;
     std::uint32_t instanceSeed = 0; // of a spawned instance; the root's comes from the host
     double startTime = 0.0;
@@ -56,6 +58,9 @@ public:
 
     auto attach(godot::Node& owner, godot::String& error) -> Result;
     auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;
+    // Before Core makes the frame: it counts the steps of each water that throws points, and tells the particles that are born of them when
+    // to take them (#399). The fluids still step by advance(): their steps in the frame are not read yet (foundation 2, F7).
+    auto addSystems(SpawnableHost& host, const std::string& effectName, godot::String& error) -> Result;
     // The fluids of one step (settings stepOrder), 0 to lastStep().
     auto advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, godot::String& error) -> Result;
     auto lastStep() const noexcept -> std::uint32_t;

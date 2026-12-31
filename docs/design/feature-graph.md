@@ -23,7 +23,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 220 questions to the engines about 86 features: 102 written once for all, 118 by hand with a reason, 0 still to be shared; 40 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 221 questions to the engines about 86 features: 103 written once for all, 118 by hand with a reason, 0 still to be shared; 40 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -1321,6 +1321,7 @@ Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in e
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
 | `spread_births` | the same test | the same test | the same test | [Tests/Engines/spread_births.py](../../Tests/Engines/spread_births.py) |
+| `births_after_rest` | the same test | the same test | the same test | [Tests/Engines/births_after_rest.py](../../Tests/Engines/births_after_rest.py) |
 | `standing_births` | the same test | the same test | the same test | [Tests/Engines/standing_births.py](../../Tests/Engines/standing_births.py) |
 
 #### Fixed step in the engines (GPU per step) (`fixed-step-engines`)

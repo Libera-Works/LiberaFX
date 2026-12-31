@@ -278,6 +278,8 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 				player.set_process_internal(false)
 			"pause":
 				player.set_paused(step["on"])
+			"timeScale":
+				result = player.set_time_scale(step["seconds"])
 			"interpolate":
 				if player.set_render_interpolation(step["on"]) != 0:
 					return "Render Interpolation: " + player.get_gpu_error()

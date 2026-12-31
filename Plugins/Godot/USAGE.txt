@@ -422,8 +422,7 @@ Render Graph sees the current viewport camera and the Draw Matrix rows from
 that same scope; Simulation remains emitter-local. World Field reads (field kinds,
 fluids, Flow Maps) and GPU particles as Field sources (through
 asynchronous readback) work as in the other engines. The initial limits
-are 16 emitters per scope and 16,384 active particles per player. The default
-emission rate is 100 particles/second; set gpu_spawn_per_second to change it.
+are 16 emitters per scope and 16,384 active particles per player.
 The texture of a Flow Map Field uses the same explicit set_texture_binding API.
 Supply readable linear RG data. Godot takes the base mip when the effect starts
 and fills the grid of the Field from it once. The budget for one texture is 32 MiB.

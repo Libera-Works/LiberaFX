@@ -88,13 +88,6 @@ struct GpuTopologyDraw {
     godot::PackedByteArray renderPacket;
     std::uint32_t renderRegisters = 0, renderStride = 0;
     std::uint32_t viewDependent = 0; // #285 draw::ViewDependence bits; view rows / projection: evaluated per camera
-    // #92: the Ribbon renderer's own Draw Matrix rows (FloatX4 values in the program's scope) when connected;
-    // it applies on top of the system's Draw Matrix.
-    std::array<std::array<std::uint8_t, 16>, 4> drawRows{};
-    bool hasDrawRows = false;
-    std::optional<std::array<std::array<std::uint8_t, 16>, 2>> look; // #562: the nodes of width and tint
-    // #286: drawn by a Direct Draw's card: built with drawRows alone (identity without), not on top of the system's.
-    bool direct = false;
     std::array<std::uint8_t, 16> nodeId{}; // The Ribbon Renderer's.
     draw_order::Key sort; // Its place in the Draw Stack (sort-order.md).
     render_targets::Target target; // Under a Render Texture target it draws through the slot's layer (#132).

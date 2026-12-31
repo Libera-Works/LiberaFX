@@ -2,6 +2,7 @@
 
 #include "LiberaFxGodotGpu.h"
 #include "LiberaFxGodotGpuTopology.h"
+#include "liberafx/engine/Gpu/LbGpuFrame.h"
 #include "LiberaFxGodotGpuMetaball.h"
 #include "LiberaFxGodotGpuDecals.h"
 #include "LiberaFxGodotGpuLights.h"
@@ -59,7 +60,6 @@ using MatrixRows = std::array<NodeId, 4>;
 inline constexpr auto kLbPacketHeaderBytes = liberafx::gpu::kLbGpuPacketHeaderBytes;
 inline constexpr auto kLbInstructionBytes = liberafx::gpu::kLbGpuInstructionBytes;
 inline constexpr auto kLbMaxRegisterWords = liberafx::gpu::kLbGpuMaxRegisterWords;
-inline constexpr auto kLbMaxParticles = liberafx::gpu::kLbGpuMaxParticlesPerPlayer;
 inline constexpr auto kLbMaxFlowResources = liberafx::gpu::kLbGpuMaxFlowResources;
 inline constexpr auto kLbMaxFlowBytes = liberafx::gpu::kLbGpuMaxFlowBytes;
 inline constexpr auto kLbFlowHeaderBytes = liberafx::gpu::kLbGpuFlowHeaderBytes;
@@ -88,9 +88,7 @@ struct EmitterConfig {
     bool hasSpriteAnimation = false;
     ParticleSpriteAnimation spriteAnimation;
     std::array<Kernel, 2> kernels;
-    std::uint32_t remembers = 0; // gpu_work::packetRemembers: the packets themselves are gone after the upload
     std::uint32_t capacity = 0;
-    std::uint32_t seed = 0;
     float sizeScale = 1.0f;
     // Under a Render Texture target: a sprite's node is hidden and its instances draw into the slot (#131); a model,
     // metaball or Engine Material sprite (target.layer) keeps its node on the slot's layer (#132).
@@ -148,21 +146,6 @@ struct EmitterConfig {
     auto ownMaterials() const -> bool { return proceduralModel.empty() && proceduralMaterial.empty(); } // a model with the materials on its mesh
     godot::Ref<godot::Mesh> modelMesh;
     std::vector<GpuModelInput> modelInputs;
-    MatrixRows matrixRows{};
-    MatrixRows emitterRows{};
-    bool hasEmitterMatrix = false;
-    bool hasMatrix = false;
-    double spawnRate = -1.0;
-    bool dynamicSpawnRate = false;
-    NodeId spawnRateNode{};
-    std::uint32_t spawnRateComponent = 0;
-    bool hasBurstTrigger = false;
-    NodeId burstCountNode{};
-    NodeId burstValueNode{};
-    // #128 Owner Discontinuity (render configuration gpuDiscontinuity): the six FloatX4 values read every frame into
-    // the FieldMappings rows 16-21 (Happened/Kind/Distance, Offset, Delta Matrix rows 0-3).
-    bool hasDiscontinuity = false;
-    std::array<NodeId, 6> discontinuityRows{};
     // Ribbon renderers of these particles built on the GPU (#82 W8-4); at most 8.
     std::vector<GpuTopologyDraw> topologyDraws;
     NodeId nodeId{}; // The GPU program's node.
@@ -410,36 +393,19 @@ struct EmitterFrame {
     bool buildRender = true;
     // #231 (quality-lod.md §8.1): set to Stop and off at the host's tier: not simulated; cleared once when it stops.
     bool qualityStopped = false;
-    bool stopCleared = false;
+    bool clear = false; // since this round: its particles go
     std::uint32_t presentationColumns = 64;
     std::uint32_t presentationStride = 5;
     NodeId containerId{};
     GeneratorInstanceId instanceId = 0;
-    double startTime = 0.0;
-    double stepDelta = 0.0; // of the step that advance simulates
-    bool waits = false;     // #147: its scope began after that step
-    std::array<float, 16> emitterTransform{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-    double sampledSpawnRate = 0;
-    // #147: the fixed step this advance dispatches (its inputs are that step's, SpawnableHost::fixedStepValue); -1 =
-    // the effect has no fixed step or no step ran: inputs are the current values.
-    int inputStep = -1;
-    // Effect seconds of the current step before the host emission end.
-    double emissionSeconds = 0;
-    bool emissionOpen = true;
-    double lastBurstCounter = 0.0;
-    // #574 (docs/design/gpu-children.md §8.5): how many are born in each step, and in which slots: Core's rule.
-    gpu_spawn::SpawnClock births;
-    // #212: the scope installed this frame's Event Points; the next step's PrepareSpawn takes them.
-    bool eventSpawnTake = false;
+    std::shared_ptr<gpu::GpuSystem> system; // Core's, of an emitter that simulates
+    std::uint64_t systemId = 0;
+    const LiberaGpuFrameStep* step = nullptr; // of this round, in Core's frame; none: it does not step
+    auto copies() const -> bool { return step && (step->flags & LIBERA_GPU_FRAME_COPY) != 0; }
+    float blend = -1; // LiberaGpuFrameScope::blend
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
     std::uint32_t qualityTier = 0; // also the gpu-render-graph QualityTier constant
     std::array<float, 2> finish{}; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
-    // #128: this frame's Owner Discontinuity rows (FieldMappings rows 16-21): (Happened, Kind, Distance, 0), (Offset, 0), Delta Matrix rows 0-3.
-    std::array<float, 24> effectValueRows{0,0,0,0, 0,0,0,0, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-    // #182: the Emitter Delta Matrix rows and (Delta Position, 0) of this step (FieldMappings rows 22-26).
-    liberafx::gpu::LbGpuEmitterDelta emitterDelta;
-    // #437: how this step's births are spread along the emitter's way (FieldMappings rows 27-34); zero: they are not.
-    std::array<float, liberafx::gpu::kLbGpuBirthRowCount * 4> birthRows{};
     // Render Graph inputs of the latest frame: view rows (camera in effect world space), then draw
     // rows (simulation to effect world space), row-major; and the effect time.
     std::array<float, 32> renderRows{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1, 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
@@ -522,25 +488,13 @@ auto unitsPerMetreOf(const Emitter& emitter) -> double;
 // draw into the slot (submitRenderTargets, #131); any other renderer's node moves to the slot's layer (#132).
 void hideSkippedDraw(const EmitterConfig& emitter, std::uint64_t visualId);
 
-// Per-frame Effect Graph inputs of one emitter (LiberaFxGodotGpuFrameInputs.cpp, main thread): burst triggers,
-// the Emitter Matrix and the Owner Discontinuity rows (#128).
-// #224: only the burst trigger counters (also read first by readFrameInputs).
-void readBurstInputs(Emitter& emitter, SpawnableHost& host);
-// One Effect Graph value of the emitter's scope: of its inputStep when it has one (#147), else the current value.
-auto readEmitterValue(const Emitter& emitter, SpawnableHost& host, const NodeId& node, std::array<double, 4>& values,
-    std::uint8_t& width) -> Result;
-// #147: asks the host to record, after each fixed step, every value the emitter's inputs read.
-auto readFrameInputs(Emitter& emitter, SpawnableHost& host, godot::String& error) -> Result;
+// What Core's frame says of the emitters in one round of steps (LiberaFxGodotGpuFrameInputs.cpp, main thread).
+auto takeRound(const LiberaGpuFrame& frame, std::uint32_t round, std::vector<Emitter>& emitters, godot::String& error) -> Result;
 // The gpu-particle FieldMappings buffer (binding 7): four float4 rows per texture slot (4 slots), then at
-// kLbDiscontinuityRow the six #128 Owner Discontinuity rows (LiberaGpuDiscontinuityRow() in GpuParticle.lsl).
-inline constexpr auto kLbDiscontinuityRow = liberafx::gpu::kLbGpuDiscontinuityRow;
+// kLbGpuDiscontinuityRow the rows that Core wrote.
 inline constexpr auto kLbFieldMappingBytes = liberafx::gpu::kLbGpuFieldMappingRowCount * 16u;
 // The Render Graph view rows and projection of the current camera, in effect world space (LiberaFxGodotGpuFrameInputs.cpp).
-auto updateRenderView(Emitter& emitter, SpawnableHost& host, const godot::Node3D* root, double elapsed, godot::String& error)
-    -> Result;
-// #128: copy the emitter's current discontinuity rows (zeros, identity Delta Matrix when unused) into its staged
-// FieldMappings bytes; false when they are not allocated.
-auto writeEffectValues(Emitter& emitter) -> bool;
+void updateRenderView(Emitter& emitter, SpawnableHost& host, const godot::Node3D* root);
 // #128: the frame a ribbon Render Graph sees, as the emitter's sprite Render Graph (LiberaFxGodotGpuRenderGraphs.cpp).
 auto topologyRenderFrame(const Emitter& emitter) -> GpuTopologyRenderFrame;
 

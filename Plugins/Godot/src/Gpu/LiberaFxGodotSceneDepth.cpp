@@ -2,6 +2,9 @@
 #include "LiberaFxGodotSceneDepth.h"
 #include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotShaderCache.h"
+#include "LiberaFxGodotCoordinates.h"
+#include "liberafx/engine/Gpu/LbGpuFrame.h"
+#include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "Shaders/LiberaSceneDepth.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
@@ -101,24 +104,20 @@ bool consumeCpuSceneDepth(CpuSceneDepthImage& out)
     return true;
 }
 
-bool sceneDepthMapping(const Transform3D& simulationToWorld, const std::array<double, 3>& originHost,
-    std::array<Vector4, 4>& rows)
+bool sceneDepthRows(const SpawnableHost& host, const float draw[16], float rows[16])
 {
-    rows = {};
     const auto& state = kLbSceneDepth();
-    if (!state.valid()) return false;
-    const auto toView = state.worldToView * simulationToWorld;
+    auto picture = LiberaGpuFrameDepth{};
     for (auto row = 0; row < 3; ++row)
     {
-        // World to view (R, t) after the simulation: the translation gains R x O, summed in double with t.
-        const auto& r = state.worldToView.basis.rows[row];
-        const auto shifted = static_cast<double>(toView.origin[row]) + static_cast<double>(r.x) * originHost[0] +
-            static_cast<double>(r.y) * originHost[1] + static_cast<double>(r.z) * originHost[2];
-        rows[row] = Vector4(toView.basis.rows[row].x, toView.basis.rows[row].y, toView.basis.rows[row].z,
-            static_cast<real_t>(shifted));
+        for (auto column = 0; column < 3; ++column) picture.worldToView[row * 4 + column] = state.worldToView.basis.rows[row][column];
+        picture.worldToView[row * 4 + 3] = state.worldToView.origin[row];
     }
-    rows[3] = Vector4(state.p00, state.p11, 1.0f, 1.0f / float(state.width));
-    return true;
+    picture.projection[0] = state.p00;
+    picture.projection[1] = state.p11;
+    picture.orthographic = state.p00 < 0;
+    picture.width = state.valid() ? static_cast<std::uint32_t>(state.width) : 0;
+    return gpu::frameDepth(host.coordinateBasis(), effectOriginOf(host).data(), draw, picture, rows);
 }
 
 bool setSceneDepthForTest(const PackedFloat32Array& depth, int width, int height, const Transform3D& worldToView, float p00, float p11)

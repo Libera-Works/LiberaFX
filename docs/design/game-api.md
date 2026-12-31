@@ -601,6 +601,7 @@ Each returns the engine's result type; doing what is already done returns Ok.
 | By game tag | `FindEffectsByGameTags` returns `ULiberaEffectComponent`; the others = | `LiberaFxGameTags.Find` returns `LiberaFxEffect`; the others = | `LiberaGameTags.find` returns `LiberaFxEffect` nodes; the others = |
 | Quality of one effect | – → `QualityTierOverride` **A3** | – → `QualityTierOverride` **A3** | `quality_tier` → `quality_tier_override` |
 | Interpolation | `SetRenderInterpolation` (C++) → `bRenderInterpolation` **A3** | `RenderInterpolation` = | `set_render_interpolation` → property `render_interpolation` |
+| Rate of GPU particles whose package gives none (every export gives one, so it did nothing; foundation 2, F2) | `GpuSpawnPerSecond` → gone | – | `gpu_spawn_per_second` → gone |
 | Hide, freeze, budget priority of one effect; when finished | **A3**, names of §2.3 | **A3** | **A3** |
 
 Everything else a component has (cameras, coordinates, origin, discontinuity, splines and points, bindings, performance)

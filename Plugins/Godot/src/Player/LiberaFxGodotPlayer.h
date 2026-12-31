@@ -116,6 +116,7 @@ class LiberaSharedEffectWorld final : public Node {
     // World Field glue (world-layers.md §8): the effects' coordinates, taken from the players that advance.
     CoordinateBasis basis_ = CoordinateBasis::godot();
     bool mixedBasisWarned_ = false; // #162: one world = one basis
+    bool stepsFailed_ = false;      // a step batch of the GPU particles: said once, until one runs again
     bool steppedByCaller_ = false;  // #562: the last effects were stepped by advance_now, which has its own time
     // #233 (LiberaFxGodotPlayerBudget.cpp): the profile the budget came from (player id, its revision) and the views.
     uint64_t budgetPlayer_ = 0, budgetRevision_ = UINT64_MAX;
@@ -428,15 +429,6 @@ public:
 
     int _test_set_fluid_draw_matrix(const PackedFloat64Array& values);
 #endif
-
-    void set_gpu_spawn_per_second(double value)
-    {
-        if (Thread::is_main_thread() && std::isfinite(value) && value >= 0) {
-            gpuSpawnPerSecond_ = value;
-        }
-    }
-
-    double get_gpu_spawn_per_second() const { return Thread::is_main_thread() ? gpuSpawnPerSecond_ : 0; }
 
     PackedFloat64Array read_value(const String& nodeId);
 
@@ -952,7 +944,6 @@ private:
     struct CameraView { String name; NodePath camera; };
     std::map<NameId, CameraView> cameraViews_; // by the shared name (#593)
     NodePath cameraPath_;
-    double gpuSpawnPerSecond_ = 100.0;
     std::uint64_t playbackGeneration_ = 0;
     // set_effect_origin (#144 stage 5), applied when a host is created, before any owner is published.
     bool hasEffectOrigin_ = false;

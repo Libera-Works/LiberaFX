@@ -271,6 +271,10 @@ class Scene:
     def pause(self, on: bool = True, of: int = 0) -> 'Scene':
         return self._add('pause', on=on, of=of)
 
+    def time_scale(self, scale: float, of: int = 0) -> 'Scene':
+        """How fast the time of the effect runs from here on; 0: it stands still, while the frames go on."""
+        return self._add('timeScale', seconds=scale, of=of)
+
     def interpolate(self, on: bool, of: int = 0) -> 'Scene':
         """Render Interpolation from here on. Without it a read has the particles of the last step."""
         return self._add('interpolate', on=on, of=of)

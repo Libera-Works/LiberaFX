@@ -64,7 +64,6 @@ int LiberaFxEffect::set_seed(std::int64_t seed)
     if (playing()) {
         const auto result = playing()->setSeed(static_cast<std::uint32_t>(seed));
         if (result != Result::Ok) return code(result);
-        if (playback_->gpu) playback_->gpu->useSeeds(*playing());
     }
     seed_ = static_cast<std::uint32_t>(seed);
     if (get_state() == STATE_LOADING) {
@@ -202,25 +201,6 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     auto candidate = std::make_unique<Playback>();
     auto host = host::PlaybackHost{};
     candidate->assetOverride = played.assetOverride;
-    auto views = std::optional<draw_order::ScopedViews>{};
-    views.emplace(placeView_); // #125
-    result = PackageGpuRenderer::create(*plan, textureBindings_, candidate->gpu, gpuError_,
-        [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs) {
-            return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,
-                material, inputs);
-        },
-        [this](const sprites::MaterialSource& renderer, sprites::MaterialChoice& choice) {
-            return PackageRenderRenderer::prepareSpriteMaterial(renderer, textureBindings_, materialBindings_, choice);
-        }, String(get_name()).utf8().get_data());
-    if (result == Result::Ok) {
-        result = PackageRenderRenderer::create(*plan, meshBindings_, textureBindings_, materialBindings_,
-            candidate->renderer, gpuError_, candidate->gpu.get());
-    }
-    if (result != Result::Ok) return refused(result, "What the effect draws cannot be prepared: is a mesh, texture or material of the package not bound?");
-    if (candidate->gpu)
-        for (const auto& pack : candidate->gpu->nodePacks()) project_shader::note(pack, get_name()); // #326
-    const auto viewLayers = views->layers;
-    views.reset();
     auto options = SpawnableHostOptions{};
     applyLimits(options);
     options.topologyBackend = hostTopologyBackend();
@@ -245,6 +225,25 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     if (result != Result::Ok) return refused(result, result == Result::UnsupportedBinary
         ? "The effect was exported by another version of LIBERA FX. Export it again" : result == Result::InvalidBinary
         ? "The effect cannot be made from its package. If another version of LIBERA FX exported it, export it again" : "The effect cannot be made from its package");
+    auto views = std::optional<draw_order::ScopedViews>{};
+    views.emplace(placeView_); // #125
+    result = PackageGpuRenderer::create(*plan, *host, textureBindings_, candidate->gpu, gpuError_,
+        [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs) {
+            return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,
+                material, inputs);
+        },
+        [this](const sprites::MaterialSource& renderer, sprites::MaterialChoice& choice) {
+            return PackageRenderRenderer::prepareSpriteMaterial(renderer, textureBindings_, materialBindings_, choice);
+        }, String(get_name()).utf8().get_data());
+    if (result == Result::Ok) {
+        result = PackageRenderRenderer::create(*plan, meshBindings_, textureBindings_, materialBindings_,
+            candidate->renderer, gpuError_, candidate->gpu.get());
+    }
+    if (result != Result::Ok) return refused(result, "What the effect draws cannot be prepared: is a mesh, texture or material of the package not bound?");
+    if (candidate->gpu)
+        for (const auto& pack : candidate->gpu->nodePacks()) project_shader::note(pack, get_name()); // #326
+    const auto viewLayers = views->layers;
+    views.reset();
     warnOfEmptyValues(*host, package_.is_valid() ? package_->get_path() : String{}, get_name());
     if (result == Result::Ok) result = host->setCoordinateBasis(coordinateBasis_);
     if (result == Result::Ok) result = reportRenderer(*host, package_.is_valid() ? package_->get_path() : String{}, get_name());
@@ -255,7 +254,6 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
     if (result == Result::Ok && playSeed_) result = host->setSeed(*playSeed_); // #213: before the first advance
     if (result == Result::Ok && playTrulyRandom_) result = host->setTrulyRandomSeed(*playTrulyRandom_);
     if (result == Result::Ok) result = applyGameTags(*host); // #289
-    if (result == Result::Ok && candidate->gpu) candidate->gpu->useSeeds(*host);
     if (result == Result::Ok && hasEffectOrigin_) {
         // NotReady: the effect reads no Owner Matrix and keeps O at the world origin.
         const auto placed = host->setOrigin(effectOrigin_);
@@ -410,15 +408,9 @@ int LiberaFxEffect::drawFrame()
     }
     if (result == Result::Ok && playback_->gpu) {
         auto& gpu = *playback_->gpu;
-        // #109: GPU Scalability follows the tier the host's quality nodes read (#146: the game's, else
-        // the project's default tier baked into the package, else High).
-        const auto hostQuality = host.hostQuality();
-        gpu.setQualityTier(hostQuality.availability == liberafx::HostQualityAvailability::Known
-            ? static_cast<int>(hostQuality.tier) : -1);
-        gpu.setFinish(hostQuality.finish);
         gpu.setSkipUnseenDraws(skipUnseenDraws_);
         gpu.measureDrawBoxes(drawBoxLog_); // #413
-        result = gpu.advanceFrame(host, clock.effectTime, clock.effectDelta, gpuError_, gpuSpawnPerSecond_);
+        result = gpu.advanceFrame(host, clock.effectTime, clock.effectDelta, gpuError_);
         if (result == Result::Ok) gpu.submitRenderTargets(); // #131: GPU sprites under Render Texture targets
     }
     if (result != Result::Ok) return failPlayer(result);

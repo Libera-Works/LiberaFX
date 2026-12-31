@@ -443,6 +443,10 @@ namespace LiberaFx.Unity.Editor
                         Require(effect, step.on ? effect.Pause() : effect.Resume(), "Pause");
                         if (effect == first) played = double.NaN;
                         break;
+                    case "timeScale":
+                        effect.TimeScale = step.seconds;
+                        if (effect == first) played = double.NaN;
+                        break;
                     case "interpolate": effect.RenderInterpolation = step.on; break;
                     case "tier": LiberaFxQuality.Tier = step.tier; break;
                     case "lose": LiberaGpuCopies.LoseNext = step.frames; break;

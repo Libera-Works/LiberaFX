@@ -122,12 +122,13 @@ internal static partial class SpreadBirthsFixtures
         };
     }
 
-    private static GraphNodeSnapshot Gpu()
+    private static GraphNodeSnapshot Gpu(string name = "gpu", string velocity = "transformDirection(emitterMatrix, float3(0, 0, 2))",
+        uint capacity = Capacity)
     {
         // The Emitter Matrix moves the Position that a Spawn writes by itself; the Velocity it does not turn.
-        var spawn = GpuDsl.Compile("""
+        var spawn = GpuDsl.Compile($"""
             @Position = emitterPosition + float3(0, 1, 0);
-            @Velocity = transformDirection(emitterMatrix, float3(0, 0, 2));
+            @Velocity = {velocity};
             @Lifetime = 1000;
             @Size = float2(0.1, 0.1);
             @Color = float4(1, 1, 1, 1);
@@ -140,12 +141,12 @@ internal static partial class SpreadBirthsFixtures
         var state = new GpuEditorState();
         state = state with
         {
-            Program = state.Program with { Capacity = Capacity, InitialBurst = 0, SpawnRate = (float)Rate, Kernels = [spawn, update] },
+            Program = state.Program with { Capacity = capacity, InitialBurst = 0, SpawnRate = (float)Rate, Kernels = [spawn, update] },
             ResourceAssetPaths = state.Program.Resources.ToDictionary(r => r.Id, _ => "builtin:white")
         };
         var definition = Definition("GpuParticle");
         var id = Guid.NewGuid();
-        return RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, "gpu", 0, 0, definition.PortType, definition.PortCategory,
+        return RenderGraphSchema.WithDefault(new GraphNodeSnapshot(id, definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory,
             Parameters: [new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))],
             ChildGraph: new GraphSnapshot([Emission(id, Rate, 0, false)], [])));
     }

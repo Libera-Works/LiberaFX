@@ -11,7 +11,7 @@
 
 namespace liberafx::godot_adapter {
 
-auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& textureBindings,
+auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& host, const Textures& textureBindings,
     std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel,
     const SpriteMaterialResolver& resolveSpriteMaterial, const std::string& effectName) -> Result
 {
@@ -117,6 +117,8 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
             Result::Busy);
     }
     auto impl = std::make_shared<Impl>();
+    impl->host = &host;
+    impl->effectName = effectName;
     auto root = GpuScopeConfig{};
     const auto level = featureLevel(package); // #391
     auto result = readGpuScope(plan, 0, level,
@@ -213,6 +215,8 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
     const auto hasParticles = !impl->emitters.empty() ||
         std::any_of(impl->templates.begin(), impl->templates.end(),
             [](const auto& definition) { return !definition.emitters.empty(); });
+    for (auto& emitter : impl->emitters)
+        if (const auto added = impl->addSystem(emitter, error); added != Result::Ok) return added;
     if (hasParticles) {
         result = impl->runOnRenderThread([&]() -> Result {
             impl->device = raster::device();
@@ -234,7 +238,6 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, const Textures& te
             if (!impl->emptyWorldFields.is_valid())
                 return fail(error, "Could not create GPU particle stand-in buffers", Result::NotReady);
             for (auto& emitter : impl->emitters) {
-                if (emitter.borrows == 0) impl->activeCapacity += emitter.capacity;
                 result = setupEmitter(*impl->device, impl->publishShader, impl->publishPipeline, emitter,
                     emitter.borrows == 0 ? nullptr : &emitter - emitter.borrows, error);
                 if (result == Result::Ok) {

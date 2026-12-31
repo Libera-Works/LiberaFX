@@ -124,7 +124,7 @@ auto recordPointSetPublishes(RenderingDevice& device, GpuPointSetPipelines& pipe
             // The source as it was at the end of the previous frame: nothing of this frame has stepped yet.
             if (!recordPointSetSnapshot(device, pipelines, snapshot, last)) return false;
             // #549: a system that stops loses the lines it built, too.
-            if (source.qualityStopped && !source.stopCleared && !snapshot.particles() && device.buffer_clear(snapshot.sources[2], 0, 32) != OK) return false;
+            if (source.clear && !snapshot.particles() && device.buffer_clear(snapshot.sources[2], 0, 32) != OK) return false;
         }
     }
     if (!any) return true;

@@ -49,6 +49,7 @@ auto storageBytes(const Fluid3DProgram& program) -> std::uint64_t
 struct VolumeState final {
     Fluid3DProgram program;
     Resources resources;
+    std::shared_ptr<liberafx::gpu::GpuSystem> system; // of a water that throws points, else null
     Transform3D domainToWorld;
     // #144 stage 5: the domain without the instance origin O (relative, like the GPU consumers' Draw Matrices).
     Transform3D domainRelative;
@@ -310,6 +311,26 @@ auto PackageFluid3DRenderer::lastStep() const noexcept -> std::uint32_t
     auto last = 0u;
     for (const auto& state : impl_->active) last = std::max(last, state->program.settings.stepOrder);
     return last;
+}
+
+auto PackageFluid3DRenderer::addSystems(SpawnableHost& host, const std::string& effectName, String& detail) -> Result
+{
+    for (auto& state : impl_->active)
+    {
+        const auto& program = state->program;
+        if (state->system || program.described->surfaceEvents.empty()) continue;
+        auto system = liberafx::gpu::GpuSystem::create(program.payload, liberafx::gpu::GpuSystemKind::Fluid3D,
+            static_cast<std::uint32_t>(program.described.get() - program.payload->fluids3D.data()), 0);
+        auto scope = SpawnableScope{};
+        if (program.instanceId != 0) scope = {SpawnableScopeKind::Instance, {}, program.instanceId};
+        std::copy(program.containerId.begin(), program.containerId.end(), scope.containerId);
+        auto why = std::string{};
+        const auto added = host.addGpuSystem(system, scope, effectName, &why);
+        if (added == Result::InvalidHandle) continue; // over already: its end is among the events
+        if (added != Result::Ok) return fail(detail, String::utf8(why.c_str()), added);
+        state->system = std::move(system);
+    }
+    return Result::Ok;
 }
 
 auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double delta, std::uint32_t step, String& detail) -> Result

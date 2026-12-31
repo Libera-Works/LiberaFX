@@ -147,9 +147,9 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
     String& error) -> Result;
 
 // Main thread, each frame after publishParticles: the depth picture and its mapping for the Scene Depth slots of this frame.
-auto updateFieldMappings(Emitter& emitter, godot::Node3D* root, const godot::Transform3D& consumer, String& error) -> Result;
+auto updateFieldMappings(Emitter& emitter, const SpawnableHost& host, godot::Node3D* root, String& error) -> Result;
 
-auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Transform3D* drawTransform = nullptr) -> Result;
+auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error) -> Result;
 
 // #274: what the GPU particle simulation recorded since the last read (main / render thread): compute lists, simulation
 // dispatches and uploads from the CPU (field rows and World Fields). Reading resets them (test hooks, timings).
@@ -166,17 +166,8 @@ auto takeGpuDispatchCounts() noexcept -> GpuDispatchCounts;
 void setGpuLiveOnly(bool enabled) noexcept;
 auto gpuLiveOnly() noexcept -> bool;
 
-// One simulation step's values of one system (#274): its births and the local clock. prepareParticleStep advances the emitter's births as the
-// step records; false: nothing to step this frame.
-struct GpuParticleStep
-{
-    gpu_spawn::SpawnStep births;
-    float delta = 0, time = 0;
-};
-auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double spawnPerSecond, GpuParticleStep& out) -> bool;
-
 // The step for Core's list (gpu_work::addParticleStep). Its field mappings stay in the emitter's resources.
-auto stepInput(const Emitter& emitter, const GpuParticleStep& step) -> gpu_work::ParticleStepInput;
+auto stepInput(const Emitter& emitter) -> gpu_work::ParticleStepInput;
 // The external buffers of a step in the order of kLbStepBuffers.
 enum GpuStepGiven : std::uint32_t { GivenParticles, GivenRegisters, GivenWorldFields, GivenSpawnProgram, GivenUpdateProgram, GivenTextures,
     GivenEvents = GivenTextures + kLbMaxFlowResources, GivenSpawnState, GivenFieldMappings, GivenStepBuffers };
@@ -194,8 +185,8 @@ auto recordParticleStep(RenderingDevice& device, std::int64_t& list, const GpuSt
 // constraints (#108, #469): with ready pipelines and the emitter's solver resources, Begin and the first links are recorded before
 // Update and the Constraints after it; their link topologies (topologies) end `list` and begin another (below 0 when that
 // failed). Null: no solver passes.
-auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const GpuStepContext& context, Emitter& emitter, double elapsed, double delta,
-    double spawnPerSecond, const GpuWorkPrograms* constraints = nullptr, const GpuTopologyPipelines* topologies = nullptr) -> bool;
+auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const GpuStepContext& context, Emitter& emitter, double elapsed,
+    const GpuWorkPrograms* constraints = nullptr, const GpuTopologyPipelines* topologies = nullptr) -> bool;
 
 // Evaluates the sprite's Render Graph for every live particle into the output rows, in its own
 // compute list. No-op without a graph.

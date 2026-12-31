@@ -56,7 +56,6 @@ auto verifyEmitterOwnership() -> bool
 {
     auto config = EmitterConfig{};
     config.capacity = 4;
-    config.seed = 123;
     if (config.kernels[0].packet.resize(4) != OK)
     {
         return false;
@@ -86,14 +85,13 @@ auto verifyEmitterOwnership() -> bool
             !first.kernelResources[0].storage.is_valid() && !first.outputTexture.is_valid();
         first.kernels[0].packet.ptrw()[0] = 99;
         ok = ok && config.kernels[0].packet[0] == 17;
-        (void)first.births.place(first.capacity, 0, 3);
         const auto firstTicket = gpu::captureGeneration(first.epoch);
         const auto firstScope = gpu::captureGeneration(first.scopeEpoch);
         auto sibling = Emitter(config);
         const auto& consumer = std::as_const(first).particleResources();
         ok = ok && sibling.visualId == 0 && !sibling.cleanup &&
             !sibling.particles.is_valid() && !sibling.publishUniforms.is_valid() &&
-            sibling.births.frame() == 0 && sibling.kernels[0].packet[0] == 17 &&
+            sibling.kernels[0].packet[0] == 17 &&
             &consumer == &first.particleResources() && &consumer != &sibling.particleResources() &&
             sibling.epoch != first.epoch && sibling.scopeEpoch != first.scopeEpoch;
         auto moved = Emitter(std::move(first));
@@ -102,8 +100,7 @@ auto verifyEmitterOwnership() -> bool
         auto replacement = make(2);
         replacement = std::move(moved);
         ok = ok && releases[2] == 1 && !moved.cleanup && moved.visualId == 0 &&
-            replacement.visualId == 1 && replacement.capacity == 4 && replacement.seed == 123 &&
-            replacement.births.frame() == 1 && replacement.births.place(replacement.capacity, 3, 0).bornBefore == 3;
+            replacement.visualId == 1 && replacement.capacity == 4;
         replacement.releaseOwned();
         replacement.releaseOwned();
         ok = ok && releases[1] == 1 && !firstTicket.isCurrent() && firstScope.isCurrent();
@@ -319,7 +316,6 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
         return fail(error, "Could not stage field mappings", Result::InsufficientWork);
     }
     resourceOwner.fieldMappingData.fill(0);
-    writeEffectValues(emitter); // #128: rows 16-21, the emitter's current Owner Discontinuity rows
     resourceOwner.fieldMappingStorage = device.storage_buffer_create(kLbFieldMappingBytes, resourceOwner.fieldMappingData);
     if (!resourceOwner.fieldMappingStorage.is_valid())
     {
@@ -460,64 +456,27 @@ static auto setupPresentation(RenderingDevice& device, const RID& publishShader,
     return Result::Ok;
 }
 
-auto updateFieldMappings(Emitter& emitter, Node3D* root, const Transform3D& consumer, String& error) -> Result
+auto updateFieldMappings(Emitter& emitter, const SpawnableHost& host, Node3D* root, String& error) -> Result
 {
     if (std::none_of(emitter.sceneDepthSlots.begin(), emitter.sceneDepthSlots.end(), [](bool slot) { return slot; })) return Result::Ok;
     auto& resourceOwner = emitter.particleResources();
     if (resourceOwner.fieldMappingData.size() < static_cast<std::int64_t>(kLbFieldMappingBytes)) return fail(error, "GPU field mappings are not allocated", Result::NotReady);
-    // Scene Depth slots (W7c): the captured depth texture and simulation → view rows.
+    // Scene Depth slots (W7c): the captured depth texture and Core's rows for it.
     ensureSceneDepthCapture(root ? root->get_viewport() : nullptr);
-    auto rows = std::array<Vector4, 4>{};
-    const auto valid = sceneDepthMapping(consumer, emitter.originHost, rows);
-    const auto& depth = kLbSceneDepth();
+    float rows[16];
+    const auto texture = sceneDepthRows(host, emitter.renderRows.data() + 16, rows) ? kLbSceneDepth().texture : RID{};
     for (auto slot = 0u; slot < kLbMaxFlowResources; ++slot)
     {
         if (!emitter.sceneDepthSlots[slot]) continue;
-        for (auto row = 0u; row < 4; ++row)
-            for (auto lane = 0u; lane < 4; ++lane)
-                putFloat(resourceOwner.fieldMappingData.ptrw() + (slot * 16 + row * 4 + lane) * 4, valid ? static_cast<float>(rows[row][lane]) : 0.0f);
-        const auto texture = valid ? depth.texture : RID{};
+        std::memcpy(resourceOwner.fieldMappingData.ptrw() + slot * sizeof rows, rows, sizeof rows);
         if (resourceOwner.flowMaps[slot] != texture) resourceOwner.flowMaps[slot] = texture;
     }
     return Result::Ok;
 }
 
-auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Transform3D* drawTransform) -> Result
+auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error) -> Result
 {
     auto& resourceOwner = emitter.particleResources();
-    auto matrix = std::array<float, 12>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
-    if (emitter.hasMatrix) {
-        for (auto row = 0u; row < 4; ++row) {
-            auto values = std::array<double, 4>{};
-            auto width = std::uint8_t{};
-            auto id = emitter.matrixRows[row].data();
-            auto result = emitter.instanceId == 0 ? host.rootValue(id, values.data(), width)
-                : host.childValue(emitter.containerId.data(), emitter.instanceId, id, values.data(), width);
-            if (result != Result::Ok || width != 4) {
-                return fail(error, "Could not read GPU draw Matrix from its execution scope", Result::InvalidValueType);
-            }
-            for (auto column = 0u; column < 4; ++column) {
-                auto value = values[column];
-                if (!std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max()) {
-                    return fail(error, "GPU draw Matrix exceeds the render coordinate range", Result::NonFinite);
-                }
-                if (row < 3) {
-                    matrix[row * 4 + column] = static_cast<float>(value);
-                } else if (std::abs(value - (column == 3 ? 1.0 : 0.0)) > 1e-5) {
-                    return fail(error, "GPU draw Matrix must be affine", Result::InvalidArgument);
-                }
-            }
-        }
-    }
-    const auto basis = Basis(Vector3(matrix[0], matrix[4], matrix[8]),
-        Vector3(matrix[1], matrix[5], matrix[9]), Vector3(matrix[2], matrix[6], matrix[10]));
-    auto applied = Transform3D{};
-    const auto converted = effectToHost(host.coordinateBasis(), Transform3D(basis, Vector3(matrix[3], matrix[7], matrix[11])), applied);
-    if (converted != Result::Ok) return fail(error, "GPU coordinate conversion failed", converted);
-    if (drawTransform) *drawTransform = applied;
-    // Render Graph draw rows: the authored effect-space Matrix (identity without one).
-    for (auto index = 0u; index < 12; ++index) emitter.renderRows[16 + index] = matrix[index];
-    emitter.renderRows[28] = 0; emitter.renderRows[29] = 0; emitter.renderRows[30] = 0; emitter.renderRows[31] = 1;
     auto effectBasis = Transform3D{};
     const auto basisConverted = effectToHost(host.coordinateBasis(), Transform3D{}, effectBasis);
     if (basisConverted != Result::Ok) return fail(error, "GPU coordinate conversion failed", basisConverted);
@@ -535,54 +494,15 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
         const auto units = host.coordinateBasis().unitsPerMetre;
         resourceOwner.material->set_shader_parameter("libera_metres_per_unit", units > 0.0 ? 1.0 / units : 1.0);
     }
-    // #92: topologies are built in effect world and drawn under the coordinate basis only. #286: one Draw Matrix per
-    // point, the drawer's: a Direct Draw's card builds with its own Draw Matrix alone, any other with this system's.
+    // #92: topologies are built in effect world and drawn under the coordinate basis only.
     for (auto index = std::size_t{}; index < resourceOwner.topologies.size() && index < emitter.topologyDraws.size(); ++index)
     {
-        auto& draw = emitter.topologyDraws[index];
-        auto values = std::array<double, 4>{};
-        auto width = std::uint8_t{};
-        const auto read = [&](const std::array<std::uint8_t, 16>& node) {
-            return emitter.instanceId == 0 ? host.rootValue(node.data(), values.data(), width)
-                : host.childValue(emitter.containerId.data(), emitter.instanceId, node.data(), values.data(), width);
-        };
-        if (draw.look) // #562
-        {
-            if (read((*draw.look)[0]) != Result::Ok || width != 1 || !(values[0] >= 0) || !std::isfinite(static_cast<float>(values[0])))
-                return fail(error, "The Width of a GPU ribbon needs a number of 0 or more", Result::InvalidValueType);
-            draw.width = static_cast<float>(values[0]);
-            if (read((*draw.look)[1]) != Result::Ok || width != 4) return fail(error, "Could not read the Tint of a GPU ribbon", Result::InvalidValueType);
-            for (auto lane = 0u; lane < 4; ++lane)
-            {
-                draw.tint[lane] = static_cast<float>(values[lane]);
-                if (!std::isfinite(draw.tint[lane])) return fail(error, "The Tint of a GPU ribbon is not finite", Result::NonFinite);
-            }
-        }
-        auto own = std::array<double, 12>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
-        for (auto row = 0u; row < 3 && draw.hasDrawRows; ++row)
-        {
-            const auto result = read(draw.drawRows[row]);
-            if (result != Result::Ok || width != 4)
-                return fail(error, "Could not read GPU topology Draw Matrix from its execution scope", Result::InvalidValueType);
-            for (auto column = 0u; column < 4; ++column)
-            {
-                if (!std::isfinite(values[column]) || std::abs(values[column]) > std::numeric_limits<float>::max())
-                    return fail(error, "GPU topology Draw Matrix exceeds the render coordinate range", Result::NonFinite);
-                own[row * 4 + column] = values[column];
-            }
-        }
+        const auto& draw = emitter.topologyDraws[index];
         if (draw.surfaceSet >= 0) // #479
         {
             auto& topology = resourceOwner.topologies[index];
-            auto scope = SpawnableScope{};
-            if (emitter.instanceId != 0)
-            {
-                scope.kind = SpawnableScopeKind::Instance;
-                std::memcpy(scope.containerId, emitter.containerId.data(), 16);
-                scope.instanceId = emitter.instanceId;
-            }
             auto edges = std::shared_ptr<const point_set::SurfaceEdges>{};
-            const auto read = host.cpuSurfaceEdges(scope, static_cast<std::size_t>(draw.surfaceSet), edges);
+            const auto read = host.cpuSurfaceEdges(scopeOf(emitter.containerId, emitter.instanceId), static_cast<std::size_t>(draw.surfaceSet), edges);
             if (read != Result::Ok || !edges) return fail(error, "Could not read the surface of a GPU ribbon", read != Result::Ok ? read : Result::NotReady);
             if (edges != topology.surfaceEdges)
             {
@@ -596,14 +516,6 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
                 topology.surfaceStale = true;
             }
         }
-        auto& rows = resourceOwner.topologies[index].pointsToEffect;
-        for (auto row = 0u; row < 3; ++row)
-            for (auto column = 0u; column < 4; ++column)
-            {
-                auto value = column == 3 ? own[row * 4 + 3] : 0.0;
-                for (auto k = 0u; k < 3; ++k) value += own[row * 4 + k] * (draw.direct ? (k == column ? 1.0 : 0.0) : matrix[k * 4 + column]);
-                rows[row * 4 + column] = static_cast<float>(value);
-            }
     }
     {
         // Relative to the sort anchor, O - anchor in double (#144 stage 5).
@@ -615,40 +527,15 @@ auto publishParticles(Emitter& emitter, SpawnableHost& host, String& error, Tran
     return Result::Ok;
 }
 
-auto prepareParticleStep(Emitter& emitter, double elapsed, double delta, double spawnPerSecond, GpuParticleStep& out) -> bool
+auto stepInput(const Emitter& emitter) -> gpu_work::ParticleStepInput
 {
-    const auto localTime = std::max(0.0, elapsed - emitter.startTime);
-    const auto localDelta = std::min(delta, localTime);
-    if (!emitter.births.runs(localDelta)) // a burst waits
-    {
-        return false;
-    }
-    const auto rate = emitter.dynamicSpawnRate ? emitter.sampledSpawnRate : emitter.spawnRate >= 0 ? emitter.spawnRate : spawnPerSecond;
-    if (!emitter.births.step(emitter.capacity, rate, std::min(localDelta, emitter.emissionSeconds), out.births)) return false;
-    out.delta = static_cast<float>(localDelta);
-    out.time = static_cast<float>(localTime);
-    for (auto& topology : emitter.particleResources().topologies) topology.born = out.births.constraintTotal; // #479
-    return true;
-}
-
-auto stepInput(const Emitter& emitter, const GpuParticleStep& step) -> gpu_work::ParticleStepInput
-{
-    const auto& resources = emitter.particleResources();
     auto input = gpu_work::ParticleStepInput{};
-    input.capacity = emitter.capacity;
-    input.particleBase = resources.particleBase; // #278
-    input.worldFieldWords = resources.worldFieldWords;
-    input.qualityTier = emitter.qualityTier;
-    input.spawnStart = step.births.start;
-    input.spawnCount = step.births.count;
-    input.spawnTotal = step.births.bornBefore;
-    input.emitterSeed = emitter.seed;
+    static_assert(sizeof input == sizeof emitter.step->values); // one record, for C and for C++ (LbInteropGpuWork.cpp)
+    std::memcpy(&input, &emitter.step->values, sizeof input);
+    input.fieldMappings = nullptr; // the frame goes back before a step that is put off runs: staged, with the scene depth (stage)
+    input.particleBase = emitter.particleResources().particleBase; // #278
+    input.clearEvents = 0; // cleared already: nothing can be cleared inside a compute list
     input.spawnPerSlot = gpuLiveOnly() ? 0u : 1u;
-    input.remembers = emitter.remembers;
-    input.deltaTime = step.delta;
-    input.time = step.time;
-    // Simulation is emitter-local (the position stays zero); the authored Matrix applies only to presentation.
-    for (auto i = 0u; i < 16; ++i) input.emitterRows[i / 4][i % 4] = emitter.emitterTransform[i];
     return input;
 }
 
@@ -679,7 +566,7 @@ auto recordParticleStep(RenderingDevice& device, std::int64_t& list, const GpuSt
     builder.reset();
     gpu_work::addParticleStep(builder, input, kLbStepBuffers, part);
     const auto work = builder.view();
-    if (work.dispatchCount == 0) return true; // Spawn without births
+    if (work.dispatchCount == 0) return part == gpu_work::ParticleStepPart::Spawn; // without births
     const auto given = stepBuffers(resources, context);
     auto unused = RID{};
     resources.stepWork.sampler = context.sampler;
@@ -688,27 +575,19 @@ auto recordParticleStep(RenderingDevice& device, std::int64_t& list, const GpuSt
         gpu_work::kLbUnbound, unused, nullptr, list);
 }
 
-auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const GpuStepContext& context, Emitter& emitter, double elapsed, double delta,
-    double spawnPerSecond, const GpuWorkPrograms* constraints, const GpuTopologyPipelines* topologies) -> bool
+auto recordParticleSimulation(RenderingDevice& device, std::int64_t& list, const GpuStepContext& context, Emitter& emitter, double elapsed,
+    const GpuWorkPrograms* constraints, const GpuTopologyPipelines* topologies) -> bool
 {
-    auto step = GpuParticleStep{};
-    if (!prepareParticleStep(emitter, elapsed, delta, spawnPerSecond, step)) return true;
     auto& resources = emitter.particleResources();
-    auto input = stepInput(emitter, step);
-    if (emitter.eventSpawnPerEvent != 0) // #212: the GPU decides the births, with the installed Event Points
-    {
-        input.eventSpawn = 1;
-        input.takeEvents = emitter.eventSpawnTake ? 1u : 0u;
-        resources.eventsTaken = resources.eventsTaken || emitter.eventSpawnTake;
-        emitter.eventSpawnTake = false;
-    }
+    const auto input = stepInput(emitter);
+    resources.eventsTaken = resources.eventsTaken || input.takeEvents != 0; // #212
     const auto record = [&](gpu_work::ParticleStepPart part) { return recordParticleStep(device, list, context, emitter, input, part); };
     if (!constraints || !constraints->ready() || !topologies || emitter.simulated().constraints.empty() || !resources.constraintSolver.ready())
         return record(gpu_work::ParticleStepPart::All);
 
     // #108: Begin binds this step's spawns to their spawn ids and stores the step-start positions; the first Constraint's
     // links are made there, where new particles stand at their birth (#469).
-    const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.particleLayout, step.births.constraintTotal, step.births.count, step.delta};
+    const auto constraintStep = GpuConstraintStep{emitter.capacity, emitter.particleLayout, emitter.step->constraintTotal, input.spawnCount, input.deltaTime};
     const auto linkConstraint = [&](std::size_t constraint)
     {
         return recordConstraintLinks(device, list, *constraints, *topologies, *emitter.program, constraint, resources.constraintSolver,

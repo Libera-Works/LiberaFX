@@ -77,7 +77,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuFrameScope {
 
 enum {
     LIBERA_GPU_FRAME_STOPPED = 1, /* its quality tier stops it: it has no steps and shows nothing */
-    LIBERA_GPU_FRAME_CLEAR = 2    /* since this frame: before the steps, clear its particles, or start the fluid anew when it steps again */
+    LIBERA_GPU_FRAME_CLEAR = 2    /* since this frame: before the steps, clear its particles and their events, or start the fluid anew when it steps again */
 };
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuFrameSystem {
     uint64_t user;                /* of LiberaGpuSystemInput */

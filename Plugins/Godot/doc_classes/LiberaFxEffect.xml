@@ -630,9 +630,6 @@
 		<member name="game_tags" type="PackedStringArray" setter="set_game_tags" getter="get_game_tags" default="PackedStringArray()">
 			The tags that LiberaGameTags finds the effect by, added to those in the package.
 		</member>
-		<member name="gpu_spawn_per_second" type="float" setter="set_gpu_spawn_per_second" getter="get_gpu_spawn_per_second" default="100.0">
-			The spawn rate of GPU particles whose package gives none.
-		</member>
 		<member name="ignore_time_scale" type="bool" setter="set_ignore_time_scale" getter="get_ignore_time_scale" default="false">
 			Advances in real time, whatever [member Engine.time_scale] is.
 		</member>

@@ -196,7 +196,7 @@ public:
             if (result != Result::Ok) {
                 return code(result);
             }
-            result = PackageGpuRenderer::create(plan, textureBindings_,
+            result = PackageGpuRenderer::create(plan, candidate->package->runtime(), textureBindings_,
                 candidate->gpu, gpuError_,
                 [this](const draw::Model& model, godot::Ref<godot::Mesh>& mesh, godot::Ref<godot::Material>& material, std::vector<GpuModelInput>& inputs) {
                     return PackageRenderRenderer::prepareModelMesh(model, meshBindings_, textureBindings_, materialBindings_, mesh,
@@ -251,18 +251,6 @@ public:
     {
         return godot::Thread::is_main_thread() && playback_ && playback_->renderer
             ? playback_->renderer->renderStats() : godot::Dictionary{};
-    }
-
-    void set_gpu_spawn_per_second(double value)
-    {
-        if (godot::Thread::is_main_thread() && std::isfinite(value) && value >= 0) {
-            gpuSpawnPerSecond_ = value;
-        }
-    }
-
-    double get_gpu_spawn_per_second() const
-    {
-        return godot::Thread::is_main_thread() ? gpuSpawnPerSecond_ : 0;
     }
 
     // Zero means unavailable. Do not query host state during an in-flight job.
@@ -641,10 +629,6 @@ protected:
             &LiberaFxDebugPlayer::set_material_binding);
         godot::ClassDB::bind_method(godot::D_METHOD("get_gpu_error"), &LiberaFxDebugPlayer::get_gpu_error);
         godot::ClassDB::bind_method(godot::D_METHOD("get_render_stats"), &LiberaFxDebugPlayer::get_render_stats);
-        godot::ClassDB::bind_method(godot::D_METHOD("set_gpu_spawn_per_second", "value"),
-            &LiberaFxDebugPlayer::set_gpu_spawn_per_second);
-        godot::ClassDB::bind_method(godot::D_METHOD("get_gpu_spawn_per_second"),
-            &LiberaFxDebugPlayer::get_gpu_spawn_per_second);
         godot::ClassDB::bind_method(godot::D_METHOD("get_debugger_generation"),
             &LiberaFxDebugPlayer::get_debugger_generation);
         godot::ClassDB::bind_method(godot::D_METHOD("attach_package_debugger",
@@ -721,9 +705,7 @@ private:
             if (result == Result::Ok && state.gpu) {
                 // #147: after an advance, per fixed step as the game player (PackageGpuRenderer::advanceFrame);
                 // another operation (inspection, force) ran no step, so the GPU only follows the state.
-                result = state.completedAdvance
-                    ? state.gpu->advanceFrame(owner, state.elapsed, state.completedDelta, state.gpuError, gpuSpawnPerSecond_)
-                    : state.gpu->advance(owner, state.elapsed, 0, state.gpuError, gpuSpawnPerSecond_);
+                result = state.gpu->advanceFrame(owner, state.elapsed, state.completedAdvance ? state.completedDelta : 0, state.gpuError, !state.completedAdvance);
                 state.completedAdvance = false;
             }
         }
@@ -885,7 +867,6 @@ private:
     TextureBindings textureBindings_;
     MaterialBindings materialBindings_;
     String gpuError_;
-    double gpuSpawnPerSecond_ = 100;
 };
 
 } // namespace liberafx::godot_adapter

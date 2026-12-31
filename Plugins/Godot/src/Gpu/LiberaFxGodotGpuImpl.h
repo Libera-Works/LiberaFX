@@ -18,7 +18,8 @@ using namespace gpu_runtime_detail;
 struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRenderer::Impl> {
     Ref<detail::GpuRenderTaskQueue> queue;
     godot::RenderingDevice* device = nullptr;
-    const SpawnableHost* seeds = nullptr; // useSeeds
+    SpawnableHost* host = nullptr; // whose frames these are; it outlives the events of the renderer
+    std::string effectName;
     bool leftOut = false; // without a RenderingDevice: no emitter and no fluid, only the names of the textures that are missing
     // The compute programs below are shared by every player and owned by sharedCompute (LiberaFxGodotShaderCache.h, #304):
     // never free them here.
@@ -48,17 +49,20 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     std::vector<bool> putOff; // of the last advance: the systems whose steps wait in the world scope
     std::uint64_t waits = 0;  // the number of what waits there (settleGpuWorldBatch)
     GpuRenderTargetHandles renderTargetHandles; // #131: sprites under Render Texture targets (submitRenderTargets)
-    // #109: the live quality tier + 1 for every emitter's simulation (0 = not provided).
-    std::uint32_t qualityTier = 0;
-    std::array<float, 2> finish{}; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
-    bool finishRequested = false; // #290 the game called Finish: the root takes no GPU events any more
+    // Core's frame of this advance (LiberaFxGodotGpuFrameInputs.cpp), main thread: made after the advance of the host, given back when it is recorded.
+    gpu::GpuFrames frames;
+    const LiberaGpuFrame* frame = nullptr;
+    std::uint64_t lastSystem = 0;
+    // Before the buffers of an emitter: Core admits its memory and keeps its births, its clock and its last Emitter Matrix.
+    auto addSystem(Emitter& emitter, String& error) -> Result;
+    auto makeFrame(SpawnableHost& owner, bool onlyDraw, String& error) -> Result;
+    void giveFrame();
     std::vector<EmitterTemplate> templates;
     std::vector<GeneratedGpuDrawTexture> drawBindings;
     godot::PackedStringArray unreadParameters; // #300 (the statistics' unmerged lines)
     std::vector<gpu_payload::NodePackUse> nodePacks; // #326, each pack once
     std::unique_ptr<PackageFluid2DRenderer> fluids;
     std::unique_ptr<PackageFluid3DRenderer> volumes;
-    std::uint32_t activeCapacity = 0;
     std::uint64_t rootId = 0;
     bool stopping = false;
     // #135: per-emitter visibility skip (LiberaFxGodotGpuVisibility.cpp), decided on the main thread before present.
@@ -108,10 +112,8 @@ struct PackageGpuRenderer::Impl : std::enable_shared_from_this<PackageGpuRendere
     // Render thread (LiberaFxGodotGpuPrograms.cpp): the programs the emitters and templates need.
     auto createPrograms(bool fixedStep, String& error) -> Result;
 
-    // Main thread, each advance (#82 W8-5, as Unreal's render update): registers every GPU Field
-    // source, enables its reduction while a Field collects its tags, hands fresh points to the host
-    // and clears the points of sources nobody collects or whose instance is gone. Also hands read-back GPU Point Sets
-    // to their CPU readers (#140).
+    // Main thread: what the CPU reads of the particles, known to the host before the frame, which places it; then, in each round, what came back.
+    auto addSources(SpawnableHost& host, String& error) -> Result;
     auto publishSources(SpawnableHost& host, String& error) -> Result;
 
     void release(Emitter& emitter)

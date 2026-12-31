@@ -115,13 +115,6 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
         out.renderRegisters = in.renderGraph->registers;
         out.renderStride = in.renderGraph->stride;
     }
-    if (in.drawMatrix)
-    {
-        std::copy(in.drawMatrix->begin(), in.drawMatrix->end(), out.drawRows.begin());
-        out.hasDrawRows = true;
-    }
-    out.look = in.look;
-    out.direct = in.direct;
     // Under a Render Texture target it draws through the slot's layer view (#132).
     if (const auto read = target(in.target, true, out.target, error); read != Result::Ok) return read;
     out.sort = draw_order::fromCore(in.target, view);
@@ -138,31 +131,10 @@ auto topologyDraw(const payload::TopologyDraw& in, std::uint32_t capacity, const
 auto simulation(const payload::Program& program, const String& view, EmitterConfig& out, String& error) -> Result
 {
     out.batchFallback = static_cast<std::uint8_t>(liberafx::gpu_batch::programFallback(program)); // #274
-    out.spawnRate = program.spawnRate.value_or(-1.0);
-    out.dynamicSpawnRate = program.dynamicSpawnRate;
-    out.spawnRateNode = program.spawnRateSource;
-    out.spawnRateComponent = program.spawnRateComponent;
     for (auto stage = 0u; stage < 2u; ++stage)
     {
         out.kernels[stage].id = String::utf8(program.kernels[stage].id.c_str());
         out.kernels[stage].packet = bytes(program.kernels[stage].packet);
-    }
-    out.remembers = liberafx::gpu_work::packetRemembers(out.kernels[0].packet.ptr(), out.kernels[1].packet.ptr());
-    if (program.emitterMatrix)
-    {
-        out.hasEmitterMatrix = true;
-        out.emitterRows = matrix(*program.emitterMatrix);
-    }
-    if (program.discontinuity)
-    {
-        out.hasDiscontinuity = true;
-        std::copy(program.discontinuity->begin(), program.discontinuity->end(), out.discontinuityRows.begin());
-    }
-    if (program.burstTrigger)
-    {
-        out.hasBurstTrigger = true;
-        out.burstCountNode = program.burstTrigger->countNode;
-        out.burstValueNode = program.burstTrigger->valueNode;
     }
     for (const auto& draw : program.topologyDraws)
     {
@@ -189,13 +161,6 @@ auto emitter(const payload::Program& program, std::size_t place, const Textures&
     out.rendererId = renderer.flowId;
     out.capacity = program.capacity;
     out.particleLayout = program.particleLayout;
-    // #213: the instance seed (EmitterSeed) arrives with the scope: the root's from the host, a spawn's in its event.
-    out.seed = 0;
-    if (program.drawMatrix)
-    {
-        out.hasMatrix = true;
-        out.matrixRows = matrix(*program.drawMatrix);
-    }
     if (out.borrows == 0)
         if (const auto read = simulation(program, view, out, error); read != Result::Ok) return read;
     if (renderer.kind != payload::RendererKind::Sprite && renderer.kind != payload::RendererKind::Model &&
@@ -332,6 +297,7 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
         auto program = Fluid3DProgram{};
         program.nodeId = fluid.nodeId;
         program.settings = fluid.settings;
+        program.payload = shared;
         program.described = {shared, &fluid};
         if (fluid.drawMatrix)
         {

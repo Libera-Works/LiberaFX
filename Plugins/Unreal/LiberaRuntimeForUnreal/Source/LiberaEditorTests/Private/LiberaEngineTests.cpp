@@ -295,6 +295,7 @@ struct FPlayer
             else if (what == TEXT("stop")) effect->Stop();
             else if (what == TEXT("restart")) result = effect->Restart();
             else if (what == TEXT("pause")) result = effect->SetPaused(step.GetBoolField(TEXT("on")));
+            else if (what == TEXT("timeScale")) result = effect->SetTimeScale(step.GetNumberField(TEXT("seconds")));
             else if (what == TEXT("interpolate")) result = effect->SetRenderInterpolation(step.GetBoolField(TEXT("on")));
             else if (what == TEXT("tier")) ULiberaQualityLibrary::SetLiberaQualityTier(step.GetIntegerField(TEXT("tier")));
             else if (what == TEXT("lose")) FLiberaGpuVerification::LoseFluidReadbacks(step.GetIntegerField(TEXT("frames")));

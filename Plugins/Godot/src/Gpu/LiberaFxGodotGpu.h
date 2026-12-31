@@ -59,7 +59,7 @@ public:
     // resolveSpriteMaterial reads a GPU Sprite Renderer's material against the player's bindings
     // (without it only built-in and procedural sprite materials resolve).
     using SpriteMaterialResolver = std::function<Result(const sprites::MaterialSource& renderer, sprites::MaterialChoice& choice)>;
-    static auto create(const host::EffectPlan& plan,
+    static auto create(const host::EffectPlan& plan, SpawnableHost& host,
         const std::unordered_map<std::string, godot::Ref<godot::Texture2D>>& textureBindings,
         std::unique_ptr<PackageGpuRenderer>& out, godot::String& error, const ModelResolver& resolveModel = {},
         const SpriteMaterialResolver& resolveSpriteMaterial = {}, const std::string& effectName = {}) -> Result;
@@ -80,16 +80,9 @@ public:
     // create() succeeds without a renderer when the package has no GPU payload.
     auto attach(godot::Node& owner, godot::String& error) -> Result;
     auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;
-    // #147: fixedStep >= 0 is the step of a fixed-step effect's last advance this call simulates (the player calls
-    // advance once per step, with SpawnableHost::gpuStep); its inputs are the values Core
-    // recorded after that step. -1: one simulation for the frame, with the current values.
-    auto advance(SpawnableHost& host, double elapsed, double delta, godot::String& error,
-        double spawnPerSecond = 100.0, int fixedStep = -1) -> Result;
-    // #147: the frame's GPU simulation after host.advance: once per fixed step of that advance (each at the step's
-    // time with the step's inputs; nothing simulates on a frame without a step), else once with effectDelta. The game
-    // player and the execution debugger both call it, so they step alike.
-    auto advanceFrame(SpawnableHost& host, double effectTime, double effectDelta, godot::String& error,
-        double spawnPerSecond = 100.0) -> Result;
+    // The frame's GPU simulation after host.advance: Core says which systems step, when and with which values (LbGpuFrame.h). The game player
+    // and the execution debugger both call it. onlyDraw: nothing steps, the instances follow the state.
+    auto advanceFrame(SpawnableHost& host, double effectTime, double effectDelta, godot::String& error, bool onlyDraw = false) -> Result;
     auto emitterCount() const noexcept -> std::size_t;
     // #300: materials that show none of the parameters their draws pass.
     auto unreadParameters() const -> const godot::PackedStringArray&;
@@ -97,14 +90,6 @@ public:
     auto lodModelsDrawingCapacity() const -> std::int64_t;
     // #326: the project's node packs whose shader functions the effect runs.
     auto nodePacks() const -> const std::vector<gpu_payload::NodePackUse>&;
-    // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
-    // Scalability and Quality Tier read in GPU programs from the next advance on.
-    void setQualityTier(int tier) noexcept;
-    // #290: what Finish State reads in GPU Render Graphs (Spawn and Update read it from their effect value rows).
-    void setFinish(const EffectFinishState& finish) noexcept;
-    // #213, #416: every program's seed (EmitterSeed) comes from this host (SpawnableHost::systemSeed): the root's now, a spawned
-    // instance's with its event. The host outlives the renderer's events. Without one: 0, and the event's seed.
-    void useSeeds(const SpawnableHost& host) noexcept;
     // #135 (LiberaFxGodotGpuVisibility.cpp): skip the Render Graph and instance writes of emitters whose bounds are
     // outside the camera frustum (false = always build); per-draw state and totals for debuggers and tests.
     void setSkipUnseenDraws(bool skip) noexcept;
@@ -155,6 +140,8 @@ public:
 #endif
 
 private:
+    // One round of the frame. fixedStep: the step of the host's last advance, for the fluids; -1: none.
+    auto advance(SpawnableHost& host, double elapsed, double delta, godot::String& error, std::uint32_t round, int fixedStep) -> Result;
     struct Impl;
     // advance after the simulation's compute list (render thread): topologies, links, readbacks. No system that is put off has any.
     auto finishAdvanceOnRenderThread(double elapsed, godot::String& error) -> Result;

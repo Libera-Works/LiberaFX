@@ -130,22 +130,21 @@ void PackageGpuRenderer::Impl::releaseResources(EmitterResources& emitter)
     emitter.topologies.clear();
 }
 
-auto PackageGpuRenderer::Impl::publishSources(SpawnableHost& host, String& error) -> Result
+auto PackageGpuRenderer::Impl::addSources(SpawnableHost& owner, String& error) -> Result
 {
     for (auto& emitter : emitters)
     {
-        // #92: a GPU system's points are in its simulation space; its Draw Matrix places them in effect world.
-        auto draw = std::array<double, 16>{};
-        std::copy_n(emitter.renderRows.begin() + 16, draw.size(), draw.begin());
         for (auto& item : emitter.fieldSources)
-        {
-            if (const auto added = item.add(host, emitter.containerId, emitter.instanceId, emitter.nodeId, error); added != Result::Ok) return added;
-            if (!item.source->place(draw.data())) return fail(error, "Cannot place GPU particles in the World Field", Result::NotReady);
-        }
+            if (const auto added = item.add(owner, emitter.containerId, emitter.instanceId, emitter.nodeId, error); added != Result::Ok) return added;
         for (const auto& snapshot : emitter.particleResources().pointSetSnapshots)
-            if (const auto added = snapshot->add(host, emitter.containerId, emitter.instanceId, emitter.nodeId, error); added != Result::Ok) return added;
+            if (const auto added = snapshot->add(owner, emitter.containerId, emitter.instanceId, emitter.nodeId, error); added != Result::Ok) return added;
     }
-    const auto published = host.publishGpuSources();
+    return Result::Ok;
+}
+
+auto PackageGpuRenderer::Impl::publishSources(SpawnableHost& owner, String& error) -> Result
+{
+    const auto published = owner.publishGpuSources();
     return published == Result::Ok ? published : fail(error, "Cannot hand GPU particles or a fluid to the effect", published);
 }
 

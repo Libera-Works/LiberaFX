@@ -386,12 +386,6 @@ void LiberaFxEffect::_bind_methods()
         &LiberaFxEffect::trim_prepared_pools, DEFVAL(0));
     godot::ClassDB::bind_method(godot::D_METHOD("get_playback_generation"),
         &LiberaFxEffect::get_playback_generation);
-    godot::ClassDB::bind_method(godot::D_METHOD("set_gpu_spawn_per_second", "value"),
-        &LiberaFxEffect::set_gpu_spawn_per_second);
-    godot::ClassDB::bind_method(godot::D_METHOD("get_gpu_spawn_per_second"),
-        &LiberaFxEffect::get_gpu_spawn_per_second);
-    ADD_PROPERTY(godot::PropertyInfo(godot::Variant::FLOAT, "gpu_spawn_per_second"),
-        "set_gpu_spawn_per_second", "get_gpu_spawn_per_second");
     godot::ClassDB::bind_method(godot::D_METHOD("clear_texture_binding", "asset_identity"), &LiberaFxEffect::clear_texture_binding);
     godot::ClassDB::bind_method(godot::D_METHOD("set_camera_path", "path"), &LiberaFxEffect::set_camera_path);
     godot::ClassDB::bind_method(godot::D_METHOD("get_camera_path"), &LiberaFxEffect::get_camera_path);

@@ -333,15 +333,6 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 std::any_of(impl_->emitters.begin(), impl_->emitters.end(), matches)) {
                 return fail(error, "Invalid GPU child scope");
             }
-            auto capacity = impl_->activeCapacity;
-            for (const auto& source : definition->emitters) {
-                if (source.borrows != 0) continue;
-                if (source.capacity > kLbMaxParticles - capacity) {
-                    return fail(error, "Active Godot GPU particle capacity exceeds 1000000",
-                        Result::InsufficientWork);
-                }
-                capacity += source.capacity;
-            }
             // Until the complete child scope is ready, local move-only owners
             // clean up partial setup (including earlier emitters) on any return.
             auto children = std::vector<Emitter>{};
@@ -353,9 +344,8 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
                 auto& emitter = children.back();
                 emitter.containerId = containerId;
                 emitter.instanceId = event.instanceId;
-                emitter.startTime = event.time;
-                emitter.seed = static_cast<std::uint32_t>(event.seed); // #213: the instance seed Core published
-                if (impl_->seeds) emitter.seed = impl_->seeds->systemSeed(emitter.nodeId.data(), emitter.seed);
+                if (const auto system = impl_->addSystem(emitter, error); system != Result::Ok)
+                    return system == Result::InvalidHandle ? Result::Ok : system; // over already: nothing is made
                 auto result = impl_->runOnRenderThread([&]() {
                     const auto setup = setupEmitter(*impl_->device, impl_->publishShader, impl_->publishPipeline, emitter,
                         emitter.borrows == 0 ? nullptr : &emitter - emitter.borrows, error);
@@ -383,7 +373,6 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
             {
                 impl_->emitters.push_back(std::move(emitter));
             }
-            impl_->activeCapacity = capacity;
         }
     } else if (event.kind == SpawnableHostEventKind::Stop ||
         event.kind == SpawnableHostEventKind::Destroy ||
@@ -393,7 +382,6 @@ auto PackageGpuRenderer::handleEvent(const SpawnableHostEvent& event, godot::Str
             if (!all && !matches(emitter)) {
                 return false;
             }
-            if (emitter.borrows == 0) impl_->activeCapacity -= emitter.capacity;
             impl_->release(emitter);
             return true;
         });
@@ -511,7 +499,7 @@ auto PackageGpuRenderer::bindProceduralMaterials(ProceduralPackageRenderer& proc
     return Result::Ok;
 }
 auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double delta,
-    godot::String& error, double spawnPerSecond, int fixedStep) -> Result
+    godot::String& error, std::uint32_t round, int fixedStep) -> Result
 {
     error = godot::String{};
     if (!godot::Thread::is_main_thread() ||
@@ -520,86 +508,25 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         return fail(error, "GPU renderer is not attached on Godot's main thread", Result::NotReady);
     }
     if (!std::isfinite(elapsed) || elapsed < 0 || elapsed > std::numeric_limits<float>::max() ||
-        !std::isfinite(delta) || delta < 0 || delta > std::numeric_limits<float>::max() ||
-        !std::isfinite(spawnPerSecond) || spawnPerSecond < 0) {
-        return fail(error, "Invalid GPU playback time, delta or spawn rate", Result::InvalidArgument);
+        !std::isfinite(delta) || delta < 0 || delta > std::numeric_limits<float>::max()) {
+        return fail(error, "Invalid GPU playback time or delta", Result::InvalidArgument);
     }
     if (host.rootFinished()) {
         return Result::Ok;
     }
     const auto fixedInfo = host.fixedStepInfo();
-    const auto fixed = fixedInfo.stepSeconds > 0;
-    // #250: the particles before the advance's last step are the previous step the draws mix from, by renderBlend.
-    const auto capturePrevious = fixed && host.renderInterpolation() && fixedStep >= 0 &&
-        static_cast<std::uint32_t>(fixedStep) + 1 == fixedInfo.stepsLastAdvance;
-    const auto renderBlend = host.renderBlend();
-    for (auto& emitter : impl_->emitters)
-    {
-        emitter.inputStep = fixedStep;
-    }
-    // Core's rule (host::scopeEmissionWindow, #139): births are limited to the part of
-    // [previous, current] before the host emission end; a step that starts at or
-    // after it neither samples emission inputs nor emits. Released child scopes
-    // whose Stop is still queued are treated as already ended.
     for (auto& emitter : impl_->emitters)
     {
         emitter.epoch->invalidate();
         emitter.scopeEpoch->invalidate();
-        auto scope = SpawnableScope{};
-        if (emitter.instanceId != 0) {
-            scope.kind = SpawnableScopeKind::Instance;
-            std::copy(emitter.containerId.begin(), emitter.containerId.end(), scope.containerId);
-            scope.instanceId = emitter.instanceId;
-        }
-        if (fixedStep >= 0)
-        {
-            auto ran = GpuStep{};
-            if (const auto read = host.gpuStep(scope, static_cast<std::uint32_t>(fixedStep), ran); read != Result::Ok)
-                return fail(error, "Could not read a step of the advance", read);
-            emitter.waits = !ran.runs;
-            emitter.stepDelta = ran.delta;
-            emitter.emissionOpen = ran.emissionOpen;
-            emitter.emissionSeconds = ran.emissionSeconds;
-            if (!emitter.emissionOpen && !emitter.waits) emitter.births.clearBurst();
-            continue;
-        }
-        emitter.waits = false;
-        emitter.stepDelta = delta;
-        auto window = host::EmissionWindow{};
-        const auto endResult = host::scopeEmissionWindow(host, scope, elapsed - delta, emitter.startTime, elapsed, window);
-        if (endResult != Result::Ok)
-            return fail(error, "Could not read GPU scope emission end", endResult);
-        emitter.emissionOpen = window.open;
-        emitter.emissionSeconds = window.seconds;
-        if (!emitter.emissionOpen) emitter.births.clearBurst();
     }
-    // #231 (quality-lod.md §8.1): GPU Particles set to Stop and off at the host's tier; the dispatch skips them.
-    auto stopping = false;
-    for (auto& emitter : impl_->emitters)
-    {
-        const auto stopped = host.gpuSystemStopped(emitter.instanceId == 0 ? nullptr : emitter.containerId.data(),
-            emitter.nodeId.data());
-        if (stopped && !emitter.qualityStopped) stopping = true;
-        emitter.qualityStopped = stopped;
-    }
+    if (const auto taken = takeRound(*impl_->frame, round, impl_->emitters, error); taken != Result::Ok) return taken;
     for (auto& emitter : impl_->emitters)
     {
         const auto inputs = updateGpuModelInputs(emitter, host);
         if (inputs != Result::Ok)
         {
             return fail(error, "Could not read a GPU model's material input source", inputs);
-        }
-    }
-    for (auto& emitter : impl_->emitters)
-    {
-        if (emitter.dynamicSpawnRate && emitter.emissionOpen) {
-            auto values = std::array<double, 4>{};
-            auto width = std::uint8_t{};
-            const auto result = readEmitterValue(emitter, host, emitter.spawnRateNode, values, width);
-            if (result != Result::Ok || emitter.spawnRateComponent >= width)
-                return fail(error, "Could not read GPU spawn rate", Result::InvalidValueType);
-            emitter.sampledSpawnRate = host.gpuBirths(false, emitter.instanceId == 0 ? nullptr : emitter.containerId.data(), emitter.spawnRateNode.data(),
-                values[emitter.spawnRateComponent]);
         }
     }
     // Each fluid after those that push it, whether they are flat or not.
@@ -630,59 +557,24 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
     if (drawnStep) impl_->decideVisibility(root, host.displayHidden()); // #135: which emitters build render data this frame; #233 Hidden builds none
     for (auto& emitter : impl_->emitters)
     {
-        auto consumer = Transform3D{};
-        const auto presented = publishParticles(emitter, host, error, &consumer);
+        const auto presented = publishParticles(emitter, host, error);
         if (presented != Result::Ok) return presented;
-        const auto mapped = updateFieldMappings(emitter, root, consumer, error);
+        const auto mapped = updateFieldMappings(emitter, host, root, error);
         if (mapped != Result::Ok) return mapped;
-        const auto viewed = updateRenderView(emitter, host, root, elapsed, error);
-        if (viewed != Result::Ok) return viewed;
-        // W6-1/W8: the World Fields this scope reads, as of this step.
-        auto& resourceOwner = emitter.particleResources();
-        auto scope = SpawnableScope{};
-        if (emitter.instanceId != 0)
-        {
-            scope.kind = SpawnableScopeKind::Instance;
-            std::memcpy(scope.containerId, emitter.containerId.data(), 16);
-            scope.instanceId = emitter.instanceId;
-        }
-        const std::uint32_t* words = nullptr;
-        auto wordCount = std::size_t{};
-        const auto fields = emitter.borrows != 0 ? Result::Ok : host.worldFieldGpuData(scope, fixedStep, words, wordCount);
-        if (fields == Result::InvalidHandle || wordCount == 0) resourceOwner.worldFieldWords = 0;
-        else if (fields != Result::Ok || wordCount > (1u << 26)) return fail(error, "Cannot read the World Fields of GPU particles", fields);
-        else
-        {
-            if (resourceOwner.worldFieldBytes.size() < static_cast<std::int64_t>(wordCount * 4) &&
-                resourceOwner.worldFieldBytes.resize(static_cast<std::int64_t>(wordCount * 4)) != OK)
-                return fail(error, "Could not stage World Fields", Result::InsufficientWork);
-            std::memcpy(resourceOwner.worldFieldBytes.ptrw(), words, wordCount * 4);
-            // #92: this system samples in its simulation space, mapped by its Draw Matrix as rendering.
-            auto draw = std::array<double, 16>{};
-            for (auto index = 0; index < 16; ++index) draw[index] = emitter.renderRows[16 + index];
-            if (!liberafx::world_field_pack::setConsumerMatrix(reinterpret_cast<std::uint32_t*>(resourceOwner.worldFieldBytes.ptrw()),
-                    wordCount, draw.data()))
-                return fail(error, "A GPU Draw Matrix cannot map World Fields (singular or not finite)", Result::InvalidArgument);
-            // #455: behind the words, the fluid grids that are copied on the GPU.
-            const auto block = liberafx::world_field_pack::blockWords(words, wordCount);
-            if (block > (1u << 26)) return fail(error, "The World Fields of GPU particles are too large", Result::InsufficientWork);
-            resourceOwner.worldFieldWords = static_cast<std::uint32_t>(block);
-            resourceOwner.worldFieldUpload = static_cast<std::uint32_t>(wordCount);
-            resourceOwner.worldFieldFrame = fluidGridFrame();
-        }
+        updateRenderView(emitter, host, root);
     }
     if (impl_->drawBoxes) placeDrawBoxes(impl_->emitters, root, host); // #413
     if (const auto published = impl_->publishSources(host, error); published != Result::Ok) return published;
     // Presentation: the Render Graph, then the model / sprite instance kernels that write the MultiMesh
     // buffers (sprite-materials.md), then the published particle texture.
     // Of the systems that are put off, or of the others.
-    const auto present = [this, drawnStep, renderBlend, elapsed](RenderingDevice& device, bool putOff, String& error) -> Result {
+    const auto present = [this, drawnStep, elapsed](RenderingDevice& device, bool putOff, String& error) -> Result {
         for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
         {
             if (impl_->putOff[index] != putOff) continue;
             auto& emitter = impl_->emitters[index];
             // #250: what the draw-side kernels read: the last two steps mixed, or the last step.
-            if (drawnStep && emitter.borrows == 0 && !recordRenderBlend(device, impl_->blendPrograms, emitter, renderBlend))
+            if (drawnStep && emitter.borrows == 0 && !recordRenderBlend(device, impl_->blendPrograms, emitter, emitter.blend))
                 return fail(error, "Could not mix the GPU particles between their last two steps", Result::NotReady);
             // #277: a fixed-step effect's ribbons are built for this frame from the particles it draws.
             if (drawnStep && emitter.renderBlend && !emitter.qualityStopped &&
@@ -748,46 +640,19 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         }
         return Result::Ok;
     };
-    if (delta == 0)
+    if (std::none_of(impl_->emitters.begin(), impl_->emitters.end(), [](const auto& emitter) { return emitter.step || emitter.clear; }))
     {
-        // In a pause nothing steps, and a burst waits until time moves, as with CPU particles. Only a system that has not stepped
-        // yet does, so the burst at the start is born at time 0 (#224). readBurstInputs only reads the trigger counters, and the
-        // full inputs below read the same counters again without counting a trigger twice.
-        auto first = false;
-        for (auto& emitter : impl_->emitters) {
-            readBurstInputs(emitter, host);
-            if (emitter.qualityStopped) emitter.births.clearBurst(); // #231: dropped
-            first = first || (!emitter.qualityStopped && emitter.borrows == 0 && !emitter.waits && emitter.births.runs(0));
-        }
-        if (!first && !stopping)
-        {
-            // No simulation, but the instances still follow the current state and Draw Matrix: quads are
-            // written by kernels, not read from the particle state by the material as billboards were.
-            impl_->putOff.assign(impl_->emitters.size(), false);
-            return impl_->runOnRenderThread([&]() -> Result { return present(*impl_->device, false, error); }, error);
-        }
-    }
-    for (auto& emitter : impl_->emitters) {
-        if (emitter.borrows != 0) continue; // #562: what follows is the simulation
-        const auto inputs = readFrameInputs(emitter, host, error); // burst, Emitter Matrix, Owner Discontinuity
-        if (inputs != Result::Ok) return inputs;
-        if (emitter.qualityStopped) emitter.births.clearBurst(); // #231: a stopped system's bursts are dropped
-        // #128: the Owner Discontinuity rows travel in FieldMappings (rows 16-21), uploaded with the field rows below.
-        if (!writeEffectValues(emitter))
-            return fail(error, "GPU Owner Discontinuity rows are not allocated", Result::NotReady);
+        // No simulation, but the instances still follow the current state and Draw Matrix: quads are
+        // written by kernels, not read from the particle state by the material as billboards were.
+        impl_->putOff.assign(impl_->emitters.size(), false);
+        return impl_->runOnRenderThread([&]() -> Result { return present(*impl_->device, false, error); }, error);
     }
     const auto dispatchResult = impl_->runOnRenderThread([&]() -> Result {
         auto& device = *impl_->device;
-        for (auto& emitter : impl_->emitters)
-        {
-            emitter.qualityTier = impl_->qualityTier;
-            emitter.finish = impl_->finish;
-            if (!emitter.qualityStopped) emitter.stopCleared = false;
-        }
         // #278: the pooled systems step together over their chunk's slots, in the shared effect world's advance across players. Their
         // steps are put off (LiberaFxGodotGpuWorldBatch.h); the others are needed at once. Stopped systems do not step.
         impl_->putOff.resize(impl_->emitters.size());
-        for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index) 
+        for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
         {
             const auto borrows = impl_->emitters[index].borrows; // #562: drawn when its particles have stepped
             impl_->putOff[index] = borrows != 0 ? impl_->putOff[index - borrows] : canPutOffGpuStep(impl_->emitters[index]);
@@ -822,10 +687,7 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         for (auto& emitter : impl_->emitters)
         {
             auto& resourceOwner = emitter.particleResources();
-            // #212: this frame's first step takes the installed Event Points. #290: none after Finish at the root; a
-            // Spawnable instance is not ended by it.
-            emitter.eventSpawnTake = !(impl_->finishRequested && emitter.instanceId == 0);
-            if (emitter.waits || (!emitter.qualityStopped && !emitter.births.runs(emitter.stepDelta))) continue; // its events wait for its next step
+            if (!emitter.step && !emitter.clear) continue; // its events wait for its next step; those of a stopped system go with it
             if (resourceOwner.eventCopies != 0 &&
                 device.buffer_clear(resourceOwner.events, 0, emitter.capacity * resourceOwner.eventCopies * liberafx::gpu::kLbGpuFullParticleBytes) != OK)
                 return fail(error, "Could not clear GPU Event Points", Result::NotReady);
@@ -834,33 +696,29 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
         // is the host's (elapsed), so it resumes empty at the effect's age without a catch-up.
         for (auto& emitter : impl_->emitters)
         {
-            if (!emitter.qualityStopped || emitter.stopCleared || emitter.borrows != 0) continue;
+            if (!emitter.clear || emitter.borrows != 0) continue;
             if (emitter.particleResources().pooled() ? !clearGpuPoolSlot(device, emitter) : // #278: its slot only
                     device.buffer_clear(emitter.particleResources().particles, 0, emitter.capacity * emitter.particleStride()) != OK)
                 return fail(error, "Could not clear a stopped GPU system", Result::NotReady);
             emitter.particleResources().previousValid = false; // #250: nothing left to mix with
-            emitter.births.stop();
-            emitter.stopCleared = true;
         }
-        if (capturePrevious)
-            for (auto& emitter : impl_->emitters)
-                if (!emitter.qualityStopped && !emitter.waits && !canPutOffGpuStep(emitter) && !captureRenderPrevious(device, emitter))
-                    return fail(error, "Could not copy the GPU particles before the last step", Result::NotReady);
+        for (auto& emitter : impl_->emitters)
+            if (emitter.copies() && !canPutOffGpuStep(emitter) && !captureRenderPrevious(device, emitter))
+                return fail(error, "Could not copy the GPU particles before the last step", Result::NotReady);
         auto waiting = false, atOnce = false;
         const auto context = impl_->stepContext();
         for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
         {
             auto& emitter = impl_->emitters[index];
-            if (emitter.borrows != 0 || emitter.waits) continue;
+            if (emitter.borrows != 0 || !emitter.step) continue;
             if (!impl_->putOff[index])
             {
-                atOnce = atOnce || !emitter.qualityStopped;
+                atOnce = true;
                 continue;
             }
             waiting = true;
-            if (capturePrevious) addGpuWorldCopy(emitter);
-            auto step = GpuParticleStep{};
-            if (prepareParticleStep(emitter, elapsed, emitter.stepDelta, spawnPerSecond, step)) addGpuWorldStep(emitter, stepInput(emitter, step));
+            if (emitter.copies()) addGpuWorldCopy(emitter);
+            addGpuWorldStep(emitter, stepInput(emitter));
         }
         // An empty compute list still cost a frame 0.05-0.1 ms (gpu-children, 1 effect x 4 children), so none is opened.
         if (atOnce)
@@ -871,8 +729,8 @@ auto PackageGpuRenderer::advance(SpawnableHost& host, double elapsed, double del
             for (auto index = std::size_t{}; index < impl_->emitters.size(); ++index)
             {
                 auto& emitter = impl_->emitters[index];
-                if (emitter.qualityStopped || emitter.borrows != 0 || emitter.waits || impl_->putOff[index]) continue; // #231: cleared above, not simulated
-                if (!recordParticleSimulation(device, list, context, emitter, elapsed, emitter.stepDelta, spawnPerSecond, &impl_->constraintPrograms,
+                if (emitter.borrows != 0 || !emitter.step || impl_->putOff[index]) continue;
+                if (!recordParticleSimulation(device, list, context, emitter, elapsed, &impl_->constraintPrograms,
                         &impl_->topologyPipelines))
                 {
                     if (list >= 0) device.compute_list_end();
@@ -935,44 +793,27 @@ auto PackageGpuRenderer::finishAdvanceOnRenderThread(double elapsed, String& err
     return Result::Ok;
 }
 
-auto PackageGpuRenderer::advanceFrame(SpawnableHost& host, double effectTime, double effectDelta, String& error,
-    double spawnPerSecond) -> Result
+auto PackageGpuRenderer::advanceFrame(SpawnableHost& host, double effectTime, double effectDelta, String& error, bool onlyDraw) -> Result
 {
+    if (const auto made = impl_->makeFrame(host, onlyDraw, error); made != Result::Ok) return made;
     const auto fixed = host.fixedStepInfo();
     // Without a step in this frame nothing of a fixed step simulates; the instances still follow the state (delta 0, the
     // stale step delta of timeSnapshot is not this frame's).
-    if (fixed.stepsLastAdvance == 0) return advance(host, effectTime, fixed.stepSeconds > 0 ? 0 : effectDelta, error, spawnPerSecond);
-    for (auto step = 0u; step < fixed.stepsLastAdvance; ++step)
+    auto result = Result::Ok;
+    if (fixed.stepsLastAdvance == 0) result = advance(host, effectTime, onlyDraw || fixed.stepSeconds > 0 ? 0 : effectDelta, error, 0, -1);
+    for (auto step = 0u; step < fixed.stepsLastAdvance && result == Result::Ok; ++step)
     {
-        auto ran = GpuStep{};
-        auto result = host.gpuStep({}, step, ran);
-        if (result == Result::Ok) result = advance(host, ran.time, ran.delta, error, spawnPerSecond, static_cast<int>(step));
-        if (result != Result::Ok) return result;
+        auto ran = GpuStep{}; // for the fluids
+        result = host.gpuStep({}, step, ran);
+        if (result == Result::Ok) result = advance(host, ran.time, ran.delta, error, step, static_cast<int>(step));
     }
-    return Result::Ok;
+    impl_->giveFrame();
+    return result;
 }
 
 auto PackageGpuRenderer::emitterCount() const noexcept -> std::size_t
 {
     return impl_->emitters.size();
-}
-
-void PackageGpuRenderer::useSeeds(const SpawnableHost& host) noexcept
-{
-    impl_->seeds = &host;
-    for (auto& emitter : impl_->emitters)
-        if (emitter.instanceId == 0) emitter.seed = host.systemSeed(emitter.nodeId.data(), host.instanceSeed());
-}
-
-void PackageGpuRenderer::setQualityTier(int tier) noexcept
-{
-    impl_->qualityTier = tier < 0 ? 0u : static_cast<std::uint32_t>(std::min(tier, 4)) + 1u;
-}
-
-void PackageGpuRenderer::setFinish(const EffectFinishState& finish) noexcept
-{
-    impl_->finish = {finish.shaderTime(), finish.shaderProgress()};
-    impl_->finishRequested = finish.requested;
 }
 
 } // namespace liberafx::godot_adapter
