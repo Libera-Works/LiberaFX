@@ -670,7 +670,7 @@ void verifySignalFanout()
     LIBERAFX_CHECK(alignedProgram.workBytes() > 0);
 
     // LFLE ends the program: header (16 bytes), then 12-byte routes (source, branch, target).
-    auto routes = bytes.size();
+    auto routes = bytes.size() - 4;
     while (std::memcmp(bytes.data() + routes, "LFLE", 4) != 0) --routes;
     routes += 16;
     auto malformed = bytes;

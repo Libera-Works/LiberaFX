@@ -61,6 +61,20 @@ the first two of these; what is left:
   ring, so once particles have died another one of two that overlap is in front. With a Sort mode the order is the same.
 - The strip of a ribbon has 32-bit lengths on the GPU: a pattern along it can be one pixel aside.
 
+### What a Warmup of GPU particles costs
+
+All steps go to the GPU in the first frame. Measured on 2026-12-31 (RX 6700 XT, Godot Forward+; ms; the longest frame after Play, from the third play on):
+
+| Effect | Steps | Play, GPU particles | Longest frame, GPU particles | Play, CPU particles |
+| --- | --- | --- | --- | --- |
+| WeatherRain | 2 s at 60 fps = 120 | 8 | 32 | 11 |
+| WeatherSnow | 16 s at 5 fps = 80 | 6 | 26 | 58 |
+| WeatherRain | 20 s at 60 fps = 1200 (the limit) | 47 | 190 | not measured |
+| WeatherSnow | 20 s at 60 fps = 1200 (the limit) | 47 | 225 | not measured |
+
+An ordinary Warmup stays in one frame. Near the limit it is a visible hitch, and longer on a slower GPU: spreading it over frames is an issue of its own.
+Unity and Unreal are not measured.
+
 ### Known limits of World Fields
 
 The CPU reads a field in 64-bit numbers, the GPU in 32-bit ones. What pushes a particle falls to 0 at the limit of the field, so rounding does not show there. These can differ for a single particle, or for one step, and stay as they are (2026-12-26):
