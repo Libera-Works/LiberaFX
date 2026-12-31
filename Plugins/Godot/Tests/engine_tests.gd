@@ -131,7 +131,12 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 			var depth := PackedFloat32Array()
 			depth.resize(64 * 64)
 			depth.fill(5.0)
-			if not player.call("_test_set_scene_depth", depth, 64, 64, PackedFloat64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 5]), 1.0, 1.0):
+			var flat: bool = effect["orthographic"]
+			if flat:
+				for texel in 16 * 16:   # 8 m wide, with the step in the upper right corner
+					depth[(texel >> 4) * 64 + 48 + (texel & 15)] = 4.5
+			var zoom := -0.25 if flat else 1.0
+			if not player.call("_test_set_scene_depth", depth, 64, 64, PackedFloat64Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 5]), zoom, zoom):
 				return "Give the depth"
 		for wanted in effect["meshes"]:
 			var shape: PrimitiveMesh = {"cube": BoxMesh, "cone": CylinderMesh, "plane": PlaneMesh}[wanted["shape"]].new()

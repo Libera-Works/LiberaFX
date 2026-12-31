@@ -563,7 +563,7 @@ Result EffectWorld::setSceneDepth(const SceneDepthImage &image, const Coordinate
             return Result::Ok;
         }
         if (image.width > kLbMaxSceneDepthSide || image.height > kLbMaxSceneDepthSide || !image.depth ||
-            !(image.p00 > 0) || !(image.p11 > 0) || !std::isfinite(image.p00) || !std::isfinite(image.p11))
+            !(image.p00 * image.p11 > 0) || !std::isfinite(image.p00) || !std::isfinite(image.p11))
             return Result::InvalidArgument;
         const auto count = std::size_t{image.width} * image.height;
         for (auto index = std::size_t{}; index < count; ++index)
@@ -583,8 +583,10 @@ Result EffectWorld::setSceneDepth(const SceneDepthImage &image, const Coordinate
         if (!world_field::invert(viewToWorld, worldToView)) return Result::InvalidArgument;
         out.viewToWorld = viewToWorld;
         out.worldToView = worldToView;
-        out.p00 = image.p00;
-        out.p11 = image.p11;
+        // Without perspective they count in the view's width, which is in metres from here on.
+        const auto perMetre = image.p00 < 0 ? basis.unitsPerMetre : 1.0;
+        out.p00 = image.p00 * perMetre;
+        out.p11 = image.p11 * perMetre;
         out.width = image.width;
         out.height = image.height;
         out.depth.resize(count);

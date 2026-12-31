@@ -217,8 +217,10 @@ void LiberaSceneDepthEffect::_render_callback(int32_t type, RenderData* data)
     // The render projection (reversed, [0, 1] depth): d = clip.z / clip.w = -A + B / e for view distance e,
     // with A = columns[2].z, B = columns[3].z, so e = B / (d + A).
     const auto projection = scene->get_cam_projection();
+    // Without perspective clip.w = 1 and d = B - A e, so e = (B - d) / A; the kernel's own fraction is then -1 (SceneDepth.lsl).
     const auto a = double(projection.columns[2].z), b = double(projection.columns[3].z);
-    if (!(std::abs(b) > 0) || !std::isfinite(a) || !std::isfinite(b)) return;
+    const auto orthographic = projection.columns[2].w == 0;
+    if (!(std::abs(orthographic ? a : b) > 0) || !std::isfinite(a) || !std::isfinite(b)) return;
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, sampler_, depth));
     bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_IMAGE, 1, kLbSceneDepth().texture));
@@ -227,7 +229,9 @@ void LiberaSceneDepthEffect::_render_callback(int32_t type, RenderData* data)
     auto constants = PackedByteArray{};
     constants.resize(48);
     const std::uint32_t sizeWords[4] = {std::uint32_t(size.x), std::uint32_t(size.y), 0, 0};
-    const float transform[4] = {0, 0, float(1.0 / b), float(-a / b)};
+    const float perspective[4] = {0, 0, float(1.0 / b), float(-a / b)};
+    const float flat[4] = {float(-1.0 / a), float(b / a + 1.0), 0, 1};
+    const auto* transform = orthographic ? flat : perspective;
     const float flags[4] = {1, 0, 0, 0}; // reversed: far (nothing drawn) = 0
     std::memcpy(constants.ptrw(), sizeWords, 16);
     std::memcpy(constants.ptrw() + 16, transform, 16);
@@ -242,8 +246,9 @@ void LiberaSceneDepthEffect::_render_callback(int32_t type, RenderData* data)
     // Godot's camera looks down -z; Libera's view looks down +z.
     auto& state = kLbSceneDepth();
     state.worldToView = Transform3D(Basis().scaled(Vector3(1, 1, -1)), Vector3()) * scene->get_cam_transform().affine_inverse();
-    state.p00 = float(projection.columns[0].x);
-    state.p11 = float(std::abs(projection.columns[1].y)); // the Vulkan projection flips y; the texture's row 0 is the top
+    const auto mark = orthographic ? -1.0f : 1.0f;
+    state.p00 = mark * float(projection.columns[0].x);
+    state.p11 = mark * float(std::abs(projection.columns[1].y)); // the Vulkan projection flips y; the texture's row 0 is the top
     if (kLbCpuSceneDepthCopy().wanted) recordCpuCopy(*rd, depth, size, transform, scene->get_cam_transform(), state.p00, state.p11);
 }
 

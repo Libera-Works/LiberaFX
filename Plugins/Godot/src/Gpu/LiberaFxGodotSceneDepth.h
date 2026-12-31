@@ -24,10 +24,10 @@ struct SceneDepthState final {
     godot::RID texture;
     int width = 0, height = 0;
     godot::Transform3D worldToView; // view x right, y up, z forward
-    float p00 = 0, p11 = 0;
+    float p00 = 0, p11 = 0; // both negative: the view has no perspective (#627)
     std::uint64_t generation = 0; // bumps when the texture is replaced
     bool supplied = false;        // a capture effect or a test supplies the depth
-    bool valid() const { return texture.is_valid() && p00 > 0 && p11 > 0 && width > 0; }
+    bool valid() const { return texture.is_valid() && p00 * p11 > 0 && width > 0; }
 };
 SceneDepthState& kLbSceneDepth();
 // Extension uninitialize (main thread), after every player: frees the depth texture, which outlives the cameras (#385).

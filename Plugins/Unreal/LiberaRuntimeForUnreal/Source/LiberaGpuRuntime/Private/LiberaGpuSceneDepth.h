@@ -31,10 +31,14 @@ struct FLiberaGpuSceneDepth
     TRefCountPtr<IPooledRenderTarget> Texture;
     // World to view, column convention (view x right, y up, z forward), Unreal units.
     FMatrix WorldToView = FMatrix::Identity;
+    // Both negative: the view has no perspective (#627).
     float P00 = 0;
     float P11 = 0;
-    bool IsValid() const { return Texture.IsValid() && P00 > 0 && P11 > 0; }
+    bool IsValid() const { return Texture.IsValid() && P00 * P11 > 0; }
 };
+
+// Unreal's own depth transform (InvDeviceZToWorldZTransform) knows both kinds of view; the numbers carry the mark.
+inline float LiberaSceneDepthMark(const FMatrix& viewToClip) { return viewToClip.M[2][3] == 0 ? -1.0f : 1.0f; }
 
 // Linearizes deviceDepth (the view rect of a scene depth texture) into capture.Texture.
 void LiberaCaptureSceneDepth(FRDGBuilder& graph, const FSceneView& view, FRDGTextureRef deviceDepth, FLiberaGpuSceneDepth& capture);

@@ -3096,7 +3096,8 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
 
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
 // rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
-// (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth.
+// (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth. Negative P00 and P11 mark a view
+// without perspective (#627).
 struct LiberaSceneHit
 {
     vec3 surface;
@@ -3115,6 +3116,13 @@ vec3 LiberaGpuSceneToEffect(uint row, vec3 view, bool direction)
     return (r0.xyz * local.x + r1.xyz * local.y + r2.xyz * local.z) / max(dot(r0.xyz, r0.xyz), 1e-20);
 }
 
+// How far the view reaches to the side at this depth, for one unit of the picture: a view without perspective is as wide everywhere. It
+// goes into the products below, not beside them: a choice between two results would give a view with perspective other bits.
+float LiberaGpuSceneSpread(vec4 projection, float depth)
+{
+    return projection.x < 0.0 ? 1.0 : depth;
+}
+
 // The view-space point the depth texture shows at uv (texel-snapped, no filtering across silhouettes).
 vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
 {
@@ -3122,7 +3130,8 @@ vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
     vec2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
     float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
     vec2 ndc = vec2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
-    return vec3(ndc.x * depth / projection.x, ndc.y * depth / projection.y, depth);
+    float spread = LiberaGpuSceneSpread(projection, depth);
+    return vec3(ndc.x * spread / abs(projection.x), ndc.y * spread / abs(projection.y), depth);
 }
 
 LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
@@ -3137,8 +3146,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
         dot(_FieldMappings[row + 2u], position));
     vec4 projection = _FieldMappings[row + 3u];
-    if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
-    vec2 ndc = vec2(view.x * projection.x / view.z, view.y * projection.y / view.z);
+    if (!(projection.z > 0.0) || !(projection.x * projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
+    float spread = LiberaGpuSceneSpread(projection, view.z);
+    vec2 ndc = vec2(view.x * abs(projection.x) / spread, view.y * abs(projection.y) / spread);
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
@@ -3154,9 +3164,11 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 normal = cross(du, dv);
     float lengthSquared = dot(normal, normal);
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
-    if (dot(normal, center) > 0.0) normal = -normal;
+    // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
+    if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
     // The surface point on the particle's view ray; the distance is along the view direction.
-    vec3 surface = view * (center.z / view.z);
+    float side = LiberaGpuSceneSpread(projection, center.z) / spread;
+    vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
     vec3 effectNormal = LiberaGpuSceneToEffect(row, normal, true);
     hit.normal = effectNormal * inversesqrt(max(dot(effectNormal, effectNormal), 1e-20));
@@ -3209,7 +3221,8 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p, uint names)
 // #274 (docs/design/gpu-children.md): the values of one system's sim. One system reads them from the constants; the
 // instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
 // their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
-// EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
+)LFX"
+R"LFX(// EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
 // [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [35 s, 35 s + 35); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
 // system's slot, or a system without a step in this round) is left as it is.
@@ -3238,8 +3251,7 @@ bool LiberaGpuBatched()
     return pc.SpawnCount == 0xfffffffeu;
 }
 
-)LFX"
-R"LFX(// The step of thread `i` (its slot's values when the instances run together).
+// The step of thread `i` (its slot's values when the instances run together).
 LiberaGpuStep LiberaGpuLoadStep(uint i)
 {
     LiberaGpuStep sim;
@@ -3463,7 +3475,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         }
         // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
         // #562: 1/20 of a step, as System::over in LbCpuParticlesInternal.h: a life of whole steps ends with its last step on both,
-        // however the sum of the steps is rounded. A birth never ends early, nor does a particle that stays (#465, word 12 = 2: its Age
+)LFX"
+R"LFX(        // however the sum of the steps is rounded. A birth never ends early, nor does a particle that stays (#465, word 12 = 2: its Age
         // is held just before the Lifetime).
         if (!bornNow && _Instructions[3u].x != 2u && LiberaGpuIsFinite(deltaTime)) lastPart = max(deltaTime, 0.0) * 0.05;
         if (bornNow) deltaTime = part >= 0.0 ? deltaTime * (1.0 - part) : 0.0;
@@ -3479,8 +3492,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uint integer = second.w;
-)LFX"
-R"LFX(        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
+        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
         uvec4 b = LiberaGpuLoadOperand(first.w, sim.stride, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, sim.stride, i);
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
@@ -6737,7 +6749,8 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
 
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
 // rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
-// (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth.
+// (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth. Negative P00 and P11 mark a view
+// without perspective (#627).
 struct LiberaSceneHit
 {
     vec3 surface;
@@ -6756,6 +6769,13 @@ vec3 LiberaGpuSceneToEffect(uint row, vec3 view, bool direction)
     return (r0.xyz * local.x + r1.xyz * local.y + r2.xyz * local.z) / max(dot(r0.xyz, r0.xyz), 1e-20);
 }
 
+// How far the view reaches to the side at this depth, for one unit of the picture: a view without perspective is as wide everywhere. It
+// goes into the products below, not beside them: a choice between two results would give a view with perspective other bits.
+float LiberaGpuSceneSpread(vec4 projection, float depth)
+{
+    return projection.x < 0.0 ? 1.0 : depth;
+}
+
 // The view-space point the depth texture shows at uv (texel-snapped, no filtering across silhouettes).
 vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
 {
@@ -6763,7 +6783,8 @@ vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
     vec2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
     float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
     vec2 ndc = vec2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
-    return vec3(ndc.x * depth / projection.x, ndc.y * depth / projection.y, depth);
+    float spread = LiberaGpuSceneSpread(projection, depth);
+    return vec3(ndc.x * spread / abs(projection.x), ndc.y * spread / abs(projection.y), depth);
 }
 
 LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
@@ -6778,8 +6799,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
         dot(_FieldMappings[row + 2u], position));
     vec4 projection = _FieldMappings[row + 3u];
-    if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
-    vec2 ndc = vec2(view.x * projection.x / view.z, view.y * projection.y / view.z);
+    if (!(projection.z > 0.0) || !(projection.x * projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
+    float spread = LiberaGpuSceneSpread(projection, view.z);
+    vec2 ndc = vec2(view.x * abs(projection.x) / spread, view.y * abs(projection.y) / spread);
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
@@ -6795,9 +6817,11 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 normal = cross(du, dv);
     float lengthSquared = dot(normal, normal);
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
-    if (dot(normal, center) > 0.0) normal = -normal;
+    // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
+    if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
     // The surface point on the particle's view ray; the distance is along the view direction.
-    vec3 surface = view * (center.z / view.z);
+    float side = LiberaGpuSceneSpread(projection, center.z) / spread;
+    vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
     vec3 effectNormal = LiberaGpuSceneToEffect(row, normal, true);
     hit.normal = effectNormal * inversesqrt(max(dot(effectNormal, effectNormal), 1e-20));
@@ -6850,7 +6874,8 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p, uint names)
 // #274 (docs/design/gpu-children.md): the values of one system's sim. One system reads them from the constants; the
 // instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
 // their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
-// EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
+)LFX"
+R"LFX(// EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
 // [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [35 s, 35 s + 35); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
 // system's slot, or a system without a step in this round) is left as it is.
@@ -6879,8 +6904,7 @@ bool LiberaGpuBatched()
     return pc.SpawnCount == 0xfffffffeu;
 }
 
-)LFX"
-R"LFX(// The step of thread `i` (its slot's values when the instances run together).
+// The step of thread `i` (its slot's values when the instances run together).
 LiberaGpuStep LiberaGpuLoadStep(uint i)
 {
     LiberaGpuStep sim;
@@ -7104,7 +7128,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         }
         // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
         // #562: 1/20 of a step, as System::over in LbCpuParticlesInternal.h: a life of whole steps ends with its last step on both,
-        // however the sum of the steps is rounded. A birth never ends early, nor does a particle that stays (#465, word 12 = 2: its Age
+)LFX"
+R"LFX(        // however the sum of the steps is rounded. A birth never ends early, nor does a particle that stays (#465, word 12 = 2: its Age
         // is held just before the Lifetime).
         if (!bornNow && _Instructions[3u].x != 2u && LiberaGpuIsFinite(deltaTime)) lastPart = max(deltaTime, 0.0) * 0.05;
         if (bornNow) deltaTime = part >= 0.0 ? deltaTime * (1.0 - part) : 0.0;
@@ -7120,8 +7145,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uint integer = second.w;
-)LFX"
-R"LFX(        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
+        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
         uvec4 b = LiberaGpuLoadOperand(first.w, sim.stride, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, sim.stride, i);
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).
@@ -10378,7 +10402,8 @@ vec4 LiberaGpuSampleFlowMap(uint textureIndex, vec2 uv)
 
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
 // rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
-// (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth.
+// (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth. Negative P00 and P11 mark a view
+// without perspective (#627).
 struct LiberaSceneHit
 {
     vec3 surface;
@@ -10397,6 +10422,13 @@ vec3 LiberaGpuSceneToEffect(uint row, vec3 view, bool direction)
     return (r0.xyz * local.x + r1.xyz * local.y + r2.xyz * local.z) / max(dot(r0.xyz, r0.xyz), 1e-20);
 }
 
+// How far the view reaches to the side at this depth, for one unit of the picture: a view without perspective is as wide everywhere. It
+// goes into the products below, not beside them: a choice between two results would give a view with perspective other bits.
+float LiberaGpuSceneSpread(vec4 projection, float depth)
+{
+    return projection.x < 0.0 ? 1.0 : depth;
+}
+
 // The view-space point the depth texture shows at uv (texel-snapped, no filtering across silhouettes).
 vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
 {
@@ -10404,7 +10436,8 @@ vec3 LiberaGpuScenePoint(uint aux, vec4 projection, vec2 texel, vec2 uv)
     vec2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
     float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
     vec2 ndc = vec2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
-    return vec3(ndc.x * depth / projection.x, ndc.y * depth / projection.y, depth);
+    float spread = LiberaGpuSceneSpread(projection, depth);
+    return vec3(ndc.x * spread / abs(projection.x), ndc.y * spread / abs(projection.y), depth);
 }
 
 LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
@@ -10419,8 +10452,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 view = vec3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
         dot(_FieldMappings[row + 2u], position));
     vec4 projection = _FieldMappings[row + 3u];
-    if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
-    vec2 ndc = vec2(view.x * projection.x / view.z, view.y * projection.y / view.z);
+    if (!(projection.z > 0.0) || !(projection.x * projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
+    float spread = LiberaGpuSceneSpread(projection, view.z);
+    vec2 ndc = vec2(view.x * abs(projection.x) / spread, view.y * abs(projection.y) / spread);
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     vec2 uv = vec2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     vec2 texel = vec2(projection.w, projection.w * projection.y / projection.x);
@@ -10436,9 +10470,11 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
     vec3 normal = cross(du, dv);
     float lengthSquared = dot(normal, normal);
     normal = lengthSquared > 1e-20 ? normal * inversesqrt(lengthSquared) : vec3(0.0, 0.0, -1.0);
-    if (dot(normal, center) > 0.0) normal = -normal;
+    // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
+    if (dot(normal, projection.x < 0.0 ? vec3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
     // The surface point on the particle's view ray; the distance is along the view direction.
-    vec3 surface = view * (center.z / view.z);
+    float side = LiberaGpuSceneSpread(projection, center.z) / spread;
+    vec3 surface = view * vec3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
     vec3 effectNormal = LiberaGpuSceneToEffect(row, normal, true);
     hit.normal = effectNormal * inversesqrt(max(dot(effectNormal, effectNormal), 1e-20));
@@ -10491,7 +10527,8 @@ void LiberaGpuRecordEvent(uint index, LiberaParticle p, uint names)
 // #274 (docs/design/gpu-children.md): the values of one system's sim. One system reads them from the constants; the
 // instances of one template run together (SpawnCount 0xfffffffe, SpawnStart = the number of slots) read them from
 // their slot's 8 Instances rows: (SpawnStart, SpawnCount, SpawnTotal, EmitterSeed), (DeltaTime, Time, QualityTier, active),
-// EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
+)LFX"
+R"LFX(// EmitterPosition, the 4 Emitter rows, (FieldMappings row base, first spawn thread (#309), 0, 0). Slot s owns particles
 // [s * Capacity, (s + 1) * Capacity) and FieldMappings rows [35 s, 35 s + 35); register words are strided by the
 // dispatch's thread count. #278: the slots of a dispatch are a range of one pool; a slot whose row says not active (another
 // system's slot, or a system without a step in this round) is left as it is.
@@ -10520,8 +10557,7 @@ bool LiberaGpuBatched()
     return pc.SpawnCount == 0xfffffffeu;
 }
 
-)LFX"
-R"LFX(// The step of thread `i` (its slot's values when the instances run together).
+// The step of thread `i` (its slot's values when the instances run together).
 LiberaGpuStep LiberaGpuLoadStep(uint i)
 {
     LiberaGpuStep sim;
@@ -10745,7 +10781,8 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         }
         // #562: any other birth is at the end of the step, so its first Update has no time yet, as on the CPU.
         // #562: 1/20 of a step, as System::over in LbCpuParticlesInternal.h: a life of whole steps ends with its last step on both,
-        // however the sum of the steps is rounded. A birth never ends early, nor does a particle that stays (#465, word 12 = 2: its Age
+)LFX"
+R"LFX(        // however the sum of the steps is rounded. A birth never ends early, nor does a particle that stays (#465, word 12 = 2: its Age
         // is held just before the Lifetime).
         if (!bornNow && _Instructions[3u].x != 2u && LiberaGpuIsFinite(deltaTime)) lastPart = max(deltaTime, 0.0) * 0.05;
         if (bornNow) deltaTime = part >= 0.0 ? deltaTime * (1.0 - part) : 0.0;
@@ -10761,8 +10798,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uint integer = second.w;
-)LFX"
-R"LFX(        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
+        uvec4 a = LiberaGpuLoadOperand(first.z, sim.stride, i);
         uvec4 b = LiberaGpuLoadOperand(first.w, sim.stride, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, sim.stride, i);
         // Ops 41, 52, 53, 55, 56 and 57: d is the Float4 immediate constant (bounds, default value, thickness, stream).

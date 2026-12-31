@@ -14,7 +14,8 @@ extern "C" {
 #pragma pack(push, 8)
 /* #175 CPU scene-depth collision: the camera's linear depth for Collide Scene Depth, on the world's owner thread
    between advances (one frame late is fine). cameraTransform: row-major, column vectors (Right, Up, Forward,
-   Position) in the basis' host coordinates; p00 / p11: the projection's [0][0] and [1][1]. depth: width x height
+   Position) in the basis' host coordinates; p00 / p11: the projection's [0][0] and [1][1], both > 0; for a camera without
+   perspective both negated (-2 / width and -2 / height of its view in host units, #627). depth: width x height
    floats, row 0 at the top, distance along Forward in host units, 0 = nothing drawn. width or height 0 clears it;
    each side at most 1024. The world copies it. libera_spawnable_host_uses_scene_depth: *outUses = 1 when a CPU
    particle system of the host (or its spawned instances) collides with the scene depth, so engines read the depth

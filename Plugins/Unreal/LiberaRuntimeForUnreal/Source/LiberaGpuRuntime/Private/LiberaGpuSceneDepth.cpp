@@ -28,8 +28,9 @@ void LiberaCaptureSceneDepth(FRDGBuilder& graph, const FSceneView& view, FRDGTex
     graph.QueueTextureExtraction(output, &capture.Texture, ERHIAccess::SRVMask);
     capture.WorldToView = view.ViewMatrices.GetWorldToView().GetTransposed();
     const auto& projection = view.ViewMatrices.GetViewToClipNoAA();
-    capture.P00 = float(projection.M[0][0]);
-    capture.P11 = float(projection.M[1][1]);
+    const auto mark = LiberaSceneDepthMark(projection);
+    capture.P00 = mark * float(projection.M[0][0]);
+    capture.P11 = mark * float(projection.M[1][1]);
 }
 
 void LiberaSceneDepthMapping(const FLiberaGpuSceneDepth& capture, const FMatrix44f& effectToWorld, const FVector& hostOrigin,

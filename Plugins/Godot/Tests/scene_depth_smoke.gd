@@ -5,6 +5,7 @@ const GpuParticles := preload("res://gpu_particles.generated.gd")
 # Scene Depth (world-layers.md W7c) in Godot: the depth that LiberaSceneDepthEffect, added to the camera automatically, takes from
 # the camera. Sixteen GPU particles fall from effect z = 2 under gravity and Collide with a quad at z = 0 seen from Godot z = -5
 # (the Godot basis flips z). Particles that meet a depth given by the test are Tests/Engines/scene_depth.py.
+# Then the same with a camera without perspective (#627), which stands beside them, with a step .5 m high where they fall.
 # Fixtures: CommentImageSmokeTests --scene-depth-fixtures <dir>; copy gpu-scene-depth.lfxp next to this script.
 # Requires LIBERAFX_GODOT_TEST_HOOKS and a real RenderingDevice (not headless).
 
@@ -38,17 +39,37 @@ func run() -> void:
 	quad.mesh = mesh
 	root.add_child(quad)
 	camera.make_current()
+	if not await falls(bytes, holder, 0.0):
+		return
+	camera.set_orthogonal(12, 0.05, 100)
+	camera.position.x = 4
+	var step := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(4, 4, 0.5)
+	step.mesh = box
+	step.position.z = -0.25
+	root.add_child(step)
+	for _frame in 5:
+		await process_frame
+	if not await falls(bytes, holder, 0.5):
+		return
+	print("PASS: Godot particles collide with the depth of the camera")
+	quit(0)
+
+
+# The particles fall onto the ground at this height.
+func falls(bytes: PackedByteArray, holder: Node3D, ground: float) -> bool:
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	holder.add_child(player)
 	if not check(player._play_package(bytes) == 0, "Play: " + player.get_gpu_error()):
-		return
+		return false
 	# 1500 ms of 1/60 s frames (the runner's --fixed-fps 60).
 	for _frame in 90:
 		await process_frame
 	print("OBS: captured depth ", player.call("_test_scene_depth_info"))
 	var gpu: Dictionary = player.call("_test_read_gpu_particles", 0)
 	if not check(gpu.get("result", -1) == 0, "GPU particle readback: " + str(gpu.get("error", ""))):
-		return
+		return false
 	var state: PackedFloat32Array = gpu["state"]
 	var alive_bytes := state.to_byte_array()
 	var alive := 0
@@ -63,21 +84,21 @@ func run() -> void:
 		lowest = minf(lowest, gpu_position.z)
 		highest = maxf(highest, gpu_position.z)
 		var gpu_color := GpuParticles.color(alive_bytes, index)
-		distances = distances and absf(gpu_color.x - gpu_position.z) < 1e-3
+		distances = distances and absf(gpu_color.x + ground - gpu_position.z) < 1e-3
 		if alive == 1:
 			print("OBS: particle z ", gpu_position.z, ", distance ", gpu_color.x, ", inside ", gpu_color.y, ", hit ", gpu_color.z)
 	print("OBS: alive ", alive, ", z ", lowest, " .. ", highest)
 	if not check(alive == 16, "Every particle is alive"):
-		return
-	if not check(lowest > 0.0, "No particle fell through the plane"):
-		return
-	if not check(highest < 1.0, "The particles fell onto the plane"):
-		return
+		return false
+	if not check(lowest > ground, "No particle fell through the plane"):
+		return false
+	if not check(highest < ground + 1.0, "The particles fell onto the plane"):
+		return false
 	if not check(distances, "Distance is the height above the plane"):
-		return
+		return false
 	player.stop()
-	print("PASS: Godot particles collide with the depth of the camera")
-	quit(0)
+	player.queue_free()
+	return true
 
 
 func check(condition: bool, label: String) -> bool:

@@ -14,6 +14,7 @@ namespace LiberaFx.Unity.Editor
     /// looking down, 90 degrees). With LIBERAFX_UNITY_SCENE_DEPTH_CAPTURE=1 it comes from the main camera instead (a
     /// floor box seen from 10 m above; the shared world asks LiberaFxSceneDepth for its small CPU copy), with a step .5 m
     /// high in one quarter of the picture: the sparks there stay on the step, and those in the opposite quarter on the floor.
+    /// Then the same without perspective (#627): the camera stands 10 m above (8, 8) with a view 40 m wide, and the step is there in both ways.
     /// Fixtures: CommentImageSmokeTests --scene-depth-fixtures DIR; set LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES=DIR.
     /// Run LiberaFx.Unity.Editor.LiberaCpuSceneDepthVerification.Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
@@ -25,7 +26,8 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxEffect effect;
         static byte[] nodeId;
         static float startTime;
-        static bool capture;
+        static bool capture, flat;
+        static string perspective;
         const float Step = .5f;
         static double lowest = double.MaxValue, lowestOnStep = double.MaxValue, lowestOpposite = double.MaxValue;
         static uint most;
@@ -127,10 +129,43 @@ namespace LiberaFx.Unity.Editor
                 Require(most == 160, "The burst played: " + report);
                 Require(lowest > (capture ? -0.012 : 0.018), "No spark fell through the floor the scene depth shows: " + report);
                 Require(!capture || lowestOnStep > Step - 0.012 && lowestOnStep < Step + .3 && lowestOpposite < .3, "The step is where the camera sees it: " + report);
+                if (!flat)
+                {
+                    WithoutPerspective();
+                    perspective = report;
+                    return;
+                }
+                Require(lowestOnStep > Step - 0.012 && lowestOnStep < Step + .3 && lowestOpposite < .3, "Without perspective the step is where the camera sees it: " + report);
+                report = perspective + "without perspective: " + report;
                 File.WriteAllText(ResultPath, report + "PASS: Unity CPU particles collide with the scene depth" + (capture ? " (camera capture)" : "") + "\n");
                 Finish(null);
             }
             catch (Exception error) { EditorApplication.update -= Check; Finish(error); }
+        }
+
+        static void WithoutPerspective()
+        {
+            flat = true;
+            effect.Stop();
+            var camera = Camera.main;
+            camera.transform.position = new Vector3(8, 10, 8);
+            camera.orthographic = true;
+            camera.orthographicSize = 20;
+            camera.aspect = 1;
+            if (!capture)
+            {
+                const int size = 64;
+                double Along(int texel) => 8 + ((texel + .5) / 32 - 1) * 20; // row 0 is the largest z
+                LiberaFxSharedSimulation.SetSceneDepthForTest(Enumerable.Range(0, size * size)
+                        .Select(texel => Along(texel % size) > 0 && Along(size - 1 - texel / size) > 0 ? 10 - Step : 10).ToArray(), size, size,
+                    new double[] { 1, 0, 0, 8, 0, 0, -1, 10, 0, 1, 0, 8, 0, 0, 0, 1 }, -.05, -.05);
+            }
+            lowest = lowestOnStep = lowestOpposite = double.MaxValue;
+            most = 0;
+            lowFrames = "";
+            Require(effect.Play() == NativeResult.Ok, "Play without perspective: " + effect.LastError);
+            startTime = Time.time;
+            EditorApplication.update += Check;
         }
 
         static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }

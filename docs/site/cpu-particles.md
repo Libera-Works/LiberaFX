@@ -279,7 +279,6 @@ With **Radius from Size** on, Collide Plane, Sphere, Box, Shape, Field and Scene
 
 * The engine hands the depth on its own in Unreal, Unity and Godot as soon as an effect uses the node: a small copy of the main camera's depth (at most 256 texels a side), one or two frames late. In Unity it is the [effect's camera](render-graph.md#engine-support), with or without the `MainCamera` tag; effects with different cameras share the depth of one of them. In other engines, pass it through the C ABI (`libera_effect_world_set_scene_depth`); see [Engine integration](engine-integration.md).
 * Only what is on screen collides; outside the view, or before the first depth arrives, nothing is hit (Hit 0).
-* The camera needs perspective. With an orthographic camera the particles bounce at wrong places.
 * The depth belongs to the engine world: every effect in it reads the same image. On the GPU, particles read the full-resolution depth with **Collide Field** and the Scene Depth field ([Particles on the GPU](gpu-particles.md)); the two give the same response.
 
 <a id="custom-attributes"></a>

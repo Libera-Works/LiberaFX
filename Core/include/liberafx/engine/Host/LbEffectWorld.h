@@ -80,7 +80,8 @@ struct FieldPhysicsEvent final
 };
 // #175 CPU scene-depth collision (collide-shapes.md): the camera's linear depth, which Collide Scene Depth reads.
 // cameraTransform: row-major, column vectors (Right, Up, Forward, Position) in host axes and units; p00 / p11 the
-// projection's [0][0] and [1][1] (1 / tan of the half angles). depth: width x height values, row 0 at the top, the
+// projection's [0][0] and [1][1] (1 / tan of the half angles), both negated for a camera
+// without perspective (-2 / width and -2 / height of its view in host units). depth: width x height values, row 0 at the top, the
 // distance along Forward in host units, 0 where nothing was drawn. Engines hand it one frame late (a readback).
 struct SceneDepthImage final
 {

@@ -29,7 +29,7 @@ namespace LiberaFx.Unity.Editor
         [Serializable] class Scenes { public Scene[] scenes; }
         [Serializable] class Scene { public string name, wrong, only; public View view, beside; public string[] shared; public Effect[] effects; public Step[] steps; }
         [Serializable] class View { public float metres, fov; public float[] eye, at, up; public bool ground, white; public int size; public float[] sun; public string shows; }
-        [Serializable] class Effect { public string effect, interpolate, compute; public bool manualRoot, plays, fluids, depth; public string[] published, topologies, colored; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
+        [Serializable] class Effect { public string effect, interpolate, compute; public bool manualRoot, plays, fluids, depth, orthographic; public string[] published, topologies, colored; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
         [Serializable] class Picture { public string identity, rows; public int width; public float[] texels; }
         [Serializable] class Shape { public string identity, shape; }
         [Serializable] class Knot { public float[] point, before, after; }
@@ -223,8 +223,11 @@ namespace LiberaFx.Unity.Editor
             if (seen || wanted.compute != "") effect.SkipUnseenDraws = false; // looked at, or its ribbons are read
             if (wanted.compute != "") effect.TopologyBackend = wanted.compute == "on" ? LiberaFxTopologyBackendChoice.ComputeOnly : LiberaFxTopologyBackendChoice.Parent;
             if (wanted.depth) // x and y as they are, z = 5 - z
-                LiberaFxSceneDepth.SetForTest(Enumerable.Repeat(5f, 64 * 64).ToArray(), 64, 64,
-                    new Matrix4x4(new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, -1, 0), new Vector4(0, 0, 5, 1)), 1, 1);
+            {
+                var flat = wanted.orthographic; // 8 m wide, with the step in the upper right corner
+                LiberaFxSceneDepth.SetForTest(Enumerable.Range(0, 64 * 64).Select(texel => flat && texel / 64 < 16 && texel % 64 >= 48 ? 4.5f : 5f).ToArray(), 64, 64,
+                    new Matrix4x4(new Vector4(1, 0, 0, 0), new Vector4(0, 1, 0, 0), new Vector4(0, 0, -1, 0), new Vector4(0, 0, 5, 1)), flat ? -.25f : 1, flat ? -.25f : 1);
+            }
             if (wanted.interpolate != "") effect.RenderInterpolation = wanted.interpolate == "on";
             if (effects.Count == 1)
                 effect.SignalReceived += item =>

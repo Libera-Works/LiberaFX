@@ -27,6 +27,9 @@ auto sceneTransform(const Matrix& m, SceneVector v, bool direction) noexcept -> 
         m[8] * v.x + m[9] * v.y + m[10] * v.z + m[11] * w};
 }
 
+// How far the view reaches to the side at this depth, for one unit of the picture: a view without perspective is as wide everywhere.
+auto sceneSpread(const Image& image, double depth) noexcept -> double { return image.orthographic() ? 1.0 : depth; }
+
 // The view-space point of the texel under uv (snapped to its centre), from the linear depth there.
 auto scenePoint(const Image& image, double u, double v) noexcept -> SceneVector
 {
@@ -39,7 +42,8 @@ auto scenePoint(const Image& image, double u, double v) noexcept -> SceneVector
     const auto sv = (row + 0.5) / height;
     const auto nx = su * 2.0 - 1.0;
     const auto ny = 1.0 - sv * 2.0;
-    return {nx * depth / image.p00, ny * depth / image.p11, depth};
+    const auto spread = sceneSpread(image, depth);
+    return {nx * spread / std::fabs(image.p00), ny * spread / std::fabs(image.p11), depth};
 }
 
 auto sceneMultiply(const Matrix& a, const Matrix& b) noexcept -> Matrix
@@ -61,8 +65,9 @@ auto sample(const Image& image, const Matrix& localToWorld, const Matrix& worldT
     const auto fromView = sceneMultiply(worldToLocal, image.viewToWorld);
     const auto view = sceneTransform(toView, {position[0], position[1], position[2]}, false);
     if (!(view.z > 1e-4)) return hit;
-    const auto nx = view.x * image.p00 / view.z;
-    const auto ny = view.y * image.p11 / view.z;
+    const auto spread = sceneSpread(image, view.z);
+    const auto nx = view.x * std::fabs(image.p00) / spread;
+    const auto ny = view.y * std::fabs(image.p11) / spread;
     if (std::fabs(nx) > 1.0 || std::fabs(ny) > 1.0) return hit;
     const auto u = nx * 0.5 + 0.5;
     const auto v = 0.5 - ny * 0.5;
@@ -82,10 +87,11 @@ auto sample(const Image& image, const Matrix& localToWorld, const Matrix& worldT
     normal = lengthSquared > 1e-20 ? SceneVector{normal.x / std::sqrt(lengthSquared), normal.y / std::sqrt(lengthSquared),
                                          normal.z / std::sqrt(lengthSquared)}
                                    : SceneVector{0, 0, -1};
-    if (sceneDot(normal, center) > 0.0) normal = {-normal.x, -normal.y, -normal.z};
+    // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
+    if (sceneDot(normal, image.orthographic() ? SceneVector{0, 0, 1} : center) > 0.0) normal = {-normal.x, -normal.y, -normal.z};
     // The surface point on the particle's view ray; the distance is along the view direction.
-    const auto scale = center.z / view.z;
-    const auto surface = sceneTransform(fromView, {view.x * scale, view.y * scale, view.z * scale}, false);
+    const auto side = sceneSpread(image, center.z) / spread;
+    const auto surface = sceneTransform(fromView, {view.x * side, view.y * side, view.z * (center.z / view.z)}, false);
     auto worldNormal = sceneTransform(fromView, normal, true);
     const auto normalLength = std::sqrt(std::max(sceneDot(worldNormal, worldNormal), 1e-20));
     worldNormal = {worldNormal.x / normalLength, worldNormal.y / normalLength, worldNormal.z / normalLength};

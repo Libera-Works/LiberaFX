@@ -3028,7 +3028,8 @@ float4 LiberaGpuSampleFlowMap(uint textureIndex, float2 uv)
 
 // Scene Depth (W7c, op 55/56). The slot's texture is the engine's linear view depth; its mapping
 // rows 0-2 take effect space to view space (x right, y up, z forward, effect units) and row 3 is
-// (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth.
+// (P00, P11, depth scale, 1 / width): depth * scale is in effect units, scale 0 = no depth. Negative P00 and P11 mark a view
+// without perspective (#627).
 struct LiberaSceneHit
 {
     float3 surface;
@@ -3047,6 +3048,13 @@ float3 LiberaGpuSceneToEffect(uint row, float3 view, bool direction)
     return (r0.xyz * local.x + r1.xyz * local.y + r2.xyz * local.z) / max(dot(r0.xyz, r0.xyz), 1e-20);
 }
 
+// How far the view reaches to the side at this depth, for one unit of the picture: a view without perspective is as wide everywhere. It
+// goes into the products below, not beside them: a choice between two results would give a view with perspective other bits.
+float LiberaGpuSceneSpread(float4 projection, float depth)
+{
+    return projection.x < 0.0 ? 1.0 : depth;
+}
+
 // The view-space point the depth texture shows at uv (texel-snapped, no filtering across silhouettes).
 float3 LiberaGpuScenePoint(uint aux, float4 projection, float2 texel, float2 uv)
 {
@@ -3054,7 +3062,8 @@ float3 LiberaGpuScenePoint(uint aux, float4 projection, float2 texel, float2 uv)
     float2 snapped = (min(floor(saturate(uv) * size), size - 1.0) + 0.5) * texel;
     float depth = LiberaGpuSampleFlowMap(aux, snapped).r * projection.z;
     float2 ndc = float2(snapped.x * 2.0 - 1.0, 1.0 - snapped.y * 2.0);
-    return float3(ndc.x * depth / projection.x, ndc.y * depth / projection.y, depth);
+    float spread = LiberaGpuSceneSpread(projection, depth);
+    return float3(ndc.x * spread / abs(projection.x), ndc.y * spread / abs(projection.y), depth);
 }
 
 LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, float3 effectPosition)
@@ -3069,8 +3078,9 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, float3 effectPosition
     float3 view = float3(dot(_FieldMappings[row], position), dot(_FieldMappings[row + 1u], position),
         dot(_FieldMappings[row + 2u], position));
     float4 projection = _FieldMappings[row + 3u];
-    if (!(projection.z > 0.0) || !(projection.x > 0.0) || !(projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
-    float2 ndc = float2(view.x * projection.x / view.z, view.y * projection.y / view.z);
+    if (!(projection.z > 0.0) || !(projection.x * projection.y > 0.0) || !(projection.w > 0.0) || !(view.z > 1e-4)) return hit;
+    float spread = LiberaGpuSceneSpread(projection, view.z);
+    float2 ndc = float2(view.x * abs(projection.x) / spread, view.y * abs(projection.y) / spread);
     if (abs(ndc.x) > 1.0 || abs(ndc.y) > 1.0) return hit;
     float2 uv = float2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     float2 texel = float2(projection.w, projection.w * projection.y / projection.x);
@@ -3086,9 +3096,11 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, float3 effectPosition
     float3 normal = cross(du, dv);
     float lengthSquared = dot(normal, normal);
     normal = lengthSquared > 1e-20 ? normal * rsqrt(lengthSquared) : float3(0.0, 0.0, -1.0);
-    if (dot(normal, center) > 0.0) normal = -normal;
+    // Toward the viewer: against the ray from the eye, or against the view where there is no perspective.
+    if (dot(normal, projection.x < 0.0 ? float3(0.0, 0.0, 1.0) : center) > 0.0) normal = -normal;
     // The surface point on the particle's view ray; the distance is along the view direction.
-    float3 surface = view * (center.z / view.z);
+    float side = LiberaGpuSceneSpread(projection, center.z) / spread;
+    float3 surface = view * float3(side, side, center.z / view.z);
     hit.surface = LiberaGpuSceneToEffect(row, surface, false);
     float3 effectNormal = LiberaGpuSceneToEffect(row, normal, true);
     hit.normal = effectNormal * rsqrt(max(dot(effectNormal, effectNormal), 1e-20));

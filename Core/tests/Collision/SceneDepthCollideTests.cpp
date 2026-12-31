@@ -123,6 +123,39 @@ void runParticleSpace()
     LIBERAFX_CHECK(response.hit == 1 && near(response.position[1], -1.9, 1e-3));
 }
 
+// #627: a view without perspective, 16 m wide, from 10 m above (3, -2): a ramp whose height is x / 4. The particle is at the centre of
+// a texel, where the picture is exact.
+void runOrthographic()
+{
+    auto image = floorImage();
+    image.viewToWorld[3] = 3, image.viewToWorld[11] = -2;
+    image.worldToView[3] = -3, image.worldToView[7] = 2;
+    image.p00 = image.p11 = -1 / 8.0;
+    LIBERAFX_CHECK(image.valid() && image.orthographic());
+    for (auto row = 0u; row < 64; ++row)
+        for (auto column = 0u; column < 64; ++column) image.depth[row * 64 + column] = static_cast<float>(10 - (3 + (column + 0.5) / 4 - 8) / 4);
+    const auto up = 4 / std::sqrt(17.0), aside = -1 / std::sqrt(17.0);
+    for (const auto x : {-4.625, 0.125, 5.125, 10.625})
+        for (const auto z : {-9.625, 2.375, 5.625})
+        {
+            const double position[3] = {x, x / 4 - 0.1, z}, velocity[3] = {0, -1, 0};
+            const auto hit = scene_depth::sample(image, kLbTestIdentity, kLbTestIdentity, position);
+            LIBERAFX_CHECK(hit.valid && near(hit.distance, -0.1) && near(hit.surface[0], x) && near(hit.surface[1], x / 4) && near(hit.surface[2], z));
+            LIBERAFX_CHECK(near(hit.normal[0], aside) && near(hit.normal[1], up) && near(hit.normal[2], 0));
+            const auto response = scene_depth::collide(&image, kLbTestIdentity, kLbTestIdentity, position, velocity, 0.05, 0, 0, 0.5, 0);
+            const auto push = 0.05 + 0.1 * up;
+            LIBERAFX_CHECK(response.hit == 1 && near(response.position[0], x + aside * push) && near(response.position[1], x / 4 - 0.1 + up * push));
+        }
+    // Beside the picture there is nothing.
+    for (const auto x : {-5.1, 11.1})
+    {
+        const double position[3] = {x, x / 4 - 0.1, 0};
+        LIBERAFX_CHECK(!scene_depth::sample(image, kLbTestIdentity, kLbTestIdentity, position).valid);
+    }
+    image.p11 = 1 / 8.0;
+    LIBERAFX_CHECK(!image.valid());
+}
+
 void runEffectWorld()
 {
     auto world = std::unique_ptr<EffectWorld>{};
@@ -142,6 +175,11 @@ void runEffectWorld()
     bad = image;
     bad.p00 = 0;
     LIBERAFX_CHECK(world->setSceneDepth(bad, unity) == Result::InvalidArgument);
+    // Both numbers negated: no perspective (#627). One alone is a mistake.
+    bad.p00 = -1;
+    LIBERAFX_CHECK(world->setSceneDepth(bad, unity) == Result::InvalidArgument);
+    bad.p11 = -1;
+    LIBERAFX_CHECK(world->setSceneDepth(bad, unity) == Result::Ok);
     depth[3] = -1;
     LIBERAFX_CHECK(world->setSceneDepth(image, unity) == Result::InvalidArgument);
     depth[3] = std::nanf("");
@@ -172,6 +210,7 @@ int main()
     runWallTop();
     runLongStep();
     runParticleSpace();
+    runOrthographic();
     runEffectWorld();
     std::puts("scene depth collide tests passed");
     return 0;

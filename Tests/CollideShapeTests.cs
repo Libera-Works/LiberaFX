@@ -124,9 +124,11 @@ internal static partial class CollideShapeTests
             var releaseWorld = Export<ReleaseWorld>("libera_effect_world_release");
             var setSceneDepth = Export<SetSceneDepth>("libera_effect_world_set_scene_depth");
             var farthest = 0.0;
-            float SceneLowest(GraphSnapshot graph, bool depth, out uint uses, double step = 1 / 60.0, double seconds = 2.5)
+            float onStep = 0, onGround = 0; // the lowest well inside the step of the view without perspective, and in the opposite corner
+            float SceneLowest(GraphSnapshot graph, bool depth, out uint uses, double step = 1 / 60.0, double seconds = 2.5, bool orthographic = false)
             {
                 farthest = 0;
+                onStep = onGround = float.MaxValue;
                 GraphValidator.ValidateDocument(graph);
                 var bytes = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
                 Check(create(bytes, (ulong)bytes.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
@@ -143,6 +145,15 @@ internal static partial class CollideShapeTests
                         P00 = 1, P11 = 1, Width = depth ? 64u : 0u, Height = depth ? 64u : 0u, Depth = pixels
                     };
                     var basis = new CoordinateBasis { AxisX = 1, AxisY = 2, AxisZ = 3, UnitsPerMetre = 1 };
+                    if (orthographic)
+                    {
+                        // #627: 40 m wide without perspective, 10 m above (8, 8), in centimetres; a step .5 m high where x and z are above 0.
+                        basis.UnitsPerMetre = 100;
+                        image.CameraTransform = [1, 0, 0, 800, 0, 0, -1, 1000, 0, 1, 0, 800, 0, 0, 0, 1];
+                        image.P00 = image.P11 = -2 / 4000.0;
+                        double Along(int texel) => 8 + ((texel + .5) / 32 - 1) * 20;
+                        Marshal.Copy(Enumerable.Range(0, 64 * 64).Select(texel => Along(texel % 64) > 0 && Along(63 - texel / 64) > 0 ? 950f : 1000f).ToArray(), 0, pixels, 64 * 64);
+                    }
                     Check(setSceneDepth(world, ref image, ref basis));
                     var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).Id.ToByteArray(true);
                     var lowest = float.MaxValue;
@@ -157,6 +168,9 @@ internal static partial class CollideShapeTests
                         {
                             Check(particle(host, system, index, memory));
                             lowest = Math.Min(lowest, (float)CpuParticleSnapshotLayout.Lane(memory, 1));
+                            var (x, y, z) = (CpuParticleSnapshotLayout.Lane(memory, 0), (float)CpuParticleSnapshotLayout.Lane(memory, 1), CpuParticleSnapshotLayout.Lane(memory, 2));
+                            if (x > 1.5 && z > 1.5) onStep = Math.Min(onStep, y);
+                            if (x < -1.5 && z < -1.5) onGround = Math.Min(onGround, y);
                             farthest = Math.Max(farthest, Math.Max(Math.Abs(CpuParticleSnapshotLayout.Lane(memory, 0)),
                                 Math.Abs(CpuParticleSnapshotLayout.Lane(memory, 2))));
                         }
@@ -181,6 +195,9 @@ internal static partial class CollideShapeTests
             var onFloorSlow = SceneLowest(CollideFixtures.SceneDepth(), depth: true, out _, step: .15, seconds: 2.55);
             Require(onFloorSlow >= 0.02f - 2e-3f, $"In steps of 150 ms no spark goes below the depth floor (lowest {onFloorSlow:F4} m).");
             Require(onFloor >= 0.02f - 2e-3f, $"With the depth image no spark goes below the floor (lowest {onFloor:F4} m).");
+            var flat = SceneLowest(CollideFixtures.SceneDepth(), depth: true, out _, orthographic: true);
+            Require(flat >= 0.02f - 2e-3f && onStep >= .52f - 2e-3f && onStep < .8f && onGround < .3f,
+                $"Without perspective the sparks rest where the camera sees the ground: lowest {flat:F4} m, on the step {onStep:F4} m, in the opposite corner {onGround:F4} m.");
             var through = SceneLowest(CollideFixtures.SceneDepth(), depth: false, out _);
             Require(through < -1f, $"Without a depth image the sparks fall through (lowest {through:F2} m).");
             SceneLowest(CollideFixtures.Sparks(), depth: false, out var plainUses);

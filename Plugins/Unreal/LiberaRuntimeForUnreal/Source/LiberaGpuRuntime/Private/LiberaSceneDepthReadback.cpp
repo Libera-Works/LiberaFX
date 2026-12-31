@@ -98,8 +98,9 @@ public:
         pending.Height = size.Y;
         pending.CameraToWorld = view.ViewMatrices.GetViewToWorld().GetTransposed();
         const auto& projection = view.ViewMatrices.GetViewToClipNoAA();
-        pending.P00 = float(projection.M[0][0]);
-        pending.P11 = float(projection.M[1][1]);
+        const auto mark = LiberaSceneDepthMark(projection);
+        pending.P00 = mark * float(projection.M[0][0]);
+        pending.P11 = mark * float(projection.M[1][1]);
         shared.bInFlight[free] = true;
     }
 

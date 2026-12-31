@@ -89,6 +89,14 @@ GPU `LiberaGpuSceneCollide` uses the same rule; `--collide-shapes` checks 3000 s
   coordinates). Core converts it to canonical metres once; each advance puts a copy relative to the Field origin F
   into the World Field frame, and CPU systems that use op `0x76` bind it with their Field world × Draw Matrix.
   Without an image (or outside an EffectWorld) the node never hits.
+* **Orthographic cameras** (#627): a view without perspective is as wide at every depth, so a place in the picture is `x * P00`, not `x *
+  P00 / z`, and the ray to the surface runs along the view. The mark is the sign: P00 and P11 are both negative for such a view, in the C
+  ABI, in Core's image and in row 3 of the GPU's mapping rows. A projection's own numbers are positive, so nothing got longer, a caller from
+  before still says the same, and views with perspective give the same bits. `sceneSpread` (Core) and `LiberaGpuSceneSpread` (shader) are
+  the place where the two differ: a factor inside of the products, since a choice between two results gives a view with perspective other
+  bits on a graphics card; `liberafx_gpu_particle_record_tests` compares the two sources. P00 is per host unit there, so Core turns it into
+  metres with the depth. The linear depth also differs: the kernel's `d * x + y + 1 / (d * z - w)` with (x, y + 1, 0, 1) is the even depth
+  of such a camera, which Unreal's `InvDeviceZToWorldZTransform` gives by itself and Unity and Godot work out from their projection.
 * `libera_spawnable_host_uses_scene_depth` tells the engine glue whether to read back anything. The engines run the
   scene-depth kernel (`scene-depth@2`, `Flags.z` = sampling step: the centre texel of each step × step block) into a
   small texture of at most 256 a side and read it back asynchronously (Unreal `FRHIGPUTextureReadback` ring,

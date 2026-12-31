@@ -37,7 +37,7 @@ namespace LiberaFx.Unity
 
         static RenderTexture texture;
         static Matrix4x4 worldToView = Matrix4x4.identity; // view x right, y to row 0 of the picture, z forward
-        static float p00, p11;
+        static float p00, p11; // both negative: the view has no perspective (#627)
         static ComputeShader linearize;
         static Camera captured;
         const int UnusedFrames = 10; // the capture ends this many frames after the last reader asked for it
@@ -52,7 +52,7 @@ namespace LiberaFx.Unity
         public static RenderTexture Texture => texture;
         // Whether something already supplies the depth (a captured camera or SetForTest).
         public static bool HasSource => supplied || captured;
-        public static bool IsValid => texture != null && p00 > 0 && p11 > 0;
+        public static bool IsValid => texture != null && p00 * p11 > 0;
 
         // The four mapping rows of a SceneDepth slot: simulation space to view rows, then
         // (P00, P11, depth scale, 1 / width). All zero (nothing collides) without depth.
@@ -166,11 +166,14 @@ namespace LiberaFx.Unity
             // Eye depth = 1 / (z * d + w) (Unity's _ZBufferParams); the kernel computes d * x + y + 1 / (d * z - w).
             var zx = reversed ? -1 + far / near : 1 - far / near;
             var zy = reversed ? 1 : far / near;
+            // Without perspective the depth grows evenly from near to far; the fraction of the kernel is then -1.
+            var span = reversed ? near - far : far - near;
+            var transform = Orthographic(camera) ? new Vector4(span, (reversed ? far : near) + 1, 0, 1) : new Vector4(0, 0, zx / far, -zy / far);
             var kernel = linearize.FindKernel("Linearize");
             commands.SetComputeTextureParam(linearize, kernel, "_Depth", depth);
             commands.SetComputeTextureParam(linearize, kernel, "_Output", texture);
             commands.SetComputeIntParams(linearize, "_Size", width, height, 0, 0);
-            commands.SetComputeVectorParam(linearize, "_Transform", new Vector4(0, 0, zx / far, -zy / far));
+            commands.SetComputeVectorParam(linearize, "_Transform", transform);
             commands.SetComputeVectorParam(linearize, "_Flags", reversed ? new Vector4(1, 0, 0, 0) : new Vector4(0, 1, 0, 0));
             commands.DispatchCompute(linearize, kernel, (width + 7) / 8, (height + 7) / 8, 1);
             SetView(camera, bottomFirst);
@@ -220,7 +223,7 @@ namespace LiberaFx.Unity
             return image;
         }
 
-        // Tests: a linear depth image seen by a view (x right, y up, z forward).
+        // Tests: a linear depth image seen by a view (x right, y up, z forward); negative projection numbers: without perspective.
         public static void SetForTest(float[] depth, int width, int height, Matrix4x4 worldToViewForward, float projectionX, float projectionY)
         {
             Release();
@@ -241,9 +244,12 @@ namespace LiberaFx.Unity
             // Unity's camera space looks down -z; Libera's view space looks down +z, with y to row 0.
             worldToView = Matrix4x4.Scale(new Vector3(1, bottomFirst ? -1 : 1, -1)) * camera.worldToCameraMatrix;
             var projection = camera.projectionMatrix;
-            p00 = projection.m00;
-            p11 = projection.m11;
+            var mark = Orthographic(camera) ? -1 : 1;
+            p00 = mark * projection.m00;
+            p11 = mark * projection.m11;
         }
+
+        static bool Orthographic(Camera camera) => camera.projectionMatrix.m32 == 0;
 
         static bool EnsureShader()
         {

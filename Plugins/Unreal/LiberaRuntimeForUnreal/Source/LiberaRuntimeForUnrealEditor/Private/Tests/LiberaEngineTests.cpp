@@ -189,7 +189,7 @@ struct FPlayer
                     }
                     Advance(seconds);
                     for (auto &item : effects)
-                        if (item.wanted.GetBoolField(TEXT("depth")) && !item.sees) item.sees = GiveDepth(*item.actor);
+                        if (item.wanted.GetBoolField(TEXT("depth")) && !item.sees) item.sees = GiveDepth(*item.actor, item.wanted.GetBoolField(TEXT("orthographic")));
                     if (beside.View && step.GetBoolField(TEXT("rendered")))
                     {
                         world->SendAllEndOfFrameUpdates();
@@ -801,18 +801,21 @@ struct FPlayer
         return TEXT("no such fluid");
     }
 
-    // The plane z = 0 of the effect seen from z = 5 against z, in centimetres: view x = Y, y = Z, z = 500 - X; a view of 90 degrees.
-    static bool GiveDepth(AActor &actor)
+    // The plane z = 0 of the effect seen from z = 5 against z, in centimetres: view x = Y, y = Z, z = 500 - X; a view of 90 degrees,
+    // or one without perspective, 8 m wide, with a step .5 m high in its upper right corner.
+    static bool GiveDepth(AActor &actor, bool orthographic)
     {
         constexpr auto size = 64;
         TArray<float> depth;
         depth.Init(500, size * size);
+        for (auto texel = 0; orthographic && texel < 16 * 16; ++texel) depth[texel / 16 * size + 48 + texel % 16] = 450;
+        const auto projection = orthographic ? -1 / 400.0f : 1.0f;
         const FMatrix worldToView(FPlane(0, 1, 0, 0), FPlane(0, 0, 1, 0), FPlane(-1, 0, 0, 500), FPlane(0, 0, 0, 1));
         TArray<UObject *> objects;
         GetObjectsWithOuter(&actor, objects, EGetObjectsFlags::None);
         for (auto *object : objects)
             if (auto *runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())
-                return runtime->SetSceneDepthForTest(depth, size, size, worldToView, 1, 1);
+                return runtime->SetSceneDepthForTest(depth, size, size, worldToView, projection, projection);
         return false;
     }
 

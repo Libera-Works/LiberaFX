@@ -30,7 +30,7 @@ bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemo
 bool ULiberaGpuEffectRuntime::SetSceneDepthForTest(const TArray<float>& depth, int32 width, int32 height,
     const FMatrix& worldToView, float p00, float p11)
 {
-    if (!State || GUsingNullRHI || width <= 0 || height <= 0 || depth.Num() != width * height || !(p00 > 0) || !(p11 > 0)) return false;
+    if (!State || GUsingNullRHI || width <= 0 || height <= 0 || depth.Num() != width * height || !(p00 * p11 > 0)) return false;
     auto state = State;
     ENQUEUE_RENDER_COMMAND(LiberaGpuTestSceneDepth)([state, depth, width, height, worldToView, p00, p11](FRHICommandListImmediate& commands)
     {

@@ -18,14 +18,17 @@ struct Image final
 {
     Matrix viewToWorld{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     Matrix worldToView{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    double p00 = 0; // projection[0][0] = 1 / tan(horizontal half angle)
-    double p11 = 0; // projection[1][1] = 1 / tan(vertical half angle)
+    // projection[0][0] and [1][1]: 1 / tan(half angle), or for a view without perspective -1 / (half its width and height). The minus is
+    // the mark of such a view here, in the C ABI and in the GPU's mapping rows (#627).
+    double p00 = 0;
+    double p11 = 0;
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     std::vector<float> depth;
+    bool orthographic() const noexcept { return p00 < 0; }
     bool valid() const noexcept
     {
-        return p00 > 0 && p11 > 0 && width > 0 && height > 0 && depth.size() == std::size_t{width} * height;
+        return p00 * p11 > 0 && width > 0 && height > 0 && depth.size() == std::size_t{width} * height;
     }
 };
 

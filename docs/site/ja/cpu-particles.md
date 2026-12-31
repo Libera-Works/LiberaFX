@@ -282,7 +282,6 @@ Update に **平面に衝突**、**球に衝突**、**箱に衝突**、**Collide
 
 * Unreal・Unity・Godot では、エフェクトがこのノードを使うと、エンジンが自動で深度を渡します。メインカメラの深度の小さなコピー（1 辺 256 テクセルまで）で、1〜2 フレーム遅れます。Unity では[エフェクトのカメラ](render-graph.md#engine-support)の深度で、`MainCamera` のタグは要りません。カメラが違うエフェクトが並ぶときは、そのうち 1 台の深度をみんなで使います。ほかのエンジンでは C ABI（`libera_effect_world_set_scene_depth`）で渡します。[エンジン統合](engine-integration.md) を参照してください。
 * 当たるのは画面に映っている物だけです。画面の外や、最初の深度が届く前は、何にも当たりません（Hit は 0）。
-* カメラには遠近感が要ります。Orthographic のカメラでは、間違った場所で跳ね返ります。
 * 深度はエンジンのワールドのもので、その中のすべてのエフェクトが同じ画像を読みます。GPU では、**Field に衝突**（Collide Field）に Scene Depth の Field を選んで元の解像度の深度を読みます（[Particles on the GPU](gpu-particles.md)）。どちらも同じ跳ね返り方になります。
 
 <a id="custom-attributes"></a>

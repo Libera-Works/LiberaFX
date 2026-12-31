@@ -41,7 +41,7 @@ class Effect:
                  nodes: dict[str, str] | None = None, turn: float = 0, about: tuple = (0, 1, 0), scale: tuple = (1, 1, 1),
                  plays: bool = True, published: tuple = (), instances: dict[str, tuple[str, tuple]] | None = None,
                  textures: dict[str, tuple] | None = None, rows: str = 'top', spline: tuple = (), fluids: bool = False, topologies: tuple = (),
-                 meshes: dict[str, str] | None = None, depth: bool = False, compute: bool | None = None,
+                 meshes: dict[str, str] | None = None, depth: bool = False, orthographic: bool = False, compute: bool | None = None,
                  colored: tuple = ()):
         """effect: below the fixtures, with a .txt of '<role> <node id>' lines beside it (names of the systems; not needed for GPU systems
         alone). cpu: the roles of the CPU systems that are read, or role -> cell(). gpu: role -> capacity of the GPU systems that are read;
@@ -55,7 +55,8 @@ class Effect:
         closed Bezier curve of the engine on the owner, each (point, the handle that leaves it); the other handle points the other way (Scene.spline). fluids:
         every read has the fluids that Fields read, and what else of the graphics card comes back to the CPU. meshes: identity in the effect -> 'cube',
         'cone' or 'plane', the shape of the engine, 1 m large, the cone with its tip up, the plane seen only from above. colored: the identities of Engine
-        Materials that get one of the engine without light, which shows its parameter Color. depth: the Scene Depth shows the plane z = 0, seen from z = 5 against z. compute: whether the
+        Materials that get one of the engine without light, which shows its parameter Color. depth: the Scene Depth shows the plane z = 0, seen from z = 5 against z. orthographic: this view has no
+        perspective and is 8 m wide, and a step .5 m high fills the quarter of it where x and y are above 2. compute: whether the
         topologies of the CPU particles are made on the graphics card, else as the engine has it. topologies: the roles of the GPU systems whose joined lines, and whose
         particles as they are drawn, every read has."""
         self.effect, self.manual_root, self.position, self.gpu = effect, manual_root, list(position), gpu or {}
@@ -66,6 +67,7 @@ class Effect:
         self.plays, self.published, self.instances = plays, list(published), instances or {}
         self.textures, self.rows, self.spline, self.fluids, self.topologies = textures or {}, rows, spline, fluids, list(topologies)
         self.colored = list(colored)
+        self.orthographic = orthographic
         self.meshes, self.depth, self.compute = meshes or {}, depth, '' if compute is None else 'on' if compute else 'off'
 
     def as_json(self, fixtures: Path) -> dict:
@@ -79,7 +81,7 @@ class Effect:
                 'plays': self.plays, 'published': self.published, 'fluids': self.fluids, 'topologies': self.topologies,
                 'textures': [{'identity': identity, 'rows': self.rows, 'width': width, 'texels': [value for texel in texels for value in texel]}
                              for identity, (width, texels) in ((identity, given if len(given) == 2 else (2, given)) for identity, given in self.textures.items())],
-                'depth': self.depth, 'compute': self.compute,
+                'depth': self.depth, 'orthographic': self.orthographic, 'compute': self.compute,
                 'colored': self.colored,
                 'meshes': [{'identity': identity, 'shape': shape} for identity, shape in self.meshes.items()],
                 'spline': _knots(self.spline),

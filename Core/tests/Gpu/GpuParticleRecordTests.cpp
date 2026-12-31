@@ -3,6 +3,7 @@
 // and the values, the births, the deaths and the event copies are the same with all of them.
 #include "../../Source/Math/LbFloatPolicy.h"
 #include "../../Source/Gpu/LbLslCpp.h"
+#include "../../Source/Collision/LbSceneDepthCollide.h"
 #include "../TestCheck.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 
@@ -40,7 +41,14 @@ float4 cEmitterPosition, cEmitterRows[4];
 #define LIBERA_CONST(name) c##name
 #define LIBERA_LOAD(buffer, index) load##buffer(index)
 #define LIBERA_STORE(buffer, index, value) store##buffer(index, value)
-#define LIBERA_SAMPLE_LEVEL(texture, uv, level) float4()
+// The only picture that a case reads is a Scene Depth.
+liberafx::scene_depth::Image gScene;
+inline auto sampleScene(const float2& uv) -> float4
+{
+    if (!gScene.valid()) return {};
+    return float4(gScene.depth[static_cast<uint>(uv.y * gScene.height) * gScene.width + static_cast<uint>(uv.x * gScene.width)], 0, 0, 0);
+}
+#define LIBERA_SAMPLE_LEVEL(texture, uv, level) sampleScene(uv)
 #include "LiberaMath.lsl.inl"
 #include "Random.lsl.inl"
 #include "VmFormulas.generated.lsl.inl"
@@ -240,8 +248,46 @@ static void namedAttributes()
             }
 }
 
+// #627: the shader finds the same surface in the camera's depth as Core's formula for CPU particles, with perspective and without.
+static void sceneDepth()
+{
+    auto& image = lsl::gScene;
+    image.width = 64;
+    image.height = 32;
+    for (auto texel = 0u; texel < 64 * 32; ++texel) // hills, a step, and a hole
+        image.depth.push_back(texel % 64 < 40 ? 6 + 0.02f * static_cast<float>(texel % 64) + 0.03f * static_cast<float>(texel / 64) : texel / 64 < 20 ? 4.5f : 0.0f);
+    const auto identity = liberafx::scene_depth::Matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    for (const auto orthographic : {false, true})
+    {
+        image.p00 = orthographic ? -0.25 : 1;
+        image.p11 = image.p00 * 2;
+        lsl::gFieldMappings.values = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {static_cast<float>(image.p00), static_cast<float>(image.p11), 1, 1.0f / 64}};
+        auto hits = 0, misses = 0;
+        for (auto index = 0; index < 4000; ++index)
+        {
+            // In the middle of texels, so that float and double look at the same one.
+            const auto part = [index](int factor) { return (index * factor % 1009) / 1009.0; };
+            const auto z = 3 + part(311) * 4, wide = orthographic ? 1 : z;
+            const auto column = static_cast<int>(part(17) * 70) - 3, row = static_cast<int>(part(101) * 36) - 2;
+            const double place[3] = {((column + 0.5) / 32 - 1) * wide / std::fabs(image.p00), (1 - (row + 0.5) / 16) * wide / std::fabs(image.p11), z};
+            const auto cpu = liberafx::scene_depth::sample(image, identity, identity, place);
+            const auto gpu = lsl::LiberaGpuSceneDepth(0, 0, {static_cast<float>(place[0]), static_cast<float>(place[1]), static_cast<float>(z)});
+            LIBERAFX_CHECK(cpu.valid == gpu.valid);
+            ++(cpu.valid ? hits : misses);
+            if (!cpu.valid) continue;
+            const auto near = [](double a, float b) { return std::fabs(a - static_cast<double>(b)) < 2e-3; };
+            LIBERAFX_CHECK(near(cpu.distance, gpu.distance) && near(cpu.surface[0], gpu.surface.x) && near(cpu.surface[1], gpu.surface.y) &&
+                near(cpu.surface[2], gpu.surface.z));
+            LIBERAFX_CHECK(near(cpu.normal[0], gpu.normal.x) && near(cpu.normal[1], gpu.normal.y) && near(cpu.normal[2], gpu.normal.z));
+        }
+        LIBERAFX_CHECK(hits > 1000 && misses > 100);
+    }
+    image = {};
+}
+
 int main()
 {
+    sceneDepth();
     constexpr auto kPosition = record::kLbGpuParticlePositionSlot, kSize = record::kLbGpuParticleSizeSlot, kAge = record::kLbGpuParticleAgeSlot;
     constexpr auto kLifetime = record::kLbGpuParticleLifetimeSlot, kAlive = record::kLbGpuParticleAliveSlot;
     constexpr auto kInfinity = std::numeric_limits<float>::infinity(), kNan = std::numeric_limits<float>::quiet_NaN();

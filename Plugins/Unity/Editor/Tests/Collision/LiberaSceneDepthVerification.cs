@@ -230,8 +230,18 @@ namespace LiberaFx.Unity.Editor
             return report + Looks("half render scale, Depth Texture off");
         }
 
-        // The camera draws to its screen and into a texture; the picture shows the step and the floor where they are.
+        // The camera draws to its screen and into a texture; the picture shows the step and the floor where they are, also without perspective (#627).
         static string Looks(string label)
+        {
+            var report = Look(label);
+            Camera.main.orthographic = true;
+            Camera.main.orthographicSize = 3;
+            report += Look(label + ", without perspective");
+            Camera.main.orthographic = false;
+            return report;
+        }
+
+        static string Look(string label)
         {
             var report = "";
             var target = new RenderTexture(320, 200, 24);
@@ -254,8 +264,10 @@ namespace LiberaFx.Unity.Editor
                     // As LiberaGpuSceneDepth in GpuParticle.lsl.
                     var place = new Vector4(x, y, ground, 1);
                     var view = new Vector3(Vector4.Dot(right, place), Vector4.Dot(down, place), Vector4.Dot(forward, place));
-                    var column = (int)((view.x * projection.x / view.z * .5f + .5f) * picture.width);
-                    var row = (int)((.5f - view.y * projection.y / view.z * .5f) * picture.height);
+                    Require(projection.x < 0 == Camera.main.orthographic, name + ": the numbers say whether there is perspective.");
+                    var spread = Camera.main.orthographic ? -1 : view.z;
+                    var column = (int)((view.x * projection.x / spread * .5f + .5f) * picture.width);
+                    var row = (int)((.5f - view.y * projection.y / spread * .5f) * picture.height);
                     var found = depth[row * picture.width + column];
                     Require(Mathf.Abs(found - view.z) < .02f, $"{name}: at ({x}, {y}) the surface is {view.z} away, the picture ({picture.width} x {picture.height}) says {found}.");
                 }

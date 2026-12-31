@@ -14,7 +14,7 @@ struct FLiberaSceneDepthImage
     int32 Width = 0;
     int32 Height = 0;
     FMatrix CameraToWorld = FMatrix::Identity; // column convention: M[row][3] is the camera position
-    float P00 = 0;
+    float P00 = 0; // both negative: the view has no perspective (#627)
     float P11 = 0;
 };
 

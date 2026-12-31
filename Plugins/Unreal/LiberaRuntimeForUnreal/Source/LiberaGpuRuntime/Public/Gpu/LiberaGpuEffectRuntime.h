@@ -393,7 +393,7 @@ public:
     bool ReadSpawnStateForTest(TArray<uint32>& words, FString& report);
     // Tests (W7c): replaces the captured scene depth with `depth` (width x height linear view
     // depths in Unreal units, row 0 at the top) seen by a camera with this world-to-view matrix
-    // (column convention: x right, y up, z forward) and projection scales.
+    // (column convention: x right, y up, z forward) and projection scales (negative: without perspective).
     bool SetSceneDepthForTest(const TArray<float>& depth, int32 width, int32 height, const FMatrix& worldToView, float p00, float p11);
     // Tests (W6-2): topology `index`'s counters (points, segments; 4..7 the draw arguments) and its
     // first `pointCount` built points (3 float4 each: position + width, color, u / along / strip).

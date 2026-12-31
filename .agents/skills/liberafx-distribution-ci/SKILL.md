@@ -52,6 +52,7 @@ Notes the next release must carry (#562, one Particle card, and #581; remove thi
 - **A soft library that is bound but missing from the build no longer stops the effect** (#581, Unreal and Unity). It plays without those points, and one warning names the library. A slot without a library still waits.
 - **A GPU particle whose stored value is not finite gets 0 there** (#581), as a CPU particle does. Before, the particle ended.
 - **InverseLerp between two numbers that lie further apart than the largest float gives 0 on the CPU** (#395, #581), as on the GPU.
+- **Collisions with the scene depth work under orthographic cameras** (#627), for CPU and GPU particles in Unreal, Unity and Godot. Before, particles met the ground of another place in the picture. In a custom engine, negate `p00` and `p11` of `LiberaSceneDepthImage` for such a camera; nothing else of the C ABI has changed.
 
 ### GitHub prerelease body template
 
