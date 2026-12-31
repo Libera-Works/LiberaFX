@@ -1,3 +1,5 @@
+using LiberaFx.Converter.Ir;
+
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
@@ -22,9 +24,12 @@ public static class GpuStoredAttributes
         program.Attributes.Where(attribute => stored.All(item => item.Id != attribute.Id)).ToArray();
 
     /// <summary>Of the fixed attributes, the rows of what Spawn, Update or the solver (Velocity) writes: nobody can read another one.</summary>
-    internal static GpuParticleRecord Record(GpuProgram lowered)
+    internal static GpuParticleRecord Record(GpuProgram lowered) => Record(lowered, IrHead.Of(lowered.Kernels.Select(GpuIr.Head)));
+
+    /// <param name="head">What Spawn and Update write. No pass takes a write away, so the kernels give the same before and after the passes.</param>
+    internal static GpuParticleRecord Record(GpuProgram lowered, IrHead head)
     {
-        var stored = lowered.Kernels.SelectMany(kernel => kernel.Writes).Select(write => write.Attribute).ToHashSet(StringComparer.Ordinal);
+        var stored = head.Names(IrUseKind.WritesAttribute).ToHashSet(StringComparer.Ordinal);
         if (lowered.Constraints is { Count: > 0 }) stored.Add(nameof(GpuAttributeSlot.Velocity));
         return GpuParticleRecord.Of(lowered.Attributes, GpuParticleLayout.Of(stored));
     }

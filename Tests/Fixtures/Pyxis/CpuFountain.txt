@@ -1,4 +1,6 @@
 CPU Fountain/spawn: 30 instructions
+  # ReadsAttribute: Seed
+  # WritesAttribute: Color, Lifetime, Position, Size, Velocity
   v0 = CallSignal CpuParticleStageEvent                                 ; Fountain/spawn/spawn
   v1 = Constant Float 1.6                                               ; Fountain/spawn/particleLifetime
   v2 = Move Float v1                                                    ; Fountain/spawn/particleLifetime
@@ -31,6 +33,9 @@ CPU Fountain/spawn: 30 instructions
   v29 = CallSignal CpuParticleSetLife v2                                ; (8e7b570e)
 
 CPU Fountain/update: 30 instructions
+  # ReadsAttribute: Age, Lifetime, Position, Velocity
+  # WritesAttribute: Color, Position, Velocity
+  # Uniform: deltaTime
   v0 = CallSignal CpuParticleStageEvent                                 ; Fountain/update/update
   v1 = ReadAttribute Float3 CpuParticlePosition                         ; (93d9e52b)
   v2 = ReadAttribute Float3 CpuParticleVelocity                         ; (5dec1775)
@@ -63,6 +68,8 @@ CPU Fountain/update: 30 instructions
   v29 = CallSignal CpuParticleSetColor v28                              ; (8b09c337)
 
 CPU: 33 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size
+  # Uniform: viewRow0, viewRow1, viewRow2, viewRow3
   v0 = Parameter Float4 (1, 0, 0, 0)                                    ; (db7d24eb)
   v1 = Move Float4 v0                                                   ; (db7d24eb)
   v2 = Parameter Float4 (0, 1, 0, 0)                                    ; (5c18801e)
@@ -98,6 +105,8 @@ CPU: 33 instructions
   v32 = Move Float3 v30                                                 ; (09e7cdba)
 
 GPU Render Fountain/proceduralGlow: 38 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size
+  # Uniform: drawRow0, drawRow1, drawRow2, sizeScale, viewRow0, viewRow1, viewRow2
   v0 = ReadUniform Float4 viewRow0                                      ; (db7d24eb)
   v1 = ReadUniform Float4 viewRow1                                      ; (5c18801e)
   v2 = ReadUniform Float4 viewRow2                                      ; (be707f20)

@@ -62,10 +62,10 @@ public static partial class GpuRenderGraph
                 return (null, $"'{differing.Op}' differs between the CPU and GPU Render Graph.");
             var compiled = GpuRenderKernel.CompileUploaded(kernel, builder.CpuInputs.Select(input => new AttributeDeclaration(input.Key, input.Value.Type)));
             var bytes = compiled.SerializeLittleEndian();
-            var inputs = builder.CpuInputs.Select(input => new CpuSpriteGpuInput(input.Value.Source, input.Value.Index,
+            var inputs = builder.CpuInputs.Where(input => compiled.Record.Named.ContainsKey(input.Key)).Select(input => new CpuSpriteGpuInput(input.Value.Source, input.Value.Index,
                 compiled.Record.Named[input.Key].Word, ParticleAbi.FloatComponentCount(input.Value.Type))).ToArray();
             var program = new GpuRenderProgram(Convert.ToBase64String(bytes), lowered.Stride,
-                lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
+                lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray()) { Results = compiled.HeadOfResults };
             var (positionSource, boundsFallback) = PositionSource(lowered, kernel);
             var (sizeSource, sizeConstant) = SizeSource(lowered, kernel, positionSource == "drawnParticle");
             return (new CpuSpriteGpuProgram(program, inputs, positionSource, boundsFallback,

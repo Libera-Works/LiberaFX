@@ -15,7 +15,7 @@ public interface IIrNames
 }
 
 /// <summary>
-/// Pyxis as text (docs/design/foundation-2.md, P1): one line for each instruction in its order, with the node that it comes from. For reading and for the golden texts of the
+/// Pyxis as text (docs/design/foundation-2.md, P1): its head, then one line for each instruction in its order, with the node that it comes from. For reading and for the golden texts of the
 /// tests; nothing reads it back.
 /// <code>v3 = Multiply Float3 v1, v2.x  ; flow/update/drift</code>
 /// </summary>
@@ -28,6 +28,9 @@ public static class IrText
     {
         var values = new Dictionary<IrInstruction, int>();
         var text = new StringBuilder();
+        foreach (var uses in program.Head.Uses.GroupBy(use => use.Kind).OrderBy(group => group.Key))
+            text.Append("  # ").Append(uses.Key).Append(uses.Key == IrUseKind.ReadsOthers ? "" : ": ")
+                .AppendJoin(", ", uses.Select(use => use.Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)).Append('\n');
         foreach (var item in program.Instructions)
         {
             var line = new StringBuilder("  ");

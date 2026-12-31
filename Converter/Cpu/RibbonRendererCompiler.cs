@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LiberaFx.Converter.Ir;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Sprite;
@@ -411,7 +412,7 @@ public static class RibbonRendererCompiler
         // A Ribbon with a Render Graph (Direct Draw's Ribbon card): each list or history point is evaluated as a
         // particle (position, size = width, color); the Draw Matrix (BindDrawMatrices) is its context.
         string? renderGraph = null;
-        IReadOnlyList<RenderGraphInputBinding>? renderGraphInputs = null;
+        IrHead? renderGraphResults = null;
         Guid[]? drawMatrixRowNodeIds = null;
         // The Ribbon renderer's own Draw Matrix (BindDrawMatrices), when connected: the Render Graph context of a
         // list / history ribbon; on a particle or Field topology it applies on top of the producer's (#92).
@@ -429,7 +430,7 @@ public static class RibbonRendererCompiler
             var compiled = RenderGraphCompilation.Compile(
                 node.ChildGraph is null ? node with { ChildGraph = DefaultRenderGraph(node) } : node, resources);
             renderGraph = Convert.ToBase64String(compiled.Binary);
-            renderGraphInputs = compiled.Inputs;
+            renderGraphResults = compiled.Results;
             // #494: the slots are places in the card's own particle, so no other points have them.
             if (compiled.Inputs.Any(input => input.Source == RenderGraphInputSource.ParticleCustom) &&
                 (particles is null || particles.System == Guid.Empty || particles.System != RibbonRendererSchema.Owner(node)))
@@ -454,7 +455,7 @@ public static class RibbonRendererCompiler
             renderGraph, drawMatrixRowNodeIds, sourceDrawMatrixRowNodeIds,
             target = RenderTargets.Resolve(node), bounds = RendererBounds.Resolve(node, gpu: false),
             // #285 why the ribbon depends on the camera: its Render Graph's view inputs, and Camera facing.
-            viewDependent = (uint)ViewDependenceRules.Of(renderGraphInputs,
+            viewDependent = (uint)ViewDependenceRules.Of(renderGraphResults,
                 ribbonCameraFacing: !crossRibbon && cameraFacing) };
     }
 

@@ -293,6 +293,14 @@ passes; a node is named by its line in the effect, one that the converter made s
 `LIBERA_STEP_…`; the generator refuses a number there. No package changed by a byte, and the compiled shaders are the same. `IrCatalogue.Fault` holds an instruction against its entry, and `Tests --ir-owners` asks
 it for every instruction of all samples. In a picture every value has four lanes and on the CPU an operand names words, so only the GPU's inputs are held against their types.
 
+**P3 is built (2026-12-31).** Each instruction carries its uses (`IrUse`: an attribute that it reads or writes, a uniform, a Field, a Point Set, an event, a texture, another particle), and `IrProgram.Head` collects
+them from the instructions that are there, so no pass can make it wrong. From the head come the particle record, what a step remembers of other particles, the rows and inputs of uploaded CPU particles, the tables
+of Fields and textures and the emitter matrices of a GPU Particle, and whether a compiled draw depends on the camera. `HeadOfResults` leaves out what no output depends on: a Render Graph on the CPU is written without
+passes, so an unread Render View is still in its program. `Tests --ir-heads` holds the CPU's program, the GPU's packet and the graph of 276 Render Graphs against each other. No package changed by a byte.
+
+Still from a graph, because it is asked before there is a program: which channel an attribute of a CPU particle gets, the table of inputs that is written into a Render Graph's CPU program, and the camera question of a
+card that is not compiled yet. P4 gives those the program of Carina. On the CPU the head does not name Fields, Point Sets and events yet: their nodes have only numbers there. The head of a picture is empty.
+
 ### 3.7 After P8: what is left of Carina, Pyxis and Vela, in the same version (user, 2026-12-31)
 
 When the way Carina → Pyxis → Vela stands, the issues around it are worked off **together, as part of version 2** and not one by one later.

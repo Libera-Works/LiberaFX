@@ -17,6 +17,9 @@ public sealed record GpuRenderProgram(string Base64, int Stride, IReadOnlyList<G
     /// <summary>#294: the operators the packet uses by full name, and the packs (with their table hash) they come from.</summary>
     public IReadOnlyList<GpuPacketOperator> Operators => GpuOperatorNames.Used(Base64);
     public IReadOnlyList<GpuPacketPack> OperatorPacks => GpuOperatorNames.Packs;
+    /// <summary>What its outputs depend on, for the draw that is compiled with it; not in the package.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public LiberaFx.Converter.Ir.IrHead? Results { get; init; }
 }
 
 /// <summary>
@@ -254,7 +257,7 @@ public static partial class GpuRenderGraph
         var kernel = new GpuRenderKernelBuilder(renderer, particle: particle, declared: state.Program.Attributes).Build(lowered);
         var compiled = GpuRenderKernel.Compile(kernel, particle);
         return new GpuRenderProgram(Convert.ToBase64String(compiled.SerializeLittleEndian()), lowered.Stride,
-            lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray());
+            lowered.Outputs.Select(output => new GpuRenderOutput(output.Id, output.Offset, output.Width, output.Space.ToString())).ToArray()) { Results = compiled.HeadOfResults };
     }
 
     /// <summary>

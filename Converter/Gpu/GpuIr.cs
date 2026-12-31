@@ -55,19 +55,48 @@ internal static class GpuIr
             }
             var (opcode, type) = GpuNodePacks.Table.Instruction(node.Op)?.Instruction ?? ((GpuInstructionOpcode)(uint)node.Op, node.Type);
             var item = program.Add(Operation(opcode), TypeOf(type), node.Inputs.Select(input => new IrOperand(values[input])),
-                node.Owner ?? new(node.Id, kernel.Id), node);
+                node.Owner ?? new(node.Id, kernel.Id), node, uses: [.. Uses(node, kernel.Stage)]);
             values.Add(node.Id, item);
             foreach (var other in node.AlsoFor ?? []) program.AddTwin(item, other);
         }
         var types = filled.Nodes.ToDictionary(node => node.Id, node => node.Type, StringComparer.Ordinal);
         foreach (var write in filled.Writes)
-            program.Add(Operation(GpuInstructionOpcode.WriteAttribute), TypeOf(types[write.Value]), [new(values[write.Value])], write.Owner ?? new(write.Id, kernel.Id), write);
+            program.Add(Operation(GpuInstructionOpcode.WriteAttribute), TypeOf(types[write.Value]), [new(values[write.Value])], write.Owner ?? new(write.Id, kernel.Id), write, uses: Uses(write, kernel.Stage, TypeOf(types[write.Value])));
 
         var before = Watch is null ? null : program.Copy();
         IrPasses.ShareTwins(program);
         IrPasses.RemoveUnread(program);
         var read = program.Instructions.Select(item => item.Source).OfType<GpuNode>().Select(node => node.Id).ToHashSet(StringComparer.Ordinal);
         return new(kernel with { Nodes = kernel.Nodes.Where(node => read.Contains(node.Id)).ToList() }, program, before);
+    }
+
+    /// <summary>What a kernel uses by its operators, before it is lowered and any pass ran.</summary>
+    public static IrHead Head(KernelGraph kernel) =>
+        new([.. kernel.Nodes.SelectMany(node => Uses(node, kernel.Stage)), .. kernel.Writes.SelectMany(write => Uses(write, kernel.Stage, IrType.None))]);
+
+    private static IrUse[] Uses(AttributeWrite write, KernelStage stage, IrType type) =>
+        stage == KernelStage.Render ? [] : [new(IrUseKind.WritesAttribute, write.Attribute, type)]; // an output of a Render Graph is no attribute
+
+    private static IEnumerable<IrUse> Uses(GpuNode node, KernelStage stage)
+    {
+        switch (node.Op)
+        {
+            case GpuOp.ReadAttribute: yield return new(IrUseKind.ReadsAttribute, node.Attribute!, TypeOf(node.Type)); break;
+            case GpuOp.ReadAttributeById:
+                yield return new(IrUseKind.ReadsOthers);
+                yield return new(IrUseKind.ReadsAttributeOfOthers, node.Attribute!, TypeOf(node.Type));
+                break;
+            case GpuOp.ReadParticleFound: yield return new(IrUseKind.ReadsOthers); break;
+            case GpuOp.ReadUniform when node.Uniform is { } uniform:
+                yield return new(IrUseKind.Uniform, uniform, TypeOf(node.Type));
+                if (uniform == GpuBirthNumber.Uniform && stage != KernelStage.Spawn) yield return new(IrUseKind.ReadsAttribute, GpuBirthNumber.Attribute); // #562: Spawn stored it
+                break;
+            case GpuOp.WorldField: yield return new(IrUseKind.WorldField, node.Resource!); break;
+            case GpuOp.PointSetSample or GpuOp.PointSetCount: yield return new(IrUseKind.PointSet, node.Resource!); break;
+            case GpuOp.PointSetRead when node.Resource is { } column: yield return new(IrUseKind.PointSetAttribute, column); break;
+            case GpuOp.EmitEvent: yield return new(IrUseKind.Event, node.Resource?.Trim() ?? ""); break;
+            case GpuOp.SceneDepth or GpuOp.SceneCollide: yield return new(IrUseKind.Texture, GpuSceneDepth.SlotId); break;
+        }
     }
 
     /// <summary>Fills the words of the instructions: aux, integer and the four floats of the immediate, all as bits.</summary>

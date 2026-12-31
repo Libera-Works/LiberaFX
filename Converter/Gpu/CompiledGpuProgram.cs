@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Serialization;
+using LiberaFx.Converter.Ir;
 
 namespace LiberaFx.Converter.Gpu;
 
@@ -71,6 +72,7 @@ public sealed class CompiledGpuProgram
     public IReadOnlyList<GpuConstraintMetadata>? Constraints => GpuConstraints.Metadata(snapshot);
     public IReadOnlyList<GpuDiagnostic> Diagnostics { get; } = Array.AsReadOnly(Array.Empty<GpuDiagnostic>());
     private readonly GpuProgram snapshot;
+    private readonly IrHead head;
     /// <summary>#225: the named attributes nothing writes. They take no space and every reader gets 0.</summary>
     public IReadOnlyList<AttributeDeclaration> UnwrittenAttributes { get; }
     internal CompiledGpuProgram(GpuProgram lowered, IReadOnlyList<GpuIrKernel> kernels, string json, IReadOnlyList<AttributeDeclaration> unwritten)
@@ -81,17 +83,18 @@ public sealed class CompiledGpuProgram
         snapshot = p; ProgramId = p.Id; Capacity = p.Capacity; CanonicalJson = json; ContentHash = GpuHash.Of(json);
         Kernels = Array.AsReadOnly(p.Kernels.Select((k, i) => new KernelMetadata(
             k.Id, k.Stage, 64, (p.Capacity + 63) / 64)).ToArray());
-        var slots = GpuSceneDepth.Resources(p);
+        head = IrHead.Of(kernels.Select(kernel => kernel.Program.Head));
+        var slots = head.Has(IrUseKind.Texture, GpuSceneDepth.SlotId) ? [.. p.Resources, GpuSceneDepth.Slot] : p.Resources;
         Resources = Array.AsReadOnly(slots.Select((r, i) =>
             new ResourceMetadata(r.Id, r.Kind, i, r.Width, r.Height)).ToArray());
         Flow = Array.AsReadOnly(p.Flow.Select(f => new FlowMetadata(f.Id, f.Kind, f.Kernel, f.Resource)).ToArray());
-        var worldFields = p.WorldFields ?? GpuWorldFields.Used(p);
+        var worldFields = p.WorldFields ?? [.. head.Names(IrUseKind.WorldField)];
         WorldFields = Array.AsReadOnly(worldFields.ToArray());
         var pointSets = p.PointSets ?? GpuPointSets.Used(p);
         PointSets = Array.AsReadOnly(pointSets.ToArray());
         EventNames = GpuEventNames.Checked(GpuEventNames.Of(p), "this particle system");
-        Record = GpuStoredAttributes.Record(p);
-        var remembered = GpuRememberedAttributes.Of(p);
+        Record = GpuStoredAttributes.Record(p, head);
+        var remembered = GpuRememberedAttributes.Of(head);
         RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, Record, worldFields, pointSets, p.Seed ?? 1, EventNames, remembered)).ToArray());
     }
     /// <summary>What every engine needs besides the register packets: capacity, flow, resources and
@@ -102,8 +105,8 @@ public sealed class CompiledGpuProgram
         {
             ProgramId = ProgramId,
             EmitterMatrix = snapshot.TransformEmitterShape ||
-                snapshot.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterRow", StringComparison.Ordinal) == true)),
-            EmitterDeltaMatrix = snapshot.Kernels.Any(k => k.Nodes.Any(n => n.Uniform?.StartsWith("emitterDelta", StringComparison.Ordinal) == true)),
+                head.Names(IrUseKind.Uniform).Any(name => name.StartsWith("emitterRow", StringComparison.Ordinal)),
+            EmitterDeltaMatrix = head.Names(IrUseKind.Uniform).Any(name => name.StartsWith("emitterDelta", StringComparison.Ordinal)),
             Version = GpuExportMetadata.CurrentVersion,
             HasSpawnRate = snapshot.SpawnRate is not null,
             CustomAttributes = Record.Named.Count > 0 ? snapshot.Attributes.Where(a => Record.Named.ContainsKey(a.Id))

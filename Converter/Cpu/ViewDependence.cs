@@ -1,3 +1,5 @@
+using LiberaFx.Converter.Ir;
+
 namespace LiberaFx.Converter.Cpu;
 
 /// <summary>
@@ -22,7 +24,7 @@ public enum ViewDependence : uint
 
 public static class ViewDependenceRules
 {
-    /// <summary>The bits of a draw from its compiled Render Graph's inputs, its sort mode and its ribbon facing.</summary>
+    /// <summary>The bits of a draw that is not compiled yet: from the inputs of its Render Graph, its sort mode and its ribbon facing.</summary>
     public static ViewDependence Of(IEnumerable<RenderGraphInputBinding>? renderGraphInputs, string? sortMode = null,
         bool ribbonCameraFacing = false)
     {
@@ -40,6 +42,15 @@ public static class ViewDependenceRules
         }
         if (sortMode is "viewDepth" or "distance" or "ViewDepth" or "Distance") bits |= ViewDependence.Sort;
         if (ribbonCameraFacing) bits |= ViewDependence.RibbonFacing;
+        return bits;
+    }
+
+    /// <summary>The bits of a compiled draw: from what the outputs of its Render Graph depend on, on the CPU (<see cref="RenderGraphCompilation.Result.Results"/>) or the GPU.</summary>
+    public static ViewDependence Of(IrHead? results, string? sortMode = null, bool ribbonCameraFacing = false)
+    {
+        var bits = Of((IEnumerable<RenderGraphInputBinding>?)null, sortMode, ribbonCameraFacing);
+        foreach (var name in results?.Names(IrUseKind.Uniform) ?? [])
+            bits |= name.StartsWith("viewRow", StringComparison.Ordinal) ? ViewDependence.ViewRows : name == "viewProjection" ? ViewDependence.Projection : ViewDependence.None;
         return bits;
     }
 

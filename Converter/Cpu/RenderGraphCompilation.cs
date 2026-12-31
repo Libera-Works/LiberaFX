@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using LiberaFx.Converter.Ir;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 
@@ -26,7 +27,21 @@ public enum RenderGraphInputSource : byte
 /// Render Particle Custom of GPU particles reads (#225), and Type its type in the graph; Index is unused then.
 /// </summary>
 public sealed record RenderGraphInputBinding(Guid NodeId, RenderGraphInputSource Source, int Width, int Index, bool Live = true,
-    string? Attribute = null, LiberaFx.Converter.Gpu.GpuType Type = LiberaFx.Converter.Gpu.GpuType.Float);
+    string? Attribute = null, LiberaFx.Converter.Gpu.GpuType Type = LiberaFx.Converter.Gpu.GpuType.Float)
+{
+    /// <summary>What it is in the head of a program, under the names that the GPU's kernels use too.</summary>
+    internal IrUse Use => Source switch
+    {
+        RenderGraphInputSource.Particle => new(IrUseKind.ReadsAttribute, RenderGraphContract.ParticleAttributes[Index].Id is "life" ? "Lifetime" : Capital(RenderGraphContract.ParticleAttributes[Index].Id)),
+        RenderGraphInputSource.ParticleCustom => new(IrUseKind.ReadsAttribute, Attribute ?? $"Custom {Index}"),
+        RenderGraphInputSource.ViewRow => new(IrUseKind.Uniform, $"viewRow{Index}"),
+        RenderGraphInputSource.DrawRow => new(IrUseKind.Uniform, $"drawRow{Index}"),
+        RenderGraphInputSource.ViewProjection => new(IrUseKind.Uniform, "viewProjection"),
+        _ => new(IrUseKind.Uniform, $"clock{Index}")
+    };
+
+    private static string Capital(string id) => char.ToUpperInvariant(id[0]) + id[1..];
+}
 public sealed record RenderGraphOutputBinding(Guid NodeId, string Id, int Width, RenderGraphSpace Space, int Offset);
 
 /// <summary>
@@ -48,7 +63,12 @@ public static class RenderGraphCompilation
     public static readonly IReadOnlyList<string> MatrixColumns = ["xAxis", "yAxis", "zAxis", "translation"];
 
     public sealed record Result(byte[] Binary, IReadOnlyList<RenderGraphInputBinding> Inputs,
-        IReadOnlyList<RenderGraphOutputBinding> Outputs, int Stride);
+        IReadOnlyList<RenderGraphOutputBinding> Outputs, int Stride)
+    {
+        /// <summary>What the program uses, and what of it the outputs depend on.</summary>
+        public required IrHead Head { get; init; }
+        public required IrHead Results { get; init; }
+    }
 
     /// <summary>
     /// Backend-neutral front end: context nodes become plain value nodes (listed in Inputs),
@@ -342,7 +362,8 @@ public static class RenderGraphCompilation
     private static Result Write(GraphNodeSnapshot renderer, VfxProgram program, IReadOnlyList<RenderGraphInputBinding> inputs,
         IReadOnlyList<RenderGraphOutputBinding> outputs, int offset)
     {
-        var bytes = program.ToPackageBinary(new(PinnedNodes: outputs.Select(output => output.NodeId).ToHashSet()));
+        var (bytes, head, results) = program.ToPackage(new(PinnedNodes: outputs.Select(output => output.NodeId).ToHashSet(),
+            HostNodes: inputs.ToDictionary(input => input.NodeId, input => input.Use)));
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {
@@ -379,7 +400,7 @@ public static class RenderGraphCompilation
         {
             throw new InvalidDataException($"The Render Graph of '{renderer.Name}' exceeds {MaximumBinaryBytes} bytes.");
         }
-        return new Result(binary, inputs, outputs, offset);
+        return new Result(binary, inputs, outputs, offset) { Head = head, Results = results };
     }
 
     private static Guid Id(string seed)

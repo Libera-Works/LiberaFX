@@ -16,15 +16,22 @@ public static class IrPasses
     /// <summary>Removes what no effect needs. An instruction that may fail stays, with all that it reads, so an error stays where it was.</summary>
     public static void RemoveUnread(IrProgram program)
     {
+        var read = ReadBy(program, IrFlags.HasEffect | IrFlags.MayFail);
+        program.Remove(item => read.Contains(item) ? null : new(IrNodeState.Unread));
+    }
+
+    /// <summary>The instructions with one of these flags, and all that they read.</summary>
+    internal static HashSet<IrInstruction> ReadBy(IrProgram program, IrFlags roots)
+    {
         var read = new HashSet<IrInstruction>();
         for (var index = program.Instructions.Count - 1; index >= 0; index--)
         {
             var item = program.Instructions[index];
-            if (item.Is(IrFlags.HasEffect | IrFlags.MayFail)) read.Add(item);
+            if (item.Is(roots)) read.Add(item);
             if (read.Contains(item))
                 foreach (var input in item.Inputs) read.Add(input.Value);
         }
-        program.Remove(item => read.Contains(item) ? null : new(IrNodeState.Unread));
+        return read;
     }
 
     /// <summary>

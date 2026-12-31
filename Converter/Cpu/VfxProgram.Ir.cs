@@ -62,6 +62,21 @@ public sealed partial class VfxProgram
     private static readonly HashSet<Guid> IrAttributeReadTypes =
         Enumerable.Range(0x10, 10).Select(suffix => new Guid($"7c7e1000-2521-4bdb-b8a0-2100000000{suffix:x2}")).ToHashSet();
 
+    // What the particle nodes read and write, under the names that the GPU's kernels use too. The nodes of World Fields, Point Sets and events have only numbers here.
+    private static readonly Dictionary<Guid, IrUse[]> IrParticleUses = new (int Node, IrUse[] Uses)[]
+    {
+        (0x10, [new(IrUseKind.ReadsAttribute, "Position")]), (0x11, [new(IrUseKind.ReadsAttribute, "Velocity")]), (0x12, [new(IrUseKind.ReadsAttribute, "Color")]),
+        (0x13, [new(IrUseKind.ReadsAttribute, "Size")]), (0x14, [new(IrUseKind.ReadsAttribute, "Lifetime")]), (0x15, [new(IrUseKind.ReadsAttribute, "Age")]),
+        (0x16, [new(IrUseKind.ReadsAttribute, "Id")]), (0x17, [new(IrUseKind.ReadsAttribute, "Seed")]), (0x18, [new(IrUseKind.Uniform, "deltaTime")]),
+        (0x19, [new(IrUseKind.ReadsAttribute, "Custom")]), (0x29, [new(IrUseKind.Uniform, "spawnIndex")]),
+        (0x20, [new(IrUseKind.WritesAttribute, "Position")]), (0x21, [new(IrUseKind.WritesAttribute, "Velocity")]), (0x22, [new(IrUseKind.WritesAttribute, "Color")]),
+        (0x23, [new(IrUseKind.WritesAttribute, "Size")]), (0x24, [new(IrUseKind.WritesAttribute, "Lifetime")]), (0x26, [new(IrUseKind.WritesAttribute, "Age")]),
+        (0x25, [new(IrUseKind.ReadsAttribute, "Position"), new(IrUseKind.ReadsAttribute, "Velocity"), new(IrUseKind.Uniform, "deltaTime"),
+            new(IrUseKind.WritesAttribute, "Position"), new(IrUseKind.WritesAttribute, "Velocity")]), (0x27, [new(IrUseKind.WritesAttribute, "Custom")]),
+        (0x1a, [new(IrUseKind.ReadsOthers)]), (0x1b, [new(IrUseKind.ReadsOthers)]), (0x1c, [new(IrUseKind.ReadsOthers)]), (0x1d, [new(IrUseKind.ReadsOthers)]),
+        (0x6a, [new(IrUseKind.ReadsOthers)]), (0x66, [new(IrUseKind.ReadsOthers)]), (0x67, [new(IrUseKind.ReadsOthers)]), (0x69, [new(IrUseKind.ReadsOthers)])
+    }.ToDictionary(item => new Guid($"7c7e1000-2521-4bdb-b8a0-2100000000{item.Node:x2}"), item => item.Uses);
+
     /// <summary>The typed program as instructions.</summary>
     /// <param name="fixedNumbers">Nobody sets a parameter of this program while it runs, but for the pinned nodes'.</param>
     private ProgramIr Lower(VfxEncodeOptions options, bool fixedNumbers)
@@ -122,7 +137,7 @@ public sealed partial class VfxProgram
             void Emit(IrOperation operation, IrType type, params uint[] words)
             {
                 row.Call = program.Add(pinned[index] ? operation with { Flags = operation.Flags | IrFlags.HasEffect } : operation, type, inputs, row.Node, row,
-                    [unchecked((uint)node.BranchGuardId), .. words]);
+                    [unchecked((uint)node.BranchGuardId), .. words], uses: [.. Uses(node, row, customById.TryGetValue(node.NodeId, out var made) ? made.TypeId : null, options)]);
             }
             void Out(GraphValueType type, int field = 0) => row.Outputs.Add(new(VmTypeOf(type), ValueFlags(type), new(row.Call!, field)));
             void Table(VmOp op)
@@ -305,6 +320,16 @@ public sealed partial class VfxProgram
             }
         }
         return ir;
+
+        static IEnumerable<IrUse> Uses(VfxTypedInstruction node, NodeRow row, Guid? type, VfxEncodeOptions options)
+        {
+            if (options.HostNodes?.TryGetValue(node.NodeId, out var host) == true) yield return host;
+            if (node.Opcode == VfxOpcode.Time) yield return new(IrUseKind.Uniform, "time");
+            if (type is not { } id || !IrParticleUses.TryGetValue(id, out var uses)) yield break;
+            foreach (var use in uses)
+                // A channel by its number, when no wire chooses it.
+                yield return use.Name == "Custom" && row.Numbers is [{ Slot: 0 } slot, ..] ? use with { Name = $"Custom {(int)slot.Values[0]}" } : use;
+        }
 
         static Constant Number(int slot, VmType type, byte flags, double[] values, bool pmap = true) =>
             new() { Slot = slot, Type = type, Flags = flags, Values = values.Take(VmOperations.TypeWords[(int)type]).ToArray(), Pmap = pmap };

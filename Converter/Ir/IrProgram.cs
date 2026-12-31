@@ -37,9 +37,9 @@ public readonly record struct IrOperand(IrInstruction Value, int Lane = IrOperan
 /// <summary>One instruction. Its value is what its readers name; the target gives it a register later.</summary>
 public sealed class IrInstruction
 {
-    internal IrInstruction(int id, IrOperation operation, IrType type, IrOperand[] inputs, object? source, uint[]? words, IrNode node, int region)
+    internal IrInstruction(int id, IrOperation operation, IrType type, IrOperand[] inputs, object? source, uint[]? words, IrNode node, int region, IReadOnlyList<IrUse> uses)
     {
-        Id = id; Operation = operation; Type = type; Inputs = inputs; Source = source; Words = words; Node = node; Region = region;
+        Id = id; Operation = operation; Type = type; Inputs = inputs; Source = source; Words = words; Node = node; Region = region; Uses = uses;
     }
 
     /// <summary>One number in its program, and the same in every copy of it: the account finds the instruction by it.</summary>
@@ -57,6 +57,8 @@ public sealed class IrInstruction
     public IReadOnlyList<IrNode> SharedBy { get; internal set; } = [];
     /// <summary>Values form pure regions. Between two of them stands something that changes what a read gives (a write, a Signal).</summary>
     public int Region { get; }
+    /// <summary>What it reads or writes outside the program (<see cref="IrHead"/>).</summary>
+    public IReadOnlyList<IrUse> Uses { get; }
     /// <summary>The front end calculated this value once for two nodes; this is the second one's.</summary>
     internal IrInstruction? TwinOf { get; init; }
 
@@ -83,15 +85,26 @@ public sealed class IrProgram
     /// <summary>The words of the instructions that <see cref="IrPasses.FoldConstants"/> made constants, by <see cref="IrInstruction.Id"/>, also of those that are gone since.</summary>
     public IReadOnlyDictionary<int, uint[]> Folded => _folded;
 
-    public IrInstruction Add(IrOperation operation, IrType type, IEnumerable<IrOperand> inputs, IrNode node, object? source = null, uint[]? words = null, int region = 0)
+    /// <summary>What the program uses as it is now.</summary>
+    public IrHead Head => new(_instructions.SelectMany(item => item.Uses));
+
+    /// <summary>What its writes and outputs depend on: without a value that nobody reads, also where that one stays because it may fail or because no pass ran.</summary>
+    public IrHead HeadOfResults()
     {
-        var made = new IrInstruction(_next++, operation, type, [.. inputs], source, words, node, region);
+        var read = IrPasses.ReadBy(this, IrFlags.HasEffect);
+        return new(_instructions.Where(read.Contains).SelectMany(item => item.Uses));
+    }
+
+    public IrInstruction Add(IrOperation operation, IrType type, IEnumerable<IrOperand> inputs, IrNode node, object? source = null, uint[]? words = null, int region = 0,
+        IReadOnlyList<IrUse>? uses = null)
+    {
+        var made = new IrInstruction(_next++, operation, type, [.. inputs], source, words, node, region, uses ?? []);
         _instructions.Add(made);
         return made;
     }
 
     /// <summary>The same calculation for another node, where the front end asked for it once. <see cref="IrPasses.ShareTwins"/> takes it away again.</summary>
-    public void AddTwin(IrInstruction first, IrNode node) => _instructions.Add(new(_next++, first.Operation, first.Type, [.. first.Inputs], first.Source, first.Words, node, first.Region) { TwinOf = first });
+    public void AddTwin(IrInstruction first, IrNode node) => _instructions.Add(new(_next++, first.Operation, first.Type, [.. first.Inputs], first.Source, first.Words, node, first.Region, first.Uses) { TwinOf = first });
 
     internal void Fold(IrInstruction item, IrOperation constant, uint[] words)
     {
@@ -114,7 +127,7 @@ public sealed class IrProgram
         var known = new Dictionary<int, IrInstruction>();
         foreach (var item in _instructions)
             copy._instructions.Add(known[item.Id] = new(item.Id, item.Operation, item.Type, [.. item.Inputs.Select(input => input with { Value = known[input.Value.Id] })],
-                item.Source, item.Words, item.Node, item.Region) { SharedBy = item.SharedBy, TwinOf = item.TwinOf is { } twin ? known.GetValueOrDefault(twin.Id) : null });
+                item.Source, item.Words, item.Node, item.Region, item.Uses) { SharedBy = item.SharedBy, TwinOf = item.TwinOf is { } twin ? known.GetValueOrDefault(twin.Id) : null });
         // One that is gone can stand for another only by way of its own fate, so the object need not be in the copy.
         foreach (var (id, fate) in _fates) copy._fates.Add(id, fate.By is { } by && known.TryGetValue(by.Id, out var own) ? fate with { By = own } : fate);
         foreach (var (id, words) in _folded) copy._folded.Add(id, words);

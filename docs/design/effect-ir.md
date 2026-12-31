@@ -313,7 +313,7 @@ Memory of the samples' particles (calculated): 9.77 MiB, then 7.95 with stages 4
 ### 3.2 What the IR adds
 
 - **The record is declared once, from the IR.** The set of written and read attributes is a result of the IR: `particle.write` names all writes, and reads
-  are instructions with the flag *reads the particle*. Today the GPU works this out from its own graph and the CPU upload from another place.
+  are instructions with the flag *reads the particle*. Built as the head of a program (P3 of [foundation-2.md](foundation-2.md)): the GPU's record and the upload of CPU particles come from it.
 - The converter writes the final word into each read and write, so nothing is looked up during play.
 - The LGPK header has the layout word at byte 52 (built with part 4). Offset 24 (the table hash) no longer covers a fixed stride of 80 bytes.
 - Core calculates the layout again from the packet and refuses one that does not match.

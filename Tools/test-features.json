@@ -1729,7 +1729,7 @@
       "dependsOn": ["runtime-host", "shader-sdk", "spawnable-package", "world-field", "point-sets"],
       "ui": ["--gpu-editor"],
       "tests": {
-        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--checked-in-gpu-programs", "--gpu-fast-math", "--ir-owners", "--pyxis-text"],
+        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--checked-in-gpu-programs", "--gpu-fast-math", "--ir-owners", "--ir-heads", "--pyxis-text"],
         "ctest": ["liberafx_gpu_contract_parity_tests", "liberafx_gpu_layout_generated", "liberafx_gpu_payload_tests", "liberafx_gpu_particle_record_tests", "liberafx_gpu_named_attribute_tests", "liberafx_package_block_tests", "liberafx_package_blocks_generated", "liberafx_pack_operator_node_tests", "liberafx_gpu_payload_fixture_tests", "liberafx_interop_gpu_payload_tests", "liberafx_interop_gpu_payload_fixture_tests"]
       },
       "questions": {

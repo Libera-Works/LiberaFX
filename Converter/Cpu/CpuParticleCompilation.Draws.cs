@@ -102,7 +102,7 @@ public static partial class CpuParticleCompilation
                     Convert.ToBase64String(metaballGraph.Binary), metaballRows,
                     isoLevel, voxelSize, maxGridResolution)
                 {
-                    ViewDependent = (uint)ViewDependenceRules.Of(metaballGraph.Inputs),
+                    ViewDependent = (uint)ViewDependenceRules.Of(metaballGraph.Results),
                     RendererId = draw.Id,
                     Target = RenderTargets.Resolve(draw),
                     Bounds = RendererBounds.Resolve(draw, gpu: false),
@@ -132,7 +132,7 @@ public static partial class CpuParticleCompilation
                 return (object)new CpuParticleDecalDescriptor(draw.Id, system.Id, "decal",
                     Convert.ToBase64String(decalGraph.Binary), decalRows, maxAngle)
                 {
-                    ViewDependent = (uint)ViewDependenceRules.Of(decalGraph.Inputs),
+                    ViewDependent = (uint)ViewDependenceRules.Of(decalGraph.Results),
                     RendererId = draw.Id,
                     Target = RenderTargets.Resolve(draw),
                     Bounds = RendererBounds.Resolve(draw, gpu: false),
@@ -155,7 +155,7 @@ public static partial class CpuParticleCompilation
                 return (object)new CpuParticleLightDescriptor(draw.Id, system.Id, "light",
                     Convert.ToBase64String(lightGraph.Binary), lightRows, lightType, maxLights)
                 {
-                    ViewDependent = (uint)ViewDependenceRules.Of(lightGraph.Inputs),
+                    ViewDependent = (uint)ViewDependenceRules.Of(lightGraph.Results),
                     Target = RenderTargets.Resolve(draw),
                     Bounds = RendererBounds.Resolve(draw, gpu: false)
                 };
@@ -196,13 +196,13 @@ public static partial class CpuParticleCompilation
                 draw = VertexAnimationPins.Prepare(passed.Renderer, moving);
                 var modelGraph = RenderGraphCompilation.Compile(draw, resources, options);
                 var (modelGpuGraph, modelGpuFallback) = moving is null ? CpuRendererGpuPayload(draw) : (null, "a Vertex Animation is placed on the CPU");
-                ViewDependenceRules.RequireGpu("Model Renderer", draw.Name, ViewDependenceRules.Of(modelGraph.Inputs, ParticleSort.Resolve(draw)),
+                ViewDependenceRules.RequireGpu("Model Renderer", draw.Name, ViewDependenceRules.Of(modelGraph.Results, ParticleSort.Resolve(draw)),
                     proceduralModel is not null ? "Unity and Godot place a Procedural Model on the CPU"
                         : modelGpuGraph is null ? modelGpuFallback ?? NoGpuForm : null);
                 return (object)new CpuParticleModelDescriptor(draw.Id, system.Id, "model",
                     Convert.ToBase64String(modelGraph.Binary), modelRows, payload)
                 {
-                    ViewDependent = (uint)ViewDependenceRules.Of(modelGraph.Inputs, ParticleSort.Resolve(draw)),
+                    ViewDependent = (uint)ViewDependenceRules.Of(modelGraph.Results, ParticleSort.Resolve(draw)),
                     RendererId = draw.Id,
                     Target = RenderTargets.Resolve(draw),
                     Bounds = RendererBounds.Resolve(draw, gpu: false),
@@ -247,7 +247,7 @@ public static partial class CpuParticleCompilation
                 ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
             var renderGraph = RenderGraphCompilation.Compile(draw, resources, options);
             var (gpuRenderGraph, gpuRenderFallback) = CpuRendererGpuPayload(draw);
-            ViewDependenceRules.RequireGpu("Sprite Renderer", draw.Name, ViewDependenceRules.Of(renderGraph.Inputs, ParticleSort.Resolve(draw)),
+            ViewDependenceRules.RequireGpu("Sprite Renderer", draw.Name, ViewDependenceRules.Of(renderGraph.Results, ParticleSort.Resolve(draw)),
                 gpuRenderGraph is null ? gpuRenderFallback ?? NoGpuForm : null);
             return (object)new CpuParticleDrawDescriptor(
                 draw.Id, system.Id, path, scale, Convert.ToBase64String(renderGraph.Binary), rows,
@@ -259,7 +259,7 @@ public static partial class CpuParticleCompilation
                 inputs.Length > 0 ? inputs : null)
             {
                 FrameBlend = frameBlend,
-                ViewDependent = (uint)ViewDependenceRules.Of(renderGraph.Inputs, ParticleSort.Resolve(draw)),
+                ViewDependent = (uint)ViewDependenceRules.Of(renderGraph.Results, ParticleSort.Resolve(draw)),
                 SoftParticles = SpriteSoftParticles.Resolve(draw.Parameters, path, draw.Name),
                 RendererId = draw.Id,
                 Target = RenderTargets.Resolve(draw),

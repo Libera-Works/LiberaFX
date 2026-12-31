@@ -62,7 +62,11 @@ public sealed class CompiledRegisterKernel
     /// <summary>#225: register words per particle in the packet (header word 4), at most GpuEncodedKernel.MaxRegisterWords.</summary>
     public uint RegisterWords => Encoded.RegisterWords;
     /// <summary>#562: it reads other particles by their ID, so a step keeps them first.</summary>
-    public bool Remembers { get; }
+    public bool Remembers => Head.Has(IrUseKind.ReadsOthers);
+    /// <summary>What the packet reads and writes outside itself.</summary>
+    public IrHead Head { get; }
+    /// <summary>What its writes depend on.</summary>
+    public IrHead HeadOfResults { get; }
     /// <summary>The packet form: constants in the pool, values in reused register words.</summary>
     public GpuEncodedKernel Encoded { get; }
     /// <summary>#395: the instructions after the passes, constants and lanes included, in the order of the packet.</summary>
@@ -83,7 +87,7 @@ public sealed class CompiledRegisterKernel
         SystemSeed = systemSeed;
         Record = record;
         KernelId = k.Id; Stage = k.Stage;
-        AdvanceDefaultAge = k.Stage == KernelStage.Update && !k.Writes.Any(w => w.Attribute == "Age");
+        AdvanceDefaultAge = k.Stage == KernelStage.Update && !program.Head.Has(IrUseKind.WritesAttribute, "Age");
         HoldsAge = k.HoldsAge;
         KernelKey = Guid.TryParse(k.Id, out var guid) ? guid : new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(k.Id)).AsSpan(0, 16), bigEndian: true);
         if (GpuOperatorNames.AnyFromPacks && program.Instructions.Where(item => GpuOperatorNames.IsFromPack((GpuOp)item.Operation.Number)).ToArray() is { Length: > 0 } own)
@@ -96,7 +100,8 @@ public sealed class CompiledRegisterKernel
         // Lowered nodes (Collide Shape, F-Curve, Goal) repeat constants and parts of a calculation.
         IrPasses.ShareEqual(program);
         Instructions = program.Instructions;
-        Remembers = program.Instructions.Any(item => item.Opcode is GpuInstructionOpcode.ReadAttributeById or GpuInstructionOpcode.ReadParticleFound);
+        Head = program.Head;
+        HeadOfResults = program.HeadOfResults();
         CurveTables = encoding.CurveTables.AsReadOnly();
         var projectKeys = ProjectOperators.Select((name, index) => (name, index)).ToDictionary(item => item.name, item => (uint)(GpuBuiltInPack.Numbers + item.index), StringComparer.Ordinal);
         Encoded = GpuEncodedKernel.Create(program, CurveTables, number => projectKeys.Count > 0 && GpuOperatorNames.IsFromPack((GpuOp)number)

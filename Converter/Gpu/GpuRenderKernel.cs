@@ -1,3 +1,5 @@
+using LiberaFx.Converter.Ir;
+
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
@@ -127,12 +129,16 @@ public static class GpuRenderKernel
         return Compile(kernel, record.Attributes, _ => record, ribbon: true);
     }
 
-    /// <summary>#394: for uploaded CPU particles, which have the fixed rows that the packet reads and <paramref name="inputs"/> as named attributes.</summary>
+    /// <summary>#394: for uploaded CPU particles, which have the fixed rows and, as named attributes, those of <paramref name="inputs"/> that the packet reads.</summary>
     public static CompiledRegisterKernel CompileUploaded(KernelGraph kernel, IEnumerable<AttributeDeclaration> inputs)
     {
         AttributeDeclaration[] attributes = [.. ParticleAbi.Attributes, .. inputs];
-        return Compile(kernel, attributes, lowered => GpuParticleRecord.Of(attributes, GpuParticleLayout.UploadedBit | GpuParticleLayout.Of(
-            lowered.Graph.Nodes.Where(node => node.Op == GpuOp.ReadAttribute).Select(node => node.Attribute!))));
+        return Compile(kernel, attributes, lowered =>
+        {
+            var read = lowered.Program.Head.Names(IrUseKind.ReadsAttribute).ToHashSet(StringComparer.Ordinal);
+            return GpuParticleRecord.Of([.. attributes.Where(item => ParticleAbi.IsBuiltinAttribute(item.Id) || read.Contains(item.Id))],
+                GpuParticleLayout.UploadedBit | GpuParticleLayout.Of(read));
+        });
     }
 
     private static CompiledRegisterKernel Compile(KernelGraph kernel, IReadOnlyList<AttributeDeclaration> attributes,

@@ -1,4 +1,6 @@
 CPU Rope/spawn: 37 instructions
+  # ReadsAttribute: Id
+  # WritesAttribute: Color, Custom 3, Lifetime, Position, Size
   v0 = CallSignal CpuParticleStageEvent                                 ; Rope/spawn/spawn
   v1 = Constant Float 600                                               ; Rope/spawn/particleLifetime
   v2 = Move Float v1                                                    ; Rope/spawn/particleLifetime
@@ -38,6 +40,9 @@ CPU Rope/spawn: 37 instructions
   v36 = CallSignal CpuParticleCustomWrite v35, v17                      ; (42d546c1)
 
 CPU Rope/update: 20 instructions
+  # ReadsAttribute: Custom 3, Position, Velocity
+  # WritesAttribute: Position, Velocity
+  # Uniform: deltaTime
   v0 = CallSignal CpuParticleStageEvent                                 ; Rope/update/update
   v1 = Constant Float 0                                                 ; Rope/update/gravity
   v2 = Constant Float -9.81                                             ; Rope/update/gravity
@@ -72,6 +77,8 @@ Picture Rope material: 10 instructions
   PictureResult v8                                                      ; (picture)
 
 CPU Rope/cpuRibbonRenderer: 21 instructions
+  # ReadsAttribute: Color, Position, Size
+  # Uniform: viewRow0, viewRow1, viewRow2, viewRow3
   v0 = Parameter Float4 (1, 0, 0, 0)                                    ; (b56e186b)
   v1 = Move Float4 v0                                                   ; (b56e186b)
   v2 = Parameter Float4 (0, 1, 0, 0)                                    ; (1e109b77)
@@ -95,6 +102,8 @@ CPU Rope/cpuRibbonRenderer: 21 instructions
   v20 = MatrixAxes Float3+Float3+Float3+Float3 v16                      ; Rope/cpuRibbonRenderer/matrixAxes
 
 CPU: 33 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size
+  # Uniform: viewRow0, viewRow1, viewRow2, viewRow3
   v0 = Parameter Float4 (1, 0, 0, 0)                                    ; (24b439d8)
   v1 = Move Float4 v0                                                   ; (24b439d8)
   v2 = Parameter Float4 (0, 1, 0, 0)                                    ; (0497d82c)
@@ -130,6 +139,8 @@ CPU: 33 instructions
   v32 = Move Float3 v30                                                 ; (cc93bca9)
 
 GPU Render Rope/proceduralGlow: 38 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size
+  # Uniform: drawRow0, drawRow1, drawRow2, sizeScale, viewRow0, viewRow1, viewRow2
   v0 = ReadUniform Float4 viewRow0                                      ; (24b439d8)
   v1 = ReadUniform Float4 viewRow1                                      ; (0497d82c)
   v2 = ReadUniform Float4 viewRow2                                      ; (1eec6943)

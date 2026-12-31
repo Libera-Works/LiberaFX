@@ -12,7 +12,9 @@ namespace LiberaFx.Converter.Cpu;
 /// #270: <see cref="Optimize"/> runs the converter IR passes (docs/design/vm-speed.md, "Converter IR"): only for
 /// distribution builds, never for live preview or debugging, which read every node's own value.
 /// </summary>
-public sealed record VfxEncodeOptions(bool ShareValues = false, IReadOnlySet<Guid>? PinnedNodes = null, bool Optimize = false)
+/// <param name="HostNodes">The nodes whose value the host writes before each evaluation, and what it writes there.</param>
+public sealed record VfxEncodeOptions(bool ShareValues = false, IReadOnlySet<Guid>? PinnedNodes = null, bool Optimize = false,
+    IReadOnlyDictionary<Guid, IrUse>? HostNodes = null)
 {
     public static VfxEncodeOptions Default { get; } = new();
 }
@@ -38,7 +40,7 @@ public sealed partial class VfxProgram
     private static int Alignment(VmType type) =>
         VmOperations.TypeWords[(int)type] >= 3 ? 4 : VmOperations.TypeWords[(int)type] == 2 ? 2 : 1;
 
-    private byte[] Encode(VfxEncodeOptions options)
+    private (byte[] Bytes, IrProgram Program) Encode(VfxEncodeOptions options)
     {
         var ir = Lower(options, fixedNumbers: options.Optimize);
         var before = Watch is null ? null : ir.Program.Copy();
@@ -47,7 +49,7 @@ public sealed partial class VfxProgram
         if (before is not null) Watch?.Encoded(this, new([.. ir.Rows.Select(row => row.Node)], before, ir.Program), bytes);
         IrListing.Listener?.Invoke(new("CPU", "", ir.Program, new CpuIrNames(ir)));
         if (t_irReports is not null) ReportIr(options, ir, bytes);
-        return bytes;
+        return (bytes, ir.Program);
     }
 
     /// <summary>

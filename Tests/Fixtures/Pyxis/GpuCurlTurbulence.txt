@@ -40,6 +40,9 @@ CPU GpuCurlTurbulence/emission: 24 instructions
   v23 = Move Float v22                                                  ; GpuCurlTurbulence/emission/Spawn requests
 
 GPU Spawn spawn: 47 instructions
+  # ReadsAttribute: Seed
+  # WritesAttribute: Color, Lifetime, Position, Size, Velocity
+  # Uniform: emitterRow0, emitterRow1, emitterRow2
   v0 = Constant Float4 (0.3, 1.1, 2.4, 0.9)                             ; (spawn00000)
   v1 = Constant Float 12                                                ; (spawn00001)
   v2 = Constant Float2 (0.08, 0.08)                                     ; (spawn00002)
@@ -89,6 +92,9 @@ GPU Spawn spawn: 47 instructions
   WriteAttribute Velocity v3                                            ; (w1)
 
 GPU Update update: 43 instructions
+  # ReadsAttribute: Age, Color, Lifetime, Position
+  # WritesAttribute: Color, Position, Velocity
+  # Uniform: deltaTime, time
   v0 = ReadAttribute Float4 Color                                       ; (update00000)
   v1 = ReadAttribute Float Age                                          ; (update00001)
   v2 = ReadAttribute Float Lifetime                                     ; (update00002)
@@ -134,6 +140,8 @@ GPU Update update: 43 instructions
   WriteAttribute Velocity v37                                           ; (w1)
 
 GPU Render GpuCurlTurbulence/gpuSpriteRenderer: 38 instructions
+  # ReadsAttribute: Color, Position, Rotation, Size
+  # Uniform: drawRow0, drawRow1, drawRow2, sizeScale, viewRow0, viewRow1, viewRow2
   v0 = ReadUniform Float4 viewRow0                                      ; (a2a41098)
   v1 = ReadUniform Float4 viewRow1                                      ; (4bb61518)
   v2 = ReadUniform Float4 viewRow2                                      ; (35e43a4b)

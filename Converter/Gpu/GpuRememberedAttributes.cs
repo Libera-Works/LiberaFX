@@ -1,3 +1,5 @@
+using LiberaFx.Converter.Ir;
+
 namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
@@ -12,15 +14,14 @@ internal sealed class GpuRememberedAttributes
     public int this[string attribute] => _words[attribute];
 
     /// <summary>Null when no kernel reads another particle.</summary>
-    public static GpuRememberedAttributes? Of(GpuProgram program)
+    public static GpuRememberedAttributes? Of(IrHead program)
     {
-        var reads = program.Kernels.SelectMany(kernel => kernel.Nodes).Where(Reads).ToArray();
-        if (reads.Length == 0) return null;
+        if (!program.Has(IrUseKind.ReadsOthers)) return null;
         var result = new GpuRememberedAttributes();
-        foreach (var read in reads.Where(node => node.Op == GpuOp.ReadAttributeById).DistinctBy(node => node.Attribute).OrderBy(node => node.Attribute, StringComparer.Ordinal))
+        foreach (var read in program.Of(IrUseKind.ReadsAttributeOfOthers).DistinctBy(use => use.Name).OrderBy(use => use.Name, StringComparer.Ordinal))
         {
-            result._words.Add(read.Attribute!, result.Words);
-            result.Words += ParticleAbi.FloatComponentCount(read.Type);
+            result._words.Add(read.Name, result.Words);
+            result.Words += ParticleAbi.FloatComponentCount(GpuIr.TypeOf(read.Type));
         }
         return result;
     }

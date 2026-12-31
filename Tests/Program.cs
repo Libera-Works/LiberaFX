@@ -814,6 +814,12 @@ internal static class Program
             LiberaFx.Tests.IrOwnerTests.Run();
             return;
         }
+        if (args is ["--ir-heads"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.IrHeadTests.Run();
+            return;
+        }
         if (args is ["--pyxis-text"] or ["--pyxis-text", "write"])
         {
             InitializeIsolatedUi();

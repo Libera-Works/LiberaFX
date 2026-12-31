@@ -30,7 +30,7 @@ public static partial class CpuParticleCompilation
         return new(draw.Id, system.Id, "project", definition.Renderer!, definition.TypeId, Convert.ToBase64String(graph.Binary),
             hasDrawMatrix ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null, values)
         {
-            ViewDependent = (uint)ViewDependenceRules.Of(graph.Inputs, sort),
+            ViewDependent = (uint)ViewDependenceRules.Of(graph.Results, sort),
             Target = target,
             Bounds = RendererBounds.Resolve(draw, gpu: false),
             SortMode = sort,

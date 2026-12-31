@@ -1,18 +1,26 @@
 using System.Buffers.Binary;
 using System.Text;
+using LiberaFx.Converter.Ir;
 using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Converter.Cpu;
 
 public sealed partial class VfxProgram
 {
-    internal byte[] ToPackageBinary(VfxEncodeOptions? options = null) => Encode(options ?? VfxEncodeOptions.Default);
+    internal byte[] ToPackageBinary(VfxEncodeOptions? options = null) => Encode(options ?? VfxEncodeOptions.Default).Bytes;
+
+    /// <summary>With what the program uses, and what of it its writes and pinned nodes depend on.</summary>
+    internal (byte[] Bytes, IrHead Head, IrHead Results) ToPackage(VfxEncodeOptions options)
+    {
+        var (bytes, program) = Encode(options);
+        return (bytes, program.Head, program.HeadOfResults());
+    }
 
     /// <summary>
     /// The program bytecode: LFXB version <see cref="LiberaFx.Models.FormatVersions.VfxProgram"/>, the typed layout of
     /// docs/design/bytecode.md (#144). One slot per value; CPU particle stages may share words (<see cref="VfxEncodeOptions"/>).
     /// </summary>
-    public byte[] ToBinary() => Encode(VfxEncodeOptions.Default);
+    public byte[] ToBinary() => Encode(VfxEncodeOptions.Default).Bytes;
 
     private byte[] CreateLogicalEventMetadata()
     {
