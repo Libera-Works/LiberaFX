@@ -13,9 +13,6 @@ public sealed partial class GraphWorkspaceViewModel
 
     private IReadOnlyList<NotOnGpu> _notOnGpu = [];
 
-    /// <summary>The whole effect as it is now, from any of its graphs.</summary>
-    internal GraphSnapshot DocumentSnapshot() => _document.CreateSnapshot();
-
     /// <summary>What does not run on the GPU in the whole effect. Only the cards that run there are looked at, and nothing is compiled.</summary>
     private void FindNotOnGpu()
     {

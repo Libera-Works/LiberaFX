@@ -12,7 +12,7 @@ namespace LiberaFx.Services.Gpu;
 /// kernel (GpuGroupCards) holds the wires. Before anything else reads a program, <see cref="Expand(GraphSnapshot)"/> puts the operators of
 /// the group in the place of its card, with the translations of the GPU Render Graph.
 /// </summary>
-public static class GpuKernelGroups
+public static partial class GpuKernelGroups
 {
     private static readonly IReadOnlyDictionary<Guid, NodePlace> None = new Dictionary<Guid, NodePlace>();
 

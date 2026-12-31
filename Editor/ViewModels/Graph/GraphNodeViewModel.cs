@@ -492,7 +492,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         _workspace.CanvasCardOwner is { } owner && ProceduralResourceSchema.Name(owner.Kind) == "ProceduralTexture";
 
     // #562: a Signal that no wire uses is not shown where the card runs on the GPU; one with a wire stays as it is.
-    private bool IsOffOnGpu(GraphPortCategory category) => category == GraphPortCategory.Signal && (RunsOnSetting.OnGpu(Parameters, Name) && CpuParticleSchema.IsContainer(BaseDefinition.Kind) ||
+    private bool IsOffOnGpu(GraphPortCategory? category) => (category ?? BaseDefinition.PortCategory) == GraphPortCategory.Signal && (RunsOnSetting.OnGpu(Parameters, Name) && CpuParticleSchema.IsContainer(BaseDefinition.Kind) ||
         BaseDefinition.PortCategory != GraphPortCategory.Signal && NodePlaces.IsGpuStage(_workspace.CurrentPlace));
 
     private bool IsWired(string port) => _workspace.Connections.Any(connection => connection.Target == this && connection.TargetPortId == port);
