@@ -34,8 +34,8 @@ public sealed partial class LiberaFxMcpTools
                 authoringGraphChanged = false,
                 runtimeExecuted = false,
                 measuredFrameMilliseconds = (double?)null,
-                authoring = new { nodes = nodes.Length, cpuSystems = nodes.Count(node => CpuParticleSchema.IsContainer(node.Kind)),
-                    gpuSystems = nodes.Count(node => GpuParticleEditorService.IsGpu(node.Kind)) },
+                authoring = new { nodes = nodes.Length, cpuSystems = nodes.Count(node => CpuParticleSchema.IsContainer(node.Kind) && !RunsOnSetting.IsOnGpu(node)),
+                    gpuSystems = nodes.Count(node => GpuParticleEditorService.IsGpu(node.Kind) || RunsOnSetting.IsOnGpu(node)) },
                 binary = new
                 {
                     unoptimizedPackageBytes = originalBytes, optimizedPackageBytes = optimizedBytes,

@@ -18,6 +18,9 @@ public sealed partial record GpuRootLifetime
     /// </summary>
     public static GpuRootLifetime? InEditor(GraphSnapshot scope, GraphSnapshot? document = null)
     {
+        // #562: Particle cards that run on the GPU are GPU particles here too.
+        scope = LiberaFx.Converter.Cpu.RunsOnLowering.InEditor(scope);
+        document = document is null ? null : LiberaFx.Converter.Cpu.RunsOnLowering.InEditor(document);
         try { return Of(scope, document, LifeInEditor); }
         // What belongs to no single program, such as an event source that is not finished: nothing is known.
         catch (Exception error) when (error is not OutOfMemoryException)

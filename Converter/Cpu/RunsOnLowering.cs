@@ -24,17 +24,34 @@ public static class RunsOnLowering
     /// What the kernels say of the cards on the GPU, without compiling the effect (docs/design/cpu-gpu-parity.md §4): the first node of each
     /// card that they cannot compute, with the place of the card. Nothing when the document itself cannot be read; the compiler says why.
     /// </summary>
-    public static IReadOnlyList<(GraphNodeSnapshot Card, IReadOnlyList<Guid> Path, InvalidDataException Error)> Refused(GraphSnapshot document)
+    public static IReadOnlyList<(GraphNodeSnapshot Card, IReadOnlyList<Guid> Path, InvalidDataException Error)> Refused(GraphSnapshot document) => Seen(document).Refused;
+
+    /// <summary>
+    /// The graph as the compiler sees its particles, for the hints of an open effect: never throws, and a card that is not finished stays a
+    /// Particle card. The same graph when nothing runs on the GPU. Many hints ask for the same graph, which is worked out once.
+    /// </summary>
+    public static GraphSnapshot InEditor(GraphSnapshot graph) => Seen(graph).Graph;
+
+    private sealed record Looked(GraphSnapshot Graph, IReadOnlyList<(GraphNodeSnapshot Card, IReadOnlyList<Guid> Path, InvalidDataException Error)> Refused);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GraphSnapshot, Looked> Known = [];
+
+    private static Looked Seen(GraphSnapshot document)
     {
-        if (!RunsOnSetting.Uses(document)) return [];
+        static bool Uses(GraphSnapshot graph) => graph.Nodes.Any(node => RunsOnSetting.IsOnGpu(node) || node.ChildGraph is { } child && Uses(child));
+        return Uses(document) ? Known.GetValue(document, Look) : new(document, []);
+    }
+
+    private static Looked Look(GraphSnapshot document)
+    {
         var refused = new List<(GraphNodeSnapshot, IReadOnlyList<Guid>, InvalidDataException)>();
         try
         {
             var graph = VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(GpuKernelGroups.Expand(ConstraintMatrixLowering.Lower(document)))));
-            Visit(EffectNodeSchema.EachEffect(graph, (own, _) => EmitShapeLowering.Lower(own, RunsOnSetting.OnGpu)), [], (card, path, error) => refused.Add((card, path, error)));
+            return new(Visit(EffectNodeSchema.EachEffect(graph, (own, _) => EmitShapeLowering.Lower(own, RunsOnSetting.OnGpu)), [], (card, path, error) => refused.Add((card, path, error))), refused);
         }
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or KeyNotFoundException) { }
-        return refused;
+        return new(document, refused);
     }
 
     private static GraphSnapshot Visit(GraphSnapshot graph, IReadOnlyList<Guid> path, Action<GraphNodeSnapshot, IReadOnlyList<Guid>, InvalidDataException>? refused = null)

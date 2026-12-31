@@ -295,6 +295,7 @@ public static class GpuPointSetSources
     /// </summary>
     public static (bool ReadBack, double Kilobytes)? Lag(GraphSnapshot root, GraphNodeSnapshot source)
     {
+        root = LiberaFx.Converter.Cpu.RunsOnLowering.InEditor(root); // #562
         if (GraphLayers.Find(root, GraphLayer.Attribute)?.ChildGraph is not { } attributes) return null;
         PointSetTable table;
         try { table = PointSetTable.Extract(root); }

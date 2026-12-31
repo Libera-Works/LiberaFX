@@ -132,8 +132,8 @@ public sealed record RootFlow(
             EffectReadsLocal: fieldReads.Overlaps(localFields) || drawn.Overlaps(localTopologies),
             EffectWritesLocal: writesField && localCollect || localSources.Overlaps(producers),
             Constraints: constraints,
-            Effect: new(effect.Count(node => DirectDrawSchema.IsNode(node.Kind)), effect.Count(node => TopologyLayer.IsParticleProducer(node.Kind)),
-                effect.Count(node => TopologyLayer.IsGpuParticleProducer(node.Kind)), effect.Count(node => node.Kind == GraphNodeKind.SpawnableGroup)));
+            Effect: new(effect.Count(node => DirectDrawSchema.IsNode(node.Kind)), effect.Count(node => TopologyLayer.IsParticleProducer(node.Kind) && !RunsOnSetting.IsOnGpu(node)),
+                effect.Count(node => TopologyLayer.IsGpuParticleProducer(node.Kind) || RunsOnSetting.IsOnGpu(node)), effect.Count(node => node.Kind == GraphNodeKind.SpawnableGroup)));
     }
 
     /// <summary>The badge of a Point Set source card.</summary>

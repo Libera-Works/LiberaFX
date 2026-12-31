@@ -492,7 +492,7 @@ public static class ParticleTopology
                 if (node is null) throw new InvalidDataException("Invalid particle topology graph node.");
                 if (IsContainer(node.Kind) && ReadEffectiveSettings(node.Parameters) is { } settings)
                     yield return new(node.Id, path.ToArray(),
-                        Services.Gpu.GpuParticleEditorService.IsGpu(node.Kind)
+                        Services.Gpu.GpuParticleEditorService.IsGpu(node.Kind) || RunsOnSetting.IsOnGpu(node)
                             ? ParticleTopologyBackend.GPU : ParticleTopologyBackend.CPU, settings);
                 if (node.ChildGraph is not { } child) continue;
                 path.Add(node.Id);

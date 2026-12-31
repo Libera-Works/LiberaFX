@@ -76,6 +76,7 @@ public static class GpuFieldReadback
     {
         var fluids = collector.Kind.Value == "WorldFieldCollectFluids";
         if (!fluids && collector.Kind.Value != "WorldFieldCollectParticles") return [];
+        root = LiberaFx.Converter.Cpu.RunsOnLowering.InEditor(root); // #562
         var table = WorldFieldTable.Empty;
         try { table = WorldFieldTable.Extract(root) with { Fields = [] }; } catch (InvalidDataException) { } // an invalid table has no sources; compiling reports it
         var mode = collector.Parameters?.FirstOrDefault(parameter => parameter.Id == "queryMode")?.Value is { ValueKind: JsonValueKind.Number } m

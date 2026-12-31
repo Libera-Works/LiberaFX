@@ -17,7 +17,8 @@ public static class PointSetBaker
         var name = Name(output);
         // The live set: this output compiles from its source even if Use Frozen is on.
         var live = WithParameters(root, output.Id, Thawed(output));
-        var table = PointSetTable.Extract(live);
+        var lowered = LiberaFx.Converter.Cpu.RunsOnLowering.InEditor(live); // #562: which particles run on the GPU
+        var table = PointSetTable.Extract(lowered);
         var index = -1;
         for (var i = 0; i < table.Sets.Count; i++) if (table.Sets[i].Name == name) index = i;
         if (index < 0) throw new InvalidDataException($"Point Set '{name}' is not in the effect's Point Sets.");
@@ -30,7 +31,7 @@ public static class PointSetBaker
         if (set.Spray is not null)
             throw new InvalidDataException($"Point Set '{name}' holds the spray of a fluid, which runs only in the engine. Freeze a Procedural Model, or Particle Points / Topology Points of CPU particles.");
         if (set.TopologyRoute is { Gpu: true } || set.ParticleSystem is { } system &&
-            WorldFieldTable.ScopeParticleSystems(live).Any(node => node.Name == system && LiberaFx.Services.Gpu.GpuPointSetSources.IsGpuSystem(node)))
+            WorldFieldTable.ScopeParticleSystems(lowered).Any(node => node.Name == system && LiberaFx.Services.Gpu.GpuPointSetSources.IsGpuSystem(node)))
             throw new InvalidDataException($"Point Set '{name}' comes from GPU particles, which run only in the engine. Freeze a Procedural Model, or Particle Points / Topology Points of CPU particles.");
         var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(live));
         using var native = new BakeHost(nativeLibrary);

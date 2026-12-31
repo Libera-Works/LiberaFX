@@ -49,7 +49,7 @@ internal static class IdleEndHints
             });
         var nodes = Scope(root).ToArray();
         foreach (var edge in root.Connections.Where(edge => edge.TargetPortId is "rate" or "spawnRate")) Add(edge.TargetNodeId, Cause.Rate);
-        if (nodes.Any(node => GpuParticleEditorService.IsGpu(node.Kind)) && GpuRootLifetime.InEditor(root) is { } life)
+        if (nodes.Any(node => (GpuParticleEditorService.IsGpu(node.Kind) || RunsOnSetting.IsOnGpu(node))) && GpuRootLifetime.InEditor(root) is { } life)
             foreach (var program in life.Unbounded) Add(program.NodeId, Cause.Gpu);
         foreach (var node in nodes.Where(node => ParticleEmission.IsContainer(node.Kind) && ParticleStaySetting.Stays(node))) Add(node.Id, Cause.Stays);
         foreach (var group in nodes.Where(node => node.Kind == GraphNodeKind.SpawnableGroup))
@@ -91,7 +91,7 @@ internal static class IdleEndHints
         var groups = nodes.Where(node => node.Kind == GraphNodeKind.SpawnableGroup).ToArray();
         var started = StartedAtOnce(root);
         if (EmissionEnds.Of(root).Count != 0 || HasRateWire(root) ||
-            nodes.Any(node => GpuParticleEditorService.IsGpu(node.Kind)) && GpuRootLifetime.InEditor(root) is { Unbounded.Count: > 0 } ||
+            nodes.Any(node => (GpuParticleEditorService.IsGpu(node.Kind) || RunsOnSetting.IsOnGpu(node))) && GpuRootLifetime.InEditor(root) is { Unbounded.Count: > 0 } ||
             groups.Any(group => started.Contains(group.Id) && NeverEnds(group) && (EmitsInside(group) || LeadsOn(root, group)))) yield break;
 
         foreach (var group in groups)

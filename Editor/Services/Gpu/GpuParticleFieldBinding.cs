@@ -105,7 +105,7 @@ public static class GpuParticleFieldBinding
     {
         var system = gather.Parameters?.FirstOrDefault(parameter => parameter.Id == "system")?.Value is { ValueKind: JsonValueKind.String } value
             ? value.GetString()?.Trim() ?? "" : "";
-        var source = SourceOf(root, gather.Id, system);
+        var source = SourceOf(LiberaFx.Converter.Cpu.RunsOnLowering.InEditor(root), gather.Id, system);
         if (source is null) return (false, false, 0);
         if (source.KindDomain != "GpuParticle") return (true, false, 0);
         var extent = Vector(gather, "extent", 4);

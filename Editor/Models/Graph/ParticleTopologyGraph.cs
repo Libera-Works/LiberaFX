@@ -307,7 +307,7 @@ public sealed record ParticleTopologyGraph(int Version, IReadOnlyList<ParticleTo
                 if (node is null) throw new InvalidDataException("Invalid particle topology graph node.");
                 if (ParticleTopology.IsContainer(node.Kind) && ReadEffective(node.Parameters) is { } topologyGraph)
                 {
-                    var backend = Services.Gpu.GpuParticleEditorService.IsGpu(node.Kind)
+                    var backend = Services.Gpu.GpuParticleEditorService.IsGpu(node.Kind) || RunsOnSetting.IsOnGpu(node)
                         ? ParticleTopologyBackend.GPU
                         : ParticleTopologyBackend.CPU;
                     list.Add(new(node.Id, path.ToArray(), backend, topologyGraph));
