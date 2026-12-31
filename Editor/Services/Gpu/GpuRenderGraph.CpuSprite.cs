@@ -54,8 +54,8 @@ public static partial class GpuRenderGraph
         try
         {
             var (lowered, builder, kernel) = LowerCpuRenderer(renderer);
-            // Ops whose GPU meaning differs from the CPU VM's (a curve without the CPU VM's table, the GPU random stream).
-            if (kernel.Nodes.FirstOrDefault(node => (node.Op == GpuOp.FCurve && node.CurveTable is null) || node.Op == GpuOp.Random) is { } differing)
+            // Ops whose GPU meaning differs from the CPU VM's (a curve without the CPU VM's table, the GPU random stream), and the noises, which the CPU reads in 64-bit numbers.
+            if (kernel.Nodes.FirstOrDefault(node => (node.Op == GpuOp.FCurve && node.CurveTable is null) || node.Op is GpuOp.Random or GpuOp.GradientNoise3D or GpuOp.Fbm or GpuOp.Turbulence or GpuOp.CurlNoise) is { } differing)
                 return (null, $"'{differing.Op}' differs between the CPU and GPU Render Graph.");
             var compiled = GpuRenderKernel.CompileUploaded(kernel, builder.CpuInputs.Select(input => new AttributeDeclaration(input.Key, input.Value.Type)));
             var bytes = compiled.SerializeLittleEndian();

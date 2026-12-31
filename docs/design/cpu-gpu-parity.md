@@ -294,7 +294,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | --- | --- | --- | --- | --- | --- |
 | Nodes in Spawn and Update | 170 | 1 | 9 | 10 | 12 |
 | Operators of a kernel | 56 | 25 | 1 | 0 | 0 |
-| Nodes in a Render Graph | 135 | 0 | 13 | 0 | 4 |
+| Nodes in a Render Graph | 139 | 0 | 9 | 0 | 4 |
 | Render Particle of a sprite | 11 | 0 | 1 | 0 | 0 |
 | Attributes of a particle | 8 | 11 | 1 | 0 | 0 |
 | Values of the emitter and the step | 5 | 14 | 1 | 0 | 1 |
@@ -303,7 +303,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | Settings, pins and Render Outputs of the cards that both have | 137 | 5 | 1 | 0 | 6 |
 | Settings and pins of the particle card | 12 | 11 | 0 | 1 | 3 |
 | Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 615 | 67 | 30 | 11 | 28 |
+| **Together** | 619 | 67 | 26 | 11 | 28 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 
@@ -323,7 +323,6 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | Where | What | Only on | Why |
 | --- | --- | --- | --- |
-| render | `CurlNoise`, `Fbm`, `GradientNoise`, `Turbulence` | CPU | The Render Graph on the GPU has no noise. |
 | render | `DeltaTime`, `EffectAge`, `InstanceAge`, `InstanceNormalizedAge` | CPU | The Render Graph on the GPU knows Time only. |
 | render | `RandomFloat`, `RandomInSphere`, `RandomInt`, `RandomUnitSphere`, `RandomVector3` | CPU | The Render Graph on the GPU has no random numbers. |
 | renderParticle | `id` | CPU | The kernels know the ID, the Render Graph on the GPU does not get it. |

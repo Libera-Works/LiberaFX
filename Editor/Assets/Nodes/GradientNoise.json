@@ -10,7 +10,7 @@
   "groupNameKey": "Editor.NodeGroup.Noise",
   "portType": "Float",
   "portCategory": "Parameter",
-  "places": { "default": "usable", "gpuStage": "usable" },
+  "places": { "default": "usable", "gpuRender": "usable", "gpuStage": "usable" },
   "runtime": {
     "kind": "custom",
     "abiVersion": 1,

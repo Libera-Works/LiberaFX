@@ -134,6 +134,7 @@ public static partial class GpuRenderGraph
             Add(Whole(t => t.Output(t.Builder.Truncate(t.Input("a")))), "FloatToInt32");
             Add(Whole(t => t.Output(t.Input("a"))), "Int32ToFloat");
             AddKernelNodes(Add);
+            AddNoiseNodes(Add);
             AddRotationNodes(Add);
             Add(Uniform("time", GpuType.Float), "Time"); // #368: of the effect, for CPU particles too
             // #109: the same tier select as GPU programs, on the render-graph qualityTier uniform (slot 22).

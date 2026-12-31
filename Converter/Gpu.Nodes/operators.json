@@ -97,12 +97,12 @@
     },
     { "id": "Saturate", "typePolicy": "FloatUnary", "renderGraph": true, "renderNodes": ["Saturate"], "inputs": [{ "id": "value", "type": "Float" }] },
     {
-      "id": "GradientNoise3D", "displayName": "Gradient Noise 3D", "typePolicy": "GradientNoise",
+      "id": "GradientNoise3D", "displayName": "Gradient Noise 3D", "typePolicy": "GradientNoise", "renderGraph": true,
       "inputs": [{ "id": "position", "type": "Float3" }, { "id": "seed", "type": "UInt", "optional": true }],
       "outputs": [{ "id": "result", "type": "Float" }]
     },
     {
-      "id": "Fbm", "displayName": "FBM", "typePolicy": "FractalNoise",
+      "id": "Fbm", "displayName": "FBM", "typePolicy": "FractalNoise", "renderGraph": true,
       "inputs": [
         { "id": "position", "type": "Float3" },
         { "id": "seed", "type": "UInt", "optional": true },
@@ -112,7 +112,7 @@
       "outputs": [{ "id": "result", "type": "Float" }]
     },
     {
-      "id": "Turbulence", "typePolicy": "FractalNoise",
+      "id": "Turbulence", "typePolicy": "FractalNoise", "renderGraph": true,
       "inputs": [
         { "id": "position", "type": "Float3" },
         { "id": "seed", "type": "UInt", "optional": true },
@@ -122,7 +122,7 @@
       "outputs": [{ "id": "result", "type": "Float" }]
     },
     {
-      "id": "CurlNoise", "displayName": "Curl Noise", "typePolicy": "FractalNoise",
+      "id": "CurlNoise", "displayName": "Curl Noise", "typePolicy": "FractalNoise", "renderGraph": true,
       "inputs": [
         { "id": "position", "type": "Float3" },
         { "id": "seed", "type": "UInt", "optional": true },

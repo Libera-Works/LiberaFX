@@ -43,6 +43,13 @@ public static partial class GpuRenderGraph
         private string? Lane(string vector, int index) => IsKernel && _nodes.FirstOrDefault(item => item.Id == vector) is { Op: GpuOp.Compose, Inputs: var lanes } &&
             lanes.Count == Width(_types[vector]) ? lanes[index] : null;
 
+        /// <summary>The noises, in a kernel and in a Render Graph.</summary>
+        private static void AddNoiseNodes(Action<Action<Translation>, ReadOnlySpan<string>> add)
+        {
+            foreach (var (name, op, type) in new[] { ("GradientNoise", GpuOp.GradientNoise3D, GpuType.Float), ("Fbm", GpuOp.Fbm, GpuType.Float), ("Turbulence", GpuOp.Turbulence, GpuType.Float), ("CurlNoise", GpuOp.CurlNoise, GpuType.Float3) })
+                add(t => t.Output(t.Emit(type, op, t.Noise(op != GpuOp.GradientNoise3D))), [name]);
+        }
+
         /// <summary>The nodes that read the particle or draw a random number. In a Render Graph other nodes do that (Render Particle).</summary>
         private static void AddKernelNodes(Action<Action<Translation>, ReadOnlySpan<string>> add)
         {
@@ -52,8 +59,6 @@ public static partial class GpuRenderGraph
             Add("CpuParticleAttributesInput", StageInput);
             AddParticleNodes(Add);
             AddStageNodes(Add);
-            foreach (var (name, op, type) in new[] { ("GradientNoise", GpuOp.GradientNoise3D, GpuType.Float), ("Fbm", GpuOp.Fbm, GpuType.Float), ("Turbulence", GpuOp.Turbulence, GpuType.Float), ("CurlNoise", GpuOp.CurlNoise, GpuType.Float3) })
-                Add(name, t => t.Output(t.Emit(type, op, t.Noise(op != GpuOp.GradientNoise3D))));
             Add("RandomFloat", t => t.Output(t.Range("min", "max", GpuType.Float, t.Random(0)), "value"));
             Add("RandomVector3", t => t.Output(t.Range("min", "max", GpuType.Float3, t.Emit(GpuType.Float3, GpuOp.Compose, t.Random(0), t.Random(1), t.Random(2))), "value"));
             Add("RandomUnitSphere", t => t.Output(Direction(t), "value"));

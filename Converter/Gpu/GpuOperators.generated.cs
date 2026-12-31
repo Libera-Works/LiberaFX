@@ -328,6 +328,10 @@ public static partial class GpuOperationRegistry
         GpuOp.Cross or
         GpuOp.Distance or
         GpuOp.Saturate or
+        GpuOp.GradientNoise3D or
+        GpuOp.Fbm or
+        GpuOp.Turbulence or
+        GpuOp.CurlNoise or
         GpuOp.GreaterThan or
         GpuOp.LessThan or
         GpuOp.FCurve or
