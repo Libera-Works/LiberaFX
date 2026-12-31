@@ -133,7 +133,6 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             inverseView = FMatrix(axes.GetUnitAxis(EAxis::Y), axes.GetUnitAxis(EAxis::Z), axes.GetUnitAxis(EAxis::X), origin);
         }
     };
-    const auto time = world ? float(world->GetTimeSeconds()) : 0.0f;
     const auto* actor = Owner.GetOwner();
     const auto* root = actor ? actor->GetRootComponent() : nullptr;
     const auto visible = actor && !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible());
@@ -161,8 +160,8 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 if (auto* runtime = GpuModelRuntime(*instance, model.GpuIndex))
                 {
                     const auto shown = visible && LiberaLodViews::DrawnAnywhere(instance->Lod, model.Placement.LodEntry); // #146/#185
-                    if (model.bLight) UpdateGpuLights(*instance, index, *runtime, shown, inverseView, origin, projection, time);
-                    else UpdateGpuDecals(*instance, index, *runtime, shown, inverseView, origin, projection, time);
+                    if (model.bLight) UpdateGpuLights(*instance, index, *runtime, shown, inverseView, origin, projection);
+                    else UpdateGpuDecals(*instance, index, *runtime, shown, inverseView, origin, projection);
                 }
                 continue;
             }
@@ -286,9 +285,9 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 const auto write = [&](const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& target)
                 {
                     if (model.bRibbonSurface)
-                        runtime->WriteTopologySurface(target, model.TopologyIndex, inverseView, origin, projection, time);
+                        runtime->WriteTopologySurface(target, model.TopologyIndex, inverseView, origin, projection);
                     else
-                        runtime->WriteMetaballSurface(target, model.FlowId, inverseView, origin, projection, time);
+                        runtime->WriteMetaballSurface(target, model.FlowId, inverseView, origin, projection);
                 };
                 if (runtime && instance->GpuMetaballSurfaces.IsValidIndex(index) && instance->GpuMetaballSurfaces[index])
                 {
@@ -318,7 +317,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                     auto box = FLiberaGpuDrawBoxPlace{}; // #413
                     const auto measured = ModelBoxPlace(*instance, index, box);
                     runtime->WriteModelInstances(primitive->GetScene(), primitive->GetSceneDesc(),
-                        model.FlowId, inverseView, origin, projection, time, model.WordChannel / 4, model.WordVectors,
+                        model.FlowId, inverseView, origin, projection, model.WordChannel / 4, model.WordVectors,
                         measured ? &box : nullptr);
                 });
                 if (variants)
@@ -327,7 +326,7 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                             build(group + 1, extra, [&]
                             {
                                 runtime->WriteModelInstances(extra->GetScene(), extra->GetSceneDesc(), model.FlowId, inverseView,
-                                    origin, projection, time, model.WordChannel / 4, model.WordVectors);
+                                    origin, projection, model.WordChannel / 4, model.WordVectors);
                             });
             }
         }

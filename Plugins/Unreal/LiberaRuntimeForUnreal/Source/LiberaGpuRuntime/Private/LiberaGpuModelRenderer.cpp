@@ -250,7 +250,6 @@ struct FLiberaGpuInstanceWork
     FMatrix CameraInverseView = FMatrix::Identity;
     FVector CameraOrigin = FVector::ZeroVector;
     FVector4d CameraProjection = FVector4d(0, 0, 0, 0);
-    float Time = 0;
     int32 Instances = 0; // of the primitive: every slot and sprite part
     int32 WordFirstVector = 0, WordVectors = 0; // #340
     TOptional<FLiberaGpuDrawBoxPlace> Box; // #413
@@ -403,7 +402,7 @@ FLiberaGpuBuiltInstances BuildLiberaGpuInstances(FRDGBuilder& graph, const FLibe
     if (stages) stages->Begin(graph, work.Instances);
     const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
     const auto particleBase = consumer->Owner->DrawnBase(); // #278
-    const auto render = state->RenderView(work.CameraInverseView, work.CameraOrigin, work.Time, *step, work.CameraProjection);
+    const auto render = state->RenderView(work.CameraInverseView, work.CameraOrigin, *step, work.CameraProjection);
     const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, GMaxRHIFeatureLevel,
         *state->ProfileName, particleBase, stages);
     if (!outputs) return {};
@@ -497,7 +496,7 @@ FLiberaGpuBuiltInstances TakeLiberaGpuInstances(FRDGBuilder& graph, const FLiber
 
 bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive,
     const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
-    float time, int32 wordFirstVector, int32 wordVectors, const FLiberaGpuDrawBoxPlace* box)
+    int32 wordFirstVector, int32 wordVectors, const FLiberaGpuDrawBoxPlace* box)
 {
     check(IsInGameThread());
     if (!State || !scene || !primitive || !primitive->GetSceneProxy() || !bIsPlaying ||
@@ -510,7 +509,6 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     work->CameraInverseView = cameraInverseView;
     work->CameraOrigin = cameraOrigin;
     work->CameraProjection = cameraProjection;
-    work->Time = time;
     work->Instances = GetStepInstanceCount(flowId);
     work->WordFirstVector = wordFirstVector;
     work->WordVectors = wordVectors;

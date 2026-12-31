@@ -14,7 +14,10 @@ public enum RenderGraphInputSource : byte
     ViewRow = 2,
     DrawRow = 3,
     /// <summary>#124: the Render View's projection, one Float4 (mode, vertical size, aspect, near).</summary>
-    ViewProjection = 4
+    ViewProjection = 4,
+    /// <summary>#562: a clock of the scope that is drawn, by its number (C++ ScopeClock::shared): the age of the effect, its real age, the real age of the scope,
+    /// the step, the age of the scope from 0 to 1. The age of the scope is a Time node.</summary>
+    Clock = 5
 }
 
 /// <summary>
@@ -210,6 +213,32 @@ public static class RenderGraphCompilation
                     inputs.Add(new(projection.Value, RenderGraphInputSource.ViewProjection, 4, 0));
                 }
                 edges[index] = edge with { SourceNodeId = projection.Value, SourcePortId = null };
+            }
+        }
+
+        // #562: each output of an age and of Delta Time that is read is one number of the scope's clocks; the age of the scope itself is what Time gives.
+        foreach (var clock in graph.Nodes.Where(node => node.Kind.Value is "EffectAge" or "InstanceAge" or "InstanceNormalizedAge" or "DeltaTime"))
+        {
+            nodes.Remove(clock);
+            var read = new Dictionary<int, Guid>();
+            for (var index = 0; index < edges.Count; index++)
+            {
+                if (edges[index].SourceNodeId != clock.Id) continue;
+                var real = edges[index].SourcePortId == "real";
+                var number = clock.Kind.Value switch { "EffectAge" => real ? 1 : 0, "InstanceAge" => real ? 2 : -1, "DeltaTime" => 3, _ => 4 };
+                if (number >= 0 && (LiberaFx.Converter.Cpu.CustomTopologyCompilation.IsCustom(renderer.Kind) || PointAttributeCompilation.IsOwner(renderer.Kind)))
+                    throw new InvalidDataException($"'{renderer.Name}': '{clock.Name}' is not available here. Only Time and the scaled output of Instance Age are.");
+                if (!read.TryGetValue(number, out var id))
+                {
+                    read.Add(number, id = Id($"LiberaFx.render.clock:{clock.Id:D}:{number}"));
+                    if (number < 0) nodes.Add(clock with { Id = id, Kind = GraphNodeKind.Time, Parameters = null });
+                    else
+                    {
+                        nodes.Add(Value(id, "Float", clock.Name, clock.X, clock.Y));
+                        inputs.Add(new(id, RenderGraphInputSource.Clock, 1, number));
+                    }
+                }
+                edges[index] = edges[index] with { SourceNodeId = id, SourcePortId = null };
             }
         }
 

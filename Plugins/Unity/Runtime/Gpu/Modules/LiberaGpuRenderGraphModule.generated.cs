@@ -3,7 +3,7 @@ namespace LiberaFx.Unity
 {
     internal static partial class LiberaGpuModules
     {
-        internal static readonly LiberaGpuModule Render = new LiberaGpuModule("LiberaGpuRenderGraph", 192,
+        internal static readonly LiberaGpuModule Render = new LiberaGpuModule("LiberaGpuRenderGraph", 208,
             new[] { "Render" },
             new[] { "_Particles", "_Instructions", "_Registers", "_Outputs" },
             new[]
@@ -19,6 +19,8 @@ namespace LiberaFx.Unity
                 new LiberaGpuModule.Constant("_FinishProgress", true, 156, 4, false),
                 new LiberaGpuModule.Constant("_ViewProjection", true, 160, 16, false),
                 new LiberaGpuModule.Constant("_ParticleLayout", false, 176, 4, false),
+                new LiberaGpuModule.Constant("_NormalizedAge", true, 180, 4, false),
+                new LiberaGpuModule.Constant("_Clock", true, 192, 16, false),
             });
     }
 }

@@ -1231,9 +1231,16 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
     return asuint(vec4(value, 0.0, 0.0, 0.0));
 }
 
-// Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 )LFX"
-R"LFX(uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
+R"LFX(// #562: the clocks of the scope but its age, uniforms 26 to 30 (ScopeClock::shared): effect age, real effect age, real age, step; normalized age.
+uvec4 LiberaGpuClockUniform(uint aux, vec4 clock, float normalizedAge)
+{
+    float value = aux == 26u ? clock.x : aux == 27u ? clock.y : aux == 28u ? clock.z : aux == 29u ? clock.w : normalizedAge;
+    return asuint(vec4(value, 0.0, 0.0, 0.0));
+}
+
+// Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
+uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
 
 // #562: a Seed or Sample Index that was calculated is a float; the whole number below it, 0 below 0 and where it is not a number, as on the CPU.
@@ -1484,7 +1491,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             }
             vec2 sourceRange = asfloat(b).xy;
             vec2 targetRange = asfloat(c).xy;
-            vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
+)LFX"
+R"LFX(            vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
             for (uint lane = 0u; lane < LiberaGpuLanes(type); ++lane)
                 r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
                     LiberaGpuLane(z, lane), sourceRange, targetRange));
@@ -1496,8 +1504,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
         vec4 x = asfloat(a);
         vec4 y = asfloat(b);
         float value = 0.0;
-)LFX"
-R"LFX(        if (op == 33u) value = LiberaGpuDot(x, y);
+        if (op == 33u) value = LiberaGpuDot(x, y);
         else if (LiberaGpuOperandType(first.z) == 0u) value = LiberaGpuAbs(x.x - y.x);
         else value = LiberaGpuLength(x - y);
         result = uvec4(asuint(value), 0u, 0u, 0u);
@@ -1533,13 +1540,13 @@ uvec4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 }
 
 // #265: one particle of the Render Graph with the draw's own globals: the draw rows (render uniforms 17-20), Draw
-// scale, quality tier + 1, the #290 Finish State and the scope's time (#368). The projection is the
+// scale, quality tier + 1, the #290 Finish State, the scope's time (#368) and its other clocks (#562). The projection is the
 // dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own effect space.
 // GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
 // segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
 // i: the particle's row in Outputs and its register words; at: the particle in Particles (#278: its
 // pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
-void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2, vec4 view3, vec4 draw0, vec4 draw1, vec4 draw2, vec4 draw3, float sizeScale, uint qualityTier, vec2 finish, float time)
+void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2, vec4 view3, vec4 draw0, vec4 draw1, vec4 draw2, vec4 draw3, float sizeScale, uint qualityTier, vec2 finish, float time, vec4 clock, float normalizedAge)
 {
     LiberaParticle p = LiberaLoad__Particles(at);
     if (!LiberaParticleGetAlive(p))
@@ -1582,6 +1589,7 @@ void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2
             else if (aux == 23u) result = asuint(pc.ViewProjection);
             // #562 Particle ID: the number that Spawn stored (second.w = its attribute slot), as in GpuParticle.lsl.
             else if (aux == 25u) result = asuint(vec4(LiberaParticleIdValue(LiberaGpuRenderAttribute(p, second.w, at, 2u).x), 0.0, 0.0, 0.0));
+            else if (aux >= 26u && aux <= 30u) result = LiberaGpuClockUniform(aux, clock, normalizedAge);
             else if (aux >= 64u) result = LiberaGpuFinishUniform(aux, finish.x, finish.y);
         }
         else if (op == 18u)
@@ -1605,12 +1613,13 @@ void RenderMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity) return;
-    uint s = _SegmentOf[i] * 10u;
+    uint s = _SegmentOf[i] * 12u;
     vec4 offset = _Segments[s + 8u];
     vec4 state = _Segments[s + 9u];
     LiberaGpuRenderEvaluate(i, i, _Segments[s], _Segments[s + 1u], _Segments[s + 2u],
         _Segments[s + 3u], _Segments[s + 4u], _Segments[s + 5u], _Segments[s + 6u],
-        _Segments[s + 7u], offset.w, asuint(state.x), state.yz, state.w);
+        _Segments[s + 7u], offset.w, asuint(state.x), state.yz, state.w,
+        _Segments[s + 10u], _Segments[s + 11u].x);
     LiberaParticle p = LiberaLoad__Particles(i);
     if (!LiberaParticleGetAlive(p)) return;
     uint base = i * pc.OutputStride + pc.PositionSlot;

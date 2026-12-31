@@ -19,7 +19,9 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuRenderParameters, )
     SHADER_PARAMETER(float, LiberaGpuRenderFinishProgress)
     SHADER_PARAMETER(FVector4f, LiberaGpuRenderViewProjection)
     SHADER_PARAMETER(uint32, LiberaGpuRenderParticleLayout)
-    SHADER_PARAMETER(uint32, L97f321d4LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(float, LiberaGpuRenderNormalizedAge)
+    SHADER_PARAMETER(FVector4f, LiberaGpuRenderClock)
+    SHADER_PARAMETER(uint32, Lde688923LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuRenderStage, FLiberaGpuRenderParameters)
@@ -53,8 +55,10 @@ const FLiberaGpuModule& LiberaGpuRenderModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuRenderFinishProgress), 156, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuRenderViewProjection), 160, 16},
             {STRUCT_OFFSET(FParameters, LiberaGpuRenderParticleLayout), 176, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuRenderNormalizedAge), 180, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuRenderClock), 192, 16},
         };
-        made.ConstantsSize = 192;
+        made.ConstantsSize = 208;
         made.Kernels = {
             {&FLiberaGpuRenderRenderWorkCS::GetStaticType(), TEXT("LiberaGpu.Render.Render")},
         };

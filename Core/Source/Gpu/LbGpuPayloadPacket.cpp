@@ -459,8 +459,9 @@ auto renderHeader(const std::vector<std::uint8_t>& bytes, Layout& out) noexcept 
         size == gpu::gpuPacketBytes(out.count, out.constants);
 }
 
-// The instructions every Render-stage kernel runs: opcodes 1..36, 42, 43, 48 (Ease), 66 (Decompose Transform, #182),
-// 70..76 (the Fast ops, #144; #252), 77 (CurveLut, #270: a CPU sprite's F-Curve table), 88 (Ease with speeds, #448), 89 (Mad, #395);
+constexpr auto kBirthNumber = 25u; // the uniform slot RenderBirthNumber of the converter
+
+// The instructions of a Render-stage kernel (gpuInstructionInRenderGraph, generated from the converter's own list);
 // operands that name written register words or pool constants (#225); attribute reads of the fixed slots, and named slots that
 // `named` allows (first word, numbers); stores inside the output row. uniform decides which uniform
 // inputs (op 2) the kernel provides. written: a bit for each float of the output row that has a store. There are no jumps, so each
@@ -479,11 +480,13 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
         const auto op = instruction.op, type = instruction.type, aux = instruction.aux;
         auto references = instruction.flags == 0 && (op == 77 ? validCurveLut(words, aux, instruction.integer, instruction.args[3]) &&
             type == 0 && operandType(instruction.args[0]) == 0 && instruction.args[1] == detail::kLbMissingRegister &&
-            instruction.args[2] == detail::kLbMissingRegister : instruction.integer == 0);
+            instruction.args[2] == detail::kLbMissingRegister :
+            // #562: the number of the birth stands in the named word that Integer0 says.
+            op == 2 && aux == kBirthNumber ? type == 0 && instruction.integer >= fixedSlots && named(instruction.integer - fixedSlots, 1) : instruction.integer == 0);
         for (const auto operand : instruction.args)
             references &= operand == detail::kLbMissingRegister || (words.valid(operand) && validConstants(words, operand));
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
-        if (!((op >= 1 && op <= 36) || op == 42 || op == 43 || op == 48 || op == 66 || (op >= 70 && op <= 77) || op == 88 || op == 89) || !references ||
+        if (!gpu::gpuInstructionInRenderGraph(op) || !references ||
             type > 6 ||
             (op == 18) != (instruction.dst == detail::kLbMissingRegister) ||
             (op == 1 && aux >= fixedSlots && !named(aux - fixedSlots, width)) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
@@ -522,11 +525,11 @@ auto renderProgram(Reader& reader, GraphSource graph, const std::string& where, 
     };
     out.instructions = layout.count;
     out.registers = layout.registers;
-    // Uniforms: 1 time; 13-20 view and draw rows, 21 size scale, 22 quality tier, 23 projection; a
-    // ribbon: 13-20, 22, 23 and 24 the strip tangent (Float3).
+    // Uniforms: 1 time; 13-20 view and draw rows, 21 size scale, 22 quality tier, 23 projection, 25 the number
+    // of the particle's birth; a ribbon: 13-20, 22, 23 and 24 the strip tangent (Float3). Both: 26-30 the clocks of the scope (#562).
     const auto uniform = [ribbon](std::uint32_t aux, std::uint32_t type) {
-        if (aux == 1 || (aux >= 64 && aux <= 66)) return true; // #290: 64-66 the Finish State
-        if (!ribbon) return aux >= 13 && aux <= 23;
+        if (aux == 1 || (aux >= 26 && aux <= 30) || (aux >= 64 && aux <= 66)) return true; // #290: 64-66 the Finish State
+        if (!ribbon) return (aux >= 13 && aux <= 23) || aux == kBirthNumber;
         return (aux >= 13 && aux <= 20) || aux == 22 || aux == 23 || (aux == 24 && type == 5);
     };
     auto written = std::uint64_t{};

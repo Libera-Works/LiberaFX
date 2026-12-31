@@ -10,6 +10,7 @@
 #include "Render/LiberaRenderTargetPass.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 
 class FSceneInterface;
 struct FPrimitiveSceneDesc;
@@ -32,7 +33,8 @@ struct FLiberaGpuCpuSpriteFrame
     float SizeScale = 1; // the draw's Draw scale
     uint32 QualityTier = 0;
     FVector2f Finish = FVector2f::ZeroVector; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
-    float Time = 0; // #368: the seconds its scope has run, set only for a graph that reads Time
+    float Time = 0; // #368: the seconds its scope has run, set only for a graph that reads a clock
+    std::array<float, liberafx::ScopeClock::kLbShared> Clock{}; // #562: ScopeClock::shared
     // Procedural materials: write each instance's particle index as channel 20 (the primitive needs 24 custom floats).
     bool bParticleIndex = false;
     // Auto bounds from the CPU positions (cpu-particle-speed.md, "Bounds"): this frame's position box in host space
@@ -45,7 +47,7 @@ struct FLiberaGpuCpuSpriteFrame
     // Empty for one draw. Else Segments holds kLbSegmentVectors float4 per member (LiberaGpuCpuSpriteSegment) and
     // SegmentOf each particle's member; View, Draw, QualityTier and SizeScale above are the first member's,
     // HostOrigin is the batch origin (the first member's) and Positions the members' boxes relative to it.
-    static constexpr int32 kLbSegmentVectors = 10;
+    static constexpr int32 kLbSegmentVectors = 12;
     TArray<FVector4f> Segments;
     TArray<uint32> SegmentOf;
     // A batch frame may leave Particles, Custom and SegmentOf empty and name its members' frames here instead: the

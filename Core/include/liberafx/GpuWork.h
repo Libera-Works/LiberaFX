@@ -113,6 +113,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkGraph {
     uint32_t registers;                /* of the program, for a particle: LiberaGpuRendererInfo.renderRegisters */
     uint32_t qualityTier;              /* tier + 1; 0: not given */
     float time, sizeScale, finishTime, finishProgress;
+    float clock[5];                    /* #562: LiberaScopeClock without the age, which is time */
     float view[16], draw[16];          /* row-major: camera to effect space as in LiberaGpuWorkSort; simulation to effect space */
     float projection[4];
     uint32_t rows;                     /* out: the resource with the rows; UNBOUND: no particles, or the registers need more than 1 GiB */
@@ -381,6 +382,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkTopologyRender {
     uint32_t curvePieces;              /* subdivisions with Catmull-Rom, else 1 */
     uint32_t valueRows;                /* of the topology: they lie behind the points, in a camera's copy too */
     float time, finishTime, finishProgress;
+    float clock[5];                    /* as in LiberaGpuWorkGraph */
     float view[16];                    /* as in LiberaGpuWorkGraph */
     float projection[4];
 } LiberaGpuWorkTopologyRender;

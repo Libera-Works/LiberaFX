@@ -153,6 +153,12 @@ namespace LiberaFx
 {
     // liberafx/Base.h
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeScopeClock
+    {
+        internal double age, effectAge, realEffectAge, realAge, frameDelta, normalizedAge;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeValue
     {
         internal double x, y, z, w;
@@ -1603,6 +1609,7 @@ namespace LiberaFx
         internal uint structSize, owner, particles, program, segments, segmentOf, count, particleBase, particleLayout, outputStride;
         internal uint positionSlot, registers, qualityTier;
         internal float time, sizeScale, finishTime, finishProgress;
+        internal fixed float clock[5];
         internal fixed float view[16];
         internal fixed float draw[16];
         internal fixed float projection[4];
@@ -1782,6 +1789,7 @@ namespace LiberaFx
         internal uint structSize, owner, points, counters, program, registers, pointCapacity, outputStride, qualityTier, curvePieces;
         internal uint valueRows;
         internal float time, finishTime, finishProgress;
+        internal fixed float clock[5];
         internal fixed float view[16];
         internal fixed float projection[4];
     }
@@ -3518,7 +3526,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_force_terminate(ulong host, uint scopeKind, byte* containerId, ulong instance);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_scope_age(ulong host, uint scopeKind, byte* containerId, ulong instance, out double outSeconds);
+        internal static extern NativeResult libera_spawnable_host_scope_clock(ulong host, uint scopeKind, byte* containerId, ulong instance, out NativeScopeClock outClock);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_notify_end_request(ulong host, uint scopeKind, byte* containerId, ulong instance, byte* userSignalNodeId);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4066,7 +4074,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_graph_reads_time(IntPtr graph, out uint outReadsTime);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_render_graph_set_time(IntPtr graph, double seconds);
+        internal static extern NativeResult libera_render_graph_set_clock(IntPtr graph, NativeScopeClock* clock);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_graph_evaluate(IntPtr graph, NativeRenderParticle* particles, ulong count, double* custom, ulong customStride, double* @out);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

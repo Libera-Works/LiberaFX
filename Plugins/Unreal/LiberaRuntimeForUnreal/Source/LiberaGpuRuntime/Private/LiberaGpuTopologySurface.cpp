@@ -91,7 +91,7 @@ int32 ULiberaGpuEffectRuntime::GetTopologySurfaceMaxVertices(int32 topology) con
 }
 
 bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
-    int32 topologyIndex, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time)
+    int32 topologyIndex, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection)
 {
     check(IsInGameThread());
     if (!State || !surface || !bIsPlaying || !State->Topologies.IsValidIndex(topologyIndex) ||
@@ -100,7 +100,7 @@ bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
     auto state = State.ToSharedRef();
     auto target = surface->State;
     ENQUEUE_RENDER_COMMAND(LiberaGpuTopologySurface)([state, target, topologyIndex, cameraInverseView, cameraOrigin,
-        cameraProjection, time](FRHICommandListImmediate& commandList)
+        cameraProjection](FRHICommandListImmediate& commandList)
     {
         if (!state->Topologies.IsValidIndex(topologyIndex)) return;
         auto& topology = state->Topologies[topologyIndex];
@@ -116,7 +116,7 @@ bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
             if (topology.bBuilt && topology.Points && topology.Segments && topology.Counters && maxVertices >= 6u)
             {
                 static const FLiberaGpuFlowStep topologyStep{};
-                const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, topologyStep, cameraProjection);
+                const auto render = state->RenderView(cameraInverseView, cameraOrigin, topologyStep, cameraProjection);
                 // #128: a Ribbon renderer with a Render Graph expands this camera's evaluated copy of the points.
                 const auto rendered = AddLiberaGpuTopologyRenderPasses(graph, topology, render, *state->ProfileName);
                 const auto points = rendered ? rendered : graph.RegisterExternalBuffer(topology.Points);

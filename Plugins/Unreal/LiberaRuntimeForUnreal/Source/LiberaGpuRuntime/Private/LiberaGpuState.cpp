@@ -36,12 +36,11 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FSceneView& view, const F
     auto inverseView = FMatrix{};
     auto origin = FVector{};
     LiberaRenderViews::FacingCamera(view, inverseView, origin);
-    return RenderView(inverseView, origin,
-        view.Family ? float(view.Family->Time.GetWorldTimeSeconds()) : 0.0f, step,
+    return RenderView(inverseView, origin, step,
         LiberaHostProjection(view.ViewMatrices.GetViewToClip(), view.NearClippingDistance));
 }
 
-FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, const FVector& origin, float time,
+FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, const FVector& origin,
     const FLiberaGpuFlowStep& step, const FVector4d& hostProjection) const
 {
     FLiberaGpuRenderView render;
@@ -52,9 +51,10 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, con
     render.HostOrigin = HostOrigin;
     render.UnitsPerMetre = UnitsPerMetre;
     render.SizeScale = step.SizeScale;
-    render.Time = time;
+    render.Time = ScopeTime;
     render.QualityTier = QualityTier;
     render.Finish = Finish;
+    render.Clock = Clock;
     render.Projection = LiberaGpuRenderProjection(hostProjection, bHasRenderBasis ? &RenderBasis : nullptr, UnitsPerMetre);
     return render;
 }

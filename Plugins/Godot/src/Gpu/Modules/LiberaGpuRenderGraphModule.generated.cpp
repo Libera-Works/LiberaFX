@@ -7,7 +7,7 @@ auto gpuRenderModule() -> const GpuWorkModule&
     static const GpuWorkKernel kernels[]{
         {"LiberaFX gpu-render-graph Render", liberafx::gpu::shaders::kLbGpuRenderGraph},
     };
-    static const GpuWorkModule made{kernels, 1, 4, 192, 180};
+    static const GpuWorkModule made{kernels, 1, 4, 208, 208};
     return made;
 }
 }

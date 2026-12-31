@@ -290,9 +290,11 @@ object (`base64`, `stride`, `outputs`) plus `cpuInputs`. Core reads it into
 - CPU-only inputs are custom attributes (`CpuSeed`, `CpuId`, `CpuNormalizedAge`, `CpuOrientation`, `CpuCustomNNN`,
   packed by name after the built-ins). Per particle the engine writes, as float, what the CPU evaluator passes:
   Seed = SplitMix64 of the ID, the ID, Age / Life clamped to 0..1 (0 when Life is 0), the normalized Orientation
-  (identity when zero), and the Particle Custom slots. No GPU Random, no plain division.
+  (identity when zero), and the Particle Custom slots. No plain division. A Random node gives the CPU's
+  own numbers here (#562). The noises do not to the last bit, because the CPU reads them in 64-bit numbers: a graph with one stays on the CPU,
+  except where it reads the camera, which only the GPU can evaluate per camera (`CompileCpuRenderer`).
 - Time is the seconds the drawn scope (the effect, or the Spawnable instance) has run at its last step, as for GPU
-  particles (#368): render uniform 1 here, `RenderGraphEvaluator::setTime` on the CPU path, a lane of the segment in a
+  particles (#368): render uniform 1 here, `RenderGraphEvaluator::setClock` on the CPU path, a lane of the segment in a
   batch. `RenderGraphProgram::readsTime()` says at load if a graph has a Time node; without one the engines ask the host
   for nothing. An F-Curve without a wire is a Time node wired into it (#389), so it asks for the time too. The Custom
   Topology of CPU particles gets the same time from its ribbon's update. A Point rule runs once, when its Point Set is

@@ -124,6 +124,8 @@ internal static class GpuIr
         "viewRow0" or "viewRow1" or "viewRow2" or "viewRow3" when stage == KernelStage.Render => 13u + (uint)(uniform[^1] - '0'),
         "drawRow0" or "drawRow1" or "drawRow2" or "drawRow3" when stage == KernelStage.Render => 17u + (uint)(uniform[^1] - '0'),
         "sizeScale" when stage == KernelStage.Render => 21u,
+        { Length: 6 } when uniform.StartsWith("clock", StringComparison.Ordinal) && uniform[5] is >= '0' and <= '4' && stage == KernelStage.Render =>
+            (uint)GpuUniformSlot.Clock0 + uniform[5] - '0', // #562
         "viewProjection" when stage == KernelStage.Render => (uint)GpuUniformSlot.ViewProjection,
         GpuRenderKernel.RibbonTangentUniform when stage == KernelStage.Render => (uint)GpuUniformSlot.RibbonTangent,
         "discontinuity" when stage != KernelStage.Render => (uint)GpuUniformSlot.DiscontinuityHappened,

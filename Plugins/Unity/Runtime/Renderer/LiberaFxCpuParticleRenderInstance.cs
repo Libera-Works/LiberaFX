@@ -291,7 +291,7 @@ namespace LiberaFx.Unity
             if (gpuSprites == null || !LiberaFxCpuSpriteGpu.Enabled) LiberaFxCpuSpriteBatches.Leave(batchMember); // #265
             if (gpuSprites != null && LiberaFxCpuSpriteGpu.Enabled)
             {
-                UpdateOnGpu(host, (float)renderGraph.TimeOf(host, containerId, instanceId), total, parts, procedural, extraCount, cam,
+                UpdateOnGpu(host, renderGraph.ClockOf(host, containerId, instanceId), total, parts, procedural, extraCount, cam,
                     effectToWorld, drawMatrix);
                 return;
             }

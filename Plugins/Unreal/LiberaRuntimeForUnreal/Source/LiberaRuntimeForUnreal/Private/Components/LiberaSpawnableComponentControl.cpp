@@ -364,7 +364,7 @@ liberafx::EffectFinishState ULiberaSpawnableComponent::HostFinishState() const
     return NativeHost() ? NativeHost()->finishState() : liberafx::EffectFinishState{};
 }
 
-double ULiberaSpawnableComponent::HostScopeAge(const FGuid& containerId, int64 instanceId) const
+liberafx::ScopeClock ULiberaSpawnableComponent::HostScopeClock(const FGuid& containerId, int64 instanceId) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     auto scope = liberafx::SpawnableScope{};
@@ -374,8 +374,9 @@ double ULiberaSpawnableComponent::HostScopeAge(const FGuid& containerId, int64 i
         LiberaNodeIdBytes(containerId, scope.containerId);
         scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
     }
-    auto age = 0.0;
-    return NativeHost() && NativeHost()->scopeAge(scope, age) == liberafx::Result::Ok ? age : 0.0;
+    auto clock = liberafx::ScopeClock{};
+    if (NativeHost()) static_cast<void>(NativeHost()->scopeClock(scope, clock)); // zeros for a scope that is gone
+    return clock;
 }
 
 auto ULiberaSpawnableComponent::ReadRootValue(FGuid nodeId, FVector4& value,

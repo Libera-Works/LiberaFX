@@ -541,9 +541,11 @@ void ULiberaGpuEffectRuntime::SetQualityTier(int32 tier)
     QualityTier = tier < 0 ? 0u : uint32(FMath::Min(tier, 4)) + 1u;
 }
 
-void ULiberaGpuEffectRuntime::SetFinish(FVector2f finish, bool eventSpawnEnded)
+void ULiberaGpuEffectRuntime::SetScope(FVector2f finish, const liberafx::ScopeClock& clock, bool eventSpawnEnded)
 {
     Finish = finish;
+    clock.shared(Clock.data());
+    ScopeAge = clock.age;
     bEventSpawnEnded = eventSpawnEnded;
 }
 
@@ -1237,6 +1239,8 @@ void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
     frame.PointSets = PointSetInstalls;
     frame.QualityTier = QualityTier;
     frame.Finish = Finish;
+    frame.Clock = Clock;
+    frame.ScopeTime = ScopeAge ? float(FMath::Min(*ScopeAge, double(MAX_flt))) : frame.Time;
     frame.EventSpawnEnded = bEventSpawnEnded;
     frame.EventSpawnDrops = EventSpawnDrops;
     auto state = State;

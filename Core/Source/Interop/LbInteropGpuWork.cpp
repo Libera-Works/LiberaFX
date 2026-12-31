@@ -164,6 +164,7 @@ void addGraph(work::Builder& builder, LiberaGpuWorkGraph& graph)
     input.sizeScale = graph.sizeScale;
     input.finishTime = graph.finishTime;
     input.finishProgress = graph.finishProgress;
+    std::copy_n(graph.clock, 5, input.clock);
     std::copy(graph.view, graph.view + 16, input.view);
     std::copy(graph.draw, graph.draw + 16, input.draw);
     std::copy(graph.projection, graph.projection + 4, input.projection);
@@ -491,6 +492,7 @@ void addTopologyRender(work::Builder& builder, const LiberaGpuWorkTopologyRender
     input.time = item.time;
     input.finishTime = item.finishTime;
     input.finishProgress = item.finishProgress;
+    std::copy_n(item.clock, 5, input.clock);
     static_assert(sizeof input.view == sizeof item.view);
     std::memcpy(input.view, item.view, sizeof input.view);
     std::copy_n(item.projection, 4, input.projection);

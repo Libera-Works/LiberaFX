@@ -456,6 +456,7 @@ struct EmitterFrame {
     std::vector<std::uint64_t> viewCameras;
     std::vector<std::array<float, 20>> viewGroupRows;
     float renderTime = 0;
+    std::array<float, ScopeClock::kLbShared> clock{}; // #562: ScopeClock::shared of its scope
     // Effect space to the GPU root's space (the coordinate basis), affine rows: a GPU model's
     // instances are EffectToHost * M * EffectToHost^-1 in the MultiMesh node's own space.
     std::array<float, 12> effectToHost{1,0,0,0, 0,1,0,0, 0,0,1,0};

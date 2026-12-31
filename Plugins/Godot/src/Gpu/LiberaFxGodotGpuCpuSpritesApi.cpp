@@ -191,6 +191,8 @@ void appendSegment(const CpuSpriteGpuFrame& frame, const std::array<double, 3>& 
     segments.push_back(frame.finish[0]);
     segments.push_back(frame.finish[1]);
     segments.push_back(frame.time);
+    segments.insert(segments.end(), frame.clock.begin(), frame.clock.end());
+    segments.insert(segments.end(), 3, 0.0f);
 }
 
 auto CpuSpriteGpu::sorted() const -> bool

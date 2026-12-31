@@ -47,7 +47,10 @@ struct RenderGraphConstants {
     std::uint32_t qualityTier, particleBase;
     float finishTime, finishProgress;
     float projection[4];
-    std::uint32_t particleLayout, padding[3];
+    std::uint32_t particleLayout;
+    float normalizedAge;
+    std::uint32_t padding[2];
+    float clock[4];
 };
 struct RenderGraphBatchConstants {
     std::uint32_t capacity, outputStride;
@@ -56,7 +59,7 @@ struct RenderGraphBatchConstants {
     float projection[4];
     std::uint32_t positionSlot, particleLayout, end[2];
 };
-static_assert(sizeof(RenderGraphConstants) == 192 && sizeof(RenderGraphBatchConstants) == 48);
+static_assert(sizeof(RenderGraphConstants) == 208 && sizeof(RenderGraphBatchConstants) == 48);
 
 // The table of drawn slots. A draw that is not sorted never reads it, but an engine wants a buffer there: one entry, whatever is in it.
 auto orderTable(Builder& builder, std::uint32_t order, Module module, std::uint32_t slot) -> std::uint32_t
@@ -282,7 +285,8 @@ auto addRenderGraph(Builder& builder, const RenderGraphInput& input, const Rende
         return outputs;
     }
     auto constants = RenderGraphConstants{input.count, input.outputStride, input.time, input.sizeScale, {}, input.qualityTier, input.particleBase,
-        input.finishTime, input.finishProgress, {}, input.particleLayout, {}};
+        input.finishTime, input.finishProgress, {}, input.particleLayout, input.clock[4], {}, {}};
+    std::memcpy(constants.clock, input.clock, sizeof constants.clock);
     std::memcpy(constants.rows[0], input.view, sizeof input.view);
     std::memcpy(constants.rows[4], input.draw, sizeof input.draw);
     std::memcpy(constants.projection, input.projection, sizeof constants.projection);

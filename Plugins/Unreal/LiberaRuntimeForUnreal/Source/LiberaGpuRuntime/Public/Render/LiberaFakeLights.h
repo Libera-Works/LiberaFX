@@ -29,13 +29,12 @@ struct FRows
     FUintVector4 Slots;            // position, color, brightness, radius
     FMatrix ToWorld;               // the rows' space to Unreal's world
 };
-/** The camera and the time that the rows are made for. */
+/** The camera that the rows are made for. */
 struct FRowView
 {
     FMatrix CameraInverseView = FMatrix::Identity;
     FVector CameraOrigin = FVector::ZeroVector;
     FVector4d CameraProjection = FVector4d(0, 0, 0, 0);
-    float Time = 0;
 };
 /** Who makes the rows; one for the life of the lights. */
 class FRowSource

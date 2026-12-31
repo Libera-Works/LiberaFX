@@ -159,14 +159,16 @@ struct Player final {
         auto kept = std::vector<Live>{};
         for (const auto& item : live) {
             const auto status = host.scopeEmissionEnd(item.scope, end);
-            auto age = 0.0, effect = 0.0; // #368: what Time in the scope's Render Graphs reads
-            const auto aged = host.scopeAge(item.scope, age);
+            auto clock = ScopeClock{}, effect = ScopeClock{}; // #368, #562: what Time and the ages in the scope's Render Graphs read
+            const auto aged = host.scopeClock(item.scope, clock);
             if (status == Result::InvalidHandle) {
-                LIBERAFX_CHECK(aged == Result::InvalidHandle && age == 0);
+                LIBERAFX_CHECK(aged == Result::InvalidHandle && clock.age == 0);
                 continue; // gone
             }
-            LIBERAFX_CHECK(aged == Result::Ok && host.scopeAge({}, effect) == Result::Ok &&
-                std::abs(age - std::max(0.0, effect - item.start)) < 1e-9);
+            LIBERAFX_CHECK(aged == Result::Ok && host.scopeClock({}, effect) == Result::Ok &&
+                std::abs(clock.age - std::max(0.0, effect.age - item.start)) < 1e-9 && clock.effectAge == effect.age &&
+                clock.realEffectAge == effect.realAge && clock.realAge <= effect.realAge + 1e-9 && clock.frameDelta == effect.frameDelta &&
+                clock.normalizedAge >= 0 && clock.normalizedAge <= 1);
             trace.add("  instance %s/%llu emits until %u %.17g\n", name(item.scope.containerId).c_str(),
                 static_cast<unsigned long long>(item.scope.instanceId), static_cast<unsigned>(status), end);
             if (const auto* group = container(item.scope.containerId)) {

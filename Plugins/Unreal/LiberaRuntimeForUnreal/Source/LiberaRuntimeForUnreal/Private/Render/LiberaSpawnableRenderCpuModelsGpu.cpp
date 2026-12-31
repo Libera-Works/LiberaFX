@@ -123,7 +123,12 @@ bool FLiberaSpawnableRenderState::FImpl::MakeCpuGpuFrame(const FInstance& instan
         : static_cast<uint32>(quality.tier) + 1u;
     const auto finish = Owner.HostFinishState(); // #290
     frame.Finish = FVector2f(finish.shaderTime(), finish.shaderProgress());
-    if (system.RenderGraph->readsTime()) frame.Time = float(Owner.HostScopeAge(instance.Container, instance.Id)); // #368
+    if (system.RenderGraph->readsTime()) // #368, #562
+    {
+        const auto clock = Owner.HostScopeClock(instance.Container, instance.Id);
+        frame.Time = float(clock.age);
+        clock.shared(frame.Clock.data());
+    }
     return true;
 }
 

@@ -137,7 +137,6 @@ public static partial class GpuRenderGraph
             AddNoiseNodes(Add);
             AddRandomNodes(Add);
             AddRotationNodes(Add);
-            Add(Uniform("time", GpuType.Float), "InstanceAge"); // as on the CPU (TimeOutputLowering)
             Add(Uniform("time", GpuType.Float), "Time"); // #368: of the effect, for CPU particles too
             // #109: the same tier select as GPU programs, on the render-graph qualityTier uniform (slot 22).
             Add(NotInTopology(t => t.Output(t.Builder.Emit(GpuOp.Scalability, GpuType.Float,

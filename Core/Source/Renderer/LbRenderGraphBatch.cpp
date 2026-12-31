@@ -70,7 +70,7 @@ auto decodeNodes(const ProgramView& view, ColumnMap& map, ParticleBatchPlan& pla
             break;
         }
         case NodeKind::Time:
-            // One value for every particle: the evaluator's time (RenderGraphEvaluator::setTime).
+            // One value for every particle: the evaluator's time (RenderGraphEvaluator::setClock).
             step.kind = BatchStepKind::Time;
             if (count < 1 || !map.define(operandWords[0], 1, step.output)) return Fallback::Columns;
             break;

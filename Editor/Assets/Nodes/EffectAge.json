@@ -9,7 +9,7 @@
   "groupNameKey": "Editor.NodeGroup.Lifecycle",
   "portType": "Float",
   "portCategory": "Parameter",
-  "places": { "gpuStage": "usable", "default": "usable", "previewMotion": "unusable" },
+  "places": { "gpuRender": "usable", "gpuStage": "usable", "default": "usable", "previewMotion": "unusable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "value", "name": "Scaled Time", "portType": "Float", "category": "Parameter" },

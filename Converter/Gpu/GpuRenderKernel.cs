@@ -19,7 +19,9 @@ public static class GpuRenderKernel
         GpuScalabilityLowering.TierUniform,
         GpuFinishUniforms.Finishing, GpuFinishUniforms.Time, GpuFinishUniforms.Progress, // #290, not in a Custom Topology
         // #124: the view's projection (render slot 23): mode, vertical FOV or orthographic height, aspect, near.
-        "viewProjection"
+        "viewProjection",
+        // #562: the clocks of the scope but its age, which is "time" (RenderGraphInputSource.Clock).
+        "clock0", "clock1", "clock2", "clock3", "clock4"
     ];
 
     public const int MaximumTopologyInputs = 32;
@@ -155,9 +157,14 @@ public static class GpuRenderKernel
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var node in kernel.Nodes)
         {
+            if (!ids.Add(node.Id)) Add("Duplicate render operation.", node.Id);
             if (topology && node.Op == GpuOp.ReadUniform && GpuFinishUniforms.Is(node.Uniform))
                 Add("Finish State is not available in a GPU Custom Topology.", node.Id);
-            if (!ids.Add(node.Id)) Add("Duplicate render operation.", node.Id);
+            if (node.Op == GpuOp.ReadUniform && node.Uniform == GpuBirthNumber.Uniform)
+            {
+                if (!declared.ContainsKey(GpuBirthNumber.Attribute)) Add("Render Particle ID is not available here: these particles do not keep the number of their birth.", node.Id);
+                continue;
+            }
             if (!GpuOperationRegistry.InRenderGraph(node.Op)) Add($"'{(GpuOperatorNames.IsFromPack(node.Op) ? GpuOperatorNames.FullName(node.Op) : node.Op)}' is not available in a GPU Render Graph.", node.Id);
             if (node.Op == GpuOp.ReadUniform && (node.Uniform is null || !Uniforms.Contains(node.Uniform) && TopologyInput(node.Uniform) is null &&
                     !(ribbon && node.Uniform == RibbonTangentUniform)))

@@ -1626,7 +1626,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Shaders/Private/LiberaGpuInterpreter.usf",
-      "textHash": "0ca47b05eb5bff042cf9183e36e277d9dec5787daf966318ad97ae36fd642f11",
+      "textHash": "c56589c17ab609c22f394c24193faec64ef86019227a5d25cc9bf2e5ef4c8fe4",
       "sources": [
         "Source/LiberaGpuRuntime/Private/Modules/LiberaGpuParticleModule.generated.cpp"
       ],
@@ -2024,6 +2024,16 @@
         {
           "name": "ParticleLayout",
           "engineName": "LiberaGpuRenderParticleLayout",
+          "slot": -1
+        },
+        {
+          "name": "NormalizedAge",
+          "engineName": "LiberaGpuRenderNormalizedAge",
+          "slot": -1
+        },
+        {
+          "name": "Clock",
+          "engineName": "LiberaGpuRenderClock",
           "slot": -1
         }
       ]
@@ -2547,6 +2557,16 @@
         {
           "name": "ValueRows",
           "engineName": "LiberaGpuTopologyRenderValueRows",
+          "slot": -1
+        },
+        {
+          "name": "Clock",
+          "engineName": "LiberaGpuTopologyRenderClock",
+          "slot": -1
+        },
+        {
+          "name": "NormalizedAge",
+          "engineName": "LiberaGpuTopologyRenderNormalizedAge",
           "slot": -1
         }
       ]

@@ -73,7 +73,8 @@ struct CpuSpriteGpuFrame final {
     float sizeScale = 1;
     std::uint32_t qualityTier = 0; // tier + 1, 0 when the game has not provided one
     std::array<float, 2> finish{}; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
-    float time = 0; // #368: the seconds its scope has run, set only for a graph that reads Time
+    float time = 0; // #368: the seconds its scope has run, set only for a graph that reads a clock
+    std::array<float, ScopeClock::kLbShared> clock{}; // #562: ScopeClock::shared
     // Effect world to the MultiMesh instance's space, affine rows.
     std::array<float, 12> instanceRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     std::array<float, 9> worldAxes{}; // #375: gpu_detail::worldAxes of the effect's basis
@@ -100,8 +101,8 @@ struct CpuSpriteGpuFrame final {
 
 // #265: a member's segment in a batch frame (GpuRenderGraphBatch Segments): 0-3 view rows, 4-7 draw rows, 8 (origin
 // offset in effect space, Draw scale), 9 (quality tier + 1
-// as float bits, 0, 0, 0). Kept as one binding so per-view batch constants (#285) can replace the view rows later.
-constexpr std::uint32_t kLbSegmentVectors = 10;
+// as float bits, Finish State, time), 10 and 11 (the other clocks). Kept as one binding so per-view batch constants (#285) can replace the view rows later.
+constexpr std::uint32_t kLbSegmentVectors = 12;
 // Appends frame's segment to segments, with offset (the member's origin minus the batch origin, effect space).
 void appendSegment(const CpuSpriteGpuFrame& frame, const std::array<double, 3>& offset, std::vector<float>& segments);
 

@@ -170,6 +170,17 @@ static void renderGraphs()
     refuses(reads(kFirst, kFloat, 4), "export the effect again", __LINE__);
     refuses(reads(kFirst, kFloat, 2), "export the effect again", __LINE__);
     refuses(reads(kFirst, kFloat, 3 + 256), "export the effect again", __LINE__);
+    // #562: the Particle ID is uniform 25, and Integer0 the word of the particle that holds it.
+    const auto id = [](std::uint32_t where, std::uint32_t type) {
+        auto bytes = renderPacket(25, 16, 3);
+        put(bytes, 64 + 0, 2u | type << 16);
+        put(bytes, 64 + 28, where);
+        return replace(program(3, {{kFirst, kFloat2}}, {}), base64(renderPacket(0, 16, 3)), base64(bytes));
+    };
+    accepts(id(kFirst, kFloat), __LINE__);
+    refuses(id(kFirst + 4, kFloat), "unsupported instruction", __LINE__);
+    refuses(id(0, kFloat), "unsupported instruction", __LINE__);
+    refuses(id(kFirst, kFloat2), "unsupported instruction", __LINE__);
 }
 
 // #562 Particle ID: Spawn reads the number of the birth (14, or 15 as a whole number to store it), Update the stored one (Integer0 = its

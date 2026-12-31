@@ -35,6 +35,8 @@ public enum GpuUniformSlot : uint
     RibbonTangent = 24,
     // #562, a Render Graph that is no ribbon: the Particle ID that Spawn stored (GpuBirthNumber.Keep).
     RenderBirthNumber = 25,
+    // #562, any Render Graph of a renderer: the clocks of its scope, by the index of RenderGraphInputSource.Clock.
+    Clock0 = 26, Clock4 = 30,
     // Custom Topology only: host inputs 0..31 of the rule graph (TopologyInput0 + k).
     TopologyInput0 = 32,
     // #290 Finish State in Spawn, Update and Render Graph kernels (GpuFinishUniforms), all Float.

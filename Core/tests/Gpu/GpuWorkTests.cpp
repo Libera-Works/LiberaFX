@@ -234,6 +234,7 @@ int main()
     graph.packetSize = packet.size();
     graph.time = 1.5f;
     graph.finishProgress = 0.25f;
+    for (auto index = 0; index < 5; ++index) graph.clock[index] = 20.0f + static_cast<float>(index); // #562
     graph.view[15] = 8;
     graph.draw[15] = 9;
     graph.projection[3] = 0.1f;
@@ -249,9 +250,10 @@ int main()
     LIBERAFX_CHECK(list.dispatchCount == 1 && list.bindingCount == 4 && list.bindings[3] == rowsOut && list.dispatches[0].groups[0] == 2);
     LIBERAFX_CHECK(list.resources[rowsOut].count == 1400 && list.resources[rowsOut].clear == 0 && list.resources[list.bindings[2]].count == 600);
     LIBERAFX_CHECK(list.resources[list.bindings[1]].external == 1);
-    LIBERAFX_CHECK(list.dispatches[0].constantsSize == 192 && wordAt(0) == 100 && wordAt(1) == 14 && floatAt(2) == 1.5f && floatAt(3) == 1);
+    LIBERAFX_CHECK(list.dispatches[0].constantsSize == 208 && wordAt(0) == 100 && wordAt(1) == 14 && floatAt(2) == 1.5f && floatAt(3) == 1);
     LIBERAFX_CHECK(floatAt(19) == 8 && floatAt(35) == 9 && wordAt(36) == 3 && wordAt(37) == 512 && floatAt(39) == 0.25f);
     LIBERAFX_CHECK(floatAt(43) == 0.1f && wordAt(44) == 77);
+    LIBERAFX_CHECK(floatAt(48) == 20 && floatAt(49) == 21 && floatAt(50) == 22 && floatAt(51) == 23 && floatAt(45) == 24);
     builder.reset();
     work::addRenderGraph(builder, graph, {0, 1, 3, 4});
     list = liberafx::test::checkedSlots(builder.view());
@@ -552,16 +554,18 @@ int main()
         ribbon.packetSize = sizeof graph;
         ribbon.time = 1.5f;
         ribbon.finishProgress = 0.5f;
+        for (auto index = 0; index < 5; ++index) ribbon.clock[index] = 20.0f + static_cast<float>(index); // #562
         ribbon.view[3][2] = 8;
         ribbon.projection[1] = 9;
         LIBERAFX_CHECK(work::topologyRenders(ribbon));
         builder.reset();
         work::addTopologyRender(builder, ribbon, 0, 1);
         list = liberafx::test::checkedSlots(builder.view());
-        LIBERAFX_CHECK(list.dispatchCount == 3 && list.dispatches[2].kernel == 2 && list.dispatches[2].groups[0] == 3 && list.dispatches[2].constantsSize == 112);
+        LIBERAFX_CHECK(list.dispatchCount == 3 && list.dispatches[2].kernel == 2 && list.dispatches[2].groups[0] == 3 && list.dispatches[2].constantsSize == 144);
         const auto& frame = list.dispatches[2];
         LIBERAFX_CHECK(word(list, frame, 0) == 130 && word(list, frame, 1) == 12 && number(frame, 2) == 1.5f && word(list, frame, 3) == 2 && number(frame, 4 + 14) == 8);
         LIBERAFX_CHECK(number(frame, 21) == 9 && number(frame, 25) == 0.5f && word(list, frame, 26) == 4 && word(list, frame, 27) == 5);
+        LIBERAFX_CHECK(number(frame, 28) == 20 && number(frame, 29) == 21 && number(frame, 30) == 22 && number(frame, 31) == 23 && number(frame, 32) == 24);
         LIBERAFX_CHECK(list.resources[list.bindings[frame.bindings + 3]].count == 650 && list.resources[list.bindings[frame.bindings + 4]].clear == 0);
         auto surface = work::TopologySurfaceInput{};
         surface.crossRibbon = 1;

@@ -688,6 +688,17 @@ void rendererRules()
         rejects(model("", "", shape + R"(,"animationOffset":19)"), "nothing else has it");
         rejects(model("res://a.tres", first, R"(,"animationOffset":19)"), "nothing else has it");
     }
+    // #562: a Render Graph has the birth number of its particle (25), the clocks of its scope (26..30), and what C# lets it have: noises and random numbers.
+    auto clocks = ScopePayload{};
+    for (const auto aux : {26u, 30u})
+        require(read(withPrograms(base64(renderPacket()), base64(renderPacket(aux))), clocks) == Result::Ok);
+    rejects(withPrograms(base64(renderPacket()), base64(renderPacket(25))), "unsupported instruction"); // no word that holds it
+    rejects(withPrograms(base64(renderPacket()), base64(renderPacket(31))), "unsupported instruction");
+    for (const auto op : {gpu::LbGpuInstruction::Random, gpu::LbGpuInstruction::GradientNoise3D, gpu::LbGpuInstruction::Fbm, gpu::LbGpuInstruction::Turbulence,
+             gpu::LbGpuInstruction::CurlNoise, gpu::LbGpuInstruction::Ease, gpu::LbGpuInstruction::CurveLut, gpu::LbGpuInstruction::Mad})
+        require(gpu::gpuInstructionInRenderGraph(static_cast<std::uint32_t>(op)));
+    for (const auto op : {gpu::LbGpuInstruction::EmitEvent, gpu::LbGpuInstruction::WorldField, gpu::LbGpuInstruction::SceneDepth})
+        require(!gpu::gpuInstructionInRenderGraph(static_cast<std::uint32_t>(op)));
     // Render-stage uniforms: 13..23 for particle renderers; 24 only for ribbons.
     rejects(withPrograms(base64(renderPacket()), base64(renderPacket(24))), "unsupported instruction");
     // #574: each living particle writes its whole row, so nobody has to clear the buffer: no store may be missing, wherever it is.

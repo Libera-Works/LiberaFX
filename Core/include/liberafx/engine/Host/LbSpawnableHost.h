@@ -9,6 +9,7 @@
 #include "liberafx/engine/Host/LbNamedIo.h"
 #include "liberafx/engine/Host/LbStateSignals.h"
 #include "liberafx/engine/Renderer/LbPostProcess.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include <array>
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/PointSets/LbBonePoints.h"
@@ -454,9 +455,9 @@ public:
     // infinite: no limit. A later call can only bring the end nearer.
     Result finish(double seconds = kLbFinishWithoutTime);
     EffectFinishState finishState() const noexcept;
-    // #368: the seconds a scope has run at the last step: the effect's, or a Spawnable instance's since it started.
-    // What Time in its Render Graphs reads (RenderGraphEvaluator::setTime), as on GPU particles.
-    Result scopeAge(const SpawnableScope& scope, double& seconds) const noexcept;
+    // #368, #562: the clocks of a scope at the last step, the effect's or a Spawnable instance's: what Time and the ages in its
+    // Render Graphs read (RenderGraphEvaluator::setClock), on the CPU and on the GPU.
+    Result scopeClock(const SpawnableScope& scope, ScopeClock& clock) const noexcept;
     // At once, whatever plays: no Owner Destroy, no On Destroy, waiting work and Output Signals dropped, one Stop event
     // for each live instance (also when the event queue is full). Not a Finish of 0 seconds. NotReady once stopped.
     Result stop();

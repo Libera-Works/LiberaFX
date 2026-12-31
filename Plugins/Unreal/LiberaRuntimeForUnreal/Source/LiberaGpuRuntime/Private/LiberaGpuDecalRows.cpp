@@ -80,7 +80,7 @@ public:
         const auto* step = State->Flow.FindByPredicate([&](const auto& item) { return item.Id == FlowId && item.bLight; });
         const auto count = State->Capacity;
         if (!step || count <= 0 || step->RenderStride <= 0) return false;
-        const auto render = State->RenderView(view.CameraInverseView, view.CameraOrigin, view.Time, *step, view.CameraProjection);
+        const auto render = State->RenderView(view.CameraInverseView, view.CameraOrigin, *step, view.CameraProjection);
         if (!kept.IsValid())
         {
             const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(State->ParticleResources);
@@ -121,7 +121,7 @@ LiberaFakeLights::FRowSourceRef ULiberaGpuEffectRuntime::LightSource(const FStri
 }
 
 bool ULiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin,
-    const FVector4d& cameraProjection, float time, uint64 ticket)
+    const FVector4d& cameraProjection, uint64 ticket)
 {
     check(IsInGameThread());
     if (!State || !bIsPlaying || !State->Flow.ContainsByPredicate([&](const auto& step) { return step.Id == flowId && step.MakesObjects(); }))
@@ -130,7 +130,7 @@ bool ULiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMat
     if (!slot) slot = MakeShared<FLiberaGpuDecalReadback, ESPMode::ThreadSafe>(flowId);
     auto state = State.ToSharedRef();
     auto readback = slot.ToSharedRef();
-    ENQUEUE_RENDER_COMMAND(LiberaGpuDecalRows)([state, readback, cameraInverseView, cameraOrigin, cameraProjection, time, ticket](
+    ENQUEUE_RENDER_COMMAND(LiberaGpuDecalRows)([state, readback, cameraInverseView, cameraOrigin, cameraProjection, ticket](
         FRHICommandListImmediate& commandList)
     {
         readback->TakeReadbacks();
@@ -147,7 +147,7 @@ bool ULiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMat
         {
             RDG_EVENT_SCOPE(graph, "LiberaGpu.DecalRows");
             const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
-            const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
+            const auto render = state->RenderView(cameraInverseView, cameraOrigin, *step, cameraProjection);
             if (const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, GMaxRHIFeatureLevel,
                     *state->ProfileName, consumer->Owner->DrawnBase()))
             {

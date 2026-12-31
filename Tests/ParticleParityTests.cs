@@ -182,7 +182,8 @@ internal static class ParticleParityTests
     // What Render Particle gives: a sprite is compiled with each pin.
     private static Area RenderParticle()
     {
-        var state = new GpuEditorState();
+        var state = new GpuEditorState(); // as RunsOnLowering makes it for a card whose Render Graph reads the ID
+        state = state with { Program = GpuBirthNumber.Keep(state.Program) };
         bool Compiles(string card, string pin, string type)
         {
             var graph = RenderGraphSchema.CreateDefault(new(card));

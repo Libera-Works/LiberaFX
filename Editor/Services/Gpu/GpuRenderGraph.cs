@@ -670,6 +670,7 @@ public static partial class GpuRenderGraph
                     RenderGraphInputSource.ViewRow => Uniform($"viewRow{binding.Index}"),
                     RenderGraphInputSource.DrawRow => Uniform($"drawRow{binding.Index}"),
                     RenderGraphInputSource.ViewProjection => Uniform("viewProjection"),
+                    RenderGraphInputSource.Clock => Emit(GpuOp.ReadUniform, GpuType.Float, uniform: $"clock{binding.Index}"), // #562
                     _ => throw new InvalidDataException("Unknown Render Graph input.")
                 });
                 return;

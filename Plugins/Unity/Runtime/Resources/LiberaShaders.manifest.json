@@ -1566,7 +1566,7 @@
       "moduleVersion": 10,
       "profile": "compute",
       "path": "Runtime/Resources/LiberaGpuParticle.compute",
-      "textHash": "cd6fea9c6800250e5f0c6559cb444faeb76e5f9d3ffb0a1c8b757d959307ebeb",
+      "textHash": "8db367263ff84fe21e83980260a13a6d2370403a326b76ba70730a45130ba794",
       "sources": [
         "Runtime/Resources/LiberaGpuParticleD3D12.compute",
         "Runtime/Gpu/Modules/LiberaGpuParticleModule.generated.cs"
@@ -1965,6 +1965,16 @@
         {
           "name": "ParticleLayout",
           "engineName": "_ParticleLayout",
+          "slot": -1
+        },
+        {
+          "name": "NormalizedAge",
+          "engineName": "_NormalizedAge",
+          "slot": -1
+        },
+        {
+          "name": "Clock",
+          "engineName": "_Clock",
           "slot": -1
         }
       ]
@@ -2488,6 +2498,16 @@
         {
           "name": "ValueRows",
           "engineName": "_ValueRows",
+          "slot": -1
+        },
+        {
+          "name": "Clock",
+          "engineName": "_Clock",
+          "slot": -1
+        },
+        {
+          "name": "NormalizedAge",
+          "engineName": "_NormalizedAge",
           "slot": -1
         }
       ]

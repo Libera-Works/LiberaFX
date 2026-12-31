@@ -30,6 +30,7 @@ auto recordRenderGraph(RenderingDevice& device, const gpu_detail::GpuWorkProgram
     input.sizeScale = emitter.sizeScale;
     input.finishTime = emitter.finish[0]; // #290
     input.finishProgress = emitter.finish[1];
+    std::copy(emitter.clock.begin(), emitter.clock.end(), input.clock);
     std::copy_n(emitter.renderRows.begin(), 16, input.view);
     std::copy_n(emitter.renderRows.begin() + 16, 16, input.draw);
     std::copy_n(emitter.renderProjection.begin(), 4, input.projection);
@@ -51,6 +52,7 @@ auto topologyRenderFrame(const Emitter& emitter) -> GpuTopologyRenderFrame
 {
     auto frame = GpuTopologyRenderFrame{};
     frame.time = emitter.renderTime;
+    frame.clock = emitter.clock;
     frame.qualityTier = emitter.qualityTier;
     frame.finish = emitter.finish;
     std::copy_n(emitter.renderRows.begin(), frame.viewRows.size(), frame.viewRows.begin());
@@ -92,6 +94,7 @@ auto recordTopologyRender(RenderingDevice& device, const GpuTopologyPipelines& p
     input.time = frame.time;
     input.finishTime = frame.finish[0];
     input.finishProgress = frame.finish[1];
+    std::copy(frame.clock.begin(), frame.clock.end(), input.clock);
     std::copy(frame.viewRows.begin(), frame.viewRows.end(), &input.view[0][0]);
     std::copy(frame.projection.begin(), frame.projection.end(), input.projection);
     static thread_local auto builder = gpu_work::Builder{};

@@ -6736,6 +6736,7 @@
         "Plugins/Godot/Tests/stage_trial_smoke.gd",
         "Tests/KernelConversionTests.cs",
         "Tests/RunsOnEditorTests.cs",
+        "Tests/RenderValuesFixture.cs",
         "Tests/RunsOnTests.cs", "Tests/StageInputFixture.cs",
         "Tests/StageTrialTests.cs"
       ],
@@ -6745,6 +6746,7 @@
         "dotnet": ["--runs-on", "--runs-on-editor", "--stage-trial", "--kernel-conversion"]
       },
       "questions": {
+        "render_values": {},
         "stage_inputs": {}
       },
       "smoke": {

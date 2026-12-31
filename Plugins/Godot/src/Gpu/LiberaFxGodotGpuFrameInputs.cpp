@@ -171,6 +171,11 @@ static auto groupViews(SpawnableHost& host, const std::vector<std::uint64_t>& ca
 auto updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D* root, double elapsed, String& error) -> Result
 {
     emitter.renderTime = static_cast<float>(std::max(0.0, elapsed - emitter.startTime));
+    auto scope = SpawnableScope{};
+    if (emitter.instanceId != 0) scope = {SpawnableScopeKind::Instance, {}, emitter.instanceId};
+    std::copy(emitter.containerId.begin(), emitter.containerId.end(), scope.containerId);
+    auto clock = ScopeClock{}; // #562; a scope that is gone, whose particles still live, keeps its last one
+    if (host.scopeClock(scope, clock) == Result::Ok) clock.shared(emitter.clock.data());
     auto view = std::array<float, 20>{};
     std::copy_n(emitter.renderRows.begin(), 16, view.begin()); // rows 4-7: the draw rows, not the camera's
     std::copy(emitter.renderProjection.begin(), emitter.renderProjection.end(), view.begin() + 16);

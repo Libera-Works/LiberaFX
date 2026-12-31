@@ -429,7 +429,7 @@ int main()
     const auto& alone = list.dispatches[0];
     const auto& batch = list.dispatches[1];
     LIBERAFX_CHECK(alone.module == LIBERA_GPU_WORK_MODULE_RENDER_GRAPH && batch.module == LIBERA_GPU_WORK_MODULE_RENDER_GRAPH_BATCH);
-    LIBERAFX_CHECK(alone.groups[0] == 4 && alone.constantsSize == 192 && batch.constantsSize == 48);
+    LIBERAFX_CHECK(alone.groups[0] == 4 && alone.constantsSize == 208 && batch.constantsSize == 48);
     LIBERAFX_CHECK(list.bindings[alone.bindings + 3] == graphs[0].rows && list.bindings[batch.bindings + 3] == graphs[1].rows);
     LIBERAFX_CHECK(list.resources[graphs[0].rows].count == 1800 && list.resources[graphs[1].rows].owner == 1);
     LIBERAFX_CHECK(list.resources[list.bindings[alone.bindings + 2]].count == 1000);

@@ -21,9 +21,25 @@ namespace liberafx {
 enum class RenderGraphSpace : std::uint8_t { None = 0, Position = 1, Direction = 2, Vector = 3, Length = 4 };
 
 // Where a Render Graph input is sampled from. Matches the C# RenderGraphInputSource.
-// ViewProjection (#124) is the Render View's projection, one Float4 (see RenderProjection).
+// ViewProjection (#124) is the Render View's projection, one Float4 (see RenderProjection). Clock (#562) is one number of ScopeClock::shared.
 enum class RenderGraphInputSource : std::uint8_t {
-    Particle = 0, ParticleCustom = 1, ViewRow = 2, DrawRow = 3, ViewProjection = 4
+    Particle = 0, ParticleCustom = 1, ViewRow = 2, DrawRow = 3, ViewProjection = 4, Clock = 5
+};
+
+// #562: the clocks of the scope that a renderer draws (the effect or a Spawnable instance), at the last step (SpawnableHost::scopeClock).
+struct ScopeClock {
+    static constexpr std::uint32_t kLbShared = 5;
+    double age = 0;                        // seconds that the scope has run: Time and Instance Age
+    double effectAge = 0, realEffectAge = 0; // "real": without the time scale
+    double realAge = 0;
+    double frameDelta = 0;                 // of the last step
+    double normalizedAge = 0;              // 0..1 of the scope's Life Time; 0 without one
+    // The values but the age, by the index of an input (RenderGraphInputSource::Clock) and of a shader's uniform.
+    template <class Number> void shared(Number out[kLbShared]) const noexcept
+    {
+        const double values[kLbShared]{effectAge, realEffectAge, realAge, frameDelta, normalizedAge};
+        for (auto index = 0u; index < kLbShared; ++index) out[index] = static_cast<Number>(values[index]);
+    }
 };
 
 // The camera projection of a view (#124, docs/design/camera-views.md): four doubles
@@ -105,7 +121,7 @@ public:
     const std::vector<std::uint32_t>& customSlots() const noexcept;
     bool readsParticleAttribute(RenderParticleAttribute attribute) const noexcept;
     bool readsView() const noexcept;
-    // A Time node is in the graph: the engine gives the evaluator the time (setTime). Others need no time at all.
+    // The graph reads a clock: the engine gives the evaluator the clocks (setClock). Others need none.
     bool readsTime() const noexcept;
 
     struct Impl;
@@ -154,9 +170,9 @@ public:
     // SpawnableHost::hostQuality carries the effect's Finish State too; a snapshot from elsewhere resets it.
     Result setQuality(const HostQualitySnapshot& snapshot) noexcept;
     Result setFinishState(const EffectFinishState& state) noexcept; // #290, after setQuality
-    // #368: what Time reads, as on GPU particles: the seconds the drawn scope (the effect or a Spawnable instance) has
-    // run (SpawnableHost::scopeAge). 0 until set. An engine calls it only where program().readsTime().
-    Result setTime(double seconds) noexcept;
+    // #368, #562: what Time and the ages read, as on GPU particles: the clocks of the drawn scope (SpawnableHost::scopeClock).
+    // 0 until set. An engine calls it only where program().readsTime().
+    Result setClock(const ScopeClock& clock) noexcept;
     // Evaluates count particles. custom holds customStride doubles per particle
     // (customStride >= program().customSlotCount(); may be null when 0).
     // out receives count * program().stride() doubles in effect space.

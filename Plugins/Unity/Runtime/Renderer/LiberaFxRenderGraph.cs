@@ -84,15 +84,19 @@ namespace LiberaFx.Unity
         // #109: the host quality Scalability / Quality Tier nodes read (a tier that is not Known reads High).
         public void SetQuality(HostQualitySnapshot quality) => Check(LiberaNative.libera_render_graph_set_quality(Handle,
             (byte)quality.Availability, (byte)quality.Tier, (byte)quality.Source, quality.FrameSerial), "quality");
-        // A Time node is in the graph (#368); no other graph asks for the scope's time.
+        // The graph reads a clock (#368, #562); no other graph asks for them.
         internal bool ReadsTime { get; }
-        internal double TimeOf(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId) =>
-            ReadsTime ? host.ScopeAge(containerId, instanceId) : 0;
+        internal NativeScopeClock ClockOf(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId) =>
+            ReadsTime ? host.ScopeClock(containerId, instanceId) : default;
 
-        // The quality, (#290) the Finish State of the effect and (#368) the time of the scope this graph draws.
+        // The quality, (#290) the Finish State of the effect and (#368) the clocks of the scope this graph draws.
         internal void SetHost(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {
-            if (ReadsTime) Check(LiberaNative.libera_render_graph_set_time(Handle, host.ScopeAge(containerId, instanceId)), "time");
+            if (ReadsTime)
+            {
+                var clock = host.ScopeClock(containerId, instanceId);
+                Check(LiberaNative.libera_render_graph_set_clock(Handle, &clock), "clock");
+            }
             SetQuality(host.HostQuality);
             var finish = host.FinishState;
             var values = stackalloc double[] { finish.Finishing ? 1 : 0, finish.Time, finish.Progress };

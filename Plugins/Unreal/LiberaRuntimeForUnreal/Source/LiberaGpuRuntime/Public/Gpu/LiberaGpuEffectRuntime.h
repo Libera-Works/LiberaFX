@@ -8,6 +8,7 @@
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Gpu/LbGpuSpawnClock.h"
+#include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "Render/LiberaRenderTargetPass.h"
 #include "Render/LiberaFakeLights.h"
 #include "LiberaGpuEffectRuntime.generated.h"
@@ -163,7 +164,8 @@ public:
     // #290: what Finish State reads in the GPU Render Graphs (liberafx::EffectFinishState::shaderTime, shaderProgress);
     // Spawn and Update read it from their effect value rows. eventSpawnEnded: the game called Finish and this is a root
     // system, so it takes no GPU events any more and no child is born.
-    void SetFinish(FVector2f finish, bool eventSpawnEnded);
+    // clock (#562): what the ages in the Render Graphs read.
+    void SetScope(FVector2f finish, const liberafx::ScopeClock& clock, bool eventSpawnEnded);
     // #128: the Render View token of the scope this runtime draws for (LiberaRenderViewTokens.h). Views whose
     // HiddenPrimitives hold it skip this runtime's per-view passes (ribbons, fluid plane and volume). 0 = every view.
     void SetRenderViewToken(uint32 token);
@@ -301,7 +303,7 @@ public:
     /// particle's attribute words (those of its named attributes). #413: with a place the box of the drawn
     /// instances is measured (an editor's preview only).
     bool WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, const FString& flowId,
-        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time,
+        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
         int32 wordFirstVector = 0, int32 wordVectors = 0, const FLiberaGpuDrawBoxPlace* box = nullptr);
     /// #112 render targets: a sprite step under a Render Texture target draws into its slot instead of the GPU Scene.
     /// The source builds its instances per view on the render thread (the Render Graph for that view's camera,
@@ -315,8 +317,7 @@ public:
     /// Shader SDK metaball kernels and the vertex factory buffers plus indirect arguments the surface
     /// draws. Call once per frame on the game thread, after the frame's simulation.
     bool WriteMetaballSurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
-        const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
-        float time);
+        const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection);
     /// #175 GPU Decal Renderer steps (flow IDs): their Render Graph rows become engine decals (docs/site/decal-renderer.md).
     TArray<FString> GetDecalSteps() const;
     /// #150 GPU Light Renderer steps (flow IDs).
@@ -328,7 +329,7 @@ public:
     /// rows (ring of 3: a busy ring skips the frame, never waits). Call once per frame on the game thread, after the
     /// frame's simulation.
     bool RequestDecalRows(const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin,
-        const FVector4d& cameraProjection, float time, uint64 ticket = 0);
+        const FVector4d& cameraProjection, uint64 ticket = 0);
     /// #175: the newest read-back rows of a decal step, once: capacity rows of `stride` floats in effect world (a dead
     /// slot's row is zero), and the float offsets of position, xAxis, yAxis, zAxis, size and color. #150: of a light step
     /// position, color, brightness and radius; outTicket is the ticket of the request.
@@ -347,7 +348,7 @@ public:
     /// vertex factory buffers and indirect arguments, facing this camera (host world). Call once per frame on the game
     /// thread, after the frame's simulation.
     bool WriteTopologySurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface, int32 topology,
-        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection, float time);
+        const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection);
 
     void LoadSoftEffect();
 
@@ -449,6 +450,8 @@ private:
     // #109: the live quality tier + 1 for the gpu-particle QualityTier constant (0 = not provided).
     uint32 QualityTier = 0;
     FVector2f Finish = FVector2f::ZeroVector;
+    std::array<float, liberafx::ScopeClock::kLbShared> Clock{}; // #562: ScopeClock::shared
+    TOptional<double> ScopeAge; // of SetScope; without a scope the program's own time counts
     bool bEventSpawnEnded = false;
     TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> EventSpawnDrops;
     int32 LastFieldPointCount = 0;

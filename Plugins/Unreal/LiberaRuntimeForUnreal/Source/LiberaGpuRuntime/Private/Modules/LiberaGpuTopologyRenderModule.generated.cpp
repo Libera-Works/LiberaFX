@@ -19,7 +19,9 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuTopologyRenderParameters, )
     SHADER_PARAMETER(float, LiberaGpuTopologyRenderFinishProgress)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyRenderCurvePieces)
     SHADER_PARAMETER(uint32, LiberaGpuTopologyRenderValueRows)
-    SHADER_PARAMETER(uint32, L1c10dfcdLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(FVector4f, LiberaGpuTopologyRenderClock)
+    SHADER_PARAMETER(float, LiberaGpuTopologyRenderNormalizedAge)
+    SHADER_PARAMETER(uint32, L44461e66LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaGpuTopologyRenderStage, FLiberaGpuTopologyRenderParameters)
@@ -55,8 +57,10 @@ const FLiberaGpuModule& LiberaGpuTopologyRenderModule()
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyRenderFinishProgress), 100, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyRenderCurvePieces), 104, 4},
             {STRUCT_OFFSET(FParameters, LiberaGpuTopologyRenderValueRows), 108, 4},
+            {STRUCT_OFFSET(FParameters, LiberaGpuTopologyRenderClock), 112, 16},
+            {STRUCT_OFFSET(FParameters, LiberaGpuTopologyRenderNormalizedAge), 128, 4},
         };
-        made.ConstantsSize = 112;
+        made.ConstantsSize = 144;
         made.Kernels = {
             {&FLiberaGpuTopologyRenderMeasureWorkCS::GetStaticType(), TEXT("LiberaGpu.TopologyRender.Measure")},
             {&FLiberaGpuTopologyRenderEvaluateWorkCS::GetStaticType(), TEXT("LiberaGpu.TopologyRender.Evaluate")},

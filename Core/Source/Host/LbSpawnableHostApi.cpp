@@ -600,14 +600,16 @@ auto SpawnableHost::scopeEmissionEnd(const SpawnableScope &scope,
   return Result::Ok;
 }
 
-auto SpawnableHost::scopeAge(const SpawnableScope &scope, double &seconds) const noexcept -> Result {
-  seconds = 0;
+auto SpawnableHost::scopeClock(const SpawnableScope &scope, ScopeClock &clock) const noexcept -> Result {
+  clock = {};
   if (!validScope(scope)) {
     return Result::InvalidArgument;
   }
   auto &host = *impl_;
   if (scope.kind == SpawnableScopeKind::Effect) {
-    seconds = host.rootScope.age;
+    clock = {host.rootScope.age, host.rootScope.age, host.realElapsed, host.realElapsed, host.frameDelta, 0};
+    const auto life = host.rootScope.life; // the effect's own: nothing changes it
+    if (std::isfinite(life)) clock.normalizedAge = clock.age < life ? clock.age / life : 1;
     return Result::Ok;
   }
   const auto state = host.findTemplate(scope.containerId);
@@ -615,7 +617,11 @@ auto SpawnableHost::scopeAge(const SpawnableScope &scope, double &seconds) const
   if (!instance) {
     return Result::InvalidHandle;
   }
-  seconds = std::max(0.0, ticks::elapsedSeconds(host.rootScope.age, instance->start));
+  clock = {std::max(0.0, ticks::elapsedSeconds(host.rootScope.age, instance->start)), host.rootScope.age, host.realElapsed,
+           std::max(0.0, ticks::elapsedSeconds(host.realElapsed, instance->realStart)), host.frameDelta, 0};
+  // Not the record's life: an instance without a Life Time that ends by itself gets one then (endScope).
+  auto life = LifetimeSample{};
+  if (state->pool->lifetime(instance->id, life) == Result::Ok) clock.normalizedAge = life.normalizedAge;
   return Result::Ok;
 }
 

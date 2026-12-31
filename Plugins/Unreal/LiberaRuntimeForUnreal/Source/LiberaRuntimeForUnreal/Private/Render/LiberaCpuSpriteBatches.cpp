@@ -371,6 +371,7 @@ TSharedPtr<FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> BuildFrame(TConstArray
     frame->QualityTier = head.QualityTier;
     frame->Finish = head.Finish;
     frame->Time = head.Time;
+    frame->Clock = head.Clock;
     frame->bParticleIndex = head.bParticleIndex;
     frame->MeshCentre = head.MeshCentre;
     frame->MeshExtent = head.MeshExtent;

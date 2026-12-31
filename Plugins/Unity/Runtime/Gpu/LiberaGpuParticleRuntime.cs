@@ -85,7 +85,7 @@ namespace LiberaFx.Unity
         internal NativeGpuSpawnClock births;
         float elapsed;
         int qualityTier;
-        Vector2 finish;
+        LiberaScopeShaderValues scope;
         bool running, spawnableStepMode;
         public bool IsConfigured => resources != null;
         public bool IsRunning => running;
@@ -316,9 +316,9 @@ namespace LiberaFx.Unity
         // and Quality Tier read in GPU programs. The shader constant is tier + 1, so 0 means not provided.
         internal void SetQualityTier(int tier) => qualityTier = tier < 0 ? 0 : Math.Min(tier, 4) + 1;
 
-        // #290: what Finish State reads in the Render Graph (HostFinishState.ShaderValues()). Spawn and Update read it
+        // #290, #562: what Finish State and the ages read in the Render Graph. Spawn and Update read it
         // from their effect value rows.
-        internal void SetFinish(Vector2 value) => finish = value;
+        internal void SetScope(in LiberaScopeShaderValues value) => scope = value;
 
         static bool IsFiniteAffine(Matrix4x4 matrix)
         {
@@ -643,8 +643,7 @@ namespace LiberaFx.Unity
             graph.qualityTier = (uint)qualityTier; // #109: the same tier + 1 as the simulation
             graph.time = time;
             graph.sizeScale = sizeScale;
-            graph.finishTime = finish.x; // #290
-            graph.finishProgress = finish.y;
+            graph.SetScope(scope);
             graph.SetRows(renderView, rows);
             graph.SetProjection(renderProjection); // #124: Render View Projection, effect space
             state.MarkSubmitted();

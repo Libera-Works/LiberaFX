@@ -42,7 +42,7 @@ internal static class PreviewMotionPlayer
                 custom[copy * slots + 3] = (Math.Max(0, loop) * (double)PreviewMotion.MaxInstances + copy) % SeedEnd;
             }
             var values = new double[copies * program.Stride];
-            Check(CoreLibrary.Function<SetTime>("libera_render_graph_set_time")(program.Handle, double.IsFinite(seconds) ? seconds : 0));
+            Check(CoreLibrary.Function<SetClock>("libera_render_graph_set_clock")(program.Handle, [double.IsFinite(seconds) ? seconds : 0, 0, 0, 0, 0, 0]));
             Check(CoreLibrary.Function<Evaluate>("libera_render_graph_evaluate")(program.Handle, new double[copies * ParticleDoubles], (ulong)copies,
                 custom, (ulong)slots, values));
             var result = new double[copies][];
@@ -86,6 +86,6 @@ internal static class PreviewMotionPlayer
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Create(byte[] bytes, ulong size, out IntPtr graph);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Destroy(IntPtr graph);
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetTime(IntPtr graph, double seconds);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int SetClock(IntPtr graph, double[] clock);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int Evaluate(IntPtr graph, double[] particles, ulong count, double[] custom, ulong customStride, [Out] double[] values);
 }

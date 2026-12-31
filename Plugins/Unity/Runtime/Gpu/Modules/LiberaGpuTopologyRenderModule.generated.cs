@@ -3,7 +3,7 @@ namespace LiberaFx.Unity
 {
     internal static partial class LiberaGpuModules
     {
-        internal static readonly LiberaGpuModule TopologyRender = new LiberaGpuModule("LiberaGpuTopologyRender", 112,
+        internal static readonly LiberaGpuModule TopologyRender = new LiberaGpuModule("LiberaGpuTopologyRender", 144,
             new[] { "Measure", "Evaluate", "Frame" },
             new[] { "_Points", "_Counters", "_Instructions", "_Registers", "_Outputs" },
             new[]
@@ -18,6 +18,8 @@ namespace LiberaFx.Unity
                 new LiberaGpuModule.Constant("_FinishProgress", true, 100, 4, false),
                 new LiberaGpuModule.Constant("_CurvePieces", false, 104, 4, false),
                 new LiberaGpuModule.Constant("_ValueRows", false, 108, 4, false),
+                new LiberaGpuModule.Constant("_Clock", true, 112, 16, false),
+                new LiberaGpuModule.Constant("_NormalizedAge", true, 128, 4, false),
             });
     }
 }

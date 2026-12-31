@@ -277,6 +277,7 @@ void CpuSpriteGpu::State::record(const RID& multiMesh, const RID& mirrorMultiMes
         graph.sizeScale = frame.sizeScale;
         graph.finishTime = frame.finish[0];
         graph.finishProgress = frame.finish[1];
+        std::copy(frame.clock.begin(), frame.clock.end(), graph.clock);
         std::copy_n(frame.renderRows.begin(), 16, graph.view);
         std::copy_n(frame.renderRows.begin() + 16, 16, graph.draw);
     }

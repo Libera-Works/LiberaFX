@@ -13,7 +13,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuLights(FInstance& instance, int
 }
 
 bool FLiberaSpawnableRenderState::FImpl::UpdateGpuLights(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime, bool visible,
-    const FMatrix& inverseView, const FVector& origin, const FVector4d& projection, float time)
+    const FMatrix& inverseView, const FVector& origin, const FVector4d& projection)
 {
     const auto& model = instance.Definition->GpuModels[index];
     const auto* found = instance.GpuLights.Find(index);
@@ -37,7 +37,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateGpuLights(FInstance& instance, in
         const auto place = Owner.EffectOriginHost(); // #144 stage 5: the rows are relative to it
         for (auto lane = 0; lane < 12; ++lane) rows.toWorld[lane] = toHost[lane] + (lane % 4 == 3 ? place[lane / 4] : 0.0);
         rows.unitsPerMetre = input.unitsPerMetre;
-        rows.time = time;
+        rows.time = runtime.GetSimulationTime();
         input.rows = &rows;
         input.ticket = ticket;
     }
@@ -46,9 +46,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateGpuLights(FInstance& instance, in
     {
         const auto placement = InstancePlacement(model.Placement, instance);
         const auto fixed = placement.BoundsMode == ELiberaBoundsMode::Fixed || placement.BoundsMode == ELiberaBoundsMode::Camera;
-        fake->ShowRows(runtime.LightSource(model.FlowId), {inverseView, origin, projection, time},
+        fake->ShowRows(runtime.LightSource(model.FlowId), {inverseView, origin, projection},
             fixed ? placement.TrueBox(&Owner, FBox(ForceInit)) : FBox(ForceInit), placement.ViewToken, placement.LodToken);
     }
-    else if (const auto wanted = lights.Card->ticket()) runtime.RequestDecalRows(model.FlowId, inverseView, origin, projection, time, wanted);
+    else if (const auto wanted = lights.Card->ticket()) runtime.RequestDecalRows(model.FlowId, inverseView, origin, projection, wanted);
     return true;
 }

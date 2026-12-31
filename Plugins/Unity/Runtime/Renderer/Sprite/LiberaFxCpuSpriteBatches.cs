@@ -42,7 +42,7 @@ namespace LiberaFx.Unity
             internal readonly double[] projection = new double[4];
             internal float drawScale;
             internal int tier;
-            internal Vector2 finish; // #290
+            internal LiberaScopeShaderValues scope; // #290, #562
             internal float time; // #368: the seconds its scope has run, 0 unless its graph reads Time
             internal Vector3 camera;
             // #307: a card split per camera (#285) joins with one member per camera: its group and that camera (in the key:

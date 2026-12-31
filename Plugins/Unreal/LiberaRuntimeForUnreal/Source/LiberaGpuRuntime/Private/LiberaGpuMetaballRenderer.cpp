@@ -137,8 +137,7 @@ int32 ULiberaGpuEffectRuntime::GetMetaballMaxVertices(const FString& flowId) con
 }
 
 bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
-    const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
-    float time)
+    const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection)
 {
     check(IsInGameThread());
     if (!State || !surface || !bIsPlaying ||
@@ -146,7 +145,7 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
         return false;
     auto state = State.ToSharedRef();
     auto target = surface->State;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuMetaballSurface)([state, target, flowId, cameraInverseView, cameraOrigin, cameraProjection, time](
+    ENQUEUE_RENDER_COMMAND(LiberaGpuMetaballSurface)([state, target, flowId, cameraInverseView, cameraOrigin, cameraProjection](
         FRHICommandListImmediate& commandList)
     {
         const auto* step = state->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; });
@@ -176,7 +175,7 @@ bool ULiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
             }
 
             const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
-            const auto render = state->RenderView(cameraInverseView, cameraOrigin, time, *step, cameraProjection);
+            const auto render = state->RenderView(cameraInverseView, cameraOrigin, *step, cameraProjection);
             const auto particleBase = consumer->Owner->DrawnBase(); // #278
             const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, featureLevel, *state->ProfileName,
                 particleBase);

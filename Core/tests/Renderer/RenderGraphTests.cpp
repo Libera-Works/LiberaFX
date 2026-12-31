@@ -247,6 +247,7 @@ void verifyRibbonNormal(const std::filesystem::path& folder)
     auto timed = Geometry(definition);
     auto timedScope = HistoryScope{};
     for (const auto seconds : {0.5, 2.0}) {
+        timed.setClock({seconds});
         require(timed.update(definition, timedScope, Read{}, seconds, cameraAt(0, 5, 5), readLive) == LIBERA_OK &&
             timed.counts().vertices == 4, "The ribbon with Time draws one segment.");
         require(std::abs(std::abs(timed.vertices()[0].y) - seconds / 2) < 1e-6, "The ribbon is as wide as its scope's seconds.");
@@ -788,11 +789,36 @@ void verifyTime(const std::filesystem::path& folder)
         };
         check(0);
         for (const auto seconds : {1.5, 0.25, 100.0}) {
-            require(evaluator->setTime(seconds) == Result::Ok, "setTime failed.");
+            require(evaluator->setClock({seconds}) == Result::Ok, "setClock failed.");
             check(seconds);
         }
-        require(evaluator->setTime(NAN) == Result::NonFinite && evaluator->setTime(1e300) == Result::NonFinite, "A time that is no float is rejected.");
+        require(evaluator->setClock({NAN}) == Result::NonFinite && evaluator->setClock({1e300}) == Result::NonFinite && evaluator->setClock({1, NAN}) == Result::NonFinite, "A time that is no float is rejected.");
         check(100);
+    }
+}
+
+// #562: Color = (Effect Age, its real output, the real output of Instance Age, Delta Time), Size = (Instance Normalized Age, Instance Age).
+void verifyClock(const std::filesystem::path& folder)
+{
+    const auto program = load(read(folder / "SpriteClock.lfrg"));
+    require(program->readsTime(), "A graph with an age asks for the clocks.");
+    const auto size = program->output(static_cast<std::size_t>(program->find("size")))->offset;
+    const auto color = program->output(static_cast<std::size_t>(program->find("color")))->offset;
+    const auto particles = std::vector<RenderParticle>(40, particle());
+    for (const auto batching : {true, false}) {
+        auto evaluator = std::unique_ptr<RenderGraphEvaluator>{};
+        require(RenderGraphEvaluator::create(program, evaluator) == Result::Ok, "Evaluator creation failed.");
+        evaluator->setBatching(batching);
+        require(batching == (evaluator->batchFallback() == RenderGraphBatchFallback::None), "A graph with ages runs in blocks.");
+        for (const auto& clock : {ScopeClock{}, ScopeClock{1.5, 2, 4, 3, 0.25, 0.75}}) {
+            require(evaluator->setClock(clock) == Result::Ok, "setClock failed.");
+            auto out = std::vector<double>(program->stride() * particles.size());
+            require(evaluator->evaluate(particles.data(), particles.size(), nullptr, 0, out.data()) == Result::Ok, "Evaluate failed.");
+            for (auto index = std::size_t{}; index < particles.size(); ++index) {
+                requireVector(out.data() + index * program->stride() + color, {clock.effectAge, clock.realEffectAge, clock.realAge, clock.frameDelta}, "Color = the clocks");
+                requireVector(out.data() + index * program->stride() + size, {clock.normalizedAge, clock.age}, "Size = the ages of the scope");
+            }
+        }
     }
 }
 
@@ -915,7 +941,7 @@ void verifyBatchMatchesInterpreter(const std::filesystem::path& folder)
         require(single->batchFallback() == RenderGraphBatchFallback::Disabled, name + ": setBatching(false) is reported.");
         for (auto* evaluator : {blocks.get(), single.get()})
             require(evaluator->setView(view, perspective) == Result::Ok && evaluator->setContext(draw, 2) == Result::Ok &&
-                evaluator->setTime(2.5) == Result::Ok, name + ": context failed.");
+                evaluator->setClock({2.5, 3, 4, 5, 0.125, 0.75}) == Result::Ok, name + ": context failed.");
         const auto slots = std::max<std::size_t>(program->customSlotCount(), 1);
         auto custom = std::vector<double>(slots * particles.size());
         for (auto index = 0u; index < custom.size(); ++index) custom[index] = 0.25 * static_cast<double>(index % 13);
@@ -1000,6 +1026,7 @@ auto main(int argc, char** argv) -> int
         verifyScalability(folder);
         verifyProjection(folder);
         verifyTime(folder);
+        verifyClock(folder);
         verifyRejects(folder);
         verifyFarEdges(folder);
         verifyBatchMatchesInterpreter(folder);

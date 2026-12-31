@@ -99,10 +99,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_graph_reads_time(LiberaRenderGrap
     return LIBERA_OK;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_time(LiberaRenderGraphHandle graph, double seconds)
+LiberaResult LIBERA_INTEROP_CALL libera_render_graph_set_clock(LiberaRenderGraphHandle graph, const LiberaScopeClock* clock)
 {
-    if (!graph) return LIBERA_INVALID_ARGUMENT;
-    return toLiberaResult(graph->evaluator->setTime(seconds));
+    if (!graph || !clock) return LIBERA_INVALID_ARGUMENT;
+    return toLiberaResult(graph->evaluator->setClock({clock->age, clock->effectAge, clock->realEffectAge, clock->realAge, clock->frameDelta, clock->normalizedAge}));
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_render_graph_evaluate(LiberaRenderGraphHandle graph, const LiberaRenderParticle* particles,

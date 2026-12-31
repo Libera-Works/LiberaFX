@@ -47,7 +47,7 @@ void FLiberaGpuState::BlendRender(FRHICommandListImmediate& commandList, float a
     // A system with topologies is never pooled (CanJoin), so both buffers start at its particle 0.
     FRDGBuilder graph(commandList);
     AddTopologyPasses(graph, graph.RegisterExternalBuffer(resources->Particles), graph.RegisterExternalBuffer(resources->DrawnParticles()),
-        TopologyTime, ELiberaGpuTopologyStage::Frame);
+        ScopeTime, ELiberaGpuTopologyStage::Frame);
     graph.Execute();
 }
 

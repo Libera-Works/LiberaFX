@@ -30,6 +30,8 @@ struct FLiberaGpuFrame
     // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
     uint32 QualityTier = 0;
     FVector2f Finish = FVector2f::ZeroVector; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
+    std::array<float, liberafx::ScopeClock::kLbShared> Clock{}; // #562: ScopeClock::shared
+    float ScopeTime = 0; // #368: the seconds its scope has run: Time in its Render Graphs and topologies, not the time of the world
     TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> EventSpawnDrops; // #399 where dropped children are counted; may be null
     bool EventSpawnEnded = false; // #290 after Finish the root takes no GPU events any more
     FVector3f Position = FVector3f::ZeroVector;
@@ -288,6 +290,8 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     // #109: the tier + 1 of the last simulated frame (render thread), read by Render Graph dispatches.
     uint32 QualityTier = 0;
     FVector2f Finish = FVector2f::ZeroVector; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
+    std::array<float, liberafx::ScopeClock::kLbShared> Clock{}; // #562: ScopeClock::shared
+    float ScopeTime = 0; // #368: the seconds its scope has run: Time in its Render Graphs and topologies, not the time of the world
     // #128: the Render View token of the scope this program draws for (LiberaRenderViewTokens.h); 0 = every view.
     std::atomic<uint32> ViewToken{0};
     // #146/#185: the token of each quality / LOD entry of the scope (LiberaLodViews.h), by entry; set at spawn, before
@@ -297,7 +301,7 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     FLiberaGpuRenderView RenderView(const FSceneView& view, const FLiberaGpuFlowStep& step) const;
     /// The same Render View for a camera given directly (host world): GPU model instances are
     /// written once per frame for the player camera, not per view.
-    FLiberaGpuRenderView RenderView(const FMatrix& inverseView, const FVector& origin, float time,
+    FLiberaGpuRenderView RenderView(const FMatrix& inverseView, const FVector& origin,
         const FLiberaGpuFlowStep& step, const FVector4d& hostProjection) const;
     TMap<FString, TRefCountPtr<FRDGPooledBuffer>> SpriteBuffers;
     FRDGBufferRef SpriteBuffer(FRDGBuilder &graph, const FLiberaGpuFlowStep &step);
@@ -343,7 +347,6 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     // #277: a fixed-step effect: BlendRender follows its steps every frame and builds its drawn ribbons. Set by the first
     // one (render thread); the steps before it built their ribbons themselves.
     bool bBlendsRender = false;
-    float TopologyTime = 0; // the time of the last step that built or advanced the topologies
     // Every topology's passes of one stage, at the Draw Matrices of now (LiberaGpuParticleBlend.cpp).
     // linkGroup: the link topologies that are built behind that many Constraints (#469); INDEX_NONE: all the other topologies.
     void AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time, ELiberaGpuTopologyStage stage,

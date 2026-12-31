@@ -121,7 +121,7 @@ layout(set=0,binding=1,std430) readonly buffer CountersBlock { uint _Counters[];
 layout(set=0,binding=2,std430) readonly buffer InstructionsBlock { uvec4 _Instructions[]; };
 layout(set=0,binding=3,std430) buffer RegistersBlock { uint _Registers[]; };
 layout(set=0,binding=4,std430) buffer OutputsBlock { float _Outputs[]; };
-layout(push_constant,std430) uniform Parameters
+layout(set=0,binding=5,std140) uniform Parameters
 {
     uint PointCapacity;
     uint OutputStride;
@@ -133,6 +133,8 @@ layout(push_constant,std430) uniform Parameters
     float FinishProgress;
     uint CurvePieces;
     uint ValueRows;
+    vec4 Clock;
+    float NormalizedAge;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -198,11 +200,11 @@ float LiberaMathFKernelSin(float r)
     float z = r * r;
     return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
-float LiberaMathFKernelCos(float r)
+)LFX"
+R"LFX(float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-)LFX"
-R"LFX(    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
@@ -490,9 +492,9 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
-// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
 )LFX"
-R"LFX(// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
+R"LFX(// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
@@ -805,10 +807,10 @@ float LiberaGpuMad(float x, float y, float z)
 // The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
 // World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
 // for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-
 )LFX"
-R"LFX(// Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
+R"LFX(// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
 // Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
 // loops: an interpreter inlines many noise opcodes in one shader, and unrolling overwhelms FXC.
 vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
@@ -1240,6 +1242,13 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
     return asuint(vec4(value, 0.0, 0.0, 0.0));
 }
 
+// #562: the clocks of the scope but its age, uniforms 26 to 30 (ScopeClock::shared): effect age, real effect age, real age, step; normalized age.
+uvec4 LiberaGpuClockUniform(uint aux, vec4 clock, float normalizedAge)
+{
+    float value = aux == 26u ? clock.x : aux == 27u ? clock.y : aux == 28u ? clock.z : aux == 29u ? clock.w : normalizedAge;
+    return asuint(vec4(value, 0.0, 0.0, 0.0));
+}
+
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
@@ -1486,7 +1495,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 z = asfloat(c);
             if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
-                x = LiberaGpuFloatInput(a, first.z, type);
+)LFX"
+R"LFX(                x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
                 if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
@@ -1494,8 +1504,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec2 targetRange = asfloat(c).xy;
             vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
             for (uint lane = 0u; lane < LiberaGpuLanes(type); ++lane)
-)LFX"
-R"LFX(                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
+                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
                     LiberaGpuLane(z, lane), sourceRange, targetRange));
             result = asuint(r);
         }
@@ -1698,14 +1707,14 @@ vec3 LiberaTopologyStripAway(vec3 beyond, vec3 neighbour, vec3 onward, vec3 link
 vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint plane)
 {
     vec3 front = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
-    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
+)LFX"
+R"LFX(    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
 }
 
 // How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
 // outward: the unit direction to the corner; facing: see LiberaTopologyStripFacing; link and away as above, all in one space.
 // A corner that is not held keeps reach bit by bit.
-)LFX"
-R"LFX(float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
+float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
 {
     float turn = -dot(outward, away);
     float room = dot(link, away) - dot(link, facing) * dot(away, facing);
@@ -1964,7 +1973,8 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     for (uint back = 0u; back < 16u; ++back)
     {
         if (run <= first) break;
-        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
+)LFX"
+R"LFX(        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
         run -= 1u;
     }
     uint next = i + 1u;
@@ -1976,8 +1986,7 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     }
     bool hasNext = next <= last;
     uint previousIndex = run > first ? run - 1u : (last > first + 1u ? last - 1u : first);
-)LFX"
-R"LFX(    bool hasPrevious = run > first || (closed && last > first + 1u);
+    bool hasPrevious = run > first || (closed && last > first + 1u);
     vec3 direction = vec3(0.0, 0.0, 0.0);
     if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
@@ -2016,6 +2025,7 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
     if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
     if (aux == 23u) return asuint(pc.ViewProjection);
     if (aux == 24u) return asuint(vec4(tangent, 0.0));
+    if (aux >= 26u && aux <= 30u) return LiberaGpuClockUniform(aux, pc.Clock, pc.NormalizedAge);
     if (aux >= 64u) return LiberaGpuFinishUniform(aux, pc.FinishTime, pc.FinishProgress);
     return uvec4(0u, 0u, 0u, 0u);
 }
@@ -2294,7 +2304,7 @@ layout(set=0,binding=1,std430) readonly buffer CountersBlock { uint _Counters[];
 layout(set=0,binding=2,std430) readonly buffer InstructionsBlock { uvec4 _Instructions[]; };
 layout(set=0,binding=3,std430) buffer RegistersBlock { uint _Registers[]; };
 layout(set=0,binding=4,std430) buffer OutputsBlock { float _Outputs[]; };
-layout(push_constant,std430) uniform Parameters
+layout(set=0,binding=5,std140) uniform Parameters
 {
     uint PointCapacity;
     uint OutputStride;
@@ -2306,6 +2316,8 @@ layout(push_constant,std430) uniform Parameters
     float FinishProgress;
     uint CurvePieces;
     uint ValueRows;
+    vec4 Clock;
+    float NormalizedAge;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -2371,11 +2383,11 @@ float LiberaMathFKernelSin(float r)
     float z = r * r;
     return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
-float LiberaMathFKernelCos(float r)
+)LFX"
+R"LFX(float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-)LFX"
-R"LFX(    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
@@ -2663,9 +2675,9 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
-// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
 )LFX"
-R"LFX(// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
+R"LFX(// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
@@ -2978,10 +2990,10 @@ float LiberaGpuMad(float x, float y, float z)
 // The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
 // World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
 // for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-
 )LFX"
-R"LFX(// Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
+R"LFX(// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
 // Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
 // loops: an interpreter inlines many noise opcodes in one shader, and unrolling overwhelms FXC.
 vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
@@ -3413,6 +3425,13 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
     return asuint(vec4(value, 0.0, 0.0, 0.0));
 }
 
+// #562: the clocks of the scope but its age, uniforms 26 to 30 (ScopeClock::shared): effect age, real effect age, real age, step; normalized age.
+uvec4 LiberaGpuClockUniform(uint aux, vec4 clock, float normalizedAge)
+{
+    float value = aux == 26u ? clock.x : aux == 27u ? clock.y : aux == 28u ? clock.z : aux == 29u ? clock.w : normalizedAge;
+    return asuint(vec4(value, 0.0, 0.0, 0.0));
+}
+
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
@@ -3659,7 +3678,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 z = asfloat(c);
             if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
-                x = LiberaGpuFloatInput(a, first.z, type);
+)LFX"
+R"LFX(                x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
                 if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
@@ -3667,8 +3687,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec2 targetRange = asfloat(c).xy;
             vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
             for (uint lane = 0u; lane < LiberaGpuLanes(type); ++lane)
-)LFX"
-R"LFX(                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
+                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
                     LiberaGpuLane(z, lane), sourceRange, targetRange));
             result = asuint(r);
         }
@@ -3871,14 +3890,14 @@ vec3 LiberaTopologyStripAway(vec3 beyond, vec3 neighbour, vec3 onward, vec3 link
 vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint plane)
 {
     vec3 front = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
-    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
+)LFX"
+R"LFX(    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
 }
 
 // How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
 // outward: the unit direction to the corner; facing: see LiberaTopologyStripFacing; link and away as above, all in one space.
 // A corner that is not held keeps reach bit by bit.
-)LFX"
-R"LFX(float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
+float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
 {
     float turn = -dot(outward, away);
     float room = dot(link, away) - dot(link, facing) * dot(away, facing);
@@ -4137,7 +4156,8 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     for (uint back = 0u; back < 16u; ++back)
     {
         if (run <= first) break;
-        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
+)LFX"
+R"LFX(        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
         run -= 1u;
     }
     uint next = i + 1u;
@@ -4149,8 +4169,7 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     }
     bool hasNext = next <= last;
     uint previousIndex = run > first ? run - 1u : (last > first + 1u ? last - 1u : first);
-)LFX"
-R"LFX(    bool hasPrevious = run > first || (closed && last > first + 1u);
+    bool hasPrevious = run > first || (closed && last > first + 1u);
     vec3 direction = vec3(0.0, 0.0, 0.0);
     if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
@@ -4189,6 +4208,7 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
     if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
     if (aux == 23u) return asuint(pc.ViewProjection);
     if (aux == 24u) return asuint(vec4(tangent, 0.0));
+    if (aux >= 26u && aux <= 30u) return LiberaGpuClockUniform(aux, pc.Clock, pc.NormalizedAge);
     if (aux >= 64u) return LiberaGpuFinishUniform(aux, pc.FinishTime, pc.FinishProgress);
     return uvec4(0u, 0u, 0u, 0u);
 }
@@ -4467,7 +4487,7 @@ layout(set=0,binding=1,std430) readonly buffer CountersBlock { uint _Counters[];
 layout(set=0,binding=2,std430) readonly buffer InstructionsBlock { uvec4 _Instructions[]; };
 layout(set=0,binding=3,std430) buffer RegistersBlock { uint _Registers[]; };
 layout(set=0,binding=4,std430) buffer OutputsBlock { float _Outputs[]; };
-layout(push_constant,std430) uniform Parameters
+layout(set=0,binding=5,std140) uniform Parameters
 {
     uint PointCapacity;
     uint OutputStride;
@@ -4479,6 +4499,8 @@ layout(push_constant,std430) uniform Parameters
     float FinishProgress;
     uint CurvePieces;
     uint ValueRows;
+    vec4 Clock;
+    float NormalizedAge;
 } pc;
 #ifndef LIBERA_IMPORT_LIBERAMATH
 #define LIBERA_IMPORT_LIBERAMATH
@@ -4544,11 +4566,11 @@ float LiberaMathFKernelSin(float r)
     float z = r * r;
     return r * (1.0 + z * (-1.666567820e-01 + z * (8.312325728e-03 + z * -1.849089354e-04)));
 }
-float LiberaMathFKernelCos(float r)
+)LFX"
+R"LFX(float LiberaMathFKernelCos(float r)
 {
     float z = r * r;
-)LFX"
-R"LFX(    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
+    return (1.0 - 0.5 * z) + (z * z) * (4.166543642e-02 + z * (-1.386518512e-03 + z * 2.337801498e-05));
 }
 float LiberaMathFSin(float x)
 {
@@ -4836,9 +4858,9 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 
 #ifndef LIBERA_IMPORT_VMFORMULAS_GENERATED
 #define LIBERA_IMPORT_VMFORMULAS_GENERATED
-// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
 )LFX"
-R"LFX(// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
+R"LFX(// Generated from Core/Shared/Vm/Formulas.lsl by Tools/Write-VmFormulas.py. DO NOT EDIT.
+// LiberaGpuNAME is the GPU VM's rule for errors around the formula: 0 for an input that is not allowed and for a result that is not finite.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 bool LiberaFinite(float x) { return (asuint(x) & 0x7f800000u) != 0x7f800000u; }
@@ -5151,10 +5173,10 @@ float LiberaGpuMad(float x, float y, float z)
 // The 3D gradient noise of LIBERA FX in the shaders, once for all of them (#395): the noise instructions of the GPU VM and the noise of
 // World Fields, in particles and in fluids. Core has the same algorithm for four numbers at a time (Core/Source/Fields/LbFieldNoise.h,
 // for its speed); liberafx_gpu_reference_tests holds the two together. Imported after Random.lsl. No bindings.
-// Portable Libera shader source: see docs/design/shader-sdk.md.
-
 )LFX"
-R"LFX(// Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
+R"LFX(// Portable Libera shader source: see docs/design/shader-sdk.md.
+
+// Gradient lattice uses six unit axis directions; convex interpolation bounds value to [-1,1].
 // Quintic interpolation and its exact derivative give a C2 scalar potential. Octave loops stay
 // loops: an interpreter inlines many noise opcodes in one shader, and unrolling overwhelms FXC.
 vec3 LiberaGpuLatticeGradient(ivec3 cell, uint seed)
@@ -5586,6 +5608,13 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
     return asuint(vec4(value, 0.0, 0.0, 0.0));
 }
 
+// #562: the clocks of the scope but its age, uniforms 26 to 30 (ScopeClock::shared): effect age, real effect age, real age, step; normalized age.
+uvec4 LiberaGpuClockUniform(uint aux, vec4 clock, float normalizedAge)
+{
+    float value = aux == 26u ? clock.x : aux == 27u ? clock.y : aux == 28u ? clock.z : aux == 29u ? clock.w : normalizedAge;
+    return asuint(vec4(value, 0.0, 0.0, 0.0));
+}
+
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
@@ -5832,7 +5861,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec4 z = asfloat(c);
             if (op == 24u || op == 26u || op == 30u || op == 31u || op == 48u || op == 75u || op == 76u || op == 88u)
             {
-                x = LiberaGpuFloatInput(a, first.z, type);
+)LFX"
+R"LFX(                x = LiberaGpuFloatInput(a, first.z, type);
                 y = LiberaGpuFloatInput(b, first.w, type);
                 if (op == 30u || op == 31u || op == 88u) z = LiberaGpuFloatInput(c, second.x, type);
             }
@@ -5840,8 +5870,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec2 targetRange = asfloat(c).xy;
             vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
             for (uint lane = 0u; lane < LiberaGpuLanes(type); ++lane)
-)LFX"
-R"LFX(                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
+                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
                     LiberaGpuLane(z, lane), sourceRange, targetRange));
             result = asuint(r);
         }
@@ -6044,14 +6073,14 @@ vec3 LiberaTopologyStripAway(vec3 beyond, vec3 neighbour, vec3 onward, vec3 link
 vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint plane)
 {
     vec3 front = LiberaTopologyStripSafeNormal(cross(side, tangent), vec3(0.0, 0.0, 1.0));
-    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
+)LFX"
+R"LFX(    return plane == 1u || LiberaTopologyStripParallel(tangent, reference) ? front : LiberaTopologyStripSafeNormal(reference, front);
 }
 
 // How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
 // outward: the unit direction to the corner; facing: see LiberaTopologyStripFacing; link and away as above, all in one space.
 // A corner that is not held keeps reach bit by bit.
-)LFX"
-R"LFX(float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
+float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
 {
     float turn = -dot(outward, away);
     float room = dot(link, away) - dot(link, facing) * dot(away, facing);
@@ -6310,7 +6339,8 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     for (uint back = 0u; back < 16u; ++back)
     {
         if (run <= first) break;
-        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
+)LFX"
+R"LFX(        if (LiberaRenderDistinct(LiberaRenderPosition(run - 1u, fromOutputs), p)) break;
         run -= 1u;
     }
     uint next = i + 1u;
@@ -6322,8 +6352,7 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     }
     bool hasNext = next <= last;
     uint previousIndex = run > first ? run - 1u : (last > first + 1u ? last - 1u : first);
-)LFX"
-R"LFX(    bool hasPrevious = run > first || (closed && last > first + 1u);
+    bool hasPrevious = run > first || (closed && last > first + 1u);
     vec3 direction = vec3(0.0, 0.0, 0.0);
     if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
@@ -6362,6 +6391,7 @@ uvec4 LiberaRenderUniform(uint aux, vec3 tangent)
     if (aux == 22u) return asuint(vec4(pc.QualityTier == 0u ? 2.0 : float(min(pc.QualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
     if (aux == 23u) return asuint(pc.ViewProjection);
     if (aux == 24u) return asuint(vec4(tangent, 0.0));
+    if (aux >= 26u && aux <= 30u) return LiberaGpuClockUniform(aux, pc.Clock, pc.NormalizedAge);
     if (aux >= 64u) return LiberaGpuFinishUniform(aux, pc.FinishTime, pc.FinishProgress);
     return uvec4(0u, 0u, 0u, 0u);
 }

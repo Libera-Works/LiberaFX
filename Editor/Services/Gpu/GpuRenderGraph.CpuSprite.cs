@@ -54,8 +54,11 @@ public static partial class GpuRenderGraph
         try
         {
             var (lowered, builder, kernel) = LowerCpuRenderer(renderer);
-            // Ops whose GPU meaning differs from the CPU VM's (a curve without the CPU VM's table, the GPU random stream), and the noises, which the CPU reads in 64-bit numbers.
-            if (kernel.Nodes.FirstOrDefault(node => (node.Op == GpuOp.FCurve && node.CurveTable is null) || node.Op is GpuOp.Random or GpuOp.GradientNoise3D or GpuOp.Fbm or GpuOp.Turbulence or GpuOp.CurlNoise) is { } differing)
+            // An F-Curve without the CPU VM's table means something else on the GPU. The CPU reads the noises in 64-bit numbers, so a graph that the CPU can evaluate
+            // keeps them there; one that reads the camera is evaluated here in any case, and the difference is that of a GPU Particle card (#562).
+            var perCamera = (ViewDependenceRules.Of(RenderGraphCompilation.Lower(renderer).Inputs, ParticleSort.Resolve(renderer)) & ViewDependenceRules.PerCamera) != 0;
+            if (kernel.Nodes.FirstOrDefault(node => node.Op == GpuOp.FCurve && node.CurveTable is null ||
+                    !perCamera && node.Op is (GpuOp.GradientNoise3D or GpuOp.Fbm or GpuOp.Turbulence or GpuOp.CurlNoise)) is { } differing)
                 return (null, $"'{differing.Op}' differs between the CPU and GPU Render Graph.");
             var compiled = GpuRenderKernel.CompileUploaded(kernel, builder.CpuInputs.Select(input => new AttributeDeclaration(input.Key, input.Value.Type)));
             var bytes = compiled.SerializeLittleEndian();

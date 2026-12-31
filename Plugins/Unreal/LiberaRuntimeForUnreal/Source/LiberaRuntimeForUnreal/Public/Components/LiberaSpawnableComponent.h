@@ -17,7 +17,7 @@
 #include "LiberaSpawnableComponent.generated.h"
 
 namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; } }
-namespace liberafx { enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct GpuStep; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+namespace liberafx { struct ScopeClock; enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct GpuStep; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
 namespace LiberaSharedEffects { struct FState; }
 class FLiberaStage;
 // #593: a name for this component's calls: a text or a FLiberaName. (Those of ULiberaEffectComponent have the text as an overload,
@@ -325,7 +325,7 @@ public:
     // #290: what the effect's Finish State nodes read, as of the last advance (not finishing without a host).
     liberafx::EffectFinishState HostFinishState() const;
     // #368: the seconds a scope has run at the last advance (an invalid container: the effect); 0 without one.
-    double HostScopeAge(const FGuid& containerId, int64 instanceId) const;
+    liberafx::ScopeClock HostScopeClock(const FGuid& containerId, int64 instanceId) const;
     // O in effect coordinates (metres, effect axes), for Core conversions that take an effect origin.
     FVector EffectOrigin() const;
     liberafx::CoordinateBasis EffectCoordinateBasis() const;

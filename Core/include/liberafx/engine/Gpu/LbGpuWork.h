@@ -154,6 +154,7 @@ struct RenderGraphInput {
     std::uint64_t packetSize = 0;
     const std::uint8_t* packet = nullptr;     // the program, which the buffer "program" holds too
     float time = 0, sizeScale = 1, finishTime = 0, finishProgress = 0;
+    float clock[5] = {};                      // #562: ScopeClock::shared
     float view[16] = {}, draw[16] = {};       // row-major; view as in SortInput
     float projection[4] = {};
 };
@@ -407,6 +408,7 @@ struct TopologyRenderInput {
     const std::uint8_t* packet = nullptr; // the ribbon's Render Graph
     std::uint32_t packetSize = 0;
     float time = 0, finishTime = 0, finishProgress = 0;
+    float clock[5] = {};                  // as in RenderGraphInput
     float view[4][4] = {};                // effect world to camera
     float projection[4] = {};
     std::uint32_t program = kLbUnbound, registers = 0; // as in CustomTopologyInput

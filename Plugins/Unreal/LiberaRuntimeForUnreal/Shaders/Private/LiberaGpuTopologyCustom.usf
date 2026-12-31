@@ -1252,6 +1252,13 @@ uint4 LiberaGpuFinishUniform(uint aux, float time, float progress)
     return asuint(float4(value, 0.0, 0.0, 0.0));
 }
 
+// #562: the clocks of the scope but its age, uniforms 26 to 30 (ScopeClock::shared): effect age, real effect age, real age, step; normalized age.
+uint4 LiberaGpuClockUniform(uint aux, float4 clock, float normalizedAge)
+{
+    float value = aux == 26u ? clock.x : aux == 27u ? clock.y : aux == 28u ? clock.z : aux == 29u ? clock.w : normalizedAge;
+    return asuint(float4(value, 0.0, 0.0, 0.0));
+}
+
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }

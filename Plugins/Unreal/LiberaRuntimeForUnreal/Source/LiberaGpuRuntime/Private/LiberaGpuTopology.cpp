@@ -189,6 +189,7 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
     input.time = topology.Time;
     input.finishTime = render.Finish.X; // #290
     input.finishProgress = render.Finish.Y;
+    std::copy(render.Clock.begin(), render.Clock.end(), input.clock);
     // The view rows in effect world and the projection, as the sprite Render Graph pass takes them (uniforms 13-16, 23).
     for (auto row = 0; row < 4; ++row)
         for (auto lane = 0; lane < 4; ++lane) input.view[row][lane] = render.View.M[row][lane];

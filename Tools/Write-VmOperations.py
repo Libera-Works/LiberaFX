@@ -313,8 +313,26 @@ def render_gpu() -> str:
               f"inline constexpr LbGpuInstructionInfo kLbGpuInstructions[{len(entries)}] = {{"]
     for entry in entries:
         lines.append(f'    {{LbGpuInstruction::{entry["id"]}, "{entry["id"]}", "{entry.get("cpu", "")}"}},')
-    lines += ["};", "", "} // namespace liberafx::gpu", ""]
+    lines += ["};", "",
+              "// The instructions of a Render-stage packet: those of the operators with renderGraph in Converter/Gpu.Nodes/operators.json, and",
+              "// what the converter makes by itself. Constants stand in the pool, not in an instruction.",
+              "constexpr auto gpuInstructionInRenderGraph(std::uint32_t op) noexcept -> bool",
+              "{",
+              "    switch (static_cast<LbGpuInstruction>(op)) {",
+              *(f"    case LbGpuInstruction::{entry['id']}:" for entry in entries if entry.get("inPackets", True) and entry["id"] in render_instructions()),
+              "        return true;",
+              "    default:",
+              "        return false;",
+              "    }",
+              "}", "",
+              "} // namespace liberafx::gpu", ""]
     return "\n".join(lines)
+
+
+def render_instructions() -> set[str]:
+    """The ids of the instructions that a Render-stage packet may have. WriteAttribute is an output of the graph, CurveLut an F-Curve."""
+    operators = json.loads(GPU_OPERATORS.read_text(encoding="utf-8"))["operators"]
+    return {operator["id"] for operator in operators if operator.get("renderGraph")} | {"WriteAttribute", "CurveLut"}
 
 
 def instruction_names(entries) -> list[str]:

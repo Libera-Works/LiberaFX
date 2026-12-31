@@ -182,6 +182,7 @@ struct FLiberaGpuRenderView
     // #109: the render-graph QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
     uint32 QualityTier = 0;
     FVector2f Finish = FVector2f::ZeroVector; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
+    std::array<float, liberafx::ScopeClock::kLbShared> Clock{}; // #562: ScopeClock::shared
     // #124: the Render View's projection in effect space (mode, vertical FOV or orthographic height in metres, aspect,
     // near in metres); liberafx::kLbDefaultRenderProjection until a camera sets it.
     FVector4f Projection = FVector4f(0, UE_HALF_PI, 1, 0.1f);

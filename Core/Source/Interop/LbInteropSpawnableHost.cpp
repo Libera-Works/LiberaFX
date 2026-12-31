@@ -786,15 +786,19 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_force_terminate(
   });
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_age(
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_scope_clock(
     LiberaSpawnableHostHandle host, uint32_t scopeKind,
-    const uint8_t containerId[16], LiberaGeneratorInstance instance, double* outSeconds) {
+    const uint8_t containerId[16], LiberaGeneratorInstance instance, LiberaScopeClock* outClock) {
   auto scope = liberafx::SpawnableScope{};
-  if (!outSeconds || !readSpawnableScope(scopeKind, containerId, instance, scope))
+  if (!outClock || !readSpawnableScope(scopeKind, containerId, instance, scope))
     return LIBERA_INVALID_ARGUMENT;
   return guardedSpawnable(host, [&]() -> LiberaResult {
     const auto native = findSpawnableHost(host);
-    return native ? toLiberaResult(native->scopeAge(scope, *outSeconds)) : LIBERA_INVALID_HANDLE;
+    if (!native) return LIBERA_INVALID_HANDLE;
+    auto clock = liberafx::ScopeClock{};
+    const auto result = native->scopeClock(scope, clock);
+    *outClock = {clock.age, clock.effectAge, clock.realEffectAge, clock.realAge, clock.frameDelta, clock.normalizedAge};
+    return toLiberaResult(result);
   });
 }
 

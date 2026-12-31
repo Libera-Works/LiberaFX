@@ -36,7 +36,7 @@ namespace LiberaFx.Unity
         /// and writes them back. camera / effectToWorld give the view in effect world, as the sprite Render Graph.
         /// </summary>
         internal unsafe void Run(GraphicsBuffer points, GraphicsBuffer counters, uint pointCapacity, int curvePieces, float time, int qualityTier,
-            Vector2 finish, Camera camera, Matrix4x4 effectToWorld)
+            in LiberaScopeShaderValues scope, Camera camera, Matrix4x4 effectToWorld)
         {
             if (points == null || counters == null || pointCapacity == 0) return;
             if ((ulong)pointCapacity * registerCount * 4 > 512UL * 1024 * 1024)
@@ -57,8 +57,9 @@ namespace LiberaFx.Unity
             item.curvePieces = (uint)curvePieces; // #409
             item.valueRows = valueRows; // #225
             item.time = time;
-            item.finishTime = finish.x; // #290
-            item.finishProgress = finish.y;
+            item.finishTime = scope.finish.x; // #290
+            item.finishProgress = scope.finish.y;
+            fixed (float* values = item.clock) scope.CopyClock(values); // #562
             fixed (float* rows = item.view) NativeGpuWork.Matrix(rows, view);
             for (var lane = 0; lane < 4; ++lane) item.projection[lane] = (float)projection[lane];
             LiberaGpuWork.Run();

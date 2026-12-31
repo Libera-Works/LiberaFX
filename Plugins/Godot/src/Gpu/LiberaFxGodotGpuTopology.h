@@ -221,6 +221,7 @@ struct GpuTopologyPipelines {
 // constant (tier + 1, 0 = not provided), the view rows in effect world (render uniforms 13-16) and the projection (23).
 struct GpuTopologyRenderFrame {
     float time = 0;
+    std::array<float, ScopeClock::kLbShared> clock{}; // #562: ScopeClock::shared
     std::uint32_t qualityTier = 0;
     std::array<float, 2> finish{}; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
     std::array<float, 16> viewRows{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};

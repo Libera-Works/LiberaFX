@@ -84,6 +84,14 @@ namespace LiberaFx
                 }
         }
 
+        // #290, #562: what Finish State and the ages read.
+        internal void SetScope(in Unity.LiberaScopeShaderValues scope)
+        {
+            finishTime = scope.finish.x;
+            finishProgress = scope.finish.y;
+            fixed (float* values = clock) scope.CopyClock(values);
+        }
+
         internal void SetProjection(double[] value)
         {
             for (var lane = 0; lane < 4; ++lane) projection[lane] = (float)value[lane];

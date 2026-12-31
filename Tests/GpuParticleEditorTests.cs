@@ -87,9 +87,10 @@ internal static class GpuParticleEditorTests
         try
         {
             GpuRenderGraph.Compile(withId, state);
-            Check(false, "Render Particle ID must be rejected on GPU");
+            Check(false, "Particles that do not keep the number of their birth have no Render Particle ID");
         }
-        catch (InvalidDataException) { }
+        catch (GpuValidationException error) when (error.Message.Contains("Render Particle ID", StringComparison.Ordinal)) { }
+        Check(GpuRenderGraph.Compile(withId, state with { Program = GpuBirthNumber.Keep(state.Program) }).Outputs.Count == 5, "Render Particle ID runs on the GPU (#562)");
         Check(GraphNodeDefinition.Find(renderer.Kind) is { } definition &&
             RenderGraphSchema.PlacementError(definition.Kind, NodePlace.Effect) is not null && !RenderNodeSchema.IsRenderNode(definition),
             "GPU renderers are owned by the GPU flow, not placed by hand or compiled as engine draw nodes");

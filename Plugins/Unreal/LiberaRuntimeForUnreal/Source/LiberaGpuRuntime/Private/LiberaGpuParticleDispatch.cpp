@@ -149,6 +149,8 @@ auto FLiberaGpuState::BeginStep(const FLiberaGpuFrame& frame, const FLiberaGpuPa
     // #109: Render Graphs of this state follow the tier of the frame being simulated.
     QualityTier = frame.QualityTier;
     Finish = frame.Finish;
+    Clock = frame.Clock;
+    ScopeTime = frame.ScopeTime;
     ScopeEpoch->invalidate();
     resources.Epoch->invalidate();
     return IsOpen(resources); // Epoch exhaustion is terminal, never reopen admission.
@@ -292,7 +294,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     // The topologies between Constraint `constraint` and the one above it, built where the particles are now, then its links.
     const auto linkConstraint = [&](int32 constraint)
     {
-        AddTopologyPasses(graph, particles, nullptr, frame.Time, ELiberaGpuTopologyStage::All, constraint);
+        AddTopologyPasses(graph, particles, nullptr, frame.ScopeTime, ELiberaGpuTopologyStage::All, constraint);
         AddLiberaGpuConstraintLinkPasses(graph, Constraints, constraint, constraintBuffers, constraintStep, Topologies);
     };
     // Spawn and Update, with the solver between and behind them.
@@ -352,8 +354,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         }
     }
     if (eventSpawn && frame.EventSpawnDrops) resourceOwner->ReadEventSpawnDrops(graph, spawnState, *frame.EventSpawnDrops); // #399
-    TopologyTime = frame.Time;
-    AddTopologyPasses(graph, particles, nullptr, frame.Time,
+    AddTopologyPasses(graph, particles, nullptr, frame.ScopeTime,
         bBlendsRender ? ELiberaGpuTopologyStage::Step : ELiberaGpuTopologyStage::All); // #277
     if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, ParticleLayout, *ProfileName);
     for (const auto& field : ParticleFields)

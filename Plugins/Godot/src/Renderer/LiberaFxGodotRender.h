@@ -53,13 +53,13 @@ class CpuSpriteGpu; // #151 fix 2b (Gpu/LiberaFxGodotGpuCpuSprites.h)
 class PackageGpuRenderer;
 class PackageRenderRenderer;
 
-// #368: the scope's seconds for a CPU Render Graph that reads Time; nothing is asked for any other graph.
-inline auto setRenderGraphTime(RenderGraphEvaluator& evaluator, const SpawnableHost& host, const SpawnableScope& scope) -> Result
+// #368, #562: the scope's clocks for a CPU Render Graph that reads one; nothing is asked for any other graph.
+inline auto setRenderGraphClock(RenderGraphEvaluator& evaluator, const SpawnableHost& host, const SpawnableScope& scope) -> Result
 {
     if (!evaluator.program().readsTime()) return Result::Ok;
-    auto age = 0.0;
-    const auto result = host.scopeAge(scope, age);
-    return result == Result::Ok ? evaluator.setTime(age) : result;
+    auto clock = ScopeClock{};
+    const auto result = host.scopeClock(scope, clock);
+    return result == Result::Ok ? evaluator.setClock(clock) : result;
 }
 
 class LiberaRenderScopeNode final : public godot::Node3D {

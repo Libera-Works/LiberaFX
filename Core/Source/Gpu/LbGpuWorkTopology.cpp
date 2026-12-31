@@ -42,6 +42,9 @@ struct TopologyRenderConstants {
     float view[4][4], projection[4];
     float finishTime, finishProgress;
     std::uint32_t curvePieces, valueRows;
+    float clock[4];
+    float normalizedAge;
+    std::uint32_t padding[3];
 };
 struct TopologySurfaceConstants {
     float simToHost[4][4]; // for row vectors
@@ -50,7 +53,7 @@ struct TopologySurfaceConstants {
     float widthToHost;
     std::uint32_t maxVertices, padding[2];
 };
-static_assert(sizeof(TopologyRenderConstants) == 112 && sizeof(TopologySurfaceConstants) == 128);
+static_assert(sizeof(TopologyRenderConstants) == 144 && sizeof(TopologySurfaceConstants) == 128);
 
 enum : std::uint32_t { TrailRule = 1, SpatialRule = 3, ShortestPathRule = 4, PropagationRule = 5, CustomRule = 7 };
 
@@ -260,7 +263,8 @@ void addTopologyRender(Builder& builder, const TopologyRenderInput& input, std::
     if (!topologyRenders(input)) return;
     constexpr auto module = Module::TopologyRender;
     auto constants = TopologyRenderConstants{input.pointCapacity, input.outputStride, input.time, input.qualityTier, {}, {}, input.finishTime,
-        input.finishProgress, input.curvePieces, input.valueRows};
+        input.finishProgress, input.curvePieces, input.valueRows, {}, input.clock[4], {}};
+    std::memcpy(constants.clock, input.clock, sizeof constants.clock);
     std::memcpy(constants.view, input.view, sizeof constants.view);
     std::memcpy(constants.projection, input.projection, sizeof constants.projection);
     const auto rows = given(builder, points, module, 0), counted = given(builder, counters, module, 1);

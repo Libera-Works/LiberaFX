@@ -39,7 +39,7 @@ Inside a **Particle** card with **Runs on** set to **GPU**:
 - **Outputs to the Effect Graph** (**Particle Output**) do not run on the GPU: they stop compilation with an error.
 - **CPU-only stage nodes** (**Nearby Particles**, **Read Particle By ID**, **Loop Clock**, **Signal Capture**, **Previous Value**, **Follow Curve**, **Current Phase**, **Enum Branch Time**, **Debug Model**, **Debug Text**) do not run on the GPU. Nodes that read a **Point Set** or a **World Field** pick it by name on the node rather than by a wire changed at runtime.
 - **Whole numbers (`Int` nodes)** are exact up to `16,777,216` on the GPU and rounded above that (on CPU they reach `2,147,483,647`). Noise **Seed** and **Octaves** must be fixed numbers rather than calculated per particle.
-- **Render Graph on the GPU** has no Random nodes, only **Time** (not **Delta Time**, **Effect Age**, **Instance Age**, or **Instance Normalized Age**), and no `Render Particle → ID`.
+- **Render Graph on the GPU** has no **Random Int** node.
 
 See [Particles](cpu-particles.md#speed) for how stages execute on the CPU.
 

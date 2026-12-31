@@ -10,13 +10,13 @@ uint4 LiberaGpuRenderAttribute(LiberaParticle p, uint slot, uint particle, uint 
 }
 
 // #265: one particle of the Render Graph with the draw's own globals: the draw rows (render uniforms 17-20), Draw
-// scale, quality tier + 1, the #290 Finish State and the scope's time (#368). The projection is the
+// scale, quality tier + 1, the #290 Finish State, the scope's time (#368) and its other clocks (#562). The projection is the
 // dispatch's; the view rows (render uniforms 13-16) are passed too, as a batch member's view is in its own effect space.
 // GpuRenderGraph passes its constants; GpuRenderGraphBatch passes each particle's
 // segment (docs/design/draw-batching.md), so a draw evaluates the same either way.
 // i: the particle's row in Outputs and its register words; at: the particle in Particles (#278: its
 // pool slot's ParticleBase + i for GpuRenderGraph, i for the batch's gathered particles).
-void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier, float2 finish, float time)
+void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4 view2, float4 view3, float4 draw0, float4 draw1, float4 draw2, float4 draw3, float sizeScale, uint qualityTier, float2 finish, float time, float4 clock, float normalizedAge)
 {
     LiberaParticle p = LIBERA_LOAD(Particles, at);
     if (!LiberaParticleGetAlive(p))
@@ -59,6 +59,7 @@ void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4
             else if (aux == 23u) result = asuint(LIBERA_CONST(ViewProjection));
             // #562 Particle ID: the number that Spawn stored (second.w = its attribute slot), as in GpuParticle.lsl.
             else if (aux == 25u) result = asuint(float4(LiberaParticleIdValue(LiberaGpuRenderAttribute(p, second.w, at, 2u).x), 0.0, 0.0, 0.0));
+            else if (aux >= 26u && aux <= 30u) result = LiberaGpuClockUniform(aux, clock, normalizedAge);
             else if (aux >= 64u) result = LiberaGpuFinishUniform(aux, finish.x, finish.y);
         }
         else if (op == 18u)

@@ -187,7 +187,7 @@ auto build(Rule& rule, const std::vector<LiberaCpuParticleSnapshot>& ordered, do
             rule.custom[index * slots + slot] = value;
         }
     }
-    if (rule.program->readsTime() && rule.evaluator->setTime(time) != Result::Ok) return false;
+    if (rule.program->readsTime() && rule.evaluator->setClock({time}) != Result::Ok) return false;
     const auto stride = rule.program->stride();
     rule.outputs.assign(n * stride, 0.0);
     if (rule.evaluator->evaluate(rule.particles.data(), n, slots ? rule.custom.data() : nullptr, slots,

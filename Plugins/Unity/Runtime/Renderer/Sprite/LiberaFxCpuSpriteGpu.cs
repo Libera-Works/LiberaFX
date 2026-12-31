@@ -54,7 +54,7 @@ namespace LiberaFx.Unity
             InstancesId = Shader.PropertyToID("_Instances");
         // #265: a member's segment in a batch (gpu-render-graph-batch Segments, as every engine): 0-3 view rows, 4-7 draw
         // rows, 8 (origin offset, Draw scale), 9 (quality tier + 1 as float bits). One binding, so per-view batch constants (#285) can replace the view rows later.
-        internal const int SegmentVectors = 10;
+        internal const int SegmentVectors = 12;
         // The drawn mesh's box the reach is measured with: the built-in unit quad (LiberaFxCpuParticleRenderInstance.CreateQuad),
         // or #285 stage 2 a model's mesh box in its host space.
         readonly double[] meshCentre = { 0, 0, 0 }, meshExtent = { 0.5, 0.5, 0 };
@@ -219,7 +219,7 @@ namespace LiberaFx.Unity
         // Draws count particles: view is the Render View camera in effect world (columns Right, Up, Forward, Position) with
         // its projection, drawMatrix and drawScale the draw context, effectToWorld the instances' placement in Unity world.
         internal void Draw(NativeRenderParticle[] source, int count, double[] customValues, int customSlots,
-            Matrix4x4 view, float time, double[] projection, Matrix4x4 drawMatrix, float drawScale, int qualityTier, Vector2 finish, Matrix4x4 effectToWorld)
+            Matrix4x4 view, float time, double[] projection, Matrix4x4 drawMatrix, float drawScale, int qualityTier, in LiberaScopeShaderValues scope, Matrix4x4 effectToWorld)
         {
             Reserve(count);
             fixed (NativeCpuSpriteGpuInput* inputs = program.inputs)
@@ -234,8 +234,7 @@ namespace LiberaFx.Unity
             graph.qualityTier = (uint)qualityTier;
             graph.time = time;
             graph.sizeScale = drawScale;
-            graph.finishTime = finish.x; // #290
-            graph.finishProgress = finish.y;
+            graph.SetScope(scope);
             graph.SetRows(view, drawMatrix);
             WriteInstances(count, view, effectToWorld);
         }
@@ -299,7 +298,8 @@ namespace LiberaFx.Unity
                     segmentData[s + 4 + row] = member.drawMatrix.GetRow(row);
                 }
                 segmentData[s + 8] = new Vector4(offset.x, offset.y, offset.z, member.drawScale);
-                segmentData[s + 9] = new Vector4(BitConverter.Int32BitsToSingle(member.tier), member.finish.x, member.finish.y, member.time);
+                segmentData[s + 9] = new Vector4(BitConverter.Int32BitsToSingle(member.tier), member.scope.finish.x, member.scope.finish.y, member.time);
+                (segmentData[s + 10], segmentData[s + 11]) = member.scope.ClockRows();
                 for (var particle = 0; particle < count; ++particle) segmentOfData[first + particle] = (uint)index;
                 first += count;
             }

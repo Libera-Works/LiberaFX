@@ -77,6 +77,13 @@ typedef enum LiberaValueType {
     LIBERA_VALUE_TYPE_ENUM = 7, LIBERA_VALUE_TYPE_MATRIX3X3 = 8,
     LIBERA_VALUE_TYPE_MATRIX3X4 = 9, LIBERA_VALUE_TYPE_MATRIX4X4 = 10, LIBERA_VALUE_TYPE_UNKNOWN = 255
 } LiberaValueType;
+/* #368, #562: the clocks of a scope (the effect or a Spawnable instance) at the last step, in seconds. "real": without the time scale. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaScopeClock {
+    double age;                        /* what the scope has run: Time and Instance Age */
+    double effectAge, realEffectAge, realAge;
+    double frameDelta;                 /* of the last step */
+    double normalizedAge;              /* 0..1 of the scope's Life Time; 0 without one */
+} LiberaScopeClock;
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaValue {
     double x, y, z, w;
     uint32_t componentCount;

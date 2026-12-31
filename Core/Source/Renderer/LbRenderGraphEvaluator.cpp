@@ -41,6 +41,7 @@ void particleValues(const RenderGraphInput& input, const RenderParticle& particl
     case RenderGraphInputSource::ViewRow:
     case RenderGraphInputSource::DrawRow:
     case RenderGraphInputSource::ViewProjection:
+    case RenderGraphInputSource::Clock:
         return;
     case RenderGraphInputSource::ParticleCustom:
         values[0] = customRow[input.index];
@@ -118,7 +119,7 @@ struct RenderGraphEvaluator::Impl final {
     std::vector<ValueHandle> outputs;
     double draw[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     double drawScale = 1;
-    float time = 0; // what Time nodes give (setTime)
+    float time = 0; // what Time nodes give (setClock)
     // #151 fix 2a: the graph decoded into block steps (usable when batchFallback is None).
     render_graph_batch_detail::RenderGraphBatch batch;
     RenderGraphBatchFallback batchFallback = RenderGraphBatchFallback::None;
@@ -140,12 +141,12 @@ struct RenderGraphEvaluator::Impl final {
         }
         return Result::Ok;
     }
-    // Matrix rows (index = row) or the view projection (index 0, one Float4).
+    // Matrix rows (index = row), the view projection (index 0, one Float4) or the clocks (index = the number).
     auto setRows(RenderGraphInputSource source, const double* matrix) noexcept -> Result
     {
         for (const auto& input : inputs) {
             if (input.source->source != source) continue;
-            const auto status = set(input, matrix + input.source->index * 4);
+            const auto status = set(input, matrix + input.source->index * (source == RenderGraphInputSource::Clock ? 1 : 4));
             if (status != Result::Ok) return status;
         }
         return Result::Ok;
@@ -246,12 +247,15 @@ auto RenderGraphEvaluator::setFinishState(const EffectFinishState& state) noexce
     return impl_->instance.setHostQuality(quality);
 }
 
-auto RenderGraphEvaluator::setTime(double seconds) noexcept -> Result
+auto RenderGraphEvaluator::setClock(const ScopeClock& clock) noexcept -> Result
 {
-    if (!std::isfinite(seconds) || !std::isfinite(static_cast<float>(seconds))) return Result::NonFinite;
-    impl_->time = static_cast<float>(seconds);
-    vfx_runtime_detail::InstanceAccess::setTimeNode(impl_->instance, seconds);
-    return Result::Ok;
+    double values[ScopeClock::kLbShared];
+    clock.shared(values);
+    const auto finite = [](double value) { return std::isfinite(static_cast<float>(value)); };
+    if (!finite(clock.age) || !std::all_of(values, values + ScopeClock::kLbShared, finite)) return Result::NonFinite;
+    impl_->time = static_cast<float>(clock.age);
+    vfx_runtime_detail::InstanceAccess::setTimeNode(impl_->instance, clock.age);
+    return impl_->setRows(RenderGraphInputSource::Clock, values);
 }
 
 auto RenderGraphEvaluator::Impl::evaluateParticle(const RenderParticle& particle, const double* customRow,

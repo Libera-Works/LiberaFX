@@ -8,7 +8,7 @@
   "group": "Spawnable Group",
   "portType": "Float",
   "portCategory": "Parameter",
-  "places": { "gpuStage": "usable", "default": "usable", "previewMotion": "unusable" },
+  "places": { "gpuRender": "usable", "gpuStage": "usable", "default": "usable", "previewMotion": "unusable" },
   "inputPorts": [],
   "outputPorts": [
     { "id": "value", "name": "Scaled Age", "portType": "Float", "category": "Parameter" },

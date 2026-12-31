@@ -174,7 +174,7 @@ namespace LiberaFx.Unity
         /// points show (null: particles).
         /// </summary>
         internal void Build(ComputeBuffer particles, uint particleLayout, int particleCapacity, float time, Matrix4x4 systemDraw,
-            Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0, Vector2 finish = default,
+            Camera camera = null, Matrix4x4? effectToWorld = null, int qualityTier = 0, LiberaScopeShaderValues scope = default,
             LiberaGpuTopologyStage stage = LiberaGpuTopologyStage.All, ComputeBuffer drawn = null)
         {
             if (particles == null || particleCapacity <= 0) return;
@@ -249,8 +249,8 @@ namespace LiberaFx.Unity
             // its copies and arguments are not made, and its Render Graph only while a link reads the built points.
             var skipped = DrawSkipped && !PublishOnly;
             if (skipped && draw.links == 0) return;
-            if (!skipped) RunFurtherViews(pointCapacity, time, qualityTier, finish, camera, effectToWorld ?? Matrix4x4.identity); // #285
-            renderPass?.Run(points, counters, pointCapacity, draw.CurvePieces, time, qualityTier, finish, camera, effectToWorld ?? Matrix4x4.identity);
+            if (!skipped) RunFurtherViews(pointCapacity, time, qualityTier, scope, camera, effectToWorld ?? Matrix4x4.identity); // #285
+            renderPass?.Run(points, counters, pointCapacity, draw.CurvePieces, time, qualityTier, scope, camera, effectToWorld ?? Matrix4x4.identity);
             if (skipped) return;
             // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).
             Graphics.CopyBuffer(counters, args);

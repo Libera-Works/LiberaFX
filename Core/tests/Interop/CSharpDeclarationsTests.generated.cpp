@@ -9,6 +9,13 @@
 
 #define FUNCTION(name, result, ...) static_assert(std::is_same<decltype(name), result LIBERA_INTEROP_CALL(__VA_ARGS__)>::value, #name)
 
+static_assert(sizeof(LiberaScopeClock) == 48, "LiberaScopeClock");
+static_assert(offsetof(LiberaScopeClock, age) == 0, "LiberaScopeClock.age");
+static_assert(offsetof(LiberaScopeClock, effectAge) == 8, "LiberaScopeClock.effectAge");
+static_assert(offsetof(LiberaScopeClock, realEffectAge) == 16, "LiberaScopeClock.realEffectAge");
+static_assert(offsetof(LiberaScopeClock, realAge) == 24, "LiberaScopeClock.realAge");
+static_assert(offsetof(LiberaScopeClock, frameDelta) == 32, "LiberaScopeClock.frameDelta");
+static_assert(offsetof(LiberaScopeClock, normalizedAge) == 40, "LiberaScopeClock.normalizedAge");
 static_assert(sizeof(LiberaValue) == 40, "LiberaValue");
 static_assert(offsetof(LiberaValue, x) == 0, "LiberaValue.x");
 static_assert(offsetof(LiberaValue, y) == 8, "LiberaValue.y");
@@ -842,7 +849,7 @@ FUNCTION(libera_spawnable_host_finish, LiberaResult, LiberaSpawnableHostHandle, 
 FUNCTION(libera_spawnable_host_finish_state, LiberaResult, LiberaSpawnableHostHandle, double*);
 FUNCTION(libera_spawnable_host_stop, LiberaResult, LiberaSpawnableHostHandle);
 FUNCTION(libera_spawnable_host_force_terminate, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const uint8_t*, LiberaGeneratorInstance);
-FUNCTION(libera_spawnable_host_scope_age, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const uint8_t*, LiberaGeneratorInstance, double*);
+FUNCTION(libera_spawnable_host_scope_clock, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const uint8_t*, LiberaGeneratorInstance, LiberaScopeClock*);
 FUNCTION(libera_spawnable_host_notify_end_request, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const uint8_t*, LiberaGeneratorInstance, const uint8_t*);
 static_assert(sizeof(LiberaFixedStepInfo) == 32, "LiberaFixedStepInfo");
 static_assert(offsetof(LiberaFixedStepInfo, stepSeconds) == 0, "LiberaFixedStepInfo.stepSeconds");
@@ -1704,7 +1711,7 @@ FUNCTION(libera_render_graph_set_context, LiberaResult, LiberaRenderGraphHandle,
 FUNCTION(libera_render_graph_set_quality, LiberaResult, LiberaRenderGraphHandle, uint8_t, uint8_t, uint8_t, uint64_t);
 FUNCTION(libera_render_graph_set_finish_state, LiberaResult, LiberaRenderGraphHandle, const double*);
 FUNCTION(libera_render_graph_reads_time, LiberaResult, LiberaRenderGraphHandle, uint32_t*);
-FUNCTION(libera_render_graph_set_time, LiberaResult, LiberaRenderGraphHandle, double);
+FUNCTION(libera_render_graph_set_clock, LiberaResult, LiberaRenderGraphHandle, const LiberaScopeClock*);
 FUNCTION(libera_render_graph_evaluate, LiberaResult, LiberaRenderGraphHandle, const LiberaRenderParticle*, uint64_t, const double*, uint64_t, double*);
 FUNCTION(libera_particle_sort, LiberaResult, uint32_t, uint32_t, uint32_t, const double*, const double*, uint64_t, uint64_t, const LiberaRenderParticle*, uint64_t, float*, uint32_t*, uint32_t*);
 FUNCTION(libera_particle_sort_work_words, uint64_t, uint32_t, uint32_t, uint32_t, uint64_t);
@@ -2070,7 +2077,7 @@ static_assert(offsetof(LiberaGpuWorkList, repeatCount) == (sizeof(void*) == 8 ? 
 static_assert(offsetof(LiberaGpuWorkList, readbackCount) == (sizeof(void*) == 8 ? 60 : 44), "LiberaGpuWorkList.readbackCount");
 static_assert(offsetof(LiberaGpuWorkList, repeats) == (sizeof(void*) == 8 ? 64 : 48), "LiberaGpuWorkList.repeats");
 static_assert(offsetof(LiberaGpuWorkList, readbacks) == (sizeof(void*) == 8 ? 72 : 52), "LiberaGpuWorkList.readbacks");
-static_assert(sizeof(LiberaGpuWorkGraph) == 216, "LiberaGpuWorkGraph");
+static_assert(sizeof(LiberaGpuWorkGraph) == 236, "LiberaGpuWorkGraph");
 static_assert(offsetof(LiberaGpuWorkGraph, structSize) == 0, "LiberaGpuWorkGraph.structSize");
 static_assert(offsetof(LiberaGpuWorkGraph, owner) == 4, "LiberaGpuWorkGraph.owner");
 static_assert(offsetof(LiberaGpuWorkGraph, particles) == 8, "LiberaGpuWorkGraph.particles");
@@ -2088,10 +2095,11 @@ static_assert(offsetof(LiberaGpuWorkGraph, time) == 52, "LiberaGpuWorkGraph.time
 static_assert(offsetof(LiberaGpuWorkGraph, sizeScale) == 56, "LiberaGpuWorkGraph.sizeScale");
 static_assert(offsetof(LiberaGpuWorkGraph, finishTime) == 60, "LiberaGpuWorkGraph.finishTime");
 static_assert(offsetof(LiberaGpuWorkGraph, finishProgress) == 64, "LiberaGpuWorkGraph.finishProgress");
-static_assert(offsetof(LiberaGpuWorkGraph, view) == 68, "LiberaGpuWorkGraph.view");
-static_assert(offsetof(LiberaGpuWorkGraph, draw) == 132, "LiberaGpuWorkGraph.draw");
-static_assert(offsetof(LiberaGpuWorkGraph, projection) == 196, "LiberaGpuWorkGraph.projection");
-static_assert(offsetof(LiberaGpuWorkGraph, rows) == 212, "LiberaGpuWorkGraph.rows");
+static_assert(offsetof(LiberaGpuWorkGraph, clock) == 68, "LiberaGpuWorkGraph.clock");
+static_assert(offsetof(LiberaGpuWorkGraph, view) == 88, "LiberaGpuWorkGraph.view");
+static_assert(offsetof(LiberaGpuWorkGraph, draw) == 152, "LiberaGpuWorkGraph.draw");
+static_assert(offsetof(LiberaGpuWorkGraph, projection) == 216, "LiberaGpuWorkGraph.projection");
+static_assert(offsetof(LiberaGpuWorkGraph, rows) == 232, "LiberaGpuWorkGraph.rows");
 static_assert(sizeof(LiberaGpuWorkSort) == 176, "LiberaGpuWorkSort");
 static_assert(offsetof(LiberaGpuWorkSort, structSize) == 0, "LiberaGpuWorkSort.structSize");
 static_assert(offsetof(LiberaGpuWorkSort, owner) == 4, "LiberaGpuWorkSort.owner");
@@ -2375,7 +2383,7 @@ static_assert(offsetof(LiberaGpuWorkTopologySizes, drawnCounters) == 32, "Libera
 static_assert(offsetof(LiberaGpuWorkTopologySizes, starts) == 36, "LiberaGpuWorkTopologySizes.starts");
 static_assert(offsetof(LiberaGpuWorkTopologySizes, ranks) == 40, "LiberaGpuWorkTopologySizes.ranks");
 static_assert(offsetof(LiberaGpuWorkTopologySizes, outputs) == 44, "LiberaGpuWorkTopologySizes.outputs");
-static_assert(sizeof(LiberaGpuWorkTopologyRender) == 136, "LiberaGpuWorkTopologyRender");
+static_assert(sizeof(LiberaGpuWorkTopologyRender) == 156, "LiberaGpuWorkTopologyRender");
 static_assert(offsetof(LiberaGpuWorkTopologyRender, structSize) == 0, "LiberaGpuWorkTopologyRender.structSize");
 static_assert(offsetof(LiberaGpuWorkTopologyRender, owner) == 4, "LiberaGpuWorkTopologyRender.owner");
 static_assert(offsetof(LiberaGpuWorkTopologyRender, points) == 8, "LiberaGpuWorkTopologyRender.points");
@@ -2390,8 +2398,9 @@ static_assert(offsetof(LiberaGpuWorkTopologyRender, valueRows) == 40, "LiberaGpu
 static_assert(offsetof(LiberaGpuWorkTopologyRender, time) == 44, "LiberaGpuWorkTopologyRender.time");
 static_assert(offsetof(LiberaGpuWorkTopologyRender, finishTime) == 48, "LiberaGpuWorkTopologyRender.finishTime");
 static_assert(offsetof(LiberaGpuWorkTopologyRender, finishProgress) == 52, "LiberaGpuWorkTopologyRender.finishProgress");
-static_assert(offsetof(LiberaGpuWorkTopologyRender, view) == 56, "LiberaGpuWorkTopologyRender.view");
-static_assert(offsetof(LiberaGpuWorkTopologyRender, projection) == 120, "LiberaGpuWorkTopologyRender.projection");
+static_assert(offsetof(LiberaGpuWorkTopologyRender, clock) == 56, "LiberaGpuWorkTopologyRender.clock");
+static_assert(offsetof(LiberaGpuWorkTopologyRender, view) == 76, "LiberaGpuWorkTopologyRender.view");
+static_assert(offsetof(LiberaGpuWorkTopologyRender, projection) == 140, "LiberaGpuWorkTopologyRender.projection");
 static_assert(sizeof(LiberaGpuWorkTopologySurface) == 144, "LiberaGpuWorkTopologySurface");
 static_assert(offsetof(LiberaGpuWorkTopologySurface, structSize) == 0, "LiberaGpuWorkTopologySurface.structSize");
 static_assert(offsetof(LiberaGpuWorkTopologySurface, owner) == 4, "LiberaGpuWorkTopologySurface.owner");

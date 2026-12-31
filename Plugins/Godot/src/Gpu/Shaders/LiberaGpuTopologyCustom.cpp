@@ -1313,6 +1313,13 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
     return asuint(vec4(value, 0.0, 0.0, 0.0));
 }
 
+// #562: the clocks of the scope but its age, uniforms 26 to 30 (ScopeClock::shared): effect age, real effect age, real age, step; normalized age.
+uvec4 LiberaGpuClockUniform(uint aux, vec4 clock, float normalizedAge)
+{
+    float value = aux == 26u ? clock.x : aux == 27u ? clock.y : aux == 28u ? clock.z : aux == 29u ? clock.w : normalizedAge;
+    return asuint(vec4(value, 0.0, 0.0, 0.0));
+}
+
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
@@ -1475,15 +1482,15 @@ vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
 
-// Every operation that only reads its operands (no particle, globals, outputs or textures).
+)LFX"
+R"LFX(// Every operation that only reads its operands (no particle, globals, outputs or textures).
 // Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
 bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-)LFX"
-R"LFX(    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -1755,7 +1762,8 @@ void EvaluateMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity || !LiberaCustomAlive(i)) return;
-    LiberaParticle p = LiberaCustomLoad(i);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaCustomLoad(i);
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 2u];
@@ -1764,8 +1772,7 @@ void EvaluateMain(uvec3 id)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uvec4 a = LiberaGpuLoadOperand(first.z, pc.Capacity, i);
-)LFX"
-R"LFX(        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
+        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, pc.Capacity, i);
         uvec4 d = LiberaGpuLoadOperand(second.y, pc.Capacity, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
@@ -3170,6 +3177,13 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
     return asuint(vec4(value, 0.0, 0.0, 0.0));
 }
 
+// #562: the clocks of the scope but its age, uniforms 26 to 30 (ScopeClock::shared): effect age, real effect age, real age, step; normalized age.
+uvec4 LiberaGpuClockUniform(uint aux, vec4 clock, float normalizedAge)
+{
+    float value = aux == 26u ? clock.x : aux == 27u ? clock.y : aux == 28u ? clock.z : aux == 29u ? clock.w : normalizedAge;
+    return asuint(vec4(value, 0.0, 0.0, 0.0));
+}
+
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
@@ -3332,15 +3346,15 @@ vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
 
-// Every operation that only reads its operands (no particle, globals, outputs or textures).
+)LFX"
+R"LFX(// Every operation that only reads its operands (no particle, globals, outputs or textures).
 // Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
 bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-)LFX"
-R"LFX(    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -3612,7 +3626,8 @@ void EvaluateMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity || !LiberaCustomAlive(i)) return;
-    LiberaParticle p = LiberaCustomLoad(i);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaCustomLoad(i);
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 2u];
@@ -3621,8 +3636,7 @@ void EvaluateMain(uvec3 id)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uvec4 a = LiberaGpuLoadOperand(first.z, pc.Capacity, i);
-)LFX"
-R"LFX(        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
+        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, pc.Capacity, i);
         uvec4 d = LiberaGpuLoadOperand(second.y, pc.Capacity, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
@@ -5027,6 +5041,13 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
     return asuint(vec4(value, 0.0, 0.0, 0.0));
 }
 
+// #562: the clocks of the scope but its age, uniforms 26 to 30 (ScopeClock::shared): effect age, real effect age, real age, step; normalized age.
+uvec4 LiberaGpuClockUniform(uint aux, vec4 clock, float normalizedAge)
+{
+    float value = aux == 26u ? clock.x : aux == 27u ? clock.y : aux == 28u ? clock.z : aux == 29u ? clock.w : normalizedAge;
+    return asuint(vec4(value, 0.0, 0.0, 0.0));
+}
+
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
@@ -5189,15 +5210,15 @@ vec4 LiberaGpuWithLane(vec4 v, uint lane, float value)
     return vec4(lane == 0u ? value : v.x, lane == 1u ? value : v.y, lane == 2u ? value : v.z, lane == 3u ? value : v.w);
 }
 
-// Every operation that only reads its operands (no particle, globals, outputs or textures).
+)LFX"
+R"LFX(// Every operation that only reads its operands (no particle, globals, outputs or textures).
 // Returns false for the operations the importing kernel handles itself.
 // first = (op | type << 16, destination, a, b), second = (c, d, aux, integer): the operand words.
 bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-)LFX"
-R"LFX(    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
+    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -5469,7 +5490,8 @@ void EvaluateMain(uvec3 id)
 {
     uint i = id.x;
     if (i >= pc.Capacity || !LiberaCustomAlive(i)) return;
-    LiberaParticle p = LiberaCustomLoad(i);
+)LFX"
+R"LFX(    LiberaParticle p = LiberaCustomLoad(i);
     for (uint n = 0u; n < LiberaGpuInstructionCount(); ++n)
     {
         uvec4 first = _Instructions[4u + n * 2u];
@@ -5478,8 +5500,7 @@ void EvaluateMain(uvec3 id)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uvec4 a = LiberaGpuLoadOperand(first.z, pc.Capacity, i);
-)LFX"
-R"LFX(        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
+        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, pc.Capacity, i);
         uvec4 d = LiberaGpuLoadOperand(second.y, pc.Capacity, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);

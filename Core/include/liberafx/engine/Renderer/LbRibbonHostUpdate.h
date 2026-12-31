@@ -65,6 +65,12 @@ inline auto updateFromHost(Geometry& geometry, const Definition& definition, His
         return hostResult(from.host.cpuSurfaceEdges(from.scope, static_cast<std::size_t>(from.definition.surface), edges));
     };
     geometry.setQuality(quality); // #109
+    if (definition.renderGraph && definition.renderGraph->readsTime()) // #562
+    {
+        auto clock = ScopeClock{};
+        if (const auto result = host.scopeClock(scope, clock); result != Result::Ok) return hostResult(result);
+        geometry.setClock(clock);
+    }
     geometry.setTopologyBackend(static_cast<std::uint32_t>(host.topologyBackend()));
     return geometry.update(definition, history, hostRead(host, scope), time, camera, readParticles, readValues, readBrokenLinks, readSurface);
 }

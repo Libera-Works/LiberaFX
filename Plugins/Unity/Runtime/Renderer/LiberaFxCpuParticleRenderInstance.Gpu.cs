@@ -40,7 +40,7 @@ namespace LiberaFx.Unity
             }
         }
 
-        private unsafe void UpdateOnGpu(NativeInstance.NativeSpawnableHostBase host, float time, int total, int parts, bool procedural, int extraCount,
+        private unsafe void UpdateOnGpu(NativeInstance.NativeSpawnableHostBase host, NativeScopeClock clock, int total, int parts, bool procedural, int extraCount,
             Camera cam, Matrix4x4 effectToWorld, Matrix4x4 drawMatrix)
         {
             var program = definition.cpuSpriteGpu;
@@ -50,7 +50,8 @@ namespace LiberaFx.Unity
             LiberaGpuParticleRuntime.RenderProjection(cam, effectToWorld, gpuProjection);
             var quality = host.HostQuality;
             var tier = quality.Availability == HostQualityAvailability.Known ? (int)quality.Tier + 1 : 0;
-            var finish = host.FinishState.ShaderValues(); // #290
+            var time = (float)clock.age;
+            var scope = new LiberaScopeShaderValues(host.FinishState, clock); // #290
             // Auto bounds from this frame's CPU positions (cpu-particle-speed.md, "Bounds"): through the Draw Matrix when the
             // Render Graph's Position is drawn, then effect world to Unity world.
             var mode = definition.sort.mode;
@@ -89,7 +90,7 @@ namespace LiberaFx.Unity
                 Array.Copy(gpuProjection, member.projection, 4);
                 member.drawScale = definition.drawScale;
                 member.tier = tier;
-                member.finish = finish;
+                member.scope = scope;
                 member.time = time;
                 member.camera = cam ? cam.transform.position : Vector3.zero;
                 member.viewGroup = viewGroup;
@@ -111,7 +112,7 @@ namespace LiberaFx.Unity
             }
             else LiberaFxCpuSpriteBatches.Leave(batchMember);
             gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, view, time, gpuProjection,
-                drawMatrix, definition.drawScale, tier, finish, effectToWorld);
+                drawMatrix, definition.drawScale, tier, scope, effectToWorld);
             if (measure) gpuSprites.Measure(total, positions, effectToWorld);
             drawnOnGpu = true;
             if (procedural)

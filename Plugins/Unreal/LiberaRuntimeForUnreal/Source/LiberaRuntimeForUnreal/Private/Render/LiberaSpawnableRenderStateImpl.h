@@ -85,9 +85,9 @@
 inline liberafx::Result SetLiberaRenderGraphQuality(liberafx::RenderGraphEvaluator& evaluator,
     const ULiberaSpawnableComponent& owner, const FGuid& container, int64 instance)
 {
-    if (evaluator.program().readsTime()) // #368: the seconds the scope has run; nothing is asked for any other graph
+    if (evaluator.program().readsTime()) // #368, #562: the scope's clocks; nothing is asked for any other graph
     {
-        const auto result = evaluator.setTime(owner.HostScopeAge(container, instance));
+        const auto result = evaluator.setClock(owner.HostScopeClock(container, instance));
         if (result != liberafx::Result::Ok) return result;
     }
     auto snapshot = liberafx::HostQualitySnapshot{};
@@ -885,7 +885,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // The same for GPU particles, by index of Definition->GpuModels.
     bool SpawnGpuLights(FInstance& instance, int32 index, const FDefinition::FGpuModel& model);
     bool UpdateGpuLights(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime, bool visible, const FMatrix& inverseView,
-        const FVector& origin, const FVector4d& projection, float time);
+        const FVector& origin, const FVector4d& projection);
     // The decal material of a decal card (CPU or GPU): an instance of its Engine Material, or of the engine's default.
     UMaterialInstanceDynamic* MakeDecalMaterial(const FCpuParticleDraw& system);
     // One decal box (effect space, row-major 4x4: columns the axes times the size in metres, then the centre) as decal
@@ -893,7 +893,7 @@ struct FLiberaSpawnableRenderState::FImpl
     bool PlaceDecal(FLiberaDecalPool& pool, int32 index, const liberafx::decal::Box& box, UMaterialInterface* material);
     // #175 a GPU Decal Renderer: the newest read-back rows of the entry's step as decals, then this frame's request.
     void UpdateGpuDecals(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime, bool visible,
-        const FMatrix& inverseView, const FVector& origin, const FVector4d& projection, float time);
+        const FMatrix& inverseView, const FVector& origin, const FVector4d& projection);
     TArray<float> ReadbackRows; // of the GPU decals or engine lights that are placed just now; kept for the next
 
     // #112 render targets (LiberaSpawnableRenderTargets.cpp): the renderer's Target slot (None = Framebuffer; a slot

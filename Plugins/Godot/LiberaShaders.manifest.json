@@ -2034,6 +2034,16 @@
           "name": "ParticleLayout",
           "engineName": "pc.ParticleLayout",
           "slot": -1
+        },
+        {
+          "name": "NormalizedAge",
+          "engineName": "pc.NormalizedAge",
+          "slot": -1
+        },
+        {
+          "name": "Clock",
+          "engineName": "pc.Clock",
+          "slot": -1
         }
       ]
     },
@@ -2578,6 +2588,11 @@
           "slot": 4
         },
         {
+          "name": "Parameters",
+          "engineName": "Parameters",
+          "slot": 5
+        },
+        {
           "name": "PointCapacity",
           "engineName": "pc.PointCapacity",
           "slot": -1
@@ -2625,6 +2640,16 @@
         {
           "name": "ValueRows",
           "engineName": "pc.ValueRows",
+          "slot": -1
+        },
+        {
+          "name": "Clock",
+          "engineName": "pc.Clock",
+          "slot": -1
+        },
+        {
+          "name": "NormalizedAge",
+          "engineName": "pc.NormalizedAge",
           "slot": -1
         }
       ]

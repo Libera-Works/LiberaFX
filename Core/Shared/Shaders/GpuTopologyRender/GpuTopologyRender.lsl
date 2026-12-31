@@ -90,6 +90,7 @@ uint4 LiberaRenderUniform(uint aux, float3 tangent)
     if (aux == 22u) return asuint(float4(LIBERA_CONST(QualityTier) == 0u ? 2.0 : float(min(LIBERA_CONST(QualityTier) - 1u, 4u)), 0.0, 0.0, 0.0));
     if (aux == 23u) return asuint(LIBERA_CONST(ViewProjection));
     if (aux == 24u) return asuint(float4(tangent, 0.0));
+    if (aux >= 26u && aux <= 30u) return LiberaGpuClockUniform(aux, LIBERA_CONST(Clock), LIBERA_CONST(NormalizedAge));
     if (aux >= 64u) return LiberaGpuFinishUniform(aux, LIBERA_CONST(FinishTime), LIBERA_CONST(FinishProgress));
     return uint4(0u, 0u, 0u, 0u);
 }

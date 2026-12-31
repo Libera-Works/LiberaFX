@@ -152,4 +152,68 @@ inline constexpr LbGpuInstructionInfo kLbGpuInstructions[62] = {
     {LbGpuInstruction::Mad, "Mad", ""},
 };
 
+// The instructions of a Render-stage packet: those of the operators with renderGraph in Converter/Gpu.Nodes/operators.json, and
+// what the converter makes by itself. Constants stand in the pool, not in an instruction.
+constexpr auto gpuInstructionInRenderGraph(std::uint32_t op) noexcept -> bool
+{
+    switch (static_cast<LbGpuInstruction>(op)) {
+    case LbGpuInstruction::ReadAttribute:
+    case LbGpuInstruction::ReadUniform:
+    case LbGpuInstruction::Add:
+    case LbGpuInstruction::Sub:
+    case LbGpuInstruction::Mul:
+    case LbGpuInstruction::Div:
+    case LbGpuInstruction::Sin:
+    case LbGpuInstruction::Cos:
+    case LbGpuInstruction::Clamp:
+    case LbGpuInstruction::Min:
+    case LbGpuInstruction::Max:
+    case LbGpuInstruction::Normalize:
+    case LbGpuInstruction::Length:
+    case LbGpuInstruction::Compose:
+    case LbGpuInstruction::Select:
+    case LbGpuInstruction::Random:
+    case LbGpuInstruction::Component:
+    case LbGpuInstruction::WriteAttribute:
+    case LbGpuInstruction::Abs:
+    case LbGpuInstruction::Floor:
+    case LbGpuInstruction::Ceil:
+    case LbGpuInstruction::Round:
+    case LbGpuInstruction::Frac:
+    case LbGpuInstruction::Mod:
+    case LbGpuInstruction::Sign:
+    case LbGpuInstruction::Pow:
+    case LbGpuInstruction::Sqrt:
+    case LbGpuInstruction::Exp:
+    case LbGpuInstruction::Log:
+    case LbGpuInstruction::Lerp:
+    case LbGpuInstruction::Smoothstep:
+    case LbGpuInstruction::Dot:
+    case LbGpuInstruction::Cross:
+    case LbGpuInstruction::Distance:
+    case LbGpuInstruction::Saturate:
+    case LbGpuInstruction::GradientNoise3D:
+    case LbGpuInstruction::Fbm:
+    case LbGpuInstruction::Turbulence:
+    case LbGpuInstruction::CurlNoise:
+    case LbGpuInstruction::GreaterThan:
+    case LbGpuInstruction::LessThan:
+    case LbGpuInstruction::Ease:
+    case LbGpuInstruction::DecomposeTransform:
+    case LbGpuInstruction::FSin:
+    case LbGpuInstruction::FCos:
+    case LbGpuInstruction::FTan:
+    case LbGpuInstruction::FExp:
+    case LbGpuInstruction::FLog:
+    case LbGpuInstruction::FAtan2:
+    case LbGpuInstruction::FPow:
+    case LbGpuInstruction::CurveLut:
+    case LbGpuInstruction::EaseSpeeds:
+    case LbGpuInstruction::Mad:
+        return true;
+    default:
+        return false;
+    }
+}
+
 } // namespace liberafx::gpu

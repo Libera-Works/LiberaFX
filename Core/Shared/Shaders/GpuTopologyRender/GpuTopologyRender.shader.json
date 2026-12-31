@@ -42,7 +42,10 @@
     { "name": "CurvePieces", "type": "uint" },
     // #225: the value rows behind the points (gpu-topology's Planes bits 9-11). The packet's named attribute words are their
     // lanes, from the second row on.
-    { "name": "ValueRows", "type": "uint" }
+    { "name": "ValueRows", "type": "uint" },
+    // #562: the clocks of the scope but its age, which is Time (render uniforms 26-30; ScopeClock::shared).
+    { "name": "Clock", "type": "float4" },
+    { "name": "NormalizedAge", "type": "float" }
   ],
   "kernels": [
     { "name": "Measure", "threads": [64, 1, 1] },

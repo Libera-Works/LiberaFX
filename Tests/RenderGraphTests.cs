@@ -62,6 +62,21 @@ internal static class RenderGraphTests
             $"Render Particle Orientation is uploaded normalized from the CPU particle ({orientationReason}).");
         var (tangent, tangentReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(ColorFrom("tangent", "Vector3ToVector4", "Vector4ToColor"));
         Require(tangent is null && tangentReason is { Length: > 0 }, "Render Particle Tangent keeps a CPU sprite on the CPU path.");
+        // #562: random numbers are the CPU's own. Of a noise only a sprite that faces the camera takes the GPU's 32-bit value: it can be evaluated nowhere else.
+        foreach (var (kind, faces, runs) in new[] { ("RandomFloat", true, true), ("RandomFloat", false, true), ("GradientNoise", true, true), ("GradientNoise", false, false) })
+        {
+            var plain = ColorFrom("seed", "ScalarToVector4", "Vector4ToColor");
+            var (child, value) = (plain.ChildGraph!, Node(kind));
+            var output = child.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+            var wide = child.Nodes.Single(node => node.Kind.Value == "ScalarToVector4");
+            var (program, reason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(plain with { ChildGraph = child with
+            {
+                Nodes = [.. child.Nodes, value],
+                Connections = [.. child.Connections.Where(edge => edge.TargetNodeId != wide.Id &&
+                    (faces || edge.TargetNodeId != output.Id || edge.TargetPortId is "color" or "position" or "size")), new(value.Id, wide.Id, "a", "value")]
+            } });
+            Require(program is not null == runs, $"A CPU sprite with {kind} that {(faces ? "faces" : "does not face")} the camera {(runs ? "runs" : "does not run")} on the GPU ({reason}).");
+        }
         // #368: Time is the effect's on the GPU path too (render uniform 1), no constant 0.
         var (timed, timedReason) = LiberaFx.Services.Gpu.GpuRenderGraph.CompileCpuRenderer(TimeRenderer("CpuParticleSpriteDraw"));
         Require(timed is not null && LiberaFx.Converter.Gpu.GpuPacketReader.Instructions(Convert.FromBase64String(timed.Program.Base64)).Count(instruction =>
@@ -303,6 +318,7 @@ internal static class RenderGraphTests
         File.WriteAllBytes(Path.Combine(directory, "SpriteProjection.lfrg"), RenderGraphCompilation.Compile(ProjectionRenderer()).Binary);
         // #368: sizes that read Time; the Core test sets the time.
         File.WriteAllBytes(Path.Combine(directory, "SpriteTime.lfrg"), RenderGraphCompilation.Compile(TimeRenderer("CpuParticleSpriteDraw")).Binary);
+        File.WriteAllBytes(Path.Combine(directory, "SpriteClock.lfrg"), RenderGraphCompilation.Compile(ClockRenderer()).Binary);
         File.WriteAllBytes(Path.Combine(directory, "RibbonTime.lfrg"), RenderGraphCompilation.Compile(TimeRenderer(RibbonRendererSchema.CpuKindName)).Binary);
         // #395: a long life puts the edges of a Smoothstep too far apart.
         File.WriteAllBytes(Path.Combine(directory, "SpriteFarEdges.lfrg"), RenderGraphCompilation.Compile(FarEdgesRenderer()).Binary);
@@ -346,6 +362,25 @@ internal static class RenderGraphTests
                 Nodes = [.. graph.Nodes, time, size, .. sprite ? new[] { curve } : []],
                 Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
                     new(time.Id, size.Id, "x"), new((sprite ? curve : time).Id, size.Id, "y"), new(size.Id, output.Id, "size", "value")]
+            });
+    }
+
+    /// <summary>#562: a sprite with Color = (Effect Age, its real output, the real output of Instance Age, Delta Time), Size = (Instance Normalized Age, Instance Age).</summary>
+    internal static GraphNodeSnapshot ClockRenderer(string rendererType = "CpuParticleSpriteDraw")
+    {
+        var renderer = Definition(rendererType);
+        var graph = RenderGraphSchema.CreateDefault(renderer.Kind);
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var (effect, scope, step, part) = (Node("EffectAge"), Node("InstanceAge"), Node("DeltaTime"), Node("InstanceNormalizedAge"));
+        var (four, color, size) = (Node("ComposeVector4"), Node("Vector4ToColor"), Node("ComposeVector2"));
+        return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, renderer.Name, 0, 0, renderer.PortType, renderer.PortCategory,
+            ChildGraph: graph with
+            {
+                Nodes = [.. graph.Nodes, effect, scope, step, part, four, color, size],
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId is not ("size" or "color")),
+                    new(effect.Id, four.Id, "r", "value"), new(effect.Id, four.Id, "g", "real"), new(scope.Id, four.Id, "b", "real"), new(step.Id, four.Id, "a", "value"),
+                    new(four.Id, color.Id, "a", "value"), new(color.Id, output.Id, "color"), new(part.Id, size.Id, "x"), new(scope.Id, size.Id, "y", "value"),
+                    new(size.Id, output.Id, "size", "value")]
             });
     }
 

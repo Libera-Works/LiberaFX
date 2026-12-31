@@ -95,8 +95,11 @@ namespace LiberaFx.Unity
                 worldMatrix = effectToWorld * firstLocal * meshToEffect;
             }
             if (total > 0)
-                gpu.Draw(renderParticles, total, renderCustom, customStride, view, (float)renderGraph.TimeOf(host, containerId, instanceId),
-                    gpuProjection, drawMatrix, definition.drawScale, tier, host.FinishState.ShaderValues(), effectToWorld);
+            {
+                var clock = renderGraph.ClockOf(host, containerId, instanceId);
+                gpu.Draw(renderParticles, total, renderCustom, customStride, view, (float)clock.age,
+                    gpuProjection, drawMatrix, definition.drawScale, tier, new LiberaScopeShaderValues(host.FinishState, clock), effectToWorld);
+            }
             // Bounds (bounds.md): Fixed and Camera boxes come from the package (the submission resolves them); Auto is this
             // frame's position box grown by how far the drawn models reach past it (measured a frame or two late); else the
             // scene-wide box.

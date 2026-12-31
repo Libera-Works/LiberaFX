@@ -104,15 +104,15 @@ namespace LiberaFx.Unity
                     }
                 }
 
-                /// <summary>#368: the seconds a scope has run at the last advance (containerId null: the effect), what Time in
-                /// its Render Graphs reads.</summary>
-                internal double ScopeAge(byte[] containerId, ulong instance)
+                /// <summary>#368, #562: the clocks of a scope at the last advance (containerId null: the effect), what Time and the
+                /// ages in its Render Graphs read.</summary>
+                internal NativeScopeClock ScopeClock(byte[] containerId, ulong instance)
                 {
                     fixed (byte* container = containerId)
                     {
-                        NativeInstance.Check(LiberaNative.libera_spawnable_host_scope_age(Alive, containerId == null ? 0u : 1u, container,
-                            containerId == null ? 0 : instance, out var seconds));
-                        return seconds;
+                        NativeInstance.Check(LiberaNative.libera_spawnable_host_scope_clock(Alive, containerId == null ? 0u : 1u, container,
+                            containerId == null ? 0 : instance, out var clock));
+                        return clock;
                     }
                 }
 

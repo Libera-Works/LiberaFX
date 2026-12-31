@@ -5,12 +5,29 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
-    /// <summary>Here and not in HostFinishState: the interop files compile without Unity.</summary>
-    internal static class HostFinishStateShader
+    /// <summary>What Finish State (#290) and the ages (#562) read in a Render Graph on the GPU. Zero reads "not finishing".</summary>
+    internal readonly struct LiberaScopeShaderValues
     {
-        /// <summary>As shaders take it: (time + 1 while finishing, else 0; progress). Zero reads "not finishing".</summary>
-        internal static Vector2 ShaderValues(this HostFinishState state) =>
-            new Vector2(state.Finishing ? (float)(state.Time + 1) : 0f, (float)state.Progress);
+        /// <summary>(time + 1 while finishing, else 0; progress).</summary>
+        internal readonly Vector2 finish;
+        readonly NativeScopeClock clock;
+
+        internal LiberaScopeShaderValues(HostFinishState state, in NativeScopeClock clock)
+        {
+            finish = new Vector2(state.Finishing ? (float)(state.Time + 1) : 0f, (float)state.Progress);
+            this.clock = clock;
+        }
+
+        /// <summary>The clocks but the age, which is the time of a Render Graph, in the order of Core's ScopeClock::shared.</summary>
+        internal (Vector4, Vector4) ClockRows() => (new Vector4((float)clock.effectAge, (float)clock.realEffectAge, (float)clock.realAge, (float)clock.frameDelta),
+            new Vector4((float)clock.normalizedAge, 0, 0, 0));
+
+        internal unsafe void CopyClock(float* values)
+        {
+            var (four, last) = ClockRows();
+            for (var lane = 0; lane < 4; ++lane) values[lane] = four[lane];
+            values[4] = last.x;
+        }
     }
 
     internal sealed partial class LiberaFxRenderScope : IDisposable
@@ -423,10 +440,11 @@ namespace LiberaFx.Unity
                 if (fixedSteps == 0) RefreshGpuEmissionWindow(host, localTime);
                 // #109: the live tier GPU Scalability reads (set by the owning component before each update).
                 var finish = host != null ? host.FinishState : default; // #290
+                var clock = host != null ? host.ScopeClock(rootScope ? null : containerId, instanceId) : default; // #562
                 foreach (var gpu in gpuPrograms)
                 {
                     gpu.SetQualityTier(QualityTier);
-                    gpu.SetFinish(finish.ShaderValues()); // what the Render Graphs read
+                    gpu.SetScope(new LiberaScopeShaderValues(finish, clock)); // what the Render Graphs read
                     // A Spawnable instance is not ended by the root's Finish, so its children are still born.
                     gpu.EventSpawnEnded = rootScope && finish.Requested;
                 }

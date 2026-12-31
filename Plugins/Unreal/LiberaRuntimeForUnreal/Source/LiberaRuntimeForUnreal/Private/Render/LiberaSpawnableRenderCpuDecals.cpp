@@ -184,7 +184,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
 }
 
 void FLiberaSpawnableRenderState::FImpl::UpdateGpuDecals(FInstance& instance, int32 index, ULiberaGpuEffectRuntime& runtime,
-    bool visible, const FMatrix& inverseView, const FVector& origin, const FVector4d& projection, float time)
+    bool visible, const FMatrix& inverseView, const FVector& origin, const FVector4d& projection)
 {
     const auto& model = instance.Definition->GpuModels[index];
     const auto* found = instance.GpuDecals.Find(index);
@@ -211,5 +211,5 @@ void FLiberaSpawnableRenderState::FImpl::UpdateGpuDecals(FInstance& instance, in
         instance.GpuDecalCounts.FindOrAdd(index) = shown;
     }
     pool->Show(instance.GpuDecalCounts.FindRef(index), visible);
-    runtime.RequestDecalRows(model.FlowId, inverseView, origin, projection, time);
+    runtime.RequestDecalRows(model.FlowId, inverseView, origin, projection);
 }

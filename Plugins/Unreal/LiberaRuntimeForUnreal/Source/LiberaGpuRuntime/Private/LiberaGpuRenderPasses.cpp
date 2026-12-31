@@ -120,6 +120,7 @@ static FRDGBufferRef AddRenderGraphWork(FRDGBuilder& graph, FRDGBufferSRVRef par
     input.sizeScale = render.SizeScale;
     input.finishTime = render.Finish.X; // #290
     input.finishProgress = render.Finish.Y;
+    std::copy(render.Clock.begin(), render.Clock.end(), input.clock);
     for (auto cell = 0; cell < 16; ++cell)
     {
         input.view[cell] = render.View.M[cell / 4][cell % 4];

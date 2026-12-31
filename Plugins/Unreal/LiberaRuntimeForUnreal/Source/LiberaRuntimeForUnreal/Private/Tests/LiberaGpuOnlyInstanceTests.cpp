@@ -176,7 +176,7 @@ bool FLiberaGpuOnlyInstancesTest::RunTest(const FString&)
     const auto write = [&]
     {
         return runtime->WriteModelInstances(blue->GetScene(), blue->GetSceneDesc(), flow,
-            FRotationMatrix(view->GetComponentRotation()), view->GetComponentLocation(), FVector4d(1, 1, 0, 0), 1.0f);
+            FRotationMatrix(view->GetComponentRotation()), view->GetComponentLocation(), FVector4d(1, 1, 0, 0));
     };
 
     if (!TestTrue(TEXT("Create the blue primitive"), create())) return false;
