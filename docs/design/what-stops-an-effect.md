@@ -2,7 +2,7 @@
 
 The rule of 2026-12-26: **a value never stops an effect in a game.** Core goes on with 0 or the nearest allowed value and tells it once for each node
 ([one-vm-source.md](one-vm-source.md), decision B). This page lists every reason for which Core still ends an effect, found by reading Core at batch 18.
-It is a list for a decision. Rows 1 and 2 were repaired with it; nothing else in Core was changed.
+It is a list for a decision. Rows 1 and 2 were repaired with it, and rows 3, 4 and 6 on 2027-01-01.
 
 ## How an effect stops
 
@@ -28,10 +28,10 @@ What does **not** stop an effect any more:
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `InvalidArgument` | `LoopClock::reset`, `LbPhasePrimitives.cpp` | **Loop Clock** whose **Interval** is 0 (typed or wired) and whose count is not limited, when it starts or is reset | **yes, easily** | yes: it stopped in the first step, in the Effect Graph and in the Update of a particle | **repaired: warns and goes on**. The clock stands still: time 0, index 0, no boundary |
 | 2 | `CounterOverflow` | `LoopClock::advance`, `LbPhasePrimitives.cpp` 81; `LbLogicalNodes.cpp` 225 | the same clock with an Interval so small that more than 2^53 loops have passed: 1e-20 after one step | yes, by a wired value that comes close to 0 | yes: it stopped one step after the start. 1e-12 plays | **repaired: warns and goes on**, the same as Interval 0 from that step on |
-| 3 | `NonFinite` | `refresh` of a Point Set in `LbCpuParticlePointSets.cpp`: a **Procedural Model** or a colour rule that changes over time and gets a place that is not a number | a curve or a scale that leaves the range of a float | in theory | no | **warn and go on** with the points of the step before |
-| 4 | `NonFinite`, `InvalidArgument` | the topologies and constraints of the Particle Points, `buildPointSetTopologies` and `ConstraintSolver` | places further away than about 1e19 m | in theory: what a particle keeps is always a number | no | **warn and go on** with the lines of the step before |
+| 3 | `NonFinite`, `InvalidArgument` | `refresh` of a Point Set in `LbCpuParticlePointSets.cpp`: a **Procedural Model** that changes over time or follows a spline, and gets a place that is not a number. (The colour rule cannot: it gives 0 or the own colour of the point) | a spline of the game at the end of the numbers (1e38), an effect older than 1e9 seconds | only by wrong places from the game | yes, with a Sweep along such a spline | **repaired: warns and goes on** with the points of the step before |
+| 4 | `NonFinite`, `InvalidArgument` | the Particle Points, `buildPointSetTopology`, `ConstrainedPoints` and `ConstraintSolver` | places or speeds that a float cannot hold | in theory: what a stage leaves is always a number. A Constraint could store a speed that was none | yes, in the tests of Core | **repaired: warns and goes on** with the points and lines of the step before. A point that a Constraint would move out of the numbers stays where it is |
 | 5 | `InsufficientWork` | every `std::bad_alloc` in a step (`LbSpawnableHostAdvance.cpp` 543, `LbCpuParticle*.cpp`, `LbCpuParticleConstra*.cpp`) | the computer has no memory left | yes, but then the game is in trouble too | no | **end the effect**: half a step cannot be taken back |
-| 6 | `CounterOverflow` | `LbLogicalNodes.cpp` 453 and the particle's gate: **Signal to Number** as a counter | 2^53 Signals without a reset: 4.8 million years at 60 a second | no | no | **stay at the largest number**; simplest together with 1 and 2 |
+| 6 | `CounterOverflow` | `LbLogicalNodes.cpp` 453 and the particle's gate: **Signal to Number** as a counter | 2^53 Signals without a reset: 4.8 million years at 60 a second | no | yes, in the tests of Core | **repaired: stays at the largest number**, without a word |
 | 7 | `CounterOverflow`, `InsufficientWork` | `LbPhasePrimitives.cpp` 18, 53, 119; `LbSpawnableHostExecution.cpp` 297, 610 | 2^64 phases, resets, instances or delays in one effect | no | no | leave as it is |
 | 8 | `NonFinite` | `LbCpuParticleNodes.cpp` 94, 348, 369 (neighbours and the order of a ribbon) | a kept place that is not a number | no: what leaves a stage is a number (`value_rules::leaving`) | no | leave as it is: a guard. Lines 146 and 272 belong to a node, whose errors give 0 already |
 | 9 | `NonFinite` | `LbLogicalNodes.cpp` 144, `LbTemporalNodes.h`, `LbVariableNodes.h` | a wrong value at a logic node | no: `callLogical` gives it 0 | no | leave as it is: a guard |
@@ -42,5 +42,18 @@ What does **not** stop an effect any more:
 
 - 1 and 2 were real holes in the rule: one typed 0 stopped the whole effect. `sampleLoop` (`LbLogicalNodes.cpp`) now lets the clock stand still until it is
   reset with a length that can be counted, and tells the note `Loop`. GPU particles cannot hold a Loop Clock.
-- 3 and 4 have no known effect that reaches them. A guard that keeps the points of the step before is cheap, because the old set is still there.
+- 3 and 4: `PointSetLibrary::playsOn` keeps the set of the step before and tells it once in the game's log (`Points`). It does nothing while the
+  effect is loaded: the converter still refuses a model that cannot be made at time 0.
 - 5, 10 and 11 are the reasons for which ending is right: there is nothing to go on with.
+
+## What the engines' plugins still refuse
+
+A Point Set of **bones and sockets** or of a **shared name** is empty when the game has none, the effect plays, and all three engines say why. A
+Point Set of a **mesh** is different: without the mesh the effect does not start. Core has no part in it. An empty Point Set and one warning
+would follow the rule, as for bones. What is needed:
+
+| Plugin | Where | What |
+| --- | --- | --- |
+| Unreal | `SupplyPointSetMeshes`, `SupplySkeletalPointSet` and `SupplyPointSetTextures` (`LiberaSpawnableComponentPointSets.cpp`) | log the reason and go on with the next mesh or texture, instead of returning false, which makes the start of the effect fail |
+| Unity | `SupplyPointSetMeshes` and `SupplyPointSetTextures` (`LiberaFxEffect.PointSets.cs`) | `Debug.LogWarning` and go on with the next one, instead of `InvalidOperationException` |
+| Godot | the loop over `pointSetMeshIdentities` and `supplyPointSetTextures` (`LiberaFxGodotPlayerPointSets.cpp`) | `push_warning` and go on with the next one, instead of `Result::NodeNotFound` |

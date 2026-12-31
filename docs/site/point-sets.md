@@ -429,6 +429,7 @@ A **Derived Field** with **From** set to **Curve** reads a curve Point Set as a 
 * **Most splines** reserves that many curves in the slot. The first keeps the Point Set's name, the others are `Name#1`, `Name#2` … (pick them by name in Point Set Sample, or emit from each).
 * In Unreal, Unity, and Godot, assign spline components/containers (`Spline Slots` or `Path3D`) on the effect object or via game code (see [SDK and runtime reference](engine-integration.md)).
 * The engine sends a spline again whenever it changes, so splines that move or are edited while playing work. Until a spline arrives its Point Set is empty and nothing is emitted from it.
+* When the points of a Point Set, or the lines between them, come out at a place that is no number or too far away to calculate with, the effect plays on with the ones of the step before, and the log says so once.
 
 ## Use the points of a file {#point-files}
 

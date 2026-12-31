@@ -10,6 +10,7 @@
 #include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "../Math/LbDeterministicMath.h"
+#include <limits>
 
 namespace liberafx::cpu_particle_detail {
 namespace constraint_solver_detail {
@@ -518,7 +519,7 @@ auto ConstraintSolver::run(ParticleStorage& storage, std::size_t capacity, doubl
     for (auto card = std::size_t{}; card < cards.size(); ++card)
     {
         if (library && !cards[card].topologies.empty())
-            if (const auto linked = linkTopologies(card, storage, capacity, time, firstNew, *library); linked != Result::Ok) return linked;
+            if (const auto linked = library->playsOn(linkTopologies(card, storage, capacity, time, firstNew, *library)); linked != Result::Ok) return linked;
         if (const auto solved = solve(card, storage, capacity, dt, firstNew, library); solved != Result::Ok) return solved;
     }
     return Result::Ok;
@@ -606,18 +607,20 @@ auto ConstraintSolver::solve(std::size_t card, ParticleStorage& storage, std::si
     // Every particle with a bound link takes the solved position (a non-finite one keeps the position it came with) and
     // the last substep's velocity, as on GPU. Tension is the largest of all Constraints, 0 without links.
     const auto keep = 1 - core.settings.damping;
+    // A particle keeps floats: a number beyond them is none (#581).
+    const auto kept = [](double value) noexcept { return std::abs(value) <= std::numeric_limits<float>::max(); };
     for (auto p = std::size_t{}; p < count; ++p)
     {
         const auto slot = order[p];
         auto& tension = custom[base + 4][slot];
         tension = card == 0 ? core.tension[p] : std::max<double>(tension, core.tension[p]);
         if (!core.bound[p]) continue;
-        const auto finite = std::isfinite(core.read[0][p]) && std::isfinite(core.read[1][p]) && std::isfinite(core.read[2][p]);
+        const auto finite = kept(core.read[0][p]) && kept(core.read[1][p]) && kept(core.read[2][p]);
         for (auto axis = 0u; axis < 3; ++axis)
         {
             const auto velocity = finite ? core.velocity[axis][p] : (position[axis][slot] - custom[base + axis][slot]) / dt * keep;
             if (finite) position[axis][slot] = core.read[axis][p];
-            if (std::isfinite(velocity)) storage.velocity[axis][slot] = velocity;
+            if (kept(velocity)) storage.velocity[axis][slot] = velocity;
         }
     }
     return Result::Ok;

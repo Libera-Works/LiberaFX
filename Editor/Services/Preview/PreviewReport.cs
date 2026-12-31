@@ -83,7 +83,7 @@ public sealed record EffectValueNote(string Note, IReadOnlyList<Guid> Nodes)
     /// <summary>The keys of LbValueNoteTexts.h.</summary>
     internal static readonly IReadOnlySet<string> Known = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Rate", "Burst", "Total", "Size", "Lifetime", "Age", "Shape", "Neighbours", "CrowdedField", "Stream", "Sweep", "Location", "Loop",
+        "Rate", "Burst", "Total", "Size", "Lifetime", "Age", "Shape", "Neighbours", "CrowdedField", "Stream", "Sweep", "Location", "Points", "Loop",
         "GroupLife", "Delay", "Divide", "NotFinite", "NotAllowed", "Whole", "Rotation", "Seed", "Endless"
     };
 }

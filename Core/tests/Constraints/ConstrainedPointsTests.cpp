@@ -7,6 +7,7 @@
 // Event Points of broken links (§11.1): one event a link, by id pair, read one frame after the break, at most 4096 a step.
 #include "../../Source/Particles/LbCpuParticlesInternal.h"
 #include "../../Source/PointSets/LbSharedPointSetsInternal.h"
+#include "../../Source/Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include "../Vm/ProgramFixture.h"
 #include "../TestCheck.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
@@ -17,6 +18,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -761,6 +763,66 @@ void runBreakList(std::uint32_t pairs)
     step(5, 1.0 / 60);
     LIBERAFX_CHECK(core.breaks.empty() && core.droppedBreaks == 0); // once
 }
+
+// #581: points that would fall farther than a float can say stay where they are, and the effect plays on.
+void runTooFar()
+{
+    auto chain = World{0};
+    const auto before = chain.run(10).back();
+    chain.prepare();
+    LIBERAFX_CHECK(chain.world->advance(chain.root, 1e25, true, {}, 1 / 60.0) == Result::Ok);
+    const auto after = chain.points();
+    LIBERAFX_CHECK(after.size() == before.size() && std::all_of(after.begin(), after.end(), [](float value) { return std::isfinite(value); }));
+}
+
+// #581: a particle that a Constraint moves keeps numbers that a float holds, and a topology that cannot read a particle
+// leaves the links of the step before.
+void runParticlesTooFar()
+{
+    auto library = PointSetLibrary{};
+    library.loaded = true;
+    library.sources.push_back(std::make_unique<PointSetSource>());
+    auto& source = *library.sources[0];
+    auto desc = LiberaRibbonTopologyDesc{};
+    desc.rule = LIBERA_RIBBON_TOPOLOGY_POINT_ORDER;
+    desc.maxParticles = source.topologyMax = 8;
+    desc.tailWidth = desc.tailAlpha = 1;
+    desc.subdivisions = 1;
+    LIBERAFX_CHECK(libera_ribbon_topology_create(&desc, &source.topology) == LIBERA_OK);
+    auto storage = ParticleStorage{};
+    storage.initialize(2, ConstraintSolver::channels);
+    auto solver = ConstraintSolver{};
+    solver.cards.resize(1);
+    solver.cards[0].stretchSource = 0;
+    solver.cards[0].stretchCount = 1;
+    solver.cards[0].topologies = {0};
+    solver.cards[0].core.settings.iterations = solver.cards[0].core.settings.substeps = 1;
+    solver.reserve(2);
+    for (auto slot = 0u; slot < 2; ++slot)
+    {
+        storage.active[slot] = 1;
+        storage.id[slot] = slot + 1;
+        storage.life[slot] = 1;
+        storage.position[0][slot] = static_cast<float>(slot);
+        storage.custom[3][slot] = 1; // InvMass
+        for (auto lane = 0u; lane < 4; ++lane) storage.color[lane][slot] = 1;
+    }
+    const auto step = [&](double time) {
+        return solver.run(storage, 2, time, 1 / 60.0, 3, &library);
+    };
+    LIBERAFX_CHECK(solver.begin(storage, 2) == Result::Ok && step(0) == Result::Ok);
+    LIBERAFX_CHECK(source.topology->links.size() == 1);
+    // One goes 3e38 m in one step: its place is a number, its speed would be none.
+    LIBERAFX_CHECK(solver.begin(storage, 2) == Result::Ok);
+    storage.position[0][1] = 3e38f;
+    LIBERAFX_CHECK(step(1 / 60.0) == Result::Ok);
+    for (auto slot = 0u; slot < 2; ++slot)
+        for (auto axis = 0u; axis < 3; ++axis)
+            LIBERAFX_CHECK(std::isfinite(storage.position[axis][slot]) && std::isfinite(storage.velocity[axis][slot]));
+    storage.position[0][1] = std::numeric_limits<float>::infinity();
+    LIBERAFX_CHECK(solver.begin(storage, 2) == Result::Ok && step(2 / 60.0) == Result::Ok);
+    LIBERAFX_CHECK(source.topology->links.size() == 1);
+}
 }
 
 int main()
@@ -778,6 +840,8 @@ int main()
     runReuse(1.0001); // the links snap while the chain falls
     runBrokenLinks();
     runEnds();
+    runTooFar();
+    runParticlesTooFar();
     runBreakList(9);
     runBreakList(kLbMaxEventPoints + 100);
     std::cout << "Constrained Point Sets: new points and reused worlds passed.\n";

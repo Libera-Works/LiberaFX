@@ -291,9 +291,10 @@ void verifySignalToNumber()
 
     // Exercise the precision boundary without requiring an impractical number of events.
     std::memcpy(counterState.bytes.data(), &maxExactInteger, sizeof(maxExactInteger));
-    auto beforeOverflow = counterOutput[0];
-    LIBERAFX_CHECK(descriptor.onSignal(counterSignal) == Result::CounterOverflow);
-    LIBERAFX_CHECK(counterOutput[0] == beforeOverflow);
+    // The largest number stays, and the effect plays on (#581).
+    for (auto again = 0; again < 2; ++again)
+        LIBERAFX_CHECK(descriptor.onSignal(counterSignal) == Result::Ok && counterOutput[0] == static_cast<double>(maxExactInteger));
+    LIBERAFX_CHECK(descriptor.onSignal(counterReset) == Result::Ok && counterOutput[0] == 0);
 }
 
 auto loadFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>

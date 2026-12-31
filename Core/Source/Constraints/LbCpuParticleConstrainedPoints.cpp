@@ -6,6 +6,7 @@
 #include "../Particles/LbCpuParticlesInternal.h"
 #include "../Renderer/Ribbon/LbRibbonTopologyInternal.h"
 #include "../Vm/LbValueNoteTexts.h"
+#include <limits>
 
 namespace liberafx::cpu_particle_detail {
 namespace constrained_points_detail {
@@ -252,7 +253,8 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
         {
             const auto next = solved ? core.read[axis][point] : core.end[axis][point];
             if (solved && std::isfinite(core.velocity[axis][point])) v[axis] = core.velocity[axis][point];
-            if (std::isfinite(next)) x[axis] = next;
+            // Farther away than a float can say: the point stays where it was (#581).
+            if (std::abs(next) <= std::numeric_limits<float>::max()) x[axis] = next;
             scratch[std::size_t{point} * 3 + axis] = static_cast<float>(x[axis]);
         }
     }
@@ -267,6 +269,10 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
         for (auto axis = 0u; axis < 3; ++axis)
             scratch[std::size_t{point} * 3 + axis] = static_cast<float>(scratch[std::size_t{first} * 3 + axis] + (at[axis] - to[axis]));
     }
+    lastTime = time;
+    started = true;
+    // What cannot be built leaves the readers the points of the step before.
+    if (output) source.set = output;
     try
     {
         const auto pulls = tensionColumn >= 0 && input->hasUserColumn(static_cast<std::uint32_t>(tensionColumn));
@@ -285,8 +291,6 @@ auto ConstrainedPoints::step(PointSetSource& source, const PointSetLibrary& libr
     }
     catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     source.set = output;
-    lastTime = time;
-    started = true;
     return Result::Ok;
 }
 
@@ -329,13 +333,13 @@ auto PointSetLibrary::constrain(double time) noexcept -> Result
     for (auto& source : sources)
         if (source->constrained)
         {
-            if (const auto status = source->constrained->step(*source, *this, time); status != Result::Ok) return status;
+            if (const auto status = playsOn(source->constrained->step(*source, *this, time)); status != Result::Ok) return status;
             droppedEvents += source->constrained->core.droppedBreaks;
         }
     // Broken links of this step: readers see them in the next advance, like a death.
     for (auto& source : sources)
         if (source->brokenOf != UINT32_MAX)
-            if (const auto status = captureEvents(*source, sources[source->brokenOf]->constrained->brokenLinks); status != Result::Ok) return status;
+            if (const auto status = playsOn(captureEvents(*source, sources[source->brokenOf]->constrained->brokenLinks)); status != Result::Ok) return status;
     ++revision; // the constrained sets' geometry changed (GPU readers pack them again)
     return Result::Ok;
 }

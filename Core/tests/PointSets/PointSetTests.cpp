@@ -231,12 +231,65 @@ void movingSweepStartsAgain() {
         LIBERAFX_CHECK(!fresh.points().empty() && reused.points() == fresh.points());
     }
 }
+
+// #581: a model that cannot be made (here: at a time beyond 1e9 s, or along a spline at the end of the numbers) keeps the points of the step before, tells it once, and moves
+// again when the numbers are good. While the effect is loaded, and for any other failure, nothing is kept.
+void pointsStay() {
+    auto sphere = LiberaProceduralModelDescriptor{};
+    sphere.version = 1; sphere.shape = LIBERA_SHAPE_SPHERE;
+    sphere.segmentsU = 8; sphere.segmentsV = 4;
+    sphere.size[0] = sphere.size[1] = sphere.size[2] = 2;
+    sphere.sweepDegrees = 360; sphere.turns = 1;
+    auto twist = LiberaProceduralModelModifier{};
+    twist.kind = LIBERA_MOD_TWIST; twist.axis = 1; twist.flags = LIBERA_MOD_ENABLED; twist.count = 1;
+    twist.values[1] = 90; // degrees a second
+    auto messages = PointSetMessages{};
+    auto library = cpu_particle_detail::PointSetLibrary{};
+    library.messages = &messages;
+    LIBERAFX_CHECK(library.playsOn(Result::NonFinite) == Result::NonFinite);
+    LIBERAFX_CHECK(library.load(modelTable(model_packet::write(sphere, {twist}))) == Result::Ok);
+    auto text = std::string{};
+    const auto first = library.sources[0]->set;
+    LIBERAFX_CHECK(library.refresh(2e9) == Result::Ok && library.sources[0]->set == first);
+    LIBERAFX_CHECK(messages.next(text) && text.find("of the step before") != std::string::npos);
+    LIBERAFX_CHECK(library.refresh(3e9) == Result::Ok && library.sources[0]->set == first && !messages.next(text));
+    LIBERAFX_CHECK(library.refresh(.5) == Result::Ok && library.sources[0]->set != first && !messages.next(text));
+    for (const auto status : {Result::InsufficientWork, Result::InvalidBinary, Result::UnknownCustomNode})
+        LIBERAFX_CHECK(library.playsOn(status) == status);
+
+    auto slot = std::shared_ptr<const PointSetMeshes>{std::make_shared<PointSetMeshes>()};
+    auto along = cpu_particle_detail::PointSetLibrary{};
+    along.meshes = &slot;
+    along.messages = &messages;
+    LIBERAFX_CHECK(along.load(movingSweepTable()) == Result::Ok);
+    const auto give = [&](float far) {
+        auto knots = std::vector<CurveKnot>(3);
+        for (auto i = 0u; i < 3; ++i) {
+            knots[i].position[0] = static_cast<float>(i) * far;
+            std::fill_n(knots[i].scale, 3, 1.0f);
+        }
+        auto curve = std::make_shared<PointSet>();
+        LIBERAFX_CHECK(curve->configureCurve(knots.data(), 3, CurveType::Bezier, false) == Result::Ok);
+        auto next = std::make_shared<PointSetMeshes>();
+        next->revision = slot->revision + 1;
+        next->sets.emplace_back(pointSetCurveKey("Rail", 0), std::move(curve));
+        slot = std::move(next);
+    };
+    give(1);
+    LIBERAFX_CHECK(along.refresh(.1) == Result::Ok && along.sources[1]->set->count(Domain::Point) > 0);
+    const auto before = along.sources[1]->set;
+    give(1.7e38f);
+    LIBERAFX_CHECK(along.refresh(.2) == Result::Ok && along.sources[1]->set == before && messages.next(text));
+    give(2);
+    LIBERAFX_CHECK(along.refresh(.3) == Result::Ok && along.sources[1]->set != before && !messages.next(text));
+}
 }
 
 int main() {
     models();
     inside();
     movingSweepStartsAgain();
+    pointsStay();
     // Two disconnected faces with a 1:4 area ratio, after one degenerate face.
     auto vertices = std::vector<LiberaProceduralModelVertex>(6);
     for (auto& vertex : vertices) { vertex.color[3] = 1; vertex.normal[1] = 0; }

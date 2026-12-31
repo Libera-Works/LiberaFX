@@ -460,9 +460,8 @@ auto onSignalToNumber(LogicalNodeInvocation& invocation) noexcept -> Result
         invocation.outputs[0] = 1;
         return Result::Ok;
     case counterMode:
-        if (state->count >= maximumExactCounter)
-            return Result::CounterOverflow;
-        ++state->count;
+        // The largest number that can be counted stays (#581): 4.8 million years at 60 Signals a second.
+        state->count = std::min(state->count + 1, maximumExactCounter);
         invocation.outputs[0] = static_cast<double>(state->count);
         return Result::Ok;
     default:

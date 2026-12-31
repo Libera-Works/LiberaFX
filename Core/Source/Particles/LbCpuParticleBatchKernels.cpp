@@ -354,14 +354,13 @@ auto signalGate(BatchWork& work, const BatchStep& step, const ParticleStorage& d
             break;
         }
         const auto* stored = gate.state == kLbNoMask ? nullptr : data.logical[gate.state].data();
-        auto full = false;
         each([&](std::size_t p) noexcept {
             const auto count = (stored == nullptr || first[p] != 0 ? 0.0 : stored[particles[p]]) + static_cast<double>(second[p]);
-            full |= count >= kLbGateCounterLimit;
-            second[p] += 1;
-            number[p] = static_cast<float>(count + 1);
+            // The largest number that can be counted stays (#581).
+            const auto more = count < kLbGateCounterLimit ? 1.0f : 0.0f;
+            second[p] += more;
+            number[p] = static_cast<float>(count + more);
         });
-        if (full) return Result::CounterOverflow;
         break;
     }
     case GateKind::Quality:

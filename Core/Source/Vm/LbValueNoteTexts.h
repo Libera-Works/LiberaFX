@@ -30,6 +30,9 @@ inline constexpr ValueNoteText kLbSweep{"Sweep",
     "The time of a sweep along a curve was 0 or less. The effect plays on at the start of the curve."};
 inline constexpr ValueNoteText kLbLocation{"Location",
     "A node read a Location that is no place in a Point Set. The effect plays on with 0."};
+inline constexpr ValueNoteText kLbPoints{"Points",
+    "The points of a Point Set, or the lines between them, were too far away or at no place at all. The effect plays on with the "
+    "ones of the step before."};
 inline constexpr ValueNoteText kLbLoop{"Loop",
     "The time, length or number of a loop was below 0, the number was no whole number, or the length of an endless loop was 0. The effect plays on: the number is "
     "rounded down, and what was below 0 is 0. A loop without an end whose length is 0, or too near to it to count, stands still "

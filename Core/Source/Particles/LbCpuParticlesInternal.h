@@ -498,6 +498,9 @@ struct PointSetLibrary final {
     std::vector<std::uint32_t> readers;
     auto orderReaders() -> bool; // false: they read each other in a circle
     auto refreshReader(PointSetSource& source, double time) -> Result;
+    auto refreshTextures(PointSetSource& source) -> Result;
+    auto refreshMesh(PointSetSource& source) -> Result;
+    auto refreshModel(PointSetSource& source, double time) -> Result;
     bool hasParticles = false;
     bool hasTopologies = false;
     bool hasConstrained = false; // #193: a source has Constrain Points
@@ -517,6 +520,10 @@ struct PointSetLibrary final {
     Result restart();
     const std::shared_ptr<const PointSetMeshes>* meshes = nullptr;
     PointSetMessages* messages = nullptr;
+    // #581 what a step does when points or lines cannot be made of its numbers: Ok, so that the ones of the step before stay,
+    // and the effect plays on; told once. Any other failure, and every one of the load, is returned as it is.
+    bool loaded = false, toldPoints = false;
+    Result playsOn(Result status) noexcept;
     // #102 the host's Engine Textures (null before the host gives its slot).
     const point_rule::Textures* textures() const noexcept { return meshes && *meshes ? &(*meshes)->textures : nullptr; }
     // Flags bit 2: the root Owner Matrix rows; tagged sets publish their points through `placement`.
@@ -955,6 +962,8 @@ struct CpuParticleWorld::Impl final {
     Result capturePointSetParticles();
     // Topology Points: runs each topology source's rule at `time` and rebuilds its line set.
     Result buildPointSetTopologies(const CpuParticleWorld& world, double time);
+    Result buildPointSetTopology(const CpuParticleWorld& world, cpu_particle_detail::PointSetSource& source, double time);
+    Result capturePointSetSource(cpu_particle_detail::PointSetSource& source);
     Result measureLineVelocities(cpu_particle_detail::PointSetSource& source, double time);
     std::vector<std::uint8_t> burstSent;          // §4.6: a Burst with physics sent its impulse
     // The rows of the Fields that were too large to linger this frame, and of those that were told of.

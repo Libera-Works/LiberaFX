@@ -1,6 +1,7 @@
 #include "LbCpuParticlesInternal.h"
 #include "../Package/LbPackageLibraries.h"
 #include "../Package/LbBake.h"
+#include "../Vm/LbValueNoteTexts.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include <algorithm>
 #include <cmath>
@@ -755,7 +756,20 @@ auto PointSetLibrary::load(const std::vector<std::uint8_t>& table) -> Result {
         }
         if (source->particles || source->topology || source->gpuSource || source->events != 0) source->unfilled = source->set;
     }
-    return left == 0 && orderReaders() ? refresh(0) : Result::InvalidBinary;
+    if (left != 0 || !orderReaders()) return Result::InvalidBinary;
+    const auto status = refresh(0);
+    loaded = status == Result::Ok;
+    return status;
+}
+
+auto PointSetLibrary::playsOn(Result status) noexcept -> Result {
+    if (!loaded || (status != Result::NonFinite && status != Result::InvalidArgument)) return status;
+    if (!toldPoints && messages) {
+        toldPoints = true;
+        try { messages->add(value_notes::kLbPoints.text); }
+        catch (const std::bad_alloc&) {}
+    }
+    return Result::Ok;
 }
 
 auto PointSetLibrary::orderReaders() -> bool {
@@ -870,77 +884,88 @@ auto PointSetLibrary::captureEvents(PointSetSource& source, const std::vector<Ev
     return Result::Ok;
 }
 
-auto PointSetLibrary::refresh(double time) -> Result {
-    // #102 a new Engine Texture: colour again (and weigh again) the sets whose rule reads textures, from their sets
-    // before the rule. Engine mesh sets are coloured again below when their mesh changed too.
-    if (meshes && *meshes)
-        for (auto& source : sources) {
-            if (!source->engineTextures || source->textureRevision == (*meshes)->textureRevision) continue;
-            source->textureRevision = (*meshes)->textureRevision;
-            if (!source->raw) continue;
-            if (const auto status = source->adopt(std::make_shared<point_set::PointSet>(*source->raw), textures()); status != Result::Ok)
-                return status;
-            ++revision;
-        }
-    // Engine meshes change only when the host publishes a new snapshot.
-    if (meshes && *meshes)
-        for (auto& source : sources) {
-            if (!source->engineMesh || source->meshRevision == (*meshes)->revision) continue;
-            source->meshRevision = (*meshes)->revision;
-            auto found = std::shared_ptr<const point_set::PointSet>{};
-            for (const auto& [key, set] : (*meshes)->sets)
-                if (key == source->key) found = set;
-            if (found == source->set) continue;
-            if (!found) {
-                auto empty = std::make_shared<point_set::PointSet>();
-                if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
-                found = std::move(empty);
-            }
-            if (source->engineTextures) source->raw = found;
-            // Same geometry, new pose: the GPU block needs only its pose words rewritten.
-            // #183: a sorted set owns its geometry, so a new pose sorts the posed copy again.
-            const auto poseOnly = !source->sorted && source->set && found->animated() && found->geometry() == source->set->geometry();
-            if (source->picks() || source->rule || source->sorted) {
-                // The host's mesh is shared: colour and weigh a copy (a new pose keeps the colours and weights already made).
-                auto copy = std::make_shared<point_set::PointSet>(*found);
-                if (source->rule && !(poseOnly && copy->shareColors(*source->set)))
-                    if (const auto status = point_rule::apply(*source->rule, *copy, textures()); status != Result::Ok) return status;
-                if (source->sorted)
-                    if (const auto status = copy->sort(source->sortOrder); status != Result::Ok) return status;
-                if (const auto status = source->choose(*copy, poseOnly ? source->set.get() : nullptr); status != Result::Ok) return status;
-                found = std::move(copy);
-            }
-            source->set = std::move(found);
-            ++(poseOnly ? poseRevision : revision);
-        }
-    for (auto& source : sources) {
-        if (time == lastTime) break;
-        if (source->reading || source->particles || source->topology || source->engineMesh || source->curve || source->frozen || source->gpuSource ||
-            source->brokenOf != UINT32_MAX) continue;
-        auto changed = std::uint32_t{};
-        if (const auto status = source->model.evaluate(nullptr, 0, time, changed); status != Result::Ok) return status;
-        const auto view = source->model.view();
-        if (source->set && view.vertexRevision == source->vertexRevision && view.indexRevision == source->indexRevision &&
-            std::equal(source->pivot.begin(), source->pivot.end(), view.pivot))
-            continue;
-        auto shared = source->sharedKey.empty() ? nullptr : findSharedSet(source->sharedKey);
-        if (shared) {
-            source->set = std::move(shared);
-        } else {
-            // A shared set is read by other effects too, for as long as they like.
-            auto snapshot = source->sharedKey.empty() ? source->spare.take() : std::make_shared<point_set::PointSet>();
-            auto result = snapshot->configure(view);
-            if (result == Result::Ok) result = source->adopt(std::move(snapshot), textures());
-            if (result != Result::Ok) return result;
-            if (!source->sharedKey.empty()) storeSharedSet(source->sharedKey, source->set);
-        }
-        source->vertexRevision = view.vertexRevision;
-        source->indexRevision = view.indexRevision;
-        std::copy_n(view.pivot, 3, source->pivot.begin());
-        ++revision;
+// #102 a new Engine Texture: colour again (and weigh again) a set whose rule reads textures, from the set before the rule.
+// Engine mesh sets are coloured again by refreshMesh when their mesh changed too.
+auto PointSetLibrary::refreshTextures(PointSetSource& source) -> Result {
+    if (!source.engineTextures || source.textureRevision == (*meshes)->textureRevision) return Result::Ok;
+    source.textureRevision = (*meshes)->textureRevision;
+    if (!source.raw) return Result::Ok;
+    if (const auto status = source.adopt(std::make_shared<point_set::PointSet>(*source.raw), textures()); status != Result::Ok) return status;
+    ++revision;
+    return Result::Ok;
+}
+
+// Engine meshes change only when the host publishes a new snapshot.
+auto PointSetLibrary::refreshMesh(PointSetSource& source) -> Result {
+    if (!source.engineMesh || source.meshRevision == (*meshes)->revision) return Result::Ok;
+    source.meshRevision = (*meshes)->revision;
+    auto found = std::shared_ptr<const point_set::PointSet>{};
+    for (const auto& [key, set] : (*meshes)->sets)
+        if (key == source.key) found = set;
+    if (found == source.set) return Result::Ok;
+    if (!found) {
+        auto empty = std::make_shared<point_set::PointSet>();
+        if (const auto status = empty->configure(LiberaProceduralModelView{}); status != Result::Ok) return status;
+        found = std::move(empty);
     }
+    if (source.engineTextures) source.raw = found;
+    // Same geometry, new pose: the GPU block needs only its pose words rewritten.
+    // #183: a sorted set owns its geometry, so a new pose sorts the posed copy again.
+    const auto poseOnly = !source.sorted && source.set && found->animated() && found->geometry() == source.set->geometry();
+    if (source.picks() || source.rule || source.sorted) {
+        // The host's mesh is shared: colour and weigh a copy (a new pose keeps the colours and weights already made).
+        auto copy = std::make_shared<point_set::PointSet>(*found);
+        if (source.rule && !(poseOnly && copy->shareColors(*source.set)))
+            if (const auto status = point_rule::apply(*source.rule, *copy, textures()); status != Result::Ok) return status;
+        if (source.sorted)
+            if (const auto status = copy->sort(source.sortOrder); status != Result::Ok) return status;
+        if (const auto status = source.choose(*copy, poseOnly ? source.set.get() : nullptr); status != Result::Ok) return status;
+        found = std::move(copy);
+    }
+    source.set = std::move(found);
+    ++(poseOnly ? poseRevision : revision);
+    return Result::Ok;
+}
+
+auto PointSetLibrary::refreshModel(PointSetSource& source, double time) -> Result {
+    if (source.reading || source.particles || source.topology || source.engineMesh || source.curve || source.frozen || source.gpuSource ||
+        source.brokenOf != UINT32_MAX) return Result::Ok;
+    auto changed = std::uint32_t{};
+    if (const auto status = source.model.evaluate(nullptr, 0, time, changed); status != Result::Ok) return status;
+    const auto view = source.model.view();
+    if (source.set && view.vertexRevision == source.vertexRevision && view.indexRevision == source.indexRevision &&
+        std::equal(source.pivot.begin(), source.pivot.end(), view.pivot))
+        return Result::Ok;
+    auto shared = source.sharedKey.empty() ? nullptr : findSharedSet(source.sharedKey);
+    if (shared) {
+        source.set = std::move(shared);
+    } else {
+        // A shared set is read by other effects too, for as long as they like.
+        auto snapshot = source.sharedKey.empty() ? source.spare.take() : std::make_shared<point_set::PointSet>();
+        auto result = snapshot->configure(view);
+        if (result == Result::Ok) result = source.adopt(std::move(snapshot), textures());
+        if (result != Result::Ok) return result;
+        if (!source.sharedKey.empty()) storeSharedSet(source.sharedKey, source.set);
+    }
+    source.vertexRevision = view.vertexRevision;
+    source.indexRevision = view.indexRevision;
+    std::copy_n(view.pivot, 3, source.pivot.begin());
+    ++revision;
+    return Result::Ok;
+}
+
+auto PointSetLibrary::refresh(double time) -> Result {
+    if (meshes && *meshes) {
+        for (auto& source : sources)
+            if (const auto status = playsOn(refreshTextures(*source)); status != Result::Ok) return status;
+        for (auto& source : sources)
+            if (const auto status = playsOn(refreshMesh(*source)); status != Result::Ok) return status;
+    }
+    if (time != lastTime)
+        for (auto& source : sources)
+            if (const auto status = playsOn(refreshModel(*source, time)); status != Result::Ok) return status;
     for (const auto index : readers)
-        if (const auto status = refreshReader(*sources[index], time); status != Result::Ok) return status;
+        if (const auto status = playsOn(refreshReader(*sources[index], time)); status != Result::Ok) return status;
     lastTime = time;
     return Result::Ok;
 }
@@ -953,51 +978,52 @@ namespace liberafx {
 auto CpuParticleWorld::Impl::capturePointSetParticles() -> Result
 {
     for (auto& source : pointSets->sources)
-    {
-        if (!source->particles) continue;
-        cpu_particle_detail::System* system = nullptr;
-        for (const auto& candidate : systems)
-            if (candidate->id == source->system) system = candidate.get();
-        if (!system) return Result::InvalidBinary;
-        if (source->events != 0) {
-            // #152 Event Points: this advance's events of the kinds the set reads, in the order they happened.
-            if (const auto status = pointSets->captureEvents(*source, system->eventPoints); status != Result::Ok) return status;
-            continue;
-        }
-        const auto& data = system->particleData;
-        auto& vertices = source->captured;
-        vertices.clear();
-        const auto storesVelocity = source->storesVelocity();
-        auto velocities = std::vector<float>{};
-        // The live particles are the first `live` active indices (the rest of the table is stale).
-        for (auto index = std::size_t{}; index < system->live; ++index)
-        {
-            const auto slot = system->activeIndices[index];
-            // #140: the same point a GPU particle becomes (gpu_point_set::particleVertex, GpuPointSetParticles.lsl).
-            const double position[3] = {data.position[0][slot], data.position[1][slot], data.position[2][slot]};
-            const double velocity[3] = {data.velocity[0][slot], data.velocity[1][slot], data.velocity[2][slot]};
-            const double size[2] = {data.size[0][slot], data.size[1][slot]};
-            const double color[4] = {data.color[0][slot], data.color[1][slot], data.color[2][slot], data.color[3][slot]};
-            auto vertex = LiberaProceduralModelVertex{};
-            const auto finite = gpu_point_set::particleVertex(position, velocity, data.age[slot], data.life[slot],
-                math::particleSeed(system->seed, data.id[slot]), size, color, vertex);
-            if (finite) vertices.push_back(vertex);
-            if (finite && storesVelocity)
-                velocities.insert(velocities.end(), {static_cast<float>(velocity[0]), static_cast<float>(velocity[1]), static_cast<float>(velocity[2]), 0.0f});
-            if (vertices.size() >= 1000000) break; // point_set's point limit
-        }
-        auto view = LiberaProceduralModelView{};
-        view.vertices = vertices.data();
-        view.vertexCount = static_cast<std::uint32_t>(vertices.size());
-        auto set = source->spare.take();
-        if (const auto status = set->configure(view); status != Result::Ok) return status;
-        if (storesVelocity)
-            if (const auto status = cpu_particle_detail::storeVelocity(*set, source->velocityColumn, std::move(velocities)); status != Result::Ok) return status;
-        if (const auto status = source->adopt(std::move(set), pointSets->textures()); status != Result::Ok) return status;
-        ++pointSets->revision;
-    }
+        if (source->particles)
+            if (const auto status = pointSets->playsOn(capturePointSetSource(*source)); status != Result::Ok) return status;
     // Every source has read this advance's events: the next advance records its own.
     for (auto& system : systems) system->eventPoints.clear();
+    return Result::Ok;
+}
+
+auto CpuParticleWorld::Impl::capturePointSetSource(cpu_particle_detail::PointSetSource& source) -> Result
+{
+    cpu_particle_detail::System* system = nullptr;
+    for (const auto& candidate : systems)
+        if (candidate->id == source.system) system = candidate.get();
+    if (!system) return Result::InvalidBinary;
+    // #152 Event Points: this advance's events of the kinds the set reads, in the order they happened.
+    if (source.events != 0) return pointSets->captureEvents(source, system->eventPoints);
+    const auto& data = system->particleData;
+    auto& vertices = source.captured;
+    vertices.clear();
+    const auto storesVelocity = source.storesVelocity();
+    auto velocities = std::vector<float>{};
+    // The live particles are the first `live` active indices (the rest of the table is stale).
+    for (auto index = std::size_t{}; index < system->live; ++index)
+    {
+        const auto slot = system->activeIndices[index];
+        // #140: the same point a GPU particle becomes (gpu_point_set::particleVertex, GpuPointSetParticles.lsl).
+        const double position[3] = {data.position[0][slot], data.position[1][slot], data.position[2][slot]};
+        const double velocity[3] = {data.velocity[0][slot], data.velocity[1][slot], data.velocity[2][slot]};
+        const double size[2] = {data.size[0][slot], data.size[1][slot]};
+        const double color[4] = {data.color[0][slot], data.color[1][slot], data.color[2][slot], data.color[3][slot]};
+        auto vertex = LiberaProceduralModelVertex{};
+        const auto finite = gpu_point_set::particleVertex(position, velocity, data.age[slot], data.life[slot],
+            math::particleSeed(system->seed, data.id[slot]), size, color, vertex);
+        if (finite) vertices.push_back(vertex);
+        if (finite && storesVelocity)
+            velocities.insert(velocities.end(), {static_cast<float>(velocity[0]), static_cast<float>(velocity[1]), static_cast<float>(velocity[2]), 0.0f});
+        if (vertices.size() >= 1000000) break; // point_set's point limit
+    }
+    auto view = LiberaProceduralModelView{};
+    view.vertices = vertices.data();
+    view.vertexCount = static_cast<std::uint32_t>(vertices.size());
+    auto set = source.spare.take();
+    if (const auto status = set->configure(view); status != Result::Ok) return status;
+    if (storesVelocity)
+        if (const auto status = cpu_particle_detail::storeVelocity(*set, source.velocityColumn, std::move(velocities)); status != Result::Ok) return status;
+    if (const auto status = source.adopt(std::move(set), pointSets->textures()); status != Result::Ok) return status;
+    ++pointSets->revision;
     return Result::Ok;
 }
 
@@ -1032,72 +1058,77 @@ auto CpuParticleWorld::Impl::measureLineVelocities(cpu_particle_detail::PointSet
 // primitive, so Surface sampling spreads particles evenly along the lines.
 auto CpuParticleWorld::Impl::buildPointSetTopologies(const CpuParticleWorld& world, double time) -> Result
 {
-    constexpr auto page = std::size_t{1024};
     for (auto& source : pointSets->sources)
+        if (source->topology && !source->linksOnly)
+            if (const auto status = pointSets->playsOn(buildPointSetTopology(world, *source, time)); status != Result::Ok) return status;
+    return Result::Ok;
+}
+
+auto CpuParticleWorld::Impl::buildPointSetTopology(const CpuParticleWorld& world, cpu_particle_detail::PointSetSource& source, double time) -> Result
+{
+    constexpr auto page = std::size_t{1024};
+    auto& input = source.topologyInput;
+    input.clear();
+    // More sources than the rule takes: it keeps the first maxParticles.
+    const auto limit = std::size_t{source.topologyMax};
+    for (auto first = std::size_t{}; first < limit;)
     {
-        if (!source->topology || source->linksOnly) continue;
-        auto& input = source->topologyInput;
-        input.clear();
-        // More sources than the rule takes: it keeps the first maxParticles.
-        const auto limit = std::size_t{source->topologyMax};
-        for (auto first = std::size_t{}; first < limit;)
-        {
-            const auto want = std::min(page, limit - first);
-            input.resize(first + want);
-            auto written = std::size_t{};
-            const auto status = source->topologyKind == 0
-                ? world.read(source->system.data(), first, input.data() + first, nullptr, want, written)
-                : world.readField(source->topologyKind == 2 ? kLbPointSetTopologySource + source->topologyIndex : source->topologyIndex,
-                      first, input.data() + first, nullptr, want, written);
-            if (status != Result::Ok) return status;
-            first += written;
-            input.resize(first);
-            if (written < want) break;
-        }
-        if (source->tear != 0)
-        {
-            const auto read = world.readBrokenLinks(source->system.data(), source->topologyKind == 2
-                ? static_cast<std::int64_t>(kLbPointSetTopologySource + source->topologyIndex) : -1, source->tear, source->tornPairs);
-            if (read != Result::Ok) return read;
-            if (libera_ribbon_topology_set_broken_links(source->topology, source->tornPairs.data(),
-                    static_cast<std::uint32_t>(source->tornPairs.size() / 2)) != LIBERA_OK) return Result::InsufficientWork;
-        }
-        if (const auto joined = pointSets->updateSurface(*source); joined != Result::Ok) return joined;
-        if (source->lineVelocity)
-            if (const auto measured = measureLineVelocities(*source, time); measured != Result::Ok) return measured;
-        const auto status = libera_ribbon_topology_update(source->topology, time,
-            reinterpret_cast<const LiberaCpuParticleSnapshot*>(input.data()), static_cast<std::uint32_t>(input.size()));
-        if (status == LIBERA_INSUFFICIENT_WORK) return Result::InsufficientWork;
-        if (status != LIBERA_OK) return static_cast<Result>(status);
-        const LiberaRibbonPoint* points = nullptr;
-        const std::uint32_t* starts = nullptr;
-        auto pointCount = std::uint32_t{}, stripCount = std::uint32_t{};
-        if (libera_ribbon_topology_strips(source->topology, &points, &pointCount, &starts, &stripCount) != LIBERA_OK)
-            return Result::InvalidArgument;
-        if (source->lineVelocity)
-        {
-            auto& values = source->lineVelocities;
-            values.resize(std::size_t{pointCount} * topology::LineVelocity::kStride);
-            auto floats = std::uint32_t{};
-            if (libera_ribbon_topology_point_values(source->topology, values.data(), static_cast<std::uint32_t>(values.size()), &floats) != LIBERA_OK)
-                return Result::InvalidArgument;
-            if (floats != values.size()) std::fill(values.begin(), values.end(), 0.0f); // a rule without per-point values
-        }
-        auto& vertices = source->topologyVertices;
-        auto& indices = source->topologyIndices;
-        // #140: the same rule GPU Topology Points follow (gpu_point_set::topologyLines, GpuPointSetTopology.lsl).
-        if (const auto result = gpu_point_set::topologyLines(points, pointCount, starts, stripCount, vertices, indices); result != Result::Ok)
-            return result;
-        auto view = LiberaProceduralModelView{};
-        view.vertices = vertices.data();
-        view.vertexCount = static_cast<std::uint32_t>(vertices.size());
-        view.indices = indices.data();
-        view.indexCount = static_cast<std::uint32_t>(indices.size());
-        auto set = source->spare.take();
-        if (const auto result = set->configure(view, true); result != Result::Ok) return result;
-        if (const auto result = source->adopt(std::move(set), pointSets->textures()); result != Result::Ok) return result;
-        ++pointSets->revision;
+        const auto want = std::min(page, limit - first);
+        input.resize(first + want);
+        auto written = std::size_t{};
+        const auto status = source.topologyKind == 0
+            ? world.read(source.system.data(), first, input.data() + first, nullptr, want, written)
+            : world.readField(source.topologyKind == 2 ? kLbPointSetTopologySource + source.topologyIndex : source.topologyIndex,
+                  first, input.data() + first, nullptr, want, written);
+        if (status != Result::Ok) return status;
+        first += written;
+        input.resize(first);
+        if (written < want) break;
     }
+    if (source.tear != 0)
+    {
+        const auto read = world.readBrokenLinks(source.system.data(), source.topologyKind == 2
+            ? static_cast<std::int64_t>(kLbPointSetTopologySource + source.topologyIndex) : -1, source.tear, source.tornPairs);
+        if (read != Result::Ok) return read;
+        if (libera_ribbon_topology_set_broken_links(source.topology, source.tornPairs.data(),
+                static_cast<std::uint32_t>(source.tornPairs.size() / 2)) != LIBERA_OK) return Result::InsufficientWork;
+    }
+    if (const auto joined = pointSets->updateSurface(source); joined != Result::Ok) return joined;
+    if (source.lineVelocity)
+        if (const auto measured = measureLineVelocities(source, time); measured != Result::Ok) return measured;
+    const auto status = libera_ribbon_topology_update(source.topology, time,
+        reinterpret_cast<const LiberaCpuParticleSnapshot*>(input.data()), static_cast<std::uint32_t>(input.size()));
+    if (status == LIBERA_INSUFFICIENT_WORK) return Result::InsufficientWork;
+    if (status != LIBERA_OK) return static_cast<Result>(status);
+    const LiberaRibbonPoint* points = nullptr;
+    const std::uint32_t* starts = nullptr;
+    auto pointCount = std::uint32_t{}, stripCount = std::uint32_t{};
+    if (libera_ribbon_topology_strips(source.topology, &points, &pointCount, &starts, &stripCount) != LIBERA_OK)
+        return Result::InvalidArgument;
+    auto& vertices = source.topologyVertices;
+    auto& indices = source.topologyIndices;
+    // #140: the same rule GPU Topology Points follow (gpu_point_set::topologyLines, GpuPointSetTopology.lsl).
+    if (const auto result = gpu_point_set::topologyLines(points, pointCount, starts, stripCount, vertices, indices); result != Result::Ok)
+        return result;
+    auto view = LiberaProceduralModelView{};
+    view.vertices = vertices.data();
+    view.vertexCount = static_cast<std::uint32_t>(vertices.size());
+    view.indices = indices.data();
+    view.indexCount = static_cast<std::uint32_t>(indices.size());
+    auto set = source.spare.take();
+    if (const auto result = set->configure(view, true); result != Result::Ok) return result;
+    if (const auto result = source.adopt(std::move(set), pointSets->textures()); result != Result::Ok) return result;
+    // With the lines that they belong to: when those stay as they were, so do these.
+    if (source.lineVelocity)
+    {
+        auto& values = source.lineVelocities;
+        values.resize(std::size_t{pointCount} * topology::LineVelocity::kStride);
+        auto floats = std::uint32_t{};
+        if (libera_ribbon_topology_point_values(source.topology, values.data(), static_cast<std::uint32_t>(values.size()), &floats) != LIBERA_OK)
+            return Result::InvalidArgument;
+        if (floats != values.size()) std::fill(values.begin(), values.end(), 0.0f); // a rule without per-point values
+    }
+    ++pointSets->revision;
     return Result::Ok;
 }
 
