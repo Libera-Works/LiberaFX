@@ -24,6 +24,7 @@ using detail::kLbMissingRegister;
 using detail::lanes;
 using detail::word;
 using detail::floatWord;
+using Op = gpu::LbGpuInstruction; // an operator of a project has a number behind the names
 
 constexpr auto kHeader = gpu::kLbGpuPacketHeaderBytes;
 constexpr auto kInstruction = gpu::kLbGpuInstructionBytes;
@@ -129,7 +130,7 @@ auto validConstants(const Words& words, std::uint32_t operand) noexcept -> bool
     return true;
 }
 
-// #270 CurveLut (op 77): a Float time; d = the Float4 header (time min, steps per second, unit, bias) as an immediate
+// #270 CurveLut: a Float time; d = the Float4 header (time min, steps per second, unit, bias) as an immediate
 // constant; integer = samples | bits << 16 | steps << 24; aux = the first word of the samples in the constant pool,
 // all inside it (with steps, the marker words too).
 auto validCurveLut(const Words& words, std::uint32_t aux, std::uint32_t integer, std::uint32_t header) noexcept -> bool
@@ -143,22 +144,22 @@ auto validCurveLut(const Words& words, std::uint32_t aux, std::uint32_t integer,
 }
 
 // The arity of a simulation opcode (operands read from registers).
-auto arity(std::uint32_t op, std::uint32_t type) noexcept -> std::uint32_t
+auto arity(Op op, std::uint32_t type) noexcept -> std::uint32_t
 {
-    const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
-    if (op == 14) return lanes(type);
-    if (op == 9 || op == 15 || op == 16) return 3; // 16 Random(seed, sample, stream), #213: sample and stream optional
+    const auto basicMath = (op >= Op::Add && op <= Op::Div) || (op >= Op::Clamp && op <= Op::Max);
+    if (op == Op::Compose) return lanes(type);
+    if (op == Op::Clamp || op == Op::Select || op == Op::Random) return 3; // Random(seed, sample, stream), #213: sample and stream optional
     if (basicMath) return 2;
-    if (op == 24 || op == 26 || (op >= 33 && op <= 35) || op == 37 || op == 42 || op == 43 || op == 48 || op == 75 || op == 76)
+    if (op == Op::Mod || op == Op::Pow || (op >= Op::Dot && op <= Op::Distance) || op == Op::GradientNoise3D || op == Op::GreaterThan || op == Op::LessThan || op == Op::Ease || op == Op::FAtan2 || op == Op::FPow)
         return 2;
-    if ((op >= 30 && op <= 32) || op == 88 || op == 89) return 3;
-    if ((op >= 38 && op <= 40) || op == 66 || op == 90) return 4; // 90 RandomInteger(seed, sample, range, stream), #562: stream optional
-    if (op == 54 || op == 55 || op == 58 || op == 77) return 1;
-    if (op == 57) return 2; // Point Set Sample(index, curve), #116: curve optional
-    if (op == 59) return 0;
-    if (op == 69) return 1;
-    if (op == 56) return 3;
-    return op >= 7 ? 1u : 0u;
+    if ((op >= Op::Lerp && op <= Op::Remap) || op == Op::EaseSpeeds || op == Op::Mad) return 3;
+    if ((op >= Op::Fbm && op <= Op::CurlNoise) || op == Op::DecomposeTransform || op == Op::RandomInteger) return 4; // RandomInteger(seed, sample, range, stream), #562: stream optional
+    if (op == Op::WorldField || op == Op::SceneDepth || op == Op::PointSetRead || op == Op::CurveLut) return 1;
+    if (op == Op::PointSetSample) return 2; // Point Set Sample(index, curve), #116: curve optional
+    if (op == Op::PointSetCount) return 0;
+    if (op == Op::EmitEvent) return 1;
+    if (op == Op::SceneCollide) return 3;
+    return op > Op::ReadUniform ? 1u : 0u;
 }
 
 } // namespace gpu_payload_packet_detail
@@ -203,21 +204,22 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
     for (auto i = 0u; i < count; ++i)
     {
         const auto instruction = decode(bytes, i);
-        const auto op = instruction.op, type = instruction.type, aux = instruction.aux, dst = instruction.dst;
+        const auto op = Op{instruction.op};
+        const auto type = instruction.type, aux = instruction.aux, dst = instruction.dst;
         const auto* args = instruction.args;
         const auto invalid = [&](const std::string& what, Result code = Result::InvalidBinary) {
             return failed(message, "LGPK instruction " + std::to_string(i) + ": " + what, code);
         };
         // gpuInstructionInKernel is generated from the converter's own list. #225: no Constant (0); constants are pool operands.
-        const auto* own = ownOperators->find(op);
+        const auto* own = ownOperators->find(instruction.op);
         if (own) ownCalls[own->pack].insert(own->call);
-        if ((!own && !gpu::gpuInstructionInKernel(op)) || type > 6 ||
+        if ((!own && !gpu::gpuInstructionInKernel(instruction.op)) || type > 6 ||
             instruction.flags != 0)
-            return invalid("unsupported opcode " + std::to_string(op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
-        const auto basicMath = (op >= 3 && op <= 6) || (op >= 9 && op <= 11);
+            return invalid("unsupported opcode " + std::to_string(instruction.op) + " or type " + std::to_string(type), Result::UnsupportedBinary);
+        const auto basicMath = (op >= Op::Add && op <= Op::Div) || (op >= Op::Clamp && op <= Op::Max);
         const auto operands = own ? own->inputs : arity(op, type);
-        // Ops 55, 56, 57 and 77: d is the Float4 immediate constant.
-        const auto immediate = op == 55 || op == 56 || op == 57 || op == 77;
+        // d is the Float4 immediate constant.
+        const auto immediate = op == Op::SceneDepth || op == Op::SceneCollide || op == Op::PointSetSample || op == Op::CurveLut;
         for (auto j = 0u; j < 4u; ++j)
         {
             if (immediate && j == 3)
@@ -226,14 +228,14 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
                     return invalid("expected a Float4 immediate constant");
                 continue;
             }
-            if ((((op == 16 || op == 57) && j > 0) || (op == 90 && j == 3)) && args[j] == detail::kLbMissingRegister) continue;
+            if ((((op == Op::Random || op == Op::PointSetSample) && j > 0) || (op == Op::RandomInteger && j == 3)) && args[j] == detail::kLbMissingRegister) continue;
             if ((j < operands && (!words.valid(args[j]) || !validConstants(words, args[j]))) ||
                 (j >= operands && args[j] != detail::kLbMissingRegister))
                 return invalid("invalid, stale or forward operand");
         }
-        if (op == 18 ? dst != detail::kLbMissingRegister : (stores || dst == detail::kLbMissingRegister))
+        if (op == Op::WriteAttribute ? dst != detail::kLbMissingRegister : (stores || dst == detail::kLbMissingRegister))
             return invalid("expected values followed by stores");
-        stores |= op == 18;
+        stores |= op == Op::WriteAttribute;
         const auto argType = [&](std::uint32_t j) { return operandType(args[j]); };
         const auto whole = [&](std::uint32_t j) { return argType(j) == 2 || argType(j) == 0; }; // #562: a calculated Seed is a float
         const auto constantWord = [&](std::uint32_t j, std::uint32_t k) { return words.constant(args[j], k); };
@@ -244,10 +246,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             return value;
         };
         auto valid = false;
-        if (op == 1 || op == 18)
+        if (op == Op::ReadAttribute || op == Op::WriteAttribute)
         {
             valid = gpu::validGpuAttribute(aux, type, use.particleLayout);
-            if (valid && op == 18)
+            if (valid && op == Op::WriteAttribute)
             {
                 const auto fixed = aux < attributeTypes.size();
                 valid = argType(0) == type && (fixed ? (writes & (1u << aux)) == 0
@@ -255,7 +257,7 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
                 if (fixed) writes |= 1u << aux;
             }
         }
-        else if (op == 2)
+        else if (op == Op::ReadUniform)
         {
             // 12 particle index, 22 quality tier: Float. Owner Discontinuity (FieldMappings rows 16-21): 24-26 Float,
             // 27 Offset Float3, 28-31 Delta Matrix rows Float4. #182 Emitter Delta (FieldMappings rows 22-26):
@@ -269,10 +271,10 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             if (aux == 14) valid = type == 0 && (stage == 0 ? instruction.integer == 0 : gpu::validGpuAttribute(instruction.integer, 2, use.particleLayout));
             if (aux == 15) valid = type == 2 && stage == 0;
         }
-        else if (own || basicMath || op == 24 || op == 26 || op == 30 || op == 31 || op == 48 || op == 75 || op == 76 || op == 89)
+        else if (own || basicMath || op == Op::Mod || op == Op::Pow || op == Op::Lerp || op == Op::Smoothstep || op == Op::Ease || op == Op::FAtan2 || op == Op::FPow || op == Op::Mad)
         {
-            // 75 FAtan2 and 76 FPow (#252): float lanes, b broadcast from a Float, as Pow.
-            valid = aux == 0 && ((own || op == 26 || op == 30 || op == 31 || op == 48 || op >= 75) ? isFloat(type) : type != 3);
+            // FAtan2 and FPow (#252): float lanes, b broadcast from a Float, as Pow.
+            valid = aux == 0 && ((own || op == Op::Pow || op == Op::Lerp || op == Op::Smoothstep || op == Op::Ease || op == Op::FAtan2 || op == Op::FPow || op == Op::Mad) ? isFloat(type) : type != 3);
             auto exact = false;
             for (auto j = 0u; j < operands; ++j)
             {
@@ -281,82 +283,82 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             }
             valid &= exact;
         }
-        else if (op == 7 || op == 8)
+        else if (op == Op::Sin || op == Op::Cos)
         {
             valid = aux == 0 && isFloat(type) && argType(0) == type;
         }
-        else if (op == 12)
+        else if (op == Op::Normalize)
         {
             valid = aux == 0 && type >= 4 && argType(0) == type;
         }
-        else if (op == 13)
+        else if (op == Op::Length)
         {
             valid = aux == 0 && type == 0 && argType(0) >= 4;
         }
-        else if (op == 14)
+        else if (op == Op::Compose)
         {
             valid = aux == 0 && type >= 4;
             for (auto j = 0u; j < operands; ++j) valid &= argType(j) == 0;
         }
-        else if (op == 15)
+        else if (op == Op::Select)
         {
             valid = aux == 0 && argType(0) == 3 && argType(1) == type && argType(2) == type;
         }
-        else if (op == 16)
+        else if (op == Op::Random)
         {
             valid = aux == 0 && type == 0 && whole(0) &&
                 (args[1] == kLbMissingRegister || whole(1)) && (args[2] == kLbMissingRegister || argType(2) == 2) &&
                 (args[1] != kLbMissingRegister || args[2] == kLbMissingRegister);
         }
-        else if (op == 90)
+        else if (op == Op::RandomInteger)
         {
             valid = aux == 0 && type == 0 && whole(0) && whole(1) && argType(2) == 4 && (args[3] == kLbMissingRegister || argType(3) == 2);
         }
-        else if (op == 17)
+        else if (op == Op::Component)
         {
             valid = type == 0 && argType(0) >= 4 && aux < lanes(argType(0));
         }
-        else if (op == 19 || op == 25)
+        else if (op == Op::Abs || op == Op::Sign)
         {
             valid = aux == 0 && type != 3 && argType(0) == type;
         }
-        else if ((op >= 20 && op <= 23) || (op >= 27 && op <= 29) || op == 36 || (op >= 70 && op <= 74))
+        else if ((op >= Op::Floor && op <= Op::Frac) || (op >= Op::Sqrt && op <= Op::Log) || op == Op::Saturate || (op >= Op::FSin && op <= Op::FLog))
         {
-            // 70..74 FSin, FCos, FTan, FExp, FLog (#252): float lanes, as Sin and Exp.
+            // FSin, FCos, FTan, FExp, FLog (#252): float lanes, as Sin and Exp.
             valid = aux == 0 && isFloat(type) && argType(0) == type;
         }
-        else if (op == 32)
+        else if (op == Op::Remap)
         {
             valid = aux == 0 && isFloat(type) && argType(0) == type && argType(1) == 4 && argType(2) == 4;
         }
-        else if (op == 33)
+        else if (op == Op::Dot)
         {
             valid = aux == 0 && type == 0 && argType(0) >= 4 && argType(0) == argType(1);
         }
-        else if (op == 34)
+        else if (op == Op::Cross)
         {
             valid = aux == 0 && type == 5 && argType(0) == 5 && argType(1) == 5;
         }
-        else if (op == 35)
+        else if (op == Op::Distance)
         {
             valid = aux == 0 && type == 0 && isFloat(argType(0)) && argType(0) == argType(1);
         }
-        else if (op == 37)
+        else if (op == Op::GradientNoise3D)
         {
             valid = aux == 0 && type == 0 && argType(0) == 5 && argType(1) == 2;
         }
-        else if (op == 42 || op == 43)
+        else if (op == Op::GreaterThan || op == Op::LessThan)
         {
             valid = aux == 0 && type == 3 && argType(0) == 0 && argType(1) == 0;
         }
-        else if (op == 66)
+        else if (op == Op::DecomposeTransform)
         {
             // Decompose Transform (#182): four Float4 matrix rows; aux = output (0 position, 1 rotation, 2 scale: Float3;
             // 3 valid: Float; 4 quaternion: Float4).
             valid = aux <= 4 && type == (aux == 4 ? 6u : aux == 3 ? 0u : 5u);
             for (auto j = 0u; j < 4u; ++j) valid &= argType(j) == 6;
         }
-        else if (op == 54)
+        else if (op == Op::WorldField)
         {
             // World Field: a Float3 effect-space position; aux = Field index, Integer0 = output selector
             // (4, 7, 10, 14, 20 Float3; 23 carried colour and 27 external shape channels (#100) Float4; 31 density, 32 temperature, #455).
@@ -366,20 +368,20 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
                 (selector <= 4 || selector == 7 || selector == 10 || selector == 13 || selector == 14 ||
                     (selector >= 17 && selector <= 20) || selector == 23 || selector == 27 || selector == 31 || selector == 32);
         }
-        else if (op >= 57 && op <= 59)
+        else if (op >= Op::PointSetSample && op <= Op::PointSetCount)
         {
             // Point Sets: aux = set index (Sample, Count), Integer0 = domain or attribute, Float0 = random stream.
             // Curve picks: 2 curve, 3 sweep (Float0 = duration), 4 uniform; reads 6 Binormal, 7 Scale, 8..23 the scope's
             // user attributes (#107, Float..Float4; 0xffff: one no set has, zeros), 24 and 25 bone indices and weights (#101).
             const auto selector = instruction.integer;
-            const auto stream = op == 57 ? constantFloat(3, 0) : 0.0f;
-            if (op == 57) valid = constantWord(3, 1) == 0 && constantWord(3, 2) == 0 && constantWord(3, 3) == 0;
-            if (op == 57)
+            const auto stream = op == Op::PointSetSample ? constantFloat(3, 0) : 0.0f;
+            if (op == Op::PointSetSample) valid = constantWord(3, 1) == 0 && constantWord(3, 2) == 0 && constantWord(3, 3) == 0;
+            if (op == Op::PointSetSample)
                 valid = valid && aux < 64u && selector <= 4 && type == 6 && argType(0) == 0 &&
                     (args[1] == kLbMissingRegister || (selector >= 2 && argType(1) == 0)) &&
                     (selector <= 1 ? stream >= 0.0f && stream <= 1000.0f
                         : selector == 3 ? stream > 0.0f && std::isfinite(stream) : stream == 0.0f);
-            else if (op == 58)
+            else if (op == Op::PointSetRead)
                 valid = aux == 0 && argType(0) == 6 &&
                     ((selector >= 8 && selector <= 23) || selector == 0xffffu
                             ? isFloat(type)
@@ -387,35 +389,35 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
             else
                 valid = aux < 64u && selector <= 1 && type == 0;
         }
-        else if (op == 77)
+        else if (op == Op::CurveLut)
             valid = type == 0 && argType(0) == 0 && validCurveLut(words, aux, instruction.integer, args[3]);
-        else if (op == 46 || op == 47)
+        else if (op == Op::ReadAttributeById || op == Op::ReadParticleFound)
         {
             // #562 Read Particle By ID: any whole number or Float as the ID; Integer0 = the kept word | the slot of the Particle ID << 16.
             const auto kept = instruction.integer & 0xffffu;
             valid = argType(0) <= 2 && gpu::validGpuAttribute(instruction.integer >> 16, 2, use.particleLayout) &&
-                (op == 47 ? type == 3 && aux == 0 && kept == 0
+                (op == Op::ReadParticleFound ? type == 3 && aux == 0 && kept == 0
                     : gpu::validGpuAttribute(aux, type, use.particleLayout) && kept != 0 && kept + lanes(type) <= registerWords);
             remembers = true;
         }
-        else if (op == 69)
+        else if (op == Op::EmitEvent)
             // #175 Emit Event: a Float condition; the result is unused (0). Integer = the number of its name (#347).
             valid = aux == 0 && type == 0 && argType(0) == 0 && instruction.integer < gpu_point_set::kLbMaxEventNames;
-        else if (op == 55 || op == 56)
+        else if (op == Op::SceneDepth || op == Op::SceneCollide)
         {
             // Scene Depth: aux = the SceneDepth slot, Integer0 = output, Float0 = thickness.
             const auto selector = instruction.integer;
-            const auto vector = op == 55 ? selector == 4 || selector == 7 : selector <= 1;
+            const auto vector = op == Op::SceneDepth ? selector == 4 || selector == 7 : selector <= 1;
             const auto thickness = constantFloat(3, 0);
-            valid = aux < kLbMaxResources && argType(0) == 5 && (op == 55 || (argType(1) == 5 && argType(2) == 5)) &&
-                (op == 55 ? selector == 1 || selector == 2 || selector == 4 || selector == 7 : selector <= 2) &&
+            valid = aux < kLbMaxResources && argType(0) == 5 && (op == Op::SceneDepth || (argType(1) == 5 && argType(2) == 5)) &&
+                (op == Op::SceneDepth ? selector == 1 || selector == 2 || selector == 4 || selector == 7 : selector <= 2) &&
                 type == (vector ? 5u : 0u) && std::isfinite(thickness) && thickness > 0.0f &&
                 constantWord(3, 1) == 0 && constantWord(3, 2) == 0 && constantWord(3, 3) == 0;
             if (valid) use.sceneDepth[aux] = true;
         }
-        else if (op >= 38 && op <= 40)
+        else if (op >= Op::Fbm && op <= Op::CurlNoise)
         {
-            valid = aux == 0 && type == (op == 40 ? 5u : 0u) && argType(0) == 5 && argType(1) == 2 && argType(2) == 1 &&
+            valid = aux == 0 && type == (op == Op::CurlNoise ? 5u : 0u) && argType(0) == 5 && argType(1) == 2 && argType(2) == 1 &&
                 argType(3) == 0;
             // Constant octaves and gain stay inside their ranges (a computed value is clamped by the kernel).
             if (valid && isConstant(args[2]))
@@ -431,9 +433,9 @@ auto validateKernelPacket(const std::uint8_t* bytes, std::size_t size, const std
         }
         if (!valid) return invalid("invalid operand type, attribute/uniform slot, or store");
         // The integer word belongs to the ops that read it.
-        const auto usesInteger = (op >= 54 && op <= 59) || op == 46 || op == 47 || op == 69 || op == 77 || (op == 2 && aux == 14);
+        const auto usesInteger = (op >= Op::WorldField && op <= Op::PointSetCount) || op == Op::ReadAttributeById || op == Op::ReadParticleFound || op == Op::EmitEvent || op == Op::CurveLut || (op == Op::ReadUniform && aux == 14);
         if (!usesInteger && instruction.integer != 0) return invalid("nonzero inactive integer field");
-        if (op != 18 && !words.write(dst, type)) return invalid("invalid or misaligned destination word");
+        if (op != Op::WriteAttribute && !words.write(dst, type)) return invalid("invalid or misaligned destination word");
     }
     if (remembers != ((word(bytes + 56) & 2u) != 0)) return failed(message, "the packet header does not say whether it reads other particles");
     if (!ownCalls.empty())
@@ -478,7 +480,7 @@ constexpr auto kBirthNumber = 25u; // the uniform slot RenderBirthNumber of the 
 // The instructions of a Render-stage kernel (gpuInstructionInRenderGraph, generated from the converter's own list);
 // operands that name written register words or pool constants (#225); attribute reads of the fixed slots, and named slots that
 // `named` allows (first word, numbers); stores inside the output row. uniform decides which uniform
-// inputs (op 2) the kernel provides. written: a bit for each float of the output row that has a store. There are no jumps, so each
+// inputs (ReadUniform) the kernel provides. written: a bit for each float of the output row that has a store. There are no jumps, so each
 // living particle runs every store.
 template <typename Uniform, typename Named>
 auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& layout, std::uint32_t stride,
@@ -491,23 +493,24 @@ auto renderInstructions(const std::vector<std::uint8_t>& bytes, const Layout& la
     for (auto n = 0u; n < layout.count; ++n)
     {
         const auto instruction = decode(bytes.data(), n);
-        const auto op = instruction.op, type = instruction.type, aux = instruction.aux;
-        auto references = instruction.flags == 0 && (op == 77 ? validCurveLut(words, aux, instruction.integer, instruction.args[3]) &&
+        const auto op = Op{instruction.op};
+        const auto type = instruction.type, aux = instruction.aux;
+        auto references = instruction.flags == 0 && (op == Op::CurveLut ? validCurveLut(words, aux, instruction.integer, instruction.args[3]) &&
             type == 0 && operandType(instruction.args[0]) == 0 && instruction.args[1] == detail::kLbMissingRegister &&
             instruction.args[2] == detail::kLbMissingRegister :
             // #562: the number of the birth stands in the named word that Integer0 says.
-            op == 2 && aux == kBirthNumber ? type == 0 && instruction.integer >= fixedSlots && named(instruction.integer - fixedSlots, 1) : instruction.integer == 0);
+            op == Op::ReadUniform && aux == kBirthNumber ? type == 0 && instruction.integer >= fixedSlots && named(instruction.integer - fixedSlots, 1) : instruction.integer == 0);
         for (const auto operand : instruction.args)
             references &= operand == detail::kLbMissingRegister || (words.valid(operand) && validConstants(words, operand));
         const auto width = type >= 4 && type <= 6 ? type - 2 : 1u;
-        if (!gpu::gpuInstructionInRenderGraph(op) || !references ||
+        if (!gpu::gpuInstructionInRenderGraph(instruction.op) || !references ||
             type > 6 ||
-            (op == 18) != (instruction.dst == detail::kLbMissingRegister) ||
-            (op == 1 && aux >= fixedSlots && !named(aux - fixedSlots, width)) || (op == 2 && !uniform(aux, type)) || (op == 18 && aux + width > stride))
+            (op == Op::WriteAttribute) != (instruction.dst == detail::kLbMissingRegister) ||
+            (op == Op::ReadAttribute && aux >= fixedSlots && !named(aux - fixedSlots, width)) || (op == Op::ReadUniform && !uniform(aux, type)) || (op == Op::WriteAttribute && aux + width > stride))
             return false;
-        if (op != 18 && !words.write(instruction.dst, type)) return false;
-        if (op == 18) written |= ((std::uint64_t{1} << width) - 1) << aux;
-        if (op == 1 && aux < fixedSlots) reads |= 1u << aux;
+        if (op != Op::WriteAttribute && !words.write(instruction.dst, type)) return false;
+        if (op == Op::WriteAttribute) written |= ((std::uint64_t{1} << width) - 1) << aux;
+        if (op == Op::ReadAttribute && aux < fixedSlots) reads |= 1u << aux;
     }
     return true;
 }

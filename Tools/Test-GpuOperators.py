@@ -96,7 +96,7 @@ class Interpreter(unittest.TestCase):
         spec.loader.exec_module(tool)
         catalogue = vm_catalogue.load(tool.SOURCE)
         with tempfile.TemporaryDirectory() as folder:
-            for relative in [*tool.GPU_INTERPRETERS, tool.PIXEL_INTERPRETER]:
+            for relative in [*tool.GPU_INTERPRETERS, tool.PIXEL_INTERPRETER, *tool.CORE_PACKET_READERS]:
                 text = (ROOT / relative).read_text(encoding="utf-8")
                 if relative.endswith("/" + shader):
                     self.assertIn(old, text)
@@ -105,7 +105,7 @@ class Interpreter(unittest.TestCase):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(text, encoding="utf-8")
             tool.ROOT = pathlib.Path(folder)
-            return tool.scan_interpreters(catalogue)
+            return tool.scan_interpreters(catalogue) + tool.scan_core(catalogue)
 
     def test_the_shipped_shaders_and_the_catalogue_agree(self):
         self.assertEqual(self.problems("GpuParticle.lsl"), [])
@@ -130,6 +130,14 @@ class Interpreter(unittest.TestCase):
         self.one(self.problems("GpuParticle.lsl", case, case + " || op == 999u"), "an operation is a number here")
         self.one(self.problems("PixelInterpreter.lsl", "case LIBERA_STEP_CHECKER:", "case LIBERA_STEP_CHECKER: case 999u:"), "an operation is a number here")
 
+    def test_a_name_in_a_comment_handles_nothing(self):
+        case = "if (op == LIBERA_STEP_SIN)"
+        self.one(self.problems("PixelInterpreter.lsl", case, "if (false) // LIBERA_STEP_SIN\n"), "Sin (7) is not handled")
+
+    def test_the_checks_of_core_name_operations(self):
+        self.one(self.problems("LbGpuBatch.cpp", "op == Op::EmitEvent", "op == 69"), "an operation is a number here")
+        self.one(self.problems("LbGpuBatch.cpp", "op <= Op::PointSetCount", "op <= Op::CurveLut"), "have a gap")
+
     def test_a_range_with_a_gap_is_named(self):
         found = self.problems("GpuInterpreterCore.lsl", "op <= LIBERA_OP_F_POW", "op <= LIBERA_OP_EASE_SPEEDS")
         self.assertTrue(found and all("have a gap at 78" in problem for problem in found), found)
@@ -153,6 +161,14 @@ class Catalogue(unittest.TestCase):
                 ("is the GPU's", "Sin", lambda entry: entry["picture"].update(number=99)), ("no target", "Tan", lambda entry: entry.pop("cpu"))):
             with self.subTest(text):
                 self.refused(text, name, change)
+
+    def test_numbers_of_packs(self):
+        for number in (-1, 1024):
+            self.refused("not in 0..1023", "Sin", lambda entry, number=number: entry["gpu"].update(number=number))
+        data = json.loads((ROOT / "Editor/Assets/Vm/Operations.json").read_text(encoding="utf-8"))
+        data["gpuWithoutInstruction"]["operators"][0]["number"] = 1024
+        with self.assertRaisesRegex(vm_catalogue.Problem, "not in 0..1023"):
+            vm_catalogue.Catalogue(data)
 
 
 if __name__ == "__main__":

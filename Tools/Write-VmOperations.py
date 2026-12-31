@@ -45,7 +45,13 @@ GPU_INTERPRETERS = [
 ]
 GPU_PARTICLE_INTERPRETER = GPU_INTERPRETERS[:2]
 PIXEL_INTERPRETER = "Core/Shared/Shaders/Procedural/PixelInterpreter.lsl"
+# Core's checks of a packet name the operations of LbGpuInstructions.generated.h; a wrong name does not compile.
+CORE_PACKET_READERS = ["Core/Source/Gpu/LbGpuPayloadPacket.cpp", "Core/Source/Gpu/LbGpuBatch.cpp"]
+CORE_NUMBER = re.compile(r"\bop\s*(?:[=!]=|[<>]=?)\s*\d+u?\b")
+CORE_RANGE = re.compile(r"\bop\s*>=\s*Op::(\w+)\s*&&\s*op\s*<=\s*Op::(\w+)")
 GPU_NAME, PIXEL_NAME = "LIBERA_OP_", "LIBERA_STEP_"
+# The one step that PixelInterpreter.lsl does not compare with: PixelScalar gives it for what is left.
+PIXEL_FALL_THROUGH = "LessThan"
 OP_EQUALS = re.compile(r"\bop\s*==\s*" + GPU_NAME + r"(\w+)")
 OP_RANGE = re.compile(r"\bop\s*>=\s*" + GPU_NAME + r"(\w+)\s*&&\s*op\s*<=\s*" + GPU_NAME + r"(\w+)")
 OP_NUMBER = re.compile(r"(?:\bop\s*(?:[=!]=|[<>]=?|=)|\bcase)\s*\d+u?\b")
@@ -450,6 +456,27 @@ def render_gpu_operators(catalogue) -> str:
         raise SystemExit(str(problem)) from None
 
 
+def code_lines(relative: str) -> list[str]:
+    """The lines of a source without comments: a name in a comment handles nothing."""
+    text = (ROOT / relative).read_text(encoding="utf-8")
+    text = re.sub(r"/\*.*?\*/", lambda match: "\n" * match.group().count("\n"), text, flags=re.S)
+    return [re.sub(r"//.*", "", line) for line in text.splitlines()]
+
+
+def scan_core(catalogue) -> list[str]:
+    """The same in Core: no number in the place of a name, no gap in a range."""
+    numbers = {entry["id"]: entry["op"] for entry in catalogue.gpu}
+    problems = []
+    for relative in CORE_PACKET_READERS:
+        for number, line in enumerate(code_lines(relative), start=1):
+            if CORE_NUMBER.search(line):
+                problems.append(f"{relative}:{number}: an operation is a number here; its name is in {GPU_TARGET.name}")
+            for low, high in CORE_RANGE.findall(line):
+                if low in numbers and high in numbers and set(range(numbers[low], numbers[high] + 1)) - set(numbers.values()):
+                    problems.append(f"{relative}:{number}: the numbers from {low} to {high} have a gap")
+    return problems
+
+
 def scan_interpreters(catalogue) -> list[str]:
     """Problems between the catalogue and the interpreter shaders: a number where a name belongs, a name that no operation has, or an operation that the
     particle interpreter (the only one that takes every instruction) or the one of the pictures does not handle. Every engine runs these sources, so this is
@@ -458,7 +485,7 @@ def scan_interpreters(catalogue) -> list[str]:
     order = {entry["op"]: name for name, entry in listed.items()}
     handled, problems = set(), []
     for relative in [*GPU_INTERPRETERS, PIXEL_INTERPRETER]:
-        for number, line in enumerate((ROOT / relative).read_text(encoding="utf-8").splitlines(), start=1):
+        for number, line in enumerate(code_lines(relative), start=1):
             if OP_NUMBER.search(line):
                 problems.append(f"{relative}:{number}: an operation is a number here; its name is in the generated .lsl file")
             if relative == PIXEL_INTERPRETER:
@@ -476,10 +503,10 @@ def scan_interpreters(catalogue) -> list[str]:
             if relative in GPU_PARTICLE_INTERPRETER:
                 handled.update(found)
     problems += [f"GPU operation {entry['pyxis']} ({entry['op']}) is not handled by the particle interpreter" for name, entry in listed.items() if entry["inPackets"] and name not in handled]
-    named = set(re.findall(PIXEL_NAME + r"(\w+)", (ROOT / PIXEL_INTERPRETER).read_text(encoding="utf-8")))
+    named = set(re.findall(PIXEL_NAME + r"(\w+)", "\n".join(code_lines(PIXEL_INTERPRETER))))
     steps = {shader_name("", entry["op"]): entry for entry in catalogue.pictures}
     problems += [f"{PIXEL_INTERPRETER}: {name} is no step of a picture in {SOURCE.name}" for name in sorted(named - steps.keys())]
-    problems += [f"{entry['op']} ({entry['number']}) is not handled by {PIXEL_INTERPRETER}" for name, entry in steps.items() if name not in named]
+    problems += [f"{entry['op']} ({entry['number']}) is not handled by {PIXEL_INTERPRETER}" for name, entry in steps.items() if name not in named and entry["op"] != PIXEL_FALL_THROUGH]
     return problems
 
 
@@ -489,7 +516,7 @@ def reads() -> list[str]:
     files = [SOURCE, GPU_OPERATORS, TARGET, CSHARP_TARGET, GPU_TARGET, GPU_CSHARP_TARGET, GPU_OPERATORS_TARGET, IR_TARGET, PIXEL_TARGET, PIXEL_CSHARP_TARGET,
              GPU_SHADER_TARGET, PIXEL_SHADER_TARGET]
     return ["Tools/Write-VmOperations.py", "Tools/liberatools/gpu_operators.py", "Tools/liberatools/vm_catalogue.py", "Editor/Assets/Nodes/**/*.json",
-            *(path.relative_to(ROOT).as_posix() for path in files), *GPU_INTERPRETERS, PIXEL_INTERPRETER]
+            *(path.relative_to(ROOT).as_posix() for path in files), *GPU_INTERPRETERS, PIXEL_INTERPRETER, *CORE_PACKET_READERS]
 
 
 def main() -> int:
@@ -504,7 +531,7 @@ def main() -> int:
                 "// The operations of a GPU packet (LGPK): `op` of an instruction. The numbers stand in packages. A range (op >= .. && op <= ..) needs numbers without a gap.")),
                (PIXEL_SHADER_TARGET, render_shader_names(catalogue.pictures, PIXEL_NAME, "op", "number",
                 "// The steps of a picture (LbPixelOperations.generated.h): `op` of a step. The numbers stand in packages; those below 1000 are the GPU's instructions."))]
-    problems = scan_interpreters(catalogue)
+    problems = scan_interpreters(catalogue) + scan_core(catalogue)
     for problem in problems:
         print(problem, file=sys.stderr)
     if problems:

@@ -1,10 +1,13 @@
 // #274: which GPU programs run their instances together (liberafx/engine/Gpu/LbGpuBatch.h).
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 
 #include <cstring>
 
 namespace liberafx::gpu_batch {
 namespace {
+
+using Op = gpu::LbGpuInstruction;
 
 auto word(const std::vector<std::uint8_t>& packet, std::size_t index) noexcept -> std::uint32_t
 {
@@ -20,9 +23,9 @@ auto readsWorldOrEvents(const std::vector<std::uint8_t>& packet, bool& events) n
     events = events || word(packet, 14) != 0;
     const auto count = word(packet, 3);
     for (std::uint32_t n = 0; n < count && 16 + std::size_t(n) * 8 < packet.size() / 4; ++n) {
-        const auto op = word(packet, 16 + std::size_t(n) * 8) & 0xffffu;
-        if (op == 54 || (op >= 57 && op <= 59)) return true; // World Field, Point Set sample / read / count
-        if (op == 69) events = true;                          // Emit Event
+        const auto op = Op{word(packet, 16 + std::size_t(n) * 8) & 0xffffu};
+        if (op == Op::WorldField || (op >= Op::PointSetSample && op <= Op::PointSetCount)) return true;
+        if (op == Op::EmitEvent) events = true;
     }
     return false;
 }

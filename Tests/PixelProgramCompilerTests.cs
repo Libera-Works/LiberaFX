@@ -62,23 +62,24 @@ internal static class PixelProgramCompilerTests
     // The numbers and limits of the C++ contract are those of PixelProgram.cs.
     private static void Numbers(string repository)
     {
-        var header = File.ReadAllText(Path.Combine(repository, "Core", "include", "liberafx", "engine", "Procedural", "LbPixelProgram.h"));
+        string Header(string name) => File.ReadAllText(Path.Combine(repository, "Core", "include", "liberafx", "engine", "Procedural", name));
+        var (header, operations) = (Header("LbPixelProgram.h"), Header("LbPixelOperations.generated.h"));
         var counted = 0;
-        foreach (var type in new[] { "PixelOperation", "FusedPixelOperation" })
+        foreach (var type in new[] { "SharedPixelOperation", "FusedPixelOperation", "PixelOperation" })
         {
-            var body = Regex.Replace(Regex.Match(header, $@"enum class {type} : std::uint32_t\s*\{{(.*?)\n\}};", RegexOptions.Singleline).Groups[1].Value, "//[^\n]*", "");
+            var body = Regex.Replace(Regex.Match(operations, $@"enum class {type} : std::uint32_t\s*\{{(.*?)\n\}};", RegexOptions.Singleline).Groups[1].Value, "//[^\n]*", "");
             var next = 0;
             foreach (var entry in body.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
                 var parts = entry.Split('=', StringSplitOptions.TrimEntries);
                 if (parts.Length == 2) next = int.Parse(parts[1]);
-                if (parts[0] != "End")
-                    Require(Enum.TryParse<PixelStepKind>(parts[0], out var kind) && (int)kind == next, $"{type}::{parts[0]} is {next} in LbPixelProgram.h.");
+                if (parts[0] == "End") continue;
+                Require(Enum.TryParse<PixelStepKind>(parts[0], out var kind) && (int)kind == next, $"{type}::{parts[0]} is {next} in LbPixelOperations.generated.h.");
                 ++next;
                 ++counted;
             }
         }
-        Require(counted == 32 + 15, $"LbPixelProgram.h has {counted} operations.");
+        Require(counted == Enum.GetValues<PixelStepKind>().Length, $"LbPixelOperations.generated.h has {counted} operations.");
         foreach (var (name, value) in new[] { ("kPixelNoInput", PixelProgram.NoInput), ("kPixelRegisters", PixelProgram.MaximumRegisters),
             ("kPixelBakeRegisters", PixelProgram.BakeRegisters), ("kPixelMaximumRows", PixelProgram.MaximumRows), ("kPixelCurveHolds", PixelProgram.CurveHolds), ("kPixelSaturate", PixelProgram.Saturate) })
             Require(Regex.IsMatch(header, $@"\b{name} = {value};"), $"{name} is not {value}.");

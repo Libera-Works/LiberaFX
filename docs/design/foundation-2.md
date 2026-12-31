@@ -293,6 +293,17 @@ passes; a node is named by its line in the effect, one that the converter made s
 `LIBERA_STEP_…`; the generator refuses a number there. No package changed by a byte, and the compiled shaders are the same. `IrCatalogue.Fault` holds an instruction against its entry, and `Tests --ir-owners` asks
 it for every instruction of all samples. In a picture every value has four lanes and on the CPU an operand names words, so only the GPU's inputs are held against their types.
 
+How "the same bytes" was proved, for P2 and again for P3: the converter of the commit before (5b866119e5) and the new one each converted the same 279 projects for Godot, Unity and Unreal, and the SHA-256 of the
+packages were compared. **837 packages, 0 different, 0 missing, 0 new.** The projects are those in `Editor/Assets/Samples`, `Samples` and `Tests/PastAssets`, and those that `regen-fixtures.py` writes, one set for
+both converters. The command is
+
+```powershell
+LiberaFxConverter.exe batch-list <list> <folder>   # a line of the list: the project, a tab, <name>.lfxp; it writes <name>.<engine>.lfxp
+Get-ChildItem <folder> -File | Get-FileHash -Algorithm SHA256
+```
+
+The shaders: FXC gives the same bytes for the 15 kernels of Unity's compute shaders. In all 27 generated files of the three engines nothing but names and comments differs, once the names are replaced by their numbers.
+
 **P3 is built (2026-12-31).** Each instruction carries its uses (`IrUse`: an attribute that it reads or writes, a uniform, a Field, a Point Set, an event, a texture, another particle), and `IrProgram.Head` collects
 them from the instructions that are there, so no pass can make it wrong. From the head come the particle record, what a step remembers of other particles, the rows and inputs of uploaded CPU particles, the tables
 of Fields and textures and the emitter matrices of a GPU Particle, and whether a compiled draw depends on the camera. `HeadOfResults` leaves out what no output depends on: a Render Graph on the CPU is written without

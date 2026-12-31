@@ -100,7 +100,7 @@ One file stays the operator definition; there is no second operator file. Since 
 one catalogue: an operation stands there once, with its real types and with its number on each target.
 
 ```jsonc
-"types": [ { "id": "Float3", "words": 3, "cpu": {...}, "gpu": 2 } ],  // the types of all targets
+"types": [ { "id": "Float3", "words": 3, "cpu": {...}, "gpu": 5 } ],  // the types of all targets
 "families": { "Floats": ["Float", "Float2", ...] },
 "operations": [
   { "id": "Sin", "inputs": "value: Floats", "result": "Floats", "flags": ["laneByLane"],

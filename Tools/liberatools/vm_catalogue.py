@@ -14,6 +14,7 @@ MAX_CPU_INPUTS = MAX_CPU_OUTPUTS = 4
 IDENTIFIER = re.compile(r"[A-Z][A-Za-z0-9]*")
 VALUE = re.compile(r"(?:([A-Za-z][A-Za-z0-9]*)(\?|\.\.\.)?: )?([A-Z][A-Za-z0-9]*)")
 FORM = re.compile(r"(\d+) ([A-Za-z][A-Za-z0-9]*): (.+?) -> (.+?)(?: \[([A-Za-z0-9]+)\])?")
+PACK_NUMBERS = 1024  # from here on the numbers of GPU operators belong to the node packs of projects (docs/design/shared-contracts.md, 8.6)
 SHARED_WITH_PICTURES = 1000  # a picture's step below this number is the GPU's instruction
 
 
@@ -166,6 +167,8 @@ class Catalogue:
                           "operator": gpu.get("operator", True), "inPackets": gpu.get("inPackets", True), "comment": gpu.get("comment", "")})
         found.sort(key=lambda item: item["op"])
         without = [{"op": item["number"], "id": item["name"]} for item in replaced]
+        for item in found + without:
+            require(0 <= item["op"] < PACK_NUMBERS, f"{item['id']}: the GPU number {item['op']} is not in 0..{PACK_NUMBERS - 1}")
         for key in ("op", "id"):
             values = [item[key] for item in found + without]
             require(len(set(values)) == len(values), "two GPU operators have one number or one name")
