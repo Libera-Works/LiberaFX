@@ -62,7 +62,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     if (container.IsValid())
     {
         instance->Anchor = MakeShared<FLiberaInstanceAnchor>();
-        Owner.ReadInstanceAnchor(container, id, instance->Anchor->Position);
+        ReadAnchor(*instance);
     }
     if (const auto& lod = instance->Definition->Lod)
     {
@@ -86,7 +86,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     {
         using liberafx::gpu_payload::GeneratedOutput;
         const auto index = made->GpuRuntimeNodeIds.IndexOfByKey(producer);
-        if (!made->Gpu.IsValidIndex(index) || Owner.IsGpuSystemStopped(made->Container, producer)) return nullptr;
+        if (!made->Gpu.IsValidIndex(index) || IsGpuSystemStopped(*made, producer)) return nullptr;
         return made->Gpu[index]->GetFluidOutputTexture(output == liberafx::draw::TextureOutput::FluidDye ? GeneratedOutput::Dye : GeneratedOutput::Field);
     });
     instance->Retained = &Retained;
@@ -204,8 +204,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         if (!instance->Debug->Configure(instance->Definition->DebugDraws, *actor,
             [this, container, id](FGuid source, FVector4& value, int32& width)
             {
-                return container.IsValid() ? Owner.ReadChildValue(container, id, source, value, width) :
-                    Owner.ReadRootValue(source, value, width);
+                return Owner.AccessHost(container, id).ReadValue(source, value, width);
             }, [this](const FString& identity)
             { return Resolve<UStaticMesh>(identity, ELiberaPackageResourceKind::Model); }, 1, error))
             return Fail(error);
@@ -224,7 +223,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         instance->GpuRuntimeIsFluid.Add(false);
         auto gpu = instance->Gpu.Last().Get();
         auto systemSeed = static_cast<uint32>(seed);
-        if (const auto* host = Owner.GetNativeHostForFields())
+        if (const auto host = Owner.AccessHost())
         {
             uint8 systemId[16];
             LiberaNodeIdBytes(instance->Definition->GpuNodeIds[gpuIndex], systemId);

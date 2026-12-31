@@ -1,5 +1,6 @@
 // Per-frame update of every instance (StageUpdate).
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaFieldTags.h"
 #include "LiberaSceneLight.h"
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "Transport/LiberaQualityContext.h"
@@ -21,14 +22,16 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
     BeginVisibilityFrame();
     // #262: each Spawnable instance's anchor follows its Instance Matrix (Live rows may move it every frame).
     for (const auto& instance : Instances)
-        if (instance->Anchor) Owner.ReadInstanceAnchor(instance->Container, instance->Id, instance->Anchor->Position);
+        if (instance->Anchor) ReadAnchor(*instance);
     // #146: the tier the host's quality nodes read: the game's (or the profile's default), else the project's default
     // tier baked into the package, else -1 (High).
-    const auto qualityTier = Owner.HostQualityTier();
-    const auto finish = Owner.HostFinishState(); // #290
+    const auto playing = Owner.AccessHost();
+    if (!playing) return Fail(TEXT("The effect cannot be read."), playing.Result);
+    const auto quality = playing->hostQuality();
+    const auto qualityTier = quality.availability == liberafx::HostQualityAvailability::Known ? int32(quality.tier) : -1;
+    const auto finish = playing->finishState(); // #290
     // #147, #562: the GPU programs are dispatched once per step of an advance that ran several (StageFixedSteps).
-    auto fixedSteps = int32{};
-    Owner.ReadFixedStep(fixedSteps);
+    const auto fixedSteps = static_cast<int32>(playing->fixedStepInfo().stepsLastAdvance);
     auto gpuCount = 0;
     for (const auto& instance : Instances)
     {
@@ -53,10 +56,13 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
     for (auto& instance : Instances)
     {
         if (instance->Gpu.Num() == 0) continue;
-        const auto endResult = Owner.ReadScopeEmissionWindow(instance->Container, instance->Id, instance->Previous,
-            instance->Started, time, instance->bGpuEmissionOpen, instance->GpuEmissionSeconds);
-        if (endResult != ELiberaRuntimeResult::Ok)
-            return Fail(TEXT("GPU scope emission end could not be read."), endResult);
+        const auto host = Host(*instance);
+        auto window = liberafx::host::EmissionWindow{};
+        const auto read = host ? ToLiberaResult(liberafx::host::scopeEmissionWindow(*host.Host, host.Scope, instance->Previous,
+            instance->Started, time, window)) : host.Result;
+        if (read != ELiberaRuntimeResult::Ok) return Fail(TEXT("GPU scope emission end could not be read."), read);
+        instance->bGpuEmissionOpen = window.open;
+        instance->GpuEmissionSeconds = window.seconds;
     }
     // Validate every dynamic rate before publishing or advancing any instance.
     for (auto& instance : Instances)
@@ -72,12 +78,10 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
             {
                 auto value = FVector4{};
                 auto width = int32{};
-                const auto result = instance->Container.IsValid()
-                    ? Owner.ReadChildValue(instance->Container, instance->Id, rate->Key, value, width)
-                    : Owner.ReadRootValue(rate->Key, value, width);
+                const auto result = Host(*instance).ReadValue(rate->Key, value, width);
                 if (result != ELiberaRuntimeResult::Ok || width < 1 || width > 4 || rate->Value >= width)
                     return Fail(TEXT("GPU spawn rate source is invalid or could not be read."));
-                if (!gpu->SetDynamicSpawnRate(Owner.TakenGpuBirths(false, instance->Container, rate->Key, value[rate->Value])))
+                if (!gpu->SetDynamicSpawnRate(TakenGpuBirths(false, *instance, rate->Key, value[rate->Value])))
                     return Fail(gpu->LastError, ELiberaRuntimeResult::InvalidArgument);
             }
         }
@@ -92,9 +96,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 double* output, uint8& width) -> LiberaResult
                 {
                     auto value = FVector4{}; auto count = int32{};
-                    const auto result = instance->Container.IsValid()
-                        ? Owner.ReadChildValue(instance->Container, instance->Id, Guid(id), value, count)
-                        : Owner.ReadRootValue(Guid(id), value, count);
+                    const auto result = Host(*instance).ReadValue(Guid(id), value, count);
                     if (result != ELiberaRuntimeResult::Ok || count < 1 || count > 4 || !Finite(value))
                     {
                         return result == ELiberaRuntimeResult::Ok ? LIBERA_INVALID_VALUE_TYPE : static_cast<LiberaResult>(result);
@@ -108,8 +110,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 },
                 [this, &instance](std::uint32_t index, liberafx::point_set::PointSet& set)
                 {
-                    const auto child = instance->Container.IsValid();
-                    return Owner.ReadPointSet(instance->Container, child ? instance->Id : 0, index, set) == ELiberaRuntimeResult::Ok;
+                    const auto host = Host(*instance);
+                    return host && host->pointSet(host.Scope, index, set) == liberafx::Result::Ok; // #192; NotReady while it has no points
                 }, time - instance->Started, error))
             {
                 return Fail(error);
@@ -172,12 +174,10 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 if (auto* procedural = instance->Procedural->GetResourceTexture(planeDef.proceduralTexture))
                     plane->SetTexture(procedural, FName(TEXT("Texture")));
             plane->Finish = finish;
-            auto scope = liberafx::SpawnableScope{};
-            auto readable = ELiberaRuntimeResult::Ok;
-            const auto* host = Owner.GetHostToRead(instance->Container, instance->Container.IsValid() ? instance->Id : 0, scope, readable);
+            const auto host = Host(*instance);
             if (!host)
-                return Fail(FString::Printf(TEXT("Ribbon cannot read its effect: %d."), static_cast<int32>(readable)));
-            if (!plane->Update(Owner, *host, scope, time - instance->Started, transform, ribbonCamera, instance->RibbonHistory, error))
+                return Fail(FString::Printf(TEXT("Ribbon cannot read its effect: %d."), static_cast<int32>(host.Result)));
+            if (!plane->Update(Owner, *host.Host, host.Scope, time - instance->Started, transform, ribbonCamera, instance->RibbonHistory, error))
             {
                 return Fail(error);
             }
@@ -216,9 +216,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
         {
             const auto& system = instance->Definition->CpuParticles[systemIndex];
             auto particleCount = uint32{};
-            auto result = ELiberaRuntimeResult::Ok;
-            result = Owner.ReadCpuParticleCount(instance->Container, instance->Id,
-                system.SystemId, particleCount);
+            const auto result = Owner.ReadCpuParticleCount(instance->Container, instance->Id, system.SystemId, particleCount);
             if (result != ELiberaRuntimeResult::Ok)
             {
                 return Fail(TEXT("CPU particle count read failed with runtime result ") +
@@ -343,7 +341,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 return Fail(TEXT("An owned GPU runtime was destroyed externally."));
             }
             // #231 (quality-lod.md §8.1): off at the tier or Feature Level: a GPU Particle set to Stop, or a fluid (#391).
-            const auto stopped = Owner.IsGpuSystemStopped(instance->Container, instance->GpuRuntimeNodeIds[gpuIndex]);
+            const auto stopped = IsGpuSystemStopped(*instance, instance->GpuRuntimeNodeIds[gpuIndex]);
             // #144 stage 5: unchanged for a host's life; a pooled host that is reused gets its new origin here.
             gpu->SetEffectOrigin(Owner.EffectOriginHost(), Owner.EffectOrigin());
             if (const auto* materials = instance->Definition->GpuProceduralMaterials.Find(instance->GpuRuntimeNodeIds[gpuIndex]))
@@ -394,9 +392,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                     {
                         auto value = FVector4{};
                         auto width = int32{};
-                        const auto read = instance->Container.IsValid()
-                            ? Owner.ReadChildValue(instance->Container, instance->Id, draw.DrawRows[row], value, width)
-                            : Owner.ReadRootValue(draw.DrawRows[row], value, width);
+                        const auto read = Host(*instance).ReadValue(draw.DrawRows[row], value, width);
                         if (read != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
                             return Fail(TEXT("GPU topology Draw Matrix row could not be read as a finite FloatX4."));
                         for (auto column = 0; column < 4; ++column) own.M[row][column] = static_cast<float>(value[column]);
@@ -412,8 +408,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                     FVector4 values[2]{FVector4{}, FVector4{}};
                     int32 widths[2]{};
                     for (auto node = 0; node < 2; ++node)
-                        if ((instance->Container.IsValid() ? Owner.ReadChildValue(instance->Container, instance->Id, look[node], values[node], widths[node])
-                                : Owner.ReadRootValue(look[node], values[node], widths[node])) != ELiberaRuntimeResult::Ok)
+                        if (Host(*instance).ReadValue(look[node], values[node], widths[node]) != ELiberaRuntimeResult::Ok)
                             return Fail(TEXT("The Width and the Tint of a GPU ribbon could not be read."));
                     if (widths[0] != 1 || widths[1] != 4 || !(values[0].X >= 0) || !FMath::IsFinite(static_cast<float>(values[0].X)) || !Finite(values[1]))
                         return Fail(TEXT("The Width of a GPU ribbon needs a number of 0 or more, and its Tint finite numbers."));
@@ -424,28 +419,23 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                     const auto set = gpu->Effect->GetTopologyDraws()[topology].SurfaceSet;
                     if (set < 0) continue;
                     auto edges = std::shared_ptr<const liberafx::point_set::SurfaceEdges>{};
-                    auto scope = liberafx::SpawnableScope{};
-                    auto readable = ELiberaRuntimeResult::Ok;
-                    const auto* host = Owner.GetHostToRead(instance->Container, instance->Container.IsValid() ? instance->Id : 0, scope, readable);
-                    if (!host || host->cpuSurfaceEdges(scope, static_cast<std::size_t>(set), edges) != liberafx::Result::Ok ||
+                    const auto host = Host(*instance);
+                    if (!host || host->cpuSurfaceEdges(host.Scope, static_cast<std::size_t>(set), edges) != liberafx::Result::Ok ||
                         !gpu->SetTopologySurface(topology, edges))
                         return Fail(TEXT("The surface of a GPU ribbon could not be read."));
                 }
             }
             {
                 // W6-1: World Fields the GPU particles read, as of this frame's native advance.
-                const uint32* words = nullptr;
-                auto wordCount = int32{};
-                if (Owner.ReadWorldFieldGpuData(instance->Container, instance->Container.IsValid() ? instance->Id : 0, -1,
-                        words, wordCount) != ELiberaRuntimeResult::Ok)
-                    return Fail(TEXT("Cannot read the World Fields of GPU particles."));
-                auto consumer = TArray<uint32>(words, wordCount);
+                auto words = TConstArrayView<uint32>{};
+                if (!ReadWorldFields(*instance, -1, words)) return Fail(TEXT("Cannot read the World Fields of GPU particles."));
+                auto consumer = TArray<uint32>(words);
                 if (!consumer.IsEmpty() &&
                     !liberafx::world_field_pack::setConsumerMatrix(consumer.GetData(), consumer.Num(), fieldDraw))
                     return Fail(TEXT("GPU Draw Matrix cannot map World Fields (singular or not finite)."));
                 gpu->SetWorldFieldData(consumer.GetData(), consumer.Num());
             }
-            // #109: GPU Scalability reads the tier the CPU nodes read (#146: HostQualityTier).
+            // #109: GPU Scalability reads the tier the CPU nodes read (#146).
             gpu->SetQualityTier(qualityTier);
             gpu->SetScope(FVector2f(finish.shaderTime(), finish.shaderProgress()), Owner.HostScopeClock(instance->Container, instance->Id), // #562
                 finish.requested && !instance->Container.IsValid()); // a Spawnable instance is not ended by it
@@ -462,7 +452,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 TArray<uint64> ids;
                 auto latency = int32{};
                 const auto registered = GpuFieldSources.Contains(source);
-                const auto collected = registered && !stopped && Owner.IsGpuFieldSourceCollected(source);
+                const auto collected = registered && !stopped && playing->gpuFieldSourceCollected(source);
                 gpu->SetFieldReduceEnabled(collected);
                 const auto fresh = gpu->ConsumeFieldPoints(points, ids, latency);
                 // Points arrive a few frames late; nobody collecting clears them.
@@ -471,16 +461,17 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 if (publish)
                 {
                     if (!collected) { points.Reset(); ids.Reset(); }
-                    if (Owner.SetGpuFieldSource(source, fieldSource->Tags, points, ids) != ELiberaRuntimeResult::Ok)
+                    const auto tags = FLiberaFieldTags(fieldSource->Tags);
+                    if (points.Num() != ids.Num() * 3 || playing->setGpuFieldSource(source, tags.GetData(), tags.Num(), points.GetData(),
+                            reinterpret_cast<const std::uint64_t*>(ids.GetData()), static_cast<std::size_t>(ids.Num())) != liberafx::Result::Ok)
                         return Fail(TEXT("Cannot hand GPU particles to the World Field."));
-                    if (!registered && Owner.SetFieldSourceScope(liberafx::FieldSourceKind::GpuPoints, source, instance->Container,
-                            instance->Container.IsValid() ? instance->Id : 0) != ELiberaRuntimeResult::Ok)
+                    if (!registered && !PlaceFieldSource(liberafx::FieldSourceKind::GpuPoints, source, *instance))
                         return Fail(TEXT("Cannot tell which effect GPU particles of the World Field belong to."));
                     GpuFieldSources.Add(source);
                     if (ids.IsEmpty()) GpuFieldSourcesWithPoints.Remove(source);
                     else GpuFieldSourcesWithPoints.Add(source);
                 }
-                if (Owner.SetGpuFieldSourceDrawMatrix(source, fieldDraw) != ELiberaRuntimeResult::Ok)
+                if (playing->setGpuFieldSourceDrawMatrix(source, fieldDraw) != liberafx::Result::Ok)
                     return Fail(TEXT("Cannot place GPU particles in the World Field."));
             }
             if (!instance->GpuRuntimeIsFluid[gpuIndex] && gpu->GetParticleFieldCount() > 0)
@@ -553,12 +544,8 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
             {
                 auto countVec = FVector4{}, valVec = FVector4{};
                 auto countWidth = int32{}, valWidth = int32{};
-                const auto r1 = instance->Container.IsValid()
-                    ? Owner.ReadChildValue(instance->Container, instance->Id, burstPair->Key, countVec, countWidth)
-                    : Owner.ReadRootValue(burstPair->Key, countVec, countWidth);
-                const auto r2 = instance->Container.IsValid()
-                    ? Owner.ReadChildValue(instance->Container, instance->Id, burstPair->Value, valVec, valWidth)
-                    : Owner.ReadRootValue(burstPair->Value, valVec, valWidth);
+                const auto r1 = Host(*instance).ReadValue(burstPair->Key, countVec, countWidth);
+                const auto r2 = Host(*instance).ReadValue(burstPair->Value, valVec, valWidth);
                 if (r1 != ELiberaRuntimeResult::Ok || r2 != ELiberaRuntimeResult::Ok ||
                     countWidth < 1 || countWidth > 4 || valWidth < 1 || valWidth > 4 ||
                     !FMath::IsFinite(countVec.X) || !FMath::IsFinite(valVec.X))
@@ -567,7 +554,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 }
                 auto burstPlan = LiberaGpuFrameBoundary::FBurstPlan{};
                 if (!LiberaGpuFrameBoundary::BuildBurst(countVec.X,
-                    Owner.TakenGpuBirths(true, instance->Container, burstPair->Value, valVec.X),
+                    TakenGpuBirths(true, *instance, burstPair->Value, valVec.X),
                     instance->GpuBurstCounters.FindRef(instance->GpuRuntimeNodeIds[gpuIndex]), burstPlan))
                 {
                     return Fail(TEXT("GPU burst source exceeds finite scheduling range."));
@@ -593,13 +580,13 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
     // Renderer count never enters this scheduling table.
     for (const auto source : GpuFieldSources)
         if (!GpuFieldSourcesSeen.Contains(source))
-            Owner.SetGpuFieldSource(source, {}, {}, {}); // the system's instance is gone
+            (void)playing->setGpuFieldSource(source, nullptr, 0, nullptr, nullptr, 0); // the system's instance is gone
     GpuFieldSources = GpuFieldSources.Intersect(GpuFieldSourcesSeen);
     GpuFieldSourcesWithPoints = GpuFieldSourcesWithPoints.Intersect(GpuFieldSourcesSeen);
     GpuFieldSourcesSeen.Reset();
     for (const auto source : FluidFieldSources)
         if (!FluidFieldSourcesSeen.Contains(source))
-            Owner.SetFluidFieldSource(source, {}, nullptr, nullptr, nullptr, nullptr, nullptr); // the fluid's instance is gone
+            (void)playing->setFluidFieldSource(source, nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr); // the fluid's instance is gone
     FluidFieldSources = FluidFieldSources.Intersect(FluidFieldSourcesSeen);
     FluidFieldSourcesWithFlow = FluidFieldSourcesWithFlow.Intersect(FluidFieldSourcesSeen);
     FluidFieldSourcesSeen.Reset();

@@ -220,17 +220,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     auto drawWorld = Owner.EffectToWorldMatrix();
     if (!system.DrawRows.IsEmpty())
     {
-        for (auto row = 0; row < 4; ++row)
-        {
-            FVector4 value;
-            auto width = int32{};
-            const auto read = instance.Container.IsValid()
-                ? Owner.ReadChildValue(instance.Container, instance.Id, system.DrawRows[row], value, width)
-                : Owner.ReadRootValue(system.DrawRows[row], value, width);
-            if (read != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
-                return Fail(TEXT("Could not read CPU Draw Matrix."));
-            for (auto column = 0; column < 4; ++column) drawWorld.M[column][row] = value[column];
-        }
+        if (!ReadDrawRows(instance, system.DrawRows, drawWorld)) return Fail(TEXT("Could not read CPU Draw Matrix."));
         drawWorld = drawWorld * Owner.EffectToWorldMatrix();
     }
     const auto basis = Owner.EffectCoordinateBasis();
@@ -291,22 +281,19 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
     }
     {
         TRACE_CPUPROFILER_EVENT_SCOPE(Libera_CpuSprite_Read);
-        for (auto offset = 0; offset < count; offset += 256)
+        if (!ReadParticles(instance, system.SystemId, count, particles.GetData(), custom.GetData(), customStride))
+            return Fail(TEXT("CPU Sprite Render Graph input read failed."));
+        if (procedural && count > 0)
         {
-            const auto chunk = FMath::Min(256, count - offset);
-            SIZE_T written = 0;
-            if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.SystemId, offset, particles.GetData() + offset,
-                    chunk, written, customStride ? custom.GetData() + offset * customStride : nullptr, customStride) !=
-                    ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
-                return Fail(TEXT("CPU Sprite Render Graph input read failed."));
-            if (!procedural) continue;
-            if (Owner.ReadCpuParticleMaterialBatch(instance.Container, instance.Id, system.SystemId, offset,
-                    materials.GetData() + offset, chunk, written, system.MaterialCustomSlots.GetData()) != ELiberaRuntimeResult::Ok ||
-                written != static_cast<SIZE_T>(chunk))
+            const auto host = Host(instance);
+            const auto particlesToRead = static_cast<std::size_t>(count);
+            auto written = std::size_t{};
+            if (!host || host->cpuParticleReadMaterial(host.Scope, FLiberaNodeBytes(system.SystemId), 0, materials.GetData(), particlesToRead, written,
+                    system.MaterialCustomSlots.GetData()) != liberafx::Result::Ok || written != particlesToRead)
                 return Fail(TEXT("CPU Sprite material attribute read failed."));
-            if (extraCount && (Owner.ReadCpuParticleMaterialCustom(instance.Container, instance.Id, system.SystemId, offset,
-                    system.MaterialCustomSlots.GetData() + 16, extraCount, extras.GetData() + offset * extraCount, chunk, written) !=
-                    ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk)))
+            if (extraCount && (host->cpuParticleReadMaterialCustom(host.Scope, FLiberaNodeBytes(system.SystemId), 0,
+                    system.MaterialCustomSlots.GetData() + 16, static_cast<std::size_t>(extraCount), extras.GetData(), particlesToRead, written) !=
+                    liberafx::Result::Ok || written != particlesToRead))
                 return Fail(TEXT("CPU Sprite custom data read failed."));
         }
     }

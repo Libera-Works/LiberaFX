@@ -34,6 +34,7 @@
 #include "Materials/Material.h"
 
 #include "LiberaSpawnableComponent.h"
+#include "Components/LiberaHostAccess.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectAsset.h"
 #include "LiberaGpuEffectRuntime.h"
@@ -733,9 +734,23 @@ struct FLiberaSpawnableRenderState::FImpl
     // #128: the GPU Particle's Owner Discontinuity rows from its scope (the no-discontinuity defaults when unbound).
     bool ReadGpuEffectValues(const FDefinition& definition, FGuid nodeId, FGuid container, int64 instance,
         FLiberaGpuEffectValues& values, int32 fixedStep = -1);
-    // A value of the scope: of fixed step fixedStep (#147, the value Core recorded after that step) or, for -1, now.
-    ELiberaRuntimeResult ReadScopeValue(FGuid container, int64 instance, FGuid node, int32 fixedStep, FVector4& value,
-        int32& width) const;
+    // #262 (instance-matrix.md): where the Instance Matrix has a Spawnable instance, in host world.
+    void ReadAnchor(FInstance& instance) const;
+    FLiberaHostAccess Host(const FInstance& instance) const { return Owner.AccessHost(instance.Container, instance.Id); }
+    // The four rows of a Draw Matrix into the columns of matrix. False: a row is no finite FloatX4.
+    bool ReadDrawRows(const FInstance& instance, const TArray<FGuid>& rows, FMatrix& matrix) const;
+    // The particles [0, count) of a CPU system for a Render Graph; custom takes customStride numbers for each.
+    bool ReadParticles(const FInstance& instance, const FGuid& system, int32 count, liberafx::RenderParticle* particles, double* custom,
+        int32 customStride) const;
+    // The World Fields that the scope's GPU particles read, as step `step` of the last advance had them (-1: as they are now; #147), in
+    // effect world and valid until the next advance. Empty when they read none.
+    bool ReadWorldFields(const FInstance& instance, int32 step, TConstArrayView<uint32>& words) const;
+    // #581: a wired rate, or the number of a burst, of GPU particles, as Core takes it.
+    double TakenGpuBirths(bool burst, const FInstance& instance, const FGuid& node, double value) const;
+    // #231 (quality-lod.md §8.1): a GPU Particle that is set to Stop and off at the host's quality tier is skipped and cleared.
+    bool IsGpuSystemStopped(const FInstance& instance, const FGuid& node) const;
+    // #377: a new source of a World Field belongs to the effect of its instance.
+    bool PlaceFieldSource(liberafx::FieldSourceKind kind, uint32 source, const FInstance& instance) const;
 
     bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
     // The live Fluid 2D runtime an ancestor scope of this instance owns, or null.

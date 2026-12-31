@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS && PLATFORM_WINDOWS
 #include "LiberaSpawnableComponent.h"
+#include "Components/LiberaHostAccess.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestDebugger.h"
 #include "LiberaTestWorld.h"
@@ -67,8 +68,31 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
     component->Package = asset;
     actor->AddInstanceComponent(component);
     component->RegisterComponent();
+    const auto refused = [&](const TCHAR* when, ELiberaRuntimeResult why) // every way to the host gives the same answer
+    {
+        auto value = FVector4{};
+        auto width = int32{};
+        auto count = uint32{};
+        for (const auto& host : {component->AccessHost(), component->AccessHost(id(0), 1)})
+            TestTrue(FString::Printf(TEXT("%s: no access to the host"), when), !host && host.Result == why);
+        TestEqual(FString::Printf(TEXT("%s: a value of the effect"), when), component->ReadRootValue(id(16), value, width), why);
+        TestEqual(FString::Printf(TEXT("%s: a value of the child"), when), component->ReadChildValue(id(0), 1, id(16), value, width), why);
+        TestEqual(FString::Printf(TEXT("%s: the particles"), when), component->ReadCpuParticleCount(id(16), count), why);
+        TestEqual(FString::Printf(TEXT("%s: the interpolation"), when), component->SetRenderInterpolation(true), why);
+        TestEqual(FString::Printf(TEXT("%s: the blend"), when), component->ReadRenderBlend(), -1.0f);
+    };
+    refused(TEXT("Before Play"), ELiberaRuntimeResult::NotReady);
     if (!TestEqual(TEXT("OnStart creates the only child"), component->Play(), ELiberaRuntimeResult::Ok)) return false;
     constexpr auto firstChild = int64{1}; // This fixture starts one child in a new host.
+    {
+        const auto effect = component->AccessHost(), child = component->AccessHost(id(0), firstChild);
+        TestTrue(TEXT("The effect and its child have one host"), effect && effect.Host == child.Host && !effect.Container() && child.Container());
+        TestEqual(TEXT("A group without an instance is refused"), component->AccessHost(id(0), 0).Result, ELiberaRuntimeResult::InvalidArgument);
+        TestEqual(TEXT("An instance without a group is refused"), component->AccessHost(FGuid(), firstChild).Result, ELiberaRuntimeResult::InvalidArgument);
+        auto value = FVector4{};
+        auto width = int32{};
+        TestNotEqual(TEXT("A child that does not live has no values"), component->ReadChildValue(id(0), 99, id(16), value, width), ELiberaRuntimeResult::Ok);
+    }
     auto generation = component->GetDebuggerGeneration();
     controller.Restart();
     if (!TestEqual(TEXT("Attach exact child on game thread"),
@@ -87,11 +111,13 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
     auto start = FPlatformTime::Seconds();
     component->TickComponent(.016f, LEVELTICK_All, nullptr);
     TestEqual(TEXT("Conflicting mutation reports Busy"), component->ForceTerminateChild(id(0), firstChild), ELiberaRuntimeResult::Busy);
+    refused(TEXT("While the debugger holds the effect"), ELiberaRuntimeResult::Busy);
     TestEqual(TEXT("Paused snapshot stays visible"), component->GetRenderObjectCount(), draws);
     TestTrue(TEXT("Game-thread tick under one second while worker remains paused"),
         FPlatformTime::Seconds() - start < 1 && exchange(0) && frame[4] == 2);
     start = FPlatformTime::Seconds();
     component->DestroyComponent(); // The private controller stays open until teardown returns.
+    refused(TEXT("After the component is destroyed"), ELiberaRuntimeResult::NotReady);
     auto count = DWORD{};
     auto closed = !PeekNamedPipe(pipe, nullptr, 0, nullptr, &count, nullptr) &&
         (GetLastError() == ERROR_BROKEN_PIPE || GetLastError() == ERROR_PIPE_NOT_CONNECTED);

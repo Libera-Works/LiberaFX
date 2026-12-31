@@ -182,7 +182,7 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                     instance->Container, instance->Id, drawTransform, connected))
                 return;
             const auto localToWorld = connected ? drawTransform : ownerMatrix;
-            const auto shown = visible && !Impl->Owner.IsGpuSystemStopped(instance->Container, instance->GpuRuntimeNodeIds[gpuIndex]);
+            const auto shown = visible && !Impl->IsGpuSystemStopped(*instance, instance->GpuRuntimeNodeIds[gpuIndex]);
             const auto updated = instance->GpuRuntimeIsFluid[gpuIndex]
                 ? (instance->Gpu[gpuIndex]->IsFluid3D()
                     ? instance->Gpu[gpuIndex]->SetFluid3DPresentation(localToWorld, ownerMatrix, shown,

@@ -7,11 +7,12 @@ bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(FInstance& instan
     const double* fieldDraw, bool stopped)
 {
     // #377: the boxes count from where the Fields of the system's effect stand.
-    const auto instanceId = instance.Container.IsValid() ? instance.Id : 0;
+    const auto host = Host(instance);
+    if (!host) return Fail(TEXT("Cannot hand GPU particles to a Particle Field."), host.Result);
     if (!instance.FieldOrigin)
     {
         double origin[3];
-        if (Owner.ReadFieldOrigin(instance.Container, instanceId, origin) != ELiberaRuntimeResult::Ok)
+        if (host->fieldOrigin(host.Scope, origin) != liberafx::Result::Ok)
             return Fail(TEXT("Cannot read where the Fields of GPU particles stand."));
         instance.FieldOrigin = FVector(origin[0], origin[1], origin[2]);
     }
@@ -34,7 +35,7 @@ bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(FInstance& instan
         // Registered with an empty grid first, so the next advance can tell whether the Field takes the source;
         // the system gathers and reads back only while it does.
         const auto registered = ParticleFieldSources.Contains(source);
-        const auto collected = registered && !stopped && Owner.IsParticleFieldSourceCollected(source);
+        const auto collected = registered && !stopped && host->particleFieldSourceCollected(source);
         gpu.SetParticleFieldGather(index, collected, rows);
         auto cells = TArray<uint32>{};
         auto latency = int32{};
@@ -44,10 +45,9 @@ bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(FInstance& instan
         if (registered && !filled && (collected || !ParticleFieldSourcesWithCells.Contains(source))) continue;
         if (!filled) cells.Init(0u, gather->CellCount() * int32(liberafx::particle_field::kLbWordsPerCell));
         const uint32 dims[3] = {uint32(gather->Dims.X), uint32(gather->Dims.Y), uint32(gather->Dims.Z)};
-        if (Owner.SetParticleFieldSource(source, uint32(gather->Field), dims, cells.GetData()) != ELiberaRuntimeResult::Ok)
+        if (host->setParticleFieldSource(source, uint32(gather->Field), dims, cells.GetData()) != liberafx::Result::Ok)
             return Fail(TEXT("Cannot hand GPU particles to a Particle Field."));
-        if (!registered && Owner.SetFieldSourceScope(liberafx::FieldSourceKind::ParticleGrid, source, instance.Container, instanceId) !=
-            ELiberaRuntimeResult::Ok)
+        if (!registered && !PlaceFieldSource(liberafx::FieldSourceKind::ParticleGrid, source, instance))
             return Fail(TEXT("Cannot tell which effect a Particle Field's particles belong to."));
         ParticleFieldSources.Add(source);
         if (filled) ParticleFieldSourcesWithCells.Add(source);
@@ -58,9 +58,10 @@ bool FLiberaSpawnableRenderState::FImpl::PublishParticleFields(FInstance& instan
 
 void FLiberaSpawnableRenderState::FImpl::RetireParticleFieldSources()
 {
+    const auto host = Owner.AccessHost();
     for (const auto source : ParticleFieldSources)
-        if (!ParticleFieldSourcesSeen.Contains(source))
-            Owner.SetParticleFieldSource(source, 0, nullptr, nullptr); // the system's instance is gone
+        if (host && !ParticleFieldSourcesSeen.Contains(source))
+            (void)host->setParticleFieldSource(source, 0, nullptr, nullptr); // the system's instance is gone
     ParticleFieldSources = ParticleFieldSources.Intersect(ParticleFieldSourcesSeen);
     ParticleFieldSourcesWithCells = ParticleFieldSourcesWithCells.Intersect(ParticleFieldSourcesSeen);
     ParticleFieldSourcesSeen.Reset();

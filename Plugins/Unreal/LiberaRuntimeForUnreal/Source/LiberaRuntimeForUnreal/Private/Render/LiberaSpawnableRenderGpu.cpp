@@ -133,7 +133,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReconcileGpuScopes()
         [&]() { return Owner.GetRenderHostGeneration(); },
         [&](const auto& scope, double& endTime)
         {
-            return Owner.ReadScopeEmissionEnd(scope.Container, scope.Instance, endTime);
+            endTime = 0;
+            const auto host = Owner.AccessHost(scope.Container, scope.Instance);
+            return host ? ToLiberaResult(host->scopeEmissionEnd(host.Scope, endTime)) : host.Result;
         }, retired, result, error))
     {
         return Fail(error, result);
@@ -539,11 +541,12 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuDrawTransform(const FDefinition&
         return Fail(TEXT("GPU draw Matrix binding is incomplete."));
     connected = true;
     matrix = FMatrix44f::Identity;
+    const auto host = Owner.AccessHost(container, instance);
     for (auto row = 0; row < 4; ++row)
     {
         auto value = FVector4{};
         auto width = int32{};
-        const auto result = ReadScopeValue(container, instance, (*rows)[row], fixedStep, value, width);
+        const auto result = host.ReadValue((*rows)[row], value, width, fixedStep);
         if (result != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
             return Fail(TEXT("GPU draw Matrix row could not be read as a finite FloatX4 from its matching scope."));
         for (auto column = 0; column < 4; ++column)
@@ -558,7 +561,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuEffectValues(const FDefinition& 
 {
     values = FLiberaGpuEffectValues{};
     float births[FLiberaGpuEffectValues::BirthRowCount * 4];
-    if (Owner.ReadGpuBirthSpread(container, instance, nodeId, FMath::Max(fixedStep, 0), births))
+    const auto host = Owner.AccessHost(container, instance);
+    if (host && host->gpuBirthSpread(host.Scope, FLiberaNodeBytes(nodeId), static_cast<uint32>(FMath::Max(fixedStep, 0)), births)) // #437
         for (auto row = 0; row < FLiberaGpuEffectValues::BirthRowCount; ++row)
             values.Births[row] = FVector4f(births[row * 4], births[row * 4 + 1], births[row * 4 + 2], births[row * 4 + 3]);
     const auto* rows = definition.GpuDiscontinuity.Find(nodeId);
@@ -569,7 +573,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuEffectValues(const FDefinition& 
     {
         auto value = FVector4{};
         auto width = int32{};
-        const auto result = ReadScopeValue(container, instance, (*rows)[row], fixedStep, value, width);
+        const auto result = host.ReadValue((*rows)[row], value, width, fixedStep);
         if (result != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
             return Fail(TEXT("GPU Owner Discontinuity row could not be read as a finite FloatX4 from its matching scope."));
         values.Rows[row] = FVector4f(float(value.X), float(value.Y), float(value.Z), float(value.W));
@@ -606,8 +610,8 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
     check(IsInGameThread());
     // #250: a fixed-step effect that interpolates draws its GPU particles between the step before the last and the last
     // step: the particles are copied just before the frame's last step and mixed by the clock's alpha after it.
-    auto fixedSteps = int32{};
-    const auto fixedStep = Owner.ReadFixedStep(fixedSteps) > 0;
+    const auto playing = Owner.AccessHost();
+    const auto fixedStep = playing && playing->fixedStepInfo().stepSeconds > 0;
     const auto renderBlend = fixedStep ? Owner.ReadRenderBlend() : -1.0f;
     // #274: the steps of systems of one template are recorded together (one pass per kernel), before the models read
     // them: round k holds the k-th step of every system and is recorded when the round ends, so a #250 copy taken before

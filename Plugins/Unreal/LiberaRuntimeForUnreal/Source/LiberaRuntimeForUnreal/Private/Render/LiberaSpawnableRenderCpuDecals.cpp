@@ -113,17 +113,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
     auto drawWorld = Owner.EffectToWorldMatrix();
     if (!system.DrawRows.IsEmpty())
     {
-        for (auto row = 0; row < 4; ++row)
-        {
-            FVector4 value;
-            auto width = int32{};
-            const auto read = instance.Container.IsValid()
-                ? Owner.ReadChildValue(instance.Container, instance.Id, system.DrawRows[row], value, width)
-                : Owner.ReadRootValue(system.DrawRows[row], value, width);
-            if (read != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
-                return Fail(TEXT("Could not read CPU decal Draw Matrix."));
-            for (auto column = 0; column < 4; ++column) drawWorld.M[column][row] = value[column];
-        }
+        if (!ReadDrawRows(instance, system.DrawRows, drawWorld)) return Fail(TEXT("Could not read CPU decal Draw Matrix."));
         drawWorld = drawWorld * Owner.EffectToWorldMatrix();
     }
     const auto effectDraw = drawWorld * Owner.EffectToWorldMatrix().Inverse();
@@ -152,15 +142,8 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuDecal(FInstance& instance, con
     particles.SetNumUninitialized(count);
     custom.SetNumZeroed(count * customStride);
     outputs.SetNumUninitialized(count * stride);
-    for (auto offset = 0; offset < count; offset += 256)
-    {
-        const auto chunk = FMath::Min(256, count - offset);
-        SIZE_T written = 0;
-        if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.SystemId, offset, particles.GetData() + offset,
-                chunk, written, customStride ? custom.GetData() + offset * customStride : nullptr, customStride) !=
-                ELiberaRuntimeResult::Ok || written != static_cast<SIZE_T>(chunk))
-            return Fail(TEXT("CPU decal Render Graph input read failed."));
-    }
+    if (!ReadParticles(instance, system.SystemId, count, particles.GetData(), custom.GetData(), customStride))
+        return Fail(TEXT("CPU decal Render Graph input read failed."));
     if (count > 0 && evaluator.evaluate(particles.GetData(), static_cast<std::size_t>(count),
             customStride ? custom.GetData() : nullptr, static_cast<std::size_t>(customStride), outputs.GetData()) != liberafx::Result::Ok)
         return Fail(TEXT("CPU decal Render Graph evaluation failed."));

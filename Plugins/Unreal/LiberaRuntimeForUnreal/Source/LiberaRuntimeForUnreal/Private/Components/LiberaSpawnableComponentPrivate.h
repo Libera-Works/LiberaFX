@@ -13,6 +13,7 @@
 #include "liberafx/engine/Live/LbSpawnableDebugJob.h"
 #include "liberafx/engine/Host/LbFrameInputs.h"
 
+#include "LiberaHostAccess.h"
 #include "LiberaNativeState.h"
 #include "LiberaNativeNodesInternal.h"
 #include "LiberaSpawnableAsset.h"

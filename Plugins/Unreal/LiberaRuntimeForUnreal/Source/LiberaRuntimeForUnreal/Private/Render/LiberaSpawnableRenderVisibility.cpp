@@ -54,7 +54,7 @@ bool FLiberaSpawnableRenderState::FImpl::ShouldBuildDraw(const FInstance& instan
 
 bool FLiberaSpawnableRenderState::FImpl::BudgetHidden() const
 {
-    const auto* host = Owner.GetNativeHostForFields();
+    const auto host = Owner.AccessHost();
     return host && host->displayHidden();
 }
 

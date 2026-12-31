@@ -52,6 +52,7 @@ class FLiberaSpawnableRenderState;
 struct FLiberaPrepareDraws;
 struct FLiberaDebugRequest;
 struct ILiberaStepDebugger;
+struct FLiberaHostAccess;
 struct LiberaParticleMaterialValues;
 struct FLiberaGpuDrawBoxLog;
 
@@ -315,7 +316,6 @@ public:
     FVector EffectOriginHost() const;
     // #146: the tier the host's quality nodes read (the game's, else the project's default tier baked into the
     // package); -1 when neither (High). GPU Scalability reads the same.
-    int32 HostQualityTier() const;
     // #290: what the effect's Finish State nodes read, as of the last advance (not finishing without a host).
     liberafx::EffectFinishState HostFinishState() const;
     // #368: the seconds a scope has run at the last advance (an invalid container: the effect); 0 without one.
@@ -667,29 +667,11 @@ public:
     ELiberaRuntimeResult ReadChildValue(FGuid containerId, int64 instanceId, FGuid nodeId,
         FVector4& value, int32& componentCount) const;
 
-    // #581: a wired rate, or the number of a burst, of GPU particles, as Core takes it. An invalid containerId is the root.
-    double TakenGpuBirths(bool burst, FGuid containerId, FGuid nodeId, double value) const;
+    /** C++ only, for LIBERA FX itself: the one way to the effect's host, for the effect or for one of its instances. On the game thread;
+        it waits for the advance in flight. Without a host, and while the debugger's worker has it, the access says so.
+        FLiberaHostAccess is in Private/Components/LiberaHostAccess.h. */
+    FLiberaHostAccess AccessHost(FGuid containerId = FGuid(), int64 instanceId = 0) const;
 
-    // Effect time after which the scope creates no new particles (+inf while open).
-    // An invalid container reads the root scope.
-    ELiberaRuntimeResult ReadScopeEmissionEnd(FGuid containerId, int64 instanceId, double& endTime) const;
-    // #139: the GPU births of one scope for the step (stepStart, now] (Core's host::scopeEmissionWindow: a released
-    // child has ended).
-    // #262 (instance-matrix.md): a Spawnable instance's anchor, its Instance Matrix translation in host world (the
-    // effect's world origin when its pin is unconnected). False without a host or for an unknown instance.
-    bool ReadInstanceAnchor(FGuid containerId, int64 instanceId, FVector& position) const;
-    ELiberaRuntimeResult ReadScopeEmissionWindow(FGuid containerId, int64 instanceId, double stepStart, double scopeStart,
-        double now, bool& bOpen, double& seconds) const;
-    // #147 (docs/design/time-determinism.md, "Fixed step"): a fixed-step effect's step (0 = none) and how many steps the
-    // last advance ran one by one, of a fixed step or an Effect Warmup (0: it was a single one). The GPU programs of a scope
-    // are dispatched once per step 0 .. steps - 1 as ReadGpuStep says, with the inputs that ReadFixedStepValue gives.
-    double ReadFixedStep(int32& steps) const;
-    ELiberaRuntimeResult ReadGpuStep(FGuid containerId, int64 instanceId, int32 step, liberafx::GpuStep& ran) const;
-    ELiberaRuntimeResult ReadFixedStepValue(FGuid containerId, int64 instanceId, FGuid nodeId, int32 step, FVector4& value,
-        int32& componentCount) const;
-    // #437: how the births of a GPU system in a step of the last advance are spread along the way of its Emitter Matrix
-    // (FLiberaGpuEffectValues::Births). False when they are not.
-    bool ReadGpuBirthSpread(FGuid containerId, int64 instanceId, FGuid systemId, int32 step, float rows[32]) const;
     // #250: the alpha a fixed-step effect that interpolates draws its GPU particles by (between the step before the last
     // and the last step), or -1: draw the last step (no fixed step, interpolation off, no host).
     float ReadRenderBlend() const;
@@ -705,55 +687,6 @@ public:
     ELiberaRuntimeResult ReadCpuParticleBatch(FGuid containerId, int64 instanceId, FGuid systemId,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, liberafx::CpuParticleTiming* timings,
         SIZE_T capacity, SIZE_T& written) const;
-    // Field topology (W4): what Field `field` (index in the effect's Field table) captured, in capture order.
-    // W6-1: the scope's World Field bindings packed for GPU particles, as step `step` of
-    // the last advance had them (-1: as they are now); empty when none read a Field.
-    // Valid until the next native advance. Bound in effect world: set each consumer's Draw Matrix in a copy
-    // (liberafx/engine/Fields/LbWorldFieldPack.h) before uploading it (#92).
-    ELiberaRuntimeResult ReadWorldFieldGpuData(FGuid containerId, int64 instanceId, int32 step, const uint32*& words, int32& count) const;
-    // #140 GPU Point Set sources: whether a CPU reader of the scope reads Point Set `set` (false when the scope has no CPU
-    // world), and a read-back region (gpu_point_set::regionWords words) handed to the CPU readers from the next advance.
-    ELiberaRuntimeResult ReadGpuPointSetReadBack(FGuid containerId, int64 instanceId, uint32 set, bool& wanted) const;
-    ELiberaRuntimeResult SetGpuPointSet(FGuid containerId, int64 instanceId, uint32 set, const uint32* words, int32 count);
-    // W6-3: GPU particle system `source` as a World Field source (points: effect-space xyz triples,
-    // one id each). Empty tags remove it. Whether a Field took it in the last native advance.
-    ELiberaRuntimeResult SetGpuFieldSource(uint32 source, const TArray<FString>& tags, const TArray<double>& points, const TArray<uint64>& ids);
-    bool IsGpuFieldSourceCollected(uint32 source) const;
-    // #231 (quality-lod.md §8.1): whether GPU Particle `nodeId` of a scope (invalid container: the root) is set to Stop
-    // and off at the host's quality tier; the presentation then skips and clears it.
-    bool IsGpuSystemStopped(FGuid containerId, FGuid nodeId) const;
-    // Fluid Field (field-kinds.md §7.1): a tagged fluid's coarse grid (see SpawnableHost::setFluidFieldSource);
-    // empty tags remove the source.
-    ELiberaRuntimeResult SetFluidFieldSource(uint32 source, const TArray<FString>& tags, const double* domainToEffect,
-        const double* boxMin, const double* boxSize, const uint32* dims, const float* cells);
-    uint32 GetFluidFieldSourceReaders(uint32 source) const;
-    ELiberaRuntimeResult SetFluidGrid(uint32 source, const uint32* dims, uint32& grid);
-    // Particle Field (#120): GPU particle system grid `source` for Field table row `field` (see
-    // SpawnableHost::setParticleFieldSource; dims: 3 counts, cells: 4 fixed-point words a cell); null cells remove it.
-    ELiberaRuntimeResult SetParticleFieldSource(uint32 source, uint32 field, const uint32* dims, const uint32* cells);
-    bool IsParticleFieldSourceCollected(uint32 source) const;
-    // #92: the registered source's Draw Matrix (16 doubles, row-major, translation at 3/7/11, effect space;
-    // null = identity): its points are captured into effect world through it.
-    ELiberaRuntimeResult SetGpuFieldSourceDrawMatrix(uint32 source, const double* matrix);
-    // #377: the scope a source plays in, once after it is registered (see SpawnableHost::setFieldSourceScope), and where the
-    // Fields that the scope reads stand (effect space): the box of a Particle Field counts from there.
-    ELiberaRuntimeResult SetFieldSourceScope(liberafx::FieldSourceKind kind, uint32 source, FGuid containerId, int64 instanceId);
-    ELiberaRuntimeResult ReadFieldOrigin(FGuid containerId, int64 instanceId, double (&origin)[3]) const;
-    // #574: the host and the scope for Core code that reads the playing effect itself (a CPU ribbon: LbRibbonHostUpdate.h), on the game
-    // thread; null with the reason in result.
-    const liberafx::SpawnableHost* GetHostToRead(FGuid containerId, int64 instanceId, liberafx::SpawnableScope& scope,
-        ELiberaRuntimeResult& result) const;
-    // #192: Point Set `index` of the scope as it is now (effect space; the copy shares its data), for a Procedural Model;
-    // NotReady while it has no points.
-    ELiberaRuntimeResult ReadPointSet(FGuid containerId, int64 instanceId, SIZE_T index, liberafx::point_set::PointSet& set) const;
-    // Render Graph inputs (simulation space); custom receives customStride slots per particle.
-    ELiberaRuntimeResult ReadCpuParticleRender(FGuid containerId, int64 instanceId, FGuid systemId,
-        SIZE_T first, liberafx::RenderParticle* particles, SIZE_T capacity, SIZE_T& written,
-        double* custom = nullptr, SIZE_T customStride = 0) const;
-    ELiberaRuntimeResult ReadCpuParticleMaterialBatch(FGuid containerId, int64 instanceId, FGuid systemId,
-        SIZE_T first, LiberaParticleMaterialValues* values, SIZE_T capacity, SIZE_T& written, const uint32* customSlots = nullptr) const;
-    ELiberaRuntimeResult ReadCpuParticleMaterialCustom(FGuid containerId, int64 instanceId, FGuid systemId,
-        SIZE_T first, const uint32* slots, SIZE_T slotCount, float* values, SIZE_T capacity, SIZE_T& written) const;
     ELiberaRuntimeResult ReadCpuParticleAt(FGuid containerId, int64 instanceId,
         FGuid systemId, SIZE_T index, uint64& particleId,
         double& positionX, double& positionY, double& positionZ,

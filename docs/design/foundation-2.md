@@ -587,7 +587,8 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
 
 ## 7. Public C++ names of the Unreal plugin that are gone or changed (for the release notes)
 
-None of them was a Blueprint function, and neither docs, examples nor samples name one.
+None of them was a Blueprint function, and neither docs, examples nor samples name one. For games stay: `ReadRootValue`, `ReadChildValue`,
+`ReadCpuParticleCount`, `ReadCpuParticleAt`, `ReadCpuParticleBatch`, `ReadRenderBlend` and `SetRenderInterpolation`.
 
 | Step | Name | Use instead |
 | --- | --- | --- |
@@ -598,3 +599,13 @@ None of them was a Blueprint function, and neither docs, examples nor samples na
 | H1 | `ULiberaGpuEffectRuntime::GetPreviewBounds`, `LocalPreviewBounds` | nothing; the runtime measures the bounds itself |
 | H1 | `ULiberaGpuEffectRuntime::GetSceneViewExtension`, `IsGpuBatching`, `GetDecalReadbacksQueued` | nothing |
 | H1 | `FLiberaGpuCpuSprites::IsConfigured`, `FLiberaGpuMetaballSurface::GetMaxVertices` | nothing |
+| G5 | `FLiberaLiveGameSession` | the same class, in the module `LiberaLivePreview` (not in Shipping games); `ULiberaLiveGameEndpointComponent` stays where it is, and in a Shipping game it does nothing |
+| G5 | `SetLiberaEditorConnectionMaker`, `FMakeLiberaEditorConnection` | `LiberaLivePreviewParts()`; for LIBERA FX itself |
+| G5 | `FLiberaDebugDrawScope` | nothing; it belongs to the preview |
+| G5 | `FLiberaProfileMeasurement` | nothing; no function gave one |
+| G5 | `ULiberaSpawnableComponent::AttachExecutionDebugger`, `ULiberaEffectComponent::AttachPackageDebugger` and `AttachExecutionDebugger` | the same functions; in a Shipping game they answer `UnsupportedBinary` now |
+| H2 | `ULiberaSpawnableComponent::GetHostToRead` | `AccessHost`; for LIBERA FX itself |
+| H2 | `ReadCpuParticleRender`, `ReadCpuParticleMaterialBatch`, `ReadCpuParticleMaterialCustom` of the same class | `ReadCpuParticleBatch` |
+| H2 | `ReadFixedStep`, `ReadFixedStepValue`, `ReadGpuStep`, `ReadGpuBirthSpread`, `ReadScopeEmissionEnd`, `ReadScopeEmissionWindow`, `TakenGpuBirths`, `IsGpuSystemStopped`, `HostQualityTier` | nothing; only the draws of LIBERA FX need them |
+| H2 | `ReadInstanceAnchor`, `ReadPointSet`, `ReadWorldFieldGpuData`, `ReadFieldOrigin`, `ReadGpuPointSetReadBack`, `SetGpuPointSet` | nothing, as above |
+| H2 | `SetGpuFieldSource`, `SetGpuFieldSourceDrawMatrix`, `IsGpuFieldSourceCollected`, `SetFieldSourceScope`, `SetFluidFieldSource`, `SetFluidGrid`, `GetFluidFieldSourceReaders`, `SetParticleFieldSource`, `IsParticleFieldSourceCollected` | nothing, as above |

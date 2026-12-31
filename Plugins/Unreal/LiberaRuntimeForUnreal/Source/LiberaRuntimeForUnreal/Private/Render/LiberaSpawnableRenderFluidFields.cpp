@@ -1,6 +1,7 @@
 // Fluid Field (docs/design/field-kinds.md §7.1): hands each tagged fluid's read-back coarse grid to the
 // native host, where Collect Libera Fluids Fields find it by tags.
 #include "LiberaSpawnableRenderStateImpl.h"
+#include "LiberaFieldTags.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 
 bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(const FInstance& instance, ULiberaGpuEffectRuntime& gpu, uint32 source, bool stopped)
@@ -9,10 +10,12 @@ bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(const FInstance& inst
     double boxMin[3], boxSize[3];
     if (!field || !gpu.GetFluidFieldBox(boxMin, boxSize)) return true;
     FluidFieldSourcesSeen.Add(source);
+    const auto host = Host(instance);
+    if (!host) return Fail(TEXT("Cannot hand a fluid to the World Field."), host.Result);
     // Registered standing still first, so the next advance can tell whether a Field collects the tags; the
     // fluid reduces only while one does, and reads back only while the CPU reads it.
     const auto registered = FluidFieldSources.Contains(source);
-    const auto readers = registered && !stopped ? Owner.GetFluidFieldSourceReaders(source) : 0u;
+    const auto readers = registered && !stopped ? host->fluidFieldSourceReaders(source) : 0u;
     const auto collected = (readers & liberafx::gpu::kLbFluidReadByCpu) != 0;
     gpu.SetFluidFieldReaders(readers);
     auto& cells = FluidFieldCells;
@@ -24,17 +27,16 @@ bool FLiberaSpawnableRenderState::FImpl::PublishFluidField(const FInstance& inst
     if (registered && !flowing && (collected || !FluidFieldSourcesWithFlow.Contains(source))) return true;
     if (!flowing) domainToEffect = gpu.GetFluidDomainToEffect();
     const uint32 dims[3] = {uint32(field->Dims.X), uint32(field->Dims.Y), uint32(field->Dims.Z)};
-    if (Owner.SetFluidFieldSource(source, field->Tags, domainToEffect.data(), boxMin, boxSize, dims,
-            flowing ? cells.GetData() : nullptr) !=
-        ELiberaRuntimeResult::Ok)
+    const auto tags = FLiberaFieldTags(field->Tags);
+    if (host->setFluidFieldSource(source, tags.GetData(), tags.Num(), domainToEffect.data(), boxMin, boxSize, dims,
+            flowing ? cells.GetData() : nullptr) != liberafx::Result::Ok)
         return Fail(TEXT("Cannot hand a fluid to the World Field."));
-    if (!registered && Owner.SetFieldSourceScope(liberafx::FieldSourceKind::Fluid, source, instance.Container,
-            instance.Container.IsValid() ? instance.Id : 0) != ELiberaRuntimeResult::Ok)
+    if (!registered && !PlaceFieldSource(liberafx::FieldSourceKind::Fluid, source, instance))
         return Fail(TEXT("Cannot tell which effect a fluid of the World Field belongs to."));
     if (!registered)
     {
         auto grid = uint32{};
-        if (Owner.SetFluidGrid(source, field->GpuDims, grid) != ELiberaRuntimeResult::Ok)
+        if (host->setFluidGrid(source, field->GpuDims, grid) != liberafx::Result::Ok)
             return Fail(TEXT("Cannot name the grid of a fluid of the World Field."));
         gpu.SetFluidGrid(grid);
     }

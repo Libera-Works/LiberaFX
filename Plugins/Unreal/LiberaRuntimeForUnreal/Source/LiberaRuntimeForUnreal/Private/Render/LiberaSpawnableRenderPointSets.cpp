@@ -16,13 +16,14 @@ bool FLiberaSpawnableRenderState::FImpl::PublishGpuPointSets(FInstance& instance
         {
             runtimes.Add(instance.Gpu[index].Get());
             stopping.Add(!runtimes.Last()->IsQualityStopped() && instance.GpuRuntimeNodeIds.IsValidIndex(index) &&
-                Owner.IsGpuSystemStopped(instance.Container, instance.GpuRuntimeNodeIds[index]));
+                IsGpuSystemStopped(instance, instance.GpuRuntimeNodeIds[index]));
         }
         sources += instance.Gpu[index]->GetPointSetPublishCount();
     }
     if (sources == 0) return true;
     // Set indices are the scope's Point Set table: every GPU reader of the scope installs every source of the scope.
-    const auto scope = instance.Container.IsValid() ? instance.Id : 0;
+    const auto host = Host(instance);
+    if (!host) return Fail(TEXT("Cannot read whether a CPU reader reads a GPU Point Set."), host.Result);
     for (auto system = 0; system < runtimes.Num(); ++system)
     {
         auto* runtime = runtimes[system];
@@ -31,18 +32,17 @@ bool FLiberaSpawnableRenderState::FImpl::PublishGpuPointSets(FInstance& instance
         {
             const auto set = runtime->GetPointSetPublish(index)->Set;
             auto wanted = false;
-            const auto read = Owner.ReadGpuPointSetReadBack(instance.Container, scope, set, wanted);
-            if (read != ELiberaRuntimeResult::Ok)
-                return Fail(TEXT("Cannot read whether a CPU reader reads a GPU Point Set."), read);
+            const auto read = host->gpuPointSetReadBack(host.Scope, set, wanted);
+            if (read == liberafx::Result::InvalidHandle) wanted = false; // the scope has no CPU world, so no CPU reader
+            else if (read != liberafx::Result::Ok) return Fail(TEXT("Cannot read whether a CPU reader reads a GPU Point Set."), ToLiberaResult(read));
             // Read back only while a CPU reader reads the set; a region arrives 2-3 frames after its snapshot.
             runtime->SetPointSetReadBack(index, wanted);
             auto words = TArray<uint32>{};
             if (stopping[system]) runtime->StopPointSet(index, words);
             else if (!runtime->ConsumePointSet(index, words)) continue;
             if (!wanted) continue;
-            const auto result = Owner.SetGpuPointSet(instance.Container, scope, set, words.GetData(), words.Num());
-            if (result != ELiberaRuntimeResult::Ok)
-                return Fail(TEXT("Core rejected a read-back GPU Point Set region."), result);
+            const auto result = host->setGpuPointSet(host.Scope, set, words.GetData(), static_cast<std::uint64_t>(words.Num()));
+            if (result != liberafx::Result::Ok) return Fail(TEXT("Core rejected a read-back GPU Point Set region."), ToLiberaResult(result));
             runtime->CountPointSetHandOff(index);
         }
     }

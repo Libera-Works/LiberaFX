@@ -5,25 +5,14 @@
 #include "LiberaSpawnableRenderStateImpl.h"
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
 
-ELiberaRuntimeResult FLiberaSpawnableRenderState::FImpl::ReadScopeValue(FGuid container, int64 instance, FGuid node,
-    int32 fixedStep, FVector4& value, int32& width) const
-{
-    if (fixedStep >= 0)
-        return Owner.ReadFixedStepValue(container, container.IsValid() ? instance : 0, node, fixedStep, value, width);
-    return container.IsValid() ? Owner.ReadChildValue(container, instance, node, value, width)
-                               : Owner.ReadRootValue(node, value, width);
-}
-
 bool FLiberaSpawnableRenderState::FImpl::StageFixedSteps(FInstance& instance, int32 gpuIndex, int32 steps, const double fieldDraw[16],
     FLiberaScopedGpuDispatch& dispatch)
 {
     const auto& system = instance.GpuRuntimeNodeIds[gpuIndex];
     const auto* burstPair = instance.Definition->GpuBurstTriggers.Find(system);
     const auto* rate = instance.Definition->GpuSpawnRates.Find(system);
-    const auto read = [&](const FGuid& node, int32 index, FVector4& value, int32& width)
-    {
-        return ReadScopeValue(instance.Container, instance.Id, node, index, value, width);
-    };
+    const auto host = Host(instance);
+    if (!host) return Fail(TEXT("Could not read the steps of the advance."), host.Result);
     dispatch.Burst = 0;
     dispatch.Steps.Reset();
     dispatch.bSteps = true;
@@ -33,24 +22,21 @@ bool FLiberaSpawnableRenderState::FImpl::StageFixedSteps(FInstance& instance, in
     for (auto index = 0; index < steps; ++index)
     {
         auto ran = liberafx::GpuStep{};
-        if (Owner.ReadGpuStep(instance.Container, instance.Id, index, ran) != ELiberaRuntimeResult::Ok)
+        if (host->gpuStep(host.Scope, static_cast<uint32>(index), ran) != liberafx::Result::Ok)
             return Fail(TEXT("Could not read a step of the advance."));
         if (!ran.runs || ran.time <= instance.StepsUntil || (instance.GpuRuntimeIsFluid[gpuIndex] && !ran.fluids)) continue;
         const auto open = ran.emissionOpen;
-        const uint32* words = nullptr;
-        auto wordCount = int32{};
-        if (Owner.ReadWorldFieldGpuData(instance.Container, instance.Container.IsValid() ? instance.Id : 0, index, words, wordCount) !=
-            ELiberaRuntimeResult::Ok)
-            return Fail(TEXT("Cannot read the World Fields of GPU particles."));
-        if (wordCount == 0) stepFields.Reset();
-        else if (!stepFields || words != stepWords) // steps with the same Fields share them
+        auto words = TConstArrayView<uint32>{};
+        if (!ReadWorldFields(instance, index, words)) return Fail(TEXT("Cannot read the World Fields of GPU particles."));
+        if (words.IsEmpty()) stepFields.Reset();
+        else if (!stepFields || words.GetData() != stepWords) // steps with the same Fields share them
         {
-            auto consumer = MakeShared<TArray<uint32>, ESPMode::ThreadSafe>(words, wordCount);
+            auto consumer = MakeShared<TArray<uint32>, ESPMode::ThreadSafe>(words);
             if (!liberafx::world_field_pack::setConsumerMatrix(consumer->GetData(), consumer->Num(), fieldDraw))
                 return Fail(TEXT("GPU Draw Matrix cannot map World Fields (singular or not finite)."));
             stepFields = consumer;
         }
-        stepWords = words;
+        stepWords = words.GetData();
         auto next = FLiberaScopedGpuDispatch::FStep{};
         next.WorldFields = stepFields;
         next.Delta = static_cast<float>(ran.delta);
@@ -64,12 +50,12 @@ bool FLiberaSpawnableRenderState::FImpl::StageFixedSteps(FInstance& instance, in
         {
             auto count = FVector4{}, value = FVector4{};
             auto countWidth = int32{}, valueWidth = int32{};
-            if (read(burstPair->Key, index, count, countWidth) != ELiberaRuntimeResult::Ok ||
-                read(burstPair->Value, index, value, valueWidth) != ELiberaRuntimeResult::Ok ||
+            if (host.ReadValue(burstPair->Key, count, countWidth, index) != ELiberaRuntimeResult::Ok ||
+                host.ReadValue(burstPair->Value, value, valueWidth, index) != ELiberaRuntimeResult::Ok ||
                 countWidth < 1 || valueWidth < 1 || !FMath::IsFinite(count.X) || !FMath::IsFinite(value.X))
                 return Fail(TEXT("GPU burst source is unreadable or non-finite in its own system scope."));
             auto plan = LiberaGpuFrameBoundary::FBurstPlan{};
-            if (!LiberaGpuFrameBoundary::BuildBurst(count.X, Owner.TakenGpuBirths(true, instance.Container, burstPair->Value, value.X), counter, plan))
+            if (!LiberaGpuFrameBoundary::BuildBurst(count.X, TakenGpuBirths(true, instance, burstPair->Value, value.X), counter, plan))
                 return Fail(TEXT("GPU burst source exceeds finite scheduling range."));
             counter = plan.Counter;
             next.Burst = plan.Burst;
@@ -78,9 +64,9 @@ bool FLiberaSpawnableRenderState::FImpl::StageFixedSteps(FInstance& instance, in
         {
             auto value = FVector4{};
             auto width = int32{};
-            if (read(rate->Key, index, value, width) != ELiberaRuntimeResult::Ok || rate->Value >= width)
+            if (host.ReadValue(rate->Key, value, width, index) != ELiberaRuntimeResult::Ok || rate->Value >= width)
                 return Fail(TEXT("GPU spawn rate source is invalid or could not be read."));
-            next.SpawnRate = Owner.TakenGpuBirths(false, instance.Container, rate->Key, value[rate->Value]);
+            next.SpawnRate = TakenGpuBirths(false, instance, rate->Key, value[rate->Value]);
         }
         dispatch.Steps.Add(next);
     }
