@@ -692,9 +692,9 @@
           "values": {
             "text": [
               "64 points on the bent ring, computed once. Every spark and every light reads its place from them (Attribute Graph, Point Set \"Ring\").",
-              "Why particles that nobody sees: the graph of a GPU particle cannot take a value of the Effect Graph yet, but it can read a Point Set.",
+              "Why particles that nobody sees: the ring is computed once for all sparks and lights, instead of again in each of them.",
               "曲がった輪の上の 64 個の点で、計算は 1 回だけです。火花と光は、すべてここから位置を読みます（Attribute Graph の Point Set「Ring」）。",
-              "見えない粒を使う理由：GPU パーティクルのグラフは、Effect Graph の値をまだ受け取れません。Point Set なら読めます。"
+              "見えない粒を使う理由：輪の計算が、火花や光の 1 つずつではなく、全体で 1 回で済みます。"
             ],
             "width": 1091.4,
             "height": 1264

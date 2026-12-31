@@ -183,9 +183,9 @@ public static partial class ParticleSamples
     private static void PortalRing(Builder root, PortalShape shape, Val second, Val hard, Val grows)
     {
         root.Block("Points of the ring", "64 points on the bent ring, computed once. Every spark and every light reads its place from them (Attribute Graph, Point Set \"Ring\").\n" +
-            "Why particles that nobody sees: the graph of a GPU particle cannot take a value of the Effect Graph yet, but it can read a Point Set.\n" +
+            "Why particles that nobody sees: the ring is computed once for all sparks and lights, instead of again in each of them.\n" +
             "曲がった輪の上の 64 個の点で、計算は 1 回だけです。火花と光は、すべてここから位置を読みます（Attribute Graph の Point Set「Ring」）。\n" +
-            "見えない粒を使う理由：GPU パーティクルのグラフは、Effect Graph の値をまだ受け取れません。Point Set なら読めます。");
+            "見えない粒を使う理由：輪の計算が、火花や光の 1 つずつではなく、全体で 1 回で済みます。");
         var spawn = new FireStage(update: false);
         spawn.G.Block("Place", "They start at the emitter; Update puts them on the ring.\nエミッターの位置で生まれ、Update が輪の上に置きます。");
         spawn.AtEmitter(null, null);

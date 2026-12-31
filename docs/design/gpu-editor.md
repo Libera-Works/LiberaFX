@@ -35,6 +35,8 @@ create new operation IDs; existing matching IDs keep their saved positions.
 Graph-to-text explicitly discards a text draft. Moving nodes does not discard it.
 Back/Escape returns to flow/CPU; edits are already in CPU project history.
 
+(Since #562 a project holds a Particle card with Runs on, and the node below is made of it when the effect is
+compiled: cpu-gpu-parity.md section 4.)
 CPU node kind GpuParticle has stable built-in type GUID
 57980d8e-701f-443c-91f6-8db56a09d2fc, no numeric ports, KindDomain=GpuParticle.
 Its node parameter gpuState (type gpuState) stores:
@@ -78,7 +80,7 @@ spawnable-group.md); there is no separate GPU scene message.
 
 MCP tools (active graph, UI dispatcher, DTO JSON):
   gpu_describe: operations/type policies/ABI/limits/edit schema/what each engine's renderers do with GPU Particles
-  gpu_create_particle, gpu_read_program, gpu_apply_plan (one atomic undo step)
+  gpu_create_particle (a Particle card that runs on the GPU), gpu_read_program, gpu_apply_plan (fluids; one atomic undo step)
   gpu_compile (includeSource opt-in), gpu_export_source (explicit source request)
   gpu_export_bundle (explicit source/metadata/LGPK delivery), gpu_open_workspace
   gpu_runtime_status (actual selected engine feedback, not source export)

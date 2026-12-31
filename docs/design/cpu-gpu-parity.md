@@ -229,6 +229,22 @@ The coordinator took all 16 as recommended on 2026-12-26; whether steps d to f c
 | 15 | Random numbers | **The same by contract.** Both draw from the seed of the particle, and a switch keeps seed and ids of nodes. The last bits of Sin, Pow and noise may differ (`one-vm-source.md`), so long chaotic paths drift apart. |
 | 16 | Undo | **One step**, for A by itself. |
 
+### As built (2026-12-31)
+
+Steps a to f are done; g and h follow later.
+
+- **The card is named Particle** and has the setting Runs on (`runsOn`: 0 CPU, 1 GPU). "CPU Particle" still finds it in the search. The kind keeps
+  its name in the file (`CpuParticle`).
+- **Files hold the card only.** `RunsOnLowering.Lower` makes the GPU program when the effect is compiled. Everything of the editor that needs that
+  program (the hints of life, idle end, length, World Fields and Point Sets) reads `RunsOnLowering.InEditor`, which never throws.
+- **Old files:** the conversion to the new form (#564) turns a GPU Particle and its kernels into the card and its two stages. What it cannot turn stays as a sealed
+  card. The bundled samples are converted.
+- **World Field has a pin for a position** on both, and without a wire it reads at the particle. **Collide Field** works on both.
+- **Node packs** give one node for both; what a pack has for one side only is refused with its reason.
+- **MCP:** `gpu_create_particle` makes the card; its stages are edited with the `libera_graph` tools. `gpu_read_program`, `gpu_compile` and the exports show the program made
+  of it. `gpu_apply_plan` and `gpu_open_workspace` are for fluids.
+- **Wrong values** (#581) are the same on both: see section 1.
+
 ### Steps, each lands alone
 
 | | Step | Lines | Before the RC |

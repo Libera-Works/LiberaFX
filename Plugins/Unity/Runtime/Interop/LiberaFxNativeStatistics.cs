@@ -228,7 +228,7 @@ namespace LiberaFx.Unity
             {
                 fixed (byte* containerId = container)
                 fixed (byte* nodeId = node)
-                    return StatisticsInterop.libera_spawnable_host_gpu_births(Alive, burst ? 1u : 0u, containerId, nodeId, value, out var births) ==
+                    return LiberaNative.libera_spawnable_host_gpu_births(Alive, burst ? 1u : 0u, containerId, nodeId, value, out var births) ==
                         NativeResult.Ok ? births : 0;
             }
 

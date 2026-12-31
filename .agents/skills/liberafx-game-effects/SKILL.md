@@ -63,8 +63,8 @@ sharing cheap Age/Life outputs can block that single-consumer optimization.
 Do not replace the editable chain with an internal kernel node.
 
 Use discovered exact-pin edits and actual undo history; additive
-`libera_graph_apply_plan` is not a general graph rewrite tool. Prefer a validated
-`gpu_apply_plan` for GPU IR when available. Compare export information, actual
+`libera_graph_apply_plan` is not a general graph rewrite tool. The Spawn and
+Update of a Particle are ordinary graphs, on the CPU and the GPU; `gpu_apply_plan` is for fluids. Compare export information, actual
 frames, start/peak/tail/Stop and comparable runtime telemetry after each bounded
 change. Keep a change only when its behavior and claimed benefit are supported.
 If timing or visual checks are unavailable, state that limit. Loading/pool
