@@ -83,7 +83,7 @@ internal static class NotDrawnEverywhereTests
         var entries = NodeCatalogViewModel.BuildEntries(graph, null, null);
         NodeCatalogEntryViewModel Entry(string kind) => entries.First(entry => entry.KindName == Definition(kind).Kind.Value);
         NodeCatalogEntryViewModel Screen() => entries.Single(entry => entry.Preset == NotDrawnTests.Screen);
-        Require(Screen() is { NotDrawn.IsNotDrawn: true, CanCreate: true } && Entry("GpuParticle").NotDrawn is not null && Entry("Float").NotDrawn is null, "the node list has no mark, or refuses the node.");
+        Require(Screen() is { NotDrawn.IsNotDrawn: true, CanCreate: true } && Entry("Float").NotDrawn is null, "the node list has no mark, or refuses the node.");
         var before = Screen();
         TargetRenderers.Current = [];
         graph.RefreshTypeDiagnostics();

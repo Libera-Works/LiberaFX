@@ -22,6 +22,7 @@ internal static class NodePlacesExportTests
         ["TopologyOutput"] = "needs one connected Source",
         ["WorldFieldCarry"] = "needs a Field wired to Field",
         ["WorldFieldCollectExternal"] = "choose at least one tag",
+        ["CollideField"] = "needs the name of an SDF Field or of a Scene Depth Field",
         ["WorldFieldCollectFields"] = "choose at least one tag",
         ["WorldFieldCollectFluids"] = "choose at least one tag",
         ["WorldFieldCollectParticles"] = "choose at least one tag",

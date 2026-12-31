@@ -136,7 +136,7 @@ internal static class ParticleAttributeTests
         var card = ParticleAttributeLowering.Lower(graph).Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind)).ChildGraph!.Nodes.Single(node => CpuParticleSchema.IsRenderer(node.Kind));
         var read = RenderGraphCompilation.Compile(card).Inputs.Where(input => input.Source == RenderGraphInputSource.ParticleCustom).Select(input => (int)input.Index).Order();
         Require(read.SequenceEqual([3, 4, 5, 6]), "A Render Graph reads the four channels of the Color: " + string.Join(", ", read));
-        Fails("A Render Graph that names nothing known", "which 'CPU Particle' does not have", Rendered("Gone", "Color", ("Glow", "Color")));
+        Fails("A Render Graph that names nothing known", "which 'Particle' does not have", Rendered("Gone", "Color", ("Glow", "Color")));
     }
 
     // #494: three still particles in a row, joined by a Chain; each writes its number into Side's Z when it is born, and the Ribbon card's

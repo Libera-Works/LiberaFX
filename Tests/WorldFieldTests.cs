@@ -356,6 +356,9 @@ internal static partial class WorldFieldTests
         var centre = OwnerPlaced(Centre());
         File.WriteAllBytes(Path.Combine(directory, "field-centre.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(centre))));
         File.WriteAllText(Path.Combine(directory, "field-centre.txt"), $"{centre.Nodes.Single(node => node.Name == "Cpu").Id:D}" + Environment.NewLine);
+        var collide = CollideField(out var falling);
+        File.WriteAllBytes(Path.Combine(directory, "collide-field.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(collide)));
+        File.WriteAllText(Path.Combine(directory, "collide-field.txt"), $"{falling:D}" + Environment.NewLine);
         // #350 (liberafx_line_velocity_cost_tests): the same lines read by a Derived Field and by a Line Velocity Field.
         foreach (var velocity in new[] { false, true })
             File.WriteAllBytes(Path.Combine(directory, velocity ? "line-velocity.lfxp" : "line-derived.lfxp"),

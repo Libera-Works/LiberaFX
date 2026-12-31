@@ -172,7 +172,7 @@ public sealed class GpuParticleMcpTools
         }
     });
 
-    [McpServerTool(Name = "gpu_create_particle"), Description("Create a Particle card that runs on the GPU (runsOn = 1). Its Spawn and Update are ordinary graphs: libera_graph_enter opens them and every libera_graph tool edits them. Set runsOn with libera_graph_set_parameter to move it to the CPU and back. No GPU execution.")]
+    [McpServerTool(Name = "gpu_create_particle"), Description("Create a Particle card with Runs on = GPU (parameter runsOn 1; 0 = CPU). Edit its Spawn and Update graphs with the libera_graph tools.")]
     public static async Task<string> Create(ActiveGraphProvider activeGraph,
         [Description("Horizontal graph coordinate.")] double x = 80,
         [Description("Vertical graph coordinate.")] double y = 80) =>
@@ -182,7 +182,7 @@ public sealed class GpuParticleMcpTools
             return Json(new { nodeId = node.Id, stages = (node.ChildGraph?.Nodes ?? []).Where(item => CpuParticleSchema.IsStage(item.Kind)).Select(item => new { nodeId = item.Id, name = item.Name }), runtimeExecuted = false });
         });
 
-    [McpServerTool(Name = "gpu_read_program"), Description("Read the kernels that the compiler makes of a Particle card on the GPU, or the program of a Fluid2D / Fluid3D node, with diagnostics. The kernels of a card are only to read: edit its Spawn and Update graphs.")]
+    [McpServerTool(Name = "gpu_read_program"), Description("Read the kernels made of a Particle card on the GPU, or the program of a Fluid2D / Fluid3D node, with diagnostics.")]
     public static async Task<string> Read(ActiveGraphProvider activeGraph,
         [Description("GUID of a GPU container node in the active graph.")] string nodeId) =>
         await OnUi(() =>
@@ -194,7 +194,7 @@ public sealed class GpuParticleMcpTools
                 trailChainDraft = draft, warning = draft is null ? null : ParticleTopology.UnsupportedMessage });
         });
 
-    [McpServerTool(Name = "gpu_apply_plan"), Description("Apply a bounded JSON array of GPU edits to a Fluid2D / Fluid3D node as one undo operation (a Particle card is edited with the libera_graph tools). Read editSchema from gpu_describe before constructing the plan. Invalid typed visual graphs may be retained; requireValid rejects the entire plan. Failed text replacement preserves original IR plus draft diagnostics.")]
+    [McpServerTool(Name = "gpu_apply_plan"), Description("Apply a bounded JSON array of edits to a Fluid2D / Fluid3D node as one undo operation. Read editSchema from gpu_describe before constructing the plan. Invalid typed visual graphs may be retained; requireValid rejects the entire plan. Failed text replacement preserves original IR plus draft diagnostics.")]
     public static async Task<string> ApplyPlan(ActiveGraphProvider activeGraph,
         [Description("GUID of a GPU container node in the active graph.")] string nodeId,
         [Description("JSON string containing an array of edit objects matching gpu_describe's editSchema.")] string editsJson,
@@ -294,7 +294,7 @@ public sealed class GpuParticleMcpTools
             return delivery;
         });
 
-    [McpServerTool(Name = "gpu_open_workspace"), Description("Open the dedicated GPU workspace overlay for one active-graph GPU Particle, preserving CPU document and dock layout. This authoring mode does not execute GPU.")]
+    [McpServerTool(Name = "gpu_open_workspace"), Description("Open the workspace of a Fluid2D or Fluid3D node over the graph.")]
     public static async Task<string> Open(ActiveGraphProvider activeGraph,
         [Description("GUID of a GPU container node in the active graph.")] string nodeId) =>
         await OnUi(() =>

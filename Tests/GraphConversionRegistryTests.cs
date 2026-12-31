@@ -116,6 +116,7 @@ public static class GraphConversionRegistryTests
     {
         var hidden = GraphNodeDefinition.Core.Where(node => !GraphPolymorphism.IsHiddenVariant(node.Kind) && !BoundaryTypes.IsVariant(node.Kind))
             .Except(GraphConversionRegistry.Offered(GraphNodeDefinition.Core)).Select(node => node.Kind.Value).ToHashSet();
+        Require(hidden.Remove("GpuParticle"), "A Particle card has Runs on, so the old GPU Particle is not offered (#562).");
         // The cards for one attribute of a particle; a wire's end does not offer them either.
         string[] attributes = ["CpuParticleAge", "CpuParticleColor", "CpuParticleId", "CpuParticleLife", "CpuParticlePosition", "CpuParticleSeed",
             "CpuParticleSetAge", "CpuParticleSetColor", "CpuParticleSetLife", "CpuParticleSetPosition", "CpuParticleSetSize", "CpuParticleSetVelocity",

@@ -127,7 +127,9 @@ internal static class SampleRegeneration
                         node = node with { ChildGraph = node.ChildGraph! with { Nodes = module.Nodes, Connections = module.Connections } };
                         graphs++;
                     }
-                    return node.ChildGraph is { } child ? node with { ChildGraph = Visit(child) } : node;
+                    // A copy of a standard module has the places that the module has.
+                    var linked = node.GroupAsset is { } link && LiberaFx.Services.Assets.CpuParticleModuleLibrary.TryCreate(link.Id, out _);
+                    return node.ChildGraph is { } child && !linked ? node with { ChildGraph = Visit(child) } : node;
                 }).ToArray();
                 var wires = graph.Connections.ToArray();
                 var placed = SnapshotLayout.Arrange(nodes, wires, Frames(nodes, wires));
