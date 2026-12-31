@@ -1,5 +1,6 @@
 // LiberaPostProcessEffect (#131, #526): the buffers of one camera, before the entries that read them.
 #include "LiberaFxGodotPostProcess.h"
+#include "LiberaFxGodotRadialBlur.h"
 #include "LiberaFxGodotRaster.h"
 #include "LiberaFxGodotRenderTargetPass.h"
 #include "LiberaFxGodotScreenDraw.h"
@@ -52,7 +53,12 @@ void LiberaPostProcessEffect::_render_callback(int32_t type, RenderData* data)
     if (!screen_values::find(static_cast<std::uint64_t>(camera_), scene->get_cam_transform(), view) || !view.controlled) {
         return;
     }
-    LiberaScreenEffect::setDistortion(*buffers, slotDistortion);
+    const auto blur = radial_blur::draw(*rd, *buffers, *scene, view.blur);
+    LiberaScreenEffect::setBuffers(*buffers, slotDistortion, blur);
+    if (blur.resolves != get_access_resolved_depth()) call_deferred("set_access_resolved_depth", blur.resolves);
+    for (const auto& copy : view.blurCopies) {
+        if (copy.is_valid() && rd->texture_is_valid(copy)) screen_draw::gather(*rd, copy, {blur.texture, blur.depth, blur.depthRead});
+    }
     for (const auto& copy : view.copies) {
         if (!copy.is_valid() || !rd->texture_is_valid(copy)) continue;
         if (slotDistortion.is_valid()) screen_draw::copy(*rd, slotDistortion, copy);

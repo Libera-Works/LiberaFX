@@ -36,8 +36,13 @@ auto seenBy(SpawnableHost& host, const Camera3D& camera, SeenEntries& seen) -> R
     // depend on it.
     auto projection = std::array<double, 4>{};
     if (!hostProjection(&camera, projection)) return Result::Ok;
-    const auto result = host.postProcessModules(lanes.data(), projection.data(), seen.modules, seen.count);
-    if (result != Result::Ok) seen.count = 0;
+    seen.blur.clear();
+    auto result = host.postProcessModules(lanes.data(), projection.data(), seen.modules, seen.count);
+    if (result == Result::Ok) result = host.radialBlurPoints(lanes.data(), projection.data(), seen.blur);
+    if (result != Result::Ok) {
+        seen.count = 0;
+        seen.blur.clear();
+    }
     return result == Result::NotReady ? Result::Ok : result;
 }
 
@@ -59,7 +64,7 @@ Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
     // An effect that asks for nothing ends here: it does not look for cameras.
     auto count = std::size_t{};
     const auto asked = asks(host, count);
-    if (const auto result = asked; result != Result::Ok || count == 0) {
+    if (const auto result = asked; result != Result::Ok || (count == 0 && !host.hasRadialBlurCards())) {
         withdrawPostProcessEntries(player);
         return result;
     }
@@ -95,7 +100,7 @@ Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
             return result;
         }
         // A camera that gets nothing takes nothing from the others.
-        if (own.count != 0) seen.push_back(own);
+        if (own.count != 0 || !own.blur.empty()) seen.push_back(own);
     }
     if (const auto world = everyView ? worldOf(*this) : godot::Ref<godot::World3D>{}; world.is_valid()) {
         for (const auto id : viewports::drawing()) {
@@ -104,7 +109,7 @@ Result LiberaFxEffect::publishPostProcess(SpawnableHost& host) const
             if (!other || other == camera || !other->is_inside_tree() || render_views::isPlace(viewport)) continue;
             auto item = SeenEntries{};
             if (const auto result = seenBy(host, *other, item); result != Result::Ok) return result;
-            if (item.count != 0) seen.push_back(item);
+            if (item.count != 0 || !item.blur.empty()) seen.push_back(item);
         }
     }
     publishPostProcessEntries(player, seen);

@@ -112,6 +112,7 @@ add_library(liberafx_godot SHARED
     src/Gpu/LiberaFxGodotPostProcess.cpp
     src/Gpu/LiberaFxGodotPostProcessViews.cpp
     src/Gpu/LiberaFxGodotPostProcessController.cpp
+    src/Gpu/LiberaFxGodotRadialBlur.cpp
     src/Gpu/LiberaFxGodotScreenDraw.cpp
     src/Gpu/LiberaFxGodotScreenEffect.cpp
     src/Gpu/LiberaFxGodotScreenRect.cpp

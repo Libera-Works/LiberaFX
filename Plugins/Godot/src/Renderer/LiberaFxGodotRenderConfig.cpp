@@ -108,6 +108,7 @@ auto PackageRenderRenderer::readDraws(const host::EffectPlan& plan, std::size_t 
     {
         auto result = Result::Ok;
         if (const auto reason = text(described.unmerged); !reason.is_empty() && !unmerged.has(reason)) unmerged.append(reason); // #300
+        if (described.kind == draw::Kind::RadialBlur) continue; // #556: SpawnableHost::radialBlurPoints gives its places
         if (described.kind == draw::Kind::Ribbon)
         {
             draws.emplace_back();

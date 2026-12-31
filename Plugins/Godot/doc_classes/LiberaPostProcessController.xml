@@ -60,6 +60,9 @@
 		<member name="radial_blur_weight" type="float" setter="set_module_weight" getter="get_module_weight" default="1.0">
 			The weight of Radial Blur.
 		</member>
+		<member name="radial_blur_taps" type="int" setter="set_radial_blur_taps" getter="get_radial_blur_taps" default="24">
+			How often Radial Blur reads the picture for each pixel, 8 to 48. More is smoother and costs more.
+		</member>
 		<member name="vignette_weight" type="float" setter="set_module_weight" getter="get_module_weight" default="1.0">
 			The weight of Vignette.
 		</member>

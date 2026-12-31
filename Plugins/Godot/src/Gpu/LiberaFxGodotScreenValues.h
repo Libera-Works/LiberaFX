@@ -2,7 +2,7 @@
 // the weights of the world's LiberaPostProcessController. Made once a frame on the main thread, right before the frame is drawn; the
 // compositor reads it on the render thread.
 #pragma once
-#include "liberafx/engine/Renderer/LbPostProcess.h"
+#include "liberafx/engine/Renderer/LbRadialBlur.h"
 
 #include <godot_cpp/variant/rid.hpp>
 #include <godot_cpp/variant/string_name.hpp>
@@ -30,6 +30,10 @@ struct View final
     std::array<post_process::ModuleEntry, post_process::kLbModules> modules{};
     std::uint32_t rects = 0;        // modules that a LiberaScreenRect of the view draws: one bit each, by number - 1
     std::vector<godot::RID> copies; // of the rects: what the buffer Distortion is copied into
+    // #556: the places of the radial blur, merged, and how the pass reads them. The module holds the largest strength and the average centre.
+    std::vector<post_process::RadialBlurPoint> blur;
+    float blurOpacity = 1, blurTaps = 24;
+    std::vector<godot::RID> blurCopies; // of the rects: what the pass Gather draws into
     auto on(post_process::Module module) const -> const post_process::ModuleEntry*;
 };
 

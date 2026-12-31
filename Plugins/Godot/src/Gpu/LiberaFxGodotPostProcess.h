@@ -2,7 +2,7 @@
 // #526, #131). LiberaPostProcessEffect (a CompositorEffect, after transparent and before tone mapping) draws the render target slots of a
 // view; the LiberaScreenEffect entries after it, one for each module, change the picture.
 #pragma once
-#include "liberafx/engine/Renderer/LbPostProcess.h"
+#include "liberafx/engine/Renderer/LbRadialBlur.h"
 #include <godot_cpp/classes/compositor_effect.hpp>
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/render_data.hpp>
@@ -24,13 +24,14 @@ struct SeenEntries final {
     std::uint64_t camera = 0; // ObjectID
     std::array<post_process::ModuleEntry, post_process::kLbModules> modules{};
     std::size_t count = 0;
+    std::vector<post_process::RadialBlurPoint> blur; // #556: the places of its radial blur
 };
 // Replaces everything `player` published before with what the cameras see (none withdraws). Main thread.
 void publishPostProcessEntries(std::uint64_t player, const std::vector<SeenEntries>& seen);
 // Removes the player's entries from every view (stop, finish, exit tree).
 void withdrawPostProcessEntries(std::uint64_t player);
 // Adds what the effects ask of the modules in the view of `camera` (#526). Main thread.
-void moduleEntries(std::uint64_t camera, std::vector<post_process::ModuleEntry>& entries);
+void moduleEntries(std::uint64_t camera, std::vector<post_process::ModuleEntry>& entries, std::vector<post_process::RadialBlurPoint>& blur);
 // The compositor that draws `camera`, a camera in the tree: its own, else the World3D's (WorldEnvironment; shared: it draws
 // every camera of the world), else a new one put on the camera. Main thread.
 auto drawingCompositor(godot::Camera3D* camera, bool& shared) -> godot::Ref<godot::Compositor>;

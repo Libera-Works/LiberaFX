@@ -55,10 +55,20 @@ void collect(View& view, const Viewport& viewport, const LiberaPostProcessContro
     for (auto index = std::size_t{}; index < weights.size(); ++index)
         weights[index] = static_cast<float>(controller.weightOf(static_cast<Module>(index + 1)));
     auto entries = std::vector<post_process::ModuleEntry>{};
-    moduleEntries(view.camera, entries);
+    moduleEntries(view.camera, entries, view.blur);
     auto merged = std::array<post_process::ModuleEntry, post_process::kLbModules>{};
     const auto count = post_process::mergeModules(entries.data(), entries.size(), weights.data(), weights.size(), merged.data());
     for (auto index = std::size_t{}; index < count; ++index) view.modules[lane(merged[index].module)] = merged[index];
+    auto& blur = view.modules[lane(Module::RadialBlur)];
+    blur = {};
+    const auto all = post_process::mergeRadialBlur(view.blur, weights[lane(Module::RadialBlur)]);
+    if (!view.blur.empty())
+    {
+        blur.module = Module::RadialBlur;
+        blur.values = {all.strength, all.u, all.v};
+        view.blurOpacity = all.opacity;
+        view.blurTaps = static_cast<float>(controller.get_radial_blur_taps());
+    }
     const auto world = viewport.find_world_3d();
     const auto strength = weights[lane(Module::Distortion)];
     if (strength > 0 && world.is_valid() && render_targets::drawsDistortion(world->get_scenario().get_id()))

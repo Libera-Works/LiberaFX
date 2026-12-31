@@ -20,10 +20,11 @@ using namespace godot;
 
 namespace {
 
-// The buffer Distortion of each view (ObjectID of its render buffers) as of its last frame. Render thread.
-auto distortions() -> std::map<std::uint64_t, RID>&
+// The buffers of each view (ObjectID of its render buffers) as of its last frame. Render thread.
+struct Buffers final { RID distortion; radial_blur::Buffer blur; };
+auto drawn() -> std::map<std::uint64_t, Buffers>&
 {
-    static auto value = std::map<std::uint64_t, RID>{};
+    static auto value = std::map<std::uint64_t, Buffers>{};
     return value;
 }
 
@@ -51,13 +52,13 @@ void LiberaScreenEffect::set_module(int module)
     module_ = module;
 }
 
-void LiberaScreenEffect::setDistortion(const RenderSceneBuffersRD& buffers, const RID& texture)
+void LiberaScreenEffect::setBuffers(const RenderSceneBuffersRD& buffers, const RID& distortion, const radial_blur::Buffer& blur)
 {
-    auto& all = distortions();
+    auto& all = drawn();
     for (auto item = all.begin(); item != all.end();)
         if (ObjectDB::get_instance(ObjectID(item->first))) ++item;
         else item = all.erase(item);
-    all[buffers.get_instance_id()] = texture;
+    all[buffers.get_instance_id()] = {distortion, blur};
 }
 
 void LiberaScreenEffect::_render_callback(int32_t, RenderData* data)
@@ -74,12 +75,17 @@ void LiberaScreenEffect::_render_callback(int32_t, RenderData* data)
     const auto* entry = view.on(module);
     // In a Compositor that this plugin made, a LiberaScreenRect of the game takes the module over.
     if (!entry || (camera != 0 && (view.rects & (1u << (module_ - 1))) != 0)) return;
-    auto buffer = RID{};
-    if (module == post_process::Module::Distortion)
+    auto reads = screen_draw::Reads{};
+    auto asked = *entry;
+    const auto blurs = module == post_process::Module::RadialBlur;
+    if (module == post_process::Module::Distortion || blurs)
     {
-        const auto found = distortions().find(buffers->get_instance_id());
-        if (found == distortions().end() || !found->second.is_valid() || !rd->texture_is_valid(found->second)) return;
-        buffer = found->second;
+        const auto found = drawn().find(buffers->get_instance_id());
+        if (found == drawn().end()) return;
+        const auto& of = found->second;
+        reads = blurs ? screen_draw::Reads{of.blur.texture, of.blur.depth, of.blur.depthRead} : screen_draw::Reads{of.distortion, {}, {}};
+        if (!reads.buffer.is_valid() || !rd->texture_is_valid(reads.buffer)) return;
+        if (blurs) asked.values = {view.blurOpacity, view.blurTaps};
     }
     const auto size = buffers->get_internal_size();
     const auto colour = buffers->get_color_texture(false);
@@ -104,7 +110,7 @@ void LiberaScreenEffect::_render_callback(int32_t, RenderData* data)
     for (auto eye = 0u; eye < buffers->get_view_count(); ++eye)
     {
         const auto target = buffers->get_color_layer(eye, false);
-        if (target.is_valid() && screen_draw::module(*rd, *entry, target, own, buffer, light)) screen_draw::copy(*rd, own, target);
+        if (target.is_valid() && screen_draw::module(*rd, asked, target, own, reads, light)) screen_draw::copy(*rd, own, target);
     }
 }
 

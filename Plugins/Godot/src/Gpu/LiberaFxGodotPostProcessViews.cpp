@@ -1,6 +1,7 @@
 // What the players ask of the modules (#526) for each drawing camera, and how LIBERA's passes get onto a camera's compositor.
 #include "LiberaFxGodotPostProcess.h"
 #include "LiberaFxGodotPostProcessController.h"
+#include "LiberaFxGodotRadialBlur.h"
 #include "LiberaFxGodotRenderTargetLayerPass.h"
 #include "LiberaFxGodotRenderTargetSlots.h"
 #include "LiberaFxGodotScreenDraw.h"
@@ -25,7 +26,11 @@ using namespace godot;
 
 namespace {
 // By camera, then by player. Main thread.
-using Entries = std::map<std::uint64_t, std::vector<post_process::ModuleEntry>>;
+struct Asked final {
+    std::vector<post_process::ModuleEntry> modules;
+    std::vector<post_process::RadialBlurPoint> blur;
+};
+using Entries = std::map<std::uint64_t, Asked>;
 
 std::map<std::uint64_t, Entries>& cameras()
 {
@@ -49,7 +54,7 @@ void publishPostProcessEntries(std::uint64_t player, const std::vector<SeenEntri
 {
     withdrawPostProcessEntries(player);
     for (const auto& item : seen) {
-        cameras()[item.camera][player].assign(item.modules.begin(), item.modules.begin() + item.count);
+        cameras()[item.camera][player] = {{item.modules.begin(), item.modules.begin() + item.count}, item.blur};
     }
 }
 
@@ -62,11 +67,14 @@ void withdrawPostProcessEntries(std::uint64_t player)
     }
 }
 
-void moduleEntries(std::uint64_t camera, std::vector<post_process::ModuleEntry>& entries)
+void moduleEntries(std::uint64_t camera, std::vector<post_process::ModuleEntry>& entries, std::vector<post_process::RadialBlurPoint>& blur)
 {
     const auto found = cameras().find(camera);
     if (found == cameras().end()) return;
-    for (const auto& [player, items] : found->second) entries.insert(entries.end(), items.begin(), items.end());
+    for (const auto& [player, asked] : found->second) {
+        entries.insert(entries.end(), asked.modules.begin(), asked.modules.end());
+        blur.insert(blur.end(), asked.blur.begin(), asked.blur.end());
+    }
 }
 
 namespace {
@@ -215,6 +223,7 @@ void shutdownPostProcess()
     cameras().clear();
     screen_values::shutdown();
     screen_draw::release();
+    radial_blur::release();
 }
 
 }

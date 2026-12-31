@@ -35,6 +35,9 @@ public:
     double get_weight() const { return weight_; }
     void set_module_weight(int module, double weight);
     double get_module_weight(int module) const;
+    // #556: how often the radial blur reads the picture for each pixel, 8 to 48. A cost, so the game sets it and not the effect.
+    void set_radial_blur_taps(int taps) { taps_ = taps < 8 ? 8 : taps > 48 ? 48 : taps; }
+    int get_radial_blur_taps() const { return taps_; }
     // What the camera got in its last frame, with the weights; empty when the module changed nothing.
     godot::PackedFloat32Array get_module_values(const godot::Camera3D* camera, int module) const;
     // Adds what is missing of LIBERA's passes, in the shipped order. False when nothing was missing.
@@ -55,6 +58,7 @@ private:
 
     bool enabled_ = true;
     double weight_ = 1;
+    int taps_ = 24;
     std::array<double, post_process::kLbModules> modules_ = {1, 1, 1, 1, 1, 1};
 };
 

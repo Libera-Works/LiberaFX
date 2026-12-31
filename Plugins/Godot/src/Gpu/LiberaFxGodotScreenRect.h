@@ -29,6 +29,7 @@ protected:
 
 private:
     void prepareMaterial();
+    void giveBlur(const screen_values::View& view);
     auto copyFor(const godot::Vector2i& size) -> godot::RID;
     void releaseCopy();
 

@@ -115,6 +115,22 @@ func run() -> void:
 	var ring := await shown("direct-distortion", "new-Distortion")
 	print("OBS: Distortion changes ", different(plain, ring))
 	expect(different(plain, ring) > 100, "Distortion moves the picture")
+	# Over the left edge of the first view: at its right edge the buffer does not begin again.
+	# The ring stands 3 m ahead, 1 m to the right and 2 m up, wherever its effect is: the cameras move.
+	for camera in cameras:
+		camera.position = Vector3(1 + 3.0 * SIZE.x / SIZE.y, 2, 0)
+	await frames(3)
+	var without := await picture("edge-plain")
+	var edge := await shown("direct-distortion", "edge-Distortion")
+	var left := Rect2i(0, 0, SIZE.x / 2, SIZE.y)
+	var right := Rect2i(SIZE.x / 2, 0, SIZE.x / 2, SIZE.y)
+	var near := different(without.get_region(left), edge.get_region(left))
+	var far := different(without.get_region(right), edge.get_region(right))
+	print("OBS: Distortion at the left edge changes ", near, " pixels on the left and ", far, " on the right")
+	expect(near > 20 and far == 0, "Distortion at the left edge ends there")
+	for camera in cameras:
+		camera.position = Vector3.ZERO
+	await frames(3)
 	controller.set_module_weight(1, 0.5)
 	expect(different(ring, await shown("direct-distortion", "half-Distortion")) > 20, "Half the weight is half the distortion")
 	controller.set_module_weight(1, 1.0)
@@ -225,9 +241,16 @@ func expected(module: int, plain: Image, at: Vector3) -> Image:
 				var colour := sampled(view, uv)
 				match module:
 					2:
-						for tap in range(1, 12):
-							colour += sampled(view, uv.lerp(centre, 0.8 * 0.25 * tap / 12.0))
-						colour /= 12.0
+						# 24 steps up to a quarter of the way at strength 1, counting less and less, moved by a grain that stands still (#556).
+						var mixed := x * 0.06711056 + y * 0.00583715
+						var grain := fposmod(52.9829189 * fposmod(mixed, 1.0), 1.0)
+						colour *= 0.01
+						var weight := 0.01
+						for tap in 24:
+							var part: float = (tap + grain) / 24.0
+							colour += sampled(view, uv.lerp(centre, 0.8 * 0.25 * part)) * (1.0 - part)
+							weight += 1.0 - part
+						colour /= weight
 					3:
 						var apart := from * 0.03 * sqrt(2.0)
 						colour = Color(sampled(view, uv + apart).r, colour.g, sampled(view, uv - apart).b)

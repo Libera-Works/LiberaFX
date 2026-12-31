@@ -13,6 +13,32 @@
   ],
   "schemaVersion": 1,
   "smokes": {
+    "radial_blur_smoke": {
+      "files": [
+        {
+          "from": "pp/radial-blur.lfxp",
+          "to": "radial-blur.lfxp"
+        },
+        {
+          "from": "pp/radial-blur-cards.lfxp",
+          "to": "radial-blur-cards.lfxp"
+        },
+        {
+          "from": "pp/radial-blur-cards-group.lfxp",
+          "to": "radial-blur-cards-group.lfxp"
+        }
+      ],
+      "repoFiles": [],
+      "renderers": [
+        "gl_compatibility",
+        "mobile",
+        "forward_plus"
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "test_pixels_smoke": {
       "$comment": "liberafx_test_pixels.gd finds the same pixels as a plain loop over get_pixel.",
       "extension": false,

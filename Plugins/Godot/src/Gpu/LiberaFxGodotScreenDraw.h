@@ -5,14 +5,25 @@
 
 #include <godot_cpp/variant/rid.hpp>
 
+#include <array>
+
 namespace godot { class RenderingDevice; }
 
 namespace liberafx::godot_adapter::screen_draw {
 
-// Draws `from`, changed by the module, over the whole of `to`. buffer: what Distortion reads, else unused. light: what a 1 in `from` stands for.
+// What a pass reads beside the picture; invalid = nothing. depthRead: LiberaRadialBlurDistance.
+struct Reads final
+{
+    godot::RID buffer, depth;
+    std::array<float, 4> depthRead{1, 0, 1, 0};
+};
+
+// Draws `from`, changed by the module, over the whole of `to`. light: what a 1 in `from` stands for.
 // False when it cannot be drawn (the log has one error).
 auto module(godot::RenderingDevice& rd, const post_process::ModuleEntry& entry, const godot::RID& from, const godot::RID& to,
-    const godot::RID& buffer, float light) -> bool;
+    const Reads& reads, float light) -> bool;
+// The vector of the radial blur and the scene's depth for a material that has none (#556).
+auto gather(godot::RenderingDevice& rd, const godot::RID& to, const Reads& reads) -> bool;
 auto copy(godot::RenderingDevice& rd, const godot::RID& from, const godot::RID& to) -> bool;
 // Extension shutdown.
 void release();

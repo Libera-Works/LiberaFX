@@ -12,6 +12,9 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include <godot_cpp/variant/packed_vector4_array.hpp>
+
+#include <algorithm>
 #include <iterator>
 
 namespace liberafx::godot_adapter {
@@ -23,6 +26,7 @@ constexpr const char* kLbShaders[] = {"distortion", "radial_blur", "chromatic_ab
 static_assert(std::size(kLbShaders) == post_process::kLbModules, "a new module needs its shader");
 
 using raster::device;
+constexpr auto kLbPlacesWithoutBuffer = std::size_t{8}; // radial_blur.gdshader
 
 } // namespace
 
@@ -120,16 +124,41 @@ void LiberaScreenRect::update(screen_values::View& view)
     }
     const auto* distortion = view.on(post_process::Module::Distortion);
     used_->set_shader_parameter("libera_distortion_strength", distortion ? distortion->values[0] : 0.0f);
-    if (!distortion) return;
+    const auto blurs = module_ == int(post_process::Module::RadialBlur);
+    if (blurs) giveBlur(view);
+    if (blurs ? !device() : !distortion) return;
     const auto* viewport = get_viewport();
     const auto picture = viewport ? viewport->get_texture() : Ref<ViewportTexture>{};
     const auto copy = picture.is_valid() ? copyFor(Vector2i(picture->get_size())) : RID{};
     if (!copy.is_valid()) return;
-    used_->set_shader_parameter("libera_distortion", texture_);
-    view.copies.push_back(copy);
+    used_->set_shader_parameter(blurs ? "libera_radial_blur" : "libera_distortion", texture_);
+    (blurs ? view.blurCopies : view.copies).push_back(copy);
 }
 
-// The view's own buffer is freed when its size changes, and a material that still held it would draw nothing: the rect reads a copy.
+// #556. The Compatibility renderer has no buffer that a compositor draws: there the material adds up the strongest places itself, without
+// the scene's depth.
+void LiberaScreenRect::giveBlur(const screen_values::View& view)
+{
+    used_->set_shader_parameter("libera_radial_blur_opacity", view.blurOpacity);
+    used_->set_shader_parameter("libera_radial_blur_taps", view.blurTaps);
+    if (device()) return;
+    auto places = view.blur;
+    std::stable_sort(places.begin(), places.end(), [](const auto& a, const auto& b) { return a.strength > b.strength; });
+    if (places.size() > kLbPlacesWithoutBuffer) places.resize(kLbPlacesWithoutBuffer);
+    auto rows = PackedVector4Array{};
+    for (const auto& place : places)
+    {
+        const auto row = post_process::radialBlurRow(place);
+        rows.push_back(Vector4(row[0], row[1], row[2], row[3]));
+        rows.push_back(Vector4(row[4], row[5], row[6], row[7]));
+        rows.push_back(Vector4(0, row[9], row[10], 0));
+    }
+    rows.resize(kLbPlacesWithoutBuffer * 3);
+    used_->set_shader_parameter("libera_radial_blur_places", rows);
+    used_->set_shader_parameter("libera_radial_blur_count", int(places.size()));
+}
+
+// The view's own buffer is freed when its size changes (that of the radial blur also when nothing blurs), and a material that still held it would draw nothing: the rect reads a copy.
 auto LiberaScreenRect::copyFor(const Vector2i& size) -> RID
 {
     if (copy_.is_valid() && copySize_ == size) return copy_;

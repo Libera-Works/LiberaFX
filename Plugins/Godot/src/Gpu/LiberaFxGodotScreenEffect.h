@@ -1,6 +1,8 @@
 // LiberaScreenEffect (#526, docs/design/post-process.md §5.3): one module that changes the screen, as an entry of a Compositor. Its place in
 // the list, and the callback type that every CompositorEffect has, say when it draws. Render thread, except the setters.
 #pragma once
+#include "LiberaFxGodotRadialBlur.h"
+
 #include <godot_cpp/classes/compositor_effect.hpp>
 #include <godot_cpp/classes/render_data.hpp>
 #include <godot_cpp/variant/rid.hpp>
@@ -23,8 +25,8 @@ public:
     // The one camera whose Compositor this plugin made; 0: every camera that the Compositor draws.
     void setCamera(std::uint64_t camera) { camera_ = camera; }
     void _render_callback(int32_t type, godot::RenderData* data) override;
-    // LiberaPostProcessEffect has drawn the buffer of this view, or nothing went into it (an invalid RID).
-    static void setDistortion(const godot::RenderSceneBuffersRD& buffers, const godot::RID& texture);
+    // LiberaPostProcessEffect has drawn the buffers of this view; an invalid RID where nothing went into one.
+    static void setBuffers(const godot::RenderSceneBuffersRD& buffers, const godot::RID& distortion, const radial_blur::Buffer& blur);
 
 protected:
     static void _bind_methods();

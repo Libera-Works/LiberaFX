@@ -39,6 +39,8 @@ void LiberaPostProcessController::_bind_methods()
     ClassDB::bind_method(D_METHOD("get_weight"), &LiberaPostProcessController::get_weight);
     ClassDB::bind_method(D_METHOD("set_module_weight", "module", "weight"), &LiberaPostProcessController::set_module_weight);
     ClassDB::bind_method(D_METHOD("get_module_weight", "module"), &LiberaPostProcessController::get_module_weight);
+    ClassDB::bind_method(D_METHOD("set_radial_blur_taps", "taps"), &LiberaPostProcessController::set_radial_blur_taps);
+    ClassDB::bind_method(D_METHOD("get_radial_blur_taps"), &LiberaPostProcessController::get_radial_blur_taps);
     ClassDB::bind_method(D_METHOD("get_module_values", "camera", "module"), &LiberaPostProcessController::get_module_values);
     ClassDB::bind_static_method(get_class_static(), D_METHOD("add_passes", "compositor"), &LiberaPostProcessController::add_passes);
     ClassDB::bind_method(D_METHOD("_get_add_button"), &LiberaPostProcessController::addButton);
@@ -55,6 +57,7 @@ void LiberaPostProcessController::_bind_methods()
     module("vignette_weight", MODULE_VIGNETTE);
     module("flash_weight", MODULE_FLASH);
     ADD_GROUP("", "");
+    ADD_PROPERTY(PropertyInfo(Variant::INT, "radial_blur_taps", PROPERTY_HINT_RANGE, "8,48,1"), "set_radial_blur_taps", "get_radial_blur_taps");
     ADD_PROPERTY(PropertyInfo(Variant::CALLABLE, "add_libera_passes", PROPERTY_HINT_TOOL_BUTTON, "Add LIBERA passes", PROPERTY_USAGE_EDITOR), "", "_get_add_button");
     BIND_ENUM_CONSTANT(MODULE_DISTORTION);
     BIND_ENUM_CONSTANT(MODULE_RADIAL_BLUR);

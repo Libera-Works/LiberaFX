@@ -22,10 +22,12 @@ namespace {
 namespace text = liberafx::gpu::shaders;
 struct Source final { const char *vertex, *fragment; };
 constexpr auto kLbCopy = std::size_t{0}; // then the modules, by number
+constexpr auto kLbGather = std::size_t{post_process::kLbModules + 1};
 
 auto source(std::size_t pass) -> Source
 {
     using post_process::Module;
+    if (pass == kLbGather) return {text::kLbPostModulesDrawGatherVertex, text::kLbPostModulesDrawGatherFragment};
     switch (static_cast<Module>(pass))
     {
     case Module::Distortion: return {text::kLbPostModulesDrawDistortionVertex, text::kLbPostModulesDrawDistortionFragment};
@@ -47,8 +49,8 @@ struct Pass final
 
 struct Shared final
 {
-    std::array<Pass, post_process::kLbModules + 1> passes;
-    RID sampler;
+    std::array<Pass, kLbGather + 1> passes;
+    RID sampler, nearest; // the depth is not filtered
 };
 
 auto shared() -> Shared&
@@ -70,7 +72,7 @@ auto sampled(int binding, const RID& sampler, const RID& texture) -> Ref<RDUnifo
     return raster::uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, binding, sampler, texture);
 }
 
-auto draw(RenderingDevice& rd, std::size_t number, const RID& from, const RID& to, const RID& buffer, float light, const float* values) -> bool
+auto draw(RenderingDevice& rd, std::size_t number, const RID& from, const RID& to, const Reads& reads, float light, const float* values) -> bool
 {
     auto& state = shared();
     if (number >= state.passes.size() || state.passes[number].failed) return false;
@@ -78,9 +80,10 @@ auto draw(RenderingDevice& rd, std::size_t number, const RID& from, const RID& t
     if (!state.sampler.is_valid())
     {
         state.sampler = raster::sampler(rd, true);
+        state.nearest = raster::sampler(rd, false);
     }
     if (!pass.shader.is_valid()) pass.shader = makeShader(rd, source(number));
-    pass.failed = !pass.shader.is_valid() || !state.sampler.is_valid();
+    pass.failed = !pass.shader.is_valid() || !state.sampler.is_valid() || !state.nearest.is_valid();
     if (pass.failed) return false;
     auto targets = TypedArray<RID>{};
     targets.append(to);
@@ -91,14 +94,17 @@ auto draw(RenderingDevice& rd, std::size_t number, const RID& from, const RID& t
     if (!pipeline.is_valid()) pipeline = raster::pipeline(rd, pass.shader, format, raster::blendState());
     auto bindings = TypedArray<RDUniform>{};
     bindings.append(sampled(0, state.sampler, from));
-    bindings.append(sampled(1, state.sampler, buffer.is_valid() ? buffer : from)); // every pass declares it, and Godot wants every binding
+    bindings.append(sampled(1, state.sampler, reads.buffer.is_valid() ? reads.buffer : from)); // every pass declares them, and Godot wants every binding
+    bindings.append(sampled(2, state.nearest, reads.depth.is_valid() ? reads.depth : from));
     const auto set = rd.uniform_set_create(bindings, pass.shader, 0);
     const auto size = rd.texture_get_format(to);
     const auto ready = pipeline.is_valid() && set.is_valid() && size.is_valid();
     if (ready)
     {
-        const float constants[8] = {1.0f / float(size->get_width()), 1.0f / float(size->get_height()), light, 0,
-            values ? values[0] : 0, values ? values[1] : 0, values ? values[2] : 0, values ? values[3] : 0};
+        const auto& read = reads.depthRead;
+        const float constants[12] = {1.0f / float(size->get_width()), 1.0f / float(size->get_height()), light, 0,
+            values ? values[0] : 0, values ? values[1] : 0, values ? values[2] : 0, values ? values[3] : 0,
+            read[0], read[1], read[2], read[3]};
         auto bytes = PackedByteArray{};
         bytes.resize(sizeof(constants));
         std::memcpy(bytes.ptrw(), constants, sizeof(constants));
@@ -117,14 +123,21 @@ auto draw(RenderingDevice& rd, std::size_t number, const RID& from, const RID& t
 
 } // namespace
 
-auto module(RenderingDevice& rd, const post_process::ModuleEntry& entry, const RID& from, const RID& to, const RID& buffer, float light) -> bool
+auto module(RenderingDevice& rd, const post_process::ModuleEntry& entry, const RID& from, const RID& to, const Reads& reads, float light) -> bool
 {
-    return draw(rd, static_cast<std::size_t>(entry.module), from, to, buffer, light, entry.values.data());
+    return draw(rd, static_cast<std::size_t>(entry.module), from, to, reads, light, entry.values.data());
+}
+
+auto gather(RenderingDevice& rd, const RID& to, const Reads& reads) -> bool
+{
+    if (reads.buffer.is_valid() && rd.texture_is_valid(reads.buffer) && draw(rd, kLbGather, reads.buffer, to, reads, 1, nullptr)) return true;
+    rd.texture_clear(to, Color(0, 0, 0, 0), 0, 1, 0, 1);
+    return false;
 }
 
 auto copy(RenderingDevice& rd, const RID& from, const RID& to) -> bool
 {
-    return draw(rd, kLbCopy, from, to, RID{}, 1, nullptr);
+    return draw(rd, kLbCopy, from, to, {}, 1, nullptr);
 }
 
 void release()
@@ -140,6 +153,7 @@ void release()
             if (pass.shader.is_valid()) rd->free_rid(pass.shader);
         }
         if (state.sampler.is_valid()) rd->free_rid(state.sampler);
+        if (state.nearest.is_valid()) rd->free_rid(state.nearest);
     }
     state = Shared{};
 }
