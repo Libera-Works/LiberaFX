@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "sharedPointNames": [
+    { "id": "20100000-0000-0000-0000-0000000c0001", "name": "SM_Chandelier/Candles", "attributes": [] },
+    { "id": "19300000-0000-0000-0000-0000000c0001", "name": "SM_Chandelier/Chain", "attributes": [ { "name": "InvMass", "type": "Float" } ] }
+  ]
+}

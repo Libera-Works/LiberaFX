@@ -209,6 +209,10 @@ internal static class LinkedStandardModuleTests
         try
         {
             Directory.CreateDirectory(root);
+            // Tools/Compare-ConverterPackages.py converts them in this project.
+            var kept = ProjectSettingsFile.Load(Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Tests", "Fixtures", "Samples", "project.lfxsettings"));
+            Require(SharedPointNames.Serialize(kept.EffectiveSharedPointNames) == SharedPointNames.Serialize(Project.EffectiveSharedPointNames),
+                "Tests/Fixtures/Samples/project.lfxsettings does not have the shared names that the bundled samples read (ParticleSamples.AllSharedNames).");
             var (file, output) = (Path.Combine(root, "project.lfxsettings"), Path.Combine(root, "all"));
             ProjectSettingsFile.Save(file, Project);
             var (code, errors) = RunConverter("batch", Samples, output, "--project", file);

@@ -6850,6 +6850,8 @@
         "Tests/GroupLibraryTests.cs",
         "Tests/GroupCompilationTests.cs",
         "Tests/LinkedStandardModuleTests.cs",
+        "Tests/Fixtures/Samples/*",
+        "Tools/Compare-ConverterPackages.py",
         "Tests/GroupBoundaryTests.cs",
         "Tests/CommonModuleTests.cs",
         "Editor/Assets/Nodes/Group*.json",
