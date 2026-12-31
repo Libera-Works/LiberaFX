@@ -156,8 +156,10 @@ internal static class NodePackSampleTests
         var kernel = GpuDsl.Compile(update.ReplaceLineEndings("\n"), "update", KernelStage.Update);
         var program = GpuSamples.CreateEmitter(count) with { Id = name.Split(' ')[0].ToLowerInvariant(), InitialBurst = count, SpawnRate = 0, Kernels = [spawn, kernel] };
         var state = new GpuEditorState { Program = program, ResourceAssetPaths = program.Resources.ToDictionary(resource => resource.Id, _ => "builtin:white") };
-        var card = SampleRegeneration.Today(new([RenderGraphSchema.WithDefault(Node("GpuParticle", name, null, (GpuParticleEditorService.ParameterId, "gpuState",
-            JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))))], [])).Nodes.Single();
+        var old = Node("GpuParticle", name, null, (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json)));
+        // The renderer and emission cards first, as every saved file of that form has them: the conversion reads the material and the births there.
+        old = old with { ChildGraph = GpuRenderGraph.Synchronize(null, state, old.Id) };
+        var card = SampleRegeneration.Today(ParticleEmission.Migrate(new([old], []))).Nodes.Single();
         return card with { ChildGraph = card.ChildGraph! with { Nodes = [.. card.ChildGraph.Nodes.Select(stage => CpuParticleSchema.Name(stage.Kind) == "CpuParticleUpdate" ? stage with { ChildGraph = Own(stage.ChildGraph!, own) } : stage)] } };
     }
 

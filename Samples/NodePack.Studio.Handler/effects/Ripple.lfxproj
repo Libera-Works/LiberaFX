@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "assetId": "24749926-6428-4bc0-a293-fb97209a403b",
+  "assetId": "f89ee662-fa6d-46a8-a052-93cc11717e7b",
   "settings": {
     "AutoDestroyWhenIdle": false
   },
@@ -13,49 +13,75 @@
         "Ripple (GPU)": {"x":0,"y":0}
       },
       "ids": {
-        "Ripple (GPU)": "08918afd-8477-40ac-975e-483773f949da"
+        "Ripple (GPU)": "23f3d4a0-2316-4949-bf7e-a6a3a79434aa"
       }
     },
     "Ripple (GPU)": {
       "code": [
         "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
+        "`Particle Input Material` : input Material",
         "spawn = particle.spawn()",
         "update = particle.update()"
       ],
       "layout": {
-        "emission": {"x":0,"y":-148,"title":"Emission"},
-        "spawn": {"x":0,"y":0,"title":"Spawn"},
-        "update": {"x":0,"y":138,"title":"Update"}
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "gpuSpriteRenderer": {"x":330,"y":120,"title":"GPU Sprite Renderer"},
+        "Particle Input Material": {"x":0,"y":138},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"}
       },
       "ids": {
-        "emission": "e55cbcc1-22c4-c65c-b29f-ffe5815b0f92",
-        "spawn": "bf722402-5e72-cd5d-46e3-ac7fa46e83a2",
-        "update": "7daf3f8f-537d-4914-eb1f-faf4bdc87766"
+        "emission": "4d2a97e6-2775-cd81-5063-a51540d0e2b4",
+        "gpuSpriteRenderer": "0377ce9a-2471-efaf-5974-30bd12da1941",
+        "Particle Input Material": "6660cc13-fef8-c356-907f-4f7e54f52e41",
+        "spawn": "111c119a-b3a1-0d6d-7188-897b42aeb6d2",
+        "update": "3e7eac6a-dde9-e890-47d1-d58026193280"
       }
     },
     "Ripple (GPU)/emission": {
       "code": [
         "emissionStart = emissionStart()",
         "on emissionStart {",
-        "  initialBurst = burst(value: 0)",
+        "  initialBurst = burst(value: 200)",
         "}",
-        "emitterRate = emitterRate(rate: 30)",
+        "emitterRate = emitterRate(rate: 0)",
         "add = emitterRate + initialBurst",
         "output `Spawn requests` = add"
       ],
       "layout": {
-        "emissionStart": {"x":40,"y":320,"title":"Emission Start"},
-        "initialBurst": {"x":520,"y":300,"title":"Initial Burst"},
-        "emitterRate": {"x":520,"y":40,"title":"Emitter Rate"},
-        "add": {"x":1100,"y":100,"title":"Add"},
-        "Spawn requests": {"x":1600,"y":100}
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
       },
       "ids": {
-        "emissionStart": "a2e1851b-bc62-b68b-7a3a-ada071f69e7d",
-        "initialBurst": "3c75919e-ab51-2bbc-55d3-41f40e990733",
-        "emitterRate": "c2bb5f9b-6d85-1a3f-2fa9-33b63e2b3594",
-        "add": "c73f46e0-5d74-ab1e-c951-4095f3b807b3",
-        "Spawn requests": "fa747cea-4222-3150-2cc8-b7c27651c1d8"
+        "emissionStart": "51eeab5f-604b-6e65-9e8e-c806461e306d",
+        "initialBurst": "d75bc4bc-cb45-782a-5ede-84cc91dadf60",
+        "emitterRate": "d39f1b0a-dba4-c4e8-844d-5b7d20b075cc",
+        "add": "e5718ad9-429e-dad3-811a-2cda3a5f8e8e",
+        "Spawn requests": "3d1923de-b9f5-a6d8-09de-1ecf75cdf740"
+      }
+    },
+    "Ripple (GPU)/gpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "950fa36d-cc02-490e-901d-66ba21bf75d2",
+        "rollAxes": "904b29c6-6bb0-496f-93d6-ce21ba17d298",
+        "renderParticle": "ed4f249f-9bc2-49fb-b57b-57eadf5fd79a",
+        "output": "49f939e0-d2fd-4aad-84bf-52a825056446"
       }
     },
     "Ripple (GPU)/spawn": {
@@ -92,19 +118,19 @@
         "vector3_": {"x":1967,"y":372,"title":"Vector3"}
       },
       "ids": {
-        "spawn": "3ac675ce-403c-fc03-38cc-4b5e04514997",
-        "write": "167a7437-8af7-024d-bc2f-a1ec4cbb78de",
-        "vector4_": "83c8f94a-d3d4-a0c4-d732-b6f9962f0692",
-        "toColor": "27f92dc1-5cf0-5550-8dee-2323e9d255de",
-        "scalar": "4e2ad440-8e22-2b97-63c5-2f1edfe5020c",
-        "particleID": "1e877a3e-33f8-18f0-0ccc-b61a7523ecb7",
-        "birthsBefore": "7052f5ec-2b1c-613f-ee91-914e6d2ac961",
-        "slot": "6b1837b9-59cc-4487-c543-c1a42779565a",
-        "multiply": "b4dc0e19-1b59-f421-7965-e387303b0382",
-        "subtract": "21d23a22-61f0-d47b-8e34-83e68b813fb6",
-        "composeVector3": "7a12da0a-d17e-84f0-28d1-a78cb61fb443",
-        "vector2_": "31121446-a19d-6f6f-99ae-56576fddcb64",
-        "vector3_": "1e47dc67-d09a-8e64-6487-0c92dc389be2"
+        "spawn": "b5cd645f-2833-9a4a-e17c-5cb896683d9e",
+        "write": "05f2c957-e8dd-f5de-6eef-8201be3216bb",
+        "vector4_": "2a728983-c926-e271-5157-edca2cde805e",
+        "toColor": "49852ffd-12fd-9935-2c49-89c647078fa3",
+        "scalar": "a960348e-a4c6-31cd-e7a4-101620e5649d",
+        "particleID": "78796495-983c-b123-644e-c30f6043f65a",
+        "birthsBefore": "53a0d9d7-bb4c-b2d3-be83-03a174aacefd",
+        "slot": "40b42f16-1ea0-9388-9c34-77b09f88e1a7",
+        "multiply": "6ec5fc23-788d-578f-d115-b29fe960d6e5",
+        "subtract": "290659c8-f1a2-9c46-9d0c-d8693adbc4d1",
+        "composeVector3": "25849540-7e6d-2d08-e43b-39c77ab4dae2",
+        "vector2_": "2c3e14ad-875b-0269-b677-35304f6ef6db",
+        "vector3_": "7152b4bd-d2fe-0e62-0052-f4cffa2d72ca"
       }
     },
     "Ripple (GPU)/update": {
@@ -133,15 +159,15 @@
         "composeVector3": {"x":1822,"y":138,"title":"Compose Vector3"}
       },
       "ids": {
-        "update": "72b6a46a-191e-4d01-e1e9-5a7488007a2c",
-        "write": "b5337a69-71f6-ccfc-e359-c99038253aa7",
-        "particleAttributes": "e49ab7fc-05bc-487f-9634-a72b7fb10de5",
-        "break": "2df14dc0-fa65-9f4e-7ce9-636eb9c5648c",
-        "multiply": "ddbd3b87-8a80-5add-28ec-bc6cfba088db",
-        "add": "6c0c413c-068f-1723-f61e-63aba611a7da",
-        "ripple": "404cc5e6-3303-2659-eca9-35bd5e384be4",
-        "multiply2": "a9a96680-01c0-d83f-c89f-23dbb7744830",
-        "composeVector3": "a3e91e6d-b399-6b63-6b98-a8a0cb0ec700"
+        "update": "dc1e4fdc-819a-6069-bd17-5a221102ae97",
+        "write": "8fbf0845-8dae-5508-835b-4a61f65ddbf1",
+        "particleAttributes": "8f33ca96-5787-b189-a887-2ce08075b4a0",
+        "break": "db768605-cbd0-0341-f25c-1bd55fb24bd3",
+        "multiply": "2af04172-7761-e147-460e-55b7d26bb2f6",
+        "add": "ac3db152-8553-10ac-89a4-5a1c13c416f8",
+        "ripple": "cdf7b4c8-e594-7784-d97a-720f66edf69e",
+        "multiply2": "6f9fd520-f2d5-ea42-17e0-ac380bc913c6",
+        "composeVector3": "22f30e65-1c6c-b1e6-6c01-3552452db904"
       }
     }
   },
@@ -160,13 +186,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "a3da3b9c-23fb-4d2a-ac1e-9adaf043d3fe",
-    "CurrentNodeId": "a3da3b9c-23fb-4d2a-ac1e-9adaf043d3fe",
-    "TimelineRevisionId": "a40c5364-ad85-4c28-a14a-f4f7ce708aa0",
+    "RootId": "8e1d6189-3a9e-4e98-a50f-f079dea66857",
+    "CurrentNodeId": "8e1d6189-3a9e-4e98-a50f-f079dea66857",
+    "TimelineRevisionId": "44b7495f-02ae-4619-ae44-cefca00ae08d",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "a3da3b9c-23fb-4d2a-ac1e-9adaf043d3fe",
+        "Id": "8e1d6189-3a9e-4e98-a50f-f079dea66857",
         "Description": "Start",
         "BranchName": "Main"
       }

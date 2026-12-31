@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "assetId": "3019766b-2221-4017-b29d-b384b43d01cc",
+  "assetId": "da26d756-de6b-4c62-9987-0c84819cc838",
   "settings": {
     "AutoDestroyWhenIdle": false
   },
@@ -12,34 +12,34 @@
       ],
       "layout": {
         "Pulse (GPU)": {"x":0,"y":0},
-        "Pulse (CPU)": {"x":0,"y":162}
+        "Pulse (CPU)": {"x":0,"y":248}
       },
       "ids": {
-        "Pulse (GPU)": "91309a7f-67e7-4f68-9d76-1bd90982d328",
-        "Pulse (CPU)": "4f9a6d5e-aedf-4e9c-b2ad-c46f2ab0072d"
+        "Pulse (GPU)": "18e9f3a1-9d71-4362-ac46-b549dd9c6b17",
+        "Pulse (CPU)": "33cc6268-6ba4-4e67-8a47-af2fd0899146"
       }
     },
     "Pulse (GPU)": {
       "code": [
         "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
+        "`Particle Input Material` : input Material",
         "spawn = particle.spawn()",
-        "update = particle.update()",
-        "cpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
-        "`Particle Input Material` : input Material"
+        "update = particle.update()"
       ],
       "layout": {
         "emission": {"x":0,"y":0,"title":"Emission"},
+        "gpuSpriteRenderer": {"x":330,"y":120,"title":"GPU Sprite Renderer"},
+        "Particle Input Material": {"x":0,"y":138},
         "spawn": {"x":0,"y":276,"title":"Spawn"},
-        "update": {"x":0,"y":414,"title":"Update"},
-        "cpuSpriteRenderer": {"x":330,"y":120,"title":"CPU Sprite Renderer"},
-        "Particle Input Material": {"x":0,"y":138}
+        "update": {"x":0,"y":414,"title":"Update"}
       },
       "ids": {
-        "emission": "8582b90e-940a-0bfb-c4d6-d644c8664e20",
-        "spawn": "31b7a356-00d4-52d3-e158-ab49d632cfd2",
-        "update": "7663df50-66a0-9f04-b828-dc14921e218e",
-        "cpuSpriteRenderer": "6de05d95-4e8b-4d15-8ac9-c5a0d09f0876",
-        "Particle Input Material": "a3c58c6e-62be-42cd-ac95-dc26e2f3611d"
+        "emission": "1e4ba546-a7c5-8d45-749a-361aef48db3f",
+        "gpuSpriteRenderer": "fb7de3c1-d013-132c-ba65-045be0598286",
+        "Particle Input Material": "119e65f0-9cd1-fe35-6d17-5b0b1fe11469",
+        "spawn": "570464a1-e490-41eb-c708-94a791c265fe",
+        "update": "4bb71b0e-d899-6eb0-0048-6c5fef446843"
       }
     },
     "Pulse (GPU)/emission": {
@@ -53,18 +53,38 @@
         "output `Spawn requests` = add"
       ],
       "layout": {
-        "emissionStart": {"x":40,"y":320,"title":"Emission Start"},
-        "initialBurst": {"x":520,"y":300,"title":"Initial Burst"},
-        "emitterRate": {"x":520,"y":40,"title":"Emitter Rate"},
-        "add": {"x":1100,"y":100,"title":"Add"},
-        "Spawn requests": {"x":1600,"y":100}
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
       },
       "ids": {
-        "emissionStart": "2e3569b9-76ea-6eb1-3f77-d656ffc45ecb",
-        "initialBurst": "f6300a08-5f0e-d567-b394-d801928c442b",
-        "emitterRate": "ba8ae091-14b2-0540-a5ce-ea662ddb32a1",
-        "add": "12486090-bffd-6b79-984c-a5b8d32f0444",
-        "Spawn requests": "b6fab04b-8f50-3108-4224-54cd34ec81c1"
+        "emissionStart": "683f468b-c3cc-452d-5c4f-0b3cf4463ece",
+        "initialBurst": "a8812728-5aae-2d30-5530-84c581aedc58",
+        "emitterRate": "29985666-fe19-2a54-5add-00b8d8841a8d",
+        "add": "2fe0eec9-b60e-7597-35bd-90de60ac1d5f",
+        "Spawn requests": "2bc4e7d4-5582-8158-1165-66234e0e1231"
+      }
+    },
+    "Pulse (GPU)/gpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "db578ff9-57b6-4165-ba4f-556f336c6d84",
+        "rollAxes": "fee48e97-f72b-4d87-ae25-45e9ff33c6ae",
+        "renderParticle": "af5dfe36-14cd-49e9-b494-00f451790c8a",
+        "output": "a12ad6c1-c49f-41a2-a267-72c679847ad8"
       }
     },
     "Pulse (GPU)/spawn": {
@@ -101,19 +121,19 @@
         "vector3_": {"x":1967,"y":372,"title":"Vector3"}
       },
       "ids": {
-        "spawn": "e201755c-5087-22de-cc15-4d1ddca77508",
-        "write": "63e29619-5b59-14bf-43ff-5f4b7fbd630a",
-        "vector4_": "2251f546-06ba-e69f-4617-7f9113b661d4",
-        "toColor": "1e404190-5897-1e24-1a05-92de780c3993",
-        "scalar": "6d60b22c-6610-2299-7dcb-0adc5f35ee15",
-        "particleID": "f5990ef4-2213-e424-5368-31dffdf93686",
-        "birthsBefore": "868d58a2-a1f2-cda1-909a-6c189b21aafd",
-        "slot": "42211d6d-58ee-f1c1-8ca1-712ac4017e80",
-        "multiply": "ef3004c5-4d7a-3c8d-a4e6-c6fbda45f70a",
-        "subtract": "f81bf532-6092-cd60-a3aa-61abe28b4bcc",
-        "composeVector3": "ba93db26-5665-9f3d-7e08-27fde35f65f0",
-        "vector2_": "cbce57c2-b3b0-2600-67f0-98fd083d393a",
-        "vector3_": "617fa22e-703d-3d74-b68c-43db0ce2672e"
+        "spawn": "60f0cdc6-05fe-06c8-a76a-bbc26d916448",
+        "write": "5df547da-625c-c7e3-f9ee-4682f9363e5a",
+        "vector4_": "5cd551a9-262b-6ace-cd99-346d49cddd28",
+        "toColor": "79cf18ec-55fb-df0e-4f5e-c6cbf16ffdac",
+        "scalar": "368c014e-a352-a59a-1956-f1071ee516b4",
+        "particleID": "65bbcf55-9312-e3ce-56a4-8b82a326b6d6",
+        "birthsBefore": "ca1a409f-afe4-629a-3ee6-6a47bc958747",
+        "slot": "10e631f5-fa1a-d383-f3be-0227f37ad2fa",
+        "multiply": "e2cacd3e-e077-924a-98ad-a11613d05140",
+        "subtract": "54f84a1f-c140-79d7-4a88-ff2685d1a445",
+        "composeVector3": "0c3c3429-2c1c-8714-e4f4-7de8b58da9dd",
+        "vector2_": "6e2af98a-2db9-0057-0104-16f0a00530ba",
+        "vector3_": "5e28667e-8a0a-bf3a-624e-f76ee71413e2"
       }
     },
     "Pulse (GPU)/update": {
@@ -146,37 +166,17 @@
         "toVector2": {"x":2192,"y":186,"title":"To Vector2"}
       },
       "ids": {
-        "update": "820b6948-6413-258b-826f-5f4d21bbf240",
-        "write": "3cf3f9e6-5b81-414e-c63f-4e220ec13eff",
-        "particleAttributes": "d7375ad2-1306-41fd-d662-d8f43c35f674",
-        "multiply": "0b3ec19e-4a7f-b181-d7c7-72b1145871b2",
-        "break": "9836f227-7e73-c7af-fc9d-5b9160eae55c",
-        "add": "9a5b1a4a-9247-fe9f-42f7-2a86dfca9a07",
-        "pulse": "4f9fe58a-b858-927b-6195-e87389281a70",
-        "multiply2": "3b9b0f0e-9542-deb3-0ffc-ef4cef8e04e8",
-        "add2": "ab850a9d-5659-6885-b83e-a9c7490163b3",
-        "multiply3": "efa04c51-7d7b-8a83-53ee-e48da0b2bf22",
-        "toVector2": "0a164c18-7b12-c2bc-0795-3b5af854960d"
-      }
-    },
-    "Pulse (GPU)/cpuSpriteRenderer": {
-      "code": [
-        "facing = render.facing()",
-        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
-        "renderParticle = render.particle()",
-        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
-      ],
-      "layout": {
-        "facing": {"x":0,"y":348,"title":"Facing"},
-        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
-        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
-        "output": {"x":900,"y":171,"title":"Render Output"}
-      },
-      "ids": {
-        "facing": "aac39057-017e-49d7-8145-ada60ba42504",
-        "rollAxes": "f216b127-b0de-4b71-8fc2-fd0e3a4ca8f7",
-        "renderParticle": "450cdee6-bf09-4b0f-97ff-56cbea22dd7c",
-        "output": "50c47d5f-ea7f-478f-bd4c-9235c7822841"
+        "update": "91234ad0-c705-8f87-2037-1df22f463a7b",
+        "write": "4d7ed9e8-449f-e2a8-6c0a-0f6df781b760",
+        "particleAttributes": "8b676e0c-f345-7af6-7bb3-70906b059a8f",
+        "multiply": "b9bc9b71-d909-32a4-dba6-5ea4b2f05246",
+        "break": "79354ea3-5c48-7df9-6eec-7a8f28d7f48f",
+        "add": "f29bae79-8b14-7cac-65e2-3221c2c52048",
+        "pulse": "f33b412c-4685-9fc1-fcb1-f56e7f9ca3ef",
+        "multiply2": "cc578cc1-fe8c-f2fa-1ccc-e3a3a8d29bf1",
+        "add2": "d5aa18e2-9ad1-b428-66e0-c2a0ebaac778",
+        "multiply3": "f905cc41-331a-5bbf-1175-e9e8f3a5ed9f",
+        "toVector2": "32b895be-80c5-d11e-b2af-1d472c339474"
       }
     },
     "Pulse (CPU)": {
@@ -195,11 +195,11 @@
         "Particle Input Material": {"x":0,"y":138}
       },
       "ids": {
-        "emission": "64ebd9fe-96d3-4fc9-9764-3720d49e0e57",
-        "spawn": "38ae5bf1-a443-41d1-8e1f-08d4a3a71819",
-        "update": "9f40a670-aef1-49bf-b3e5-69a06b105eee",
-        "cpuSpriteRenderer": "9ae51226-0729-4538-b29d-72539314e2fb",
-        "Particle Input Material": "45514111-19a0-42d8-9689-d58aeab2ed18"
+        "emission": "ea45f57d-0ef3-47d2-85f6-cab57c770b63",
+        "spawn": "b3dab0a7-7fd8-4b0a-b044-ca468d8e1a05",
+        "update": "e127c5ee-03b7-4fd9-b97c-8b5e7c2ee638",
+        "cpuSpriteRenderer": "c8c01f39-3f5a-439c-83d9-f1a2cd7f43fc",
+        "Particle Input Material": "d46fb32d-7df7-4a66-a2cf-b191bb1d2fcf"
       }
     },
     "Pulse (CPU)/emission": {
@@ -220,11 +220,11 @@
         "Spawn requests": {"x":1152,"y":69}
       },
       "ids": {
-        "emissionStart": "5779e247-63f0-b763-959a-ff7d3aa9b646",
-        "initialBurst": "455e2fe5-ec92-eb9e-223a-52057835743e",
-        "emitterRate": "f4123f93-58b1-c3c6-b0d3-b74d91d22aec",
-        "add": "8d086f1f-c890-69e6-7e8a-e13d5ed04105",
-        "Spawn requests": "e340fb66-4ade-e0b5-4b0b-caa761e63222"
+        "emissionStart": "37eba0af-f6f8-8cbc-0d4d-ffe10932b434",
+        "initialBurst": "79e7a064-5737-e0bd-c15e-c0e3a5284659",
+        "emitterRate": "86707e7b-75c7-339b-4734-fb01faadffd6",
+        "add": "d2d21d14-27df-ea61-905f-808440084278",
+        "Spawn requests": "68d30464-ee49-514a-4886-d8c339fd0c8a"
       }
     },
     "Pulse (CPU)/spawn": {
@@ -251,14 +251,14 @@
         "tint": {"x":1070,"y":372,"title":"Tint"}
       },
       "ids": {
-        "spawn": "a147ed54-f2e8-4639-b8b6-3bd480603c20",
-        "write": "66384096-0d60-40ea-9392-f045e1caeaf4",
-        "spawnIndex": "9a242422-a109-4726-b3a2-72124d11e260",
-        "index05": "d5a26184-2a6e-4566-89aa-468cc0a487b3",
-        "x": "22050b63-f945-40a6-8b55-87b0434ee0e4",
-        "rowPosition": "109aa1d6-0766-42cd-84c2-bab6727f6c0d",
-        "lifetime": "b5e2c6a6-4f76-4f09-8b0f-e5c9a030fcb7",
-        "tint": "e144cd5c-8362-49f7-a863-f6198a9a49d8"
+        "spawn": "78866e19-bb4c-463c-97ac-cc8c054149a8",
+        "write": "a902ef96-0b1e-4031-a6f3-c74e8d0aa94e",
+        "spawnIndex": "d3693426-de7e-42db-8176-c47ce6e3cc30",
+        "index05": "711a37a4-3254-440a-8311-4a1f6e2f8c4e",
+        "x": "54014188-7126-4acf-9364-9d1a41f97d61",
+        "rowPosition": "5d52aa44-0815-4b47-8ccb-99b8ee1895e8",
+        "lifetime": "7a0af54c-5406-4894-8568-81c65aed1875",
+        "tint": "5d92b42b-dcf1-4d94-80ef-68d9d178f4c8"
       }
     },
     "Pulse (CPU)/update": {
@@ -289,16 +289,16 @@
         "write": {"x":2522,"y":3,"title":"Update output"}
       },
       "ids": {
-        "update": "f2a6100c-40de-4b8d-a3be-6ee307408814",
-        "particleAttributes": "388f3193-5896-4c83-b422-c95497cef736",
-        "position": "3d984b56-1839-4f09-ba9a-976aca5dc645",
-        "age3": "eee89bd6-d88e-4152-9baf-d6be543e4806",
-        "time": "f3918407-d980-4476-8761-64608c589f33",
-        "pulse": "2c7b01f0-d320-42a1-9c96-d24859c8efcc",
-        "pulse03": "34869c40-0698-4c67-b718-23d72a67fc43",
-        "size": "afd7b6d9-6fee-4548-9056-dcf6cfd8d747",
-        "square": "97bb7012-2d90-416a-9afd-e9716eb41526",
-        "write": "565cfb60-a020-4103-a0e4-d0ff84f75338"
+        "update": "ef5ca4da-a289-46fb-8d79-b0602f1c10df",
+        "particleAttributes": "f67e2169-62cf-485e-9f3e-22cb3e8aab6d",
+        "position": "22f62f96-18a7-42d1-94d0-0bfb4b16a8ae",
+        "age3": "54728fe5-2b5f-41f4-84ef-896fb59e4982",
+        "time": "15ced190-37fb-4da1-a7cf-dc477824e6b7",
+        "pulse": "00e6db30-e2b1-4767-abe1-a4abda601d7e",
+        "pulse03": "580a419c-7aff-4549-8c2b-201aab68b49e",
+        "size": "05002d68-8500-440f-88ac-73349a3d1df1",
+        "square": "c786497e-fa94-406a-b0d0-e8f4a16cc74f",
+        "write": "308512bf-699f-4e2a-8a7b-66992da8230c"
       }
     },
     "Pulse (CPU)/cpuSpriteRenderer": {
@@ -315,10 +315,10 @@
         "output": {"x":900,"y":171,"title":"Render Output"}
       },
       "ids": {
-        "facing": "900d70c8-6eb7-4ddb-9a5b-27e21a202557",
-        "rollAxes": "58cf511a-9747-4ddb-9cfa-24ecfaee5995",
-        "renderParticle": "099729eb-3da9-4970-8ea1-e82e7ac7bb3d",
-        "output": "6bb1ce35-0f4a-4ad0-9760-972d73cc42ce"
+        "facing": "836f7c0f-caa1-4076-ad76-0e7637be15f8",
+        "rollAxes": "49074914-b234-4004-99c8-9ce88e340e42",
+        "renderParticle": "0491e072-bd66-4ecf-b498-2fecb9f6da50",
+        "output": "cbcd9a23-8ff2-4648-b3af-dcf535250f54"
       }
     }
   },
@@ -337,13 +337,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "14c9e8b5-6f01-4c26-961c-7533611dd1ea",
-    "CurrentNodeId": "14c9e8b5-6f01-4c26-961c-7533611dd1ea",
-    "TimelineRevisionId": "ebab91c8-474d-48f1-8ae7-434fabf9abf9",
+    "RootId": "c413688e-fb01-4103-b32a-0a14152c4fda",
+    "CurrentNodeId": "c413688e-fb01-4103-b32a-0a14152c4fda",
+    "TimelineRevisionId": "8448056c-a5d9-448d-8c80-cc5532b914c6",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "14c9e8b5-6f01-4c26-961c-7533611dd1ea",
+        "Id": "c413688e-fb01-4103-b32a-0a14152c4fda",
         "Description": "Start",
         "BranchName": "Main"
       }

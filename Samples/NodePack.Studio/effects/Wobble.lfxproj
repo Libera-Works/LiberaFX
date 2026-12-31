@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "assetId": "298a8d82-d4d2-4d6c-a711-6b49d14b41ac",
+  "assetId": "3a528dac-e0e6-49e6-b7ef-f665982821a9",
   "settings": {
     "AutoDestroyWhenIdle": false
   },
@@ -13,30 +13,30 @@
         "Wobble (GPU)": {"x":0,"y":0}
       },
       "ids": {
-        "Wobble (GPU)": "f8a344ec-4415-4f7f-b1d5-aa2e9918ef81"
+        "Wobble (GPU)": "b1a4e4d6-e9b0-44c1-8325-2a83b086d12d"
       }
     },
     "Wobble (GPU)": {
       "code": [
         "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
+        "`Particle Input Material` : input Material",
         "spawn = particle.spawn()",
-        "update = particle.update()",
-        "cpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
-        "`Particle Input Material` : input Material"
+        "update = particle.update()"
       ],
       "layout": {
         "emission": {"x":0,"y":0,"title":"Emission"},
+        "gpuSpriteRenderer": {"x":330,"y":120,"title":"GPU Sprite Renderer"},
+        "Particle Input Material": {"x":0,"y":138},
         "spawn": {"x":0,"y":276,"title":"Spawn"},
-        "update": {"x":0,"y":414,"title":"Update"},
-        "cpuSpriteRenderer": {"x":330,"y":120,"title":"CPU Sprite Renderer"},
-        "Particle Input Material": {"x":0,"y":138}
+        "update": {"x":0,"y":414,"title":"Update"}
       },
       "ids": {
-        "emission": "5b840b09-321f-6c5e-8345-6a8efce533b3",
-        "spawn": "9bb525a1-5133-8704-df83-1a7022074b38",
-        "update": "37002aea-8138-17a9-970a-2a40a4b37edb",
-        "cpuSpriteRenderer": "656755fc-61d7-4dcb-a7b0-45f2529b5167",
-        "Particle Input Material": "b136e9ad-dbaf-4212-9ac2-fa2b5a250446"
+        "emission": "b143cb64-97a3-e93a-c735-eddac02f1fb2",
+        "gpuSpriteRenderer": "2ec84ce7-f666-5d4a-9a52-763824e4467b",
+        "Particle Input Material": "c1902e62-cb5b-fc71-3bd1-10a366dbf5b1",
+        "spawn": "a0fcf0ea-2d81-e4b3-fa0f-934e164b2b62",
+        "update": "e05271a7-abd9-642c-b5d8-48d2f485f37e"
       }
     },
     "Wobble (GPU)/emission": {
@@ -50,18 +50,38 @@
         "output `Spawn requests` = add"
       ],
       "layout": {
-        "emissionStart": {"x":40,"y":320,"title":"Emission Start"},
-        "initialBurst": {"x":520,"y":300,"title":"Initial Burst"},
-        "emitterRate": {"x":520,"y":40,"title":"Emitter Rate"},
-        "add": {"x":1100,"y":100,"title":"Add"},
-        "Spawn requests": {"x":1600,"y":100}
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
       },
       "ids": {
-        "emissionStart": "018aac4c-b0c5-3e48-e1c5-c8565bbe20cf",
-        "initialBurst": "17f4280d-6957-c8d8-5be1-b82babe44cc2",
-        "emitterRate": "a83148a7-25b4-6178-ff66-e6775d3e9650",
-        "add": "1c7fd7a2-5559-fdf2-1358-2104637ae97b",
-        "Spawn requests": "65821a8e-e7b5-883c-ad65-3f8f0cef7369"
+        "emissionStart": "2d1b4848-ad25-d524-4f67-a1de0eb3597b",
+        "initialBurst": "e8a84a43-a4c6-2b52-6187-fa0ecab29eb4",
+        "emitterRate": "dbfe963c-ec7f-6920-d2c6-eb780800966f",
+        "add": "378c1cdc-f5a1-44e2-3c6b-29c5a623477c",
+        "Spawn requests": "28abd23e-10cd-0267-9070-e5dd3a872163"
+      }
+    },
+    "Wobble (GPU)/gpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "67587383-05d3-491a-a87a-6fbf35fc81d3",
+        "rollAxes": "43870526-1f7f-48b6-aef4-6e18b3a01292",
+        "renderParticle": "fe1b1fce-8848-4cdf-bfab-ed927712cf7b",
+        "output": "49bfb14b-272c-4e2a-b90a-2727e328f597"
       }
     },
     "Wobble (GPU)/spawn": {
@@ -98,19 +118,19 @@
         "vector3_": {"x":1967,"y":372,"title":"Vector3"}
       },
       "ids": {
-        "spawn": "058eb4d9-583a-d560-2fdc-7195f7ada895",
-        "write": "52c8041b-072d-4c5d-95c7-ddaac3baca20",
-        "vector4_": "ff9713a2-5461-23f9-af6a-3b401b45c683",
-        "toColor": "37df896e-f5a3-a835-9498-8d43d35b15d0",
-        "scalar": "5ef0edf3-7a61-befa-b1ad-bb31fc7ad13f",
-        "particleID": "1ecc7a26-47a5-ca62-f09b-dcacf19c93dd",
-        "birthsBefore": "8a129852-16dd-b317-ecb7-d1746ad53e9a",
-        "slot": "1a78018d-3d27-4d35-73d3-40c328dc6074",
-        "multiply": "e880494a-2e79-9713-7688-6db603e68ee6",
-        "subtract": "b7ff240d-276a-39ba-9b09-ed505bc07d61",
-        "composeVector3": "41bc3d79-0721-8b0c-e008-ac4a4b07f3f0",
-        "vector2_": "c3bb5fa1-0928-483a-e190-7d98db95fcce",
-        "vector3_": "7dfc3e96-96fe-8e14-2d37-0a20a9fcd3f4"
+        "spawn": "f416415e-eed9-cf6b-34d0-5779d1ca34ee",
+        "write": "6b8f5643-2951-032c-80a0-6baac1d03548",
+        "vector4_": "35926b8b-a7b4-52e5-9b4b-0ea4b5ef2e67",
+        "toColor": "635b2643-4779-8934-fd1d-7eb0503215f3",
+        "scalar": "102f9e59-65d3-5793-4626-ba8060e2a838",
+        "particleID": "82255b03-2f1c-1f31-6d6b-0b05b11e024b",
+        "birthsBefore": "52b74898-7ff3-0610-7056-0babfd05aaa3",
+        "slot": "d423df71-da68-6f25-dbb3-394213f6a77c",
+        "multiply": "c3992608-b809-337e-239b-88fb339356d1",
+        "subtract": "a8233778-9a69-13f0-6c3f-00ccf3eb59ba",
+        "composeVector3": "fe3fb757-8465-2b19-76a9-da13736e7c83",
+        "vector2_": "13ca454d-6721-d91d-c994-499e8a3c05ee",
+        "vector3_": "5399d77b-3aa4-943b-17b8-fd29053f4662"
       }
     },
     "Wobble (GPU)/update": {
@@ -149,40 +169,20 @@
         "composeVector3": {"x":2329,"y":138,"title":"Compose Vector3"}
       },
       "ids": {
-        "update": "62615bcc-3f3f-ea9e-6192-220d2710e27f",
-        "write": "db322d61-b1e6-2f49-9c4c-4e9530a06faf",
-        "particleAttributes": "d5092481-18d6-65fb-7699-1458ff04eed2",
-        "multiply": "4c56ba58-257a-2bf2-b54b-2d6662e624b0",
-        "glow": "15c780b7-f006-91f9-f13b-6ce4627bf35f",
-        "multiply2": "6eba3d28-9fc1-dcc6-6d10-fb5ee9dc75d5",
-        "toVector4": "5725ba58-2a25-097c-8ba2-f2a5f8d26f8c",
-        "toColor": "dd32c6b7-6207-f60c-5933-e0c460dd5e61",
-        "break": "79b94980-1330-e940-b902-d2f1c7ccfe48",
-        "multiply3": "a2af9668-32db-1733-b3a7-8b6c860542f6",
-        "add": "b8e75168-82be-97db-0c6d-8526c88b20e2",
-        "wobble": "480c5fc9-cd9d-6e99-96dd-bfbcb51c759c",
-        "multiply4": "1bc1b29e-a318-703c-7a6a-8c53260b89f8",
-        "composeVector3": "d0d5bb6c-c6bb-297b-b7b0-fb6736863ad8"
-      }
-    },
-    "Wobble (GPU)/cpuSpriteRenderer": {
-      "code": [
-        "facing = render.facing()",
-        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
-        "renderParticle = render.particle()",
-        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
-      ],
-      "layout": {
-        "facing": {"x":0,"y":348,"title":"Facing"},
-        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
-        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
-        "output": {"x":900,"y":171,"title":"Render Output"}
-      },
-      "ids": {
-        "facing": "2ade9ddc-b62a-4889-a155-0993a3ab96bf",
-        "rollAxes": "0f052545-ba28-4d30-83d6-5c8a2ce5eba2",
-        "renderParticle": "f456c5af-6a5f-4925-9134-1852791675a1",
-        "output": "fb342e06-e321-45ec-9ccf-f9ece41ad6ea"
+        "update": "ae9afba2-58b1-7017-5b1e-220fb05445a1",
+        "write": "7c5f2cb7-c183-1d22-34e4-312adbc66a55",
+        "particleAttributes": "f24cfe2c-e03a-378b-86c2-9f6c6fb9acff",
+        "multiply": "412afabe-d5fe-3903-f624-7982e8a4b5d4",
+        "glow": "3f103236-acd3-1364-780c-c08cdac252d3",
+        "multiply2": "7fb0f146-5d1c-d6e4-13da-88a7b81b844d",
+        "toVector4": "f512e931-bc29-f25f-0cc5-49cfa41a5a73",
+        "toColor": "24c16ef2-f590-d5cb-5ede-9cf3314a1ac4",
+        "break": "c869f35a-a451-dabf-252f-eaee8e43c912",
+        "multiply3": "2eb8f52b-0a94-cd0e-1a82-7e1ecf9a5dbc",
+        "add": "7d382001-72bb-2d1b-3257-a9f938715c31",
+        "wobble": "310d96fa-eff6-0788-a056-e5af26c3e0c6",
+        "multiply4": "b54eb12c-0988-9b95-a440-c5873b4e4147",
+        "composeVector3": "4b644b47-5a8c-8e4d-2ef5-efd23311194c"
       }
     }
   },
@@ -206,13 +206,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "ae545047-b89d-42c2-bd2c-1bc1d4f95b2d",
-    "CurrentNodeId": "ae545047-b89d-42c2-bd2c-1bc1d4f95b2d",
-    "TimelineRevisionId": "590f3d34-65f0-4001-95e7-df8eaddaa7ea",
+    "RootId": "7fdf0730-a63d-4fed-a38d-334685b8c8d0",
+    "CurrentNodeId": "7fdf0730-a63d-4fed-a38d-334685b8c8d0",
+    "TimelineRevisionId": "ddcb9f5a-ac05-4a12-b9d6-034dd15710bd",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "ae545047-b89d-42c2-bd2c-1bc1d4f95b2d",
+        "Id": "7fdf0730-a63d-4fed-a38d-334685b8c8d0",
         "Description": "Start",
         "BranchName": "Main"
       }
