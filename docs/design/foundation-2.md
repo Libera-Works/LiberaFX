@@ -135,6 +135,16 @@ Four kinds of code, each with its place:
 - What may stay under `WITH_EDITOR` in the runtime: data that Unreal saves only for the editor, and the functions that the engine calls on a class of the runtime. Each place is on a list with its reason.
 - A class that changes its module keeps its saved assets, with a redirect.
 - **Check in the CI:** a runtime module that names an editor module, or a place that is not on the list, is red. Unity and Godot have the same list. A Shipping game is built and started, as before a release today.
+- **The runtime alone is tried, not only searched** (user, 2026-12-31). A copy of the plugin without its editor, development and test parts is built and plays effects that were imported before:
+
+  | Engine | Taken away | What must work |
+  | --- | --- | --- |
+  | Unreal | the editor, live preview and test modules, from the folder and the `.uplugin` | a packaged Development and Shipping game builds, starts and gives the expected values of a few shared questions |
+  | Unity | the `Editor` folders and the tools | a player builds from a project whose effects are imported already, with the same questions |
+  | Godot | the editor scripts and the debug library | an exported release game, with the same questions |
+
+  The questions: a CPU sprite, a GPU particle, a ribbon, a model, a fluid, a Signal from the game. The full plugin gives the same values, so a difference shows what the runtime took from the editor.
+  It runs after E1 and E2, at the end of the batch and before a release; the search for forbidden names runs on every change.
 - The example engine shows the same border: it has no editor part at all.
 
 ## 3. Pyxis, one language
