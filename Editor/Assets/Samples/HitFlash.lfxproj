@@ -13,13 +13,21 @@
         "fadeSpeed = timeSinceTheHit01 * -12",
         "hitPulse10 = exp(fadeSpeed)",
         "flashRGBLinear = vector4(flashRed, flashGreen, flashBlue, 1)",
-        "flashRed = hitPulse10 * 3",
-        "flashGreen = hitPulse10 * 2",
-        "flashBlue = hitPulse10 * 1",
+        "flashRed = hitPulse10 * 0.9",
+        "flashGreen = hitPulse10 * 0.6",
+        "flashBlue = hitPulse10 * 0.3",
         "flashColor = vector4ToColor(flashRGBLinear)",
         "outputProperty(value: flashColor, name: 'PostProcess.Flash.Color', valueType: .Color)",
-        "radialBlur = hitPulse10 * 0.6",
+        "radialBlur = hitPulse10 * 1",
         "outputProperty2 = outputProperty(value: radialBlur, name: 'PostProcess.RadialBlur.Strength', valueType: .Scalar)",
+        "blurEndsAt4M = 4",
+        "outputProperty8 = outputProperty(value: blurEndsAt4M, name: 'PostProcess.RadialBlur.Reach', valueType: .Scalar)",
+        "weakerTowardsTheEnd = 1.5",
+        "outputProperty9 = outputProperty(value: weakerTowardsTheEnd, name: 'PostProcess.RadialBlur.Falloff', valueType: .Scalar)",
+        "smearAThirdOfTheWay = 0.35",
+        "outputProperty10 = outputProperty(value: smearAThirdOfTheWay, name: 'PostProcess.RadialBlur.Length', valueType: .Scalar)",
+        "theMiddleStaysSharp = 0.15",
+        "outputProperty11 = outputProperty(value: theMiddleStaysSharp, name: 'PostProcess.RadialBlur.InnerRadius', valueType: .Scalar)",
         "chromaticAberration = hitPulse10 * 0.01",
         "outputProperty3 = outputProperty(value: chromaticAberration, name: 'PostProcess.ChromaticAberration.Strength', valueType: .Scalar)",
         "vignette = hitPulse10 * 0.4",
@@ -33,10 +41,10 @@
         "ownerMatrix = ownerMatrix()"
       ],
       "layout": {
-        "Impact sparks": {"x":726,"y":784},
-        "Glow texture": {"x":0,"y":964},
-        "Glow material": {"x":356,"y":939},
-        "time": {"x":0,"y":465,"title":"Time"},
+        "Impact sparks": {"x":726,"y":834},
+        "Glow texture": {"x":0,"y":927},
+        "Glow material": {"x":356,"y":927},
+        "time": {"x":0,"y":466,"title":"Time"},
         "oneHitEveryTwoSeconds": {"x":356,"y":465,"title":"One hit every two seconds"},
         "timeSinceTheHit01": {"x":726,"y":465,"title":"Time since the hit (0-1)"},
         "fadeSpeed": {"x":1259,"y":465,"title":"Fade speed"},
@@ -49,17 +57,25 @@
         "outputProperty": {"x":3069,"y":348,"title":"Flash"},
         "radialBlur": {"x":1999,"y":0,"title":"Radial blur"},
         "outputProperty2": {"x":2369,"y":0,"title":"Radial Blur"},
+        "blurEndsAt4M": {"x":0,"y":90,"title":"Blur ends at 4 m"},
+        "outputProperty8": {"x":356,"y":90,"title":"Reach"},
+        "weakerTowardsTheEnd": {"x":0,"y":278,"title":"Weaker towards the end"},
+        "outputProperty9": {"x":356,"y":278,"title":"Falloff"},
+        "smearAThirdOfTheWay": {"x":0,"y":651,"title":"Smear a third of the way"},
+        "outputProperty10": {"x":356,"y":651,"title":"Length"},
+        "theMiddleStaysSharp": {"x":0,"y":1188,"title":"The middle stays sharp"},
+        "outputProperty11": {"x":356,"y":1189,"title":"InnerRadius"},
         "chromaticAberration": {"x":1999,"y":744,"title":"Chromatic aberration"},
         "outputProperty3": {"x":2369,"y":744,"title":"Chromatic Aberration"},
         "vignette": {"x":1999,"y":930,"title":"Vignette"},
         "outputProperty4": {"x":2369,"y":930,"title":"Vignette"},
-        "fullStrengthUpTo10M": {"x":0,"y":776,"title":"Full strength up to 10 m"},
-        "outputProperty5": {"x":356,"y":801,"title":"Falloff Start"},
-        "goneAt40M": {"x":0,"y":1226,"title":"Gone at 40 m"},
-        "outputProperty6": {"x":356,"y":1226,"title":"Falloff End"},
-        "goneWhenTheEffectIsOutOfView": {"x":0,"y":1414,"title":"Gone when the effect is out of view"},
-        "outputProperty7": {"x":356,"y":1414,"title":"Fade Off Screen"},
-        "ownerMatrix": {"x":356,"y":663,"title":"Owner Matrix"}
+        "fullStrengthUpTo10M": {"x":0,"y":1376,"title":"Full strength up to 10 m"},
+        "outputProperty5": {"x":356,"y":1375,"title":"Falloff Start"},
+        "goneAt40M": {"x":0,"y":1564,"title":"Gone at 40 m"},
+        "outputProperty6": {"x":356,"y":1563,"title":"Falloff End"},
+        "goneWhenTheEffectIsOutOfView": {"x":0,"y":1752,"title":"Gone when the effect is out of view"},
+        "outputProperty7": {"x":356,"y":1751,"title":"Fade Off Screen"},
+        "ownerMatrix": {"x":356,"y":789,"title":"Owner Matrix"}
       },
       "comments": [
         {
@@ -67,7 +83,7 @@
           "x": 3458.6,
           "y": 0,
           "values": {
-            "text": "Hit Flash: every two seconds a pulse asks the engine's post process for a warm flash, a radial blur towards the effect, chromatic aberration and a vignette. It fades from 10 m to 40 m away and when the effect leaves the view. Change the pulse curve or the scale nodes to retime the hit. The level needs a LIBERA Post Process Controller.",
+            "text": "Hit Flash: every two seconds a pulse asks the engine's post process for a warm flash, a radial blur of four metres around the effect with a sharp middle, chromatic aberration and a vignette. It fades from 10 m to 40 m away and when the effect leaves the view. Change the pulse curve or the scale nodes to retime the hit. The level needs a LIBERA Post Process Controller.",
             "width": 680,
             "height": 220
           }
@@ -90,6 +106,14 @@
         "outputProperty": "1c517bd6-9ad0-4b13-96a7-533b9e389a4b",
         "radialBlur": "be454f97-169c-4d95-9f30-be63ef5ded5a",
         "outputProperty2": "692dfc76-5c77-4f6b-a989-ad0dc587b685",
+        "blurEndsAt4M": "73eda227-faa9-4096-b159-324ec1e1b8dc",
+        "outputProperty8": "eb687441-8e91-4155-974f-4d987f3f9c68",
+        "weakerTowardsTheEnd": "155c01a1-98d3-4055-b528-7e085309ffe0",
+        "outputProperty9": "7851b960-5bef-49f2-95e1-4c347730907c",
+        "smearAThirdOfTheWay": "a27abf5e-438c-4d63-87a0-2b0493f79d02",
+        "outputProperty10": "37d1a458-92fa-49e5-892e-4378a5735987",
+        "theMiddleStaysSharp": "6c72884f-e199-4a52-b579-1a8ed026c07b",
+        "outputProperty11": "abbb9e01-f6ce-4398-a7e6-b3f07f66f1d1",
         "chromaticAberration": "973a6501-f9f2-477e-934b-de1c7a75097c",
         "outputProperty3": "a66bbb2f-3b8d-454f-8cdb-b514b0ad0b54",
         "vignette": "8dd43154-ab3d-4227-8865-1d916aefb0c5",
@@ -112,9 +136,9 @@
         "proceduralGlow = particle.spriteRenderer(material: Material)"
       ],
       "layout": {
-        "emission": {"x":0,"y":0,"title":"Emission"},
-        "spawn": {"x":0,"y":276,"title":"Spawn"},
-        "update": {"x":0,"y":414,"title":"Update"},
+        "emission": {"x":0,"y":-148,"title":"Emission"},
+        "spawn": {"x":0,"y":0,"title":"Spawn"},
+        "update": {"x":0,"y":276,"title":"Update"},
         "Material": {"x":0,"y":138},
         "proceduralGlow": {"x":330,"y":120,"title":"Procedural glow"}
       },
@@ -137,11 +161,11 @@
         "output `Spawn requests` = add"
       ],
       "layout": {
-        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
-        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
-        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
-        "add": {"x":782,"y":69,"title":"Add"},
-        "Spawn requests": {"x":1152,"y":69}
+        "emissionStart": {"x":40,"y":320,"title":"Emission Start"},
+        "initialBurst": {"x":520,"y":300,"title":"Initial Burst"},
+        "emitterRate": {"x":520,"y":40,"title":"Emitter Rate"},
+        "add": {"x":1100,"y":100,"title":"Add"},
+        "Spawn requests": {"x":1600,"y":100}
       },
       "ids": {
         "emissionStart": "98a18629-4a10-e777-98e0-205d1da9d6bc",
@@ -328,13 +352,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "036a60ac-3fbf-44e1-8f6c-038b0ec90c71",
-    "CurrentNodeId": "036a60ac-3fbf-44e1-8f6c-038b0ec90c71",
-    "TimelineRevisionId": "d4f13704-f2bb-4b14-94a3-2b5cc6b5b449",
+    "RootId": "8dae27c9-fa6d-49d5-9a87-0c9d5e64ed93",
+    "CurrentNodeId": "8dae27c9-fa6d-49d5-9a87-0c9d5e64ed93",
+    "TimelineRevisionId": "b88cb317-ae4d-4406-b3aa-76e821f5a379",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "036a60ac-3fbf-44e1-8f6c-038b0ec90c71",
+        "Id": "8dae27c9-fa6d-49d5-9a87-0c9d5e64ed93",
         "Description": "Start",
         "BranchName": "Main"
       }

@@ -538,6 +538,12 @@ internal static class Program
             LiberaFx.Tests.LightRendererTests.Run();
             return;
         }
+        if (args is ["--radial-blur-renderer"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.RadialBlurRendererTests.Run();
+            return;
+        }
         if (args is ["--decal-renderer"])
         {
             InitializeIsolatedUi();
@@ -2541,11 +2547,6 @@ internal static class Program
         if (args is ["--unity-gpu-fixtures", var unityGpuFixtures])
         {
             LiberaFx.Tests.UnityGpuFixtureExport.Run(unityGpuFixtures);
-            return;
-        }
-        if (args is ["--sprite-inside"])
-        {
-            SpriteInsideTests.Run();
             return;
         }
         if (args.Length is 1 or 2 && args[0]=="--particle-sprite")

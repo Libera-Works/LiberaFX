@@ -1,0 +1,38 @@
+{
+  "descriptionKey": "Cpu.Help.RadialBlurRenderer",
+  "schemaVersion": 1,
+  "typeId": "7c7e1000-2521-4bdb-b8a0-210000000085",
+  "namespace": "LiberaFx",
+  "kind": "CpuParticleRadialBlurRenderer",
+  "name": "CPU Radial Blur Renderer",
+  "displayNameKey": "Editor.Node.CpuParticleRadialBlurRenderer",
+  "group": "Rendering",
+  "rendererTarget": "Cpu",
+  "rendererCards": {
+    "cpuParticle": { "name": "CPU Radial Blur Renderer", "displayNameKey": "Editor.Node.CpuParticleRadialBlurRenderer", "targets": ["framebuffer"] },
+    "directDraw": { "name": "Direct Radial Blur Renderer", "displayNameKey": "DirectDraw.Renderer.CpuParticleRadialBlurRenderer", "targets": ["framebuffer"] }
+  },
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "needs": ["postProcess"],
+  "places": { "particle": "usable" },
+  "inputPorts": [],
+  "outputPorts": [],
+  "parameters": [
+    { "id": "depthTest", "name": "Spare what stands in front", "displayNameKey": "RadialBlur.Parameter.DepthTest", "type": "bool", "defaultValue": true }
+  ],
+  "renderGraph": {
+    "outputs": [
+      { "id": "position", "name": "Position", "displayNameKey": "RenderGraph.Output.Position", "portType": "FloatX3", "space": "Position", "default": { "particle": "position" } },
+      { "id": "strength", "name": "Strength", "displayNameKey": "RadialBlur.Output.Strength", "portType": "Float", "space": "None", "default": { "value": [1] } },
+      { "id": "reach", "name": "Reach", "displayNameKey": "RadialBlur.Output.Reach", "portType": "Float", "space": "Length", "default": { "value": [5] } },
+      { "id": "length", "name": "Length", "displayNameKey": "RadialBlur.Output.Length", "portType": "Float", "space": "None", "default": { "value": [0.25] } },
+      { "id": "falloff", "name": "Falloff", "displayNameKey": "RadialBlur.Output.Falloff", "portType": "Float", "space": "None", "default": { "value": [1] } },
+      { "id": "spin", "name": "Spin", "displayNameKey": "RadialBlur.Output.Spin", "portType": "Float", "space": "None", "default": { "value": [0] } },
+      { "id": "innerRadius", "name": "Inner radius", "displayNameKey": "RadialBlur.Output.InnerRadius", "portType": "Float", "space": "None", "default": { "value": [0] } },
+      { "id": "softness", "name": "Softness", "displayNameKey": "RadialBlur.Output.Softness", "portType": "Float", "space": "None", "default": { "value": [0.5] } },
+      { "id": "opacity", "name": "Opacity", "displayNameKey": "RadialBlur.Output.Opacity", "portType": "Float", "space": "None", "default": { "value": [1] } },
+      { "id": "depthMargin", "name": "Depth margin", "displayNameKey": "RadialBlur.Output.DepthMargin", "portType": "Float", "space": "Length", "default": { "value": [0] } }
+    ]
+  }
+}

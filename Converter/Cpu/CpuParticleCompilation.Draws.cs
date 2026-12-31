@@ -54,12 +54,12 @@ public static partial class CpuParticleCompilation
                     continue;
                 }
                 if (renderer is null || (renderer.TypeId != SpriteDrawTypeId && renderer.TypeId != ModelDrawTypeId && renderer.TypeId != MetaballDrawTypeId &&
-                                         renderer.TypeId != DecalDrawTypeId && renderer.TypeId != LightDrawTypeId))
+                                         renderer.TypeId != DecalDrawTypeId && renderer.TypeId != LightDrawTypeId && renderer.TypeId != RadialBlurDrawTypeId))
                 {
                     var type = renderer?.QualifiedName ?? draw.Kind.Value;
                     throw new InvalidDataException(
                         $"CPU renderer '{type}' (node {draw.Id:D}) is not supported by this compiler. " +
-                        "Replace it with a CPU Sprite Renderer, CPU Model Renderer, CPU Metaball Renderer, CPU Decal Renderer or CPU Light Renderer.");
+                        "Replace it with a CPU Sprite Renderer, CPU Model Renderer, CPU Metaball Renderer, CPU Decal Renderer, CPU Light Renderer or CPU Radial Blur Renderer.");
                 }
             }
         }
@@ -156,6 +156,20 @@ public static partial class CpuParticleCompilation
                     Convert.ToBase64String(lightGraph.Binary), lightRows, lightType, maxLights)
                 {
                     ViewDependent = (uint)ViewDependenceRules.Of(lightGraph.Results),
+                    Target = RenderTargets.Resolve(draw),
+                    Bounds = RendererBounds.Resolve(draw, gpu: false)
+                };
+            }
+            if (GraphNodeDefinition.Find(draw.Kind)!.TypeId == RadialBlurDrawTypeId)
+            {
+                // #556 a place of the radial blur at each particle; Core works them out for each camera (LbRadialBlurCards.h).
+                var blurRows = flat.Connections.Any(e => e.TargetNodeId == system.Id && e.TargetPortId == "drawMatrix")
+                    ? CpuEmitterMatrixLowering.RowIds(system.Id, "draw") : null;
+                var blurGraph = RenderGraphCompilation.Compile(draw, resources, options);
+                return (object)new CpuParticleRadialBlurDescriptor(draw.Id, system.Id, "radialBlur",
+                    Convert.ToBase64String(blurGraph.Binary), blurRows, RadialBlurRenderer.DepthTest(draw))
+                {
+                    ViewDependent = (uint)ViewDependenceRules.Of(blurGraph.Inputs),
                     Target = RenderTargets.Resolve(draw),
                     Bounds = RendererBounds.Resolve(draw, gpu: false)
                 };
@@ -338,6 +352,20 @@ public static partial class CpuParticleCompilation
         [JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Materials { get; init; }
         [JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Textures { get; init; }
         [JsonPropertyName("inputs"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public object[]? Inputs { get; init; }
+    }
+
+    /// <summary>#556 a Radial Blur Renderer (docs/design/post-process.md §10.2): its Render Graph gives each particle's place.</summary>
+    private sealed record CpuParticleRadialBlurDescriptor(
+        [property: JsonPropertyName("nodeId")] Guid NodeId,
+        [property: JsonPropertyName("systemNodeId")] Guid SystemNodeId,
+        [property: JsonPropertyName("kind")] string Kind,
+        [property: JsonPropertyName("renderGraph")] string RenderGraph,
+        [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
+        [property: JsonPropertyName("depthTest")] bool DepthTest)
+    {
+        [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
+        [JsonPropertyName("bounds")] public RendererBoundsPayload Bounds { get; init; } = RendererBoundsPayload.CpuDefault;
+        [JsonPropertyName("viewDependent"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public uint ViewDependent { get; init; }
     }
 
     /// <summary>#150 a Light Renderer (docs/site/light-renderer.md): its Render Graph gives each particle's light.</summary>

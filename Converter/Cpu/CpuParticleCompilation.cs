@@ -19,6 +19,7 @@ public static partial class CpuParticleCompilation
     private static readonly Guid MetaballDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000081");
     private static readonly Guid DecalDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000082");
     private static readonly Guid LightDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000083");
+    private static readonly Guid RadialBlurDrawTypeId = new("7c7e1000-2521-4bdb-b8a0-210000000085");
 
     private sealed record Io(byte Kind, int Width, Guid NodeId, Guid RootId, int Component);
     public static bool Contains(GraphSnapshot graph) => graph.Nodes.Any(node => CpuParticleSchema.IsContainer(node.Kind) ||

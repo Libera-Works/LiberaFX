@@ -4,7 +4,8 @@ namespace LiberaFx.Models.Graph;
 
 /// <summary>An Output Property that the engine's post process reads. Module: null for a value about the whole effect.</summary>
 /// <param name="ValueType">The Type of the Output Property node (PropertyValueType).</param>
-public sealed record PostProcessProperty(string Name, string? Module, string Parameter, string Type, int ValueType);
+/// <param name="Point">#556: how the module looks at its place; alone it asks for nothing.</param>
+public sealed record PostProcessProperty(string Name, string? Module, string Parameter, string Type, int ValueType, bool Point = false);
 
 /// <summary>#526: what an effect can ask for on the screen (Core/Shared/PostProcess/Modules.json, docs/design/post-process.md §2).</summary>
 public static class PostProcessModules
@@ -32,7 +33,7 @@ public static class PostProcessModules
     /// <summary>The effect asks for something on the screen with this node, not only for how strong or how far.</summary>
     public static bool Draws(GraphNodeSnapshot node) => node.Kind == GraphNodeKind.OutputProperty &&
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == "name")?.Value is { ValueKind: JsonValueKind.String } name &&
-        Find(name.GetString()!) is { Module: not null };
+        Find(name.GetString()!) is { Module: not null, Point: false };
 
     /// <summary>Refuses a reserved name that means nothing, stands on another node, or has another type.</summary>
     public static void Check(string name, bool isOutputProperty, int? valueType)
@@ -55,7 +56,7 @@ public static class PostProcessModules
             {
                 "Float" => 0, "Color" => 4, "Bool" => 6, "WorldPosition" => 7,
                 _ => throw new InvalidDataException($"PostProcess/Modules.json: unknown type '{entry.Type}'.")
-            });
+            }, entry.Point);
         return new([.. modules.SelectMany(module => module.Parameters.Select(entry => Of(module.Name, entry))), .. effect.Select(entry => Of(null, entry))],
             modules.Select(module => module.Buffer).OfType<string>().ToHashSet(StringComparer.Ordinal));
     }
@@ -63,5 +64,5 @@ public static class PostProcessModules
     private sealed record Content(IReadOnlyList<PostProcessProperty> Properties, IReadOnlySet<string> Buffers);
     private sealed record ModuleFile(int SchemaVersion, List<ModuleEntry>? Modules, List<Entry>? Effect);
     private sealed record ModuleEntry(string Name, List<Entry> Parameters, string? Buffer = null);
-    private sealed record Entry(string Name, string Type);
+    private sealed record Entry(string Name, string Type, bool Point = false);
 }

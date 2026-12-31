@@ -351,7 +351,7 @@ internal static partial class ShaderSdkTests
                             // #470: with Godot's reader of the water's picture, as a material uses it.
                             "water-fade" => "\nvoid fragment()\n{\n    ALBEDO=vec3(LIBERA_WATER);\n}\n",
                             // #526: every module of the screen, as a material of the canvas calls it.
-                            "post-modules" => "\nvoid fragment()\n{\n    COLOR=LiberaPostDistortion(SCREEN_UV,vec2(0.01))+LiberaPostRadialBlur(SCREEN_UV,1.0,vec2(0.5))+LiberaPostChromaticAberration(SCREEN_UV,0.01)+\n" +
+                            "post-modules" => "\nvoid fragment()\n{\n    COLOR=LiberaPostDistortion(SCREEN_UV,vec2(0.01))+LiberaPostRadialBlurAlong(SCREEN_UV,FRAGCOORD.xy,vec4(0.1,0.1,2.0,1.0),1.0,24.0,vec3(1.0,0.0,1.0))+LiberaPostChromaticAberration(SCREEN_UV,0.01)+\n" +
                                 "        LiberaPostNegative(SCREEN_UV,1.0,1.0)+LiberaPostVignette(SCREEN_UV,1.0)+LiberaPostFlash(SCREEN_UV,vec3(1.0),1.0);\n}\n",
                             "sdk-dialect-fixture" => "\nvoid fragment()\n{\n    ALBEDO=LiberaDialectShape(vec3(UV,0.0));\n}\n",
                             "gpu-topology-strip" => "\nvoid vertex()\n{\n    uint segment; uint plane; uint end; uint right;\n" +
@@ -500,7 +500,7 @@ func texture(rd: RenderingDevice, pixels: PackedByteArray) -> RID:
     format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_COLOR_ATTACHMENT_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT | RenderingDevice.TEXTURE_USAGE_CAN_UPDATE_BIT
     return rd.texture_create(format, RDTextureView.new(), [pixels])
 
-func draw(rd: RenderingDevice, module: String, pass_name: String, from: RID, buffer: RID, constants: PackedByteArray) -> PackedFloat32Array:
+func draw(rd: RenderingDevice, module: String, pass_name: String, from: RID, buffer: RID, depth: RID, constants: PackedByteArray) -> PackedFloat32Array:
     var path: String = "res://sources/" + module.replace("*", pass_name)
     var source := RDShaderSource.new()
     source.source_vertex = FileAccess.get_file_as_string(path + "Vertex.vert")
@@ -519,7 +519,7 @@ func draw(rd: RenderingDevice, module: String, pass_name: String, from: RID, buf
     state.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
     var sampler := rd.sampler_create(state)
     var uniforms: Array[RDUniform] = []
-    for item in [from, buffer]:
+    for item in [from, buffer, depth]:
         var uniform := RDUniform.new()
         uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
         uniform.binding = uniforms.size()
@@ -549,7 +549,11 @@ func read(picture: PackedFloat32Array, uv: Vector2) -> Vector4:
         sum += Vector4(picture[lane], picture[lane + 1], picture[lane + 2], picture[lane + 3]) * weight
     return sum
 
-func wanted(module: String, picture: PackedFloat32Array, offsets: PackedFloat32Array, pixel: int, light: float, v: Array) -> Vector4:
+# 0 in front of a blast that is 5 m away, 1 behind it.
+func seen(depths: PackedFloat32Array, uv: Vector2) -> float:
+    return smoothstep(5.0 - (0.3 + 0.12 * 5.0), 5.0, read(depths, uv).x)
+
+func wanted(module: String, picture: PackedFloat32Array, offsets: PackedFloat32Array, depths: PackedFloat32Array, pixel: int, light: float, v: Array) -> Vector4:
     var uv := (Vector2(pixel % SIZE.x, floori(float(pixel) / SIZE.x)) + Vector2(0.5, 0.5)) / Vector2(SIZE)
     var from_centre := uv - Vector2(0.5, 0.5)
     var own := read(picture, uv)
@@ -557,11 +561,20 @@ func wanted(module: String, picture: PackedFloat32Array, offsets: PackedFloat32A
     match module:
         "Distortion":
             return read(picture, uv - Vector2(offsets[pixel * 4], offsets[pixel * 4 + 1]) * v[0])
-        "RadialBlur": # the mean of 12 places, up to a quarter of the way to the centre
-            for tap in range(1, 12):
-                var there := read(picture, uv.lerp(Vector2(v[1], v[2]), v[0] * 0.25 * tap / 12.0))
-                colour += Vector3(there.x, there.y, there.z)
-            colour /= 12.0
+        "RadialBlur": # the mean of the taps along the buffer's vector, without what stands in front of the blast (#556)
+            var way := Vector2(offsets[pixel * 4], offsets[pixel * 4 + 1]) * 3.0 * seen(depths, uv)
+            var mixed := pixel % SIZE.x * 0.06711056 + floori(float(pixel) / SIZE.x) * 0.00583715
+            var grain := fposmod(52.9829189 * fposmod(mixed, 1.0), 1.0)
+            var total := colour * 0.01
+            var weight := 0.01
+            for tap in int(v[1]):
+                var part: float = (tap + grain) / v[1]
+                var at := uv + way * part
+                var there := read(picture, at)
+                total += Vector3(there.x, there.y, there.z) * seen(depths, at) * (1.0 - part)
+                weight += seen(depths, at) * (1.0 - part)
+            if way.length_squared() > 0.0000000001:
+                colour = colour.lerp(total / weight, v[0])
         "ChromaticAberration": # the strength is reached in the corners
             colour.x = read(picture, uv + from_centre * v[0] * sqrt(2.0)).x
             colour.z = read(picture, uv - from_centre * v[0] * sqrt(2.0)).z
@@ -578,25 +591,31 @@ func screen(rd: RenderingDevice) -> void:
     random.seed = 526
     var picture := PackedFloat32Array()
     var offsets := PackedFloat32Array()
+    var blur := PackedFloat32Array() # as places add it up: the vector and 5 m times the weight, the weight
+    var depths := PackedFloat32Array() # metres: the left third is nearer than the blast
     for texel in SIZE.x * SIZE.y:
         picture.append_array([random.randf() * 3.0, random.randf() * 3.0, random.randf() * 3.0, random.randf()])
         offsets.append_array([random.randf_range(-0.05, 0.05), random.randf_range(-0.05, 0.05), 0.0, 0.0])
+        blur.append_array([offsets[texel * 4] * 3.0 * 0.5, offsets[texel * 4 + 1] * 3.0 * 0.5, 5.0 * 0.5, 0.5])
+        depths.append_array([3.0 if texel % SIZE.x < SIZE.x / 3.0 else 8.0, 0.0, 0.0, 0.0])
     var from := texture(rd, picture.to_byte_array())
     var buffer := texture(rd, offsets.to_byte_array())
+    var places := texture(rd, blur.to_byte_array())
+    var depth := texture(rd, depths.to_byte_array())
     var same := 0
-    for item in [["Distortion", [1.0]], ["RadialBlur", [0.8, 0.3, 0.6]], ["ChromaticAberration", [0.03]], ["Vignette", [0.7]],
+    for item in [["Distortion", [1.0]], ["RadialBlur", [0.8, 24.0]], ["ChromaticAberration", [0.03]], ["Vignette", [0.7]],
             ["Flash", [0.5, 1.5, 4.0]], ["Negative", [0.4]]]:
         var good := true
         for light: float in [1.0, 0.5]:
-            var values := PackedFloat32Array([1.0 / SIZE.x, 1.0 / SIZE.y, light, 0.0, 0.0, 0.0, 0.0, 0.0])
+            var values := PackedFloat32Array([1.0 / SIZE.x, 1.0 / SIZE.y, light, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0])
             for lane in item[1].size():
                 values[4 + lane] = item[1][lane]
-            var now := draw(rd, "post-modules-draw-kLbPostModulesDraw*", item[0], from, buffer, values.to_byte_array())
+            var now := draw(rd, "post-modules-draw-kLbPostModulesDraw*", item[0], from, places if item[0] == "RadialBlur" else buffer, depth, values.to_byte_array())
             var most := 0.0
             var changed := 0.0
             for lane in now.size():
                 if lane % 4 == 0:
-                    var expected := wanted(item[0], picture, offsets, floori(lane / 4.0), light, item[1])
+                    var expected := wanted(item[0], picture, offsets, depths, floori(lane / 4.0), light, item[1])
                     for channel in 4:
                         most = maxf(most, absf(now[lane + channel] - expected[channel]))
                 changed = maxf(changed, absf(now[lane] - picture[lane]))
@@ -762,11 +781,11 @@ ParticleMaterialValues MakeParticle()
                 else if (shader.Module.Id == "post-modules")
                 {
                     // #526: every module of the screen. What reads the picture is the engine's: a stand-in for it.
-                    const string entry = "float4 Main(float2 uv : TEXCOORD0) : SV_Target { return LiberaPostDistortion(uv, float2(0.01, 0)) + LiberaPostRadialBlur(uv, 1, float2(0.5, 0.5)) +" +
+                    const string entry = "float4 Main(float2 uv : TEXCOORD0) : SV_Target { return LiberaPostDistortion(uv, float2(0.01, 0)) + LiberaPostRadialBlurAlong(uv, uv * 1000, float4(0.1, 0.1, 2, 1), 1, 24, float3(1, 0, 1)) +" +
                         " LiberaPostChromaticAberration(uv, 0.01) + LiberaPostNegative(uv, 1, 1) + LiberaPostVignette(uv, 1) + LiberaPostFlash(uv, float3(1, 1, 1), 1); }\n";
                     var engine = shader.Backend.Id == "unity"
-                        ? "Texture2D _BlitTexture; SamplerState sampler_LinearClamp;\n#define SAMPLE_TEXTURE2D_X_LOD(name, s, uv, level) name.SampleLevel(s, uv, level)\n"
-                        : "Texture2D Screen0; SamplerState Clamp0;\n#define PPI_PostProcessInput0 14\nfloat2 ViewportUVToSceneTextureUV(float2 uv, uint id) { return uv; }\n" +
+                        ? "Texture2D _BlitTexture; SamplerState sampler_LinearClamp;\n#define LIBERA_SCENE_DEPTH(uv) _BlitTexture.SampleLevel(sampler_LinearClamp, uv, 0).x\n#define SAMPLE_TEXTURE2D_X_LOD(name, s, uv, level) name.SampleLevel(s, uv, level)\n"
+                        : "Texture2D Screen0; SamplerState Clamp0;\n#define PPI_PostProcessInput0 14\n#define PPI_SceneDepth 1\n#define LIBERA_SCENE_DEPTH 1\nfloat2 ViewportUVToSceneTextureUV(float2 uv, uint id) { return uv; }\n" +
                             "float2 ClampSceneTextureUV(float2 uv, uint id) { return uv; }\nfloat4 SceneTextureLookup(float2 uv, int id, bool filtered) { return Screen0.SampleLevel(Clamp0, uv, 0); }\n";
                     variants.Add(("material", engine + text + entry, "Main", "ps_6_0"));
                 }

@@ -145,9 +145,9 @@ internal static class ParticleSamplesTests
                     cpuDraw.GetProperty("proceduralMaterial").GetGuid() == Guid.Empty)
                     throw new InvalidOperationException(name + " requires its procedural glow material.");
             }
-            if (name == "HitFlash" && package.GameIoPorts.Count(port => port.Kind == GameIoPortKind.OutputProperty && port.Name.StartsWith(PostProcessModules.Prefix, StringComparison.Ordinal)) != 7)
+            if (name == "HitFlash" && package.GameIoPorts.Count(port => port.Kind == GameIoPortKind.OutputProperty && port.Name.StartsWith(PostProcessModules.Prefix, StringComparison.Ordinal)) != 11)
             {
-                throw new InvalidOperationException("HitFlash must give the post process its four modules, the two falloffs and Fade Off Screen.");
+                throw new InvalidOperationException("HitFlash must give the post process its four modules, the size of the blur, the two falloffs and Fade Off Screen.");
             }
             if (name is "DistortionShockwave" or "DistortionTrailFade") RenderTargetSample(name, package);
             // #128 weather samples: the wrap volume draws with Camera bounds; the two camera-following ones read the

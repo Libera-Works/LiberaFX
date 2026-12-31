@@ -103,5 +103,5 @@
   `.FalloffStart`, `.FalloffEnd` (metres from the camera), `.FadeOffScreen`, `.Priority`, `.Override`. 0 = no change;
   wire curves or time into them. Another name that begins with `PostProcess.` does not compile. Exposure, colour
   grading and bloom belong to the game: give an Output Property with a name of your own. The game places one **LIBERA
-  Post Process Controller** in its scene, else nothing is seen; place and order are set on the engine's own asset
+  Post Process Controller** in its scene, else nothing is seen. For several places of the blur use the Radial Blur card and not `.RadialBlur.*`. Place and order are set on the engine's own asset
   (docs/site/engine-integration.md#post-process). Sample: `libera_create_particle_sample` style `HitFlash`.

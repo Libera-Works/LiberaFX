@@ -212,14 +212,6 @@ public sealed partial class GraphWorkspaceViewModel
         return graph;
     }
 
-    /// <summary>The graph that is open on this canvas, in a snapshot of the whole document.</summary>
-    internal GraphSnapshot OpenLevel(GraphSnapshot document) =>
-        GraphAt(document, _graphPath) ?? throw new InvalidOperationException("The graph hierarchy no longer exists.");
-
-    /// <summary>One undoable step that puts <paramref name="level"/> in the place of the open graph of <paramref name="document"/>.</summary>
-    internal void ReplaceLevel(GraphSnapshot document, GraphSnapshot level, string history) =>
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, document, ReplaceGraph(document, _graphPath, 0, level), history) { Canvas = [.. _graphPath] });
-
     private GraphSnapshot GetCurrentGraph()
     {
         var graph = _rootSnapshot;

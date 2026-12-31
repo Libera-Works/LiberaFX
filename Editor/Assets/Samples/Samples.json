@@ -35,6 +35,7 @@
       "HitShield": { "en": "A dome of hexagons. The Signal ShieldHit starts a wave of light where the shield was hit.", "ja": "六角形のドーム。Signal の ShieldHit で、当たった所から光の波が広がります。", "pages": ["procedural-resources"], "picture": 2 },
       "ElementHits": { "en": "Hits of fire, ice and thunder out of one effect that keeps playing; the game sends one Signal for each.", "ja": "再生し続ける 1 つのエフェクトから、火、氷、雷のヒットを出します。ゲームは 1 回ごとに Signal を送ります。", "pages": ["emit-without-new-effects", "groups"], "picture": 2 },
       "HitFlash": { "en": "The whole screen flashes and blurs, and its corners get dark: Post Process.", "ja": "画面全体が光り、ぼけ、すみが暗くなります。Post Process を使います。", "pages": ["engine-integration"], "picture": 2 },
+      "BlastField": { "en": "Big and small explosions all over a field, each with a radial blur of its own size.", "ja": "あちこちで起こる大小の爆発。放射ブラーの大きさは、爆発ごとに違います。", "pages": ["draw", "engine-integration"], "picture": 2 },
       "ProceduralEnergyBall": { "en": "A ball of energy that glows only at its rim: Fresnel.", "ja": "ふちだけが光るエネルギーの玉。Fresnel を使います。", "pages": ["procedural-resources"], "picture": 1 },
       "ProceduralShockwave": { "en": "A ring that runs over the ground and fades.", "ja": "地面の上を広がって消える輪。", "pages": ["procedural-resources"], "picture": 1 },
       "DistortionShockwave": { "en": "A ring of bent air: the picture behind it is distorted.", "ja": "空気がゆがむ輪。後ろの景色が曲がって見えます。", "pages": ["render-targets"], "picture": 1 },

@@ -84,6 +84,7 @@
   "Shape": { "reason": "形状, except for the list of polygons and stars and for the basic mesh.", "japanese": ["図形の種類", "基本形状", "形状"] },
   "Shapes": { "reason": "The pins that take shapes, and a set of them.", "japanese": ["Shapes", "形", "形状"] },
   "Sphere": { "reason": "The shape, and a motion along it.", "japanese": ["球", "球面移動"] },
+  "Softness": { "reason": "How wide an edge fades out, and how softly a blur begins around its sharp middle.", "japanese": ["ぼかし幅", "内側のやわらかさ"] },
   "Start": { "reason": "The start of a line, of a time and of a range; the pin of a goal is English. The picture before the first step of a texture that repeats.", "japanese": ["Start", "始まり", "始点", "最初の絵", "開始", "開始値"] },
   "Steps": { "reason": "Joints between two points of a net, and how often a picture is calculated.", "japanese": ["回数", "段数"] },
   "Subtract": { "reason": "A difference of numbers, and a shape cut out of another.", "japanese": ["差", "減算"] },

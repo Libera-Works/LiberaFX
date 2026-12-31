@@ -175,6 +175,30 @@
       "program": "a1d98b37795ed09b"
     },
     {
+      "file": "Editor/Assets/Samples/BlastField.lfxproj",
+      "node": "743ee4c8-b64d-4154-b132-9177421c996a",
+      "kind": "ProceduralTexture",
+      "program": "d0cf00a70fc4fef8"
+    },
+    {
+      "file": "Editor/Assets/Samples/BlastField.lfxproj",
+      "node": "9aeb2753-06a1-4a2c-ab5f-25046c9b8895",
+      "kind": "ProceduralMaterial",
+      "program": "842bc1f5a1edbdec"
+    },
+    {
+      "file": "Editor/Assets/Samples/BlastField.lfxproj",
+      "node": "029c522d-9fc1-4f3e-881c-1bd0cff769b2",
+      "kind": "ProceduralTexture",
+      "program": "d0cf00a70fc4fef8"
+    },
+    {
+      "file": "Editor/Assets/Samples/BlastField.lfxproj",
+      "node": "3853f4e0-66d7-4ea0-a09d-39e6d3bedecd",
+      "kind": "ProceduralMaterial",
+      "program": "842bc1f5a1edbdec"
+    },
+    {
       "file": "Editor/Assets/Samples/BulletHell.lfxproj",
       "node": "749657a9-bf17-42ea-bc10-4c3d39c482b5",
       "kind": "ProceduralTexture",

@@ -64,10 +64,13 @@ internal static class PostProcessTests
         Expect(() => SpawnableGroupPackage.Compile(Alone(Give("PostProcess.Blur", 0))), "there is no 'PostProcess.Blur'");
         Expect(() => SpawnableGroupPackage.Compile(Alone(Give("PostProcess.Flash.Color", 0))), "has the Type Color");
         Expect(() => SpawnableGroupPackage.Compile(Alone(Give("PostProcess.RadialBlur.Center", 2))), "has the Type World Position");
+        Expect(() => SpawnableGroupPackage.Compile(Alone(Give("PostProcess.RadialBlur.DepthTest", 0))), "has the Type Bool");
         Expect(() => SpawnableGroupPackage.Compile(Alone(Give("PostProcess.Weight", 0, "InputProperty"))), "name of an Output Property");
         Require(IdleEndHints.Of(new GraphSnapshot([Give("PostProcess.Negative.Strength", 0)], []) { AutoDestroyWhenIdle = true }).All(hint => hint.TextKey != "Root.OnlyValues") &&
             IdleEndHints.Of(new GraphSnapshot([Give("PostProcess.Weight", 0)], []) { AutoDestroyWhenIdle = true }).Any(hint => hint.TextKey == "Root.OnlyValues"),
             "An effect that gives a module a value shows something; one with only a weight does not.");
+        Require(PostProcessModules.Find("PostProcess.RadialBlur.Reach") is { Point: true } && !PostProcessModules.Draws(Give("PostProcess.RadialBlur.Reach", 0)) &&
+            PostProcessModules.Draws(Give("PostProcess.RadialBlur.Strength", 0)), "How far a blur reaches asks for nothing without its strength.");
 
         // Time drives the blur; a fixed place 1 m up; the flash is a color with half its alpha; 5 to 15 m; nothing off screen.
         GraphNodeSnapshot Vector(string kind, string names, params double[] lanes) => Node(kind, lanes.Select((value, lane) => Number(names[lane].ToString(), value)).ToArray());
@@ -121,6 +124,27 @@ internal static class PostProcessTests
                 var flat = items[0].values[1..3];
                 Require(first.Concat(second).Concat(flat).All(float.IsFinite) && !first.SequenceEqual(second) && !first.SequenceEqual(flat),
                     $"The centre is seen by each camera: {string.Join(",", first)} / {string.Join(",", second)} / {string.Join(",", flat)}.");
+                // #556: the same blur as a place, with the values that an effect of #526 does not give.
+                var points = Export<BlurPoints>("libera_spawnable_host_radial_blur_points");
+                var join = Export<MergePoints>("libera_radial_blur_merge_points");
+                var places = new BlurPoint[2];
+                Check(points(host, Back(10), projection, places, 2, out count));
+                var one = places[0];
+                Require(count == 1 && Close(one.strength, .25) && Close(one.u, first[0]) && Close(one.v, first[1]) && one.priority == 3 && one.mode == 0, "The place has the strength after the falloff and the centre of the module.");
+                Require(one is { reach: 0, falloff: 1, length: .25f, spin: 0, inner: 0, softness: .5f, opacity: 1, depth: 0 }, "Without the new values it is the blur of before.");
+                Check(points(host, [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -10, 0, 0, 0, 1], projection, places, 2, out count));
+                Require(count == 0, "Behind the camera there is none.");
+                Require(points(host, Back(10), projection, places, 0, out count) != 0 && count == 1, "Too small a buffer reports the count.");
+                var summary = new float[4];
+                var joined = new BlurPoint[3];
+                Check(join([one, one with { strength = .75f, opacity = .5f, u = 1 }, one with { mode = 1, priority = 2, strength = 0 }], 3, .5f, joined, 3, out count, summary));
+                Require(count == 2 && Close(joined[1].strength, .375) && Close(summary[0], .625) && Close(summary[1], .375) && Close(summary[2], (first[0] + 3) / 4), "The merge applies the weight, and an Override without strength leaves what is above it.");
+                Check(join([one with { priority = 1 }, one with { mode = 1, priority = 2, strength = 0 }], 2, 1, joined, 3, out count, summary));
+                Require(count == 0 && summary[1] == 0, "What is below it is gone.");
+                var row = new float[12];
+                Check(Export<BlurRows>("libera_radial_blur_rows")([one with { spin = 1, depth = 7 }], 1, row));
+                Require(Close(row[0], one.u) && Close(row[3], .25) && Close(row[8], 7) && Close(row[9], Math.Sin(.25)) && Close(row[10], 1 - Math.Cos(.25)), "A row of the shader has the place and its turn.");
+
                 Check(modules(host, Back(40), projection, items, 6, out count));
                 Require(count == 2 && items[0].weight == 0, "Behind Falloff End nothing is left.");
                 Require(modules(host, Back(10), projection, items, 1, out count) != 0 && count == 2, "Too small a buffer reports the count.");
@@ -164,7 +188,27 @@ internal static class PostProcessTests
         Write("post-process", Asks([("Flash.Color", (.6, 0d, 0d)), ("FalloffStart", 5d), ("FalloffEnd", 15d), ("FadeOffScreen", true)]));
         Write("post-process-blur", Asks([("RadialBlur.Strength", 1d)]));
         Write("vignette", Asks([("Vignette.Strength", .5)]));
+        // #556: every value of a place of the radial blur is an Input Property of the same name, so a test or a picture sets what it needs.
+        Write("radial-blur", BlurFromOutside());
+        RadialBlurCardFixture.Write(directory);
         Write("nothing", new([Node("Time")], []) { AutoDestroyWhenIdle = false });
+    }
+
+    private static GraphSnapshot BlurFromOutside()
+    {
+        var nodes = new List<GraphNodeSnapshot>();
+        var wires = new List<GraphConnectionSnapshot>();
+        foreach (var property in PostProcessModules.Properties.Where(item => item.Module == "RadialBlur" && item.Parameter != "Center"))
+        {
+            object without = property.Parameter switch { "Falloff" or "Opacity" => 1d, "Length" => .25, "Softness" => .5, "DepthTest" => true, "AtScreenCenter" => false, _ => 0d };
+            var input = Node("InputProperty", Text("name", property.Parameter),
+                new("valueType", GraphNodeDefinition.Find(GraphNodeKind.InputProperty)!.Parameters.First(item => item.Id == "valueType").Type, JsonSerializer.SerializeToElement(property.ValueType)),
+                new("initialValue", without is bool ? "bool" : "float", JsonSerializer.SerializeToElement(without)));
+            var output = Node("OutputProperty", [.. PostProcessModules.Parameters(property)]);
+            nodes.AddRange([input, output]);
+            wires.Add(new(input.Id, output.Id, "value", "value"));
+        }
+        return new GraphSnapshot(nodes.ToArray(), wires.ToArray()) { AutoDestroyWhenIdle = false };
     }
 
     // #526: radial blur .8 at the effect, chromatic aberration .03, negative .4, vignette .7, flash (.5, .2, .1).
@@ -224,6 +268,21 @@ internal static class PostProcessTests
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int ModuleEntries(ulong host, double[] camera, double[] projection,
         [In, Out] ModuleEntry[] entries, uint capacity, out uint count);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BlurPoint
+    {
+        public float u, v, reach, strength, length, falloff, inner, softness, spin, opacity, depth;
+        public int priority;
+        public uint mode;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public uint[] reserved;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int BlurPoints(ulong host, double[] camera, double[] projection,
+        [In, Out] BlurPoint[] points, uint capacity, out uint count);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int MergePoints([In] BlurPoint[] points, uint count, float weight,
+        [In, Out] BlurPoint[] merged, uint capacity, out uint mergedCount, [Out] float[] summary);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int BlurRows([In] BlurPoint[] points, uint count, [Out] float[] rows);
+
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate int MergeModules([In] ModuleEntry[] entries, uint count, float[]? weights, uint weightCount,
         [In, Out] ModuleEntry[] merged, uint capacity, out uint mergedCount);
 

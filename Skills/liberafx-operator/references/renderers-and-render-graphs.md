@@ -28,9 +28,9 @@
 
 ## Renderer cards
 
-- CPU and GPU particles draw through **renderer cards** in their Flow (sprite, model, metaball, ribbon, decal, light;
-  the available cards come from the node definitions). Use **Direct Draw** to draw without particles (sprite, model,
-  metaball, ribbon, decal or light card).
+- CPU and GPU particles draw through **renderer cards** in their Flow (sprite, model, metaball, ribbon, decal, light,
+  radial blur; the available cards come from the node definitions). Use **Direct Draw** to draw without particles (sprite, model,
+  metaball, ribbon, decal, light or radial blur card).
 - A **Decal** card (CPU / GPU Decal Renderer, Direct Decal Renderer) projects a box per particle along its −Y Axis
   onto the scene (Render Graph: position, xAxis, yAxis, zAxis, size in metres width/depth/length, color whose alpha
   fades it); setting `maxAngle` (0, 180]; its Material pin takes an Engine Material only, and it draws into the
@@ -43,6 +43,11 @@
   and `maxLights`, which counts engine lights only): no material, no shadows, the light goes through walls, and it
   draws into the Framebuffer only. A GPU card draws its fake lights only while the camera sees its bounds. What each
   engine cannot do stands in the docs page `light-renderer` (sample CpuTrailLights).
+- A **Radial Blur** card (CPU Radial Blur Renderer, Direct Radial Blur Renderer; there is none for GPU particles) makes
+  each particle a place that the radial blur of the post process goes out from (Render Graph: position, strength 0 to
+  1, reach in metres with 0 = the whole screen, length, falloff, spin in degrees, innerRadius, softness, opacity,
+  depthMargin in metres; setting `depthTest`): no material, any number of places, all engines, the Framebuffer only.
+  The game needs the Post Process Controller (sample BlastField). Let strength fall with Normalized Age.
 - A Direct Draw has no lifetime: it lasts as long as its scope and never keeps the effect from ending (use a Spawnable
   Group with Lifetime to time it).
 - **Every renderer card takes its Material (and a Model card its Model) through pins** (#181): CPU, GPU and Direct
@@ -70,7 +75,7 @@
   Distortion of the Post Process Controller). The card is unchanged; under a Render Texture it writes its material's
   RGBA into the slot. Set the renderer node's hidden `renderTarget` parameter (`''` = Framebuffer, or a slot name)
   with `libera_graph_set_parameter`; in the UI use a Target card's **+ Add Renderer** or **+ Add Target**. Sprite,
-  Model, Metaball and Ribbon cards take both targets; Decal and Light cards take the Framebuffer only.
+  Model, Metaball and Ribbon cards take both targets; Decal, Light and Radial Blur cards take the Framebuffer only.
 - An unknown slot fails to compile.
 - Slots blend Add, Max, Alpha or Multiply and clear `EveryFrame` (default) or `InUse` (kept while drawn into, cleared
   once when nothing draws).

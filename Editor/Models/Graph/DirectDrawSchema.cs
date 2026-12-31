@@ -80,9 +80,15 @@ public static class DirectDrawSchema
     }
 
     /// <summary>#150 a Direct Draw child with one Light renderer (Direct Light Renderer).</summary>
-    public static GraphSnapshot CreateLightChild(out Guid card)
+    public static GraphSnapshot CreateLightChild(out Guid card) => CreatePinlessChild(LightRenderer.TypeName, out card);
+
+    /// <summary>#556 a Direct Draw child with one Radial Blur renderer (Direct Radial Blur Renderer).</summary>
+    public static GraphSnapshot CreateRadialBlurChild(out Guid card) => CreatePinlessChild(RadialBlurRenderer.TypeName, out card);
+
+    // A renderer without a pin of its own.
+    private static GraphSnapshot CreatePinlessChild(string typeName, out Guid card)
     {
-        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == LightRenderer.TypeName);
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == typeName);
         var draw = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Card(RendererCardContext.DirectDraw)!.Name, 720, 80,
             definition.PortType, definition.PortCategory, ChildGraph: RenderGraphSchema.CreateDefault(definition.Kind));
         card = draw.Id;

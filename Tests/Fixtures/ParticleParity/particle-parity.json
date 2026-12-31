@@ -8,6 +8,7 @@
   {"id": "stage:LoopClock", "has": "CPU", "verdict": "gap", "why": "Its values are arithmetic on an age; its three events are Signals.", "item": "later"},
   {"id": "stage:PointSet", "has": "CPU", "verdict": "gap", "why": "A kernel names its Point Set; a wire cannot choose one while the effect plays.", "item": "later"},
   {"id": "kernel:SceneDepth", "has": "GPU", "verdict": "gap", "why": "A CPU stage can collide with the depth of the scene but cannot read it.", "item": "later"},
+  {"id": "card:RadialBlur", "has": "CPU", "verdict": "gap", "why": "A place of the blur is worked out for each camera on the CPU; particles of a kernel would have to be drawn into the buffer from their own buffer.", "item": "later"},
   {"id": "attribute:location", "has": "CPU", "verdict": "gap", "why": "A GPU attribute has no type Location. A FloatX4 holds the same four numbers.", "item": "later"},
   {"id": "type:Int", "has": "GPU", "verdict": "gap", "why": "A CPU attribute is a number, a vector, a color or a Bool. A FloatX4 holds a quaternion.", "item": "later"},
   {"id": "type:UInt", "has": "GPU", "verdict": "gap", "why": "A CPU attribute is a number, a vector, a color or a Bool. A FloatX4 holds a quaternion.", "item": "later"},
