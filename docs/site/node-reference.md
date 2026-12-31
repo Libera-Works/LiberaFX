@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 490 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 485 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -50,16 +50,16 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (12)](#family-14)
+  - [Rendering (11)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (10)](#family-group-emitters)
   - [CPU Particles (54)](#family-group-cpu-particles)
-  - [GPU (9)](#family-2)
+  - [GPU (4)](#family-2)
 - [Authoring and preview](#category-tools)
   - [Utilities (1)](#family-17)
   - [Debug (Preview Only) (2)](#family-1)
 - [Other definitions](#category-other)
-  - [Collision (4)](#family-group-collision)
+  - [Collision (5)](#family-group-collision)
   - [Custom Topology (3)](#family-group-custom-topology)
   - [Field (15)](#family-group-field)
   - [Flow (3)](#family-group-flow)
@@ -126,7 +126,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-effectage"></span>
 #### Effect Age
@@ -135,7 +135,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Scaled Time `value`: `Float`, Real Time `real`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-enterend"></span>
 #### Enter End
@@ -198,7 +198,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-instanceremaining"></span>
 #### Instance Remaining
@@ -249,7 +249,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 ### Spawnable Group {#family-16}
 
@@ -263,7 +263,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Scaled Age `value`: `Float`, Real Age `real`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-onstart"></span>
 ##### On Start
@@ -496,7 +496,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Condition `condition`: `Bool`, Event `event`: `Signal`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage
 - **Settings and defaults:**
   - Operation `operation` (`CompareOperator`): < (0) — Options: < / <= / == / != / >= / >
   - Mode `mode` (`CompareMode`): False to True (0) — Options: False to True / True Each Update
@@ -549,7 +549,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU Update stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU Update stage, GPU Update stage
 - **Also found by:** `get variable`, `local variable`, `変数を読む`, `変数`, `読む`
 - **Settings and defaults:**
   - Variable `name` (`string`): `""`
@@ -589,7 +589,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Value `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU Update stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU Update stage, GPU Update stage
 - **Also found by:** `write variable`, `local variable`, `store`, `remember`, `変数に書く`, `変数`, `書く`, `覚える`
 - **Settings and defaults:**
   - Variable `name` (`string`): `""`
@@ -642,7 +642,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU Update stage
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU Update stage, GPU Update stage
 - **Also found by:** `local variable`, `declare`, `state`, `memory`, `remember`, `変数`, `宣言`, `覚える`, `記憶`
 - **Settings and defaults:**
   - Name `name` (`string`): `"Variable"`
@@ -2303,7 +2303,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2318,7 +2318,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Point `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2346,7 +2346,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Unit Direction `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2359,7 +2359,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Vector `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2417,7 +2417,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `Bool`
 - **Outputs:** Implicit definition port: `Bool`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2428,7 +2428,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `Color`
 - **Outputs:** Implicit definition port: `Color`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2439,7 +2439,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `Float`
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2450,7 +2450,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `Int32`
 - **Outputs:** Implicit definition port: `Int32`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2461,7 +2461,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `Matrix`
 - **Outputs:** Implicit definition port: `Matrix`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 
 <span id="node-groupinputsignal"></span>
 #### Group Input (Signal)
@@ -2470,7 +2470,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Signal`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 
 <span id="node-groupinputvector2"></span>
 #### Group Input (Vector2)
@@ -2479,7 +2479,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `FloatX2`
 - **Outputs:** Implicit definition port: `FloatX2`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2490,7 +2490,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `FloatX3`
 - **Outputs:** Implicit definition port: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2501,7 +2501,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Default `value`: `FloatX4`
 - **Outputs:** Implicit definition port: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2512,7 +2512,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Bool`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -2523,7 +2523,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Color`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2534,7 +2534,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -2545,7 +2545,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Int32`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`int`): `0`
 
@@ -2556,7 +2556,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Matrix`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 
 <span id="node-groupoutputsignal"></span>
 #### Group Output (Signal)
@@ -2565,7 +2565,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `Signal`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 
 <span id="node-groupoutputvector2"></span>
 #### Group Output (Vector2)
@@ -2574,7 +2574,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX2`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2585,7 +2585,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX3`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2596,7 +2596,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Implicit definition port: `FloatX4`
 - **Outputs:** None
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2745,7 +2745,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticledecalrenderer"></span>
 #### CPU Decal Renderer
 
-`CpuParticleDecalRenderer` — Projects a decal box at every live CPU particle (or a Direct Draw point) onto the scene: scorch marks, ground magic circles, impact marks. The Render Graph places each box: Position is its center, Y Axis the surface normal it projects along (down onto the ground by default), X / Z Axis its footprint, Size (metres) its width (X), projection depth (Y) and length (Z), Color its tint (alpha fades it). Wire an Engine Material that is a decal material in each engine (Unreal: Deferred Decal domain; Unity: a URP decal shader; Godot: a StandardMaterial3D whose albedo, normal and emission textures the Decal uses). Without one, the decal shows as a plain square; a Procedural Material cannot draw a decal. Max angle limits the surfaces it lands on (180 = every surface). Drawn by the engine's own decals, so they follow its lighting and limits (see Engine differences).
+`CpuParticleDecalRenderer` — Projects a decal box at every live CPU particle (or a Direct Draw point) onto the scene: scorch marks, ground magic circles, impact marks. The Render Graph places each box: Position is its center, Y Axis the surface normal it projects along (down onto the ground by default), X Axis / Z Axis its footprint, Size (metres) its width (X), projection depth (Y) and length (Z), Color its tint (alpha fades it). Wire an Engine Material that is a decal material in each engine (Unreal: Deferred Decal domain; Unity: a URP decal shader; Godot: a StandardMaterial3D whose albedo, normal and emission textures the Decal uses). Without one, the decal shows as a plain square; a Procedural Material cannot draw a decal. Max angle limits the surfaces it lands on (180 = every surface). Drawn by the engine's own decals, so they follow its lighting and limits (see Engine differences).
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
@@ -2887,33 +2887,6 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Texture `assetPath` (`string`): `""`
 
-<span id="node-gpuparticleribbonrenderer"></span>
-#### GPU Ribbon Renderer
-
-`GpuParticleRibbonRenderer` — Draws a ribbon through the points of a named topology (◆ name), or, in a Direct Draw, through the Ribbon Point List or Point History wired to its Points pin, with width, tint, facing, single/cross, loop (join the last point to the first, closing a ring) and UV controls. Its Render Graph places each point. Its look comes only from the material on its Material pin on the container: an Engine Material (one material) or a Procedural Material; with none, a built-in white ribbon coloured by its points. A GPU Ribbon Renderer puts a Procedural Material's texture on its strips, and draws the strips as a surface with an Engine Material.
-
-- **Inputs:** Points `points`: `RibbonPoints`, Material `material`: `Material`, Width multiplier `width`: `Float`, Tint `tint`: `FloatX4`, Draw Matrix `drawMatrix`: `Matrix`
-- **Outputs:** Implicit definition port: `RenderInstance`
-- **Usable in:** particle level
-- **Needs from the engine:** GPU particles ([what each renderer can draw](engine-differences.md#renderers))
-- **Settings and defaults:**
-  - Topology `topology` (`string`): `""`
-  - Width multiplier `width` (`float`): `1`
-  - Tint `tint` (`vector4`): `[1, 1, 1, 1]`
-  - Camera facing `cameraFacing` (`bool`): `true`
-  - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
-  - Loop `loop` (`bool`): `false`
-  - Exposure compensation (0-1, no material) `exposureCompensation` (`float`): `0`
-  - Fixed up `up` (`vector3`): `[0, 1, 0]`
-  - UV mode `uvMode` (`RibbonUvMode`): Stretch (0) — Options: Stretch / Tile / 3-Slice (Length) / 3-Slice (Ratio) / Tile (World)
-  - Repeat length `repeatLength` (`float`): `1`
-  - Head length `headLength` (`float`): `1`
-  - Tail length `tailLength` (`float`): `1`
-  - Head ratio (0-1) `headRatio` (`float`): `0.25`
-  - Tail ratio (0-1) `tailRatio` (`float`): `0.25`
-  - Head U end (3-Slice) `headU` (`float`): `0.25`
-  - Tail U width (3-Slice) `tailU` (`float`): `0.25`
-
 <span id="node-vertexanimation"></span>
 #### Vertex Animation
 
@@ -2976,7 +2949,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Offset `offset`: `FloatX3`
 - **Outputs:** Position `position`: `FloatX3`, Normal `normal`: `FloatX3`, Location `location`: `Location`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Shape `pointSet` (`string`): `""`
   - Pick `pick` (`string`): `"surface"`
@@ -3013,7 +2986,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Count `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
   - Count `domain` (`string`): `"vertex"`
@@ -3025,7 +2998,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Signal `signal`: `Signal`, Start Location `location`: `Location`, Start U `start`: `Float`, Speed (u/s) `speed`: `Float`, Radius `radius`: `Float`, Angular speed (deg/s) `angularSpeed`: `Float`, Phase (deg) `phase`: `Float`, Age `age`: `Float`, Matrix `matrix`: `Matrix`, Point Set `pointSet`: `PointSet`, Curve number `curve`: `Float`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
   - At the end `end` (`string`): `"loop"`
@@ -3043,7 +3016,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** U `u`: `Float`, Point Set `pointSet`: `PointSet`, Curve number `curve`: `Float`
 - **Outputs:** Position `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Normal `normal`: `FloatX3`, Binormal `binormal`: `FloatX3`, Curve Matrix `matrix`: `Matrix`, Location `location`: `Location`, Scale `scale`: `FloatX3`, Length `length`: `Float`, Roll `roll`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
   - U `u` (`float`): `0`
@@ -3056,7 +3029,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Point Set `pointSet`: `PointSet`
 - **Outputs:** Point count `pointCount`: `Float`, Triangle count `primitiveCount`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
 
@@ -3067,7 +3040,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Location `location`: `Location`
 - **Outputs:** Position `Position`: `FloatX3`, Normal `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, Color `Color`: `Color`, Tangent `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, Binormal `Binormal`: `FloatX3`, Scale `Scale`: `FloatX3`, Bone Indices `BoneIndices`: `FloatX4`, Bone Weights `BoneWeights`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage
 
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
@@ -3076,7 +3049,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Location `location`: `Location`
 - **Outputs:** Value `value`: `FloatX4`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage
 - **Settings and defaults:**
   - Attribute `attribute` (`string`): `""`
   - Type `type` (`string`): `"Float"`
@@ -3088,7 +3061,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Index `index`: `Float`, Point Set `pointSet`: `PointSet`, Curve number `curve`: `Float`
 - **Outputs:** Location `location`: `Location`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage
 - **Settings and defaults:**
   - Point Set `pointSet` (`string`): `""`
   - Pick `domain` (`string`): `"surface"`
@@ -3102,7 +3075,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 ### CPU Particles {#family-group-cpu-particles}
 
 <span id="node-cpuparticle"></span>
-#### CPU Particle
+#### Particle
 
 `CpuParticle` — Simulates a bounded CPU particle pool. Open Spawn and Update child graphs; ordinary CPU values and Signals run separately for each particle. Requires the matching updated SDK. When life ends: Stay until the effect ends keeps the particles. Age stops here; use Time for a movement that never ends.
 
@@ -3110,8 +3083,10 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 - **Outputs:** None
 - **Usable in:** Effect Graph, Spawnable Group
 - **Settings and defaults:**
+  - Runs on `runsOn` (`ParticleRunsOn`): CPU (0) — Options: CPU / GPU
   - Source name `sourceName` (`string`): `""`
   - Write to World Field `fieldWrite` (`bool`): `false`
+  - Field readback cell (tagged fluids) `fieldCell` (`float`): `0.5`
   - Particle capacity `capacity` (`int`): `1024`
   - Seed `seed` (`float`): `1`
   - Random from `seedFrom` (`SystemSeedSource`): Effect (0) — Options: Effect / Always the same (its Seed) / Truly Random
@@ -3127,7 +3102,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Age `value`: `Float`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticlearrive"></span>
 #### Arrive
@@ -3136,7 +3111,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, Time `time`: `Float`, Start Color `startColor`: `Color`, Target Color `targetColor`: `Color`
 - **Outputs:** Position `position`: `FloatX3`, Progress `progress`: `Float`, Color `color`: `Color`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Arrival Time `arrivalTime` (`float`): `1`
   - Easing `ease` (`EasingType`): Linear (0) — Options: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce / Speeds
@@ -3149,7 +3124,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale `restScale`: `Float`, Tension `tension`: `Float`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 - **Also found by:** `Particle Position`, `Particle Velocity`, `Particle Color`, `Particle Size`, `Particle Life`, `Particle Age`, `Particle ID`, `Particle Seed`, `Particle Step Delta`, `パーティクルの色`, `パーティクルのサイズ`, `パーティクルの寿命`, `パーティクルの経過時間`, `パーティクル ID`, `パーティクルのシード`, `パーティクルのステップ時間差`
 
 <span id="node-cpuparticleattributesoutput"></span>
@@ -3159,7 +3134,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Rotation `rotation`: `Float`, Orientation `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, RestScale `restScale`: `Float`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Also found by:** `Set Particle Position`, `Set Particle Velocity`, `Set Particle Color`, `Set Particle Size`, `Set Particle Life`, `Set Particle Age`, `パーティクルの位置を設定`, `パーティクルの速度を設定`, `パーティクルの色を設定`, `パーティクルのサイズを設定`, `パーティクルの寿命を設定`, `パーティクルの経過時間を設定`
 
 <span id="node-cpuparticlecolor"></span>
@@ -3169,7 +3144,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Color `value`: `Color`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticleconstraintshape"></span>
 #### Constraint Shape
@@ -3215,7 +3190,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Slot `slot`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Slot `slot` (`int`): `0`
 
@@ -3226,7 +3201,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Slot `slot`: `Float`, Value `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Slot `slot` (`int`): `0`
   - Value `value` (`float`): `0`
@@ -3247,7 +3222,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Emit `signal`: `Signal`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Event name `eventName` (`string`): `""`
 
@@ -3258,7 +3233,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Emitter Matrix `matrix`: `Matrix`, Delta Matrix `deltaMatrix`: `Matrix`, Effect Time `time`: `Float`, Seed `seed`: `Float`, Rate `rate`: `Float`, Capacity `capacity`: `Float`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticleid"></span>
 #### Particle ID
@@ -3267,7 +3242,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** ID (UInt32 sample index) `value`: `Float`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticleinputbool"></span>
 #### Particle Input Bool
@@ -3276,7 +3251,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Bool`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Default `value` (`bool`): `false`
 
@@ -3287,7 +3262,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Default `value` (`float`): `0`
 
@@ -3325,7 +3300,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX3`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -3336,7 +3311,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `FloatX4`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -3347,7 +3322,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Acceleration `acceleration`: `FloatX3`, Delta `delta`: `Float`
 - **Outputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -3361,7 +3336,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Life `value`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticlemove"></span>
 #### Move Particle
@@ -3370,7 +3345,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Update `signal`: `Signal`, Acceleration `acceleration`: `FloatX3`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Acceleration `acceleration` (`vector3`): `[0, 0, 0]`
 
@@ -3446,7 +3421,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Position `value`: `FloatX3`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticlereadattribute"></span>
 #### Particle Custom Attribute
@@ -3455,7 +3430,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 - **Also found by:** `read attribute`, `get attribute`, `custom data`, `カスタム属性`, `属性を読む`
 - **Settings and defaults:**
   - Attribute `attribute` (`string`): `""`
@@ -3478,7 +3453,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Seed `value`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticlesetage"></span>
 #### Set Particle Age
@@ -3487,7 +3462,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Age `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Age `value` (`float`): `0`
 
@@ -3498,7 +3473,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Value `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Also found by:** `set attribute`, `write attribute`, `custom data`, `カスタム属性`, `属性に書く`
 - **Settings and defaults:**
   - Attribute `attribute` (`string`): `""`
@@ -3511,7 +3486,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Color `value`: `Color`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Color `value` (`color`): `[1, 1, 1, 1]`
 
@@ -3522,7 +3497,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Life `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Life `value` (`float`): `2`
 
@@ -3533,7 +3508,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Value `value`: `Float`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
   - Type `type` (`string`): `"Float"`
@@ -3546,7 +3521,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Position `value`: `FloatX3`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Position `value` (`vector3`): `[0, 0, 0]`
 
@@ -3557,7 +3532,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Size `value`: `FloatX2`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Size `value` (`vector2`): `[1, 1]`
 
@@ -3568,7 +3543,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Set `signal`: `Signal`, Velocity `value`: `FloatX3`
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Velocity `value` (`vector3`): `[0, 1, 0]`
 
@@ -3579,7 +3554,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Size `value`: `FloatX2`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticlespawn"></span>
 #### Spawn
@@ -3597,7 +3572,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Index `value`: `Float`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticlespring"></span>
 #### Spring
@@ -3606,7 +3581,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Target `target`: `FloatX3`, Stiffness `stiffness`: `Float`, Damping Ratio `dampingRatio`: `Float`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Delta `delta`: `Float`
 - **Outputs:** Acceleration `acceleration`: `FloatX3`, Velocity `velocity`: `FloatX3`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Goal `goal` (`ParticleGoalSource`): Home (1) — Options: Target / Home
   - Stiffness `stiffness` (`float`): `20`
@@ -3619,7 +3594,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Then `then`: `Signal`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticlestepdelta"></span>
 #### Particle Step Delta
@@ -3628,7 +3603,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Step delta `value`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticleupdate"></span>
 #### Update
@@ -3646,23 +3621,23 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Velocity `value`: `FloatX3`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 
 <span id="node-cpuparticleworldfield"></span>
 #### World Field
 
-`CpuParticleWorldField` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
+`CpuParticleWorldField` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
 
-- **Inputs:** Implicit definition port: `Float`
+- **Inputs:** Position `position`: `FloatX3`
 - **Outputs:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Density `density`: `Float`, Temperature `temperature`: `Float`, Color `color`: `Color`, Channels `channels`: `FloatX4`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Field `field` (`string`): `""`
 
 <span id="node-cpuparticleworldfieldcolor"></span>
 #### World Field (Color)
 
-`CpuParticleWorldFieldColor` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
+`CpuParticleWorldFieldColor` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `Color`
@@ -3674,7 +3649,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleworldfieldscalar"></span>
 #### World Field (Scalar)
 
-`CpuParticleWorldFieldScalar` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
+`CpuParticleWorldFieldScalar` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `Float`
@@ -3686,7 +3661,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticleworldfieldvec3"></span>
 #### World Field (Vector3)
 
-`CpuParticleWorldFieldVec3` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
+`CpuParticleWorldFieldVec3` — Reads a Field from this effect's World Field graph by its name. Fields see every Libera effect in the world as it was at the start of the frame. Influence is 1 at the nearest source and 0 at Radius; Direction points to the nearest source; Force is the combined push of collected Fields. With a ribbon-shaped Field, Along is 0 to 1 along the ribbons and Tangent is their direction. With a Field that remembers, Captured is 1 when the nearest particle is captured, Time Since Captured is the seconds since then and Capture Order its place in the order (0 first). With external shapes, Distance is signed, Direction is the surface normal and Velocity the nearest shape's velocity. An effect played on its own (such as the preview) sees only itself, so turn off Exclude this effect to read its own particles. Position is the place that it reads; without a wire that is the particle's own. Example: add Force to Velocity to pull particles toward another effect. Color (advanced) is the colour the nearest collected point carries: a particle's colour, or the Color of a Point Set's point (8 bits a channel). Channels (advanced) are the four values of the nearest external shape (Libera Field Source Channels), for example a charge the game sets.
 
 - **Inputs:** Result `kind`: `Float`, Field `field`: `Float`
 - **Outputs:** Value `value`: `FloatX3`
@@ -3769,79 +3744,6 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Field readback cell (tagged fluids) `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
 
-<span id="node-gpuparticledecalrenderer"></span>
-#### GPU Decal Renderer
-
-`GpuParticleDecalRenderer` — Projects an engine decal box at each live GPU particle. The GPU runs its Render Graph (position, X/Y/Z Axis, size, color, as on the CPU Decal Renderer) and the rows are read back asynchronously, so decals follow the particles 2–3 frames late. The box projects along its −Y Axis; Size is width, projection depth and length in metres; Color tints it and its alpha fades it. Wire an Engine Material that is a decal material in each engine to this renderer's Material pin on the GPU Particle, or leave it unconnected for the engine's default decal. It shows as a plain square; a Procedural Material cannot draw a decal. At most 65536 decals; keep the capacity small, each decal is an engine object.
-
-- **Inputs:** Material `material`: `Material`
-- **Outputs:** None
-- **Usable in:** particle level
-- **Needs from the engine:** GPU particles, Decals ([what each renderer can draw](engine-differences.md#renderers))
-- **Settings and defaults:**
-  - Max angle `maxAngle` (`float`): `180`
-
-<span id="node-gpuparticlelightrenderer"></span>
-#### GPU Light Renderer
-
-`GpuParticleLightRenderer` — Lets live GPU particles light the scene around them. The Render Graph gives each light its Position, Color (alpha multiplies), Brightness (1 lights a white matte surface one metre away to white) and Radius in metres, as on the CPU Light Renderer. Light type: a Fake light is drawn over the picture straight from the rows on the GPU, with no delay and for any number of particles; an Engine light is a real light of the engine, so the rows are read back and the lights follow the particles 2-3 frames late, and at most Engine lights at once particles are one, the strongest first. Neither has shadows: the light goes through walls, so keep the Radius small near thin ones.
-
-- **Inputs:** None
-- **Outputs:** None
-- **Usable in:** particle level
-- **Needs from the engine:** GPU particles, Lights ([what each renderer can draw](engine-differences.md#renderers))
-- **Settings and defaults:**
-  - Light type `lightType` (`string`): `"fake"`
-  - Engine lights at once `maxLights` (`int`): `8`
-
-<span id="node-gpuparticlemetaballrenderer"></span>
-#### GPU Metaball Renderer
-
-`GpuParticleMetaballRenderer` — Surfaces live GPU particles as a smooth fused 3D metaball mesh on the GPU (no readback) via Marching Cubes. Its Render Graph sets position, radius, weight and color, and particle colors blend onto the surface as vertex colors. Wire an Engine Material or a Procedural Material to this renderer's Material pin on the GPU Particle, or leave it unconnected for the built-in surface. In Godot an Engine Material must include libera_metaball.gdshaderinc and call LIBERA_METABALL_VERTEX.
-
-- **Inputs:** Material `material`: `Material`
-- **Outputs:** None
-- **Usable in:** particle level
-- **Needs from the engine:** GPU particles ([what each renderer can draw](engine-differences.md#renderers))
-- **Settings and defaults:**
-  - Iso Level `isoLevel` (`float`): `0.5`
-  - Voxel Size `voxelSize` (`float`): `0.1`
-  - Max Grid Resolution `maxGridResolution` (`int`): `48`
-
-<span id="node-gpuparticlemodelrenderer"></span>
-#### GPU Model Renderer
-
-`GpuParticleModelRenderer` — Draws a model at each live GPU particle with engine instancing (no readback). Its Model pin on the GPU Particle takes an Engine Model or a Procedural Model. An Engine Model draws with its own materials, or with an Engine Material on the Material pin, which replaces them. A Procedural Model draws with an Engine Material (one, on slot 0) or a Procedural Material on the Material pin, or white without one. A Procedural Material draws every slot of an Engine Model. Its Render Graph, evaluated on the GPU, sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity LiberaGpuModelCustomData(): a Unity shader draws GPU models through LiberaGpuModel.hlsl, or use Libera/GPU Model Unlit).
-
-- **Inputs:** Model `model`: `Model`, Material `material`: `Material`
-- **Outputs:** None
-- **Usable in:** particle level
-- **Needs from the engine:** GPU particles ([what each renderer can draw](engine-differences.md#renderers))
-- **Settings and defaults:**
-  - Sort particles `sortMode` (`string`): `"None"`
-  - Sort method `sortMethod` (`string`): `"Exact"`
-  - Cells per axis `sortCells` (`int`): `4`
-  - Buckets `sortBuckets` (`int`): `128`
-
-<span id="node-gpuparticlespriterenderer"></span>
-#### GPU Sprite Renderer
-
-`GpuParticleSpriteRenderer` — Draws a quad at every live particle of the GPU Particle's sprite flow step, with the material on this renderer's own Material pin on the GPU Particle (an Engine Material or a Procedural Material; without one, a built-in soft dot). Its Render Graph places each quad in each view; the default graph faces the camera. Sprite editor animation plays through the material (LiberaFlipbookSample); Frame blending crossfades frames for slow motion.
-
-- **Inputs:** Material `material`: `Material`
-- **Outputs:** None
-- **Usable in:** particle level
-- **Needs from the engine:** GPU particles ([what each renderer can draw](engine-differences.md#renderers))
-- **Settings and defaults:**
-  - Sort particles `sortMode` (`string`): `"None"`
-  - Sort method `sortMethod` (`string`): `"Exact"`
-  - Cells per axis `sortCells` (`int`): `4`
-  - Buckets `sortBuckets` (`int`): `128`
-  - Frame blending `frameBlend` (`bool`): `false`
-  - Soft distance (m) `softDistance` (`float`): `0`
-  - Camera fade start (m) `cameraFadeStart` (`float`): `0`
-  - Camera fade length (m) `cameraFadeLength` (`float`): `0`
-
 
 <span id="category-tools"></span>
 ## Authoring and preview
@@ -3908,7 +3810,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Center `center`: `FloatX3`, Half Size (m) `halfSize`: `FloatX3`, Inside (0 or 1) `inside`: `Float`
 - **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -3921,6 +3823,24 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
   - Half Size (m) `halfSize` (`vector3`): `[0.5, 0.5, 0.5]`
   - Inside (0 or 1) `inside` (`float`): `0`
 
+<span id="node-collidefield"></span>
+#### Collide Field
+
+`CollideField` — Bounces a particle off the surface of an SDF Field (shapes or a mesh, the whole surface, on screen or not) or of a Scene Depth Field (what the camera sees). Choose the Field, and wire the particle's Position after it moved and its Velocity. Radius, Bounce, Friction and the outputs are as on Collide Plane. It runs on the CPU and on the GPU.
+
+- **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`
+- **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
+- **Usable in:** CPU stage, GPU stage
+- **Settings and defaults:**
+  - Field `field` (`string`): `""`
+  - Position `position` (`vector3`): `[0, 0, 0]`
+  - Velocity `velocity` (`vector3`): `[0, 0, 0]`
+  - Radius (m) `radius` (`float`): `0.05`
+  - Radius from Size `radiusFromSize` (`bool`): `false`
+  - Size Factor `sizeFactor` (`float`): `1`
+  - Bounce (0-1) `bounce` (`float`): `0.5`
+  - Friction (0-1) `friction` (`float`): `0.1`
+
 <span id="node-collideplane"></span>
 #### Collide Plane
 
@@ -3928,7 +3848,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Point `point`: `FloatX3`, Normal `normal`: `FloatX3`
 - **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -3947,7 +3867,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Thickness (m) `thickness`: `Float`
 - **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Needs from the engine:** Scene Depth collision ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
@@ -3966,7 +3886,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Radius (m) `radius`: `Float`, Bounce (0-1) `bounce`: `Float`, Friction (0-1) `friction`: `Float`, Center `center`: `FloatX3`, Sphere Radius (m) `sphereRadius`: `Float`, Inside (0 or 1) `inside`: `Float`
 - **Outputs:** Position `value`: `FloatX3`, Velocity `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **Usable in:** CPU stage, GPU kernel
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -4209,7 +4129,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 <span id="node-worldfieldscenedepth"></span>
 #### Scene Depth
 
-`WorldFieldSceneDepth` — The depth of what the camera sees, for GPU particles to collide with. Read it in a GPU kernel with World Field (Inside, Distance, Direction = surface normal, Nearest Point = surface point) or with Collide. Thickness is how far behind a surface still counts as inside it. Only what is on screen collides. CPU particles use Collide Scene Depth instead, which needs no Field.
+`WorldFieldSceneDepth` — The depth of what the camera sees, for particles to collide with. Read it in Spawn or Update with World Field (Inside, Distance, Direction = surface normal, Nearest Point = surface point) or with Collide Field. Thickness is how far behind a surface still counts as inside it. Only what is on screen collides. CPU particles use Collide Scene Depth instead, which needs no Field.
 
 - **Inputs:** Implicit definition port: `Float`
 - **Outputs:** Implicit definition port: `Float`
@@ -4290,7 +4210,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Name `name` (`string`): `"Var"`
 
@@ -4301,7 +4221,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 - **Settings and defaults:**
   - Name `name` (`string`): `""`
 
@@ -4312,7 +4232,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** In `in`: `Float`
 - **Outputs:** Out `out`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU kernel, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, particle level, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Local Field, particle's Constraint, Procedural Texture, Procedural Material, Procedural Model, Motion graph of the preview
 
 ### Noise {#family-group-noise}
 
@@ -4323,7 +4243,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
 - **Outputs:** Value `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`
@@ -4337,7 +4257,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`
@@ -4351,7 +4271,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`
@@ -4363,7 +4283,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU kernel, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`
@@ -5920,7 +5840,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 <span id="node-rendercamerawrap"></span>
 #### Camera Wrap
 
-`RenderCameraWrap` — Draws particles inside a box that travels with the camera (rain, snow, dust). Each position is wrapped by the Box size around the camera position plus Box centre, so a particle that leaves one face comes back at the opposite face and the box looks endless; the particles keep their place in the world while the camera moves. Only the drawn position changes: simulation, collision and World Fields still see the simulated position. Edge Fade is 1 inside the box and falls to 0 over Edge fade metres at its faces; multiply your opacity by it to hide the wrap. The box follows the camera's position only, never its rotation. Use Camera bounds (or Auto on CPU) on this renderer. Unconnected Position reads the particle.
+`RenderCameraWrap` — Draws particles inside a box that travels with the camera (rain, snow, dust). Each Position is wrapped by the Box size around the camera position plus Box centre, so a particle that leaves one face comes back at the opposite face and the box looks endless; the particles keep their place in the world while the camera moves. Only the drawn position changes: simulation, collision and World Fields still see the simulated position. Edge Fade is 1 inside the box and falls to 0 over Edge Fade metres at its faces; multiply your opacity by it to hide the wrap. The box follows the camera's position only, never its rotation. Use Camera bounds (or Auto on CPU) on this renderer. Unconnected Position reads the particle.
 
 - **Inputs:** Position `position`: `FloatX3`
 - **Outputs:** Position `position`: `FloatX3`, Edge Fade `fade`: `Float`
@@ -5998,7 +5918,7 @@ This reference covers 490 built-in authoring definitions. Some typed variants ar
 <span id="node-renderribbonfacing"></span>
 #### Ribbon Facing
 
-`RenderRibbonFacing` — A ribbon's surface Normal at each strip point, for the Ribbon Render Output's Normal. It keeps the strip's Tangent and turns the ribbon's face toward the Camera (the drawing view's position; -Forward under an orthographic view), a Target position, or a fixed Axis (Axis (0, 1, 0) lays the ribbon flat along the ground): the direction is projected onto the plane perpendicular to the Tangent. Twist (radians) then turns the Normal around the Tangent. When the direction is parallel to the Tangent, the point keeps the previous point's width direction; a zero direction falls back to the Ribbon renderer's own facing. Width Direction is Tangent x Normal. Only Ribbon renderers' Render Graphs can use it; unconnected Position and Tangent read the ribbon point.
+`RenderRibbonFacing` — A ribbon's surface Normal at each strip point, for the Ribbon Render Output's Normal. It keeps the strip's Tangent and turns the ribbon's face toward the Camera (the drawing view's position; -Forward under an orthographic view), a Target position, or a Fixed axis (Axis (0, 1, 0) lays the ribbon flat along the ground): the direction is projected onto the plane perpendicular to the Tangent. Twist (radians) then turns the Normal around the Tangent. When the direction is parallel to the Tangent, the point keeps the previous point's width direction; a zero direction falls back to the Ribbon renderer's own facing. Width Direction is Tangent x Normal. Only Ribbon renderers' Render Graphs can use it; unconnected Position and Tangent read the ribbon point.
 
 - **Inputs:** Position `position`: `FloatX3`, Tangent `tangent`: `FloatX3`, Target `target`: `FloatX3`, Axis `axis`: `FloatX3`, Twist `twist`: `Float`
 - **Outputs:** Normal `normal`: `FloatX3`, Width Direction `side`: `FloatX3`
@@ -6451,7 +6371,7 @@ Transforms local spawn Position and Velocity into world space using Emitter Inpu
 
 ### Follow Emitter
 
-Moves world-space particles along with the emitter's per-frame Delta Matrix (Follow Weight 0..1).
+Moves world-space particles along with the emitter's per-frame Delta Matrix of Emitter Input (Follow Weight 0..1).
 
 - **Inputs:** Position (Vector3), Follow Weight (Scalar 0..1).
 - **Outputs:** Next Position (Vector3).
@@ -6685,10 +6605,10 @@ Adds the emitter's velocity times Amount, measured from the Emitter Input's Delt
 
 ### Spawn per Unit Distance
 
-An Emission module: emits Per Metre particles for each metre the emitter moves (from Emitter Context), at most Max Rate per second. Add its Emitted Total into the Spawn requests (for example with Add next to the Emitter Rate).
+An Emission module: emits Per Metre particles for each metre the emitter moves (from Emitter Context), at most Max Rate per second. Add its Emitted total into the Spawn requests (for example with Add next to the Emitter Rate).
 
 - **Inputs:** Per Metre (particles/m), Max Rate (particles/s).
-- **Outputs:** Emitted Total (Scalar, like Emitter Rate).
+- **Outputs:** Emitted total (Scalar, like Emitter Rate).
 - **Phase:** Emission graph
 - **Units:** Distances in metres; rates per second.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
@@ -6744,7 +6664,7 @@ A value that swings over time: Sine, Triangle, Square or Saw, times Amplitude, p
 
 - **Inputs:** Time (default: the time of the effect), Frequency, Phase, Amplitude, Offset. Shape is a setting.
 - **Outputs:** Value: Shape × Amplitude + Offset. Every shape goes from −1 to 1.
-- **Phase:** Any graph and GPU kernels
+- **Phase:** Any graph, also on the GPU
 - **Units:** Time in seconds; Frequency in waves per second; Phase in turns (1 is a whole wave).
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
@@ -6755,7 +6675,7 @@ Many things that move one after the other: Amount is 0 before a thing's turn, 1 
 
 - **Inputs:** Time, Number, Delay, Duration.
 - **Outputs:** Amount (0 to 1).
-- **Phase:** Any graph and GPU kernels
+- **Phase:** Any graph, also on the GPU
 - **Units:** Time, Delay and Duration in seconds; Number counts from 0; Amount 0 to 1.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.

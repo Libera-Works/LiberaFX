@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 490 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 485 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -50,16 +50,16 @@ title: 標準ノード図鑑
   - [インスタンス別ゲームI/O (4)](#family-6)
   - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
-  - [描画 (12)](#family-14)
+  - [描画 (11)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (10)](#family-group-emitters)
   - [CPU Particle (54)](#family-group-cpu-particles)
-  - [GPU (9)](#family-2)
+  - [GPU (4)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
   - [ユーティリティー (1)](#family-17)
   - [デバッグ（プレビュー専用） (2)](#family-1)
 - [その他の定義](#category-other)
-  - [衝突 (4)](#family-group-collision)
+  - [衝突 (5)](#family-group-collision)
   - [カスタム Topology (3)](#family-group-custom-topology)
   - [Field (15)](#family-group-field)
   - [Flow (3)](#family-group-flow)
@@ -102,7 +102,7 @@ title: 標準ノード図鑑
 <span id="node-currentphase"></span>
 #### 現在のフェーズ
 
-`CurrentPhase` — このエフェクトまたは Spawnable インスタンスのフェーズと、そのフェーズに入ってからの秒数です。CPU パーティクルの Spawn・Update ステージでは、パーティクルが属するエフェクトまたはインスタンスのフェーズを返し、同じステップではどのパーティクルも同じ値です。Render Graph・Custom Topology・Point Attributes では、いつも Start と 0 です。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+`CurrentPhase` — このエフェクトまたは Spawnable インスタンスのフェーズと、そのフェーズに入ってからの秒数です。CPU パーティクルの Spawn・Update ステージでは、パーティクルが属するエフェクトまたはインスタンスのフェーズを返し、同じステップではどのパーティクルも同じ値です。Render Graph・カスタム Topology・Point Attributes では、いつも Start と 0 です。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
 
 - **入力:** なし
 - **出力:** Phase `phase`: `enum:4a94e882-39e8-4efb-92c7-180000000030`
@@ -126,7 +126,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-effectage"></span>
 #### エフェクト経過時間
@@ -135,12 +135,12 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Scaled Time `value`: `Float`, Real Time `real`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-enterend"></span>
 #### 終了フェーズへ
 
-`EnterEnd` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・Life Time は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+`EnterEnd` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・寿命 は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
@@ -149,7 +149,7 @@ title: 標準ノード図鑑
 <span id="node-enterloop"></span>
 #### ループフェーズへ
 
-`EnterLoop` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・Life Time は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+`EnterLoop` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・寿命 は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
@@ -158,7 +158,7 @@ title: 標準ノード図鑑
 <span id="node-enterstart"></span>
 #### 開始フェーズへ
 
-`EnterStart` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・Life Time は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+`EnterStart` — インスタンスごとにフェーズを保持します。同じフェーズへの再入場でも要求時刻から時計を再開し、次の評価境界で切り替えます。状態・乱数・子・寿命 は保持し、End でも自動破棄しません。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
 
 - **入力:** Signal `signal`: `Signal`
 - **出力:** なし
@@ -198,7 +198,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-instanceremaining"></span>
 #### インスタンス残り寿命
@@ -223,7 +223,7 @@ title: 標準ノード図鑑
 <span id="node-loopclock"></span>
 #### 区間ループ時計
 
-`LoopClock` — フェーズ内ループには Phase Time を接続し、Time が -1 の場合はインスタンスの経過時間を使用します。パーティクルのステージの中では、-1 はパーティクルの年齢です。Vector4 は区間時間・0 始まり index・累積境界数・完了値です。長いジャンプは境界 Signal 1 回と累積数で通知します。Arm は要求より後の境界だけを待ち、完了済みでは使用できません。Reset で長さ・回数を再取得します。寿命や破棄は推測しません。
+`LoopClock` — フェーズ内ループには フェーズ内時間 を接続し、Time が -1 の場合はインスタンスの経過時間を使用します。パーティクルのステージの中では、-1 はパーティクルの年齢です。Vector4 は区間時間・0 始まり index・累積境界数・完了値です。長いジャンプは境界 Signal 1 回と累積数で通知します。Arm は要求より後の境界だけを待ち、完了済みでは使用できません。Reset で長さ・回数を再取得します。寿命や破棄は推測しません。
 
 - **入力:** Time (-1: age of the instance; in a particle stage the particle's age) `time`: `Float`, Interval `length`: `Float`, Count `count`: `Float`, Limit count (0/1) `bounded`: `Float`, Arm next boundary `arm`: `Signal`, Reset `reset`: `Signal`
 - **出力:** Time / Index / Boundaries / Complete `value`: `FloatX4`, Boundary `boundary`: `Signal`, Complete `complete`: `Signal`, Next boundary after request `armedBoundary`: `Signal`
@@ -245,11 +245,11 @@ title: 標準ノード図鑑
 <span id="node-phasetime"></span>
 #### フェーズ内時間
 
-`PhaseTime` — このエフェクトまたは Spawnable インスタンスのフェーズと、そのフェーズに入ってからの秒数です。CPU パーティクルの Spawn・Update ステージでは、パーティクルが属するエフェクトまたはインスタンスのフェーズを返し、同じステップではどのパーティクルも同じ値です。Render Graph・Custom Topology・Point Attributes では、いつも Start と 0 です。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
+`PhaseTime` — このエフェクトまたは Spawnable インスタンスのフェーズと、そのフェーズに入ってからの秒数です。CPU パーティクルの Spawn・Update ステージでは、パーティクルが属するエフェクトまたはインスタンスのフェーズを返し、同じステップではどのパーティクルも同じ値です。Render Graph・カスタム Topology・Point Attributes では、いつも Start と 0 です。LifecyclePhase の Enum Select で非選択のパラメーター／Signal 分岐を実行対象から除外できます。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 ### Spawnable Group {#family-16}
 
@@ -263,7 +263,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Scaled Age `value`: `Float`, Real Age `real`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-onstart"></span>
 ##### 開始時
@@ -289,7 +289,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputbool"></span>
 ##### Spawn入力（真偽値）
 
-`SpawnInputBool` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputBool` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。寿命 は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Bool`
@@ -301,7 +301,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputcolor"></span>
 ##### スポーン入力（Color）
 
-`SpawnInputColor` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputColor` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。寿命 は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Color`
@@ -313,7 +313,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputfloat"></span>
 ##### スポーン入力（Scalar）
 
-`SpawnInputFloat` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputFloat` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。寿命 は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
@@ -325,7 +325,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputmatrix"></span>
 ##### スポーン入力（Matrix）
 
-`SpawnInputMatrix` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputMatrix` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。寿命 は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Matrix`
@@ -345,7 +345,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputvector2"></span>
 ##### スポーン入力（Vector2）
 
-`SpawnInputVector2` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputVector2` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。寿命 は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX2`
@@ -357,7 +357,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputvector3"></span>
 ##### スポーン入力（Vector3）
 
-`SpawnInputVector3` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputVector3` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。寿命 は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX3`
@@ -369,7 +369,7 @@ title: 標準ノード図鑑
 <span id="node-spawninputvector4"></span>
 ##### スポーン入力（Vector4）
 
-`SpawnInputVector4` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。Life Time は生成時の一度だけ確定します。
+`SpawnInputVector4` — この Spawnable Group に入力ピンを追加します。「生成時に固定」は初期値を保持し、「随時更新」は OnStart と毎回の更新前に親の値を読み取ります。寿命 は生成時の一度だけ確定します。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX4`
@@ -496,7 +496,7 @@ title: 標準ノード図鑑
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** Condition `condition`: `Bool`, Event `event`: `Signal`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - 演算 `operation` (`CompareOperator`): < (0) — 選択肢: < / <= / == / != / >= / >
   - モード `mode` (`CompareMode`): FalseからTrue (0) — 選択肢: FalseからTrue / Trueの更新ごと
@@ -549,7 +549,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU の Update ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU の Update ステージ、GPU の Update ステージ
 - **検索でも見つかる語:** `get variable`, `local variable`, `変数を読む`, `変数`, `読む`
 - **設定と既定値:**
   - 変数 `name` (`string`): `""`
@@ -589,7 +589,7 @@ title: 標準ノード図鑑
 
 - **入力:** 書く `signal`: `Signal`, Value `value`: `Float`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU の Update ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU の Update ステージ、GPU の Update ステージ
 - **検索でも見つかる語:** `write variable`, `local variable`, `store`, `remember`, `変数に書く`, `変数`, `書く`, `覚える`
 - **設定と既定値:**
   - 変数 `name` (`string`): `""`
@@ -642,7 +642,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU の Update ステージ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU の Update ステージ、GPU の Update ステージ
 - **検索でも見つかる語:** `local variable`, `declare`, `state`, `memory`, `remember`, `変数`, `宣言`, `覚える`, `記憶`
 - **設定と既定値:**
   - 名前 `name` (`string`): `"Variable"`
@@ -693,7 +693,7 @@ title: 標準ノード図鑑
 <span id="node-particleemission"></span>
 #### Emission
 
-`ParticleEmission` — CPU／GPU Particle 共通のホスト側グラフです。累積生成数を合流して Spawn requests に渡します。Group Input ノードを置くと Particle 本体に入力ピンが現れます。
+`ParticleEmission` — CPU／GPU Particle 共通のホスト側グラフです。累積生成数を合流して Spawn requests に渡します。Group 入力 ノードを置くと Particle 本体に入力ピンが現れます。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
@@ -1341,7 +1341,7 @@ title: 標準ノード図鑑
 <span id="node-time"></span>
 ##### 時間
 
-`Time` — エフェクトが始まってからの秒数です。Spawnable Group の中では、そのインスタンスが始まってからの秒数です。パーティクルの Spawn・Update や Render Graph の中でも同じで、どのパーティクルも同じ時間を読みます。パーティクルの年齢には Particle Age を使います。Point Attributes の中では 0 です。
+`Time` — エフェクトが始まってからの秒数です。Spawnable Group の中では、そのインスタンスが始まってからの秒数です。パーティクルの Spawn・Update や Render Graph の中でも同じで、どのパーティクルも同じ時間を読みます。パーティクルの年齢には パーティクルの経過時間 を使います。Point Attributes の中では 0 です。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
@@ -2105,7 +2105,7 @@ title: 標準ノード図鑑
 <span id="node-twopointtransform"></span>
 #### 2 点の間の変換
 
-`TwoPointTransform` — 2 つの点の間にメッシュを置きます。ビーム、レーザー、動く 2 点の間の稲妻に使います。行列は中点（または Start）に置かれ、Length axis を End の方へ向け、その軸を 2 点の距離に合わせて伸ばします。その軸に沿って 1 m のメッシュが、Start から End まで届きます。残りの 2 軸は Width 倍になります。そのうち Length axis の次の軸（X と Z のときは Y、Y のときは Z）は、できるだけ Up の方を向きます。最後の軸は右手系になるように決まります。Up が向きと平行なときは、代わりに +Z を使います（向きが Z に沿うときは +X）。Start と End が同じ点のときは、回転なし・長さ 0 です。Length（2 点の距離、メートル）と Direction（Start から End への単位ベクトル、2 点が同じなら 0）も出力します。
+`TwoPointTransform` — 2 つの点の間にメッシュを置きます。ビーム、レーザー、動く 2 点の間の稲妻に使います。行列は中点（または 始点）に置かれ、長さの軸 を 終点 の方へ向け、その軸を 2 点の距離に合わせて伸ばします。その軸に沿って 1 m のメッシュが、始点 から 終点 まで届きます。残りの 2 軸は 幅 倍になります。そのうち 長さの軸 の次の軸（X と Z のときは Y、Y のときは Z）は、できるだけ 上 の方を向きます。最後の軸は右手系になるように決まります。上 が向きと平行なときは、代わりに +Z を使います（向きが Z に沿うときは +X）。始点 と 終点 が同じ点のときは、回転なし・長さ 0 です。長さ（2 点の距離、メートル）と 方向（始点 から 終点 への単位ベクトル、2 点が同じなら 0）も出力します。
 
 - **入力:** 始点 `start`: `FloatX3`, 終点 `end`: `FloatX3`, 上 `up`: `FloatX3`, 幅 `width`: `Float`
 - **出力:** Matrix `value`: `Matrix3x4`, 長さ `length`: `Float`, 方向 `direction`: `FloatX3`
@@ -2123,7 +2123,7 @@ title: 標準ノード図鑑
 <span id="node-cameraanchor"></span>
 #### カメラの基準
 
-`CameraAnchor` — カメラを追う行列です。プレイヤーのまわりに出すエミッター（雨、雪）に使います。Current Camera の Camera Matrix をつなぎ、Anchor Matrix をパーティクルの Emitter Matrix につなぎます。Position はカメラの位置だけを追い、軸は世界の軸のままです。Position and yaw は、カメラが見ている方向（地面に平らにした向き）へ、世界の上向きの軸のまわりで回します。ピッチとロールは引き継がないので、プレイヤーが上や下を見ても、ボリュームは傾きません。Full rotation は、カメラの回転をすべて引き継ぎます（ビューに固定したボリューム向け）。Offset は基準を自分の軸で動かします（たとえば 8 m 前）。Camera Matrix をつながないときは、世界の原点です。
+`CameraAnchor` — カメラを追う行列です。プレイヤーのまわりに出すエミッター（雨、雪）に使います。現在のカメラ の カメラ行列 をつなぎ、基準の行列 をパーティクルの Emitter 行列 につなぎます。位置 はカメラの位置だけを追い、軸は世界の軸のままです。位置とヨー は、カメラが見ている方向（地面に平らにした向き）へ、世界の上向きの軸のまわりで回します。ピッチとロールは引き継がないので、プレイヤーが上や下を見ても、ボリュームは傾きません。回転すべて は、カメラの回転をすべて引き継ぎます（ビューに固定したボリューム向け）。Offset は基準を自分の軸で動かします（たとえば 8 m 前）。カメラ行列 をつながないときは、世界の原点です。
 
 - **入力:** カメラ行列 `camera`: `Matrix`
 - **出力:** 基準の行列 `matrix`: `Matrix`
@@ -2135,7 +2135,7 @@ title: 標準ノード図鑑
 <span id="node-currentcamera"></span>
 #### 現在のカメラ
 
-`CurrentCamera` — ゲームがシミュレーション用に渡すエフェクトカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）と Valid、さらに投影（x：0 透視・1 平行、y：縦の画角（ラジアン）か平行投影の高さ、z：アスペクト、w：ニア）とカット（カメラが飛んだフレームだけ 1）です。ビューでどのカメラかを選びます。既定は Game（プレイヤーのカメラ）で、ゲームがカメラを渡す好きな名前も使えます。位置や軸は Matrix Axes または Decompose Transform で取り出します。ビューごとの描画には Render Graph の描画ビューを使います。
+`CurrentCamera` — ゲームがシミュレーション用に渡すエフェクトカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）と Valid、さらに 投影（x：0 透視・1 平行、y：縦の画角（ラジアン）か平行投影の高さ、z：アスペクト、w：ニア）とカット（カメラが飛んだフレームだけ 1）です。ビューでどのカメラかを選びます。既定は Game（プレイヤーのカメラ）で、ゲームがカメラを渡す好きな名前も使えます。位置や軸は 行列の軸 または Transform を分解 で取り出します。ビューごとの描画には Render Graph の描画ビューを使います。
 
 - **入力:** なし
 - **出力:** カメラ行列 `matrix`: `Matrix`, 有効 `valid`: `Float`, 投影（モード・画角か高さ・アスペクト・ニア） `projection`: `FloatX4`, カット `cut`: `Float`
@@ -2286,7 +2286,7 @@ title: 標準ノード図鑑
 <span id="node-quaterniontomatrix"></span>
 #### クォータニオンを行列に
 
-`QuaternionToMatrix` — クォータニオン XYZW の回転行列（3x3）を返します。先に正規化し、ゼロのときは単位行列です。移動を足すには To Matrix 3x4、行列でベクトルを回すには Transform Direction を使います。
+`QuaternionToMatrix` — クォータニオン XYZW の回転行列（3x3）を返します。先に正規化し、ゼロのときは単位行列です。移動を足すには 3x4 行列に変換、行列でベクトルを回すには 方向を変換 を使います。
 
 - **入力:** Quaternion XYZW `q`: `FloatX4`
 - **出力:** Matrix 3x3 `value`: `Matrix3x3`
@@ -2303,7 +2303,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2318,7 +2318,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Point `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2346,7 +2346,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Unit Direction `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2359,7 +2359,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Vector `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2372,7 +2372,7 @@ title: 標準ノード図鑑
 <span id="node-floatfcurve"></span>
 #### Fカーブ（スカラー）
 
-`FloatFCurve` — Time につないだ時間での F カーブの値を出力します。つながないときは「時間」ノードと同じで、エフェクトまたは Spawnable インスタンスが始まってからの秒数を使います。パーティクルの寿命に沿ったカーブには、Particle Age（秒）か正規化経過時間（0〜1）を Time につなぎます。
+`FloatFCurve` — Time につないだ時間での F カーブの値を出力します。つながないときは「時間」ノードと同じで、エフェクトまたは Spawnable インスタンスが始まってからの秒数を使います。パーティクルの寿命に沿ったカーブには、パーティクルの経過時間（秒）か正規化経過時間（0〜1）を Time につなぎます。
 
 - **入力:** Time `time`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
@@ -2417,7 +2417,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `Bool`
 - **出力:** 定義上の既定ピン: `Bool`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2428,7 +2428,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `Color`
 - **出力:** 定義上の既定ピン: `Color`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2439,7 +2439,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `Float`
 - **出力:** 定義上の既定ピン: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2450,7 +2450,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `Int32`
 - **出力:** 定義上の既定ピン: `Int32`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`int`): `0`
 
@@ -2461,7 +2461,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `Matrix`
 - **出力:** 定義上の既定ピン: `Matrix`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 
 <span id="node-groupinputsignal"></span>
 #### Group 入力 (Signal)
@@ -2470,7 +2470,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Signal`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 
 <span id="node-groupinputvector2"></span>
 #### Group 入力 (Vector2)
@@ -2479,7 +2479,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `FloatX2`
 - **出力:** 定義上の既定ピン: `FloatX2`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2490,7 +2490,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2501,7 +2501,7 @@ title: 標準ノード図鑑
 
 - **入力:** 既定値 `value`: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2512,7 +2512,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Bool`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
@@ -2523,7 +2523,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Color`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`color`): `[0, 0, 0, 1]`
 
@@ -2534,7 +2534,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
@@ -2545,7 +2545,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Int32`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`int`): `0`
 
@@ -2556,7 +2556,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Matrix`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 
 <span id="node-groupoutputsignal"></span>
 #### Group 出力 (Signal)
@@ -2565,7 +2565,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 
 <span id="node-groupoutputvector2"></span>
 #### Group 出力 (Vector2)
@@ -2574,7 +2574,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX2`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector2`): `[0, 0]`
 
@@ -2585,7 +2585,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX3`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
@@ -2596,7 +2596,7 @@ title: 標準ノード図鑑
 
 - **入力:** 定義上の既定ピン: `FloatX4`
 - **出力:** なし
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
@@ -2658,7 +2658,7 @@ title: 標準ノード図鑑
 <span id="node-ownerdiscontinuity"></span>
 #### 持ち主の不連続
 
-`OwnerDiscontinuity` — エフェクトの持ち主がこのフレームで不連続に跳んだことを知らせます。カメラのカット、別のカメラやボーンへの切り替え、テレポートなどです。ゲームが報告するか（ReportOwnerDiscontinuity）、エンジン側が自動で検出します（付け替え、1 フレームの移動距離のしきい値、Current Camera のカット。エフェクトごとに切り替え可能）。何をするかはグラフで決めます。Then / Happened を Emission のバースト（先に埋める）、Life を 0 にする入力（消す）、Position に Offset を足す入力（置き直す）につなぎます。Kind と Distance で分岐できます。Kind はゲームの値（0 以上）か、-1 付け替え、-2 テレポート、-3 カメラのカットです。Happened が 0 のフレームでは、ほかの出力は最後の報告の値のままです。
+`OwnerDiscontinuity` — エフェクトの持ち主がこのフレームで不連続に跳んだことを知らせます。カメラのカット、別のカメラやボーンへの切り替え、テレポートなどです。ゲームが報告するか（ReportOwnerDiscontinuity）、エンジン側が自動で検出します（付け替え、1 フレームの移動距離のしきい値、現在のカメラ のカット。エフェクトごとに切り替え可能）。何をするかはグラフで決めます。Then / 起きた を Emission のバースト（先に埋める）、寿命 を 0 にする入力（消す）、位置 に 移動量 を足す入力（置き直す）につなぎます。種類 と 距離 で分岐できます。種類 はゲームの値（0 以上）か、-1 付け替え、-2 テレポート、-3 カメラのカットです。起きた が 0 のフレームでは、ほかの出力は最後の報告の値のままです。
 
 - **入力:** なし
 - **出力:** Then `then`: `Signal`, 起きた `active`: `Float`, 種類 `kind`: `Float`, 移動量 `offset`: `FloatX3`, 距離 `distance`: `Float`, 差分行列 `delta`: `Matrix`, 前の行列 `previous`: `Matrix`, 新しい行列 `next`: `Matrix`
@@ -2721,7 +2721,7 @@ title: 標準ノード図鑑
 <span id="node-instancematrix"></span>
 #### インスタンスの行列
 
-`InstanceMatrix` — この Spawnable インスタンスの変換です。グループの Instance Matrix ピンにつないだ値で、何もつながなければ単位行列です。Emitter や Draw の Matrix につなぐと、インスタンスの粒をその位置に出せます。この位置は、LOD の距離、描く順番、範囲の基準にもなります。
+`InstanceMatrix` — この Spawnable インスタンスの変換です。グループの インスタンスの行列 ピンにつないだ値で、何もつながなければ単位行列です。Emitter や Draw の Matrix につなぐと、インスタンスの粒をその位置に出せます。この位置は、LOD の距離、描く順番、範囲の基準にもなります。
 
 - **入力:** 定義上の既定ピン: `Matrix`
 - **出力:** Matrix `value`: `Matrix3x4`
@@ -2745,7 +2745,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticledecalrenderer"></span>
 #### CPU Decal Renderer
 
-`CpuParticleDecalRenderer` — 生きている CPU パーティクル（Direct Draw では 1 点）ごとに、デカールの箱をシーンに投影して貼ります。焦げ跡、地面の魔法陣、着弾の跡などに使います。Render Graph が箱を置きます。Position が中心、Y Axis が投影する面の法線（既定では地面へ下向きに投影）、X / Z Axis が貼る面の向き、Size（メートル）が幅（X）・投影の深さ（Y）・長さ（Z）、Color が色（アルファで薄くなる）です。Material には、各エンジンのデカール用のマテリアルを Engine Material でつなぎます（Unreal：Deferred Decal ドメイン、Unity：URP のデカールのシェーダー、Godot：Decal がアルベド・法線・エミッションのテクスチャを使う StandardMaterial3D）。つながないと、デカールはただの四角になります。Procedural Material ではデカールを描けません。Max angle で貼る面の傾きを制限します（180 ならすべての面）。エンジン自身のデカールで描くので、ライティングや制限はエンジンに従います（エンジンの違いを参照）。
+`CpuParticleDecalRenderer` — 生きている CPU パーティクル（Direct Draw では 1 点）ごとに、デカールの箱をシーンに投影して貼ります。焦げ跡、地面の魔法陣、着弾の跡などに使います。Render Graph が箱を置きます。位置 が中心、Y 軸 が投影する面の法線（既定では地面へ下向きに投影）、X 軸 / Z 軸 が貼る面の向き、サイズ（メートル）が幅（X）・投影の深さ（Y）・長さ（Z）、色 が色（アルファで薄くなる）です。Material には、各エンジンのデカール用のマテリアルを エンジンマテリアル でつなぎます（Unreal：Deferred Decal ドメイン、Unity：URP のデカールのシェーダー、Godot：Decal がアルベド・法線・エミッションのテクスチャを使う StandardMaterial3D）。つながないと、デカールはただの四角になります。Procedural Material ではデカールを描けません。最大の角度 で貼る面の傾きを制限します（180 ならすべての面）。エンジン自身のデカールで描くので、ライティングや制限はエンジンに従います（エンジンの違いを参照）。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
@@ -2757,7 +2757,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlelightrenderer"></span>
 #### CPU Light Renderer
 
-`CpuParticleLightRenderer` — 生きている CPU パーティクル（Direct Draw では 1 点）が、まわりのシーンを照らします。Render Graph で光ごとに、位置、色（アルファを掛けます）、明るさ（1 で、1 m 先の白いつや消しの面が白くなります）、半径（メートル。光はここで終わります）を決めます。ライトの種類：「偽ライト」は画面の上に重ねて描く光で、たくさん出しても軽く済みます。「エンジンのライト」はエンジンの本物の光で、強いものから「同時に光る数」までが光ります。偽ライトを描けないレンダラーでは、エンジンのライトになります。どちらも影は出ず、光は壁を通り抜けます。薄い壁の近くでは半径を小さくしてください。
+`CpuParticleLightRenderer` — 生きている CPU パーティクル（Direct Draw では 1 点）が、まわりのシーンを照らします。Render Graph で光ごとに、位置、色（アルファを掛けます）、明るさ（1 で、1 m 先の白いつや消しの面が白くなります）、半径（メートル。光はここで終わります）を決めます。ライトの種類：「偽ライト」は画面の上に重ねて描く光で、たくさん出しても軽く済みます。「エンジンのライト」はエンジンの本物の光で、強いものから「エンジンのライトが同時に光る数」までが光ります。偽ライトを描けないレンダラーでは、エンジンのライトになります。どちらも影は出ず、光は壁を通り抜けます。薄い壁の近くでは半径を小さくしてください。
 
 - **入力:** なし
 - **出力:** なし
@@ -2770,7 +2770,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer
 
-`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに Engine Material または Procedural Material を接続できます（未接続時は既定マテリアル）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。
+`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに エンジンマテリアル または Procedural Material を接続できます（未接続時は既定マテリアル）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
@@ -2784,7 +2784,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
-`CpuParticleModelDraw` — 生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには Engine Model か Procedural Model をつなぎます。Material ピンにマテリアル（Engine Material か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。Unity でモデルを 1 つのメッシュに展開して描くときは、色は使われていない一番大きい TexCoord に入ります。Unreal ではマテリアルに Used with Instanced Static Meshes が必要で、ないとレンダラーを描かず、そのマテリアルを警告で示します。パーティクルの並べ替えで、モデルを奥から順や古い順・新しい順に描けます。
+`CpuParticleModelDraw` — 生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには エンジンモデル か Procedural Model をつなぎます。Material ピンにマテリアル（エンジンマテリアル か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。Unity でモデルを 1 つのメッシュに展開して描くときは、色は使われていない一番大きい TexCoord に入ります。Unreal ではマテリアルに Used with Instanced Static Meshes が必要で、ないとレンダラーを描かず、そのマテリアルを警告で示します。パーティクルの並べ替えで、モデルを奥から順や古い順・新しい順に描けます。
 
 - **入力:** Model `model`: `Model`, Material `material`: `Material`
 - **出力:** なし
@@ -2799,7 +2799,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleribbonrenderer"></span>
 #### CPU Ribbon Renderer
 
-`CpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・ループ（最後の点を最初の点につないで輪にする）・UV を調整でき、各点の位置は Render Graph で決まります。見た目はコンテナにあるこのレンダラーの Material ピンにつないだマテリアルだけで決まります。Engine Material（マテリアル 1 つ）か Procedural Material をつなぎ、なければ点の色で塗った組み込みの白い帯を描きます。GPU Ribbon Renderer は、Procedural Material ならそのテクスチャを帯に貼り、Engine Material なら帯を面にしてそのマテリアルで描きます。
+`CpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の 点 ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・ループ（最後の点を最初の点につないで輪にする）・UV を調整でき、各点の位置は Render Graph で決まります。見た目はコンテナにあるこのレンダラーの Material ピンにつないだマテリアルだけで決まります。エンジンマテリアル（マテリアル 1 つ）か Procedural Material をつなぎ、なければ点の色で塗った組み込みの白い帯を描きます。GPU Ribbon Renderer は、Procedural Material ならそのテクスチャを帯に貼り、エンジンマテリアル なら帯を面にしてそのマテリアルで描きます。
 
 - **入力:** 点 `points`: `RibbonPoints`, Material `material`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `RenderInstance`
@@ -2825,7 +2825,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlespritedraw"></span>
 #### CPU Sprite Renderer
 
-`CpuParticleSpriteDraw` — 生存しているすべての CPU パーティクルに四角形をマテリアル（Engine Material または Procedural Material）で描きます。マテリアルがなければパーティクルの色の無地の四角（アルファ合成。光らせるには、合成方式を「加算」にした Procedural Material をつなぎます）を使います。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。パーティクルの並べ替えで、通常合成の煙を奥から順（奥行きか距離）や古い順・新しい順に描けます。
+`CpuParticleSpriteDraw` — 生存しているすべての CPU パーティクルに四角形をマテリアル（エンジンマテリアル または Procedural Material）で描きます。マテリアルがなければパーティクルの色の無地の四角（アルファ合成。光らせるには、合成方式を「加算」にした Procedural Material をつなぎます）を使います。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。パーティクルの並べ替えで、通常合成の煙を奥から順（奥行きか距離）や古い順・新しい順に描けます。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
@@ -2845,7 +2845,7 @@ title: 標準ノード図鑑
 <span id="node-directdraw"></span>
 #### Direct Draw
 
-`DirectDraw` — Draw Matrix の位置に、レンダラーカードで 1 つ描きます。レンダラーごとに Render Graph があります。開くとレンダラーが並びます。
+`DirectDraw` — 描画行列 の位置に、レンダラーカードで 1 つ描きます。レンダラーごとに Render Graph があります。開くとレンダラーが並びます。
 
 - **入力:** Draw Matrix `drawMatrix`: `Matrix`
 - **出力:** 定義上の既定ピン: `Float`
@@ -2879,7 +2879,7 @@ title: 標準ノード図鑑
 <span id="node-enginetexture"></span>
 #### エンジンテクスチャ
 
-`EngineTexture` — エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。Engine Material や Renderer のマテリアルのテクスチャパラメーターのピンへ接続します。
+`EngineTexture` — エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。エンジンマテリアル や Renderer のマテリアルのテクスチャパラメーターのピンへ接続します。
 
 - **入力:** なし
 - **出力:** Texture `value`: `Texture`
@@ -2887,37 +2887,10 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - Texture `assetPath` (`string`): `""`
 
-<span id="node-gpuparticleribbonrenderer"></span>
-#### GPU Ribbon Renderer
-
-`GpuParticleRibbonRenderer` — 名前付きの Topology（◆ 名前）の点、または Direct Draw の Points ピンにつないだリボン点リスト・点履歴を通る帯を描きます。幅・色・向き・シングル/クロス・ループ（最後の点を最初の点につないで輪にする）・UV を調整でき、各点の位置は Render Graph で決まります。見た目はコンテナにあるこのレンダラーの Material ピンにつないだマテリアルだけで決まります。Engine Material（マテリアル 1 つ）か Procedural Material をつなぎ、なければ点の色で塗った組み込みの白い帯を描きます。GPU Ribbon Renderer は、Procedural Material ならそのテクスチャを帯に貼り、Engine Material なら帯を面にしてそのマテリアルで描きます。
-
-- **入力:** 点 `points`: `RibbonPoints`, Material `material`: `Material`, 幅の倍率 `width`: `Float`, 乗算色 `tint`: `FloatX4`, 描画行列 `drawMatrix`: `Matrix`
-- **出力:** 定義上の既定ピン: `RenderInstance`
-- **使える場所:** パーティクル直下
-- **エンジンに必要な機能:** GPU Particle（[レンダラーごとの表](engine-differences.md#renderers)）
-- **設定と既定値:**
-  - Topology `topology` (`string`): `""`
-  - 幅の倍率 `width` (`float`): `1`
-  - 乗算色 `tint` (`vector4`): `[1, 1, 1, 1]`
-  - カメラ向き `cameraFacing` (`bool`): `true`
-  - クロスリボン（2面） `crossRibbon` (`bool`): `false`
-  - ループ `loop` (`bool`): `false`
-  - 露出の打ち消し（0〜1、マテリアルなしのとき） `exposureCompensation` (`float`): `0`
-  - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
-  - UV モード `uvMode` (`RibbonUvMode`): 引き伸ばし (0) — 選択肢: 引き伸ばし / タイル / 3 スライス (長さ) / 3 スライス (比率) / タイル (ワールド)
-  - 繰り返し長 `repeatLength` (`float`): `1`
-  - 先端の長さ `headLength` (`float`): `1`
-  - 末端の長さ `tailLength` (`float`): `1`
-  - 先端の比率（0〜1） `headRatio` (`float`): `0.25`
-  - 末端の比率（0〜1） `tailRatio` (`float`): `0.25`
-  - 先端の U 終端（3 スライス） `headU` (`float`): `0.25`
-  - 末端の U 幅（3 スライス） `tailU` (`float`): `0.25`
-
 <span id="node-vertexanimation"></span>
 #### 頂点アニメーション
 
-`VertexAnimation` — アニメーション付きの .glb から作る、自分で動くモデルです。なびく旗や、こわれる箱などに使います。エディタがファイルを 1 回読み、全フレームをプロジェクトに保存するので、ゲームにも別の PC にもファイルは要りません。ゲーム中はシミュレーションをせず、コピーごとに違う時刻を再生できます。動く・回る・縮む部品、形の変化（モーフターゲット）、ボーン、マテリアルの単色を読みます。テクスチャは読みません。モデルレンダラーの Model 入力につなぎます。ファイルの速さで自動的に動きます。ループはくり返し、それ以外は最後で止まります。粒子は自分の経過時間、Direct Draw はエフェクトの時間を使います。自分で動かすには、レンダラーの Render Output の「アニメーション」に 0〜1 をつなぎます。例: 頂点アニメーション「flag.glb」→ モデルレンダラー。どの旗もなびきます。
+`VertexAnimation` — アニメーション付きの .glb から作る、自分で動くモデルです。なびく旗や、こわれる箱などに使います。エディタがファイルを 1 回読み、全フレームをプロジェクトに保存するので、ゲームにも別の PC にもファイルは要りません。ゲーム中はシミュレーションをせず、コピーごとに違う時刻を再生できます。動く・回る・縮む部品、形の変化（モーフターゲット）、ボーン、マテリアルの単色を読みます。テクスチャは読みません。モデルレンダラーの Model 入力につなぎます。ファイルの速さで自動的に動きます。ループはくり返し、それ以外は最後で止まります。粒子は自分の経過時間、Direct Draw はエフェクトの時間を使います。自分で動かすには、レンダラーの 描画出力 の「アニメーション」に 0〜1 をつなぎます。例: 頂点アニメーション「flag.glb」→ モデルレンダラー。どの旗もなびきます。
 
 - **入力:** なし
 - **出力:** Model `value`: `Model`
@@ -2976,7 +2949,7 @@ title: 標準ノード図鑑
 
 - **入力:** オフセット `offset`: `FloatX3`
 - **出力:** 位置 `position`: `FloatX3`, 法線 `normal`: `FloatX3`, Location `location`: `Location`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - 形状 `pointSet` (`string`): `""`
   - 選び方 `pick` (`string`): `"surface"`
@@ -3013,7 +2986,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 数 `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - 数える要素 `domain` (`string`): `"vertex"`
@@ -3021,11 +2994,11 @@ title: 標準ノード図鑑
 <span id="node-pointsetcurvefollow"></span>
 #### Follow Curve
 
-`PointSetCurveFollow` — パーティクルを毎ステップ曲線の Point Set に沿って動かし、位置を設定します。u = 開始 U（開始 Location をつなぐと、その全体の u を足します）+ 速さ × 経過時間 です。パーティクルは曲線の法線と従法線の面の中で、半径の円を位相から角速度で回ります。終点では: ループは u を回り込ませ、止まるは終点で止め、消すは u が 0〜1 を出たらパーティクルを終わらせます。Matrix は曲線を置く場所です（つながないと Emitter Input の行列）。「曲線の番号」は、曲線がいくつもある Point Set（「曲線」にした文字など）の 1 本を選びます。Update ステージのシグナルの流れに入れます。Ribbon renderer とつなぐと、らせんを描きます。
+`PointSetCurveFollow` — パーティクルを毎ステップ曲線の Point Set に沿って動かし、位置を設定します。u = 開始 U（開始 Location をつなぐと、その全体の u を足します）+ 速さ × 経過時間 です。パーティクルは曲線の法線と従法線の面の中で、半径の円を位相から角速度で回ります。終点では: ループは u を回り込ませ、止まるは終点で止め、消すは u が 0〜1 を出たらパーティクルを終わらせます。Matrix は曲線を置く場所です（つながないと Emitter 入力 の行列）。「曲線の番号」は、曲線がいくつもある Point Set（「曲線」にした文字など）の 1 本を選びます。Update ステージのシグナルの流れに入れます。Ribbon renderer とつなぐと、らせんを描きます。
 
 - **入力:** Signal `signal`: `Signal`, 開始 Location `location`: `Location`, 開始 U `start`: `Float`, 速さ（u/秒） `speed`: `Float`, 半径 `radius`: `Float`, 角速度（度/秒） `angularSpeed`: `Float`, 位相（度） `phase`: `Float`, 経過時間 `age`: `Float`, Matrix `matrix`: `Matrix`, Point Set `pointSet`: `PointSet`, 曲線の番号 `curve`: `Float`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - 終点では `end` (`string`): `"loop"`
@@ -3039,11 +3012,11 @@ title: 標準ノード図鑑
 <span id="node-pointsetcurvesample"></span>
 #### Sample Curve
 
-`PointSetCurveSample` — 曲線の Point Set を全体の u（長さで 0 が始点、1 が終点。閉じた曲線では回り込みます）で読みます。位置・接線・法線・従法線と、曲線の Matrix を出します。Matrix の X・Y・Z 軸は法線・従法線・接線に通る点のスケールを掛けたもので、原点は位置です。Location・スケール・長さ（始点から）・ロールは詳細の中です。「曲線の番号」（詳細）は、曲線がいくつもある Point Set（「曲線」にした文字など）の 1 本を選びます。最後の番号の次は最初に戻るので、Particle ID をつなぐと粒がすべての曲線に分かれます。位置は曲線自身の空間なので、Emitter Input の行列（Transform Point）で動かします。
+`PointSetCurveSample` — 曲線の Point Set を全体の u（長さで 0 が始点、1 が終点。閉じた曲線では回り込みます）で読みます。位置・接線・法線・従法線と、曲線の Matrix を出します。Matrix の X・Y・Z 軸は法線・従法線・接線に通る点のスケールを掛けたもので、原点は位置です。Location・スケール・長さ（始点から）・ロールは詳細の中です。「曲線の番号」（詳細）は、曲線がいくつもある Point Set（「曲線」にした文字など）の 1 本を選びます。最後の番号の次は最初に戻るので、パーティクル ID をつなぐと粒がすべての曲線に分かれます。位置は曲線自身の空間なので、Emitter 入力 の行列（座標を変換）で動かします。
 
 - **入力:** U `u`: `Float`, Point Set `pointSet`: `PointSet`, 曲線の番号 `curve`: `Float`
 - **出力:** 位置 `position`: `FloatX3`, 接線 `tangent`: `FloatX3`, 法線 `normal`: `FloatX3`, 従法線 `binormal`: `FloatX3`, 曲線の Matrix `matrix`: `Matrix`, Location `location`: `Location`, スケール `scale`: `FloatX3`, 長さ `length`: `Float`, ロール `roll`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - U `u` (`float`): `0`
@@ -3056,27 +3029,27 @@ title: 標準ノード図鑑
 
 - **入力:** Point Set `pointSet`: `PointSet`
 - **出力:** 点の数 `pointCount`: `Float`, 三角形の数 `primitiveCount`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
 
 <span id="node-pointsetread"></span>
 #### Read Point Attributes
 
-`PointSetRead` — Location にある Point Set の属性（位置・法線・UV0・色。接線・UV1・従法線・スケールは詳細の中）を読みます。三角形の上では角の値を混ぜるので、モデルが動いてもパーティクルは表面に乗ったままです。曲線では法線・従法線・接線がフレームで、UV0 は（全体の u, 区間の u）、UV1 は（始点からの長さ, ロール）、スケールは通る点のスケールです。位置はモデル自身の空間なので、Emitter Input の行列で動かします。
+`PointSetRead` — Location にある Point Set の属性（位置・法線・UV0・色。接線・UV1・従法線・スケールは詳細の中）を読みます。三角形の上では角の値を混ぜるので、モデルが動いてもパーティクルは表面に乗ったままです。曲線では法線・従法線・接線がフレームで、UV0 は（全体の u, 区間の u）、UV1 は（始点からの長さ, ロール）、スケールは通る点のスケールです。位置はモデル自身の空間なので、Emitter 入力 の行列で動かします。
 
 - **入力:** Location `location`: `Location`
 - **出力:** 位置 `Position`: `FloatX3`, 法線 `Normal`: `FloatX3`, UV0 `UV0`: `FloatX2`, 色 `Color`: `Color`, 接線 `Tangent`: `FloatX4`, UV1 `UV1`: `FloatX2`, 従法線 `Binormal`: `FloatX3`, スケール `Scale`: `FloatX3`, ボーン番号 `BoneIndices`: `FloatX4`, ボーンの重み `BoneWeights`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ
 
 <span id="node-pointsetreadattribute"></span>
 #### Read Point Attribute
 
-`PointSetReadAttribute` — Location にある Point Set の、自分で作った属性を名前で読みます。Point Attributes カードで属性を宣言し（描画出力の「Point attributes」に、例えば Size:Float）、ここに同じ名前を入れて型を選びます。三角形の上では角の値を混ぜます。その属性を宣言していない Point Set では 0 になります。 共有名の属性では、Velocity・Rotation・Radius がゲームの軸と単位から変換され、ほかの名前は送られたまま届きます。Normal は Read Point Attributes で読みます。
+`PointSetReadAttribute` — Location にある Point Set の、自分で作った属性を名前で読みます。Point Attributes カードで属性を宣言し（描画出力 の「Point attributes」に、例えば Size:Float）、ここに同じ名前を入れて型を選びます。三角形の上では角の値を混ぜます。その属性を宣言していない Point Set では 0 になります。 共有名の属性では、Velocity・Rotation・Radius がゲームの軸と単位から変換され、ほかの名前は送られたまま届きます。Normal は Read Point Attributes で読みます。
 
 - **入力:** Location `location`: `Location`
 - **出力:** 値 `value`: `FloatX4`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - 属性 `attribute` (`string`): `""`
   - 型 `type` (`string`): `"Float"`
@@ -3084,11 +3057,11 @@ title: 標準ノード図鑑
 <span id="node-pointsetsample"></span>
 #### Point Set Sample
 
-`PointSetSample` — パーティクルごとに Point Set の中の場所を 1 つ選び、Location として出力します。表面は三角形を面積に比例して選び、その上の点を一様に選びます（曲線では区間を長さに比例して選びます）。頂点は頂点を選びます。番号を 0 以上にすると、乱数ではなくその三角形か頂点を選びます。乱数の系列が同じなら、Spawn と Update で同じ場所になります。曲線の Point Set では、曲線（u の位置）は番号で渡した全体の u（長さで 0 が始点、1 が終点）に置きます。曲線スイープはエフェクト時間でスイープの秒数をかけて曲線を進みます。曲線に等間隔はバースト向けで、1 ステップで発生したパーティクルを曲線に均等に並べます。レートで出すと、1 ステップに生まれるのは数個だけで、いつも同じ場所になります。レートには表面か曲線スイープを使います。曲線がいくつもある Point Set（「曲線」にした文字）では、「曲線の番号」で 1 本を選びます。最後の番号の次は、最初の曲線に戻ります。Location は Read Point Attributes につなぐか、Particle Stage Output ▸ Location に保存して、あとで読み直せます。 番号の扱い（番号を指定したとき）: 「先頭に戻る」は、最後の要素の次に最初へ戻ります。「最後で止める」は、最後の要素のままです。別の集合に合わせるは、「合わせる集合」の要素の並びに合わせて、この集合の上に番号を引き伸ばします（番号 × この集合の数 ÷ 合わせる集合の数）。500 点の形の粒 i が、2000 点の形の対応する点を見つけられます。モーフに使います: 集合 A で Index = Particle ID として生まれ、同じ Index と「合わせる集合 = A」で集合 B から Target を書きます。
+`PointSetSample` — パーティクルごとに Point Set の中の場所を 1 つ選び、Location として出力します。表面は三角形を面積に比例して選び、その上の点を一様に選びます（曲線では区間を長さに比例して選びます）。頂点は頂点を選びます。番号を 0 以上にすると、乱数ではなくその三角形か頂点を選びます。乱数の系列が同じなら、Spawn と Update で同じ場所になります。曲線の Point Set では、曲線（u の位置）は番号で渡した全体の u（長さで 0 が始点、1 が終点）に置きます。曲線スイープはエフェクト時間でスイープの秒数をかけて曲線を進みます。曲線に等間隔はバースト向けで、1 ステップで発生したパーティクルを曲線に均等に並べます。レートで出すと、1 ステップに生まれるのは数個だけで、いつも同じ場所になります。レートには表面か曲線スイープを使います。曲線がいくつもある Point Set（「曲線」にした文字）では、「曲線の番号」で 1 本を選びます。最後の番号の次は、最初の曲線に戻ります。Location は Read Point Attributes につなぐか、パーティクルステージ出力 ▸ Location に保存して、あとで読み直せます。 番号の扱い（番号を指定したとき）: 「先頭に戻る」は、最後の要素の次に最初へ戻ります。「最後で止める」は、最後の要素のままです。別の集合に合わせるは、「合わせる集合」の要素の並びに合わせて、この集合の上に番号を引き伸ばします（番号 × この集合の数 ÷ 合わせる集合の数）。500 点の形の粒 i が、2000 点の形の対応する点を見つけられます。モーフに使います: 集合 A で Index = パーティクル ID として生まれ、同じ Index と「合わせる集合 = A」で集合 B から Target を書きます。
 
 - **入力:** 番号 `index`: `Float`, Point Set `pointSet`: `PointSet`, 曲線の番号 `curve`: `Float`
 - **出力:** Location `location`: `Location`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Point Set `pointSet` (`string`): `""`
   - 選び方 `domain` (`string`): `"surface"`
@@ -3102,7 +3075,7 @@ title: 標準ノード図鑑
 ### CPU Particle {#family-group-cpu-particles}
 
 <span id="node-cpuparticle"></span>
-#### CPU Particle
+#### Particle
 
 `CpuParticle` — 有界プールで CPU パーティクルを実行します。Spawn・Update の子グラフを開いて編集し、通常の CPU 値と Signal をパーティクルごとのスコープで実行します。対応する更新版 SDK が必要です。「寿命が来たら」を「エフェクトの終わりまで残る」にすると、粒は消えません。年齢はここで止まります。終わらない動きには Time を使います。
 
@@ -3110,8 +3083,10 @@ title: 標準ノード図鑑
 - **出力:** なし
 - **使える場所:** Effect Graph、Spawnable Group
 - **設定と既定値:**
+  - 動かす場所 `runsOn` (`ParticleRunsOn`): CPU (0) — 選択肢: CPU / GPU
   - ソース名 `sourceName` (`string`): `""`
   - World Field に書き込む `fieldWrite` (`bool`): `false`
+  - Field 読み戻しのセル（タグ付きの流体） `fieldCell` (`float`): `0.5`
   - パーティクル上限 `capacity` (`int`): `1024`
   - シード `seed` (`float`): `1`
   - 乱数の元 `seedFrom` (`SystemSeedSource`): エフェクト (0) — 選択肢: エフェクト / いつも同じ（自分のシード） / 完全にランダム
@@ -3127,16 +3102,16 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Age `value`: `Float`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticlearrive"></span>
 #### Arrive
 
-`CpuParticleArrive` — パーティクルを Start から Target へ動かし、Arrival Time ちょうどに着かせます。動き方は Easing で決めます。時間は粒の Age（秒）か、時間を Normalized Age にしたときは正規化経過時間（Age / Life）です。時間をつなげば自分で進め方を決められます。Start をつながなければ粒の Home、Target をつながなければ粒の Target を使います。Position を Particle Stage Output に書き込んで使います。書き込んでいる間は、力による動きより Arrive が優先されます。Progress（0〜1、イージング後）は、ほかの値の補間に使えます。Color は Progress で Start Color から Target Color へ色を移します（Progress を 0〜1 に収めるので、行き過ぎるイージングでも色は範囲を出ません）。つながなければ、粒の Source Color（生まれたときの色。自動で記録）と Target Color を使います。
+`CpuParticleArrive` — パーティクルを Start から Target へ動かし、Arrival Time ちょうどに着かせます。動き方は イージング で決めます。時間 は粒の Age（秒）か、時間 を 正規化経過時間 にしたときは正規化経過時間（Age / Life）です。時間 をつなげば自分で進め方を決められます。Start をつながなければ粒の Home、Target をつながなければ粒の Target を使います。位置 を パーティクルステージ出力 に書き込んで使います。書き込んでいる間は、力による動きより Arrive が優先されます。Progress（0〜1、イージング後）は、ほかの値の補間に使えます。色 は Progress で Start Color から Target Color へ色を移します（Progress を 0〜1 に収めるので、行き過ぎるイージングでも色は範囲を出ません）。つながなければ、粒の Source Color（生まれたときの色。自動で記録）と Target Color を使います。
 
 - **入力:** Start `start`: `FloatX3`, Target `target`: `FloatX3`, Arrival Time `arrivalTime`: `Float`, 時間 `time`: `Float`, Start Color `startColor`: `Color`, Target Color `targetColor`: `Color`
 - **出力:** 位置 `position`: `FloatX3`, Progress `progress`: `Float`, 色 `color`: `Color`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Arrival Time `arrivalTime` (`float`): `1`
   - イージング `ease` (`EasingType`): Linear (0) — 選択肢: Linear / InSine / OutSine / InOutSine / InQuad / OutQuad / InOutQuad / InCubic / OutCubic / InOutCubic / InQuart / OutQuart / InOutQuart / InQuint / OutQuint / InOutQuint / InExpo / OutExpo / InOutExpo / InCirc / OutCirc / InOutCirc / InBack / OutBack / InOutBack / InElastic / OutElastic / InOutElastic / InBounce / OutBounce / InOutBounce / Speeds
@@ -3149,7 +3124,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, Step Delta `stepDelta`: `Float`, ID `id`: `Float`, Seed `seed`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, 自然長の倍率 `restScale`: `Float`, 張り `tension`: `Float`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 - **検索でも見つかる語:** `Particle Position`, `Particle Velocity`, `Particle Color`, `Particle Size`, `Particle Life`, `Particle Age`, `Particle ID`, `Particle Seed`, `Particle Step Delta`, `パーティクルの色`, `パーティクルのサイズ`, `パーティクルの寿命`, `パーティクルの経過時間`, `パーティクル ID`, `パーティクルのシード`, `パーティクルのステップ時間差`
 
 <span id="node-cpuparticleattributesoutput"></span>
@@ -3159,7 +3134,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`, 回転 `rotation`: `Float`, 向き `orientation`: `FloatX4`, Location `location`: `Location`, Target `target`: `FloatX3`, Target Color `targetColor`: `Color`, Home `home`: `FloatX3`, Source Color `sourceColor`: `Color`, InvMass `invMass`: `Float`, 自然長の倍率 `restScale`: `Float`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **検索でも見つかる語:** `Set Particle Position`, `Set Particle Velocity`, `Set Particle Color`, `Set Particle Size`, `Set Particle Life`, `Set Particle Age`, `パーティクルの位置を設定`, `パーティクルの速度を設定`, `パーティクルの色を設定`, `パーティクルのサイズを設定`, `パーティクルの寿命を設定`, `パーティクルの経過時間を設定`
 
 <span id="node-cpuparticlecolor"></span>
@@ -3169,7 +3144,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Color `value`: `Color`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticleconstraintshape"></span>
 #### Constraint Shape
@@ -3191,7 +3166,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleconstraintsolver"></span>
 #### Constraint Solver
 
-`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、ゴムひも、布にします。パーティクルの Connect（更新のあとのステージ）にある Constraint の、いちばん下に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、Topology がつないだときの距離へ引き戻します。つながりは自分では作りません。「伸びのつながり」でこの Constraint より上にある Topology の ◆（たとえば Source → Chain → Topology Output）を選ぶと、その Topology がつないだ粒の組がすべてつながりになります。「曲げのつながり」（任意）で 2 つ目の Topology を選ぶと、そのつながりは柔らかく（「曲げの柔らかさ」）なり、形が折れ曲がりにくくなります（例: Custom Topology で Link To = Index + 2）。Topology は同じステップの中で粒をつなぐので、生まれた粒は、生まれたときからつながっています。InvMass（Particle Stage Output の詳細ピン。GPU Particle では同じ名前の属性）は粒の動きやすさで、0（または負の値や有限でない値）にすると固定され、自分の Update にだけ従います。RestScale（同じカードの詳細ピン、既定 1）は粒のつながりの静止長の倍率で、両端の平均が使われます。1 より小さいと縮み、負の値は 0 と同じです。補正と減衰を受けるのは生きたつながりを持つ粒だけで、ほかの粒は Update の動きのままです。硬さは「伸びやすさ」で決まり、0 で伸びず、大きいほど伸びます。「反復回数」と「サブステップ」は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。「減衰」は毎ステップ動きを弱めます。「破断の伸び率」を 1 より大きくすると、その比率より伸びたつながりが切れ、両方の粒が生きている間は切れたままです。上に Constraint Shape カード（平面、球、箱、最大 8 枚）を並べると、同じ反復の中でつながった粒を押さえるので、つながりに引かれて突き抜けません。「衝突の半径」はどの形からもその距離だけ離し、「衝突の摩擦」（0〜1）は形の上の滑りを弱めます。Tension（Particle Stage Input の詳細ピン）で、粒のいちばん伸びたつながりが静止長からどれだけ離れているか（0.1 = 10%）を読めます。1 つのパーティクルに Constraint をいくつでも置けます。上から順に動き、下のものが勝ちます。床を持たない下の Constraint が、上の Constraint の床を突き抜けさせることがあります。そのときは、両方に同じ Constraint Shape を置きます。InvMass と RestScale は Spawn か Update で書きます。
+`CpuParticleConstraintSolver` — パーティクル同士をつないで、ロープ、鎖、ゴムひも、布にします。パーティクルの Connect（更新のあとのステージ）にある Constraint の、いちばん下に置きます。すべての粒の Update が終わったあと、つながった粒どうしを、Topology がつないだときの距離へ引き戻します。つながりは自分では作りません。「伸びのつながり」でこの Constraint より上にある Topology の ◆（たとえば Source → Chain → Topology の出力）を選ぶと、その Topology がつないだ粒の組がすべてつながりになります。「曲げのつながり」（任意）で 2 つ目の Topology を選ぶと、そのつながりは柔らかく（「曲げの柔らかさ」）なり、形が折れ曲がりにくくなります（例: カスタム Topology で Link To = Index + 2）。Topology は同じステップの中で粒をつなぐので、生まれた粒は、生まれたときからつながっています。InvMass（パーティクルステージ出力 の詳細ピン。GPU Particle では同じ名前の属性）は粒の動きやすさで、0（または負の値や有限でない値）にすると固定され、自分の Update にだけ従います。自然長の倍率（同じカードの詳細ピン、既定 1）は粒のつながりの静止長の倍率で、両端の平均が使われます。1 より小さいと縮み、負の値は 0 と同じです。補正と減衰を受けるのは生きたつながりを持つ粒だけで、ほかの粒は Update の動きのままです。硬さは「伸びやすさ」で決まり、0 で伸びず、大きいほど伸びます。「反復回数」と「サブステップ」は、つながりがその硬さに届くまで補正する量で、増やすほど重くなります。「減衰」は毎ステップ動きを弱めます。「破断の伸び率」を 1 より大きくすると、その比率より伸びたつながりが切れ、両方の粒が生きている間は切れたままです。上に Constraint Shape カード（平面、球、箱、最大 8 枚）を並べると、同じ反復の中でつながった粒を押さえるので、つながりに引かれて突き抜けません。「衝突の半径」はどの形からもその距離だけ離し、「衝突の摩擦」（0〜1）は形の上の滑りを弱めます。張り（パーティクルステージ入力 の詳細ピン）で、粒のいちばん伸びたつながりが静止長からどれだけ離れているか（0.1 = 10%）を読めます。1 つのパーティクルに Constraint をいくつでも置けます。上から順に動き、下のものが勝ちます。床を持たない下の Constraint が、上の Constraint の床を突き抜けさせることがあります。そのときは、両方に同じ Constraint Shape を置きます。InvMass と 自然長の倍率 は Spawn か Update で書きます。
 
 - **入力:** 形 `shapes`: `Constraint`
 - **出力:** 定義上の既定ピン: `ConstraintSolver`
@@ -3215,7 +3190,7 @@ title: 標準ノード図鑑
 
 - **入力:** Slot `slot`: `Float`
 - **出力:** Value `value`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Slot `slot` (`int`): `0`
 
@@ -3226,7 +3201,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Slot `slot`: `Float`, Value `value`: `Float`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Slot `slot` (`int`): `0`
   - Value `value` (`float`): `0`
@@ -3243,11 +3218,11 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleemitevent"></span>
 #### イベントを発行
 
-`CpuParticleEmitEvent` — Signal 到着時に、現在のパーティクルをその時点の状態でイベント点にし、Then へ進みます。Emit Event を読む Event Points が次のフレームでこの点を読みます。「イベント名」で、1 つのシステムのイベントを区別します。Event Points は、1 つの名前のイベントか、すべてのイベントを読みます。1 つのパーティクルが 1 ステップで複数回発行しても点は 1 つで、その点が発行したすべての名前を持ちます。例: Update で Compare Position.y < 0 → イベントを発行 → Life を 0 に設定すると、雨粒が地面に当たった場所で跳ねを出せます。CPU Spawn・Update 専用です。
+`CpuParticleEmitEvent` — Signal 到着時に、現在のパーティクルをその時点の状態でイベント点にし、Then へ進みます。イベントを発行 を読む イベントの点 が次のフレームでこの点を読みます。「イベント名」で、1 つのシステムのイベントを区別します。イベントの点 は、1 つの名前のイベントか、すべてのイベントを読みます。1 つのパーティクルが 1 ステップで複数回発行しても点は 1 つで、その点が発行したすべての名前を持ちます。例: 更新 で 数値比較 Position.y < 0 → イベントを発行 → Life を 0 に設定すると、雨粒が地面に当たった場所で跳ねを出せます。CPU Spawn・Update 専用です。
 
 - **入力:** Emit `signal`: `Signal`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - イベント名 `eventName` (`string`): `""`
 
@@ -3258,7 +3233,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Emitter 行列 `matrix`: `Matrix`, 差分行列 `deltaMatrix`: `Matrix`, エフェクト時間 `time`: `Float`, シード `seed`: `Float`, 放出率 `rate`: `Float`, 最大数 `capacity`: `Float`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticleid"></span>
 #### パーティクル ID
@@ -3267,34 +3242,34 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** ID (UInt32 sample index) `value`: `Float`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticleinputbool"></span>
 #### パーティクル入力（真偽値）
 
-`CpuParticleInputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleInputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。入力 Signal は 更新 に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Bool`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Default `value` (`bool`): `false`
 
 <span id="node-cpuparticleinputfloat"></span>
 #### パーティクル Scalar 入力
 
-`CpuParticleInputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleInputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。入力 Signal は 更新 に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Default `value` (`float`): `0`
 
 <span id="node-cpuparticleinputmaterial"></span>
 #### パーティクル入力マテリアル
 
-`CpuParticleInputMaterial` — レンダラーカードのマテリアル入力です。1 つのカードの Material ポートにつながり、コンテナ（CPU Particle、GPU Particle、Direct Draw）に「カード名: Material」というピンとして出ます。そのピンに Engine Material か Procedural Material をつなぎます。テクスチャはマテリアルを通してだけレンダラーに届きます。カードと一緒に追加・削除されます。
+`CpuParticleInputMaterial` — レンダラーカードのマテリアル入力です。1 つのカードの Material ポートにつながり、コンテナ（CPU Particle、GPU Particle、Direct Draw）に「カード名: Material」というピンとして出ます。そのピンに エンジンマテリアル か Procedural Material をつなぎます。テクスチャはマテリアルを通してだけレンダラーに届きます。カードと一緒に追加・削除されます。
 
 - **入力:** なし
 - **出力:** Material `value`: `Material`
@@ -3303,7 +3278,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputmodel"></span>
 #### Particle Input Model
 
-`CpuParticleInputModel` — モデルを描くレンダラーカードのモデル入力です。カードの Model ポートにつながり、コンテナ（CPU Particle、GPU Particle、Direct Draw）に「カード名: Model」というピンとして出ます。そのピンに Engine Model か Procedural Model をつなぎます。カードと一緒に追加・削除されます。
+`CpuParticleInputModel` — モデルを描くレンダラーカードのモデル入力です。カードの Model ポートにつながり、コンテナ（CPU Particle、GPU Particle、Direct Draw）に「カード名: Model」というピンとして出ます。そのピンに エンジンモデル か Procedural Model をつなぎます。カードと一緒に追加・削除されます。
 
 - **入力:** なし
 - **出力:** Model `value`: `Model`
@@ -3312,7 +3287,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputsignal"></span>
 #### パーティクル Signal 入力
 
-`CpuParticleInputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleInputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。入力 Signal は 更新 に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Signal`
@@ -3321,33 +3296,33 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleinputvector3"></span>
 #### パーティクル Vector3 入力
 
-`CpuParticleInputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleInputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。入力 Signal は 更新 に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX3`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Default `value` (`vector3`): `[0, 0, 0]`
 
 <span id="node-cpuparticleinputvector4"></span>
 #### パーティクル Vector4 入力
 
-`CpuParticleInputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleInputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。入力 Signal は 更新 に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `FloatX4`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Default `value` (`vector4`): `[0, 0, 0, 0]`
 
 <span id="node-cpuparticleintegratemotion"></span>
 #### 移動積分
 
-`CpuParticleIntegrateMotion` — 純粋データフローの移動積分ノードです。Velocity + Acceleration × Delta と Position + 新Velocity × Delta を計算し、Particle Stage Output 向けの Position / Velocity を出力します。
+`CpuParticleIntegrateMotion` — 純粋データフローの移動積分ノードです。Velocity + Acceleration × Delta と Position + 新Velocity × Delta を計算し、パーティクルステージ出力 向けの Position / Velocity を出力します。
 
 - **入力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Acceleration `acceleration`: `FloatX3`, Delta `delta`: `Float`
 - **出力:** Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Position `position` (`vector3`): `[0, 0, 0]`
   - Velocity `velocity` (`vector3`): `[0, 0, 0]`
@@ -3361,7 +3336,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Life `value`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticlemove"></span>
 #### パーティクルを移動
@@ -3370,7 +3345,7 @@ title: 標準ノード図鑑
 
 - **入力:** Update `signal`: `Signal`, Acceleration `acceleration`: `FloatX3`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Acceleration `acceleration` (`vector3`): `[0, 0, 0]`
 
@@ -3389,7 +3364,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleoutputbool"></span>
 #### パーティクル出力（真偽値）
 
-`CpuParticleOutputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleOutputBool` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。入力 Signal は 更新 に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** 定義上の既定ピン: `Bool`
 - **出力:** 定義上の既定ピン: `Bool`
@@ -3400,7 +3375,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleoutputfloat"></span>
 #### パーティクル Scalar 出力
 
-`CpuParticleOutputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleOutputFloat` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。入力 Signal は 更新 に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
@@ -3411,7 +3386,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleoutputsignal"></span>
 #### パーティクル Signal 出力
 
-`CpuParticleOutputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleOutputSignal` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。入力 Signal は 更新 に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** 定義上の既定ピン: `Signal`
 - **出力:** 定義上の既定ピン: `Signal`
@@ -3420,7 +3395,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleoutputvector3"></span>
 #### パーティクル Vector3 出力
 
-`CpuParticleOutputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleOutputVector3` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。入力 Signal は 更新 に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** 定義上の既定ピン: `FloatX3`
 - **出力:** 定義上の既定ピン: `FloatX3`
@@ -3431,7 +3406,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleoutputvector4"></span>
 #### パーティクル Vector4 出力
 
-`CpuParticleOutputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。Input Signal は Update に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
+`CpuParticleOutputVector4` — コンテナに名前付き CPU Property・Signal 境界を追加します。入力値は同じステップで一貫して読み取り、出力 Signal は次のステップで CPU パーティクルの外側のグラフに届き、送ったパーティクル自身の出力 Property の値が付きます。入力 Signal は 更新 に置き、多くのパーティクルが外側の 1 つの Property に書く場合は、一番新しいパーティクルの値が残ります。
 
 - **入力:** 定義上の既定ピン: `FloatX4`
 - **出力:** 定義上の既定ピン: `FloatX4`
@@ -3446,7 +3421,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Position `value`: `FloatX3`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticlereadattribute"></span>
 #### パーティクルカスタム属性
@@ -3455,7 +3430,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Value `value`: `Float`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 - **検索でも見つかる語:** `read attribute`, `get attribute`, `custom data`, `カスタム属性`, `属性を読む`
 - **設定と既定値:**
   - 属性 `attribute` (`string`): `""`
@@ -3478,7 +3453,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Seed `value`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticlesetage"></span>
 #### パーティクルの経過時間を設定
@@ -3487,7 +3462,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Age `value`: `Float`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Age `value` (`float`): `0`
 
@@ -3498,7 +3473,7 @@ title: 標準ノード図鑑
 
 - **入力:** 書く `signal`: `Signal`, Value `value`: `Float`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **検索でも見つかる語:** `set attribute`, `write attribute`, `custom data`, `カスタム属性`, `属性に書く`
 - **設定と既定値:**
   - 属性 `attribute` (`string`): `""`
@@ -3511,7 +3486,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Color `value`: `Color`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Color `value` (`color`): `[1, 1, 1, 1]`
 
@@ -3522,7 +3497,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Life `value`: `Float`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Life `value` (`float`): `2`
 
@@ -3533,7 +3508,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Value `value`: `Float`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Parameter name `parameterName` (`string`): `"Parameter"`
   - 型 `type` (`string`): `"Float"`
@@ -3546,7 +3521,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Position `value`: `FloatX3`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Position `value` (`vector3`): `[0, 0, 0]`
 
@@ -3557,7 +3532,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Size `value`: `FloatX2`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Size `value` (`vector2`): `[1, 1]`
 
@@ -3568,7 +3543,7 @@ title: 標準ノード図鑑
 
 - **入力:** Set `signal`: `Signal`, Velocity `value`: `FloatX3`
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Velocity `value` (`vector3`): `[0, 1, 0]`
 
@@ -3579,7 +3554,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Size `value`: `FloatX2`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticlespawn"></span>
 #### 生成
@@ -3593,20 +3568,20 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlespawnindex"></span>
 #### 生成インデックス
 
-`CpuParticleSpawnIndex` — Spawn で、このステップで生成されたパーティクルの中での順番（0, 1, 2 …）。それより前に生成されたパーティクルでは -1。例: Floor(生成インデックス ÷ 40) が、40 個ずつの火花が始まる Event Points の頂点です。
+`CpuParticleSpawnIndex` — Spawn で、このステップで生成されたパーティクルの中での順番（0, 1, 2 …）。それより前に生成されたパーティクルでは -1。例: Floor(生成インデックス ÷ 40) が、40 個ずつの火花が始まる イベントの点 の頂点です。
 
 - **入力:** なし
 - **出力:** Index `value`: `Float`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticlespring"></span>
 #### Spring
 
-`CpuParticleSpring` — 減衰付きのばねのように、パーティクルを目標へ引き寄せます。Target をつなぐか、つながずに粒自身の Target か Home（Goal で選択）へ引き寄せます。Stiffness は引く強さです。Damping Ratio が 1 なら行き過ぎずに止まり、1 より小さいと揺れ、1 より大きいとゆっくり近づきます。加速度は World Field や Local Field の力と足し合わせて使えます。Velocity をそのまま書き込むこともできます。Position・Velocity・Delta は、つながなければ粒自身の値を使います。
+`CpuParticleSpring` — 減衰付きのばねのように、パーティクルを目標へ引き寄せます。Target をつなぐか、つながずに粒自身の Target か Home（目標 で選択）へ引き寄せます。Stiffness は引く強さです。Damping Ratio が 1 なら行き過ぎずに止まり、1 より小さいと揺れ、1 より大きいとゆっくり近づきます。加速度は World Field や Local Field の力と足し合わせて使えます。速度 をそのまま書き込むこともできます。位置・速度・Delta は、つながなければ粒自身の値を使います。
 
 - **入力:** Target `target`: `FloatX3`, Stiffness `stiffness`: `Float`, Damping Ratio `dampingRatio`: `Float`, 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, Delta `delta`: `Float`
 - **出力:** 加速度 `acceleration`: `FloatX3`, 速度 `velocity`: `FloatX3`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - 目標 `goal` (`ParticleGoalSource`): 生まれた位置 (1) — 選択肢: 目標 / 生まれた位置
   - Stiffness `stiffness` (`float`): `20`
@@ -3619,7 +3594,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Then `then`: `Signal`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticlestepdelta"></span>
 #### パーティクルのステップ時間差
@@ -3628,7 +3603,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Step delta `value`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticleupdate"></span>
 #### 更新
@@ -3646,23 +3621,23 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Velocity `value`: `FloatX3`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 
 <span id="node-cpuparticleworldfield"></span>
 #### World Field
 
-`CpuParticleWorldField` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
+`CpuParticleWorldField` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
-- **入力:** 定義上の既定ピン: `Float`
+- **入力:** Position `position`: `FloatX3`
 - **出力:** Influence `influence`: `Float`, Inside `inside`: `Float`, Distance `distance`: `Float`, Direction `direction`: `FloatX3`, Force `force`: `FloatX3`, Count `count`: `Float`, Nearest Point `nearest`: `FloatX3`, Along `along`: `Float`, Tangent `tangent`: `FloatX3`, Captured `captured`: `Float`, Time Since Captured `sinceCaptured`: `Float`, Capture Order `captureOrder`: `Float`, Velocity `velocity`: `FloatX3`, Density `density`: `Float`, Temperature `temperature`: `Float`, Color `color`: `Color`, Channels `channels`: `FloatX4`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - Field `field` (`string`): `""`
 
 <span id="node-cpuparticleworldfieldcolor"></span>
 #### World Field (Color)
 
-`CpuParticleWorldFieldColor` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
+`CpuParticleWorldFieldColor` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `Color`
@@ -3674,7 +3649,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfieldscalar"></span>
 #### World Field (Scalar)
 
-`CpuParticleWorldFieldScalar` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
+`CpuParticleWorldFieldScalar` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `Float`
@@ -3686,7 +3661,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticleworldfieldvec3"></span>
 #### World Field (Vector3)
 
-`CpuParticleWorldFieldVec3` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには Exclude this effect をオフにします。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
+`CpuParticleWorldFieldVec3` — このエフェクトの World Field グラフ にある Field を名前で読みます。Field はフレーム開始時のワールド内のすべての Libera エフェクトを見ます。Influence は最も近いソースで 1、Radius で 0。Direction は最も近いソースへの向き、Force は集めた Field の力を合成したものです。リボン形の Field では、Along はリボンに沿った 0〜1 の位置、Tangent はリボンの向きです。覚える Field では、最も近いパーティクルについて Captured（捕まっていれば 1）、Time Since Captured（捕まってからの秒数）、Capture Order（捕まった順。最初が 0）を出します。外部の形では、Distance は符号つき、Direction は表面の法線、Velocity は最も近い形の速度です。単独で再生したエフェクト (プレビューなど) は自分しか見えないので、自分のパーティクルを読むには 自分を除く をオフにします。 Position は読む場所です。つながなければパーティクル自身の位置を読みます。例: Force を Velocity に足すと、パーティクルが別のエフェクトへ引き寄せられます。 Color（詳細）は、最も近い収集点が持つ色です。パーティクルの色、または Point Set の点の Color です（各チャンネル 8 ビット）。 Channels（詳細）は最も近い外部の形の 4 つの値（Libera Field Source の Channels）です。例: ゲームが設定する溜め量。
 
 - **入力:** Result `kind`: `Float`, Field `field`: `Float`
 - **出力:** Value `value`: `FloatX3`
@@ -3769,79 +3744,6 @@ title: 標準ノード図鑑
   - Field 読み戻しのセル（タグ付きの流体） `fieldCell` (`float`): `0.5`
   - GPU workspace `gpuState` (`gpuState`): `{}`
 
-<span id="node-gpuparticledecalrenderer"></span>
-#### GPU Decal Renderer
-
-`GpuParticleDecalRenderer` — 生存している GPU パーティクルごとに、エンジンのデカールの箱を投影します。GPU が Render Graph（位置、X / Y / Z Axis、サイズ、色。CPU Decal Renderer と同じ）を計算し、その行を非同期に読み戻すので、デカールはパーティクルに 2〜3 フレーム遅れて付いていきます。箱は −Y Axis の向きに投影します。Size は幅・投影の深さ・長さ（メートル）、Color は色、そのアルファはフェードです。GPU Particle にあるこのレンダラーの Material ピンに、各エンジンのデカール用の Engine Material をつなぎます（未接続ならエンジンの既定のデカール）。既定ではただの四角になります。Procedural Material ではデカールを描けません。最大 65536 個。デカールはそれぞれエンジンのオブジェクトなので、容量は小さく保ってください。
-
-- **入力:** Material `material`: `Material`
-- **出力:** なし
-- **使える場所:** パーティクル直下
-- **エンジンに必要な機能:** GPU Particle、デカール（[レンダラーごとの表](engine-differences.md#renderers)）
-- **設定と既定値:**
-  - 最大の角度 `maxAngle` (`float`): `180`
-
-<span id="node-gpuparticlelightrenderer"></span>
-#### GPU Light Renderer
-
-`GpuParticleLightRenderer` — 生存している GPU パーティクルが、周りの景色を照らします。Render Graph で、位置、色（アルファは掛けます）、Brightness（1 で、1 m 先の白いつや消し面が白くなる強さ）、Radius（光が消える距離、m）を決めます。CPU Light Renderer と同じです。Light type：Fake light は、GPU の行からそのまま画面の上に描くので、遅れがなく、数の制限もほぼありません。Engine light はエンジンの本物のライトなので、行を CPU へ読み戻します。そのため、ライトはパーティクルに 2〜3 フレーム遅れて付いていき、Engine lights at once の数まで、強いものから選びます。どちらにも影はありません。光は壁を通り抜けるので、薄い壁の近くでは Radius を小さくしてください。
-
-- **入力:** なし
-- **出力:** なし
-- **使える場所:** パーティクル直下
-- **エンジンに必要な機能:** GPU Particle、ライト（[レンダラーごとの表](engine-differences.md#renderers)）
-- **設定と既定値:**
-  - ライトの種類 `lightType` (`string`): `"fake"`
-  - エンジンのライトが同時に光る数 `maxLights` (`int`): `8`
-
-<span id="node-gpuparticlemetaballrenderer"></span>
-#### GPU Metaball Renderer
-
-`GpuParticleMetaballRenderer` — 生存している GPU パーティクルを GPU 上で Marching Cubes により滑らかな 3D メタボールメッシュとして描画します（読み戻しなし）。Render Graph が位置・半径・重み・色を決め、色は頂点カラーとして表面でブレンドされます。GPU Particle にあるこのレンダラーの Material ピンに Engine Material か Procedural Material をつなぎます（未接続なら組み込みの面）。Godot の Engine Material は libera_metaball.gdshaderinc を読み込み、LIBERA_METABALL_VERTEX を呼ぶ必要があります。
-
-- **入力:** Material `material`: `Material`
-- **出力:** なし
-- **使える場所:** パーティクル直下
-- **エンジンに必要な機能:** GPU Particle（[レンダラーごとの表](engine-differences.md#renderers)）
-- **設定と既定値:**
-  - Iso Level `isoLevel` (`float`): `0.5`
-  - Voxel Size `voxelSize` (`float`): `0.1`
-  - Max Grid Resolution `maxGridResolution` (`int`): `48`
-
-<span id="node-gpuparticlemodelrenderer"></span>
-#### GPU Model Renderer
-
-`GpuParticleModelRenderer` — 生存している GPU パーティクルごとに、モデルをエンジンのインスタンス描画で描きます（読み戻しなし）。GPU Particle にあるこのレンダラーの Model ピンには Engine Model か Procedural Model をつなぎます。Engine Model はモデル自身のマテリアルで描き、Material ピンに Engine Material をつなぐとそれで置き換えます。Procedural Model は Material ピンの Engine Material（スロット 0 に 1 つ）か Procedural Material で描き、なければ白で描きます。Procedural Material は Engine Model のすべてのスロットを描きます。GPU 上で評価される Render Graph が位置・軸・スケール・色を決めます。色はインスタンスごとのカスタムデータとしてマテリアルに届きます（Unreal PerInstanceCustomData 0-3、Godot INSTANCE_CUSTOM、Unity は LiberaGpuModelCustomData()。Unity のシェーダーは LiberaGpuModel.hlsl を読み込んで GPU モデルを描きます。既製の Libera/GPU Model Unlit も使えます）。
-
-- **入力:** Model `model`: `Model`, Material `material`: `Material`
-- **出力:** なし
-- **使える場所:** パーティクル直下
-- **エンジンに必要な機能:** GPU Particle（[レンダラーごとの表](engine-differences.md#renderers)）
-- **設定と既定値:**
-  - パーティクルの並べ替え `sortMode` (`string`): `"None"`
-  - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
-  - 軸ごとのセル数 `sortCells` (`int`): `4`
-  - バケット数 `sortBuckets` (`int`): `128`
-
-<span id="node-gpuparticlespriterenderer"></span>
-#### GPU Sprite Renderer
-
-`GpuParticleSpriteRenderer` — GPU Particle のスプライト描画ステップで、生存しているすべてのパーティクルに四角形を描きます。見た目は GPU Particle にあるこのレンダラー自身の Material ピンにつないだマテリアル（Engine Material または Procedural Material）で決まり、なければ組み込みのソフトな点を使います。Render Graph がビューごとに四角形を配置し、既定のグラフはカメラに正対します。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。
-
-- **入力:** Material `material`: `Material`
-- **出力:** なし
-- **使える場所:** パーティクル直下
-- **エンジンに必要な機能:** GPU Particle（[レンダラーごとの表](engine-differences.md#renderers)）
-- **設定と既定値:**
-  - パーティクルの並べ替え `sortMode` (`string`): `"None"`
-  - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
-  - 軸ごとのセル数 `sortCells` (`int`): `4`
-  - バケット数 `sortBuckets` (`int`): `128`
-  - フレームブレンド `frameBlend` (`bool`): `false`
-  - ソフト距離 (m) `softDistance` (`float`): `0`
-  - カメラフェード開始 (m) `cameraFadeStart` (`float`): `0`
-  - カメラフェード長さ (m) `cameraFadeLength` (`float`): `0`
-
 
 <span id="category-tools"></span>
 ## オーサリングとプレビュー
@@ -3908,7 +3810,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, 半径（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, Center `center`: `FloatX3`, Half Size（m） `halfSize`: `FloatX3`, Inside（0 か 1） `inside`: `Float`
 - **出力:** 位置 `value`: `FloatX3`, 速度 `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 速度 `velocity` (`vector3`): `[0, 0, 0]`
@@ -3921,14 +3823,32 @@ title: 標準ノード図鑑
   - Half Size（m） `halfSize` (`vector3`): `[0.5, 0.5, 0.5]`
   - Inside（0 か 1） `inside` (`float`): `0`
 
+<span id="node-collidefield"></span>
+#### Field に衝突
+
+`CollideField` — SDF Field の面（図形やメッシュ。画面に映っていなくても面の全体）か、Scene Depth Field の面（カメラに映っている物）でパーティクルを跳ね返します。Field を選び、動いたあとのパーティクルの 位置 と 速度 をつなぎます。Radius・Bounce・Friction と出力は「平面に衝突」と同じです。CPU でも GPU でも動きます。
+
+- **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, 半径（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`
+- **出力:** 位置 `value`: `FloatX3`, 速度 `velocity`: `FloatX3`, Hit `hit`: `Float`
+- **使える場所:** CPU ステージ、GPU ステージ
+- **設定と既定値:**
+  - Field `field` (`string`): `""`
+  - 位置 `position` (`vector3`): `[0, 0, 0]`
+  - 速度 `velocity` (`vector3`): `[0, 0, 0]`
+  - 半径（m） `radius` (`float`): `0.05`
+  - サイズから半径 `radiusFromSize` (`bool`): `false`
+  - サイズの倍率 `sizeFactor` (`float`): `1`
+  - Bounce（0〜1） `bounce` (`float`): `0.5`
+  - Friction（0〜1） `friction` (`float`): `0.1`
+
 <span id="node-collideplane"></span>
 #### 平面に衝突
 
-`CollidePlane` — Field を使わずに、パーティクルを無限の平面（地面・壁）で跳ね返します。動いたあとのパーティクルの Position と Velocity をつなぎます。平面は Point と Normal で決め、Normal の向く側が空いている側です。Radius はパーティクルの半径（m）です。「サイズから半径」をオンにすると、代わりにパーティクルの Size の小さいほうの辺の半分 × サイズの倍率になり、大きさが変わる間も合わせます。Bounce は面に向かう速さがどれだけ戻るか（0 で止まる、1 でそのまま）、Friction は面に沿う速さをどれだけ失うか（0〜1）です。平面の外へ押し出した Position、跳ね返ったあとの Velocity、Hit（このステップで当たっていれば 1、ほかは 0）を出します。当たったら消す：Life に 1 - Hit を掛けます。当たった回数：Hit をカスタム属性に足します。当たった所から生む：Hit → Emit Event と Event Points。GPU の Collide Shape と同じ計算です。
+`CollidePlane` — Field を使わずに、パーティクルを無限の平面（地面・壁）で跳ね返します。動いたあとのパーティクルの 位置 と 速度 をつなぎます。平面は Point と 法線 で決め、法線 の向く側が空いている側です。Radius はパーティクルの半径（m）です。「サイズから半径」をオンにすると、代わりにパーティクルの Size の小さいほうの辺の半分 × サイズの倍率 になり、大きさが変わる間も合わせます。Bounce は面に向かう速さがどれだけ戻るか（0 で止まる、1 でそのまま）、Friction は面に沿う速さをどれだけ失うか（0〜1）です。平面の外へ押し出した 位置、跳ね返ったあとの 速度、Hit（このステップで当たっていれば 1、ほかは 0）を出します。当たったら消す：寿命 に 1 - Hit を掛けます。当たった回数：Hit をカスタム属性に足します。当たった所から生む：Hit → イベントを発行 と イベントの点。GPU の Collide Shape と同じ計算です。
 
 - **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, 半径（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, Point `point`: `FloatX3`, 法線 `normal`: `FloatX3`
 - **出力:** 位置 `value`: `FloatX3`, 速度 `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 速度 `velocity` (`vector3`): `[0, 0, 0]`
@@ -3943,11 +3863,11 @@ title: 標準ノード図鑑
 <span id="node-collidescenedepth"></span>
 #### シーンの深度に衝突
 
-`CollideSceneDepth` — カメラに映っている物（エンジンのシーンの深度）で CPU パーティクルを跳ね返します。GPU の Collide に Scene Depth の Field をつないだときと同じ計算です。動いたあとのパーティクルの Position と Velocity をつなぎます。Radius・Bounce・Friction と出力は「平面に衝突」と同じです。Thickness（m）は、面の後ろのどこまでを当たったとみなすかで、薄い壁を抜けないようにします。当たるのは画面に映っている物だけで、エンジンは深度を 1 フレーム遅れで渡します。画面の外や、深度を渡さないエンジンでは何にも当たりません（Hit は 0）。深度は、エンジンのワールドのすべてのエフェクトで共通です。
+`CollideSceneDepth` — カメラに映っている物（エンジンのシーンの深度）で CPU パーティクルを跳ね返します。GPU の Collide に Scene Depth の Field をつないだときと同じ計算です。動いたあとのパーティクルの 位置 と 速度 をつなぎます。Radius・Bounce・Friction と出力は「平面に衝突」と同じです。Thickness（m）は、面の後ろのどこまでを当たったとみなすかで、薄い壁を抜けないようにします。当たるのは画面に映っている物だけで、エンジンは深度を 1 フレーム遅れで渡します。画面の外や、深度を渡さないエンジンでは何にも当たりません（Hit は 0）。深度は、エンジンのワールドのすべてのエフェクトで共通です。
 
 - **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, 半径（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, 厚さ（m） `thickness`: `Float`
 - **出力:** 位置 `value`: `FloatX3`, 速度 `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **エンジンに必要な機能:** Scene Depth との衝突（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
@@ -3966,7 +3886,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, 半径（m） `radius`: `Float`, Bounce（0〜1） `bounce`: `Float`, Friction（0〜1） `friction`: `Float`, Center `center`: `FloatX3`, 球の半径（m） `sphereRadius`: `Float`, Inside（0 か 1） `inside`: `Float`
 - **出力:** 位置 `value`: `FloatX3`, 速度 `velocity`: `FloatX3`, Hit `hit`: `Float`
-- **使える場所:** CPU ステージ、GPU カーネル
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0, 0, 0]`
   - 速度 `velocity` (`vector3`): `[0, 0, 0]`
@@ -4209,7 +4129,7 @@ title: 標準ノード図鑑
 <span id="node-worldfieldscenedepth"></span>
 #### Scene Depth
 
-`WorldFieldSceneDepth` — カメラに映っているものの深度です。GPU パーティクルの当たり判定に使います。GPU カーネルの World Field（Inside、Distance、Direction = 表面の法線、Nearest Point = 表面の点）か Collide で読みます。Thickness は表面の裏側のどこまでを内側とみなすかです。当たるのは画面に映っているものだけです。CPU パーティクルでは、Field のいらない「シーンの深度に衝突」を使います。
+`WorldFieldSceneDepth` — カメラに映っているものの深度です。パーティクルの当たり判定に使います。Spawn や Update の World Field（Inside、Distance、Direction = 表面の法線、Nearest Point = 表面の点）か Field に衝突 で読みます。厚み は表面の裏側のどこまでを内側とみなすかです。当たるのは画面に映っているものだけです。CPU パーティクルでは、Field のいらない「シーンの深度に衝突」を使います。
 
 - **入力:** 定義上の既定ピン: `Float`
 - **出力:** 定義上の既定ピン: `Float`
@@ -4290,7 +4210,7 @@ title: 標準ノード図鑑
 
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Name `name` (`string`): `"Var"`
 
@@ -4301,7 +4221,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 - **設定と既定値:**
   - Name `name` (`string`): `""`
 
@@ -4312,18 +4232,18 @@ title: 標準ノード図鑑
 
 - **入力:** In `in`: `Float`
 - **出力:** Out `out`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU カーネル、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、パーティクル直下、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、Local Field、パーティクルの Constraint、Procedural Texture、Procedural Material、Procedural Model、プレビューの動きのグラフ
 
 ### ノイズ {#family-group-noise}
 
 <span id="node-curlnoise"></span>
 #### カールノイズ
 
-`CurlNoise` — 渦を巻く 3D のベクトル場です。発散がないので、パーティクルが一か所に溜まりません（3 つの FBM のポテンシャルのカール）。Octaves と Gain にかかわらず長さはだいたい 0.5、成分が 1.2 を超えることはまれなので、ほしい速さを掛けて使います。GPU の curlnoise と同じです。強さ・周波数・流れをまとめたのが Noise Force モジュールです。
+`CurlNoise` — 渦を巻く 3D のベクトル場です。発散がないので、パーティクルが一か所に溜まりません（3 つの FBM のポテンシャルのカール）。Octaves と Gain にかかわらず長さはだいたい 0.5、成分が 1.2 を超えることはまれなので、ほしい速さを掛けて使います。GPU の curlnoise と同じです。強さ・周波数・流れをまとめたのが ノイズフォース モジュールです。
 
 - **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`, オクターブ数（1〜8） `octaves`: `Float`, 次の層の強さ（0〜1） `gain`: `Float`
 - **出力:** 値 `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - シード（整数） `seed` (`float`): `0`
@@ -4337,7 +4257,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`, オクターブ数（1〜8） `octaves`: `Float`, 次の層の強さ（0〜1） `gain`: `Float`
 - **出力:** 値 `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - シード（整数） `seed` (`float`): `0`
@@ -4351,7 +4271,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`
 - **出力:** 値 `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - シード（整数） `seed` (`float`): `0`
@@ -4363,7 +4283,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`, オクターブ数（1〜8） `octaves`: `Float`, 次の層の強さ（0〜1） `gain`: `Float`
 - **出力:** 値 `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU カーネル、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - シード（整数） `seed` (`float`): `0`
@@ -4388,7 +4308,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetpoint"></span>
 #### Point Set Point
 
-`PointSetPoint` — Point Attributes のグラフが今計算している点です。Position、Normal、Color、UV0（U、V）、Index、点の数 Count、Fraction ＝ Index ÷ (Count − 1) が取れます。Point Attributes カードの中でだけ使えます。
+`PointSetPoint` — Point Attributes のグラフが今計算している点です。Position、Normal、Color、UV0（U、V）、番号、点の数 Count、Fraction ＝ Index ÷ (Count − 1) が取れます。Point Attributes カードの中でだけ使えます。
 
 - **入力:** なし
 - **出力:** 位置 `position`: `FloatX3`, 法線 `normal`: `FloatX3`, 色 `color`: `Color`, U `u`: `Float`, V `v`: `Float`, 番号 `index`: `Float`, Count `count`: `Float`, Fraction (Index ÷ (Count − 1)) `fraction`: `Float`
@@ -4412,7 +4332,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetattributes"></span>
 #### Point Attributes
 
-`PointSetAttributes` — 小さなグラフで各点の Color を計算します。計算は Point Set を作るときに 1 回だけです。カードの「グラフを編集」から開きます。Point Set Point で点の Position、Normal、Color、U、V、Index、Count、Fraction が、Point Noise で位置のなめらかなノイズ（0〜1）が取れます。結果を Color につなぎます。例: Point Noise → Vector4（R・G・B ＝ ノイズ、A ＝ 1）→ Color で、まだら模様になります。後ろに Point Set Weight を置くと、明るいところだけから出せます。Point Set Weight は、このカードが書いた色を読みます。Skeletal Mesh では基本ポーズで色を決めます。
+`PointSetAttributes` — 小さなグラフで各点の Color を計算します。計算は Point Set を作るときに 1 回だけです。カードの「グラフを編集」から開きます。Point Set Point で点の Position、Normal、Color、U、V、番号、Count、Fraction が、Point Noise で位置のなめらかなノイズ（0〜1）が取れます。結果を Color につなぎます。例: Point Noise → Vector4（R・G・B ＝ ノイズ、A ＝ 1）→ Color で、まだら模様になります。後ろに Point Set Weight を置くと、明るいところだけから出せます。Point Set Weight は、このカードが書いた色を読みます。Skeletal Mesh では基本ポーズで色を決めます。
 
 - **入力:** ソース `value`: `Model`
 - **出力:** 点 `points`: `Model`
@@ -4421,7 +4341,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetconstrain"></span>
 #### 点の Constraint
 
-`PointSetConstrain` — この Point Set の点の位置を Constraint が持ちます。毎フレーム点は Gravity と、Field で ◇ を選んだときはその Force（点の位置で読み、Field の強さを掛ける）で動き、つながりの長さへ引き戻され、Constraint が直した後の点が Point Set の名前で公開されるので、Topology・Draw などすべての読み手は Constraint が直した後の点を見ます。「伸びのつながり」（任意で「曲げのつながり」）には Source がこの Point Set の ◆ Topology を選びます（例: Source → Point Order → Topology Output）。つながりは Topology が前のフレームの終わりに作ったもので、休止長はつながりが最初に現れたときの長さです。Point Attributes の列: InvMass（Float、0 で点をソースの位置に固定、既定 1）、RestScale（Float、その点のつながりの休止長の倍率、既定 1）、Tension（Float、書き込み: 点のつながりがどれだけ伸びているか、0 = 休止）。「切れる伸び率」が 1 より大きいと、休止長 × 「切れる伸び率」を超えたつながりが切れます。同じ並びに Constraint Shape カード（平面、球、箱、最大 8 枚）を置くと、毎回の反復の中で点を押さえます。「衝突の半径」はどの形からもその距離だけ離し、「衝突の摩擦」（0〜1）は形の上の滑りを弱めます。Procedural Model・Engine Mesh・External Points・共有ポイント・固定した点で使えます。パーティクルは Update の Constraint Solver を使います。共有ポイントでは Point Source 1 つが 1 本の鎖で、順番は点の順です。なくなった Point Source の鎖はすぐに消えます。例: Procedural Model（Disk）→ Sort Points → Point Attributes（InvMass）→ Constrain Points → Point Set Output、Point Order で縁を ◆ Band にし Direct Ribbon で描きます（サンプル DirectRubberBand）。
+`PointSetConstrain` — この Point Set の点の位置を Constraint が持ちます。毎フレーム点は Gravity と、Field で ◇ を選んだときはその Force（点の位置で読み、Field の強さを掛ける）で動き、つながりの長さへ引き戻され、Constraint が直した後の点が Point Set の名前で公開されるので、Topology・Draw などすべての読み手は Constraint が直した後の点を見ます。「伸びのつながり」（任意で「曲げのつながり」）には Source がこの Point Set の ◆ Topology を選びます（例: Source → 点の順 → Topology の出力）。つながりは Topology が前のフレームの終わりに作ったもので、休止長はつながりが最初に現れたときの長さです。Point Attributes の列: InvMass（Float、0 で点をソースの位置に固定、既定 1）、RestScale（Float、その点のつながりの休止長の倍率、既定 1）、Tension（Float、書き込み: 点のつながりがどれだけ伸びているか、0 = 休止）。「切れる伸び率」が 1 より大きいと、休止長 × 「切れる伸び率」を超えたつながりが切れます。同じ並びに Constraint Shape カード（平面、球、箱、最大 8 枚）を置くと、毎回の反復の中で点を押さえます。「衝突の半径」はどの形からもその距離だけ離し、「衝突の摩擦」（0〜1）は形の上の滑りを弱めます。Procedural Model・Engine Mesh・External Points・共有ポイント・固定した点で使えます。パーティクルは Update の Constraint Solver を使います。共有ポイントでは Point Source 1 つが 1 本の鎖で、順番は点の順です。なくなった Point Source の鎖はすぐに消えます。例: Procedural Model（Disk）→ Sort Points → Point Attributes（InvMass）→ 点の Constraint → Point Set Output、点の順 で縁を ◆ Band にし Direct Ribbon で描きます（サンプル DirectRubberBand）。
 
 - **入力:** ソース `value`: `Model`
 - **出力:** 点 `points`: `Model`
@@ -4444,7 +4364,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetconstraintshape"></span>
 #### Constraint Shape
 
-`PointSetConstraintShape` — この Point Set の Constraint の点を押さえる形を 1 つ置きます。平面、球、箱から選びます。Constrain Points と同じ並びの中で、その前でも後ろでもかまいません。形ごとにカードを 1 枚置き、最大 8 枚です。形は毎回の反復の中で、つながりのあとに、ソース側からカードの順に働くので、つながりに引かれて点が突き抜けることはありません。2 つの形が食い違うときは最後の形が勝ちます。平面: 点は法線の向く側に残ります。オフセットは法線に沿った距離（m）です。球と箱: 点は外に残り、「内側」をオンにすると中に残ります。箱は軸に沿っています。値は点の空間で、単位は m です。「行列」（任意）は形の置き場所です。位置と回転で動いて回り、拡大縮小で大きさが変わります（球はいちばん大きい値を使います）。行列で動く形は自分の速さで押し、「衝突の摩擦」があれば上に乗ったものを一緒に運びます。この中に置いた「親の行列」「位置・回転・スケール」「行列を作成」「行列の積」からつなぎます。固定した点と、つながりのない点は押さえません。Constrain Points の「衝突の半径」と「衝突の摩擦」は、すべての形に効きます。つながっていないパーティクルを跳ね返すには Collide ノードを使います。例: 布の下に球を置き、「衝突の摩擦」を 0.5 にすると、布が球に掛かったまま残ります。
+`PointSetConstraintShape` — この Point Set の Constraint の点を押さえる形を 1 つ置きます。平面、球、箱から選びます。点の Constraint と同じ並びの中で、その前でも後ろでもかまいません。形ごとにカードを 1 枚置き、最大 8 枚です。形は毎回の反復の中で、つながりのあとに、ソース側からカードの順に働くので、つながりに引かれて点が突き抜けることはありません。2 つの形が食い違うときは最後の形が勝ちます。平面: 点は法線の向く側に残ります。オフセットは法線に沿った距離（m）です。球と箱: 点は外に残り、「内側」をオンにすると中に残ります。箱は軸に沿っています。値は点の空間で、単位は m です。「行列」（任意）は形の置き場所です。位置と回転で動いて回り、拡大縮小で大きさが変わります（球はいちばん大きい値を使います）。行列で動く形は自分の速さで押し、「衝突の摩擦」があれば上に乗ったものを一緒に運びます。この中に置いた「親の行列」「位置・回転・スケール」「行列を作成」「行列の積」からつなぎます。固定した点と、つながりのない点は押さえません。点の Constraint の「衝突の半径」と「衝突の摩擦」は、すべての形に効きます。つながっていないパーティクルを跳ね返すには Collide ノードを使います。例: 布の下に球を置き、「衝突の摩擦」を 0.5 にすると、布が球に掛かったまま残ります。
 
 - **入力:** ソース `value`: `Model`, 行列 `matrix`: `Matrix3x4`
 - **出力:** 点 `points`: `Model`
@@ -4461,7 +4381,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetenginemesh"></span>
 #### Engine Mesh
 
-`PointSetEngineMesh` — ゲームエンジンのスタティックメッシュをアセット識別子で指定します（例: Unreal の /Game/Rocks/SM_Rock.SM_Rock）。エンジンは Model Draw のメッシュと同じように識別子をメッシュに結び付け、エフェクト開始時に頂点と三角形を渡します。Position、Normal、Tangent、UV0、UV1、Color をメートル単位・Libera の軸で持ちます。Unreal と Unity は CPU アクセスのないメッシュをエディタでベイクしたコピーから読み、Godot はメッシュを直接読みます。エディタの表は、接続したエンジンがメッシュを送ると表示されます。
+`PointSetEngineMesh` — ゲームエンジンのスタティックメッシュをアセット識別子で指定します（例: Unreal の /Game/Rocks/SM_Rock.SM_Rock）。エンジンは モデル描画 のメッシュと同じように識別子をメッシュに結び付け、エフェクト開始時に頂点と三角形を渡します。Position、Normal、Tangent、UV0、UV1、Color をメートル単位・Libera の軸で持ちます。Unreal と Unity は CPU アクセスのないメッシュをエディタでベイクしたコピーから読み、Godot はメッシュを直接読みます。エディタの表は、接続したエンジンがメッシュを送ると表示されます。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
@@ -4484,7 +4404,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetevents"></span>
 #### イベントの点
 
-`PointSetEvents` — CPU または GPU のパーティクルシステムのうち、直前のフレームでイベントが起きたパーティクルを、三角形のない Point Set にします（属性は Particle Points と同じで、イベントの瞬間の値です）。イベント: 死亡（Life が尽きた、またはグラフが Life を 0 にした）と Emit Event（Spawn または Update のイベントを発行ノード）。イベント名: その名前のイベントだけ、または（すべて）。切れたつながり: Constraint が切ったつながり（「切れる伸び率」が 1 より大きいとき）1 本につき 1 点です。元は CPU または GPU のパーティクルシステムか、Constrain Points のある Point Set です。Position = つながりの中央、Normal = 向き、UV0 =（伸びた割合、乱数）、UV1.x = 休止長、PointA と PointB = 両端（パーティクルは生成番号、点はその番号）。水のしぶき: Fluid 3D の水面のうち、すぐそばの水との速さの差が「速さの下限」より大きい場所です。Position = 水面の上、Normal = しずくが飛び出す向き（上向きで、少しだけ水から離れる向き）、UV1 =（速さの差 m/s、下限をどれだけ超えたか 0〜1）、Color = 水の色。「量」は、最大の強さ（下限の 2 倍の速さ）のとき 1 平方メートルから 1 秒に出る点の数です。読めるのは GPU パーティクルだけです。読み手には前のフレームのイベントが見えます（水のしぶきは同じフレーム）。1 システムまたは 1 つの Point Set につき 1 フレーム最大 4096 件で、それを超えた分は捨てて数えます。1 イベントにつき K 個生成するには、Point Set Count（これまでのイベント数）× K を Emission カードの Requested total に足し、Spawn では Point Set Sample（Pick を Vertex、Index = Floor(生成インデックス ÷ K)）で各イベントの値を読みます。GPU パーティクルシステムの Emission で同じようにつなぐと、K 個を CPU を通さずに GPU で生みます（K は 1〜1024 の整数）。例: 打ち上げロケットの死亡を Event Points「Burst」にすると、消えたロケット 1 つが火花 40 個になります。
+`PointSetEvents` — CPU または GPU のパーティクルシステムのうち、直前のフレームでイベントが起きたパーティクルを、三角形のない Point Set にします（属性は パーティクルの点 と同じで、イベントの瞬間の値です）。イベント: 死亡（Life が尽きた、またはグラフが Life を 0 にした）と イベントを発行（Spawn または Update のイベントを発行ノード）。イベント名: その名前のイベントだけ、または（すべて）。切れたつながり: Constraint が切ったつながり（「切れる伸び率」が 1 より大きいとき）1 本につき 1 点です。元は CPU または GPU のパーティクルシステムか、点の Constraint のある Point Set です。Position = つながりの中央、Normal = 向き、UV0 =（伸びた割合、乱数）、UV1.x = 休止長、PointA と PointB = 両端（パーティクルは生成番号、点はその番号）。水のしぶき: Fluid 3D の水面のうち、すぐそばの水との速さの差が「速さの下限」より大きい場所です。Position = 水面の上、Normal = しずくが飛び出す向き（上向きで、少しだけ水から離れる向き）、UV1 =（速さの差 m/s、下限をどれだけ超えたか 0〜1）、Color = 水の色。「量」は、最大の強さ（下限の 2 倍の速さ）のとき 1 平方メートルから 1 秒に出る点の数です。読めるのは GPU パーティクルだけです。読み手には前のフレームのイベントが見えます（水のしぶきは同じフレーム）。1 システムまたは 1 つの Point Set につき 1 フレーム最大 4096 件で、それを超えた分は捨てて数えます。1 イベントにつき K 個生成するには、Point Set Count（これまでのイベント数）× K を Emission カードの Requested total に足し、Spawn では Point Set Sample（Pick を Vertex、Index = Floor(生成インデックス ÷ K)）で各イベントの値を読みます。GPU パーティクルシステムの Emission で同じようにつなぐと、K 個を CPU を通さずに GPU で生みます（K は 1〜1024 の整数）。例: 打ち上げロケットの死亡を イベントの点「Burst」にすると、消えたロケット 1 つが火花 40 個になります。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
@@ -4589,7 +4509,7 @@ title: 標準ノード図鑑
 <span id="node-pointsetsort"></span>
 #### Sort Points
 
-`PointSetSort` — 点の順番を決め、ストリップに分けます。順番どおりにつなぐ Topology（Point Order）で使います。並べ方: ソースが作った順のまま、軸に沿って、Center を通る軸のまわりの角度（軸の先から見て反時計回り）、Center からの距離、属性の値。同じ値の点は元の順を保ちます。ストリップ分け: 1 本、並べた点を Parts 等分、属性のチャンネルを Strip step で丸めた値ごとに 1 本（たとえば Disk の UV0.y で、輪 1 つずつ）。点そのものがセット内で並び替わるので、ほかの読み手（Index 指定や GPU パーティクル）も新しい順で読みます。スプラインはもともと曲線に沿った順なので並べ替えできません。例: Procedural Model（Disk）→ Sort Points（軸のまわりの角度・Y）→ Point Set Output とし、World Topology の Point Order で縁を輪につなぎます。
+`PointSetSort` — 点の順番を決め、ストリップに分けます。順番どおりにつなぐ Topology（点の順）で使います。並べ方: ソースが作った順のまま、軸に沿って、Center を通る軸のまわりの角度（軸の先から見て反時計回り）、Center からの距離、属性の値。同じ値の点は元の順を保ちます。ストリップ分け: 1 本、並べた点を Parts 等分、属性のチャンネルを ストリップの刻み で丸めた値ごとに 1 本（たとえば Disk の UV0.y で、輪 1 つずつ）。点そのものがセット内で並び替わるので、ほかの読み手（Index 指定や GPU パーティクル）も新しい順で読みます。スプラインはもともと曲線に沿った順なので並べ替えできません。例: Procedural Model（Disk）→ Sort Points（軸のまわりの角度・Y）→ Point Set Output とし、World Topology の 点の順 で縁を輪につなぎます。
 
 - **入力:** ソース `value`: `Model`
 - **出力:** 点 `points`: `Model`
@@ -4627,7 +4547,7 @@ title: 標準ノード図鑑
 <span id="node-pointsettopology"></span>
 #### Topology Points
 
-`PointSetTopology` — Topology グラフの Topology の線を Point Set にします。各ストリップの点が点になり（Position、Color、線に沿った Tangent、UV0 = (ストリップ上の位置 0〜1, ストリップ番号)、UV1 = (幅, ストリップ番号)）、各線分がプリミティブになるので、Surface サンプリングで線に沿って均等にパーティクルを出せます。Topology の Source には CPU / GPU のパーティクル、記憶する Field、別の Point Set を使えます。読む側には 1 フレーム前の線が見えます。GPU パーティクルの Topology は GPU 上で公開します（最大 65536 点）。GPU パーティクルはそのまま読み、CPU の読み手は GPU の読み戻しで 2〜3 フレーム遅れて読みます。例: Point Set「Shell」→ Topology Source「Shell」→ Spatial → Topology Output「Web」、Topology Points「Web」→ Point Set Output「Web Lines」、そして Web Lines から火花を出す。
+`PointSetTopology` — Topology グラフの Topology の線を Point Set にします。各ストリップの点が点になり（Position、Color、線に沿った Tangent、UV0 = (ストリップ上の位置 0〜1, ストリップ番号)、UV1 = (幅, ストリップ番号)）、各線分がプリミティブになるので、Surface サンプリングで線に沿って均等にパーティクルを出せます。Topology の Source には CPU / GPU のパーティクル、記憶する Field、別の Point Set を使えます。読む側には 1 フレーム前の線が見えます。GPU パーティクルの Topology は GPU 上で公開します（最大 65536 点）。GPU パーティクルはそのまま読み、CPU の読み手は GPU の読み戻しで 2〜3 フレーム遅れて読みます。例: Point Set「Shell」→ Topology Source「Shell」→ Spatial → Topology の出力「Web」、Topology Points「Web」→ Point Set Output「Web Lines」、そして Web Lines から火花を出す。
 
 - **入力:** 定義上の既定ピン: `Model`
 - **出力:** 点 `points`: `Model`
@@ -5889,7 +5809,7 @@ title: 標準ノード図鑑
 <span id="node-proceduralmaterial"></span>
 #### Procedural Material
 
-`ProceduralMaterial` — Procedural Texture・色・透明度を組み合わせます。Procedural Model と一緒に Model Draw に接続してください。
+`ProceduralMaterial` — Procedural Texture・色・透明度を組み合わせます。Procedural Model と一緒に モデル描画 に接続してください。
 
 - **入力:** テクスチャ 0 `texture0`: `ProceduralTexture`, テクスチャ 1 `texture1`: `ProceduralTexture`, テクスチャ 2 `texture2`: `ProceduralTexture`, テクスチャ 3 `texture3`: `ProceduralTexture`
 - **出力:** Output `value`: `Material`
@@ -5899,7 +5819,7 @@ title: 標準ノード図鑑
 <span id="node-proceduralmodel"></span>
 #### Procedural Model
 
-`ProceduralModel` — 基本形状に変形を重ね、ピボットを設定します。ダブルクリックでフローを編集し、Model Draw に接続してください。
+`ProceduralModel` — 基本形状に変形を重ね、ピボットを設定します。ダブルクリックでフローを編集し、モデル描画 に接続してください。
 
 - **入力:** なし
 - **出力:** Output `value`: `Model`
@@ -5920,7 +5840,7 @@ title: 標準ノード図鑑
 <span id="node-rendercamerawrap"></span>
 #### カメラで折り返す
 
-`RenderCameraWrap` — カメラといっしょに動く箱の中にパーティクルを描きます（雨、雪、ちり）。位置を、カメラの位置＋箱の中心のまわりで箱の大きさごとに折り返します。ある面から出たパーティクルは反対の面から戻るので、箱は途切れなく見えます。カメラが動いても、パーティクルは世界の中の同じ場所に見えます。変わるのは描く位置だけです。シミュレーション、衝突、World Field は、シミュレーションした位置のままです。Edge Fade は箱の中で 1 で、面の手前の Edge fade（メートル）で 0 まで下がります。不透明度に掛けると、折り返しが目立たなくなります。箱はカメラの位置だけを追い、回転は追いません。このレンダラーの Bounds は Camera（CPU なら Auto でも可）にします。Position をつながないときは、パーティクルの位置を読みます。
+`RenderCameraWrap` — カメラといっしょに動く箱の中にパーティクルを描きます（雨、雪、ちり）。位置を、カメラの位置＋箱の中心のまわりで箱の大きさごとに折り返します。ある面から出たパーティクルは反対の面から戻るので、箱は途切れなく見えます。カメラが動いても、パーティクルは世界の中の同じ場所に見えます。変わるのは描く位置だけです。シミュレーション、衝突、World Field は、シミュレーションした位置のままです。端のフェード は箱の中で 1 で、面の手前の 端のフェード（メートル）で 0 まで下がります。不透明度に掛けると、折り返しが目立たなくなります。箱はカメラの位置だけを追い、回転は追いません。このレンダラーの Bounds は Camera（CPU なら Auto でも可）にします。位置 をつながないときは、パーティクルの位置を読みます。
 
 - **入力:** 位置 `position`: `FloatX3`
 - **出力:** 位置 `position`: `FloatX3`, 端のフェード `fade`: `Float`
@@ -5942,7 +5862,7 @@ title: 標準ノード図鑑
 <span id="node-renderfacing"></span>
 #### 向き
 
-`RenderFacing` — 描画中のビューでのスプライトの Right と Up を作ります。Camera はカメラを向きます（ビューの Right と Up）。Velocity と Axis は、Up をパーティクルの Velocity か固定の Axis に合わせ、Right を見る人の側へ回します。スプライトはその方向に伸びます。方向が 0 のときや見る人を向いているときは Camera と同じになります。Target は、その位置にカメラがあるかのように点の方を向きます（上はワールドの Y です。パーティクルの真上や真下、同じ位置にある点では Camera と同じになります）。Position と Velocity をつながないときは、パーティクルの値を読みます。
+`RenderFacing` — 描画中のビューでのスプライトの 右方向 と 上方向 を作ります。カメラ はカメラを向きます（ビューの 右方向 と 上方向）。速度 と 軸 は、上方向 をパーティクルの 速度 か固定の 軸 に合わせ、右方向 を見る人の側へ回します。スプライトはその方向に伸びます。方向が 0 のときや見る人を向いているときは カメラ と同じになります。対象 は、その位置にカメラがあるかのように点の方を向きます（上はワールドの Y です。パーティクルの真上や真下、同じ位置にある点では カメラ と同じになります）。位置 と 速度 をつながないときは、パーティクルの値を読みます。
 
 - **入力:** 位置 `position`: `FloatX3`, 速度 `velocity`: `FloatX3`, 軸 `axis`: `FloatX3`, 対象 `target`: `FloatX3`
 - **出力:** 右方向 `right`: `FloatX3`, 上方向 `up`: `FloatX3`
@@ -5955,7 +5875,7 @@ title: 標準ノード図鑑
 <span id="node-renderorientaxes"></span>
 #### 軸の向き
 
-`RenderOrientAxes` — モデルの X、Y、Z 軸 = Matrix × Orientation です。クォータニオン（x, y, z, w）で単位軸を回し、Matrix（たとえば Render Context の Draw Matrix）でワールドへ移します。Matrix のスケールも乗ります。Matrix をつながないときは単位行列です。既定のモデルのグラフは、Draw Matrix とパーティクルの Orientation を使います。
+`RenderOrientAxes` — モデルの X、Y、Z 軸 = 行列 × 向き です。クォータニオン（x, y, z, w）で単位軸を回し、行列（たとえば 描画コンテキスト の 描画行列）でワールドへ移します。行列 のスケールも乗ります。行列 をつながないときは単位行列です。既定のモデルのグラフは、描画行列 とパーティクルの 向き を使います。
 
 - **入力:** 行列 `matrix`: `Matrix`, 向き `orientation`: `FloatX4`
 - **出力:** X 軸 `xAxis`: `FloatX3`, Y 軸 `yAxis`: `FloatX3`, Z 軸 `zAxis`: `FloatX3`
@@ -5987,7 +5907,7 @@ title: 標準ノード図鑑
 <span id="node-renderparticlecustom"></span>
 #### 描画パーティクルのカスタム属性
 
-`RenderParticleCustom` — パーティクルのカスタム属性を 1 つ、描画用に読みます。名前で選びます。Value は選んだ属性の型になります（Bool は 1 か 0）。
+`RenderParticleCustom` — パーティクルのカスタム属性を 1 つ、描画用に読みます。名前で選びます。値 は選んだ属性の型になります（Bool は 1 か 0）。
 
 - **入力:** なし
 - **出力:** 値 `value`: `Float`
@@ -5998,7 +5918,7 @@ title: 標準ノード図鑑
 <span id="node-renderribbonfacing"></span>
 #### リボンの向き
 
-`RenderRibbonFacing` — リボンの各点の面の法線を作り、Ribbon の Render Output の Normal につなぎます。帯の接線（Tangent）は保ったまま、面をカメラ（描画中のビューの位置。平行投影では -Forward）、対象の位置（Target）、固定の軸（Axis）の方へ向けます。方向は、接線に直交する面に写してから使います。Axis を (0, 1, 0) にすると、リボンは地面に沿って平らになります。Twist（ラジアン）で、法線を接線のまわりに回せます。方向が接線と平行な点では、ひとつ前の点の幅の向きを引き継ぎます。方向が 0 のときは、Ribbon のレンダラー自身の向きになります。Width Direction は Tangent × Normal です。使えるのは Ribbon のレンダラーの Render Graph だけです。Position と Tangent をつながないときは、リボンの点の値を読みます。
+`RenderRibbonFacing` — リボンの各点の面の法線を作り、Ribbon の 描画出力 の 法線 につなぎます。帯の接線は保ったまま、面をカメラ（描画中のビューの位置。平行投影では -Forward）、対象の位置、固定の軸の方へ向けます。方向は、接線に直交する面に写してから使います。軸 を (0, 1, 0) にすると、リボンは地面に沿って平らになります。ねじれ（ラジアン）で、法線を接線のまわりに回せます。方向が接線と平行な点では、ひとつ前の点の幅の向きを引き継ぎます。方向が 0 のときは、Ribbon のレンダラー自身の向きになります。幅の向き は 接線 × 法線 です。使えるのは Ribbon のレンダラーの Render Graph だけです。位置 と 接線 をつながないときは、リボンの点の値を読みます。
 
 - **入力:** 位置 `position`: `FloatX3`, 接線 `tangent`: `FloatX3`, 対象 `target`: `FloatX3`, 軸 `axis`: `FloatX3`, ねじれ `twist`: `Float`
 - **出力:** 法線 `normal`: `FloatX3`, 幅の向き `side`: `FloatX3`
@@ -6012,7 +5932,7 @@ title: 標準ノード図鑑
 <span id="node-renderrollaxes"></span>
 #### 軸のロール
 
-`RenderRollAxes` — スプライトの Right と Up を Angle（ラジアン）だけ回します。Right が Up の側へ回ります。既定のスプライトのグラフは、パーティクルの Rotation で回します。
+`RenderRollAxes` — スプライトの 右方向 と 上方向 を 角度（ラジアン）だけ回します。右方向 が 上方向 の側へ回ります。既定のスプライトのグラフは、パーティクルの 回転 で回します。
 
 - **入力:** 右方向 `right`: `FloatX3`, 上方向 `up`: `FloatX3`, 角度 `angle`: `Float`
 - **出力:** 右方向 `right`: `FloatX3`, 上方向 `up`: `FloatX3`
@@ -6025,7 +5945,7 @@ title: 標準ノード図鑑
 <span id="node-renderview"></span>
 #### 描画ビュー
 
-`RenderView` — 描画中のビューのカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）です。ビューごとに評価されます。軸と位置は Matrix Axes で取り出します。Projection は（方式 0 透視／1 オルソ、縦の画角（ラジアン）またはオルソの高さ（メートル）、縦横比＝幅÷高さ、ニア（メートル））です。
+`RenderView` — 描画中のビューのカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）です。ビューごとに評価されます。軸と位置は 行列の軸 で取り出します。投影 は（方式 0 透視／1 オルソ、縦の画角（ラジアン）またはオルソの高さ（メートル）、縦横比＝幅÷高さ、ニア（メートル））です。
 
 - **入力:** なし
 - **出力:** ビュー行列 `matrix`: `Matrix4x4`, 投影 `projection`: `FloatX4`
@@ -6103,7 +6023,7 @@ title: 標準ノード図鑑
 <span id="node-topologypointorder"></span>
 #### 点の順
 
-`TopologyPointOrder` — Point Set の点を、セット自身の順番どおりにつなぎます（順番は Attribute Graph の Sort Points で決めます）。Sort Points が分けたストリップごとに 1 本になります。前の点と同じ位置にある点（輪の継ぎ目）は 1 回だけつなぎます。Point Set のソース専用です（パーティクルは生まれた順の Chain を使います）。セットが変わらない間、Topology は一度だけ作られます。Direct Ribbon Renderer で描き、Direct Draw の Matrix で動かします。「閉じる」をオンにすると、各ストリップが輪になります。共有ポイントでは、Constrain Points があると Point Source ごとに 1 本、ないとすべての Point Source の点で 1 本です。
+`TopologyPointOrder` — Point Set の点を、セット自身の順番どおりにつなぎます（順番は Attribute Graph の Sort Points で決めます）。Sort Points が分けたストリップごとに 1 本になります。前の点と同じ位置にある点（輪の継ぎ目）は 1 回だけつなぎます。Point Set のソース専用です（パーティクルは生まれた順の Chain を使います）。セットが変わらない間、Topology は一度だけ作られます。Direct Ribbon Renderer で描き、Direct Draw の Matrix で動かします。「閉じる」をオンにすると、各ストリップが輪になります。共有ポイントでは、点の Constraint があると Point Source ごとに 1 本、ないとすべての Point Source の点で 1 本です。
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
@@ -6176,7 +6096,7 @@ title: 標準ノード図鑑
 <span id="node-topologysource"></span>
 #### ソース
 
-`TopologySource` — Effect Graph の点を使います。Ribbon Point List / Ribbon Point History / CPU・GPU パーティクルシステムに付けたソース名、Point Set の名前、または World Field グラフ の覚える Field の名前（Field が捕まえたもの）を入れて、Topology の出力につなぎます。パーティクル・Point Set・Field では、間にトレイル・チェーン・放射・近傍などの Topology 操作を入れます。
+`TopologySource` — Effect Graph の点を使います。リボン点リスト / リボン点履歴 / CPU・GPU パーティクルシステムに付けたソース名、Point Set の名前、または World Field グラフ の覚える Field の名前（Field が捕まえたもの）を入れて、Topology の出力 につなぎます。パーティクル・Point Set・Field では、間にトレイル・チェーン・放射・近傍などの Topology 操作を入れます。
 
 - **入力:** 定義上の既定ピン: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
@@ -6201,7 +6121,7 @@ title: 標準ノード図鑑
 <span id="node-topologysurfaceedges"></span>
 #### 面の辺
 
-`TopologySurfaceEdges` — 面に辺がある所で点をつなぎます。ワイヤーフレームになります。辺ごとに 1 本で、同じ位置にある点（球の継ぎ目、箱の角や辺）は 1 つとして扱います。点がどう動いてもつながり方は変わらず、距離を調べないので Spatial より軽くなります。ソースが Point Set のときは、そのセットの点をつなぎます。パーティクルのときは、面の点の数だけ出し（Point Set Count）、Particle ID を Point Set Sample の Index につないで置きます。その点どうしがつながります。形の四角は 2 つの三角形でできているので、対角線も線になります。形の「均等な球」「均等な半球」を使うと、均等な網になります。
+`TopologySurfaceEdges` — 面に辺がある所で点をつなぎます。ワイヤーフレームになります。辺ごとに 1 本で、同じ位置にある点（球の継ぎ目、箱の角や辺）は 1 つとして扱います。点がどう動いてもつながり方は変わらず、距離を調べないので Spatial より軽くなります。ソースが Point Set のときは、そのセットの点をつなぎます。パーティクルのときは、面の点の数だけ出し（Point Set Count）、パーティクル ID を Point Set Sample の 番号 につないで置きます。その点どうしがつながります。形の四角は 2 つの三角形でできているので、対角線も線になります。形の「均等な球」「均等な半球」を使うと、均等な網になります。
 
 - **入力:** 点 `points`: `Topology`
 - **出力:** 定義上の既定ピン: `Topology`
@@ -6235,7 +6155,7 @@ title: 標準ノード図鑑
 
 ### 開始／ループ／終了
 
-単一インスタンスで非選択フェーズを実行しません。開始は時間、ループは回数または Loop 中の End Request 後の次境界で完了します。End Complete でも破棄しません。方針を変更する場合は Group を複製してください。即時終了は非分岐の Enter End を別途配線できます。この一巡プリセットの再生し直しにはインスタンスを Reset します。
+単一インスタンスで非選択フェーズを実行しません。開始は時間、ループは回数または Loop 中の End Request 後の次境界で完了します。End Complete でも破棄しません。方針を変更する場合は Group を複製してください。即時終了は非分岐の 終了フェーズへ を別途配線できます。この一巡プリセットの再生し直しにはインスタンスを Reset します。
 
 - **入力:** 各区間長・回数・回数制限・Loop 中の End Request
 - **出力:** 選択区間データ（時間・index・累積境界・完了）／フェーズ時間／End Complete
@@ -6247,7 +6167,7 @@ title: 標準ノード図鑑
 - **ループ区間長:** 1 区間の秒数です。0 は回数制限ありの場合だけ使用できます。
 - **ループ回数:** 0 以上の整数です。Loop への入場時に取得します。
 - **ループ回数を制限:** オンなら指定回数で終了します。オフならLoop中の外部終了要求を待ちます。
-- **終了区間長:** End Complete までの秒数です。Life Time や破棄の条件にはなりません。
+- **終了区間長:** End Complete までの秒数です。寿命 や破棄の条件にはなりません。
 
 ### オイラー位置ステップ
 
@@ -6343,22 +6263,22 @@ title: 標準ノード図鑑
 
 ### ビルボード
 
-ワールド座標の向きを作ります。ターゲットには任意のワールド座標、または Current Camera を Matrix Axes で分解した Translation を接続します。軸固定ではワールド上方向を維持します。
+ワールド座標の向きを作ります。ターゲットには任意のワールド座標、または 現在のカメラ を 行列の軸 で分解した 移動量 を接続します。軸固定ではワールド上方向を維持します。
 
-- **入力:** Position、Target、World Up、Local Forward、Local Up、Scale、Pivot、Tolerance。Target は明示入力です（カメラ向きにはカメラ位置を入力）。エンジンの暗黙カメラ参照はありません。
+- **入力:** Position、Target、ワールド上方向、Local Forward、Local Up、Scale、Pivot、Tolerance。Target は明示入力です（カメラ向きにはカメラ位置を入力）。エンジンの暗黙カメラ参照はありません。
 - **出力:** World Matrix（Matrix）と Valid（有効な向きなら Scalar の 1、退化時は 0。無効行列はゼロ）。
 - **フェーズ:** 呼び出し側が実行する向き／描画変換準備
-- **単位:** Position と Target は呼び出し側のワールド座標単位、Pivot はメッシュローカル単位です。World Up とローカル軸は無次元方向、Scale は無次元です。Tolerance は退化判定のしきい値です。World Matrix はメッシュローカル座標をワールドへ変換します。
+- **単位:** Position と Target は呼び出し側のワールド座標単位、Pivot はメッシュローカル単位です。ワールド上方向 とローカル軸は無次元方向、Scale は無次元です。Tolerance は退化判定のしきい値です。World Matrix はメッシュローカル座標をワールドへ変換します。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 - **モード:** 球面ビルボード、軸固定、または指定点への注視を選びます。
 - **ワールド位置:** メッシュのワールド空間アンカーです。Position と Target は同じ座標系で指定してください。
 - **ターゲット／カメラ位置:** メッシュが向く明示的なワールド座標です。カメラ向きにはカメラ位置を渡します。グローバルカメラは検索しません。
-- **ワールド上方向:** 基準となる上方向です。樹木ビルボードではこの軸を維持します。
+- **ワールド上方向:** 基準となる上方向です。樹木ビルボード ではこの軸を維持します。
 - **メッシュ前方軸:** Target を向かせるメッシュローカル前方軸です。既定値は +X です。
 - **メッシュ上方向軸:** メッシュローカル上方向です。Local Forward と直交させてください。既定値は +Z です。
 - **メッシュスケール:** メッシュローカルの非一様スケールです。負値は対応する向きを反転します。
-- **メッシュピボット:** World Position に配置するメッシュローカル上の点です。
+- **メッシュピボット:** ワールド位置 に配置するメッシュローカル上の点です。
 - **退化判定しきい値:** 正の最小距離／軸しきい値で、1e-12 以上に制限されます。向きが無効な場合はゼロ行列を返します。
 
 ### スフィアグローテクスチャ
@@ -6377,7 +6297,7 @@ Procedural Texture ノードで作成したシンプルな放射スフィアグ�
 パーティクルの Age を Life で割り、0〜1 にクランプします。「Fカーブ（スカラー）」の Time ピンに繋いで寿命カーブを制御できます。
 
 - **入力:** Age (Scalar) と Life (Scalar)
-- **出力:** Normalized Age (0〜1 の Scalar)
+- **出力:** 正規化経過時間 (0〜1 の Scalar)
 - **フェーズ:** 更新ステップ（呼び出し側が実行）
 - **単位:** 無次元 [0, 1]
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
@@ -6440,7 +6360,7 @@ Center から Position への外向きベクトルを正規化して Speed を�
 
 ### スポーン座標変換
 
-Emitter Input を使ってローカルの初期位置・初速度をワールド空間へ変換します（Apply Scale 0..1 でスケール影響を調整可能）。
+Emitter 入力 を使ってローカルの初期位置・初速度をワールド空間へ変換します（Apply Scale 0..1 でスケール影響を調整可能）。
 
 - **入力:** Local Position (Vector3), Local Velocity (Vector3), Apply Scale (Scalar 0..1)
 - **出力:** Position (Vector3), Velocity (Vector3)
@@ -6451,7 +6371,7 @@ Emitter Input を使ってローカルの初期位置・初速度をワールド
 
 ### Emitter 追従
 
-Emitter 入力の差分行列を使ってワールド空間のパーティクルを Emitter の動きへ追従させます（Follow Weight 0..1）。
+Emitter 入力 の 差分行列 を使ってワールド空間のパーティクルを Emitter の動きへ追従させます（Follow Weight 0..1）。
 
 - **入力:** Position (Vector3), Follow Weight (Scalar 0..1)
 - **出力:** 次の位置（Vector3）。
@@ -6517,9 +6437,9 @@ Emitter 入力の差分行列を使ってワールド空間のパーティクル
 
 ### ワールド CPU Particle
 
-Emitter Matrix 入力と Identity → Draw Matrix を接続済みの編集可能な Graph Group です。発生点が Emitter に追従しつつ、発生済みパーティクルはワールド空間に留まります。
+Emitter 行列 入力と Identity → 描画行列 を接続済みの編集可能な Graph Group です。発生点が Emitter に追従しつつ、発生済みパーティクルはワールド空間に留まります。
 
-- **入力:** Emitter Matrix (Matrix4x4、例: Owner Matrix)
+- **入力:** Emitter 行列 (Matrix4x4、例: 親の行列)
 - **出力:** なし（ワールド空間に直接パーティクルを描画します）
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
@@ -6528,9 +6448,9 @@ Emitter Matrix 入力と Identity → Draw Matrix を接続済みの編集可能
 
 ### ワールド GPU Particle
 
-Emitter Matrix 入力と Identity → Draw Matrix を接続済みの編集可能な Graph Group です。発生点が Emitter に追従しつつ、発生済みパーティクルはワールド空間に留まります。
+Emitter 行列 入力と Identity → 描画行列 を接続済みの編集可能な Graph Group です。発生点が Emitter に追従しつつ、発生済みパーティクルはワールド空間に留まります。
 
-- **入力:** Emitter Matrix (Matrix4x4、例: Owner Matrix)
+- **入力:** Emitter 行列 (Matrix4x4、例: 親の行列)
 - **出力:** なし（ワールド空間に直接パーティクルを描画します）
 - **フェーズ:** 初期化／呼び出し側が選ぶフェーズ
 - **単位:** 位置や半径・サイズは呼び出し側定義の位置単位、Normal・Direction は無次元の単位ベクトルです。
@@ -6539,7 +6459,7 @@ Emitter Matrix 入力と Identity → Draw Matrix を接続済みの編集可能
 
 ### パーティクルの初期化
 
-Spawn で、パーティクルの最初の値をまとめて決めます。Life は Life Min〜Life Max の乱数、Size は 1 ± Size Random の乱数を掛けた値、Color、Rotation は Rotation Min〜Max（度、出力はラジアン）の乱数、Inverse Mass は 1 / Mass です。出力を Particle Stage Output につなぎます。Size over Life と Size by Speed は同じサイズのばらつきを使います。
+Spawn で、パーティクルの最初の値をまとめて決めます。Life は Life Min〜Life Max の乱数、Size は 1 ± Size Random の乱数を掛けた値、Color、Rotation は Rotation Min〜Max（度、出力はラジアン）の乱数、Inverse Mass は 1 / Mass です。出力を パーティクルステージ出力 につなぎます。寿命でサイズ と 速さでサイズ は同じサイズのばらつきを使います。
 
 - **入力:** Life Min、Life Max（秒）、Size（Vector2、m）、Size Random（割合）、Color、Rotation Min / Max（度）、Mass。
 - **出力:** Life、Size（Vector2）、Color、Rotation（ラジアン）、Inverse Mass。
@@ -6572,7 +6492,7 @@ Point から離れる向きに、Speed Min〜Speed Max のランダムな速さ�
 
 ### 寿命でサイズ
 
-寿命に沿って Size を決めます。Size × Initialize Particle と同じ乱数のばらつき × Lerp(Start Scale, End Scale, 正規化経過時間) × Scale Curve。毎ステップ最初のサイズから計算し直すので、掛け算がたまりません。
+寿命に沿って Size を決めます。Size × パーティクルの初期化 と同じ乱数のばらつき × Lerp(Start Scale, End Scale, 正規化経過時間) × Scale Curve。毎ステップ最初のサイズから計算し直すので、掛け算がたまりません。
 
 - **入力:** Size（Vector2、m）、Size Random、Start Scale、End Scale。Scale Curve（公開パラメーター）。
 - **出力:** Size（Vector2）。
@@ -6619,7 +6539,7 @@ Color の RGB はそのまま、アルファを Opacity × フェード × Alpha
 
 ### 寿命で回転
 
-寿命に沿って Rotation を Start から End（度）へ変えます。出力は Particle Stage Output 用のラジアンです。
+寿命に沿って Rotation を Start から End（度）へ変えます。出力は パーティクルステージ出力 用のラジアンです。
 
 - **入力:** Start、End（度）。
 - **出力:** Rotation（ラジアン）。
@@ -6674,7 +6594,7 @@ Color の RGB はそのまま、アルファを Opacity × フェード × Alpha
 
 ### 速度の継承
 
-エミッターの速度 × Amount を足します。エミッターの速度は Emitter Input の Delta Matrix と Delta Time から求めます。Spawn で使うと、動くエミッターのパーティクルがその動きを受け継ぎます。
+エミッターの速度 × Amount を足します。エミッターの速度は Emitter 入力 の 差分行列 と デルタ時間 から求めます。Spawn で使うと、動くエミッターのパーティクルがその動きを受け継ぎます。
 
 - **入力:** Velocity、Amount。
 - **出力:** 速度（Vector3）。
@@ -6685,10 +6605,10 @@ Color の RGB はそのまま、アルファを Opacity × フェード × Alpha
 
 ### 距離で発生
 
-Emission のモジュールです。エミッターが 1 m 動くごとに Per Metre 個のパーティクルを出します（Emitter Context から測ります）。1 秒あたり最大 Max Rate 個です。Emitted Total を Spawn requests に足します（たとえば Emitter Rate の隣の Add で）。
+Emission のモジュールです。エミッターが 1 m 動くごとに Per Metre 個のパーティクルを出します（Emitter Context から測ります）。1 秒あたり最大 Max Rate 個です。累積生成数 を Spawn requests に足します（たとえば 連続放出 Emitter の隣の Add で）。
 
 - **入力:** Per Metre（個/m）、Max Rate（個/秒）。
-- **出力:** Emitted Total（Scalar、Emitter Rate と同じ）。
+- **出力:** 累積生成数（Scalar、連続放出 Emitter と同じ）。
 - **フェーズ:** Emission グラフ
 - **単位:** 距離は m、レートは 1 秒あたり。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
@@ -6744,7 +6664,7 @@ Render Graph のモジュールです。描く Position をカメラの方へ Of
 
 - **入力:** Time（既定値：エフェクトの時間）、Frequency、Phase、Amplitude、Offset。Shape は設定です。
 - **出力:** Value：形 × Amplitude + Offset。どの形も −1 から 1 まで動きます。
-- **フェーズ:** どのグラフでも、GPU カーネルでも使用可
+- **フェーズ:** どのグラフでも使用可（GPU でも）
 - **単位:** Time は秒、Frequency は 1 秒あたりの波の数、Phase は周（1 で 1 つの波）。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
@@ -6755,7 +6675,7 @@ Render Graph のモジュールです。描く Position をカメラの方へ Of
 
 - **入力:** Time、Number、Delay、Duration。
 - **出力:** Amount（0〜1）。
-- **フェーズ:** どのグラフでも、GPU カーネルでも使用可
+- **フェーズ:** どのグラフでも使用可（GPU でも）
 - **単位:** Time、Delay、Duration は秒。Number は 0 から。Amount は 0〜1。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。

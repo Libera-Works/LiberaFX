@@ -231,7 +231,7 @@
   "Modules.Outputs.CameraOffset": "Position (Vector3).",
   "Modules.Wave.Name": "Wave",
   "Modules.Wave.Description": "A value that swings over time: Sine, Triangle, Square or Saw, times Amplitude, plus Offset. For a value from 0 to 1, set both to 0.5. Without a wire, Time is the time of the effect; wire [[Editor.Node.CpuParticleAge]] for a wave over a particle's life.",
-  "Modules.Phase.AnyGraph": "Any graph and GPU kernels",
+  "Modules.Phase.AnyGraph": "Any graph, also on the GPU",
   "Modules.Units.Wave": "Time in seconds; Frequency in waves per second; Phase in turns (1 is a whole wave).",
   "Modules.Inputs.Wave": "Time (default: the time of the effect), Frequency, Phase, Amplitude, Offset. Shape is a setting.",
   "Modules.Outputs.Wave": "Value: Shape × Amplitude + Offset. Every shape goes from −1 to 1.",

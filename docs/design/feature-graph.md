@@ -23,7 +23,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 213 questions to the engines about 85 features: 95 written once for all, 118 by hand with a reason, 0 still to be shared; 42 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 215 questions to the engines about 86 features: 97 written once for all, 118 by hand with a reason, 0 still to be shared; 42 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -1020,12 +1020,16 @@ One Particle card for the CPU and the GPU: the switch, what the GPU leaves out a
 
 - Depends on: `cpu-particles`, `gpu-particles`, `node-availability`, `bounds`
 - Used by: nothing
-- Files: `Converter/Cpu/RunsOnLowering.cs`, `Editor/Models/Graph/RunsOnProblems.cs`, `Editor/Models/Graph/RunsOnSetting.cs`, `Editor/Assets/Enums/ParticleRunsOn.json`, `Editor/Services/Gpu/GpuRenderGraph.Stage.cs`, `Editor/Services/Gpu/GpuStageLowering.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.RunsOn.cs`, `Plugins/Godot/Tests/runs_on_smoke.gd`, `Plugins/Godot/Tests/stage_trial_smoke.gd`, `Tests/KernelConversionTests.cs`, `Tests/RunsOnEditorTests.cs`, `Tests/RunsOnTests.cs`, `Tests/StageTrialTests.cs`
+- Files: `Converter/Cpu/RunsOnLowering.cs`, `Editor/Models/Graph/RunsOnProblems.cs`, `Editor/Models/Graph/RunsOnSetting.cs`, `Editor/Assets/Enums/ParticleRunsOn.json`, `Editor/Services/Gpu/GpuRenderGraph.Stage.cs`, `Editor/Services/Gpu/GpuStageInputs.cs`, `Editor/Services/Gpu/GpuStageLowering.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.RunsOn.cs`, `Plugins/Godot/Tests/runs_on_smoke.gd`, `Plugins/Godot/Tests/stage_trial_smoke.gd`, `Tests/KernelConversionTests.cs`, `Tests/RunsOnEditorTests.cs`, `Tests/RunsOnTests.cs`, `Tests/StageInputFixture.cs`, `Tests/StageTrialTests.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
 | UI | .NET | `--runs-on-editor` |
 | Logic | .NET | `--runs-on` (smoke), `--stage-trial`, `--kernel-conversion` |
+
+| Asked in the engines | Godot | Unity | Unreal | Written |
+| --- | --- | --- | --- | --- |
+| `stage_inputs` | the same test | the same test | the same test | [Tests/Engines/stage_inputs.py](../../Tests/Engines/stage_inputs.py) |
 
 #### Groups and Modules (`graph-groups`)
 
@@ -1728,7 +1732,7 @@ Captures engine scene depth into a field and collides GPU particles against it (
 
 - Depends on: `world-field`, `gpu-particles`, `shader-sdk`, `collide-shapes`
 - Used by: nothing
-- Files: `Core/tests/cmake/scene-depth.cmake`, `Converter/Gpu/GpuSceneDepth.cs`, `Editor/Services/Gpu/GpuSdfCollide.cs`, `Core/Shared/Shaders/SceneDepth/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSceneDepth.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaSceneDepth.usf`, `Plugins/Godot/src/Gpu/LiberaFxGodotSceneDepth.*`, `Plugins/Godot/src/Gpu/Shaders/LiberaSceneDepth.*`, `Plugins/Unity/Runtime/Gpu/LiberaFxSceneDepth.cs`, `Plugins/Unity/Runtime/Universal/LiberaFxSceneDepthPass.cs`, `Plugins/Unity/Runtime/Resources/LiberaSceneDepth.compute`, `Tests/SceneDepthTests.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSceneDepthTests.cpp`, `Plugins/Godot/Tests/scene_depth_smoke.gd`, `Plugins/Unity/Editor/Tests/Collision/LiberaSceneDepthVerification.cs`, `Editor/Assets/Nodes/WorldFieldSceneDepth.json`, `Core/Source/Collision/LbSceneDepthCollide.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Collision/LbUnrealSceneDepthCollide.cpp`, `Core/tests/Collision/SceneDepthCollideTests.cpp`, `Editor/Assets/Nodes/CollideSceneDepth.json`, `Editor/Assets/Samples/CpuCollideSparks.lfxproj`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaSceneDepthReadback.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaSceneDepthReadback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaSceneDepthForCpu.h`, `Plugins/Godot/Tests/cpu_scene_depth_smoke.gd`, `Plugins/Godot/Tests/cpu_scene_depth_capture_smoke.gd`, `Plugins/Unity/Editor/Tests/Collision/LiberaCpuSceneDepthVerification.cs`
+- Files: `Core/tests/cmake/scene-depth.cmake`, `Converter/Gpu/GpuSceneDepth.cs`, `Editor/Services/Gpu/GpuSdfCollide.cs`, `Core/Shared/Shaders/SceneDepth/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuSceneDepth.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaSceneDepth.usf`, `Plugins/Godot/src/Gpu/LiberaFxGodotSceneDepth.*`, `Plugins/Godot/src/Gpu/Shaders/LiberaSceneDepth.*`, `Plugins/Unity/Runtime/Gpu/LiberaFxSceneDepth.cs`, `Plugins/Unity/Runtime/Universal/LiberaFxSceneDepthPass.cs`, `Plugins/Unity/Runtime/Resources/LiberaSceneDepth.compute`, `Tests/SceneDepthTests.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Tests/LiberaSceneDepthTests.cpp`, `Plugins/Godot/Tests/scene_depth_smoke.gd`, `Plugins/Unity/Editor/Tests/Collision/LiberaSceneDepthVerification.cs`, `Editor/Assets/Nodes/WorldFieldSceneDepth.json`, `Core/Source/Collision/LbSceneDepthCollide.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Collision/LbUnrealSceneDepthCollide.cpp`, `Core/tests/Collision/SceneDepthCollideTests.cpp`, `Editor/Assets/Nodes/CollideField.json`, `Converter/Cpu/CpuParticleCompilation.CollideField.cs`, `Tests/WorldFieldTests.CollideField.cs`, `Editor/Assets/Nodes/CollideSceneDepth.json`, `Editor/Assets/Samples/CpuCollideSparks.lfxproj`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaSceneDepthReadback.h`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaSceneDepthReadback.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaSceneDepthForCpu.h`, `Plugins/Godot/Tests/cpu_scene_depth_smoke.gd`, `Plugins/Godot/Tests/cpu_scene_depth_capture_smoke.gd`, `Plugins/Unity/Editor/Tests/Collision/LiberaCpuSceneDepthVerification.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -1738,6 +1742,7 @@ Captures engine scene depth into a field and collides GPU particles against it (
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
 | `scene_depth` | the same test | the same test | the same test | [Tests/Engines/scene_depth.py](../../Tests/Engines/scene_depth.py) |
+| `collide_field` | the same test | the same test | the same test | [Tests/Engines/collide_field.py](../../Tests/Engines/collide_field.py) |
 | `scene_depth_of_camera` (smoke) | `scene_depth_smoke` | `LiberaSceneDepthVerification.RunCapture`, `LiberaSceneDepthVerification.RunUrp` | **not asked yet**: the depth that the engine's own frame gives | by hand: reads the engine's own frame: its cameras, its post process, its depth |
 | `scene_depth_cpu` | `cpu_scene_depth_smoke`, `cpu_scene_depth_capture_smoke` | `LiberaCpuSceneDepthVerification.Run`, `LiberaCpuSceneDepthVerification.RunCapture` | `Libera.Runtime.CpuSceneDepth` | by hand: reads the engine's own frame: its cameras, its post process, its depth |
 

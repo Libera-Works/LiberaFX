@@ -3651,6 +3651,7 @@
         "Core/Source/Collision/LbSceneDepthCollide.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Collision/LbUnrealSceneDepthCollide.cpp",
         "Core/tests/Collision/SceneDepthCollideTests.cpp",
+        "Editor/Assets/Nodes/CollideField.json", "Converter/Cpu/CpuParticleCompilation.CollideField.cs", "Tests/WorldFieldTests.CollideField.cs",
         "Editor/Assets/Nodes/CollideSceneDepth.json",
         "Editor/Assets/Samples/CpuCollideSparks.lfxproj",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaSceneDepthReadback.h",
@@ -3667,6 +3668,7 @@
       },
       "questions": {
         "scene_depth": {},
+        "collide_field": {},
         "scene_depth_of_camera": {
           "godot": ["scene_depth_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunCapture", "LiberaFx.Unity.Editor.LiberaSceneDepthVerification.RunUrp"],
@@ -6728,13 +6730,16 @@
         "Plugins/Godot/Tests/stage_trial_smoke.gd",
         "Tests/KernelConversionTests.cs",
         "Tests/RunsOnEditorTests.cs",
-        "Tests/RunsOnTests.cs",
+        "Tests/RunsOnTests.cs", "Tests/StageInputFixture.cs",
         "Tests/StageTrialTests.cs"
       ],
       "dependsOn": ["cpu-particles", "gpu-particles", "node-availability", "bounds"],
       "ui": ["--runs-on-editor"],
       "tests": {
         "dotnet": ["--runs-on", "--runs-on-editor", "--stage-trial", "--kernel-conversion"]
+      },
+      "questions": {
+        "stage_inputs": {}
       },
       "smoke": {
         "dotnet": ["--runs-on"]

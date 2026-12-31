@@ -14,12 +14,12 @@ sys.dont_write_bytecode = True
 _SPEC = importlib.util.spec_from_file_location("node_availability", Path(__file__).with_name("Write-NodeAvailability.py"))
 AVAILABILITY = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(AVAILABILITY)
-STAGE_NAMES = {"cpuStage": ("CPU stage", "CPU ステージ"), "gpuStage": ("GPU kernel", "GPU カーネル")}
+STAGE_NAMES = {"cpuStage": ("CPU stage", "CPU ステージ"), "gpuStage": ("GPU stage", "GPU ステージ")}
 PLACE_NAMES = {
     "effect": ("Effect Graph", "Effect Graph"), "spawnable": ("Spawnable Group", "Spawnable Group"),
     "emission": ("Emission", "Emission"), "particle": ("particle level", "パーティクル直下"),
     "cpuSpawn": ("CPU Spawn stage", "CPU の Spawn ステージ"), "cpuUpdate": ("CPU Update stage", "CPU の Update ステージ"),
-    "gpuSpawn": ("GPU Spawn kernel", "GPU の Spawn カーネル"), "gpuUpdate": ("GPU Update kernel", "GPU の Update カーネル"),
+    "gpuSpawn": ("GPU Spawn stage", "GPU の Spawn ステージ"), "gpuUpdate": ("GPU Update stage", "GPU の Update ステージ"),
     "cpuRender": ("CPU Render Graph", "CPU Render Graph"), "gpuRender": ("GPU Render Graph", "GPU Render Graph"),
     "customTopology": ("Custom Topology", "Custom Topology"), "pointAttributes": ("Point Attributes", "Point Attributes"),
     "previewMotion": ("Motion graph of the preview", "プレビューの動きのグラフ"),
@@ -35,6 +35,10 @@ INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "LogicRuntime", "MathR
 INTERNAL_KINDS = {"String", "InterpolationMode", "FinishStateActive", "FinishStateTime", "FinishStateProgress", "RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
                   "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
                   "CpuParticleReadByIdScalar", "CpuParticleReadByIdVec2", "CpuParticleReadByIdVec3", "CpuParticleReadByIdColor",
+                  "CpuParticleWorldFieldScalarAt", "CpuParticleWorldFieldVec3At", "CpuParticleWorldFieldColorAt",
+                  # What a Particle card with Runs on = GPU becomes when it is compiled.
+                  "GpuParticle", "GpuParticleSpriteRenderer", "GpuParticleModelRenderer", "GpuParticleMetaballRenderer", "GpuParticleRibbonRenderer",
+                  "GpuParticleDecalRenderer", "GpuParticleLightRenderer",
                   "CpuParticleReadByIdBool", "CpuParticlePathScalar", "CpuParticlePathBool",
                   # Unreleased until its Break-segment semantics pass review.
                   "CpuParticlePathPosition",
@@ -114,7 +118,6 @@ NOTES = {
     "SpriteDraw": ("Submit a sprite draw using host-engine resources.", "ホストエンジンのリソースを使ってスプライト描画を要求します。"),
     "SpriteAnimation": ("Select a frame from an authored sprite animation.", "スプライトアニメーションからフレームを選びます。"),
     "SpriteComposition": ("Use an authored multi-part sprite composition.", "複数パーツからなるスプライト構成を使います。"),
-    "GpuParticle": ("Author GPU particle work for a supported backend; consult the engine compatibility guide.", "対応バックエンド向けの GPU パーティクルを構成します。エンジンの対応範囲を確認してください。"),
     "EffectAge": ("Read elapsed time for the whole effect, with separate scaled-time and real-time outputs. In an effect that an Effect node plays, it counts from the start of the outermost effect; use Instance Age for what begins with this effect.", "エフェクト全体の経過時間を、時間倍率適用後と実時間の二つの出力で読み取ります。Effect ノードが再生するエフェクトの中では、いちばん外側のエフェクトが始まってからの時間です。このエフェクトと一緒に始まる動きには、Instance Age を使います。"),
     "DeltaTime": ("Read the current evaluation's time step.", "現在の評価で進んだ時間を読み取ります。"),
     "InstanceAge": ("Read elapsed time for the current spawned instance, or for the effect at its root, with separate scaled-time and real-time outputs.", "現在の生成済みインスタンスの経過時間を、ルートではエフェクトの経過時間を、時間倍率適用後と実時間の二つの出力で読み取ります。"),
