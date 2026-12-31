@@ -248,9 +248,34 @@ questions. The time on the graphics card with 1,000, 100,000 and 1,000,000 parti
 P7 must answer before P8 begins: when such a shader is compiled (at export, by the engine), how long that takes, how many shaders a project gets, and what plays until one is there. A change in the live preview must
 still show at once, so the VM stays for that and as the reference. Only a result that is much slower, or a compile time that a project cannot bear, goes back to the user.
 
+### 3.7 After P8: what is left of Carina, Pyxis and Vela, in the same version (user, 2026-12-31)
+
+When the way Carina → Pyxis → Vela stands, the issues around it are worked off **together, as part of version 2** and not one by one later.
+
+**The points of the review of 2026-12-31** (comment on #574). Each must be done or answered when version 2 ends:
+
+| Point | Where |
+| --- | --- |
+| Three operation tables become one with types | P2 |
+| The program says what it reads and writes; the particle layout comes from it | P3 |
+| Lowerings that exist once for each target | P4 |
+| Pyxis as text | P1 |
+| `MayFail` keeps operations that nobody reads | P5 |
+| Carina still has a word for the target: `particle.*` and `gpuParticle.*` | **no step had it.** P9: one word, with an upgrade of saved files |
+
+**The issues**, by what they need. Each is read again first: some may be done by then and are only closed.
+
+| Group | Issues |
+| --- | --- |
+| P9 Language | #621 the rest of formulas in number boxes; #612 Code node; the content of node packs in Carina; #361 old and doubled nodes |
+| P10 Values between graphs | #561 values of the Effect Graph in GPU particles; #517 an own attribute on the width or colour of a ribbon; #523 a World Field that is searched once for each output |
+| P11 Instructions and their speed | #270 passes and wide loops of the CPU VM; #151 stages that fall back to the interpreter; #225 the rest of the GPU format; #356 no limit of 32 operations in a material |
+| P12 Contracts | #572 (P6); #581 its check list; #291 contracts that are generated; #512 the long compile of the GPU interpreter in Unreal, measured again when effects have shaders of their own |
+
+An optimisation here is a pass over Pyxis (the table at the top), never a second way for one target, and one node keeps its own instructions.
+
 ## 4. Not in version 2
 
-- The content of node packs in Carina: the next step after P8.
 - Passes over the whole picture on a list; a renderer of our own.
 - Loading without a stop of the game (#589): F1 and P6 take some of its work away. It is measured again after them.
 - Reading files of old versions (#564), after the format is settled by P6.
@@ -261,7 +286,7 @@ Three lanes that seldom touch the same files:
 
 | Lane | Steps | Files |
 | --- | --- | --- |
-| Converter | P1 → P8 | `Converter/`, `Editor/Assets/Vm`, `Tools/Write-Vm*` |
+| Converter | P1 → P8, then P9 to P12 | `Converter/`, `Editor/Assets/Vm`, `Tools/Write-Vm*` |
 | Frame | E1 → E2 → F1 → F2 → G1, G2 → F4 → F7 | `Core/Source/Host`, `Core/Source/Gpu`, the playback part of the plugins |
 | Drawing | F3 → F5 → F6, G4 | `Core/Source/Renderer`, the renderer part of the plugins |
 
@@ -279,5 +304,6 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
 2. The draw list starts with sprites in Unreal and has the stop rule of section 2.5.
 3. A value that nobody reads no longer warns on the CPU (P5). Nothing that is seen changes.
 4. Pyxis → Vela is built for a clean way from Carina to the shader, also where it is somewhat slower. Speed is measured but does not decide (this took the place of "trial only" on the same day).
-   The content of node packs in Carina comes after it.
+   The content of node packs in Carina comes after it, in version 2 as well (P9).
 5. What a game needs and what the editor needs stand in modules of their own (section 2.6). This comes first.
+6. What is left of Carina, Pyxis and Vela is worked off together after P8, in version 2 (section 3.7).
