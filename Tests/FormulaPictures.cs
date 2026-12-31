@@ -43,6 +43,18 @@ internal static class FormulaPictures
         }
     }
 
+    /// <summary>The picture of authoring.md: the field with a whole formula, as somebody writes it.</summary>
+    internal static void Documentation(string folder)
+    {
+        foreach (var language in new[] { "en", "ja" })
+        {
+            FormulaFieldTests.Speak(language);
+            var all = Path.Combine(folder, "formula-" + language + "-");
+            Inspector(460, all);
+            DocumentationPicture.Upper(all + "3-whole-edited.png", Path.Combine(folder, $"formula-field-{language}.png"), 460);
+        }
+    }
+
     private static void Inspector(double width, string name) => FormulaFieldTests.WithInspector(width, 620, (window, view, graph) =>
     {
         FormulaClock.Set(1.2);

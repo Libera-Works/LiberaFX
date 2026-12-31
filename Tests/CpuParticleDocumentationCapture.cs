@@ -42,6 +42,7 @@ internal static class CpuParticleDocumentationCapture
 
         void CaptureLanguage(string language)
         {
+            const double usualHeight = 840;
             var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
             workspace.EnterLayer(GraphLayer.Effect);
             var system = Create("CpuParticle", 640, 140);
@@ -62,7 +63,7 @@ internal static class CpuParticleDocumentationCapture
             {
                 Title = "LIBERA FX - CPU particles",
                 Width = 1440,
-                Height = 840,
+                Height = usualHeight,
                 Content = content
             };
             window.Show();
@@ -90,7 +91,7 @@ internal static class CpuParticleDocumentationCapture
                 Save("update");
                 workspace.NavigateToGraph(1);
                 workspace.SelectNode(Find("CpuParticleSpriteDraw"));
-                Save("draw", scrollToEnd: true);
+                Save("draw");
                 GraphValidator.ValidateDocument(workspace.CreateSnapshot());
             }
             finally
@@ -109,21 +110,19 @@ internal static class CpuParticleDocumentationCapture
                     throw new InvalidOperationException("The CPU documentation graph was not navigable.");
                 }
             }
-            void Save(string name, bool scrollToEnd = false, bool connect = false)
+            void Save(string name, bool connect = false)
             {
+                // The Inspector is seen when it shows something.
+                inspector.IsVisible = workspace.SelectedNode is not null;
+                content.ColumnDefinitions[1].Width = new(inspector.IsVisible ? 400 : 0);
+                (window.Width, window.Height) = (inspector.IsVisible ? 1440 : 1040, usualHeight);
                 Pump();
                 editor.FrameAll();
                 Pump();
-                if (scrollToEnd)
-                    foreach (var scroll in editor.GetVisualDescendants().OfType<ScrollViewer>().Where(s => s.Name == "FlowContent"))
-                        scroll.ScrollToEnd();
-                if (connect)
-                {
-                    var stage = editor.GetVisualDescendants().OfType<ConnectStageView>().Single(view => view.IsEffectivelyVisible);
-                    var scroll = stage.FindAncestorOfType<ScrollViewer>()!;
-                    scroll.Offset = new Vector(0, scroll.Offset.Y + stage.TranslatePoint(default, scroll)!.Value.Y - 24);
-                }
-                Pump();
+                if (workspace.IsCpuParticleOverview)
+                    DocumentationPicture.Fit(window, editor.GetVisualDescendants().OfType<ScrollViewer>().Single(item => item.Name == "FlowContent" && item.IsEffectivelyVisible),
+                        connect ? editor.GetVisualDescendants().OfType<ConnectStageView>().Single(view => view.IsEffectivelyVisible) : null);
+                DocumentationPicture.Ready(window);
                 if (workspace.IsCpuParticleOverview)
                 {
                     if (editor.GetVisualDescendants().OfType<Button>().Count(button =>

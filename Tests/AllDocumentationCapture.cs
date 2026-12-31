@@ -21,7 +21,8 @@ internal static class AllDocumentationCapture
                 ("point-set", PointSetDocumentationCapture.Capture),
                 ("fluid-2d", LiberaFx.Tests.Fluid2DAuthoringTests.Capture),
                 ("procedural", ProceduralDocumentationCapture.Capture),
-                ("noise", NoiseDocumentationCapture.Capture)
+                ("noise", NoiseDocumentationCapture.Capture),
+                ("feature", FeatureDocumentationCapture.Capture)
             };
 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

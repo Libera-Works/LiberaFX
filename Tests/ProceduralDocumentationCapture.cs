@@ -82,7 +82,7 @@ internal static class ProceduralDocumentationCapture
     private static void CaptureMaterial(string directory, string language)
     {
         var main = new MainViewModel { SelectedColorScheme = ThemeSettingsService.SmokyQuartz };
-        var window = new MainWindow { Width = 1500, Height = 1310, DataContext = main, ShowActivated = false };
+        var window = new MainWindow { Width = 1500, Height = 960, DataContext = main, ShowActivated = false };
         window.Show();
         try
         {
@@ -130,30 +130,13 @@ internal static class ProceduralDocumentationCapture
 
         void Save(string display)
         {
-            // The upper part: the graph and the Inspector.
-            using var bitmap = new RenderTargetBitmap(new PixelSize(1500, 800));
+            using var bitmap = new RenderTargetBitmap(new PixelSize(1500, 960));
             bitmap.Render(window);
             bitmap.Save(Path.Combine(directory, $"procedural-{display}-{language}.png"), PngBitmapEncoderOptions.Default);
         }
     }
 
-    private static void Settle(Window window, int milliseconds = 400)
-    {
-        var until = DateTime.UtcNow + TimeSpan.FromMilliseconds(milliseconds);
-        while (DateTime.UtcNow < until)
-        {
-            Pump(window);
-            Thread.Sleep(25);
-        }
-        Pump(window);
-    }
+    private static void Settle(Window window, int milliseconds = 700) => DocumentationPicture.Ready(window, milliseconds);
 
-    private static void Pump(Window window)
-    {
-        for (var pass = 0; pass < 3; pass++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-        }
-    }
+    private static void Pump(Window window) => DocumentationPicture.Pump(window);
 }

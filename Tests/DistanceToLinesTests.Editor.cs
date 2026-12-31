@@ -17,6 +17,8 @@ using LiberaFx.Views.Procedural;
 // #467: the lines are drawn in the Inspector of the node.
 internal static partial class DistanceToLinesTests
 {
+    internal static void DrawPictures(string directory) => DrawnInTheEditor(directory);
+
     private static void DrawnInTheEditor(string? captureDirectory)
     {
         var text = LocalizationService.Shared;

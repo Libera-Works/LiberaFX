@@ -612,7 +612,7 @@ internal static class Fluid2DAuthoringTests
         RequireNewDirectory(directory);
         _ = new ThemeSettingsService();
         var text = LocalizationService.Shared;
-        var language = text.SelectedLanguage;
+        var (language, nodes) = (text.SelectedLanguage, text.SelectedNodeLanguage);
         try
         {
             foreach (var id in new[] { "en", "ja" })
@@ -652,10 +652,6 @@ internal static class Fluid2DAuthoringTests
                         declarations.IsExpanded = false;
                         Pump(window);
                     }
-                    var flow = view.FindControl<ScrollViewer>("FlowScroll")!;
-                    flow.Offset = new Vector(0, flow.Extent.Height);
-                    Pump(window);
-                    Save("output");
 
                     void Save(string screen)
                     {
@@ -674,10 +670,41 @@ internal static class Fluid2DAuthoringTests
                     window.Close();
                 }
             }
+            foreach (var id in new[] { "en", "ja" })
+            {
+                text.SelectedLanguage = text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == id);
+                CaptureSettings(Path.Combine(directory, $"fluid-2d-output-{id}.png"));
+            }
         }
         finally
         {
-            text.SelectedLanguage = language;
+            (text.SelectedLanguage, text.SelectedNodeLanguage) = (language, nodes);
+        }
+    }
+
+    /// <summary>The same Flow in the window of the editor, with the settings of the fluid in the Inspector.</summary>
+    private static void CaptureSettings(string file)
+    {
+        var main = new LiberaFx.ViewModels.Main.MainViewModel();
+        var window = new LiberaFx.Views.Windows.MainWindow { Width = 1440, Height = 1000, DataContext = main };
+        window.Show();
+        try
+        {
+            DocumentationPicture.Ready(window);
+            var graph = main.RequireGraph();
+            graph.EnterLocalFieldGraph([]);
+            var node = GpuParticleEditorService.CreateFluid(graph);
+            DocumentationPicture.Ready(window);
+            window.GetVisualDescendants().OfType<LiberaFx.Views.Graph.GraphEditorView>().First(item => item.IsEffectivelyVisible).OpenGpuFlow([.. graph.CurrentGraphPath], node.Id);
+            DocumentationPicture.Ready(window);
+            using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
+            bitmap.Render(window);
+            bitmap.Save(file, PngBitmapEncoderOptions.Default);
+        }
+        finally
+        {
+            window.Close();
+            main.DisposeStorageFiles();
         }
     }
 

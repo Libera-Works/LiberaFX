@@ -186,7 +186,7 @@ internal static partial class EmitShapeTests
     }
 
     /// <summary>Emit from Shape in English and Japanese: a sphere from its inside, a leaf with its grey picks, and the GPU Spawn step.</summary>
-    private static void Capture(string directory)
+    internal static void Capture(string directory)
     {
         Directory.CreateDirectory(directory);
         var appearance = new ThemeSettingsService();

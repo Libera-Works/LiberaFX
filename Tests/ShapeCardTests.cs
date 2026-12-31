@@ -252,7 +252,7 @@ internal static class ShapeCardTests
     private static void Recipe(GraphNodeViewModel node, Func<ProceduralRecipe, bool> test, string message) => Require(test(Read(node)), message);
 
     /// <summary>The cards in English and Japanese: a bare sphere, a circle, a moving one with modifiers, a box.</summary>
-    private static void Capture(string directory)
+    internal static void Capture(string directory)
     {
         Directory.CreateDirectory(directory);
         var text = LocalizationService.Shared;

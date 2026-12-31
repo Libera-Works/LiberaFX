@@ -677,6 +677,11 @@ internal static class Program
             RunDocumentationCapture(args.Length > 1 ? args[1] : null, ProceduralDocumentationCapture.Capture);
             return;
         }
+        if (args is ["--feature-documentation"] or ["--feature-documentation", _])
+        {
+            RunDocumentationCapture(args.Length > 1 ? args[1] : null, FeatureDocumentationCapture.Capture);
+            return;
+        }
         if (args is ["--spark-portal"])
         {
             InitializeIsolatedUi();

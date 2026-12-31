@@ -134,6 +134,7 @@ internal static class GpuDocumentationCapture
 
     private static void Save(Window window, string path)
     {
+        DocumentationPicture.Ready(window);
         using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
         bitmap.Render(window);
         bitmap.Save(path, PngBitmapEncoderOptions.Default);

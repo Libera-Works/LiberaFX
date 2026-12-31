@@ -405,7 +405,7 @@ internal static class TextPointTests
 
     // ---- pictures
 
-    private static void Capture(string directory)
+    internal static void Capture(string directory)
     {
         Directory.CreateDirectory(directory);
         _ = new ThemeSettingsService();

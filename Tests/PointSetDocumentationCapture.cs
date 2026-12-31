@@ -161,7 +161,7 @@ internal static class PointSetDocumentationCapture
         {
             Pump(window);
             frame?.Invoke();
-            Pump(window);
+            DocumentationPicture.Ready(window);
             using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
             bitmap.Render(window);
             bitmap.Save(Path.Combine(directory, file), PngBitmapEncoderOptions.Default);

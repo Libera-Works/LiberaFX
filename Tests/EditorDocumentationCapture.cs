@@ -33,6 +33,29 @@ internal static class EditorDocumentationCapture
         var text = LocalizationService.Shared;
         var originalLanguage = text.SelectedLanguage;
         var originalNodeLanguage = text.SelectedNodeLanguage;
+        // Each language starts with an empty data folder and a new window, so both pictures show the same state.
+        var data = Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT");
+        try
+        {
+            foreach (var language in new[] { "en", "ja" })
+            {
+                Environment.SetEnvironmentVariable("LIBERAFX_DATA_ROOT", Path.Combine(AppDataDirectory.Root, language));
+                Directory.CreateDirectory(AppDataDirectory.Root);
+                text.SelectedLanguage = text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == language);
+                CaptureLanguage(directory, sample, language);
+                Environment.SetEnvironmentVariable("LIBERAFX_DATA_ROOT", data);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LIBERAFX_DATA_ROOT", data);
+            text.SelectedNodeLanguage = originalNodeLanguage;
+            text.SelectedLanguage = originalLanguage;
+        }
+    }
+
+    private static void CaptureLanguage(string directory, string sample, string language)
+    {
         var main = new MainViewModel();
         using var crashDrafts = new CrashDraftStore();
         main.SelectedColorScheme = ThemeSettingsService.SmokyQuartz;
@@ -40,7 +63,6 @@ internal static class EditorDocumentationCapture
         var window = new MainWindow { Width = 1440, Height = 960, DataContext = main };
         window.Show();
         GraphDocumentViewModel blank;
-        string language = "en";
         try
         {
             // Main window shots first, before any work pane joins the bottom dock.
@@ -50,8 +72,8 @@ internal static class EditorDocumentationCapture
             main.NewDocumentCommand.Execute(null);
             blank = main.ActiveDocument!;
             main.ActivateDocument(fireworks);
-            foreach (var id in Languages()) CaptureMain(fireworks);
-            foreach (var id in Languages()) CapturePanes();
+            CaptureMain(fireworks);
+            CapturePanes();
         }
         finally
         {
@@ -59,19 +81,6 @@ internal static class EditorDocumentationCapture
                 floating.Host?.Exit();
             window.Close();
             main.DisposeStorageFiles();
-            text.SelectedNodeLanguage = originalNodeLanguage;
-            text.SelectedLanguage = originalLanguage;
-        }
-
-        IEnumerable<string> Languages()
-        {
-            foreach (var id in new[] { "en", "ja" })
-            {
-                language = id;
-                text.SelectedLanguage = text.Languages.Single(item => item.Id == id);
-                text.SelectedNodeLanguage = text.Languages.Single(item => item.Id == id);
-                yield return id;
-            }
         }
 
         void CaptureMain(GraphDocumentViewModel fireworks)
@@ -81,8 +90,10 @@ internal static class EditorDocumentationCapture
             main.ActivateDocument(blank);
             main.ShowDockPanel("Timeline");
             main.ShowDockPanel("Properties");
+            (window.Width, window.Height) = (1720, 1200); // all cards whole
             Settle(window);
             Save(window, "new-document");
+            (window.Width, window.Height) = (1440, 960);
 
             // The Fireworks sample's Effect Graph with Launch selected: the whole window, then the graph alone.
             main.ActivateDocument(fireworks);
@@ -99,16 +110,29 @@ internal static class EditorDocumentationCapture
             Save(window.GetVisualDescendants().OfType<GraphEditorView>().First(view => view.IsEffectivelyVisible), "workspace-graph");
 
             foreach (var (id, name) in new[] { ("Properties", "inspector"), ("Outliner", "outliner"), ("NodeList", "node-list"),
-                         ("History", "history"), ("EngineConnection", "engine-connection"), ("Timeline", "timeline"),
-                         ("Curves", "f-curve") })
+                         ("EngineConnection", "engine-connection") })
                 SaveTool(factory, id, name);
+            Animate(graph);
+            SaveTool(factory, "Curves", null);
+            var curves = factory.Tools.OfType<LiberaFx.ViewModels.Panels.CurveEditorViewModel>().Single();
+            curves.SelectKey(curves.Curve!.Keys[1].Id);
+            Pump(window);
+            window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CurveFrameAllButton")
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            SaveTool(factory, "Curves", "f-curve");
+            graph.SelectNode(graph.Nodes.Single(node => node.SignalKeys is { Count: > 0 }));
+            SaveTool(factory, "Timeline", "timeline");
+            window.Height = 1420; // the tree with both branches
+            SaveTool(factory, "History", "history");
+            window.Height = 960;
+            while (graph.History.Undo()) { }
             main.ShowDockPanel("Properties");
 
             // #229: the root cards and the Draw Stack of ReferenceExplosion (several renderers) and the Local Field screen of
             // FieldParentExplosion (Root and a Spawnable Group), in a taller window so the lists are not cut.
             var (width, height) = (window.Width, window.Height);
             window.Width = 1640; // World, Effect and Local side by side
-            window.Height = 1740;
+            window.Height = 1300;
             CaptureScreen("ReferenceExplosion", _ => { }, typeof(EffectOverviewView), "root-cards");
             window.Width = 1440;
             window.Height = 1600;
@@ -146,7 +170,7 @@ internal static class EditorDocumentationCapture
                     graph.EnterGraph(graph.Nodes.Single(node => node.Name == stage));
                 }, typeof(GraphEditorView), $"first-fire-{stage.ToLowerInvariant()}", trim: false, frame: true);
             // first-hit.md: the template Simple burst, as the menu makes it.
-            (window.Width, window.Height) = (1600, 900);
+            (window.Width, window.Height) = (1720, 900); // the bar at the bottom needs one line in both languages
             main.NewFromTemplateCommand.Execute("Burst");
             Settle(window);
             Save(window.GetVisualDescendants().OfType<GraphEditorView>().Single(view => view.IsEffectivelyVisible), "first-hit", false);
@@ -178,8 +202,8 @@ internal static class EditorDocumentationCapture
                 .FirstOrDefault(control => control.GetType() == viewType && control.IsEffectivelyVisible)
                 ?? throw new InvalidOperationException($"{sampleName}: the {viewType.Name} is not visible.");
             if (view is GraphEditorView flow)
-                foreach (var scroll in flow.GetVisualDescendants().OfType<ScrollViewer>().Where(item => item.Name == "FlowContent"))
-                    scroll.ScrollToEnd();
+                foreach (var scroll in flow.GetVisualDescendants().OfType<ScrollViewer>().Where(item => item.Name == "FlowContent" && item.IsEffectivelyVisible))
+                    DocumentationPicture.Fit(window, scroll);
             if (frame) ((GraphEditorView)view).FrameAll();
             Save(view, name, trim);
             graph.ShowRootOverview();
@@ -199,7 +223,7 @@ internal static class EditorDocumentationCapture
             // null: the pane must open, but no page shows a picture of it.
             foreach (var (id, name) in new[] { ("Content", "content"), ("Log", "log"), ("Chat", "chat"),
                          ("PreviewProfiler", "profiler"), ("PreviewConnections", null),
-                         ("LiveGame", "live-game"), ("RevisionHistory", "revision-history"), ("Problems", null),
+                         ("LiveGame", "live-game"), ("RevisionHistory", (string?)null), ("Problems", null),
                          ("LocalProjects", (string?)null) })
                 SaveTool(factory, id, name);
 
@@ -207,7 +231,8 @@ internal static class EditorDocumentationCapture
             Dialog(new AnythingSearchWindow(main), "search",
                 dialog => dialog.GetVisualDescendants().OfType<TextBox>().First().Text = "Emission");
             CaptureResourceLists();
-            Dialog(new CrashReportsWindow(crashDrafts, () => []), "crash-reports");
+            var reports = new CrashReportsWindow(crashDrafts, () => []);
+            Dialog(reports, "crash-reports", dialog => DocumentationPicture.Fit(dialog, dialog.GetVisualDescendants().OfType<ScrollViewer>().First()));
             Dialog(new StartupSetupWindow(main, new StartupSetupState(), crashDrafts), "startup");
             // The test host's variable would show the line that says the environment decides (#339); nothing listens here.
             const string loopback = "LIBERAFX_PREVIEW_LOOPBACK_ONLY";
@@ -243,9 +268,11 @@ internal static class EditorDocumentationCapture
             var resources = main.AssetBrowser.ViewModel.ProjectResources;
             var folder = resources.Folder;
             resources.SourceIndex = 1;
-            resources.Folder = Path.Combine(FindRepository(), "docs", "site", "images", "editor");
+            // Colourful pictures that stay the same at every run.
+            resources.Folder = Directory.CreateDirectory(Path.Combine(AppDataDirectory.Root, "Pictures")).FullName;
+            foreach (var picture in Directory.GetFiles(Path.Combine(FindRepository(), "docs", "site", "images", "editor"), "noise-*.png"))
+                File.Copy(picture, Path.Combine(resources.Folder, Path.GetFileName(picture)));
             Wait(resources.RefreshCommand.ExecuteAsync(null));
-            resources.Query = "-" + language + ".png";
             var lists = new Grid { ColumnDefinitions = new("210,372,*"), ColumnSpacing = 14, Margin = new Thickness(12) };
             double[] sizes = [ResourceListViewModel.UsualList, ResourceListViewModel.UsualDetails, ResourceListViewModel.UsualThumbnails];
             for (var column = 0; column < sizes.Length; column++)
@@ -282,6 +309,7 @@ internal static class EditorDocumentationCapture
             if (!main.ShowDockPanel(id)) throw new InvalidOperationException($"Missing tool: {id}");
             var tool = factory.Tools.Single(item => item.Id == id);
             var host = factory.FindRoot(tool)?.Window?.Host as Window ?? window;
+            if (id == "LiveGame") host.Height = 860; // the state at its end whole
             // Layout only: Save settles the window before the shot.
             Pump(host);
             // The outermost visible control showing this tool (tab strip and content).
@@ -328,7 +356,7 @@ internal static class EditorDocumentationCapture
         }
     }
 
-    // A screen in a tall window: cut the empty background below and to the right of its content, keeping a margin.
+    // A screen in a tall window: cut the empty background above, below and to the right of its content, keeping a margin.
     private static PixelRect Trimmed(RenderTargetBitmap bitmap, PixelRect rect)
     {
         var stride = rect.Width * 4;
@@ -338,7 +366,7 @@ internal static class EditorDocumentationCapture
         finally { handle.Free(); }
         // The background is the colour at the bottom-right corner, just inside the scroll bars.
         var corner = ((rect.Height - 24) * rect.Width + rect.Width - 24) * 4;
-        int right = 0, bottom = 0;
+        int right = 0, bottom = 0, top = rect.Height;
         for (var y = 0; y < rect.Height - 24; y++)
             for (var x = 8; x < rect.Width - 24; x++) // past the pane's left border
             {
@@ -348,32 +376,35 @@ internal static class EditorDocumentationCapture
                 if (!differs) continue;
                 right = Math.Max(right, x);
                 bottom = Math.Max(bottom, y);
+                top = Math.Min(top, y);
             }
         const int margin = 24;
-        return new PixelRect(rect.X, rect.Y, Math.Min(rect.Width, right + margin), Math.Min(rect.Height, bottom + margin));
+        top = Math.Max(0, top - margin);
+        return new PixelRect(rect.X, rect.Y + top, Math.Min(rect.Width, right + margin), Math.Min(rect.Height, bottom + margin) - top);
     }
 
-    // Lets transitions (root cards fade in) finish before a shot. Save calls it once per shot; the steps before a
-    // Save only pump layout, so a shot waits once, not twice.
-    private static void Settle(Window window)
+    /// <summary>Edits for the Timeline, the F-Curve and the History: a curve, a Signal with both kinds of keys, and a second branch.</summary>
+    private static void Animate(GraphWorkspaceViewModel graph)
     {
-        var until = DateTime.UtcNow + TimeSpan.FromMilliseconds(700);
-        while (DateTime.UtcNow < until)
-        {
-            Pump(window);
-            Thread.Sleep(30);
-        }
-        Pump(window);
+        var signal = graph.CreateNode(new("InputSignal"), 60, 620);
+        graph.SetParameter(signal, "name", System.Text.Json.JsonSerializer.SerializeToElement("burst"));
+        graph.SetSignalKeys(signal, [new(Guid.NewGuid(), .5, SignalTimelineMode.Preview), new(Guid.NewGuid(), 1.5, SignalTimelineMode.Preview),
+            new(Guid.NewGuid(), 2.25, SignalTimelineMode.Runtime)], LocalizationService.Shared.Get("Messages.Tool.Timeline"));
+        graph.CreateNode(GraphNodeKind.Float, 60, 760);
+        graph.CreateNode(GraphNodeKind.FloatX3, 60, 860);
+        graph.History.Undo();
+        graph.History.Undo();
+        var curve = graph.CreateNode(GraphNodeKind.FloatFCurve, 60, 760);
+        graph.SetCurve(curve, new([
+            new(Guid.NewGuid(), 0, 0, 0, 3, CurveInterpolation.Cubic), new(Guid.NewGuid(), .5, 1, 0, 0, CurveInterpolation.Cubic),
+            new(Guid.NewGuid(), 1.5, .6, 0, 0, CurveInterpolation.Cubic), new(Guid.NewGuid(), 2.5, 0, -1, 0, CurveInterpolation.Linear)]),
+            LocalizationService.Shared.Get("Messages.Tool.Curves"));
+        graph.SelectNode(curve);
     }
 
-    private static void Pump(Window window)
-    {
-        for (var pass = 0; pass < 3; pass++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            window.UpdateLayout();
-        }
-    }
+    private static void Settle(Window window) => DocumentationPicture.Ready(window);
+
+    private static void Pump(Window window) => DocumentationPicture.Pump(window);
 
     private static void Wait(Task task)
     {

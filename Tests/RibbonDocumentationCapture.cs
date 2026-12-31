@@ -125,21 +125,21 @@ internal static class RibbonDocumentationCapture
         using var pane = new NodePropertiesPaneViewModel(active);
         var editor = new GraphEditorView { DataContext = workspace };
         var inspector = new NodePropertiesView { DataContext = pane };
-        var content = new Grid { ColumnDefinitions = new("*,400") };
+        var content = new Grid { ColumnDefinitions = new("*,520") /* the names of the Inspector whole */ };
         content.Children.Add(editor);
         Grid.SetColumn(inspector, 1);
         content.Children.Add(inspector);
-        var window = new Window { Title = "LIBERA FX - Ribbon renderer", Width = 1440, Height = 840, Content = content };
+        var window = new Window { Title = "LIBERA FX - Ribbon renderer", Width = 1560, Height = 840, Content = content };
         window.Show();
         try
         {
             Pump(window);
             editor.FrameAll();
             Pump(window);
-            // The particle Flow lists its renderers last: scroll them into view.
-            foreach (var scroll in editor.GetVisualDescendants().OfType<ScrollViewer>().Where(s => s.Name == "FlowContent"))
-                scroll.ScrollToEnd();
-            Pump(window);
+            // The whole Flow: the renderers are at its end.
+            foreach (var scroll in editor.GetVisualDescendants().OfType<ScrollViewer>().Where(s => s.Name == "FlowContent" && s.IsEffectivelyVisible))
+                DocumentationPicture.Fit(window, scroll);
+            DocumentationPicture.Ready(window);
             if (requireFlow && !workspace.IsCpuParticleOverview)
                 throw new InvalidOperationException("The Ribbon documentation capture expected the particle Flow.");
             using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
