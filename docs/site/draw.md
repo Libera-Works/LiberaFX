@@ -34,6 +34,7 @@ These are the same particles at the same moment: on the left only a Sprite, in t
 | a sword trail, a rope, a beam, lightning | [Ribbon](#ribbon) | [Ribbon](ribbon-renderer.md) |
 | burn marks, footprints, a magic circle on the ground | [Decal](#decal) | [Decal](decal-renderer.md) |
 | sparks that light the floor and walls | [Light](#light) | [Light](light-renderer.md) |
+| a blast that smears the view around it | [Radial Blur](#radial-blur) | [Post process](engine-integration.md#post-process) |
 | heat haze or a shock wave that bends the view | [Render Target](#where-it-draws-targets) | [Render Target](render-targets.md) |
 | a single thing, without particles | [Direct Draw](#use) | [Direct Draw](direct-draw.md) |
 
@@ -159,6 +160,27 @@ Lights the floor and walls around each particle. You do not see the light itself
 **Tip:** it casts no shadows and goes through walls. Near a thin wall, take a small Radius.
 
 More: [Light](light-renderer.md)
+
+### Radial Blur
+
+Smears the view outward from each particle, as far as its Reach. Big and small blasts can stand side by side, as many as you like, and each keeps its own look.
+You do not see the particle itself, so combine it with a Sprite.
+
+**Use it for:** explosions, heavy hits, a swirl of magic (**Spin**).
+
+| Setting | Small | Large |
+| --- | --- | --- |
+| **Strength** | A faint tremble | Full streaks |
+| **Reach** | Only what stands beside the blast | The whole street |
+| **Length** | Short streaks | Long streaks |
+| **Falloff** | The blur fades evenly | It stays close to the middle |
+
+These values are in the card's Render Graph. Let Strength fall with **Normalized Age**, so the blur ends with the particle.
+
+**Tip:** the scene needs a **LIBERA Post Process Controller**. What stands in front of the blast stays sharp; behind the camera nothing blurs. The sample is **BlastField**.
+Above a few hundred places at once, use fewer particles with a longer Reach.
+
+More: [Post process](engine-integration.md#post-process) · [Render Graph](render-graph.md#radial-blur-contract)
 
 ## Refine the drawing {#refine}
 

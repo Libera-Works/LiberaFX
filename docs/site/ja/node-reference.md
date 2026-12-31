@@ -50,7 +50,7 @@ title: 標準ノード図鑑
   - [インスタンス別ゲームI/O (4)](#family-6)
   - [ホストから受け取る変換 (2)](#family-11)
 - [描画とパーティクル](#category-visuals)
-  - [描画 (11)](#family-14)
+  - [描画 (12)](#family-14)
   - [リボン (2)](#family-group-ribbon)
   - [Emitter (10)](#family-group-emitters)
   - [CPU Particle (54)](#family-group-cpu-particles)
@@ -2795,6 +2795,18 @@ title: 標準ノード図鑑
   - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
   - 軸ごとのセル数 `sortCells` (`int`): `4`
   - バケット数 `sortBuckets` (`int`): `128`
+
+<span id="node-cpuparticleradialblurrenderer"></span>
+#### CPU Radial Blur Renderer
+
+`CpuParticleRadialBlurRenderer` — 生きている CPU パーティクル（Direct Draw では 1 点）を中心に、画面を放射状にぼかします。Render Graph で点ごとに決めます。届く距離（メートル）はぼかしが終わる所、強さはぼかしの量、長さは放射に沿ったぼかしの長さ（中心までの距離に対する割合）、弱まり方は弱まる速さ、回転は渦にする角度です。大きい爆発と小さい爆発を、いくつでも並べられます。カメラの後ろの点は何もぼかしません。「手前をぼかさない」がオンなら、中心より手前の物はくっきり残ります。ポストプロセスのほかの値と同じく、シーンに LiberaFx の Post Process Controller が必要です。数百点を超えるときは、数を減らして届く距離を長くしてください。
+
+- **入力:** なし
+- **出力:** なし
+- **使える場所:** パーティクル直下
+- **エンジンに必要な機能:** ポストプロセス（[レンダラーごとの表](engine-differences.md#renderers)）
+- **設定と既定値:**
+  - 手前をぼかさない `depthTest` (`bool`): `true`
 
 <span id="node-cpuparticleribbonrenderer"></span>
 #### CPU Ribbon Renderer

@@ -63,6 +63,7 @@ translation_url: /cpu-particles/
 | **Metaball Renderer** | 生存しているパーティクルを Marching Cubes で 1 つの滑らかな 3D メッシュとして描画します。インスペクターで **Iso Level**・**Voxel Size**・**Max Grid Resolution** を設定でき、Material ピンにマテリアルをつなげます。パーティクルの色は頂点カラーとしてブレンドされます。 |
 | **Decal Renderer** | 生きているパーティクルごとに 1 枚のデカールを、箱の中の地面や壁に投影します（焦げ跡・足跡）。インスペクターで **最大の角度** を設定し、エンジンのデカール用に作った Engine Material をつなぎます。[デカールのレンダラー](decal-renderer.md)を参照してください。 |
 | **Light Renderer** | 生きているパーティクルが、それぞれまわりのシーンを照らします（影は出ません）。位置・色・明るさ・半径は Render Graph で決めます。マテリアルはありません。[Light のレンダラー](light-renderer.md)を参照してください。 |
+| **Radial Blur Renderer** | 生きているパーティクルを中心に、届く距離まで景色を放射状にぼかします。強さ・届く距離・長さなどは Render Graph で決めます。マテリアルは要りません。[Radial Blur](draw.md#radial-blur)を参照。 |
 | **Ribbon Renderer** | パーティクルの ◆ Topology に沿ったリボン。Material ピンのマテリアル（Engine Material か Procedural Material。なければ組み込みの頂点カラーのリボン）で描きます。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
 
 どのカードも、マテリアル（Model のカードはモデルも）を **Particle** カードのピン（*カード名: Material*、*カード名: Model*）で受けます。どのピンにも両方の種類をつなげます。Engine Material と Procedural Material、Engine Model と Procedural Model です。どちらのマテリアルも、どちらのモデルにも使えます。Procedural Material は Engine Model のすべてのスロットを、モデル自身のマテリアルの代わりに描きます。Procedural Model のスロットは 0 の 1 つだけです（Decal のカードだけはデカール用の Engine Material のみ）。カードにはテクスチャのピンも設定もなく、テクスチャはマテリアルを通してだけ届きます。カードに Procedural Material をつなぐと、カードのインスペクターに **パーティクルの値 → マテリアル** が出て、パーティクルの値をマテリアルの **ParticleParam** 入力に渡せます（Metaball のカードにはありません）。

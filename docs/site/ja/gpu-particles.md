@@ -124,6 +124,8 @@ GPU で動かす **Particle** カードでも、**形状から放出**（**新�
 | **Ribbon Renderer** | 組み込みの白い帯 × 点の色 × Tint | カメラ向きの帯として 1 つのマテリアルで描画（[リボンレンダラー](ribbon-renderer.md#ribbons-of-gpu-particles)） | 帯にテクスチャを貼り合成方式を決定 |
 | **Light Renderer** | マテリアル不要 | — | — |
 
+**Radial Blur Renderer** は、カードを CPU で動かすときだけ使えます。
+
 - **GPU リボンの上限：** パーティクル上限 `1〜65,536`。**Trail** は `上限 × トレイル点数 ≤ 2,097,152`、**Spatial**・**Shortest Path**・**Neighbor Propagation**・**Custom Topology** は上限 `8,192` までです。
 - **並べ替えと割り当て：** **パーティクルの並べ替え**（[煙を奥から順に描く](cpu-particles.md#sort-particles)）、**パーティクルの値 → マテリアル**（Metaball を除く）、**ウィンドウ → スプライトアニメーション**（**選択ノードに適用**・**フレームブレンド**）も CPU と同じように使えます。
 

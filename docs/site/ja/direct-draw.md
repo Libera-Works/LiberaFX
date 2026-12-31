@@ -29,6 +29,7 @@ Direct Draw は **レンダラーカード** を持ちます。**Particle** カ�
 | **Direct Metaball Renderer** | Marching Cubes による 3D メタボールメッシュ | **Material** |
 | **Direct Decal Renderer** | 箱の中の地面や壁に投影するデカール（[デカールのレンダラー](decal-renderer.md)） | **Material** |
 | **Direct Light Renderer** | まわりのシーンを照らす光。影は出ません（[Light のレンダラー](light-renderer.md)） | — |
+| **Direct Radial Blur Renderer** | まわりの景色の放射ブラー（[Radial Blur](draw.md#radial-blur)） | — |
 | **Direct Ribbon Renderer** | 点の列、または ◆ Topology に沿ったリボン（[リボンレンダラー](ribbon-renderer.md)） | **Points**・**Material** |
 
 ピンの名前にはカード名が付きます（*カード名: Material*）。どの Material ピンにも **エンジンマテリアル** と **Procedural Material** のどちらもつなげ（Decal のカードだけはデカール用のエンジンマテリアルのみ）、Model ピンには **エンジンモデル** か **Procedural Model** をつなぎます。どちらのマテリアルも、どちらのモデルにも使えます。Procedural Material はエンジンモデルのすべてのスロットを描きます。Procedural Model のスロットは 0 の 1 つだけです。カードにはテクスチャのピンも設定もなく、テクスチャはマテリアルを通してだけレンダラーに届きます。Material ピンに何もつながないカードは、エンジン組み込みの見た目で描きます（無地の四角、モデル自身のマテリアル、頂点カラーの面、既定のデカール、白いリボン）。

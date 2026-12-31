@@ -34,6 +34,7 @@ title: Renderer
 | 剣の軌跡、ロープ、ビーム、稲妻 | [Ribbon](#ribbon) | [Ribbon](ribbon-renderer.md) |
 | 焦げ跡、足跡、地面の魔法陣 | [Decal](#decal) | [Decal](decal-renderer.md) |
 | 火花で床や壁を照らす | [Light](#light) | [Light](light-renderer.md) |
+| 爆発のまわりの景色を放射状にぼかす | [Radial Blur](#radial-blur) | [ポストプロセス](engine-integration.md#post-process) |
 | 陽炎、衝撃波で景色をゆがませる | [Render Target](#where-it-draws-targets) | [Render Target](render-targets.md) |
 | 粒を使わず、1 つだけ置く | [Direct Draw](#use) | [Direct Draw](direct-draw.md) |
 
@@ -159,6 +160,26 @@ title: Renderer
 **コツ：** 影は出ず、壁の向こうにも光が届きます。薄い壁の近くでは、半径を小さくします。
 
 詳しく：[Light](light-renderer.md)
+
+### Radial Blur
+
+粒のまわりの景色を、届く距離まで放射状にぼかします。大きい爆発と小さい爆発を、いくつでも並べられます。見え方はそれぞれ別に決められます。粒そのものは見えないので、Sprite と組み合わせます。
+
+**使いどころ：** 爆発、重い一撃、魔法の渦（**回転**）。
+
+| 設定 | 小さくすると | 大きくすると |
+| --- | --- | --- |
+| **強さ** | かすかに揺れる | はっきり筋になる |
+| **届く距離** | 爆発のすぐそばだけ | 通り全体 |
+| **長さ** | 短い筋 | 長い筋 |
+| **弱まり方** | なだらかに弱まる | 中心の近くに集まる |
+
+どれもカードの Render Graph にあります。強さを **Normalized Age** に合わせて弱めると、粒が消えるときにぼかしも終わります。
+
+**コツ：** シーンに **LIBERA Post Process Controller** が必要です。爆発より手前の物はくっきり残り、カメラの後ろの爆発は何もぼかしません。サンプルは **BlastField** です。
+同時に数百を超えるときは、粒を減らして届く距離を長くします。
+
+詳しく：[ポストプロセス](engine-integration.md#post-process) · [Render Graph](render-graph.md#radial-blur-contract)
 
 ## 描いたあとを整える {#refine}
 

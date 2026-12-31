@@ -386,6 +386,18 @@ CPU · [SDK and runtime reference](engine-integration.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![BlastField](images/samples/BlastField.jpg){: loading="lazy"}
+
+BlastField
+{: .doc-card-title}
+
+Big and small explosions all over a field, each with a radial blur of its own size.  
+CPU · [Overview](draw.md) · [SDK and runtime reference](engine-integration.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![ProceduralEnergyBall](images/samples/ProceduralEnergyBall.jpg){: loading="lazy"}
 
 ProceduralEnergyBall

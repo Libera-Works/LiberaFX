@@ -716,6 +716,16 @@ Effect Graph の一番上に **Output Property** を足し、**名前** を一�
 | --- | --- | --- |
 | `PostProcess.RadialBlur.Strength` | Float | 0 から 1 |
 | `PostProcess.RadialBlur.Center` | World Position | ブラーの中心の位置。なければエフェクトの位置 |
+| `PostProcess.RadialBlur.Reach` | Float | ブラーが届く距離。中心からのメートル。0 なら画面全体（0） |
+| `PostProcess.RadialBlur.Falloff` | Float | 0.25 から 8。外側に向かう弱まり方。大きいほど中心の近くだけになる（1） |
+| `PostProcess.RadialBlur.Length` | Float | −1 から 1。ぼかす長さ。中心までの距離に対する割合。負なら中心と反対の向き（0.25） |
+| `PostProcess.RadialBlur.Spin` | Float | −45 から 45 度。中心のまわりに回るようにぼかす（0） |
+| `PostProcess.RadialBlur.InnerRadius` | Float | 0 から 1。中心のまわりでぼかさない範囲。届く距離に対する割合。距離がなければ画面の高さに対する割合（0） |
+| `PostProcess.RadialBlur.Softness` | Float | 0.05 から 1。内側の範囲のうち、境目をやわらかくする割合（0.5） |
+| `PostProcess.RadialBlur.Opacity` | Float | 0 から 1。ぼかした絵を元の絵に重ねる割合（1） |
+| `PostProcess.RadialBlur.DepthTest` | Bool | 中心より手前にあるものをぼかさない。届く距離があるときだけ（オン） |
+| `PostProcess.RadialBlur.DepthMargin` | Float | 中心より手前のどこまでぼかすか。メートル（0）。破片のモデルなど、不透明なものがカメラのほうへ飛び、ぼけずに残るときに、爆発の大きさを入れます。半透明のパーティクルには要りません。その距離の中に立つ人もぼけます |
+| `PostProcess.RadialBlur.AtScreenCenter` | Bool | 画面の中央からぼかす。エフェクトがカメラの後ろにあっても働く（オフ） |
 | `PostProcess.ChromaticAberration.Strength` | Float | 画面の幅の 0 から 0.05 |
 | `PostProcess.Negative.Strength` | Float | 0 から 1 |
 | `PostProcess.Vignette.Strength` | Float | 0 から 1 |
@@ -726,9 +736,13 @@ Effect Graph の一番上に **Output Property** を足し、**名前** を一�
 | `PostProcess.Priority` | Float | 整数。大きいほど優先（0） |
 | `PostProcess.Override` | Bool | 優先度の低いエフェクトを置き換える（オフ） |
 
-ゆがみの値は、ここにはありません。ゆがみは、パーティクルが[レンダーターゲット](render-targets.md)の **Distortion** に描きます。いくつかのエフェクトが同時に再生中なら、フラッシュは足し合わせ、ほかの値はいちばん強いものを使います。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。
+ゆがみの値は、ここにはありません。ゆがみは、パーティクルが[レンダーターゲット](render-targets.md)の **Distortion** に描きます。いくつかのエフェクトが同時に再生中なら、フラッシュは足し合わせ、ほかの値はいちばん強いものを使います。放射ブラーは、同時にいくつでも使えます。エフェクトごとに中心・距離・長さを保ち、重なる所では、近い中心と小さい爆発のほうが強く効きます。カメラの後ろにあるものは、ぼかしません。1 つのエフェクトの中でいくつも使うときは、[Radial Blur のレンダラー](draw.md#radial-blur)を使います。パーティクルの 1 つ 1 つが中心になります（サンプル **BlastField**）。サンプル **HitFlash**（`Assets/Samples/HitFlash.lfxproj`）では、一定の間隔の脈動で、フラッシュ、放射ブラー、色収差、ビネットが動きます。
 
 露出、コントラスト、彩度、色合い、ブルームを変えたいときは、好きな名前の Output Property で値を出し、ゲームが自分のボリュームや環境に設定します。
+
+手前にある物は、エンジンの深度で見分けます。半透明など、深度を書かない物は、後ろの物といっしょにぼけます。Unity の Built-in パイプラインでは、影を落とさないシェーダーの物も同じです。放射ブラーは、Godot の Compatibility レンダラーでは **LiberaScreenRect** が必要です。強いほうから 8 つまで出て、奥行きは見ません。
+
+Unreal では、モジュールは被写界深度の前に動きます。自作の半透明マテリアルは、**Translucency Pass** を **Before DOF** にしないと被写界深度の後に描かれるので、モジュールの効果がかかりません。LIBERA FX が作るマテリアルは、はじめからこの設定です。Scene Capture では **Always Persist Rendering State** をオンにします。放射ブラーとゆがみに必要です。
 
 ### ゲーム側 {#post-process-controller}
 
@@ -744,6 +758,7 @@ Controller は、ワールドに 1 つ置きます。ないと、どのエフェ
 | オンとオフ | `bPostProcessEnabled` | `enabled` | `enabled` |
 | 全体 | `Weight` | `Weight` | `weight` |
 | モジュール 1 つ | `SetModuleWeight` | `SetModuleWeight` | `set_module_weight` |
+| 放射ブラーの細かさ（8 から 48、初期値 24） | `RadialBlurTaps` | `RadialBlurTaps` | `radial_blur_taps` |
 | カメラがいま受け取る値 | `GetModuleValues` | `TryGetModuleValues` | `get_module_values` |
 
 自分で作ったマテリアルからも、同じ値を読めます。Unreal はパラメーター `Libera<Module><Value>`、Unity はグローバル `_Libera<Module><Value>`、Godot は uniform `libera_<module>_<value>` です。たとえば `LiberaRadialBlurStrength` です。バッファーは `LiberaDistortion`、`_LiberaDistortion`、`libera_distortion` です。
@@ -761,6 +776,8 @@ libera_post_process_merge_modules(entries, used, weights, 6, merged, 16, &on);  
 
 `cameraToWorld` は描画に使うカメラで、並びは `libera_render_graph_set_view` と同じです。`projection` はエンジンの単位での 4 つの値で、方式（0 透視、1 平行投影）、縦の画角（ラジアン）または平行投影の高さ、縦横比（幅÷高さ）、ニアです。`libera_render_graph_set_view(graph, cameraToWorld, projection)` は同じ 4 つの値をエフェクト空間（高さとニアはメートル）で受け取り、Render View の **Projection** 出力に渡します。変換には `LbRenderGraph.h` の `renderProjectionFromHost` を使います。
 `weights` は、モジュールごとの数値です。1 なら変わりません。モジュールの番号と値は `Core/Shared/PostProcess/Modules.json` に、シェーダーは `Core/Shared/Shaders/PostModules` にあります。ブラーの位置は、このカメラの画面上の点になっています。
+
+この 2 つの関数では、Output Property の放射ブラーが 1 つの強さと平均の中心になります。Radial Blur のレンダラーの中心は入りません。`libera_spawnable_host_radial_blur_points` と `libera_radial_blur_merge_points` は、すべての中心をそれぞれの値と一緒に返します。`Core/Shared/Shaders/RadialBlur` で小さいバッファーに 1 つずつ描き、`LiberaPostRadialBlurAlong` で画面を 1 回ぼかします。
 
 [レンダーターゲットのスロット](render-targets.md)に描くには、スロットとビューごとにテクスチャが 1 枚いります。スロットの一覧は、プロジェクトの `project.lfxsettings` に入っています。`RenderTargets.json` やスロットの配列も使えます。ゲームは JSON を読みません。ツールで取り込む時や書き出す時に一覧を変換し、できたブロックをゲームに渡します。
 

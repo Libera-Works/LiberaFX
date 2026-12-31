@@ -231,6 +231,29 @@ Used by **Light Renderer** (CPU or GPU) and **Direct Light Renderer** ([Light re
 Each particle lights the scene within Radius metres. Color, its alpha and Brightness multiply to the strength: 1 lights a
 white matte surface that faces the light from one metre to white.
 
+<a id="radial-blur-contract"></a>
+
+## Radial Blur contract
+
+Used by **CPU Radial Blur Renderer** and **Direct Radial Blur Renderer** ([Radial Blur](draw.md#radial-blur)).
+
+| Output | Type | Space | Default |
+|---|---|---|---|
+| Position | Vector3 | Position | Particle Position |
+| Strength | Float | — | 1 |
+| Reach | Float | Length | 5 |
+| Length | Float | — | 0.25 |
+| Falloff | Float | — | 1 |
+| Spin | Float | — | 0 |
+| Inner Radius | Float | — | 0 |
+| Softness | Float | — | 0.5 |
+| Opacity | Float | — | 1 |
+| Depth Margin | Float | Length | 0 |
+
+Each particle is a place that the radial blur goes out from. The values mean the same as those of the Output Properties
+`PostProcess.RadialBlur` ([Post process](engine-integration.md#post-process)); a Reach of 0 is the whole screen. A Render Graph that reads the camera is worked out
+again for each camera.
+
 ## Ribbon contract (Direct Draw)
 
 A Direct Draw's Ribbon card evaluates its Render Graph for each point of its

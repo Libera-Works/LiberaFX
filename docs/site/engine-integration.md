@@ -811,6 +811,16 @@ Signal into it to time it. 0 changes nothing.
 | --- | --- | --- |
 | `PostProcess.RadialBlur.Strength` | Float | 0 to 1 |
 | `PostProcess.RadialBlur.Center` | World Position | the point the blur goes out from; without it, the place of the effect |
+| `PostProcess.RadialBlur.Reach` | Float | metres from the centre where the blur ends; 0 = the whole screen (0) |
+| `PostProcess.RadialBlur.Falloff` | Float | 0.25 to 8: how it weakens towards the reach; large = close around the centre (1) |
+| `PostProcess.RadialBlur.Length` | Float | −1 to 1: how far it smears, as a part of the way to the centre; negative = away from it (0.25) |
+| `PostProcess.RadialBlur.Spin` | Float | −45 to 45 degrees: smears around the centre (0) |
+| `PostProcess.RadialBlur.InnerRadius` | Float | 0 to 1: stays sharp around the centre; a part of the reach, or of the screen's height without a reach (0) |
+| `PostProcess.RadialBlur.Softness` | Float | 0.05 to 1: how much of the inner radius is its soft edge (0.5) |
+| `PostProcess.RadialBlur.Opacity` | Float | 0 to 1: how much of the blurred picture covers the sharp one (1) |
+| `PostProcess.RadialBlur.DepthTest` | Bool | what stands in front of the centre stays sharp; only with a reach (on) |
+| `PostProcess.RadialBlur.DepthMargin` | Float | metres in front of the centre that the blur still reaches (0). Give the size of the blast when solid pieces, such as debris models, fly towards the camera and stay sharp; transparent particles do not need it. A person who stands within that distance blurs too |
+| `PostProcess.RadialBlur.AtScreenCenter` | Bool | the blur goes out from the middle of the screen, also when the effect is behind the camera (off) |
 | `PostProcess.ChromaticAberration.Strength` | Float | 0 to 0.05 of the screen's width |
 | `PostProcess.Negative.Strength` | Float | 0 to 1 |
 | `PostProcess.Vignette.Strength` | Float | 0 to 1 |
@@ -822,10 +832,18 @@ Signal into it to time it. 0 changes nothing.
 | `PostProcess.Override` | Bool | replaces effects of lower priority (off) |
 
 Distortion has no value here: particles draw it into the [render target](render-targets.md) **Distortion**. When several effects play, flashes add up
-and the strongest of the other values counts. The **HitFlash** sample (`Assets/Samples/HitFlash.lfxproj`) uses a flash, radial blur, chromatic
+and the strongest of the other values counts. The radial blur is made for many at once: each effect keeps its own centre, reach and length, and where two
+meet, the nearer centre and the smaller blast count more. Behind the camera there is no blur. For many places in one effect, use the
+[Radial Blur renderer](draw.md#radial-blur): every particle is one (sample **BlastField**). The **HitFlash** sample (`Assets/Samples/HitFlash.lfxproj`) uses a flash, radial blur, chromatic
 aberration and vignette on a timed pulse.
 
 For exposure, contrast, saturation, tint and bloom, give an Output Property with a name of your own and let the game set it on its own volume or environment.
+
+What stands in front is found in the engine's depth: things without a depth, such as translucent ones, blur with what is behind them. In Unity's built-in
+pipeline that is also everything whose shader casts no shadow. In Godot's Compatibility renderer the blur needs a **LiberaScreenRect**; it shows the 8 strongest and tests no depth.
+
+In Unreal the modules run before depth of field. A translucent material of your own is drawn after it unless its **Translucency Pass** is **Before DOF**, and
+then no module changes it. The materials that LIBERA FX makes are set so already. In a scene capture, turn on **Always Persist Rendering State**: the radial blur and Distortion need it.
 
 ### In the game {#post-process-controller}
 
@@ -849,6 +867,7 @@ one for each module, so a game can offer "less screen flash" in its options:
 | On or off | `bPostProcessEnabled` | `enabled` | `enabled` |
 | Everything | `Weight` | `Weight` | `weight` |
 | One module | `SetModuleWeight` | `SetModuleWeight` | `set_module_weight` |
+| Steps of the radial blur, 8 to 48 (24) | `RadialBlurTaps` | `RadialBlurTaps` | `radial_blur_taps` |
 | What a camera gets now | `GetModuleValues` | `TryGetModuleValues` | `get_module_values` |
 
 A material of your own can read the same values: Unreal parameters `Libera<Module><Value>`, Unity globals `_Libera<Module><Value>`, Godot uniforms
@@ -868,6 +887,10 @@ libera_post_process_merge_modules(entries, used, weights, 6, merged, 16, &on);  
 `cameraToWorld` is the drawing camera in the same layout as `libera_render_graph_set_view`. `projection` is four doubles in your engine's units: mode (0 perspective, 1 orthographic), vertical field of view in radians or orthographic view height, aspect (width / height) and near. `libera_render_graph_set_view(graph, cameraToWorld, projection)` takes the same four values in effect space (heights and near in metres) for the Render View's **Projection** output; `renderProjectionFromHost` in `LbRenderGraph.h` converts them.
 `weights` holds one number for each module, 1 = unchanged. The numbers and values of the modules are in `Core/Shared/PostProcess/Modules.json`, and the
 shaders in `Core/Shared/Shaders/PostModules`. The place of the blur is already a point on the screen of this camera.
+
+These two functions give the radial blur of the Output Properties as one strength and one averaged centre, without the places of the Radial Blur renderer. `libera_spawnable_host_radial_blur_points` and
+`libera_radial_blur_merge_points` give every centre with its own values. Draw each into a small buffer with `Core/Shared/Shaders/RadialBlur`, then blur
+the picture once with `LiberaPostRadialBlurAlong`.
 
 What draws into a [render target slot](render-targets.md) needs a texture for each slot and view. The list of slots is in the
 project's `project.lfxsettings`. A `RenderTargets.json` or an array of slots works too. A game reads no JSON: convert the list when your tools

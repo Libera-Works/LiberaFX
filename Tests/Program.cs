@@ -2549,6 +2549,11 @@ internal static class Program
             LiberaFx.Tests.UnityGpuFixtureExport.Run(unityGpuFixtures);
             return;
         }
+        if (args is ["--sprite-inside"])
+        {
+            SpriteInsideTests.Run();
+            return;
+        }
         if (args.Length is 1 or 2 && args[0]=="--particle-sprite")
         {
             ParticleSpriteAnimationTests.Run(args.Length==2 ? args[1] : null);

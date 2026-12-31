@@ -50,7 +50,7 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - [Instance Game I/O (4)](#family-6)
   - [Host transforms (2)](#family-11)
 - [Rendering and particles](#category-visuals)
-  - [Rendering (11)](#family-14)
+  - [Rendering (12)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
   - [Emitters (10)](#family-group-emitters)
   - [CPU Particles (54)](#family-group-cpu-particles)
@@ -2795,6 +2795,18 @@ This reference covers 486 built-in authoring definitions. Some typed variants ar
   - Sort method `sortMethod` (`string`): `"Exact"`
   - Cells per axis `sortCells` (`int`): `4`
   - Buckets `sortBuckets` (`int`): `128`
+
+<span id="node-cpuparticleradialblurrenderer"></span>
+#### CPU Radial Blur Renderer
+
+`CpuParticleRadialBlurRenderer` — Blurs the picture outward from every live CPU particle (or from a Direct Draw point). Its Render Graph sets each place: Reach (metres) is where the blur ends, Strength how much of it there is, Length how far along the ray (a part of the distance to the place), Falloff how fast it gets weaker, and Spin turns it into a swirl. Big and small blasts can stand side by side, as many as you like. A place behind the camera blurs nothing, and what stands in front of a place stays sharp unless "Spare what stands in front" is off. The scene needs a LiberaFx Post Process Controller, as for the other values of the post process. For more than a few hundred places, give fewer particles a longer Reach.
+
+- **Inputs:** None
+- **Outputs:** None
+- **Usable in:** particle level
+- **Needs from the engine:** Post Process ([what each renderer can draw](engine-differences.md#renderers))
+- **Settings and defaults:**
+  - Spare what stands in front `depthTest` (`bool`): `true`
 
 <span id="node-cpuparticleribbonrenderer"></span>
 #### CPU Ribbon Renderer

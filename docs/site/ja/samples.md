@@ -386,6 +386,18 @@ CPU · [SDK・ランタイムの詳細](engine-integration.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![BlastField](../images/samples/BlastField.jpg){: loading="lazy"}
+
+BlastField
+{: .doc-card-title}
+
+あちこちで起こる大小の爆発。放射ブラーの大きさは、爆発ごとに違います。  
+CPU · [概要](draw.md) · [SDK・ランタイムの詳細](engine-integration.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![ProceduralEnergyBall](../images/samples/ProceduralEnergyBall.jpg){: loading="lazy"}
 
 ProceduralEnergyBall

@@ -124,6 +124,8 @@ Wire an **Engine Material** or **Procedural Material** to each card's `*card nam
 | **Ribbon Renderer** | Built-in white strip × point color × Tint | Turns strips into a camera-facing surface using one material ([Ribbon renderer](ribbon-renderer.md#ribbons-of-gpu-particles)) | Textures the strip and controls blending |
 | **Light Renderer** | Takes no material | — | — |
 
+The **Radial Blur Renderer** works only while the card runs on the CPU.
+
 - **GPU Ribbon capacity limits:** capacity `1` to `65,536`; for **Trail**, `capacity × trail points ≤ 2,097,152`; for **Spatial**, **Shortest Path**, **Neighbor Propagation**, and **Custom Topology**, capacity up to `8,192`.
 - **Sorting and material bindings:** **Sort particles** ([Draw smoke back to front](cpu-particles.md#sort-particles)), **Particle values → Material** (not on Metaball), and **Window → Sprite Animation** (**Apply to selected node** / **Frame blending**) work as on the CPU.
 

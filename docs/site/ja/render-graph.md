@@ -234,6 +234,28 @@ Model が[Vertex Animation](vertex-animation.md)の間は、**Model Renderer**�
 パーティクルごとに、Radius メートル以内のシーンを照らします。Color、そのアルファ、Brightness を掛けたものが強さです。
 1 のとき、1 m 先で光のほうを向いた白いつや消しの面が白になります。
 
+<a id="radial-blur-contract"></a>
+
+## Radial Blur の契約
+
+**CPU Radial Blur Renderer**・**Direct Radial Blur Renderer** が使います（[Radial Blur](draw.md#radial-blur)）。
+
+| 出力 | 型 | 空間 | 既定 |
+|---|---|---|---|
+| Position | Vector3 | Position | パーティクルの Position |
+| Strength | Float | — | 1 |
+| Reach | Float | Length | 5 |
+| Length | Float | — | 0.25 |
+| Falloff | Float | — | 1 |
+| Spin | Float | — | 0 |
+| Inner Radius | Float | — | 0 |
+| Softness | Float | — | 0.5 |
+| Opacity | Float | — | 1 |
+| Depth Margin | Float | Length | 0 |
+
+パーティクルの 1 つ 1 つが、放射ブラーの中心になります。値の意味は、Output Property の `PostProcess.RadialBlur` と同じです
+（[ポストプロセス](engine-integration.md#post-process)）。Reach が 0 なら画面全体です。カメラを読む Render Graph は、カメラごとに計算し直します。
+
 <a id="ribbon-contract-direct-draw"></a>
 
 ## Ribbon の契約（Direct Draw）
