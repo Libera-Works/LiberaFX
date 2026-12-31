@@ -1223,6 +1223,11 @@ internal static class Program
             LiberaFx.Tests.ExpressionNodesTests.RunLanguage();
             return;
         }
+        if (args is ["--code-text"])
+        {
+            LiberaFx.Tests.CodeTextTests.Run();
+            return;
+        }
         if (args is ["--expression-nodes"])
         {
             InitializeIsolatedUi();

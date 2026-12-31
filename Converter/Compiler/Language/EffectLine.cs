@@ -364,6 +364,7 @@ internal sealed partial class LineParser
             var c = line[at];
             var start = at;
             if (char.IsWhiteSpace(c)) at++;
+            else if (_isCode && c == '/' && at + 1 < line.Length && line[at + 1] == '/') break;
             else if (Words.IsStart(c))
             {
                 while (at < line.Length && Words.IsPart(line[at])) at++;

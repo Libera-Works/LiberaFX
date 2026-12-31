@@ -34,6 +34,10 @@ internal static class EffectExpressionTests
         Wrong(new string('(', 5000) + "a" + new string(')', 5000), EffectExpression.MaxDepth + 1);
         // Many calculations beside each other are no depth.
         Require(Read(string.Join(" + ", Enumerable.Repeat("a", 2000))).Lines.Count == 1999, "A long sum is refused.");
+        // They are written again too, and so is what is really deep.
+        Again(string.Join(" + ", Enumerable.Repeat("a", 2000)), string.Join(" + ", Enumerable.Repeat("a", 2000)));
+        var deep = string.Concat(Enumerable.Repeat("a - b * (", 60)) + "a - b" + new string(')', 60);
+        Again(deep, deep);
         Console.WriteLine("Expressions of number fields passed.");
     }
 

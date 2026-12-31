@@ -490,6 +490,7 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Expressions.cs",
         "Tests/EffectLanguageTests.cs",
         "Tests/EffectExpressionTests.cs",
+        "Tests/CodeTextTests.cs",
         "Tests/ExpressionNodesTests.cs",
         "Editor/Services/Language/Completion.cs",
         "Editor/Services/Language/FormulaCompletion.cs",
@@ -516,7 +517,7 @@
       ],
       "dependsOn": ["graph-model", "vfx-program"],
       "tests": {
-        "dotnet": ["--effect-language", "--expression-nodes", "--formula-fields", "--project-text", "--project-save"]
+        "dotnet": ["--effect-language", "--code-text", "--expression-nodes", "--formula-fields", "--project-text", "--project-save"]
       },
       "smoke": {
         "dotnet": ["--effect-language", "--expression-nodes"]

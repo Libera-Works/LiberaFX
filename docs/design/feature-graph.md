@@ -575,12 +575,12 @@ Also asks: `package_plays` (smoke)
 
 - Depends on: `graph-model`, `vfx-program`
 - Used by: nothing
-- Files: `Converter/Compiler/Language/**`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Expressions.cs`, `Tests/EffectLanguageTests.cs`, `Tests/EffectExpressionTests.cs`, `Tests/ExpressionNodesTests.cs`, `Editor/Services/Language/Completion.cs`, `Editor/Services/Language/FormulaCompletion.cs`, `Editor/Services/Preview/FormulaClock.cs`, `Editor/Services/Preview/FormulaSampler.cs`, `Editor/ViewModels/Graph/FormulaValue.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Formulas.cs`, `Editor/ViewModels/Graph/NodeParameterEditorViewModel.Formula.cs`, `Editor/Views/Controls/CompletionPopup.cs`, `Editor/Views/Controls/FormulaField.cs`, `Editor/Views/Controls/FormulaInk.cs`, `Editor/Views/Controls/FormulaNowLine.cs`, `Tests/FormulaFieldTests.cs`, `Tests/FormulaPictures.cs`, `Tests/ProjectTextTests.cs`, `Tests/SaveBesideWindowTests.cs`, `Editor/Services/Project/ProjectFileService.cs`, `Editor/ViewModels/Main/MainViewModel.ProjectPaths.cs`, `Tests/SavedGraph.cs`, `Editor/Models/Project/EarlierProject.cs`, `Editor/Services/Project/EarlierForm.cs`, `Editor/Services/Project/ProjectDocumentWriter.cs`, `docs/design/effect-ir.md`
+- Files: `Converter/Compiler/Language/**`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Expressions.cs`, `Tests/EffectLanguageTests.cs`, `Tests/EffectExpressionTests.cs`, `Tests/CodeTextTests.cs`, `Tests/ExpressionNodesTests.cs`, `Editor/Services/Language/Completion.cs`, `Editor/Services/Language/FormulaCompletion.cs`, `Editor/Services/Preview/FormulaClock.cs`, `Editor/Services/Preview/FormulaSampler.cs`, `Editor/ViewModels/Graph/FormulaValue.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.Formulas.cs`, `Editor/ViewModels/Graph/NodeParameterEditorViewModel.Formula.cs`, `Editor/Views/Controls/CompletionPopup.cs`, `Editor/Views/Controls/FormulaField.cs`, `Editor/Views/Controls/FormulaInk.cs`, `Editor/Views/Controls/FormulaNowLine.cs`, `Tests/FormulaFieldTests.cs`, `Tests/FormulaPictures.cs`, `Tests/ProjectTextTests.cs`, `Tests/SaveBesideWindowTests.cs`, `Editor/Services/Project/ProjectFileService.cs`, `Editor/ViewModels/Main/MainViewModel.ProjectPaths.cs`, `Tests/SavedGraph.cs`, `Editor/Models/Project/EarlierProject.cs`, `Editor/Services/Project/EarlierForm.cs`, `Editor/Services/Project/ProjectDocumentWriter.cs`, `docs/design/effect-ir.md`
 - Translations: `Formula.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--effect-language` (smoke), `--expression-nodes` (smoke), `--formula-fields`, `--project-text`, `--project-save` |
+| Logic | .NET | `--effect-language` (smoke), `--code-text`, `--expression-nodes` (smoke), `--formula-fields`, `--project-text`, `--project-save` |
 
 #### Packages of the Command Line Converter (`converted-packages`)
 

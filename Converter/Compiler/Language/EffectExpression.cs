@@ -24,7 +24,8 @@ internal sealed record EffectExpression(IReadOnlyList<EffectLine> Lines, Operand
     // rank: of the calculation around it, 0 for none. right: it stands on the right side there, where a - (b - c) needs its brackets.
     private static string Value(Operand operand, Func<WireOperand, EffectLine?> lineOf, int rank, bool right, int depth)
     {
-        if (depth > MaxDepth) throw new InvalidOperationException("The lines of an expression read each other.");
+        // A pair of brackets can hold a sum of products of calls.
+        if (depth > MaxDepth * 4) throw new InvalidOperationException("The lines of an expression read each other.");
         if (operand is not WireOperand wire) return Operand(operand, rank > 0);
         if (lineOf(wire) is not { } line) return Operand(operand, false);
         string Part(int index, int around, bool side) => Value(line.Arguments[index].Value, lineOf, around, side, depth + 1);
@@ -33,7 +34,19 @@ internal sealed record EffectExpression(IReadOnlyList<EffectLine> Lines, Operand
             case LineForm.Infix:
             {
                 var own = Rank(line.Word);
-                var text = $"{Part(0, own, false)} {line.Word} {Part(1, own, true)}";
+                // a + b + c + … is as deep as it is long, so its left side is followed without going into it.
+                var parts = new List<string>();
+                var left = line;
+                while (true)
+                {
+                    parts.Add($" {left.Word} {Value(left.Arguments[1].Value, lineOf, Rank(left.Word), true, depth + 1)}");
+                    if (parts.Count > 100_000) throw new InvalidOperationException("The lines of an expression read each other.");
+                    if (left.Arguments[0].Value is not WireOperand next || lineOf(next) is not { Form: LineForm.Infix } further || Rank(further.Word) < Rank(left.Word)) break;
+                    left = further;
+                }
+                parts.Add(Value(left.Arguments[0].Value, lineOf, Rank(left.Word), false, depth + 1));
+                parts.Reverse();
+                var text = string.Concat(parts);
                 // Always for the right side: a + (b + c) is another calculation than a + b + c, and its last bits can differ.
                 return rank > own || right && rank == own ? $"({text})" : text;
             }

@@ -1,6 +1,6 @@
 # Code node: a part of the graph as text (#612)
 
-**Status:** design, 2026-12-31. Nothing is built. It stands on [effect-ir.md](effect-ir.md) (the language Carina, Pyxis), [graph-group-inputs.md](graph-group-inputs.md) and the formulas in number fields (#621).
+**Status:** design, 2026-12-31. Built on 2027-01-01: piece 1 of section 8, the text and its nodes (section 11). No card shows it yet. It stands on [effect-ir.md](effect-ir.md) (the language Carina, Pyxis), [graph-group-inputs.md](graph-group-inputs.md) and the formulas in number fields (#621).
 Marked: **decided** (the user, in an issue or a skill), **recommended** (this page), **tried** (run for this page).
 
 ## In short
@@ -35,7 +35,7 @@ fade    = t * 8 * (1 - t)
 output Brightness = clamp(fade * flicker)
 ```
 
-In the graph around it: `embers = code(Age: particle.age, Life: particle.life)`, and `embers.Brightness` goes on to the colour.
+In the graph around it: `embers = group(Age: particle.age, Life: particle.life)`, and `embers.Brightness` goes on to the colour.
 
 **Tried** with today's converter: the same calculations as a Graph Group, one per line, in the Update of `CpuFountain`, once on each side.
 
@@ -90,8 +90,8 @@ empty lines and an order that belong to its author. There is still one truth, be
 | In the file | the text stands line by line in `graphs`, under the name of the card, like every graph. `"view": "code"` in its `settings` says that it is shown as text. No `layout` |
 | In memory | the group's child graph as always, and beside it the text. Reading the text is the only way to change it |
 | A line `a = x * y + z` | the node `a` is the last calculation, the `+`. The inner ones belong to its pin, with the same mark as a formula in a field (`ExpressionOwner`) |
-| Ids | from the names, as for new nodes today: `…/embers/flicker`, and inside a line its number, `…/embers/flicker#2`. Editing a line touches no other line |
-| Names of pins | a renamed input keeps its wire when exactly one input went and one of the same type came in the same edit. Otherwise the wire goes, with a message and Undo |
+| Ids | from the card and the name of the line, and inside a line its number: `flicker`, `flicker#2`. Editing a line touches no other line, and the card can get another name. An id that does not follow so (of a copy, a renamed pin) stands in `ids`, as everywhere |
+| Names of pins | a renamed input or output keeps its wire when exactly one input went and one of the same type came in the same edit. Otherwise the wire goes, with a message and Undo |
 | A file with a mistake in it | opens. The lines that can be read give the pins; the card says what is wrong; only the export stops, as for every line that cannot be read |
 | Undo | while typing: the letters. When the field is left or after a pause: one step of the document |
 | Group library | as other groups, with versions and locks. A locked one shows its text for reading |
@@ -132,7 +132,7 @@ The limits of the place count as for cards. A Code node of its own: 400 lines, 4
 
 | | Piece | Size | Needs |
 | --- | --- | --- | --- |
-| 1 | Language: a text of several lines with calculations inside, comments, ids, table of places; saving; converting on both sides | M | – |
+| 1 | Language: a text of several lines with calculations inside, comments, ids, table of places; saving; converting on both sides (**built**) | M | – |
 | 2 | Card, text field, list of pins, mistakes, Undo | L | #621 step 5 |
 | 3 | Compare, `and` `or` `not`, `? :` | S | 1 |
 | 4 | Turn into code, turn into nodes | M | 1, 2 |
@@ -172,3 +172,24 @@ long texts turns out badly in piece 2, look at a ready-made control then.
 ## 10. Not in it
 
 Signals, state and loops with an end that is worked out in play; HLSL, C++ or an engine's language in the graph (decided in the issue); a debugger that walks through lines; text for a whole stage in the place of its graph.
+
+## 11. What is built
+
+Piece 1 of section 8, without anything to see. `Converter/Compiler/Language`:
+
+| File | What it does |
+| --- | --- |
+| `CodeText.cs` | `Read(text, card, before, place)` gives the graph, all mistakes and the place of each node in the text; `Write(graph)` gives the text of a graph, or names the cards that no text can hold. It does not know what is saved |
+| `LineParser.Code.cs` | one line: an input, an output or a name, with calculations inside and a comment behind |
+| `EffectReader.Code.cs` | these lines go through the reader of all other lines, so a node, a pin or a type is the same there. Beside it: circles, near names, what cannot be called |
+| `NearNames.cs` | "Did you mean clamp?" |
+| `EffectReader.cs`, `EffectPrinter.cs` | `"view": "code"` in the `settings` of a graph, the text in its `code` |
+| `GraphSnapshot.Code` | the text beside the nodes that it gives |
+
+- **Question 3 of section 9 is still open.** Only `GraphSnapshot.Code` and its few lines in the reader and the printer say that the text is the truth. If the nodes are to be it, the file has the nodes with the same mark, and the text is made by `Write`; the reading stays as it is. What is lost then is the look of the text: empty lines, spaces, and comments behind a line.
+- **When nodes and text differ,** because something changed the nodes of a Code node without its text, the nodes are saved, as an ordinary Graph Group: they are what plays. The graph editor can do this until piece 2, as it still opens the group as cards.
+- **A name of a line has no `#`,** as the calculations inside a line are called by it. An input and an output cannot have one name, as both are lines: when a group with two such pins is written, one of them gets a number.
+- **A pin stays when only its value is wrong** (`Life : input Scalar = oops`), so the wires around the card stay too.
+- **Nothing is read as one:** `sin(a) + sin(a)` is two calculations, and `time * time` reads the time twice. Whoever wants one gives it a name.
+- **In the file the call is `group(…)`,** as the node is one; the view stands with the graph inside.
+- Tests: `--code-text`, and `--ir-owners` for the owners. Text and cards give the same bytes of a package on both sides, and so does another name of a line.

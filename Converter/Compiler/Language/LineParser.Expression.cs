@@ -64,7 +64,7 @@ internal sealed partial class LineParser
             Need(')', "after the calculation in brackets");
             return value;
         }
-        return IsCall() ? Invoke() : Operand();
+        return IsCall() ? Invoke() : Found(Operand());
     }
 
     // (1, 2, 3) is a vector, (1 + 2) and (1) are brackets.

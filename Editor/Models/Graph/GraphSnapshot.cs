@@ -55,6 +55,11 @@ public sealed record GraphSnapshot(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? GroupPlaces { get; init; }
 
+    // #612 (a Graph Group's child graph only): the text of a Code node, as its author wrote it. The nodes are what this text says (CodeText.Read); null for
+    // every other graph. When something else changed the nodes, the file gets them and not the text (EffectPrinter).
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Code { get; init; }
+
     public static bool ContentEquals(GraphSnapshot left, GraphSnapshot right) =>
         left.AutoDestroyWhenIdle == right.AutoDestroyWhenIdle &&
         left.EndWhenIdle == right.EndWhenIdle &&
@@ -86,6 +91,7 @@ public sealed record GraphSnapshot(
              pair.First.ChildGraph is not null && pair.Second.ChildGraph is not null &&
              ContentEquals(pair.First.ChildGraph, pair.Second.ChildGraph))) &&
         Graph.GroupPlaces.Equal(left, right) &&
+        left.Code == right.Code &&
         left.Connections.SequenceEqual(right.Connections);
 
     private static bool ResourceIdentitiesEqual(ResourceIdentityDocument? left, ResourceIdentityDocument? right)
@@ -103,6 +109,7 @@ public sealed record GraphSnapshot(
     {
         static GraphSnapshot Bare(GraphSnapshot graph) => graph with
         {
+            Code = null,
             Nodes = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment)
                 .Select(node => node with { X = 0, Y = 0, ChildGraph = node.ChildGraph is { } child ? Bare(child) : null }).ToArray()
         };
@@ -128,6 +135,7 @@ public sealed record GraphSnapshot(
             left.FixedStepRate != right.FixedStepRate ||
             left.FixedStepMaxSteps != right.FixedStepMaxSteps ||
             left.Seed != right.Seed ||
+            left.Code != right.Code ||
             (left.CurveLut ?? CurveLutSettings.Default) != (right.CurveLut ?? CurveLutSettings.Default) ||
             left.PreviewRange != right.PreviewRange ||
             left.PreviewMotion != right.PreviewMotion ||

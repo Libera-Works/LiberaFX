@@ -19,6 +19,7 @@ internal static class IrOwnerTests
         JoinedOperatorsAreFound();
         JoinedStepsAreFound();
         CpuIrWatch.JoinedNodesAreFound();
+        CodeNodesOwnNothing();
         var samples = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj", SearchOption.AllDirectories);
         var watch = new Watch();
         var cpu = new CpuIrWatch();
@@ -52,6 +53,48 @@ internal static class IrOwnerTests
         Console.WriteLine($"PASS owners of the pictures' steps: {pictures}");
         cpu.Check();
         Console.WriteLine($"PASS owners of the CPU's instructions: {cpu}");
+    }
+
+    /// <summary>#612: the text of a Code node is many nodes. Each has its own instructions, and the card has none, on both sides.</summary>
+    private static void CodeNodesOwnNothing()
+    {
+        foreach (var gpu in new[] { false, true })
+        {
+            var (graph, card, nodes) = CodeTextTests.ForOwners(gpu);
+            var seen = new OwnersSeen(new CpuIrWatch(), new Watch());
+            (VfxProgram.Watch, GpuIr.Watch) = (seen, seen);
+            try { EnginePackageExport.Compile(new GroupCompilationResolver([]).Resolve(graph, "code.lfxproj") with { AssetId = graph.AssetId }, "code"); }
+            finally { (VfxProgram.Watch, GpuIr.Watch) = (null, null); }
+            Require(seen.Faults.Count == 0, "A Code node: " + string.Join("\n  ", seen.Faults));
+            bool Is(string owner, Guid id) => owner.Contains(id.ToString("D"), StringComparison.OrdinalIgnoreCase) || owner.Contains(id.ToString("N"), StringComparison.OrdinalIgnoreCase);
+            Require(seen.Owners.Count > 0 && !seen.Owners.Any(owner => Is(owner, card)), "The card of a Code node owns an instruction.");
+            // A kernel has names of its own for its nodes (docs/design/code-node.md, section 5). That none is missing there is seen by CodeTextTests, which compares with cards.
+            var calculations = graph.Nodes.SelectMany(All).Where(node => nodes.Contains(node.Id) && !GroupBoundarySchema.IsInput(node.Kind) && !GroupBoundarySchema.IsOutput(node.Kind)).ToArray();
+            Require(calculations.Length == 12, $"The text has {calculations.Length} calculations.");
+            if (!gpu) Require(calculations.All(node => seen.Owners.Any(owner => Is(owner, node.Id))), "A calculation of a Code node has no owner: " + string.Join(", ", calculations.Where(node => !seen.Owners.Any(owner => Is(owner, node.Id))).Select(node => node.Name)));
+        }
+        static IEnumerable<GraphNodeSnapshot> All(GraphNodeSnapshot node) => (node.ChildGraph?.Nodes ?? []).SelectMany(All).Prepend(node);
+    }
+
+    /// <summary>The two watches, and the names of all owners.</summary>
+    private sealed class OwnersSeen(CpuIrWatch cpu, Watch gpu) : ICpuIrWatch, IGpuIrWatch
+    {
+        public HashSet<string> Owners { get; } = new(StringComparer.Ordinal);
+        public IReadOnlyList<string> Faults => [.. cpu.Faults, .. gpu.Faults];
+        public void Translated(VfxProgram program, IReadOnlyList<GraphNodeSnapshot> nodes, IReadOnlyList<GraphConnectionSnapshot> wires,
+            Func<IReadOnlyList<GraphNodeSnapshot>, IReadOnlyList<GraphConnectionSnapshot>, VfxProgram> compile) => cpu.Translated(program, nodes, wires, compile);
+        public void Encoded(VfxProgram program, CpuIrTrace trace, byte[] bytes)
+        {
+            Owners.UnionWith(trace.Nodes.Concat(trace.Before.Instructions.Concat(trace.After.Instructions).Select(item => item.Node)).Select(node => node.ToString()));
+            cpu.Encoded(program, trace, bytes);
+        }
+        void IGpuIrWatch.Translated(IrNode node, IReadOnlyList<GpuNode> kernel, IReadOnlyList<GpuNode> alone) => ((IGpuIrWatch)gpu).Translated(node, kernel, alone);
+        void IGpuIrWatch.Lowered(KernelGraph before, KernelGraph after, Func<KernelGraph, KernelGraph> lower) => ((IGpuIrWatch)gpu).Lowered(before, after, lower);
+        public void Compiled(GpuIrTrace trace)
+        {
+            Owners.UnionWith((trace.Graph.Declared ?? []).Concat(trace.After.Instructions.Select(item => item.Node)).Select(node => node.ToString()));
+            gpu.Compiled(trace);
+        }
     }
 
     /// <summary>x * y + z of three nodes, compiled and then joined by a pass, or by the lowering of the Add, or with a step in the packet that no instruction gives.</summary>

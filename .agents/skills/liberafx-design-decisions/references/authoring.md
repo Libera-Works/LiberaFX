@@ -191,6 +191,9 @@
 - **`node.parameter` follows the number on the other card (user, 2026-12-31).** A parameter that a wire or a formula gives is no number, and the message says so.
 - **Arguments have the word of their pin (2026-12-31, 2027-01-01):** `clamp(value:, min:, max:)`. The word stands as `"call"` in the node's JSON, so a new label changes no file; the one-letter id is read for ever and never written. A word that changes later goes to `"formerCalls"` and is read for ever too (Floor: `src` became `value`, 2027-01-01). `a:` stays where the pin is called A or Input A, and where the node has a value `value` beside the pin (Bool to Scalar, the Spawnable outputs). Port ids do not change.
 - **A constant without inputs keeps its card, id and wires (user, 2026-12-31).** Inside it is a Compose node (one component) or a named value (the whole); back to numbers makes it the constant again.
+- **The text of a Code node (#612; by recommendation, 2027-01-01, the user has not said yet whether text or nodes are the truth):** `CodeText` reads and writes a text and does not know what is saved; only `GraphSnapshot.Code` and its lines in the reader and the printer do. Keep it so until the user has answered.
+  - Ids follow from the card and the name of the line (`flicker#2` for a calculation inside), so another name of the card or another line changes none. When the nodes were changed without the text, the nodes are saved as an ordinary group.
+  - Each call is a node of its own, also when two are the same. Signals, variables, curves and nodes with a graph stay outside.
 - By recommendation, 2026-12-31:
   - `time` needs no brackets in a field; a card called `time` goes first, and then the time of the effect is `time()`.
   - Typing in one visit of a field is one undo step.

@@ -38,6 +38,12 @@ public static class EffectPrinter
                 lines.Clear();
                 root.Collect(lines);
                 var file = new EffectFile { AssetId = graph.AssetId, Settings = Changed(graph) };
+                // A module is the graph inside a card, so it can be a text itself.
+                if (root.IsCode)
+                {
+                    file.Settings[CodeText.ViewKey] = CodeText.View;
+                    file.Module = [];
+                }
                 root.Write(file, EffectFile.Main, lines, marks);
                 return file;
             }
@@ -71,6 +77,23 @@ public static class EffectPrinter
         return scope.ExpressionLines(ownerId, portId, names);
     }
 
+    /// <summary>One node of a graph that <see cref="CodeText.Write"/> puts into words. <see cref="Reason"/> is why it cannot.</summary>
+    internal sealed record CodeLine(GraphNodeSnapshot Node, string Name, EffectLine? Line, string? Reason) { public string Raw { get; init; } = ""; }
+
+    internal static IReadOnlyList<CodeLine> CodeLines(GraphSnapshot graph, out IReadOnlyList<string> comments)
+    {
+        graph = ExpressionNodes.DropInvalidMarks(EffectForm.Of(graph with { Code = null }));
+        comments = [.. graph.Nodes.Where(node => node.Kind == GraphNodeKind.Comment).Select(node => string.Join('\n', new[] { node.Name == GraphNodeDefinition.Find(node.Kind)!.Name ? "" : node.Name, LineNames.Parameter(node, "text") ?? "" }
+            .Where(text => !string.IsNullOrWhiteSpace(text)))).Where(text => text.Length > 0)];
+        // A name that can stand in a text stays as it is, so the pins of the card keep theirs.
+        var known = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && node.Name != GraphNodeDefinition.Find(node.Kind)?.Name && (Words.IsPlain(node.Name) && !Words.IsKept(node.Name) || LineNames.Own(node) is not null || node.ExpressionOwner is not null))
+            .ToDictionary(node => node.Id, node => node.ExpressionOwner is not null ? node.Name : (LineNames.Own(node) ?? node.Name).Replace('#', ' '));
+        var scope = new Scope(graph, GraphNodeKind.GraphGroup, known, 1);
+        var names = new Dictionary<Guid, string>();
+        scope.Collect(names);
+        return scope.CodeLines(names);
+    }
+
     private static void Add(EffectFile file, EffectFile loose)
     {
         foreach (var (name, value) in loose.Rest) file.Rest.TryAdd(name, value?.DeepClone());
@@ -86,13 +109,13 @@ public static class EffectPrinter
     private static JsonObject Settings(GraphSnapshot graph)
     {
         var json = (JsonObject)JsonSerializer.SerializeToNode(graph with { Nodes = [], Connections = [], AssetId = null }, Strict)!;
-        foreach (var name in new[] { "Nodes", "Connections", "AssetId" }) json.Remove(name);
+        foreach (var name in new[] { "Nodes", "Connections", "AssetId", "Code" }) json.Remove(name);
         return json;
     }
 
     private static readonly GraphSnapshot Nothing = new([], []);
     /// <summary>True for a graph that has nothing but nodes and wires, as nearly all have.</summary>
-    private static bool HasNoSettings(GraphSnapshot graph) => graph with { Nodes = Nothing.Nodes, Connections = Nothing.Connections, AssetId = null, Lines = null } == Nothing;
+    private static bool HasNoSettings(GraphSnapshot graph) => graph with { Nodes = Nothing.Nodes, Connections = Nothing.Connections, AssetId = null, Lines = null, Code = null } == Nothing;
     private static bool SameSettings(GraphSnapshot a, GraphSnapshot b) => HasNoSettings(a) && HasNoSettings(b) || JsonNode.DeepEquals(Settings(a), Settings(b));
 
     private static JsonObject Changed(GraphSnapshot graph) => HasNoSettings(graph) ? [] : new(Settings(graph).Where(pair => !JsonNode.DeepEquals(pair.Value, NoSettings[pair.Key]))
@@ -128,6 +151,8 @@ public static class EffectPrinter
         private readonly Dictionary<Guid, NamedValues.Card> _declared;
         private readonly IReadOnlyList<GraphConnectionSnapshot> _wires;
         private bool _renamed;
+        /// <summary>The graph is written as the text of its Code node (#612), as long as its nodes are what that says.</summary>
+        public bool IsCode { get; private set; }
 
         public bool HasClosed => _cards.Any(card => card.Closed || card.Child?.HasClosed == true);
         /// <summary>The text of a closed line gives it, or another one, a name that the last text did not count on.</summary>
@@ -152,7 +177,9 @@ public static class EffectPrinter
                 if (!_byId.TryAdd(node.Id, card)) throw new InvalidDataException($"The id of '{node.Name}' belongs to two nodes.");
                 _cards.Add(card);
             }
-            var lines = LineNames.Of(_cards.Select(card => (card.Node, card.Closed)).ToArray(), _wires, names, depth == 0);
+            IsCode = graph.Code is not null && (owner is null || owner == GraphNodeKind.GraphGroup);
+            // The nodes of a text have the names of its lines.
+            var lines = IsCode ? _cards.Select(card => card.Node.Name).ToArray() : LineNames.Of(_cards.Select(card => (card.Node, card.Closed)).ToArray(), _wires, names, depth == 0);
             for (var index = 0; index < _cards.Count; index++) _cards[index].Name = lines[index];
         }
 
@@ -219,9 +246,45 @@ public static class EffectPrinter
             return (lines, new WireOperand(rootSource.Name, pin, 1));
         }
 
-        public void Write(EffectFile file, string path, Dictionary<Guid, string> names, bool marks)
+        public IReadOnlyList<CodeLine> CodeLines(Dictionary<Guid, string> names)
+        {
+            PrepareWires(names);
+            var read = new HashSet<Guid>();
+            var lines = new List<CodeLine>(_cards.Count);
+            foreach (var card in _cards)
+            {
+                CodeLine Refused(string reason) => new(card.Node, card.Name, null, reason);
+                if (card.Closed) lines.Add(Refused("This line could not be read."));
+                else if (card.Definition is null) lines.Add(Refused("The definition of this node is missing."));
+                else if (card.Node.ReadsParameter is null && card.Node.Kind != NamedValues.Declaration && !GroupBoundarySchema.IsInput(card.Node.Kind) && !GroupBoundarySchema.IsOutput(card.Node.Kind) &&
+                    CodeText.Refusal(card.Definition) is { } refusal) lines.Add(Refused(refusal));
+                else
+                {
+                    var data = new EffectGraphText();
+                    var text = Line(card, data, read, false).Text;
+                    var line = LineParser.Parse(text);
+                    // What stood under a wire does nothing.
+                    if ((data.Data[card.Name] as JsonObject)?.Any(pair => pair.Key != "held") == true) lines.Add(Refused("This node has a value that no text can say, such as a curve or a table."));
+                    else if (GroupBoundarySchema.IsInput(card.Node.Kind) && line.Form != LineForm.Input) lines.Add(Refused("This input has more to it than 'name : input Type = value' can say."));
+                    else if (GroupBoundarySchema.IsOutput(card.Node.Kind) && line.Form != LineForm.Output) lines.Add(Refused("An output of a Code node needs a value."));
+                    else lines.Add(new(card.Node, card.Name, line, null) { Raw = text });
+                }
+            }
+            return lines;
+        }
+
+        /// <param name="cardId">The card of the graph; null for the outermost one.</param>
+        public void Write(EffectFile file, string path, Dictionary<Guid, string> names, bool marks, Guid? cardId = null)
         {
             _renamed = false;
+            if (IsCode)
+            {
+                var said = new EffectGraphText { Code = [.. CodeText.Lines(_graph.Code!)], Settings = path == EffectFile.Main ? [] : Changed(_graph) };
+                if (path != EffectFile.Main) said.Settings[CodeText.ViewKey] = CodeText.View;
+                foreach (var node in _graph.Nodes.Where(node => node.Id != CodeText.Id(cardId ?? Guid.Empty, node.Name))) said.Ids[node.Name] = node.Id;
+                file.Graphs.Add(path, said);
+                return;
+            }
             var text = new EffectGraphText { Settings = path == EffectFile.Main ? [] : Changed(_graph) };
             file.Graphs.Add(path, text);
             PrepareWires(names);
@@ -312,7 +375,7 @@ public static class EffectPrinter
                     target.Insert(0, EffectReader.TargetLine, card.Name);
                 }
             foreach (var node in _graph.Nodes.Where(node => node.Kind == GraphNodeKind.Comment)) text.Comments.Add(Comment(node));
-            foreach (var card in _cards) card.Child?.Write(file, EffectFile.Path(path, card.Name), names, marks);
+            foreach (var card in _cards) card.Child?.Write(file, EffectFile.Path(path, card.Name), names, marks, card.Node.Id);
         }
 
         /// <summary>How many lines stand in an 'on' that is closed.</summary>
@@ -580,6 +643,15 @@ public static class EffectPrinter
         {
             InvalidDataException Lost(GraphNodeSnapshot node, string what) => new($"'{node.Name}' ({node.Kind.Value}) in the graph '{path}' cannot be written in the effect language: {what}.");
             var changed = false;
+            if (IsCode)
+            {
+                if (path != EffectFile.Main && !SameSettings(read, _graph)) throw new InvalidDataException($"The settings of the graph '{path}' cannot be written in the effect language.");
+                // A line that is closed here can be readable by now, when the node that it calls came since: the text is right then.
+                if (SaysTheSame(read) || read.Nodes.Count(node => EffectReader.IsClosed(node.Kind)) != _graph.Nodes.Count(node => EffectReader.IsClosed(node.Kind))) return false;
+                // Something changed the nodes and not the text. The nodes are what plays, so they are saved, as an ordinary group.
+                IsCode = false;
+                return true;
+            }
             if (read.Nodes.Count != _graph.Nodes.Count) throw new InvalidDataException($"The graph '{path}' cannot be written in the effect language: it has {_graph.Nodes.Count} nodes and gives {read.Nodes.Count}.");
             if (_uses.Count > 0)
             {
@@ -617,6 +689,14 @@ public static class EffectPrinter
             for (var index = 0; index < _cards.Count; index++)
                 if (_cards[index].Child is { } child) again |= child.Check(made[index].ChildGraph!, names, EffectFile.Path(path, _cards[index].Name));
             return again;
+        }
+
+        /// <summary>The graph that a text gives has these nodes and wires. Where they stand does not count, as nobody sees it.</summary>
+        private bool SaysTheSame(GraphSnapshot read)
+        {
+            var nodes = read.Nodes.ToDictionary(node => node.Id);
+            return nodes.Count == _graph.Nodes.Count && _graph.Nodes.All(node => nodes.TryGetValue(node.Id, out var other) && Same(node with { X = 0, Y = 0 }, other with { X = 0, Y = 0 })) &&
+                read.Connections.ToHashSet().SetEquals(_graph.Connections);
         }
 
         /// <summary>A closed line without its text, which a mark took the place of.</summary>

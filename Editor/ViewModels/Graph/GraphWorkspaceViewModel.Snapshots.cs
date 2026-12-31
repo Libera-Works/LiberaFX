@@ -94,7 +94,8 @@ public sealed partial class GraphWorkspaceViewModel
             WarmupTime = currentGraph.WarmupTime,
             WarmupFps = currentGraph.WarmupFps,
             RenderView = currentGraph.RenderView,
-            GroupPlaces = currentGraph.GroupPlaces
+            GroupPlaces = currentGraph.GroupPlaces,
+            Code = currentGraph.Code
         };
     }
 

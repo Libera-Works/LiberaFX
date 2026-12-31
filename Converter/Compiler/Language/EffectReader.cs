@@ -55,6 +55,14 @@ public static partial class EffectReader
 
     public static EffectRead Read(EffectFile file) => Read(file, []);
 
+    /// <summary>The text of a Code node (<see cref="CodeText.Read"/>).</summary>
+    internal static CodeRead ReadCode(string text, Guid card, IReadOnlyDictionary<string, Guid> ids, NodePlace? place)
+    {
+        var file = new EffectFile();
+        file.Graphs.Add(EffectFile.Main, new() { Code = [.. CodeText.Lines(text)], Ids = new(ids, StringComparer.Ordinal) });
+        return new Reading(file, new Dictionary<(string, int), (int, string)>(), false).RunCode(card, place);
+    }
+
     /// <summary>As <see cref="Read(EffectFile)"/>, for the printer: it compares every node and wire with those that it wrote, so nothing else about them has to be asked.</summary>
     internal static EffectRead ReadAgain(EffectFile file) => Read(file, [], false);
 
@@ -211,7 +219,7 @@ public static partial class EffectReader
         _ => GraphEnumDefinition.TryGetTypeId(type, out _) ? "a choice (.Name)" : $"a value of the type {type}, which stands in the data (@)"
     };
 
-    private sealed class Reading(EffectFile file, IReadOnlyDictionary<(string Graph, int Line), (int Column, string Message)> close, bool validate)
+    private sealed partial class Reading(EffectFile file, IReadOnlyDictionary<(string Graph, int Line), (int Column, string Message)> close, bool validate)
     {
         private readonly Dictionary<Guid, string> _names = [];
         private readonly List<EffectProblem> _problems = [];
@@ -222,7 +230,7 @@ public static partial class EffectReader
 
         public EffectRead Run()
         {
-            var root = Build(EffectFile.Main, null, 0);
+            var root = Build(EffectFile.Main, null, 0, null);
             root = Settings(root, file.Settings, "settings");
             foreach (var (path, text) in file.Graphs)
                 if (!_read.Contains(path))
@@ -256,17 +264,19 @@ public static partial class EffectReader
         {
             if (settings.Count == 0) return graph;
             var json = (JsonObject)settings.DeepClone();
-            foreach (var name in new[] { "Nodes", "Connections" })
+            json.Remove(CodeText.ViewKey);
+            foreach (var name in new[] { "Nodes", "Connections", "Code" })
                 if (json.ContainsKey(name)) throw new InvalidDataException($"{where} has {name}; those stand in the code.");
             (json["Nodes"], json["Connections"]) = (new JsonArray(), new JsonArray());
-            try { return json.Deserialize<GraphSnapshot>(Options)! with { Nodes = graph.Nodes, Connections = graph.Connections }; }
+            try { return json.Deserialize<GraphSnapshot>(Options)! with { Nodes = graph.Nodes, Connections = graph.Connections, Code = graph.Code }; }
             catch (JsonException error) { throw new InvalidDataException($"{where} cannot be read: {error.Message}", error); }
         }
 
-        private GraphSnapshot Build(string path, GraphNodeKind? owner, int depth)
+        private GraphSnapshot Build(string path, GraphNodeKind? owner, int depth, Guid? card)
         {
             _read.Add(path);
             var text = file.Graphs[path];
+            if (IsCode(path, owner, text)) return Code(path, text, card, null) is var said && path == EffectFile.Main ? said : Settings(said, Named(path, said, text.Settings), $"graphs/{path}/settings");
             var graph = new GraphReading(this, path, text, owner, depth).Run();
             return path == EffectFile.Main ? graph : Settings(graph, Named(path, graph, text.Settings), $"graphs/{path}/settings");
         }
@@ -294,17 +304,22 @@ public static partial class EffectReader
         }
 
         /// <summary>The graph inside a line; null when the file has none.</summary>
-        internal GraphSnapshot? Inner(string path, string line, int number, GraphNodeKind? owner, int depth)
+        internal GraphSnapshot? Inner(string path, string line, int number, GraphNodeKind? owner, int depth, Guid card)
         {
             var inner = EffectFile.Path(path, line);
             _owners.TryAdd(inner, (path, number));
-            return inner == EffectFile.Main || !file.Graphs.ContainsKey(inner) || _read.Contains(inner) ? null : Build(inner, owner, depth + 1);
+            return inner == EffectFile.Main || !file.Graphs.ContainsKey(inner) || _read.Contains(inner) ? null : Build(inner, owner, depth + 1, card);
         }
 
         internal bool HasInner(string path, string line) => EffectFile.Path(path, line) is var inner && inner != EffectFile.Main && file.Graphs.ContainsKey(inner);
 
         internal Guid Id(string path, string line, out bool taken)
         {
+            if (_cards.TryGetValue(path, out var card))
+            {
+                taken = false;
+                return CodeId(path, line, card);
+            }
             var key = EffectFile.Path(path, line);
             var id = file.Graphs[path].Ids.TryGetValue(line, out var saved) ? saved : DerivedId(file.AssetId, key);
             taken = !_ids.Add(id);
@@ -344,7 +359,7 @@ public static partial class EffectReader
     }
 
     /// <summary>One line and the node it becomes.</summary>
-    private sealed class Row
+    private sealed partial class Row
     {
         public required int Number { get; init; }
         public required string Raw { get; init; }
@@ -373,7 +388,7 @@ public static partial class EffectReader
         public bool IsBlock => Closed is null && Line?.Form is LineForm.On or LineForm.End;
     }
 
-    private sealed partial class GraphReading(Reading all, string path, EffectGraphText text, GraphNodeKind? owner, int depth)
+    private sealed partial class GraphReading(Reading all, string path, EffectGraphText text, GraphNodeKind? owner, int depth, IReadOnlyList<CodeText.Row>? code = null)
     {
         private readonly List<Row> _rows = [];
         private readonly Dictionary<string, Row> _byName = new(StringComparer.Ordinal);
@@ -407,6 +422,7 @@ public static partial class EffectReader
                 foreach (var row in _rows.Where(row => !row.IsBlock)) Make(row);
                 Readers();
                 Connect();
+                if (code is not null) Circles();
                 // An 'on' or a } that is closed is a card too. They get their names last and in their order.
                 if (_changed) continue;
                 foreach (var row in _rows.Where(row => !row.IsBlock && row.Name.Length == 0))
@@ -425,7 +441,7 @@ public static partial class EffectReader
                 _notes.Add(new(path, 0, 0, $"There is data for '{name}', but no such line. It is kept, but nothing uses it.", EffectProblemKind.Note));
             }
             if (text.Rest.Count > 0) all.Loose(path, text.Rest);
-            all.Report(_problems.Concat(_notes).OrderBy(problem => problem.Line).ThenBy(problem => problem.Column));
+            all.Report(_problems.Concat(_notes).Select(Said).OrderBy(problem => problem.Line).ThenBy(problem => problem.Column));
             return nodes;
         }
 
@@ -433,6 +449,11 @@ public static partial class EffectReader
 
         private void Lines()
         {
+            if (code is not null)
+            {
+                CodeLines(code);
+                return;
+            }
             for (var index = 0; index < text.Code.Count; index++)
             {
                 var raw = text.Code[index];
@@ -478,7 +499,7 @@ public static partial class EffectReader
                 if (depth >= MaximumDepth) Close(row, column, $"Graphs stand at most {MaximumDepth} deep in each other.");
                 else
                 {
-                    row.Child = all.Inner(path, row.Name, row.Number, row.Closed is null ? row.Kind : KindIn(row.Raw), depth);
+                    row.Child = all.Inner(path, row.Name, row.Number, row.Closed is null ? row.Kind : KindIn(row.Raw), depth, row.Id);
                     if (row.Closed is null && row.Definition is { } known && !NeedsGraph(known.Kind) && !GpuParticleEditorService.IsGpu(known.Kind))
                         Close(row, column, $"The file has a graph '{EffectFile.Path(path, row.Name)}', but this node has none inside.");
                 }
@@ -487,7 +508,7 @@ public static partial class EffectReader
                 Close(row, column, $"The graph '{EffectFile.Path(path, row.Name)}' of this node is not in the file.");
         }
 
-        private void Identify(Row row) => (row.Definition, row.Kind) = IdentifyLine(row.Line!, owner, allowUnknown: true);
+        private void Identify(Row row) => (row.Definition, row.Kind) = code is null ? IdentifyLine(row.Line!, owner, allowUnknown: true) : IdentifyCode(row.Line!);
 
         /// <summary>The arguments without the kind of an unknown node.</summary>
         private static IEnumerable<LineArgument> Arguments(Row row) => LineArguments(row.Line!);
@@ -649,7 +670,7 @@ public static partial class EffectReader
                     {
                         var input = Input(row, argument, index);
                         var signal = row.Pins.Definition is { } definition && definition.GetInputPortCategory(input) == GraphPortCategory.Signal;
-                        if (!_byName.TryGetValue(value.Name, out var source) || source.IsBlock) throw LineParser.Error(value.Column, $"There is no line '{value.Name}'.");
+                        if (!_byName.TryGetValue(value.Name, out var source) || source.IsBlock) throw LineParser.Error(value.Column, $"There is no line '{value.Name}'." + NearLine(value.Name));
                         if (source == row) throw LineParser.Error(value.Column, "A line cannot use its own value.");
                         var output = Output(row, source, value, signal, row.Pins.Definition is null);
                         if (source.Pins.Definition is { } from && row.Pins.Definition is not null && from.GetOutputPortCategory(output) == GraphPortCategory.Signal != signal)
@@ -736,8 +757,8 @@ public static partial class EffectReader
                 nodes.Add(node);
             }
             for (var index = 0; index < rows.Length; index++)
-                if (ReadExpressionOwner(rows[index]) is { } exprOwner) nodes[index] = nodes[index] with { ExpressionOwner = exprOwner };
-            if (missing.Count > 0) Arrange(nodes, missing);
+                if ((code is null ? ReadExpressionOwner(rows[index]) : OwnerInCode(rows[index])) is { } exprOwner) nodes[index] = nodes[index] with { ExpressionOwner = exprOwner };
+            if (missing.Count > 0 && code is null) Arrange(nodes, missing); // nobody sees the cards of a text
             Uses(rows, nodes);
             Comments(nodes);
             var byId = rows.ToDictionary(row => row.Id, row => row.Pins.Definition);
