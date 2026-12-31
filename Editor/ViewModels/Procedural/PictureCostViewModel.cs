@@ -1,3 +1,4 @@
+using LiberaFx.Converter.Cpu;
 using LiberaFx.ViewModels.Main;
 
 namespace LiberaFx.ViewModels.Procedural;
@@ -28,9 +29,7 @@ public sealed record CardCost(long Runs, double Weight, IReadOnlyList<string> As
 public sealed record PictureCost(long Steps, long Noises, double Weight, PictureCostBorders Borders, bool CanBecomeTexture,
     IReadOnlyDictionary<Guid, CardCost> Cards, string? NormalMap = null, double ComputedAgain = 0, PictureTextureHint? Texture = null, PictureTextures? Textures = null)
 {
-    /// <summary>From here on the author is told. Below it is the normal work of the compiler.</summary>
-    public const double ClearPart = .25;
-    public bool ComputesMuchAgain => ComputedAgain >= ClearPart;
+    public bool ComputesMuchAgain => ComputedAgain >= PixelProgramCost.ClearPart;
 }
 
 /// <summary>The different textures that a material reads (#356). More than the maximum can be edited and saved, but not exported.</summary>

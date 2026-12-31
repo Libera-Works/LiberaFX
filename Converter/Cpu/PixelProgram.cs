@@ -36,7 +36,12 @@ internal sealed record PixelNodeCost(long Runs, double Weight, IReadOnlyList<Gui
 /// ComputedAgain: the weight of the values that are computed again because the registers are full.
 /// </summary>
 internal sealed record PixelProgramCost(long Steps, long Noises, double Weight, bool CanBecomeTexture, bool UsesTime,
-    IReadOnlyDictionary<Guid, PixelNodeCost> Nodes, double ComputedAgain);
+    IReadOnlyDictionary<Guid, PixelNodeCost> Nodes, double ComputedAgain)
+{
+    /// <summary>The part of the weight that is computed again from which on the author is told. Below it is the normal work of the compiler.</summary>
+    public const double ClearPart = .25;
+    public double PartAgain => Weight > 0 ? ComputedAgain / Weight : 0;
+}
 
 /// <summary>A compiled picture: steps and constants in the row form of docs/design/procedural-textures-2.md section 4.</summary>
 internal sealed record PixelProgram(PixelStep[] Steps, PixelRow[] Constants, int Output, int Registers,

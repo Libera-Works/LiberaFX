@@ -113,6 +113,10 @@ an implicit input to an unattended build:
 | `--trust-pack <pack id>=<sha256>` | Repeatable. Allows the DLL of a node pack to run when its content has this SHA-256 ([A node made by C# code](node-packs.md#own-code-nodes)). A DLL is a program: without this option none runs, and a DLL with other content stops the command. |
 | `--force` | Replace existing target files. It does not delete obsolete outputs or make the command an incremental build. |
 
+A line `warning: <input>: Material '<name>': …` tells of a material that computes a quarter or more of its work again,
+because its picture needs more values at one time than the shader can hold, and which node helps most as a texture. The
+editor shows the same beside the picture. The effect is converted all the same.
+
 For reproducible builds, pin the converter, SDK, projects and group/node
 libraries to recorded revisions. “Latest groups” means latest in those supplied
 libraries at conversion time; snapshot those inputs before a release.

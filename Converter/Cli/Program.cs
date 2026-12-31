@@ -371,6 +371,8 @@ internal static class Converter
             foreach (var note in GlobalGameIoLowering.Notes(graph)) Console.Error.WriteLine($"warning: {input}: {note}");
             // #391: never a reason to refuse the effect.
             foreach (var line in RendererReport.Of(graph)) Console.Error.WriteLine($"warning: {input}: {line.English}");
+            // #356: as the editor says it beside the picture.
+            foreach (var line in MaterialCostReport.Of(graph)) Console.Error.WriteLine($"warning: {input}: {line}");
             // #97: one package per target engine, <name>.<engine>.lfxp next to the requested output.
             // #244: an output named *.lfxbundle writes <name>.<engine>.lfxbundle (the effect and its soft libraries).
             if (export is null)

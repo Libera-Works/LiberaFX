@@ -47,9 +47,9 @@ public sealed class CompiledPictureCosts : IPictureCostSource
             var recipe = ProceduralResourceSchema.ReadEffective(picture);
             var incoming = around.ToLookup(edge => edge.TargetNodeId);
             var cost = PixelProgramCompiler.Compile(kind, recipe, picture, incoming).Cost;
-            var again = cost.Weight > 0 ? cost.ComputedAgain / cost.Weight : 0;
+            var again = cost.PartAgain;
             // Only a material samples textures. Finding the node takes as long as compiling, so only when it is shown.
-            var texture = again >= PictureCost.ClearPart && kind == "ProceduralMaterial" ? PixelProgramCompiler.TextureFor(recipe, picture, incoming, cost) : null;
+            var texture = again >= PixelProgramCost.ClearPart && kind == "ProceduralMaterial" ? PixelProgramCompiler.TextureFor(recipe, picture, incoming, cost) : null;
             var names = recipe.Operations.ToDictionary(op => op.Id, op => string.IsNullOrWhiteSpace(op.Name) ? ProceduralResourceSchema.PixelNames[op.Kind] : op.Name.Trim());
             return (new(cost.Steps, cost.Noises, cost.Weight,
                 kind == "ProceduralTexture" && !cost.UsesTime ? PictureCostBorders.BakedOnce : PictureCostBorders.EveryPixel,

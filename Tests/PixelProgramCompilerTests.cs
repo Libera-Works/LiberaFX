@@ -5,6 +5,8 @@ using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Project;
+using LiberaFx.Models.Commands;
+using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Procedural;
 
 namespace LiberaFx.Tests;
@@ -205,6 +207,60 @@ internal static class PixelProgramCompilerTests
         Require(PixelProgramCompiler.TooLarge("ProceduralMaterial", TooLarge(), large, Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId))?.Message == refusal!.Message,
             "The quick check has the same message.");
         Again();
+        Reported();
+    }
+
+    // Every noise is read early and again late, so they do not all fit.
+    private static GraphNodeSnapshot Material(string name, int noises)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.TypeName == "ProceduralMaterial");
+        var operations = new List<ProceduralPixelOperation>();
+        for (var index = 0; index < noises; ++index)
+            operations.Add(ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.NoiseKind, 0) with { Name = $"Cloud {index + 1}", Seed = (uint)index + 1 });
+        for (var round = 0; round < 2; ++round)
+            for (var index = 1; index <= noises; ++index)
+                operations.Add(ProceduralResourceSchema.WithPixelInput(ProceduralResourceSchema.CreatePixel((uint)(round == 0 ? PictureKind.Add : PictureKind.Multiply), (uint)operations.Count), 1, (uint)index));
+        // The particle's colour, so the whole cannot be a texture.
+        operations.Add(ProceduralResourceSchema.CreatePixel((uint)PictureKind.ParticleColor, 0));
+        operations.Add(ProceduralResourceSchema.WithPixelInput(ProceduralResourceSchema.CreatePixel((uint)PictureKind.Multiply, (uint)operations.Count - 1), 1, (uint)operations.Count));
+        return ProceduralPixelGraph.WithRecipe(new(Guid.NewGuid(), definition.Kind, name, 0, 0, definition.PortType, definition.PortCategory),
+            new() { Operations = [.. operations], OutputRegister = (uint)operations.Count });
+    }
+
+    /// <summary>#356: the converter program converts an effect with a heavy material, and says so.</summary>
+    public static void ToldByTheConverter(string root)
+    {
+        foreach (var (material, told) in new[] { (Material("Heavy", 24), true), (Material("Light", 2), false) })
+        {
+            var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+            workspace.InitializeFromSnapshot(new([material], []));
+            using var saved = new MemoryStream();
+            new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
+            var effect = Path.Combine(Directory.CreateDirectory(Path.Combine(root, material.Name)).FullName, "effect.lfxproj");
+            File.WriteAllBytes(effect, saved.ToArray());
+            var start = new System.Diagnostics.ProcessStartInfo(TestEnvironment.ConverterExecutable(), ["convert", effect, Path.ChangeExtension(effect, ".lfxp")])
+                { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
+            using var process = System.Diagnostics.Process.Start(start)!;
+            var error = process.StandardError.ReadToEndAsync();
+            _ = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            Require(process.ExitCode == 0 && error.Result.Contains($"effect.lfxproj: Material '{material.Name}': ", StringComparison.Ordinal) == told, $"{material.Name}: exit code {process.ExitCode}, {error.Result}");
+        }
+    }
+
+    // #356: a conversion without the editor says the same of a material as the editor does.
+    private static void Reported()
+    {
+        var (light, heavy) = (Material("Light", 2), Material("Heavy", 24));
+        var group = GraphNodeDefinition.All.Single(item => item.TypeName == "GraphGroup");
+        var inner = new GraphNodeSnapshot(Guid.NewGuid(), group.Kind, "Inside", 0, 0, group.PortType, group.PortCategory) { ChildGraph = new([heavy], []) };
+        var cost = CompiledPictureCosts.Of(heavy, []).Cost;
+        Require(cost is { ComputesMuchAgain: true } && CompiledPictureCosts.Of(light, []).Cost is { ComputesMuchAgain: false }, "The heavy picture computes much again: " + cost?.ComputedAgain);
+        var lines = MaterialCostReport.Of(new([light, heavy, inner], []));
+        Require(lines.Count == 2 && lines[0] == lines[1] && lines[0].StartsWith($"Material 'Heavy': {Math.Round(cost!.ComputedAgain * 100)} % of its work", StringComparison.Ordinal),
+            "Only the heavy material is told, in a group too: " + string.Join(" | ", lines));
+        Require(lines[0].Contains(cost!.Texture is { } hint ? $"make '{hint.Node}' a texture: that saves about {Math.Round(hint.Saves * 100)} %" : "Fewer branches", StringComparison.Ordinal), "It names the editor's node: " + lines[0]);
+        Require(MaterialCostReport.Of(new([ProceduralPixelGraph.WithRecipe(heavy, TooLarge())], [])).Count == 0, "A material that the conversion refuses is told there.");
     }
 
     private static readonly Guid[] LargeIds = [.. Enumerable.Range(0, 32).Select(_ => Guid.NewGuid())];
@@ -420,7 +476,7 @@ internal static class PixelProgramCompilerTests
                         var program = PixelProgramCompiler.Compile(kind, recipe, node, incoming);
                         Rules(program);
                         // A texture has 128 registers. A material has 8 and pays in every pixel for a value that it computes again (#163); the limit is where the editor warns.
-                        Require(kind == "ProceduralTexture" ? program.Registers <= PixelProgram.BakeRegisters : program.Registers <= PixelProgram.MaximumRegisters && program.Cost.ComputedAgain <= program.Cost.Weight * LiberaFx.ViewModels.Procedural.PictureCost.ClearPart,
+                        Require(kind == "ProceduralTexture" ? program.Registers <= PixelProgram.BakeRegisters : program.Registers <= PixelProgram.MaximumRegisters && program.Cost.ComputedAgain <= program.Cost.Weight * PixelProgramCost.ClearPart,
                             $"{path}, {node.Name}: {program.Registers} registers, {program.Cost.ComputedAgain:0.##} of its weight of {program.Cost.Weight:0.##} computed again.");
                         foreach (var port in incoming[node.Id].Select(edge => edge.TargetPortId).OfType<string>().Where(port => Reached(recipe).Contains(port)))
                             Require(program.Bindings.Any(binding => binding.Port == port), $"{path}: the wire to {port} writes no row.");

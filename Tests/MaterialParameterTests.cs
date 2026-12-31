@@ -103,6 +103,7 @@ internal static class MaterialParameterTests
     {
         Command(Path.Combine(root, "command"), arguments => (ParametersCommand.Run(arguments[1..]), ""));
         var converter = TestEnvironment.ConverterExecutable();
+        PixelProgramCompilerTests.ToldByTheConverter(Path.Combine(root, "heavy"));
         Command(Path.Combine(root, "program"), arguments =>
         {
             var start = new ProcessStartInfo(converter) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
