@@ -2,8 +2,8 @@
   "asset": "GpuGlowTrails",
   "load": {
     "problems": [],
-    "nodes": 37,
-    "connections": 29,
+    "nodes": 134,
+    "connections": 141,
     "historyEntries": 1
   },
   "compile": {
@@ -22,8 +22,8 @@
     }
   },
   "info": {
-    "packageBytes": 136427,
-    "packageSha256": "7beaf5cb2a3cedb4d9869f8084601959d14bf5a9e6dbc6de9886a921602b9186"
+    "packageBytes": 10905,
+    "packageSha256": "164d4ead0b292b34b7fb57b33f57d60f4215a8dffce8c79bc497ac5b4fb46f8a"
   },
   "play": {
     "step": "1/60",

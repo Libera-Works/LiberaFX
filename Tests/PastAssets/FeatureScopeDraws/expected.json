@@ -2,8 +2,8 @@
   "asset": "FeatureScopeDraws",
   "load": {
     "problems": [],
-    "nodes": 244,
-    "connections": 209,
+    "nodes": 339,
+    "connections": 284,
     "historyEntries": 1
   },
   "compile": {
@@ -24,8 +24,8 @@
     }
   },
   "info": {
-    "packageBytes": 290015,
-    "packageSha256": "9faf1bd53d49d80fa6f86fa7257290e7f4ad7471e67dbdab2242c4b163ae9ec8"
+    "packageBytes": 105534,
+    "packageSha256": "2148cd557de6e03a024a631c14589e1e1361a2c5c52194730f1cb3d515ba99bf"
   },
   "play": {
     "step": "1/60",

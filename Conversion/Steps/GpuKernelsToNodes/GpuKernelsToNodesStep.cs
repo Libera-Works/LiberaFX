@@ -5,7 +5,7 @@ namespace LiberaFx.Conversion;
 /// <summary>#562: a GPU particle becomes the Particle card that every particle has, with Runs on = GPU; its Spawn and Update kernels become graphs.</summary>
 public sealed class GpuKernelsToNodesStep : IConversionStep
 {
-    internal const string StepId = "gpu-kernels-to-nodes";
+    public const string StepId = "gpu-kernels-to-nodes";
 
     public string Id => StepId;
 

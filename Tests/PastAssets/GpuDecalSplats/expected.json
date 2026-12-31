@@ -2,8 +2,8 @@
   "asset": "GpuDecalSplats",
   "load": {
     "problems": [],
-    "nodes": 14,
-    "connections": 13,
+    "nodes": 37,
+    "connections": 34,
     "historyEntries": 1
   },
   "compile": {
@@ -21,8 +21,8 @@
     }
   },
   "info": {
-    "packageBytes": 35796,
-    "packageSha256": "e43995d916cd1fd88328755925de584dc89c82f8fe1ed5d12f27d04e5e93c26b"
+    "packageBytes": 7819,
+    "packageSha256": "7de6d48bfab1a16cc59b8bbc636302a3111666a489e296fdb06c12fc9d0fc6f8"
   },
   "play": {
     "step": "1/60",

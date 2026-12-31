@@ -22,7 +22,7 @@ internal static class EarlierForm
         var file = Convert(bytes);
         var document = JsonSerializer.Deserialize<EarlierProject>(file.Bytes.Span, Options) ?? throw new InvalidDataException("The project file is empty.");
         CheckVersion(document.FormatVersion);
-        var graph = ParticleEmission.Migrate(Graph(document));
+        var graph = Arranged(ParticleEmission.Migrate(Graph(document)), file.Result);
         return (Clean(graph, out var notes), document, Renewed(file, notes));
     }
 
@@ -32,7 +32,7 @@ internal static class EarlierForm
         var asset = JsonSerializer.Deserialize<GroupAsset>(file.Bytes.Span, Options) ?? throw new InvalidDataException("Group asset is empty.");
         if (asset.Graph is null) throw new InvalidDataException("Invalid group asset metadata.");
         UnknownNodes.Register([], [], [asset.Graph]);
-        var graph = Clean(ProceduralGraph.Complete(asset.Graph), out var notes);
+        var graph = Clean(Arranged(ProceduralGraph.Complete(asset.Graph), file.Result), out var notes);
         return (asset with { Graph = graph }, Renewed(file, notes));
     }
 
@@ -49,7 +49,32 @@ internal static class EarlierForm
         var result = FileConversion.Chain.ConvertGraph(raw, FileConversion.Chain.CurrentVersion);
         if (!result.Changed) return (graph, result);
         var (nodes, wires) = Nodes(raw.Deserialize<EarlierProject>(Options)!);
-        return (EffectForm.Of(graph with { Nodes = nodes, Connections = wires }), result);
+        return (EffectForm.Of(Arranged(graph with { Nodes = nodes, Connections = wires }, result)), result);
+    }
+
+    /// <summary>
+    /// The graphs that a step made in place of kernels (#562), with their cards beside each other: a step knows the JSON only, not how large a card is.
+    /// What is inside a group stays where the author put it.
+    /// </summary>
+    private static GraphSnapshot Arranged(GraphSnapshot graph, ConversionResult result)
+    {
+        var made = result.Notes.Where(note => note.Kind == ConversionNoteKind.Changed && note.Step == GpuKernelsToNodesStep.StepId).Select(note => note.NodeId).ToHashSet();
+        if (made.Count == 0) return graph;
+        static GraphSnapshot Place(GraphSnapshot level) => level with { Nodes = SnapshotLayout.Arrange(level.Nodes, level.Connections, SnapshotLayout.Frames(level.Nodes, level.Connections)) };
+        GraphSnapshot Look(GraphSnapshot level) => level with
+        {
+            Nodes = [.. level.Nodes.Select(node => node.ChildGraph is not { } child ? node
+                : !made.Contains(node.Id) ? node with { ChildGraph = Look(child) }
+                : node with
+                {
+                    ChildGraph = Place(child with
+                    {
+                        Nodes = [.. child.Nodes.Select(stage => stage.ChildGraph is { } inside && stage.Kind.Value is "CpuParticleSpawn" or "CpuParticleUpdate"
+                            ? stage with { ChildGraph = Place(inside) } : stage)]
+                    })
+                })]
+        };
+        return Look(graph);
     }
 
     private static ConvertedFile Convert(ReadOnlyMemory<byte> bytes)

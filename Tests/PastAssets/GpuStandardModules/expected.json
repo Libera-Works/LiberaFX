@@ -2,8 +2,8 @@
   "asset": "GpuStandardModules",
   "load": {
     "problems": [],
-    "nodes": 179,
-    "connections": 195,
+    "nodes": 286,
+    "connections": 323,
     "historyEntries": 1
   },
   "compile": {
@@ -23,8 +23,8 @@
     }
   },
   "info": {
-    "packageBytes": 190757,
-    "packageSha256": "4c6438a1c3e893ea4bed879c49306310c99299050116dd0ed6a591361b03da6e"
+    "packageBytes": 34131,
+    "packageSha256": "f078e7164ceb5187bb0cb187f7b24b4deb3a856edbf722ba8de7ef8241dc81db"
   },
   "play": {
     "step": "1/60",

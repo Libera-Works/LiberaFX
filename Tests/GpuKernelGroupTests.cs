@@ -719,7 +719,7 @@ internal static class GpuKernelGroupTests
     /// <summary>A node that names what it reads.</summary>
     private static GraphNodeSnapshot Named(string kind) => kind switch
     {
-        "CpuParticleWorldField" => Node(kind, ("field", "string", "Wind")),
+        "CpuParticleWorldField" or "CollideField" => Node(kind, ("field", "string", "Wind")),
         "CpuParticleReadAttribute" => Node(kind, ("attribute", "string", "Heat"), ("type", "string", "Float")),
         "PointSetReadAttribute" => Node(kind, ("attribute", "string", "Heat"), ("type", "string", "Float")),
         "PointSetSample" or "PointSetInfo" or "PointSetCount" or "PointSetCurveSample" => Node(kind, ("pointSet", "string", "Shape")),

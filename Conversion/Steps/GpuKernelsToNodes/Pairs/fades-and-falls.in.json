@@ -1,0 +1,771 @@
+{
+ "FormatVersion": 1,
+ "AutoDestroyWhenIdle": true,
+ "WarmupTime": 0,
+ "WarmupFps": 60,
+ "FixedStepRate": 0,
+ "FixedStepMaxSteps": 4,
+ "PreviewRange": null,
+ "PreviewMotion": null,
+ "Nodes": [
+  {
+   "Id": "56200000-0000-4000-8000-000000000001",
+   "Name": "Sparks",
+   "Kind": "GpuParticle",
+   "X": 0,
+   "Y": 0,
+   "Curve": null,
+   "ChildGraph": null,
+   "Parameters": [
+    {
+     "Id": "gpuState",
+     "Type": "gpuState",
+     "Value": {
+      "program": {
+       "version": 1,
+       "id": "sampleEmitter",
+       "capacity": 64,
+       "attributes": [
+        {
+         "id": "Position",
+         "type": "Float3"
+        },
+        {
+         "id": "Velocity",
+         "type": "Float3"
+        },
+        {
+         "id": "Color",
+         "type": "Float4"
+        },
+        {
+         "id": "Size",
+         "type": "Float2"
+        },
+        {
+         "id": "Rotation",
+         "type": "Float"
+        },
+        {
+         "id": "Age",
+         "type": "Float"
+        },
+        {
+         "id": "Lifetime",
+         "type": "Float"
+        },
+        {
+         "id": "Alive",
+         "type": "Bool"
+        },
+        {
+         "id": "Seed",
+         "type": "UInt"
+        }
+       ],
+       "resources": [],
+       "kernels": [
+        {
+         "id": "spawn",
+         "stage": "Spawn",
+         "nodes": [
+          {
+           "id": "text_000000",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float3",
+           "inputs": [],
+           "value": [
+            0.3,
+            -0.7,
+            0.2
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 12,
+            "length": 22
+           }
+          },
+          {
+           "id": "text_000001",
+           "op": "libera.nodes.gpu/ReadUniform",
+           "type": "Float3",
+           "inputs": [],
+           "value": [],
+           "attribute": null,
+           "uniform": "emitterPosition",
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 37,
+            "length": 15
+           }
+          },
+          {
+           "id": "text_000002",
+           "op": "libera.nodes.gpu/Add",
+           "type": "Float3",
+           "inputs": [
+            "text_000000",
+            "text_000001"
+           ],
+           "value": [],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 12,
+            "length": 40
+           }
+          },
+          {
+           "id": "text_000003",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float3",
+           "inputs": [],
+           "value": [
+            1,
+            3,
+            -2
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 66,
+            "length": 16
+           }
+          },
+          {
+           "id": "text_000004",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float",
+           "inputs": [],
+           "value": [
+            2
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 96,
+            "length": 1
+           }
+          },
+          {
+           "id": "text_000005",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float2",
+           "inputs": [],
+           "value": [
+            0.2,
+            0.4
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 107,
+            "length": 16
+           }
+          },
+          {
+           "id": "text_000006",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float4",
+           "inputs": [],
+           "value": [
+            0.9,
+            0.35,
+            0.6,
+            0.15
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 134,
+            "length": 28
+           }
+          },
+          {
+           "id": "text_000007",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float",
+           "inputs": [],
+           "value": [
+            0.8
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 176,
+            "length": 3
+           }
+          }
+         ],
+         "writes": [
+          {
+           "id": "write_Color",
+           "attribute": "Color",
+           "value": "text_000006",
+           "sourceSpan": {
+            "start": 125,
+            "length": 38
+           }
+          },
+          {
+           "id": "write_Lifetime",
+           "attribute": "Lifetime",
+           "value": "text_000004",
+           "sourceSpan": {
+            "start": 84,
+            "length": 14
+           }
+          },
+          {
+           "id": "write_Position",
+           "attribute": "Position",
+           "value": "text_000002",
+           "sourceSpan": {
+            "start": 0,
+            "length": 53
+           }
+          },
+          {
+           "id": "write_Rotation",
+           "attribute": "Rotation",
+           "value": "text_000007",
+           "sourceSpan": {
+            "start": 164,
+            "length": 16
+           }
+          },
+          {
+           "id": "write_Size",
+           "attribute": "Size",
+           "value": "text_000005",
+           "sourceSpan": {
+            "start": 99,
+            "length": 25
+           }
+          },
+          {
+           "id": "write_Velocity",
+           "attribute": "Velocity",
+           "value": "text_000003",
+           "sourceSpan": {
+            "start": 54,
+            "length": 29
+           }
+          }
+         ]
+        },
+        {
+         "id": "update",
+         "stage": "Update",
+         "nodes": [
+          {
+           "id": "text_000000",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float3",
+           "inputs": [],
+           "value": [
+            0,
+            -9.81,
+            0
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 13,
+            "length": 19
+           }
+          },
+          {
+           "id": "text_000001",
+           "op": "libera.nodes.gpu/ReadUniform",
+           "type": "Float",
+           "inputs": [],
+           "value": [],
+           "attribute": null,
+           "uniform": "deltaTime",
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 35,
+            "length": 2
+           }
+          },
+          {
+           "id": "text_000002",
+           "op": "libera.nodes.gpu/Mul",
+           "type": "Float3",
+           "inputs": [
+            "text_000000",
+            "text_000001"
+           ],
+           "value": [],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 13,
+            "length": 24
+           }
+          },
+          {
+           "id": "text_000003",
+           "op": "libera.nodes.gpu/ReadAttribute",
+           "type": "Float3",
+           "inputs": [],
+           "value": [],
+           "attribute": "Velocity",
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 0,
+            "length": 38
+           }
+          },
+          {
+           "id": "text_000004",
+           "op": "libera.nodes.gpu/Add",
+           "type": "Float3",
+           "inputs": [
+            "text_000003",
+            "text_000002"
+           ],
+           "value": [],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 0,
+            "length": 38
+           }
+          },
+          {
+           "id": "text_000005",
+           "op": "libera.nodes.gpu/ReadUniform",
+           "type": "Float",
+           "inputs": [],
+           "value": [],
+           "attribute": null,
+           "uniform": "deltaTime",
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 64,
+            "length": 2
+           }
+          },
+          {
+           "id": "text_000006",
+           "op": "libera.nodes.gpu/Mul",
+           "type": "Float3",
+           "inputs": [
+            "text_000004",
+            "text_000005"
+           ],
+           "value": [],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 52,
+            "length": 14
+           }
+          },
+          {
+           "id": "text_000007",
+           "op": "libera.nodes.gpu/ReadAttribute",
+           "type": "Float3",
+           "inputs": [],
+           "value": [],
+           "attribute": "Position",
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 39,
+            "length": 28
+           }
+          },
+          {
+           "id": "text_000008",
+           "op": "libera.nodes.gpu/Add",
+           "type": "Float3",
+           "inputs": [
+            "text_000007",
+            "text_000006"
+           ],
+           "value": [],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 39,
+            "length": 28
+           }
+          },
+          {
+           "id": "text_000009",
+           "op": "libera.nodes.gpu/ReadAttribute",
+           "type": "Float",
+           "inputs": [],
+           "value": [],
+           "attribute": "Age",
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 79,
+            "length": 4
+           }
+          },
+          {
+           "id": "text_000010",
+           "op": "libera.nodes.gpu/ReadAttribute",
+           "type": "Float",
+           "inputs": [],
+           "value": [],
+           "attribute": "Lifetime",
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 86,
+            "length": 9
+           }
+          },
+          {
+           "id": "text_000011",
+           "op": "libera.nodes.gpu/Div",
+           "type": "Float",
+           "inputs": [
+            "text_000009",
+            "text_000010"
+           ],
+           "value": [],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 79,
+            "length": 16
+           }
+          },
+          {
+           "id": "text_000012",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float",
+           "inputs": [],
+           "value": [
+            1
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 113,
+            "length": 1
+           }
+          },
+          {
+           "id": "text_000013",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float",
+           "inputs": [],
+           "value": [
+            0.5
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 116,
+            "length": 3
+           }
+          },
+          {
+           "id": "text_000014",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float",
+           "inputs": [],
+           "value": [
+            0.2
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 121,
+            "length": 3
+           }
+          },
+          {
+           "id": "text_000015",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float",
+           "inputs": [],
+           "value": [
+            1
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 126,
+            "length": 1
+           }
+          },
+          {
+           "id": "text_000016",
+           "op": "libera.nodes.gpu/Sub",
+           "type": "Float",
+           "inputs": [
+            "text_000015",
+            "text_000011"
+           ],
+           "value": [],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 126,
+            "length": 8
+           }
+          },
+          {
+           "id": "text_000017",
+           "op": "libera.nodes.gpu/Compose",
+           "type": "Float4",
+           "inputs": [
+            "text_000012",
+            "text_000013",
+            "text_000014",
+            "text_000016"
+           ],
+           "value": [],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 106,
+            "length": 29
+           }
+          },
+          {
+           "id": "text_000018",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float2",
+           "inputs": [],
+           "value": [
+            1,
+            1
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 145,
+            "length": 12
+           }
+          },
+          {
+           "id": "text_000019",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float",
+           "inputs": [],
+           "value": [
+            2
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 170,
+            "length": 1
+           }
+          },
+          {
+           "id": "text_000020",
+           "op": "libera.nodes.gpu/Constant",
+           "type": "Float",
+           "inputs": [],
+           "value": [
+            0.1
+           ],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 173,
+            "length": 3
+           }
+          },
+          {
+           "id": "text_000021",
+           "op": "libera.nodes.gpu/Mad",
+           "type": "Float",
+           "inputs": [
+            "text_000011",
+            "text_000019",
+            "text_000020"
+           ],
+           "value": [],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 160,
+            "length": 17
+           }
+          },
+          {
+           "id": "text_000022",
+           "op": "libera.nodes.gpu/Mul",
+           "type": "Float2",
+           "inputs": [
+            "text_000018",
+            "text_000021"
+           ],
+           "value": [],
+           "attribute": null,
+           "uniform": null,
+           "componentIndex": null,
+           "resource": null,
+           "sourceSpan": {
+            "start": 145,
+            "length": 32
+           }
+          }
+         ],
+         "writes": [
+          {
+           "id": "write_Color",
+           "attribute": "Color",
+           "value": "text_000017",
+           "sourceSpan": {
+            "start": 97,
+            "length": 39
+           }
+          },
+          {
+           "id": "write_Position",
+           "attribute": "Position",
+           "value": "text_000008",
+           "sourceSpan": {
+            "start": 39,
+            "length": 28
+           }
+          },
+          {
+           "id": "write_Size",
+           "attribute": "Size",
+           "value": "text_000022",
+           "sourceSpan": {
+            "start": 137,
+            "length": 41
+           }
+          },
+          {
+           "id": "write_Velocity",
+           "attribute": "Velocity",
+           "value": "text_000004",
+           "sourceSpan": {
+            "start": 0,
+            "length": 38
+           }
+          }
+         ]
+        }
+       ],
+       "flow": [
+        {
+         "id": "spawnStep",
+         "kind": "Spawn",
+         "kernel": "spawn",
+         "resource": null,
+         "spawnShape": {
+          "kind": "Point",
+          "halfExtents": [
+           1,
+           1,
+           1
+          ],
+          "radius": 1
+         }
+        },
+        {
+         "id": "updateStep",
+         "kind": "Update",
+         "kernel": "update",
+         "resource": null
+        },
+        {
+         "id": "renderStep",
+         "kind": "RenderSprite",
+         "kernel": null,
+         "resource": null
+        }
+       ]
+      },
+      "positions": {},
+      "drafts": {},
+      "resourceAssetPaths": {},
+      "rendererSettings": {
+       "renderStep": {
+        "material": "builtin:default-sprite-alpha",
+        "sizeScale": 1,
+        "spriteAnimation": null,
+        "spriteComposition": null,
+        "renderer": "Sprite"
+       }
+      }
+     }
+    }
+   ],
+   "GroupAsset": null,
+   "IsPolymorphic": false,
+   "GroupOverrides": null,
+   "SignalKeys": null
+  }
+ ],
+ "Connections": [],
+ "ResourceIdentities": null,
+ "TargetEngines": null,
+ "SortGroups": null,
+ "LodLevels": null,
+ "RenderView": null,
+ "AssetId": null,
+ "Dependencies": null
+}

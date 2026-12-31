@@ -2,8 +2,8 @@
   "asset": "GpuCameraSnowFollow",
   "load": {
     "problems": [],
-    "nodes": 21,
-    "connections": 17,
+    "nodes": 57,
+    "connections": 60,
     "historyEntries": 1
   },
   "compile": {
@@ -21,8 +21,8 @@
     }
   },
   "info": {
-    "packageBytes": 65380,
-    "packageSha256": "03ede56acf6ddb5a065ba39666f20c83dc7891c395f39214d683b52ec2c7b766"
+    "packageBytes": 15522,
+    "packageSha256": "9f7e89787ae8050bd8f060593150b965c19f2a29da847c730e854e22512654de"
   },
   "play": {
     "step": "1/60",

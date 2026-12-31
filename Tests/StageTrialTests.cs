@@ -277,7 +277,7 @@ internal static class StageTrialTests
                         uint[] instruction = [(uint)node.Op | type << 16, 0, ~0u, ~0u, ~0u, ~0u, (uint)(node.ComponentIndex ?? 0), 0], operands = new uint[16];
                         words = new uint[4];
                         for (var index = 0; index < inputs.Length; index++) { instruction[2 + index] = inputs[index].Type << 24 | (uint)(index * 4); inputs[index].Words.CopyTo(operands, index * 4); }
-                        if (node.Op == GpuOp.FCurve) { words = Four([Bits(node.CurveTable!.Lookup(BitConverter.UInt32BitsToSingle(inputs[0].Words[0])))]); break; }
+                        if (node.Op == GpuOp.FCurve) { words = Four([Bits((node.CurveTable ?? node.Curve!.Table(GpuCurveTable.DefaultSamples, GpuCurveTable.DefaultBits)).Lookup(BitConverter.UInt32BitsToSingle(inputs[0].Words[0])))]); break; }
                         if (libera_gpu_pure_operation(instruction, operands, null, 0, words) != 0) throw new InvalidDataException($"no twin of {node.Op}");
                         break;
                 }

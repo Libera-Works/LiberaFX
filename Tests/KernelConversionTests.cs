@@ -11,7 +11,7 @@ namespace LiberaFx.Tests;
 
 /// <summary>#562: --kernel-conversion [part of a file name] [folder for the converted files]. Every tracked GPU particle, with its kernels
 /// and with the graphs that the conversion makes of them: the same particles must have the same values.</summary>
-internal static class KernelConversionTests
+internal static partial class KernelConversionTests
 {
     private const int Steps = 150, Particles = 5;
 
@@ -44,7 +44,7 @@ internal static class KernelConversionTests
                 Console.WriteLine($"{verdict}\t{name}\t{note.Path}");
             }
         }
-        if (only is null) AsksAboutLifetime(root);
+        if (only is null) { AsksAboutLifetime(root); EveryOperator(); }
         Console.WriteLine($"Kernels as graphs: {same} the same, {different} not, {refused} refused.");
         if (different > 0) throw new InvalidOperationException("The conversion of kernels changes particles.");
     }
@@ -52,7 +52,7 @@ internal static class KernelConversionTests
     /// <summary>A Spawn kernel without a Lifetime may mean 1 or 2 seconds, so the conversion writes none and asks.</summary>
     private static void AsksAboutLifetime(string root)
     {
-        var graph = AsSaved(Path.Combine(root, "Editor/Assets/Samples/GpuPointSetBand.lfxproj"));
+        var graph = AsSaved(Path.Combine(root, "Tests/PastAssets/GpuPointSetBand/GpuPointSetBand.lfxproj"));
         graph = graph with
         {
             Nodes = [.. graph.Nodes.Select(node => node.Kind.Value != "GpuParticle" ? node : node with
@@ -94,14 +94,16 @@ internal static class KernelConversionTests
     private static bool Wired(GraphSnapshot graph, Guid id) => graph.Connections.Any(wire => wire.TargetNodeId == id && wire.TargetPortId == "emitterMatrix") ||
         graph.Nodes.Any(node => node.ChildGraph is { } child && Wired(child, id));
 
+    /// <summary>Today's card as the compiler makes a GPU particle of it.</summary>
+    private static GpuProgram Lowered(GraphSnapshot made, Guid id) => GpuParticleEditorService.ReadState(Find(
+        RunsOnLowering.Lower(VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(GpuKernelGroups.Expand(ConstraintMatrixLowering.Lower(made)))))), id)!).Program;
+
     private static string Compare(GraphSnapshot old, GraphSnapshot made, Guid id)
     {
         var before = GpuParticleEditorService.ReadState(Find(GpuKernelGroups.PrepareStages(GpuKernelGroups.Expand(old)), id)!).Program;
         // A wire on the matrix of the emitter turned what the Spawn wrote (GpuProgramDelivery).
         if (Wired(old, id)) before = before with { TransformEmitterShape = true };
-        // Today's card as the compiler makes a GPU particle of it.
-        var lowered = RunsOnLowering.Lower(VariableLowering.Lower(GroupExposedItems.Materialize(FixedChoiceLowering.Lower(GpuKernelGroups.Expand(ConstraintMatrixLowering.Lower(made))))));
-        var after = GpuParticleEditorService.ReadState(Find(lowered, id)!).Program;
+        var after = Lowered(made, id);
         if (after.Capacity != before.Capacity || (after.Seed ?? 1) != (before.Seed ?? 1)) return "DIFFERS in its capacity or its seed";
         GpuProgram one = GpuCompiler.Lower(before), two = GpuCompiler.Lower(after);
         var worst = 0d;

@@ -252,7 +252,7 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 168 | 2 | 9 | 10 | 12 |
+| Nodes in Spawn and Update | 170 | 1 | 9 | 10 | 12 |
 | Operators of a kernel | 56 | 25 | 1 | 0 | 0 |
 | Nodes in a Render Graph | 135 | 0 | 13 | 0 | 4 |
 | Render Particle of a sprite | 11 | 0 | 1 | 0 | 0 |
@@ -261,9 +261,9 @@ worth having, and the project format would have to change after the RC. So d sho
 | Types of a custom attribute | 5 | 0 | 3 | 0 | 1 |
 | Renderer cards | 6 | 0 | 0 | 0 | 0 |
 | Settings, pins and Render Outputs of the cards that both have | 137 | 5 | 1 | 0 | 6 |
-| Settings and pins of the particle card | 11 | 11 | 0 | 1 | 4 |
+| Settings and pins of the particle card | 12 | 11 | 0 | 1 | 3 |
 | Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 612 | 68 | 30 | 11 | 29 |
+| **Together** | 615 | 67 | 30 | 11 | 28 |
 
 ### Item 3: Inputs from the Effect Graph, ages and phase (#561)
 
@@ -276,7 +276,6 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | Where | What | Only on | Why |
 | --- | --- | --- | --- |
-| stage | `CollideSceneDepth` | CPU | The kernel operators Collide (Scene Depth) and Scene Depth. Not in a module. |
 | stage | `CpuParticleReadById` | CPU | No shader has code for the kernel operators Read By ID and Exists By ID; the compiler refuses them. |
 | stage | `PreviousValue` | CPU | The kernel operators Variable, Read Variable and Set Variable. Not in a module. |
 
@@ -379,7 +378,6 @@ worth having, and the project format would have to change after the RC. So d sho
 | setting | `Decal.flowId`, `Light.flowId`, `Metaball.flowId`, `Model.flowId`, `Sprite.flowId` | GPU | Ties the card to its step in the kernel workspace. |
 | setting | `Decal.particleMaterialBindings` | GPU | Nothing reads it: a Decal takes no Procedural Material. It can go. |
 | particle | `particle pin emitterPosition` | GPU | An old pin. A wire to it is an error, and the place of the card does the same. |
-| particle | `particle.fieldCell` | GPU | The cell size of a particle that writes a Field on the GPU; the CPU needs none. |
 | particle | `particle.gpuState` | GPU | The kernels and settings of the GPU particle card. |
 | particle | `particle.liberafxCpuSpriteTopology` | CPU | Kept for the picture of the editor. |
 | module | `Sphere Glow Texture` | CPU | Not made for a stage. |

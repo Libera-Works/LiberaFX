@@ -109,6 +109,7 @@ internal static class SampleRegeneration
                 var project = ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
                 var arranged = Visit(project.Graph);
                 Check(project.Graph, arranged);
+                if (project.Conversion?.Result.Changed == true) graphs++; // an old card is saved as today's one
                 if (graphs > 0) File.WriteAllBytes(file, ProjectDocumentWriter.Project(arranged, project.History?.Pack(), project.Dependencies, out _));
             }
             void Check(GraphSnapshot before, GraphSnapshot after)

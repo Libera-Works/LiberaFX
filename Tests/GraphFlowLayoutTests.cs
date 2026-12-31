@@ -185,7 +185,7 @@ internal static class GraphFlowLayoutTests
         while (!Directory.Exists(Path.Combine(root, "Assets", "Samples"))) root = Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("Assets/Samples");
         var graphs = 0;
         var problems = new List<string>();
-        var largeKernels = new HashSet<string>();
+        var largeStages = new HashSet<string>();
         foreach (var file in Directory.GetFiles(Path.Combine(root, "Assets", "Samples"), "*.lfxproj").Order())
         {
             using var stream = new MemoryStream(File.ReadAllBytes(file));
@@ -200,7 +200,7 @@ internal static class GraphFlowLayoutTests
         // #187 the graphs that "Edit as graph" opens.
         foreach (var kind in new[] { PreviewMotionKind.Circle, PreviewMotionKind.Sphere, PreviewMotionKind.Scatter })
             Check(PreviewMotionGraph.ReadyMade(new PreviewMotion { Kind = kind, ScatterRandomYaw = true })!, $"Motion graph {kind}");
-        problems.AddRange(LargeKernels.Keys.Where(name => !largeKernels.Contains(name)).Select(name => $"{name} is no large kernel any more: take it out of LargeKernels"));
+        problems.AddRange(LargeStages.Keys.Where(name => !largeStages.Contains(name)).Select(name => $"{name} is no large stage any more: take it out of LargeStages"));
         Require(problems.Count == 0, $"{problems.Count} layout problems in the samples, the modules and new nodes: " + string.Join("; ", problems.Take(12)));
         Console.WriteLine($"Sample layout: {graphs} graphs.");
 
@@ -211,7 +211,12 @@ internal static class GraphFlowLayoutTests
             // A graph in blocks: every card in a frame, and the frames beside each other.
             var framed = SnapshotLayout.Frames(graph.Nodes, graph.Connections);
             var count = graph.Nodes.Count(node => node.Kind != GraphNodeKind.Comment && node.Kind.Value is not ("Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage"));
-            if (count >= GraphPlanBlocks.Required && framed.Count == 0) problems.Add($"{path}: {count} nodes and no blocks (comment frames and named reroutes)");
+            if (count >= GraphPlanBlocks.Required && framed.Count == 0)
+            {
+                if (!LargeStages.TryGetValue(path, out var known)) problems.Add($"{path}: {count} nodes and no blocks (comment frames and named reroutes)");
+                else if (count > known) problems.Add($"{path}: {count} nodes, more than the {known} it had; divide it into blocks");
+                else largeStages.Add(path);
+            }
             if (framed.Count > 0)
             {
                 foreach (var loose in graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && !framed.ContainsKey(node.Id)))
@@ -236,21 +241,17 @@ internal static class GraphFlowLayoutTests
             {
                 var count = kernel.Nodes.Count(node => node.Op != GpuOp.Reroute);
                 if (count < GraphPlanBlocks.Required) continue;
-                var name = path + "/" + kernel.Id;
-                largeKernels.Add(name);
-                if (!LargeKernels.TryGetValue(name, out var known)) problems.Add($"{name}: {count} nodes in one kernel; put parts of it into Graph Groups");
-                else if (count > known) problems.Add($"{name}: {count} nodes, more than the {known} it had; put parts of it into Graph Groups");
+                problems.Add($"{path}/{kernel.Id}: {count} nodes in one kernel; put parts of it into Graph Groups");
             }
         }
     }
 
-    // Kernels that were this large before kernels were checked (#358). The list only gets shorter.
-    private static readonly Dictionary<string, int> LargeKernels = new()
+    // Stages that the conversion made of large kernels (#358, #562). The list only gets shorter.
+    private static readonly Dictionary<string, int> LargeStages = new()
     {
-        ["GpuCurlTurbulence/GpuCurlTurbulence/update"] = 47,
-        ["GpuFireworks/Stars/spawn"] = 54,
-        ["GpuPointSetBand/Dots/spawn"] = 224,
-        ["GpuPointSetBand/Dots/update"] = 113
+        ["GpuFireworks/Stars/Spawn"] = 42,
+        ["GpuPointSetBand/Dots/Spawn"] = 144,
+        ["GpuPointSetBand/Dots/Update"] = 74
     };
 
     private static void VerifyRerouteAndHorizontalPlacement()

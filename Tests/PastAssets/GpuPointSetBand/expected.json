@@ -2,8 +2,8 @@
   "asset": "GpuPointSetBand",
   "load": {
     "problems": [],
-    "nodes": 19,
-    "connections": 16,
+    "nodes": 239,
+    "connections": 300,
     "historyEntries": 1
   },
   "compile": {
@@ -22,8 +22,8 @@
     }
   },
   "info": {
-    "packageBytes": 324903,
-    "packageSha256": "466683168fcd9ea9024a0c4e044da6dafa66296fc40fddc66d84204027796be3"
+    "packageBytes": 15250,
+    "packageSha256": "cfd71681f9f76c07fcdc152ccbe93e1caf51975cc1cc75b9a08ce3d9c4e1f75c"
   },
   "play": {
     "step": "1/60",

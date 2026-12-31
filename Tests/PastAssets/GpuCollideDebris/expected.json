@@ -2,8 +2,8 @@
   "asset": "GpuCollideDebris",
   "load": {
     "problems": [],
-    "nodes": 9,
-    "connections": 5,
+    "nodes": 47,
+    "connections": 52,
     "historyEntries": 1
   },
   "compile": {
@@ -20,8 +20,8 @@
     }
   },
   "info": {
-    "packageBytes": 66724,
-    "packageSha256": "877210b8a26aa0acac68be6e4bceffbd5692355fcf3d701f7981b47f4f6070b3"
+    "packageBytes": 7915,
+    "packageSha256": "f04a676c8c9e16497251f990d0a50562a55a014d7385a735492bbbfe00fe9fc7"
   },
   "play": {
     "step": "1/60",
