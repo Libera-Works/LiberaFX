@@ -135,12 +135,15 @@ def anchors(root: Path) -> None:
 def gallery(root: Path) -> None:
     """The page of the samples: a sample without a text or a picture, a picture that is too large, and a page that is not written again fail."""
     entry = {'en': 'A dot.', 'ja': '点。', 'pages': ['a']}
-    kinds = [{'id': 'dots', 'en': 'Dots', 'ja': '点', 'samples': {'One': entry, 'Plain': {**entry, 'function': True}}}]
+    kinds = [{'id': 'dots', 'en': 'Dots', 'ja': '点', 'samples': {'One': entry, 'OnGpu': entry, 'OnCpu': entry, 'Plain': {**entry, 'function': True}}}]
     page = '# Samples\n\n<!-- samples:begin -->\n<!-- samples:end -->\n\nEnd.\n'
     write(root, {'docs/site/samples.md': page, 'docs/site/ja/samples.md': page, 'docs/site/a.md': '# A\n',
                  'docs/site/_data/navigation.json': json.dumps({'groups': [{'items': [{'path': 'a.html', 'en': 'Page A', 'ja': '頁'}]}]}),
-                 'docs/site/images/samples/One.jpg': 'x', 'docs/site/images/samples/Plain.jpg': 'x',
-                 'Editor/Assets/Samples/One.lfxproj': json.dumps({'graphs': {'main': {'code': ['group = group()']}, 'group': {'code': ['`My dots` = particles(rate: 3)', "fluid2D(name: 'gpuParticles(')"]}}}),
+                 **{f'docs/site/images/samples/{name}.jpg': 'x' for name in ('One', 'OnGpu', 'OnCpu', 'Plain')},
+                 'Editor/Assets/Samples/One.lfxproj': json.dumps({'graphs': {'main': {'code': ['group = group()']}, 'group': {'code': ['`My dots` = particles(rate: 3)', "fluid2D(name: 'particles(')"]}}}),
+                 # One card for both (#562): only its setting says where it runs, not a text that looks like it.
+                 'Editor/Assets/Samples/OnGpu.lfxproj': json.dumps({'graphs': {'main': {'code': ["dots = particles(material: dot, name: 'It\\'s', runsOn: .Gpu, seed: 3)"]}}}),
+                 'Editor/Assets/Samples/OnCpu.lfxproj': json.dumps({'graphs': {'main': {'code': ["dots = particles(name: 'a, runsOn: .Gpu')", 'on start {', '  play()', '}']}}}),
                  'Editor/Assets/Samples/Plain.lfxproj': '{"graphs": {"main": {"code": []}}}'})
 
     def result(kinds: list[dict], *arguments: str) -> tuple[int, str]:
@@ -150,8 +153,10 @@ def gallery(root: Path) -> None:
     check(result(kinds)[0] == 0 and result(kinds, '--check') == (0, ''), 'Gallery: written, it is up to date')
     text = (root / 'docs/site/samples.md').read_text('utf-8')
     check('CPU + GPU · [Page A](a.md)' in text and text.index('{#dots}') < text.index('{#function}') < text.index('No particles') and text.endswith('End.\n'), f'Gallery: the page: {text}')
+    for name, wanted in (('OnGpu', 'GPU'), ('OnCpu', 'CPU')):
+        check(f'\n{wanted} · [Page A](a.md)' in text.partition(f'\n{name}\n')[2].partition('</div>')[0], f'Gallery: {name} is made of {wanted}: {text}')
     check('](../images/samples/One.jpg)' in (root / 'docs/site/ja/samples.md').read_text('utf-8'), 'Gallery: the Japanese page finds the pictures')
-    for change, wanted in (({'One': entry}, 'Plain: has no entry'), ({**kinds[0]['samples'], 'Gone': entry}, 'Gone: is in Samples.json, but there is no such sample'),
+    for change, wanted in (({'One': entry, 'OnGpu': entry, 'OnCpu': entry}, 'Plain: has no entry'), ({**kinds[0]['samples'], 'Gone': entry}, 'Gone: is in Samples.json, but there is no such sample'),
                            ({**kinds[0]['samples'], 'One': {**entry, 'ja': ''}}, 'One: has no text "ja"'), ({**kinds[0]['samples'], 'One': {**entry, 'pages': ['b']}}, 'One: there is no page b.md')):
         code, said = result([{**kinds[0], 'samples': change}], '--check')
         check(code == 1 and wanted in said, f'Gallery: {wanted}: {said}')

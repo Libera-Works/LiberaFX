@@ -27,6 +27,9 @@ LANGUAGES = {'en': '', 'ja': 'ja/'}
 PICTURE_BYTES, ALL_BYTES = 40_000, 2_000_000   # of one picture, and of all together: they stay in the history of the repository
 QUALITY = 82
 CALL = re.compile(r"^\s*(?:(?:`[^`]*`|\w+) = )?(?:\w+\.)*(\w+)\(")   # the node that a line of a project makes
+TEXT = re.compile(r"'(?:[^'\\]|\\.)*'")
+ON_GPU = re.compile(r'[(,]\s*runsOn: \.Gpu\b')   # Particle is one card for both (#562); a card that runs on the CPU does not say so
+FLUIDS = {'fluid2D', 'fluid3D'}
 BEGIN, END = '<!-- samples:begin -->', '<!-- samples:end -->'
 FUNCTION = {'en': 'Samples that show one function', 'ja': '機能を 1 つ見せるサンプル'}
 FUNCTION_TEXT = {'en': 'These are plain on purpose: each is there to show how one function works.', 'ja': 'わざと飾りのない形にしています。機能の働きを 1 つずつ見るためのものです。'}
@@ -51,8 +54,16 @@ def bundled() -> dict[str, Path]:
 
 def made_of(project: Path) -> list[str]:
     """CPU, GPU, both, or nothing for an effect without particles and fluids."""
-    calls = {call for graph in json.loads(project.read_text('utf-8-sig'))['graphs'].values() for line in graph['code'] for call in CALL.findall(line)}
-    return [name for name, holders in (('CPU', {'particles'}), ('GPU', {'gpuParticles', 'fluid2D', 'fluid3D'})) if calls & holders]
+    found = set()
+    for graph in json.loads(project.read_text('utf-8-sig'))['graphs'].values():
+        for line in graph['code']:
+            if not (call := CALL.match(line)):
+                continue
+            if call[1] in FLUIDS or call[1] == 'particles' and ON_GPU.search(TEXT.sub("''", line)):
+                found.add('GPU')
+            elif call[1] == 'particles':
+                found.add('CPU')
+    return sorted(found)
 
 
 def problems(kinds: list[dict], samples: dict[str, Path]) -> list[str]:

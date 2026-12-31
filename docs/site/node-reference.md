@@ -106,7 +106,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Phase `phase`: `enum:4a94e882-39e8-4efb-92c7-180000000030`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-delay"></span>
 #### Delay
@@ -126,7 +126,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-effectage"></span>
 #### Effect Age
@@ -135,7 +135,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Scaled Time `value`: `Float`, Real Time `real`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-enterend"></span>
 #### Enter End
@@ -198,7 +198,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Implicit definition port: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-instanceremaining"></span>
 #### Instance Remaining
@@ -263,7 +263,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** None
 - **Outputs:** Scaled Age `value`: `Float`, Real Age `real`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes
 
 <span id="node-onstart"></span>
 ##### On Start
@@ -2303,7 +2303,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2318,7 +2318,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Point `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2331,7 +2331,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Integer (Scalar) `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2346,7 +2346,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Unit Direction `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2359,7 +2359,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **Outputs:** Vector `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Seed (integer 0..4294967295) `seed` (`float`): `0`
   - Sample Index (integer 0..4294967295) `sampleIndex` (`float`): `0`
@@ -2812,6 +2812,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
   - Camera facing `cameraFacing` (`bool`): `true`
   - Cross ribbon (2 planes) `crossRibbon` (`bool`): `false`
   - Loop `loop` (`bool`): `false`
+  - Exposure compensation (0-1, no material) `exposureCompensation` (`float`): `0`
   - Fixed up `up` (`vector3`): `[0, 1, 0]`
   - UV mode `uvMode` (`RibbonUvMode`): Stretch (0) — Options: Stretch / Tile / 3-Slice (Length) / 3-Slice (Ratio) / Tile (World)
   - Repeat length `repeatLength` (`float`): `1`
@@ -3442,7 +3443,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** ID `id`: `Float`
 - **Outputs:** Found `found`: `Bool`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`
-- **Usable in:** CPU stage
+- **Usable in:** CPU stage, GPU stage
 - **Settings and defaults:**
   - ID `id` (`float`): `1`
 
@@ -4243,7 +4244,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
 - **Outputs:** Value `value`: `FloatX3`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`
@@ -4257,7 +4258,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`
@@ -4271,7 +4272,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`
@@ -4283,7 +4284,7 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 - **Inputs:** Position `position`: `FloatX3`, Seed (whole number) `seed`: `Float`, Octaves (1-8) `octaves`: `Float`, Gain (0-1) `gain`: `Float`
 - **Outputs:** Value `value`: `Float`
-- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
   - Position `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - Seed (whole number) `seed` (`float`): `0`

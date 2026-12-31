@@ -106,7 +106,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Phase `phase`: `enum:4a94e882-39e8-4efb-92c7-180000000030`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-delay"></span>
 #### 遅延
@@ -126,7 +126,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-effectage"></span>
 #### エフェクト経過時間
@@ -135,7 +135,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Scaled Time `value`: `Float`, Real Time `real`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-enterend"></span>
 #### 終了フェーズへ
@@ -198,7 +198,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** 定義上の既定ピン: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-instanceremaining"></span>
 #### インスタンス残り寿命
@@ -263,7 +263,7 @@ title: 標準ノード図鑑
 
 - **入力:** なし
 - **出力:** Scaled Age `value`: `Float`, Real Age `real`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes
 
 <span id="node-onstart"></span>
 ##### 開始時
@@ -2303,7 +2303,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min `min`: `Float`, Max `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Value `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2318,7 +2318,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Point `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2331,7 +2331,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min (inclusive integer) `min`: `Float`, Max (inclusive integer) `max`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Integer (Scalar) `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2346,7 +2346,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Unit Direction `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2359,7 +2359,7 @@ title: 標準ノード図鑑
 
 - **入力:** Seed (uint32) `seed`: `Float`, Sample Index (uint32) `sampleIndex`: `Float`, Min XYZ `min`: `FloatX3`, Max XYZ `max`: `FloatX3`, Node Seed (0..65535) `nodeSeed`: `Float`
 - **出力:** Vector `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - シード（整数 0..4294967295） `seed` (`float`): `0`
   - サンプル番号（整数 0..4294967295） `sampleIndex` (`float`): `0`
@@ -2812,6 +2812,7 @@ title: 標準ノード図鑑
   - カメラ向き `cameraFacing` (`bool`): `true`
   - クロスリボン（2面） `crossRibbon` (`bool`): `false`
   - ループ `loop` (`bool`): `false`
+  - 露出の打ち消し（0〜1、マテリアルなしのとき） `exposureCompensation` (`float`): `0`
   - 固定上方向 `up` (`vector3`): `[0, 1, 0]`
   - UV モード `uvMode` (`RibbonUvMode`): 引き伸ばし (0) — 選択肢: 引き伸ばし / タイル / 3 スライス (長さ) / 3 スライス (比率) / タイル (ワールド)
   - 繰り返し長 `repeatLength` (`float`): `1`
@@ -3442,7 +3443,7 @@ title: 標準ノード図鑑
 
 - **入力:** ID `id`: `Float`
 - **出力:** Found `found`: `Bool`, Position `position`: `FloatX3`, Velocity `velocity`: `FloatX3`, Color `color`: `Color`, Size `size`: `FloatX2`, Life `life`: `Float`, Age `age`: `Float`
-- **使える場所:** CPU ステージ
+- **使える場所:** CPU ステージ、GPU ステージ
 - **設定と既定値:**
   - ID `id` (`float`): `1`
 
@@ -3733,7 +3734,7 @@ title: 標準ノード図鑑
 - **入力:** 発生位置（既定値） `emitterPosition`: `FloatX3`, Emitter 行列 `emitterMatrix`: `Matrix`, 描画行列 `drawMatrix`: `Matrix`, 不連続: 起きた `discontinuityHappened`: `Float`, 不連続: 種類 `discontinuityKind`: `Float`, 不連続: 距離 `discontinuityDistance`: `Float`, 不連続: 移動量 `discontinuityOffset`: `FloatX3`, 不連続: 差分行列 `discontinuityDelta`: `Matrix`
 - **出力:** なし
 - **使える場所:** Effect Graph、Spawnable Group
-- **エンジンに必要な機能:** GPU Particle（[レンダラーごとの表](engine-differences.md#renderers)）
+- **エンジンに必要な機能:** GPU パーティクル（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
   - 乱数の元 `seedFrom` (`SystemSeedSource`): エフェクト (0) — 選択肢: エフェクト / いつも同じ（自分のシード） / 完全にランダム
   - 発生をばらけさせる `spreadBirths` (`bool`): `true`
@@ -4243,7 +4244,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`, オクターブ数（1〜8） `octaves`: `Float`, 次の層の強さ（0〜1） `gain`: `Float`
 - **出力:** 値 `value`: `FloatX3`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - シード（整数） `seed` (`float`): `0`
@@ -4257,7 +4258,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`, オクターブ数（1〜8） `octaves`: `Float`, 次の層の強さ（0〜1） `gain`: `Float`
 - **出力:** 値 `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - シード（整数） `seed` (`float`): `0`
@@ -4271,7 +4272,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`
 - **出力:** 値 `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - シード（整数） `seed` (`float`): `0`
@@ -4283,7 +4284,7 @@ title: 標準ノード図鑑
 
 - **入力:** 位置 `position`: `FloatX3`, シード（整数） `seed`: `Float`, オクターブ数（1〜8） `octaves`: `Float`, 次の層の強さ（0〜1） `gain`: `Float`
 - **出力:** 値 `value`: `Float`
-- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
   - 位置 `position` (`vector3`): `[0.0, 0.0, 0.0]`
   - シード（整数） `seed` (`float`): `0`

@@ -4,7 +4,7 @@
   "EngineFeature.vertexAnimations": "頂点アニメーション",
   "EngineFeature.cpuRibbons": "CPU のリボン",
   "EngineFeature.cpuMetaballs": "CPU のメタボール",
-  "EngineFeature.gpuParticles": "GPU Particle",
+  "EngineFeature.gpuParticles": "GPU パーティクル",
   "EngineFeature.gpuSurfaceMaterials": "GPU のメタボールやリボンに付けた [[Editor.Node.EngineMaterial]]",
   "EngineFeature.fluids": "流体",
   "EngineFeature.stillTextures": "変化しない Procedural Texture",

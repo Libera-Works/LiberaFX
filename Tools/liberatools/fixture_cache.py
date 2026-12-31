@@ -43,6 +43,9 @@ REVIEWED = {
     PRODUCER: 11,
     'SDK/LiberaFx.Shaders.Backends/BuiltInBackends.cs': 3, 'Tests/ConstraintTests.cs': 1, 'Tests/EngineCoordinateTests.cs': 5, 'Tests/EngineRendererTests.cs': 8,
     'Tests/GodotEditorPreviewTests.cs': 1, 'Tests/NodePackHandlerSampleTests.cs': 1, 'Tests/NoiseDocumentationCapture.cs': 1, 'Tests/GodotPackagePreviewTests.cs': 2, 'Tests/GpuProgramExportTests.cs': 1,
+    # Three tests of #562 play the projects of these folders. The producer runs none of them. --runs-on-fixtures reads only the samples;
+    # --stage-trial-fixtures reads all, so when the producer runs it, its projects go into READ_ANYWAY.
+    'Tests/KernelConversionTests.cs': 1, 'Tests/RunsOnTests.cs': 1, 'Tests/StageTrialTests.cs': 1,
     'Tests/MaterialParameterFixtures.cs': 1, 'Tests/NodeAvailabilityTests.cs': 1, 'Tests/RenderParticleCustomTests.cs': 2,
     'Tests/NodePackSampleTests.cs': 1, 'Tests/ProjectShaderTests.cs': 3, 'Tests/ShaderSdkTests.cs': 3, 'Tests/ThirdPartyNoticesTests.cs': 3,
     'Tests/EditorDocumentationCapture.cs': 1, 'Tests/ParticleParityTests.cs': 2,

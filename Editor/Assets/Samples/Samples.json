@@ -112,7 +112,7 @@
       "GpuRibbonSleeve": { "en": "The same flight with thin ribbons. Each wears a sleeve of glowing dust that it pulls along and that frays behind it.", "ja": "同じ飛び方の、細いリボンです。まわりのちりが光のそでになってついていき、後ろでほどけます。", "pages": ["fields"], "picture": 1 },
       "GpuPointSetBand": { "en": "Particles that stay on a band while the band moves.", "ja": "動く帯の上に、粒が乗り続けます。", "pages": ["point-sets"], "picture": 2 },
       "GpuCollideDebris": { "en": "Debris on the GPU that bounces off a floor and boxes.", "ja": "床と箱に当たって、はね返る GPU の破片。", "pages": ["gpu-particles"], "picture": 2, "function": true },
-      "GpuDecalLights": { "en": "Rings of light that run over the ground: the GPU Decal Renderer. In Godot's Mobile renderer a floor of one mesh shows only 8 of the 40 decals.", "ja": "地面の上を走る光の輪。GPU Decal Renderer を使います。Godot の Mobile では、1 つのメッシュの床に、40 枚のうち 8 枚だけ出ます。", "pages": ["decal-renderer"], "picture": 1 },
+      "GpuDecalLights": { "en": "Rings of light that run over the ground: a Decal Renderer on GPU particles. In Godot's Mobile renderer a floor of one mesh shows only 8 of the 40 decals.", "ja": "地面の上を走る光の輪。GPU で動かす Particle カードの Decal Renderer を使います。Godot の Mobile では、1 つのメッシュの床に、40 枚のうち 8 枚だけ出ます。", "pages": ["decal-renderer"], "picture": 1 },
       "GpuCameraSnowFollow": { "en": "The snow of CameraSnowFollow on the GPU.", "ja": "CameraSnowFollow の雪を、GPU で降らせます。", "pages": ["game-io"], "picture": 2, "function": true },
       "GpuStandardModules": { "en": "What the standard modules of GPU particles do, beside the same on the CPU.", "ja": "GPU の粒の標準モジュールを、CPU の同じものと並べます。", "pages": ["gpu-particles"], "picture": 1, "function": true } } }
   ]
