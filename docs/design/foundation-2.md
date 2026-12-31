@@ -427,6 +427,26 @@ yet; `LiberaFxConverter inspect <file> --vela` shows it, and `--shaders <folder>
 | What plays until it is there? | The interpreter, from the same packet and the same buffers. The shader takes over at the next step. The live preview always uses the interpreter |
 | How fast is it? | Prepared, not measured yet: `Tests --vela-godot <godot> time` runs an Update of three samples with 1,000, 100,000 and 1,000,000 particles, both ways in turn. It needs a computer that does nothing else |
 
+**Unreal: how a compute shader for each effect gets into a project and a cooked game** (2027-01-01, from reading the source of 5.8 and 5.9; nothing is built or run yet). The kinds of shader that belong to an asset are a
+closed list in the engine (`SHADER_TYPE_LIST`: Global, Material, MeshMaterial, Niagara, OCIO, ComputeKernel, NNERuntimeIREE), so a plugin cannot add its own.
+
+| | A. A compute shader of a material | B. Global shaders made from a list of files | C. ComputeFramework, or a shader map of our own |
+| --- | --- | --- | --- |
+| How | The import makes a material with one Custom node that holds the statements. One `FMaterialShader` in the plugin has the interpreter's text around it. The engine's volumetric clouds and Niagara's vertex export have such shaders, the second one from a plugin | At start-up the plugin registers one shader type for each file in the project's folder | A Compute Graph with a kernel from text; or the engine's own way built again |
+| Lines in the plugin (estimate) | 150 to 200 | 100 to 150, and a list that must be in the game before the engine starts | A graph of ours would run through its worker, not in our order of passes: its shader class is private. Built again: about 1,700 lines in the engine for the map, the compile jobs and the cache alone |
+| Cook and derived data cache | the engine's: the shaders are in the material's asset | the global shader map: every effect is always loaded, and an effect that comes later (DLC) cannot be added | the engine's, only for its own graphs |
+| Live reload in the editor | the engine's, as for each material; until it is ready `TryGetShaders` says no and the interpreter plays | a changed file: yes. A new effect: only after a restart in 5.8 (types must be there at start-up; 5.9 has a switch for the editor) | as A |
+| Only our shader is compiled | a class of ours from `UMaterial` gives a resource that refuses all others (`AllocateResource`, `ShouldCache`; Landscape does this for its thumbnails) | yes | yes |
+| Platforms | where the engine compiles materials | all | all |
+| Versions, risk | the functions needed are public and the same in 5.8 and 5.9. Risk: the text of a material around our statements makes the compile longer, and the statements have to stand in a function of the material | start-up order, staging | a beta plugin, off by default, would have to be on in every project |
+
+**Recommended: the interpreter only in Unreal, until the timings say what an effect gains there. If it is worth it, way A.** The aim of version 2 is a small plugin, and A adds a second way to run, a class of assets and a step at the
+import. Nothing is lost without it: the picture is the same, and the catalogue and the functions of Vela are shared either way.
+
+**The smallest trial of A**: one shader class, one material made by hand in a test from the text of `GpuCurlTurbulence`, one step with both ways, the values compared as in `--vela-godot`; then the same in a cooked game. It must show (1) that
+the statements compile inside the function of the material without a view, (2) how many shaders one effect compiles, and how long, (3) that the cooked game finds it. **Stop** when it needs a change of the engine or a private header, when 5.8
+and 5.9 need different code, when an effect compiles more than our one shader for each program, when one takes more than 5 s, or after 200 lines without the cooked game. Then Unreal keeps the interpreter for good.
+
 ### 3.7 After P8: what is left of Carina, Pyxis and Vela, in the same version (user, 2026-12-31)
 
 When the way Carina → Pyxis → Vela stands, the issues around it are worked off **together, as part of version 2** and not one by one later.
