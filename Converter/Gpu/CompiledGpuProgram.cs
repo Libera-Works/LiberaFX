@@ -96,7 +96,7 @@ public sealed class CompiledGpuProgram
         EventNames = GpuEventNames.Checked(GpuEventNames.Of(p), "this particle system");
         Record = GpuStoredAttributes.Record(p, head);
         var remembered = GpuRememberedAttributes.Of(head);
-        RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, Record, worldFields, pointSets, p.Seed ?? 1, EventNames, remembered)).ToArray());
+        RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, Record, worldFields, pointSets, p.Seed ?? 1, EventNames, remembered, p.WorldFields is null ? null : p.WorldFieldKinds)).ToArray());
         ContentHash = GpuProgramHash.Of(Capacity, ParticleStride, RegisterKernels, Resources, Constraints);
     }
     /// <summary>The hash of the program whose packets record events (<see cref="CompiledRegisterKernel.SerializeLittleEndian"/>).</summary>

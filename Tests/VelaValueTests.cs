@@ -23,7 +23,7 @@ internal static partial class VelaValueTests
     private const uint Capacity = 256;
     private static readonly string[] Timed = ["GpuCurlTurbulence", "GpuStandardModules", "GpuFireworks", "GpuFluidVelocity", "GpuPointSetBand"];
 
-    private sealed record Case(string Name, CompiledRegisterKernel? Spawn, string? SpawnShader, CompiledRegisterKernel? Update, string? UpdateShader, uint Capacity, int Stride, byte[] First, int Steps, uint[]? Fields = null)
+    private sealed record Case(string Name, CompiledRegisterKernel? Spawn, string? SpawnShader, CompiledRegisterKernel? Update, string? UpdateShader, uint Capacity, int Stride, byte[] First, int Steps, uint[]? Fields = null, string? SpawnBefore = null, string? UpdateBefore = null)
     {
         public bool Remembers => Spawn?.Remembers == true || Update?.Remembers == true;
     }
@@ -33,7 +33,7 @@ internal static partial class VelaValueTests
         // The text of another interpreter, of an earlier version: then it runs every program in the place of the programs' own shaders.
         var other = mode?.EndsWith(".glsl", StringComparison.Ordinal) == true ? File.ReadAllText(mode) : null;
         if (other is not null) mode = null;
-        Require(mode is null or "time" or "time-check", "the mode is time, or time-check for a short run that only shows that the measuring works, or a .glsl file with another interpreter.");
+        Require(mode is null or "time" or "time-check" or "kinds", "the mode is kinds, time, or time-check for a short run that only shows that the measuring works, or a .glsl file with another interpreter.");
         var project = Directory.CreateTempSubdirectory("libera-vela-godot-").FullName;
         try
         {
@@ -50,7 +50,26 @@ internal static partial class VelaValueTests
             File.WriteAllText(Path.Combine(project, "interpreter.glsl"), vm);
             var cases = new List<Case>();
             var samples = VelaPrograms.Samples(true, out var data);
-            foreach (var particle in samples.SelectMany(sample => sample.Particles).Where(particle => mode is null || Timed.Any(name => particle.Name.StartsWith(name + "-", StringComparison.Ordinal))))
+            // The shaders that know the kinds of their fields against those with the whole function: every program that reads fields, and every row of every table with all its outputs.
+            if (mode == "kinds")
+            {
+                static bool Reads(CompiledRegisterKernel? kernel) => kernel is not null && kernel.WorldFieldKinds != GpuFieldKinds.None;
+                var made = VelaPrograms.MadeEffects();
+                string? Before(CompiledRegisterKernel? kernel) => kernel is null ? null : Shader(new GpuVela(kernel) { FieldKinds = GpuFieldKinds.All });
+                foreach (var particle in samples.SelectMany(sample => sample.Particles).Concat(made.SelectMany(effect => effect.Particles)).Where(particle => Reads(particle.Spawn) || Reads(particle.Update)))
+                {
+                    var stride = GpuParticleLayout.Bytes(particle.Kernels.First().Kernel.ParticleLayout);
+                    cases.Add(new(particle.Name, particle.Spawn, Shader(particle.SpawnVela), particle.Update, Shader(particle.UpdateVela), Capacity, stride, new byte[Capacity * stride], Steps, particle.Fields, Before(particle.Spawn), Before(particle.Update)));
+                }
+                foreach (var (sample, words) in data.Concat(made.Select(effect => (effect.Name, effect.Fields))).Concat(Enumerable.Range(0, 3).Select(turn => ("the hand-made fields " + turn, VelaFields.HandMade(turn)))))
+                    for (var row = 0u; row < VelaFields.Fields(words); ++row)
+                        foreach (var particle in VelaPrograms.ReadersOf(row, VelaFields.Kinds(words, row)))
+                        {
+                            var stride = GpuParticleLayout.Bytes(particle.Update!.ParticleLayout);
+                            cases.Add(new($"{particle.Name} of {sample}, {VelaFields.Kinds(words, row)}", null, null, particle.Update, Shader(particle.UpdateVela), 512, stride, Inputs(particle.Update, 512), 1, words, null, Before(particle.Update)));
+                        }
+            }
+            else foreach (var particle in samples.SelectMany(sample => sample.Particles).Where(particle => mode is null || Timed.Any(name => particle.Name.StartsWith(name + "-", StringComparison.Ordinal))))
             {
                 var (spawn, update) = (Shader(particle.SpawnVela), Shader(particle.UpdateVela));
                 if (spawn is null && update is null || mode is not null && update is null) continue;
@@ -93,18 +112,55 @@ internal static partial class VelaValueTests
                 return new
                 {
                     fields = item.Fields is null ? -1 : blocks.IndexOf(item.Fields), remembers = item.Remembers, name = item.Name, capacity = item.Capacity, stride = item.Stride, steps = item.Steps, registers = Math.Max(item.Spawn?.RegisterWords ?? 1, item.Update?.RegisterWords ?? 1),
+                    spawnBefore = item.SpawnBefore ?? "interpreter.glsl", updateBefore = item.UpdateBefore ?? "interpreter.glsl",
                     spawn = item.Spawn is null ? "none" : item.SpawnShader ?? "", update = item.Update is null ? "none" : item.UpdateShader ?? ""
                 };
             }).ToArray();
-            File.WriteAllText(Path.Combine(project, "cases.json"), JsonSerializer.Serialize(new { places, cases = list, mode = mode ?? "values" }));
+            File.WriteAllText(Path.Combine(project, "cases.json"), JsonSerializer.Serialize(new { places, cases = list, mode = mode is null or "kinds" ? "values" : mode }));
             File.WriteAllText(Path.Combine(project, "project.godot"), "config_version=5\n\n[application]\nconfig/name=\"LiberaVela\"\n");
             File.WriteAllText(Path.Combine(project, "vela.gd"), Script);
             var log = Godot(godot, project, 600);
             Require(log.Contains("VELA_DONE", StringComparison.Ordinal) && !log.Contains("VELA_FAIL", StringComparison.Ordinal) && !log.Contains("SCRIPT ERROR", StringComparison.Ordinal), "Godot ran every program:\n" + Tail(log));
             foreach (Match line in Regex.Matches(log, @"VELA_INFO (.*)")) Console.WriteLine("Vela on the card: " + line.Groups[1].Value.TrimEnd());
             if (mode is null) Compare(project, cases);
+            else if (mode == "kinds") SameBits(project, cases);
         }
         finally { Directory.Delete(project, recursive: true); }
+    }
+
+    private static void SameBits(string project, IReadOnlyList<Case> cases)
+    {
+        var (values, other, alive, given, faults) = (0L, 0L, 0L, new Dictionary<GpuFieldKinds, bool>(), new Dictionary<string, (int Count, float Largest)>());
+        foreach (var (item, index) in cases.Select((item, index) => (item, index)))
+        {
+            var data = File.ReadAllBytes(Path.Combine(project, $"c{index}.out"));
+            var (state, events) = ((int)item.Capacity * item.Stride, (int)item.Capacity * 2 * EventBytes);
+            var kernels = new[] { item.Spawn, item.Update }.OfType<CompiledRegisterKernel>().ToArray();
+            Require(data.Length == (state + events) * 2 * kernels.Length * item.Steps, $"{item.Name}: {data.Length} bytes came back.");
+            for (var run = 0; run < kernels.Length * item.Steps; ++run)
+            {
+                ReadOnlySpan<byte> before = data.AsSpan(run * (state + events) * 2, state), now = data.AsSpan(run * (state + events) * 2 + state, state);
+                alive += Alive(before, item);
+                var types = Words(kernels[run % kernels.Length].Record);
+                for (var word = 0; word < state / 4; ++word)
+                {
+                    uint a = BinaryPrimitives.ReadUInt32LittleEndian(before[(word * 4)..]), b = BinaryPrimitives.ReadUInt32LittleEndian(now[(word * 4)..]);
+                    ++values;
+                    var name = types[word % (item.Stride / 4)].Name;
+                    if (item.Spawn is null && name.StartsWith("out", StringComparison.Ordinal)) given[item.Update!.WorldFieldKinds] = given.GetValueOrDefault(item.Update.WorldFieldKinds) || a != 0;
+                    if (a == b) continue;
+                    ++other;
+                    float x = BitConverter.UInt32BitsToSingle(a), y = BitConverter.UInt32BitsToSingle(b);
+                    var fault = faults.GetValueOrDefault($"{item.Name}, {name}");
+                    faults[$"{item.Name}, {name}"] = (fault.Count + 1, Math.Max(fault.Largest, Math.Abs(x - y) / Math.Max(1, Math.Abs(x))));
+                }
+            }
+        }
+        var silent = given.Where(item => !item.Value).Select(item => item.Key).ToArray();
+        Console.WriteLine($"Vela on the card: {given.Count} sets of kinds; only 0 with {string.Join("; ", silent)}{(silent.Length == 0 ? "none" : "")}");
+        Require(other == 0, $"{other} of {values} values have other bits than with the whole function:\n" + string.Join('\n', faults.OrderByDescending(fault => fault.Value.Largest).Take(40).Select(fault => $"{fault.Key}: {fault.Value.Count}, at most {fault.Value.Largest:G3}")));
+        Require(alive > 1000 && given.Values.Any(value => value), $"The programs ran with particles that live: {alive}.");
+        Console.WriteLine($"PASS shaders that know the kinds of their fields: {cases.Count} GPU Particles, all {values} values have the bits of the whole function");
     }
 
     private static void Compare(string project, IReadOnlyList<Case> cases)
@@ -439,7 +495,7 @@ func values(cases: Array) -> void:
                 buffers["Instructions"] = rd.storage_buffer_create(packet.size(), packet)
                 var results := []
                 var told := []
-                for file: String in ["interpreter.glsl", item[stage]]:
+                for file: String in [item[stage + "Before"], item[stage]]:
                     if file == "":
                         results.append(state)
                         continue

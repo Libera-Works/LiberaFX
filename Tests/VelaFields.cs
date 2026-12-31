@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Bake;
 using LiberaFx.Services.Preview;
 
@@ -28,6 +29,31 @@ internal static class VelaFields
     }
 
     public static uint Fields(uint[] words) => words[1];
+
+    /// <summary>What a read of a row meets, from the data itself: the answer that the converter must have given.</summary>
+    public static GpuFieldKinds Kinds(uint[] words, uint row)
+    {
+        var at = 32 + row * 24;
+        if (words[at] == 5)
+        {
+            var kinds = GpuFieldKinds.Composite | Kinds(words, words[at + 6]);
+            for (var step = 0; step < words[at + 4]; ++step)
+            {
+                var (op, b, weight) = (words[words[at + 5] + step * 4] & 255, words[words[at + 5] + step * 4 + 1], words[words[at + 5] + step * 4 + 2]);
+                kinds |= Kinds(words, b);
+                if (op == 5) kinds |= GpuFieldKinds.Carry;
+                else if (weight != uint.MaxValue) kinds |= Kinds(words, weight);
+            }
+            return kinds;
+        }
+        return words[at] switch
+        {
+            1 => words[at + 1] == 1 ? GpuFieldKinds.Ribbon : GpuFieldKinds.Points,
+            2 or 3 => GpuFieldKinds.Published, 4 => GpuFieldKinds.Shapes, 6 => GpuFieldKinds.Procedural, 7 => GpuFieldKinds.Simulation, 8 => GpuFieldKinds.Fluid, 9 => GpuFieldKinds.Sdf,
+            var kind => throw new InvalidOperationException($"A kind of World Field that the test does not know: {kind}.")
+        };
+    }
+
     public static uint PointSets(uint[] words) => words[26] is > 0 and var block && block < words.Length ? words[block] : 0;
 
     /// <summary>What an engine gives while it plays, so that no effect alone has it: captured points with colours, shapes with channels, a hot fluid. Three fields; <paramref name="turn"/> says which comes first.</summary>

@@ -43,6 +43,7 @@ internal static partial class VelaTests
         try { refused.Text(); Require(false, "A program that cannot be written gives no text."); }
         catch (NotSupportedException error) { Require(refused.Missing.Contains("Render Graph") && error.Message.Contains("Render Graph", StringComparison.Ordinal), error.Message); }
 
+        KindsOfFields();
         Texts(write);
         Coverage(samples, able.Length, catalogue.Length, not);
         Compile([.. operations.Concat(particles)]);
@@ -94,6 +95,29 @@ internal static partial class VelaTests
         Require(Fault(instructions, joined) is not null, "A statement that is gone is found.");
     }
 
+    /// <summary>The converter names the kinds of field that a program meets; Core's data of the same effect must have exactly those. One too few would read as nothing.</summary>
+    private static void KindsOfFields()
+    {
+        var (programs, seen) = (0, GpuFieldKinds.None);
+        foreach (var particle in VelaPrograms.Samples(true, out _).SelectMany(sample => sample.Particles).Concat(VelaPrograms.MadeEffects().SelectMany(effect => effect.Particles)))
+            foreach (var (kernel, vela) in particle.Kernels)
+            {
+                var rows = kernel.Encoded.Program.Instructions.Where(item => item.Operation.Op == IrOp.WorldField).Select(item => item.Aux).Distinct().ToArray();
+                if (rows.Length == 0) { Require(vela.FieldKinds == GpuFieldKinds.None, $"{particle.Name} reads no field."); continue; }
+                Require(particle.Fields is not null, $"{particle.Name} reads fields, and Core has none for it.");
+                var real = rows.Aggregate(GpuFieldKinds.None, (kinds, row) => kinds | VelaFields.Kinds(particle.Fields!, row));
+                Require(vela.FieldKinds == real, $"{particle.Name}, {kernel.Stage}: the converter says {vela.FieldKinds}, Core's data {real}.");
+                (programs, seen) = (programs + 1, seen | real);
+            }
+        // Not known: the whole function. A shader that has another text for a kind is refused.
+        var unknown = VelaPrograms.Readers().Fields[0].UpdateVela!;
+        var source = Interpreter().SourceText;
+        Require(unknown.FieldKinds == GpuFieldKinds.All && GpuFieldShader.With(source, GpuFieldKinds.All) == source, "Without a table every kind stays.");
+        try { GpuFieldShader.With(source.Replace("else if (kind == 9u)", "else if (9u == kind)", StringComparison.Ordinal), GpuFieldKinds.All); Require(false, "Another text for a kind is found."); }
+        catch (InvalidDataException) { }
+        Console.WriteLine($"Vela: the kinds of field of {programs} programs are those of Core's data; together {seen}");
+    }
+
     private static void Texts(bool write)
     {
         var folder = Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Tests", "Fixtures", "Vela");
@@ -131,7 +155,7 @@ internal static partial class VelaTests
         var folder = Directory.CreateTempSubdirectory("libera-vela-").FullName;
         try
         {
-            var texts = particles.SelectMany(particle => particle.Kernels.Where(item => item.Vela.Missing.Count == 0).Select(item => (particle.Name, item.Vela))).DistinctBy(item => item.Vela.Text()).ToArray();
+            var texts = particles.SelectMany(particle => particle.Kernels.Where(item => item.Vela.Missing.Count == 0).Select(item => (particle.Name, item.Vela))).DistinctBy(item => item.Vela.FieldKinds + item.Vela.Text()).ToArray();
             var (failures, watch) = (new ConcurrentBag<string>(), Stopwatch.StartNew());
             Parallel.ForEach(texts.SelectMany(item => new[] { "unity", "unreal" }.Select(engine => (item.Name, item.Vela, engine))).Select((item, index) => (item, index)),
                 new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, work =>

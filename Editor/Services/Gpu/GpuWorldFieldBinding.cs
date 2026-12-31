@@ -57,6 +57,23 @@ public static class GpuWorldFieldBinding
         }
     }
 
+    /// <summary>The branches of the shader that a read of a Field takes, as Core packs its row (Core/Source/Fields/LbWorldField.cpp, pack).</summary>
+    internal static GpuFieldKinds Kinds(WorldFieldTable table, WorldFieldDefinition field) => field.Kind switch
+    {
+        WorldFieldKind.CollectParticles => field.Shape == WorldFieldShape.Ribbon ? GpuFieldKinds.Ribbon : GpuFieldKinds.Points,
+        WorldFieldKind.PublishAttractor or WorldFieldKind.CollectFields => GpuFieldKinds.Published,
+        WorldFieldKind.CollectExternal => GpuFieldKinds.Shapes,
+        WorldFieldKind.Procedural => GpuFieldKinds.Procedural,
+        WorldFieldKind.Simulation => GpuFieldKinds.Simulation,
+        WorldFieldKind.Sdf => GpuFieldKinds.Sdf,
+        // A Particle Field is read as a fluid with one grid.
+        WorldFieldKind.CollectFluids or WorldFieldKind.Gather => GpuFieldKinds.Fluid,
+        WorldFieldKind.Composite when field.Composite is { First: >= 0 } composite => composite.Steps.SelectMany(step => new[] { step.B, step.Weight }).Prepend(composite.First).Where(row => row >= 0)
+            .Aggregate(composite.Steps.Any(step => step.Operation == WorldFieldCompositeOperation.Carry) ? GpuFieldKinds.Composite | GpuFieldKinds.Carry : GpuFieldKinds.Composite,
+                (kinds, row) => kinds | Kinds(table, table.Fields[row])),
+        _ => GpuFieldKinds.All
+    };
+
     private static GraphSnapshot Rewrite(GraphSnapshot graph, WorldFieldTable table, HashSet<string> used)
     {
         var changed = false;
@@ -85,7 +102,10 @@ public static class GpuWorldFieldBinding
                     _ = table.IndexOf(name, node.Name);
                     used.Add(name);
                 }
-                var program = state.Program with { WorldFields = table.Fields.Select(field => field.Name).ToList() };
+                var program = state.Program with
+                {
+                    WorldFields = table.Fields.Select(field => field.Name).ToList(), WorldFieldKinds = table.Fields.Select(field => (uint)Kinds(table, field)).ToList()
+                };
                 var value = JsonSerializer.SerializeToElement(state with { Program = program }, GpuParticleEditorService.Json);
                 changed = true;
                 return node with

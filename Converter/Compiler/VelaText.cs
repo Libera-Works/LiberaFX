@@ -28,7 +28,7 @@ public static partial class PyxisText
         finally { GpuVela.Listener = before; }
         // The kernels of one GPU Particle share its record. The same particle is written for several places of a package.
         return ([.. kernels.Where(kernel => kernel.Stage != KernelStage.Render).GroupBy(kernel => kernel.Record)
-            .DistinctBy(particle => string.Concat(particle.Select(kernel => kernel.KernelId + Convert.ToBase64String(kernel.SerializeLittleEndian()))))
+            .DistinctBy(particle => string.Concat(particle.Select(kernel => kernel.KernelId + kernel.WorldFieldKinds + Convert.ToBase64String(kernel.SerializeLittleEndian()))))
             .SelectMany(particle => particle).Where(kernel => kernel.Encoded.Program.Instructions.Count > 0)
             .Select(kernel => new VelaProgram($"{kernel.Stage} {Known(kernel.KernelId, lines)}", kernel, new GpuVela(kernel), node => Find(node, lines)))], package);
     }
@@ -36,5 +36,5 @@ public static partial class PyxisText
     /// <summary>Those programs for a reader.</summary>
     public static string Vela(IReadOnlyList<VelaProgram> programs) => string.Join('\n', programs.Select(program => new StringBuilder("GPU ").Append(program.Name)
         .Append(program.Vela.Missing.Count > 0 ? $": the interpreter runs it; Vela is not written yet for {string.Join(", ", program.Vela.Missing)}\n"
-            : $": {program.Vela.Statements.Count} statements\n{program.Vela.Text(program.Node)}")));
+            : $": {program.Vela.Statements.Count} statements{(program.Vela.FieldKinds == GpuFieldKinds.None ? "" : $"; World Fields: {program.Vela.FieldKinds}")}\n{program.Vela.Text(program.Node)}")));
 }

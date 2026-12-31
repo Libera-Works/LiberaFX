@@ -63,6 +63,8 @@ public sealed class CompiledRegisterKernel
     public uint RegisterWords => Encoded.RegisterWords;
     /// <summary>#562: it reads other particles by their ID, so a step keeps them first.</summary>
     public bool Remembers => Head.Has(IrUseKind.ReadsOthers);
+    /// <summary>What its reads of World Fields may meet. The packet does not hold it, so two effects with the same packet can differ here, and a shader for one is not one for the other.</summary>
+    public GpuFieldKinds WorldFieldKinds { get; }
     /// <summary>What the packet reads and writes outside itself.</summary>
     public IrHead Head { get; }
     /// <summary>What its writes depend on.</summary>
@@ -81,7 +83,7 @@ public sealed class CompiledRegisterKernel
     /// <summary>#270: the F-Curve tables CurveLut instructions name by Aux (their words go to the constant pool).</summary>
     public IReadOnlyList<GpuCurveTable> CurveTables { get; }
     internal CompiledRegisterKernel(GpuIrKernel kernel, IReadOnlyList<ResourceDeclaration> resources, GpuParticleRecord record,
-        IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1, IReadOnlyList<string>? eventNames = null, GpuRememberedAttributes? remembered = null)
+        IReadOnlyList<string>? worldFields = null, IReadOnlyList<string>? pointSets = null, uint systemSeed = 1, IReadOnlyList<string>? eventNames = null, GpuRememberedAttributes? remembered = null, IReadOnlyList<uint>? fieldKinds = null)
     {
         var (k, program, _) = kernel;
         SystemSeed = systemSeed;
@@ -106,6 +108,8 @@ public sealed class CompiledRegisterKernel
         var projectKeys = ProjectOperators.Select((name, index) => (name, index)).ToDictionary(item => item.name, item => (uint)(GpuBuiltInPack.Numbers + item.index), StringComparer.Ordinal);
         Encoded = GpuEncodedKernel.Create(program, CurveTables, number => projectKeys.Count > 0 && GpuOperatorNames.IsFromPack((GpuOp)number)
             ? projectKeys[GpuOperatorNames.FullName((GpuOp)number)] : number, remembered?.Words ?? 0);
+        WorldFieldKinds = Encoded.Program.Instructions.Where(item => item.Operation.Op == IrOp.WorldField)
+            .Aggregate(GpuFieldKinds.None, (kinds, item) => kinds | (fieldKinds is not null && item.Aux < fieldKinds.Count ? (GpuFieldKinds)fieldKinds[(int)item.Aux] : GpuFieldKinds.All));
         IrListing.Listener?.Invoke(new("GPU", $"{k.Stage} {k.Id}", Encoded.Program, new GpuIrNames()));
         GpuVela.Listener?.Invoke(this);
         if (kernel.Before is { } before) GpuIr.Watch?.Compiled(new(k, before, Encoded.Program));

@@ -19,6 +19,8 @@ public sealed partial class GpuVela
     private readonly Dictionary<IrInstruction, string> _names = [];
 
     public KernelStage Stage { get; }
+    /// <summary>The kinds of World Field that the shader knows; the text of the statements is the same for all.</summary>
+    public GpuFieldKinds FieldKinds { get; init; }
     public IReadOnlyList<GpuVelaStatement> Statements { get; }
     /// <summary>What it cannot write yet, by name: then the interpreter runs the program.</summary>
     public IReadOnlyList<string> Missing { get; }
@@ -29,7 +31,7 @@ public sealed partial class GpuVela
 
     public GpuVela(CompiledRegisterKernel kernel)
     {
-        Stage = kernel.Stage;
+        (Stage, FieldKinds) = (kernel.Stage, kernel.WorldFieldKinds);
         // The packet stays bound, so a table of a curve is read where the packet has it.
         var tables = kernel.Encoded.Sources.Select((item, index) => (item, Aux: kernel.Encoded.Instructions[index][6])).ToDictionary(item => item.item, item => item.Aux);
         var (statements, missing) = (new List<GpuVelaStatement>(), new List<string>());
@@ -54,12 +56,12 @@ public sealed partial class GpuVela
         return text.ToString();
     }
 
-    /// <summary>The source of the interpreter (GpuParticle.lsl) with this program in the place of its loop. What a particle does before and after its program stays.</summary>
+    /// <summary>The source of the interpreter (GpuParticle.lsl) with this program in the place of its loop. What a particle does before and after its program stays; of the World Fields' function only the kinds that the program may meet.</summary>
     public string Compose(string interpreter, Func<IrNode, string>? node = null)
     {
         int begin = interpreter.IndexOf(Begin, StringComparison.Ordinal), end = interpreter.IndexOf(End, StringComparison.Ordinal);
         if (begin < 0 || end < begin) throw new InvalidDataException("GpuParticle.lsl has no place for a program.");
-        return interpreter[..begin] + Text(node) + interpreter[(interpreter.IndexOf('\n', end) + 1)..];
+        return GpuFieldShader.With(interpreter[..begin] + Text(node) + interpreter[(interpreter.IndexOf('\n', end) + 1)..], FieldKinds);
     }
 
     // A backslash at its end would take the next line into the comment.

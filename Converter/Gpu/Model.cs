@@ -44,6 +44,9 @@ public sealed record GpuProgram
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? WorldFields { get; init; }
+    /// <summary>What a read of each of <see cref="WorldFields"/> may meet, a Composite with the Fields that it combines (<see cref="GpuFieldKinds"/>). Null: not known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<uint>? WorldFieldKinds { get; init; }
     /// <summary>
     /// The scope's Point Set table (Attribute Graph order), set when the effect is compiled: Point Set
     /// reads lower to an index in it. Null while authoring.

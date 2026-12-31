@@ -1,6 +1,7 @@
 using LiberaFx.Converter;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Converter.Ir;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Assets;
 
 namespace LiberaFx.Tests;
@@ -136,6 +137,33 @@ internal static class VelaPrograms
         others.Add(ByNumber());
         return (ofFields, ofSets, others);
     }
+
+    /// <summary>Every output of one row of a table of fields, for a shader that knows only these kinds.</summary>
+    public static IReadOnlyList<VelaParticle> ReadersOf(uint row, GpuFieldKinds kinds)
+    {
+        string[] table = [.. Enumerable.Range(0, (int)row + 1).Select(index => $"field{index}")];
+        return [.. GpuWorldFields.Outputs.Chunk(3).Select((outputs, part) => Operations($"row{row}-{part}", [.. outputs.Select(output =>
+                (output.Key, new GpuNode { Op = GpuOp.WorldField, Type = GpuWorldFields.Type(output.Value), ComponentIndex = output.Value, Resource = table[^1] }, new[] { GpuType.Float3 }))],
+            program => program with { WorldFields = [.. table], WorldFieldKinds = [.. table.Select(_ => (uint)kinds)] }))];
+    }
+
+    /// <summary>The effects that the tests make for data that no sample has: their GPU Particles and that data.</summary>
+    public static IReadOnlyList<(string Name, IReadOnlyList<VelaParticle> Particles, uint[] Fields)> MadeEffects() => [.. WorldFieldTests.WithGpuData().Select(effect =>
+    {
+        var kernels = new List<CompiledRegisterKernel>();
+        var before = GpuVela.Listener;
+        GpuVela.Listener = kernels.Add;
+        byte[] package;
+        try { package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect.Graph)); }
+        finally { GpuVela.Listener = before; }
+        var fields = VelaFields.Of(package) ?? throw new InvalidOperationException(effect.Name + " has no data.");
+        VelaParticle[] particles = [.. kernels.Where(kernel => kernel.Stage != KernelStage.Render && kernel.Encoded.Program.Instructions.Count > 0).GroupBy(kernel => kernel.Record).Select((particle, number) =>
+        {
+            var (spawn, update) = (particle.FirstOrDefault(kernel => kernel.Stage == KernelStage.Spawn), particle.FirstOrDefault(kernel => kernel.Stage == KernelStage.Update));
+            return new VelaParticle($"{effect.Name}-{number}", spawn, spawn is null ? null : new(spawn), update, update is null ? null : new(update), node => node.Id) { Fields = fields };
+        })];
+        return (effect.Name, (IReadOnlyList<VelaParticle>)particles, fields);
+    })];
 
     // Particles that read the one before, the one after and themselves, with the ID as a Float and as whole numbers; most IDs are gone or not born yet.
     private static VelaParticle ByNumber()
