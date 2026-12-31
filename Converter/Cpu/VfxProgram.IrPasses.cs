@@ -10,7 +10,7 @@ namespace LiberaFx.Converter.Cpu;
 public sealed record VfxIrReport(bool Optimized, int Nodes, int InstructionsBefore, int InstructionsAfter,
     int CodeWordsBefore, int CodeWordsAfter, int ValueWordsBefore, int ValueWordsAfter, int ConstantWordsBefore,
     int ConstantWordsAfter, int AttributeReadsBefore, int AttributeReadsAfter, int BytesBefore, int BytesAfter,
-    int MergedReads = 0, int SharedValues = 0, int RemovedUnused = 0, int UnusedMayFail = 0,
+    int MergedReads = 0, int SharedValues = 0, int RemovedUnused = 0,
     int ConstantMoves = 0, int ConstantMovesGone = 0, int DryInstructionsGone = 0);
 
 /// <summary>What the passes made of one program (<see cref="IrAccount"/>). <paramref name="Nodes"/>: one for each node of the graph, in the order of the package.</summary>
@@ -79,12 +79,10 @@ public sealed partial class VfxProgram
         // What the passes would do here if this program were optimized (programs that are not: measurement only).
         var dry = Run(true);
         int Gone(Func<NodeRow, IrFate, bool> which) => ir.Rows.Count(row => row.Call is { } call && ir.Program.Fates.TryGetValue(call.Id, out var fate) && which(row, fate));
-        var read = ir.Program.Instructions.SelectMany(item => item.Inputs).Select(input => input.Value).ToHashSet();
         t_irReports?.Invoke(new(options.Optimize, _typedInstructions.Length, instructionsBefore, instructionsAfter,
             codeBefore, codeAfter, valuesBefore, valuesAfter, constantsBefore, constantsAfter, readIds.Count, readsAfter, before.Length, after.Length,
             Gone((row, fate) => fate.Why == IrNodeState.Shared && row.Kind != 0), Gone((row, fate) => fate.Why == IrNodeState.Shared && row.Kind == 0),
             Gone((_, fate) => fate.Why == IrNodeState.Unread),
-            options.Optimize ? ir.Rows.Count(row => row.Kind == 0 && ir.HasCode(row) && !row.Call!.Is(IrFlags.HasEffect) && !read.Contains(row.Call)) : 0,
             plain.Rows.Count(ConstantMove), dry.Rows.Count(row => ConstantMove(row) && !dry.HasCode(row)), plain.Rows.Count(plain.HasCode) - dry.Rows.Count(dry.HasCode)));
     }
 
@@ -108,7 +106,7 @@ public sealed partial class VfxProgram
 
     /// <summary>
     /// The shared passes (docs/design/effect-ir.md, section 2.3). Words of another value (Break) are always read where they stand. The rest runs only where no
-    /// game sets a parameter by node: an equal value is calculated once, and what nobody reads goes, unless it can stop the effect with an error.
+    /// game sets a parameter by node: an equal value is calculated once, and what nobody reads goes.
     /// </summary>
     private static void RunIrPasses(IrProgram program, bool optimize)
     {

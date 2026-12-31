@@ -324,6 +324,9 @@ card that is not compiled yet. On the CPU the head does not name Fields, Point S
 
 Not once yet: Transform Point and Transform Direction in the text of a kernel (`GpuMatrixLowering`) and in a graph are two spellings of the same rows.
 
+**P5 is built (2026-12-31).** The flag "may fail" is gone from the catalogue, so nothing can ask it. A calculation on the CPU that nobody reads goes, as on the GPU and in a picture. What does more than give a
+value stays: a call of a custom node, a Signal, a curve that is a table of the host. 201 of the 837 packages (67 projects for three engines) changed, each is smaller, together by 57,672 bytes.
+
 ### 3.7 After P8: what is left of Carina, Pyxis and Vela, in the same version (user, 2026-12-31)
 
 When the way Carina → Pyxis → Vela stands, the issues around it are worked off **together, as part of version 2** and not one by one later.

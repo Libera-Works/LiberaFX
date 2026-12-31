@@ -22,8 +22,8 @@ internal static class VmIrPassTests
         if (optimized.Length == 0 || plain.Length == 0)
             throw new InvalidOperationException("ReferenceSparks must compile optimized CPU stages and other programs.");
         if (optimized.Sum(report => report.MergedReads) == 0 || optimized.Sum(report => report.SharedValues) == 0 ||
-            optimized.Sum(report => report.RemovedUnused) == 0 || optimized.Sum(report => report.UnusedMayFail) == 0)
-            throw new InvalidOperationException("Every IR pass must act on ReferenceSparks (merged reads, shared values, removed and kept unused results).");
+            optimized.Sum(report => report.RemovedUnused) == 0)
+            throw new InvalidOperationException("Every IR pass must act on ReferenceSparks (merged reads, shared values, removed unused results).");
         if (optimized.Any(report => report.InstructionsAfter + report.MergedReads + report.SharedValues + report.RemovedUnused !=
                                     report.InstructionsBefore || report.CodeWordsAfter > report.CodeWordsBefore))
             throw new InvalidOperationException("Each removed instruction must be one the passes counted, and CODE must not grow.");

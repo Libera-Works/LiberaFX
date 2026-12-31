@@ -88,7 +88,7 @@ public sealed class IrProgram
     /// <summary>What the program uses as it is now.</summary>
     public IrHead Head => new(_instructions.SelectMany(item => item.Uses));
 
-    /// <summary>What its writes and outputs depend on: without a value that nobody reads, also where that one stays because it may fail or because no pass ran.</summary>
+    /// <summary>What its writes and outputs depend on: without a value that nobody reads, which stays where no pass ran.</summary>
     public IrHead HeadOfResults()
     {
         var read = IrPasses.ReadBy(this, IrFlags.HasEffect);

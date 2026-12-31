@@ -63,7 +63,7 @@ What this costs is visible in `PackNodeLowering.cs` (#328): to give the GPU's va
 | --- | --- | --- | --- |
 | Equal values once | yes | yes | yes |
 | Repeated attribute reads once | yes | yes, by the pass above | no attributes |
-| Unread values removed | yes, if they cannot fail | **no** | yes |
+| Unread values removed | yes, if they cannot fail (since foundation 2: all) | **no** | yes |
 | Read a part of a vector without a step for it | no | **no** | not looked at |
 | Registers used again | measured, not built | yes | yes, and values computed again |
 | Constants folded | measured, not built | no | some |
@@ -265,8 +265,7 @@ debugging; the pixel compiler had `PixelProgramValues`.
 | Sorting, topology, fluid, constraint solving, `groupshared` | No. Not graphs but algorithms; they stay `.lsl` |
 | Root and child Effect Graphs, CPU Render Graphs | They may use the IR's form, but no pass: games change parameters by node |
 
-Each operation carries flags from the one table: may fail, works lane by lane, reads outside. Each target sets rules: the CPU keeps an unread value that may fail, the GPU
-does not need to; no target joins the work of two nodes or gives a node other inputs (#395). So a pass is written once, and three writers (LFXB, LGPK, pixel packet) follow. The **formats do not change**.
+Each operation carries flags from the one table: works lane by lane, reads outside. (Since #581 no value can fail, so an unread one goes on every target.) No target joins the work of two nodes or gives a node other inputs (#395). So a pass is written once, and three writers (LFXB, LGPK, pixel packet) follow. The **formats do not change**.
 
 ### 3.2 What one optimiser finds at once
 

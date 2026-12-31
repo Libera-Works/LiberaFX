@@ -65,7 +65,7 @@ public static class IrAccount
             switch (fate.Why)
             {
                 // That nobody reads it is proved above: every instruction that is left reads what its node said.
-                case IrNodeState.Unread when !was.Is(IrFlags.HasEffect | IrFlags.MayFail): break;
+                case IrNodeState.Unread when !was.Is(IrFlags.HasEffect): break;
                 case IrNodeState.Place when was.Is(IrFlags.Lane): break;
                 // That the value is this input's is the target's knowledge; here only that it is no other one.
                 case IrNodeState.Place when was.Is(IrFlags.PassesOn) && fate.By is { } input && was.Inputs.Any(of => of.Lane == IrOperand.Whole && First(of.Value, after.Fates, old) == First(input, after.Fates, old)): break;

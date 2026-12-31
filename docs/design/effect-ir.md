@@ -210,7 +210,7 @@ put the result where an operand stood.
 | `Words` | the settings in exact bits (slot, index of a table, constant). The target binds them after the unread values are gone, as its tables hold only what is read |
 | `Region` | reads count as equal only inside one region |
 
-The table is `Editor/Assets/Vm/Operations.json`: one entry per operation, with its types and a number for each target that has it. `Type` is one of its types. Flags of an operation: may fail, works lane by lane,
+The table is `Editor/Assets/Vm/Operations.json`: one entry per operation, with its types and a number for each target that has it. `Type` is one of its types. Flags of an operation: works lane by lane,
 reads the particle, reads outside, has an effect. The passes ask these flags and never the name of an operation.
 
 **Regions.** Values form pure regions. Between them stand writes, events, `on` blocks, branches, state and Spawnable Groups. They
@@ -223,14 +223,14 @@ named calls. A pass does not look into them; an equal call to a pure one is made
 | --- | --- | --- | --- | --- |
 | Fold constants (new) | through Core, for its exact bits | no | yes; only 0.5 % more go (counted) | yes |
 | Calculate an equal value once | yes | no | yes (new) | yes |
-| Remove unread values | only those that cannot fail | no | all | all |
+| Remove unread values | all | no | all | all |
 | Read a lane directly | registers are lanes already | – | yes | yes |
 | Give out registers | yes | yes | yes, at most 512 words | yes, at most 8 |
 
 - The GPU does not fold constants yet. The pass is there (`IrPasses.FoldConstants`) and takes the calculation from the target; the converter has no exact one for GPU
   operations, and folding changes the packets.
 - The second column stays without passes because games set parameters there by node.
-- An unread CPU value that may fail stays, so errors stay where they were. A GPU operation cannot fail.
+- No calculation can stop an effect (#581), on no target, so none stays only for an error. What does more than give a value stays: a call of a custom node, a Signal, a curve that is a table of the host.
 - Multiply-add is an operation that the author places. On the CPU it rounds twice (`a * b`, then `+ c`), on the GPU it is held to a tolerance.
   No pass makes it from Multiply and Add. The same goes for Saturate, Dot and so on.
 

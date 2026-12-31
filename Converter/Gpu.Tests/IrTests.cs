@@ -5,7 +5,7 @@ internal static class IrTests
 {
     private const IrType Number = IrType.Float, Vector = IrType.Float4;
     private static readonly IrOperation Constant = new(IrOp.None, 0, IrFlags.Constant), Lane = new(IrOp.None, 1, IrFlags.Lane), Read = new(IrOp.None, 2, IrFlags.ReadsParticle),
-        Multiply = new(IrOp.None, 3, IrFlags.LaneByLane), Add = new(IrOp.None, 4, IrFlags.LaneByLane), MultiplyAdd = new(IrOp.None, 5, IrFlags.LaneByLane), Divide = new(IrOp.None, 6, IrFlags.LaneByLane | IrFlags.MayFail),
+        Multiply = new(IrOp.None, 3, IrFlags.LaneByLane), Add = new(IrOp.None, 4, IrFlags.LaneByLane), MultiplyAdd = new(IrOp.None, 5, IrFlags.LaneByLane), Divide = new(IrOp.None, 6, IrFlags.LaneByLane),
         Signal = new(IrOp.None, 7, IrFlags.HasEffect), Store = new(IrOp.None, 8, IrFlags.HasEffect | IrFlags.NoValue), Event = new(IrOp.None, 9, IrFlags.HasEffect | IrFlags.Idempotent),
         Offset = new(IrOp.None, 10, IrFlags.LaneByLane | IrFlags.PassesOn);
 
@@ -42,8 +42,8 @@ internal static class IrTests
 
     private static void Passes()
     {
-        var unread = new Maker().Make("x", Read).Make("lost", Multiply, "x x").Make("low", Constant).Make("may-fail", Divide, "x low").Make("signal", Signal, "x").Make("w", Store, "x");
-        Check(Text(After(unread, IrPasses.RemoveUnread)) == "x low may-fail signal w", "Only what no effect and no error needs goes");
+        var unread = new Maker().Make("x", Read).Make("lost", Multiply, "x x").Make("low", Constant).Make("divided", Divide, "x low").Make("signal", Signal, "x").Make("w", Store, "x");
+        Check(Text(After(unread, IrPasses.RemoveUnread)) == "x signal w", "Only what no effect needs goes, a division too");
 
         var equal = new Maker().Make("x", Read).Make("again", Read).Make("zero", Constant).Make("minus_zero", Constant, word: 0x8000_0000).Make("a", Add, "x zero").Make("b", Add, "again zero")
             .Make("c", Add, "x minus_zero").Make("signal", Signal, "a").Make("signal 2", Signal, "a").Make("event", Event, "a").Make("event 2", Event, "b").Make("late", Read, region: 1)
@@ -140,7 +140,6 @@ internal static class IrTests
             Gone(program, by["sum"], IrNodeState.Shared, by["six"]);
         }, new Maker().Make("two", Constant, word: 2).Make("six", Constant, word: 6).Make("sum", Add, "two two").Make("w", Store, "sum"));
         Refused("an effect that nobody reads", (by, program) => Gone(program, by["w"], IrNodeState.Unread));
-        Refused("an error that nobody reads", (by, program) => Gone(program, by["may fail"], IrNodeState.Unread), new Maker().Make("x", Read).Make("may fail", Divide, "x x"));
         Refused("two Signals as one", (by, program) => { by["a"].SharedBy = [by["b"].Node]; Gone(program, by["b"], IrNodeState.Shared, by["a"]); },
             new Maker().Make("x", Read).Make("a", Signal, "x").Make("b", Signal, "x"));
         Refused("a read from behind a write", (by, program) => { by["again"].SharedBy = []; by["x"].SharedBy = [by["again"].Node]; Gone(program, by["again"], IrNodeState.Shared, by["x"]); },

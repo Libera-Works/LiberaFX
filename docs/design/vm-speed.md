@@ -471,8 +471,8 @@ values (both points below), unset also the removal of unread ones.
   so every read in one evaluation sees the same particle.
 - Pass 2: a table operation equal to an earlier one (sources seen through aliases, constants by value) becomes an
   alias; an unread table operation that only moves words (Move, Broadcast, Extend / Truncate, Mask, matrix rows and
-  axes, Int32 to Scalar) gives up its instruction. An unread operation that may stop evaluation with an error stays
-  (user decision, 2026-12-18): errors stay where they were.
+  axes, Int32 to Scalar) gives up its instruction. An unread operation that may stop evaluation with an error stayed
+  (user decision, 2026-12-18). Since #581 a wrong calculation gives 0 and stops nothing, so it goes too (foundation 2, P5, 2026-12-31).
 
 Counts (`--vm-ir-report`; 94 samples, 232 distribution stage programs):
 

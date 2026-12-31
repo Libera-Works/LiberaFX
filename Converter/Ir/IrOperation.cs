@@ -5,8 +5,6 @@ namespace LiberaFx.Converter.Ir;
 public enum IrFlags
 {
     None = 0,
-    /// <summary>It can stop the program with an error, so it stays when nobody reads its value.</summary>
-    MayFail = 1,
     /// <summary>Each lane of the result comes from the same lanes of the inputs.</summary>
     LaneByLane = 2,
     /// <summary>It reads the particle (or the point) that the program runs for.</summary>

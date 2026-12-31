@@ -13,10 +13,10 @@ public static class IrPasses
         Share(program, item => item.TwinOf);
     }
 
-    /// <summary>Removes what no effect needs. An instruction that may fail stays, with all that it reads, so an error stays where it was.</summary>
+    /// <summary>Removes what no effect needs. A calculation cannot stop an effect (#581), so none stays for an error that it could have.</summary>
     public static void RemoveUnread(IrProgram program)
     {
-        var read = ReadBy(program, IrFlags.HasEffect | IrFlags.MayFail);
+        var read = ReadBy(program, IrFlags.HasEffect);
         program.Remove(item => read.Contains(item) ? null : new(IrNodeState.Unread));
     }
 
@@ -42,7 +42,7 @@ public static class IrPasses
     {
         foreach (var item in program.Instructions)
         {
-            if (item.Is(IrFlags.Constant | IrFlags.Lane | IrFlags.HasEffect | IrFlags.MayFail | IrFlags.ReadsOutside | IrFlags.ReadsParticle) ||
+            if (item.Is(IrFlags.Constant | IrFlags.Lane | IrFlags.HasEffect | IrFlags.ReadsOutside | IrFlags.ReadsParticle) ||
                 item.Inputs.Count == 0 || !item.Inputs.All(input => input.Value.Is(IrFlags.Constant)) || calculate(item) is not { } words) continue;
             program.Fold(item, constant, words);
         }
