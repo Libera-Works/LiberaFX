@@ -101,6 +101,7 @@ public sealed class CompiledRegisterKernel
         var projectKeys = ProjectOperators.Select((name, index) => (name, index)).ToDictionary(item => item.name, item => (uint)(GpuBuiltInPack.Numbers + item.index), StringComparer.Ordinal);
         Encoded = GpuEncodedKernel.Create(program, CurveTables, number => projectKeys.Count > 0 && GpuOperatorNames.IsFromPack((GpuOp)number)
             ? projectKeys[GpuOperatorNames.FullName((GpuOp)number)] : number, remembered?.Words ?? 0);
+        IrListing.Listener?.Invoke(new("GPU", $"{k.Stage} {k.Id}", Encoded.Program, new GpuIrNames()));
         if (kernel.Before is { } before) GpuIr.Watch?.Compiled(new(k, before, Encoded.Program));
     }
 

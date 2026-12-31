@@ -45,6 +45,7 @@ public sealed partial class VfxProgram
         RunIrPasses(ir.Program, options.Optimize);
         var bytes = WriteIr(ir, options);
         if (before is not null) Watch?.Encoded(this, new([.. ir.Rows.Select(row => row.Node)], before, ir.Program), bytes);
+        IrListing.Listener?.Invoke(new("CPU", "", ir.Program, new CpuIrNames(ir)));
         if (t_irReports is not null) ReportIr(options, ir, bytes);
         return bytes;
     }

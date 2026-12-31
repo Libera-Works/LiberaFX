@@ -1,0 +1,177 @@
+CPU Fountain/spawn: 30 instructions
+  v0 = CallSignal CpuParticleStageEvent                                 ; Fountain/spawn/spawn
+  v1 = Constant Float 1.6                                               ; Fountain/spawn/particleLifetime
+  v2 = MoveF1 Float v1                                                  ; Fountain/spawn/particleLifetime
+  v3 = Constant Float2 (0.2, 0.2)                                       ; Fountain/spawn/glowDiameter
+  v4 = MoveF2 Float2 v3                                                 ; Fountain/spawn/glowDiameter
+  v5 = Constant Float4 (0.35, 1.1, 2.4, 1)                              ; Fountain/spawn/initialTint
+  v6 = MoveF4 Float4 v5                                                 ; Fountain/spawn/initialTint
+  v7 = CallParameter Float CpuParticleSeed                              ; (610278b7)
+  v8 = Parameter Float4 (0, 0, 0, 0)                                    ; (f3f22c04)
+  v9 = MoveF4 Float4 v8                                                 ; (f3f22c04)
+  v10 = Parameter Float4 (0, 0, 0, 0)                                   ; (d2a71076)
+  v11 = MoveF4 Float4 v10                                               ; (d2a71076)
+  v12 = Parameter Float4 (0, 0, 0, 0)                                   ; (fb9fccba)
+  v13 = MoveF4 Float4 v12                                               ; (fb9fccba)
+  v14 = Parameter Float4 (0, 0, 0, 0)                                   ; (7896c9d5)
+  v15 = MoveF4 Float4 v14                                               ; (7896c9d5)
+  v16 = Constant Float 21                                               ; Fountain/spawn/deterministicRandomDirection
+  v17 = Constant Float 0                                                ; Fountain/spawn/deterministicRandomDirection
+  v18 = CallParameter Float3 RandomInSphere v7, v16, v17                ; Fountain/spawn/deterministicRandomDirection
+  v19 = ComposeMatrixM34 Matrix3x4 v9, v11, v13                         ; (7524a9bd)
+  v20 = Constant Float3 (1.6, 0.8, 1.6)                                 ; Fountain/spawn/spread
+  v21 = MultiplyF3 Float3 v18, v20                                      ; Fountain/spawn/spread
+  v22 = DecomposeM34 Float3+Float3+Float3+Float v19                     ; Fountain/spawn/emitterPosition
+  v23 = Constant Float3 (0, 7.4, 0)                                     ; Fountain/spawn/upwardVelocity
+  v24 = AddF3 Float3 v21, v23                                           ; Fountain/spawn/upwardVelocity
+  v25 = CallSignal CpuParticleSetPosition v22                           ; (2cb39687)
+  v26 = CallSignal CpuParticleSetVelocity v24                           ; (e2d582e5)
+  v27 = CallSignal CpuParticleSetColor v6                               ; (8e462f11)
+  v28 = CallSignal CpuParticleSetSize v4                                ; (c9326f67)
+  v29 = CallSignal CpuParticleSetLife v2                                ; (8e7b570e)
+
+CPU Fountain/update: 30 instructions
+  v0 = CallSignal CpuParticleStageEvent                                 ; Fountain/update/update
+  v1 = CallParameter Float3 CpuParticlePosition                         ; (93d9e52b)
+  v2 = CallParameter Float3 CpuParticleVelocity                         ; (5dec1775)
+  v3 = CallParameter Float CpuParticleStepDelta                         ; (d475cd3d)
+  v4 = CallParameter Float CpuParticleAge                               ; (e05193cf)
+  v5 = CallParameter Float CpuParticleLife                              ; (85438bb9)
+  v6 = BroadcastF3 Float3 v3                                            ; (25d48453)
+  v7 = MoveF1 Float v4                                                  ; (42d4837d)
+  v8 = MoveF1 Float v5                                                  ; (a7a76667)
+  v9 = Constant Float3 (0, -9.81, 0)                                    ; (0d234331)
+  v10 = MultiplyF3 Float3 v9, v6                                        ; (0d234331)
+  v11 = Constant Float 1E-06                                            ; (15ea47b9)
+  v12 = CallParameter Float Max v8, v11                                 ; (15ea47b9)
+  v13 = AddF3 Float3 v2, v10                                            ; (fd8107b2)
+  v14 = DivideF1 Float v7, v12                                          ; (3fcdd13d)
+  v15 = MultiplyF3 Float3 v13, v6                                       ; (b8ec269a)
+  v16 = Constant Float 0                                                ; (26e531c4)
+  v17 = Constant Float 1                                                ; (26e531c4)
+  v18 = CallParameter Float Clamp v14, v16, v17                         ; (26e531c4)
+  v19 = AddF3 Float3 v1, v15                                            ; (48d6eda0)
+  v20 = MoveF1 Float v18                                                ; (7a449435)
+  v21 = CallSignal CpuParticleSetPosition v19                           ; (b7f46e47)
+  v22 = Curve Float v20                                                 ; Fountain/update/fadeOutCurve
+  v23 = CallSignal CpuParticleSetVelocity v13                           ; (633b5898)
+  v24 = Constant Float 0.35                                             ; Fountain/update/tintAndOpacity
+  v25 = Constant Float 1.1                                              ; Fountain/update/tintAndOpacity
+  v26 = Constant Float 2.4                                              ; Fountain/update/tintAndOpacity
+  v27 = CallParameter Float4 ComposeVector4 v24, v25, v26, v22          ; Fountain/update/tintAndOpacity
+  v28 = MoveF4 Float4 v27                                               ; Fountain/update/particleColor
+  v29 = CallSignal CpuParticleSetColor v28                              ; (8b09c337)
+
+CPU: 33 instructions
+  v0 = Parameter Float4 (1, 0, 0, 0)                                    ; (db7d24eb)
+  v1 = MoveF4 Float4 v0                                                 ; (db7d24eb)
+  v2 = Parameter Float4 (0, 1, 0, 0)                                    ; (5c18801e)
+  v3 = MoveF4 Float4 v2                                                 ; (5c18801e)
+  v4 = Parameter Float4 (0, 0, 1, 0)                                    ; (be707f20)
+  v5 = MoveF4 Float4 v4                                                 ; (be707f20)
+  v6 = Parameter Float4 (0, 0, 0, 1)                                    ; (bdc3f953)
+  v7 = MoveF4 Float4 v6                                                 ; (bdc3f953)
+  v8 = Parameter Float3 (0, 0, 0)                                       ; (75910303)
+  v9 = MoveF3 Float3 v8                                                 ; (75910303)
+  v10 = Parameter Float2 (0, 0)                                         ; (bfcdda7f)
+  v11 = MoveF2 Float2 v10                                               ; (bfcdda7f)
+  v12 = Parameter Float4 (1, 1, 1, 1)                                   ; (666b3e23)
+  v13 = MoveF4 Float4 v12                                               ; (666b3e23)
+  v14 = Parameter Float 0                                               ; (18161d56)
+  v15 = MoveF1 Float v14                                                ; (18161d56)
+  v16 = ComposeMatrixM44 Matrix4x4 v1, v3, v5, v7                       ; (571a4e8e)
+  v17 = MoveF3 Float3 v9                                                ; (9bd47412)
+  v18 = MoveF2 Float2 v11                                               ; (ac8c3347)
+  v19 = MoveF4 Float4 v13                                               ; (bf60ff2a)
+  v20 = CallParameter Float Cos v15                                     ; (e848e744)
+  v21 = CallParameter Float Sin v15                                     ; (139ed74d)
+  v22 = MatrixAxesM44 Float3+Float3+Float3+Float3 v16                   ; (9d4eaa00)
+  v23 = BroadcastF3 Float3 v20                                          ; (42d79ef4)
+  v24 = BroadcastF3 Float3 v21                                          ; (d6b0b008)
+  v25 = MultiplyF3 Float3 v22, v23                                      ; (71c181de)
+  v26 = MultiplyF3 Float3 v22.yAxis, v23                                ; (3ad2e69a)
+  v27 = MultiplyF3 Float3 v22.yAxis, v24                                ; (2515f954)
+  v28 = MultiplyF3 Float3 v22, v24                                      ; (41ca7b40)
+  v29 = AddF3 Float3 v25, v27                                           ; (87f73a13)
+  v30 = SubtractF3 Float3 v26, v28                                      ; (98525cc6)
+  v31 = MoveF3 Float3 v29                                               ; (c97c6ad4)
+  v32 = MoveF3 Float3 v30                                               ; (09e7cdba)
+
+GPU Render Fountain/proceduralGlow: 38 instructions
+  v0 = ReadUniform Float4 viewRow0                                      ; (db7d24eb)
+  v1 = ReadUniform Float4 viewRow1                                      ; (5c18801e)
+  v2 = ReadUniform Float4 viewRow2                                      ; (be707f20)
+  v3 = Constant Float 0                                                 ; (bcfb578c), also (02b0e1c4), (51a5c155), (aa230081)
+  v4 = ReadAttribute Float3 Position                                    ; (75910303)
+  v5 = Constant Float 1                                                 ; (75910303)
+  v6 = Compose Float4 v4.x, v4.y, v4.z, v5                              ; (75910303)
+  v7 = ReadUniform Float4 drawRow0                                      ; (75910303)
+  v8 = Dot Float v7, v6                                                 ; (75910303)
+  v9 = ReadUniform Float4 drawRow1                                      ; (75910303)
+  v10 = Dot Float v9, v6                                                ; (75910303)
+  v11 = ReadUniform Float4 drawRow2                                     ; (75910303)
+  v12 = Dot Float v11, v6                                               ; (75910303)
+  v13 = Compose Float3 v8, v10, v12                                     ; (75910303)
+  v14 = ReadAttribute Float2 Size                                       ; (bfcdda7f)
+  v15 = ReadUniform Float sizeScale                                     ; (bfcdda7f)
+  v16 = Mul Float2 v14, v15                                             ; (bfcdda7f)
+  v17 = ReadAttribute Float4 Color                                      ; (666b3e23)
+  v18 = ReadAttribute Float Rotation                                    ; (18161d56)
+  v19 = Cos Float v18                                                   ; (e848e744)
+  v20 = Sin Float v18                                                   ; (139ed74d)
+  v21 = Compose Float4 v0.x, v1.x, v2.x, v3                             ; (aeb0e48b)
+  v22 = Compose Float4 v0.y, v1.y, v2.y, v3                             ; (dbd55886)
+  v23 = Compose Float3 v19, v19, v19                                    ; (42d79ef4)
+  v24 = Compose Float3 v20, v20, v20                                    ; (d6b0b008)
+  v25 = Compose Float3 v21.x, v21.y, v21.z                              ; (86ad5dee)
+  v26 = Compose Float3 v22.x, v22.y, v22.z                              ; (9f78dd44)
+  v27 = Mul Float3 v25, v23                                             ; (71c181de)
+  v28 = Mul Float3 v25, v24                                             ; (41ca7b40)
+  v29 = Mul Float3 v26, v24                                             ; (2515f954)
+  v30 = Mul Float3 v26, v23                                             ; (3ad2e69a)
+  v31 = Add Float3 v27, v29                                             ; (87f73a13)
+  v32 = Sub Float3 v30, v28                                             ; (98525cc6)
+  WriteAttribute output:0 v13                                           ; (9bd47412)
+  WriteAttribute output:9 v16                                           ; (ac8c3347)
+  WriteAttribute output:11 v17                                          ; (bf60ff2a)
+  WriteAttribute output:3 v31                                           ; (c97c6ad4)
+  WriteAttribute output:6 v32                                           ; (09e7cdba)
+
+Picture Glow texture: 7 instructions
+  v0 = Uv Float4                                                        ; (picture)
+  v1 = Constant Float4 (0.5, 0.5, 2, 0)                                 ; Glow texture/imageRadial
+  v2 = Radial Float4 v0, v1                                             ; Glow texture/imageRadial
+  v3 = Constant Float4 (1, 1, 1, 1)                                     ; Glow texture/imageInvert
+  v4 = Subtract Float4 v3, v2                                           ; Glow texture/imageInvert
+  v5 = Saturate Float4 v4                                               ; Glow texture/imageSaturate
+  Result v5                                                             ; (picture)
+
+Picture Glow material: 4 instructions
+  v0 = Uv Float4                                                        ; (picture)
+  v1 = Constant Float4 (0, 0, 0, 0)                                     ; Glow material/imageTextureSample
+  v2 = TextureSample Float4 v0, v1                                      ; Glow material/imageTextureSample
+  Result v2                                                             ; (picture)
+
+CPU Fountain/emission: 22 instructions
+  v0 = Parameter Float 300                                              ; Fountain/emission/emitterRate
+  v1 = CallParameter Float EmitterRate v0                               ; Fountain/emission/emitterRate
+  v2 = Parameter Float4 (1, 0, 0, 0)                                    ; (beb8c837)
+  v3 = MoveF4 Float4 v2                                                 ; (beb8c837)
+  v4 = Parameter Float4 (0, 1, 0, 0)                                    ; (070a2f8f)
+  v5 = MoveF4 Float4 v4                                                 ; (070a2f8f)
+  v6 = Parameter Float4 (0, 0, 1, 0)                                    ; (4a2b7b89)
+  v7 = MoveF4 Float4 v6                                                 ; (4a2b7b89)
+  v8 = Parameter Float4 (0, 0, 0, 1)                                    ; (9ff86888)
+  v9 = MoveF4 Float4 v8                                                 ; (9ff86888)
+  v10 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; (01375f4a)
+  v11 = ComposeMatrixM34 Matrix3x4 v3, v5, v7                           ; ownerMatrix
+  v12 = CallSignal 989fa5b5-485f-4e75-8542-9c5500000001                 ; Fountain/emission/emissionStart
+  v13 = Parameter Float4 (0, 0, 0, 1)                                   ; (e7ef7475)
+  v14 = Parameter Float 0                                               ; Fountain/emission/initialBurst
+  v15 = Logical Float EmissionBurst v14                                 ; Fountain/emission/initialBurst
+  v16 = MoveF4 Float4 v11                                               ; (f059cdbc)
+  v17 = MoveF4 Float4 v11[4]                                            ; (f059cdbd)
+  v18 = MoveF4 Float4 v11[8]                                            ; (f059cdbe)
+  v19 = MoveF4 Float4 v13                                               ; (f059cdbf)
+  v20 = AddF1 Float v1, v15                                             ; Fountain/emission/add
+  v21 = MoveF1 Float v20                                                ; Fountain/emission/Spawn requests

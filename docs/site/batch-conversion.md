@@ -160,6 +160,25 @@ The effects stay the same. Commit or copy your files first, and convert when nob
 - `--check` writes nothing and says which files would change. `--report` writes a JSON file with the result for every file.
 - The program ends with 0 when all files are current, and with 1 when a file cannot be read or is from a newer version.
 
+## See what an effect becomes {#inspect}
+
+`inspect --pyxis` shows the programs of an effect as [Pyxis](glossary.md), the instructions that the converter makes of the graphs before it writes a package:
+
+```powershell
+.\LiberaFxConverter.exe inspect "C:\FX\Source\Spark.lfxproj" --pyxis --engine unity --output "C:\FX\Spark.txt"
+```
+
+```text
+CPU Fountain/spawn: 30 instructions
+  v16 = Constant Float 21                      ; Fountain/spawn/deterministicRandomDirection
+  v18 = CallParameter Float3 RandomInSphere v7, v16, v17  ; Fountain/spawn/deterministicRandomDirection
+```
+
+- Each line is one instruction: its value, what it does, its type and the values it reads. Behind the `;` stands the line of the effect that it comes from. A name in brackets is a
+  step that the converter added.
+- `--engine` chooses the engine; without it, the first target engine of the project counts. Without `--output` the text goes to the console.
+- It writes no package. The text is for reading, and its form may change with each version.
+
 ## Bake fields, SDFs, flow maps and point sets
 
 Use `bake` from the command line to generate baked `.lfxbake` data or Flow Map PNGs without opening the editor:

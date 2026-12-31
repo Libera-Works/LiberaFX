@@ -28,6 +28,7 @@ appear in the editor or Node List.
 | VFX | Visual effects, such as a spark, dust puff, or an afterimage. |
 | Graph / node | A graph is the effect's diagram. A node is one box that does a job, such as waiting, adding values, or asking the engine to draw something. |
 | Carina | The language of every effect. The graph is a view of its text: one line is one node. See [LIBERA FX Carina](carina.md). |
+| Pyxis | The instructions that the converter makes of the graphs of an effect, before it writes the package. Nobody writes it; [`inspect --pyxis`](batch-conversion.md#inspect) shows it. |
 | Vela | The language of the runtime shaders (`.lsl` files): each is written once, and the converter makes the shader of each engine from it. An effect needs none. See [LIBERA FX Vela](shader-language.md). |
 | Pin / exposed port / connection | A pin is a connection point on a node. A line connects an output pin to an input pin. An **exposed port** is a pin that can be connected from outside its Group. |
 | Parameter / default | A parameter is a value used by a node. A default is the value supplied initially; for example, a Delay can start with `0.55` seconds. |

@@ -735,6 +735,7 @@ internal sealed class PixelProgramCompiler
         // What the author's nodes ask for, before a pass finds that some of it is known.
         var owners = PixelIr.Steps(program).Select(step => _ids[step.Node]).ToHashSet();
         if (_optimise) PixelIrPasses.Simplify(_picture);
+        IrListing.Listener?.Invoke(new("Picture", "", program, new PixelIrNames(_tables)));
         var form = new PixelSteps(_picture);
         var steps = new List<PixelProgramRegisters.Placed>();
         var (outputRegister, used) = (0, 1);

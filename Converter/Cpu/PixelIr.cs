@@ -124,6 +124,9 @@ internal sealed class PixelIr
     /// <summary>The block that a row stands in.</summary>
     public int BlockOf(IrInstruction row) => row.Is(IrFlags.Constant) ? Tables.Rows([row.Row!.Value]) : (int)row.Words![0];
 
+    /// <summary>The operation of an instruction by name, for its text.</summary>
+    public static string NameOf(IrInstruction item) => item.IsStep ? item.Kind.ToString() : item.Operation == UvOperation ? "Uv" : item.Operation == Constant ? "Constant" : item.Operation == Wired ? "Wired" : "Result";
+
     /// <summary>The steps in their order.</summary>
     public static IEnumerable<IrInstruction> Steps(IrProgram program) => program.Instructions.Where(item => item.IsStep);
 }

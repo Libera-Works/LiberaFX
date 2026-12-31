@@ -814,6 +814,13 @@ internal static class Program
             LiberaFx.Tests.IrOwnerTests.Run();
             return;
         }
+        if (args is ["--pyxis-text"] or ["--pyxis-text", "--write"])
+        {
+            InitializeIsolatedUi();
+            // Not on this thread, which is the user interface's: reading a project comes back to it.
+            Task.Run(() => LiberaFx.Tests.PyxisTextTests.RunAsync(args.Length == 2)).GetAwaiter().GetResult();
+            return;
+        }
         if (args is ["--gpu-fast-math"])
         {
             InitializeIsolatedUi();

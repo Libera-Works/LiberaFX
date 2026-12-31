@@ -148,6 +148,24 @@ if ($LASTEXITCODE -ne 0) {
 - `--check` は何も書かず、変わるファイルを知らせます。`--report` は、全部のファイルの結果を JSON に書きます。
 - 全部が今の形なら 0 で終わります。読めないファイルや、新しい版のファイルがある時は 1 です。
 
+## エフェクトが何になるかを見る {#inspect}
+
+`inspect --pyxis` は、エフェクトのプログラムを [Pyxis](glossary.md) として表示します。Pyxis は、コンバーターがパッケージを書く前に、グラフから作る命令の列です。
+
+```powershell
+.\LiberaFxConverter.exe inspect "C:\FX\Source\Spark.lfxproj" --pyxis --engine unity --output "C:\FX\Spark.txt"
+```
+
+```text
+CPU Fountain/spawn: 30 instructions
+  v16 = Constant Float 21                      ; Fountain/spawn/deterministicRandomDirection
+  v18 = CallParameter Float3 RandomInSphere v7, v16, v17  ; Fountain/spawn/deterministicRandomDirection
+```
+
+- 1 行が 1 つの命令です。値の名前、すること、型、読む値が並びます。`;` の後ろは、その命令の元になったエフェクトの行です。かっこに入った名前は、コンバーターが足した処理です。
+- `--engine` でエンジンを選びます。付けない時は、プロジェクトの最初のターゲットエンジンです。`--output` を付けない時は、コンソールに表示します。
+- パッケージは書きません。読むための表示なので、形は版ごとに変わることがあります。
+
 ## Field・SDF・Flow Map・Point Set を CLI でベイクする
 
 エディターを開かずに、CLI の `bake` コマンドで `.lfxbake` や Flow Map 用 PNG を書き出せます。
