@@ -317,8 +317,9 @@ Two places where the GPU sprite kernel (`GpuSpriteInstances.lsl`) and the CPU pa
   part whose width and height differ. It now turns the unit axes, then sizes them (a rigid rectangle), the CPU rule.
   This changes GPU sprites in every engine, only for turned composition parts of non-square sprites.
 - **CPU flag** (`MoreSlots.z`): with it the kernel lays instances out part-major (every particle's part 0, then part
-  1, ...) like the CPU path, and channel 19 is the CPU instance random (`cpuSpriteRandom01(id)`, the same in every
-  engine), packed as float bits in `seedAlive.z`. GPU sprites leave the flag off and keep `LiberaParticleRandom(seed)`.
+  1, ...) like the CPU path, and channel 19 is the particle's random (`RenderParticle::random`), packed as float
+  bits in `seedAlive.z`. GPU sprites leave the flag off and take the same value from the seed, `LiberaParticleRandom(seed)`.
+  Until #562 a CPU particle had two other rules of its own, so its light or colour changed with **Runs on**.
 
 Core packs the particles (`liberafx/engine/Renderer/LbCpuSpriteGpu.h`: `packCpuSpriteGpuParticles`: the rows
 that the packet reads, then the rows of the `cpuInputs`), so each engine only uploads and runs its chain.
@@ -333,8 +334,8 @@ the draw has `gpuRenderGraph`; `Libera.CpuSprites.Gpu 0` forces the CPU path. Th
 quality tier are the ones the CPU evaluator gets.
 
 Procedural Material sprites (the default look, and the benchmark fountain's) take the path too: the engine still
-reads the material values and uploads the particle values texture as on the CPU path; channel 19 is the material's
-`standard[3]` (packed instead of `cpuSpriteRandom01`), and channel 20, the row in that texture, is the particle index,
+reads the material values and uploads the particle values texture as on the CPU path; channel 19 is the particle's
+random like any sprite's (the material's `standard[3]` is the same number), and channel 20, the row in that texture, is the particle index,
 which the scene writer takes from the kernel's drawn slots (the uploaded slot is the CPU index). The primitive has 24
 custom floats (channels 0-20 and three spare).
 

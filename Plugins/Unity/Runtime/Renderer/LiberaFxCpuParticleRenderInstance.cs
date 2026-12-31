@@ -363,7 +363,7 @@ namespace LiberaFx.Unity
                 minimum = Vector3.Min(minimum, worldCenter);
                 maximum = Vector3.Max(maximum, worldCenter);
                 extent = Mathf.Max(extent, 0.5f * (((Vector3)world.GetColumn(0)).magnitude + ((Vector3)world.GetColumn(1)).magnitude));
-                var random = procedural ? materialValues[index].standard[3] : Random01(particle.id);
+                var random = (float)particle.random;
                 custom[written4] = new Vector4(flipbook[0], flipbook[1], flipbook[2], flipbook[3]);
                 custom[written4 + 1] = new Vector4(flipbook[4], flipbook[5], flipbook[6], flipbook[7]);
                 custom[written4 + 2] = new Vector4(flipbook[8], flipbook[9], flipbook[10], flipbook[11]);
@@ -469,14 +469,6 @@ namespace LiberaFx.Unity
                 materialBuffer = new ComputeBuffer(capacity * 5, 16);
                 materialData = new Vector4[capacity * 5];
             }
-        }
-
-        // Stable per particle when the material values do not carry the seed (as on every engine).
-        internal static float Random01(ulong id)
-        {
-            var x = unchecked(id * 0x9E3779B97F4A7C15UL);
-            x ^= x >> 31;
-            return ((x >> 40) & 0xFFFFFFUL) / 16777215f;
         }
 
         private Vector3 Vector3At(int offset) =>

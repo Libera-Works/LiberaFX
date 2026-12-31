@@ -112,11 +112,13 @@ func run() -> void:
 	var wrong := FileAccess.get_file_as_string("res://PreviewWrongValue.node")
 	link.feed([Link.frame(1, 6, 0, 0.1, FileAccess.get_file_as_bytes("res://PreviewWrongValue.lfxp"))])
 	check(link.problems.is_empty() and link.statistics().is_empty(), "an effect without a wrong value and Signals has no report: %s %s" % [link.problems, link.statistics()])
-	link.feed([Link.frame(2, 7, 6, 1.0)], 1.1)
+	link.feed([Link.frame(2, 7, 6, 1.0)])
+	link.feed([], 1.1) # a report is about the frames before it
 	check(link.problems.is_empty() and player.is_playing() and link.statistics().contains('"effects":[{"values":[{"note":"Divide","nodes":["%s"' % wrong),
 			"the message names %s: %s %s" % [wrong, link.problems, link.statistics()])
 
-	check(link.feed([Link.frame(1, 10, 0, 0.0, bytes)], 1.1) and link.statistics().contains('"programSequence":10')
+	link.feed([Link.frame(1, 10, 0, 0.0, bytes)])
+	check(link.feed([], 1.1) and link.statistics().contains('"programSequence":10')
 			and not link.statistics().contains('"values"'), "the next program does not repeat it: %s" % [link.sent])
 	# An effect that cannot start is refused; the preview keeps its player, and the next program plays.
 	link.feed([Link.frame(1, 11, 0, 0.0, FileAccess.get_file_as_bytes("res://PreviewFailureAtStart.lfxp"))], 1.1)

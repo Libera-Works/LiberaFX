@@ -862,10 +862,9 @@ auto PackageRenderRenderer::updateCpuParticleDraw(SpawnableHost& host, const Spa
             }
             {
                 // Channels 4-19: rects, blend / frame position / frame count / phase, then age,
-                // normalized age, lifetime and random (a procedural material's seed, else from the id).
+                // normalized age, lifetime and random.
                 auto* channels = renderable.channels.data() + (part * sourceCount + particleIndex) * sprites::kLbChannelFloats;
-                const auto random = draw.proceduralMaterial.empty() ? sprites::random01(particle.id)
-                    : reinterpret_cast<const LiberaParticleMaterialValues*>(renderable.particleMaterialBytes.ptr())[particleIndex].standard[3];
+                const auto random = static_cast<float>(particle.random);
                 // Without a timeline the rects are the whole texture (0, 0, 1, 1), as in Unreal, Unity and the GPU
                 // sprite kernel (#151 2b; the material reads a zero rect the same way).
                 const double lanes[sprites::kLbChannelFloats] = {

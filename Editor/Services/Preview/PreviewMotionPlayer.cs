@@ -12,7 +12,7 @@ namespace LiberaFx.Services.Preview;
 internal static class PreviewMotionPlayer
 {
     private const int MaxPrograms = 8;
-    private const int ParticleDoubles = 23; // LiberaRenderParticle; the graph reads none of it
+    private const int ParticleDoubles = 24; // LiberaRenderParticle; the graph reads none of it
     private const double SeedEnd = 1 << 24; // whole numbers that a 32-bit float still holds
 
     private sealed record Program(IntPtr Handle, int Stride, int[] Columns)

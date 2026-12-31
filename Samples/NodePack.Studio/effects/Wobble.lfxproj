@@ -20,26 +20,32 @@
       "code": [
         "emission = emission()",
         "spawn = particle.spawn()",
-        "update = particle.update()"
+        "update = particle.update()",
+        "cpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
+        "`Particle Input Material` : input Material"
       ],
       "layout": {
-        "emission": {"x":0,"y":-148,"title":"Emission"},
-        "spawn": {"x":0,"y":0,"title":"Spawn"},
-        "update": {"x":0,"y":138,"title":"Update"}
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "cpuSpriteRenderer": {"x":330,"y":120,"title":"CPU Sprite Renderer"},
+        "Particle Input Material": {"x":0,"y":138}
       },
       "ids": {
         "emission": "5b840b09-321f-6c5e-8345-6a8efce533b3",
         "spawn": "9bb525a1-5133-8704-df83-1a7022074b38",
-        "update": "37002aea-8138-17a9-970a-2a40a4b37edb"
+        "update": "37002aea-8138-17a9-970a-2a40a4b37edb",
+        "cpuSpriteRenderer": "656755fc-61d7-4dcb-a7b0-45f2529b5167",
+        "Particle Input Material": "b136e9ad-dbaf-4212-9ac2-fa2b5a250446"
       }
     },
     "Wobble (GPU)/emission": {
       "code": [
         "emissionStart = emissionStart()",
         "on emissionStart {",
-        "  initialBurst = burst(value: 0)",
+        "  initialBurst = burst(value: 16)",
         "}",
-        "emitterRate = emitterRate(rate: 30)",
+        "emitterRate = emitterRate(rate: 0)",
         "add = emitterRate + initialBurst",
         "output `Spawn requests` = add"
       ],
@@ -157,6 +163,26 @@
         "wobble": "480c5fc9-cd9d-6e99-96dd-bfbcb51c759c",
         "multiply4": "1bc1b29e-a318-703c-7a6a-8c53260b89f8",
         "composeVector3": "d0d5bb6c-c6bb-297b-b7b0-fb6736863ad8"
+      }
+    },
+    "Wobble (GPU)/cpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "2ade9ddc-b62a-4889-a155-0993a3ab96bf",
+        "rollAxes": "0f052545-ba28-4d30-83d6-5c8a2ce5eba2",
+        "renderParticle": "f456c5af-6a5f-4925-9134-1852791675a1",
+        "output": "fb342e06-e321-45ec-9ccf-f9ece41ad6ea"
       }
     }
   },

@@ -915,6 +915,11 @@ void blendSnapshot(const RenderPrevious& previous, std::uint32_t slot, double bl
 void blendTiming(const RenderPrevious& previous, std::uint32_t slot, double blend, CpuParticleTiming& out) noexcept;
 void blendRender(const System& system, const RenderPrevious& previous, std::uint32_t slot, double blend,
     RenderParticle& out) noexcept;
+// The random value that a renderer reads of a particle (Render Particle Seed, standard[3] of the material values), as on the GPU (#213).
+inline auto renderRandom(const System& system, std::uint32_t slot) noexcept -> float
+{
+    return math::particleRandom(particleSeed(system.seed, system.particleData.id[slot]));
+}
 void readRender(const System& system, std::uint32_t slot, RenderParticle& out) noexcept; // the last step's values
 void blendMaterial(const System& system, const RenderPrevious& previous, std::uint32_t slot, double blend,
     LiberaParticleMaterialValues& out) noexcept;

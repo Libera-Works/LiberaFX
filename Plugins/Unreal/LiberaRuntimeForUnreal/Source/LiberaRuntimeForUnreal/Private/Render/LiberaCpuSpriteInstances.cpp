@@ -4,7 +4,7 @@
 
 bool LiberaCpuSpriteInstances::Build(const double* outputs, const FSlots& slots, const liberafx::RenderParticle* particles,
     int32 count, const uint32* order, const liberafx::ParticleSpriteAnimation* animation, bool frameBlend,
-    const LiberaParticleMaterialValues* materials, TArray<FMatrix>& matrices, TArray<FLinearColor>& colors,
+    TArray<FMatrix>& matrices, TArray<FLinearColor>& colors,
     TArray<float>& channels)
 {
     const auto parts = animation ? static_cast<int32>(animation->partCount()) : 1;
@@ -43,7 +43,7 @@ bool LiberaCpuSpriteInstances::Build(const double* outputs, const FSlots& slots,
             matrices.Add(matrix);
             colors.Add(slots.Color >= 0 ? FLinearColor(row[slots.Color], row[slots.Color + 1], row[slots.Color + 2], row[slots.Color + 3])
                 : FLinearColor::White);
-            const auto random = materials ? materials[index].standard[3] : liberafx::cpuSpriteRandom01(particle.id);
+            const auto random = particle.random;
             const float values[kLbExtraStride]{
                 static_cast<float>(sprite.uv[0]), static_cast<float>(sprite.uv[1]), static_cast<float>(sprite.uv[2]), static_cast<float>(sprite.uv[3]),
                 static_cast<float>(sprite.nextUv[0]), static_cast<float>(sprite.nextUv[1]), static_cast<float>(sprite.nextUv[2]), static_cast<float>(sprite.nextUv[3]),

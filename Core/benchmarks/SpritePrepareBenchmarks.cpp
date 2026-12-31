@@ -98,7 +98,6 @@ int main(int argc, char** argv)
                 draw.customSlots = customSlots;
                 draw.bounds = draw.reaches = true;
                 std::copy_n(identity, 12, draw.rows);
-                draw.materialRandoms = true;
                 words[index].resize(live * gpu::gpuParticleWords(program.particleLayout));
                 draw.particles = words[index].data();
             }

@@ -34,7 +34,6 @@ namespace LiberaFx.Unity
             internal int count;
             internal double[] custom;
             internal int customSlots;
-            internal float[] randoms;
             internal NativeCpuParticleMaterialValues[] materialValues;
             internal bool procedural;
             // The material's per-frame state the key reads (Flush works the key out, only while two or more draw).

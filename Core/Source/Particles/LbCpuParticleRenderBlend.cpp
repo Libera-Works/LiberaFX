@@ -49,6 +49,7 @@ void readRender(const System& system, std::uint32_t slot, RenderParticle& out) n
     out.age = data.age[slot];
     out.life = data.life[slot];
     out.id = data.id[slot];
+    out.random = renderRandom(system, slot);
     // #127: Rotation and Orientation live in custom channels only when a stage uses them.
     out.rotation = system.rotationChannel != System::kNoRenderChannel ? data.custom[system.rotationChannel][slot] : 0.0;
     for (auto lane = 0u; lane < 4; ++lane)

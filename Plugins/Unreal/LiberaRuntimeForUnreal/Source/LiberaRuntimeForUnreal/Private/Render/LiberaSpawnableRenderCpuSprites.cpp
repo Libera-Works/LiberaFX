@@ -345,7 +345,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuSprite(FInstance& instance, co
         const auto slots = LiberaCpuSpriteInstances::FSlots{stride, positionSlot, rightSlot, upSlot, sizeSlot, colorSlot};
         if (!LiberaCpuSpriteInstances::Build(outputs.GetData(), slots, particles.GetData(), count, order.GetData(),
                 system.HasSpriteAnimation ? &system.SpriteAnimation : nullptr, system.bFrameBlend,
-                procedural ? materials.GetData() : nullptr, batch.Matrices, batch.Colors, channels))
+                batch.Matrices, batch.Colors, channels))
             return Fail(TEXT("CPU Sprite transform or animation time is not valid."));
     }
     if (procedural)
@@ -492,7 +492,6 @@ bool FLiberaSpawnableRenderState::FImpl::DescribeCpuSprite(const liberafx::Spawn
     out.StartArrays(words * sizeof(uint32));
     out.MaterialRows = 0;
     out.bValues = NeedsParticleValues(instance, system);
-    draw.materialRandoms = !system.ProceduralMaterial.IsEmpty() && !out.bValues;
     if (out.bValues && count > 0)
     {
         LiberaHandoffTimings::GValueParticles.fetch_add(count, std::memory_order_relaxed);

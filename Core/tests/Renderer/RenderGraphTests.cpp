@@ -438,7 +438,6 @@ void verifyCpuSpritePrepare(const std::filesystem::path& folder)
                 draw.materialSlots = slots;
                 draw.materialSlotCount = 18;
             }
-            draw.materialRandoms = index % 3 == 1; // #394: a material that reads no value: the same particles without them
         }
         return draws;
     };
@@ -456,24 +455,18 @@ void verifyCpuSpritePrepare(const std::filesystem::path& folder)
         auto written = std::size_t{};
         require(host->cpuParticleReadRender({}, system, 0, particles.data(), draw.count, written) == Result::Ok && written == draw.count,
             "Particle read failed.");
-        auto randoms = std::vector<float>{};
         if (draw.materials) {
             require(host->cpuParticleReadMaterial({}, system, 0, target.materials.data(), draw.count, written, slots) == Result::Ok &&
                 host->cpuParticleReadMaterialCustom({}, system, 0, slots + 16, 2, target.extras.data(), draw.count, written) == Result::Ok,
                 "Material read failed.");
             for (auto& value : target.materials) {
-                randoms.push_back(value.standard[3]);
+                require(value.standard[3] == static_cast<float>(particles[static_cast<std::size_t>(&value - target.materials.data())].random),
+                    "A material reads another random value than the Render Graph (#562).");
                 value.color[0] = draw.localTime;
                 value.color[1] = value.color[2] = value.color[3] = 1;
             }
         }
-        if (draw.materialRandoms) {
-            auto values = std::vector<LiberaParticleMaterialValues>(draw.count);
-            require(host->cpuParticleReadMaterial({}, system, 0, values.data(), draw.count, written, slots) == Result::Ok, "Material read failed.");
-            for (const auto& value : values) randoms.push_back(value.standard[3]);
-        }
-        require(packCpuSpriteGpuParticles(program, particles.data(), draw.count, nullptr, 0, target.particles.data(),
-            randoms.empty() ? nullptr : randoms.data()) == Result::Ok, "Packing failed.");
+        require(packCpuSpriteGpuParticles(program, particles.data(), draw.count, nullptr, 0, target.particles.data()) == Result::Ok, "Packing failed.");
         if (draw.bounds) boxes[index] = cpuSpriteGpuPositionBox(particles.data(), draw.count, rows);
     }
     auto two = test_threads::TestWorkerThreads{1};
@@ -603,6 +596,7 @@ void verifyCpuSpriteGpuPacking()
     particles[0].age = 1;
     particles[0].life = 4;
     particles[0].id = 77;
+    particles[0].random = 0.75;
     particles[0].rotation = 0.25;
     particles[0].orientation[0] = 2; // not unit: normalized
     particles[0].orientation[3] = 0;
@@ -618,7 +612,6 @@ void verifyCpuSpriteGpuPacking()
     };
     require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data()) == Result::Ok,
         "CPU sprite GPU packing failed.");
-    const auto randomOf = [&](std::size_t index) { return gpu::readGpuParticle(words.data(), index, program.particleLayout).seed; };
     const auto bitsOf = [](float value) {
         auto bits = std::uint32_t{};
         std::memcpy(&bits, &value, sizeof(bits));
@@ -626,14 +619,10 @@ void verifyCpuSpriteGpuPacking()
     };
     const auto packed = gpu::readGpuParticle(words.data(), 0, program.particleLayout);
     require(packed.position[0] == 1.5f && packed.velocity[2] == -2.0f && packed.age == 1.0f && packed.lifetime == 4.0f && packed.size[0] == 3.0f &&
-        packed.size[1] == 4.0f && packed.rotation == 0.25f && packed.alive && packed.seed == bitsOf(cpuSpriteRandom01(77)), "GPU particle words hold the CPU particle.");
-    require(named(0, 20) == static_cast<float>(renderParticleSeed(77)) && named(0, 21) == 77.0f && named(0, 22) == 0.25f &&
+        packed.size[1] == 4.0f && packed.rotation == 0.25f && packed.alive && packed.seed == bitsOf(0.75f), "GPU particle words hold the CPU particle.");
+    require(named(0, 20) == 0.75f && named(0, 21) == 77.0f && named(0, 22) == 0.25f &&
         named(0, 16) == 1.0f && named(0, 19) == 0.0f && named(0, 23) == 11.0f, "The inputs hold the CPU values.");
     require(named(1, 22) == 0.0f && named(1, 19) == 1.0f && named(1, 23) == 21.0f, "Life 0 and zero orientation read as on the CPU.");
-    const float randoms[]{0.25f, 0.75f};
-    require(packCpuSpriteGpuParticles(program, particles.data(), 2, custom, 2, words.data(), randoms) ==
-        Result::Ok && randomOf(0) == bitsOf(0.25f) && randomOf(1) == bitsOf(0.75f),
-        "A procedural sprite's material random replaces the CPU instance random.");
     program.inputs.clear();
     // #394: a packet that does not read a row does not get it; the shader reads the default.
     for (const auto reads : {0u, 1u << gpu::kLbGpuParticleVelocitySlot, 1u << gpu::kLbGpuParticleRotationSlot, 1u << gpu::kLbGpuParticleColorSlot,

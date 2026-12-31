@@ -931,7 +931,7 @@ auto CpuParticleWorld::readMaterial(const std::uint8_t systemId[16], std::size_t
             out.standard[0] = data.life[slot] > 0 ? static_cast<float>(std::clamp(data.age[slot] / data.life[slot], 0.0, 1.0)) : 0;
             out.standard[1] = static_cast<float>(data.age[slot]);
             out.standard[2] = static_cast<float>(data.life[slot]);
-            out.standard[3] = gpu_point_set::particleRandom(particleSeed(system->seed, data.id[slot])); // #213: as on the GPU
+            out.standard[3] = cpu_particle_detail::renderRandom(*system, slot);
             for (auto c = 0u; c < 4; ++c)
             {
                 out.color[c] = static_cast<float>(data.color[c][slot]);

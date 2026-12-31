@@ -1310,6 +1310,7 @@ namespace LiberaFx
         internal double rotation;
         internal fixed double orientation[4];
         internal fixed double tangent[3];
+        internal double random;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -4091,7 +4092,7 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_description_draw_cpu_sprite_gpu(IntPtr description, uint draw, ref NativeDrawCpuSpriteGpu outInfo);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_cpu_sprite_gpu_pack(NativeCpuSpriteGpuInput* inputs, uint inputCount, uint particleLayout, NativeRenderParticle* particles, ulong count, double* custom, uint customSlots, uint* particleWords, float* randoms);
+        internal static extern NativeResult libera_cpu_sprite_gpu_pack(NativeCpuSpriteGpuInput* inputs, uint inputCount, uint particleLayout, NativeRenderParticle* particles, ulong count, double* custom, uint customSlots, uint* particleWords);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_cpu_sprite_gpu_position_box(NativeRenderParticle* particles, ulong count, double* rows, out NativeCpuSpriteGpuBox outBox);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

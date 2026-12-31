@@ -62,8 +62,10 @@ struct RenderParticle final {
     double orientation[4]{0, 0, 0, 1};
     // #128: a ribbon point's strip direction (libera_ribbon_tangents); zero for other renderers.
     double tangent[3]{};
+    // #562: the particle's own random value, 0 to 1 (Render Particle Seed, and Random in a material), as a GPU particle has it.
+    double random = 0;
 };
-static_assert(sizeof(RenderParticle) == 184, "RenderParticle ABI size must match LiberaRenderParticle.");
+static_assert(sizeof(RenderParticle) == 192, "RenderParticle ABI size must match LiberaRenderParticle.");
 
 // #487: particles that agree, bit for bit, in everything but age, life, id, tangent and their custom values, as the line ends that meet
 // at one point do. What a graph makes only from the common values is then computed once for each group. particle -> group

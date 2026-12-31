@@ -177,8 +177,7 @@ This belongs to phase 2 of `draw-batching.md`; until then such draws share the s
   on its copy of the Render Output; they count towards the 10. LIBERA's own Procedural Model shaders read them (Unity
   `LiberaModelParticle.hlsl`, Godot `proceduralModelShader`, Unreal `ParticleValuesEnabled` 2 and 3 of the sprite masters). A
   GPU model links the built-in attributes and named ones (#225), but no whole numbers: the GPU cannot make a Float of them.
-  Random is what Render Particle **Seed** gives on that card: on the GPU a sprite's value, on the CPU another one, still each
-  particle's own (`renderParticleSeed` knows the particle's id, not its system's Seed).
+  Random is what Render Particle **Seed** gives, the same number on the CPU and on the GPU (#562, `RenderParticle::random`).
 - Package: `materialParameters` of a `cpuParticles[]` draw or a `rendererBindings[]` renderer: `{ name, channel, default,
   offset }`, offset = the first float in the output row (the same for the CPU and GPU programs). Without offset every
   instance holds the default: the project's lower-numbered parameters, so a material that reads one this draw does not pass

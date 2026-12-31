@@ -304,7 +304,7 @@ internal static partial class Program
             expectedPosition = Array(CoreGpu.CurlNoise(x.P, x.Seed, 3, 0.5f)),
             expectedVelocity = new[] { CoreGpu.Noise(GpuOp.GradientNoise3D, x.P, x.Seed), CoreGpu.Noise(GpuOp.Fbm, x.P, x.Seed, 3, 0.5f), CoreGpu.Noise(GpuOp.Turbulence, x.P, x.Seed, 3, 0.5f) },
             expectedColor = new[] { CoreGpu.Noise(GpuOp.GradientNoise3D, x.P, unchecked(x.Seed + 1)), CoreGpu.Noise(GpuOp.Fbm, x.P, x.Seed, 8, 1), CoreGpu.Noise(GpuOp.Turbulence, x.P, x.Seed, 8, 1), 1f },
-            expectedSize = new[] { CoreGpu.Noise(GpuOp.Fbm, x.P, x.Seed, 1, 0), CoreGpu.Noise(GpuOp.Turbulence, x.P, x.Seed, 1, 0) }
+            expectedSize = new[] { MathF.Max(CoreGpu.Noise(GpuOp.Fbm, x.P, x.Seed, 1, 0), 0), /* a Size below 0 is 0 (#581) */ CoreGpu.Noise(GpuOp.Turbulence, x.P, x.Seed, 1, 0) }
         }).ToArray();
         var options = new JsonSerializerOptions { WriteIndented = true };
         File.WriteAllText(Path.Combine(directory, "noise.reference.json"), JsonSerializer.Serialize(new { floatTolerance = 0.0002, finiteDifferenceEpsilon = h, divergenceTolerance = 0.006, cases }, options));

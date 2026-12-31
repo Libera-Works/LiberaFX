@@ -57,7 +57,6 @@ void run(Piece& piece) noexcept
     upload.program = draw.program;
     upload.customSlots = draw.customSlots;
     upload.particles = draw.particles + offset * gpu::gpuParticleWords(draw.program->particleLayout);
-    upload.materialRandoms = draw.materials || draw.materialRandoms;
     if (draw.bounds) {
         upload.rows = draw.rows;
         upload.box = &piece.positions;

@@ -17,7 +17,7 @@ using Source = draw::CpuSpriteGpuInput::Source;
 
 static_assert(sizeof(LiberaRenderParticle) == sizeof(RenderParticle) &&
     offsetof(LiberaRenderParticle, id) == offsetof(RenderParticle, id) &&
-    offsetof(LiberaRenderParticle, tangent) == offsetof(RenderParticle, tangent), "LiberaRenderParticle is RenderParticle");
+    offsetof(LiberaRenderParticle, random) == offsetof(RenderParticle, random), "LiberaRenderParticle is RenderParticle");
 static_assert(LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS == gpu::kLbGpuParticleRowsMask, "particle rows match Core");
 // The managed adapters mirror these layouts (Unity: LiberaFxNativeCpuSpriteGpu.cs, checked by ValidateLayout).
 static_assert(sizeof(LiberaDrawCpuSpriteGpu) == 80 && sizeof(LiberaCpuSpriteGpuInput) == 16 && sizeof(LiberaCpuSpriteGpuBox) == 56,
@@ -75,7 +75,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw_cpu_sprite_gpu(L
 
 LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_pack(const LiberaCpuSpriteGpuInput* inputs, uint32_t inputCount,
     uint32_t particleLayout, const LiberaRenderParticle* values, uint64_t count, const double* custom, uint32_t customSlots,
-    uint32_t* particleWords, const float* randoms)
+    uint32_t* particleWords)
 {
     if ((inputCount && !inputs) || count > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
     auto program = CpuSpriteProgram{};
@@ -88,7 +88,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_pack(const LiberaCpuSprit
         program.inputs.push_back({static_cast<Source>(input.source), input.index, input.offset, input.width});
     }
     return interop_detail::toLiberaResult(packCpuSpriteGpuParticles(program, particles(values), static_cast<std::size_t>(count),
-        custom, customSlots, particleWords, randoms));
+        custom, customSlots, particleWords));
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_position_box(const LiberaRenderParticle* values, uint64_t count,

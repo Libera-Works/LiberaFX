@@ -20,11 +20,11 @@ struct FSlots
 };
 
 // Every particle's part 0, then part 1, ..., the particles of each part in order (the draw order, #168). The part's
-// placement on the quad: offset in units of size, then scale and a rigid turn. materials (procedural sprites) give
-// channel 19 (standard[3]); without them it is liberafx::cpuSpriteRandom01(id). False on a non-finite transform or an
+// placement on the quad: offset in units of size, then scale and a rigid turn. Channel 19 is the
+// particle's random. False on a non-finite transform or an
 // invalid animation time.
 bool Build(const double* outputs, const FSlots& slots, const liberafx::RenderParticle* particles, int32 count,
     const uint32* order, const liberafx::ParticleSpriteAnimation* animation, bool frameBlend,
-    const LiberaParticleMaterialValues* materials, TArray<FMatrix>& matrices, TArray<FLinearColor>& colors,
+    TArray<FMatrix>& matrices, TArray<FLinearColor>& colors,
     TArray<float>& channels);
 }

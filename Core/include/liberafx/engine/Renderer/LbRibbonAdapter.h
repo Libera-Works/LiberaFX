@@ -365,6 +365,7 @@ class Geometry final {
             particle.color[0] = p.r; particle.color[1] = p.g; particle.color[2] = p.b; particle.color[3] = p.a;
             particle.size[0] = particle.size[1] = p.width;
             particle.id = index;
+            particle.random = math::random_rule::LiberaParticleRandom(math::random_rule::LiberaParticleSeed(0u, index));
             for (auto lane = 0u; lane < 3u; ++lane) particle.tangent[lane] = tangents_[static_cast<std::size_t>(index) * 3 + lane];
         }
         if (const auto result = readGraphValues(definition, count); result != LIBERA_OK) return result;

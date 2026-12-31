@@ -73,7 +73,7 @@ void particleValues(const RenderGraphInput& input, const RenderParticle& particl
             values[0] = particle.life > 0 ? std::clamp(particle.age / particle.life, 0.0, 1.0) : 0.0;
             break;
         case RenderParticleAttribute::Id: values[0] = static_cast<double>(particle.id); break;
-        case RenderParticleAttribute::Seed: values[0] = renderParticleSeed(particle.id); break;
+        case RenderParticleAttribute::Seed: values[0] = particle.random; break;
         case RenderParticleAttribute::Rotation: values[0] = particle.rotation; break;
         case RenderParticleAttribute::Orientation: {
             // #127: unit quaternion; a zero (or non-finite length) one reads identity.

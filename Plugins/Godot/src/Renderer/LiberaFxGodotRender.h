@@ -295,7 +295,6 @@ private:
         bool materialShared = false; // the sprite's material is every effect's: nothing is set on it
         double vertexReach = 0; // #375: the CPU path's longest World Offset, host units
         std::vector<std::uint32_t> mirroredParticles; // a CPU model's, whose values come after the plain ones
-        std::vector<float> gpuSpriteRandoms; // #257: updateCpuSpriteOnGpu's per-frame randoms, kept
         // #285: the MultiMesh's RenderingDevice buffer the slot pass reads, fetched again when the MultiMesh grows.
         godot::RID gpuTargetBuffer;
         std::uint32_t gpuTargetCapacity = 0;

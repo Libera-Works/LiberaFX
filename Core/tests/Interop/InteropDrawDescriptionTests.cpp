@@ -81,10 +81,10 @@ void readCpuSpriteGpu(LiberaRenderDescriptionHandle handle, uint32_t index, cons
     const auto custom = std::vector<double>(2 * std::max(customSlots, 1u), 0.5);
     auto words = std::vector<std::uint32_t>(8 * (gpu.particleLayout & LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS));
     require(libera_cpu_sprite_gpu_pack(inputs.data(), inputCount, gpu.particleLayout, particles.data(), 2, custom.data(),
-        customSlots, words.data(), nullptr) == LIBERA_OK && words[0] == 0 &&
+        customSlots, words.data()) == LIBERA_OK && words[0] == 0 &&
         words[4 * (gpu.particleLayout & LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS)] == 0x40000000u);
     require(libera_cpu_sprite_gpu_pack(inputs.data(), inputCount, gpu.particleLayout & ~LIBERA_CPU_SPRITE_GPU_LAYOUT_ROWS, particles.data(), 2, custom.data(),
-        customSlots, words.data(), nullptr) == LIBERA_INVALID_ARGUMENT);
+        customSlots, words.data()) == LIBERA_INVALID_ARGUMENT);
     const double rows[12]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
     auto box = LiberaCpuSpriteGpuBox{};
     require(libera_cpu_sprite_gpu_position_box(particles.data(), 2, rows, &box) == LIBERA_OK && box.valid && box.max[0] == 2);

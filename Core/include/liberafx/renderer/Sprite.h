@@ -85,11 +85,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_render_description_dr
     LiberaRenderDescriptionHandle description, uint32_t draw, LiberaDrawCpuSpriteGpu* outInfo);
 
 /* Packs count particles: particleWords gets the rows of particleLayout (the draw's), with the inputs in the last ones. custom holds the Particle Custom values,
-   customSlots doubles each. randoms (may be null) replaces each particle's instance random (a Procedural Material
-   sprite's material value standard[3]). LIBERA_INVALID_ARGUMENT when an input reads a slot past customSlots. */
+   customSlots doubles each. LIBERA_INVALID_ARGUMENT when an input reads a slot past customSlots. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_pack(const LiberaCpuSpriteGpuInput* inputs,
     uint32_t inputCount, uint32_t particleLayout, const LiberaRenderParticle* particles, uint64_t count, const double* custom,
-    uint32_t customSlots, uint32_t particleWords[], const float* randoms);
+    uint32_t customSlots, uint32_t particleWords[]);
 
 /* The box of the particles' positions through rows (3 x 4, row-major, column vectors). */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_cpu_sprite_gpu_position_box(const LiberaRenderParticle* particles,

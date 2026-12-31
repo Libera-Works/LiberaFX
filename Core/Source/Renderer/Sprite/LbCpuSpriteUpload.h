@@ -32,7 +32,7 @@ template <class Source> void writeInputs(const draw::CpuSpriteGpuProgram& progra
     for (const auto& input : program.inputs) {
         float lanes[4]{};
         switch (input.source) {
-        case Input::Seed: lanes[0] = static_cast<float>(renderParticleSeed(source.id())); break;
+        case Input::Seed: lanes[0] = source.seed(); break;
         case Input::Id: lanes[0] = static_cast<float>(static_cast<double>(source.id())); break;
         case Input::NormalizedAge: {
             const auto age = source.exactAge();
@@ -82,7 +82,6 @@ inline void extendDiagonal(double& largest, double width, double height) noexcep
 struct RenderSource {
     const RenderParticle& particle;
     const double* customs;
-    float random;
 
     auto position(unsigned lane) const noexcept -> float { return static_cast<float>(particle.position[lane]); }
     auto velocity(unsigned lane) const noexcept -> float { return static_cast<float>(particle.velocity[lane]); }
@@ -91,7 +90,7 @@ struct RenderSource {
     auto rotation() const noexcept -> float { return static_cast<float>(particle.rotation); }
     auto age() const noexcept -> float { return static_cast<float>(particle.age); }
     auto lifetime() const noexcept -> float { return static_cast<float>(particle.life); }
-    auto seed() const noexcept -> float { return random; }
+    auto seed() const noexcept -> float { return static_cast<float>(particle.random); }
     auto id() const noexcept -> std::uint64_t { return particle.id; }
     auto exactAge() const noexcept -> double { return particle.age; }
     auto exactLife() const noexcept -> double { return particle.life; }

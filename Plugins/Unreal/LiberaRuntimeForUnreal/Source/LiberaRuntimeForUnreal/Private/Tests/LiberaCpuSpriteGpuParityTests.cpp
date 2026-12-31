@@ -111,14 +111,14 @@ bool FLiberaCpuSpriteGpuParityTest::RunTest(const FString&)
     const double context[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     const auto* projection = liberafx::kLbDefaultRenderProjection;
     const auto composition = Composition();
-    // A procedural sprite's channel 19 is the material value standard[3] (and channel 20 indexes its values texture).
+    // Channel 19, the particle's random, is also in its material values, as standard[3] (#562).
     auto materials = TArray<LiberaParticleMaterialValues>{};
-    auto randoms = TArray<float>{};
     materials.SetNum(int32(count));
     if (!TestTrue(TEXT("Material values read"), host->cpuParticleReadMaterial(liberafx::SpawnableScope{}, draw.systemNodeId.data(), 0,
             materials.GetData(), count, written) == liberafx::Result::Ok && written == count))
         return false;
-    for (const auto& values : materials) randoms.Add(values.standard[3]);
+    for (auto index = 0; index < int32(count); ++index)
+        if (!TestEqual(TEXT("One random value of a particle"), materials[index].standard[3], float(particles[index].random))) return false;
     for (const auto testCase : {0, 1, 2})
     {
         const auto rotated = testCase == 2, procedural = testCase == 1;
@@ -165,7 +165,7 @@ bool FLiberaCpuSpriteGpuParityTest::RunTest(const FString&)
                     particles, int32(count), keys, order) && (raw = outputs).Num() == outputs.Num() &&
                 liberafx::convertRenderOutputsToHost(program, basis, outputs.GetData(), count, nullptr) == liberafx::Result::Ok &&
                 LiberaCpuSpriteInstances::Build(outputs.GetData(), slots, particles.GetData(), int32(count), order.GetData(),
-                    rotated ? &animation : nullptr, draw.frameBlend, procedural ? materials.GetData() : nullptr, matrices, colors,
+                    rotated ? &animation : nullptr, draw.frameBlend, matrices, colors,
                     channels)))
             return false;
         const auto wide = LiberaInstanceParameters::Append(caseDraw.materialParameters, raw, stride, order, int32(count),
@@ -180,8 +180,7 @@ bool FLiberaCpuSpriteGpuParityTest::RunTest(const FString&)
         frame.Particles.SetNumUninitialized(int32(count * liberafx::gpu::gpuParticleWords(frame.ParticleLayout)));
         double lanes[16]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         if (!TestTrue(TEXT("Pack"), liberafx::packCpuSpriteGpuParticles(*caseDraw.gpuRenderGraph, particles.GetData(), count,
-                customSlots ? custom.GetData() : nullptr, std::size_t(customSlots), frame.Particles.GetData(),
-                procedural ? randoms.GetData() : nullptr) ==
+                customSlots ? custom.GetData() : nullptr, std::size_t(customSlots), frame.Particles.GetData()) ==
                 liberafx::Result::Ok &&
                 liberafx::convertCoordinates(basis, liberafx::SpatialValueKind::CanonicalDrawTransform, true, lanes, 16, lanes) ==
                 liberafx::Result::Ok))

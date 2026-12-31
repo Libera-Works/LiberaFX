@@ -15,7 +15,6 @@ using cpu_particle_detail::System;
 struct ColumnSource final {
     const System& system;
     std::uint32_t slot;
-    float random;
 
     auto position(unsigned lane) const noexcept -> float { return system.particleData.position[lane][slot]; }
     auto velocity(unsigned lane) const noexcept -> float { return system.particleData.velocity[lane][slot]; }
@@ -27,7 +26,7 @@ struct ColumnSource final {
     }
     auto age() const noexcept -> float { return static_cast<float>(system.particleData.age[slot]); }
     auto lifetime() const noexcept -> float { return system.particleData.life[slot]; }
-    auto seed() const noexcept -> float { return random; }
+    auto seed() const noexcept -> float { return cpu_particle_detail::renderRandom(system, slot); }
     auto id() const noexcept -> std::uint64_t { return system.particleData.id[slot]; }
     auto exactAge() const noexcept -> double { return system.particleData.age[slot]; }
     auto exactLife() const noexcept -> double { return system.particleData.life[slot]; }
@@ -78,9 +77,7 @@ auto CpuParticleWorld::readSprites(const std::uint8_t systemId[16], std::size_t 
     const auto blends = blend < 1 && system.renderPrevious;
     for (auto index = std::size_t{}; index < count; ++index) {
         const auto slot = system.activeIndices[first + index];
-        const auto id = data.id[slot];
-        const auto columns = ColumnSource{system, slot, upload.materialRandoms
-            ? math::particleRandom(cpu_particle_detail::particleSeed(system.seed, id)) : cpuSpriteRandom01(id)};
+        const auto columns = ColumnSource{system, slot};
         const auto* previous = blends ? cpu_particle_detail::renderPreviousFor(system, slot, blend) : nullptr;
         if (!previous) {
             write(columns, data.position[0][slot], data.position[1][slot], data.position[2][slot], data.size[0][slot], data.size[1][slot]);
@@ -89,7 +86,7 @@ auto CpuParticleWorld::readSprites(const std::uint8_t systemId[16], std::size_t 
         auto particle = RenderParticle{};
         cpu_particle_detail::readRender(system, slot, particle);
         cpu_particle_detail::blendRender(system, *previous, slot, blend, particle);
-        write(BlendedSource{{particle, nullptr, columns.random}, columns}, particle.position[0], particle.position[1], particle.position[2],
+        write(BlendedSource{{particle, nullptr}, columns}, particle.position[0], particle.position[1], particle.position[2],
             particle.size[0], particle.size[1]);
     }
     written = count;

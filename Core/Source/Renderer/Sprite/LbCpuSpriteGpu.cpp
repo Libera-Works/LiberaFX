@@ -4,25 +4,14 @@
 #include <cmath>
 
 namespace liberafx {
-auto renderParticleSeed(std::uint64_t id) noexcept -> double
-{
-    auto value = id + 0x9e3779b97f4a7c15ull;
-    value = (value ^ (value >> 30)) * 0xbf58476d1ce4e5b9ull;
-    value = (value ^ (value >> 27)) * 0x94d049bb133111ebull;
-    value ^= value >> 31;
-    return static_cast<double>(value >> 11) * 0x1.0p-53;
-}
-
 auto packCpuSpriteGpuParticles(const draw::CpuSpriteGpuProgram& program, const RenderParticle* particles,
-    std::size_t count, const double* custom, std::size_t customSlots, std::uint32_t* particleWords,
-    const float* randoms) noexcept -> Result
+    std::size_t count, const double* custom, std::size_t customSlots, std::uint32_t* particleWords) noexcept -> Result
 {
     using namespace cpu_sprite_upload_detail;
     if (count == 0) return Result::Ok;
     if (!particles || !particleWords || !usable(program, custom ? customSlots : 0)) return Result::InvalidArgument;
     for (auto index = std::size_t{}; index < count; ++index) {
-        const auto source = RenderSource{particles[index], custom + (custom ? index * customSlots : 0),
-            randoms ? randoms[index] : cpuSpriteRandom01(particles[index].id)};
+        const auto source = RenderSource{particles[index], custom + (custom ? index * customSlots : 0)};
         auto* const next = gpu::writeGpuUpload(particleWords, program.particleLayout, source);
         writeInputs(program, particleWords, source);
         particleWords = next;

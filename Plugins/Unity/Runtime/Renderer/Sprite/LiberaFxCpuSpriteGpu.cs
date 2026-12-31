@@ -218,8 +218,7 @@ namespace LiberaFx.Unity
 
         // Draws count particles: view is the Render View camera in effect world (columns Right, Up, Forward, Position) with
         // its projection, drawMatrix and drawScale the draw context, effectToWorld the instances' placement in Unity world.
-        // randoms (may be null): a Procedural Material sprite's instance random per particle (material standard.w).
-        internal void Draw(NativeRenderParticle[] source, int count, double[] customValues, int customSlots, float[] randoms,
+        internal void Draw(NativeRenderParticle[] source, int count, double[] customValues, int customSlots,
             Matrix4x4 view, float time, double[] projection, Matrix4x4 drawMatrix, float drawScale, int qualityTier, Vector2 finish, Matrix4x4 effectToWorld)
         {
             Reserve(count);
@@ -227,10 +226,8 @@ namespace LiberaFx.Unity
             fixed (NativeRenderParticle* values = source)
             fixed (double* customs = customValues)
             fixed (uint* words = particleWords)
-            fixed (float* random = randoms)
                 NativeCpuSpriteGpu.Require(LiberaNative.libera_cpu_sprite_gpu_pack(inputs, (uint)program.inputs.Length,
-                    program.particleLayout, values, (ulong)count, customSlots > 0 ? customs : null, (uint)customSlots, words,
-                    randoms != null ? random : null), "libera_cpu_sprite_gpu_pack");
+                    program.particleLayout, values, (ulong)count, customSlots > 0 ? customs : null, (uint)customSlots, words), "libera_cpu_sprite_gpu_pack");
             particles.SetData(particleWords, 0, 0, count * program.ParticleWords);
             // The Render Graph over the uploaded particles.
             ref var graph = ref AddGraph(count, projection);
@@ -292,11 +289,9 @@ namespace LiberaFx.Unity
                 fixed (NativeRenderParticle* values = member.particles)
                 fixed (double* customs = member.custom)
                 fixed (uint* words = particleWords)
-                fixed (float* random = member.randoms)
                     NativeCpuSpriteGpu.Require(LiberaNative.libera_cpu_sprite_gpu_pack(inputs, (uint)program.inputs.Length,
                         program.particleLayout, values, (ulong)count, member.customSlots > 0 ? customs : null,
-                        (uint)member.customSlots, words + (long)first * program.ParticleWords,
-                        member.randoms != null ? random : null), "libera_cpu_sprite_gpu_pack");
+                        (uint)member.customSlots, words + (long)first * program.ParticleWords), "libera_cpu_sprite_gpu_pack");
                 var s = index * SegmentVectors;
                 for (var row = 0; row < 4; ++row)
                 {

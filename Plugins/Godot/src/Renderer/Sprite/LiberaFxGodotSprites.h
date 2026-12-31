@@ -98,6 +98,4 @@ auto channelRows(std::uint32_t count) -> std::uint32_t;
 // Uploads count instances of channels 4-19 into texture (created or resized as needed).
 auto uploadChannels(const float* values, std::uint32_t count, godot::PackedByteArray& scratch,
     godot::Ref<godot::ImageTexture>& texture) -> bool;
-// Channel 19 for particles whose material values do not carry the seed: stable per particle id.
-auto random01(std::uint64_t id) -> float;
 } // namespace liberafx::godot_adapter::sprites

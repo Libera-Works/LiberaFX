@@ -29,6 +29,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaRenderParticle {
     double rotation;       /* #127: roll in radians */
     double orientation[4]; /* #127: quaternion x, y, z, w (identity 0, 0, 0, 1) */
     double tangent[3];     /* #128: a ribbon point's strip direction (libera_ribbon_tangents); zero otherwise */
+    double random;         /* the particle's own random value, 0 to 1: Render Particle Seed, and Random in a material */
 } LiberaRenderParticle;
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaRenderGraphOutput {
     char id[64];

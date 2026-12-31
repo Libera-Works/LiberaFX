@@ -1678,7 +1678,7 @@ FUNCTION(libera_procedural_adapter_update, LiberaResult, LiberaProceduralAdapter
 FUNCTION(libera_procedural_adapter_model, LiberaResult, LiberaProceduralAdapterHandle, LiberaProceduralModelView*);
 FUNCTION(libera_procedural_adapter_message, LiberaResult, LiberaProceduralAdapterHandle, char*, uint64_t, uint64_t*);
 FUNCTION(libera_procedural_adapter_pixel, LiberaResult, LiberaProceduralAdapterHandle, const LiberaProceduralPixelProgram**, const float**, uint32_t*);
-static_assert(sizeof(LiberaRenderParticle) == 184, "LiberaRenderParticle");
+static_assert(sizeof(LiberaRenderParticle) == 192, "LiberaRenderParticle");
 static_assert(offsetof(LiberaRenderParticle, position) == 0, "LiberaRenderParticle.position");
 static_assert(offsetof(LiberaRenderParticle, velocity) == 24, "LiberaRenderParticle.velocity");
 static_assert(offsetof(LiberaRenderParticle, color) == 48, "LiberaRenderParticle.color");
@@ -1689,6 +1689,7 @@ static_assert(offsetof(LiberaRenderParticle, id) == 112, "LiberaRenderParticle.i
 static_assert(offsetof(LiberaRenderParticle, rotation) == 120, "LiberaRenderParticle.rotation");
 static_assert(offsetof(LiberaRenderParticle, orientation) == 128, "LiberaRenderParticle.orientation");
 static_assert(offsetof(LiberaRenderParticle, tangent) == 160, "LiberaRenderParticle.tangent");
+static_assert(offsetof(LiberaRenderParticle, random) == 184, "LiberaRenderParticle.random");
 static_assert(sizeof(LiberaRenderGraphOutput) == 76, "LiberaRenderGraphOutput");
 static_assert(offsetof(LiberaRenderGraphOutput, id) == 0, "LiberaRenderGraphOutput.id");
 static_assert(offsetof(LiberaRenderGraphOutput, offset) == 64, "LiberaRenderGraphOutput.offset");
@@ -1753,7 +1754,7 @@ static_assert(offsetof(LiberaCpuSpriteGpuBox, max) == 24, "LiberaCpuSpriteGpuBox
 static_assert(offsetof(LiberaCpuSpriteGpuBox, valid) == 48, "LiberaCpuSpriteGpuBox.valid");
 static_assert(offsetof(LiberaCpuSpriteGpuBox, reserved) == 52, "LiberaCpuSpriteGpuBox.reserved");
 FUNCTION(libera_render_description_draw_cpu_sprite_gpu, LiberaResult, LiberaRenderDescriptionHandle, uint32_t, LiberaDrawCpuSpriteGpu*);
-FUNCTION(libera_cpu_sprite_gpu_pack, LiberaResult, const LiberaCpuSpriteGpuInput*, uint32_t, uint32_t, const LiberaRenderParticle*, uint64_t, const double*, uint32_t, uint32_t*, const float*);
+FUNCTION(libera_cpu_sprite_gpu_pack, LiberaResult, const LiberaCpuSpriteGpuInput*, uint32_t, uint32_t, const LiberaRenderParticle*, uint64_t, const double*, uint32_t, uint32_t*);
 FUNCTION(libera_cpu_sprite_gpu_position_box, LiberaResult, const LiberaRenderParticle*, uint64_t, const double*, LiberaCpuSpriteGpuBox*);
 FUNCTION(libera_cpu_sprite_gpu_reach, LiberaResult, const float*, uint64_t, const double*, const double*, const LiberaCpuSpriteGpuBox*, double*);
 FUNCTION(libera_cpu_sprite_gpu_size_reach, LiberaResult, uint32_t, const double*, const LiberaRenderParticle*, uint64_t, double, double, double*);

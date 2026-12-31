@@ -14,7 +14,6 @@ namespace LiberaFx.Unity
         private LiberaFxCpuSpriteGpu gpuSprites;
         private ComputeBuffer slotsStandIn;
         private bool drawnOnGpu;
-        private float[] randoms = Array.Empty<float>();
         private readonly double[] gpuProjection = new double[4];
 
         // Whether this sprite draws through the GPU sprite chain this frame (diagnostics and tests).
@@ -47,12 +46,6 @@ namespace LiberaFx.Unity
             var program = definition.cpuSpriteGpu;
             var instanceCount = checked(total * parts);
             Reserve(procedural ? total * parts : 1, procedural);
-            // A Procedural Material sprite's random is its material value standard.w, as on the CPU path.
-            if (procedural)
-            {
-                LiberaFxReusedArrays.Grow(ref randoms, total);
-                for (var index = 0; index < total; ++index) randoms[index] = materialValues[index].standard[3];
-            }
             var view = LiberaGpuParticleRuntime.RenderView(cam, effectToWorld);
             LiberaGpuParticleRuntime.RenderProjection(cam, effectToWorld, gpuProjection);
             var quality = host.HostQuality;
@@ -88,7 +81,6 @@ namespace LiberaFx.Unity
                 member.count = total;
                 member.custom = renderCustom;
                 member.customSlots = customSlots;
-                member.randoms = procedural ? randoms : null;
                 member.materialValues = materialValues;
                 member.procedural = procedural;
                 member.view = view;
@@ -118,7 +110,7 @@ namespace LiberaFx.Unity
                 }
             }
             else LiberaFxCpuSpriteBatches.Leave(batchMember);
-            gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, procedural ? randoms : null, view, time, gpuProjection,
+            gpuSprites.Draw(renderParticles, total, renderCustom, customSlots, view, time, gpuProjection,
                 drawMatrix, definition.drawScale, tier, finish, effectToWorld);
             if (measure) gpuSprites.Measure(total, positions, effectToWorld);
             drawnOnGpu = true;

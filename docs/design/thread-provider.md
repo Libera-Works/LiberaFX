@@ -450,8 +450,7 @@ machine: only the shares count):
   parameter writes for each draw and frame, each one a search by name.
 - A CPU sprite carries the 96 bytes of material values for each particle only when its material reads them: a Custom value, or the
   time of a particle's own effect. Colour, age, lifetime and Random come with the instance anyway. That is 46 % of the bytes that
-  the preparation writes, and one more copy of them on the render thread. Core packs the same particle words either way
-  (`CpuSpritePrepareDraw::materialRandoms`).
+  the preparation writes, and one more copy of them on the render thread. Core packs the same particle words either way.
 - The batch key mixes eight bytes at once instead of a CRC of each value. The traces show no clear gain: most of its time is the
   first look at the material's values in the frame.
 

@@ -332,11 +332,4 @@ auto uploadChannels(const float* values, std::uint32_t count, godot::PackedByteA
     else texture->update(image);
     return texture.is_valid();
 }
-
-auto random01(std::uint64_t id) -> float
-{
-    auto x = id * 0x9E3779B97F4A7C15ull;
-    x ^= x >> 31;
-    return static_cast<float>((x >> 40) & 0xFFFFFFu) / 16777215.0f;
-}
 } // namespace liberafx::godot_adapter::sprites
