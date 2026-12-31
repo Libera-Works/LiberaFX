@@ -8,7 +8,7 @@ title: LIBERA FX Vela（.lsl）
 
 > **対象：** ランタイムシェーダーの追加・変更を行うシェーダー／エンジンプログラマー、または独自の `IShaderBackend` を実装する開発者向け。
 
-Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](carina.md) はエフェクトを書き表す言語で、帆の Vela は、それを描くシェーダーを書く言語です。エフェクトを作るだけなら、このページを知る必要はありません。
+Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](carina.md) はエフェクトを書き表す言語で、帆の Vela は、それを動かす側の言語です。GPU の VM、流体、描画のシェーダーと、CPU の VM が呼ぶ計算式のほとんどが、これで書かれています。エフェクトを作るだけなら、このページを知る必要はありません。
 
 **LIBERA FX Vela** は、**Libera Shader SDK** で使うエンジン非依存のシェーダー言語です。ファイルの拡張子は `.lsl` です（以前の呼び名 Libera Shader Language の略）。Unreal Engine・Unity・Godot 向けに HLSL・Compute・GLSL・`.gdshader` を手書きで 3 回書く代わりに、`Core/Shared/Shaders/` 配下に `.shader.json`（宣言）と `.lsl`（ポータブルなソース）を 1 回だけ記述し、コンバーターから各エンジン用のシェーダーファイルとバインディング一覧（`LiberaShaders.manifest.json`）を生成します。
 

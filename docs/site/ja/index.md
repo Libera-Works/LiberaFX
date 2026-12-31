@@ -77,7 +77,7 @@ LIBERA FX には、自分の言語が 2 つあります。どちらも知らな�
 [LIBERA FX Vela](shader-language.md)
 {: .doc-card-title}
 
-船の帆。エフェクトを描くシェーダーの言語です。1 回書けば、Unreal Engine・Unity・Godot のシェーダーになります。
+船の帆。エフェクトを動かす側の言語です。GPU の VM も、流体も、描画のシェーダーも、これで書かれています。1 回書けば、Unreal Engine・Unity・Godot で動きます。
 {: .doc-card-desc}
 
 </div>

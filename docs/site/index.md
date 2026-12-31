@@ -77,7 +77,7 @@ The keel of the ship, and the language of effects. Every effect stands on it: on
 [LIBERA FX Vela](shader-language.md)
 {: .doc-card-title}
 
-The sails of the ship, and the language of the shaders that draw effects. Write a shader once, and it becomes the shader of Unreal Engine, Unity and Godot.
+The sails of the ship, and the language that makes effects run. The VM on the GPU, the fluids and the shaders that draw are written in it: once, for Unreal Engine, Unity and Godot.
 {: .doc-card-desc}
 
 </div>
