@@ -58,19 +58,30 @@ Hands-on tutorial: tune emission, velocity, gravity, size, and lifetime in minut
 
 The editor comes with more than 100 effects. Open one that is close to what you want, and change it. **[See a picture of every sample](samples.md)**
 
-## LIBERA FX Carina {#carina}
+## Languages {#languages}
 
-Carina means the keel of a ship. Every LIBERA FX effect stands on it. From here, a free voyage begins.
+LIBERA FX has two languages of its own. You can make effects in the editor without knowing either.
 
-Carina is the language behind the graph: one line is one node, and a name in a line is a wire. You never have to write it, but you can read an effect as text and review its changes in Git.
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
 
-```text
-fadeSpeed = timeSinceTheHit01 * -12
-hitPulse10 = exp(fadeSpeed)
-flashRed = hitPulse10 * 3
-```
+[LIBERA FX Carina](carina.md)
+{: .doc-card-title}
 
-These lines of the sample `HitFlash` make a flash that fades away. **[Read your first lines of Carina](carina.md)**
+The keel of the ship, and the language of effects. Every effect stands on it: one line is one node of your graph. Read an effect as text, and review its changes in Git.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[LIBERA FX Vela](shader-language.md)
+{: .doc-card-title}
+
+The sails of the ship, and the language of the shaders that draw effects. Write a shader once, and it becomes the shader of Unreal Engine, Unity and Godot.
+{: .doc-card-desc}
+
+</div>
+</div>
 
 ## Domains
 

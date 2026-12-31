@@ -58,19 +58,30 @@ LIBERA FX は、リアルタイム VFX のための、ゲームエンジンか�
 
 100 個以上のエフェクトがエディターに付いてきます。近い物を開いて、変えてみてください。**[すべてのサンプルを絵で見る](samples.md)**
 
-## LIBERA FX Carina {#carina}
+## 言語 {#languages}
 
-Carinaは、船の竜骨という意味です。LIBERA FXのエフェクトは、全部この上に立っています。ここから、自由な航海が始まります。
+LIBERA FX には、自分の言語が 2 つあります。どちらも知らなくても、エディターでエフェクトを作れます。
 
-Carina は、グラフの後ろにある言語です。1 行が 1 つのノードで、行の中の名前がワイヤーです。自分で書く必要はありません。エフェクトを文章のように読んだり、変えたところを Git で確かめたりできます。
+<div class="doc-card-grid" markdown="1">
+<div class="doc-card" markdown="1">
 
-```text
-fadeSpeed = timeSinceTheHit01 * -12
-hitPulse10 = exp(fadeSpeed)
-flashRed = hitPulse10 * 3
-```
+[LIBERA FX Carina](carina.md)
+{: .doc-card-title}
 
-これはサンプル `HitFlash` の一部で、光ってから消えていくところです。**[Carina の最初の数行を読んでみる](carina.md)**
+船の竜骨。エフェクトを書き表す言語で、全部のエフェクトがこの上に立っています。1 行がグラフの 1 つのノード。文章のように読み、変えたところを Git で確かめられます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
+[LIBERA FX Vela](shader-language.md)
+{: .doc-card-title}
+
+船の帆。エフェクトを描くシェーダーの言語です。1 回書けば、Unreal Engine・Unity・Godot のシェーダーになります。
+{: .doc-card-desc}
+
+</div>
+</div>
 
 ## ドメイン
 
