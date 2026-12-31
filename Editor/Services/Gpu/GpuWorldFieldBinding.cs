@@ -37,7 +37,7 @@ public static class GpuWorldFieldBinding
                     touched = true;
                     return node with { Op = GpuOp.SceneDepth, Value = [depth.Thickness] };
                 }
-                if (node.Op == GpuOp.SceneCollide)
+                if (node.Op == GpuOp.SceneCollide && node.Resource != GpuSceneDepth.SlotId) // that is Collide Scene Depth, which needs no Field
                 {
                     var collided = table.SceneDepth(node.Resource ?? "") ?? throw new InvalidDataException(
                         $"Collide in '{owner}' needs a Scene Depth Field or an SDF Field; add one to the World Field graph and choose it ('{node.Resource}').");

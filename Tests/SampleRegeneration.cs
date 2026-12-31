@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LiberaFx.Conversion;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Project;
@@ -156,10 +157,18 @@ internal static class SampleRegeneration
         Console.WriteLine("Saved " + path);
     }
 
+    /// <summary>The graph as opening its file would give it: code that still makes an old card gets today's one (#564).</summary>
+    internal static GraphSnapshot Today(GraphSnapshot graph)
+    {
+        if (EarlierForm.Steps(graph) is not { } steps) return graph;
+        return steps.Result.Notes.FirstOrDefault(note => note.Kind == ConversionNoteKind.CouldNotConvert) is { } note
+            ? throw new InvalidOperationException($"{note.Path}: {note.Text}") : steps.Graph;
+    }
+
     /// <summary>The project file of a sample made in code.</summary>
     internal static byte[] Bytes(GraphSnapshot snapshot)
     {
-        snapshot = SnapshotLayout.ArrangeAll(snapshot);
+        snapshot = SnapshotLayout.ArrangeAll(Today(snapshot));
         GraphValidator.Validate(snapshot);
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         graph.InitializeFromSnapshot(snapshot);

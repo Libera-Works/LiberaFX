@@ -12,10 +12,11 @@ namespace LiberaFx.Models.Graph;
 /// <paramref name="Materials"/>: by outer pin of the particle or Direct Draw whose graph is judged, the material on it.
 /// <paramref name="OffAt"/>: the Feature Levels at which something around the graph is off, as a mask.
 /// <paramref name="FluidsOff"/>: of the fluid targets, those whose fluid is off at some Feature Levels, with these as a mask.
+/// <paramref name="OnGpu"/>: the graph is the one of a Particle card that runs on the GPU (#562).
 /// <paramref name="Key"/> is the same for the same content: what is inside a graph is remembered for it.
 /// </summary>
 public sealed record RendererNeedsScope(IReadOnlySet<Guid> FluidTargets, IReadOnlyDictionary<string, GraphNodeSnapshot> Materials, string Key, int OffAt = 0,
-    IReadOnlyDictionary<Guid, int>? FluidsOff = null)
+    IReadOnlyDictionary<Guid, int>? FluidsOff = null, bool OnGpu = false)
 {
     private static readonly IReadOnlyDictionary<string, GraphNodeSnapshot> NoMaterials = new Dictionary<string, GraphNodeSnapshot>();
     private static readonly ConditionalWeakTable<IReadOnlyList<NodeParameterSnapshot>, Guid[]> Consumers = [];
@@ -50,13 +51,14 @@ public sealed record RendererNeedsScope(IReadOnlySet<Guid> FluidTargets, IReadOn
     /// <summary>For the graph inside <paramref name="owner"/>, which is a node of <paramref name="level"/>.</summary>
     public RendererNeedsScope Enter(GraphNodeSnapshot owner, GraphSnapshot level)
     {
-        // The key: the levels ("1!") when there are some, the fluid targets, then the materials.
+        // The key: the levels ("1!") when there are some, the fluid targets, where the particles run, then the materials.
         var offAt = OffAt | FeatureLevelUse.OffAt(owner, level);
         var outside = this;
-        if (Materials.Count != 0 || offAt != OffAt)
+        var onGpu = RunsOnSetting.IsOnGpu(owner);
+        if (Materials.Count != 0 || offAt != OffAt || onGpu != OnGpu)
         {
             var key = OffAt == 0 ? Key : Key[2..];
-            outside = this with { Materials = NoMaterials, OffAt = offAt, Key = (offAt == 0 ? "" : offAt + "!") + key[..(key.IndexOf(';') + 1)] };
+            outside = this with { Materials = NoMaterials, OffAt = offAt, OnGpu = onGpu, Key = (offAt == 0 ? "" : offAt + "!") + key[..(key.IndexOf(';') + 1)] + (onGpu ? "gpu" : "") };
         }
         if (owner.ChildGraph is not { } child || !RendererInputs.IsHolder(owner.Kind) ||
             !ReadsMaterials.GetValue(child, graph => new(graph.Nodes.Any(RendererNeeds.AsksForMaterial))).Value) return outside;
@@ -123,12 +125,16 @@ public static class RendererNeeds
     /// <summary>The features the node needs where it stands. The same features of a kind are the same list object.</summary>
     public static IReadOnlyList<string> Of(GraphNodeSnapshot node, GraphSnapshot level, RendererNeedsScope scope)
     {
-        if (GraphNodeDefinition.Find(node.Kind) is not { } definition) return [];
+        if (GraphNodeDefinition.Find(KindOf(node, scope)) is not { } definition) return [];
         var extra = Rules(node, definition, level, scope);
         return extra == Extra.None ? definition.Needs : Lists.GetOrAdd((definition.Kind, extra), _ =>
             [.. definition.Needs.Where(need => need != StillTextures || !extra.HasFlag(Extra.MovingTexture)),
                 .. Features.Where(item => extra.HasFlag(item.Extra) && !definition.Needs.Contains(item.Feature)).Select(item => item.Feature)]);
     }
+
+    // #562: a Particle card on the GPU needs what GPU particles need, and its renderers what the ones that draw GPU particles need.
+    private static GraphNodeKind KindOf(GraphNodeSnapshot node, RendererNeedsScope scope) => RunsOnSetting.IsOnGpu(node) ? GpuParticleEditorService.Kind
+        : scope.OnGpu && (CpuParticleSchema.IsRenderer(node.Kind) || CpuParticleSchema.IsRibbonRenderer(node.Kind)) ? LiberaFx.Converter.Cpu.RunsOnLowering.RendererKind(CpuParticleSchema.Name(node.Kind)) ?? node.Kind : node.Kind;
 
     private static Extra Rules(GraphNodeSnapshot node, GraphNodeDefinition definition, GraphSnapshot level, RendererNeedsScope scope)
     {
@@ -160,7 +166,7 @@ public static class RendererNeeds
 
     /// <summary>A renderer whose rules look at the material on its pin.</summary>
     internal static bool AsksForMaterial(GraphNodeSnapshot node) =>
-        GraphNodeDefinition.Find(node.Kind) is { RendererCards.Count: > 0 } definition && (IsGpuSurface(definition) || IsDecal(definition) || SoftDistance(node) > 0);
+        GraphNodeDefinition.Find(node.Kind) is { RendererCards.Count: > 0 } definition && (IsGpuSurface(definition) || definition.TypeName is "CpuParticleMetaballRenderer" or "CpuParticleRibbonRenderer" || IsDecal(definition) || SoftDistance(node) > 0);
 
     private static bool IsSprite(GraphNodeDefinition definition) => definition.TypeName is "CpuParticleSpriteDraw" or "GpuParticleSpriteRenderer";
     private static bool IsGpuSurface(GraphNodeDefinition definition) => definition.TypeName is "GpuParticleMetaballRenderer" or "GpuParticleRibbonRenderer";

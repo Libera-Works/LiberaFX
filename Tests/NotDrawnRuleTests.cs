@@ -33,6 +33,7 @@ internal static class NotDrawnRuleTests
         Materials();
         Fluids();
         SceneDepth();
+        RunsOn();
         Textures();
         Editing();
     }
@@ -122,6 +123,26 @@ internal static class NotDrawnRuleTests
         var node = GpuParticleEditorService.WithState(plain, reading);
         Same("a GPU particle", [.. RendererNeeds.Of(plain, new([plain], []), RendererNeedsScope.Empty)], "gpuParticles");
         Same("a GPU particle that reads Scene Depth", [.. RendererNeeds.Of(node, new([node], []), RendererNeedsScope.Empty)], "gpuParticles", "sceneDepth");
+    }
+
+    // #562: the switch of the card decides, and the graph inside is the same object on both sides.
+    private static void RunsOn()
+    {
+        GraphNodeSnapshot Card(int place, GraphSnapshot child) => Node("CpuParticle", child) with
+        {
+            Parameters = [new(RunsOnSetting.ParameterId, RunsOnSetting.ParameterType, System.Text.Json.JsonSerializer.SerializeToElement(place))]
+        };
+        var (ribbon, decal, input, material) = (Node("CpuParticleRibbonRenderer"), Node(CpuDecal), Node("CpuParticleInputMaterial"), Node("EngineMaterial"));
+        var child = new GraphSnapshot([ribbon, decal, input], [new(input.Id, ribbon.Id, RendererInputs.MaterialPort, "value")]);
+        var (cpu, gpu) = (Card(RunsOnSetting.Cpu, child), Card(RunsOnSetting.Gpu, child));
+        var level = new GraphSnapshot([cpu, gpu, material], [new(material.Id, cpu.Id, CpuParticleSchema.PortId(input.Id), "value"), new(material.Id, gpu.Id, CpuParticleSchema.PortId(input.Id), "value")]);
+        string[] Of(GraphNodeSnapshot node, GraphNodeSnapshot? owner = null) => [.. RendererNeeds.Of(node, owner is null ? level : child, owner is null ? RendererNeedsScope.Empty : RendererNeedsScope.Empty.Enter(owner, level))];
+        Same("a card on the CPU", Of(cpu));
+        Same("a card on the GPU", Of(gpu), "gpuParticles");
+        Same("a ribbon of a card on the CPU", Of(ribbon, cpu), "cpuRibbons");
+        Same("a ribbon of a card on the GPU", Of(ribbon, gpu), "gpuParticles", "gpuSurfaceMaterials");
+        Same("a decal of a card on the GPU", Of(decal, gpu), "gpuParticles", "decals");
+        Require(RendererNeedsScope.Empty.Enter(cpu, level).Key != RendererNeedsScope.Empty.Enter(gpu, level).Key, "a graph in a card on the CPU and in one on the GPU has one answer.");
     }
 
     private static IEnumerable<GraphNodeSnapshot> All(GraphSnapshot graph) =>

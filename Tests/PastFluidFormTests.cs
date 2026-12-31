@@ -12,22 +12,18 @@ internal static class PastFluidFormTests
         var particles = Project("GpuFluidVelocity", out var particle);
         // Every declared texture was saved with "flowMap": null.
         Resources(particle).Add(Resource("Texture2D", null));
-        var opened = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(Read(particles).Nodes.Single(node => node.Kind.Value == "GpuParticle"));
-        Require(opened.Program.Resources.Single().Id == "Old", "A texture that was saved with an empty flowMap is read.");
-        Require(!JsonSerializer.Serialize(opened, LiberaFx.Services.Gpu.GpuParticleEditorService.Json).Contains("\"flowMap\"", StringComparison.Ordinal), "It is not written again.");
+        Require(Read(particles).Nodes.Any(RunsOnSetting.OnGpu), "A texture that was saved with an empty flowMap and that nothing reads is no hindrance.");
 
         Resources(particle).Clear();
         Resources(particle).Add(Resource("FlowMap2D", new JsonObject { ["axisU"] = "X" }));
-        Refused(particles, "GPU Particle \"Particles following fluid\"", "Flow Map 'Old'", "Flow Map Field", "World Field");
+        Sealed(particles, "Flow Map 'Old'", "Flow Map Field", "World Field");
 
         particles = Project("GpuFluidVelocity", out particle);
         Program(particle)["fields"] = new JsonArray(new JsonObject { ["name"] = "velocity" });
-        Refused(particles, "GPU Particle \"Particles following fluid\"", "Field 'velocity'", "World Field");
-        // The node alone opens, stays and says what to use.
+        Sealed(particles, "Field 'velocity'", "World Field");
         particles = Project("GpuFluidVelocity", out particle);
         Program(particle)["kernels"]![1]!["nodes"]![1]!["op"] = "libera.nodes.gpu/SampleFlowMap";
-        var kept = LiberaFx.Services.Gpu.GpuParticleEditorService.MissingOperators(Read(particles)).Single().Node;
-        Require(LiberaFx.Converter.Gpu.GpuOperatorNames.MissingProblem(kept.Op).Contains("World Field node", StringComparison.Ordinal), "A Sample Flow Map node says what to use.");
+        Sealed(particles, "SampleFlowMap");
 
         foreach (var (kind, settings) in new[] { ("Fluid 2D", "fluid2D"), ("Fluid 3D", "fluid3D") })
         {
@@ -70,6 +66,14 @@ internal static class PastFluidFormTests
     {
         using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(project));
         return ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
+    }
+
+    // #562: a card of kernels becomes a Particle card, and one that cannot stays whole in a sealed card that says why.
+    private static void Sealed(JsonObject project, params string[] says)
+    {
+        var card = Read(project).Nodes.Single(node => LiberaFx.Conversion.SealedNode.Is(node.Kind.Value));
+        var reason = LiberaFx.Conversion.SealedNode.About(card.Parameters!.Single(item => item.Id == LiberaFx.Conversion.SealedNode.ParameterId).Value)!.Value.Reason;
+        foreach (var part in says) Require(reason.Contains(part, StringComparison.Ordinal), $"The sealed card says \"{part}\": {reason}");
     }
 
     private static void Refused(JsonObject project, params string[] says)

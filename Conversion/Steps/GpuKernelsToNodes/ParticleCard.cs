@@ -25,7 +25,17 @@ internal static class ParticleCard
 
     public static void Convert(JsonObject card, JsonObject state, JsonObject program, JsonObject[] attributes)
     {
-        if (program["resources"] is JsonArray { Count: > 0 }) throw new CouldNotConvertException("its program has resources of its own");
+        // A texture that no operator reads did nothing.
+        var read = program["kernels"]!.AsArray().SelectMany(kernel => kernel!["nodes"]!.AsArray()).Select(node => (string?)node!["resource"]).ToHashSet(StringComparer.Ordinal);
+        foreach (var resource in program["resources"] as JsonArray ?? [])
+        {
+            var id = (string?)resource!["id"];
+            if ((string?)resource["kind"] is "FlowMap2D" or "Field2D" || resource["flowMap"] is JsonObject)
+                throw new CouldNotConvertException($"it has the Flow Map '{id}' in itself. Make a Flow Map Field with the texture and read it by its name with the World Field node");
+            if (read.Contains(id)) throw new CouldNotConvertException($"a kernel reads the texture '{id}' of the particle itself");
+        }
+        if (program["fields"] is JsonArray { Count: > 0 } fields)
+            throw new CouldNotConvertException($"it samples the Field '{(string?)fields[0]!["name"]}'. Read the Field by its name with the World Field node");
         foreach (var renderer in card["ChildGraph"]!["Nodes"]!.AsArray().Select(node => node!.AsObject()))
             if (Renderers.TryGetValue((string)renderer["Kind"]!, out var now)) Renderer(renderer, now, state, program);
         (card["Kind"], card["PortType"], card["PortCategory"], card["KindDomain"]) = ("CpuParticle", "Float", "Parameter", "Cpu");

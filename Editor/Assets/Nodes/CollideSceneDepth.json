@@ -10,9 +10,12 @@
   "groupNameKey": "Editor.NodeGroup.Collision",
   "portType": "FloatX3",
   "portCategory": "Parameter",
-  "needs": ["sceneDepth"],
+  "needs": [
+    "sceneDepth"
+  ],
   "places": {
-    "cpuStage": "usable"
+    "cpuStage": "usable",
+    "gpuStage": "usable"
   },
   "runtime": {
     "kind": "custom",

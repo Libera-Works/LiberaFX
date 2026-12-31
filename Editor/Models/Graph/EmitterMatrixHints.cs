@@ -39,7 +39,7 @@ internal static class EmitterMatrixHints
         graph.Connections.Any(edge => edge.TargetNodeId == node && edge.TargetPortId == port);
 
     private static bool StaysWithEffect(GraphSnapshot? graph) => graph is not null && graph.Nodes.Any(node =>
-        CpuParticleSchema.Name(node.Kind) == "CpuParticleWorldField" ||
+        CpuParticleSchema.Name(node.Kind) is "CpuParticleWorldField" or "CollideField" ||
         CpuParticleSchema.Name(node.Kind) is "CollidePlane" or "CollideSphere" or "CollideBox" || StaysWithEffect(node.ChildGraph));
 
     // Whether what the position is made of has a place of its own, at Spawn or in Update. Without a position the particles

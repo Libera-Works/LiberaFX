@@ -171,7 +171,7 @@ public sealed partial record WorldFieldTable
             if (node.Kind == GraphLayers.AttributeKind)
                 foreach (var read in PointSetConstraintCompilation.FieldReads(node.ChildGraph)) yield return read;
             if (node.Kind == GraphNodeKind.SpawnableGroup || GraphLayers.IsLayer(node.Kind) || node.Kind == GraphLayers.LocalFieldKind) continue;
-            if (node.Kind.Value == "CpuParticleWorldField" &&
+            if (CpuParticleSchema.Name(node.Kind) is "CpuParticleWorldField" or "CollideField" &&
                 node.Parameters?.FirstOrDefault(parameter => parameter.Id == "field")?.Value is { ValueKind: JsonValueKind.String } value &&
                 value.GetString()?.Trim() is { Length: > 0 } name)
                 yield return (owner ?? node.Name, name);
@@ -180,7 +180,7 @@ public sealed partial record WorldFieldTable
                 var state = GpuParticleEditorService.ReadState(node);
                 foreach (var used in GpuWorldFields.Used(state.Program)) yield return (node.Name, used);
                 foreach (var collide in state.Program.Kernels.SelectMany(kernel => kernel.Nodes)
-                             .Where(item => item.Op == GpuOp.SceneCollide && item.Resource is { Length: > 0 }))
+                             .Where(item => item.Op == GpuOp.SceneCollide && item.Resource is { Length: > 0 } and not GpuSceneDepth.SlotId))
                     yield return (node.Name, collide.Resource!);
                 if (state.IsFluid && FluidPushes.Name(node) is { Length: > 0 } pushing) yield return (node.Name, pushing);
             }

@@ -45,6 +45,9 @@ public static class NodeParameter
     // A baked Field Sequence of up to 48 MiB (base64).
     public const int MaximumBakedDataCharacters = 64 * 1024 * 1024;
 
+    /// <summary>What a card holds that could not be converted: LiberaFx.Conversion.SealedNode.</summary>
+    public const string SealedType = "Json";
+
     public static bool IsValidValue(string type, JsonElement value)
     {
         if (type == CpuSpriteTopology.ParameterType)
@@ -85,6 +88,7 @@ public static class NodeParameter
             return CommentImage.IsValid(bytes.AsSpan(0, length));
         }
         var maximumJsonLength = type is "spriteData" or CurveParameter.Type or ColorKeysParameter.Type or LineStripsParameter.Type ? 1_048_576 : 16384;
+        if (type == SealedType) return value.ValueKind == JsonValueKind.Object; // a whole node with all that is in it (#564), as long as it was
         if (value.ValueKind is JsonValueKind.Undefined || value.GetRawText().Length > maximumJsonLength) return false;
         if (type.StartsWith("enum:", StringComparison.Ordinal))
             return GraphEnumDefinition.TryGetTypeId(type, out _) &&

@@ -103,6 +103,7 @@ internal static class CardSize
         _ when kind.StartsWith("Image", StringComparison.Ordinal) => (0, 84),
         "GeometrySweep" or "GeometryRevolve" => (0, 134),
         _ when kind.StartsWith("Geometry", StringComparison.Ordinal) => (0, 108),
+        "CpuParticleWorldField" => (0, 30), // the line that says how late its values are
         "WorldFieldGather" => (0, 22), "WorldFieldComposite" => (0, 10),
         _ when kind.StartsWith("WorldFieldCollect", StringComparison.Ordinal) => (0, 34),
         _ => (0, 0)

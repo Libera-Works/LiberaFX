@@ -153,7 +153,7 @@ public static partial class CpuParticleCompilation
                 var spawnGraph = recordHome && index == 0 ? RecordGoalHome(item.Flattened) : item.Flattened;
                 if (recordSourceColor && index == 0) spawnGraph = RecordGoalSourceColor(spawnGraph);
                 var goals = LowerGoalNodes(LowerCollideRadius(spawnGraph));
-                var loweredAttrs = LowerAttributeStageNodes(LowerPointSets(LowerWorldFields(goals, world), pointSetTable, pointSetsUsed));
+                var loweredAttrs = LowerAttributeStageNodes(LowerPointSets(LowerWorldFields(LowerCollideFields(goals, world), world), pointSetTable, pointSetsUsed));
                 return (item.Stage, item.StageGraph, item.Entry, LoweredAttrs: loweredAttrs);
             }).ToArray();
             var customCount = ParticleAttributeLowering.Channels(system); // the named attributes; a material value may be placed after them

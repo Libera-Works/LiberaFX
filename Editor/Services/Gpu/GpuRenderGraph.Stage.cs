@@ -192,7 +192,6 @@ public static partial class GpuRenderGraph
             Add("CpuParticleEmitterRuntimeBox", t => Shape(t, "extent", draw => t.Emit(GpuType.Float3, GpuOp.Compose, [.. Enumerable.Range(0, 3).Select(axis =>
                 t.Emit(GpuType.Float, GpuOp.Sub, t.Emit(GpuType.Float, GpuOp.Mul, draw((uint)axis), t.Scalar(2)), t.Scalar(1)))])));
             Add("CpuParticleEmitterRuntimeCircle", t => Shape(t, "radius", draw => t.Emit(GpuType.Float3, GpuOp.Compose, Turn(t, draw(0), GpuOp.Cos), Turn(t, draw(0), GpuOp.Sin), t.Scalar(0))));
-            Add("CollideSceneDepth", t => throw new InvalidDataException("scene depth collision"));
         }
 
         // The places in a shape that has a formula, with the CPU's random numbers (GpuEmitterShapeLowering).

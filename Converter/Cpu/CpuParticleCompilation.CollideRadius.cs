@@ -8,7 +8,7 @@ namespace LiberaFx.Converter.Cpu;
 public static partial class CpuParticleCompilation
 {
     private static bool HasSizeRadius(GraphNodeSnapshot node) =>
-        CpuParticleSchema.Name(node.Kind) is "CollidePlane" or "CollideSphere" or "CollideBox" or "CollideSceneDepth" &&
+        CpuParticleSchema.Name(node.Kind) is "CollidePlane" or "CollideSphere" or "CollideBox" or "CollideSceneDepth" or "CollideField" &&
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == "radiusFromSize")?.Value.ValueKind == System.Text.Json.JsonValueKind.True;
 
     internal static GraphSnapshot LowerCollideRadius(GraphSnapshot graph)

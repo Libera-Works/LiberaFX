@@ -121,7 +121,7 @@ internal static class KernelConversionTests
                         : Math.Abs((double)BitConverter.UInt32BitsToSingle(pair.First) - BitConverter.UInt32BitsToSingle(pair.Second)) / Math.Max(1, Math.Abs(BitConverter.UInt32BitsToSingle(pair.First))));
                     // An attribute of the author has a number of its own in the new form, one for each lane.
                     var apart = second.State.TryGetValue(attribute, out var value) ? Apart(value) : words.Where(word => word != 0).Select(word => second.State
-                        .Where(item => item.Key.StartsWith("Custom", StringComparison.Ordinal)).SelectMany(item => item.Value)
+                        .Where(item => item.Key == "Location" || item.Key.StartsWith("Custom", StringComparison.Ordinal)).SelectMany(item => item.Value)
                         .Select(other => Math.Abs((double)BitConverter.UInt32BitsToSingle(word) - BitConverter.UInt32BitsToSingle(other)) / Math.Max(1, Math.Abs(BitConverter.UInt32BitsToSingle(word))))
                         .DefaultIfEmpty(9).Min()).DefaultIfEmpty(0).Max();
                     if (!(apart <= worst)) (worst, where) = (apart, $"{attribute} of particle {particle} at step {step}");

@@ -158,19 +158,16 @@ internal static class GpuProgramExportTests
             Encoding.UTF8.GetString(message).Contains("'libera.nodes.gpu' does not match this engine's shaders", StringComparison.Ordinal),
             "another instruction table is refused by pack name");
 
-        // A project saved with bare names: the error gives the GPU Particle, its node, the name and the command.
-        var sample = File.ReadAllText(Path.Combine(repositoryRoot, "Tests", "PastAssets", "GpuCurl100k", "GpuCurl100k.lfxproj"))
-            .Replace("\"libera.nodes.gpu/", "\"", StringComparison.Ordinal);
-        var shown = "";
-        try
+        // A project saved with bare names of operators opens: the step that makes a Particle card of the kernels (#562) knows both.
+        var sample = File.ReadAllText(Path.Combine(repositoryRoot, "Tests", "PastAssets", "GpuCurl100k", "GpuCurl100k.lfxproj"));
+        LiberaFx.Models.Graph.GraphSnapshot Opened(string text)
         {
-            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(sample));
-            LiberaFx.Services.Project.ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult();
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+            return LiberaFx.Services.Project.ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph;
         }
-        catch (InvalidDataException exception) { shown = exception.Message; }
-        Check(shown.Contains("GPU Particle ", StringComparison.Ordinal) && shown.Contains("GPU node '", StringComparison.Ordinal) &&
-            shown.Contains("has no pack name", StringComparison.Ordinal) && shown.Contains(GpuOperatorNames.ConvertCommand, StringComparison.Ordinal),
-            $"a project with bare names says how to convert it: {shown}");
+        var named = Opened(sample);
+        Check(named.Nodes.Any(LiberaFx.Models.Graph.RunsOnSetting.OnGpu) && SavedGraph.Same(named, Opened(sample.Replace("\"libera.nodes.gpu/", "\"", StringComparison.Ordinal))),
+            "a project with bare names of operators gives the same card");
     }
 
     // The JSON of the one program in a .lfxgpu file.

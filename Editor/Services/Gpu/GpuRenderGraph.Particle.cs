@@ -25,6 +25,10 @@ public static partial class GpuRenderGraph
             add("CollidePlane", t => Collide(t, GpuCollideLowering.Plane, t.Input("point", GpuType.Float3), t.Input("normal", GpuType.Float3)));
             add("CollideSphere", t => Collide(t, GpuCollideLowering.Sphere, t.Input("center", GpuType.Float3), t.Input("sphereRadius", GpuType.Float3)));
             add("CollideBox", t => Collide(t, GpuCollideLowering.Box, t.Input("center", GpuType.Float3), t.Input("halfSize", GpuType.Float3)));
+            // #562: with what the camera sees, and with a surface of a Field: GpuWorldFieldBinding makes one of the two of it.
+            add("CollideSceneDepth", t => CollideSurface(t, GpuSceneDepth.SlotId, t.Source("thickness") is null ? [t.Default("thickness", 1)[0]]
+                : throw new InvalidDataException($"'{t.Node.Name}' takes a number as Thickness on the GPU, not a wire")));
+            add("CollideField", t => CollideSurface(t, Text(t, "field") is { Length: > 0 } field ? field : throw new InvalidDataException($"'{t.Node.Name}' names no Field"), []));
             add("CpuParticleSpring", Spring);
             add("CpuParticleArrive", Arrive);
             add("CpuParticleWorldField", t =>
@@ -108,6 +112,18 @@ public static partial class GpuRenderGraph
                     ComponentIndex = selector, RadiusFromSize = fromSize });
                 t.Output(wired is null ? Of(shape != GpuCollideLowering.Plane && t.Default("inside", 1)[0] > 0.5)
                     : t.Emit(GpuCollideLowering.Type(selector), GpuOp.Select, t.Emit(GpuType.Bool, GpuOp.GreaterThan, wired, t.Scalar(0.5)), Of(true), Of(false)), port);
+            }
+        }
+
+        private static void CollideSurface(Translation t, string surface, List<double> value)
+        {
+            var settings = t.Emit(GpuType.Float3, GpuOp.Compose, t.Input("radius", GpuType.Float), t.Input("bounce", GpuType.Float), t.Input("friction", GpuType.Float));
+            string[] inputs = [t.Input("position", GpuType.Float3), t.Input("velocity", GpuType.Float3), settings];
+            foreach (var port in t.ReadPorts)
+            {
+                var selector = port switch { "velocity" => 1, "hit" => 2, _ => 0 };
+                t.Output(t.Builder.Raw(new() { Op = GpuOp.SceneCollide, Type = GpuSceneDepth.Type(GpuOp.SceneCollide, selector), Inputs = [.. inputs], Value = [.. value], Resource = surface,
+                    ComponentIndex = selector, RadiusFromSize = t.Default("radiusFromSize", 1)[0] != 0 ? t.Default("sizeFactor", 1)[0] : null }), port);
             }
         }
 

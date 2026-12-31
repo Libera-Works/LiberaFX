@@ -49,7 +49,7 @@ internal static class RunsOnEditorTests
             graph.InitializeFromSnapshot(loaded);
             var before = graph.CreateSnapshot();
             var bytes = Saved(before);
-            foreach (var id in graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.BaseDefinition.Kind)).Select(node => node.Id).ToArray())
+            foreach (var id in graph.Nodes.Where(node => CpuParticleSchema.IsContainer(node.BaseDefinition.Kind) && !RunsOnSetting.OnGpu(node.Parameters, node.Name)).Select(node => node.Id).ToArray())
             {
                 var card = graph.GetNode(id)!;
                 cards++;

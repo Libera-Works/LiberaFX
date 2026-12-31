@@ -184,7 +184,7 @@ internal static class PastAssetTests
         {
             foreach (var node in scope.Nodes)
             {
-                if (CpuParticleSchema.IsContainer(node.Kind))
+                if (CpuParticleSchema.IsContainer(node.Kind) && !RunsOnSetting.OnGpu(node))
                 {
                     if (!result.TryGetValue(owner, out var list)) result[owner] = list = [];
                     list.Add(node);

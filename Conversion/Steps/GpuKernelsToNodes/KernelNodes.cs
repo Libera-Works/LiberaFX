@@ -11,6 +11,7 @@ internal static class KernelNodes
     /// type a pin has that of the operator. <paramref name="Out"/> is the output pin; null is the pin without a name.</summary>
     internal sealed record Form(string Kind, string Name, string PortType, string[] Pins, string? Out = "value");
 
+    internal const string EaseType = "enum:74305ac1-91b2-4c33-8d44-00000000013a";
     internal const string CompareCard = "e9778c40-209b-4ce8-918d-35c000000001", CompareOperation = "enum:e9778c40-209b-4ce8-918d-35c000000010",
         CompareMode = "enum:e9778c40-209b-4ce8-918d-35c000000011";
 
@@ -31,13 +32,17 @@ internal static class KernelNodes
     private static readonly Dictionary<string, (string Kind, string[] Pins)> Numbers = new(StringComparer.Ordinal)
     {
         ["Sin"] = ("Sin", ["a"]), ["Cos"] = ("Cos", ["a"]), ["Pow"] = ("Pow", ["a", "b"]), ["Exp"] = ("Exp", ["a"]), ["Sqrt"] = ("Sqrt", ["a"]), ["Sign"] = ("Sign", ["a"]),
-        ["Floor"] = ("Floor", ["a"]), ["Saturate"] = ("Saturate", ["a"]), ["Clamp"] = ("Clamp", ["a", "b", "c"]), ["Smoothstep"] = ("Smoothstep", ["b", "c", "a"])
+        ["Floor"] = ("Floor", ["a"]), ["Saturate"] = ("Saturate", ["a"]), ["Clamp"] = ("Clamp", ["a", "b", "c"]), ["Smoothstep"] = ("Smoothstep", ["b", "c", "a"]),
+        ["Ceil"] = ("Ceil", ["a"]), ["Round"] = ("Round", ["a"]), ["Frac"] = ("Fraction", ["a"]), ["Mod"] = ("Modulo", ["a", "b"]), ["Log"] = ("Log", ["a"])
     };
 
     private static readonly Dictionary<string, (string Kind, int Width)> Noises = new(StringComparer.Ordinal)
     {
         ["Fbm"] = ("Fbm", 1), ["Turbulence"] = ("Turbulence", 1), ["CurlNoise"] = ("CurlNoise", 3)
     };
+
+    /// <summary>An operator whose node takes single numbers: on a vector it stands once for each lane.</summary>
+    internal static bool IsByLane(string op) => Numbers.ContainsKey(op);
 
     /// <summary>The node of an operator that has the same meaning, or null.</summary>
     internal static Form? Of(string op, string type, IReadOnlyList<string> inputs)
@@ -51,6 +56,8 @@ internal static class KernelNodes
         {
             "Dot" => new("Dot" + Suffix(Width(inputs[0])), "Dot", "Float", [$"a:{Width(inputs[0])}", $"b:{Width(inputs[0])}"]),
             "Length" => new("Length" + Suffix(Width(inputs[0])), "Length", "Float", [$"a:{Width(inputs[0])}"]),
+            "Cross" => new("CrossVector3", "Cross", "FloatX3", ["a", "b"]),
+            "GradientNoise3D" => new("GradientNoise", "Gradient Noise", "Float", ["position:3", "seed:1"]),
             "Compose" when width == 2 => new("ComposeVector2", "Compose Vector2", "FloatX2", ["x:1", "y:1"]),
             "Compose" when width == 3 => new("ComposeVector3", "Compose Vector3", "FloatX3", ["x:1", "y:1", "z:1"]),
             "Compose" when width == 4 => new("ComposeVector4", "Compose Vector4", "FloatX4", ["r:1", "g:1", "b:1", "a:1"]),

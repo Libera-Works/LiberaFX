@@ -6,6 +6,7 @@ namespace LiberaFx.Conversion;
 internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kernel, JsonObject program, Func<Guid, JsonObject?> groupCard, HashSet<string> jumps, bool turned)
 {
     private const double ColumnWidth = 300, RowHeight = 170;
+    private const int EaseWithSpeeds = 31;
 
     /// <summary>A value of the kernel: a number, or an output pin of a node.</summary>
     private readonly record struct Value(int Width, double[]? Number, JsonObject? Node, string? Pin, bool IsBool = false);
@@ -20,6 +21,7 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
     private readonly JsonArray _wires = [];
     private readonly HashSet<string> _moved = new(StringComparer.Ordinal);
     private int _made;
+    private string? _place;
 
     private bool IsSpawn => kernelId == "spawn";
 
@@ -170,9 +172,96 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
             case "GroupOutput":
                 return new(KernelNodes.Width(type), null, Group(_operators[inputs[0]]), (string)node["attribute"]!);
             case "EmitEvent": throw new CouldNotConvertException("a kernel uses the result of Emit Event");
+            case "SceneCollide":
+                var surface = (string)node["resource"]!;
+                var bounced = Shared($"collide {surface} {node["radiusFromSize"]} {string.Join(' ', inputs.Select(Same))}", () => Settings(Add("CollideField", surface, "FloatX3", [KernelNodes.Parameter("field", surface)]), node, inputs));
+                return Hit(node, bounced);
+            case "PointSetCount":
+                var count = Add("PointSetInfo", "Point Set Info", "Float", [KernelNodes.Parameter("pointSet", (string)node["resource"]!)]);
+                return new(1, null, count, (int?)node["componentIndex"] is 1 ? "primitiveCount" : "pointCount");
+            case "Scalability":
+                string[] tiers = ["low", "medium", "high", "ultra", "cinematic"];
+                return new(1, null, Add("Scalability", "Scalability", "Float", [.. Numbers(node).Select((number, index) => KernelNodes.Parameter(tiers[index], number))]), "value");
+            case "FCurve": return ByLane(KernelNodes.Width(type), inputs, parts => Curve(node, parts[0]));
+            case "Ease" or "EaseSpeeds": return ByLane(KernelNodes.Width(type), inputs, parts => Ease(op, parts));
+            case "Arrive" or "ArriveProgress" or "ArriveColor": return Arrive(op, inputs);
+            case "Mad":
+                var product = Node(KernelNodes.Of("Mul", type, inputs.Select(TypeOf).ToArray())!, KernelNodes.Width(type), Of(inputs[0]), Of(inputs[1]));
+                return Node(KernelNodes.Of("Add", type, inputs.Select(TypeOf).ToArray())!, KernelNodes.Width(type), product, Of(inputs[2]));
+            case "Distance": return Distance(inputs);
+            case "Remap":
+                var (from2, to2) = (Of(inputs[1]), Of(inputs[2]));
+                return ByLane(KernelNodes.Width(type), [inputs[0]], parts =>
+                {
+                    Value Sum(string kind, Value a, Value b) => Node(KernelNodes.Of(kind, "Float", ["Float", "Float"])!, 1, a, b);
+                    var share = Sum("Div", Sum("Sub", parts[0], Lane(from2, 0)), Sum("Sub", Lane(from2, 1), Lane(from2, 0)));
+                    return Sum("Add", Lane(to2, 0), Sum("Mul", share, Sum("Sub", Lane(to2, 1), Lane(to2, 0))));
+                });
+            case "Lerp" when Of(inputs[2]).Width > 1:
+            case var _ when KernelNodes.IsByLane(op) && KernelNodes.Width(type) > 1:
+                return ByLane(KernelNodes.Width(type), inputs, parts => Node(KernelNodes.Of(op, "Float", [.. inputs.Select(_ => "Float")])!, 1, parts));
         }
         var form = KernelNodes.Of(op, type, [.. inputs.Select(TypeOf)]) ?? throw new CouldNotConvertException(op.Contains('/') ? $"a kernel uses '{op}' of a node pack. Make the particle again and add the card of that operator to its Spawn or Update" : $"a kernel uses the operator {op} with {type}");
         return Node(form, KernelNodes.Width(type), [.. inputs.Select(Of)]);
+    }
+
+    /// <summary>What an operator does to each lane of a vector by itself, with a node that takes single numbers. An input of one number goes to every lane.</summary>
+    private Value ByLane(int width, string[] inputs, Func<Value[], Value> one)
+    {
+        var values = inputs.Select(Of).ToArray();
+        if (width == 1) return one(values);
+        return Node(KernelNodes.Of("Compose", "Float" + width, [])!, width,
+            [.. Enumerable.Range(0, width).Select(lane => one([.. values.Select(value => value.Width == 1 ? value : Lane(value, lane))]))]);
+    }
+
+    private Value Curve(JsonObject node, Value time)
+    {
+        var made = Add("FloatFCurve", "Curve", "Float");
+        var keys = node["curve"]?["keys"] as JsonArray ?? [new JsonObject { ["time"] = 0, ["value"] = 0 }, new JsonObject { ["time"] = 1, ["value"] = 1 }];
+        made["Curve"] = new JsonObject
+        {
+            ["Keys"] = new JsonArray([.. keys.Select((key, index) => (JsonNode)new JsonObject
+            {
+                ["Id"] = GraphLevel.NewId(GpuKernelsToNodesStep.StepId, Guid.Parse((string)made["Id"]!), "key" + index).ToString("D"), ["TimeSeconds"] = key!["time"]!.DeepClone(), ["Value"] = key["value"]!.DeepClone(),
+                ["InSlope"] = key["inTangent"]?.DeepClone() ?? 0, ["OutSlope"] = key["outTangent"]?.DeepClone() ?? 0,
+                ["Interpolation"] = ((int?)key["interpolation"] ?? 0) switch { 1 => "Linear", 2 => "Constant", _ => "Cubic" }
+            })])
+        };
+        Wire(time.Number is { } number ? Constant(number) : time, made, "time");
+        return new(1, null, made, null);
+    }
+
+    private Value Ease(string op, Value[] parts)
+    {
+        // The last kind of the Ease card has a speed at each end.
+        var kind = op == "EaseSpeeds" ? EaseWithSpeeds : parts[1].Number is [var chosen] ? (int)Math.Round(chosen) : throw new CouldNotConvertException("a kernel works out which Ease it takes");
+        var made = Add("Ease", "Ease", "Float", [KernelNodes.Parameter("type", kind, KernelNodes.EaseType)]);
+        Give(parts[0], made, "t", 1);
+        if (op == "EaseSpeeds") { Give(parts[1], made, "startSpeed", 1); Give(parts[2], made, "endSpeed", 1); }
+        return new(1, null, made, "value");
+    }
+
+    private Value Arrive(string op, string[] inputs)
+    {
+        var goals = op == "ArriveProgress" ? 0 : 2;
+        if (Of(inputs[^1]).Number is not [var ease]) throw new CouldNotConvertException("a kernel works out which Ease it takes");
+        var made = Add("CpuParticleArrive", "Arrive", "FloatX3", [KernelNodes.Parameter("ease", (int)Math.Round(ease), KernelNodes.EaseType)]);
+        if (goals > 0)
+        {
+            Give(Of(inputs[0]), made, op == "Arrive" ? "start" : "startColor", op == "Arrive" ? 3 : 4, false);
+            Give(Of(inputs[1]), made, op == "Arrive" ? "target" : "targetColor", op == "Arrive" ? 3 : 4, false);
+        }
+        Give(Of(inputs[goals]), made, "time", 1, false);
+        Give(Of(inputs[goals + 1]), made, "arrivalTime", 1);
+        return op switch { "Arrive" => new(3, null, made, "position"), "ArriveColor" => new(4, null, made, "color"), _ => new(1, null, made, "progress") };
+    }
+
+    private Value Distance(string[] inputs)
+    {
+        var values = inputs.Select(Of).ToArray();
+        var type = "Float" + (values[0].Width == 1 ? "" : values[0].Width);
+        var between = Node(KernelNodes.Of("Sub", type, [type, type])!, values[0].Width, values);
+        return Node(KernelNodes.Of(values[0].Width == 1 ? "Abs" : "Length", "Float", [type])!, 1, between);
     }
 
     private Value Node(KernelNodes.Form form, int width, params Value[] inputs)
@@ -203,8 +292,27 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
     private (string Pin, int Width) Pin(string attribute)
     {
         if (KernelNodes.Attributes.TryGetValue(attribute, out var known)) return known;
+        if (attribute == Place()) return ("location", 4);
         var type = Declared(attribute) ?? throw new CouldNotConvertException($"a kernel uses the attribute '{attribute}', which the particle does not have");
         return ("attribute:" + attribute, KernelNodes.Width(type));
+    }
+
+    /// <summary>The attribute that holds a place on a Point Set: four numbers in a kernel, and a Location, which every particle can keep, between nodes.</summary>
+    private string? Place()
+    {
+        if (_place is { } known) return known.Length == 0 ? null : known;
+        var spots = program["kernels"]!.AsArray().SelectMany(one =>
+        {
+            var operators = one!["nodes"]!.AsArray().ToDictionary(node => (string)node!["id"]!, node => node!.AsObject(), StringComparer.Ordinal);
+            bool Spot(string id) => operators.TryGetValue(id, out var node) && Op(node) switch
+            {
+                "PointSetSample" => true, "Reroute" => Spot(Input(node, 0)), "Select" => Spot(Input(node, 1)) || Spot(Input(node, 2)), _ => false
+            };
+            return one["writes"]!.AsArray().Where(write => Spot((string)write!["value"]!)).Select(write => (string)write!["attribute"]!);
+        }).Distinct(StringComparer.Ordinal).ToArray();
+        if (spots.Length > 1) throw new CouldNotConvertException($"it keeps several places on Point Sets: {string.Join(", ", spots)}");
+        _place = spots.FirstOrDefault() ?? "";
+        return _place.Length == 0 ? null : _place;
     }
 
     private string? Declared(string attribute) => (string?)program["attributes"]!.AsArray().FirstOrDefault(item => (string?)item!["id"] == attribute)?["type"];
@@ -216,7 +324,7 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
         foreach (var item in program["attributes"]!.AsArray())
         {
             var (id, type) = ((string)item!["id"]!, (string)item["type"]!);
-            if (KernelNodes.Attributes.ContainsKey(id) || id == "Alive" || !Uses(id)) continue;
+            if (KernelNodes.Attributes.ContainsKey(id) || id == "Alive" || id == Place() || !Uses(id)) continue;
             if (type is "Int" or "UInt") throw new CouldNotConvertException($"the attribute '{id}' is a whole number");
             list.Add(new JsonObject { ["name"] = id, ["type"] = type == "Bool" ? "Bool" : KernelNodes.PortType(KernelNodes.Width(type)) });
         }
@@ -293,7 +401,7 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
     {
         var numbers = Numbers(node);
         var shape = (int)numbers[0];
-        var made = Shared($"collide {shape} {numbers.ElementAtOrDefault(1)} {string.Join(' ', inputs.Select(Same))}", () =>
+        var made = Shared($"collide {shape} {numbers.ElementAtOrDefault(1)} {node["radiusFromSize"]} {string.Join(' ', inputs.Select(Same))}", () =>
         {
             var collide = shape switch
             {
@@ -301,19 +409,35 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
                 1 => Add("CollideSphere", "Collide Sphere", "FloatX3", [KernelNodes.Parameter("inside", numbers[1])]),
                 _ => Add("CollideBox", "Collide Box", "FloatX3", [KernelNodes.Parameter("inside", numbers[1])])
             };
-            Give(Of(inputs[0]), collide, "position", 3);
-            Give(Of(inputs[1]), collide, "velocity", 3);
-            var settings = _operators[inputs[2]];
-            string[] pins = ["radius", "bounce", "friction"];
-            for (var index = 0; index < 3; index++)
-                Give(Op(settings) == "Compose" ? Of(Input(settings, index)) : Lane(Of(inputs[2]), index), collide, pins[index], 1);
+            Settings(collide, node, inputs);
             Give(Of(inputs[3]), collide, shape == 0 ? "point" : "center", 3);
             if (shape == 1) Give(Lane(Of(inputs[4]), 0), collide, "sphereRadius", 1);
             else Give(Of(inputs[4]), collide, shape == 0 ? "normal" : "halfSize", 3);
             return collide;
         });
-        return (int)node["componentIndex"]! switch { 1 => new(3, null, made, "velocity"), 2 => new(1, null, made, "hit"), _ => new(3, null, made, "value") };
+        return Hit(node, made);
     }
+
+    // What the collisions have in common: the particle, and the radius, the bounce and the friction.
+    private JsonObject Settings(JsonObject collide, JsonObject node, string[] inputs)
+    {
+        Give(Of(inputs[0]), collide, "position", 3);
+        Give(Of(inputs[1]), collide, "velocity", 3);
+        var settings = _operators[inputs[2]];
+        string[] pins = ["radius", "bounce", "friction"];
+        for (var index = 0; index < 3; index++)
+            Give(Op(settings) == "Compose" ? Of(Input(settings, index)) : Lane(Of(inputs[2]), index), collide, pins[index], 1);
+        if (node["radiusFromSize"] is JsonValue factor)
+        {
+            var parameters = collide["Parameters"]!.AsArray();
+            parameters.Add(KernelNodes.Parameter("radiusFromSize", true));
+            parameters.Add(KernelNodes.Parameter("sizeFactor", factor.GetValue<double>()));
+        }
+        return collide;
+    }
+
+    private static Value Hit(JsonObject node, JsonObject collide) =>
+        (int?)node["componentIndex"] switch { 1 => new(3, null, collide, "velocity"), 2 => new(1, null, collide, "hit"), _ => new(3, null, collide, "value") };
 
     // The text of a kernel makes the same operators again for each result: equal ones are one.
     private string Same(string id)
@@ -415,8 +539,9 @@ internal sealed class StageGraph(Guid particle, string kernelId, JsonObject kern
     {
         "CpuParticleAttributesInput" or "CpuParticleAttributesOutput" or "CpuParticleWorldField" => pin is "color" or "targetColor" or "sourceColor",
         "PointSetRead" => pin == "Color",
+        "CpuParticleArrive" => pin is "color" or "startColor" or "targetColor",
         // The pin of a group is named after the card inside that stands for it.
-        _ => pin?.StartsWith("p_", StringComparison.Ordinal) == true && Guid.TryParse(pin[2..], out var id) && node["ChildGraph"]?["Nodes"] is JsonArray inside &&
+        _ => pin is ['p' or 'i' or 'o', '_', ..] && Guid.TryParse(pin[2..], out var id) && node["ChildGraph"]?["Nodes"] is JsonArray inside &&
             inside.Any(item => Guid.TryParse((string?)item!["Id"], out var one) && one == id && (string?)item["PortType"] == "Color")
     };
 

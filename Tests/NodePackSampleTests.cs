@@ -154,15 +154,31 @@ internal static class NodePackSampleTests
             @Color = float4(0.3, 0.8, 1, 1);
             """.ReplaceLineEndings("\n"), "spawn", KernelStage.Spawn);
         var kernel = GpuDsl.Compile(update.ReplaceLineEndings("\n"), "update", KernelStage.Update);
-        foreach (var (place, id) in own)
-        {
-            Require(GpuOperatorNames.TryParse(id.Contains('/') ? id : Pack + id, out var op, out var problem), problem ?? id);
-            Require(kernel.Nodes.Count(node => node.Op == place) == 1, $"{name}: one place for {id}");
-            kernel = kernel with { Nodes = [.. kernel.Nodes.Select(node => node.Op == place ? node with { Op = op } : node)] };
-        }
         var program = GpuSamples.CreateEmitter(count) with { Id = name.Split(' ')[0].ToLowerInvariant(), InitialBurst = count, SpawnRate = 0, Kernels = [spawn, kernel] };
         var state = new GpuEditorState { Program = program, ResourceAssetPaths = program.Resources.ToDictionary(resource => resource.Id, _ => "builtin:white") };
-        return RenderGraphSchema.WithDefault(Node("GpuParticle", name, null, (GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))));
+        var card = SampleRegeneration.Today(new([RenderGraphSchema.WithDefault(Node("GpuParticle", name, null, (GpuParticleEditorService.ParameterId, "gpuState",
+            JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))))], [])).Nodes.Single();
+        return card with { ChildGraph = card.ChildGraph! with { Nodes = [.. card.ChildGraph.Nodes.Select(stage => CpuParticleSchema.Name(stage.Kind) == "CpuParticleUpdate" ? stage with { ChildGraph = Own(stage.ChildGraph!, own) } : stage)] } };
+    }
+
+    // The cards of the pack in the places of the built-in ones, pin by pin in the order of their inputs.
+    private static GraphSnapshot Own(GraphSnapshot graph, (GpuOp Place, string Operator)[] own)
+    {
+        foreach (var (place, id) in own)
+        {
+            var old = graph.Nodes.Single(node => node.Kind.Value == place.ToString());
+            var definition = GraphNodeDefinition.All.Single(node => node.QualifiedName == (id.Contains('/') ? id : Pack + id).Replace('/', '.'));
+            string[] pins = place == GpuOp.Smoothstep ? ["b", "c", "a"] : ["a", "b"];
+            var names = pins.Zip(definition.InputPorts!, (from, to) => (from, to.Id)).ToDictionary(pair => pair.from, pair => pair.Id);
+            graph = graph with
+            {
+                Nodes = [.. graph.Nodes.Select(node => node != old ? node : old with { Kind = definition.Kind, Name = definition.Name, PortType = definition.PortType,
+                    Parameters = [.. (old.Parameters ?? []).Select(item => item with { Id = names[item.Id] })] })],
+                Connections = [.. graph.Connections.Select(wire => wire.TargetNodeId == old.Id ? wire with { TargetPortId = names[wire.TargetPortId!] }
+                    : wire.SourceNodeId == old.Id ? wire with { SourcePortId = "value" } : wire)]
+            };
+        }
+        return graph;
     }
 
     private static GraphNodeSnapshot Cpu()

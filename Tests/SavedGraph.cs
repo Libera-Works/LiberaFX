@@ -9,7 +9,9 @@ using LiberaFx.Services.Project;
 /// <summary>#395: compares a graph with what comes back from a file. A file has the one form of a graph (<see cref="EffectForm"/>), and no ids of comments and of the keys of curves.</summary>
 internal static class SavedGraph
 {
-    public static bool Same(GraphSnapshot before, GraphSnapshot after) => GraphSnapshot.ContentEquals(AsSaved(before), AsSaved(after));
+    /// <remarks>Opening a file runs the conversion (#564), so a graph that code made in an earlier form comes back in today's.</remarks>
+    public static bool Same(GraphSnapshot before, GraphSnapshot after) => GraphSnapshot.ContentEquals(Today(before), Today(after));
+    private static GraphSnapshot Today(GraphSnapshot graph) => AsSaved(EarlierForm.Steps(graph)?.Graph ?? graph);
 
     /// <summary>A project file with this graph.</summary>
     public static byte[] Bytes(GraphSnapshot graph) => ProjectDocumentWriter.Project(graph, null, null, out _);
