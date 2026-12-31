@@ -6,6 +6,18 @@ Carina, Pyxis and Vela (comment on #574 of the same day). It starts from [shared
 Aim: **the engine tells Core what only it knows, Core answers with finished lists, and the engine carries them out.** The converter does the same on its side: one instruction
 language with one meaning, and each target only writes it down.
 
+**Why (user, 2026-12-31): touching several places for each optimisation and each new feature is what hurts.** So version 2 is done when this is true, and each row is tried once with a real example:
+
+| To add | One place | Follows from it |
+| --- | --- | --- |
+| A calculation | its function in Vela and its line in the catalogue | CPU VM, GPU VM, the shader of Pyxis → Vela, pictures, the checks |
+| An optimisation of calculations | one pass over Pyxis | every target. A target may refuse a pass, with its reason in the catalogue |
+| An optimisation of drawing or of a step | Core, where the frame is made | three engines and every own engine |
+| A normal renderer | Core and its shader | the draw executors do not change |
+| Something that only an engine can do | that plugin, and `limits` if others lack it | – |
+
+The VM and the shader from Pyxis are two ways to run, but not two sources: both call the same function of Vela.
+
 ## 1. What version 1 taught
 
 Version 1 moved about 15 areas, and the plugins shrank by 774 (Unreal), 2,059 (Unity) and 4,407 (Godot) lines where 10,000 to 13,000 were expected. New features added lines in the same
