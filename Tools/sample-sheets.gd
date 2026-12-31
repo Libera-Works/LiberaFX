@@ -58,7 +58,8 @@ func run() -> void:
 func play_sample(sample: Dictionary, plan: Dictionary) -> Dictionary:
 	var length: float = plan["length"]
 	error = ""
-	ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions", SLOT % sample.get("clearMode", "EveryFrame"))
+	ClassDB.class_call_static("LiberaRenderTargets", "set_slot_definitions",
+			ClassDB.class_call_static("LiberaRenderTargets", "convert_slot_definitions", SLOT % sample.get("clearMode", "EveryFrame")))
 	make_scene(sample, Vector2i(int(plan["width"]), int(plan["height"])))
 	var package := FileAccess.get_file_as_bytes(sample["package"])
 	var found := {}
