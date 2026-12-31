@@ -174,6 +174,7 @@ struct LoopValues final {
     LoopSample sample{};
     double time = 0;
     bool initialized = false;
+    bool still = false;
 };
 
 struct alignas(16) LoopState final {
@@ -211,7 +212,9 @@ auto sampleLoop(LogicalNodeInvocation& invocation, bool reset) noexcept -> Resul
     auto next = state->value;
     if (reset || !next.initialized || time < next.time)
     {
-        auto result = next.clock.reset(reset ? time : 0, length, bounded != 0,
+        // #581: loops without an end and without a length, or more of them than a number can count, are a clock that stands still at 0.
+        next.still = bounded == 0 && length == 0;
+        auto result = next.clock.reset(reset ? time : 0, next.still ? 1 : length, bounded != 0,
             static_cast<std::uint64_t>(count));
         if (result != Result::Ok) return result;
         next.arm.clear();
@@ -219,10 +222,18 @@ auto sampleLoop(LogicalNodeInvocation& invocation, bool reset) noexcept -> Resul
         next.initialized = true;
     }
     auto sample = LoopSample{};
-    auto result = next.clock.advance(time, sample);
-    if (result != Result::Ok) return result;
-    if (sample.boundaryCount > maximumExactCounter || sample.loopIndex > maximumExactCounter)
-        return Result::CounterOverflow;
+    if (!next.still)
+    {
+        const auto result = next.clock.advance(time, sample);
+        if (result != Result::Ok && result != Result::CounterOverflow) return result;
+        next.still = result == Result::CounterOverflow || sample.boundaryCount > maximumExactCounter;
+    }
+    if (next.still)
+    {
+        sample = {};
+        next.arm.clear();
+        invocation.note = &value_notes::kLbLoop;
+    }
     invocation.emittedBranches = (sample.boundariesCrossed != 0 ? std::uint64_t{1} : 0) |
         (sample.complete && !next.sample.complete ? std::uint64_t{2} : 0) |
         (next.arm.consume(sample) ? std::uint64_t{4} : 0);
@@ -234,7 +245,7 @@ auto sampleLoop(LogicalNodeInvocation& invocation, bool reset) noexcept -> Resul
     invocation.outputs[3] = sample.complete ? 1 : 0;
     state->pending = next;
     state->pendingCommit = true;
-    return wrong ? Result::ValueReplaced : Result::Ok;
+    return wrong || next.still ? Result::ValueReplaced : Result::Ok;
 }
 
 auto updateLoop(LogicalNodeInvocation& invocation) noexcept -> Result

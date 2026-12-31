@@ -20,6 +20,7 @@ internal static class PreviewReportValueTests
         Particles(library);
         Calculations(library);
         Groups(library);
+        Loops(library);
         Edited(library);
         Console.WriteLine("Values that an effect plays on without passed.");
     }
@@ -170,6 +171,23 @@ internal static class PreviewReportValueTests
         {
             var told = host.Report().Values.Where(note => note.Note == "Endless").ToArray();
             Require(told is [var one] && one.Locate(graph) is { } where && chain.Any(node => node.Id == where.NodeId), "Two million Signals in one step: " + Notes(host));
+        }
+    }
+
+    // A Loop Clock whose loops have no length, or too little to count them, stands still: in the Effect Graph and in the Update of a particle.
+    private static void Loops(string library)
+    {
+        foreach (var length in new[] { 0d, 1e-20 })
+        {
+            var clock = Node("LoopClock", Number("length", length));
+            using (var host = Play(new GraphSnapshot([clock], []) { AutoDestroyWhenIdle = false }, library))
+            {
+                Require(host.Report().Failure is null, $"A loop of {length} seconds stops the effect.");
+                Told($"a loop of {length} seconds", host, new([clock], []), "Loop", clock.Id);
+            }
+            var (graph, _, _) = Emitting(stage => Constant(stage, "EmissionBurst", "value", 3));
+            graph = InSystem(graph, "CpuParticleUpdate", stage => stage with { Nodes = [.. stage.Nodes, clock] });
+            Plays($"a loop of {length} seconds in an Update", graph, library, 3, "Loop", clock.Id);
         }
     }
 

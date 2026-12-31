@@ -2,7 +2,7 @@
 
 The rule of 2026-12-26: **a value never stops an effect in a game.** Core goes on with 0 or the nearest allowed value and tells it once for each node
 ([one-vm-source.md](one-vm-source.md), decision B). This page lists every reason for which Core still ends an effect, found by reading Core at batch 18.
-It is a list for a decision: nothing in Core was changed for it.
+It is a list for a decision. Rows 1 and 2 were repaired with it; nothing else in Core was changed.
 
 ## How an effect stops
 
@@ -26,8 +26,8 @@ What does **not** stop an effect any more:
 
 | # | Reason | Where | When | Reachable | Tried | Recommendation |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `InvalidArgument` | `LoopClock::reset`, `LbPhasePrimitives.cpp` | **Loop Clock** whose **Interval** is 0 (typed or wired) and whose count is not limited, when it starts or is reset | **yes, easily** | yes: stops in the first step, in the Effect Graph and in the Update of a particle | **warn and go on**: a clock without a length gives time 0, index 0, no boundary |
-| 2 | `CounterOverflow` | `LoopClock::advance`, `LbPhasePrimitives.cpp` 81; `LbLogicalNodes.cpp` 225 | the same clock with an Interval so small that more than 2^53 loops have passed: 1e-20 after one step | yes, by a wired value that comes close to 0 | yes: stops one step after the start. 1e-12 plays | **warn and go on**: the same as Interval 0 |
+| 1 | `InvalidArgument` | `LoopClock::reset`, `LbPhasePrimitives.cpp` | **Loop Clock** whose **Interval** is 0 (typed or wired) and whose count is not limited, when it starts or is reset | **yes, easily** | yes: it stopped in the first step, in the Effect Graph and in the Update of a particle | **repaired: warns and goes on**. The clock stands still: time 0, index 0, no boundary |
+| 2 | `CounterOverflow` | `LoopClock::advance`, `LbPhasePrimitives.cpp` 81; `LbLogicalNodes.cpp` 225 | the same clock with an Interval so small that more than 2^53 loops have passed: 1e-20 after one step | yes, by a wired value that comes close to 0 | yes: it stopped one step after the start. 1e-12 plays | **repaired: warns and goes on**, the same as Interval 0 from that step on |
 | 3 | `NonFinite` | `refresh` of a Point Set in `LbCpuParticlePointSets.cpp`: a **Procedural Model** or a colour rule that changes over time and gets a place that is not a number | a curve or a scale that leaves the range of a float | in theory | no | **warn and go on** with the points of the step before |
 | 4 | `NonFinite`, `InvalidArgument` | the topologies and constraints of the Particle Points, `buildPointSetTopologies` and `ConstraintSolver` | places further away than about 1e19 m | in theory: what a particle keeps is always a number | no | **warn and go on** with the lines of the step before |
 | 5 | `InsufficientWork` | every `std::bad_alloc` in a step (`LbSpawnableHostAdvance.cpp` 543, `LbCpuParticle*.cpp`, `LbCpuParticleConstra*.cpp`) | the computer has no memory left | yes, but then the game is in trouble too | no | **end the effect**: half a step cannot be taken back |
@@ -40,7 +40,7 @@ What does **not** stop an effect any more:
 
 ## What remains to decide
 
-- 1 and 2 are real holes in the rule: one typed 0 stops the whole effect. The change is a few lines in `sampleLoop` (`LbLogicalNodes.cpp`), with the note
-  `Loop` that is there already. GPU particles cannot hold a Loop Clock.
+- 1 and 2 were real holes in the rule: one typed 0 stopped the whole effect. `sampleLoop` (`LbLogicalNodes.cpp`) now lets the clock stand still until it is
+  reset with a length that can be counted, and tells the note `Loop`. GPU particles cannot hold a Loop Clock.
 - 3 and 4 have no known effect that reaches them. A guard that keeps the points of the step before is cheap, because the old set is still there.
 - 5, 10 and 11 are the reasons for which ending is right: there is nothing to go on with.

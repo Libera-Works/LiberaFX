@@ -31,8 +31,9 @@ inline constexpr ValueNoteText kLbSweep{"Sweep",
 inline constexpr ValueNoteText kLbLocation{"Location",
     "A node read a Location that is no place in a Point Set. The effect plays on with 0."};
 inline constexpr ValueNoteText kLbLoop{"Loop",
-    "The time, length or number of a loop was below 0, or the number was no whole number. The effect plays on: the number is "
-    "rounded down, and what was below 0 is 0."};
+    "The time, length or number of a loop was below 0, the number was no whole number, or the length of an endless loop was 0. The effect plays on: the number is "
+    "rounded down, and what was below 0 is 0. A loop without an end whose length is 0, or too near to it to count, stands still "
+    "at 0."};
 inline constexpr ValueNoteText kLbLifeTime{"GroupLife",
     "The Life Time of a group was below 0 or not a number. The effect plays on with 0, so the group ends at once."};
 inline constexpr ValueNoteText kLbDelay{"Delay", "The time of a Delay was below 0 or not a number. The effect plays on with 0."};

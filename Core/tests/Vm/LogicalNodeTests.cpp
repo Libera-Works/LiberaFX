@@ -941,6 +941,65 @@ void verifyEmissionBurst()
     LIBERAFX_CHECK(descriptor.update(call) == Result::Ok && outputs[0] == 0);
 }
 
+// #581: a clock whose loops have no length, or too little to count them, stands still at 0 and tells it. The effect goes on.
+void verifyLoopWithoutLength()
+{
+    auto count = std::size_t{};
+    const auto* const nodes = logicalNodes(count);
+    const auto* const loop = std::find_if(nodes, nodes + count,
+        [](const auto& item) { return item.inputCount == 4 && item.outputWidth == 4 && item.signalBranchCount == 3; });
+    LIBERAFX_CHECK(loop != nodes + count);
+    const auto widths = std::array<std::uint8_t, 4>{1, 1, 1, 1};
+    alignas(16) auto state = std::array<std::byte, 1024>{};
+    auto inputs = std::array<double, 16>{};
+    auto outputs = std::array<double, 4>{};
+    LIBERAFX_CHECK(loop->stateBytes <= state.size());
+    auto call = invocationFor(*loop, state.data(), state.size(), outputs.data(), noSlot, 0);
+    call.inputs = inputs.data(); call.inputCount = 4; call.inputWidths = widths.data();
+    const auto step = [&](double time) {
+        inputs[0] = time;
+        call.note = nullptr;
+        ++call.eventTick;
+        const auto result = loop->update(call);
+        loop->commit(call);
+        return result;
+    };
+    const auto start = [&](double length, double loops, double bounded) {
+        state = {};
+        inputs[4] = length; inputs[8] = loops; inputs[12] = bounded;
+    };
+    const auto still = [&] { return outputs == std::array<double, 4>{} && call.emittedBranches == 0 && call.note != nullptr; };
+    start(0, 0, 0);
+    for (const auto time : {0.0, 0.5, 100.0, 0.25}) // the last one: rewound
+        LIBERAFX_CHECK(step(time) == Result::ValueReplaced && still());
+    call.signalInputSlot = 1; // Reset
+    LIBERAFX_CHECK(loop->onSignal(call) == Result::ValueReplaced && still());
+    call.signalInputSlot = 0; // Arm next boundary: there is none
+    LIBERAFX_CHECK(loop->onSignal(call) == Result::ValueReplaced && still());
+    call.signalInputSlot = noSlot;
+    LIBERAFX_CHECK(step(200) == Result::ValueReplaced && still());
+    // Reset with a length again: it runs.
+    inputs[4] = 2;
+    call.signalInputSlot = 1;
+    call.note = nullptr;
+    LIBERAFX_CHECK(loop->onSignal(call) == Result::Ok);
+    call.signalInputSlot = noSlot;
+    LIBERAFX_CHECK(step(205) == Result::Ok && outputs[0] == 1 && outputs[1] == 2 && call.note == nullptr);
+    // More loops than 2^53, below and above what 64 bits count.
+    for (const auto length : {1e-20, 1e-17})
+    {
+        start(length, 0, 0);
+        LIBERAFX_CHECK(step(0) == Result::Ok);
+        LIBERAFX_CHECK(step(1) == Result::ValueReplaced && still());
+        LIBERAFX_CHECK(step(2) == Result::ValueReplaced && still());
+    }
+    start(1e-12, 0, 0);
+    LIBERAFX_CHECK(step(0) == Result::Ok && step(1) == Result::Ok && outputs[2] > 9e11 && call.note == nullptr);
+    // With a number of loops, a length of 0 is a clock that is complete at once, as before.
+    start(0, 3, 1);
+    LIBERAFX_CHECK(step(0) == Result::Ok && outputs[2] == 3 && outputs[3] == 1);
+}
+
 void verifyTemporalSnapshots()
 {
     for (auto lane = 1u; lane <= 5; ++lane)
@@ -1156,6 +1215,7 @@ int main(int argc, char** argv)
     verifyAndAndOr();
     verifySignalToNumber();
     verifyEmissionBurst();
+    verifyLoopWithoutLength();
     verifyTemporalSnapshots();
     verifyVariables();
     if (argc == 3 && std::string(argv[1]) == "--emission")
