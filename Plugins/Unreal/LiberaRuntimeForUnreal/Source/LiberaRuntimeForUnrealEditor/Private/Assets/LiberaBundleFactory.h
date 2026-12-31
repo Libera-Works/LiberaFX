@@ -31,7 +31,7 @@ public:
  * No search anywhere: the bundle says which file is which slot.
  */
 UCLASS()
-class ULiberaBundleFactory : public UFactory, public FReimportHandler
+class LIBERARUNTIMEFORUNREALEDITOR_API ULiberaBundleFactory : public UFactory, public FReimportHandler
 {
     GENERATED_BODY()
 

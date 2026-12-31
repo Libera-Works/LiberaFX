@@ -1,6 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Render/LiberaMaterialLodFade.h"
+#include "LiberaShippedMaterials.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "LiberaGpuVerification.h"
 #include "LiberaTestShaders.h"
 #include "LiberaOwnMaterials.h"
 #include "LiberaProceduralMaterial.h"
@@ -297,7 +299,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
         if (FString(fixture).Contains(TEXT("-shape"))) // #380 a material of Unreal on LIBERA FX's own box: (1, -direction, 0)
         {
             auto error = FString{};
-            auto* function = LiberaSpriteMaterials::LodFadeFunction(error);
+            auto* function = LiberaShippedMaterials::LoadFunction(TEXT("MF_LiberaLodFade"), error);
             if (!TestNotNull(*(TEXT("MF_LiberaLodFade: ") + error), function)) return false;
             auto* material = NewObject<UMaterial>(effect, NAME_None, RF_Transient);
             material->SetShadingModel(MSM_Unlit);
@@ -455,7 +457,7 @@ bool FLiberaLodViewTest::RunTest(const FString&)
             {
                 auto bytes = TArray<uint8>{};
                 auto report = FString{};
-                if (!runtime->ReadParticlesForTest(runtime->GetParticleCapacity(), bytes, report))
+                if (!FLiberaGpuVerification::ReadParticles(*runtime, runtime->GetParticleCapacity(), bytes, report))
                 {
                     // A system that was stopped before its first step has no particle buffer.
                     if (runtime->IsQualityStopped()) continue;
@@ -543,7 +545,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaLodFadeMaterialTest, "Libera.Runtime.Lod
 bool FLiberaLodFadeMaterialTest::RunTest(const FString&)
 {
     auto error = FString{};
-    auto* function = LiberaSpriteMaterials::LodFadeFunction(error);
+    auto* function = LiberaShippedMaterials::LoadFunction(TEXT("MF_LiberaLodFade"), error);
     if (!TestNotNull(*(TEXT("MF_LiberaLodFade: ") + error), function)) return false;
     auto* material = NewObject<UMaterial>(GetTransientPackage());
     auto* call = NewObject<UMaterialExpressionMaterialFunctionCall>(material);

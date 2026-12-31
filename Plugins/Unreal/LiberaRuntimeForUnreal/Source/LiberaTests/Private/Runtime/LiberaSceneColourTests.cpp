@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Camera/CameraComponent.h"
+#include "LiberaShippedMaterials.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
@@ -72,7 +73,7 @@ bool FLiberaSceneColourTest::RunTest(const FString&)
 {
     using namespace LiberaSceneColourTest;
     auto error = FString{};
-    auto* function = LiberaSpriteMaterials::ExposureFunction(error);
+    auto* function = LiberaShippedMaterials::LoadFunction(TEXT("MF_LiberaExposure"), error);
     if (!TestNotNull(*(TEXT("MF_LiberaExposure: ") + error), function)) return false;
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5) return LiberaTestSkip::Skip(*this, TEXT("rhi:real"), TEXT("The scene captures need a GPU."));
     auto init = UWorld::InitializationValues().AllowAudioPlayback(false).RequiresHitProxies(false).CreatePhysicsScene(false)

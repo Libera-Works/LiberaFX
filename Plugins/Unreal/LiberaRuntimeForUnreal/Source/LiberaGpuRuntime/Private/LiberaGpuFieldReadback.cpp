@@ -95,3 +95,20 @@ void FLiberaGpuFieldReadback::AddPasses(FRHICommandListImmediate&, FRDGBuilder& 
     AddLiberaGpuWork(graph, builder.view(), {{particles, nullptr}, {cells, nullptr}}, nullptr, profileName);
     Enqueue(graph, free, cells);
 }
+
+const FLiberaGpuFieldSource* ULiberaGpuEffectRuntime::GetFieldSource() const
+{
+    return State && State->FieldReadback ? &State->FieldReadback->Source : nullptr;
+}
+
+void ULiberaGpuEffectRuntime::SetFieldReduceEnabled(bool enabled)
+{
+    if (State && State->FieldReadback) State->FieldReadback->bEnabled.store(enabled);
+}
+
+bool ULiberaGpuEffectRuntime::ConsumeFieldPoints(TArray<double>& points, TArray<uint64>& ids, int32& latencySteps)
+{
+    if (!State || !State->FieldReadback || !State->FieldReadback->Consume(points, ids, latencySteps)) return false;
+    if (!ids.IsEmpty()) ++FieldPointDeliveries;
+    return true;
+}

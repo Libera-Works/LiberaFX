@@ -14,8 +14,6 @@
 #include "LiberaLibraryBinding.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
 #include "liberafx/engine/Live/LbLiveGame.h"
-#include "liberafx/engine/Procedural/LbProceduralAdapter.h"
-#include "LiberaSpriteMaterials.h"
 
 #include <string>
 #include <utility>
@@ -40,50 +38,6 @@ ULiberaSpawnableComponent::ULiberaSpawnableComponent()
             }
         }
     }
-}
-
-bool ULiberaSpawnableComponent::EnsureProceduralMaterialMasters(FString& error)
-{
-    using liberafx::procedural_adapter::Blend;
-    auto* defaults = GetMutableDefault<ULiberaSpawnableComponent>();
-    for (const auto ribbon : {false, true})
-    {
-        for (const auto blend : {Blend::Alpha, Blend::Additive, Blend::Opaque, Blend::Masked})
-        {
-            for (auto side = 0; side < 2; ++side)
-            {
-                auto* material = LiberaProceduralMaterial::Resolve(blend, side == 0, error, ribbon);
-                if (!material)
-                {
-                    return false;
-                }
-                defaults->ProceduralMaterialMasters.AddUnique(material);
-            }
-        }
-    }
-    // Sprites through materials: the procedural sprite masters and the built-in sprite materials.
-    for (const auto blend : {Blend::Alpha, Blend::Additive, Blend::Opaque, Blend::Masked})
-    {
-        for (const auto doubleSided : {false, true})
-        {
-            for (const auto moving : {false, true}) // #351: the models of a Vertex Animation
-            {
-                auto* procedural = LiberaProceduralMaterial::ResolveSprite(blend, error, doubleSided, moving);
-                if (!procedural) return false;
-                defaults->ProceduralMaterialMasters.AddUnique(procedural);
-            }
-        }
-    }
-    for (const auto additive : {false, true})
-    {
-        auto* sprite = LiberaSpriteMaterials::Default(additive, error);
-        if (!sprite) return false;
-        defaults->ProceduralMaterialMasters.AddUnique(sprite);
-    }
-    auto* decal = LiberaSpriteMaterials::DefaultDecal(error);
-    if (!decal) return false;
-    defaults->ProceduralMaterialMasters.AddUnique(decal);
-    return true;
 }
 
 void FLiberaPlayerDeleter::operator()(liberafx::Player* value) const

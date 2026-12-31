@@ -164,7 +164,7 @@ def selected(registered: set[str], labelled: set[str]) -> None:
           'A Godot-only change selects another engine version; Godot has one (4.8).')
     # What the shipped Unreal plugin is built from, also when no Unreal test is concerned.
     for path in ('Core/Source/Vm/LbVfxProgram.cpp', 'Core/include/liberafx/liberafx.h', 'Plugins/Unreal/Install-LiberaRuntimeForUnreal.py',
-                 'Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Tests/LiberaSharedMaterialTests.cpp',
+                 'Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaSharedMaterialTests.cpp',
                  'Tools/Export-EngineSdk.py', 'Tools/Build-UnrealBinaryPlugin.py', 'Tools/liberatools/packaging.py'):
         check('unreal-ship' in selection(path).selected, f'{path} does not select unreal-ship.')
     # A path no rule knows selects everything; notes select nothing.

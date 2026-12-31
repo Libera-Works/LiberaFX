@@ -88,7 +88,7 @@ for each value), with numbered custom channels. They do not use the GPU record. 
 
 | Engine | Buffers, pools, blending, sorting, statistics | Draw side | |
 |---|---|---|---|
-| Unreal | literal 80 in `LiberaGpuBatchDispatch`, `LiberaGpuEffectAssetValidation`, `LiberaGpuEffectRuntimePointSets`, `LiberaGpuEffectRuntimeVerification`, `LiberaGpuParticleBlend`, `LiberaGpuParticleDispatch`, `LiberaGpuPool`, `LiberaGpuState`, `LiberaSpawnableComponentStatistics`; custom stride in `LiberaGpuConstraints` | hand-written `LiberaGpuBillboard.usf` (reads custom0), `LiberaGpuModelSceneWriter.usf` | H |
+| Unreal | literal 80 in `LiberaGpuBatchDispatch`, `LiberaGpuEffectAssetValidation`, `LiberaGpuEffectRuntimePointSets`, `LiberaGpuEffectRuntimeVerification`, `LiberaGpuParticleBlend`, `LiberaGpuParticleDispatch`, `LiberaGpuPool`, `LiberaGpuState`, `LiberaSpawnableComponentStatistics`; custom stride in `LiberaGpuConstraints` | hand-written `LiberaGpuBillboard.usf` (reads custom0; gone since #574), `LiberaGpuModelSceneWriter.usf` | H |
 | Unity | literal 80 and the C# struct in `LiberaGpuParticleRuntime` (and `.Blend`, `.PointSets`, `.Pool`, `.Sort`), `LiberaGpuParticleResources`, `LiberaGpuPool`, `LiberaGpuInterpreterProbe`, `LiberaFxCpuSpriteGpu`, `LiberaFxTopologyCompute` | `LiberaSpritePass.hlsl`, `LiberaRenderTargetSprite.shader`, `LiberaGpuParticleCustom.hlsl` | H |
 | Godot | the Core constant `kLbParticleStride` almost everywhere; literals left in `LiberaFxGodotGpuTestHooks.cpp` | a texture with 5 texels a particle, then the named words: `LgpkPublish.glsl.inc`, `LgpkBillboard.gdshader.inc`, `LgpkParticleCustom.gdshader.inc`, `LiberaFxGodotGpuSprites.cpp` | G / H |
 
@@ -456,7 +456,7 @@ The engine shaders are then generated from the `.lsl` as now.
 | C ABI (`Gpu.h`) | `static_assert` against the generated header |
 | The packing rule for named attributes: the converter packs, Core checks | a native test compares both for every sample and a list of edge cases |
 | CPU upload structs | `static_assert`; native test reads them with the generated reader |
-| `LiberaGpuBillboard.usf`, `LiberaGpuModelSceneWriter.usf`, Unity sprite pass | include the generated shader file |
+| `LiberaGpuModelSceneWriter.usf`, Unity sprite pass | include the generated shader file |
 | Tests that decode bytes | they use the generated read functions; `--check` scans the tests too |
 | New literals | the generator's `--check` scans Core, engine code and shaders for the old struct name and `* 80`, with a short list of allowed places |
 

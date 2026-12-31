@@ -1,6 +1,5 @@
 #include "LiberaCompiledMaterialRefresh.h"
 
-#if WITH_EDITOR
 #include "EngineModule.h"
 #include "Materials/Material.h"
 #include "PrimitiveSceneProxy.h"
@@ -8,10 +7,9 @@
 #include "RendererInterface.h"
 #include "RenderingThread.h"
 
-void FLiberaCompiledMaterialRefresh::Start(FPrimitiveSceneProxy& Proxy, const FPrimitiveSceneProxyDesc& Desc)
+FLiberaCompiledMaterialRefresh::FLiberaCompiledMaterialRefresh(FPrimitiveSceneProxy& Proxy, const FPrimitiveSceneProxyDesc& Desc)
 {
     check(IsInGameThread());
-    Stop();
     auto used = TArray<UMaterialInterface*>{};
     Desc.GetUsedMaterials(used);
     auto materials = TArray<TWeakObjectPtr<UMaterialInterface>, TInlineAllocator<2>>{};
@@ -28,10 +26,7 @@ void FLiberaCompiledMaterialRefresh::Start(FPrimitiveSceneProxy& Proxy, const FP
     });
 }
 
-void FLiberaCompiledMaterialRefresh::Stop()
+FLiberaCompiledMaterialRefresh::~FLiberaCompiledMaterialRefresh()
 {
-    if (!Handle.IsValid()) return;
     UMaterial::OnMaterialCompilationFinished().Remove(Handle);
-    Handle.Reset();
 }
-#endif

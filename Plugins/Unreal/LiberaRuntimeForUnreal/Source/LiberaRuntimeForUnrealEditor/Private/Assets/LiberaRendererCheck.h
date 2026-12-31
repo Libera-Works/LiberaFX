@@ -20,9 +20,9 @@ struct FSettings
 
 // The scene textures of the GBuffer that the material reads through Scene Texture nodes, its functions' ones too, by the names that
 // Unreal shows. Shader code in a Custom node is not looked into.
-TArray<FString> GBufferTextures(const UMaterialInterface& material);
+LIBERARUNTIMEFORUNREALEDITOR_API TArray<FString> GBufferTextures(const UMaterialInterface& material);
 // One sentence for each problem. The renderers are the project's own and those that the effect was checked for in the editor.
-TArray<FString> Problems(TConstArrayView<uint8> package, const FSettings& settings);
+LIBERARUNTIMEFORUNREALEDITOR_API TArray<FString> Problems(TConstArrayView<uint8> package, const FSettings& settings);
 // Problems of the project as warnings, after an import.
 void Report(const ULiberaSpawnableAsset& asset);
 }

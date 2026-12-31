@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "Misc/AutomationTest.h"
@@ -135,7 +136,7 @@ bool FLiberaPointSetSkeletalMeshTest::RunTest(const FString &)
         if (auto *candidate = Cast<ULiberaGpuEffectRuntime>(object); candidate && candidate->HasRuntimeState()) runtime = candidate;
     TArray<uint8> particles;
     FString report;
-    if (!TestNotNull(TEXT("GPU runtime"), runtime) || !TestTrue(TEXT("GPU particle readback"), runtime->ReadParticlesForTest(64, particles, report)))
+    if (!TestNotNull(TEXT("GPU runtime"), runtime) || !TestTrue(TEXT("GPU particle readback"), FLiberaGpuVerification::ReadParticles(*runtime, 64, particles, report)))
     {
         AddInfo(report);
         return false;

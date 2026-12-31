@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "LiberaSpawnableAsset.h"
+#include "LiberaPackageResources.h"
 #include "LiberaTestSkip.h"
 #include "LiberaSpawnableFactory.h"
 #include "LiberaSourceProjectDetails.h"
@@ -247,7 +248,7 @@ bool FLiberaSpawnableReimportTest::RunTest(const FString&)
 
         auto keys = TArray<FLiberaPackageResourceOverride>{};
         auto detail = FString{};
-        if (!TestTrue(TEXT("Read embedded renderer resource keys"), asset->GetPackageResourceKeys(keys, detail)))
+        if (!TestTrue(TEXT("Read embedded renderer resource keys"), FLiberaPackageResources::GetKeys(*asset, keys, detail)))
         {
             AddError(detail);
             return false;
@@ -270,7 +271,7 @@ bool FLiberaSpawnableReimportTest::RunTest(const FString&)
                 continue;
             }
             if (!TestTrue(FString::Printf(TEXT("Accept authentic %s package key"), kindName(key.Kind)),
-                asset->SetResourceOverride(key.Identity, key.Kind, replacement, detail)))
+                FLiberaPackageResources::SetOverride(*asset, key.Identity, key.Kind, replacement, detail)))
             {
                 AddError(detail);
                 return false;
@@ -300,7 +301,7 @@ bool FLiberaSpawnableReimportTest::RunTest(const FString&)
         {
             const auto invalidIdentity = expected.Identity + TEXT(".__invalid_acceptance_key");
             if (!TestFalse(TEXT("Reject an unexported resource key"),
-                asset->SetResourceOverride(invalidIdentity, expected.Kind, expected.Asset.Get(), detail)) ||
+                FLiberaPackageResources::SetOverride(*asset, invalidIdentity, expected.Kind, expected.Asset.Get(), detail)) ||
                 !TestTrue(TEXT("Invalid-key rejection preserves the existing binding"),
                     asset->FindResourceOverride(expected.Identity, expected.Kind) == expected.Asset.Get()) ||
                 !TestFalse(TEXT("Invalid-key rejection creates no binding"),
@@ -326,7 +327,7 @@ bool FLiberaSpawnableReimportTest::RunTest(const FString&)
             if (wrongAsset)
             {
                 if (!TestFalse(TEXT("Reject a valid asset under the wrong resource kind"),
-                    asset->SetResourceOverride(expected.Identity, wrongKind, wrongAsset, detail)) ||
+                    FLiberaPackageResources::SetOverride(*asset, expected.Identity, wrongKind, wrongAsset, detail)) ||
                     !TestTrue(TEXT("Wrong-kind rejection preserves the previous binding"),
                         asset->FindResourceOverride(expected.Identity, expected.Kind) == expected.Asset.Get()) ||
                     !TestFalse(TEXT("Wrong-kind rejection creates no alternate binding"),
@@ -479,7 +480,7 @@ bool FLiberaSpawnableReimportTest::RunTest(const FString&)
         if (model)
         {
             if (!TestTrue(TEXT("Clearing a model override restores source lookup"),
-                asset->SetResourceOverride(model->Identity, model->Kind, nullptr, detail) &&
+                FLiberaPackageResources::SetOverride(*asset, model->Identity, model->Kind, nullptr, detail) &&
                 !asset->FindResourceOverride(model->Identity, model->Kind)))
             {
                 return false;

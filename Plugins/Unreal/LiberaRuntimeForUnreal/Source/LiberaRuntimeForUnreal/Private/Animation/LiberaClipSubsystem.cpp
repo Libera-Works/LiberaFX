@@ -69,10 +69,12 @@ void ULiberaClipSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
     FWorldDelegates::OnWorldBeginTearDown.AddUObject(this, &ULiberaClipSubsystem::WorldGoes);
+    if (auto* editor = ILiberaEditorServices::Get()) Preview = editor->MakeClipPreview(*this);
 }
 
 void ULiberaClipSubsystem::Deinitialize()
 {
+    Preview.Reset();
     FWorldDelegates::OnWorldBeginTearDown.RemoveAll(this);
     Super::Deinitialize();
 }
@@ -152,10 +154,7 @@ void ULiberaClipSubsystem::Begin(const ULiberaTimedEffectNotifyState& State, con
 {
     using namespace LiberaClipSubsystem_detail;
     if (IsMovedByHand(Moment.Mesh) || TakeUp(State, Moment)) return;
-    ULiberaEffectComponent* shown = nullptr;
-#if WITH_EDITOR
-    shown = TakeShown(State, Moment.Mesh); // it goes on from the picture that the editor showed
-#endif
+    auto* shown = Preview ? Preview->Take(State, Moment.Mesh) : nullptr; // it goes on from the picture that the editor showed
     auto* effect = shown ? shown : Spawn(Moment.Mesh, Moment.Animation, State.Package, State.Place);
     if (!effect) return;
     FPlay play;
@@ -260,11 +259,7 @@ void ULiberaClipSubsystem::Move(const ULiberaTimedEffectNotifyState& State, cons
     const auto index = Find(State, Moment);
     if (index == INDEX_NONE)
     {
-#if WITH_EDITOR
-        // The range began while the time was moved by hand, so the engine does not begin it again.
-        const auto waits = Shown.ContainsByPredicate([&](const FShown& item) { return item.Notify == &State && item.Mesh == Moment.Mesh; });
-        if (waits && Moment.Event) Begin(State, Moment, Moment.Event->GetDuration());
-#endif
+        if (Preview && Moment.Event && Preview->Shows(State, Moment.Mesh)) Begin(State, Moment, Moment.Event->GetDuration());
         return;
     }
     // After a jump the time is outside the range. How far the effect came stays as it was.
@@ -421,31 +416,34 @@ void ULiberaClipSubsystem::StopListening(UAnimInstance* Player)
     Player->OnMontageBlendingOut.RemoveDynamic(this, &ULiberaClipSubsystem::MontageBlendsOut);
 }
 
+void ULiberaClipSubsystem::StopPlaying(const USkeletalMeshComponent& Mesh, TFunctionRef<bool(const ULiberaEffectComponent*)> IsShown)
+{
+    for (auto index = Plays.Num() - 1; index >= 0; --index)
+    {
+        if (Plays[index].Mesh != &Mesh) continue;
+        const auto play = Plays[index];
+        Plays.RemoveAt(index);
+        StopListening(play.Player.Get());
+    }
+    for (const auto& effect : TArray<TWeakObjectPtr<ULiberaEffectComponent>>(Spawned))
+        if (effect.IsValid() && !IsShown(effect.Get())) effect->Stop();
+}
+
 bool ULiberaClipSubsystem::IsMovedByHand(const USkeletalMeshComponent* Mesh)
 {
-#if WITH_EDITOR
-    const auto* world = Mesh ? Mesh->GetWorld() : nullptr;
-    auto* player = world && world->WorldType == EWorldType::EditorPreview ? Mesh->GetSingleNodeInstance() : nullptr;
-    return player && !player->IsPlaying() && Cast<UAnimSequenceBase>(player->GetCurrentAsset());
-#else
-    return false;
-#endif
+    auto* editor = ILiberaEditorServices::Get();
+    return editor && editor->IsMovedByHand(Mesh);
 }
 
 bool ULiberaClipSubsystem::IsTickable() const
 {
-#if WITH_EDITOR
-    if (const auto* world = GetWorld(); world && world->WorldType == EWorldType::EditorPreview) return true;
-#endif
-    return Spawned.Num() > 0 || Plays.Num() > 0;
+    return Preview || Spawned.Num() > 0 || Plays.Num() > 0;
 }
 
 void ULiberaClipSubsystem::Tick(float DeltaTime)
 {
     Super::Tick(DeltaTime);
-#if WITH_EDITOR
-    ShowStanding();
-#endif
+    if (Preview) Preview->Show();
     // Ends that the engine did not send, or that waited for a Begin that did not come.
     for (auto index = Plays.Num() - 1; index >= 0; index = FMath::Min(index, Plays.Num()) - 1)
     {

@@ -11,11 +11,11 @@ namespace LiberaSharedMaterials
 {
 // The live instance with made's parent and parameter values, or made itself when it is the first (its outer must outlive
 // every effect: the transient package).
-UMaterialInstanceDynamic* Share(UMaterialInstanceDynamic* made);
+LIBERARUNTIMEFORUNREAL_API UMaterialInstanceDynamic* Share(UMaterialInstanceDynamic* made);
 
 // A copy of material for one draw alone.
-UMaterialInstanceDynamic* Own(const UMaterialInstanceDynamic* material, UObject& outer);
+LIBERARUNTIMEFORUNREAL_API UMaterialInstanceDynamic* Own(const UMaterialInstanceDynamic* material, UObject& outer);
 
 // The shared instances alive.
-int32 Count();
+LIBERARUNTIMEFORUNREAL_API int32 Count();
 }

@@ -1,4 +1,4 @@
-#include "../Preview/LiberaEditorPreviewSessionDetail.h"
+#include "Preview/LiberaEditorPreviewSessionDetail.h"
 #include "LiberaTestSkip.h"
 #include "Render/LiberaPostProcess.h"
 #include "Misc/FileHelper.h"

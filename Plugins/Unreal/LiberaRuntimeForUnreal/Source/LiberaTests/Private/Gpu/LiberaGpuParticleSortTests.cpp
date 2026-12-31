@@ -4,7 +4,7 @@
 // twin (LiberaFx.Converter.Gpu.GpuParticleSort) computed. Same cases as Godot's gpu_particle_sort_smoke.gd and Unity's
 // LiberaGpuParticleSortVerification, so the three engines draw the same order.
 // Fixture: CommentImageSmokeTests --gpu-particle-sort-fixture PATH; pass -LiberaGpuParticleSortFixture=<absolute PATH>.
-#include "../LiberaGpuState.h"
+#include "LiberaGpuState.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 
 #if WITH_DEV_AUTOMATION_TESTS

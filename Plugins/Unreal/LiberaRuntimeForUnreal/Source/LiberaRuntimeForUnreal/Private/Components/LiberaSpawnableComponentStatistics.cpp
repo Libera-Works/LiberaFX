@@ -6,7 +6,7 @@
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "LiberaSpawnableComponentPrivate.h"
 #include "LiberaSpawnableAsset.h"
-#include "Render/LiberaCompilingMaterials.h"
+#include "LiberaEditorServices.h"
 #include "Render/LiberaSharedMaterials.h"
 
 #include "Stats/Stats.h"
@@ -102,19 +102,17 @@ void ULiberaSpawnableComponent::ReportStatistics(liberafx::SpawnableHost& host)
     static_cast<void>(host.addEngineCount(liberafx::StatisticsCounter::GpuEventSpawns, spawnDrops - ReportedSpawnDrops));
     ReportedSpawnDrops = spawnDrops;
 
-#if WITH_EDITOR
     // #493: nothing is drawn with a material whose shaders are not there yet: say it. Four times a second is enough.
     constexpr auto kLbCompilingSeconds = 0.25;
-    if (const auto now = FPlatformTime::Seconds(); RenderState && now - CompilingChecked >= kLbCompilingSeconds)
+    auto* editor = ILiberaEditorServices::Get();
+    if (const auto now = editor ? FPlatformTime::Seconds() : 0; editor && RenderState && now - CompilingChecked >= kLbCompilingSeconds)
     {
         CompilingChecked = now;
         auto materials = TArray<UMaterialInterface*>{};
         RenderState->GetCompilingMaterials(materials);
-        LiberaCompilingMaterials::Report(materials, *this);
-        [[maybe_unused]] const auto compiling = LiberaCompilingMaterials::Update();
+        [[maybe_unused]] const auto compiling = editor->ReportCompiling(materials, *this);
         SET_DWORD_STAT(STAT_LiberaFxCompiling, uint32(compiling));
     }
-#endif
 
     // #192: why a Point Set is empty, once for each effect asset until it is imported again.
     for (auto text = std::string{}; host.nextPointSetMessage(text);)

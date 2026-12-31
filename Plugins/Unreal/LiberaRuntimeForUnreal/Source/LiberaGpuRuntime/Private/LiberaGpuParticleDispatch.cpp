@@ -159,9 +159,6 @@ auto FLiberaGpuState::BeginStep(const FLiberaGpuFrame& frame, const FLiberaGpuPa
 
 auto FLiberaGpuState::NeedsPoolSlot() const -> bool
 {
-#if WITH_DEV_AUTOMATION_TESTS
-    if (!TestInitialParticles.IsEmpty()) return false;
-#endif
     return bPooled && !ParticleResources->PoolSlot && !ParticleResources->Particles;
 }
 
@@ -210,18 +207,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     {
         if (!resourceOwner->Particles)
         {
-#if WITH_DEV_AUTOMATION_TESTS
-            if (TestInitialParticles.Num() == int32(Capacity * ParticleBytes()))
-            {
-                particles = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TestParticles"), liberafx::gpu::kLbGpuParticleRowBytes,
-                        Capacity * liberafx::gpu::gpuParticleRows(ParticleLayout), TestInitialParticles.GetData(), TestInitialParticles.Num());
-            }
-            else
-#endif
-            {
-                particles = graph.CreateBuffer(LiberaGpuParticlesDesc(Capacity, ParticleLayout), TEXT("LiberaGpu.Particles"));
-                AddClearUAVPass(graph, graph.CreateUAV(particles), 0);
-            }
+            particles = graph.CreateBuffer(LiberaGpuParticlesDesc(Capacity, ParticleLayout), TEXT("LiberaGpu.Particles"));
+            AddClearUAVPass(graph, graph.CreateUAV(particles), 0);
             // #225: register words (MaximumRegisters is the largest kernel's word count), word-major.
             registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, FMath::Max(1u, uint32(Capacity) * MaximumRegisters)), TEXT("LiberaGpu.Registers"));
             resourceOwner->Particles = graph.ConvertToExternalBuffer(particles);

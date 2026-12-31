@@ -23,7 +23,7 @@ public class LiberaRuntimeForUnreal : ModuleRules
             Path.Combine(ModuleDirectory, "Private", "Transport")
         });
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "DeveloperSettings", "MovieScene", "LiberaRuntimeCore", "LiberaGpuRuntime" });
-        PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "Renderer", "RHI", "Json", "Projects", "MeshDescription", "StaticMeshDescription", "ImageCore" });
+        PrivateDependencyModuleNames.AddRange(new[] { "RenderCore", "Renderer", "RHI", "Json", "Projects", "MeshDescription", "StaticMeshDescription" });
         // The project's platform profile (docs/site/scalability.md): a package takes only .ini files from Config by itself, so the game would run without its limits.
         if (Target.Type != TargetType.Editor && Target.ProjectFile != null)
         {
@@ -35,7 +35,5 @@ public class LiberaRuntimeForUnreal : ModuleRules
             // so while there is none the list has a name that never exists, and every build of the game looks for the profile.
             ExternalDependencies.Add(exists ? profile : profile + ".missing");
         }
-        if (Target.bBuildEditor)
-            PrivateDependencyModuleNames.AddRange(new[] { "UnrealEd", "Slate", "SlateCore", "ProceduralMeshComponent" });
     }
 }

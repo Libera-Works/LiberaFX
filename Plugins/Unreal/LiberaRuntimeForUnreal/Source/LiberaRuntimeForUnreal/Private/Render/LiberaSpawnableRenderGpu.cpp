@@ -182,7 +182,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
     entry.ViewDependent = renderer.viewDependent; // #285
     entry.FlowId = Text(renderer.flowId);
     entry.Sprite.Parameters = renderer.materialParameters; // #300
-    if (const auto wrong = LiberaMaterialParameterList::Check(entry.Sprite.Parameters); !wrong.IsEmpty()) return Fail(wrong);
+    if (const auto wrong = WrongParameters(entry.Sprite.Parameters); !wrong.IsEmpty()) return Fail(wrong);
     const auto material = Text(renderer.material);
     const auto procedural = renderer.proceduralMaterial ? IdText(*renderer.proceduralMaterial) : FString{};
     switch (renderer.kind)

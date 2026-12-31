@@ -136,28 +136,6 @@ bool ULiberaEditorConnectionComponent::SelectEditor(const FString& pipeName)
 
 bool ULiberaEditorConnectionComponent::IsSearching() const { return State && State->IsSearching(); }
 
-#if WITH_DEV_AUTOMATION_TESTS
-bool ULiberaEditorConnectionComponent::BeginPreviewForTest()
-{
-    if (State || !BeginConnection()) return false;
-    const auto state = State;
-    return state->ConnectForTest();
-}
-
-bool ULiberaEditorConnectionComponent::ApplyMessageForTest(TConstArrayView<uint8> message)
-{
-    const auto state = State;
-    return state && state->ApplyMessageForTest(message);
-}
-
-int32 ULiberaEditorConnectionComponent::PreviewInstanceCountForTest() const { return State ? State->InstanceCountForTest() : 0; }
-
-ULiberaEffectComponent* ULiberaEditorConnectionComponent::PreviewInstanceForTest(int32 index) const
-{
-    return State ? State->InstanceForTest(index) : nullptr;
-}
-#endif
-
 void ULiberaEditorConnectionComponent::CloseConnection(bool restoreEffect)
 {
     check(IsInGameThread());

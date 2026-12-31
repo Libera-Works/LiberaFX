@@ -18,7 +18,7 @@ class ULiberaEffectComponent;
 class ULiberaEditorConnectionComponent;
 
 // Isolated editor preview with optional automatic pairing.
-class FLiberaEditorPreviewSession final
+class LIBERARUNTIMEFORUNREALEDITOR_API FLiberaEditorPreviewSession final
 {
 public:
     FLiberaEditorPreviewSession();

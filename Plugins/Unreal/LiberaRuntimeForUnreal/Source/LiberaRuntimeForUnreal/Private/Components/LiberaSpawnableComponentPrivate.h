@@ -47,13 +47,6 @@
 #include <limits>
 #include <memory>
 
-#if WITH_EDITOR
-#include "Engine/GameViewportClient.h"
-#include "Widgets/Layout/SBorder.h"
-#include "Widgets/SOverlay.h"
-#include "Widgets/Text/STextBlock.h"
-#endif
-
 namespace LiberaSpawnableComponentDetail {
 inline auto PublishLiberaQuality(liberafx::SpawnableHost& host) -> liberafx::Result
 {

@@ -12,9 +12,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#if WITH_EDITOR
-#include "LevelEditorViewport.h"
-#endif
+#include "LiberaEditorServices.h"
 
 namespace
 {
@@ -85,19 +83,6 @@ bool LiberaReadRenderCamera(const ULiberaSpawnableComponent& owner, FVector& loc
             orthographic ? pov.OrthoNearClipPlane : GNearClippingPlane);
         return true;
     }
-#if WITH_EDITOR
-    if (auto* client = GCurrentLevelEditingViewportClient;
-        client && (!world || world->WorldType == EWorldType::Editor || world->WorldType == EWorldType::EditorPreview))
-    {
-        location = client->GetViewLocation();
-        rotation = client->GetViewRotation().Quaternion();
-        const auto size = client->Viewport ? client->Viewport->GetSizeXY() : FIntPoint(16, 9);
-        const auto aspect = size.X > 0 && size.Y > 0 ? double(size.X) / double(size.Y) : 16.0 / 9.0;
-        // Orthographic editor views (Top, Front, ...) keep the default: their rotation is not the drawn one.
-        if (client->IsPerspective())
-            projection = LiberaHostProjection(false, client->ViewFOV, 0, aspect, GNearClippingPlane);
-        return true;
-    }
-#endif
-    return false;
+    auto* editor = ILiberaEditorServices::Get();
+    return editor && editor->ReadCamera(world, location, rotation, projection);
 }

@@ -122,7 +122,7 @@ Focused case:
   Libera.GPU.Assets.ExplicitBuiltinRendererBindings
 Regenerate the canonical starter fixture with:
   dotnet run --project Converter\UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
-    -- --white-fixture <plugin>\Source\LiberaGpuRuntime\Private\Tests\Fixtures\white-emitter.lfxgpu
+    -- --white-fixture <plugin>\Source\LiberaTests\Private\Gpu\Fixtures\white-emitter.lfxgpu
 Package-write test is opt-in for isolated projects ONLY:
   -LiberaGpuWriteBindingFixture
   Automation RunTests Libera.GPU.Assets.SaveExplicitBuiltinPackage
@@ -188,29 +188,6 @@ Local UE 5.7 validation on 2026-11-15:
 These observations do not establish packaged standalone-game execution or
 support for future IR operations beyond the current validated opcode set.
 
-Development game smoke command (excluded from Shipping):
-  Libera.GPU.Smoke /Game/Folder/Effect.Effect
-It loads a native asset in the current game world, creates a gameplay component,
-dispatches its actual packets, reads at most 32 particles for this explicit
-diagnostic, requires finite live GPU results, and destroys the actor safely.
-Success logs LIBERA_GPU_GAME_SMOKE_PASSED. This does not itself establish
-framebuffer pixels or async soft loading; those have separate automation cases.
-An effect intentionally producing no live particles does not pass this smoke.
-
-Build a Development game target with normal UBT:
-  Build.bat MyProject28 Win64 Development -Project="...\MyProject28.uproject" -WaitMutex
-Run the staged/cooked game (not UnrealEditor) with a graphics RHI:
-  MyProject28.exe /Engine/Maps/Entry
-    -ExecCmds="Libera.GPU.Smoke /Game/Folder/Effect.Effect,Quit" -log -stdout
-The game needs staged engine content, shader libraries and cooked assets;
-copying a single .uasset beside an executable is not a valid package test.
-
-Local standalone proof on 2026-11-15: Development game UBT and UAT stage/pak
-succeeded. The staged cooked MyProject28.exe ran without UnrealEditor or MCP,
-loaded the native GPU asset, and logged LIBERA_GPU_GAME_SMOKE_PASSED:
-capacity=4096, sampled=32, alive=1, nativeTextures=1; exit 0.
-This validates the baseline interpreter only, not future appended opcodes.
-
 Append-only interpreter extension source now implements opcode19..40: numeric
 Abs/Sign/Mod; guarded float Floor/Ceil/Round/Frac/Pow/Sqrt/Exp/Log/Lerp/
 Smoothstep/Remap/Saturate; typed Dot/Cross/Distance; GradientNoise3D, FBM,
@@ -236,7 +213,7 @@ Regenerate owned canonical fixtures after a Core helper/contract change (each
     -- --export Converter\UnrealExport.Tests\GeneratedCore
   dotnet run --project Converter\UnrealExport.Tests\LiberaGpu.UnrealExport.Tests.csproj
     -- --ue-fixtures Converter\UnrealExport.Tests\GeneratedCore
-    Plugins\Unreal\LiberaRuntimeForUnreal\Source\LiberaGpuRuntime\Private\Tests\Fixtures
+    Plugins\Unreal\LiberaRuntimeForUnreal\Source\LiberaTests\Private\Gpu\Fixtures
 Remove only that known GeneratedCore directory afterward. Re-run UBT and GPU
 automation; source export, Unity execution and standalone DXC do not establish
 UE execution of these appended operations.

@@ -11,19 +11,12 @@
 #include "MaterialShared.h"
 #include "Materials/Material.h"
 #include "Misc/App.h"
-#if WITH_EDITOR
-#include "Editor.h"
-#endif
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaInstancedUsage, Log, All);
 
 static TAutoConsoleVariable<int32> CVarLiberaCpuModelsGpu(TEXT("Libera.CpuModels.Gpu"), 1,
     TEXT("#285: CPU Model Renderers whose Render Graph lowered to a GPU program draw through the GPU chain (1, default) ")
     TEXT("or the CPU path (0: the reference the parity tests compare against)."));
-
-static TAutoConsoleVariable<int32> CVarLiberaInstancedUsageEditorSet(TEXT("Libera.InstancedUsage.EditorSet"), 1,
-    TEXT("#285: in the editor, set \"Used with Instanced Static Meshes\" on a material an effect draws instanced (1, ")
-    TEXT("default), or never set it and leave the material undrawn as a cooked game does (0: tests of that path)."));
 
 namespace LiberaCpuGpuFrames
 {
@@ -57,22 +50,8 @@ FString InstancedUsageFix(const UMaterialInterface* material, const TCHAR* what)
 bool EnsureUsedWithInstances(const UMaterialInterface* material)
 {
     if (UsedWithInstances(material)) return true;
-#if WITH_EDITOR
-    // The engine's own rule (UMaterial::SetMaterialUsage): editor only, never during a game or play-in-editor session,
-    // and only when the material allows automatic usage. Checked here first so the engine never logs its own warning.
-    if (!material || !GIsEditor || !IsInGameThread() || FApp::IsGame() || CVarLiberaInstancedUsageEditorSet.GetValueOnGameThread() == 0)
-        return false;
-    if (GEditor && GEditor->IsPlayingSessionInEditor()) return false;
-    auto* base = const_cast<UMaterialInterface*>(material)->GetMaterial();
-    if (!base || base->IsDefaultMaterial() || !base->bAutomaticallySetUsageInEditor) return false;
-    base->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
-    if (!UsedWithInstances(material)) return false;
-    UE_LOG(LogLiberaInstancedUsage, Display, TEXT("LIBERA FX set \"Used with Instanced Static Meshes\" on %s, used by an ")
-        TEXT("effect's sprite or model. Save it: a cooked game needs the flag saved."), *base->GetPathName());
-    return true;
-#else
-    return false;
-#endif
+    if (auto* editor = ILiberaEditorServices::Get()) editor->SetUsedWithInstances(material);
+    return UsedWithInstances(material);
 }
 }
 

@@ -14,7 +14,6 @@
 
 namespace LiberaCompilingMaterials
 {
-#if WITH_EDITOR
 static TAutoConsoleVariable<int32> CVarLiberaMaterialsOnDemand(TEXT("Libera.Materials.OnDemand"), 2,
     TEXT("When the editor compiles the shaders of LIBERA FX's alpha and additive materials: 0 all at its start, 1 each when something is first drawn with it, 2 (default) as 1, but as 0 in an unattended run or a commandlet."));
 
@@ -73,13 +72,14 @@ bool IsScreenReady(UMaterialInterface& material, ERHIFeatureLevel::Type level)
     return ready;
 }
 
-void FLiberaMaterialWait::Start(TConstArrayView<UMaterialInterface*> materials)
+TUniquePtr<ILiberaMaterialWait> FLiberaMaterialWait::Make(TConstArrayView<UMaterialInterface*> materials)
 {
     check(IsInGameThread());
-    Waiting.Reset();
+    auto wait = MakeUnique<FLiberaMaterialWait>();
     for (const auto* material : materials)
-        if (material && Solid().Contains(material->GetMaterial())) Waiting.Add(material->GetRenderProxy());
-    bOver.store(Waiting.IsEmpty(), std::memory_order_relaxed);
+        if (material && Solid().Contains(material->GetMaterial())) wait->Waiting.Add(material->GetRenderProxy());
+    if (wait->Waiting.IsEmpty()) return nullptr;
+    return wait;
 }
 
 bool FLiberaMaterialWait::IsOver(ERHIFeatureLevel::Type level) const
@@ -131,10 +131,5 @@ int32 Update()
     });
     return Known().Num();
 }
-#else
-bool IsCompiling(const UMaterialInterface*) { return false; }
-void Report(const TArray<UMaterialInterface*>&, const UObject&) {}
-int32 Update() { return 0; }
-#endif
 }
 

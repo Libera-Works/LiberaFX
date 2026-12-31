@@ -8,6 +8,7 @@
 // thread and the GPU after it. Libera.Runtime.GpuChildren.Batched: the particles of 16 children
 // are the same bytes batched and unbatched.
 #include "Camera/CameraComponent.h"
+#include "LiberaGpuVerification.h"
 #include "LiberaTestShaders.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
@@ -323,7 +324,7 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
             {
                 auto& read = particles.AddDefaulted_GetRef();
                 auto report = FString{};
-                if (!TestTrue(*(TEXT("Read particles: ") + report), runtime->ReadParticlesForTest(runtime->GetParticleCapacity(), read, report)))
+                if (!TestTrue(*(TEXT("Read particles: ") + report), FLiberaGpuVerification::ReadParticles(*runtime, runtime->GetParticleCapacity(), read, report)))
                     return false;
             }
         particles.Sort([](const TArray<uint8>& a, const TArray<uint8>& b)

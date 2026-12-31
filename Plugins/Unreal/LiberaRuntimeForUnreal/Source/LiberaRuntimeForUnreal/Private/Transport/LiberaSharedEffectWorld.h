@@ -25,7 +25,7 @@ struct FFrameTimings
     // #256 async advance: how long the game thread waited for the advance (it ran on a task while the game went on).
     double Wait = 0;
 };
-bool LastFrameTimings(UWorld *world, FFrameTimings &out);
+LIBERARUNTIMEFORUNREAL_API bool LastFrameTimings(UWorld *world, FFrameTimings &out);
 // #153: the world's prepared pools summed (empty outside a game world).
 liberafx::host::PreparedPlaybackStats PreparedStats(UWorld *world);
 // #153: frees idle prepared hosts of the world's pools down to `keep` each (0 = each pool's starting capacity).
@@ -57,7 +57,7 @@ struct FAdvanceCounts
 {
     uint64 Started = 0, Joined = 0;
 };
-const FAdvanceCounts &AdvanceCounts();
+LIBERARUNTIMEFORUNREAL_API const FAdvanceCounts &AdvanceCounts();
 // #179: a world enabled by EnableSharedWorld starts over (the preview restarts its instances): what the last run left
 // in it, such as lingering wind, does not reach the replay. Game worlds are never reset.
 LIBERARUNTIMEFORUNREAL_API void ResetSharedWorld(UWorld *world);
@@ -82,5 +82,5 @@ bool QueryFields(UWorld *world, liberafx::SharedNames tags, uint8 mode, uint8 co
 // §8 part 3: pushes the world's rigid bodies with the physics events of a Libera frame.
 void ApplyPhysicsEvents(UWorld *world, const liberafx::FieldPhysicsEvent *events, int32 count);
 // The physics events of the world's last Libera frame (tests).
-int32 LastPhysicsEvents(UWorld *world, TArray<liberafx::FieldPhysicsEvent> &out);
+LIBERARUNTIMEFORUNREAL_API int32 LastPhysicsEvents(UWorld *world, TArray<liberafx::FieldPhysicsEvent> &out);
 } // namespace LiberaSharedEffects

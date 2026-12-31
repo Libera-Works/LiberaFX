@@ -16,7 +16,7 @@ public class LiberaRuntimeForUnrealEditor : ModuleRules
             "Core", "CoreUObject", "Engine", "UnrealEd", "AssetRegistry", "AssetTools", "Json",
             "Slate", "SlateCore", "AppFramework", "InputCore", "EditorStyle", "EditorFramework", "PropertyEditor",
             "AdvancedPreviewScene", "BlueprintGraph", "GraphEditor", "ToolMenus", "ApplicationCore", "ContentBrowser", "DesktopPlatform", "RenderCore", "RHI",
-            "DeveloperSettings", "LiberaRuntimeCore", "LiberaRuntimeForUnreal", "LiberaGpuRuntime", "MeshDescription", "StaticMeshDescription",
+            "DeveloperSettings", "LiberaRuntimeCore", "LiberaRuntimeForUnreal", "LiberaUncooked", "LiberaGpuRuntime", "MeshDescription", "StaticMeshDescription",
             "AnimGraph", "LevelSequence", "MovieScene", "MovieSceneTracks", "MovieSceneTools", "Sequencer"
         });
         if (Target.Platform == UnrealTargetPlatform.Win64)

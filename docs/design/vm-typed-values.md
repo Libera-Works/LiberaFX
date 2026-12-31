@@ -645,7 +645,7 @@ The promise (decision 1): the same package, the same inputs and the same step se
 - Convert `FMatrix`/`FTransform` (double, row-vector) to and from the row-major column-vector 3x4 at the C ABI.
 - Build camera-relative render transforms in double from `O`.
 - Upload the GPU uniforms and the declared particle layout.
-- Read particle attributes through layout offsets in `LiberaGpuBillboard.usf`, the topology draw and the fluid shaders.
+- Read particle attributes through layout offsets in the topology draw and the fluid shaders.
 - Set module FP flags as rule 1 above requires.
 
 **Godot**

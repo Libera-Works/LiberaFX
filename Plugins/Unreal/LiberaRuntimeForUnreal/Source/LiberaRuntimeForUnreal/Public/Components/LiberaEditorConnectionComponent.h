@@ -95,14 +95,6 @@ public:
     virtual void TickComponent(float deltaTime, ELevelTick tickType, FActorComponentTickFunction* tickFunction) override;
     virtual void BeginDestroy() override;
 
-#if WITH_DEV_AUTOMATION_TESTS
-    // Tests drive the package preview without a socket: frames go straight in and TickComponent evaluates them.
-    bool BeginPreviewForTest();
-    bool ApplyMessageForTest(TConstArrayView<uint8> message);
-    // #179 the previewed effect (index 0) and its preview motion copies.
-    int32 PreviewInstanceCountForTest() const;
-    ULiberaEffectComponent* PreviewInstanceForTest(int32 index) const;
-#endif
     virtual void OnUnregister() override;
 
 protected:
@@ -111,6 +103,7 @@ protected:
 
 private:
     friend struct FLiberaEditorConnectionState; // the live preview, in the module LiberaLivePreview
+    friend struct FLiberaPreviewWithoutSocket; // its test
     bool BeginConnection();
     void CloseConnection(bool restoreEffect);
     TSharedPtr<ILiberaEditorConnection, ESPMode::NotThreadSafe> State;

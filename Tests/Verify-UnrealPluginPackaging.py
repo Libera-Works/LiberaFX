@@ -25,7 +25,8 @@ WRAPPERS = 'Source/LiberaRuntimeCore/Private'
 PREVIEW_WRAPPERS = 'Source/LiberaLivePreview/Private'   # the live preview library: a module that a shipping game does not get
 NATIVE = f'{WRAPPERS}/Vm/LiberaRuntimeCoreNative.cpp'
 MATERIAL = 'Materials/MF_LiberaColor'
-MODULES = {'LiberaGpuEditor', 'LiberaGpuRuntime', 'LiberaLivePreview', 'LiberaRuntimeCore', 'LiberaRuntimeForUnreal', 'LiberaRuntimeForUnrealEditor'}
+MODULES = {'LiberaEditorTests', 'LiberaGpuEditor', 'LiberaGpuRuntime', 'LiberaLivePreview', 'LiberaRuntimeCore', 'LiberaRuntimeForUnreal', 'LiberaRuntimeForUnrealEditor',
+           'LiberaTests', 'LiberaUncooked'}
 
 
 def check(condition, message: str) -> None:
@@ -75,8 +76,10 @@ def check_contents(plugin: Path) -> None:
     strays = [name for name in core if included[name] and name.startswith('Live/Preview/') and
               any(f'{name}"' in wrapper.read_text(encoding='utf-8-sig') for wrapper in (plugin / WRAPPERS).rglob('*.cpp'))]
     check(not strays, f'A shipping game would contain the live preview, as LiberaRuntimeCore compiles {strays}')
-    leaning = [name for name in sources(plugin / 'Source', '*.Build.cs') if 'LiberaLivePreview.' not in name and '"LiberaLivePreview"' in (plugin / 'Source' / name).read_text(encoding='utf-8-sig')]
-    check(not leaning, f'No module may depend on LiberaLivePreview, which a shipping game does not have: {leaning}')
+    modules = packaging.read_json(plugin / f'{PLUGIN}.uplugin')['Modules']
+    in_game = [module['Name'] for module in modules if module['Type'] not in ('Editor', 'UncookedOnly') and module['Name'] != 'LiberaLivePreview']
+    leaning = [name for name in in_game if '"LiberaLivePreview"' in (plugin / f'Source/{name}/{name}.Build.cs').read_text(encoding='utf-8-sig')]
+    check(in_game and not leaning, f'No module of a game may depend on LiberaLivePreview, which a shipping game does not have: {leaning}')
     repository = paths.REPOSITORY / 'Plugins/Unreal' / PLUGIN
     missing = [name for name in sources(repository / 'Shaders', '*.us?') if not (plugin / 'Shaders' / name).is_file()]
     check((repository / 'Shaders').is_dir() and not missing, f'Shaders are missing: {missing}')

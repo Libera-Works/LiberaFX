@@ -45,6 +45,7 @@ too (user, 2026-12-22).
   Unreal `Private/PointSets`, Unity `Runtime/PointSets`, Godot `src/PointSets`).
 - Tests sit in the same feature folder name under the test folder of that place.
 - A new name is a decision: ask the user, then add it to this list the same day.
+- Unreal: which module a file belongs to (runtime, `LiberaLivePreview`, `LiberaUncooked`, editor, tests) is in `liberafx-design-decisions` (`references/runtime.md`, "A runtime module never needs the engine's editor").
 - Engine-only folders keep engine words where the engine has them (Unreal `Components`, `Assets`; Unity `Components`,
   `Assets`, `Importers`, and Unity's own `Resources` and `Universal`). The editor folders `Preview` and
   `ResourceIdentity` have the same names in Unreal and Unity.

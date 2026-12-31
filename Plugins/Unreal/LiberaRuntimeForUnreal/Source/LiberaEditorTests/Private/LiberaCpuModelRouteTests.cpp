@@ -6,6 +6,7 @@
 // and the fix, and the flag stays unset.
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaEffectActor.h"
+#include "LiberaPackageResources.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
 #include "AssetCompilingManager.h"
@@ -120,8 +121,7 @@ static bool RunCpuModelRoute(FAutomationTestBase& test, const TArray<uint8>& byt
     component->Package = asset;
     auto material = NewRouteMaterial(actor, flagged);
     auto detail = FString{};
-    if (!test.TestTrue(*FString::Printf(TEXT("Cube override: %s"), *detail), asset->SetResourceOverride(
-        TEXT("/Game/LiberaFxSamples/Cube.Cube"), ELiberaPackageResourceKind::Model, cube, detail))) return false;
+    if (!test.TestTrue(*FString::Printf(TEXT("Cube override: %s"), *detail), FLiberaPackageResources::SetOverride(*asset, TEXT("/Game/LiberaFxSamples/Cube.Cube"), ELiberaPackageResourceKind::Model, cube, detail))) return false;
     component->AssetBindings.Add({TEXT("builtin:unlit-color"), material});
     if (!test.TestEqual(*FString::Printf(TEXT("Cube plays: %s"), *component->LastError), component->Play(),
         ELiberaRuntimeResult::Ok)) return false;

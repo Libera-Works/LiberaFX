@@ -164,7 +164,7 @@ frame are what the clips see of it. Animation budgeting, which is a plugin of th
 ### Preview in the animation editor
 
 Playing works like any notify. While the time is moved by hand, the notifies that the engine sends play nothing, and the
-subsystem shows the picture of the time itself (`LiberaClipPreview.cpp`), only in the world of an editor's preview:
+subsystem shows the picture of the time itself (`LiberaClipPreview.cpp` in the module `LiberaUncooked`, #574), only in the world of an editor's preview:
 
 - Every Libera notify that has begun by then gets its effect, on by the difference when the time goes on, from its start
   again when it goes back. After the end of its range a timed one is finished.
@@ -260,7 +260,7 @@ first; beyond that the four share no file and can run side by side.
 
 | Step | Files |
 | --- | --- |
-| Unreal notifies | `Public/Animation/`, `Private/Animation/`, `Private/Tests/LiberaClipTests.cpp` |
+| Unreal notifies | `Public/Animation/`, `Private/Animation/`; the preview is `LiberaUncooked/Private/Clips/`, the tests are `LiberaEditorTests/Private/LiberaClip*` |
 | Timeline | `Plugins/Unity/Runtime/Timeline/`, `Plugins/Unity/Editor/Tests/Host/LiberaClipVerification.cs` |
 | Sequencer | `Public/Sequencer/`, `Private/Sequencer/` and `LiberaRuntimeForUnrealEditor` for the track editor |
 | Godot | `Plugins/Godot/src/Player/`, `Plugins/Godot/Tests/clip_smoke.gd` |

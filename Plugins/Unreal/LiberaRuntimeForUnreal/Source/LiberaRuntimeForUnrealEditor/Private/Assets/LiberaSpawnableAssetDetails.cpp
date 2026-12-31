@@ -1,5 +1,6 @@
 #include "LiberaSpawnableAssetDetails.h"
 
+#include "LiberaPackageResources.h"
 #include "AssetRegistry/AssetData.h"
 #include "DetailCategoryBuilder.h"
 #include "DetailLayoutBuilder.h"
@@ -43,7 +44,7 @@ void AddResourceDetails(IDetailLayoutBuilder& builder, TWeakObjectPtr<ULiberaSpa
         LOCTEXT("ResourceCategory", "LIBERA FX Resource Overrides"), ECategoryPriority::Important);
     auto keys = TArray<FLiberaPackageResourceOverride>{};
     auto error = FString{};
-    const auto read = asset->GetPackageResourceKeys(keys, error);
+    const auto read = FLiberaPackageResources::GetKeys(*asset, keys, error);
     auto message = !read ? FText::FromString(error) : keys.IsEmpty()
         ? LOCTEXT("NoResources", "This package has no external renderer resources.")
         : LOCTEXT("ResourceHelp", "Replace package resources for this Unreal asset. Clear a selection to use the original binding. Component bindings take precedence. Restart playback to apply changes.");
@@ -70,7 +71,7 @@ void AddResourceDetails(IDetailLayoutBuilder& builder, TWeakObjectPtr<ULiberaSpa
             .ValueContent().MinDesiredWidth(220)
             [
                 SNew(SObjectPropertyEntryBox)
-                .AllowedClass(ULiberaSpawnableAsset::GetResourceClass(key.Kind))
+                .AllowedClass(FLiberaPackageResources::GetClass(key.Kind))
                 .AllowClear(true)
                 .ObjectPath_Lambda([weakAsset, identity = key.Identity, kind = key.Kind] {
                     if (auto* package = weakAsset.Get())
@@ -89,7 +90,7 @@ void AddResourceDetails(IDetailLayoutBuilder& builder, TWeakObjectPtr<ULiberaSpa
                     }
                     auto transaction = FScopedTransaction(LOCTEXT("SetResource", "Change LIBERA FX resource override"));
                     auto detail = FString{};
-                    if (!package->SetResourceOverride(identity, kind, replacement, detail))
+                    if (!FLiberaPackageResources::SetOverride(*package, identity, kind, replacement, detail))
                     {
                         transaction.Cancel();
                         FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(detail));
@@ -114,7 +115,7 @@ void AddResourceDetails(IDetailLayoutBuilder& builder, TWeakObjectPtr<ULiberaSpa
                     {
                         auto transaction = FScopedTransaction(LOCTEXT("RemoveResource", "Clear LIBERA FX resource override"));
                         auto detail = FString{};
-                        if (!package->SetResourceOverride(identity, kind, nullptr, detail)) transaction.Cancel();
+                        if (!FLiberaPackageResources::SetOverride(*package, identity, kind, nullptr, detail)) transaction.Cancel();
                     }
                     if (auto pinned = utilities.Pin()) pinned->RequestForceRefresh();
                     return FReply::Handled();

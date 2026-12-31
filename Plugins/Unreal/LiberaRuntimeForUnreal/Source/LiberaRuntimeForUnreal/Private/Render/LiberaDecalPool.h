@@ -6,12 +6,9 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/WeakObjectPtr.h"
-#if WITH_EDITOR
 #include "Containers/Ticker.h"
-#include "EditorSupportDelegates.h"
 #include "Engine/World.h"
-#include "LiberaCompilingMaterials.h"
-#endif
+#include "LiberaEditorServices.h"
 
 class FLiberaDecalPool final
 {
@@ -21,9 +18,7 @@ public:
     FLiberaDecalPool& operator=(const FLiberaDecalPool&) = delete;
     ~FLiberaDecalPool()
     {
-#if WITH_EDITOR
         if (Waiting.IsValid()) FTSTicker::RemoveTicker(Waiting);
-#endif
         for (const auto& decal : Decals)
             if (decal.IsValid()) decal->DestroyComponent();
     }
@@ -51,7 +46,6 @@ public:
     void Show(int32 count, bool visible)
     {
         Shown = visible ? count : 0;
-#if WITH_EDITOR
         if (Shown > 0 && IsHeldBack())
         {
             Apply(0);
@@ -62,12 +56,11 @@ public:
                     if (IsHeldBack()) return true;
                     Waiting.Reset();
                     Apply(Shown);
-                    FEditorSupportDelegates::RedrawAllViewports.Broadcast(); // one that is not in real time
+                    if (auto* editor = ILiberaEditorServices::Get()) editor->RedrawViewports(); // one that is not in real time
                     return false;
                 }));
             return;
         }
-#endif
         Apply(Shown);
     }
 
@@ -80,16 +73,15 @@ private:
             if (auto* decal = Decals[index].Get()) decal->SetVisibility(index < count);
     }
 
-#if WITH_EDITOR
     bool IsHeldBack() const
     {
-        const auto* actor = Owner.Get();
+        auto* editor = ILiberaEditorServices::Get();
+        const auto* actor = editor ? Owner.Get() : nullptr;
         const auto* world = actor ? actor->GetWorld() : nullptr;
-        return world && LiberaCompilingMaterials::IsHeldBack(Material.Get(), world->GetFeatureLevel());
+        return world && editor->IsHeldBack(Material.Get(), world->GetFeatureLevel());
     }
 
     FTSTicker::FDelegateHandle Waiting;
-#endif
     TWeakObjectPtr<UMaterialInterface> Material; // the card's, as At was given it last
     int32 Shown = 0; // what Show wants to be seen
     TWeakObjectPtr<AActor> Owner;

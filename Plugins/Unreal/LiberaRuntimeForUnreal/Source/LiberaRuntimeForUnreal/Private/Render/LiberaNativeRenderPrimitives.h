@@ -2,13 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "DynamicMeshBuilder.h"
+#include "Materials/MaterialInterface.h"
 #include "PrimitiveSceneInfoData.h"
 #include "PrimitiveSceneDesc.h"
 #include "RenderCommandFence.h"
 #include "SceneTypes.h"
 #include "UObject/StrongObjectPtr.h"
 #include "liberafx/LiberaFX.h"
-#include "LiberaCompiledMaterialRefresh.h"
+#include "LiberaEditorServices.h"
 #include "LiberaCpuMetaballSurface.h"
 #include "LiberaDrawPlacement.h"
 #include "Gpu/LiberaGpuModelShare.h"
@@ -20,7 +21,6 @@
 
 class ULiberaSpawnableComponent;
 class UStaticMesh;
-class UMaterialInterface;
 class FLiberaGpuMetaballSurface;
 class FSceneInterface;
 
@@ -32,7 +32,7 @@ struct FPrimitiveSceneProxyDesc;
 // (true) box, which framing reads. GetSortInfo reads back what the scene got (tests).
 using FLiberaPrimitiveSortInfo = FLiberaNativePrimitiveSortInfo;
 
-class FLiberaNativeInstancedMeshPrimitive final
+class LIBERARUNTIMEFORUNREAL_API FLiberaNativeInstancedMeshPrimitive final
 {
 public:
     FLiberaNativeInstancedMeshPrimitive();
@@ -141,7 +141,7 @@ private:
 constexpr int32 kLbRibbonColorUV = 2;
 constexpr uint32 kLbRibbonTexCoords = kLbRibbonColorUV + 2;
 
-class FLiberaNativeRibbonPrimitive final
+class LIBERARUNTIMEFORUNREAL_API FLiberaNativeRibbonPrimitive final
 {
 public:
     bool Create(ULiberaSpawnableComponent& owner, UMaterialInterface* material,

@@ -128,10 +128,11 @@ Four kinds of code, each with its place:
 | --- | --- | --- |
 | Runtime | `LiberaRuntimeCore`, `LiberaGpuRuntime`, `LiberaRuntimeForUnreal`: never `UnrealEd` | yes |
 | Development: live preview, debug drawing, statistics | `LiberaLivePreview`, for all but Shipping | only in development builds |
-| Editor: import, making materials, details, thumbnails | the two editor modules | no |
-| Tests | a module of their own | no |
+| Editor: import, making materials, details, thumbnails | the two editor modules; `LiberaUncooked` for what a game that runs from the project's sources (`-game`) needs too | no |
+| Tests | `LiberaTests`, `LiberaEditorTests` | no |
 
 - **Direction:** editor → runtime, never back. Where the runtime needs something of the editor (a material that is still missing while the author works), it has a small interface that the editor module fills. A finished game leaves it empty.
+  In Unreal (built) this is `ILiberaEditorServices`, filled by `LiberaUncooked`; the list is `Tools/runtime-only.json`, its check `Tools/Test-RuntimeOnly.py`, and Unity and Godot get their rules there.
 - What may stay under `WITH_EDITOR` in the runtime: data that Unreal saves only for the editor, and the functions that the engine calls on a class of the runtime. Each place is on a list with its reason.
 - A class that changes its module keeps its saved assets, with a redirect.
 - **Check in the CI:** a runtime module that names an editor module, or a place that is not on the list, is red. Unity and Godot have the same list. A Shipping game is built and started, as before a release today.
@@ -185,7 +186,7 @@ The first survey read 39,379 lines. The other 86,323 (840 files, with the header
 
 These are upper ends again, and a few pieces of the two surveys touch each other. Not in them: what one draw executor takes away of the *engine* code of each renderer. Only the trial F5 can tell that.
 
-Checked by hand: `LiberaFluidGrids.cs` is Core's `LbFluidGridShare.h` written again in C#, though its GPU calls must stay; `EmitterDelta.cs` likewise. Only tests call `FLiberaRenderDispatcher` (Unreal, 126 lines).
+Checked by hand: `LiberaFluidGrids.cs` is Core's `LbFluidGridShare.h` written again in C#, though its GPU calls must stay; `EmitterDelta.cs` likewise. Only tests called `FLiberaRenderDispatcher` (Unreal, 126 lines; gone with E1).
 `LiberaFxDebugPlayer` of Godot (`LiberaFxGodotDebugPlayback.h`, 923 lines) is used by smoke tests only, yet every library registers it, also the one for finished games: G5 takes it out.
 Two pieces of code said to be unused are in use.
 

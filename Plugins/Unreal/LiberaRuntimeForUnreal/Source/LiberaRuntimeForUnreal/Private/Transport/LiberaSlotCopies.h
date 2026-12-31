@@ -6,5 +6,5 @@
 namespace LiberaSlotCopies
 {
 /** How often a list was copied, of all effects since the start (tests): only when it has changed. Game thread. */
-uint64 Count();
+LIBERARUNTIMEFORUNREAL_API uint64 Count();
 }

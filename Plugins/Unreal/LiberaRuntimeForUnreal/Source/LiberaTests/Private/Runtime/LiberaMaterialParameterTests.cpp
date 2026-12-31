@@ -47,7 +47,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Render/LiberaCpuSpriteBatches.h"
-#include "Render/LiberaMaterialParameterList.h"
+#include "LiberaMaterialParameterList.h"
 #include "Render/LiberaSharedMaterials.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"

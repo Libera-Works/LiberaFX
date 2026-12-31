@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "Misc/AutomationTest.h"
@@ -151,7 +152,7 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         TArray<uint8> particles;
         FString report;
         constexpr auto count = 64;
-        if (!TestNotNull(TEXT("GPU runtime"), gpu) || !TestTrue(TEXT("GPU particle readback"), gpu->ReadParticlesForTest(count, particles, report)))
+        if (!TestNotNull(TEXT("GPU runtime"), gpu) || !TestTrue(TEXT("GPU particle readback"), FLiberaGpuVerification::ReadParticles(*gpu, count, particles, report)))
         {
             AddInfo(report);
             return false;

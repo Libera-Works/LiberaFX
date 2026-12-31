@@ -54,7 +54,7 @@ void LiberaGpuClearPoolSlot(FRDGBuilder& graph, const FLiberaGpuPoolSlot& slot);
 
 // A system's own particles as a buffer of their own (readbacks and copies, which take no source offset): the buffer
 // itself at base 0, else a copy of [base, base + capacity) particles.
-auto LiberaGpuOwnParticles(FRDGBuilder& graph, const TRefCountPtr<FRDGPooledBuffer>& buffer, uint32 base, uint32 capacity, uint32 layout)
+LIBERAGPURUNTIME_API auto LiberaGpuOwnParticles(FRDGBuilder& graph, const TRefCountPtr<FRDGPooledBuffer>& buffer, uint32 base, uint32 capacity, uint32 layout)
     -> FRDGBufferRef;
 
 // Statistics (any thread).

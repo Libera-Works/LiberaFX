@@ -259,9 +259,12 @@ def check_godot(folder: Path) -> None:
                 raise PackagingFailed(f"The library {'has no' if preview else 'for release exports contains the'} live preview: {library}")
 
 
+RUNTIME_MODULES = {'LiberaRuntimeCore', 'LiberaGpuRuntime', 'LiberaRuntimeForUnreal'}
+
+
 def check_unreal_descriptor(text: bytes) -> None:
     """A prebuilt plugin is off until a project turns it on: only then Unreal packages a project without code together with the plugin (#522).
-    A shipping game does not get the module that talks with the editor (#574)."""
+    A shipping game does not get the module that talks with the editor, and no game one for the editor, for uncooked projects or for tests (#574)."""
     try:
         descriptor = json.loads(text.decode('utf-8-sig'))
         enabled = descriptor.get('EnabledByDefault')
@@ -272,6 +275,9 @@ def check_unreal_descriptor(text: bytes) -> None:
     preview = [module for module in descriptor.get('Modules', ()) if module.get('Name') == 'LiberaLivePreview']
     if len(preview) != 1 or 'Shipping' not in preview[0].get('TargetConfigurationDenyList', ()):
         raise PackagingFailed('The .uplugin must have the module LiberaLivePreview once, with "Shipping" in its TargetConfigurationDenyList.')
+    in_game = {module.get('Name') for module in descriptor['Modules'] if module.get('Type') not in ('Editor', 'UncookedOnly')} - {'LiberaLivePreview'}
+    if in_game != RUNTIME_MODULES:
+        raise PackagingFailed(f'The .uplugin must give a game the modules {sorted(RUNTIME_MODULES)}, not {sorted(map(str, in_game))}: the others are of the type Editor or UncookedOnly.')
 
 
 def check_artifact(artifact: Path, engine: str) -> str:

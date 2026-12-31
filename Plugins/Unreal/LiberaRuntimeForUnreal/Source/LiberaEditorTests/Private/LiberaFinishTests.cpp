@@ -10,6 +10,7 @@
 #include "GameFramework/Actor.h"
 #include "LiberaFinishTestListener.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
 #include "LiberaTestSkip.h"
@@ -117,7 +118,7 @@ struct FScene
             TArray<uint8> state;
             FString report;
             constexpr auto capacity = 256;
-            if (!runtime->ReadParticlesForTest(capacity, state, report))
+            if (!FLiberaGpuVerification::ReadParticles(*runtime, capacity, state, report))
             {
                 Test.AddError(report);
                 continue;
@@ -141,7 +142,7 @@ struct FScene
             auto* runtime = Cast<ULiberaGpuEffectRuntime>(object);
             TArray<uint32> state;
             FString report;
-            if (runtime && runtime->HasRuntimeState() && runtime->GetParticleCapacity() == 512 && runtime->ReadSpawnStateForTest(state, report))
+            if (runtime && runtime->HasRuntimeState() && runtime->GetParticleCapacity() == 512 && FLiberaGpuVerification::ReadSpawnState(*runtime, state, report))
                 return int32(state[3]);
         }
         return -1;

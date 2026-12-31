@@ -12,7 +12,7 @@ namespace LiberaMaterialLodFade
 inline constexpr int32 kLbFirstLane = 33;
 inline constexpr int32 kLbLanes = 3;
 /// Whether a material has a parameter on these lanes. Remembered until the material is recompiled. Game thread.
-bool Reads(const UMaterialInterface* material);
+LIBERARUNTIMEFORUNREAL_API bool Reads(const UMaterialInterface* material);
 /// What the lanes hold for a LOD Fade (fade, progress, direction).
-FVector3f Stored(const double fade[4]);
+LIBERARUNTIMEFORUNREAL_API FVector3f Stored(const double fade[4]);
 }

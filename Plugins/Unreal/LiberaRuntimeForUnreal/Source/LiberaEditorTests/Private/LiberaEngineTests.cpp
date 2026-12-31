@@ -15,6 +15,7 @@
 #include "LiberaFinishTestListener.h"
 #include "Gpu/LiberaGpuEffectAsset.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
 #include "Components/LiberaEffectComponent.h"
 #include "LiberaSpawnableComponent.h"
@@ -23,6 +24,7 @@
 #include "Components/LiberaRenderViewsComponent.h"
 #include "LiberaQualityLibrary.h"
 #include "LiberaScopeTestScene.h"
+#include "LiberaSharedEffectWorld.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestWorld.h"
@@ -35,6 +37,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
 #include "RHIGlobals.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -158,7 +161,7 @@ struct FPlayer
         ON_SCOPE_EXIT
         {
             ULiberaQualityLibrary::SetLiberaQualityTier(tier);
-            ULiberaGpuEffectRuntime::LoseFluidReadbacksForTest(0);
+            FLiberaGpuVerification::LoseFluidReadbacks(0);
             LiberaTestWorld::Destroy(world);
             if (seen) GEngine->DestroyWorldContext(world);
             for (const auto &texture : textures) texture->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional); // the next scene may miss it
@@ -294,7 +297,7 @@ struct FPlayer
             else if (what == TEXT("pause")) result = effect->SetPaused(step.GetBoolField(TEXT("on")));
             else if (what == TEXT("interpolate")) result = effect->SetRenderInterpolation(step.GetBoolField(TEXT("on")));
             else if (what == TEXT("tier")) ULiberaQualityLibrary::SetLiberaQualityTier(step.GetIntegerField(TEXT("tier")));
-            else if (what == TEXT("lose")) ULiberaGpuEffectRuntime::LoseFluidReadbacksForTest(step.GetIntegerField(TEXT("frames")));
+            else if (what == TEXT("lose")) FLiberaGpuVerification::LoseFluidReadbacks(step.GetIntegerField(TEXT("frames")));
             else if (what == TEXT("play")) result = effect->Play();
             else if (what == TEXT("set")) result = effect->SetPropertyValues(step.GetStringField(TEXT("name")), Numbers(step));
             else if (what == TEXT("clear")) result = step.GetStringField(TEXT("name")).IsEmpty() ? effect->ClearProperties() : effect->ClearProperty(step.GetStringField(TEXT("name")));
@@ -662,8 +665,8 @@ struct FPlayer
             }
             felt->SetArrayField(receiver, rows);
         }
-        TArray<FVector4> pushedAt, pushedTo;
-        found->SetNumberField(TEXT("pushes"), ULiberaFieldReceiverComponent::ReadPhysicsEventsForTest(world, pushedAt, pushedTo));
+        TArray<liberafx::FieldPhysicsEvent> pushes;
+        found->SetNumberField(TEXT("pushes"), LiberaSharedEffects::LastPhysicsEvents(world, pushes));
         found->SetArrayField(TEXT("signals"), signals);
         found->SetObjectField(TEXT("published"), published);
         found->SetObjectField(TEXT("instances"), instances);
@@ -761,12 +764,12 @@ struct FPlayer
             if (!runtime || !runtime->HasRuntimeState() || !runtime->GetFluidField()) continue;
             uint32 readers = 0;
             auto grids = 0, pending = 0;
-            runtime->ReadFluidFieldStateForTest(readers, grids, pending);
+            FLiberaGpuVerification::ReadFluidFieldState(*runtime, readers, grids, pending);
             auto fluid = MakeShared<FJsonObject>();
             fluid->SetStringField(TEXT("kind"), runtime->IsFluid3D() ? TEXT("Fluid 3D") : TEXT("Fluid 2D"));
             fluid->SetNumberField(TEXT("grids"), grids);
-            fluid->SetNumberField(TEXT("deliveries"), runtime->GetFluidFieldDeliveries());
-            fluid->SetNumberField(TEXT("speed"), runtime->GetLastFluidFieldSpeed());
+            fluid->SetNumberField(TEXT("deliveries"), FLiberaGpuVerification::FluidFieldDeliveries(*runtime));
+            fluid->SetNumberField(TEXT("speed"), FLiberaGpuVerification::LastFluidFieldSpeed(*runtime));
             fluid->SetNumberField(TEXT("texture"), 0);
             found.Add(MakeShared<FJsonValueObject>(fluid));
         }
@@ -787,7 +790,7 @@ struct FPlayer
             FIntPoint plane;
             FIntVector grid;
             FString report;
-            if (!(flat ? runtime->ReadFluid2DForTest(motion, dye, plane, report) : runtime->ReadFluid3DForTest(motion, grid, report))) return TEXT("Read the water: ") + report;
+            if (!(flat ? FLiberaGpuVerification::ReadFluid2D(*runtime, motion, dye, plane, report) : FLiberaGpuVerification::ReadFluid3D(*runtime, motion, grid, report))) return TEXT("Read the water: ") + report;
             if (flat) grid = FIntVector(plane.X, plane.Y, 1);
             TArray<uint8> bytes(reinterpret_cast<const uint8 *>(&grid), sizeof(int32) * 3);
             const auto cells = grid.X * grid.Y * grid.Z;
@@ -815,7 +818,7 @@ struct FPlayer
         GetObjectsWithOuter(&actor, objects, EGetObjectsFlags::None);
         for (auto *object : objects)
             if (auto *runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())
-                return runtime->SetSceneDepthForTest(depth, size, size, worldToView, projection, projection);
+                return FLiberaGpuVerification::SetSceneDepth(*runtime, depth, size, size, worldToView, projection, projection);
         return false;
     }
 
@@ -829,9 +832,9 @@ struct FPlayer
         {
             auto *runtime = Cast<ULiberaGpuEffectRuntime>(object);
             if (!runtime || !runtime->HasRuntimeState()) continue;
-            if (runtime->GetFieldSource()) points.Add(MakeShared<FJsonValueNumber>(runtime->GetFieldPointDeliveries()));
+            if (runtime->GetFieldSource()) points.Add(MakeShared<FJsonValueNumber>(FLiberaGpuVerification::FieldPointDeliveries(*runtime)));
             if (runtime->GetParticleFieldCount() > 0) gathers.Add(MakeShared<FJsonValueNumber>(runtime->GetParticleFieldDeliveries()));
-            if (const auto seconds = runtime->ReadFluidTimeForTest(); seconds >= 0) simulated.Add(MakeShared<FJsonValueNumber>(seconds));
+            if (const auto seconds = FLiberaGpuVerification::ReadFluidTime(*runtime); seconds >= 0) simulated.Add(MakeShared<FJsonValueNumber>(seconds));
         }
         state.SetArrayField(TEXT("points"), points);
         state.SetArrayField(TEXT("gathers"), gathers);
@@ -894,11 +897,11 @@ struct FPlayer
                 if (!runtime || !runtime->HasRuntimeState() || taken.Contains(object)) continue;
                 TArray<uint8> state;
                 FString report;
-                if (!runtime->ReadParticlesForTest(8192, state, report)) continue; // a fluid
+                if (!FLiberaGpuVerification::ReadParticles(*runtime, 8192, state, report)) continue; // a fluid
                 const auto size = state.Num() / static_cast<int32>(liberafx::gpu::kLbGpuFullParticleBytes);
                 if (capacity != 0 && capacity != size) continue;
                 taken.Add(object);
-                if (TArray<uint32> words; runtime->ReadSpawnStateForTest(words, report))
+                if (TArray<uint32> words; FLiberaGpuVerification::ReadSpawnState(*runtime, words, report))
                     births.SetArrayField(role, {MakeShared<FJsonValueNumber>(words[3]), MakeShared<FJsonValueNumber>(words[8]), MakeShared<FJsonValueNumber>(words[5])});
                 TArray<TSharedPtr<FJsonValue>> rows;
                 for (auto slot = 0; slot < size; ++slot)
@@ -910,11 +913,11 @@ struct FPlayer
                 if (Asks(item.wanted, TEXT("topologies"), role))
                 {
                     TArray<TSharedPtr<FJsonValue>> lines;
-                    for (auto topology = 0; topology < runtime->GetTopologyCount(); ++topology)
+                    for (auto topology = 0; topology < FLiberaGpuVerification::TopologyCount(*runtime); ++topology)
                     {
                         TArray<uint32> counters;
                         TArray<FVector4f> points;
-                        if (!runtime->ReadTopologyForTest(topology, 256, counters, points, report)) return TEXT("Read the joined line: ") + report;
+                        if (!FLiberaGpuVerification::ReadTopology(*runtime, topology, 256, counters, points, report)) return TEXT("Read the joined line: ") + report;
                         TArray<TSharedPtr<FJsonValue>> numbers;
                         for (auto index = 0; index < 6; ++index) numbers.Add(MakeShared<FJsonValueNumber>(counters[index]));
                         auto line = MakeShared<FJsonObject>();
@@ -926,7 +929,7 @@ struct FPlayer
                     topologies.SetArrayField(role, lines);
                     TArray<uint8> previous, drawn;
                     auto between = false;
-                    if (effect && effect->ReadRenderBlend() >= 0 && runtime->ReadRenderBlendForTest(size, previous, drawn, between, report))
+                    if (effect && effect->ReadRenderBlend() >= 0 && FLiberaGpuVerification::ReadRenderBlend(*runtime, size, previous, drawn, between, report))
                     {
                         TArray<TSharedPtr<FJsonValue>> places;
                         for (auto slot = 0; slot < size; ++slot)
@@ -957,7 +960,7 @@ struct FPlayer
         TArray<uint8> particles;
         TArray<FVector4f> points;
         FString report;
-        if (!runtime.ReadPointSetPublishForTest(index, region, particles, points, segments, counters, report)) return report;
+        if (!FLiberaGpuVerification::ReadPointSetPublish(runtime, index, region, particles, points, segments, counters, report)) return report;
         std::vector<std::uint32_t> reference;
         if (from.Topology < 0) liberafx::gpu_point_set::publishParticles(particles.GetData(), from.Slots, from.Points, reference, from.Events);
         else

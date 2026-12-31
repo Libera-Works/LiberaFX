@@ -17,12 +17,6 @@ struct ILiberaEditorConnection
     virtual void Tick() = 0;
     virtual bool QueueMessage(const FString& message) = 0;
     virtual void End(bool restoreEffect) = 0;
-#if WITH_DEV_AUTOMATION_TESTS
-    virtual bool ConnectForTest() = 0;
-    virtual bool ApplyMessageForTest(TConstArrayView<uint8> message) = 0;
-    virtual int32 InstanceCountForTest() const = 0;
-    virtual ULiberaEffectComponent* InstanceForTest(int32 index) const = 0;
-#endif
 };
 
 /// Null when it could not start.

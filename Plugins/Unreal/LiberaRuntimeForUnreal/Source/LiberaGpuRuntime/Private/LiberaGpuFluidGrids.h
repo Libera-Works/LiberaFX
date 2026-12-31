@@ -15,7 +15,7 @@ struct FLiberaFluidGrid
 };
 
 // One live grid set. Its destructor returns the set to the pool exactly once (any thread).
-struct FLiberaFluidGridLease
+struct LIBERAGPURUNTIME_API FLiberaFluidGridLease
 {
     liberafx::gpu::FluidGridKey Key;
     FLiberaFluidGrid Grid;

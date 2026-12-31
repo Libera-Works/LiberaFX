@@ -24,7 +24,7 @@ TArray<uint8> Bundle()
     auto plugin = IPluginManager::Get().FindPlugin(TEXT("LiberaRuntimeForUnreal"));
     auto bundle = TArray<uint8>{};
     if (plugin) FFileHelper::LoadFileToArray(bundle, *FPaths::Combine(plugin->GetBaseDir(),
-        TEXT("Source/LiberaGpuRuntime/Private/Tests/Fixtures/white-emitter.lfxgpu")));
+        TEXT("Source/LiberaTests/Private/Gpu/Fixtures/white-emitter.lfxgpu")));
     return bundle;
 }
 
@@ -178,7 +178,7 @@ bool FLiberaGpuWriteBuiltinPackageTest::RunTest(const FString& parameters)
     auto bundle = TArray<uint8>{};
     FString error;
     if (!plugin || !FFileHelper::LoadFileToArray(bundle, *FPaths::Combine(plugin->GetBaseDir(),
-        TEXT("Source/LiberaGpuRuntime/Private/Tests/Fixtures/white-emitter.lfxgpu"))))
+        TEXT("Source/LiberaTests/Private/Gpu/Fixtures/white-emitter.lfxgpu"))))
     {
         AddError(TEXT("Canonical default emitter fixture is missing."));
         return false;

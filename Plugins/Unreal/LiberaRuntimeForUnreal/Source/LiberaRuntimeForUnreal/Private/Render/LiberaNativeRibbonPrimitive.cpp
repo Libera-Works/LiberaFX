@@ -9,7 +9,6 @@
 #include "LiberaGpuMetaballSurface.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "LiberaDrawViews.h"
-#include "LiberaCompilingMaterials.h"
 #include "LiberaMaterialLodFade.h"
 
 #include "LiberaSpawnableComponent.h"
@@ -116,7 +115,7 @@ public:
         auto relevance = FPrimitiveViewRelevance{};
         relevance.bDrawRelevance = IsShown(view) && bOwnerVisible.load(std::memory_order_relaxed) &&
             LiberaRenderViews::Draws(*view, ViewToken) && LiberaRenderViews::Draws(*view, LodToken) &&
-            MaterialWait.IsOver(view->GetFeatureLevel()) && DrawsVariant(*view, Views, FadeToken); // #249 the view's own LOD Fade variant, #285 or its own copy
+            (!MaterialWait || MaterialWait->IsOver(view->GetFeatureLevel())) && DrawsVariant(*view, Views, FadeToken); // #249 the view's own LOD Fade variant, #285 or its own copy
         relevance.bDynamicRelevance = true;
         relevance.bRenderInMainPass = ShouldRenderInMainPass();
         relevance.bShadowRelevance = false;
@@ -159,7 +158,7 @@ public:
     FPrimitiveComponentId LodToken;
     FPrimitiveComponentId FadeToken; // #249
     FLiberaViewFilter Views; // #285, render thread once the proxy is added
-    LiberaCompilingMaterials::FLiberaMaterialWait MaterialWait; // #518, set before the proxy is added
+    TUniquePtr<ILiberaMaterialWait> MaterialWait; // #518, set before the proxy is added
     mutable FLiberaRenderTargetCapture SlotCapture;
 
 private:
@@ -246,7 +245,7 @@ bool FLiberaNativeRibbonPrimitive::Create(ULiberaSpawnableComponent& owner,
     proxy->LodToken = Placement.LodToken;
     proxy->FadeToken = Placement.FadeToken;
     proxy->Views = Placement.Views;
-    proxy->MaterialWait.Start({material});
+    if (auto* editor = ILiberaEditorServices::Get()) proxy->MaterialWait = editor->WaitFor({material});
     SceneData.SceneProxy = proxy;
     Scene->AddPrimitive(&SceneDesc);
     bAdded = true;

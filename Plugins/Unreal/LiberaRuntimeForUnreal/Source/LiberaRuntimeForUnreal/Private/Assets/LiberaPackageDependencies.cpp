@@ -1,4 +1,5 @@
 #include "LiberaPackageDependencies.h"
+#include "LiberaEditorServices.h"
 #include "LiberaSpawnableAsset.h"
 #include "Misc/PackageName.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
@@ -77,11 +78,10 @@ TArray<FString> LiberaCheckPackageDependencies(const ULiberaSpawnableAsset &asse
             problems.Add(FString::Printf(TEXT("%s references the resource '%s' (%s), but the package names no Unreal asset for it. Bind the resource to an Unreal asset in the editor and export the effect for Unreal again."),
                                          *asset.GetPathName(), *name, *LiberaDependencyId(item.id)));
     }
-#if WITH_EDITOR
-    // The renderers' resource keys (#203 stage C), for what the table does not list.
+    // The renderers' resource keys (#203 stage C), for what the table does not list: in the editor.
     TArray<FLiberaPackageResourceOverride> keys;
     FString error;
-    if (asset.GetPackageResourceKeys(keys, error))
+    if (auto* editor = ILiberaEditorServices::Get(); editor && editor->GetPackageResourceKeys(asset, keys, error))
         for (const auto &key : keys)
         {
             if (!FPackageName::IsValidObjectPath(key.Identity) || checked.Contains(key.Identity)) continue;
@@ -89,7 +89,6 @@ TArray<FString> LiberaCheckPackageDependencies(const ULiberaSpawnableAsset &asse
             if (asset.FindResourceOverride(key.Identity, key.Kind) == nullptr && LiberaMissingObject(asset, key.Identity))
                 problems.Add(LiberaMissingText(asset, key.Identity));
         }
-#endif
     return problems;
 }
 

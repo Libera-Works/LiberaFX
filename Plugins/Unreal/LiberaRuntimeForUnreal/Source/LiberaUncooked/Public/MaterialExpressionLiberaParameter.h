@@ -14,14 +14,14 @@ class UMaterialExpressionLiberaParameter : public UMaterialExpression
     GENERATED_BODY()
 
 public:
-    LIBERARUNTIMEFORUNREAL_API UMaterialExpressionLiberaParameter(const FObjectInitializer& initializer);
+    LIBERAUNCOOKED_API UMaterialExpressionLiberaParameter(const FObjectInitializer& initializer);
 
     /// The parameter's full name, e.g. studio.params/Glow.
     UPROPERTY(EditAnywhere, Category = "Libera Parameter", meta = (GetOptions = "GetParameterNames"))
     FString Parameter;
 
     UFUNCTION()
-    TArray<FString> GetParameterNames() const;
+    LIBERAUNCOOKED_API TArray<FString> GetParameterNames() const;
 
 #if WITH_EDITOR
     virtual int32 Compile(FMaterialCompiler* compiler, int32 outputIndex) override;

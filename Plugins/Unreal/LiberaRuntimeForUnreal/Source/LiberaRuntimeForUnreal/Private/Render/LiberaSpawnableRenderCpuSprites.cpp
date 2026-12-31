@@ -89,7 +89,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Dra
         }
     }
     draw.Parameters = description.materialParameters; // #300
-    if (const auto wrong = LiberaMaterialParameterList::Check(draw.Parameters); !wrong.IsEmpty()) return Fail(wrong);
+    if (const auto wrong = WrongParameters(draw.Parameters); !wrong.IsEmpty()) return Fail(wrong);
     draw.DrawScale = static_cast<float>(description.drawScale);
     draw.SortMode = description.sortMode;
     draw.SortMethod = description.sortMethod;

@@ -145,18 +145,3 @@ void ULiberaFieldReceiverComponent::TickComponent(float DeltaTime, ELevelTick Ti
     if (ForceScale != 0 && body && body->IsSimulatingPhysics() && !LastSample.Force.IsNearlyZero())
         body->AddForce(LastSample.Force * ForceScale, NAME_None, true);
 }
-
-int32 ULiberaFieldReceiverComponent::ReadPhysicsEventsForTest(UWorld *World, TArray<FVector4> &PositionStrength,
-                                                              TArray<FVector4> &DirectionImpulse)
-{
-    TArray<liberafx::FieldPhysicsEvent> events;
-    LiberaSharedEffects::LastPhysicsEvents(World, events);
-    PositionStrength.Reset();
-    DirectionImpulse.Reset();
-    for (const auto &event : events)
-    {
-        PositionStrength.Add(FVector4(event.position[0], event.position[1], event.position[2], event.strength));
-        DirectionImpulse.Add(FVector4(event.direction[0], event.direction[1], event.direction[2], event.impulse ? 1.0 : 0.0));
-    }
-    return events.Num();
-}

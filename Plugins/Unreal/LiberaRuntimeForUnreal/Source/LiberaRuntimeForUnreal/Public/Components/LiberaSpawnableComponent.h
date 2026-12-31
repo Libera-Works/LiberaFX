@@ -297,7 +297,6 @@ public:
     void ClearPreviewDebugDraw();
     bool IsPreviewDebugDrawSuppressed() const { return bSuppressPreviewDebugDraw; }
     ULiberaSpawnableComponent();
-    static bool EnsureProceduralMaterialMasters(FString& error);
     // Effect-space axes expressed in host axes: +X=1, +Y=2, +Z=3, with optional sign.
     UPROPERTY(EditAnywhere, Category = "Libera Runtime|Coordinates")
     FIntVector EffectAxes = FIntVector(2, 3, 1);
@@ -869,6 +868,7 @@ private:
     // Hard references on the component CDO keep the shipped masters in cooked builds.
     UPROPERTY()
     TArray<TObjectPtr<UMaterialInterface>> ProceduralMaterialMasters;
+    friend struct FLiberaShippedMasters; // LiberaUncooked: adds the others
     // Keep SceneProxy's material and approved assets alive until primitive
     // removal has completed, even if public properties change during play.
     bool bSuppressPreviewDebugDraw = false;

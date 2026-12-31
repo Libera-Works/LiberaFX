@@ -371,72 +371,12 @@ public:
     bool HoldStopped(float deltaTime);
     bool IsQualityStopped() const { return bQualityStopped; }
 
-#if !UE_BUILD_SHIPPING
-    // Explicit development-only diagnostic; never used by gameplay rendering.
-    bool VerifyGpuSmoke(FString& report);
-    bool VerifyGeneratedTextureFramebuffer(FString& report);
-    // Tests: copies the first `count` particles of the live buffer to the CPU, with every row whatever the program
-    // stores (liberafx::gpu::fullGpuParticles; read them with readGpuParticle).
-    bool ReadParticlesForTest(int32 count, TArray<uint8>& bytes, FString& report);
-    // #296 tests: the pool, chunk and slot this system's particles live in (all -1 when it has none).
-    bool ReadPoolSlotForTest(FIntVector& place);
-    // #296 tests: the steps this system was given (game thread) and the steps recorded for it (render thread).
-    void ReadStepCountsForTest(uint32& given, uint32& recorded);
-    // #299 tests: whether a Field collects this fluid's grid (its readback runs) and the readbacks still in flight.
-    void ReadFluidFieldStateForTest(uint32& readers, int32& grids, int32& pending);
-    // Tests: the seconds that this fluid has simulated, -1 without one.
-    double ReadFluidTimeForTest();
-    // #455 tests: the next read-backs of all fluids come back empty.
-    static void LoseFluidReadbacksForTest(int32 count);
-    // #250 tests: the previous-step copy and the particles drawn (the blend of the copy and the live buffer while
-    // blended, else the live buffer), the first `count` particles of each, with every row.
-    bool ReadRenderBlendForTest(int32 count, TArray<uint8>& previous, TArray<uint8>& drawn, bool& blended, FString& report);
-    // Tests (#212): the 16 SpawnState words (LbGpuEventSpawn.h) of a program that spawns per GPU event.
-    bool ReadSpawnStateForTest(TArray<uint32>& words, FString& report);
-    // Tests (W7c): replaces the captured scene depth with `depth` (width x height linear view
-    // depths in Unreal units, row 0 at the top) seen by a camera with this world-to-view matrix
-    // (column convention: x right, y up, z forward) and projection scales (negative: without perspective).
-    bool SetSceneDepthForTest(const TArray<float>& depth, int32 width, int32 height, const FMatrix& worldToView, float p00, float p11);
-    // Tests (W6-2): topology `index`'s counters (points, segments; 4..7 the draw arguments) and its
-    // first `pointCount` built points (3 float4 each: position + width, color, u / along / strip).
-    int32 GetTopologyCount() const;
-    bool ReadTopologyForTest(int32 index, int32 pointCount, TArray<uint32>& counters, TArray<FVector4f>& points, FString& report);
-    // Tests (#140): records publish `index`'s snapshot from the current buffers (no readback), then copies its region and
-    // the inputs it read: the particles (capacity, with every row), or the topology's points (point capacity x 12
-    // floats), segments (point capacity words) and the 8 shared counters.
-    bool ReadPointSetPublishForTest(int32 index, TArray<uint32>& region, TArray<uint8>& particles, TArray<FVector4f>& points,
-        TArray<uint32>& segments, TArray<uint32>& counters, FString& report);
-    bool VerifyFluid2DReadback(TArray<FLinearColor>& pixels, FString& report);
-    bool VerifyFluid2DSettings(uint32 width, uint32 height, uint32 pressureIterations);
-    bool VerifyFluid2DPresentation(const FMatrix44f& localToWorld, bool visible);
-    // Tests (Fluid 3D): the Published buffer (cells x 2 float4: velocity + density, then
-    // temperature, smoke, water fraction), and the volume drawn into a 128x128 target by a camera
-    // that looks at the domain box (pixels with colour or alpha are counted; halves: the green of its left and right half).
-    bool ReadFluid3DForTest(TArray<FVector4f>& published, FIntVector& grid, FString& report);
-    bool VerifyFluid3DFramebuffer(int32& coveredPixels, float& orthographicDifference, FString& report, FVector2D* halves = nullptr,
-        const TCHAR* picture = nullptr); // picture: the name of a test capture
-    // Tests (Fluid 2D): the Velocity and Dye cell buffers (index x + W * y).
-    bool ReadFluid2DForTest(TArray<FVector4f>& velocity, TArray<FVector4f>& dye, FIntPoint& grid, FString& report);
-    // Tests (W6-3): how many World Field points the newest ConsumeFieldPoints returned, and how many reads returned some.
-    int32 GetLastFieldPointCount() const { return LastFieldPointCount; }
-    int32 GetFieldPointDeliveries() const { return FieldPointDeliveries; }
-    int32 GetFluidFieldDeliveries() const { return FluidFieldDeliveries; }
-    float GetLastFluidFieldSpeed() const { return LastFluidFieldSpeed; }
-    const TArray<double>& GetLastFieldPoints() const { return LastFieldPoints; }
-#endif
-
     virtual void BeginDestroy() override;
 
 private:
     bool bQualityStopped = false; // #231
     void InvalidateParticleScope();
-#if WITH_DEV_AUTOMATION_TESTS
-    friend class FLiberaGpuScopeLifetimeTest;
-    friend class FLiberaGpuDefaultEmitterRendererTest;
-    friend class FLiberaGpuFluid2DExecutionTest;
-    friend class FLiberaGpuFluid2DVorticityTest;
-    friend class FLiberaGpuFluid2DModelsTest;
-#endif
+    friend struct FLiberaGpuVerification; // LiberaTests reads the GPU state through it
     UPROPERTY(Transient)
     TArray<TObjectPtr<ULiberaFluidOutputTexture>> FluidOutputTextures;
     TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
@@ -458,12 +398,10 @@ private:
     TOptional<double> ScopeAge; // of SetScope; without a scope the program's own time counts
     bool bEventSpawnEnded = false;
     TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> EventSpawnDrops;
-    int32 LastFieldPointCount = 0;
     int32 FieldPointDeliveries = 0;
     int32 FluidFieldDeliveries = 0;
     int32 ParticleFieldDeliveries = 0;
     float LastFluidFieldSpeed = 0;
-    TArray<double> LastFieldPoints;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
     // #182: the Emitter Matrix of the previous step, for the Emitter Delta Matrix (identity on the first step).

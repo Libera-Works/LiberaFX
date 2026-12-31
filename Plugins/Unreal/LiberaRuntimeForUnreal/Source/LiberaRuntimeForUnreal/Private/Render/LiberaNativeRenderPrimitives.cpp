@@ -6,7 +6,6 @@
 #include "LiberaGpuMetaballSurface.h"
 #include "Render/LiberaRenderViewTokens.h"
 #include "LiberaDrawViews.h"
-#include "LiberaCompilingMaterials.h"
 #include "LiberaMaterialLodFade.h"
 
 #include "LiberaSpawnableComponent.h"
@@ -118,7 +117,7 @@ public:
         auto relevance = FInstancedStaticMeshSceneProxy::GetViewRelevance(view);
         if (!bOwnerVisible.load(std::memory_order_relaxed) || !LiberaRenderViews::Draws(*view, ViewToken) ||
             !LiberaRenderViews::Draws(*view, LodToken) || !DrawsVariant(*view, Views, FadeToken) ||
-            !MaterialWait.IsOver(view->GetFeatureLevel()))
+            (MaterialWait && !MaterialWait->IsOver(view->GetFeatureLevel())))
         {
             relevance.bDrawRelevance = false;
             relevance.bShadowRelevance = false;
@@ -137,7 +136,7 @@ public:
     FPrimitiveComponentId LodToken;
     FPrimitiveComponentId FadeToken; // #249
     FLiberaViewFilter Views; // #285, render thread once the proxy is added
-    LiberaCompilingMaterials::FLiberaMaterialWait MaterialWait; // #518, set before the proxy is added
+    TUniquePtr<ILiberaMaterialWait> MaterialWait; // #518, set before the proxy is added
 
 private:
     std::atomic<bool> bOwnerVisible = true;
@@ -171,7 +170,7 @@ struct FLiberaNativeInstancedMeshPrimitive::FImpl
     FBoxSphereBounds MeshBounds;
     // #132: the slot entry of a primitive under a Render Texture target (removed before the primitive).
     TUniquePtr<FLiberaRenderTargetHandle> SlotHandle;
-    FLiberaCompiledMaterialRefresh MaterialRefresh; // #308
+    TUniquePtr<ILiberaMaterialRefresh> MaterialRefresh; // #308
     bool bAdded = false;
     bool bRemovalPending = false;
 };
@@ -405,15 +404,17 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(ULiberaSpawnableCompon
     instancedProxy->LodToken = Placement.LodToken;
     instancedProxy->FadeToken = Placement.FadeToken;
     instancedProxy->Views = Placement.Views;
-#if WITH_EDITOR
-    auto usedMaterials = TArray<UMaterialInterface*>{};
-    proxyDesc.GetUsedMaterials(usedMaterials);
-    instancedProxy->MaterialWait.Start(usedMaterials);
-#endif
+    auto* editor = ILiberaEditorServices::Get();
+    if (editor)
+    {
+        auto usedMaterials = TArray<UMaterialInterface*>{};
+        proxyDesc.GetUsedMaterials(usedMaterials);
+        instancedProxy->MaterialWait = editor->WaitFor(usedMaterials);
+    }
     impl.SceneData.SceneProxy = instancedProxy;
     impl.Scene->AddPrimitive(&impl.SceneDesc);
     impl.bAdded = true;
-    impl.MaterialRefresh.Start(*instancedProxy, proxyDesc);
+    if (editor) impl.MaterialRefresh = editor->RefreshWhenCompiled(*instancedProxy, proxyDesc);
     impl.SlotHandle = LiberaNativeRenderTargets::RegisterStatic(world, Placement, impl.SceneData.SceneProxy);
     LiveInstanceCount = gpuCapacity > 0 ? gpuCapacity : worldTransforms.Num();
     SubmittedBytes = uint64(worldTransforms.Num()) *
@@ -678,7 +679,7 @@ void FLiberaNativeInstancedMeshPrimitive::Remove()
     if (Impl && Impl->bAdded && Impl->Scene)
     {
         Impl->SlotHandle.Reset();
-        Impl->MaterialRefresh.Stop();
+        Impl->MaterialRefresh.Reset();
         Impl->Scene->RemovePrimitive(&Impl->SceneDesc);
         Impl->Scene->ReleasePrimitive(&Impl->SceneDesc);
         Impl->bAdded = false;

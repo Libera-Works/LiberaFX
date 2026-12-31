@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 
-class FLiberaEditorAssetAdapter final
+class LIBERARUNTIMEFORUNREALEDITOR_API FLiberaEditorAssetAdapter final
 {
 public:
     static FString ProcessRequest(const FString& request);

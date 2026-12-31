@@ -23,7 +23,7 @@ struct FSlots
 // placement on the quad: offset in units of size, then scale and a rigid turn. Channel 19 is the
 // particle's random. False on a non-finite transform or an
 // invalid animation time.
-bool Build(const double* outputs, const FSlots& slots, const liberafx::RenderParticle* particles, int32 count,
+LIBERARUNTIMEFORUNREAL_API bool Build(const double* outputs, const FSlots& slots, const liberafx::RenderParticle* particles, int32 count,
     const uint32* order, const liberafx::ParticleSpriteAnimation* animation, bool frameBlend,
     TArray<FMatrix>& matrices, TArray<FLinearColor>& colors,
     TArray<float>& channels);

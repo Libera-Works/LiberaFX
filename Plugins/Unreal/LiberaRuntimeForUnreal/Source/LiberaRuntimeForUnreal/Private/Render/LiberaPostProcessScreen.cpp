@@ -4,7 +4,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "FXRenderingUtils.h"
-#include "LiberaCompilingMaterials.h"
+#include "LiberaEditorServices.h"
 #include "LiberaPostProcessMaterials.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Render/LiberaPostProcessController.h"
@@ -113,9 +113,7 @@ void FLiberaPostProcessScreen::SetupView(FSceneView& View, const ALiberaPostProc
     for (const auto& material : Controller->Materials)
     {
         if (!material || there.Contains(material) || !IsNeeded(*material, Values)) continue;
-#if WITH_EDITOR
-        if (!LiberaCompilingMaterials::IsScreenReady(*material, View.GetFeatureLevel())) continue;
-#endif
+        if (auto* editor = ILiberaEditorServices::Get(); editor && !editor->IsScreenReady(*material, View.GetFeatureLevel())) continue;
         material->OverrideBlendableSettings(View, 1);
     }
     at = nullptr;

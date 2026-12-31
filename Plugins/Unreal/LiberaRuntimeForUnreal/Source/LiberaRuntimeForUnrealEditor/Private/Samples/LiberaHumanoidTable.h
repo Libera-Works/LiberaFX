@@ -4,7 +4,7 @@
 
 /** What happens in the movements of the samples' figure at which moment, and the scene that every engine plays: the extras of
     Humanoid.glb (Tools/HumanoidModel/events.py). Places are Unreal's here: centimetres, the figure looks along +Y. */
-struct FLiberaHumanoidTable
+struct LIBERARUNTIMEFORUNREALEDITOR_API FLiberaHumanoidTable
 {
     struct FLanding
     {

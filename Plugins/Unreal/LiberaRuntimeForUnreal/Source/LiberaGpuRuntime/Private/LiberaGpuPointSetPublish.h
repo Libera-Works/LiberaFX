@@ -18,7 +18,7 @@
 struct FLiberaGpuTopology;
 
 // One pointSetPublishes entry of a GPU program: its snapshot, the readback ring and the region handed to the game thread.
-class FLiberaGpuPointSetPublish
+class LIBERAGPURUNTIME_API FLiberaGpuPointSetPublish
 {
 public:
     static constexpr int32 Ring = 3;

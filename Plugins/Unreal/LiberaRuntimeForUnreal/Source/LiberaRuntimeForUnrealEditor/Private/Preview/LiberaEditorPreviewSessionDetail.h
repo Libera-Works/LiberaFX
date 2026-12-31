@@ -1,5 +1,6 @@
 // Preview tab helpers shared by LiberaEditorPreviewSession.cpp and its automation tests.
 #pragma once
+#include "LiberaEditorServices.h"
 #include "LiberaEditorPreviewSession.h"
 #include "Misc/App.h"
 
@@ -65,7 +66,6 @@
 #include "Misc/AutomationTest.h"
 #endif
 
-namespace LiberaCompilingMaterials { LIBERARUNTIMEFORUNREAL_API void PrepareMaster(UMaterial& material); } // private in the runtime module
 
 namespace LiberaEditorPreviewDetail
 {
@@ -130,7 +130,7 @@ namespace LiberaEditorPreviewDetail
         return true;
     }
 
-    class FLiberaPreviewViewportClient final : public FEditorViewportClient
+    class LIBERARUNTIMEFORUNREALEDITOR_API FLiberaPreviewViewportClient final : public FEditorViewportClient
     {
     public:
         FLiberaPreviewViewportClient(FAdvancedPreviewScene* scene, const TSharedRef<SEditorViewport>& widget)
@@ -242,7 +242,7 @@ namespace LiberaEditorPreviewDetail
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, color);
         material->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true); // models draw as instances; set later, it would compile again
         material->PostEditChange();
-        LiberaCompilingMaterials::PrepareMaster(*material); // #518: nothing is drawn with it before its shaders are there
+        if (auto* editor = ILiberaEditorServices::Get()) editor->PrepareMaster(*material); // #518: nothing is drawn with it before its shaders are there
         return material;
     }
 

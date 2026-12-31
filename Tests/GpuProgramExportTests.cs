@@ -86,7 +86,7 @@ internal static class GpuProgramExportTests
         // The committed Unreal fixture is what the exporter writes today.
         if (repositoryRoot is null) throw new InvalidOperationException("Run --gpu-program-export from the repository.");
         var fixture = Path.Combine(repositoryRoot, "Plugins", "Unreal", "LiberaRuntimeForUnreal", "Source",
-            "LiberaGpuRuntime", "Private", "Tests", "Fixtures", "white-emitter.lfxgpu");
+            "LiberaTests", "Private", "Gpu", "Fixtures", "white-emitter.lfxgpu");
         if (Environment.GetEnvironmentVariable("LIBERAFX_UPDATE_WHITE_FIXTURE") == "1")
             File.WriteAllBytes(fixture, whiteBytes);
         var fixtureBytes = File.ReadAllBytes(fixture);

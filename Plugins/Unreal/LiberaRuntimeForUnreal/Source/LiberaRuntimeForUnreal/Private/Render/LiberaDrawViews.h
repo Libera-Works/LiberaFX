@@ -37,7 +37,7 @@ uint64 Key(const FSceneView& view);
 /// Notes a view about to render (game thread, SetupView, after the Render View tokens were applied).
 void Note(const UWorld* world, const FSceneView& view);
 /// An owner starts building its render data (game thread, with LiberaLodViews::BeginBuild).
-void BeginBuild();
+LIBERARUNTIMEFORUNREAL_API void BeginBuild();
 /// The views that draw a scope (its Render View token) and, with LOD, the entry at their band; with their cameras as of
 /// now. Empty when one view or none does: the draw then builds once, for the scope's camera. In a stable order.
 TArray<FView> Of(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId renderView,
@@ -49,7 +49,7 @@ void WarnDecal(const ULiberaSpawnableComponent& owner, FPrimitiveComponentId ren
     const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry);
 
 /// How often WarnDecal has warned in this process: 0 or 1 (tests).
-int32 DecalWarnings();
+LIBERARUNTIMEFORUNREAL_API int32 DecalWarnings();
 
 /// Builds one view's render data while it lives (game thread): the scope camera (LiberaReadRenderCamera) and the LOD Fade
 /// are the view's, and new primitives take its filter. An empty set changes nothing.

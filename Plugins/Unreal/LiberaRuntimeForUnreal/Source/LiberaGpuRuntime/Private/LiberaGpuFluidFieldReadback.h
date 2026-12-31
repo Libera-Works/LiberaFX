@@ -14,7 +14,7 @@
 // liberafx::gpu::FluidGridShare). For readers on the CPU an asynchronous copy of the first CellCount
 // float4s is queued and polled on later frames; Core counts those on their way and keeps the newest
 // (LbFluidReadback.h).
-struct FLiberaGpuFluidFieldReadback
+struct LIBERAGPURUNTIME_API FLiberaGpuFluidFieldReadback
 {
     explicit FLiberaGpuFluidFieldReadback(const FLiberaGpuFluidField& source) : Source(source), Copies(uint32(source.CellCount())) {}
 

@@ -7,7 +7,7 @@
 // thread queues and reads the downloads; the game thread reads the margin. One draw's copies for several views (or LOD
 // Fade groups) share this and update it once each in one graph, so a slot queued by the first copy must not look finished
 // to the second (#306).
-struct FLiberaGpuCpuSpriteBounds
+struct LIBERAGPURUNTIME_API FLiberaGpuCpuSpriteBounds
 {
     static constexpr int32 kLbSlots = 2;
     FLiberaGpuAsyncBufferReadback Readbacks[kLbSlots];

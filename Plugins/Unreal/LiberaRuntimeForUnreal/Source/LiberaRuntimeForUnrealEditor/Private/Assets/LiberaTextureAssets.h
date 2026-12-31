@@ -34,9 +34,9 @@ void Shutdown();
 /** After an import or a change of the effect's choice: makes what is missing and brings the table up to date. */
 void Update(ULiberaSpawnableAsset& effect);
 /** How many assets of the effect's textures are gone (and not forgotten). */
-int32 CountGone(const ULiberaSpawnableAsset& effect);
+LIBERARUNTIMEFORUNREALEDITOR_API int32 CountGone(const ULiberaSpawnableAsset& effect);
 /** Makes the missing assets again, or finds them. */
-void MakeAgain(ULiberaSpawnableAsset& effect);
+LIBERARUNTIMEFORUNREALEDITOR_API void MakeAgain(ULiberaSpawnableAsset& effect);
 /** Leaves the missing assets missing, without a warning at each import. */
-void Forget(ULiberaSpawnableAsset& effect);
+LIBERARUNTIMEFORUNREALEDITOR_API void Forget(ULiberaSpawnableAsset& effect);
 }

@@ -1,5 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
-#include "../Preview/LiberaEditorPreviewSessionDetail.h"
+#include "Preview/LiberaEditorPreviewSessionDetail.h"
 #include "LiberaScopeTestScene.h"
 #include "LiberaTestSkip.h"
 #include "Materials/MaterialExpressionCustom.h"

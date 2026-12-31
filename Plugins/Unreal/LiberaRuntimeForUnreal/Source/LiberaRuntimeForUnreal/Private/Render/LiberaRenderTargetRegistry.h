@@ -80,7 +80,7 @@ private:
 };
 
 /** One renderer's entry in a world's registry; removing the handle removes the draw. */
-class FLiberaRenderTargetHandle final
+class LIBERARUNTIMEFORUNREAL_API FLiberaRenderTargetHandle final
 {
 public:
     FLiberaRenderTargetHandle(const TSharedRef<FLiberaRenderTargetRegistry, ESPMode::ThreadSafe>& InRegistry, FName InSlot,

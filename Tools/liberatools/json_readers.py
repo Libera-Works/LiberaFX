@@ -50,7 +50,7 @@ def count(path: str, text: str) -> int | None:
 
 def editor_modules(plugin: str) -> set[str]:
     """The modules of the Unreal plugin that no game has."""
-    return {module['Name'] for module in json.loads(plugin)['Modules'] if module['Type'].startswith('Editor')}
+    return {module['Name'] for module in json.loads(plugin)['Modules'] if module['Type'].startswith(('Editor', 'UncookedOnly'))}
 
 
 def in_game(path: str, editor: set[str]) -> bool:

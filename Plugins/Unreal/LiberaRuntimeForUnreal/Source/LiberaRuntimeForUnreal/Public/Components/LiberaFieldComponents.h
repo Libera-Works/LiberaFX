@@ -163,10 +163,6 @@ public:
 
     virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction *ThisTickFunction) override;
 
-    // Tests: the physics events of the world's last Libera frame, as (position, strength) and
-    // (direction, 1 for an impulse) pairs.
-    static int32 ReadPhysicsEventsForTest(UWorld *World, TArray<FVector4> &PositionStrength, TArray<FVector4> &DirectionImpulse);
-
 private:
     mutable FLiberaSharedNameList TagNames;
 };

@@ -24,7 +24,7 @@ struct FLiberaPrepareDraws
     }
 };
 
-class FLiberaSpawnableRenderState final
+class LIBERARUNTIMEFORUNREAL_API FLiberaSpawnableRenderState final
 {
 public:
     explicit FLiberaSpawnableRenderState(ULiberaSpawnableComponent& owner);

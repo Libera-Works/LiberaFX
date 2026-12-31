@@ -13,10 +13,10 @@ class UMaterialInterface;
 namespace LiberaCpuGpuFrames
 {
 // Whether a material draws on an instanced primitive as it is (its base material has the instanced-static-mesh usage).
-bool UsedWithInstances(const UMaterialInterface* material);
+LIBERARUNTIMEFORUNREAL_API bool UsedWithInstances(const UMaterialInterface* material);
 // The message for a material that lacks it: what is not drawn, the material and the fix. what: "sprite", "model".
-FString InstancedUsageFix(const UMaterialInterface* material, const TCHAR* what);
+LIBERARUNTIMEFORUNREAL_API FString InstancedUsageFix(const UMaterialInterface* material, const TCHAR* what);
 // UsedWithInstances, after setting the flag on the base material where the editor allows it (editor, not a game or
 // play-in-editor session, the material allows automatic usage, Libera.InstancedUsage.EditorSet on). Game thread.
-bool EnsureUsedWithInstances(const UMaterialInterface* material);
+LIBERARUNTIMEFORUNREAL_API bool EnsureUsedWithInstances(const UMaterialInterface* material);
 }

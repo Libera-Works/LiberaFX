@@ -1,9 +1,5 @@
-#include "LiberaClipSubsystem.h"
+#include "LiberaClipPreview.h"
 
-// #370 (docs/design/clips.md §3, "Preview in the animation editor"): while the time of an animation is moved by hand, its effects
-// show the picture of that time. Forwards they go on by the difference, backwards they start again. On the way the mesh takes the
-// pose of each step, so that a sword's trail has the path of the sword.
-#if WITH_EDITOR
 #include "Animation/AnimComposite.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -37,7 +33,7 @@ static const FAnimTrack* onlyTrack(const UAnimSequenceBase& animation)
 }
 }
 
-void ULiberaClipSubsystem::Collect(const UAnimSequenceBase& Animation, float Now, TArray<FShown>& Out)
+void FLiberaClipPreview::Collect(const UAnimSequenceBase& Animation, float Now, TArray<FShown>& Out)
 {
     using namespace LiberaClipPreview_detail;
     const auto add = [&](const UAnimSequenceBase& source, TFunctionRef<float(float)> timeOf, float first, float last)
@@ -79,10 +75,10 @@ void ULiberaClipSubsystem::Collect(const UAnimSequenceBase& Animation, float Now
     if (const auto* track = onlyTrack(Animation)) addTrack(*track);
 }
 
-void ULiberaClipSubsystem::ShowStanding()
+void FLiberaClipPreview::Show()
 {
-    const auto* world = GetWorld();
-    if (!world || world->WorldType != EWorldType::EditorPreview) return;
+    const auto* world = Clips.GetWorld();
+    if (!world) return;
     for (auto index = Shown.Num() - 1; index >= 0; index = FMath::Min(index, Shown.Num()) - 1)
     {
         const auto item = Shown[index];
@@ -99,20 +95,15 @@ void ULiberaClipSubsystem::ShowStanding()
             Show(*mesh, *player, *CastChecked<UAnimSequenceBase>(player->GetCurrentAsset()));
 }
 
-void ULiberaClipSubsystem::Show(USkeletalMeshComponent& Mesh, UAnimSingleNodeInstance& Player, UAnimSequenceBase& Animation)
+void FLiberaClipPreview::Show(USkeletalMeshComponent& Mesh, UAnimSingleNodeInstance& Player, UAnimSequenceBase& Animation)
 {
     using namespace LiberaClipPreview_detail;
     const auto now = static_cast<double>(Player.GetCurrentTime());
     // What played until the user took the time over is made again.
-    for (auto index = Plays.Num() - 1; index >= 0; --index)
+    Clips.StopPlaying(Mesh, [&](const ULiberaEffectComponent* effect)
     {
-        if (Plays[index].Mesh != &Mesh) continue;
-        const auto play = Plays[index];
-        Plays.RemoveAt(index);
-        StopListening(play.Player.Get());
-    }
-    for (const auto& effect : TArray<TWeakObjectPtr<ULiberaEffectComponent>>(Spawned))
-        if (effect.IsValid() && !Shown.ContainsByPredicate([&](const FShown& item) { return item.Effect == effect; })) effect->Stop();
+        return Shown.ContainsByPredicate([&](const FShown& item) { return item.Effect == effect; });
+    });
 
     TArray<FShown> wanted;
     Collect(Animation, static_cast<float>(now), wanted);
@@ -171,7 +162,7 @@ void ULiberaClipSubsystem::Show(USkeletalMeshComponent& Mesh, UAnimSingleNodeIns
     }
 }
 
-void ULiberaClipSubsystem::StepShown(FShown& Item, double At)
+void FLiberaClipPreview::StepShown(FShown& Item, double At)
 {
     using namespace LiberaClipPreview_detail;
     if (!Item.bBegun) StartShown(Item);
@@ -193,10 +184,10 @@ void ULiberaClipSubsystem::StepShown(FShown& Item, double At)
     else effect->Finish();
 }
 
-void ULiberaClipSubsystem::StartShown(FShown& Item)
+void FLiberaClipPreview::StartShown(FShown& Item)
 {
     Item.bBegun = true;
-    auto* effect = Spawn(Item.Mesh.Get(), Item.Animation.Get(), Item.Package.Get(), Item.Place);
+    auto* effect = Clips.Spawn(Item.Mesh.Get(), Item.Animation.Get(), Item.Package.Get(), Item.Place);
     Item.Effect = effect;
     if (!effect) return;
     // The preview world goes on while the time stands. This effect goes only with the time.
@@ -211,7 +202,7 @@ void ULiberaClipSubsystem::StartShown(FShown& Item)
 }
 
 // The animation plays, or the editor shows another one. What the notify has no more to say about plays on by itself.
-void ULiberaClipSubsystem::LeaveShown(const FShown& Item)
+void FLiberaClipPreview::LeaveShown(const FShown& Item)
 {
     auto* effect = Item.Effect.Get();
     if (!effect) return;
@@ -222,7 +213,7 @@ void ULiberaClipSubsystem::LeaveShown(const FShown& Item)
     else effect->Stop();
 }
 
-ULiberaEffectComponent* ULiberaClipSubsystem::TakeShown(const ULiberaTimedEffectNotifyState& State, const USkeletalMeshComponent* Mesh)
+ULiberaEffectComponent* FLiberaClipPreview::Take(const ULiberaTimedEffectNotifyState& State, const USkeletalMeshComponent* Mesh)
 {
     const auto index = Shown.IndexOfByPredicate([&](const FShown& item) { return item.Notify == &State && item.Mesh == Mesh && !item.bEnded; });
     if (index == INDEX_NONE) return nullptr;
@@ -231,4 +222,15 @@ ULiberaEffectComponent* ULiberaClipSubsystem::TakeShown(const ULiberaTimedEffect
     if (effect) effect->SetupActorComponentTickFunction(&effect->PrimaryComponentTick);
     return effect;
 }
-#endif
+
+bool FLiberaClipPreview::Shows(const ULiberaTimedEffectNotifyState& State, const USkeletalMeshComponent* Mesh) const
+{
+    return Shown.ContainsByPredicate([&](const FShown& item) { return item.Notify == &State && item.Mesh == Mesh; });
+}
+
+bool FLiberaClipPreview::IsMovedByHand(const USkeletalMeshComponent* Mesh)
+{
+    const auto* world = Mesh ? Mesh->GetWorld() : nullptr;
+    auto* player = world && world->WorldType == EWorldType::EditorPreview ? Mesh->GetSingleNodeInstance() : nullptr;
+    return player && !player->IsPlaying() && Cast<UAnimSequenceBase>(player->GetCurrentAsset());
+}

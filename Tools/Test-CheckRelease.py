@@ -25,7 +25,9 @@ def load(name: str):
 release, fixtures = load('Check-Release'), load('Test-Packaging')
 check, fails, failures, write = fixtures.check, fixtures.fails, fixtures.failures, fixtures.write
 VERSION = '2026.12.3'
-DESCRIPTOR = '{"EnabledByDefault": false, "Modules": [{"Name": "LiberaLivePreview", "TargetConfigurationDenyList": ["Shipping"]}]}'
+DESCRIPTOR = json.dumps({'EnabledByDefault': False, 'Modules': [
+    {'Name': 'LiberaLivePreview', 'Type': 'Runtime', 'TargetConfigurationDenyList': ['Shipping']},
+    *({'Name': name, 'Type': 'Runtime'} for name in ('LiberaRuntimeCore', 'LiberaGpuRuntime', 'LiberaRuntimeForUnreal')), {'Name': 'LiberaTests', 'Type': 'UncookedOnly'}]})
 
 
 def desktop(file: Path, system: str, revision: str) -> None:
@@ -189,7 +191,8 @@ def checks(work: Path) -> None:
     wrong('library of every system', godot, member('liberafx/bin/libliberafx_godot.dylib'))
     wrong('works.libera.liberafx/VERSION.json: is missing', unity, member('works.libera.liberafx/VERSION.json'))
     wrong('has no Binaries/Win64/UnrealEditor-LiberaRuntimeCore.dll', binary, member(f'{PLUGIN}/Binaries/Win64/UnrealEditor-LiberaRuntimeCore.dll'))
-    for text in (b'{}', b'{"EnabledByDefault": true}', b'x', b'{"EnabledByDefault": false}', DESCRIPTOR.replace('Shipping', 'Test').encode()):
+    for text in (b'{}', b'{"EnabledByDefault": true}', b'x', b'{"EnabledByDefault": false}', DESCRIPTOR.replace('Shipping', 'Test').encode(),
+                 DESCRIPTOR.replace('UncookedOnly', 'Runtime').encode()):
         wrong('The .uplugin', binary, member(f'{PLUGIN}/{PLUGIN}.uplugin', text))
     wrong("unrealEngineVersion is '5.8'", binary, lambda file: shutil.copy2(assets / binary.replace('5.9', '5.8'), file))
     wrong('has files outside', binary, member('loose.txt', b''))

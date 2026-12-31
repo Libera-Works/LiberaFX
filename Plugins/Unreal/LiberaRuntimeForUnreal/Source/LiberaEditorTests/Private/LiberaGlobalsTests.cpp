@@ -11,6 +11,7 @@
 #include "LiberaTestWorld.h"
 #include "Misc/ScopeExit.h"
 #include "Render/LiberaRenderTargets.h"
+#include "UObject/Package.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Engine/Engine.h"
 

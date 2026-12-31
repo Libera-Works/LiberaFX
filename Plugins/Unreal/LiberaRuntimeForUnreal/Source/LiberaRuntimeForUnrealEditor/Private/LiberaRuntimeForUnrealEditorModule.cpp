@@ -1,4 +1,5 @@
 #include "Modules/ModuleManager.h"
+#include "LiberaShippedMaterials.h"
 #include "LiberaSpawnableComponent.h"
 #include "Misc/CoreDelegates.h"
 #include "AssetToolsModule.h"
@@ -114,7 +115,7 @@ private:
     void InitializeProceduralMaterials()
     {
         auto error = FString{};
-        if (!ULiberaSpawnableComponent::EnsureProceduralMaterialMasters(error))
+        if (!FLiberaShippedMasters::LoadAll(error))
         {
             UE_LOG(LogTemp, Error, TEXT("LIBERA FX: %s"), *error);
         }

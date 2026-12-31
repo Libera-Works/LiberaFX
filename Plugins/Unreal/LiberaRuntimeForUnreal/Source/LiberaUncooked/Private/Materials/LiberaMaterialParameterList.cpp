@@ -1,6 +1,5 @@
 #include "LiberaMaterialParameterList.h"
 
-#if WITH_EDITOR
 #include "HAL/FileManager.h"
 #include "Interfaces/IPluginManager.h"
 #include "LiberaProjectShaders.h"
@@ -159,4 +158,3 @@ FString Check(const liberafx::draw::MaterialParameters& parameters)
     return {};
 }
 }
-#endif

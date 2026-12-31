@@ -20,7 +20,8 @@ enum class EStage : uint8
     Prepare,      // #256: the parallel phase before the components complete
     Count
 };
-inline std::atomic<uint64> GCycles[static_cast<int32>(EStage::Count)];
+// One of each in the whole process, also for the test module: an inline variable is another one in every DLL.
+extern LIBERARUNTIMEFORUNREAL_API std::atomic<uint64> GCycles[static_cast<int32>(EStage::Count)];
 inline void Reset()
 {
     for (auto& cycles : GCycles) cycles.store(0, std::memory_order_relaxed);
@@ -31,13 +32,13 @@ inline double Seconds(EStage stage)
 }
 // Tests: a digest of the render data the game thread hands on (MixDigest, only while GDigestEnabled) and how many CPU
 // sprite draws took prepared data.
-inline std::atomic<bool> GDigestEnabled{false};
-inline std::atomic<uint64> GDigest{1469598103934665603ull};
-inline std::atomic<uint64> GPreparedTaken{0};
+extern LIBERARUNTIMEFORUNREAL_API std::atomic<bool> GDigestEnabled;
+extern LIBERARUNTIMEFORUNREAL_API std::atomic<uint64> GDigest;
+extern LIBERARUNTIMEFORUNREAL_API std::atomic<uint64> GPreparedTaken;
 // Tests, #394: how often a Procedural Material was written into the material of a draw, and how many CPU sprite particles
 // were prepared with the values that a material reads from the CPU.
-inline std::atomic<uint64> GMaterialWrites{0};
-inline std::atomic<uint64> GValueParticles{0};
+extern LIBERARUNTIMEFORUNREAL_API std::atomic<uint64> GMaterialWrites;
+extern LIBERARUNTIMEFORUNREAL_API std::atomic<uint64> GValueParticles;
 inline void MixDigest(const void* data, SIZE_T size)
 {
     if (!GDigestEnabled.load(std::memory_order_relaxed)) return;

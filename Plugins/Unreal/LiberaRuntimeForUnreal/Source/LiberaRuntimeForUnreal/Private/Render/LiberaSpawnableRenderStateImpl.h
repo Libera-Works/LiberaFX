@@ -21,7 +21,7 @@
 #include "LiberaDrawPlacement.h"
 #include "LiberaInstanceParameters.h"
 #include "LiberaSpriteMaterials.h"
-#include "LiberaMaterialParameterList.h"
+#include "LiberaEditorServices.h"
 #include "LiberaLodViews.h"
 #include "LiberaDrawViews.h"
 #include "LiberaRenderTargetRegistry.h"
@@ -56,9 +56,6 @@
 #include "Math/RotationMatrix.h"
 #include "Misc/PackageName.h"
 #include "RHI.h"
-#if WITH_EDITOR
-#include "LevelEditorViewport.h"
-#endif
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/Package.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
@@ -698,6 +695,12 @@ struct FLiberaSpawnableRenderState::FImpl
     uint64 RetainedBytes() const { return GpuBytes + Retained.total(); }
     explicit FImpl(ULiberaSpawnableComponent& owner) : Owner(owner) {}
     bool FailMemory(uint64 wanted); // #574: over the memory of one effect
+    // #300: only a project that is not cooked can say that a package's parameters do not fit.
+    static FString WrongParameters(const liberafx::draw::MaterialParameters& parameters)
+    {
+        auto* editor = ILiberaEditorServices::Get();
+        return editor ? editor->CheckParameters(parameters) : FString{};
+    }
     bool Fail(const FString& message, ELiberaRuntimeResult result = ELiberaRuntimeResult::InvalidValueType);
     // #285 (LiberaSpawnableRenderCpuModelsGpu.cpp, drawing.md): a draw on an instanced primitive (sprite, model) whose
     // material lacks "Used with Instanced Static Meshes" is not drawn: draw.NotDrawn gets the material and the fix, warned

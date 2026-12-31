@@ -1,6 +1,5 @@
 #include "LiberaSpawnableRenderState.h"
 #include "LiberaSpawnableRenderStateImpl.h"
-#include "LiberaCompilingMaterials.h"
 #include "LiberaSceneLight.h"
 #include "LiberaGraphics.h"
 
@@ -565,9 +564,11 @@ void FLiberaSpawnableRenderState::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& 
 void FLiberaSpawnableRenderState::GetCompilingMaterials(TArray<UMaterialInterface*>& materials) const
 {
     materials.Reset();
+    auto* editor = ILiberaEditorServices::Get();
+    if (!editor) return;
     const auto add = [&](const TStrongObjectPtr<UMaterialInterface>& material)
     {
-        if (LiberaCompilingMaterials::IsCompiling(material.Get())) materials.AddUnique(material.Get());
+        if (editor->IsCompiling(material.Get())) materials.AddUnique(material.Get());
     };
     const auto addDraw = [&](const FCpuParticleDraw& draw)
     {

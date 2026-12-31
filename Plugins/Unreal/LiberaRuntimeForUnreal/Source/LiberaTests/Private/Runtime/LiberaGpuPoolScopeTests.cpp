@@ -13,6 +13,7 @@
 #include "GameFramework/Actor.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include "HAL/PlatformTime.h"
+#include "LiberaGpuVerification.h"
 #include "LiberaTestShaders.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableComponent.h"
@@ -353,18 +354,18 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
                         *runtime->GetName(), uint32(runtime->EmitterSeed));
                     auto report = FString{};
                     if (!TestTrue(*(TEXT("Read particles: ") + report),
-                            runtime->ReadParticlesForTest(runtime->GetParticleCapacity(), entry.Particles, report)))
+                            FLiberaGpuVerification::ReadParticles(*runtime, runtime->GetParticleCapacity(), entry.Particles, report)))
                         return false;
                     // #296: every pooled system owns a slot of its own.
                     auto place = FIntVector(-1, -1, -1);
-                    if (mode == ELbPoolMode::Pooled && runtime->ReadPoolSlotForTest(place) && place.Z >= 0)
+                    if (mode == ELbPoolMode::Pooled && FLiberaGpuVerification::ReadPoolSlot(*runtime, place) && place.Z >= 0)
                     {
                         auto& count = holders.FindOrAdd(place);
                         if (++count == 2)
                             AddError(FString::Printf(TEXT("Two pooled systems hold pool, chunk, slot %s"), *place.ToString()));
                     }
                     uint32 given = 0, recorded = 0;
-                    runtime->ReadStepCountsForTest(given, recorded);
+                    FLiberaGpuVerification::ReadStepCounts(*runtime, given, recorded);
                     // #296: no step is lost between the game thread and the render thread (a racing scope check dropped one).
                     TestEqual(*FString::Printf(TEXT("%s, %s: every step given is recorded"), PoolModeName(mode),
                         *runtime->GetName()), recorded, given);

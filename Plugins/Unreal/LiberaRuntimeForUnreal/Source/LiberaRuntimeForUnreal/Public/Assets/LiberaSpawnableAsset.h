@@ -93,6 +93,7 @@ public:
     bool TellOnce(const FString& text);
     static ELiberaRuntimeResult ValidatePackageBuffer(TConstArrayView<uint8> bytes);
     TConstArrayView<uint8> GetPackageBytes() const { return PackageBytes; }
+    TConstArrayView<FLiberaPackageResourceOverride> GetResourceOverrides() const { return ResourceOverrides; }
     UObject* FindResourceOverride(const FString& identity, ELiberaPackageResourceKind kind) const;
     /** #217: an override of any kind replaces the engine asset named identity. */
     bool HasResourceOverride(const FString& identity) const;
@@ -111,12 +112,6 @@ public:
     virtual void PreEditChange(FProperty* propertyAboutToChange) override;
     virtual void PreEditUndo() override;
     virtual void PostEditChangeProperty(FPropertyChangedEvent& event) override;
-    bool GetPackageResourceKeys(TArray<FLiberaPackageResourceOverride>& keys, FString& error) const;
-    TConstArrayView<FLiberaPackageResourceOverride> GetResourceOverrides() const { return ResourceOverrides; }
-    static UClass* GetResourceClass(ELiberaPackageResourceKind kind);
-    // Validate before the transactional mutation. Null clears an override,
-    // including an orphan left by reimport. Never modifies the embedded bytes.
-    bool SetResourceOverride(const FString& identity, ELiberaPackageResourceKind kind, UObject* asset, FString& error);
     virtual void GetAssetRegistryTags(FAssetRegistryTagsContext context) const override;
 #endif
 
@@ -171,5 +166,5 @@ private:
     // Hard references keep editor-selected assets in the cook and follow UE renames.
     UPROPERTY()
     TArray<FLiberaPackageResourceOverride> ResourceOverrides;
-
+    friend struct FLiberaPackageResources; // LiberaUncooked: sets an override
 };

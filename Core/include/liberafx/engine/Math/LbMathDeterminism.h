@@ -10,13 +10,17 @@
 
 #include <cstdint>
 
+#ifndef LIBERA_RUNTIME_CORE_API
+#define LIBERA_RUNTIME_CORE_API
+#endif
+
 namespace liberafx::math
 {
 inline constexpr std::uint32_t kLbMathFunctionCount = 24;  // 0..16 accurate, 17..23 Fast (FSin family)
 
-auto mathFunctionName(std::uint32_t index) noexcept -> const char*;
+LIBERA_RUNTIME_CORE_API auto mathFunctionName(std::uint32_t index) noexcept -> const char*;
 // FNV-1a 64 of one function's outputs over the fixed inputs.
-auto mathFunctionDigest(std::uint32_t index) noexcept -> std::uint64_t;
+LIBERA_RUNTIME_CORE_API auto mathFunctionDigest(std::uint32_t index) noexcept -> std::uint64_t;
 // FNV-1a 64 of one table operation's result records (and success flags) over the fixed inputs.
 auto vmOperationDigest(vm::LbVmOp op) noexcept -> std::uint64_t;
 
@@ -29,5 +33,5 @@ struct LbMathDeterminismReport final
     bool contractionOff = false;        // a * b + c gave the unfused bits in float and double
     bool matches = false;               // everything above as expected
 };
-auto checkMathDeterminism() noexcept -> LbMathDeterminismReport;
+LIBERA_RUNTIME_CORE_API auto checkMathDeterminism() noexcept -> LbMathDeterminismReport;
 }

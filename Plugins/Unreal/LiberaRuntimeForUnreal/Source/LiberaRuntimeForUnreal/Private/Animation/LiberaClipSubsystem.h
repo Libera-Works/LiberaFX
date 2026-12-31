@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Animation/LiberaClip.h"
+#include "LiberaEditorServices.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "LiberaClipSubsystem.generated.h"
 
@@ -36,7 +37,7 @@ struct FLiberaClipMoment
     that play the animation: its effect, the montage instance, and what the engine said about its end so far. It also removes the
     spawned effects when they are over. */
 UCLASS()
-class ULiberaClipSubsystem : public UTickableWorldSubsystem
+class LIBERARUNTIMEFORUNREAL_API ULiberaClipSubsystem : public UTickableWorldSubsystem
 {
     GENERATED_BODY()
 
@@ -50,9 +51,12 @@ public:
     void Move(const ULiberaTimedEffectNotifyState& State, const FLiberaClipMoment& Moment);
     void End(const ULiberaTimedEffectNotifyState& State, const FLiberaClipMoment& Moment);
 
-    /** The animation editor, where the user moves the time by hand: ShowStanding shows the effects then, and the notifies that
+    /** The animation editor, where the user moves the time by hand: ILiberaClipPreview shows the effects then, and the notifies that
         the engine sends on the way play nothing. */
     static bool IsMovedByHand(const USkeletalMeshComponent* Mesh);
+
+    /** Forgets what plays on this mesh, and stops its effects but those that the preview shows. */
+    void StopPlaying(const USkeletalMeshComponent& Mesh, TFunctionRef<bool(const ULiberaEffectComponent*)> IsShown);
 
     int32 NumPlaying() const { return Plays.Num(); }
     int32 NumSpawned() const { return Spawned.Num(); }
@@ -112,35 +116,7 @@ private:
     ELiberaClipEndReason Reason(const FPlay& Play, const FLiberaClipMoment& Moment, bool& bBackwards) const;
     void StopListening(UAnimInstance* Player);
 
-#if WITH_EDITOR
-    // LiberaClipPreview.cpp: one notify that the time has passed, and its effect, stepped to the time that the editor shows.
-    struct FShown
-    {
-        TWeakObjectPtr<USkeletalMeshComponent> Mesh;
-        TWeakObjectPtr<UAnimSequenceBase> Animation;
-        TWeakObjectPtr<UObject> Notify;
-        TWeakObjectPtr<ULiberaSpawnableAsset> Package;
-        FLiberaClipPlace Place;
-        float From = 0;
-        float To = 0;
-        bool bTimed = false;
-        TWeakObjectPtr<ULiberaEffectComponent> Effect;
-        double At = 0; // the time of the animation that the effect has been stepped to
-        bool bBegun = false;
-        bool bEnded = false;
-    };
-
-    void ShowStanding();
-    void Show(USkeletalMeshComponent& Mesh, UAnimSingleNodeInstance& Player, UAnimSequenceBase& Animation);
-    void StartShown(FShown& Item);
-    void StepShown(FShown& Item, double At);
-    void LeaveShown(const FShown& Item);
-    ULiberaEffectComponent* TakeShown(const ULiberaTimedEffectNotifyState& State, const USkeletalMeshComponent* Mesh);
-    static void Collect(const UAnimSequenceBase& Animation, float Now, TArray<FShown>& Out);
-
-    TArray<FShown> Shown;
-#endif
-
+    TUniquePtr<ILiberaClipPreview> Preview; // only in the animation editor
     TArray<FPlay> Plays;
     TArray<TWeakObjectPtr<ULiberaEffectComponent>> Spawned;
     TSet<TPair<FName, FName>> ToldSockets;

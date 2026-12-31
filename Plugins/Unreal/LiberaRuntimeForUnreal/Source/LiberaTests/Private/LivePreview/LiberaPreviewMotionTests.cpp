@@ -1,4 +1,5 @@
 #if WITH_DEV_AUTOMATION_TESTS
+#include "LiberaPreviewWithoutSocket.h"
 #include "LiberaEditorConnectionComponent.h"
 #include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
@@ -94,13 +95,13 @@ bool FLiberaPreviewMotionInstancesTest::RunTest(const FString&)
     connection->Target = effect;
     actor->AddInstanceComponent(connection);
     connection->RegisterComponent();
-    if (!TestTrue(TEXT("Socket-less preview starts"), connection->BeginPreviewForTest())) return false;
+    if (!TestTrue(TEXT("Socket-less preview starts"), FLiberaPreviewWithoutSocket::Begin(*connection))) return false;
     auto evaluate = [&]
     {
         connection->TickComponent(0, LEVELTICK_All, nullptr);
     };
 
-    if (!TestTrue(TEXT("Program plays the package"), connection->ApplyMessageForTest(Frame(1, 1, 0, 0.05, 0, package)))) return false;
+    if (!TestTrue(TEXT("Program plays the package"), FLiberaPreviewWithoutSocket::Receive(*connection, Frame(1, 1, 0, 0.05, 0, package)))) return false;
     evaluate();
     AddInfo(FString::Printf(TEXT("Preview status after the program: %s (result %d, %s)"), *connection->Status,
         static_cast<int32>(connection->LastResult), *effect->LastError));
@@ -110,12 +111,12 @@ bool FLiberaPreviewMotionInstancesTest::RunTest(const FString&)
     lanes.Append(moved, 16);
     lanes.Append(turned, 16);
     lanes.Append(moved, 16);
-    if (!TestTrue(TEXT("Three preview matrices are accepted"), connection->ApplyMessageForTest(Motion(lanes)))) return false;
+    if (!TestTrue(TEXT("Three preview matrices are accepted"), FLiberaPreviewWithoutSocket::Receive(*connection, Motion(lanes)))) return false;
     evaluate();
-    if (!TestEqual(TEXT("Three matrices give three instances"), connection->PreviewInstanceCountForTest(), 3)) return false;
+    if (!TestEqual(TEXT("Three matrices give three instances"), FLiberaPreviewWithoutSocket::Count(*connection), 3)) return false;
     const auto unitsPerMetre = effect->HostUnitsPerMetre;
-    auto* copy = connection->PreviewInstanceForTest(1);
-    if (!TestNotNull(TEXT("First copy"), copy) || !TestNotNull(TEXT("Second copy"), connection->PreviewInstanceForTest(2))) return false;
+    auto* copy = FLiberaPreviewWithoutSocket::Instance(*connection, 1);
+    if (!TestNotNull(TEXT("First copy"), copy) || !TestNotNull(TEXT("Second copy"), FLiberaPreviewWithoutSocket::Instance(*connection, 2))) return false;
     TestTrue(TEXT("Instance 0 moves the owner one metre from where it stood"),
         FMath::IsNearlyEqual((actor->GetActorLocation() - base).Size(), unitsPerMetre, 1e-3));
     TestTrue(TEXT("Instance 0 keeps its rotation"), FMath::IsNearlyZero(actor->GetActorQuat().GetAngle(), 1e-4));
@@ -126,22 +127,22 @@ bool FLiberaPreviewMotionInstancesTest::RunTest(const FString&)
         copy->Package == effect->Package && FMath::IsNearlyEqual(copy->GetEffectTime(), effect->GetEffectTime(), 1e-5) &&
         FMath::IsNearlyEqual(copy->GetEffectTime(), 0.05, 1e-5));
 
-    TestTrue(TEXT("Playback is accepted"), connection->ApplyMessageForTest(Frame(2, 2, 1, 0.1, 0, {})));
+    TestTrue(TEXT("Playback is accepted"), FLiberaPreviewWithoutSocket::Receive(*connection, Frame(2, 2, 1, 0.1, 0, {})));
     evaluate();
     TestTrue(TEXT("The copies follow the editor time"),
-        FMath::IsNearlyEqual(connection->PreviewInstanceForTest(2)->GetEffectTime(), effect->GetEffectTime(), 1e-5) &&
+        FMath::IsNearlyEqual(FLiberaPreviewWithoutSocket::Instance(*connection, 2)->GetEffectTime(), effect->GetEffectTime(), 1e-5) &&
         FMath::IsNearlyEqual(effect->GetEffectTime(), 0.1, 1e-5));
 
     auto* removed = copy->GetOwner();
-    TestTrue(TEXT("One matrix is accepted"), connection->ApplyMessageForTest(Motion(TConstArrayView<double>(moved, 16))));
-    TestEqual(TEXT("One matrix removes the copies"), connection->PreviewInstanceCountForTest(), 1);
+    TestTrue(TEXT("One matrix is accepted"), FLiberaPreviewWithoutSocket::Receive(*connection, Motion(TConstArrayView<double>(moved, 16))));
+    TestEqual(TEXT("One matrix removes the copies"), FLiberaPreviewWithoutSocket::Count(*connection), 1);
     TestTrue(TEXT("The copy's actor is gone"), !IsValid(removed) || removed->IsActorBeingDestroyed());
     const auto reset = FTCHARToUTF8(TEXT("{\"type\":\"preview_reset\"}"));
-    TestTrue(TEXT("Reset is accepted"), connection->ApplyMessageForTest(
+    TestTrue(TEXT("Reset is accepted"), FLiberaPreviewWithoutSocket::Receive(*connection, 
         Frame(4, 0, 0, 0, 0, TConstArrayView<uint8>(reinterpret_cast<const uint8*>(reset.Get()), reset.Length()))));
     TestTrue(TEXT("Reset puts the owner back"), actor->GetActorLocation().Equals(base, 1e-3));
     const double skewed[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1 };
-    TestFalse(TEXT("A last row other than 0 0 0 1 is refused"), connection->ApplyMessageForTest(Motion(TConstArrayView<double>(skewed, 16))));
+    TestFalse(TEXT("A last row other than 0 0 0 1 is refused"), FLiberaPreviewWithoutSocket::Receive(*connection, Motion(TConstArrayView<double>(skewed, 16))));
     TestFalse(TEXT("And it ends the connection"), connection->bIsConnected || connection->IsActive());
     TestTrue(TEXT("The owner stands where it stood"), actor->GetActorLocation().Equals(base, 1e-3));
     TestNull(TEXT("The effect has its own package again"), effect->Package.Get());
@@ -192,7 +193,7 @@ bool FLiberaPreviewMotionWorldFieldsTest::RunTest(const FString&)
     connection->Target = effect;
     actor->AddInstanceComponent(connection);
     connection->RegisterComponent();
-    if (!TestTrue(TEXT("Socket-less preview starts"), connection->BeginPreviewForTest())) return false;
+    if (!TestTrue(TEXT("Socket-less preview starts"), FLiberaPreviewWithoutSocket::Begin(*connection))) return false;
     const auto evaluate = [&]
     {
         for (auto tick = 0; tick < 8; ++tick) connection->TickComponent(0, LEVELTICK_All, nullptr);
@@ -212,7 +213,7 @@ bool FLiberaPreviewMotionWorldFieldsTest::RunTest(const FString&)
         }
         return -1;
     };
-    if (!TestTrue(TEXT("Program plays the package"), connection->ApplyMessageForTest(Frame(1, 1, 0, 0.1, 0, package)))) return false;
+    if (!TestTrue(TEXT("Program plays the package"), FLiberaPreviewWithoutSocket::Receive(*connection, Frame(1, 1, 0, 0.1, 0, package)))) return false;
     evaluate();
     auto batch = 0;
     const auto alone = wind(effect, batch);
@@ -222,10 +223,10 @@ bool FLiberaPreviewMotionWorldFieldsTest::RunTest(const FString&)
 
     const double apart[32] = { 1, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,
                                1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
-    if (!TestTrue(TEXT("Two preview matrices are accepted"), connection->ApplyMessageForTest(Motion(TConstArrayView<double>(apart, 32))))) return false;
+    if (!TestTrue(TEXT("Two preview matrices are accepted"), FLiberaPreviewWithoutSocket::Receive(*connection, Motion(TConstArrayView<double>(apart, 32))))) return false;
     evaluate();
-    auto* copy = connection->PreviewInstanceForTest(1);
-    if (!TestEqual(TEXT("Two matrices give two instances"), connection->PreviewInstanceCountForTest(), 2) || !TestNotNull(TEXT("The copy"), copy))
+    auto* copy = FLiberaPreviewWithoutSocket::Instance(*connection, 1);
+    if (!TestEqual(TEXT("Two matrices give two instances"), FLiberaPreviewWithoutSocket::Count(*connection), 2) || !TestNotNull(TEXT("The copy"), copy))
         return false;
     auto copyBatch = 0;
     const auto first = wind(effect, batch);
@@ -269,15 +270,15 @@ bool FLiberaPreviewWarmupTest::RunTest(const FString&)
     connection->Target = effect;
     actor->AddInstanceComponent(connection);
     connection->RegisterComponent();
-    if (!TestTrue(TEXT("Socket-less preview starts"), connection->BeginPreviewForTest())) return false;
+    if (!TestTrue(TEXT("Socket-less preview starts"), FLiberaPreviewWithoutSocket::Begin(*connection))) return false;
     auto sequence = uint64{1};
-    if (!TestTrue(TEXT("Program plays the package"), connection->ApplyMessageForTest(Frame(1, sequence, 0, 0.0, 0, package)))) return false;
+    if (!TestTrue(TEXT("Program plays the package"), FLiberaPreviewWithoutSocket::Receive(*connection, Frame(1, sequence, 0, 0.0, 0, package)))) return false;
     for (const auto time : { 0.05, 0.1, 0.3, 0.2 })
     {
         const auto before = sequence++;
         // The renderer is late, as on a busy PC: the steps of one frame fill the three buffers of a moving texture.
         ENQUEUE_RENDER_COMMAND(LiberaPreviewLateRenderer)([](FRHICommandListImmediate&) { FPlatformProcess::Sleep(0.05f); });
-        TestTrue(TEXT("Playback is accepted"), connection->ApplyMessageForTest(Frame(2, sequence, before, time, 0, {})));
+        TestTrue(TEXT("Playback is accepted"), FLiberaPreviewWithoutSocket::Receive(*connection, Frame(2, sequence, before, time, 0, {})));
         for (auto tick = 0; tick < 8; ++tick) connection->TickComponent(0, LEVELTICK_All, nullptr);
         TestTrue(FString::Printf(TEXT("At %.2f s the preview shows %.4f s, the Warmup of 3.5 s included (state %d, result %d, %s / %s)"), time,
                 effect->GetEffectTime(), static_cast<int32>(effect->GetState()), static_cast<int32>(effect->LastResult), *connection->Status, *effect->LastError),
@@ -317,20 +318,20 @@ bool FLiberaPreviewAfterFailureTest::RunTest(const FString&)
     connection->Target = effect;
     actor->AddInstanceComponent(connection);
     connection->RegisterComponent();
-    if (!TestTrue(TEXT("Socket-less preview starts"), connection->BeginPreviewForTest())) return false;
+    if (!TestTrue(TEXT("Socket-less preview starts"), FLiberaPreviewWithoutSocket::Begin(*connection))) return false;
     constexpr uint32 kLbPlaying = 1;
     const auto tick = [&](int32 count) { for (auto index = 0; index < count; ++index) connection->TickComponent(0, LEVELTICK_All, nullptr); };
 
     const auto plays = [&](const TCHAR* what, uint64 sequence)
     {
-        TestTrue(what, connection->ApplyMessageForTest(Frame(1, sequence, 0, 0.2, kLbPlaying, good)));
+        TestTrue(what, FLiberaPreviewWithoutSocket::Receive(*connection, Frame(1, sequence, 0, 0.2, kLbPlaying, good)));
         tick(8);
         TestEqual(what, connection->LastResult, ELiberaRuntimeResult::Ok);
         TestTrue(FString::Printf(TEXT("%s: state %d, %.4f s, %s"), what, static_cast<int32>(effect->GetState()), effect->GetEffectTime(), *effect->LastError),
             effect->IsPlaying() && FMath::IsNearlyEqual(effect->GetEffectTime(), 0.2, 1e-4));
     };
     plays(TEXT("A program plays"), 10);
-    static_cast<void>(connection->ApplyMessageForTest(Frame(1, 11, 0, 0.0, kLbPlaying, failingStart)));
+    static_cast<void>(FLiberaPreviewWithoutSocket::Receive(*connection, Frame(1, 11, 0, 0.0, kLbPlaying, failingStart)));
     tick(1);
     TestTrue(TEXT("A program that cannot start is refused"), connection->LastResult != ELiberaRuntimeResult::Ok);
     TestTrue(TEXT("The connection stays"), connection->IsActive());

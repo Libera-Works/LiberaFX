@@ -138,9 +138,9 @@ struct FLiberaGpuPixelMaterial
 };
 
 // #274: particle resource sets alive (tests: a destroyed effect's GPU buffers are released, not left to GC).
-void LiberaGpuCountParticleResources(int64 change);
+LIBERAGPURUNTIME_API void LiberaGpuCountParticleResources(int64 change);
 
-struct FLiberaGpuParticleResources
+struct LIBERAGPURUNTIME_API FLiberaGpuParticleResources
 {
     explicit FLiberaGpuParticleResources(std::shared_ptr<liberafx::gpu::GenerationEpoch> scopeEpoch)
         : ScopeEpoch(MoveTemp(scopeEpoch))
@@ -194,7 +194,7 @@ struct FLiberaGpuParticleResources
 
 // Const physical owner retained until the RDG consumer finishes CPU recording.
 // RDG/RHI retention is still required afterwards; shared ownership is NOT a fence.
-struct FLiberaGpuParticleConsumerLease final
+struct LIBERAGPURUNTIME_API FLiberaGpuParticleConsumerLease final
 {
     explicit FLiberaGpuParticleConsumerLease(TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> owner)
         : Owner(owner), Ticket(liberafx::gpu::captureGeneration(owner->Epoch)),
@@ -220,7 +220,7 @@ struct FLiberaGpuParticleConsumerLease final
     }
 };
 
-struct FLiberaGpuState : FLiberaGpuPixelMaterial
+struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
 {
     FLiberaGpuState() = default;
     FLiberaGpuState(const FLiberaGpuState&) = delete;
@@ -329,9 +329,6 @@ struct FLiberaGpuState : FLiberaGpuPixelMaterial
     TRefCountPtr<IPooledRenderTarget> FluidOutput;
     TRefCountPtr<IPooledRenderTarget> FluidFieldOutput;
     TRefCountPtr<IPooledRenderTarget> FluidColorOutput;
-#if WITH_DEV_AUTOMATION_TESTS
-    TArray<uint8> TestInitialParticles; // whole particles in the rows of ParticleLayout
-#endif
 
     // Column vectors, as every matrix here: the plane of the fluid (surface units; x, y along it, z its height) to the host.
     // Top-down water lies flat, as in Unity and Godot: its y is the z of the effect, and its height the y.
@@ -419,4 +416,4 @@ extern bool GLiberaGpuLiveOnly;
 extern bool GLiberaGpuStaged;
 
 // In every build: GetNativeDraws reads drawn models back.
-bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemoryReadback& readback);
+LIBERAGPURUNTIME_API bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemoryReadback& readback);

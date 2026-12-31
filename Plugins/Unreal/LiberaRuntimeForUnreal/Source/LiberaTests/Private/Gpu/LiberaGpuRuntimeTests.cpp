@@ -1,5 +1,6 @@
-#include "../LiberaGpuState.h"
-#include "../LiberaGpuWork.h"
+#include "LiberaGpuState.h"
+#include "LiberaGpuVerification.h"
+#include "LiberaGpuWork.h"
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "TextureResource.h"
@@ -187,11 +188,11 @@ bool FLiberaGpuScopeLifetimeTest::RunTest(const FString& parameters)
     // Actual GT Stop must close the stable scope handle, not whichever physical
     // owner the render thread might have selected after initialization.
     auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(NewObject<ULiberaGpuEffectRuntime>());
-    runtime->State = MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>();
-    runtime->State->Capacity = 8;
+    FLiberaGpuVerification::State(*runtime) = MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>();
+    FLiberaGpuVerification::State(*runtime)->Capacity = 8;
     const auto expectScopeRevoked = [&](const TCHAR* label, auto mutate)
     {
-        const auto ticket = liberafx::gpu::captureGeneration(runtime->State->ScopeEpoch);
+        const auto ticket = liberafx::gpu::captureGeneration(FLiberaGpuVerification::State(*runtime)->ScopeEpoch);
         mutate();
         TestFalse(label, ticket.isCurrent());
     };
@@ -215,8 +216,8 @@ bool FLiberaGpuScopeLifetimeTest::RunTest(const FString& parameters)
         TestFalse(TEXT("Reset without a live owner is rejected"), runtime->ResetEffect());
     });
     TestTrue(TEXT("Rejected reset preserves the old scope for the playback that follows"),
-        liberafx::gpu::captureGeneration(runtime->State->ScopeEpoch).isCurrent());
-    const auto stoppedPhysical = runtime->State->ParticleResources;
+        liberafx::gpu::captureGeneration(FLiberaGpuVerification::State(*runtime)->ScopeEpoch).isCurrent());
+    const auto stoppedPhysical = FLiberaGpuVerification::State(*runtime)->ParticleResources;
     const auto stoppedLease = FLiberaGpuParticleConsumerLease::Acquire(stoppedPhysical);
     runtime->Stop();
     TestFalse(TEXT("Stop detaches the runtime state on GT"), runtime->HasRuntimeState());
@@ -301,7 +302,7 @@ FString LiberaGpuFixturePath(const FString& name)
 {
     auto plugin = IPluginManager::Get().FindPlugin(TEXT("LiberaRuntimeForUnreal"));
     return plugin ? FPaths::Combine(plugin->GetBaseDir(),
-        TEXT("Source/LiberaGpuRuntime/Private/Tests/Fixtures"), name) : FString();
+        TEXT("Source/LiberaTests/Private/Gpu/Fixtures"), name) : FString();
 }
 
 TSharedPtr<FJsonObject> LiberaGpuReadReference(const FString& name)
@@ -378,12 +379,25 @@ bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, 
     step.Kind = kernel->bUpdate ? TEXT("Update") : TEXT("Spawn");
     step.Index = 0;
     state->Flow.Add(step);
-    state->TestInitialParticles.SetNumZeroed(inputs.Num() * state->ParticleBytes());
-    for (auto index = 0; index < inputs.Num(); ++index) inputs[index].Write(state->TestInitialParticles.GetData(), index, state->ParticleLayout);
+    TArray<uint8> particles;
+    particles.SetNumZeroed(inputs.Num() * state->ParticleBytes());
+    for (auto index = 0; index < inputs.Num(); ++index) inputs[index].Write(particles.GetData(), index, state->ParticleLayout);
     outputs.SetNum(inputs.Num());
     auto copied = false;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuReferenceReadback)([state, &outputs, &copied](FRHICommandListImmediate& commandList)
+    ENQUEUE_RENDER_COMMAND(LiberaGpuReferenceReadback)([state, &particles, &outputs, &copied](FRHICommandListImmediate& commandList)
     {
+        {
+            // The dispatch takes the buffers that are there: these inputs in place of new, empty particles.
+            FRDGBuilder graph(commandList);
+            state->ParticleResources->Particles = graph.ConvertToExternalBuffer(CreateStructuredBuffer(graph, TEXT("LiberaGpu.TestParticles"),
+                liberafx::gpu::kLbGpuParticleRowBytes, state->Capacity * liberafx::gpu::gpuParticleRows(state->ParticleLayout),
+                particles.GetData(), particles.Num()));
+            const auto registers = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4,
+                FMath::Max(1u, uint32(state->Capacity) * state->MaximumRegisters)), TEXT("LiberaGpu.Registers"));
+            AddClearUAVPass(graph, graph.CreateUAV(registers), 0);
+            state->ParticleResources->Registers = graph.ConvertToExternalBuffer(registers);
+            graph.Execute();
+        }
         FLiberaGpuFrame frame;
         state->Dispatch(commandList, frame);
         FRHIGPUBufferReadback readback(TEXT("LiberaGpu.CanonicalReference"));

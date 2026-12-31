@@ -567,11 +567,6 @@ Profiling and native feedback
 Engine task and rendering boundaries
   FLiberaTaskScheduler owns UE Tasks, prevents replacing running jobs and joins
   before Core instance storage is released. Submit/wait belong to one owner thread.
-  FLiberaRenderDispatcher snapshots borrowed command/vertex/index buffers on GT,
-  then calls ILiberaRenderBackend on UE's render thread. Oversized snapshots leave
-  Core buffers intact. Completion means backend submission, not GPU completion.
-  The default snapshot budget is 16 MiB. Mesh/material resolution and a concrete
-  GPU particle backend remain separate work; this interface is not a renderer.
   Vector arithmetic uses double-precision SSE2 on x86/x64, NEON on ARM64 and a
   scalar fallback, preserving active lanes and interpreter error/write order.
   MSVC and ClangCL native tests passed. ARM64 execution remains unverified.

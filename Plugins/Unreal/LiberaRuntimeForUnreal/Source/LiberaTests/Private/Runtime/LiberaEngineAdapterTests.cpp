@@ -1,12 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaTaskScheduler.h"
-#include "LiberaRenderDispatcher.h"
 #include "LiberaCpuProfiler.h"
 #include "Misc/AutomationTest.h"
 #include "HAL/Event.h"
 #include "HAL/PlatformProcess.h"
-#include "RenderingThread.h"
-#include "liberafx/engine/Host/LbSceneBindings.h"
 #include <array>
 #include <limits>
 
@@ -32,71 +29,6 @@ bool FLiberaEngineTaskTest::RunTest(const FString&)
     TestEqual(TEXT("UE worker completed the native job"), state.result, 7);
     TestTrue(TEXT("Engine completion is visible"), scheduler.IsCompleted());
     FPlatformProcess::ReturnSynchEventToPool(state.gate);
-    return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEngineRenderTest, "Libera.Runtime.Adapters.RenderThreadSnapshot",
-    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FLiberaEngineRenderTest::RunTest(const FString&)
-{
-    class FBackend final : public ILiberaRenderBackend
-    {
-    public:
-        bool onRenderThread = false;
-        float position = 0;
-        uint32 firstIndex = 0;
-        bool Submit(FRHICommandListImmediate&, liberafx::RenderBatch batch) override
-        {
-            onRenderThread = IsInRenderingThread();
-            position = batch.commands[0].vertices[0].position[0];
-            firstIndex = batch.commands[0].indices[0];
-            return true;
-        }
-    };
-    auto backend = MakeShared<FBackend, ESPMode::ThreadSafe>();
-    auto storage = std::array<liberafx::DrawCommand, 1>{};
-    auto vertices = std::array<liberafx::RenderVertex, 2>{};
-    auto indices = std::array<std::uint32_t, 2>{0, 1};
-    vertices[0].position[0] = 3;
-    auto queue = liberafx::RenderQueue{};
-    queue.initialize(storage.data(), storage.size());
-    queue.begin();
-    auto command = liberafx::DrawCommand{};
-    command.primitive = liberafx::Primitive::Lines;
-    command.material.value = 1;
-    command.vertices = vertices.data();
-    command.vertexCount = vertices.size();
-    command.indices = indices.data();
-    command.indexCount = indices.size();
-    queue.append(command);
-    queue.seal();
-    auto result = TSharedPtr<FLiberaRenderSubmission, ESPMode::ThreadSafe>{};
-    TestEqual(TEXT("Oversized snapshot is rejected before releasing buffers"),
-        FLiberaRenderDispatcher::Submit(queue, backend, result, 1), liberafx::RenderResult::CapacityExceeded);
-    auto gate = FPlatformProcess::GetSynchEventFromPool(true);
-    if (GIsThreadedRendering)
-    {
-        ENQUEUE_RENDER_COMMAND(LiberaTestRenderGate)([gate](FRHICommandListImmediate&) { gate->Wait(); });
-    }
-    TestEqual(TEXT("Engine takes an owned snapshot"),
-        FLiberaRenderDispatcher::Submit(queue, backend, result), liberafx::RenderResult::Ok);
-    if (GIsThreadedRendering && result)
-    {
-        TestEqual(TEXT("CPU snapshot acceptance is not render-thread completion"),
-            result->GetResult(), liberafx::RenderResult::NotReady);
-    }
-    vertices[0].position[0] = 99;
-    indices[0] = 1;
-    gate->Trigger();
-    FlushRenderingCommands();
-    FPlatformProcess::ReturnSynchEventToPool(gate);
-    if (!result) return false;
-    TestEqual(TEXT("Snapshot submission completes"), result->GetResult(), liberafx::RenderResult::Ok);
-    TestTrue(TEXT("Backend is called on engine render thread"), backend->onRenderThread);
-    TestEqual(TEXT("Borrowed vertex storage is not retained"), backend->position, 3.0f);
-    TestEqual(TEXT("Borrowed index storage is not retained"), backend->firstIndex, uint32{0});
-    TestEqual(TEXT("Core storage is reusable"), queue.begin(), liberafx::RenderResult::Ok);
     return true;
 }
 

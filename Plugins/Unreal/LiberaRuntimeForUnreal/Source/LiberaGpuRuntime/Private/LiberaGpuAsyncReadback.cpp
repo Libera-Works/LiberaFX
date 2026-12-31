@@ -1,5 +1,6 @@
 // #306: the copy passes of TLiberaGpuAsyncReadback.
 #include "LiberaGpuAsyncReadback.h"
+#include "LiberaGpuState.h"
 #include "RenderGraphUtils.h"
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuReadbackBufferPass, )
@@ -47,4 +48,25 @@ void FLiberaGpuAsyncTextureReadback::Enqueue(FRDGBuilder& graph, FRDGTextureRef 
         state->Readback.EnqueueCopy(commands, source->GetRHI());
         state->bRecorded.store(true, std::memory_order_release);
     });
+}
+
+bool WaitForLiberaGpuReadback(FRHICommandListImmediate& commandList, FRHIGPUMemoryReadback& readback)
+{
+    if (RHIGetInterfaceType() != ERHIInterfaceType::D3D12)
+    {
+        readback.Wait(commandList, readback.GetLastCopyGPUMask());
+        return true;
+    }
+    // The D3D12 fence can exist before its command list has been submitted.
+    commandList.ImmediateFlush(EImmediateFlushType::FlushRHIThread);
+    const auto deadline = FPlatformTime::Seconds() + 5.0;
+    while (!readback.IsReady())
+    {
+        if (FPlatformTime::Seconds() >= deadline)
+        {
+            return false;
+        }
+        FPlatformProcess::SleepNoStats(0.001f);
+    }
+    return true;
 }

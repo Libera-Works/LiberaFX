@@ -18,7 +18,7 @@ struct FLiberaGlobalEntry
 };
 
 // The list as the file has it now: it is looked at again while a picker is on the screen.
-class FLiberaGlobalList
+class LIBERARUNTIMEFORUNREALEDITOR_API FLiberaGlobalList
 {
 public:
     static FLiberaGlobalList& Get();
@@ -39,7 +39,7 @@ private:
 
 DECLARE_DELEGATE_OneParam(FOnLiberaGlobalPicked, const FGuid&);
 
-class SLiberaGlobalPicker final : public SCompoundWidget
+class LIBERARUNTIMEFORUNREALEDITOR_API SLiberaGlobalPicker final : public SCompoundWidget
 {
 public:
     SLATE_BEGIN_ARGS(SLiberaGlobalPicker) {}

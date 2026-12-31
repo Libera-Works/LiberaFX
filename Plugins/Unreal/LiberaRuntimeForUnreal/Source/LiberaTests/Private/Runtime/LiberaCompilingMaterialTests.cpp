@@ -24,7 +24,7 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Procedural/LiberaSpriteMaterials.h"
-#include "Render/LiberaCompilingMaterials.h"
+#include "LiberaCompilingMaterials.h"
 #include "Render/LiberaDecalPool.h"
 #include "Render/LiberaPostProcessController.h"
 #include "MaterialDomain.h"

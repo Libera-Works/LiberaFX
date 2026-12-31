@@ -116,56 +116,6 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaFluidPlanePassParameters, )
     RENDER_TARGET_BINDING_SLOTS()
 END_SHADER_PARAMETER_STRUCT()
 
-class FLiberaGpuBillboardVS : public FGlobalShader
-{
-    DECLARE_GLOBAL_SHADER(FLiberaGpuBillboardVS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuBillboardVS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, ParticleData)
-        SHADER_PARAMETER(uint32, ParticleLayout)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float4>, SpriteData)
-        SHADER_PARAMETER(uint32, SpriteEnabled)
-        SHADER_PARAMETER(FMatrix44f, ViewProjection)
-        SHADER_PARAMETER(FVector3f, PreViewTranslation)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<float>, RenderOutputs)
-        SHADER_PARAMETER(uint32, RenderStride)
-        SHADER_PARAMETER(FUintVector4, RenderSlots)
-        SHADER_PARAMETER(uint32, RenderColorSlot)
-        SHADER_PARAMETER(FVector4f, EffectToHost0)
-        SHADER_PARAMETER(FVector4f, EffectToHost1)
-        SHADER_PARAMETER(FVector4f, EffectToHost2)
-        SHADER_PARAMETER(float, UnitsPerMetre)
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-
-class FLiberaGpuBillboardPS : public FGlobalShader
-{
-    DECLARE_GLOBAL_SHADER(FLiberaGpuBillboardPS);
-    SHADER_USE_PARAMETER_STRUCT(FLiberaGpuBillboardPS, FGlobalShader);
-    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
-        SHADER_PARAMETER_TEXTURE(Texture2D, BillboardTexture)
-        SHADER_PARAMETER(uint32, TextureFlags)
-        SHADER_PARAMETER_TEXTURE(Texture2D, PixelProgram)
-        SHADER_PARAMETER_TEXTURE_ARRAY(Texture2D, PixelTexture, [LIBERA_PIXEL_MAX_TEXTURES])
-        SHADER_PARAMETER(uint32, PixelCount)
-        SHADER_PARAMETER_RDG_BUFFER_SRV(StructuredBuffer<uint4>, PixelParticles)
-        SHADER_PARAMETER(uint32, PixelParticleRows)
-        SHADER_PARAMETER(int32, PixelOutput)
-        SHADER_PARAMETER(float, PixelTime)
-        SHADER_PARAMETER(float, PixelEmission)
-        SHADER_PARAMETER_SAMPLER(SamplerState, BillboardSampler)
-        RENDER_TARGET_BINDING_SLOTS()
-    END_SHADER_PARAMETER_STRUCT()
-    static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
-    {
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5);
-    }
-};
-
 /// Per-view inputs of a GPU renderer's Render Graph. View and Draw are row-major
 /// column-vector matrices in effect world space; EffectToHost converts the outputs.
 struct FLiberaGpuRenderView
@@ -206,7 +156,7 @@ class FLiberaGpuStages;
 /// #226: a step with Sort method Cells / Buckets and a Fixed box runs the counting-sort kernels with Core's per-frame plan
 /// (planOverride: a 528-word plan to use instead, for the fixture test).
 /// stages (#336, here and below; null: graph passes of its own): the dispatches join the stages of a group of systems.
-FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferRef outputs,
+LIBERAGPURUNTIME_API FRDGBufferSRVRef AddLiberaGpuParticleSort(FRDGBuilder& graph, FRDGBufferSRVRef particles, FRDGBufferRef outputs,
     int32 count, const FLiberaGpuFlowStep& step, const FMatrix44f& view, bool& sorted, const uint32* planOverride = nullptr,
     uint32 particleBase = 0, FLiberaGpuStages* stages = nullptr);
 
@@ -269,18 +219,6 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
 /// instances exist on the GPU only, so without a write they keep showing what they last held.
 void AddLiberaGpuInstanceSceneHide(FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params, int32 instanceCount);
 
-/// Default Sprite Render Graph (GpuRenderKernel.DefaultSprite) for the built-in diagnostic draws.
-const FLiberaGpuFlowStep& LiberaGpuDiagnosticSpriteStep();
-
-/// Diagnostic view whose camera right/up are the given Unreal axes, in Unreal world space.
-FLiberaGpuRenderView LiberaGpuDiagnosticView(const FVector3f& right, const FVector3f& up, float sizeScale,
-    const FMatrix44f& draw = FMatrix44f::Identity, const FLiberaGpuFlowStep* step = nullptr);
-
-BEGIN_SHADER_PARAMETER_STRUCT(FLiberaGpuBillboardPassParameters, )
-    SHADER_PARAMETER_STRUCT_INCLUDE(FLiberaGpuBillboardVS::FParameters, VS)
-    SHADER_PARAMETER_STRUCT_INCLUDE(FLiberaGpuBillboardPS::FParameters, PS)
-END_SHADER_PARAMETER_STRUCT()
-
 /// Evaluates a renderer's Render Graph for every particle slot (count): one output row of
 /// RenderStride floats per slot, zero for dead slots. Null when the step has no valid graph.
 /// particleBase (#278): the first particle of a pooled system's slot in particles (0 for own buffers).
@@ -294,13 +232,6 @@ FRDGBufferRef AddLiberaGpuRenderGraphPass(FRDGBuilder& graph, FRDGBufferSRVRef p
 FRDGBufferRef AddLiberaGpuRenderGraphBatchPass(FRDGBuilder& graph, FRDGBufferSRVRef particles,
     FRDGBufferSRVRef segments, FRDGBufferSRVRef segmentOf, int32 count, const FLiberaGpuRenderView& render,
     ERHIFeatureLevel::Type featureLevel, const TCHAR* profileName);
-
-void AddLiberaGpuBillboardRasterPass(FRDGBuilder &graph, FLiberaGpuBillboardPassParameters *parameters,
-                                           FIntRect rect, int32 count, ERHIFeatureLevel::Type featureLevel,
-                                           const TCHAR *profileName,
-                                           const FLiberaGpuRenderView &render,
-                                           FRDGBufferRef spriteBuffer = nullptr, uint32 spriteParts = 1,
-                                           bool spriteEnabled = false);
 
 struct FLiberaFluidSurfaceParameters
 {

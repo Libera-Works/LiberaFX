@@ -118,11 +118,11 @@ void Flush(UWorld* world);
 // #135: notes a view about to render (FSceneView::SetupView, game thread); a member counts as seen when its box is in a
 // view of the last rendered frame.
 void NoteView(const UWorld* world, const FSceneView& view);
-TSharedPtr<FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> BuildFrame(TConstArrayView<TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>> members);
+LIBERARUNTIMEFORUNREAL_API TSharedPtr<FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> BuildFrame(TConstArrayView<TSharedPtr<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe>> members);
 // Tests: the batches of world that drew something at the last flush, and their members.
-void Stats(const UWorld* world, int32& batches, int32& members);
+LIBERARUNTIMEFORUNREAL_API void Stats(const UWorld* world, int32& batches, int32& members);
 // Tests (#300): the batch primitives made since the start, in every world. Drawing on must not make more.
-int64 PrimitivesMade();
+LIBERARUNTIMEFORUNREAL_API int64 PrimitivesMade();
 // The batch primitives owner holds for its world (each batch primitive is held by one member's component): their
 // count, allocated instance capacity and submitted bytes, added to the outputs, so submission statistics count every
 // primitive once. Game thread.

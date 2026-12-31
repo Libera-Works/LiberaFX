@@ -1,6 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
-#include "../LiberaGpuAsyncReadback.h"
-#include "../LiberaGpuCpuSpriteBounds.h"
+#include "LiberaGpuAsyncReadback.h"
+#include "LiberaGpuCpuSpriteBounds.h"
 #include "LiberaTestFrame.h"
 #include "LiberaTestSkip.h"
 #include "Misc/AutomationTest.h"

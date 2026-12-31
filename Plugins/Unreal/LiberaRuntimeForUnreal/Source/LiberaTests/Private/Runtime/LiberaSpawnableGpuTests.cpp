@@ -5,6 +5,7 @@
 #include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaGpuVerification.h"
 #include "DynamicRHI.h"
 #include "RenderingThread.h"
 #include "Engine/World.h"
@@ -83,7 +84,7 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
     if (TestEqual(TEXT("One actual child GPU runtime"), emitters.Num(), 1))
     {
         auto report = FString{};
-        TestTrue(TEXT("Actual GPU dispatch and particle readback"), emitters[0]->VerifyGpuSmoke(report));
+        TestTrue(TEXT("Actual GPU dispatch and particle readback"), FLiberaGpuVerification::VerifyGpuSmoke(*emitters[0], report));
         AddInfo(report);
         component->TimeScale = 0;
         AdvanceFrame(world, component, 1);
@@ -197,7 +198,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
     if (emitters.Num() == 1)
     {
         auto report = FString{};
-        TestTrue(TEXT("Root GPU dispatch produces live particles"), emitters[0]->VerifyGpuSmoke(report));
+        TestTrue(TEXT("Root GPU dispatch produces live particles"), FLiberaGpuVerification::VerifyGpuSmoke(*emitters[0], report));
         AddInfo(report);
     }
     TestEqual(TEXT("Natural end retires root GPU"), component->Finish(0), ELiberaRuntimeResult::Ok);

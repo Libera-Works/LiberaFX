@@ -22,7 +22,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuModel(const liberafx::draw::Draw
     draw.SystemId = Guid(description.systemNodeId);
     draw.RenderGraph = description.renderGraph;
     draw.Parameters = description.materialParameters; // #300
-    if (const auto wrong = LiberaMaterialParameterList::Check(draw.Parameters); !wrong.IsEmpty()) return Fail(wrong);
+    if (const auto wrong = WrongParameters(draw.Parameters); !wrong.IsEmpty()) return Fail(wrong);
     draw.SortMode = description.sortMode;
     draw.SortMethod = description.sortMethod;
     draw.SortResolution = description.sortResolution;

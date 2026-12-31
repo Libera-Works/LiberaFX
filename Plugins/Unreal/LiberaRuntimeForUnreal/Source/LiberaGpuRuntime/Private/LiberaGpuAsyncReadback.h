@@ -38,5 +38,5 @@ using FLiberaGpuAsyncBufferReadback = TLiberaGpuAsyncReadback<FRHIGPUBufferReadb
 using FLiberaGpuAsyncTextureReadback = TLiberaGpuAsyncReadback<FRHIGPUTextureReadback>;
 
 // Defined in LiberaGpuAsyncReadback.cpp; the other two pairings do not exist.
-template <> void FLiberaGpuAsyncBufferReadback::Enqueue(FRDGBuilder& graph, FRDGBufferRef source, uint32 bytes, const TCHAR* name);
-template <> void FLiberaGpuAsyncTextureReadback::Enqueue(FRDGBuilder& graph, FRDGTextureRef source, const TCHAR* name);
+template <> LIBERAGPURUNTIME_API void FLiberaGpuAsyncBufferReadback::Enqueue(FRDGBuilder& graph, FRDGBufferRef source, uint32 bytes, const TCHAR* name);
+template <> LIBERAGPURUNTIME_API void FLiberaGpuAsyncTextureReadback::Enqueue(FRDGBuilder& graph, FRDGTextureRef source, const TCHAR* name);

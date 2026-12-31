@@ -13,7 +13,7 @@ namespace LiberaPostProcessMaterials
 TArray<UMaterialInterface*> Shipped(FString& Error);
 
 /** The names that a material reads: LiberaRadialBlurStrength and so on. */
-FName ParameterName(const liberafx::post_process::ModuleProperty& Property);
+LIBERARUNTIMEFORUNREAL_API FName ParameterName(const liberafx::post_process::ModuleProperty& Property);
 inline const TCHAR* DistortionBuffer = TEXT("LiberaDistortion");
 inline const TCHAR* DistortionStrength = TEXT("LiberaDistortionStrength");
 }

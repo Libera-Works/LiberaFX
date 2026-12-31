@@ -216,7 +216,7 @@ independently of the engine acceptance runs above.
 - UE runtime: `Public/LiberaDebugDrawScope.h`, `Private/LiberaDebugDrawScope.cpp`,
   `Private/LiberaSpawnableRenderState.cpp`; editor:
   `Private/LiberaEditorDebugDraw.h`, `LiberaEditorPreviewSession.cpp/.h`,
-  `Private/Tests/LiberaDebugDrawTests.cpp`.
+  `LiberaEditorTests/Private/LiberaDebugDrawTests.cpp`.
 - Tests: `PreviewDebugDrawTests.cs`, additive selector in `Program.cs`.
 - `Converter/Cli/LiberaFx.Converter.csproj`, this handoff.
 
