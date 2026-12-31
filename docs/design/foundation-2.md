@@ -198,7 +198,7 @@ New steps, beside those of section 2.5:
 | --- | --- | --- |
 | G1 | Playback in Core: start, seed, limits, values kept until a start, Signal bindings, budget, tags, clips, bone slots, dangling reads | Frame, after F2 |
 | G2 | Fit messages, dependencies, checks of a package | Frame, any time |
-| G3 | Unity's constants, structs and wrappers are generated with `LiberaNative.generated.cs`; the tables of material channels and post process modules for all three | any time, alone |
+| G3 | Unity's constants, structs and wrappers are generated with `LiberaNative.generated.cs`: done, 818 lines (section 2.9). The tables of material channels and post process modules are not a part of it any more: section 2.9 says why | done |
 | G4 | Render Targets: slots, life, order; procedural resources: plan and life; Render Views | Drawing, after F5 |
 | G5 | Code that only tests or the debugger use leaves the runtime | with E1 and E2 |
 
@@ -227,10 +227,37 @@ Development code is still in "today"; every number below it is an estimate, and 
 
 What follows from it:
 
-- **Unity:** the layer between C# and Core, written by hand, is the largest piece (3,644 lines, about 2,300 away). So G3 comes right after E2.
-- **Godot:** H2 and H3 have nothing to do there. The code for raster shaders, pipelines, samplers and textures is written again and again: one helper takes about 400 lines away (**G6**, any time after E2). Its loop for CPU sprites
+- **Unity:** the layer between C# and Core, written by hand, is the largest piece (3,644 lines, about 2,300 away; it became 818, section 2.9). So G3 comes right after E2.
+- **Godot:** H2 and H3 have nothing to do there. The code for raster shaders, pipelines, samplers and textures is written again and again: one helper takes about 400 lines away (**G6**, any time after E2; it became 399). Its loop for CPU sprites
   stays, as the Compatibility renderer has no compute.
 - **Godot needs twice the engine code of Unity** (16,623 lines): raster passes, copies into textures and the shader cache are its own work.
+
+### 2.9 What G3 and G6 really took away, and why H2 is not needed in Unity (2027-01-01)
+
+Counted with `Tools/Count-PluginLines.py`, before and after. Generated files are not runtime.
+
+| Step | Estimate | Lines away | Why |
+| --- | ---: | ---: | --- |
+| G3, Unity | 2,300 | **818** | The public methods stay, with their names, parameters and answers to wrong calls; a call became one line, but the method around it is still there. About 1,700 of the 3,644 lines are types that a game sees, texts, caches of names and buffers that grow: no header knows of them |
+| G6, Godot | 400 | **399** | `LiberaFxGodotRaster.h`: shader, pipeline, sampler, texture, uniform |
+| H2, Unity | 420 | **0** | Tried: 28 lines, and the code was not easier to read, so nothing is changed. The 561 lines are not one guard written 25 times. Most guards are one line, "no host: `NotReady`". The others differ for a reason: `Finish` without a host is `Ok`, a connected debugger takes some calls and refuses others, a forced end tries again after it has emptied the queue, some calls refuse another thread. They stay |
+
+**The tables of G3.** Unity's table of post process modules is generated already (`Tools/Write-PostProcessModules.py`); what is left in the three plugins is the camera and the materials of the engine. The files with
+`LIBERA_CHANNEL_` belong to the project, whose own parameters stand in them. No build of ours can know them, so a plugin has to read them. What is common to all in the values of materials is a piece of F5.
+
+What follows for the estimates of section 2.8; the first goals are those of section 2.7.
+
+| Runtime lines | Unity | Godot |
+| --- | ---: | ---: |
+| After the planned steps, as estimated before | 25,200 | 37,200 |
+| With what was counted | **26,700** | **36,800** |
+| First goal | 26,200 | 36,400 |
+| Above the goal | **500** | **400** |
+| After H1 to H3 and the larger steps | 25,800 (was 23,900) | 36,300 (had G6 in it) |
+| With development code moved out | 24,000 (was 22,150) | 33,300 |
+
+So both goals are missed by a little with the planned steps alone, and reached with the larger ones. The two estimates that failed were made by reading files whole: a wrapper counts as gone although its signature stays. F1 and F6 of Unity
+were estimated in the same way (1,500 and 1,800), so they should be counted on one file before they are believed.
 
 ## 3. Pyxis, one language
 

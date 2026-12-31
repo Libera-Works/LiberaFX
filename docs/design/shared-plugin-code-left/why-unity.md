@@ -13,7 +13,7 @@ Nothing was built or run. Every file was read, in a dense form that cuts lines a
 | Public surface for games | 2,901 | 8 % | 0 |
 | Core could do it, a step has it | 19,149 | 53 % | 10,770 |
 | Core could do it, no step has it | 116 | 0 % | 70 |
-| Wrappers | 561 | 2 % | 420 |
+| Wrappers | 561 | 2 % | 420 (tried and left: [section 2.9](../foundation-2.md)) |
 | Two ways for the same thing | 701 | 2 % | 480 |
 | Only development needs it (G5) | 1,947 | 5 % | 1,750, moved |
 | Dead | 51 | 0 % | 51 |
@@ -35,7 +35,7 @@ Nothing was built or run. Every file was read, in a dense form that cuts lines a
 | **F1 to F7** | **13,266** | **7,320** | **3,720 without F6** |
 | G1 | 883 | 500 | in section 2.7 |
 | G2 | 555 | 300 | |
-| G3 | 3,644 | 2,300 | |
+| G3 | 3,644 | 2,300 | it became 818: [section 2.9](../foundation-2.md) |
 | G4 | 801 | 350 | |
 | **G1 to G4** | **5,883** | **3,450** | **4,580** |
 | **All** | **19,149** | **10,770** | **8,300** |
