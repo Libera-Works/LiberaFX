@@ -223,7 +223,7 @@ static void play(const SpawnablePackage& package, const draw::RenderDescription&
             const auto slots = other.draw->renderGraph->customSlotCount();
             const auto custom = std::vector<double>(std::max<std::size_t>(slots * count, 1), .5);
             outputs.resize(count * other.draw->renderGraph->stride());
-            other.evaluator->setTime(time);
+            other.evaluator->setClock({time, time, time, time, 1 / 60.0});
             other.evaluator->setView(view, eye.projection);
             check(other.evaluator->evaluate(points.data(), count, custom.data(), slots, outputs.data()) == Result::Ok, "evaluate a draw");
         }

@@ -36,7 +36,8 @@ class Build:
 QUICK = ('-DCMAKE_BUILD_TYPE=Debug', '-DCMAKE_CXX_FLAGS_DEBUG=-O0')
 BUILDS = (
     Build('gcc', 'g++', options=('-DCMAKE_BUILD_TYPE=Release', '-DLIBERAFX_BUILD_TESTS=ON'), tests=True),
-    Build('clang', 'clang++', options=(*QUICK, '-DLIBERAFX_BUILD_TESTS=ON')),
+    # The benchmarks too: no other suite compiles them, and one stopped compiling unseen. They never run here.
+    Build('clang', 'clang++', options=(*QUICK, '-DLIBERAFX_BUILD_TESTS=ON', '-DLIBERAFX_BUILD_BENCHMARKS=ON')),
     Build('one-file', 'clang++', ('liberafx_unity_check', 'liberafx_unity_check_reverse'), (*QUICK, '-DLIBERAFX_UNITY_CHECK=ON')),
     # A growing memory and files of this machine are for the tests.
     Build('web', 'em++', options=('-DCMAKE_BUILD_TYPE=Debug', '-DCMAKE_CXX_FLAGS_DEBUG=-O1', '-DLIBERAFX_BUILD_TESTS=ON', '-DCMAKE_CXX_FLAGS=-fwasm-exceptions',
