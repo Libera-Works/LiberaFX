@@ -45,7 +45,8 @@ For the Curve table a test proves equal bits, and the fast functions had such a 
 
 - *Types.* CPU: Float 1 to 4, Int32, three matrices. GPU: Float 1 to 4, Int, UInt, Bool; a matrix is its rows. The 35 matrix and
   quaternion operations of the CPU have no GPU instruction, except Decompose Transform.
-- *Errors.* Since #581 (2026-12-26) one rule for both, decision B at the end. Before, the CPU stopped the evaluation, and the GPU wrote 0 or went on.
+- *Errors.* Since #581 (2026-12-26) one rule for both, decision B at the end. Before, the CPU stopped the evaluation, and the GPU wrote 0 or went on. What still stops an
+  effect is listed in [what-stops-an-effect.md](what-stops-an-effect.md).
 - *Finite results.* `// result: finite` promises that finite inputs always give a finite result; then the shared batch loop does
   not look at its results. It still looks at its inputs (unless the batch plan knows that they are finite) and at the
   `allowed` rule. The block runner looks at every result anyway, and repairs the wrong particles in place
