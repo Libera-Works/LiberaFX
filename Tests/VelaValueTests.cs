@@ -21,7 +21,7 @@ internal static partial class VelaValueTests
     private const float Tolerance = 1e-5f;
     private const int Steps = 6;
     private const uint Capacity = 256;
-    private static readonly string[] Timed = ["GpuCurlTurbulence", "GpuStandardModules", "GpuFireworks"];
+    private static readonly string[] Timed = ["GpuCurlTurbulence", "GpuStandardModules", "GpuFireworks", "GpuFluidVelocity", "GpuPointSetBand"];
 
     private sealed record Case(string Name, CompiledRegisterKernel? Spawn, string? SpawnShader, CompiledRegisterKernel? Update, string? UpdateShader, uint Capacity, int Stride, byte[] First, int Steps, uint[]? Fields = null)
     {
@@ -65,10 +65,13 @@ internal static partial class VelaValueTests
             {
                 var (ofFields, ofSets, others) = VelaPrograms.Readers();
                 foreach (var particle in others) Made(particle, "", null);
-                foreach (var (sample, words) in data.Concat(WorldFieldTests.WithGpuData().Select(effect => (effect.Name, VelaFields.Of(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect.Graph)))
-                    ?? throw new InvalidOperationException(effect.Name + " has no data.")))))
+                var all = data.Concat(WorldFieldTests.WithGpuData().Select(effect => (Sample: effect.Name, Fields: VelaFields.Of(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect.Graph)))
+                    ?? throw new InvalidOperationException(effect.Name + " has no data.")))).ToList();
+                all.AddRange([.. all.Where(item => VelaFields.PointSets(item.Fields) > 0).Select(item => (item.Sample + ", with own columns and bones", VelaFields.WithColumns(item.Fields)))]);
+                all.AddRange(Enumerable.Range(0, 3).Select(turn => ("the hand-made fields " + turn, VelaFields.HandMade(turn))));
+                foreach (var (sample, words) in all)
                     foreach (var particle in (VelaFields.Fields(words) > 0 ? ofFields : []).Concat(VelaFields.PointSets(words) > 0 ? ofSets : [])) Made(particle, " of " + sample, words);
-                Console.WriteLine($"Vela on the card: the data of {data.Count} samples, {data.Count(item => VelaFields.Fields(item.Fields) > 0)} with fields and {data.Count(item => VelaFields.PointSets(item.Fields) > 0)} with Point Sets");
+                Console.WriteLine($"Vela on the card: the data of {all.Count} effects, {all.Count(item => VelaFields.Fields(item.Fields) > 0)} with fields and {all.Count(item => VelaFields.PointSets(item.Fields) > 0)} with Point Sets");
             }
             void Made(VelaParticle particle, string of, uint[]? fields)
             {
@@ -85,8 +88,8 @@ internal static partial class VelaValueTests
             var list = cases.Select((item, index) =>
             {
                 File.WriteAllBytes(Path.Combine(project, $"c{index}.first"), item.First);
-                if (item.Spawn is not null) File.WriteAllBytes(Path.Combine(project, $"c{index}.spawn"), Packet(item.Spawn));
-                if (item.Update is not null) File.WriteAllBytes(Path.Combine(project, $"c{index}.update"), Packet(item.Update));
+                if (item.Spawn is not null) File.WriteAllBytes(Path.Combine(project, $"c{index}.spawn"), Packet(item.Spawn, mode is null));
+                if (item.Update is not null) File.WriteAllBytes(Path.Combine(project, $"c{index}.update"), Packet(item.Update, mode is null));
                 return new
                 {
                     fields = item.Fields is null ? -1 : blocks.IndexOf(item.Fields), remembers = item.Remembers, name = item.Name, capacity = item.Capacity, stride = item.Stride, steps = item.Steps, registers = Math.Max(item.Spawn?.RegisterWords ?? 1, item.Update?.RegisterWords ?? 1),
@@ -96,7 +99,7 @@ internal static partial class VelaValueTests
             File.WriteAllText(Path.Combine(project, "cases.json"), JsonSerializer.Serialize(new { places, cases = list, mode = mode ?? "values" }));
             File.WriteAllText(Path.Combine(project, "project.godot"), "config_version=5\n\n[application]\nconfig/name=\"LiberaVela\"\n");
             File.WriteAllText(Path.Combine(project, "vela.gd"), Script);
-            var log = Godot(godot, project, mode == "time" ? 1500 : 600);
+            var log = Godot(godot, project, 600);
             Require(log.Contains("VELA_DONE", StringComparison.Ordinal) && !log.Contains("VELA_FAIL", StringComparison.Ordinal) && !log.Contains("SCRIPT ERROR", StringComparison.Ordinal), "Godot ran every program:\n" + Tail(log));
             foreach (Match line in Regex.Matches(log, @"VELA_INFO (.*)")) Console.WriteLine("Vela on the card: " + line.Groups[1].Value.TrimEnd());
             if (mode is null) Compare(project, cases);
@@ -162,7 +165,7 @@ internal static partial class VelaValueTests
         Require(happened > 1000, $"Events were recorded: {happened} words.");
         var silent = given.Where(item => !item.Value).Select(item => item.Key).ToArray();
         Console.WriteLine($"Vela on the card: {given.Count - silent.Length} of {given.Count} made-up reads gave something; only 0: {string.Join("; ", silent)}");
-        // No effect here has captures, channels, colours, heat, bones or own columns for the card; a place on a curve has no UV0, the second set no UV1; and "none" asks for an ID that no particle has.
+        // A place on a curve has no UV0, the second set no UV1; and "none" asks for an ID that no particle has.
         var unexpected = silent.Where(read => !Silent().IsMatch(read)).ToArray();
         Require(given.Count > 200 && unexpected.Length == 0, "These reads never gave anything: " + string.Join("; ", unexpected));
         Require(alive > 10000, $"The programs ran with particles that live: {alive}.");
@@ -171,11 +174,11 @@ internal static partial class VelaValueTests
 
     private const int EventBytes = 64; // LiberaParticle_FULL_LAYOUT: four rows
 
-    // With the bit that an Event Points set sets when it reads this system: header word 14.
-    private static byte[] Packet(CompiledRegisterKernel kernel)
+    // With the bit that an Event Points set sets when it reads this system: header word 14. Not for the times: a million particles have no place for their events.
+    private static byte[] Packet(CompiledRegisterKernel kernel, bool events)
     {
         var bytes = kernel.SerializeLittleEndian();
-        bytes[14 * 4] |= 1;
+        if (events) bytes[14 * 4] |= 1;
         return bytes;
     }
 
@@ -193,7 +196,7 @@ internal static partial class VelaValueTests
         return largest * 1e-7f;
     }
 
-    [GeneratedRegex("none$|outown[0-3]$|outread[89]$|^field-(captureOrder|captured|sinceCaptured|channels|color|temperature),|outvelocityfield1$|^set0-place[2-4].*outread3$|^set1-place0, outread4$")]
+    [GeneratedRegex("none$|^set0-place[2-4].*outread3$|^set1-place0, outread4$")]
     private static partial Regex Silent();
 
     [GeneratedRegex("^(field|set|scene|by)")]
@@ -470,9 +473,20 @@ func values(cases: Array) -> void:
 func times(cases: Array, counts: Array, rounds: int) -> void:
     var buffers := shared(1 << 20)
     rd.buffer_update(buffers["FieldMappings"], 0, 35 * 16, mappings(0))
+    var empty: RID = buffers["WorldFieldData"]
+    var began := Time.get_ticks_msec()
     for index in cases.size():
         var item: Dictionary = cases[index]
+        buffers["WorldFieldData"] = empty
+        field_words = 0
+        if item.fields >= 0:
+            var block := FileAccess.get_file_as_bytes("res://f%d.fields" % int(item.fields))
+            field_words = block.size() / 4
+            buffers["WorldFieldData"] = rd.storage_buffer_create(block.size(), block)
         for count: int in counts:
+            if Time.get_ticks_msec() - began > 420000:
+                print("VELA_INFO %s, %d particles: left out, 7 minutes are over" % [item.name, count])
+                continue
             var packets := {}
             for stage: String in ["spawn", "update"]:
                 var packet := FileAccess.get_file_as_bytes("res://c%d.%s" % [index, stage])
@@ -487,19 +501,32 @@ func times(cases: Array, counts: Array, rounds: int) -> void:
             var push := constants(count, 0, 0, 1, count)
             push.encode_float(12, 1e-6)
             var took := {"interpreter.glsl": [], item.update: []}
-            var repeat := clampi(200000 / count, 1, 64)
+            # Enough work for the card to leave its low clock: 20 million particles, or 1000 dispatches.
+            var repeat := clampi(20000000 / count, 1, 1000)
             for i in rounds:
                 for file: String in took:
                     dispatch(file, buffers, push, count, repeat)
                     var last := rd.get_captured_timestamps_count() - 1
                     took[file].append((rd.get_captured_timestamp_gpu_time(last) - rd.get_captured_timestamp_gpu_time(last - 1)) / 1000000.0 / repeat)
+            # Every particle must live, or the time is not that of so many.
+            var living := 0
+            for sample in 1000:
+                var at: int = sample * count / 1000
+                var particle := rd.buffer_get_data(buffers["Particles"], at * int(item.stride), int(item.stride))
+                if particle.count(0) < particle.size():
+                    living += 1
             var middle := []
             for file: String in took:
+                # The first rounds wake the card up.
+                took[file] = took[file].slice(rounds / 5)
                 took[file].sort()
-                middle.append(took[file][rounds / 2])
-            print("VELA_INFO %s, %d particles: interpreter %.4f ms, shader %.4f ms, %.2f times" % [item.name, count, middle[0], middle[1], middle[0] / maxf(middle[1], 0.000001)])
+                middle.append(took[file][took[file].size() / 2])
+            print("VELA_INFO %s, %d particles: interpreter %.4f ms, shader %.4f ms, %.2f times, %.1f %% of the particles live" % [item.name, count, middle[0], middle[1], middle[0] / maxf(middle[1], 0.000001), living / 10.0])
             for rid: RID in [buffers["Registers"], buffers["Particles"], packets["spawn"], packets["update"]]:
                 rd.free_rid(rid)
+        if item.fields >= 0:
+            rd.free_rid(buffers["WorldFieldData"])
+    print("VELA_INFO all of it took %.0f s" % ((Time.get_ticks_msec() - began) / 1000.0))
 
 func run() -> void:
     rd = RenderingServer.create_local_rendering_device()
@@ -512,9 +539,9 @@ func run() -> void:
     if plan.mode == "values":
         values(plan.cases)
     elif plan.mode == "time":
-        times(plan.cases, [1000, 100000, 1000000], 15)
+        times(plan.cases, [1000, 100000, 1000000], 40)
     else:
-        times(plan.cases, [64], 3)
+        times(plan.cases, [1000, 100000, 1000000], 5)
     print("VELA_DONE")
 """;
 }
