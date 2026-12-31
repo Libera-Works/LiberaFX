@@ -405,6 +405,11 @@ struct SpawnablePackage final {
     std::shared_ptr<ValueNotes> valueNotes = std::make_shared<ValueNotes>(); // #581: told while it plays
 };
 
+// #376: the name of a Spawnable Group for a message, its owners before it ("Rocket / Burst"); its id as text when the
+// package has no name for it. NodeNotFound: no such group.
+LIBERA_RUNTIME_CORE_API auto spawnableGroupName(const SpawnablePackage& package, const std::uint8_t containerId[16], std::string& out)
+    -> Result;
+
 // Loads an LFXP package without engine or JSON dependencies, and checks the blocks of its scopes (LbPackageBlock.h). The output
 // changes only on success.
 LIBERA_RUNTIME_CORE_API auto loadSpawnablePackage(

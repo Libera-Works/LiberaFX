@@ -489,7 +489,7 @@ public static partial class TopologyLayerTests
     // W6-2: a GPU particle system as the Source; its program builds and draws the strips.
     internal static GraphSnapshot GpuParticles(GraphNodeSnapshot rule, uint capacity = 2048, GraphSnapshot? of = null)
     {
-        var sample = of ?? LiberaFx.Services.Samples.ParticleSamples.Create("GpuCurlTurbulence");
+        var sample = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(of ?? LiberaFx.Services.Samples.ParticleSamples.Create("GpuCurlTurbulence"));
         var system = sample.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
         var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system);
         state = state with { Program = state.Program with { Capacity = capacity } };

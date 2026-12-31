@@ -189,7 +189,7 @@ internal static class SelectNodeTests
 
     private static string Text(double number) => (number < 0 ? "-" : "") + Math.Abs(number).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
 
-    // 1 / 0 on an input that is not chosen does not stop the effect; chosen, it does, as without a Select.
+    // 1 / 0 on an input that is not chosen is ignored; chosen, it is 0 (#581), as without a Select.
     private static void VerifyNotChosen(IntPtr library)
     {
         foreach (var nested in new[] { false, true })
@@ -209,12 +209,12 @@ internal static class SelectNodeTests
                 if (nested) { nodes.Add(inner); edges.AddRange([new(root.Id, inner.Id, "in1"), new(inner.Id, select.Id, "in1", "value")]); }
                 else edges.Add(new(root.Id, select.Id, "in1"));
                 var value = Evaluate(library, new(Guid.NewGuid(), definition.Kind, "Select", 0, 0, definition.PortType, definition.PortCategory, ChildGraph: new(nodes, edges)));
-                Require(chosen ? double.IsNaN(value) : value == 7, $"1 / 0 behind an input that is {(chosen ? "" : "not ")}chosen: {value}{(nested ? " (nested)" : "")}");
+                Require(value == (chosen ? 1 : 7), $"1 / 0 behind an input that is {(chosen ? "" : "not ")}chosen: {value}{(nested ? " (nested)" : "")}");
             }
     }
 
     // The wrong number at each input in turn, with each input chosen, for a Select of 3 and of 16 inputs and a Select in a
-    // Select: the effect stops only when the wrong input is the chosen one. (More than two inputs are a chain of operations.)
+    // Select: 0 where the wrong input is the chosen one (#581), and its number elsewhere. (More than two inputs are a chain of operations.)
     private static void VerifyEveryPlace(IntPtr library)
     {
         foreach (var type in new[] { "Float", "FloatX3", "Bool", "Matrix" })
@@ -224,14 +224,14 @@ internal static class SelectNodeTests
                     {
                         var want = type == "Bool" ? chosen % 2 : chosen + 2;
                         var value = Evaluate(library, Renderer("CpuParticleModelDraw", type, count, chosen, false, wrong));
-                        Require(chosen == wrong ? double.IsNaN(value) : value == want, $"Select of {count} {type}, input {wrong} is 1 / 0, input {chosen} is chosen: {value}");
+                        Require(value == (chosen == wrong ? type == "Bool" ? 1 : 0 : want), $"Select of {count} {type}, input {wrong} is 1 / 0, input {chosen} is chosen: {value}");
                         if (count == 16) continue;
                         // The same Select as input 1 of another one with three inputs.
                         for (var outer = 0; outer < 3; outer++)
                         {
                             value = Evaluate(library, Renderer("CpuParticleModelDraw", type, count, chosen, false, wrong, outer));
                             want = outer == 1 ? type == "Bool" ? chosen % 2 : chosen + 2 : 0;
-                            Require(outer == 1 && chosen == wrong ? double.IsNaN(value) : value == want,
+                            Require(value == (outer == 1 && chosen == wrong ? type == "Bool" ? 1 : 0 : want),
                                 $"Select in Select ({type}), outer input {outer}, inner input {wrong} is 1 / 0 and {chosen} is chosen: {value}");
                         }
                     }

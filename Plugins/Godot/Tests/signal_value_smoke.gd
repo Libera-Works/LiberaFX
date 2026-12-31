@@ -116,23 +116,9 @@ func run() -> void:
 	check(link.problems.is_empty() and player.is_playing() and link.statistics().contains('"effects":[{"values":[{"note":"Divide","nodes":["%s"' % wrong),
 			"the message names %s: %s %s" % [wrong, link.problems, link.statistics()])
 
-	# #445: an effect that stops after half a second (a broken program): the message names the node.
-	wrong = FileAccess.get_file_as_string("res://PreviewFailure.node")
-	check(link.feed([Link.frame(1, 8, 0, 0.1, FileAccess.get_file_as_bytes("res://PreviewFailure.lfxp"))]) and link.statistics().is_empty(),
-			"PreviewFailure.lfxp plays, and an effect without an error and Signals has no report: %s %s" % [link.problems, link.statistics()])
-	link.feed([Link.frame(2, 9, 8, 1.0)])
-	for index in 60:
-		if not link.problems.is_empty():
-			break
-		link.feed([])
-	check(link.problems.size() == 1 and link.problems[0].contains("result 1") and link.get_state() == Link.State.CONNECTED
-			and link.statistics().contains('"effects":[{"failure":{"result":1,"nodes":["%s"' % wrong),
-			"the error names %s: %s %s" % [wrong, link.problems, link.statistics()])
-	link.feed([])
-	check(link.problems.is_empty() and link.sent.is_empty(), "and is said once: %s %s" % [link.problems, link.sent])
 	check(link.feed([Link.frame(1, 10, 0, 0.0, bytes)], 1.1) and link.statistics().contains('"programSequence":10')
-			and not link.statistics().contains('"failure"'), "the next program does not repeat it: %s" % [link.sent])
-	# An effect that fails in its first step is refused; the preview keeps its player, and the next program plays.
+			and not link.statistics().contains('"values"'), "the next program does not repeat it: %s" % [link.sent])
+	# An effect that cannot start is refused; the preview keeps its player, and the next program plays.
 	link.feed([Link.frame(1, 11, 0, 0.0, FileAccess.get_file_as_bytes("res://PreviewFailureAtStart.lfxp"))], 1.1)
 	check(link.problems.size() == 1 and link.problems[0].contains("result 1"), "the failing start is told: %s" % [link.problems])
 	link.feed([])

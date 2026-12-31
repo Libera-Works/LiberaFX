@@ -248,7 +248,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
   logicalQueueCount_ = 0;
   generatedQueueSeeded_ = generatedSignalsPending_ = false;
   std::memset(reinterpret_cast<std::uint8_t *>(work_) + program_->logicalEventMaskOffset_, 0,
-              std::size_t{program_->nodeCount_} * sizeof(std::uint64_t));
+              std::size_t{program_->logicalInstructionCount_} * sizeof(std::uint64_t));
   return refreshDirtyPure();
 }
 

@@ -3219,6 +3219,7 @@ static_assert(offsetof(LiberaInstanceLimitReport, rejected) == 16, "LiberaInstan
 static_assert(offsetof(LiberaInstanceLimitReport, limit) == 24, "LiberaInstanceLimitReport.limit");
 FUNCTION(libera_spawnable_host_instance_limit_report, LiberaResult, LiberaSpawnableHostHandle, uint32_t, LiberaInstanceLimitReport*);
 FUNCTION(libera_spawnable_host_copy_preview_report, LiberaResult, LiberaSpawnableHostHandle, LiberaResult, uint8_t*, uint64_t, uint64_t*);
+FUNCTION(libera_spawnable_host_gpu_births, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const uint8_t*, const uint8_t*, double, double*);
 FUNCTION(libera_spawnable_host_copy_group_name, LiberaResult, LiberaSpawnableHostHandle, const uint8_t*, uint8_t*, uint64_t, uint64_t*);
 static_assert(sizeof(LiberaCostTiming) == 72, "LiberaCostTiming");
 static_assert(offsetof(LiberaCostTiming, structSize) == 0, "LiberaCostTiming.structSize");

@@ -172,7 +172,7 @@ public sealed class GpuParticleMcpTools
         }
     });
 
-    [McpServerTool(Name = "gpu_create_particle"), Description("Create a Particle card with Runs on = GPU (parameter runsOn 1; 0 = CPU). Edit its Spawn and Update graphs with the libera_graph tools.")]
+    [McpServerTool(Name = "gpu_create_particle"), Description("Create a Particle card that runs on the GPU (runsOn 1; 0 = CPU). Edit its Spawn and Update with the libera_graph tools.")]
     public static async Task<string> Create(ActiveGraphProvider activeGraph,
         [Description("Horizontal graph coordinate.")] double x = 80,
         [Description("Vertical graph coordinate.")] double y = 80) =>

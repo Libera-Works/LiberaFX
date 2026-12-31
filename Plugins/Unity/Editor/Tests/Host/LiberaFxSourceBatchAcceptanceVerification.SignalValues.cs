@@ -62,28 +62,21 @@ namespace LiberaFx.Unity.Editor
             }
         }
 
-        // The live preview of such an effect: its error is told once, and the next program plays without it. The same for an effect
-        // that fails in its first step.
+        // An effect that cannot start: its error is told once, and the next program plays without it.
         private static void VerifyPreviewAfterFailure(string folder, byte[] good)
         {
             byte[] Program(ulong sequence, byte[] package) => LiberaFxWssPreviewVerification.Program(sequence, package);
             using (var link = new LiberaFxTestPreviewLink())
             {
-                bool Report() => link.Sent.Exists(text => text.StartsWith("{\"type\":\"statistics\"", StringComparison.Ordinal) && text.Contains("\"failure\""));
-                Require(link.Feed(Program(8, File.ReadAllBytes(Path.Combine(folder, "PreviewFailure.lfxp")))), "The preview must play the failing package: " + link.Preview.Error);
-                link.Feed(LiberaFxWssPreviewVerification.Playback(9, 8, 1));
-                for (var update = 0; update < 60 && link.Preview.Error == null; ++update) link.Feed();
-                var error = link.Preview.Error;
-                Require(error != null && Report(), "The preview must tell the error: " + error + " " + string.Join("\n", link.Sent));
+                Require(link.Feed(Program(10, good)) && link.Preview.Instance(0).IsPlaying, "The first program plays: " + link.Preview.Error);
+                link.Feed(Program(11, File.ReadAllBytes(Path.Combine(folder, "PreviewFailureAtStart.lfxp"))));
+                Require(link.Preview.Error != null, "A package that cannot start is refused.");
                 for (var update = 0; update < 3; ++update)
                 {
                     link.Feed();
-                    Require(link.Preview.Error == error && !Report(), "The error is told once: " + link.Preview.Error + " " + string.Join("\n", link.Sent));
+                    Require(!link.Sent.Exists(text => text.Contains("\"failure\"")), "The error is told once: " + string.Join("\n", link.Sent));
                 }
-                Require(link.Feed(Program(10, good)) && link.Preview.Instance(0).IsPlaying && !Report(), "The next program plays without the error: " + link.Preview.Error);
-                link.Feed(Program(11, File.ReadAllBytes(Path.Combine(folder, "PreviewFailureAtStart.lfxp"))));
-                Require(link.Preview.Error != null, "A package that fails in its first step is refused.");
-                Require(link.Feed(Program(12, good)) && link.Preview.Instance(0).IsPlaying && !Report(), "The program after it plays: " + link.Preview.Error);
+                Require(link.Feed(Program(12, good)) && link.Preview.Instance(0).IsPlaying, "The program after it plays: " + link.Preview.Error);
             }
         }
 

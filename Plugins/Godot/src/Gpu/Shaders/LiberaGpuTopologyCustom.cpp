@@ -1374,8 +1374,7 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
         uint markers = first + ((samples * bits + 31u) >> 5u);
         if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
     }
-)LFX"
-R"LFX(    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
+    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
         LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
     return header.w + LiberaGpuCurveLutRound(mixed) * header.z;
 }
@@ -1486,7 +1485,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+)LFX"
+R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
@@ -1494,8 +1494,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
                 else r = asuint(max(asint(x), asint(y)));
             }
             else if (op == 9u) r = min(max(x, y), z);
-)LFX"
-R"LFX(            else if (op == 10u) r = min(x, y);
+            else if (op == 10u) r = min(x, y);
             else r = max(x, y);
             result = uvec4(r, 0u, 0u, 0u);
         }
@@ -1629,8 +1628,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
-)LFX"
-R"LFX(// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
 {
@@ -1766,7 +1764,8 @@ void EvaluateMain(uvec3 id)
         else if (op == 1u) result = LiberaParticleAttribute(p, aux);
         else if (op == 2u)
         {
-            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
             else if (aux >= 32u) result = asuint(vec4(LiberaCustomInput(i, aux - 32u), 0.0, 0.0, 0.0));
         }
         else if (op == 18u)
@@ -1776,8 +1775,7 @@ void EvaluateMain(uvec3 id)
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
             if (width > 1u) _Outputs[base + 1u]=v.y;
-)LFX"
-R"LFX(            if (width > 2u) _Outputs[base + 2u]=v.z;
+            if (width > 2u) _Outputs[base + 2u]=v.z;
             if (width > 3u) _Outputs[base + 3u]=v.w;
         }
         if (op != 18u) LiberaGpuStoreResult(first.y, type, pc.Capacity, i, result);
@@ -3225,8 +3223,7 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
         uint markers = first + ((samples * bits + 31u) >> 5u);
         if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
     }
-)LFX"
-R"LFX(    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
+    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
         LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
     return header.w + LiberaGpuCurveLutRound(mixed) * header.z;
 }
@@ -3337,7 +3334,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+)LFX"
+R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
@@ -3345,8 +3343,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
                 else r = asuint(max(asint(x), asint(y)));
             }
             else if (op == 9u) r = min(max(x, y), z);
-)LFX"
-R"LFX(            else if (op == 10u) r = min(x, y);
+            else if (op == 10u) r = min(x, y);
             else r = max(x, y);
             result = uvec4(r, 0u, 0u, 0u);
         }
@@ -3480,8 +3477,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
-)LFX"
-R"LFX(// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
 {
@@ -3617,7 +3613,8 @@ void EvaluateMain(uvec3 id)
         else if (op == 1u) result = LiberaParticleAttribute(p, aux);
         else if (op == 2u)
         {
-            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
             else if (aux >= 32u) result = asuint(vec4(LiberaCustomInput(i, aux - 32u), 0.0, 0.0, 0.0));
         }
         else if (op == 18u)
@@ -3627,8 +3624,7 @@ void EvaluateMain(uvec3 id)
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
             if (width > 1u) _Outputs[base + 1u]=v.y;
-)LFX"
-R"LFX(            if (width > 2u) _Outputs[base + 2u]=v.z;
+            if (width > 2u) _Outputs[base + 2u]=v.z;
             if (width > 3u) _Outputs[base + 3u]=v.w;
         }
         if (op != 18u) LiberaGpuStoreResult(first.y, type, pc.Capacity, i, result);
@@ -5076,8 +5072,7 @@ float LiberaGpuCurveLut(float time, vec4 header, uint first, uint flags)
         uint markers = first + ((samples * bits + 31u) >> 5u);
         if (((LiberaGpuConstantWord(markers + (index >> 5u)) >> (index & 31u)) & 1u) != 0u) fraction = 0u;
     }
-)LFX"
-R"LFX(    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
+    uint mixed = LiberaGpuCurveLutLevel(first, bits, index) * (256u - fraction) +
         LiberaGpuCurveLutLevel(first, bits, index + 1u) * fraction;
     return header.w + LiberaGpuCurveLutRound(mixed) * header.z;
 }
@@ -5188,7 +5183,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+)LFX"
+R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
@@ -5196,8 +5192,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
                 else r = asuint(max(asint(x), asint(y)));
             }
             else if (op == 9u) r = min(max(x, y), z);
-)LFX"
-R"LFX(            else if (op == 10u) r = min(x, y);
+            else if (op == 10u) r = min(x, y);
             else r = max(x, y);
             result = uvec4(r, 0u, 0u, 0u);
         }
@@ -5331,8 +5326,7 @@ float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 }
 
 // How far towards the tail a point is (1 the tail, 0 the head), for the tail's width and alpha; fallback for a strip
-)LFX"
-R"LFX(// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
+// without length. Clamped (#301): a GPU's x / x may be a little over 1 (seen: 1.00000012, for one length in 365), which
 // made the tail's width negative with Tail Width 0.
 float LiberaRibbonTail(float travelled, float total, float fallback)
 {
@@ -5468,7 +5462,8 @@ void EvaluateMain(uvec3 id)
         else if (op == 1u) result = LiberaParticleAttribute(p, aux);
         else if (op == 2u)
         {
-            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
+)LFX"
+R"LFX(            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
             else if (aux >= 32u) result = asuint(vec4(LiberaCustomInput(i, aux - 32u), 0.0, 0.0, 0.0));
         }
         else if (op == 18u)
@@ -5478,8 +5473,7 @@ void EvaluateMain(uvec3 id)
             uint base = i * pc.OutputStride + aux;
             _Outputs[base]=v.x;
             if (width > 1u) _Outputs[base + 1u]=v.y;
-)LFX"
-R"LFX(            if (width > 2u) _Outputs[base + 2u]=v.z;
+            if (width > 2u) _Outputs[base + 2u]=v.z;
             if (width > 3u) _Outputs[base + 3u]=v.w;
         }
         if (op != 18u) LiberaGpuStoreResult(first.y, type, pc.Capacity, i, result);

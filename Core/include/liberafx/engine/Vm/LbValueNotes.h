@@ -20,7 +20,7 @@ struct ValueNoteText final {
     const char* key;
     const char* text;
 };
-class PointSetMessages;
+class MessageQueue;
 struct SpawnablePackage;
 // The notes of one effect, shared by everything that plays its package: a hundred plays tell a wrong node once.
 class LIBERA_RUNTIME_CORE_API ValueNotes final {
@@ -51,7 +51,7 @@ private:
 // Where a program runs, for its notes. The host keeps it as long as the program.
 struct ValueNotePlace final {
     const SpawnablePackage* package = nullptr; // whose valueNotes they are; null tells nothing
-    PointSetMessages* messages = nullptr; // where the text goes for the game's log
+    MessageQueue* messages = nullptr; // where the text goes for the game's log
     const std::uint8_t* system = nullptr; // the particle system, null for a graph of the CPU
     const std::uint8_t* group = nullptr;  // the Spawnable Group, null at the root
 };

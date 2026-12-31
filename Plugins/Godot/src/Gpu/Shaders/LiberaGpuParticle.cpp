@@ -1339,8 +1339,7 @@ uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
 {
     uint offset = (operand & 0xffffffu) + k;
     if ((operand & 0x80000000u) != 0u) return LiberaGpuConstantWord(offset);
-)LFX"
-R"LFX(    return _Registers[offset * stride + particle];
+    return _Registers[offset * stride + particle];
 }
 
 // The lanes of an operand (the rest zero); a missing operand is zero.
@@ -1481,7 +1480,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
+)LFX"
+R"LFX(    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -1492,8 +1492,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else r = LiberaGpuMod(value, asint(b.x));
             result = uvec4(asuint(r), 0u, 0u, 0u);
         }
-)LFX"
-R"LFX(        else if (type == 2u)
+        else if (type == 2u)
         {
             uint r = 0u;
             if (op == 19u) r = LiberaGpuAbs(a.x);
@@ -1627,8 +1626,7 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
     result.direction = vec3(0.0, 0.0, 0.0);
     result.nearest = vec3(0.0, 0.0, 0.0);
     result.force = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    result.tangent = vec3(0.0, 0.0, 0.0);
+    result.tangent = vec3(0.0, 0.0, 0.0);
     result.velocity = vec3(0.0, 0.0, 0.0);
     result.color = vec4(0.0, 0.0, 0.0, 0.0);
     result.channels = vec4(0.0, 0.0, 0.0, 0.0);
@@ -1746,7 +1744,8 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
-    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
+)LFX"
+R"LFX(    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
     if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
@@ -1759,8 +1758,7 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
         float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
         return a + (-b - a) * h + k * h * (1.0 - h);
     }
-)LFX"
-R"LFX(    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
@@ -1888,8 +1886,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
-)LFX"
-R"LFX(                    uint segment = LiberaWorldFieldWord(cellItems + member);
+                    uint segment = LiberaWorldFieldWord(cellItems + member);
                     vec3 sa = LiberaWorldFieldFloat3(data + segment * 8u);
                     vec3 ab = LiberaWorldFieldFloat3(data + segment * 8u + 4u) - sa;
                     float denominator = dot(ab, ab);
@@ -2006,7 +2003,8 @@ R"LFX(                    uint segment = LiberaWorldFieldWord(cellItems + member
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+)LFX"
+R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -2014,8 +2012,7 @@ R"LFX(                    uint segment = LiberaWorldFieldWord(cellItems + member
             float weight = 1.0 - gap / reach;
             if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
-)LFX"
-R"LFX(                // A shell: strongest halfway through the band [reach - shell, reach].
+                // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
@@ -2134,8 +2131,7 @@ R"LFX(                // A shell: strongest halfway through the band [reach - sh
         if (found > 0.0)
         {
             distanceOut = best;
-)LFX"
-R"LFX(            inside = best <= 0.0 ? 1.0 : 0.0;
+            inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
     else if (kind == 6u)
@@ -2244,7 +2240,8 @@ R"LFX(            inside = best <= 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
-        uint mode = LiberaWorldFieldWord(d + 6u);
+)LFX"
+R"LFX(        uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
         if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
@@ -2253,8 +2250,7 @@ R"LFX(            inside = best <= 0.0 ? 1.0 : 0.0;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -2375,8 +2371,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // blend), and 2 + 2i, its b.
     // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
-)LFX"
-R"LFX(    // the mix of both, and the readings after it.
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
@@ -2495,7 +2490,8 @@ uint LiberaPointSetHeader(uint block, uint set)
 uint LiberaPointSetPicks(uint block, uint header, uint domain)
 {
     uint table = LiberaPointSetWord(header + 25u);
-    if (table == 0u) return 0u;
+)LFX"
+R"LFX(    if (table == 0u) return 0u;
     uint list = LiberaPointSetWord(block + table + domain);
     return list == 0u ? 0u : block + list;
 }
@@ -2507,8 +2503,7 @@ float LiberaPointSetCount(uint set, uint domain)
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || domain > 1u) return 0.0;
     uint picks = LiberaPointSetPicks(block, header, domain);
-)LFX"
-R"LFX(    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
+    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
 }
 
 // Picks a Location: an index >= 0 picks that element (wrapped; a weighted set counts only its selected part, #101);
@@ -2627,8 +2622,7 @@ vec3 LiberaPointSetCurvePoint(uint controls, float t)
 {
     float s = 1.0 - t;
     return LiberaPointSetLanes(controls, 0u, 3u).xyz * (s * s * s) +
-)LFX"
-R"LFX(        LiberaPointSetLanes(controls, 1u, 3u).xyz * (3.0 * s * s * t) +
+        LiberaPointSetLanes(controls, 1u, 3u).xyz * (3.0 * s * s * t) +
         LiberaPointSetLanes(controls, 2u, 3u).xyz * (3.0 * s * t * t) +
         LiberaPointSetLanes(controls, 3u, 3u).xyz * (t * t * t);
 }
@@ -2754,15 +2748,15 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     uint a = knots + 2u + (part.x + place) * 5u;
     uint b = knots + 2u + (part.x + (place + 1u) % max(part.z, 1u)) * 5u;
     if (column == 7u)
-        return vec4(mix(LiberaPointSetLanes(a + 2u, 0u, 3u).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u).xyz, at), 0.0);
+)LFX"
+R"LFX(        return vec4(mix(LiberaPointSetLanes(a + 2u, 0u, 3u).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u).xyz, at), 0.0);
     // Up rolls blend the shorter way round; knot rolls blend as given.
     float upA = LiberaPointSetFloat(a);
     float upDelta = LiberaPointSetFloat(b) - upA;
     upDelta -= 6.28318530718 * floor(upDelta / 6.28318530718 + 0.5);
     float rollA = LiberaPointSetFloat(a + 1u);
     float roll = upA + upDelta * at + rollA + (LiberaPointSetFloat(b + 1u) - rollA) * at;
-)LFX"
-R"LFX(    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
+    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
     vec3 tangent = LiberaPointSetCurveTangent(table + 1u, t);
     if (column == 2u) return vec4(tangent, 1.0);
     vec3 transported = mix(LiberaPointSetLanes(step + 1u, 0u, 3u).xyz,
@@ -2876,8 +2870,7 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
             vec3 face = cross(LiberaPointSetCorner(block, header, 0u, b, 3u).xyz - pa,
                 LiberaPointSetCorner(block, header, 0u, c, 3u).xyz - pa);
             float faceLength = length(face);
-)LFX"
-R"LFX(            value.xyz = faceLength > 0.0 ? face / faceLength : vec3(0.0, 1.0, 0.0);
+            value.xyz = faceLength > 0.0 ? face / faceLength : vec3(0.0, 1.0, 0.0);
         }
         value.w = 0.0;
     }
@@ -3004,7 +2997,8 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
 #endif
 
 
-// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
+)LFX"
+R"LFX(// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
 // +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows.
 uint LiberaGpuDiscontinuityRow()
 {
@@ -3018,8 +3012,7 @@ uint LiberaGpuEmitterDeltaRow()
     return 22u;
 }
 
-)LFX"
-R"LFX(// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
+// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
 // the end turned back by the angle, +7 (axis, 0). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
 uint LiberaGpuBirthRow()
@@ -3135,8 +3128,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
 uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thickness, vec3 effectPosition)
 {
     LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, effectPosition);
-)LFX"
-R"LFX(    if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
+    if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(vec4(hit.distance, 0.0, 0.0, 0.0));
     if (selector == 4u) return asuint(vec4(hit.normal, 0.0));
     return asuint(vec4(hit.surface, 0.0));
@@ -3264,7 +3256,8 @@ uint LiberaGpuRangeStart(LiberaGpuStep sim)
 {
     return LiberaGpuRangeFromState() ? _SpawnState[1u] : sim.spawnStart;
 }
-uint LiberaGpuRangeCount(LiberaGpuStep sim)
+)LFX"
+R"LFX(uint LiberaGpuRangeCount(LiberaGpuStep sim)
 {
     return LiberaGpuRangeFromState() ? _SpawnState[2u] : sim.spawnCount;
 }
@@ -3276,8 +3269,7 @@ uint LiberaGpuRangeBornBefore(LiberaGpuStep sim)
     return LiberaGpuRangeFromState() ? _SpawnState[3u] - _SpawnState[2u] : sim.spawnTotal;
 }
 
-)LFX"
-R"LFX(// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
+// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
 // GPU decided, the host does not know which births are its own, so none is.
 float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
 {
@@ -3375,8 +3367,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);
             return;
         }
-)LFX"
-R"LFX(        // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
+        // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
         if (bornNow && LiberaParticleGetSeed(p) != LiberaParticleSeed(
                 LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
         {
@@ -3452,12 +3443,12 @@ R"LFX(        // Its Seed tells a birth from a particle that kept the slot. #437
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
         else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
-        else if (op == 56u) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz,
+)LFX"
+R"LFX(        else if (op == 56u) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz,
             _Instructions[1u].y == 0u ? 0.0 : deltaTime);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns; b = the curve's
-)LFX"
-R"LFX(        // number in a set of several (#116).
+        // number in a set of several (#116).
         else if (op == 57u && integer >= 2u)
             result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(b).x, asfloat(a).x, asfloat(d).x, sim.time,
                 (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
@@ -3475,6 +3466,8 @@ R"LFX(        // number in a set of several (#116).
     if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
+    // #581: as on the CPU, a size below 0 is 0.
+    LiberaParticleSetSize(p, max(LiberaParticleGetSize(p), vec2(0.0, 0.0)));
     LiberaStore__Particles(at,p);
     // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);
@@ -4887,8 +4880,7 @@ uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
 {
     uint offset = (operand & 0xffffffu) + k;
     if ((operand & 0x80000000u) != 0u) return LiberaGpuConstantWord(offset);
-)LFX"
-R"LFX(    return _Registers[offset * stride + particle];
+    return _Registers[offset * stride + particle];
 }
 
 // The lanes of an operand (the rest zero); a missing operand is zero.
@@ -5029,7 +5021,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
+)LFX"
+R"LFX(    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -5040,8 +5033,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else r = LiberaGpuMod(value, asint(b.x));
             result = uvec4(asuint(r), 0u, 0u, 0u);
         }
-)LFX"
-R"LFX(        else if (type == 2u)
+        else if (type == 2u)
         {
             uint r = 0u;
             if (op == 19u) r = LiberaGpuAbs(a.x);
@@ -5175,8 +5167,7 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
     result.direction = vec3(0.0, 0.0, 0.0);
     result.nearest = vec3(0.0, 0.0, 0.0);
     result.force = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    result.tangent = vec3(0.0, 0.0, 0.0);
+    result.tangent = vec3(0.0, 0.0, 0.0);
     result.velocity = vec3(0.0, 0.0, 0.0);
     result.color = vec4(0.0, 0.0, 0.0, 0.0);
     result.channels = vec4(0.0, 0.0, 0.0, 0.0);
@@ -5294,7 +5285,8 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
-    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
+)LFX"
+R"LFX(    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
     if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
@@ -5307,8 +5299,7 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
         float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
         return a + (-b - a) * h + k * h * (1.0 - h);
     }
-)LFX"
-R"LFX(    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
@@ -5436,8 +5427,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
-)LFX"
-R"LFX(                    uint segment = LiberaWorldFieldWord(cellItems + member);
+                    uint segment = LiberaWorldFieldWord(cellItems + member);
                     vec3 sa = LiberaWorldFieldFloat3(data + segment * 8u);
                     vec3 ab = LiberaWorldFieldFloat3(data + segment * 8u + 4u) - sa;
                     float denominator = dot(ab, ab);
@@ -5554,7 +5544,8 @@ R"LFX(                    uint segment = LiberaWorldFieldWord(cellItems + member
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+)LFX"
+R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -5562,8 +5553,7 @@ R"LFX(                    uint segment = LiberaWorldFieldWord(cellItems + member
             float weight = 1.0 - gap / reach;
             if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
-)LFX"
-R"LFX(                // A shell: strongest halfway through the band [reach - shell, reach].
+                // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
@@ -5682,8 +5672,7 @@ R"LFX(                // A shell: strongest halfway through the band [reach - sh
         if (found > 0.0)
         {
             distanceOut = best;
-)LFX"
-R"LFX(            inside = best <= 0.0 ? 1.0 : 0.0;
+            inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
     else if (kind == 6u)
@@ -5792,7 +5781,8 @@ R"LFX(            inside = best <= 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
-        uint mode = LiberaWorldFieldWord(d + 6u);
+)LFX"
+R"LFX(        uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
         if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
@@ -5801,8 +5791,7 @@ R"LFX(            inside = best <= 0.0 ? 1.0 : 0.0;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -5923,8 +5912,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // blend), and 2 + 2i, its b.
     // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
-)LFX"
-R"LFX(    // the mix of both, and the readings after it.
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
@@ -6043,7 +6031,8 @@ uint LiberaPointSetHeader(uint block, uint set)
 uint LiberaPointSetPicks(uint block, uint header, uint domain)
 {
     uint table = LiberaPointSetWord(header + 25u);
-    if (table == 0u) return 0u;
+)LFX"
+R"LFX(    if (table == 0u) return 0u;
     uint list = LiberaPointSetWord(block + table + domain);
     return list == 0u ? 0u : block + list;
 }
@@ -6055,8 +6044,7 @@ float LiberaPointSetCount(uint set, uint domain)
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || domain > 1u) return 0.0;
     uint picks = LiberaPointSetPicks(block, header, domain);
-)LFX"
-R"LFX(    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
+    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
 }
 
 // Picks a Location: an index >= 0 picks that element (wrapped; a weighted set counts only its selected part, #101);
@@ -6175,8 +6163,7 @@ vec3 LiberaPointSetCurvePoint(uint controls, float t)
 {
     float s = 1.0 - t;
     return LiberaPointSetLanes(controls, 0u, 3u).xyz * (s * s * s) +
-)LFX"
-R"LFX(        LiberaPointSetLanes(controls, 1u, 3u).xyz * (3.0 * s * s * t) +
+        LiberaPointSetLanes(controls, 1u, 3u).xyz * (3.0 * s * s * t) +
         LiberaPointSetLanes(controls, 2u, 3u).xyz * (3.0 * s * t * t) +
         LiberaPointSetLanes(controls, 3u, 3u).xyz * (t * t * t);
 }
@@ -6302,15 +6289,15 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     uint a = knots + 2u + (part.x + place) * 5u;
     uint b = knots + 2u + (part.x + (place + 1u) % max(part.z, 1u)) * 5u;
     if (column == 7u)
-        return vec4(mix(LiberaPointSetLanes(a + 2u, 0u, 3u).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u).xyz, at), 0.0);
+)LFX"
+R"LFX(        return vec4(mix(LiberaPointSetLanes(a + 2u, 0u, 3u).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u).xyz, at), 0.0);
     // Up rolls blend the shorter way round; knot rolls blend as given.
     float upA = LiberaPointSetFloat(a);
     float upDelta = LiberaPointSetFloat(b) - upA;
     upDelta -= 6.28318530718 * floor(upDelta / 6.28318530718 + 0.5);
     float rollA = LiberaPointSetFloat(a + 1u);
     float roll = upA + upDelta * at + rollA + (LiberaPointSetFloat(b + 1u) - rollA) * at;
-)LFX"
-R"LFX(    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
+    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
     vec3 tangent = LiberaPointSetCurveTangent(table + 1u, t);
     if (column == 2u) return vec4(tangent, 1.0);
     vec3 transported = mix(LiberaPointSetLanes(step + 1u, 0u, 3u).xyz,
@@ -6424,8 +6411,7 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
             vec3 face = cross(LiberaPointSetCorner(block, header, 0u, b, 3u).xyz - pa,
                 LiberaPointSetCorner(block, header, 0u, c, 3u).xyz - pa);
             float faceLength = length(face);
-)LFX"
-R"LFX(            value.xyz = faceLength > 0.0 ? face / faceLength : vec3(0.0, 1.0, 0.0);
+            value.xyz = faceLength > 0.0 ? face / faceLength : vec3(0.0, 1.0, 0.0);
         }
         value.w = 0.0;
     }
@@ -6552,7 +6538,8 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
 #endif
 
 
-// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
+)LFX"
+R"LFX(// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
 // +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows.
 uint LiberaGpuDiscontinuityRow()
 {
@@ -6566,8 +6553,7 @@ uint LiberaGpuEmitterDeltaRow()
     return 22u;
 }
 
-)LFX"
-R"LFX(// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
+// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
 // the end turned back by the angle, +7 (axis, 0). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
 uint LiberaGpuBirthRow()
@@ -6683,8 +6669,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
 uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thickness, vec3 effectPosition)
 {
     LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, effectPosition);
-)LFX"
-R"LFX(    if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
+    if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(vec4(hit.distance, 0.0, 0.0, 0.0));
     if (selector == 4u) return asuint(vec4(hit.normal, 0.0));
     return asuint(vec4(hit.surface, 0.0));
@@ -6812,7 +6797,8 @@ uint LiberaGpuRangeStart(LiberaGpuStep sim)
 {
     return LiberaGpuRangeFromState() ? _SpawnState[1u] : sim.spawnStart;
 }
-uint LiberaGpuRangeCount(LiberaGpuStep sim)
+)LFX"
+R"LFX(uint LiberaGpuRangeCount(LiberaGpuStep sim)
 {
     return LiberaGpuRangeFromState() ? _SpawnState[2u] : sim.spawnCount;
 }
@@ -6824,8 +6810,7 @@ uint LiberaGpuRangeBornBefore(LiberaGpuStep sim)
     return LiberaGpuRangeFromState() ? _SpawnState[3u] - _SpawnState[2u] : sim.spawnTotal;
 }
 
-)LFX"
-R"LFX(// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
+// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
 // GPU decided, the host does not know which births are its own, so none is.
 float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
 {
@@ -6923,8 +6908,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);
             return;
         }
-)LFX"
-R"LFX(        // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
+        // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
         if (bornNow && LiberaParticleGetSeed(p) != LiberaParticleSeed(
                 LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
         {
@@ -7000,12 +6984,12 @@ R"LFX(        // Its Seed tells a birth from a particle that kept the slot. #437
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
         else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
-        else if (op == 56u) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz,
+)LFX"
+R"LFX(        else if (op == 56u) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz,
             _Instructions[1u].y == 0u ? 0.0 : deltaTime);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns; b = the curve's
-)LFX"
-R"LFX(        // number in a set of several (#116).
+        // number in a set of several (#116).
         else if (op == 57u && integer >= 2u)
             result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(b).x, asfloat(a).x, asfloat(d).x, sim.time,
                 (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
@@ -7023,6 +7007,8 @@ R"LFX(        // number in a set of several (#116).
     if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
+    // #581: as on the CPU, a size below 0 is 0.
+    LiberaParticleSetSize(p, max(LiberaParticleGetSize(p), vec2(0.0, 0.0)));
     LiberaStore__Particles(at,p);
     // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);
@@ -8435,8 +8421,7 @@ uint LiberaGpuOperandWord(uint operand, uint k, uint stride, uint particle)
 {
     uint offset = (operand & 0xffffffu) + k;
     if ((operand & 0x80000000u) != 0u) return LiberaGpuConstantWord(offset);
-)LFX"
-R"LFX(    return _Registers[offset * stride + particle];
+    return _Registers[offset * stride + particle];
 }
 
 // The lanes of an operand (the rest zero); a missing operand is zero.
@@ -8577,7 +8562,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     else if (op == 15u) result = a.x != 0u ? b : c;
     else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
-    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
+)LFX"
+R"LFX(    else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
         if (type == 1u)
         {
@@ -8588,8 +8574,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             else r = LiberaGpuMod(value, asint(b.x));
             result = uvec4(asuint(r), 0u, 0u, 0u);
         }
-)LFX"
-R"LFX(        else if (type == 2u)
+        else if (type == 2u)
         {
             uint r = 0u;
             if (op == 19u) r = LiberaGpuAbs(a.x);
@@ -8723,8 +8708,7 @@ LiberaWorldFieldSample LiberaWorldFieldEmptySample()
     result.direction = vec3(0.0, 0.0, 0.0);
     result.nearest = vec3(0.0, 0.0, 0.0);
     result.force = vec3(0.0, 0.0, 0.0);
-)LFX"
-R"LFX(    result.tangent = vec3(0.0, 0.0, 0.0);
+    result.tangent = vec3(0.0, 0.0, 0.0);
     result.velocity = vec3(0.0, 0.0, 0.0);
     result.color = vec4(0.0, 0.0, 0.0, 0.0);
     result.channels = vec4(0.0, 0.0, 0.0, 0.0);
@@ -8842,7 +8826,8 @@ float LiberaWorldFieldSdfPrimitive(uint primitive, vec3 p, vec3 size)
 
 float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
 {
-    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
+)LFX"
+R"LFX(    if (op == 0u || (op == 3u && k <= 0.0)) return min(a, b);
     if (op == 1u || (op == 4u && k <= 0.0)) return max(a, -b);
     if (op == 2u || (op == 5u && k <= 0.0)) return max(a, b);
     if (op == 3u)
@@ -8855,8 +8840,7 @@ float LiberaWorldFieldSdfFold(uint op, float a, float b, float k)
         float h = clamp(0.5 - 0.5 * (b + a) / k, 0.0, 1.0);
         return a + (-b - a) * h + k * h * (1.0 - h);
     }
-)LFX"
-R"LFX(    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+    float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
     return b + (a - b) * h + k * h * (1.0 - h);
 }
 
@@ -8984,8 +8968,7 @@ LiberaWorldFieldSample LiberaWorldFieldEvaluate(uint field, vec3 p, vec4 anew, f
                 {
                     visited += 1u;
                     if (visited > 4096u) { overBudget = true; break; }
-)LFX"
-R"LFX(                    uint segment = LiberaWorldFieldWord(cellItems + member);
+                    uint segment = LiberaWorldFieldWord(cellItems + member);
                     vec3 sa = LiberaWorldFieldFloat3(data + segment * 8u);
                     vec3 ab = LiberaWorldFieldFloat3(data + segment * 8u + 4u) - sa;
                     float denominator = dot(ab, ab);
@@ -9102,7 +9085,8 @@ R"LFX(                    uint segment = LiberaWorldFieldWord(cellItems + member
             vec3 r = p - at;
             if (coreShape > 1.5) core += axis1 * clamp(dot(r, axis1), -extent.y, extent.y); // capsule: a segment along Y
             else if (coreShape > 0.5)
-                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
+)LFX"
+R"LFX(                core += axis0 * clamp(dot(r, axis0), -extent.x, extent.x) + axis1 * clamp(dot(r, axis1), -extent.y, extent.y) +
                     axis2 * clamp(dot(r, axis2), -extent.z, extent.z);
             vec3 delta = core - p;
             float gap = length(delta);
@@ -9110,8 +9094,7 @@ R"LFX(                    uint segment = LiberaWorldFieldWord(cellItems + member
             float weight = 1.0 - gap / reach;
             if (shell > 0.0) // the CPU has decided it in double: a shell as thick as the reach comes as 0 (packedShell)
             {
-)LFX"
-R"LFX(                // A shell: strongest halfway through the band [reach - shell, reach].
+                // A shell: strongest halfway through the band [reach - shell, reach].
                 weight = 1.0 - abs(gap - (reach - shell * 0.5)) / (shell * 0.5);
                 if (!(weight > 0.0)) continue;
             }
@@ -9230,8 +9213,7 @@ R"LFX(                // A shell: strongest halfway through the band [reach - sh
         if (found > 0.0)
         {
             distanceOut = best;
-)LFX"
-R"LFX(            inside = best <= 0.0 ? 1.0 : 0.0;
+            inside = best <= 0.0 ? 1.0 : 0.0;
         }
     }
     else if (kind == 6u)
@@ -9340,7 +9322,8 @@ R"LFX(            inside = best <= 0.0 ? 1.0 : 0.0;
         distanceOut = signedDistance;
         worldDirection = normal;
         worldNearest = p - normal * signedDistance;
-        uint mode = LiberaWorldFieldWord(d + 6u);
+)LFX"
+R"LFX(        uint mode = LiberaWorldFieldWord(d + 6u);
         vec3 push = vec3(0.0, 0.0, 0.0);
         if (mode == 0u) push = normal;
         else if (mode == 1u) push = -normal * clamp((signedDistance - LiberaWorldFieldFloat(d + 7u)) / radius, -1.0, 1.0);
@@ -9349,8 +9332,7 @@ R"LFX(            inside = best <= 0.0 ? 1.0 : 0.0;
             vec3 flowDirection = LiberaWorldFieldFloat3(d + 8u);
             vec3 tangent = flowDirection - normal * dot(flowDirection, normal);
             float tangentLength = length(tangent);
-)LFX"
-R"LFX(            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
+            push = tangentLength > 1e-9 ? tangent / tangentLength : vec3(0.0, 0.0, 0.0);
         }
         worldForce = push * (LiberaWorldFieldFloat(d + 19u) * influence);
     }
@@ -9471,8 +9453,7 @@ vec4 LiberaWorldFieldRead(uint field, uint selector, vec3 effectPosition)
     // blend), and 2 + 2i, its b.
     // Carry (step `carry` from 1; words 5 + 256 * turn, b, phase, seconds): everything before it is read twice, where the velocity of its b
     // has carried it from. So the order is: that velocity, the readings before the Carry at one place and again at the other,
-)LFX"
-R"LFX(    // the mix of both, and the readings after it.
+    // the mix of both, and the readings after it.
     bool composite = LiberaWorldFieldWord(d) == 5u;
     uint steps = composite ? min(LiberaWorldFieldWord(d + 4u), 8u) : 0u;
     uint stepData = composite ? LiberaWorldFieldWord(d + 5u) : 0u;
@@ -9591,7 +9572,8 @@ uint LiberaPointSetHeader(uint block, uint set)
 uint LiberaPointSetPicks(uint block, uint header, uint domain)
 {
     uint table = LiberaPointSetWord(header + 25u);
-    if (table == 0u) return 0u;
+)LFX"
+R"LFX(    if (table == 0u) return 0u;
     uint list = LiberaPointSetWord(block + table + domain);
     return list == 0u ? 0u : block + list;
 }
@@ -9603,8 +9585,7 @@ float LiberaPointSetCount(uint set, uint domain)
     uint header = LiberaPointSetHeader(block, set);
     if (header == 0u || domain > 1u) return 0.0;
     uint picks = LiberaPointSetPicks(block, header, domain);
-)LFX"
-R"LFX(    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
+    return float(picks != 0u ? LiberaPointSetWord(picks) : LiberaPointSetWord(header + domain));
 }
 
 // Picks a Location: an index >= 0 picks that element (wrapped; a weighted set counts only its selected part, #101);
@@ -9723,8 +9704,7 @@ vec3 LiberaPointSetCurvePoint(uint controls, float t)
 {
     float s = 1.0 - t;
     return LiberaPointSetLanes(controls, 0u, 3u).xyz * (s * s * s) +
-)LFX"
-R"LFX(        LiberaPointSetLanes(controls, 1u, 3u).xyz * (3.0 * s * s * t) +
+        LiberaPointSetLanes(controls, 1u, 3u).xyz * (3.0 * s * s * t) +
         LiberaPointSetLanes(controls, 2u, 3u).xyz * (3.0 * s * t * t) +
         LiberaPointSetLanes(controls, 3u, 3u).xyz * (t * t * t);
 }
@@ -9850,15 +9830,15 @@ vec4 LiberaPointSetCurveRead(uint block, uint header, uint segment, float u, uin
     uint a = knots + 2u + (part.x + place) * 5u;
     uint b = knots + 2u + (part.x + (place + 1u) % max(part.z, 1u)) * 5u;
     if (column == 7u)
-        return vec4(mix(LiberaPointSetLanes(a + 2u, 0u, 3u).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u).xyz, at), 0.0);
+)LFX"
+R"LFX(        return vec4(mix(LiberaPointSetLanes(a + 2u, 0u, 3u).xyz, LiberaPointSetLanes(b + 2u, 0u, 3u).xyz, at), 0.0);
     // Up rolls blend the shorter way round; knot rolls blend as given.
     float upA = LiberaPointSetFloat(a);
     float upDelta = LiberaPointSetFloat(b) - upA;
     upDelta -= 6.28318530718 * floor(upDelta / 6.28318530718 + 0.5);
     float rollA = LiberaPointSetFloat(a + 1u);
     float roll = upA + upDelta * at + rollA + (LiberaPointSetFloat(b + 1u) - rollA) * at;
-)LFX"
-R"LFX(    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
+    if (column == 4u) return vec4(along, roll, 0.0, 0.0);
     vec3 tangent = LiberaPointSetCurveTangent(table + 1u, t);
     if (column == 2u) return vec4(tangent, 1.0);
     vec3 transported = mix(LiberaPointSetLanes(step + 1u, 0u, 3u).xyz,
@@ -9972,8 +9952,7 @@ vec4 LiberaPointSetReadColumn(vec4 location, uint column)
             vec3 face = cross(LiberaPointSetCorner(block, header, 0u, b, 3u).xyz - pa,
                 LiberaPointSetCorner(block, header, 0u, c, 3u).xyz - pa);
             float faceLength = length(face);
-)LFX"
-R"LFX(            value.xyz = faceLength > 0.0 ? face / faceLength : vec3(0.0, 1.0, 0.0);
+            value.xyz = faceLength > 0.0 ? face / faceLength : vec3(0.0, 1.0, 0.0);
         }
         value.w = 0.0;
     }
@@ -10100,7 +10079,8 @@ vec4 LiberaPointSetRead(vec4 location, uint column)
 #endif
 
 
-// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
+)LFX"
+R"LFX(// #128: the first of the six Owner Discontinuity rows in FieldMappings, after the 4 x 4 texture-slot rows:
 // +0 (Happened, Kind, Distance, 0), +1 (Offset, 0), +2..+5 the Delta Matrix rows.
 uint LiberaGpuDiscontinuityRow()
 {
@@ -10114,8 +10094,7 @@ uint LiberaGpuEmitterDeltaRow()
     return 22u;
 }
 
-)LFX"
-R"LFX(// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
+// #437 (docs/design/spread-births.md): the eight rows of births spread along the way of the Emitter Matrix, all zero when
 // they are not: +0 (births to spread, fraction at the start, 1 / amount, angle), +1..+3 the matrix at the start, +4..+6 at
 // the end turned back by the angle, +7 (axis, 0). Core birth_spread::pack makes them. FieldMappings holds 35 rows.
 uint LiberaGpuBirthRow()
@@ -10231,8 +10210,7 @@ LiberaSceneHit LiberaGpuSceneDepth(uint mapBase, uint aux, vec3 effectPosition)
 uvec4 LiberaGpuSceneDepthRead(uint mapBase, uint aux, uint selector, float thickness, vec3 effectPosition)
 {
     LiberaSceneHit hit = LiberaGpuSceneDepth(mapBase, aux, effectPosition);
-)LFX"
-R"LFX(    if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
+    if (selector == 1u) return asuint(vec4(hit.valid && hit.distance < 0.0 && hit.distance > -thickness ? 1.0 : 0.0, 0.0, 0.0, 0.0));
     if (selector == 2u) return asuint(vec4(hit.distance, 0.0, 0.0, 0.0));
     if (selector == 4u) return asuint(vec4(hit.normal, 0.0));
     return asuint(vec4(hit.surface, 0.0));
@@ -10360,7 +10338,8 @@ uint LiberaGpuRangeStart(LiberaGpuStep sim)
 {
     return LiberaGpuRangeFromState() ? _SpawnState[1u] : sim.spawnStart;
 }
-uint LiberaGpuRangeCount(LiberaGpuStep sim)
+)LFX"
+R"LFX(uint LiberaGpuRangeCount(LiberaGpuStep sim)
 {
     return LiberaGpuRangeFromState() ? _SpawnState[2u] : sim.spawnCount;
 }
@@ -10372,8 +10351,7 @@ uint LiberaGpuRangeBornBefore(LiberaGpuStep sim)
     return LiberaGpuRangeFromState() ? _SpawnState[3u] - _SpawnState[2u] : sim.spawnTotal;
 }
 
-)LFX"
-R"LFX(// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
+// #437: where in the step this step's birth `birth` comes, 1 at its end, or -1 when it is not spread. With a range that the
 // GPU decided, the host does not know which births are its own, so none is.
 float LiberaGpuBirthPart(LiberaGpuStep sim, uint birth)
 {
@@ -10471,8 +10449,7 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
             if (LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);
             return;
         }
-)LFX"
-R"LFX(        // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
+        // Its Seed tells a birth from a particle that kept the slot. #437: a spread one has lived only from its place on the way.
         if (bornNow && LiberaParticleGetSeed(p) != LiberaParticleSeed(
                 LiberaInstanceSystemSeed(_Instructions[3u].w, sim.seed), LiberaGpuRangeBornBefore(sim) + birth + 1u))
         {
@@ -10548,12 +10525,12 @@ R"LFX(        // Its Seed tells a birth from a particle that kept the slot. #437
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == 54u) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
         else if (op == 55u) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
-        else if (op == 56u) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz,
+)LFX"
+R"LFX(        else if (op == 56u) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz,
             _Instructions[1u].y == 0u ? 0.0 : deltaTime);
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
         // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns; b = the curve's
-)LFX"
-R"LFX(        // number in a set of several (#116).
+        // number in a set of several (#116).
         else if (op == 57u && integer >= 2u)
             result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(b).x, asfloat(a).x, asfloat(d).x, sim.time,
                 (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
@@ -10571,6 +10548,8 @@ R"LFX(        // number in a set of several (#116).
     if (!LiberaGpuFiniteParticle(p) || !(LiberaParticleGetLifetime(p) > 0.0) || LiberaParticleGetAge(p) >= LiberaParticleGetLifetime(p) - lastPart)
         LiberaParticleSetAlive(p, false);
     LiberaParticleSetAlive(p, LiberaParticleGetAlive(p));
+    // #581: as on the CPU, a size below 0 is 0.
+    LiberaParticleSetSize(p, max(LiberaParticleGetSize(p), vec2(0.0, 0.0)));
     LiberaStore__Particles(at,p);
     // A particle that was alive (or spawned) this step and is dead now: a death with its last values.
     if (!LiberaParticleGetAlive(p) && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(capacity + i, p, 1u);

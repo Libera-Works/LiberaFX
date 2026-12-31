@@ -310,11 +310,12 @@ int main()
         LIBERAFX_CHECK(!run[4].particles[0].alive && run[4].names[0] == 1 && deaths(run, 0) == 1);
     }
     {
-        // A value that is not finite kills as well, and the slot is free.
+        // #581: a stored value that is not finite is 0, and the particle lives on.
         auto update = Kernel{};
         update.write(kPosition, kFloat3, update.constant(kFloat3, {0, kInfinity, 0}));
         const auto run = playAll(born(1), update, steps);
-        LIBERAFX_CHECK(!run[0].particles[0].alive && deaths(run, 0) == 1);
+        const auto& particle = run[0].particles[0];
+        LIBERAFX_CHECK(particle.alive && particle.position[1] == 0 && deaths(run, 0) == 0);
     }
     namedAttributes();
     std::puts("The GPU particle record: ok");

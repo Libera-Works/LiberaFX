@@ -15,7 +15,7 @@ namespace LiberaFx.Unity.Editor
     /// #574 (docs/design/playback-object.md §3 and §4), as Godot's playback_frame_smoke: the events come after the advance and before the
     /// picture of the same frame, and the game's code may do anything, also while the effects are drawn. A frame allocates nothing.
     /// Fixtures: LIBERAFX_UNITY_FIXTURES with fixed-step/playback-pair.lfxp (a Signal in its first frame), fixed-step/playback-loop.lfxp,
-    /// samples/ReferenceFire.lfxp (only draws) and gameio/PreviewFailure.lfxp (an error after half a second).
+    /// and samples/ReferenceFire.lfxp (only draws).
     /// Run in a dedicated project (no -quit); it exits the Editor.
     /// </summary>
     [InitializeOnLoad]
@@ -183,7 +183,7 @@ namespace LiberaFx.Unity.Editor
         // (OnTransformChildrenChanged) or a render pipeline of the game are the same.
         static IEnumerator<object> DestroysWhileDrawing()
         {
-            var first = Place("gameio/PreviewFailure");
+            var first = Place("fixed-step/playback-loop");
             var second = Place("samples/ReferenceFire");
             var third = Place("samples/ReferenceFire");
             var fourth = Place("fixed-step/playback-loop");
@@ -200,6 +200,7 @@ namespace LiberaFx.Unity.Editor
                 time = fourth.EffectTime;
             }
             Application.logMessageReceived += Log;
+            typeof(LiberaFxEffect).GetField("timeScale", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(first, -1f); // no property takes it, and no frame goes on with it
             for (var frame = 0; frame < 60 && done == 0; ++frame) yield return null;
             Application.logMessageReceived -= Log;
             Require(done == 1 && first.State == LiberaFxEffectState.Failed, "The first effect failed, and the log said it once: " + done + ", " + first.State);

@@ -1232,7 +1232,8 @@ uvec4 LiberaGpuLeaving(uvec4 bits)
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
-// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
+)LFX"
+R"LFX(// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
 uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 {
     float value = aux == 64u ? (time > 0.0 ? 1.0 : 0.0) : aux == 65u ? max(time - 1.0, 0.0) : progress;
@@ -1240,8 +1241,7 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 }
 
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
-)LFX"
-R"LFX(uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
+uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
 
 uint LiberaGpuConstantWord(uint k)
@@ -1333,8 +1333,7 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
     if (destination == 0xffffffffu) return;
     uint lanes = LiberaGpuLanes(type);
     _Registers[destination * stride + particle]=v.x;
-)LFX"
-R"LFX(    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
+    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
     if (lanes > 2u) _Registers[(destination + 2u) * stride + particle]=v.z;
     if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
 }
@@ -1497,14 +1496,14 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
         vec4 x = asfloat(a);
         vec4 y = asfloat(b);
         float value = 0.0;
-        if (op == 33u) value = LiberaGpuDot(x, y);
+)LFX"
+R"LFX(        if (op == 33u) value = LiberaGpuDot(x, y);
         else if (LiberaGpuOperandType(first.z) == 0u) value = LiberaGpuAbs(x.x - y.x);
         else value = LiberaGpuLength(x - y);
         result = uvec4(asuint(value), 0u, 0u, 0u);
     }
     else if (op == 34u) result = asuint(vec4(LiberaGpuCross(asfloat(a).xyz, asfloat(b).xyz), 0.0));
-)LFX"
-R"LFX(    // #270 Curve table: a = time, d = (time min, steps per second, unit, bias), aux = first sample word in the
+    // #270 Curve table: a = time, d = (time min, steps per second, unit, bias), aux = first sample word in the
     // constant pool, integer = samples | bits << 16 | steps << 24.
     else if (op == 77u) result = uvec4(asuint(LiberaGpuCurveLut(asfloat(a.x), asfloat(d), aux, second.w)), 0u, 0u, 0u);
     else if (op == 37u) result = uvec4(asuint(LiberaGpuGradientNoise3D(asfloat(a).xyz, b.x)), 0u, 0u, 0u);
@@ -1586,8 +1585,7 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 
 // The strip's direction at the point here between the points before and after it (repeated at an open strip's ends).
 // Where the strip folds back onto itself, over links of any length, it is the chord of the quad: the chords of the two quads there are opposite,
-)LFX"
-R"LFX(// so both place the same edge, with left and right exchanged.
+// so both place the same edge, with left and right exchanged.
 vec3 LiberaTopologyStripDirection(vec3 before, vec3 here, vec3 after, vec3 chord)
 {
     vec3 none = vec3(0.0, 0.0, 0.0);
@@ -1706,15 +1704,15 @@ float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link,
     return max(room, 0.0) / turn;
 }
 
-// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
+)LFX"
+R"LFX(// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
 float LiberaTopologyStripAcross(float held, float reach, uint right)
 {
     if (!(held < reach)) return float(right);
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
-)LFX"
-R"LFX(// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
 // way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
 uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
@@ -1824,8 +1822,7 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 #define LIBERA_IMPORT_GPURIBBONSPARE
 // #301: the spare side directions of a built strip. A strip whose direction is parallel to its facing reference has no
 // side of its own there (the cross product is zero); the draw then takes the direction the strip turns in, stored with
-)LFX"
-R"LFX(// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
+// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
 // the rule itself is GpuTopologyStrip's (LiberaTopologyStripSpareStep), the CPU strip's is LbRibbonFrame.h.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -1977,14 +1974,14 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
+)LFX"
+R"LFX(        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-)LFX"
-R"LFX(// The strip a built point belongs to, or false for a point outside the built range; closed (#186) for a ring.
+// The strip a built point belongs to, or false for a point outside the built range; closed (#186) for a ring.
 bool LiberaRenderStrip(uint i, out uint first, out uint last, out bool closed)
 {
     vec4 strip = _Points[i * 3u + 2u];
@@ -2103,8 +2100,7 @@ void FrameMain(uvec3 id)
     uint last;
     bool closed;
     if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
-)LFX"
-R"LFX(    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
+    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
     vec3 previousSide = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= last; ++k)
     {
@@ -3401,7 +3397,8 @@ uvec4 LiberaGpuLeaving(uvec4 bits)
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
-// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
+)LFX"
+R"LFX(// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
 uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 {
     float value = aux == 64u ? (time > 0.0 ? 1.0 : 0.0) : aux == 65u ? max(time - 1.0, 0.0) : progress;
@@ -3409,8 +3406,7 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 }
 
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
-)LFX"
-R"LFX(uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
+uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
 
 uint LiberaGpuConstantWord(uint k)
@@ -3502,8 +3498,7 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
     if (destination == 0xffffffffu) return;
     uint lanes = LiberaGpuLanes(type);
     _Registers[destination * stride + particle]=v.x;
-)LFX"
-R"LFX(    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
+    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
     if (lanes > 2u) _Registers[(destination + 2u) * stride + particle]=v.z;
     if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
 }
@@ -3666,14 +3661,14 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
         vec4 x = asfloat(a);
         vec4 y = asfloat(b);
         float value = 0.0;
-        if (op == 33u) value = LiberaGpuDot(x, y);
+)LFX"
+R"LFX(        if (op == 33u) value = LiberaGpuDot(x, y);
         else if (LiberaGpuOperandType(first.z) == 0u) value = LiberaGpuAbs(x.x - y.x);
         else value = LiberaGpuLength(x - y);
         result = uvec4(asuint(value), 0u, 0u, 0u);
     }
     else if (op == 34u) result = asuint(vec4(LiberaGpuCross(asfloat(a).xyz, asfloat(b).xyz), 0.0));
-)LFX"
-R"LFX(    // #270 Curve table: a = time, d = (time min, steps per second, unit, bias), aux = first sample word in the
+    // #270 Curve table: a = time, d = (time min, steps per second, unit, bias), aux = first sample word in the
     // constant pool, integer = samples | bits << 16 | steps << 24.
     else if (op == 77u) result = uvec4(asuint(LiberaGpuCurveLut(asfloat(a.x), asfloat(d), aux, second.w)), 0u, 0u, 0u);
     else if (op == 37u) result = uvec4(asuint(LiberaGpuGradientNoise3D(asfloat(a).xyz, b.x)), 0u, 0u, 0u);
@@ -3755,8 +3750,7 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 
 // The strip's direction at the point here between the points before and after it (repeated at an open strip's ends).
 // Where the strip folds back onto itself, over links of any length, it is the chord of the quad: the chords of the two quads there are opposite,
-)LFX"
-R"LFX(// so both place the same edge, with left and right exchanged.
+// so both place the same edge, with left and right exchanged.
 vec3 LiberaTopologyStripDirection(vec3 before, vec3 here, vec3 after, vec3 chord)
 {
     vec3 none = vec3(0.0, 0.0, 0.0);
@@ -3875,15 +3869,15 @@ float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link,
     return max(room, 0.0) / turn;
 }
 
-// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
+)LFX"
+R"LFX(// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
 float LiberaTopologyStripAcross(float held, float reach, uint right)
 {
     if (!(held < reach)) return float(right);
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
-)LFX"
-R"LFX(// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
 // way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
 uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
@@ -3993,8 +3987,7 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 #define LIBERA_IMPORT_GPURIBBONSPARE
 // #301: the spare side directions of a built strip. A strip whose direction is parallel to its facing reference has no
 // side of its own there (the cross product is zero); the draw then takes the direction the strip turns in, stored with
-)LFX"
-R"LFX(// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
+// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
 // the rule itself is GpuTopologyStrip's (LiberaTopologyStripSpareStep), the CPU strip's is LbRibbonFrame.h.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -4146,14 +4139,14 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
+)LFX"
+R"LFX(        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-)LFX"
-R"LFX(// The strip a built point belongs to, or false for a point outside the built range; closed (#186) for a ring.
+// The strip a built point belongs to, or false for a point outside the built range; closed (#186) for a ring.
 bool LiberaRenderStrip(uint i, out uint first, out uint last, out bool closed)
 {
     vec4 strip = _Points[i * 3u + 2u];
@@ -4272,8 +4265,7 @@ void FrameMain(uvec3 id)
     uint last;
     bool closed;
     if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
-)LFX"
-R"LFX(    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
+    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
     vec3 previousSide = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= last; ++k)
     {
@@ -5570,7 +5562,8 @@ uvec4 LiberaGpuLeaving(uvec4 bits)
 uint LiberaGpuInstructionCount() { return _Instructions[0u].w; }
 
 // #290 Finish State (uniforms 64 Is Finishing, 65 Time Since Finish, 66 Progress). time is the effect seconds since
-// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
+)LFX"
+R"LFX(// Finish + 1 while finishing, else 0, so constants nobody filled read "not finishing".
 uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 {
     float value = aux == 64u ? (time > 0.0 ? 1.0 : 0.0) : aux == 65u ? max(time - 1.0, 0.0) : progress;
@@ -5578,8 +5571,7 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 }
 
 // Value types: 0 float, 1 int, 2 uint, 3 bool, 4..6 two..four float lanes.
-)LFX"
-R"LFX(uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
+uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
 
 uint LiberaGpuConstantWord(uint k)
@@ -5671,8 +5663,7 @@ void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particl
     if (destination == 0xffffffffu) return;
     uint lanes = LiberaGpuLanes(type);
     _Registers[destination * stride + particle]=v.x;
-)LFX"
-R"LFX(    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
+    if (lanes > 1u) _Registers[(destination + 1u) * stride + particle]=v.y;
     if (lanes > 2u) _Registers[(destination + 2u) * stride + particle]=v.z;
     if (lanes > 3u) _Registers[(destination + 3u) * stride + particle]=v.w;
 }
@@ -5835,14 +5826,14 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
         vec4 x = asfloat(a);
         vec4 y = asfloat(b);
         float value = 0.0;
-        if (op == 33u) value = LiberaGpuDot(x, y);
+)LFX"
+R"LFX(        if (op == 33u) value = LiberaGpuDot(x, y);
         else if (LiberaGpuOperandType(first.z) == 0u) value = LiberaGpuAbs(x.x - y.x);
         else value = LiberaGpuLength(x - y);
         result = uvec4(asuint(value), 0u, 0u, 0u);
     }
     else if (op == 34u) result = asuint(vec4(LiberaGpuCross(asfloat(a).xyz, asfloat(b).xyz), 0.0));
-)LFX"
-R"LFX(    // #270 Curve table: a = time, d = (time min, steps per second, unit, bias), aux = first sample word in the
+    // #270 Curve table: a = time, d = (time min, steps per second, unit, bias), aux = first sample word in the
     // constant pool, integer = samples | bits << 16 | steps << 24.
     else if (op == 77u) result = uvec4(asuint(LiberaGpuCurveLut(asfloat(a.x), asfloat(d), aux, second.w)), 0u, 0u, 0u);
     else if (op == 37u) result = uvec4(asuint(LiberaGpuGradientNoise3D(asfloat(a).xyz, b.x)), 0u, 0u, 0u);
@@ -5924,8 +5915,7 @@ vec3 LiberaTopologyStripSafeNormal(vec3 v, vec3 fallback)
 
 // The strip's direction at the point here between the points before and after it (repeated at an open strip's ends).
 // Where the strip folds back onto itself, over links of any length, it is the chord of the quad: the chords of the two quads there are opposite,
-)LFX"
-R"LFX(// so both place the same edge, with left and right exchanged.
+// so both place the same edge, with left and right exchanged.
 vec3 LiberaTopologyStripDirection(vec3 before, vec3 here, vec3 after, vec3 chord)
 {
     vec3 none = vec3(0.0, 0.0, 0.0);
@@ -6044,15 +6034,15 @@ float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link,
     return max(room, 0.0) / turn;
 }
 
-// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
+)LFX"
+R"LFX(// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
 float LiberaTopologyStripAcross(float held, float reach, uint right)
 {
     if (!(held < reach)) return float(right);
     return right != 0u ? 0.5 + 0.5 * (held / reach) : 0.5 - 0.5 * (held / reach);
 }
 
-)LFX"
-R"LFX(// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
+// Which edge of the picture a corner is (0: v = 0), as on a CPU ribbon (#511). A CPU strip takes its side in LIBERA's axes, a GPU strip in the
 // host's (x, y, z: LIBERA's axes there). Where the host's axes are LIBERA's in a mirror, as Godot's are, the cross product points the other
 // way. The second plane of a cross ribbon takes one more, and a Width Direction (given, #494) one less: two or none is right already.
 uint LiberaTopologyStripEdge(uint right, uint plane, bool given, vec3 x, vec3 y, vec3 z)
@@ -6162,8 +6152,7 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 #define LIBERA_IMPORT_GPURIBBONSPARE
 // #301: the spare side directions of a built strip. A strip whose direction is parallel to its facing reference has no
 // side of its own there (the cross product is zero); the draw then takes the direction the strip turns in, stored with
-)LFX"
-R"LFX(// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
+// the point. It is built once with the points and depends on no view. Reads and writes the gpu-topology Points buffer;
 // the rule itself is GpuTopologyStrip's (LiberaTopologyStripSpareStep), the CPU strip's is LbRibbonFrame.h.
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
@@ -6315,14 +6304,14 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
+)LFX"
+R"LFX(        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
 }
 
-)LFX"
-R"LFX(// The strip a built point belongs to, or false for a point outside the built range; closed (#186) for a ring.
+// The strip a built point belongs to, or false for a point outside the built range; closed (#186) for a ring.
 bool LiberaRenderStrip(uint i, out uint first, out uint last, out bool closed)
 {
     vec4 strip = _Points[i * 3u + 2u];
@@ -6441,8 +6430,7 @@ void FrameMain(uvec3 id)
     uint last;
     bool closed;
     if (!LiberaRenderStrip(i, first, last, closed) || first != i) return;
-)LFX"
-R"LFX(    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
+    // Points of this strip whose outputs are not finite (or a negative width) keep their built values.
     vec3 previousSide = vec3(0.0, 0.0, 0.0);
     for (uint k = first; k <= last; ++k)
     {

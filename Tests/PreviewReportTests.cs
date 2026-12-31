@@ -14,37 +14,33 @@ internal static class PreviewReportTests
     public static void Run(string library)
     {
         Messages();
+        Failures(library);
         Divisions(library);
         Signals(library);
         PreviewReportValueTests.Run(library);
         Console.WriteLine("Preview report passed.");
     }
 
-    /// <summary>For the engines: an effect that divides by 0 after half a second, and the id of the node that does it; and two that stop,
-    /// after half a second and in their first step.</summary>
+    /// <summary>For the engines: an effect that divides by 0 after half a second, and the id of the node that does it; and one that Core
+    /// refuses.</summary>
     public static void WriteWrong(string folder)
     {
         WriteDividing(folder);
-        File.WriteAllText(Path.Combine(folder, "PreviewFailure.node"), WriteFailing(folder, "PreviewFailure.lfxp", 0.5).ToString("D"));
-        WriteFailing(folder, "PreviewFailureAtStart.lfxp", -1);
+        File.WriteAllBytes(Path.Combine(folder, "PreviewFailureAtStart.lfxp"), SpawnableGroupPackageBinary.Serialize(Refused()));
     }
 
-    // #581: no value stops an effect, so this program is broken by hand. The input of a Point Set Count is always a constant; here it reads
-    // a number that falls below 0 at `seconds`, which Core refuses (InvalidArgument).
-    private static Guid WriteFailing(string folder, string file, double seconds)
+    // No value and no Signal stops an effect (#581), so this program is broken by hand: a node of a type that Core does not have.
+    private static SpawnableGroupPackage Refused()
     {
-        var time = Node("Time");
-        var left = Node("Subtract", FinishFixtures.Parameter("a", "float", seconds));
         var count = Node("PointSetCount", FinishFixtures.Parameter("set", "float", 0d));
         var output = Node("OutputProperty", Text("name", "Value"));
-        GraphConnectionSnapshot[] edges = [new(time.Id, left.Id, "b")];
-        var program = VfxProgram.Compile(new GraphSnapshot([time, left, count, output], [.. edges, new(count.Id, output.Id, "value")]) { AutoDestroyWhenIdle = false });
-        var custom = program.CustomInstructions.Single(item => item.NodeId == count.Id);
-        var source = program.Instructions.ToList().FindIndex(item => item.NodeId == left.Id);
-        custom.Inputs[0] = custom.Inputs[0] with { SourceIndex = source, SourceWidth = 1 };
-        var package = SpawnableGroupPackage.Compile(new GraphSnapshot([time, left, output], [.. edges, new(left.Id, output.Id, "value")]) { AutoDestroyWhenIdle = false });
-        File.WriteAllBytes(Path.Combine(folder, file), SpawnableGroupPackageBinary.Serialize(package with { ParentBytecode = program.ToBinary() }));
-        return count.Id;
+        var bytes = VfxProgram.Compile(new GraphSnapshot([count, output], [new(count.Id, output.Id, "value", "value")]) { AutoDestroyWhenIdle = false }).ToBinary();
+        var type = Convert.FromHexString("4a94e88239e84efb92c7180000000052");
+        var at = bytes.AsSpan().IndexOf(type);
+        Require(at >= 0, "The program names the type of its node.");
+        bytes[at + 15] = 0xee;
+        var package = SpawnableGroupPackage.Compile(new GraphSnapshot([output], []) { AutoDestroyWhenIdle = false });
+        return package with { ParentBytecode = bytes };
     }
 
     private static void WriteDividing(string folder)
@@ -54,6 +50,13 @@ internal static class PreviewReportTests
         var package = SpawnableGroupPackage.Compile(new GraphSnapshot([.. nodes, output], [.. edges, new(wrong.Id, output.Id, "value")]) { AutoDestroyWhenIdle = false });
         File.WriteAllBytes(Path.Combine(folder, "PreviewWrongValue.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
         File.WriteAllText(Path.Combine(folder, "PreviewWrongValue.node"), wrong.Id.ToString("D"));
+    }
+
+    private static void Failures(string library)
+    {
+        try { using var host = new EditorNativeHostSession(Refused(), library); }
+        catch (NativeHostException) { return; }
+        throw new InvalidOperationException("A program with a node that Core does not have must be refused.");
     }
 
     private static void Divisions(string library)

@@ -70,7 +70,7 @@ namespace LiberaFx.Unity.Editor
         {
             if (!SessionState.GetBool(Key, false) || state != PlayModeStateChange.EnteredPlayMode) return;
             Time.captureDeltaTime = 1f / 60;
-            camera = new GameObject("Engine tests camera").AddComponent<Camera>();
+            camera = new GameObject("Engine tests camera").AddComponent<Camera>(); camera.allowMSAA = false; // else the project's setting mixes the colors at the edges
             camera.transform.position = new Vector3(0, 0, -20);
             camera.tag = "MainCamera";
             script = All();
@@ -102,7 +102,7 @@ namespace LiberaFx.Unity.Editor
                 var things = seen ? Studio(scene.view, urp) : null;
                 if (scene.beside.metres > 0)
                 {
-                    beside = new GameObject("Engine tests camera beside").AddComponent<Camera>();
+                    beside = new GameObject("Engine tests camera beside").AddComponent<Camera>(); beside.allowMSAA = false;
                     Aim(beside, scene.beside);
                 }
                 if (seen) yield return null; // the pipeline is there in the next frame
