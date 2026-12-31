@@ -39,7 +39,7 @@ These are the same particles at the same moment: on the left only a Sprite, in t
 
 ## Make one and use it {#use}
 
-1. **Choose the place.** To draw particles, open a [CPU Particle](cpu-particles.md#5-renderers-choose-how-particles-look) or a [GPU Particle](gpu-particles.md#gpu-renderers-and-materials). For a single thing, such as a glowing ring or a shield, add a [Direct Draw](direct-draw.md).
+1. **Choose the place.** To draw particles, open a **Particle** card ([Particles](cpu-particles.md#5-renderers-choose-how-particles-look), [Particles on the GPU](gpu-particles.md#gpu-renderers-and-materials)). For a single thing, such as a glowing ring or a shield, add a [Direct Draw](direct-draw.md).
 2. **Add a card.** Click **+ Add Renderer** and choose one of those below.
 3. **Connect the look.** The node outside gets a **Material** pin with the name of the card. Connect a material to it.
 
@@ -216,7 +216,7 @@ More: [Quality and LOD](quality-lod.md)
 
 Textures go into a material, never straight into a card.
 
-To use values of the particles in a **Procedural Material**, choose them in the card's Inspector under **Particle values → Material**. Their number is limited. A Model card takes 12 numbers (a value made of three numbers, such as a direction, counts as three). A GPU Ribbon card takes 16 numbers, together with those its Render Graph reads. A GPU Model card takes no whole numbers. A Metaball card does not have this setting.
+To use values of the particles in a **Procedural Material**, choose them in the card's Inspector under **Particle values → Material**. Their number is limited. A Model card takes 12 numbers (a value made of three numbers, such as a direction, counts as three). A Ribbon card on the GPU takes 16 numbers, together with those its Render Graph reads. A Model card on the GPU takes no whole numbers. A Metaball card does not have this setting.
 
 ## Together with the other domains {#together}
 

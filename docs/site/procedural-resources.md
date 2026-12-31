@@ -471,7 +471,7 @@ fireball layers of the reference effects (**ReferenceSmoke**, **ReferenceFire**,
   (no fade), never a guess: see [Engine differences](engine-differences.md#soft-particles).
 * A sprite with no Material connected (the built-in sprite material) has the same two fades as settings
   on its renderer: **Soft distance (m)** and **Camera fade start (m)** / **Camera fade length (m)** on the
-  CPU, Direct and GPU Sprite Renderer. 0 (the default) turns a fade off. With a Material connected, use the
+  Sprite Renderer (CPU, GPU or Direct). 0 (the default) turns a fade off. With a Material connected, use the
   operations above instead; the settings are refused there.
 
 ## Fade at a LOD border {#lod-fade}

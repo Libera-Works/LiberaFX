@@ -4,7 +4,7 @@ title: Sprite Animation
 
 # Sprite Animation
 
-**スプライトアニメーション** で画像からセルを切り出し、コマを並べて、**CPU Particle**・**GPU Particle**・**Direct Draw** の Sprite レンダラーに適用します。各パーティクルは自分が生まれてからの時間で再生するので、コマ送りの計算をノードで組む必要はありません。
+**スプライトアニメーション** で画像からセルを切り出し、コマを並べて、**Particle** カード（CPU・GPU）や **Direct Draw** の Sprite レンダラーに適用します。各パーティクルは自分が生まれてからの時間で再生するので、コマ送りの計算をノードで組む必要はありません。
 
 レンダラー自身はテクスチャを持ちません。テクスチャはレンダラーの **マテリアル** に属し、マテリアルがレンダラーから受け取るコマの値でアニメーションを再生します。
 
@@ -12,7 +12,7 @@ title: Sprite Animation
 
 ## 1. パーティクルを選び、スプライトアニメーションを開く
 
-1. メイングラフで **CPU Particle**・**GPU Particle**・Direct Draw のいずれかを選びます。
+1. メイングラフで **Particle** カード（CPU・GPU）または Direct Draw のいずれかを選びます。
 2. **ウィンドウ → スプライトアニメーション** を開きます。
 3. 既存のアニメーションを直す場合は、先に **選択ノードの設定を読み込む** を押します。
 
@@ -82,7 +82,7 @@ CPU・GPU パーティクルのどちらでも、Sprite エディターのアニ
 * 自作の **Engine Material** で再生するには、エンジン側のシェーダーでフリップブックの値を読む必要があります（シェーダーの仕様は [エンジンのマテリアル](engine-integration.md#engine-materials) を参照してください）。これらを使わないマテリアルは、テクスチャ全体を表示します。
 * Sprite レンダラーの **フレームブレンド** をオンにすると、コマ間をなめらかにつなぎます。スローモーションで効果があります。
 
-レンダラーについては [CPU Particle](cpu-particles.md)・[GPU Particle](gpu-particles.md)を参照してください。
+レンダラーについては [Particles](cpu-particles.md)・[Particles on the GPU](gpu-particles.md)を参照してください。
 
 ## 次に進む
 

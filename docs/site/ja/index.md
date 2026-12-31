@@ -96,8 +96,8 @@ LIBERA FX には、自分の言語が 2 つあります。どちらも知らな�
 粒を出して動かす。CPU は細かい制御、GPU は大量の粒に。
 {: .doc-card-desc}
 
-[CPU Particle](cpu-particles.md) ·
-[GPU Particle](gpu-particles.md) ·
+[Particles](cpu-particles.md) ·
+[Particles on the GPU](gpu-particles.md) ·
 [Goal](particle-goals.md)
 {: .doc-card-links}
 

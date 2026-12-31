@@ -2,7 +2,7 @@
 title: Render Target
 ---
 
-[ホーム](index.md) · [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Procedural Resources](procedural-resources.md)
+[ホーム](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Procedural Resources](procedural-resources.md)
 
 # Render Target
 
@@ -18,12 +18,12 @@ title: Render Target
 
 ## Flow の Target カード
 
-CPU Particle・GPU Particle・Direct Draw の Flow では、レンダラーが Target カードの下に並びます。
+**Particle** カード（CPU・GPU）と **Direct Draw** の Flow では、レンダラーが Target カードの下に並びます。
 新しいパーティクルは **ターゲット: フレームバッファー** で始まります。サンプル `DistortionShockwave` の
 *Shock wave* パーティクルには **ターゲット: レンダーテクスチャー「Distortion」** だけがあるので、
 スプライトは画面ではなくスロットに描かれます。
 
-[![Shock wave の CPU パーティクルの Flow：Spawn・Update・Connect の後に、ターゲット: レンダーテクスチャー「Distortion」と CPU Sprite Renderer、+ Renderer を追加、+ ターゲットを追加](../images/editor/render-targets-flow-ja.png)](../images/editor/render-targets-flow-ja.png)
+[![Shock wave の Particle の Flow：Spawn・Update・Connect の後に、ターゲット: レンダーテクスチャー「Distortion」と Sprite Renderer、+ Renderer を追加、+ ターゲットを追加](../images/editor/render-targets-flow-ja.png)](../images/editor/render-targets-flow-ja.png)
 
 - Target カードごとに **+ Renderer を追加** があります。そのターゲットに置けるレンダラーだけが
   出てきます。Sprite・Model・Metaball・Ribbon のカードは、どのターゲットにも置けます。
@@ -62,8 +62,8 @@ Material ピンから渡すので、薄くなる速さはフレームレート�
 
 1. **Add Node** を開き、**ディストーションリング (組み込み)**
    （`builtin:distortion-ring`）を追加します。開いて編集できる、普通の Procedural Material です。
-2. CPU Particle の Flow で **+ ターゲットを追加** ▸ **レンダーテクスチャー: Distortion** ▸
-   **CPU Sprite Renderer** を選びます。
+2. **Particle** カードの Flow で **+ ターゲットを追加** ▸ **レンダーテクスチャー: Distortion** ▸
+   **Sprite Renderer** を選びます。
 3. ディストーションリングのマテリアルを、そのレンダラーの Material ピンにつなぎます。
 4. マテリアルの **半径（Radius）**・**幅（Width）**・**強さ（Strength）** ピンに値をつないでリングを動かします。
    たとえばパーティクルの年齢に応じたカーブを半径につなぎます。パーティクルの色のアルファを下げると、
@@ -77,7 +77,7 @@ Material ピンから渡すので、薄くなる速さはフレームレート�
 マイナスの値なら左と上です。ブレンドが **Add** のスロットは、R と G をそのまま足し、アルファを掛けません。
 薄くしたいときは、マテリアルの中で R と G に掛けてください。
 
-GPU Particle（**GPU Sprite Renderer**）や Direct Draw（**Direct Sprite Renderer**）でも同じ手順です。
+**動かす場所** が **CPU** でも **GPU** でも、Direct Draw（**Direct Sprite Renderer**）でも同じ手順です。
 スプライト 1 枚とリングのマテリアルを持つ Direct Draw は、Draw Matrix の位置に置く 1 つの衝撃波になります。
 
 ## サンプル {#samples}
@@ -87,7 +87,7 @@ AI クライアントにスタイル名を指定して `libera_create_particle_s
 
 | サンプル | 内容 |
 | --- | --- |
-| `DistortionShockwave.lfxproj` | CPU Particle が 2 秒ごとに四角形を 1 つ出し、**レンダーテクスチャー: Distortion** の下でディストーションリングのマテリアルで描きます。Render Graph で、1.2 秒の寿命の間に四角形を 0.5 m から 6.5 m に広げ、色のアルファを 1 から 0 に下げるので、リングは広がりながら消えます。 |
+| `DistortionShockwave.lfxproj` | **Particle** カードが 2 秒ごとに四角形を 1 つ出し、**レンダーテクスチャー: Distortion** の下でディストーションリングのマテリアルで描きます。Render Graph で、1.2 秒の寿命の間に四角形を 0.5 m から 6.5 m に広げ、色のアルファを 1 から 0 に下げるので、リングは広がりながら消えます。 |
 | `DistortionTrailFade.lfxproj` | Direct Draw の四角形がオーナーの前で縦の円を描いて動き（Draw Matrix）、毎フレームリングをスロットに描きます。もう 1 つの Direct Draw **Fade quad** はビューを覆い、**スロットのブレンド：Multiply** でスロットの最初に描きます。その Procedural Material は、Delta Time からマテリアルのピンに渡した `exp(−1.5 × Δt)` を R・G・B・A に出します。残像のリングの強さ（Strength）ピンには `0.16 × (1 − 係数)` を渡します。 |
 
 残像を残すには、Distortion スロットの **クリア** を **InUse** にする必要があります。サンプルはプロジェクトの

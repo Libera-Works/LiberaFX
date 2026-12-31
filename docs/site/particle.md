@@ -2,7 +2,7 @@
 title: Particle
 ---
 
-[Home](index.md) · [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md) · [Goal](particle-goals.md)
+[Home](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md) · [Goal](particle-goals.md)
 
 # Particle
 
@@ -38,7 +38,7 @@ Both fireworks are particles. On the left they spread into a star (sample `CpuPo
 
 ## Make one and use it {#use}
 
-1. **Place the particles.** Put a **CPU Particle** into the Effect Graph and double-click it.
+1. **Place the particles.** Put a **Particle** card into the Effect Graph (**New CPU Particle** sets **Runs on** to **CPU**, **New GPU Particle** sets it to **GPU**) and double-click it.
 2. **Say how many.** On the **Emission** card, set how many come each second, or how many come at once.
 3. **Say how they are born.** On the **Spawn** card, set place, speed, life, size and colour.
 4. **Say how they live.** On the **Update** card, add gravity or wind, and change colour and size.
@@ -47,19 +47,19 @@ Both fireworks are particles. On the left they spread into a star (sample `CpuPo
 
 **Tip:** to learn it with your hands, start with [Make a fountain](first-fountain.md).
 
-## CPU Particle and GPU Particle {#cpu-or-gpu}
+## CPU and GPU {#cpu-or-gpu}
 
-Both have the same cards. When in doubt, start with CPU Particle.
+Every particle system uses the same **Particle** card with the same Flow (**Emission → Spawn → Update → Connect → Renderers**). Choose **CPU** (default) or **GPU** in the card's **Runs on** setting; you can switch back and forth without losing your graphs or renderers. When in doubt, start on **CPU**.
 
-| | CPU Particle | GPU Particle |
+| | Runs on **CPU** | Runs on **GPU** |
 | --- | --- | --- |
 | Good at | Sparks, debris and rockets, where each one counts | Sandstorms, magic dust and heavy snow that fill the space |
-| How you build it | With the usual nodes | With the nodes for the GPU |
-| Only here | **Nearby Particles**, which looks for others close by | Riding on the flow of smoke ([Fluid](fluid.md#drive-another-gpu-particle-system)) |
+| How you build it | Spawn, Update, Connect and Renderer graphs | The same graphs (CPU-only Signal and neighbour nodes stay grey with a reason if switched) |
+| Only here | **Nearby Particles**, **Particle Output** and Signals inside stages | Huge counts on the GPU and same-frame flow from a [Fluid](fluid.md#drive-another-gpu-particle-system) |
 
 **Tip:** one effect can have both: the sparks that you look at on the CPU, the fine dust around them on the GPU.
 
-More: [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md)
+More: [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md)
 
 ## Give birth to particles {#birth}
 
@@ -217,6 +217,6 @@ More: [Event Points](point-sets.md#event-points)
 ## Next steps
 
 - Open the sample `CpuFountain`, set **Emitter Rate** to 20 and to 2000, and compare.
-- [CPU Particle](cpu-particles.md), for each card and every setting.
-- [GPU Particle](gpu-particles.md), for very many particles.
+- [Particles](cpu-particles.md), for each card and every setting.
+- [Particles on the GPU](gpu-particles.md), for very many particles.
 - [Goals](particle-goals.md), to turn one shape into another.

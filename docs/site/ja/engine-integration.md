@@ -251,7 +251,7 @@ Content Browser でコンパイル済み `.lfxp` パッケージを `ULiberaSpaw
 GPU 専用アセットは `ULiberaGpuEffectAsset` として引き続き利用でき、コンポーネントの
 **GpuEffect** スロットに割り当てます。エフェクト全体を使う場合は `.lfxp` を使います。
 GPU 専用アセットは `.lfxgpu` ファイルからインポートします。中身は GPU プログラムひとつです。
-MCP ツール `gpu_export_bundle` に `lfxgpuPath` を渡すと GPU パーティクルから書き出し、Core の
+MCP ツール `gpu_export_bundle` に `lfxgpuPath` を渡すと GPU で動かす Particle から書き出し、Core の
 `readGpuProgram` が読み取ります。`.lfxp` と同じくメートルで再生され、コンポーネントが
 Unreal の単位と軸に変換します（[単位](engine-differences.md#units)）。
 
@@ -659,12 +659,12 @@ Unreal では、スプライトのマテリアルに *Used with Instanced Static
 スプライトエディターで作るフリップブックは[Sprite Animation](sprite-animation.md)を参照してください。
 
 **メタボール**は、Metaball カードの Material ピンのマテリアルか、組み込みの面（ライティングありの頂点カラー）で描きます。
-GPU Metaball Renderer は面を GPU で作ります。Engine Material をつないだ GPU パーティクルのリボンも同じです（下記）。
+GPU パーティクルの Metaball Renderer は面を GPU で作ります。Engine Material をつないだ GPU パーティクルのリボンも同じです（下記）。
 Godot でこれらに Engine Material を付けるときは、
 spatial シェーダーで `res://addons/liberafx/shaders/libera_metaball.gdshaderinc` を include し、
 `vertex()` の最初で `LIBERA_METABALL_VERTEX` を呼ぶ `ShaderMaterial` にしてください。
 この呼び出しが面の位置・法線・色・UV を読み出します。それ以外の Godot のマテリアルでは組み込みの面で描き、
-Godot が 1 回警告を出します。CPU と Direct の Metaball Renderer は、どのマテリアルでも描けます。
+Godot が 1 回警告を出します。CPU パーティクルと Direct Draw の Metaball Renderer は、どのマテリアルでも描けます。
 Godot はメッシュの色を 0〜1 に収めるので、1 より大きい色が必要なシェーダーでは、ここでも `LIBERA_METABALL_VERTEX` を呼んでください。
 同じシェーダーで CPU と GPU のメタボールを描けます。Unreal の **Vertex Color** ノードは、1 より大きい色もリニアの光のまま渡します。
 

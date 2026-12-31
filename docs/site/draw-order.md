@@ -2,7 +2,7 @@
 title: Draw order
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Render Target](render-targets.md)
+[Home](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Render Target](render-targets.md)
 
 # Draw order
 
@@ -47,8 +47,7 @@ The Draw Stack is one list for the whole document:
   only inside its scope.
 - **Entries are renderer cards**, not nodes: a particle with a Sprite and a
   Ribbon renderer has two entries, and they can sit apart. Each entry shows
-  the name of the node that holds it (the CPU Particle, GPU Particle or
-  Direct Draw) and its card.
+  the name of the node that holds it (the **Particle** card or **Direct Draw**) and its card.
 - **Higher in the list draws first** (behind).
 - **Drag** an entry to change its order. Under the Framebuffer, drop it into
   another Sort Group to move it there, or drag it into another compatible
@@ -56,7 +55,7 @@ The Draw Stack is one list for the whole document:
   You can also change **Target**, **Sort Group**, and **Sort Order** directly in
   the renderer's **Inspector** (see [Render Targets](render-targets.md)).
   Each drag or Inspector change is one undo step.
-- **Click** an entry to open its node: a GPU Particle opens its Flow, other
+- **Click** an entry to open its node: a **Particle** card on the GPU opens its Flow, other
   renderers select their node in its graph.
 - **New renderers go to the end** of their section (their Sort Group, or the
   first group, under their Target). Nothing is ever "not in the order".
@@ -142,11 +141,11 @@ renderer card says how that box is found, in the Inspector under
   (metres on every side, default 0.5) for sprite size, Render Graph offsets
   and wobble.
 - **Fixed**: the box you set, **Bounds center** and **Bounds half size**
-  (metres, every half size above 0), grown by the padding. GPU renderers are
+  (metres, every half size above 0), grown by the padding. Renderers on GPU particles are
   never Auto (their positions never reach the CPU): they start Fixed with a
   5 m half size at the owner and no padding, and the Inspector offers Fixed
-  and Camera. A GPU Ribbon Renderer, and a Direct Ribbon Renderer that draws GPU particles, must
-  not be Auto either; a GPU Ribbon Renderer starts that way.
+  and Camera. A **Ribbon Renderer** on the GPU, and a Direct Ribbon Renderer that draws GPU particles, must
+  not be Auto either; a Ribbon card on the GPU starts that way.
 - **Camera** (any renderer, GPU included): the same box, but centred at the
   drawing camera's position plus Bounds center, on world axes, re-placed every
   frame. Use it for renderers that draw around the camera with
@@ -168,7 +167,7 @@ particles fly out of their box, they vanish as soon as only that part is on the
 screen. So the preview in the engine measures where GPU sprites, models and ribbons
 are drawn, from the moment the preview of your last edit began:
 
-- When something was drawn outside, the renderer's card in the GPU Particle, its
+- When something was drawn outside, the renderer's card in the **Particle** card, its
   Inspector and **Problems** say how far, and on which side: "2.5 m past the side
   +X, 1 m below (−Y)". A distance under 1 cm is left out.
 - **Fit the box to the preview**, on the card and in the Inspector, sets Bounds

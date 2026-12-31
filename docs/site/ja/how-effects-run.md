@@ -97,7 +97,7 @@ LIBERA FX には 3 つの小さな VM があります。
 | VM | 動かすもの |
 | --- | --- |
 | CPU | CPU Particle、Effect Graph、Render Graph |
-| GPU | GPU Particle、GPU 側の Render Graph |
+| GPU | Particle（**動かす場所** が **GPU**）、GPU 側の Render Graph |
 | Pixel | Procedural Texture、Procedural Material |
 
 CPU VM は多数のパーティクルをまとめて対象にし、命令を 1 つずつ順に実行します。Core が自分でスレッドを作ることはなく、エンジンがスレッドを貸し出します。
@@ -154,7 +154,7 @@ Core はグラフィックス API を直接呼び出しません。毎フレー�
 | 知りたいこと | ページ |
 | --- | --- |
 | 独自エンジンに組み込む | [独自エンジンへの組み込み](custom-engine.md) |
-| GPU Particle を作って動かす | [GPU Particle](gpu-particles.md) |
+| GPU でパーティクルを動かして描く | [GPU で動かすパーティクル](gpu-particles.md) |
 | ノードパックで独自の演算を足す | [ノードパック](node-packs.md) |
 | エンジンごとの違いを調べる | [エンジンごとの違い](engine-differences.md) |
 | コマンドラインから変換する | [一括変換](batch-conversion.md) |

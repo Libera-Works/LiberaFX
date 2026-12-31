@@ -24,7 +24,7 @@ Fields that an effect makes and reads only by itself, such as fluid velocity or 
 
 ![World Fields flow: tagged effects, Primitive Fields, and game shapes feed the World Field graph, which named effects read](images/diagrams/world-fields-flow.png)
 
-1. **Tag** what other effects should find. Select a particle (or the effect) and use the **Tags** button, for example `Libera.Trail`. Tags use dots for parent and child names, such as `Ki.Blue`. A particle system (CPU Particle, GPU Particle, Fluid 3D or Direct Draw) is collected only when its **Write to World Field** is on. It is off by default, so tagging an effect does not publish all of its particles.
+1. **Tag** what other effects should find. Select a particle (or the effect) and use the **Tags** button, for example `Libera.Trail`. A particle system (**Particle** card on CPU or GPU, Fluid 3D or Direct Draw) is collected only when its **Write to World Field** is on. Tags use dots for parent and child names, such as `Ki.Blue`. It is off by default, so tagging an effect does not publish all of its particles.
 2. Open the **World Field** card at the top of the file and choose **Edit Graph**. Add a node that collects tagged things and give the field a **Field name**.
 3. In the Effect Graph, read the field by its name with a **World Field** node inside a particle's Spawn or Update.
 
@@ -135,7 +135,7 @@ Typical uses:
 - **Turbulence inside a ball**: Noise × a Primitive sphere (Multiply), then + the same sphere (Add) to pull strays back. Sample **FieldNoiseSphere**.
 - **A puff of air**: a Gradient push × a short-lived Primitive sphere (Time **Burst**) as the Source of a Fluid Simulation Field. Sample **FieldVortexPuff**.
 - **Smoke that swirls into a hole and is blown away**: four simple Fields added together, one of them delayed. See [How it is made](#smoke-swirl).
-- <span id="glow-near-a-stream"></span>**Sparks that glow near a stream of particles**: tag the stream's CPU Particle `Libera.Trail`. In the World Field graph, add **Collect Libera Particles** with the same tag, **Shape** 1, **Radius** 0.8 and **Exclude this effect** off. In the sparks' Update, a **World Field** node reads it; multiply their brightness by **Influence**.
+- <span id="glow-near-a-stream"></span>**Sparks that glow near a stream of particles**: tag the stream's **Particle** card `Libera.Trail`. In the World Field graph, add **Collect Libera Particles** with the same tag, **Shape** 1, **Radius** 0.8 and **Exclude this effect** off. In the sparks' Update, a **World Field** node reads it; multiply their brightness by **Influence**.
 - **Things that cling to lines**: a Derived Field from a topology. Sample **CpuPointSetTopology** (the ball).
 - **Particles that react to a ribbon**: a Derived Field from a ribbon's Trail, read by other particles. Sample **GpuRibbonDust**.
 - **Particles carried by a ribbon, further when it is faster**: a Line Velocity Field × a Derived Field of the same Trail. Sample **GpuRibbonDust**; see [How it is made](#carried-by-a-ribbon).
@@ -215,7 +215,7 @@ The smoke plays on the CPU: up to about 1,500 particles.
 
 ## Read a field in particles
 
-In a CPU Particle, add **World Field** to Spawn or Update and choose the field. Its outputs:
+In a **Particle** card (CPU or GPU), add **World Field** to Spawn or Update and choose the field (wire its **Position** pin to sample somewhere other than the particle's current position). Its outputs:
 
 | Output | Meaning |
 |---|---|
@@ -229,7 +229,7 @@ In a CPU Particle, add **World Field** to Spawn or Update and choose the field. 
 | **Along**, **Tangent** | With a ribbon-shaped field: 0 to 1 along the ribbon, and its direction. |
 | **Captured**, **Time Since Captured**, **Capture Order** | With a field that remembers: whether the nearest particle was captured, how long ago, and its place in the order (0 first). |
 
-**World Field (Scalar)** and **World Field (Vector3)** read one output as a single value. GPU particles read the same outputs in their kernels, and a Field can push a Fluid 2D or Fluid 3D (**Pushed by**); see [GPU particles](gpu-particles.md), [Fluid](fluid.md#push-the-fluid-with-world-fields-wind).
+**World Field (Scalar)** and **World Field (Vector3)** read one output as a single value. GPU particles read the same outputs through **World Field**, and a Field can push a Fluid 2D or Fluid 3D (**Pushed by**); see [Particles on the GPU](gpu-particles.md), [Fluid](fluid.md#push-the-fluid-with-world-fields-wind).
 
 ## Surfaces: SDF Field
 
@@ -241,22 +241,22 @@ An **SDF Field** is the signed distance to a surface: particles can stick to it,
 
 Readers get, everywhere: **Distance** (negative inside), **Inside**, **Direction** (the outward normal) and **Nearest Point** (the closest surface point). **Influence** is 1 inside and fades to 0 at Radius outside. **Offset**, the Draw Matrix and the Owner Matrix move the surface with the effect.
 
-In a GPU Particle kernel, **Collide** also works on an SDF Field, with the outputs **position**, **velocity** and **hit**, like Scene Depth below but for the whole surface, on screen or not.
+In Spawn or Update on CPU or GPU, **Collide Field** also works on an SDF Field, outputting **Position**, **Velocity** and **Hit**, like Scene Depth below but for the whole surface, on screen or not.
 
 ## Collide with the scene (Scene Depth)
 
 **Scene Depth** (World Field graph) is a field made from the depth of what the camera sees, so GPU particles can hit the floor, walls and characters on screen. Give it a **Field name**. **Thickness** is how far behind a surface still counts as inside it; anything deeper is treated as being behind the object, not in it. **Collide** also catches a particle that was in front of the surface one step before, so fast particles do not fall through when a frame takes long.
 
-In a GPU Particle kernel:
+In Spawn or Update:
 
-- **Collide** pushes a particle that hit the scene back onto the surface and bounces it. Its inputs are the position, the velocity and settings (radius, bounce, friction). Choose the output **position**, **velocity** or **hit** (1 when it touched), and write position and velocity back with two Collide nodes. **Radius from Size** takes the radius [from the particle's Size](cpu-particles.md#radius-from-the-size).
+- **Collide Field** (CPU or GPU; or **Collide Scene Depth** on CPU) bounces a particle that hit the scene back onto the surface. Choose the Scene Depth field by name and wire the moved position, velocity and settings (Radius or **Radius from Size**, Bounce, Friction); read back **Position**, **Velocity** and **Hit** (`1` when it touched). See [Radius from the size](cpu-particles.md#radius-from-the-size).
 - **World Field** on the Scene Depth field reads **Distance** (height above the surface along the view), **Inside**, **Direction** (the surface normal) and **Nearest Point** (the surface point).
 
 Limits:
 
 - Only what is on screen collides. Particles outside the view, or behind something closer to the camera, do not.
 - The depth is the previous frame's, as each step reads the depth captured after the last frame's base pass.
-- Only GPU particles can read Scene Depth.
+- **World Field** reads Scene Depth on the GPU only (**Collide Field** and **Collide Scene Depth** handle scene collisions on CPU or GPU).
 
 Each engine captures scene depth automatically for the main view. For custom cameras or render-pass details, see [SDK and runtime reference](engine-integration.md).
 
@@ -270,7 +270,7 @@ A Field Source on a character makes it an *Actor Field*: effects react to the ch
 
 - **Bones**: list bones (Unreal: bones or sockets of the component it is attached to; Unity: Transforms; Godot: bones of a Skeleton3D, by default the nearest parent one). The source then puts one shape at each bone, every frame, for example one per hand. With no bones it uses its own transform.
 - **Strength** multiplies the Strength of every Collect External Shapes that reads it, so the game can charge or calm a hand (0 still answers Distance, Velocity and Channels).
-- **Channels** are four numbers the game sets; effects read them from the nearest shape through the World Field **Channels** output (GPU: `worldField("Name:channels", position)`).
+- **Channels** are four numbers the game sets; effects read them from the nearest shape through the World Field **Channels** output.
 - **Ignored effects**: effects that do not see this source, for example the player's own aura. Other effects still do.
 - **Enabled** off (Unity: the component's enabled box) removes the shapes until it is on again.
 - On the effect side, **Push** chooses **Out** (away from the shape; a negative Strength pulls in) or **Around** (turns around the shape's up axis, like a vortex, so particles circle a character; with a positive Strength they turn clockwise seen from above). Pair it with a **Spring** to the particle's Home (see [Particle goals](particle-goals.md#spring-back-home)) to bring the particles back when the character leaves.

@@ -2,7 +2,7 @@
 title: Material Parameters
 ---
 
-[Home](index.md) · [Render Graph](render-graph.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Engine integration](engine-integration.md)
+[Home](index.md) · [Render Graph](render-graph.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md) · [Engine integration](engine-integration.md)
 
 # Material Parameters
 

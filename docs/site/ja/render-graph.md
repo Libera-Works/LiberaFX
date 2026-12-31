@@ -2,7 +2,7 @@
 title: Render Graph
 ---
 
-[ホーム](index.md) · [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md) · [Topology](particle-topology.md)
+[ホーム](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md) · [Topology](particle-topology.md)
 
 # Render Graph
 
@@ -16,10 +16,7 @@ Render Graph は粒の値を読むだけで、変えることはありません�
 
 ## 開き方と編集
 
-* **CPU Particle**：パーティクルの Flow で、**CPU Sprite Renderer**・
-  **CPU Model Renderer**・**CPU Metaball Renderer** のカードの **グラフを編集** を選びます。
-* **GPU Particle**：**GPU Sprite Renderer**・**GPU Model Renderer**・
-  **GPU Metaball Renderer** のカードの **グラフを編集** を選びます。
+* **Particle カード（CPU・GPU 共通）**：パーティクルの Flow で、**Sprite Renderer**・**Model Renderer**・**Metaball Renderer** のカードの **グラフを編集** を選びます。
 
 Render Graph は通常のノードエディタで開き、階層バーやコピー＆ペーストが使えます。
 新しいレンダラーには既定のグラフが入っています。
@@ -35,10 +32,7 @@ Render Graph は通常のノードエディタで開き、階層バーやコピ�
 
 グラフはプロジェクトに保存され、パッケージにコンパイルされます。
 
-**Ribbon レンダラー**（**Direct Draw** の Ribbon カードと、CPU パーティクルの中の
-Ribbon レンダラー）にも Render Graph があります。[Ribbon の契約](#ribbon-contract-direct-draw)
-を参照してください。帯の設定はこれまでどおりインスペクターで行います
-（[Topology](particle-topology.md)）。
+**Ribbon レンダラー**（**Direct Draw** の Ribbon カードと、**Particle** カードの中の **Ribbon Renderer**）にも Render Graph があります。[Ribbon の契約](#ribbon-contract-direct-draw)を参照してください。帯の設定はこれまでどおりインスペクターで行います（[Topology](particle-topology.md)）。
 
 ## コンテキストノード
 
@@ -169,7 +163,7 @@ Position に（速度で向ける Facing を使うなら Facing の Position に
 
 ## Model の契約
 
-**CPU Model Renderer** と **GPU Model Renderer** が使います。
+**Model Renderer**（CPU・GPU）と **Direct Model Renderer** が使います。
 
 | 出力 | 型 | 空間 | 既定値 |
 |---|---|---|---|
@@ -180,7 +174,7 @@ Position に（速度で向ける Facing を使うなら Facing の Position に
 | スケール | Vector3 | — | (1, 1, 1) |
 | Color | Color | — | パーティクルの Color |
 
-Model が[Vertex Animation](vertex-animation.md)の間は、CPU Model Renderer と GPU Model Renderer に **アニメーション**（Float）も出ます。
+Model が[Vertex Animation](vertex-animation.md)の間は、**Model Renderer**（CPU・GPU）にも **アニメーション**（Float）が出ます。
 アニメーションの中の位置を 0〜1 で渡します。つながなければ、自動で再生します。
 
 軸でモデルを回し、スケールで大きさを掛けます。色はインスタンスごとのカラーとして
@@ -191,7 +185,7 @@ Model が[Vertex Animation](vertex-animation.md)の間は、CPU Model Renderer �
 
 ## Metaball の契約
 
-**CPU Metaball Renderer**・**Direct Metaball Renderer**・**GPU Metaball Renderer** が使います。
+**Metaball Renderer**（CPU・GPU）と **Direct Metaball Renderer** が使います。
 
 | 出力 | 型 | 空間 | 既定値 |
 |---|---|---|---|
@@ -210,7 +204,7 @@ Model が[Vertex Animation](vertex-animation.md)の間は、CPU Model Renderer �
 
 ## Decal の契約
 
-**CPU Decal Renderer**・**Direct Decal Renderer** が使います（[デカールのレンダラー](decal-renderer.md)）。
+**Decal Renderer**（CPU・GPU）と **Direct Decal Renderer** が使います（[デカールのレンダラー](decal-renderer.md)）。
 
 | 出力 | 型 | 空間 | 既定値 |
 |---|---|---|---|
@@ -228,7 +222,7 @@ Model が[Vertex Animation](vertex-animation.md)の間は、CPU Model Renderer �
 
 ## Light の契約
 
-**CPU Light Renderer**・**GPU Light Renderer**・**Direct Light Renderer** が使います（[Light のレンダラー](light-renderer.md)）。
+**Light Renderer**（CPU・GPU）と **Direct Light Renderer** が使います（[Light のレンダラー](light-renderer.md)）。
 
 | 出力 | 型 | 空間 | 既定 |
 |---|---|---|---|
@@ -245,7 +239,7 @@ Model が[Vertex Animation](vertex-animation.md)の間は、CPU Model Renderer �
 ## Ribbon の契約（Direct Draw）
 
 Direct Draw の Ribbon カードは、点リストまたは位置履歴の点ごとに Render Graph を評価します。
-CPU パーティクルの Ribbon レンダラー（と Field・Point Set の Topology のリボン）は、
+**Particle** カードの **Ribbon Renderer**（と Field・Point Set の Topology のリボン）は、
 幅の倍率と Tint を掛けたあとの帯の点ごとに評価します。Render Particle の Position・Size・Color は、
 点の位置・幅・色です。Age・Life・Normalized Age は時間ではなく、帯の中の場所です。Age はいちばん新しい点からの距離、
 Life は帯の長さなので、Normalized Age はいちばん新しい点で 0、いちばん古い点で 1 です。Velocity は 0 です。
@@ -266,10 +260,10 @@ Life は帯の長さなので、Normalized Age はいちばん新しい点で 0�
 リボンの途中で符号を変えないでください。変わったところでリボンが交差します。
 GPU パーティクルのリボンは、Topology を作ったあと、作った帯の点ごとに GPU でグラフを評価します。点は Position、Size（幅, 幅）、Color、Tangent をエフェクトのワールドで持つ Render Particle です。ノードは GPU の Render Graph で使えるものに限られ、Render Particle の ID と Seed は使えません。既定のグラフは評価しません。
 
-**CPU Particle** と **GPU Particle** の Ribbon カードでは、**描画パーティクルのカスタム属性**（Render Particle Custom）で、
+**Particle** カード（CPU・GPU）の Ribbon カードでは、**描画パーティクルのカスタム属性**（Render Particle Custom）で、
 そのパーティクルのカスタム属性を読めます。たとえば、パーティクルごとに持たせた幅や向きを使えます。
 つながった 2 つのパーティクルの間では、値がなめらかに変わります。軌跡の点は、色と同じように、置かれたときの値を持ち続けます。
-GPU Particle では、カードのマテリアルと Render Graph を合わせて数値 16 個まで読めます。描画パーティクルのカスタム属性では、整数の値は選べません。
+**動かす場所** が **GPU** のときは、カードのマテリアルと Render Graph を合わせて数値 16 個まで読めます。描画パーティクルのカスタム属性では、整数の値は選べません。
 リボンは、カードが入っているパーティクルの粒をつなぐものにしてください。点リスト、点履歴、Field、Point Set、
 ほかのパーティクルをつなぐリボンにはこの値がなく、書き出すときにエラーで知らせます。
 
@@ -316,9 +310,7 @@ Render Graph は、レンダラーがどこに描くかに左右されません�
 
 ## GPU パーティクル
 
-GPU パーティクルの Sprite・Model・Metaball の描画ステップは、それぞれの契約を持つ
-**GPU Sprite Renderer**・**GPU Model Renderer**・**GPU Metaball Renderer** ノードを持ちます。
-ノードはレンダラーのカードと一緒に作られ、削除されます。手動では配置できません。
+**動かす場所** が **GPU** のときは、**Particle** カード内の **Sprite Renderer**・**Model Renderer**・**Metaball Renderer**・**Ribbon Renderer** の各カードがそれぞれの Render Graph を持ちます。
 グラフは小さな GPU プログラムにコンパイルされ、エンジンが描画の前に GPU 上で実行します。
 シミュレーションが二重に走ることはありません。
 
@@ -327,13 +319,13 @@ CPU の Render Graph との違い:
 * **描画パーティクル** は Position、Local Position、Velocity、Color、Size、Age、Life、
   Normalized Age、Seed、Rotation、Orientation を出力します。**ID** は GPU では使えません。パーティクルごとの安定した値には Seed を使います。
   Orientation はパーティクルの Float4 属性 `Orientation` を読みます（ない場合は単位クォータニオン）。
-* **描画パーティクルのカスタム属性** は、GPU パーティクルの属性を **名前で** 読みます。**属性** の一覧から選んでください。
+* **描画パーティクルのカスタム属性** は、**Particle** カードの属性を **名前で** 読みます。**属性** の一覧から選んでください。
   Value ピンは、選んだ属性の型（たとえば Float3）になります。Bool は 1 か 0 です。Int と UInt の属性は一覧に出ません。
   属性の名前を変えると、ノードもついていきます。どこからも書き込まれない属性は 0 になります。
   GPU パーティクルの Ribbon レンダラーでは、このノードはまだ使えません。
   以前のプレビュー版のプロジェクトには番号が入っています。[一度だけ変換してください](troubleshooting.md#custom-slots)。
 
-  [![GPU Sprite Renderer の Render Graph。属性 Heat が Vector3 から Vector4、Vector4 から Color を通って、描画出力の色に入る](../images/editor/gpu-render-attribute-ja.png)](../images/editor/gpu-render-attribute-ja.png)
+  [![GPU で動かす Sprite Renderer の Render Graph。属性 Heat が Vector3 から Vector4、Vector4 から Color を通って、描画出力の色に入る](../images/editor/gpu-render-attribute-ja.png)](../images/editor/gpu-render-attribute-ja.png)
 
 * 使えるノード：GPU の Render Graph のメニューには、定義でここで使えるとされたノードだけが出ます。
   Scalability と品質ティアは実行中の品質ティアに追従します（[品質とプラットフォームの上限](scalability.md#in-render-graphs) を参照）。
@@ -347,7 +339,7 @@ CPU の Render Graph との違い:
 
 ## GPU で描く CPU スプライト {#cpu-sprites-on-the-gpu}
 
-グラフが GPU で動くノードだけでできている **CPU Sprite Renderer** は、エンジンの GPU スプライトの経路で描かれます。
+グラフが GPU で動くノードだけでできている **Sprite Renderer**（**動かす場所** が **CPU** のとき）は、エンジンの GPU スプライトの経路で描かれます。
 エディタは Render Graph を GPU プログラムにもコンパイルし、エンジンは毎フレーム生きている CPU パーティクルをアップロードして、
 そのプログラム・描画順・スプライトのインスタンス作成を GPU で実行します。規則は CPU のままです。
 **ID**・**Seed**・**Normalized Age**・**Orientation**・**描画パーティクルのカスタム属性** は CPU の値を読み、**Time** はどちらの経路でも
@@ -365,7 +357,7 @@ Bounds が Fixed でないとき、カリング用の箱は描くフレームの
 （たとえばグラフで足したオフセット）は、カリング用の箱がありません。Fixed のバウンズを付けない限り、カリングもスキップもされません。
 環境変数 `LIBERAFX_CPU_SPRITES_GPU=0` を設定すると、比較のためにすべての CPU スプライトを CPU の経路で描きます。
 
-Godot では **CPU Model Renderer** も同じ経路を通ります。Render Graph を GPU で実行し、各モデルの配置と色を
+Godot では **Model Renderer**（CPU 時）も同じ経路を通ります。Render Graph を GPU で実行し、各モデルの配置と色を
 描画に使う MultiMesh へ直接書き込みます。マテリアルは何でもよく、何も足す必要はありません。
 配置が鏡像になるモデル（負のスケール）は、CPU の経路と同じく鏡像用の 2 つ目の MultiMesh で描きます。
 Procedural Model は CPU の経路のままです。この経路で描いたモデルの数は描画統計の `cpu_model_gpu_draws` で分かります。

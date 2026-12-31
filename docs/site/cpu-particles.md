@@ -1,14 +1,14 @@
 ---
 layout: bilingual
-title: CPU particles and emitters
+title: Particles
 lang: en
 ---
 
-# CPU particles and emitters
+# Particles
 
-> **Audience:** Effect Artists & Designers — author particle emission, motion, and look with full CPU node access.
+> **Audience:** Effect Artists & Designers — author particle emission, motion, and look on the CPU or the GPU with one **Particle** card.
 
-Use **CPU Particle** to give each particle an initial position, motion, lifetime and look with ordinary graph nodes. Double-click the node to open its Flow and work down the cards: **Emission → Spawn → Update → Connect → Renderers**.
+Use the **Particle** card to give each particle an initial position, motion, lifetime and look with graph nodes. Its first Inspector setting, **Runs on**, selects **CPU** (the default) or **GPU**: switching changes only that setting and keeps every graph, wire and renderer ([Particles on the GPU](gpu-particles.md)). The canvas add menu has **New CPU Particle** and **New GPU Particle**; both add this same card. Double-click it to open its Flow and work down the cards: **Emission → Spawn → Update → Connect → Renderers**.
 
 For a guided example, start with [Make a fountain](first-fountain.md). This page explains each stage and the settings you can change.
 
@@ -22,15 +22,15 @@ For a guided example, start with [Make a fountain](first-fountain.md). This page
 
 ## Follow the editor views
 
-These are editor captures of a new CPU Particle. Open an image at full size to read the pins and Inspector fields.
+These are editor captures of a **Particle** card with **Runs on** set to **CPU**. Open an image at full size to read the pins and Inspector fields.
 
 ### 1. Parent graph: place the particle
 
-Select **CPU Particle** to set **Particle capacity**, **Seed**, **Signal queue size** (Signals into the particles in one step) and **Write to World Field** in the Inspector. Its pins take an **Emitter Matrix** (where the emitter is) and a **Draw Matrix** (where the particles are drawn). Both are the world origin when unconnected; wire **Owner Matrix → Emitter Matrix** to emit from the object that plays the effect (see [Place the effect in the world](authoring.md#world-placement)). How many particles are born is set in the Emission stage, not here.
+Select **Particle** to set **Runs on** (**CPU** or **GPU**), **Particle capacity**, **Seed**, **Signal queue size** (Signals into the particles in one step when running on CPU) and **Write to World Field** in the Inspector. Its pins take an **Emitter Matrix** (where the emitter is) and a **Draw Matrix** (where the particles are drawn). Both are the world origin when unconnected; wire **Owner Matrix → Emitter Matrix** to emit from the object that plays the effect (see [Place the effect in the world](authoring.md#world-placement)). How many particles are born is set in the Emission stage, not here.
 
-[![Parent graph with a CPU Particle and its Inspector](images/editor/cpu-particles-root-en.png)](images/editor/cpu-particles-root-en.png)
+[![Parent graph with a Particle card and its Inspector](images/editor/cpu-particles-root-en.png)](images/editor/cpu-particles-root-en.png)
 
-### 2. Inside CPU Particle: the Flow
+### 2. Inside Particle: the Flow
 
 Double-click the particle to open its Flow. Each card opens the graph or settings for one stage. The order of the stages is fixed; inside each stage you wire nodes freely. **Flow notes** keeps comments for the particle. **Connect** is empty at first: **+ Add** puts [Topology and Constraint cards](constraints.md#connect) into it, in the order you choose.
 
@@ -46,7 +46,7 @@ Spawn runs once when each particle is born. A new particle starts at the emitter
 
 Update runs for every living particle on every simulation step. The default graph uses **Integrate Motion** with gravity (`-9.81` on Y). Add **Gravity Force**, **Drag**, **Vortex Force**, **Noise Force** or **Radial Velocity** before **Integrate Motion** to shape the motion without writing math by hand.
 
-**Noise Force** pushes the velocity along curl noise that flows over time, so particles swirl without piling up. Set **Strength** (curl noise has a typical length of about 0.5, so the typical push is about half of Strength, in m/s²), **Frequency** (how many swirls per metre), **Flow Speed** (how fast the pattern moves), **Octaves** (1–8, more fine detail) and **Seed**. For your own noise, the **Noise** group has **Gradient Noise** (-1 to 1), **Fbm** (-1 to 1), **Turbulence** (0 to 1) and **Curl Noise** (a vector) with Position, Seed, Octaves and Gain inputs. They use the same formulas and numbers as the GPU program's `gradientnoise3d`, `fbm`, `turbulence` and `curlnoise`, so a CPU and a GPU particle at the same position get the same value. The **ReferenceFire** and **ReferenceSmoke** samples use Curl Noise in Update.
+**Noise Force** pushes the velocity along curl noise that flows over time, so particles swirl without piling up. Set **Strength** (curl noise has a typical length of about 0.5, so the typical push is about half of Strength, in m/s²), **Frequency** (how many swirls per metre), **Flow Speed** (how fast the pattern moves), **Octaves** (1–8, more fine detail) and **Seed**. For your own noise, the **Noise** group has **Gradient Noise** (-1 to 1), **Fbm** (-1 to 1), **Turbulence** (0 to 1) and **Curl Noise** (a vector) with Position, Seed, Octaves and Gain inputs. They use the same formulas and numbers on the CPU and the GPU, so a particle at the same position gets the same value. The **ReferenceFire** and **ReferenceSmoke** samples use Curl Noise in Update.
 
 [![Update graph with Integrate Motion and its Inspector](images/editor/cpu-particles-update-en.png)](images/editor/cpu-particles-update-en.png)
 
@@ -57,14 +57,14 @@ The renderer cards come last. Choose **+ Add Renderer** to add another, and **Re
 
 | Renderer | Draws |
 |---|---|
-| **CPU Sprite Renderer** | A quad per particle, drawn with the material on its Material pin (an Engine Material or a Procedural Material; with none, a plain square in the particle's colour, blended as alpha). The material decides how the sprite blends: for a glow, wire a Procedural Material with **Additive** blending. Set **Draw scale** and **Frame blending** in the Inspector; with no Material connected, **Soft distance** and **Camera fade** soften the sprite where it meets the scene or nears the camera ([soft particles](procedural-resources.md#soft-particles)). With an animation from the [Sprite editor](sprite-animation.md), the material plays it. |
-| **CPU Model Renderer** | A model per particle. Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin replaces the model's own materials. |
-| **CPU Metaball Renderer** | Surfaces live particles as a fused 3D Marching Cubes mesh with blended vertex colors. Set **Iso Level**, **Voxel Size** and **Max Grid Resolution** in the Inspector, and optionally wire a material to its Material pin. |
-| **CPU Decal Renderer** | Projects one decal per live particle onto the ground and walls in its box (scorch marks, footprints). Set **Max angle** in the Inspector and wire an Engine Material made for the engine's decals; see [Decal renderer](decal-renderer.md). |
-| **CPU Light Renderer** | Lets each live particle light the scene around it, without shadows. Set Position, Color, Brightness and Radius in its Render Graph; it takes no material. See [Light renderer](light-renderer.md). |
-| **CPU Ribbon Renderer** | A ribbon along one of the particle's ◆ topologies, drawn with the material on its Material pin (an Engine Material or a Procedural Material; with none, a built-in vertex-coloured ribbon). See [Draw particles as a ribbon](#draw-particles-as-a-ribbon). |
+| **Sprite Renderer** | A quad per particle, drawn with the material on its Material pin (an Engine Material or a Procedural Material; with none, a plain square in the particle's colour, blended as alpha). The material decides how the sprite blends: for a glow, wire a Procedural Material with **Additive** blending. Set **Draw scale** and **Frame blending** in the Inspector; with no Material connected, **Soft distance** and **Camera fade** soften the sprite where it meets the scene or nears the camera ([soft particles](procedural-resources.md#soft-particles)). With an animation from the [Sprite editor](sprite-animation.md), the material plays it. |
+| **Model Renderer** | A model per particle. Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin replaces the model's own materials. |
+| **Metaball Renderer** | Surfaces live particles as a fused 3D Marching Cubes mesh with blended vertex colors. Set **Iso Level**, **Voxel Size** and **Max Grid Resolution** in the Inspector, and optionally wire a material to its Material pin. |
+| **Decal Renderer** | Projects one decal per live particle onto the ground and walls in its box (scorch marks, footprints). Set **Max angle** in the Inspector and wire an Engine Material made for the engine's decals; see [Decal renderer](decal-renderer.md). |
+| **Light Renderer** | Lets each live particle light the scene around it, without shadows. Set Position, Color, Brightness and Radius in its Render Graph; it takes no material. See [Light renderer](light-renderer.md). |
+| **Ribbon Renderer** | A ribbon along one of the particle's ◆ topologies, drawn with the material on its Material pin (an Engine Material or a Procedural Material; with none, a built-in vertex-coloured ribbon). See [Draw particles as a ribbon](#draw-particles-as-a-ribbon). |
 
-Every card takes its material (and a Model card its model) through pins on the CPU Particle, named *card name: Material* and *card name: Model*. Each pin takes either kind: an Engine Material or a Procedural Material, an Engine Model or a Procedural Model. Both kinds of material go on both kinds of model. A Procedural Material draws every slot of an Engine Model, in place of the model's own materials; a Procedural Model has one slot, 0 (a Decal card takes only an Engine Material made for decals). A card has no texture pin or texture setting: a texture reaches it only through its material. With a Procedural Material on a card, the card's Inspector shows **Particle values → Material**, which feeds particle attributes to the material's **ParticleParam** inputs (not on Metaball cards).
+Every card takes its material (and a Model card its model) through pins on the **Particle** card, named *card name: Material* and *card name: Model*. Each pin takes either kind: an Engine Material or a Procedural Material, an Engine Model or a Procedural Model. Both kinds of material go on both kinds of model. A Procedural Material draws every slot of an Engine Model, in place of the model's own materials; a Procedural Model has one slot, 0 (a Decal card takes only an Engine Material made for decals). A card has no texture pin or texture setting: a texture reaches it only through its material. With a Procedural Material on a card, the card's Inspector shows **Particle values → Material**, which feeds particle attributes to the material's **ParticleParam** inputs (not on Metaball cards).
 
 **Edit Graph** on a Sprite, Model or Metaball card opens its [Render Graph](render-graph.md), which places each particle for the camera or surface: the default Sprite graph faces the camera, the default Model graph follows the Draw Matrix. The Render Graph color reaches the material as per-instance custom data (or blended vertex colors for Metaball), so a material that reads it can tint each particle.
 
@@ -91,7 +91,7 @@ Other nodes for this graph:
 - **Burst**: adds its **Count** each time it receives a Signal.
 - **Emitter Context**: the emitter's current and previous transform and time, for example to emit along the path of a moving emitter.
 - **Previous Value**: remembers a value from the previous simulation step.
-- **Group Input**: a Group Input placed here becomes an input pin on the outer CPU or GPU Particle. Use a Group Input Signal and a **Burst** to fire bursts from the parent graph.
+- **Group Input**: a Group Input placed here becomes an input pin on the **Particle** card. Use a Group Input Signal and a **Burst** to fire bursts from the parent graph.
 
 <a id="births-along-the-way"></a>
 
@@ -107,7 +107,7 @@ A fast sword or projectile moves far in one frame. Particles of an **Emitter Rat
 * A ribbon through spread births has corners when the emitter turns fast, because the way between two frames is straight. For a round trail, take one birth a frame with the setting off, and an **Interpolate** node in the Topology Graph.
 * When the **Particle capacity** is full, the last births of a frame are dropped, so the trail ends behind the emitter. Raise the capacity.
 
-To switch it off, select the **CPU Particle** or **GPU Particle** and clear **Spread births when moving** in the Inspector. All births of a frame are then at the place where the emitter is at its end.
+To switch it off, select the **Particle** card and clear **Spread births when moving** in the Inspector. All births of a frame are then at the place where the emitter is at its end.
 
 <a id="continuous-or-burst"></a>
 
@@ -141,9 +141,9 @@ Use these nodes in Spawn and Update:
 * **Point Set Sample** and **Read Point Attributes**: points on a **Procedural Model** named in the Attribute Graph. See [Emit from a procedural mesh](#emit-from-a-procedural-mesh-point-sets).
 * **Standard modules**: **Normalize Age**, **Drag**, **Gravity Force**, **Vortex Force**, **Noise Force**, **Radial Velocity** and **Follow Emitter**, used with **Integrate Motion**; **Sphere / Box / Torus / Cone Location** and **Mesh Shell** for start positions in Spawn; and the usual module stack (Initialize Particle, Add Velocity, Size / Color over Life and more), see [Standard modules](#standard-modules).
 
-Each particle has its own **Seed**, made from the CPU Particle's **Seed** and the particle's ID, so the same graph and seed give the same result each time it plays. A Random node placed in Spawn or Update needs no wiring: an unconnected Seed is the particle's Seed, and each node gets its own Sample Index (see [seeded random nodes](quaternion-random.md#unconnected-seed)). Connect a constant to Seed when every particle should get the same value. A GPU particle born in the same order with the same Seed draws the same random numbers (see [GPU random numbers](gpu-particles.md#random)). Each instance of the effect also mixes its own instance seed into the Seed, so placed and spawned copies vary; the same instance seed repeats ([looks that repeat, looks that vary](time-and-determinism.md#seeds)). A Random node's **Node Seed** gives it its own sequence (see [Node Seed](quaternion-random.md#node-seed)).
+Each particle has its own **Seed**, made from the **Particle** card's **Seed** and the particle's ID, so the same graph and seed give the same result each time it plays. A Random node placed in Spawn or Update needs no wiring: an unconnected Seed is the particle's Seed, and each node gets its own Sample Index (see [seeded random nodes](quaternion-random.md#unconnected-seed)). Connect a constant to Seed when every particle should get the same value. A particle on the GPU born in the same order with the same Seed draws the same random numbers (see [random numbers on the GPU](gpu-particles.md#random)). Each instance of the effect also mixes its own instance seed into the Seed, so placed and spawned copies vary; the same instance seed repeats ([looks that repeat, looks that vary](time-and-determinism.md#seeds)). A Random node's **Node Seed** gives it its own sequence (see [Node Seed](quaternion-random.md#node-seed)).
 
-To make particles follow a moving emitter, connect a transform to **CPU Particle → Emitter Matrix** and use the **Follow Emitter** module in Update (or connect **Emitter Input → Delta Matrix** yourself). On the first step, or with no Emitter Matrix, nothing moves. In its first Update a new particle gets only what the emitter moved since that particle was born, which is nothing for a Burst.
+To make particles follow a moving emitter, connect a transform to **Particle → Emitter Matrix** and use the **Follow Emitter** module in Update (or connect **Emitter Input → Delta Matrix** yourself). On the first step, or with no Emitter Matrix, nothing moves. In its first Update a new particle gets only what the emitter moved since that particle was born, which is nothing for a Burst.
 
 Inside Spawn and Update:
 
@@ -156,7 +156,7 @@ Inside Spawn and Update:
 
 ### Particles that stay
 
-For lights, letters or a shield that should open and then stand, select the **CPU Particle** or **GPU Particle** and set **When life ends** to **Stay until the effect ends** in the Inspector. Give the particle the life of its opening, for example 2 seconds, and shape that with Age and the over Life modules as always. You do not need a life of a million seconds.
+For lights, letters or a shield that should open and then stand, select the **Particle** card and set **When life ends** to **Stay until the effect ends** in the Inspector. Give the particle the life of its opening, for example 2 seconds, and shape that with Age and the over Life modules as always. You do not need a life of a million seconds.
 
 * **Age stops at (× Lifetime)** says where. With 1, the default, the particle keeps the look of the end of its life. Age stops here; use Time for a movement that never ends.
 * With a smaller value, such as 0.7, the rest of the life is the farewell: when the effect ends, the age goes on from there and the particle disappears at the end of its life. With 1 nothing is left, so it disappears at once.
@@ -189,15 +189,15 @@ Most layers need the same few steps. They are standard modules (locked Graph Gro
 | Render Graph | **Camera Offset** | Moves the drawn Position toward the camera; see [Render Graph](render-graph.md) |
 | Any | **One by One** | An Amount from 0 to 1 that starts later for each Number; see [One after the other](one-by-one.md) |
 
-Modules that read the particle's Seed, Age or Life (Initialize Particle, Add Velocity, the over-life modules) work in a CPU particle's Spawn or Update. Their random values use Sample Indices from 1000 up, so they never repeat a Random node of your own. For streaks that grow longer when fast, use the sprite Render Graph preset **Stretch by Speed**. The `Reference*` samples are built from these modules: a layer is about 15 nodes. The same modules work in the kernels of GPU particles: see [GPU particles](gpu-particles.md#gpu-standard-modules).
+Modules that read the particle's Seed, Age or Life (Initialize Particle, Add Velocity, the over-life modules) work in Spawn or Update on both CPU and GPU. Their random values use Sample Indices from 1000 up, so they never repeat a Random node of your own. For streaks that grow longer when fast, use the sprite Render Graph preset **Stretch by Speed**. The `Reference*` samples are built from these modules: a layer is about 15 nodes. See [Particles on the GPU](gpu-particles.md#gpu-standard-modules).
 
 ## Emit from a procedural mesh (Point Sets)
 
-CPU particles can start on the surface of a **Procedural Model**, so you can build the emitter shape inside the editor without importing an engine mesh. The model becomes a **Point Set**: its points and the values each point carries (position, normal, UV, color). The Effect Graph uses a Point Set by its name.
+Particles can start on the surface of a **Procedural Model**, so you can build the emitter shape inside the editor without importing an engine mesh. The model becomes a **Point Set**: its points and the values each point carries (position, normal, UV, color). The Effect Graph uses a Point Set by its name.
 
 1. On the document's first screen, open **Attribute Graph → Edit Graph**.
 2. Add **Procedural Model** and **Point Set Output**. Choose the model's shape, for example Sphere, and connect it to **Point Set Output → Source**. Give the Point Set a name, for example `Sphere`.
-3. Go back and open the **Effect Graph**, then **CPU Particle → Spawn**.
+3. Go back and open the **Effect Graph**, then **Particle → Spawn**.
 4. Add **Point Set Sample** and choose `Sphere` in its **Point Set** setting. It picks a place on the surface for each particle and outputs it as a **Location**.
 5. Connect the Location to **Read Point Attributes**. Connect **Position** to the particle position, and multiply **Normal** by a speed for the velocity.
 6. Play the effect. New particles appear on the shape and move outward.
@@ -214,35 +214,37 @@ If the model changes over time, Read Point Attributes returns the current shape 
 
 ## Send values in and out
 
-Inside Spawn or Update, add named **Particle Input** and **Particle Output** nodes. Each becomes a pin on the CPU Particle node. The first wire gives it a [type](groups.md#input-type), or you choose it: Scalar, Bool, Vector 3, Vector 4 or Signal.
+Inside Spawn or Update, add named **Particle Input** and **Particle Output** nodes. Each becomes a pin on the **Particle** card. The first wire gives it a [type](groups.md#input-type), or you choose it: Scalar, Bool, Vector 3, Vector 4 or Signal.
 
-* An input in **Spawn** is read when each particle is born. An input in **Update** is read on every step.
-* **Particle Input Signal** belongs in Update. Each Signal from the parent graph reaches every particle on the next step.
+* An input in **Spawn** is read when each particle is born. An input in **Update** is read on every step. When **Runs on** is **GPU**, up to 22 numbers can come from the Effect Graph ([Particles on the GPU](gpu-particles.md)).
+* **Particle Input Signal**, **Particle Output Signal**, and **Particle Output** run on the CPU only. Each Signal from the parent graph reaches every particle on the next step.
 * A **Particle Output** sends a value per particle. If many particles write one output, the value from the newest particle is kept.
 
-The game can hear each particle too: wire a **Particle Output Signal** to an Output Signal of the graph. See [Signals from particles](game-io.md#particle-signals).
+The game can hear each particle too: wire a **Particle Output Signal** to an Output Signal of the graph (CPU only). See [Signals from particles](game-io.md#particle-signals).
 
 ## React to nearby particles
 
-Place **Nearby Particles** in Spawn or Update to make a particle respond to other live particles of the same CPU Particle, for example to push a dust puff away from its crowd or fade sparks that cluster. Set **Radius** and use the outputs:
+Place **Nearby Particles** in Spawn or Update to make a particle respond to other live particles of the same **Particle** card, for example to push a dust puff away from its crowd or fade sparks that cluster. Set **Radius** and use the outputs:
 
 * **Count** and **Found**: how many other particles are closer than Radius.
 * **Nearest ID** and **Nearest Distance**: the closest particle. Connect Nearest ID to **Read Particle By ID** to read its values. With no neighbour, Nearest ID is 0 and Nearest Distance equals Radius.
 * **Center**: the average neighbour position. Subtract it from Position for a simple direction away from the crowd.
 * **Complete**: false when **Search Limit** (default 256) was reached; raise the limit or reduce Radius.
 
-All particles read the positions from the start of the step, so the order of particles does not change the result. Not available in GPU Particle.
+All particles read the positions from the start of the step, so the order of particles does not change the result. Runs on CPU only (not available when **Runs on** is **GPU**).
 
 ## React to other particles and effects (World Field)
 
-Let sparks glow while they drift near a stream, let a blast throw them, or let dust follow a ribbon of another effect. Put a **World Field** node into Spawn or Update and choose a Field; it tells each particle how strongly it is pushed and how near it is. [Field](field.md) shows what you can make, and [Sparks that glow near a stream](fields.md#glow-near-a-stream) is a first example.
+Let sparks glow while they drift near a stream, let a blast throw them, or let dust follow a ribbon of another effect. Put a **World Field** node into Spawn or Update and choose a Field; it tells each particle how strongly it is pushed and how near it is. On both CPU and GPU, wire its **Position** pin when you want to read the field at another place than the particle's current position. [Field](field.md) shows what you can make, and [Sparks that glow near a stream](fields.md#glow-near-a-stream) is a first example.
 
-Other effects see this particle's particles only when **Write to World Field** is on in the CPU Particle's Inspector (off by default). It then publishes them, with the effect's and its own tags, to the World Field graphs that collect Libera particles.
+Other effects see this particle's particles only when **Write to World Field** is on in the **Particle** card's Inspector (off by default). It then publishes them, with the effect's and its own tags, to the World Field graphs that collect Libera particles.
 
 <a id="collide-with-planes-spheres-and-boxes"></a>
 ## Collide with planes, spheres and boxes
 
-Place **Collide Plane**, **Collide Sphere** or **Collide Box** in Update to bounce particles without a Field: a ground, a wall, a ball or a crate. Wire the particle's position **after it moved** (for example the Position of **Integrate Motion**) and its Velocity, then wire the node's **Position** and **Velocity** outputs to Particle Stage Output. Chain several nodes for several shapes. Try the `CpuCollideSparks` and `CpuCollideRain` samples.
+Place **Collide Plane**, **Collide Sphere**, **Collide Box**, **Collide Shape** or **Collide Field** in Update to bounce particles: a ground, a wall, a ball, a crate, or a Field. Wire the particle's position **after it moved** (for example the Position of **Integrate Motion**) and its Velocity, then wire the node's **Position** and **Velocity** outputs to Particle Stage Output. Chain several nodes for several shapes. Try the `CpuCollideSparks` and `CpuCollideRain` samples.
+
+* **Collide Field** runs on both CPU and GPU: choose an **SDF Field** or a **Scene Depth** field by name, and wire Position, Velocity, Radius (or **Radius from Size** with **Size Factor**), Bounce and Friction to get Position, Velocity and Hit.
 
 * **Radius**: the particle's radius in metres; the particle stops that far from the surface.
 * **Radius from Size** (off at first): the radius follows the particle's **Size** instead, so a sprite touches the surface with its edge at every size, also while it grows or shrinks. **Size Factor** takes the place of Radius: the radius is half the smaller side of Size × Size Factor. See [below](#radius-from-the-size).
@@ -254,12 +256,12 @@ Place **Collide Plane**, **Collide Sphere** or **Collide Box** in Update to boun
   * count hits: add Hit to a custom attribute (**Particle Custom Attribute** → Add → **Set Particle Custom Attribute**);
   * spawn from hits: **Compare** (Hit > 0.5) → **Emit Event**, then read the hits with [Event Points](point-sets.md#event-points), as `CpuCollideRain` does for its splashes.
 
-Collision is tested once per step at the moved position. A shape thinner than the distance a particle travels in one step (speed ÷ frame rate) can be passed through; make floors and roofs thicker than that. A particle whose centre got inside a solid box leaves through the nearest face. GPU particles use **Collide Shape**, which gives the same results; see [GPU Particles](gpu-particles.md#bounce-off-planes-spheres-and-boxes).
+Collision is tested once per step at the moved position. A shape thinner than the distance a particle travels in one step (speed ÷ frame rate) can be passed through; make floors and roofs thicker than that. A particle whose centre got inside a solid box leaves through the nearest face. **Collide Shape** gives the same results on both CPU and GPU; see [Particles on the GPU](gpu-particles.md#bounce-off-planes-spheres-and-boxes).
 
 <a id="radius-from-the-size"></a>
 ### Radius from the size
 
-With **Radius from Size** on, Collide Plane, Sphere, Box and Scene Depth take the radius from the particle:
+With **Radius from Size** on, Collide Plane, Sphere, Box, Shape, Field and Scene Depth take the radius from the particle:
 
 `radius = min(Size X, Size Y) ÷ 2 × Size Factor`
 
@@ -278,12 +280,12 @@ With **Radius from Size** on, Collide Plane, Sphere, Box and Scene Depth take th
 * The engine hands the depth on its own in Unreal, Unity and Godot as soon as an effect uses the node: a small copy of the main camera's depth (at most 256 texels a side), one or two frames late. In Unity it is the [effect's camera](render-graph.md#engine-support), with or without the `MainCamera` tag; effects with different cameras share the depth of one of them. In other engines, pass it through the C ABI (`libera_effect_world_set_scene_depth`); see [Engine integration](engine-integration.md).
 * Only what is on screen collides; outside the view, or before the first depth arrives, nothing is hit (Hit 0).
 * The camera needs perspective. With an orthographic camera the particles bounce at wrong places.
-* The depth belongs to the engine world: every effect in it reads the same image. GPU particles read the full-resolution depth with Collide and the Scene Depth field ([GPU Particles](gpu-particles.md)); the two give the same response.
+* The depth belongs to the engine world: every effect in it reads the same image. On the GPU, particles read the full-resolution depth with **Collide Field** and the Scene Depth field ([Particles on the GPU](gpu-particles.md)); the two give the same response.
 
 <a id="custom-attributes"></a>
 ## Give particles values of your own
 
-Select the CPU Particle, or a Particle Stage Input or Output in one of its stages, and press **+ Add Custom Attribute** in the Inspector. Each attribute has a name and a type: Scalar, Vector 2, 3 or 4, Color or Bool. Every particle keeps its own value.
+Select the **Particle** card, or an Particle Stage Input or Output in one of its stages, and press **+ Add Custom Attribute** in the Inspector. Each attribute has a name and a type: Scalar, Vector 2, 3 or 4, Color or Bool. Every particle keeps its own value.
 
 * **Write** it with its pin on **Particle Stage Output** (in every step), or with **Set Particle Custom Attribute** when a Signal comes.
 * **Read** it from its pin on **Particle Stage Input** or **Read Particle By ID**, or with **Particle Custom Attribute**.
@@ -315,27 +317,27 @@ Raise **Compliance** and the rope gives like rubber; lower it and it is as firm 
 ## Draw particles as a ribbon
 
 1. In the particle's stage **Connect**, press **+ Add ▸ Topology** and choose **Edit Graph** on the card. Join the particles into a Trail, Chain or Radial and name it with a **Topology Output**, for example `Wake`. See [Topology](particle-topology.md).
-2. Back in the Flow, choose **+ Add Renderer → CPU Ribbon Renderer** (GPU: **GPU Ribbon Renderer**). The new card says no topology is selected yet.
+2. Back in the Flow, choose **+ Add Renderer → Ribbon Renderer**. The new card says no topology is selected yet.
 3. Select the Ribbon card and pick **◆ Wake** under **Topology** in the Inspector. Set its width and tint there.
-4. For a textured ribbon, wire a material to the CPU Particle's *CPU Ribbon Renderer: Material* pin: a Procedural Material with a Procedural Texture inside, or an Engine Material. With none, the ribbon is white, coloured by the particles ([Ribbon renderer](ribbon-renderer.md#material)).
+4. For a textured ribbon, wire a material to the **Particle** card's *Ribbon Renderer: Material* pin: a Procedural Material with a Procedural Texture inside, or an Engine Material. With none, the ribbon is white, coloured by the particles ([Ribbon renderer](ribbon-renderer.md#material)).
 
 [![Ribbon renderer drawing ◆ Wake, with the topology picked in the Inspector](images/editor/ribbon-renderer-en.png)](images/editor/ribbon-renderer-en.png)
 
-You can add the renderer before you build the topology. It draws nothing until you pick one. GPU Particle has the same Ribbon renderer. To draw a line that is not made of particles, such as a rope with fixed ends, see [Ribbon](ribbon-renderer.md).
+You can add the renderer before you build the topology. It draws nothing until you pick one. The same Ribbon card works on both CPU and GPU. To draw a line that is not made of particles, such as a rope with fixed ends, see [Ribbon](ribbon-renderer.md).
 
 <a id="spawnable-ownership"></a>
 
 ## Particles inside Spawnables
 
-CPU Particles can live inside Spawnable Groups, including nested ones. Each spawned instance has its own particles, and an input marked Capture or Live reads that instance's parent. When a Spawnable's life time ends, it stops emitting, and its remaining particles finish their lives before it is removed. Stopping a parent clears its own children only.
+**Particle** cards work inside Spawnable Groups, including nested ones, on both CPU and GPU. Each spawned instance has its own particles, and an input marked Capture or Live reads that instance's parent. When a Spawnable's life time ends, it stops emitting, and its remaining particles finish their lives before it is removed. Stopping a parent clears its own children only.
 
 ## Animate a texture sheet
 
-Apply an animation made in the Sprite editor to a **CPU Sprite Renderer**. It supports any cell layout, frame order, per-frame durations, playback range, looping and layered parts.
+Apply an animation made in the Sprite editor to a **Sprite Renderer**. It supports any cell layout, frame order, per-frame durations, playback range, looping and layered parts.
 
-1. In the particle's Flow, select the **CPU Sprite Renderer** card.
+1. In the particle's Flow, select the **Sprite Renderer** card.
 2. Open **Window → Sprite Animation**, select the texture, and edit its cells and timeline. For an evenly spaced sheet, enter the cell size in **Grid (px)** and choose **Fill track from grid**.
-3. Select the CPU Particle and click **Apply to selected node** in the Sprite editor. The animation is stored on the renderer. The texture goes into the renderer's material: the first texture of a wired Engine Material, or a new built-in **Sprite material** when nothing is wired.
+3. Select the **Particle** card and click **Apply to selected node** in the Sprite editor. The animation is stored on the renderer. The texture goes into the renderer's material: the first texture of a wired Engine Material, or a new built-in **Sprite material** when nothing is wired.
 4. Play the effect. Each new particle starts its own animation; pausing or slowing the effect also pauses or slows it. A clip that does not loop holds its last frame.
 5. To edit it again, select the renderer and choose **Load selected node settings**.
 
@@ -345,9 +347,7 @@ See [Sprite Animation](sprite-animation.md) for the full steps. The built-in Spr
 
 ## Draw smoke back to front
 
-Alpha-blended smoke, clouds and dust look wrong when a near puff is drawn before a far one. Select the **CPU Sprite
-Renderer** or **CPU Model Renderer** (or its Direct card), or the **GPU Sprite Renderer** or **GPU Model Renderer** card
-of a GPU Particle, and set **Sort particles**:
+Alpha-blended smoke, clouds and dust look wrong when a near puff is drawn before a far one. Select a **Sprite Renderer** or **Model Renderer** card (or its Direct card) and set **Sort particles**:
 
 | Choice | Draws first |
 | --- | --- |
@@ -372,12 +372,7 @@ all particles in this order, then the next part; a GPU sprite draws each particl
 | **Cells (by cell centre, faster)** | Cuts the particles' box into **Cells per axis** × the same × the same cells (2–8; 2, 4, 8 are an octree 1, 2, 3 levels deep) and draws the cells back to front by their centre. Particles inside one cell keep the simulation order. | Two particles are closer in depth (or distance) than about one cell. |
 | **Buckets (by distance range, fastest)** | Cuts the depth (or distance) range into **Buckets** (16–512) and draws the buckets back to front. Particles inside one bucket keep the simulation order. | Two particles are closer in depth (or distance) than one bucket. |
 
-The box is the particles' own box on a CPU renderer (measured every frame) and the renderer's **Fixed** bounds on a GPU
-renderer ([Bounds](draw-order.md#bounds)); particles outside it go to the nearest edge cell or bucket. A GPU renderer without
-a Fixed box sorts exactly. The order is still fixed for the same frame, so every engine draws the same image, and a
-GPU renderer draws the same order as the CPU twin of its kernels. Choose Cells or Buckets for large, soft smoke where a
-slightly wrong order between neighbours is invisible, and keep Exact for a few large, sharp particles. Oldest and
-Youngest first are always exact.
+The box is the particles' own box when **Runs on** is **CPU** (measured every frame) and the renderer's **Fixed** bounds when **Runs on** is **GPU** ([Bounds](draw-order.md#bounds)); particles outside it go to the nearest edge cell or bucket. A GPU renderer without a Fixed box sorts exactly. The order is still fixed for the same frame, so every engine draws the same image, and GPU and CPU draw the same order. Choose Cells or Buckets for large, soft smoke where a slightly wrong order between neighbours is invisible, and keep Exact for a few large, sharp particles. Oldest and Youngest first are always exact.
 
 Sorting costs time every frame: about 0.6 ms for 10,000 particles and 7 ms for 100,000 with Exact, and about 6 to 15
 times less with Cells or Buckets (see [Limits and costs](limits-and-costs.md#sorting-cost)). Additive sprites look the
@@ -398,7 +393,7 @@ writing (no blending), camera-facing sprites instead of crossed quads, or soft p
 <a id="speed"></a>
 ## Keep CPU particles fast
 
-Each step of a CPU particle runs its Spawn and Update graphs in one of two ways:
+When **Runs on** is **CPU**, each step of a **Particle** card runs its Spawn and Update graphs in one of two ways:
 
 * **Batch path**: blocks of 32 particles at a time. This is the normal way and many times faster.
 * **Interpreter**: one particle at a time, for graphs the batch path cannot run yet: Loop Clock, Signal Capture, a Previous Value whose Reset the particle's own Signals reach, and custom nodes with state. A step in which an Input Signal arrives in the stage also runs this way, that step only. Reads of nearby particles, World Fields, scene depth and Spawn Index, Compare, Signal AND, Signal OR, Signal to Number, Quality Branch and Sequence with the Signals they send, Emit Event, the Constraint Solver, Current Phase, Phase Time, Enum Select, Branch Time, Previous Value and Game I/O outputs run on the batch path.
@@ -409,7 +404,7 @@ A system with many particles (about 2,000 and more) splits its Update over sever
 
 ## Limits
 
-* CPU Particles work at the root, in Graph Groups and in Spawnable Groups. A particle stage cannot contain another particle, a Draw node or lifetime nodes such as Delay or Life Time.
+* **Particle** cards work at the root, in Graph Groups and in Spawnable Groups. A particle stage cannot contain another particle, a Draw node or lifetime nodes such as Delay or Life Time.
 * Signals from the parent graph reach all particles; they cannot target one particle.
 * **Particle capacity** and the queue sizes are fixed. Particles and messages beyond them are dropped and [counted](limits-and-costs.md#what-is-counted), the engine logs one warning, and the effect goes on. Raise the capacity if the count is not 0.
 * Memory follows the particles that are alive, not the capacity: a playing effect takes more as it emits more, in steps of 64 particles, up to its capacity. It keeps that memory until it stops, so a steady effect allocates nothing. A [prepared playback](engine-integration.md#prepared-playback) holds the full capacity from the start instead.

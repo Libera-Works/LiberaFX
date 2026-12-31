@@ -6,7 +6,7 @@ title: Scalar math nodes
 
 Use these Scalar nodes to turn time, distance or another value into an effect parameter. For a repeating 0–1 phase, connect time to **Fraction**. To map a range into a blend amount, use **Inverse Lerp → Saturate → Lerp**.
 
-All of the nodes below work in CPU graphs, CPU [Render Graphs](render-graph.md), and GPU [Render Graphs](render-graph.md). When you edit a GPU particle kernel directly, add the GPU kernel operations (`mod`, `frac`, `ceil`, `exp`, `smoothstep`, `remap`, `saturate`, `ease`) from the kernel's node search.
+All of the nodes below work in Effect Graphs, Spawn and Update graphs (CPU and GPU), and [Render Graphs](render-graph.md) (CPU and GPU).
 
 ## Node list & response curves
 
@@ -51,11 +51,10 @@ For 1 m/s that is 1 × 0.5 ÷ 1 = 0.5 at the end of the first, and 1 × 1.5 ÷ 1
 - With 0 and 0 it is the same curve as **Smoothstep**.
 - A speed above 3 can take the curve past 0 or 1, and a speed below 0 goes backwards first.
 - The **Easing** of Arrive has this type too, without the two numbers: it starts and ends at rest.
-- In a GPU particle kernel the node is **Ease with Speeds**, in a formula `easespeeds(t, start, end)`.
 
 ## Wave {#wave}
 
-**Wave** gives a value that swings over time: a blinking light, a pulse of the size, a sway. It is a [Graph Group](groups.md) that comes with LIBERA FX. Find it in the node search; it works in every graph, also in the [kernels of a GPU particle](gpu-particles.md#gpu-graph-groups). **Shape** picks the form:
+**Wave** gives a value that swings over time: a blinking light, a pulse of the size, a sway. It is a [Graph Group](groups.md) that comes with LIBERA FX. Find it in the node search; it works in every graph, including [Particles on the GPU](gpu-particles.md#gpu-graph-groups). **Shape** picks the form:
 
 | Shape | One wave, from −1 to 1 |
 |---|---|

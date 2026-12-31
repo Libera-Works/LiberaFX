@@ -2,7 +2,7 @@
 title: Fluid
 ---
 
-[ホーム](index.md) · [Local Field](local-field.md) · [World Field](fields.md) · [GPU Particle](gpu-particles.md)
+[ホーム](index.md) · [Local Field](local-field.md) · [World Field](fields.md) · [Particles on the GPU](gpu-particles.md)
 
 # Fluid
 
@@ -257,8 +257,8 @@ Field で押すときは、流体だけでなくエフェクト全体を書き�
 
 流体は、Local Field グラフの [Field](local-field.md) です。パーティクルは、ほかの Field と同じように名前で読みます。
 
-1. 流体をスコープの Local Field グラフに置き、`Smoke` のような名前を付けます。GPU Particle は、そのスコープかその下のスコープに置きます。
-2. パーティクルのカーネルに **World Field** の命令を追加して、流体と出力を選びます。`worldField("Smoke:velocity", @Position)` と書いても同じです。
+1. 流体をスコープの Local Field グラフに置き、`Smoke` のような名前を付けます。**動かす場所** を **GPU** にした **Particle** カードを、そのスコープかその下のスコープに置きます。
+2. Particle カードの Spawn や Update に **World Field** ノードを追加し、流体と出力を選びます（粒の現在位置以外で読むときは **位置** ピンをつなぎます）。
 
 | 出力 | 意味 |
 | --- | --- |
@@ -267,12 +267,7 @@ Field で押すときは、流体だけでなくエフェクト全体を書き�
 | **Temperature** | 炎や煙の温度。 |
 | **Inside** | 流体のある所は 1、箱の外は 0。 |
 
-```text
-@Velocity = worldField("Smoke:velocity", @Position);
-@Alive = greaterthan(worldField("Smoke:density", @Position), .01);
-```
-
-箱の外では、流体は 0 を返します。外で別の値を使うときは、Inside で選びます。例：`select(greaterthan(worldField("Smoke:inside", @Position), 0), worldField("Smoke:velocity", @Position), float3(0, 1, 0))`。1 つのパーティクルが読める流体の数に決まりはなく、2D と 3D を一緒に読めます。
+箱の外では、流体は 0 を返します。外で別の値を使うときは、`Inside > 0` を **数値比較** で調べ、**Select** で流体の速度と別の値を切り替えます。1 つのパーティクルが読める流体の数に決まりはなく、2D と 3D を一緒に読めます。
 
 煙のある所だけにパーティクルを出すには、Spawn でランダムな位置の密度を比べます。流体は、同じフレームでパーティクルより先に計算されます。テクスチャに描いた固定の流れには [Flow Map Field](local-field.md#flow-map-field) を使います。
 

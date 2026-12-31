@@ -11,7 +11,7 @@ Start from a template, change its colour, size, amount and time, then see what m
 
 ## 1. Start from the template
 
-1. Choose **File → New from template → Simple burst (to learn with)**. The graph opens with one CPU Particle, `HitImpact`, and the material of its glow.
+1. Choose **File → New from template → Simple burst (to learn with)**. The graph opens with one **Particle** card, `HitImpact`, and the material of its glow.
 2. Choose **File → Save As** and name it `MyHit.lfxproj`.
 3. In the transport bar, set **Preview range** to `0`–`60` without **Auto**, and play. With the loop button on, the hit comes back once a second.
 

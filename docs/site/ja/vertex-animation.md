@@ -2,7 +2,7 @@
 title: Vertex Animation
 ---
 
-[ホーム](index.md) · [Render Graph](render-graph.md) · [CPU Particle](cpu-particles.md) · [Direct Draw](direct-draw.md)
+[ホーム](index.md) · [Render Graph](render-graph.md) · [Particles](cpu-particles.md) · [Direct Draw](direct-draw.md)
 
 # Vertex Animation
 
@@ -20,7 +20,7 @@ Unreal は、エンジンのレンダラーが Deferred のときに描きます
 
 1. **頂点アニメーション** ノードを追加します。
 2. 選んで **ファイルを選ぶ…** を押し、アニメーション付きの `.glb` を選びます。カードに動きの途中の絵が出ます。
-3. ノードを **CPU Model Renderer** か **GPU Model Renderer**、または Model Renderer を持つ **Direct Draw** の **Model** 入力につなぎます。
+3. ノードを **Model Renderer**（CPU・GPU）か、Model Renderer を持つ **Direct Draw** の **Model** 入力につなぎます。
 4. 色を付けるには、[Procedural Material](procedural-resources.md) を **Material** につなぎます。ファイルの UV・法線・頂点カラーを使えます。頂点カラーには、マテリアルの単色も入っています。つながなければ単色で描きます。
 
 読み込むのは、ファイルのすべてのメッシュ、ノードの移動・回転・大きさ、ボーン（スキン）、シェイプキー（モーフターゲット）です。ボーンは、コマを作るときだけ使います。テクスチャには全頂点の位置が入るので、ゲームではスケルトンは要りません。マテリアルは単色だけを読み、頂点の色にします。テクスチャは読みません。`.glb` には軸と単位が決まっているので、設定は要りません。
@@ -51,7 +51,7 @@ Unreal は、エンジンのレンダラーが Deferred のときに描きます
 ## コスト
 
 * **メモリー**：部品が移動・回転するだけのモデル（こわれる箱）は、部品ごと・フレームごとに少しの数だけです。形が曲がるモデル（旗、シェイプキー）は、頂点ごと・フレームごとに保存します。1,000 頂点・60 フレームで約 0.5 MB です。
-* **描画**：動かないモデルと同じで、頂点ごとにテクスチャを数回読む分だけ増えます。たくさん出すときは **GPU Particle** を使うと、置き場所と動きの進み具合の計算もグラフィックカードが受け持ちます。
+* **描画**：動かないモデルと同じで、頂点ごとにテクスチャを数回読む分だけ増えます。たくさん出すときは **動かす場所** を **GPU** にすると、置き場所と動きの進み具合の計算もグラフィックカードが受け持ちます。
 * 大きさの上限は[制限とコスト](limits-and-costs.md)にあります。
 
 ## ほかのツールが作ったテクスチャを読む {#textures}
@@ -100,7 +100,7 @@ Unreal は、エンジンのレンダラーが Deferred のときに描きます
 
 **エフェクトの側**
 
-1. **Engine Model** と **Engine Material** を、**CPU Model Renderer** か **GPU Model Renderer** につなぎます。
+1. **Engine Model** と **Engine Material** を、**Model Renderer**（CPU・GPU）につなぎます。
 2. その **Render Graph** を開き、**Render Output** を選んで、**Material parameters** の `libera.params/ParticleTime` にチェックを入れます（[Material Parameters](material-parameters.md#pass)）。経過秒数、経過時間 ÷ 寿命、寿命、粒子ごとに変わらない乱数の 4 つが入っています。
 3. マテリアルで、そこから動きの位置（0〜1）を作ります。
 
@@ -155,7 +155,7 @@ v2f vert(appdata v)
 }
 ```
 
-GPU Particle では、[エンジンへの組み込み](engine-integration.md)のとおり `LiberaGpuModel.hlsl` もインクルードし、最初に `UNITY_SETUP_INSTANCE_ID(v)` を呼びます。Shader Graph では、[モデルの中の位置](material-parameters.md#model-space)のサブグラフで、CPU Particle に同じことができます。箱は、*Auto* の Bounds に余白を付けるか、*Fixed* を使います。
+GPU パーティクルでは、[エンジンへの組み込み](engine-integration.md)のとおり `LiberaGpuModel.hlsl` もインクルードし、最初に `UNITY_SETUP_INSTANCE_ID(v)` を呼びます。Shader Graph では、[モデルの中の位置](material-parameters.md#model-space)のサブグラフで、CPU Particle に同じことができます。箱は、*Auto* の Bounds に余白を付けるか、*Fixed* を使います。
 
 **Godot。**
 
@@ -177,7 +177,7 @@ void vertex() {
 
 箱は、メッシュの **Custom AABB** を設定するか、*Auto* の Bounds に余白を付けます。
 
-*テストでは、小さな布をこの方法で 3 つのエンジンで再生しています。回して大きさを変えた CPU Particle と GPU Particle で、再生の位置は粒子ごとに別です。Unreal は Deferred、Unity は Built-in、Godot は 3 つのレンダラーで確かめました。Godot の Compatibility に GPU Particle はありません。2 枚目のテクスチャから読む法線と、回転する部品は試していません。*
+*テストでは、小さな布をこの方法で 3 つのエンジンで再生しています。回して大きさを変えた CPU パーティクルと GPU パーティクルで、再生の位置は粒子ごとに別です。Unreal は Deferred、Unity は Built-in、Godot は 3 つのレンダラーで確かめました。Godot の Compatibility に GPU パーティクルはありません。2 枚目のテクスチャから読む法線と、回転する部品は試していません。*
 
 ## まだできないこと
 

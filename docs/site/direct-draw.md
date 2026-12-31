@@ -20,7 +20,7 @@ Not everything in an effect is a swarm of particles. A shockwave ring, a beam, a
 
 ## What Direct Draw is
 
-A Direct Draw holds **renderer cards**, the same renderers a CPU Particle uses:
+A Direct Draw holds **renderer cards**, the same renderers a **Particle** card uses:
 
 | Card | Draws | Pins it adds to the Direct Draw |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ Because LIBERA FX separates calculation/scope from rendering, parent-child motio
 * A **model** turns and scales with the Draw Matrix: its default Render Graph takes the model axes from the Draw Matrix (**Render Context → Orient Axes → X/Y/Z Axis**, with the identity Orientation). A scale of 0 makes it disappear, so it can shrink away.
 * A **sprite** faces the camera and is 1 × 1 m by default (times **Draw scale**). Change **Size**, **Right** and **Up** in its Render Graph for another size or a fixed orientation. The scale of the Draw Matrix multiplies that size, whichever way the sprite faces: the X axis its width, the Y axis its height; Z has no effect. A scale of 0 makes it disappear.
 * A **metaball** takes the **Radius** of its Render Graph times the longest of the three axes of the Draw Matrix: it has one radius, so it disappears when all three are 0. A metaball smaller than its **Voxel Size** may not be drawn.
-* For sprites and metaballs a negative scale gives the same size as the positive one and does not mirror the picture. The owner's scale counts too when an **Owner Matrix** is wired into the Draw Matrix. In a **CPU Particle** or **GPU Particle** the Draw Matrix instead spaces the particles and leaves the size of sprites and metaballs alone ([Units](engine-differences.md#units)).
+* For sprites and metaballs a negative scale gives the same size as the positive one and does not mirror the picture. The owner's scale counts too when an **Owner Matrix** is wired into the Draw Matrix. In a **Particle** card the Draw Matrix instead spaces the particles and leaves the size of sprites and metaballs alone ([Units](engine-differences.md#units)).
 * A **ribbon** runs through the points wired to **Points** (a **Ribbon Point List** or **Ribbon Point History**); see [Ribbon](ribbon-renderer.md). Its Render Graph places each point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)), and the Direct Draw's Draw Matrix applies to it once. It is the only Draw Matrix on those points: a ◆ topology of a particle system arrives without that system's Draw Matrix ([Ribbon](ribbon-renderer.md)).
 
 ## 3. Animate it in the Render Graph
@@ -91,7 +91,7 @@ A Render Graph has no inputs from the Effect Graph. To drive the item from graph
 
 ## Limits
 
-* A Direct Draw holds only renderer cards, their Material/Model inputs and comments. It has no Emission, Spawn or Update; use a [CPU](cpu-particles.md) or [GPU Particle](gpu-particles.md) for many items.
+* A Direct Draw holds only renderer cards, their Material/Model inputs and comments. It has no Emission, Spawn or Update; use a **Particle** card ([CPU](cpu-particles.md) or [GPU](gpu-particles.md)) for many items.
 * The item has no lifetime of its own; it is drawn while its scope runs and follows that scope's end. A Spawnable instance ends at its **Life Time** and takes its Direct Draws with it. At the root, Direct Draws never keep the effect alive: with **End automatically when idle** the effect ends once its particles and Spawnables are done, and Finish (once nothing else is left) or Stop removes the items ([How an effect ends](signals-and-lifecycle.md#how-an-effect-ends)). An effect whose root holds only Direct Draws has nothing that ends by itself, so it has no end of its own: it stays until the game stops it, even with **End automatically when idle** on. To make an item vanish earlier, fade it out in its Render Graph or put it in a Spawnable Group with a **Life Time**.
 * It can sit at the root, in Graph Groups and in Spawnable Groups, but not inside a particle stage.
 * For binding meshes and textures via game code, see [SDK and runtime reference](engine-integration.md).

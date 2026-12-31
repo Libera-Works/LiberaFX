@@ -265,7 +265,7 @@ fails and use `OnSignal` and `OnPropertyChanged` to observe authored outputs. GP
 `ULiberaGpuEffectAsset` through the component's **GpuEffect** slot; use `.lfxp`
 for complete compiled effects. A GPU-only asset is imported from a `.lfxgpu`
 file with one GPU program, which the `gpu_export_bundle` MCP tool writes for a
-GPU Particle when you give it `lfxgpuPath`; Core's `readGpuProgram` reads it. It plays in metres
+Particle card on the GPU when you give it `lfxgpuPath`; Core's `readGpuProgram` reads it. It plays in metres
 like a `.lfxp`: the component converts it to Unreal units and axes
 ([Units](engine-differences.md#units)).
 
@@ -742,14 +742,14 @@ Bind each texture the material uses in the engine like any other resource.
 See [Sprite animation](sprite-animation.md) for flipbooks made in the Sprite editor.
 
 **Metaballs** draw their surface with the material on the Metaball card's
-Material pin, or with the built-in lit vertex-colour surface. The GPU Metaball
-Renderer builds the surface on the GPU, and so does a GPU particle ribbon with an
+Material pin, or with the built-in lit vertex-colour surface. A Metaball
+Renderer on GPU particles builds the surface on the GPU, and so does a GPU particle ribbon with an
 Engine Material (below). In Godot an Engine Material for either must
 be a `ShaderMaterial` whose spatial shader includes
 `res://addons/liberafx/shaders/libera_metaball.gdshaderinc` and calls
 `LIBERA_METABALL_VERTEX` first in `vertex()`; that call fetches the surface's
 position, normal, colour and UV. Any other Godot material draws the built-in
-surface instead, and Godot warns once. The CPU and Direct Metaball Renderers
+surface instead, and Godot warns once. A Metaball Renderer on CPU particles and Direct Metaball Renderers
 take any material. Godot keeps the colours of a mesh from 0 to 1, so a shader for them that
 needs a colour above 1 calls `LIBERA_METABALL_VERTEX` too; the same shader then draws CPU and GPU metaballs.
 In Unreal the **Vertex Color** node gives the colour as linear light, above 1 too.

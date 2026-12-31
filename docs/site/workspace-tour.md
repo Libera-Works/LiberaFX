@@ -26,7 +26,7 @@ This is an example workspace layout; the graph contents depend on the sample you
 1. Click `Fountain` once.
 2. Look for its selection outline.
 3. Compare its title with the type label at the bottom. Renaming a node changes the title;
-   the type label still tells you that it is a **CPU Particle**.
+   the type label still tells you that it is a **Particle**.
 
 Pan and zoom gestures are configurable. If moving around feels unfamiliar, check the graph controls under
 **Edit → Settings** rather than assuming a particular mouse button.
@@ -57,7 +57,7 @@ Emission decides how many particles are born. Spawn sets up new particles. Updat
 ## 5. Find and connect nodes
 
 1. Open **Window → Node List**.
-2. Search for `CPU` or `Velocity`. Node names and categories can also be found
+2. Search for `Particle` or `Velocity`. Node names and categories can also be found
    by their English names, regardless of the display language.
 3. Drag a node into the graph.
 4. Click its star to add a frequently used node to favourites.

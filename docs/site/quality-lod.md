@@ -23,7 +23,7 @@ On the document's cards, open **Draw Order › Quality and LOD** (or the **Quali
 
 ### Quality Profiles
 
-One row per **draw** (a CPU Particle, GPU Particle or Direct Draw) with its **renderer cards** below it, and one row per **Spawnable Group** with its own draws and groups below it. One check per quality tier the project uses: checked = it draws at that tier.
+One row per **draw** (a **Particle** card or Direct Draw) with its **renderer cards** below it, and one row per **Spawnable Group** with its own draws and groups below it. One check per quality tier the project uses: checked = it draws at that tier.
 
 A row above is the **parent**. Uncheck a draw or a group at a tier and nothing below it draws at that tier; the checks below it are greyed out until you check the parent again. With the parent checked, each card can still be switched on its own. ▼ / ▶ fold a row's children away.
 
@@ -82,12 +82,12 @@ that a renderer your project chose cannot draw the node. A node can be both.
 
 #### When off: Hide or Stop {#when-off}
 
-Spawnable Group, CPU Particle and GPU Particle rows have a **When off** choice at the end of the row:
+Spawnable Group and **Particle** rows have a **When off** choice at the end of the row:
 
 - **Hide** (default) — where the row is off, it is only not drawn. Its simulation keeps running, so it shows its current state as soon as it is on again.
 - **Stop** — at the quality tiers and Feature Levels where the row is off (its own check, or a parent's), its simulation stops too: its particles and running Spawnable instances end, its spawns are dropped, and it costs nothing. When the tier turns it on again it starts **empty** at the effect's current age: nothing is replayed and nothing catches up (a group spawned once at the start does not come back; a burst at age 0 does not fire again). LOD distances never stop a simulation: cameras share it.
 
-Use Stop for a heavier version of a system kept for high tiers: make one CPU or GPU Particle per tier, check each at its own tiers, and set both to Stop, so only the one for the current tier runs. Anything that reads a stopped row (signals, fields, topology) sees it empty. Spawns a stopped Spawnable Group drops are counted in the statistics (`qualityStopSpawns`, [Limits and costs](limits-and-costs.md#what-is-counted)).
+Use Stop for a heavier version of a system kept for high tiers: make one **Particle** card per tier, check each at its own tiers, and set both to Stop, so only the one for the current tier runs. Anything that reads a stopped row (signals, fields, topology) sees it empty. Spawns a stopped Spawnable Group drops are counted in the statistics (`qualityStopSpawns`, [Limits and costs](limits-and-costs.md#what-is-counted)).
 
 LIBERA FX has no per-tier spawn amount: the amount would be decided before the cameras are known, and split screen or VR views share one simulation. Use one system per tier as above instead.
 

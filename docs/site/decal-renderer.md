@@ -8,11 +8,10 @@ title: Decal
 
 > **Audience:** Effect Artists & Designers — put scorch marks, footprints, magic circles and splats on the ground and walls.
 
-A **Decal renderer** projects a material onto the surfaces inside a box: the ground, walls and props, whatever their shape. It is a renderer card, like Sprite and Model, in three places:
+A **Decal renderer** projects a material onto the surfaces inside a box: the ground, walls and props, whatever their shape. It is a renderer card, like Sprite and Model, in two places:
 
-* **CPU Decal Renderer** in a CPU particle: one decal for each live particle, for example a scorch mark where each spark lands. See [CPU particles](cpu-particles.md).
+* **Decal Renderer** in a **Particle** card (CPU or GPU): one decal for each live particle, for example a scorch mark where each spark lands. See [Particles](cpu-particles.md) and [GPU particles](#gpu-particles) below.
 * **Direct Decal Renderer** in a [Direct Draw](direct-draw.md): one decal, for example the scorch mark under an explosion or the glow under a magic circle.
-* **GPU Decal Renderer** in a GPU particle: one decal for each live particle, like the CPU card. See [GPU particles](#gpu-particles) below.
 
 The engine draws the decal with its own decals: a deferred decal in Unreal Engine, a URP Decal Projector in Unity and a Decal in Godot.
 
@@ -100,7 +99,7 @@ For example the 40 decals of **GpuDecalLights** in the Mobile renderer:
 
 ## GPU particles
 
-A **GPU Decal Renderer** card works like the CPU card: the same box, Max angle and Material rules. The GPU runs its Render Graph, then the engine reads the boxes back to the CPU and places its decals there, because engine decals are CPU objects. So:
+When **Runs on** is **GPU**, the **Decal Renderer** card works like on the CPU: the same box, Max angle and Material rules. The GPU runs its Render Graph, then the engine reads the boxes back to the CPU and places its decals there, because engine decals are CPU objects. So:
 
 * The decals follow the particles **a few frames late** (usually 2–3). The read-back never waits: when the GPU is busy, the decals keep last frame's place for one more frame.
 * The readback copies one row of floats per particle slot every frame, so keep the Particle capacity to what you need.
@@ -108,4 +107,4 @@ A **GPU Decal Renderer** card works like the CPU card: the same box, Max angle a
 
 ## Cost
 
-Every decal is one engine decal, so a CPU or GPU Decal Renderer is limited to 65,536 particles, and a few hundred decals is a sensible budget. Godot's Mobile and Compatibility renderers show [8 on one mesh](#eight-decals). Large boxes that overlap a lot of the screen cost the most.
+Every decal is one engine decal, so a particle **Decal Renderer** is limited to 65,536 particles, and a few hundred decals is a sensible budget. Godot's Mobile and Compatibility renderers show [8 on one mesh](#eight-decals). Large boxes that overlap a lot of the screen cost the most.

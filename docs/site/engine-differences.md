@@ -266,7 +266,7 @@ table, look there.
   `BoneAttachment3D` on the bone, give the node a name of its own and use that name in the list. While a
   modifier is active, such a node is one frame late, because Godot moves it only after the frame. Without one it has the pose of the same frame.
   The same is true for an effect that is itself below a `BoneAttachment3D`.
-* **GPU Model Renderer with a mesh that has LODs, Godot:** the picture is right,
+* **Godot:** `Model Renderer` on GPU particles with a mesh that has LODs: the picture is right,
   but the whole Particle capacity goes through the vertex shader instead of only
   the live particles, because Godot cannot combine mesh LODs with a draw count
   from the GPU. Godot makes LODs when it imports a model: for a small particle
@@ -293,7 +293,7 @@ table, look there.
   **Read/Write**, or with a UV channel 6 of its own when the material reads
   parameters, is drawn one particle at a time and has the usual object space; the functions
   work there too. GPU particles in Unity, and all models in Unreal and Godot, are not affected.
-* **GPU Metaball, and a GPU particle ribbon, with an Engine Material, Godot:** Godot cannot write a mesh's
+* **Metaball Renderer or Ribbon Renderer on GPU particles, with an Engine Material, Godot:** Godot cannot write a mesh's
   vertices from the GPU, so the surface is fetched in the vertex shader. The
   Engine Material must be a `ShaderMaterial` whose shader includes
   `libera_metaball.gdshaderinc` and calls `LIBERA_METABALL_VERTEX` (see
@@ -375,7 +375,7 @@ table, look there.
   [Fluid 2D](fluid.md): it draws without it, and a warning says so once.
   A LIBERA FX screen-space decal that works the same everywhere is planned
   (#173).
-  The GPU Decal Renderer places decals from rows read back from the GPU, so
+  A Decal Renderer on GPU particles places decals from rows read back from the GPU, so
   they trail the particles: 2 to 3 frames in Unreal Engine and Godot, and
   up to about 13 frames in Unity batch runs. A frame whose readback is not
   ready keeps the previous decals.
@@ -432,7 +432,7 @@ reads the depth:
 A Procedural Material with **Opaque** or **Masked** [blending](procedural-resources.md#blending) draws the same shape in every engine,
 with its masked edge at the same place. Differences:
 
-* **Shadows:** a Procedural Material casts none, in any engine. The one model that casts shadows is a Unity GPU Model Renderer's with
+* **Shadows:** a Procedural Material casts none, in any engine. The one model that casts shadows is a Unity Model Renderer on GPU particles with
   an Engine Material: its material decides, as before.
 * **Unity, built-in pipeline:** they do not appear in the camera's depth texture, so a soft particle in front of them does not fade on them.
 

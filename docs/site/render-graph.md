@@ -2,7 +2,7 @@
 title: Render Graph
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Topology](particle-topology.md)
+[Home](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md) · [Topology](particle-topology.md)
 
 # Render Graph
 
@@ -16,10 +16,7 @@ A Render Graph reads the values of a particle but never changes them. A renderer
 
 ## Opening and editing
 
-* **CPU Particle**: in the particle's Flow, choose **Edit Graph** on a
-  **CPU Sprite Renderer**, **CPU Model Renderer** or **CPU Metaball Renderer** card.
-* **GPU Particle**: choose **Edit Graph** on a **GPU Sprite Renderer**,
-  **GPU Model Renderer** or **GPU Metaball Renderer** card.
+* **Particle card (CPU or GPU)**: in the particle's Flow, choose **Edit Graph** on a **Sprite Renderer**, **Model Renderer** or **Metaball Renderer** card.
 
 The Render Graph opens in the normal node editor, with breadcrumbs and
 copy/paste. A new renderer starts with a default graph:
@@ -35,10 +32,7 @@ copy/paste. A new renderer starts with a default graph:
 
 The graph is saved with the project and compiled into the package.
 
-**Ribbon renderers** (the Ribbon card of a **Direct Draw** and the Ribbon renderer
-inside a CPU Particle) have a Render Graph too; see
-[Ribbon contract](#ribbon-contract-direct-draw). Their strip settings stay in the
-Inspector (see [Topology](particle-topology.md)).
+**Ribbon renderers** (the Ribbon card of a **Direct Draw** and the **Ribbon Renderer** inside a **Particle** card) have a Render Graph too; see [Ribbon contract](#ribbon-contract-direct-draw). Their strip settings stay in the Inspector (see [Topology](particle-topology.md)).
 
 ## Context nodes
 
@@ -172,7 +166,7 @@ as the shot needs; the samples' choices are starting points.
 
 ## Model contract
 
-Used by **CPU Model Renderer** and **GPU Model Renderer**.
+Used by **Model Renderer** (CPU or GPU) and **Direct Model Renderer**.
 
 | Output | Type | Space | Default |
 |---|---|---|---|
@@ -183,7 +177,7 @@ Used by **CPU Model Renderer** and **GPU Model Renderer**.
 | Scale | Vector3 | — | (1, 1, 1) |
 | Color | Color | — | Particle Color |
 
-While the renderer's Model is a [Vertex Animation](vertex-animation.md), a CPU or GPU Model Renderer also has **Animation** (Float):
+While the renderer's Model is a [Vertex Animation](vertex-animation.md), a **Model Renderer** (CPU or GPU) also has **Animation** (Float):
 the place in the animation, 0 to 1. Not wired, the animation plays by itself.
 
 The axes turn the model; Scale multiplies it. Color reaches the model's
@@ -192,7 +186,7 @@ material as per-instance color (materials that do not read it ignore it; see
 
 ## Metaball contract
 
-Used by **CPU Metaball Renderer**, **Direct Metaball Renderer** and **GPU Metaball Renderer**.
+Used by **Metaball Renderer** (CPU or GPU) and **Direct Metaball Renderer**.
 
 | Output | Type | Space | Default |
 |---|---|---|---|
@@ -209,7 +203,7 @@ that does not call `LIBERA_METABALL_VERTEX` ([Engine materials](engine-integrati
 
 ## Decal contract
 
-Used by **CPU Decal Renderer** and **Direct Decal Renderer** ([Decal renderer](decal-renderer.md)).
+Used by **Decal Renderer** (CPU or GPU) and **Direct Decal Renderer** ([Decal renderer](decal-renderer.md)).
 
 | Output | Type | Space | Default |
 |---|---|---|---|
@@ -225,7 +219,7 @@ decal projects along −Y Axis onto the surfaces inside the box. Color tints the
 
 ## Light contract
 
-Used by **CPU Light Renderer**, **GPU Light Renderer** and **Direct Light Renderer** ([Light renderer](light-renderer.md)).
+Used by **Light Renderer** (CPU or GPU) and **Direct Light Renderer** ([Light renderer](light-renderer.md)).
 
 | Output | Type | Space | Default |
 |---|---|---|---|
@@ -240,7 +234,7 @@ white matte surface that faces the light from one metre to white.
 ## Ribbon contract (Direct Draw)
 
 A Direct Draw's Ribbon card evaluates its Render Graph for each point of its
-point list or position history; the Ribbon renderer of a CPU Particle (and a
+point list or position history; the **Ribbon Renderer** of a **Particle** card (and a
 ribbon of a Field or Point Set topology) evaluates it for each strip point,
 after Width multiplier and Tint. Render Particle's Position, Size and Color are
 the point's position, width and color. Age, Life and Normalized Age are the place
@@ -270,11 +264,11 @@ point is a Render Particle with Position, Size (width, width), Color and
 Tangent in effect world; the nodes must be usable in GPU Render Graphs; Render Particle ID and Seed are not
 available. The default graph is not evaluated at all.
 
-The Ribbon card of a **CPU Particle** or a **GPU Particle** can read that particle's custom attributes
+The Ribbon card of a **Particle** card (CPU or GPU) can read that particle's custom attributes
 with **Render Particle Custom**, for example a width or a direction that each
 particle keeps. Between two joined particles the value changes evenly from one to
 the other. On a trail, a point keeps the value its particle had when the point was
-laid, like its color. On a GPU Particle, the material and the Render Graph of the card
+laid, like its color. When **Runs on** is **GPU**, the material and the Render Graph of the card
 read at most 16 numbers together, and Render Particle Custom offers no whole numbers.
 The ribbon must join the particles of the Particle that
 the card is in: a ribbon of a point list, a history, a Field, a Point Set or
@@ -340,11 +334,7 @@ still reaches the material, so its alpha can fade a distortion.
 
 ## GPU particles
 
-Each Sprite, Model or Metaball renderer step of a GPU Particle owns a **GPU Sprite
-Renderer**, **GPU Model Renderer** or **GPU Metaball Renderer** node with its contract.
-The node is created and removed with the renderer card; it cannot be placed by
-hand. The graph is compiled to a small GPU program that the engine runs on the
-GPU before drawing; the simulation never runs twice.
+When **Runs on** is **GPU**, each **Sprite Renderer**, **Model Renderer**, **Metaball Renderer** or **Ribbon Renderer** card in the **Particle** card's Flow owns its Render Graph. The graph is compiled to a small GPU program that the engine runs on the GPU before drawing; the simulation never runs twice.
 
 Differences from the CPU Render Graph:
 
@@ -352,14 +342,14 @@ Differences from the CPU Render Graph:
   Age, Life, Normalized Age, Seed, Rotation and Orientation. **ID** is not
   available on GPU; use Seed for a stable per-particle value. Orientation reads
   the particle's Float4 attribute `Orientation` (the identity when it has none).
-* **Render Particle Custom** reads an attribute of the GPU Particle **by name**: choose it
+* **Render Particle Custom** reads an attribute of the **Particle** card **by name**: choose it
   in the **Attribute** list. The Value pin gets the attribute's type, for example Float3;
   a Bool gives 1 or 0. Int and UInt attributes are not in the list. The node follows
   when you rename the attribute. An attribute that nothing writes reads 0. A GPU
   particle's Ribbon renderer cannot use this node yet. A project from an older preview
   has a number here: [convert it once](troubleshooting.md#custom-slots).
 
-  [![A GPU Sprite Renderer's Render Graph: the attribute Heat goes through Vector3 to Vector4 and Vector4 to Color into the Color of Render Output](images/editor/gpu-render-attribute-en.png)](images/editor/gpu-render-attribute-en.png)
+  [![A Sprite Renderer's Render Graph on the GPU: the attribute Heat goes through Vector3 to Vector4 and Vector4 to Color into the Color of Render Output](images/editor/gpu-render-attribute-en.png)](images/editor/gpu-render-attribute-en.png)
 
 * Usable nodes: the menus of a GPU Render Graph offer only the nodes whose
   definition says they are usable there. Scalability and Quality Tier follow the
@@ -375,7 +365,7 @@ Absolute value, AbsVector2, AbsVector3, AbsVector4, Add, Add Vector2, Add Vector
 
 ## CPU sprites on the GPU {#cpu-sprites-on-the-gpu}
 
-A **CPU Sprite Renderer** whose graph uses only nodes that can run on the GPU is drawn
+A **Sprite Renderer** (when **Runs on** is **CPU**) whose graph uses only nodes that can run on the GPU is drawn
 through the engine's GPU sprite path: the editor also compiles its Render Graph to a GPU
 program, and each frame the engine uploads the live CPU particles and runs that program,
 the draw order and the sprite instances on the GPU. The rules stay the CPU's: **ID**,
@@ -396,7 +386,7 @@ not the particle position (for example an offset added in the graph), the sprite
 box: it is never culled or skipped unless you give it Fixed bounds. Setting the environment variable `LIBERAFX_CPU_SPRITES_GPU=0` keeps every CPU sprite
 on the CPU path, for comparisons.
 
-In Godot a **CPU Model Renderer** takes the same path: its Render Graph runs on the GPU and
+In Godot a **Model Renderer** on the CPU takes the same path: its Render Graph runs on the GPU and
 writes each model's placement and colour straight into the MultiMesh that draws it, with any
 material and nothing added to it. A model whose placement is mirrored (a negative scale) is
 drawn from a second, mirrored MultiMesh, as on the CPU path. A Procedural Model stays on the

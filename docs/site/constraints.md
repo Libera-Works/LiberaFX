@@ -2,7 +2,7 @@
 title: Constraint Solver
 ---
 
-[Home](index.md) · [Constraint](constraint.md) · [Topology Graph](particle-topology.md) · [CPU Particle](cpu-particles.md)
+[Home](index.md) · [Constraint](constraint.md) · [Topology Graph](particle-topology.md) · [Particles](cpu-particles.md)
 
 # Constraint Solver
 
@@ -184,6 +184,7 @@ GPU particles have the same stage Connect with the same cards and settings. A GP
 ## Next steps
 
 - [Topology](particle-topology.md) for the rules that link points.
-- [CPU particles](cpu-particles.md) for the Spawn and Update stages.
+- [Particles](cpu-particles.md) for the Spawn and Update stages.
+- [Particles on the GPU](gpu-particles.md#gpu-constraints) for GPU Constraint limits.
 - [Goals](particle-goals.md) to spring particles back to a target.
 - [Look up a node](node-reference.md).

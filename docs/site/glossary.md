@@ -114,18 +114,18 @@ See [Engine integration](engine-integration.md) for a first playback example.
 | Term | What it means |
 | --- | --- |
 | CPU / GPU | The CPU handles general game and graph execution. The GPU can do many similar calculations in parallel, such as updating the positions of thousands of particles. |
-| Flow / pass | A Flow shows processing stages and their relationships. A pass is one processing step, such as updating particle positions or drawing them. A stage relationship is not a CPU Signal connection. |
-| Kernel / attribute / uniform | A kernel is a calculation run over particles. An attribute is a value stored per particle, such as Velocity. A uniform supplies a common value to the kernel, such as the emitter position or `deltaTime`. |
+| Flow / pass | A Flow shows the card's stages (**Emission → Spawn → Update → Connect → Renderers**). On the GPU, a pass is one compiled processing step, such as updating particle positions or drawing them. |
+| Attribute | A value stored per particle, such as Velocity or a custom attribute you add on the **Particle** card. |
 | Resource / buffer / render target | A resource is data used by the GPU. A buffer stores values such as particle positions. A render target receives drawing output; a RenderTexture keeps that output in a texture instead of displaying it directly. Not every resource is a render target. |
 | Ping-pong buffers / synchronization | Ping-pong uses two storage areas: read the old state from one and write the new state to the other, then swap their roles. Synchronization ensures later GPU work can safely use earlier results. |
 | Fluid field / dye / projection | A fluid field stores a grid of values such as velocity or dye density, rather than individual particles. Dye is transported color, not a liquid surface. Projection approximately reduces velocity divergence by solving a pressure field. |
 | Free surface / shallow water | Free surface tracks water and air in a side-view grid. Shallow water tracks one depth and horizontal momentum per cell on a flat bed. Their state and surface renderers differ. |
 | Provided output | A provider exposes display color or raw fields directly to drawing and particle consumers in the same scope. |
 | Cell force / field mask / CFL | Cell forces evaluate noise and math on each grid cell. A field mask weights the force using density, depth or temperature. A CFL bound limits a water step according to cell size and propagation speed. |
-| Spawn / Update / billboard | GPU **Spawn** sets initial particle values; **Update** changes them over time. **RenderSprite** draws the resulting particles as flat shapes; its Render Graph decides how they face each view. GPU Spawn initializes particles; a CPU Spawnable Group creates child graph instances. |
+| Spawn / Update / Renderers | **Spawn** sets initial particle values; **Update** changes them over time; **Renderers** draw the particles using their Render Graphs. GPU Spawn initializes particles; a Spawnable Group creates child graph instances. |
 | Shader | Code intended to run on the GPU; exported source alone is not a playable effect. |
 
-See [GPU Particle Authoring](gpu-particles.md) for screenshots of both kernel editors.
+See [Particles on the GPU](gpu-particles.md).
 
 <span id="cpu"></span>
 
@@ -137,10 +137,10 @@ See [GPU Particle Authoring](gpu-particles.md) for screenshots of both kernel ed
 | Spawn / Update graph | Spawn sets a new particle's starting values. Update changes each live particle over time. |
 | Pool / capacity / batch | A pool reserves storage for a maximum number of live particles. A batch groups particle drawing work; creating many individual Draw nodes is not the same as a particle system. |
 | Target / Home / Spring / Arrive | A particle's stored goal (Target, Target Color) and birth position (Home). Spring pulls toward a goal like a damped spring; Arrive lands on it at a set time. See [Goals](particle-goals.md). |
-| Connect | The stage of a CPU or GPU particle between Update and the renderers. Its Topology and Constraint cards run from top to bottom: a Topology joins particles, a Constraint corrects them, and a line is drawn on the corrected particles. See [Constraint Solver](constraints.md#connect). |
+| Connect | The stage of a **Particle** card between Update and the renderers. Its Topology and Constraint cards run from top to bottom: a Topology joins particles, a Constraint corrects them, and a line is drawn on the corrected particles. See [Constraint Solver](constraints.md#connect). |
 | Constraint Solver / InvMass | The card at the bottom of a Constraint's graph. It keeps the distances of particles that a ◆ above it links (Stretch and optional Bend links): ropes, chains, cloth. InvMass (inverse mass, default 1) scales how much a particle moves; 0 pins it. See [Constraints](constraints.md). |
 
-See [CPU Particle Authoring](cpu-particles.md) for the current supported nodes,
+See [Particles](cpu-particles.md) for the current supported nodes,
 interaction rules and limits.
 
 <span id="editor"></span>

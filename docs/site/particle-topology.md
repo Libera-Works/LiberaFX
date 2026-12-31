@@ -8,7 +8,7 @@ title: Topology Graph
 
 > **For:** effect artists who join points into lines. How to open the Topology Graph, every rule and how many points it can take, and rules of your own. To see what you can make, start with [Topology](topology.md).
 
-Every CPU and GPU particle has a stage **Connect**. Each **Topology** card in it has a **Topology Graph**. There you join the particles and give the result a ◆ name. Whatever uses lines reads it by that name.
+Every **Particle** card (CPU or GPU) has a stage **Connect**. Each **Topology** card in it has a **Topology Graph**. There you join the particles and give the result a ◆ name. Whatever uses lines reads it by that name.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -20,14 +20,14 @@ Every CPU and GPU particle has a stage **Connect**. Each **Topology** card in it
 
 ## Open the Topology Graph {#open}
 
-1. Open the particle (double-click a CPU Particle, or a GPU Particle to open its Flow).
+1. Open the particle (double-click the **Particle** card to open its Flow).
 2. In the stage **Connect**, press **+ Add ▸ Topology**, then click **Edit Graph** on the card. The breadcrumb ends in **Topology Graph**.
 3. The graph flows from top to bottom. It starts with a **Source**, which is this particle (its Source name is not used here). A particle Source needs a rule (Trail, Chain, Custom Topology and so on) between it and the Topology Output.
 4. Select **Source**, right-click and choose **Add Node ▸ Trail** (or another rule below). A new node is connected below the selected one, so with Trail selected, **Add Node ▸ Topology Output** gives `Source → Trail → Topology Output`. To connect by hand, drag from a node's bottom dot to another node, or from its top dot to the node it should come from. The same menu has **Delete** (or press Delete), **Copy** and **Paste** for the selection. Drag on empty space to box-select nodes and wires (hold Ctrl to add to the selection).
 5. Name the Topology Output (**Topology name**), for example `Wake`. Select a node to edit its settings in the Inspector.
 6. Back in the particle's Flow, the Topology card says **Joins: ◆ Wake**.
 
-To draw it, choose **+ Add Renderer → CPU Ribbon Renderer** (GPU: **GPU Ribbon Renderer**), select the new card and pick **◆ Wake** under **Topology** in the Inspector; or draw it with a Direct Draw's [Direct Ribbon Renderer](ribbon-renderer.md) in the Effect Graph (**Add Node ▸ Topology ▸ ◆ Wake** adds one). See [Draw particles as a ribbon](cpu-particles.md#draw-particles-as-a-ribbon).
+To draw it, choose **+ Add Renderer → Ribbon Renderer**, select the new card and pick **◆ Wake** under **Topology** in the Inspector; or draw it with a Direct Draw's [Direct Ribbon Renderer](ribbon-renderer.md) in the Effect Graph (**Add Node ▸ Topology ▸ ◆ Wake** adds one). See [Draw particles as a ribbon](cpu-particles.md#draw-particles-as-a-ribbon).
 
 A card can have several Topology Outputs; each is one ◆ name. You need a second Topology card only to join particles again [below a Constraint](constraints.md#connect); a Ribbon draws every ◆ at the final places anyway. ◆ names are shared by the whole file (every particle's Topology Graph and the World Topology graph), so each name must be unique.
 
@@ -71,7 +71,7 @@ A rule joins the points it gets with straight links. **Interpolate** divides eve
 | **B-spline** | Softer. It passes near the points; the two ends of an open line stay on theirs. |
 | **Linear** | Keeps its shape and only gets more points, for example to move them. |
 
-The new points are points like the others. Their width, color and particle values lie between those of the two points beside them. The Render Graph of the Ribbon renderer runs for each of them, so it can move them: `Source → Chain → Interpolate (Linear, 32 pieces) → Topology Output`, with noise added to **Position** in the CPU Ribbon Renderer's Render Graph, turns the line between two particles into lightning. Topology Points and a Derived Field see the new points too, where Interpolate puts them (not where a Render Graph moves them).
+The new points are points like the others. Their width, color and particle values lie between those of the two points beside them. The Render Graph of the Ribbon renderer runs for each of them, so it can move them: `Source → Chain → Interpolate (Linear, 32 pieces) → Topology Output`, with noise added to **Position** in the Ribbon Renderer's Render Graph, turns the line between two particles into lightning. Topology Points and a Derived Field see the new points too, where Interpolate puts them (not where a Render Graph moves them).
 
 * Put a **Filter** above Interpolate. Below it, it would measure the short pieces, so the effect does not compile.
 * Below a **Merge**, Interpolate works on both branches. A path can have one Interpolate.
@@ -129,7 +129,7 @@ The **World Topology** graph (a card on the file's overview) builds topologies f
 | Source | Notes |
 | --- | --- |
 | A **Ribbon Point List** or **Ribbon Point History** with that **Source name** | Already a line: connect the Source straight to the Topology Output (no rule, no Filter, no Interpolate). |
-| A CPU or GPU Particle with that **Source name** | Needs a rule in between. The particle system must be in the same graph as the Ribbon renderer that draws the ◆ name. |
+| A **Particle** card with that **Source name** | Needs a rule in between. The particle system must be in the same graph as the Ribbon renderer that draws the ◆ name. |
 | A [World Field](fields.md) with that name | The field must have **Remember what comes in** on, needs a rule in between, and the Ribbon renderer needs a CPU particle system beside it (Fields run with the CPU particles). |
 | A [Point Set](point-sets.md) with that name | Needs a rule in between. If a Field and a Point Set have the same name, rename one of them. No particle system is needed: a Direct Ribbon Renderer alone draws it. While the set does not change, the topology is built once; the rule runs in the set's own space and the Direct Draw's **Draw Matrix** moves, turns and scales the result every frame, so several Direct Ribbons can draw one ◆ name in different places. On the file's overview an arrow from the Attribute Graph card names the Point Sets a World Topology Source reads. |
 
@@ -154,4 +154,4 @@ Open `CpuScanDome.lfxproj`: about 800 points on a ball, joined by thin lines, op
 
 ## Older drafts
 
-Files from early previews can hold a Trail / Chain *draft* on a particle. A draft cannot be compiled: remove it with **Remove Trail / Chain draft** (Inspector or GPU Flow) and rebuild the line in the Topology Graph.
+Files from early previews can hold a Trail / Chain *draft* on a particle. A draft cannot be compiled: remove it with **Remove Trail / Chain draft** in the Inspector and rebuild the line in the Topology Graph.

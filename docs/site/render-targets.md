@@ -2,7 +2,7 @@
 title: Render Target
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Procedural resources](procedural-resources.md)
+[Home](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Procedural resources](procedural-resources.md)
 
 # Render Target
 
@@ -18,13 +18,13 @@ The picture moves only when a [Post Process Controller](engine-integration.md#po
 
 ## Target cards in the Flow
 
-The Flow of a CPU Particle, a GPU Particle and a Direct Draw shows the
+The Flow of a **Particle** card (CPU or GPU) and a **Direct Draw** shows the
 renderers under their Target cards. A new particle starts with
 **Target: Framebuffer**. The `DistortionShockwave` sample's *Shock wave*
 particle has only **Target: Render Texture “Distortion”**, so its sprite draws
 into the slot and not on screen:
 
-[![The Flow of the Shock wave CPU particle: Spawn, Update and Connect, then Target: Render Texture “Distortion” with a CPU Sprite Renderer, + Add Renderer and + Add Target](images/editor/render-targets-flow-en.png)](images/editor/render-targets-flow-en.png)
+[![The Flow of the Shock wave particle: Spawn, Update and Connect, then Target: Render Texture “Distortion” with a Sprite Renderer, + Add Renderer and + Add Target](images/editor/render-targets-flow-en.png)](images/editor/render-targets-flow-en.png)
 
 - Each Target card has its own **+ Add Renderer**. It offers only the
   renderers that Target can take. Sprite, Model, Metaball and Ribbon cards go
@@ -71,8 +71,8 @@ their own, or make sure a fade quad draws whenever the slot is in use.
 1. Open **Add Node** and add **Distortion Ring (built-in)**
    (`builtin:distortion-ring`). It is a normal Procedural Material that you
    can open and edit.
-2. In a CPU Particle's Flow, choose **+ Add Target** ▸ **Render Texture:
-   Distortion** ▸ **CPU Sprite Renderer**.
+2. In a **Particle** card's Flow, choose **+ Add Target** ▸ **Render Texture:
+   Distortion** ▸ **Sprite Renderer**.
 3. Connect the Distortion Ring material to that renderer's Material pin.
 4. Wire values into the material's **Radius**, **Width** and **Strength**
    pins to animate the ring, for example a curve on Radius over the particle's
@@ -89,8 +89,8 @@ right and **G** moves it down, in every engine; negative values move it to the
 left and up. A slot with the blend **Add** takes R and G as they are and does
 not multiply them by the alpha, so multiply them by your fade in the material.
 
-The same steps work under a GPU Particle (**GPU Sprite Renderer**) and a
-Direct Draw (**Direct Sprite Renderer**). A Direct Draw with one sprite and the
+The same steps work whether **Runs on** is **CPU** or **GPU**, and on a
+**Direct Draw** (**Direct Sprite Renderer**). A Direct Draw with one sprite and the
 ring material is a single shock wave placed by its Draw Matrix.
 
 ## Samples
@@ -101,7 +101,7 @@ Open them with **File → Open**, or ask an AI client for
 
 | Sample | What it shows |
 | --- | --- |
-| `DistortionShockwave.lfxproj` | A CPU Particle spawns one quad every two seconds under **Render Texture: Distortion**, with the Distortion Ring material. Its Render Graph grows the quad from 0.5 m to 6.5 m and lowers the colour's alpha from 1 to 0 over the 1.2 s life, so the ring widens and fades. |
+| `DistortionShockwave.lfxproj` | A **Particle** card spawns one quad every two seconds under **Render Texture: Distortion**, with the Distortion Ring material. Its Render Graph grows the quad from 0.5 m to 6.5 m and lowers the colour's alpha from 1 to 0 over the 1.2 s life, so the ring widens and fades. |
 | `DistortionTrailFade.lfxproj` | A Direct Draw quad moves on an upright circle in front of the owner (its Draw Matrix) and draws the ring into the slot every frame. A second Direct Draw, **Fade quad**, covers the view and draws first in the slot with **Slot blend: Multiply**; its Procedural Material outputs `exp(−1.5 × Δt)` in R, G, B and A, from Delta Time through the material's pins. The trail's Strength pin gets `0.16 × (1 − factor)`. |
 
 The trail needs the Distortion slot's **Clear** set to **InUse**. A sample

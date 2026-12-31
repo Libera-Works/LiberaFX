@@ -4,7 +4,7 @@ title: Sprite Animation
 
 # Sprite Animation
 
-Use **Sprite Animation** to cut an image into cells, arrange frames and apply the animation to the Sprite renderer of a **CPU Particle**, a **GPU Particle** or a **Direct Draw**. Each particle plays the animation using its own age; you do not need to build the frame calculation from nodes.
+Use **Sprite Animation** to cut an image into cells, arrange frames and apply the animation to the **Sprite Renderer** of a **Particle** card (CPU or GPU) or a **Direct Draw**. Each particle plays the animation using its own age; you do not need to build the frame calculation from nodes.
 
 Renderers never hold a texture themselves: the texture belongs to the renderer's **material**, and the material plays the animation from the frame values the renderer sends it.
 
@@ -12,7 +12,7 @@ Before you start, add a particle container and provide a texture that your targe
 
 ## 1. Select the particle and open Sprite Animation
 
-1. Select **CPU Particle**, **GPU Particle** or a Direct Draw in the main graph.
+1. Select a **Particle** card (CPU or GPU) or a **Direct Draw** in the main graph.
 2. Open **Window → Sprite Animation**.
 3. To change an existing animation, choose **Load selected node settings** first.
 
@@ -80,7 +80,7 @@ Both CPU and GPU particles play Sprite editor animations and compositions throug
 * A custom **Engine Material** plays it when the engine shader reads the flipbook values (see [Engine materials](engine-integration.md#engine-materials) for the shader contract). A material that ignores them shows its whole texture.
 * Turn on **Frame blending** on the Sprite renderer to crossfade between frames, which helps in slow motion.
 
-See [CPU particles](cpu-particles.md) or [GPU particles](gpu-particles.md) for the renderers.
+See [Particles](cpu-particles.md) or [Particles on the GPU](gpu-particles.md) for the renderers.
 
 ## Next steps
 

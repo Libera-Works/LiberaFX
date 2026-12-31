@@ -57,7 +57,7 @@ Each is one node for every type: Scalar, Int, Bool, Vector 2, Vector 3, Vector 4
 * **The first wire gives the type.** A node without a wire, inside and on the group's pin, takes the type of the first one you connect. After that, a wire of another type gets a conversion, as on every node.
 * **You can choose it:** select the node and set **Type** in the Inspector. The name, the pin and every wire that fits stay. A wire that does not fit is removed, and the status line names it. The default value is converted: a number fills every component of a vector, and a vector keeps its first ones. One undo step brings everything back.
 
-The **Spawn Input** and **Group Output** of a Spawnable Group and the **Particle Input** and **Particle Output** of a CPU Particle work the same way, with the types they can carry.
+The **Spawn Input** and **Group Output** of a Spawnable Group and the **Particle Input** (CPU and GPU) and **Particle Output** (CPU only) of a **Particle** card work the same way, with the types they can carry.
 
 To let the parent change a setting without opening the group, select a node inside, and in the Inspector use **Expose … on the parent group** on the parameter; curves are exposed with **Expose selected curve(s)**. **Configure exposed items** on the group chooses what the group shows.
 
@@ -78,7 +78,7 @@ Expose a number or an Enum that chooses in a [**Select**](signals-and-lifecycle.
 
 #### Where a group can be used
 
-The nodes inside decide it: a group that reads the **Age** of **Particle Stage Input** works in the Spawn and Update stages of a CPU particle, a group of plain maths nearly everywhere. The Node List offers a linked group only where it works, and a group in the wrong place names the node that does not fit.
+The nodes inside decide it: a group that reads the **Age** of **Particle Stage Input** works in the Spawn and Update stages (CPU and GPU), one that reads **Nearby Particles** works in those stages on the CPU only, and a group of plain maths works nearly everywhere. The Node List offers a linked group only where it works, and a group in the wrong place names the node that does not fit.
 
 In the Inspector, **Usable in** lists the places. Uncheck one to keep the group out of it, for example a helper meant for **Update** only. You can narrow the places, not add to them.
 
@@ -199,7 +199,7 @@ An Effect node is a reference: this project saves the file's path, its asset id 
 * A **Live** input cannot read another Spawnable Group's output; use **Capture at spawn** on a Destroy route.
 * The editor's Signal **Send** button does not work inside a Spawnable Group; use Preview Signal keys there.
 * Graph hierarchy is limited to 12 levels.
-* Spawnable Groups play in the engine through `.lfxp` packages; see [CPU particles inside Spawnables](cpu-particles.md#spawnable-ownership) and [Prepare playback](engine-integration.md#prepared-playback) for engine-side capacity settings.
+* Spawnable Groups play in the engine through `.lfxp` packages; see [Particles inside Spawnables](cpu-particles.md#spawnable-ownership) and [Prepare playback](engine-integration.md#prepared-playback) for engine-side capacity settings.
 
 ## Next steps
 

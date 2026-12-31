@@ -288,7 +288,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 2. 単調増加・スケール前の時間と経過時間で **進める**：`advance(time, delta)`。`QueueRejected` が返ったときは `eventCapacity` 以上のイベントが未読のため何も進んでいません。イベントを取り出して同じ時刻で再試行します（最大 16 回）。`host::advanceRetrying(host, time, delta, drain)` がこれを行い、`host::advanceFrame(host, inputs, time, delta, drain)`（C ABI `libera_frame_inputs_advance`）は 1〜3 を 1 回で済ませます（C ABI では `drain` はロック外で呼ばれます）。GPU Particle の発生量は `host::scopeEmissionWindow`（`libera_spawnable_host_emission_window`）から取ります。
 3. **出力を取り出す**：`popEvent`（ライフサイクル、生成、終了）、`popGameIoEvent`（Output Signal とプロパティ）、CPU Particle イベント、統計。
 4. **描く**：スコープごとに粒を読み、段階 2 では GPU の仕事リストを実行して各 Renderer を描き、必要ならポストプロセスエントリを読みます。
-5. **終える**：自然に終わらせる `finish(seconds)`（`libera_spawnable_host_finish`）か、即座に止める `stop()` を使います（[Finish と Stop](signals-and-lifecycle.md#finish)）。ルートが終了したらホストを解放するかプールへ戻します。**Finish State** ノード用に毎フレーム `finishState()`（`libera_spawnable_host_finish_state`）を読み、`FinishTime`（終了中は時間 + 1、それ以外は 0）と `FinishProgress` を GPU カーネルと `libera_render_graph_set_finish_state` に渡します。`requested`（C では先頭の値が 2）の後は、ルート GPU システムのイベントスポーンでイベント取り込みビットを立てないでください。
+5. **終える**：自然に終わらせる `finish(seconds)`（`libera_spawnable_host_finish`）か、即座に止める `stop()` を使います（[Finish と Stop](signals-and-lifecycle.md#finish)）。ルートが終了したらホストを解放するかプールへ戻します。**Finish State** ノード用に毎フレーム `finishState()`（`libera_spawnable_host_finish_state`）を読み、`FinishTime`（終了中は時間 + 1、それ以外は 0）と `FinishProgress` を GPU パーティクルプログラムと `libera_render_graph_set_finish_state` に渡します。`requested`（C では先頭の値が 2）の後は、ルート GPU システムのイベントスポーンでイベント取り込みビットを立てないでください。
 
 通常のホスト呼び出しは所有スレッド専用で並行には呼びません。複数コアでのシミュレーション共有は[スレッド](#threads)を参照してください。
 
@@ -573,7 +573,7 @@ while (rb < list.readbackCount)
 | `graphs`、`sorts`、`instances`、`parameters` | `LiberaGpuWorkGraph`、`LiberaGpuWorkSort`、`LiberaGpuWorkInstances`、`LiberaGpuWorkParameters` | カメラごとの Render Graph 行、描画順ソート、スプライト・モデルのインスタンス変換、マテリアルパラメーター |
 | `metaballs` | `LiberaGpuWorkMetaballs` | 融合面の三角形リストと間接描画引数（`libera_metaball_tri_table`） |
 | `boxes`、`reaches` | `LiberaGpuWorkBox`、`LiberaGpuWorkReach` | 実測の描画バウンズ（`libera_drawn_box_add`）と到達範囲・最大 World Offset の読み戻し |
-| `lights` | `LiberaGpuWorkLights` | CPU フェイクライト（`libera_fake_light_rows`）の後ろに続く GPU Light Renderer のフェイクライト |
+| `lights` | `LiberaGpuWorkLights` | CPU パーティクルのフェイクライト（`libera_fake_light_rows`）の後ろに続く GPU パーティクルの Light Renderer のフェイクライト |
 | `procedurals` | `LiberaGpuWorkProcedural` | Procedural Texture の 1 帯（複数行）のベイク。長いベイクは `libera_procedural_pixel_bake_lines` で複数の帯に分け、1 帯ごとに 1 回の呼び出しと 1 回の送信で実行 |
 
 </details>

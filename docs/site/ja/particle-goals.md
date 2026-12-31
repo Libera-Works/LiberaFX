@@ -2,7 +2,7 @@
 title: Goal
 ---
 
-[ホーム](index.md) · [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md)
+[ホーム](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md)
 
 # Goal
 
@@ -18,7 +18,7 @@ title: Goal
 
 ## パーティクルごとに目標を持たせる
 
-CPU パーティクルの **生成（Spawn）** グラフで、**パーティクルステージ出力**（Particle Stage Output）の詳細ピンを開き、**Target** に位置をつなぎます。固定の点、**親の行列**（Owner Matrix）の位置、**Game I/O** の値、ランダムな点、[Point Set](point-sets.md) から読んだ点など、どの値でもかまいません。あとで色を近づけるなら **Target Color** に色をつなぎます。
+**Particle** カードの **生成（Spawn）** グラフで、**パーティクルステージ出力** の詳細ピンを開き、**Target** に位置をつなぎます。固定の点、**親の行列**（Owner Matrix）の位置、**Game I/O** の値、ランダムな点、[Point Set](point-sets.md) から読んだ点など、どの値でもかまいません。あとで色を近づけるなら **Target Color** に色をつなぎます。
 
 **Home** は配線不要です。Home を読むもの（Goal が Home の Spring、Start をつないでいない Arrive、**パーティクルステージ入力 → Home**）があると、各パーティクルは生成時に与えられた Position を覚えます。別の点を覚えさせたいときは **Home** に自分でつなぎます。生成で Position を書いていないと Home を記録できず、コンパイル時にそう表示されます。
 
@@ -37,7 +37,7 @@ CPU パーティクルの **生成（Spawn）** グラフで、**パーティク
 | **Stiffness** | 引く強さ。大きいほど速く戻ります。 |
 | **Damping Ratio** | 1 で行き過ぎずに到着します。1 未満は行き過ぎて揺れ、1 より大きいとゆっくり近づきます。 |
 
-Spring は強いバネや低いフレームレートでも安定します。ほかに力がないときは、**Velocity** 出力がそのまま次の速度です。Particle Stage Output の Velocity に直接つなげます。
+Spring は強いバネや低いフレームレートでも安定します。ほかに力がないときは、**Velocity** 出力がそのまま次の速度です。**パーティクルステージ出力** の Velocity に直接つなげます。
 
 Spring に World Field の力を足すと、キャラクターが粒を散らしたり集めたりし、離れると元の場所に戻ります。[Actor Field](fields.md#actor-field-characters-that-push-effects) と `FieldActorSwarm` サンプルを参照してください。
 
@@ -49,9 +49,7 @@ Home は生まれた場所に留めておく必要はありません。更新で
 
 乱されても流れを保ちたいときに使います。更新で、何も押されていないときの粒と同じ動き（たとえば **Curl Noise** の漂い：**パーティクルステージ入力 → Home** ＋ 漂い × Step Delta → **パーティクルステージ出力 → Home**）で Home を動かし、Home へ向かう **Spring** を粒の力に加えます。Home はその漂いだけで動かし、Field などの力は加えません。World Field や [Actor Field](fields.md#actor-field-characters-that-push-effects) が群れを散らしても、各粒は生まれた場所ではなく、本来流れていたはずの軌道へ戻ります。押されなかった粒は Home の上にいるので、同じシードなら押された粒も押されなかった粒も同じ軌道にそろいます。
 
-GPU パーティクルでは Update カーネルで `@Home` を書きます。たとえば `spring(@Position, @Velocity, @Home, 6, 1)` と並べて `@Home += curlnoise(@Home, 7u, 2i, 0.5) * 0.6 * dt;` と書きます。
-
-サンプル：`CpuDriftHome`（カールノイズで漂い続ける群れ。2 秒で World Field の Blast が散らし、群れは流れに戻ります）。
+サンプル：`CpuDriftHome`（カールノイズで漂い続ける群れ。2 秒で World Field の Blast が散らし、群れは流れに戻ります）。この組み方は **動かす場所** が **CPU** でも **GPU** でも同じです。
 
 ## 時間どおりに到着させる
 
@@ -61,16 +59,14 @@ GPU パーティクルでは Update カーネルで `@Home` を書きます。�
 
 - **時間** は、時間のピンが未接続のときの時計です。**Age** は生成からの秒数、**Normalized Age** は誕生 0・寿命の終わり 1 で数えるので、Arrival Time 1 は「消えるとき」です。
 - **Easing** で途中の動きを変えます（Ease ノードと同じ種類）。Back と Elastic は途中で目標を通り過ぎますが、最後は目標で止まります。
-- **Color** は同じ進み具合で **Source Color** から **Target Color** へ色を移します。Particle Stage Output の Color へつなぎます。アルファも含めて各チャンネルをリニア空間で混ぜ、色に使う進み具合は 0〜1 に収めるので、Back や Elastic でも位置は行き過ぎますが、色が両端の外に出ることはありません。詳細入力の **Start Color** と **Target Color** をつなぐと、覚えた色の代わりにそれを使います。
+- **Color** は同じ進み具合で **Source Color** から **Target Color** へ色を移します。**パーティクルステージ出力** の Color へつなぎます。アルファも含めて各チャンネルをリニア空間で混ぜ、色に使う進み具合は 0〜1 に収めるので、Back や Elastic でも位置は行き過ぎますが、色が両端の外に出ることはありません。詳細入力の **Start Color** と **Target Color** をつなぐと、覚えた色の代わりにそれを使います。
 - **Progress** は同じイージングで 0 から 1 へ進みます。移動に合わせてほかの値を動かすときに使います。
 
 Arrive は位置を直接決めるので、その Position を書いている間は力（重力・Field・Spring）が効きません。到着後に力へ戻すには、Arrive の Position を書くのをやめ（たとえば Progress で分岐）、Spring で保持します。
 
 ## GPU パーティクル {#gpu-particles}
 
-GPU パーティクルでは目標をカスタム属性に持たせます。ステージ設定の **+ カスタム属性を追加** で `Target`（Float3）、`TargetColor`（Float4）、`Home`（Float3）、`SourceColor`（Float4）を作ります。Target と TargetColor は Spawn カーネルで書きます。`Home` を宣言すると Spawn の位置が、`SourceColor` を宣言すると Spawn の色が自動で記録されます。
-
-**Spring**・**Arrive**・**Arrive Progress**・**Arrive Color** の演算は CPU のノードと同じ働きです。置くと、エディターがパーティクルの Position・Velocity・Age・Home・Target・SourceColor・TargetColor を自動で配線します。Spring は加速度を返すので、`DeltaTime` を掛けてほかの力と一緒に Velocity へ足します。Arrive Color（カーネルのテキストでは `arriveColor(@SourceColor, @TargetColor, @Age, 時間, イージング)`）は混ぜた色を返すので、`@Color` に書きます。
+Goal は CPU と GPU のどちらでも同じ **パーティクルステージ入力 / Output** の目標ピン、**Spring**、**Arrive**（`Position`・`Progress`・`Color`）のノードで動きます。**更新（Update）** に **Spring** や **Arrive** を置くと、CPU のときと同じように `Target`・`TargetColor`・`Home`・`SourceColor` が使われます。
 
 ## 形から形へモーフ {#morph-between-shapes}
 
@@ -82,7 +78,7 @@ GPU パーティクルでは目標をカスタム属性に持たせます。ス�
 
 Attribute Graph の形を変えると、別の形どうしのモーフになります。どちらかの集合に **Point Set Weight** をつけると、数と番号は選んだ部分（メッシュの 1 セクションなど）だけになります。エンジンのメッシュは、エンジンが送ってくるまで数が 0 です。
 
-GPU パーティクルでは、カーネルで同じことを書きます。4,096 個を一度に出し、`particleId` が `pointSetCount("MorphFrom:points")` 以上なら `@Lifetime` を 0 にし、`@Target` は `pointSetSample("MorphTo:vertex", floor(particleId * to / from))` から読みます。
+**Point Set Count**・**Point Set Sample**・**Read Point Attributes**・**Spring**・**Arrive** の同じノード群が、**動かす場所** を **GPU** に切り替えてもそのまま動きます（Point Set はノード上の名前で指定します）。
 
 ## ロゴからロゴへモーフ {#morph-between-logos}
 
@@ -92,7 +88,7 @@ GPU パーティクルでは、カーネルで同じことを書きます。4,09
 2. **Spawn**：`LogoA` の **Point Set Sample** が Position を、**Read Point Attributes → Color** が粒の Color を決めます。`LogoB` の 2 つ目の Point Set Sample（Stream 1 なので別々に選ぶ）が **Target** と **Target Color** を決めます。
 3. **Update**：**Arrive**（2.5 秒、In-Out Cubic）の **Position** を Position へ、**Color** を Color へつなぎます。Source Color は生成時の色なので、各粒はロゴ A の自分の場所の色からロゴ B の着く場所の色へ変わります。
 
-どちらかの Procedural Texture を編集すると自分のロゴどうしのモーフになります。Point Texture の **Engine texture** でエンジンのテクスチャを選ぶと、エンジンの画像を読みます。GPU パーティクルでも同じことができます。Spawn で `pointSetRead("Color", …)` から `@Color` と `@TargetColor` を書き、Update で `arrive` と `arriveColor` を使います。
+どちらかの Procedural Texture を編集すると自分のロゴどうしのモーフになります。Point Texture の **Engine texture** でエンジンのテクスチャを選ぶと、エンジンの画像を読みます。**動かす場所** を **GPU** にしても同じ仕組みで動きます。
 
 ## 形から形へ、終わらずに続ける：ドローンショー {#drone-show}
 
@@ -124,5 +120,5 @@ Goal は、粒が生きている間に変えられます。サンプル `CpuDron
 
 ## 次に進む
 
-- [CPU Particle](cpu-particles.md) と [GPU Particle](gpu-particles.md)
+- [Particles](cpu-particles.md) と [Particles on the GPU](gpu-particles.md)
 - [ノードを調べる](node-reference.md)

@@ -164,7 +164,7 @@ A game can show the preview too, with the **Libera Editor Connection** component
 builds, also packaged ones. A shipping build does not contain the live preview: a level with the component still
 loads, but it does not connect, and its **Status** says that this build has no live preview.
 
-For GPU authoring, follow [GPU particles](gpu-particles.md) or
+For GPU authoring, follow [Particles on the GPU](gpu-particles.md) or
 [2D smoke and ink](fluid.md). Unreal GPU forward seeking is not supported;
 backward seeking resets simulation rather than reconstructing an arbitrary
 requested time. A compilation failure is not a successful preview update.

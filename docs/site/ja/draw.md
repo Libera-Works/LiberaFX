@@ -39,7 +39,7 @@ title: Renderer
 
 ## 作って使う {#use}
 
-1. **置く場所を選びます。** 粒を描くなら [CPU Particle](cpu-particles.md#5-renderers-choose-how-particles-look) か [GPU Particle](gpu-particles.md#gpu-renderers-and-materials) を開きます。光る輪や盾のように 1 つだけ描くなら [Direct Draw](direct-draw.md) を置きます。
+1. **置く場所を選びます。** 粒を描くなら **Particle** カード（[Particles](cpu-particles.md#5-renderers-choose-how-particles-look)・[Particles on the GPU](gpu-particles.md#gpu-renderers-and-materials)）を開きます。光る輪や盾のように 1 つだけ描くなら [Direct Draw](direct-draw.md) を置きます。
 2. **カードを足します。** **+ Renderer を追加** を押し、下から選びます。
 3. **見た目をつなぎます。** 外側のノードに、カードの名前が付いた **Material** ピンが出ます。そこへマテリアルをつなぎます。
 
@@ -216,7 +216,7 @@ title: Renderer
 
 テクスチャは、マテリアルの中で使います。カードに直接はつなげません。
 
-粒の値を **Procedural Material** で使うには、カードのインスペクターの **パーティクルの値 → マテリアル** で選びます。渡せる数には限りがあります。Model のカードでは、数値を 12 個まで渡せます（向きのように 3 つの数でできた値は、3 個と数えます）。GPU Ribbon のカードでは、Render Graph が読む分と合わせて数値 16 個までです。GPU Model のカードには、整数の値を渡せません。Metaball のカードには、この項目がありません。
+粒の値を **Procedural Material** で使うには、カードのインスペクターの **パーティクルの値 → マテリアル** で選びます。渡せる数には限りがあります。Model のカードでは、数値を 12 個まで渡せます（向きのように 3 つの数でできた値は、3 個と数えます）。GPU で動かす Particle カードの Ribbon カードでは、Render Graph が読む分と合わせて数値 16 個までです。GPU の Model カードには、整数の値を渡せません。Metaball のカードには、この項目がありません。
 
 ## ほかのドメインと組み合わせる {#together}
 

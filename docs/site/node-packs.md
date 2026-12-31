@@ -2,7 +2,7 @@
 title: Your Own Nodes
 ---
 
-[Home](index.md) · [GPU particles](gpu-particles.md) · [CPU particles](cpu-particles.md) · [Shader language](shader-language.md) · [Batch conversion](batch-conversion.md)
+[Home](index.md) · [Particles on the GPU](gpu-particles.md) · [Particles](cpu-particles.md) · [Shader language](shader-language.md) · [Batch conversion](batch-conversion.md)
 
 # Your Own Nodes
 
@@ -12,9 +12,9 @@ A **node pack** is a folder in your project with nodes of its own. Choose how to
 
 | Write it as | Works in | Needs |
 |---|---|---|
-| [A formula](#own-gpu-nodes) | every engine, on GPU particles, and [on CPU particles](#own-nodes-cpu) | a text file |
-| [C# code](#own-code-nodes) | every engine, on GPU particles | a DLL that you build and allow |
-| [A shader function](#own-shader-nodes) | Godot and Unity, on GPU particles | the project's shaders, written again after a change |
+| [A formula](#own-gpu-nodes) | every engine, on Particle cards (GPU and [CPU](#own-nodes-cpu)), and Render Graphs | a text file |
+| [C# code](#own-code-nodes) | every engine, on Particle cards on the GPU | a DLL that you build and allow |
+| [A shader function](#own-shader-nodes) | Godot and Unity, on Particle cards on the GPU | the project's shaders, written again after a change |
 
 Start with a formula.
 
@@ -32,7 +32,7 @@ The sample project `NodePack.Studio` has one pack with three nodes: **Pulse** (a
 
 1. Copy the folder `Samples/NodePack.Studio` to a place of your own. It is in the `Editor` folder of the download; on macOS it is inside the app, under `Contents/MacOS`. In the repository it is at the top.
 2. In **Settings > Project > Projects and Folders**, make a profile. Set **Project node definitions directory** to the copy's `nodes` folder and **Project settings file** to its `project.lfxsettings`.
-3. Open `effects/Pulse.lfxproj` and preview it in a [connected engine](production-workflow.md). The upper row is a GPU Particle, the lower one a CPU Particle. Both use **Pulse** for the size, so they look the same.
+3. Open `effects/Pulse.lfxproj` and preview it in a [connected engine](production-workflow.md). The upper row is a Particle card on the GPU, the lower one on the CPU. Both use **Pulse** for the size, so they look the same.
 4. Change the formula of **Pulse** in `nodes/fx/liberafx-node-pack.json` and save: both rows change.
 
 `effects/Wobble.lfxproj` uses **Wobble** for the height and **Glow** for the brightness. It plays in Godot and Unity, after the steps under [A node with a shader function](#own-shader-nodes).
@@ -65,18 +65,18 @@ A formula makes a node from the built-in ones. Put a file named `liberafx-node-p
 
 The first part of the pack's id is the project's owner name, here `studio`. Set it once under **Settings > Project > Node Packs**.
 
-The node is now in the kernel's node search. **Settings > Project > Node Packs** lists every pack in the folder with a checkbox. A pack is used as long as it is ticked. Untick it and its nodes are no longer offered; an effect that already uses one keeps the node, shows it marked, and does not convert until the pack is ticked again. A pack with a mistake shows the reason there. The choice is saved in the [Project settings file](editor-reference.md#servers-and-projects), so the team and the command line follow it too:
+The node is now in the node search for GPU Spawn and Update and GPU Render Graphs. **Settings > Project > Node Packs** lists every pack in the folder with a checkbox. A pack is used as long as it is ticked. Untick it and its nodes are no longer offered; an effect that already uses one keeps the node, shows it marked, and does not convert until the pack is ticked again. A pack with a mistake shows the reason there. The choice is saved in the [Project settings file](editor-reference.md#servers-and-projects), so the team and the command line follow it too:
 
 ```json
 "owner": "studio",
 "nodePacksOff": ["studio.nodes.sky"]
 ```
 
-`time` in the formula is the node's own input, not the effect's clock: wire **Time**, **Age** or anything else to it. A formula uses its inputs, numbers, `+ - * /`, the kernel functions that only depend on their inputs, and other nodes of the same pack. A node has at most 5 inputs. If a formula has a mistake, the message shows the line and marks the place.
+`time` in the formula is the node's own input, not the effect's clock: wire **Time**, **Age** or anything else to it. A formula uses its inputs, numbers, `+ - * /`, the GPU functions that only depend on their inputs, and other nodes of the same pack. A node has at most 5 inputs. If a formula has a mistake, the message shows the line and marks the place.
 
 Changing a node of a pack changes every effect that uses it at the next conversion; the open preview follows at once. For a change in some effects only, add an input or a second node.
 
-A kernel with such a node has no text view. On the command line, add `--nodes` and `--project` ([Batch conversion](batch-conversion.md)).
+On the command line, add `--nodes` and `--project` ([Batch conversion](batch-conversion.md)).
 
 ## A node made by C# code {#own-code-nodes}
 
@@ -146,7 +146,7 @@ LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings 
 
 ## The same node on CPU particles {#own-nodes-cpu}
 
-A pack's node is for GPU kernels only until you say how the CPU computes it. In a CPU particle, an Effect Graph or a CPU Render Graph, a GPU-only node is an error that says what to add.
+A pack's node runs on the GPU only until you say how the CPU computes it. In a CPU particle stage, an Effect Graph or a CPU Render Graph, a GPU-only node is an error that says what to add.
 
 **For a formula**, add `"cpu": "graph"`. The CPU then plays the same formula, with the same value as on the GPU. Nothing has to be built.
 
@@ -156,11 +156,11 @@ A pack's node is for GPU kernels only until you say how the CPU computes it. In 
   "graph": "0.5 + 0.5 * sin(time)", "cpu": "graph" }
 ```
 
-The node is now in the node search of the Effect Graph, CPU particles and Render Graphs, in a group with the pack's name. Its ports are the operator's inputs, with their names, types and default values. LIBERA FX makes it from the pack's file each time, so there is no second file to keep in step. When you add, remove or rename an input, start the editor again.
+The node is now in the node search of the Effect Graph, Spawn and Update (both CPU and GPU), and Render Graphs, in a group with the pack's name. Its ports are the operator's inputs, with their names, types and default values. LIBERA FX makes it from the pack's file each time, so there is no second file to keep in step. When you add, remove or rename an input, start the editor again.
 
 - Effects save the node by the pack's `id` and the operator's `id`. Do not change these two when effects use the node.
-- The inputs and the result must be `Float`, `Float2`, `Float3` or `Float4`. A formula with another type is in the kernels only.
-- A formula without `"cpu"` is a node too, for GPU Render Graphs only.
+- The inputs and the result must be `Float`, `Float2`, `Float3` or `Float4`. A formula with another type runs on the GPU only.
+- A formula without `"cpu"` is a node too, for GPU Spawn and Update and GPU Render Graphs only.
 
 **With a node definition file of your own** you choose the node's name, ports and texts yourself. Put the [file](editor-reference.md#servers-and-projects) into the node folder, with `Float`, `FloatX2`, `FloatX3` or `FloatX4` ports, for example `Studio.Pulse`, and name it in the pack: `"renderNodes": ["Studio.Pulse"]`. Your file is then used and no node is made. A file that effects already use must stay, because they save its `typeId`.
 
@@ -174,7 +174,7 @@ The node is now in the node search of the Effect Graph, CPU particles and Render
 
 ## A node with a shader function (Godot and Unity) {#own-shader-nodes}
 
-When a formula is not enough, a node can call a function that you write in shader code. This works in Godot and Unity, in Spawn and Update kernels; see [engine differences](engine-differences.md). Use a formula where you can: it works in every engine and needs none of these steps.
+When a formula is not enough, a node can call a function that you write in shader code. This works in Godot and Unity, in Spawn and Update when **Runs on** is **GPU**; see [engine differences](engine-differences.md). Use a formula where you can: it works in every engine and needs none of these steps.
 
 1. In the pack's file, write `"lsl": "StudioWobble"` instead of `"graph"`. `typePolicy` is `FloatUnary` or `FloatBroadcast`, with 1 to 4 `Float` inputs.
 2. Put the function into a `.lsl` file in the pack's `shaders` folder: `float StudioWobble(float time, float speed) { ... }`. Its name starts with the project's owner name (`studio` gives `Studio`). It gets numbers and gives a number; it cannot read particles or textures.

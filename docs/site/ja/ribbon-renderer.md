@@ -8,12 +8,12 @@ title: Ribbon
 
 > **対象：** エフェクトアーティスト・デザイナー向け — 点リスト・履歴・Topology から縄・ビーム・剣の軌跡・トレイルを描きます。
 
-**リボンレンダラー**（Ribbon renderer）は、順に並んだ点をテクスチャ付きの帯にします。縄・ビーム・剣の軌跡・トレイルなどに使います。Sprite や Model と同じレンダラーのカードで、置ける場所は次の 3 つです。
+**リボンレンダラー**（Ribbon renderer）は、順に並んだ点をテクスチャ付きの帯にします。縄・ビーム・剣の軌跡・トレイルなどに使います。Sprite や Model と同じレンダラーのカードで、置ける場所は次の 2 つです。
 
-* CPU パーティクルの **CPU Ribbon Renderer** と GPU パーティクルの **GPU Ribbon Renderer**：◆ Topology（パーティクルの [Topology グラフ](particle-topology.md)で作ったトレイルなど）を描きます。[CPU パーティクル](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
+* **Particle** カード（CPU でも GPU でも）の **Ribbon Renderer**：◆ Topology（パーティクルの [Topology グラフ](particle-topology.md)で作ったトレイルなど）を描きます。[Particles](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
 * [Direct Draw](direct-draw.md) の **Direct Ribbon Renderer**：Direct Draw のそのカード用の **点** ピンにつないだ **リボン点リスト**（自分で置いた点）または **リボン点履歴**（動く点の軌跡）、または **Topology** 設定で選んだ ◆ Topology を描きます。**ノードを追加 ▸ Topology ▸ ◆ 名前** で、その Topology を描く Direct Ribbon Renderer 付きの Direct Draw を置けます。
 
-どのカードにも Render Graph があり、帯の点ごとに位置・幅・色を変えたり、法線でリボンをねじったりできます（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。経路に沿ったままカメラや目標点の方を向けたり、地面に沿って寝かせたりするには、その Render Graph で **向き** のプリセットか **Ribbon Facing** ノードを使います。つないだ法線は、下のカメラ向き／固定上方向より常に優先されます（[リボンの向き](render-graph.md#ribbon-orientation)）。3 つのカードとも、下の設定を使います。
+どのカードにも Render Graph があり、帯の点ごとに位置・幅・色を変えたり、法線でリボンをねじったりできます（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。経路に沿ったままカメラや目標点の方を向けたり、地面に沿って寝かせたりするには、その Render Graph で **向き** のプリセットか **Ribbon Facing** ノードを使います。つないだ法線は、下のカメラ向き／固定上方向より常に優先されます（[リボンの向き](render-graph.md#ribbon-orientation)）。どちらのカードも下の設定を使います。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -58,7 +58,7 @@ title: Ribbon
 
 ## ◆ Topology を描く
 
-カードを選んでインスペクターの **Topology** で名前を選ぶか、**ノードを追加 ▸ Topology ▸ ◆ 名前** でそれを描く Direct Draw を置きます。一覧には、ファイル内のすべての ◆ Topology（パーティクルの Topology と World Topology グラフで作ったもの）が並びます。Topology を選んでいる間は、Direct Draw のそのカード用の **点** ピンが隠れます。**（なし）** を選ぶと、また点を配線できます。Topology と点の配線を同時には使えません。Topology を選んでいない CPU / GPU Ribbon Renderer は何も描きません。
+カードを選んでインスペクターの **Topology** で名前を選ぶか、**ノードを追加 ▸ Topology ▸ ◆ 名前** でそれを描く Direct Draw を置きます。一覧には、ファイル内のすべての ◆ Topology（パーティクルの Topology と World Topology グラフで作ったもの）が並びます。Topology を選んでいる間は、Direct Draw のそのカード用の **点** ピンが隠れます。**（なし）** を選ぶと、また点を配線できます。Topology と点の配線を同時には使えません。Topology を選んでいない **Ribbon Renderer** は何も描きません。
 
 各点の幅と色は Topology から来ます（パーティクルならそのサイズと色）。**幅の倍率** と **乗算色** はそれに掛かります。
 
@@ -81,13 +81,13 @@ title: Ribbon
 * 点が 2 個以下の帯は閉じずに描きます。最後の点が最初の点と同じ位置にあるときは、それがつなぎ目になり、余分な線分は増えません。
 * ループはカードが描くすべての帯にかかり、Topology の帯はそれぞれが別々に閉じます。**除去** や「これより離れたら切る」で切れた帯は、切れたまま描きます。どのつながりも短いのに、最後の点から最初の点までが **除去** の長さより遠いときも、帯は開いたままです。
 
-CPU Ribbon・GPU Ribbon・Direct Ribbon Renderer のどれでも、点リスト・点履歴・◆ Topology のどれでも同じように動きます。軌跡にかけると頭と尾がつながるので、ふつうは使いません。Render Graph で正規化経過時間に合わせて細くしていると、年齢が最後の点（0）から一周して最初の点（1）まで進むため、つなぎ目が見えます。
+**Ribbon Renderer**（CPU でも GPU でも）と **Direct Ribbon Renderer** のどれでも、点リスト・点履歴・◆ Topology のどれでも同じように動きます。軌跡にかけると頭と尾がつながるので、ふつうは使いません。Render Graph で正規化経過時間に合わせて細くしていると、年齢が最後の点（0）から一周して最初の点（1）まで進むため、つなぎ目が見えます。
 
 サンプル `CpuRibbonFaceCamera` は、閉じた曲線をループをオンにして描いています。
 
 ## マテリアル {#material}
 
-ほかのレンダラーのカードと同じく、リボンのカードの見た目は、入れ物（CPU パーティクル・GPU パーティクル・Direct Draw）にある **Material** ピン（*カード名: Material*）で決まります。ピンにはどちらのマテリアルもつなげます。
+ほかのレンダラーのカードと同じく、リボンのカードの見た目は、入れ物（**Particle** カードまたは **Direct Draw**）にある **Material** ピン（*カード名: Material*）で決まります。ピンにはどちらのマテリアルもつなげます。
 
 - **エンジンマテリアル**（マテリアルスロットは 1 つ、スロット 0）。テクスチャとパラメーターはエンジンマテリアルのノードで設定し、パラメーターは Effect Graph から配線できます。
 - **Procedural Material**（Procedural Texture も使えます）。[リボンの Procedural Material](#procedural-material)を参照してください。
@@ -113,7 +113,7 @@ GPU パーティクルのリボンも同じピンを使います。マテリア�
 - **リボンに沿って見た目を変えるには**、パーティクルの正規化経過時間ではなく **U を使います**。**引き伸ばし**では、パーティクルの年齢に関係なく、U は端から端まで 0 から 1 へ進みます。
 - **カードの Render Graph の正規化経過時間**は別のものです。そちらはリボン上の位置を表します（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。
 - **Point List** と **Point History** にはパーティクルがないので、パーティクルの正規化経過時間・パーティクルのシード・パーティクルマテリアルパラメーターは 0 です。Field のリボンでは年齢の値が使え、パーティクルのシードとパーティクルマテリアルパラメーターは 0 です。Point Set のリボンもどれも 0 ですが、網ではつながりごとのパーティクルのシードが使えます。
-- CPU / GPU Particle の Ribbon カードの **パーティクルの値 → マテリアル** で、どのパーティクルの値を **パーティクルマテリアルパラメーター** に渡すかを、Sprite のカードと同じように選びます。CPU Particle でリンクしていないパーティクルマテリアルパラメーターは、Set Material ノードがその名前に書き込まないかぎり 0 です。GPU Particle では、同じ名前で値の数も同じ属性を読みます。そのような属性がなければ、書き出すときにエラーで知らせます。GPU Particle の Ribbon カードでは、自分で作った属性を、マテリアルと Render Graph を合わせて数値 16 個まで読めます。
+- **Particle** カードの Ribbon カードの **パーティクルの値 → マテリアル** で、どのパーティクルの値を **パーティクルマテリアルパラメーター** に渡すかを、Sprite のカードと同じように選びます。CPU ではリンクしていないパーティクルマテリアルパラメーターは Set Material ノードがその名前に書き込まないかぎり 0、GPU では同じ名前で値の数も同じ属性を読みます（そのような属性がなければ書き出すときにエラーで知らせます）。GPU で動かす Ribbon カードでは、自分で作った属性をマテリアルと Render Graph を合わせて数値 16 個まで読めます。
 
 ## 設定
 
@@ -125,7 +125,7 @@ GPU パーティクルのリボンも同じピンを使います。マテリア�
 | カメラ向き | オン | リボンがカメラのほうを向きます。オフにすると **固定上方向** を使います。 |
 | クロスリボン（2面） | オフ | 直角にもう 1 枚の面を足し、横から見ても厚みがあるように見せます。 |
 | ループ | オフ | 各帯の最後の点を最初の点につなぎ、輪にします。[輪にする](#loop)を参照してください。 |
-| 露出の打ち消し（マテリアルなしのとき） | 0 | マテリアルを付けない GPU リボンレンダラーの、Unreal と Unity（URP）での見え方：0 はカメラの露出に従い、1 はどの露出でも同じです。[露出の打ち消し](fluid.md#exposure-compensation)を参照してください。 |
+| 露出の打ち消し（マテリアルなしのとき） | 0 | マテリアルを付けない GPU 上の **Ribbon Renderer** の、Unreal と Unity（URP）での見え方：0 はカメラの露出に従い、1 はどの露出でも同じです。[露出の打ち消し](fluid.md#exposure-compensation)を参照してください。 |
 | 固定上方向 | `[0,1,0]` | カメラ向きがオフのとき、リボンの幅が沿う向き。 |
 | UV モード | 引き伸ばし | テクスチャをリボンに沿ってどう並べるか。[UV モード](#uv-modes)を参照してください。 |
 | 繰り返し長 | 1 | タイルとタイル (ワールド)：テクスチャ 1 回分の長さ（シーンの単位）。 |
@@ -141,7 +141,7 @@ Direct Ribbon Renderer は Direct Draw の **描画行列** だけを使いま�
 <a id="ribbons-of-gpu-particles"></a>
 ## GPU パーティクルのリボン
 
-GPU パーティクルのリボン（**GPU Ribbon Renderer**、または GPU パーティクルの ◆ Topology を描く Direct Ribbon Renderer）は GPU 上で作られ、読み戻しはしません。Render Graph（**Orientation** のプリセットや **Ribbon Facing** など）は、帯の点ごとに GPU で評価します（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。描き方はカードの Material ピンで決まります。
+GPU パーティクルのリボン（**動かす場所** が **GPU** の **Particle** カードにある **Ribbon Renderer**、または GPU パーティクルの ◆ Topology を描く Direct Ribbon Renderer）は GPU 上で作られ、読み戻しはしません。Render Graph（**Orientation** のプリセットや **Ribbon Facing** など）は、帯の点ごとに GPU で評価します（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）。描き方はカードの Material ピンで決まります。
 
 | Material ピン | リボンの描き方 |
 |---|---|

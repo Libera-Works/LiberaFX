@@ -2,7 +2,7 @@
 title: Moving from Unity's Particle System (Shuriken)
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [Render Graph](render-graph.md)
+[Home](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md) · [Render Graph](render-graph.md)
 
 # Moving from Unity's Particle System (Shuriken)
 
@@ -25,14 +25,14 @@ The marks say whether the idea exists in LIBERA FX. They do not say that it was 
 | You know | LIBERA FX |
 |---|---|
 | Particle System component | The effect (`.lfxproj`) played by the engine's `LiberaFxEffect` component |
-| One Particle System | One **CPU Particle** (or **GPU Particle**) node |
+| One Particle System | One **Particle** node (**Runs on**: **CPU** or **GPU**) |
 | Child Particle Systems | Several particle nodes in one Effect Graph |
 | Main module (start values) | **Spawn** stage |
 | Emission module | The particle's **Emission** graph |
 | …over Lifetime modules | **Update** stage |
 | Renderer module | Renderer cards, each with a **Render Graph** |
 
-One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups. The same modules work in the kernels of GPU particles ([GPU standard modules](gpu-particles.md#gpu-standard-modules)).
+One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups. The same nodes and modules work on both CPU and GPU ([Particles on the GPU](gpu-particles.md#gpu-standard-modules)).
 
 ## Feature map
 
@@ -41,7 +41,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Feature | Status | In LIBERA FX |
 |---|---|---|
 | Duration, Looping | ↔ Different way | A **Spawnable Group** with **Life Time**, or Emitter Rate 0 and **End automatically when idle**. |
-| Prewarm | ✓ Same idea | [Effect Warmup](time-and-determinism.md#effect-warmup) on the root, for the whole effect. CPU particles only. |
+| Prewarm | ✓ Same idea | [Effect Warmup](time-and-determinism.md#effect-warmup) on the root, for the whole effect (CPU and GPU particles; not fluids). |
 | Start Delay | ✓ Same idea | **Delay** node before the particle's start Signal. |
 | Start Lifetime / Speed / Size / Rotation / Color | ✓ Same idea | **Initialize Particle** standard module in Spawn: random Life, Size (± Size Random), Color, random Rotation and Inverse Mass in one node. See [Standard modules](cpu-particles.md#standard-modules). |
 | Gravity Modifier | ✓ Same idea | **Gravity Force** standard module, into **Integrate Motion**. |
@@ -77,8 +77,8 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Size over Lifetime | ✓ Same idea | **Size over Life** standard module (Start / End Scale and a Scale Curve); **Size by Speed** for speed. |
 | Rotation over Lifetime / by Speed | ✓ Same idea | **Rotation Rate** (degrees per second, ± random) or **Rotation over Life** standard modules for the roll; write **Orientation** (quaternion) for meshes. |
 | External Forces | ✗ Missing | Not in the Effect Graph alone; wind and force zones across effects are [World Fields](fields.md) (see Beyond). |
-| Noise | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
-| Collision (Planes, World) | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). With the level itself: **Collide Scene Depth** in a CPU Update (no Field; only what is on screen, with a depth one or two frames old), see [Collide with what the camera sees](cpu-particles.md#collide-with-the-scene-depth); GPU particles use **Collide** with a Scene Depth Field. |
+| Noise | ✓ Same idea | **Noise Force** standard module (flowing curl noise), or **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** in Update (CPU and GPU). |
+| Collision (Planes, World) | ✓ Same idea | **Collide Plane**, **Collide Sphere**, **Collide Box** or **Collide Shape** in Update (CPU and GPU): bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). With the level itself: **Collide Field** in Update (CPU and GPU) with a Scene Depth Field or SDF Field, or **Collide Scene Depth** on the CPU (no Field; only what is on screen, with a depth one or two frames old), see [Collide with what the camera sees](cpu-particles.md#collide-with-the-scene-depth). |
 | Triggers | ✓ Same idea | **Kill in Sphere** / **Kill in Box** standard modules in Update (Invert to kill outside). |
 | Sub Emitters (Birth, Collision, Death) | ✓ Same idea | Per particle: **Emit Event** in the Update of a CPU or GPU particle marks a particle (on death, on a **Hit**, or on any condition) and [Event Points](point-sets.md#event-points) spawns from those positions. The events of GPU particles reach GPU particles one frame later, and CPU particles 2–3 frames later, where some can be missed ([GPU events](point-sets.md#gpu-event-points)). Per effect part: a [Spawnable Group](groups.md) spawned on **Destroy (natural)** with captured inputs. |
 | Texture Sheet Animation | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
@@ -91,12 +91,12 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 | Feature | Status | In LIBERA FX |
 |---|---|---|
 | Lights module | ✗ Missing | The [Light renderer](light-renderer.md) works only in Godot so far (#150). |
-| Trails module | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
+| Trails module | ✓ Same idea | **Ribbon Renderer** along a particle Trail (CPU and GPU), or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
 | Render Mode: Billboard, Stretched Billboard | ✓ Same idea | Render Graph presets: **Camera Billboard**, **Particle Facing (velocity)**, **Stretch by Speed (velocity)** (longer when fast), **Target LookAt**; the **Facing** node for a fixed axis. |
 | Render Mode: Horizontal / Vertical Billboard | ↔ Different way | **Facing (Axis)** in the Render Graph (for example a horizontal or vertical billboard). |
-| Render Mode: Mesh | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
+| Render Mode: Mesh | ✓ Same idea | **Model Renderer** card (Engine Model or Procedural Model; CPU and GPU). |
 | Material, Trail Material | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
-| Sort Mode | ✓ Same idea | **Sort particles** on the CPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)), also on the GPU renderers; an exact or faster approximate [Sort method](cpu-particles.md#sort-method). Order between renderers and effects: [Draw order](draw-order.md). |
+| Sort Mode | ✓ Same idea | **Sort particles** on the **Sprite Renderer** or **Model Renderer** (CPU and GPU): view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)); an exact or faster approximate [Sort method](cpu-particles.md#sort-method). Order between renderers and effects: [Draw order](draw-order.md). |
 | Sorting Fudge, Order in Layer | ✓ Same idea | **Draw Stack** order and Sort Groups on the [Draw order](draw-order.md) card. |
 | Soft Particles (shader) | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. With no Material connected, the sprite renderer's **Soft distance** and **Camera fade** settings do the same. |
 | GPU instancing | ✓ Same idea | Each renderer draws all its particles in one batch; no scene object per particle. |
@@ -143,5 +143,5 @@ For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 ## Next steps
 
 * [Make a fountain](first-fountain.md): Spawn, Update and a renderer, one step at a time.
-* [CPU particles](cpu-particles.md) and [GPU particles](gpu-particles.md): stages, standard modules and limits.
+* [Particles](cpu-particles.md) and [Particles on the GPU](gpu-particles.md): stages, standard modules and limits.
 * [Render Graph](render-graph.md): orientation, colour and size just before drawing.

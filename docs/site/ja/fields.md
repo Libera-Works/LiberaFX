@@ -25,7 +25,7 @@ Fluid の速度や自分の粒を巻く渦のように、エフェクトが自�
 
 ![World Field の仕組み：タグ付きエフェクト・Primitive Field・ゲーム物理が World Field グラフに集まり、名前で読み出される](../images/diagrams/world-fields-flow.png)
 
-1. ほかのエフェクトに見つけてほしいものに **タグ** を付けます。パーティクル（またはエフェクト）を選び、**タグ** ボタンで `Libera.Trail` などを付けます。タグは `Ki.Blue` のように、親と子の名前をドットでつなぎます。パーティクル（CPU パーティクル・GPU パーティクル・Fluid 3D・Direct Draw）が集められるのは、その **World Field に書き込む** がオンのときだけです。既定はオフなので、エフェクトにタグを付けても、中のパーティクルが全部書き込まれることはありません。
+1. ほかのエフェクトに見つけてほしいものに **タグ** を付けます。パーティクル（またはエフェクト）を選び、**タグ** ボタンで `Libera.Trail` などを付けます。タグは `Ki.Blue` のように、親と子の名前をドットでつなぎます。パーティクル（CPU／GPU で動く Particle カード・Fluid 3D・Direct Draw）が集められるのは、その **World Field に書き込む** がオンのときだけです。既定はオフなので、エフェクトにタグを付けても、中のパーティクルが全部書き込まれることはありません。
 2. ファイルの上部にある **World Field** カードで **グラフを編集** を選びます。タグの付いたものを集めるノードを置き、**Field 名** を付けます。
 3. Effect Graph のパーティクルの生成・更新ステージで、**World Field** ノードを使って名前で読みます。
 
@@ -142,7 +142,7 @@ GPU パーティクルは流体を GPU 上で読みます。同じエフェク�
 - **球の中だけの乱流**: Noise × Primitive の球（Multiply）に、同じ球を足して（Add）外へ出たものを戻す。サンプル **FieldNoiseSphere**。
 - **空気のひと吹き**: Gradient の押し × 一瞬だけの Primitive の球（時間: 一瞬）を、Fluid の Simulation Field の Source にする。サンプル **FieldVortexPuff**。
 - **穴へ渦を巻き、吹き払われる煙**: 単純な Field を 4 つ足し、そのうち 1 つを遅らせます。[作り方](#smoke-swirl)を参照してください。
-- <span id="glow-near-a-stream"></span>**流れの近くで光る火花**：流れの CPU Particle に `Libera.Trail` タグを付けます。World Field グラフに **Collect Libera Particles** を置き、同じタグ、**Shape** 1、**Radius** 0.8、**自分を除く** オフにします。火花の更新ステージで **World Field** ノードがそれを読み、明るさに **Influence** を掛けます。
+- <span id="glow-near-a-stream"></span>**流れの近くで光る火花**：流れの **Particle** カードに `Libera.Trail` タグを付けます。World Field グラフに **Collect Libera Particles** を置き、同じタグ、**Shape** 1、**Radius** 0.8、**自分を除く** オフにします。火花の更新ステージで **World Field** ノードがそれを読み、明るさに **Influence** を掛けます。
 - **線にまとわりつく粒**: Topology から作る Derived Field。サンプル **CpuPointSetTopology**（球のほう）。
 - **リボンに反応する粒**: リボンの Trail から作る Derived Field を、ほかのパーティクルが読む。サンプル **GpuRibbonDust**。
 - **リボンに運ばれる粒（速いほど遠くまで）**: Line Velocity Field × 同じ Trail の Derived Field。サンプル **GpuRibbonDust**。[作り方](#carried-by-a-ribbon) を参照してください。
@@ -224,7 +224,7 @@ Force も同じ決まりです。Velocity を持つ Field は、Line Velocity、
 
 ## パーティクルで Field を読む
 
-CPU Particle の生成・更新ステージに **World Field** を置き、Field を選びます。出力は次のとおりです。
+**Particle** カード（CPU でも GPU でも可）の生成・更新ステージに **World Field** を置き、Field を選びます（粒の現在位置以外で読むときは **位置** ピンをつなぎます）。出力は次のとおりです。
 
 | 出力 | 意味 |
 |---|---|
@@ -238,7 +238,7 @@ CPU Particle の生成・更新ステージに **World Field** を置き、Field
 | **Along**・**Tangent** | リボン形の Field で、リボンに沿った 0〜1 の位置とその向き。 |
 | **Captured**・**Time Since Captured**・**Capture Order** | 覚える Field で、一番近いパーティクルが捕まったか、何秒前か、何番目か（0 が最初）。 |
 
-**World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルはカーネルの中で同じ出力を読めます。Fluid 2D と Fluid 3D は、Field で押せます（**Pushed by**）。[GPU Particle](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
+**World Field (Scalar)** と **World Field (Vector3)** は、出力を 1 つだけ値として読みます。GPU パーティクルも **World Field** ノードで同じ出力を読めます。Fluid 2D と Fluid 3D は、Field で押せます（**Pushed by**）。[Particles on the GPU](gpu-particles.md)・[Fluid](fluid.md#push-the-fluid-with-world-fields-wind) を参照してください。
 
 <span id="surfaces-sdf-field"></span>
 
@@ -252,7 +252,7 @@ CPU Particle の生成・更新ステージに **World Field** を置き、Field
 
 読む側はどこでも次の値を得られます：**距離**（内側は負）、**内側**、**方向**（外向きの法線）、**最近点**（表面上の最も近い点）。**影響度** は内側で 1、外では半径で 0 まで下がります。**オフセット**、Draw Matrix、Owner Matrix で表面はエフェクトと一緒に動きます。
 
-GPU Particle のカーネルでは、**Collide** も SDF Field に使えます。出力は **position**・**velocity**・**hit** で、下の Scene Depth と同じですが、画面外を含む表面全体に当たります。
+CPU でも GPU でも、生成・更新ステージで **Field に衝突**（Collide Field）を SDF Field に対して使えます。出力は **位置**・**速度**・**Hit** で、下の Scene Depth と同じですが、画面外を含む表面全体に当たります。
 
 <span id="collide-with-the-scene-scene-depth"></span>
 
@@ -260,16 +260,16 @@ GPU Particle のカーネルでは、**Collide** も SDF Field に使えます�
 
 **Scene Depth**（World Field グラフ）は、カメラに映っているものの深度から作る Field です。GPU パーティクルを、画面に映っている床や壁、キャラクターに当てられます。**Field 名** を付けます。**Thickness** は、表面の裏側のどこまでを内側とみなすかです。それより奥は、物の中ではなく物の後ろにあるものとして扱います。**Collide** は、1 ステップ前に面の手前にいたパーティクルにも当たるので、フレームが長くかかっても、速いパーティクルが床を抜けません。
 
-GPU Particle のカーネルで次のように使います。
+生成・更新ステージで次のように使います。
 
-- **Collide** は、シーンに当たったパーティクルを表面に押し戻して跳ね返らせます。入力は位置、速度、設定（半径、反発、摩擦）です。出力 **position**、**velocity**、**hit**（触れたとき 1）から選び、2 つの Collide で位置と速度を書き戻します。**サイズから半径** をオンにすると、半径を[パーティクルの Size から](cpu-particles.md#radius-from-the-size)決めます。
+- **Field に衝突**（CPU と GPU の両方で可。CPU では **シーンの深度に衝突** もあります）は、シーンに当たったパーティクルを表面に押し戻して跳ね返らせます。名前で Scene Depth フィールドを選び、動いたあとの位置・速度・設定（半径または **サイズから半径**、Bounce、Friction）をつないで、**位置**・**速度**・**Hit**（触れたとき `1`）を受け取ります。[サイズから半径を決める](cpu-particles.md#radius-from-the-size)を参照してください。
 - Scene Depth の Field を **World Field** で読むと、**Distance**（視線方向の、表面からの高さ）、**Inside**、**Direction**（表面の法線）、**一番近い点**（表面の点）が得られます。
 
 制限:
 
 - 当たるのは画面に映っているものだけです。画面の外や、カメラに近い別の物の後ろにあるパーティクルは当たりません。
 - 使う深度は 1 フレーム前のものです。各ステップは、前のフレームのベースパスの後に取り込んだ深度を読みます。
-- Scene Depth を読めるのは GPU パーティクルだけです。
+- **World Field** で Scene Depth を読めるのは GPU パーティクルだけです（衝突は CPU でも GPU でも **Field に衝突**／**シーンの深度に衝突** で行えます）。
 
 メインカメラの深度は各エンジンが自動で取り込みます。別カメラやレンダーパスの詳細は [SDK・ランタイムの詳細](engine-integration.md) を参照してください。
 
@@ -285,7 +285,7 @@ GPU Particle のカーネルで次のように使います。
 
 - **Bones**：ボーンを並べます（Unreal：付けたコンポーネントのボーンかソケット。Unity：Transform。Godot：Skeleton3D のボーン。既定は一番近い親の Skeleton3D）。毎フレーム、ボーンごとに 1 つの形を置きます（両手に 1 つずつなど）。ボーンがなければ自分の位置に置きます。
 - **Strength** は、読む側の Collect External Shapes の Strength に掛かります。ゲームから手の力を強めたり弱めたりできます（0 でも Distance、Velocity、Channels は読めます）。
-- **Channels** はゲームが設定する 4 つの数です。エフェクトは一番近い形の値を World Field の **Channels** 出力で読みます（GPU は `worldField("Name:channels", position)`）。
+- **Channels** はゲームが設定する 4 つの数です。エフェクトは一番近い形の値を World Field の **Channels** 出力で読みます。
 - **Ignored effects**：このソースを見ないエフェクト（プレイヤー自身のオーラなど）。ほかのエフェクトは見ます。
 - **Enabled** をオフにすると（Unity はコンポーネントの有効チェック）、オンに戻すまで形を消します。
 - エフェクト側では **Push** で **外へ**（形から外へ。Strength を負にすると引き寄せ）か **まわりを回る**（形の上向きの軸のまわりを渦のように回り、粒がキャラクターを取り巻く。Strength が正なら上から見て時計回り）を選びます。粒の Home への **Spring** と組み合わせると（[目標へ向かわせる](particle-goals.md#spring-back-home)）、キャラクターが離れたあと粒が元に戻ります。

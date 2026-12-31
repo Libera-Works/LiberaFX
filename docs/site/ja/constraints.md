@@ -2,7 +2,7 @@
 title: Constraint Solver
 ---
 
-[ホーム](index.md) · [Constraint](constraint.md) · [Topology Graph](particle-topology.md) · [CPU Particle](cpu-particles.md)
+[ホーム](index.md) · [Constraint](constraint.md) · [Topology Graph](particle-topology.md) · [Particles](cpu-particles.md)
 
 # Constraint Solver
 
@@ -47,7 +47,7 @@ title: Constraint Solver
 
 ### 3. InvMass で粒を固定する {#pin}
 
-Spawn の **パーティクルステージ出力**（Particle Stage Output）の詳細ピンを開き、**InvMass**（質量の逆数）をつなぎます。1 が既定で自由に動き、0 で固定されてソルバーは動かしません。間の値は重い粒になります。負の値や有限でない値も固定です。
+Spawn の **パーティクルステージ出力** の詳細ピンを開き、**InvMass**（質量の逆数）をつなぎます。1 が既定で自由に動き、0 で固定されてソルバーは動かしません。間の値は重い粒になります。負の値や有限でない値も固定です。
 
 - ロープの先頭を固定：`InvMass = min(k, 1)`（**Min** の B = 1）。
 - 布の一番上の行を固定：`InvMass = min(行, 1)`。
@@ -176,13 +176,13 @@ Update の床や球は、つながりを解く前に働きます。そのため�
 - 1 点のつながりは、1 つの Constraint に最大 16 本。それを超えるつながり（全体で 262144 本を超えるもの）は無視されます。
 - 処理量は 点数 × つながり × 反復回数 × サブステップで増えます。数百点で 16 回なら軽い処理です。伸びやすさが 0 のロープが伸びるときは反復回数かサブステップを上げます。
 
-## GPU パーティクル
+## GPU パーティクル {#gpu-particles}
 
-GPU Particle にも同じ Connect があり、カードも設定も同じです。GPU Particle のつながりは、1 つの Constraint で 1 粒に最大 8 本です。切れたつながりは [イベントの点](point-sets.md#broken-links) でも読めます。[GPU Particle](gpu-particles.md#gpu-constraints) を参照してください。
+GPU で動かす Particle カードにも同じ Connect があり、カードも設定も同じです。GPU では 1 つの Constraint で 1 粒あたりのつながりは最大 8 本です。切れたつながりは [イベントの点](point-sets.md#broken-links) でも読めます。[Particles on the GPU](gpu-particles.md#gpu-constraints) を参照してください。
 
 ## 次のステップ
 
 - 点をつなぐルールは [Topology](topology.md)。
-- Spawn と Update の基本は [CPU Particle](cpu-particles.md)。
+- Spawn と Update の基本は [Particles](cpu-particles.md)。
 - 目標へバネで戻すには [Goal](particle-goals.md)。
 - [ノードを調べる](node-reference.md)。

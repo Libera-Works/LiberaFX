@@ -30,7 +30,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 
 | Limit id | Class | Value |
 | --- | --- | --- |
-| `cpu-particle-capacity` | real constraint | Capacity of each CPU Particle system: at most 1,000,000 particles, and at most 512 MiB at full capacity (the particle columns, plus a VM per particle for a Spawn or Update stage that does not run batched, plus neighbour, path and constraint data when used). A system over it does not start: the play call returns *InsufficientWork*. |
+| `cpu-particle-capacity` | real constraint | Capacity of each Particle card on the CPU: at most 1,000,000 particles, and at most 512 MiB at full capacity (the particle columns, plus a VM per particle for a Spawn or Update stage that does not run batched, plus neighbour, path and constraint data when used). A system over it does not start: the play call returns *InsufficientWork*. |
 | `cpu-particle-signal-queue` | real constraint | The system's signal queue capacity (memory only when the system has signal inputs) |
 | `field-max-sources` | real constraint | Max Sources of the Field; 4,096 points for a [Derived or Line Velocity Field](fields.md) |
 | `particle-field-points` | real constraint | 65536 particles per Particle Field |
@@ -48,18 +48,18 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 | `constraint-shapes` | real constraint | 8 [Constraint Shapes](constraints.md#constraint-shapes) per Constraint |
 | `fluid-memory-cap` | real constraint | `fluidMemoryMiB` of the platform profile ([Quality and platform limits](scalability.md)) |
 | `fluid-light-grid-cells` | real constraint | The [light on a Fluid 3D](fluid.md#light): 64 cells along an axis, 32768 in all, at most 512 KiB. A larger fluid gets softer shadows. Without light there is no grid and no cost |
-| `gpu-particle-capacity` | real constraint | Capacity of each GPU Particle system |
-| `gpu-registers` | real constraint | 512 register words per kernel (a Float takes 1, a Float3 3; words are reused once a value is no longer read, constants take none) |
-| `gpu-texture-slots` | real constraint | 4 textures per GPU Particle (Scene Depth takes one; Fields take none) |
-| `unreal-srv-64` | real constraint | 64 shader resource views per stage (GPU Particle uses 8) |
-| `unity-d3d11-uav-8` | real constraint | 8 unordered access views per compute kernel on D3D11 (GPU Particle uses 4) |
+| `gpu-particle-capacity` | real constraint | Capacity of each Particle card on the GPU |
+| `gpu-registers` | real constraint | 512 register words per compiled GPU stage (a Float takes 1, a Float3 3; words are reused once a value is no longer read, constants take none) |
+| `gpu-texture-slots` | real constraint | 4 textures per Particle card on the GPU (Scene Depth takes one; Fields take none) |
+| `unreal-srv-64` | real constraint | 64 shader resource views per stage (a Particle card on the GPU uses 8) |
+| `unity-d3d11-uav-8` | real constraint | 8 unordered access views per compute kernel on D3D11 (a Particle card on the GPU uses 4) |
 | `generated-draw-bindings` | real constraint | 64 generated draw textures per scope |
 | `gpu-particle-stride` | real constraint | 512 bytes per GPU particle, custom attributes included |
 | `gpu-work-budget` | temporary limit | 256 MiB per GPU program and per scope |
 | `effect-gpu-memory` | real constraint | 512 MiB of graphics memory for everything that is live in one effect, the pixels of textures not counted. An effect that needs more stops, and the log names the effect, what it wanted and the limit. Unreal counts particles, fluids and procedural resources; Unity and Godot count the fluids so far, and procedural resources have a limit of their own there: 128 MiB in Unity, 256 MiB in Godot. There is no limit on the number of fluids |
 | `render-scope-draws` | temporary limit | 128 draws per render scope |
 | `gpu-programs-per-scope` | temporary limit | 16 GPU programs per scope |
-| `gpu-ribbon-draws` | temporary limit | 8 Ribbon renderers per GPU Particle |
+| `gpu-ribbon-draws` | temporary limit | 8 Ribbon renderers per Particle card on the GPU |
 | `gpu-interpolated-points` | real constraint | 1,048,576 points of one GPU ribbon after [Interpolate](particle-topology.md#interpolate) (capacity x points of the rule x Pieces per link) |
 | `procedural-texture-size` | real constraint | 8,192 pixels a side for a [Procedural Texture](procedural-resources.md), 512 MiB of graphics memory; a device can have a lower limit |
 | `pixel-program-rows` | real constraint | 65,536 rows (about 32,000 steps) in the program of a Procedural Texture or Material; the number of nodes is not limited |
@@ -77,7 +77,7 @@ The editor's **Preview** pane lists every limit under **Statistics and limits â†
 
 ### Sorting cost
 
-**Sort particles** on a CPU Sprite or Model renderer ([Draw smoke back to front](cpu-particles.md#sort-particles))
+**Sort particles** on a Sprite or Model renderer on the CPU ([Draw smoke back to front](cpu-particles.md#sort-particles))
 sorts that renderer's particles every frame on the CPU. It allocates nothing once the particle count stops growing.
 Measured on one core ([Sort method](cpu-particles.md#sort-method)):
 
@@ -87,7 +87,7 @@ Measured on one core ([Sort method](cpu-particles.md#sort-method)):
 | 100,000 | 6.9 ms | 1.2 ms | 0.47 ms |
 | 1,000,000 | 93 ms | 16 ms | 16 ms |
 
-On a GPU Sprite or Model renderer the sort runs on the GPU. **Exact**: one pass for the keys and
+On a Sprite or Model renderer on the GPU the sort runs on the GPU. **Exact**: one pass for the keys and
 log2(N)Â·(log2(N)+1)/2 short passes, where N is the capacity rounded up to a power of two (136 passes for 65,536), plus
 8 bytes per entry. **Cells** and **Buckets**: five passes whatever the capacity, plus 4 bytes per particle and a few
 kilobytes of counts. **No** costs nothing. Sorting orders whole
@@ -123,7 +123,7 @@ own. Effect nodes nest at most 4 deep.
 An engine compiles each LIBERA FX shader the first time it is needed in a project (in Unity, when the package
 is first imported or a shader variant is first used) and keeps the result, so later runs start at once. On
 Unity 6.3 (D3D11), measured on a new project on one development PC, the whole package takes about
-1.5 minutes: the GPU particle kernel about 30 seconds, the Fluid 2D and Fluid 3D force kernels 2 to 3 seconds each,
+1.5 minutes: the GPU particle compute shader about 30 seconds, the Fluid 2D and Fluid 3D force kernels 2 to 3 seconds each,
 every other kernel under 5 seconds, and all graphics passes (every sprite variant included) about 30 seconds
 together. Unity 7.0 takes about the same. Times scale with the PC. The time is paid once per
 project's shader cache (Unity's `Library` folder); deleting that folder pays it again.
@@ -173,10 +173,10 @@ The editor has no renderer of its own, so it measures the CPU side by running th
 2. Set the seconds to run (2 s by default) and press **Measure**.
 3. Read the CPU time per frame (last, average, slowest), the CPU particles, their capacity and memory per system, and every counter that is not zero with its limit. A system's memory grows with its live particles, in steps of 64 up to the capacity, and is kept while the effect plays (a prepared playback holds the full capacity from the start).
 4. Read which path each system's Spawn and Update ran on. A CPU particle stage normally runs on the **batch path** (blocks of 32 particles, about ten times faster). A stage that cannot gets a line such as `Update: interpreter (reason: a custom node with state, set-up or clean-up)` with the node that caused it when one node does. The reasons: a Logical node the batch path does not take (Loop Clock, Signal Capture, a Previous Value whose Reset the particle's own Signals reach), a custom node with state, a particle node the batch path does not take yet, a Signal node the batch path does not take or a very long Signal flow, a Particle Input bound to a custom node, events or signals that arrived in that step, a value error (for example a division by zero), and Spawn, which runs in blocks only when Update does. Replacing or moving that node is the way to speed the system up.
-5. <a id="gpu-children"></a>Read whether each GPU Particle inside a Spawnable Group runs its instances together. The engines simulate every live instance of one template in **one dispatch per step** (a hundred hits of one effect cost about as many GPU passes as one), with each instance's time, delta, seed, step count and matrices as data, so different time speeds still run together. A system that still runs per instance gets a line such as `GPU Sparks (Hit): one dispatch per instance (topology: ...)`. The reasons are current limits of the batch that are being extended, not nodes to avoid: GPU topologies (Ribbon renderers, custom topology), constraints, GPU event spawn and Event Points, publishing a GPU Point Set, Particle Fields and field readback, a texture slot that reads a fluid of the same instance, and reading World Fields or Point Sets. All three engines batch the same way: a batching system keeps its particles in the **shared GPU pool** of its program, one pool for every effect and package that runs that program, and each pool steps once per kernel a frame for all of them. The line `Shared GPU pools: Sparks (Hit) 20.0 KiB a running system` gives the memory one running system takes there. A pool that empties is kept 2 seconds, so an effect spawned and destroyed every few frames (hits, footsteps) reuses it instead of allocating again. MCP `libera_statistics` returns the same as `gpuBatch` (`storage`, `slotBytes`), with the reason per engine in `engines`.
+5. <a id="gpu-children"></a>Read whether each Particle card on the GPU inside a Spawnable Group runs its instances together. The engines simulate every live instance of one template in **one dispatch per step** (a hundred hits of one effect cost about as many GPU passes as one), with each instance's time, delta, seed, step count and matrices as data, so different time speeds still run together. A system that still runs per instance gets a line such as `GPU Sparks (Hit): one dispatch per instance (topology: ...)`. The reasons are current limits of the batch that are being extended, not nodes to avoid: GPU topologies (Ribbon renderers, custom topology), constraints, GPU event spawn and Event Points, publishing a GPU Point Set, Particle Fields and field readback, a texture slot that reads a fluid of the same instance, and reading World Fields or Point Sets. All three engines batch the same way: a batching system keeps its particles in the **shared GPU pool** of its program, one pool for every effect and package that runs that program, and each pool steps once per compute stage a frame for all of them. The line `Shared GPU pools: Sparks (Hit) 20.0 KiB a running system` gives the memory one running system takes there. A pool that empties is kept 2 seconds, so an effect spawned and destroyed every few frames (hits, footsteps) reuses it instead of allocating again. MCP `libera_statistics` returns the same as `gpuBatch` (`storage`, `slotBytes`), with the reason per engine in `engines`.
 6. <a id="unmerged-draws"></a>Read which renderers do not merge. Effects of one template share their material, so many of them can be drawn together ([Draw batching](engine-integration.md#draw-batching)). A line such as `Not merged: Sparks: /Game/M_Spark: animated material parameter Glow: ...` means the graph drives a parameter of an Engine Material: every effect then keeps its own material, and its draws stay separate. A constant parameter, or the particle colour, keeps them together. MCP `libera_statistics` returns the same as `unmerged`.
-7. <a id="unwritten-attributes"></a>If a custom attribute of a GPU Particle reads 0, look for a line such as `GPU Sparks: nothing writes Heat, so it is not stored and reads 0`. Write the attribute in the Spawn or Update kernel. Until then it takes no memory. MCP `libera_statistics` returns the same as `gpuUnwrittenAttributes`.
-8. <a id="gpu-instructions"></a>Read how much the GPU runs for each particle, in lines such as `GPU Sparks: Spawn 15, Update 17, Render Graph 36 instructions per particle` (the numbers are an example). The counts are those of the exported package. The Render Graph runs for every drawn particle, also for the particles of a CPU Particle; a system with several renderers shows one number for each. Use the count to compare two versions of a graph, not as a time: one noise costs far more than one addition. An effect exported by an older version may hold more instructions; export it again. MCP `libera_statistics` returns the same as `gpuInstructions`.
+7. <a id="unwritten-attributes"></a>If a custom attribute of a Particle card on the GPU reads 0, look for a line such as `GPU Sparks: nothing writes Heat, so it is not stored and reads 0`. Write the attribute in the **Spawn** or **Update** graph. Until then it takes no memory. MCP `libera_statistics` returns the same as `gpuUnwrittenAttributes`.
+8. <a id="gpu-instructions"></a>Read how much the GPU runs for each particle, in lines such as `GPU Sparks: Spawn 15, Update 17, Render Graph 36 instructions per particle` (the numbers are an example). The counts are those of the exported package. The Render Graph runs for every drawn particle, also for particles running on the CPU; a system with several renderers shows one number for each. Use the count to compare two versions of a graph, not as a time: one noise costs far more than one addition. An effect exported by an older version may hold more instructions; export it again. MCP `libera_statistics` returns the same as `gpuInstructions`.
 9. Optional, budgets: enter a runtime profile (`.lfxprofile`) in **Budget profile** before **Measure** to play the effect under its budget. The card then says whether it would be hidden or stopped, from when, and which limit it is over (world or its budget group), with the use against each limit ([Quality and LOD](quality-lod.md#budget)). Budgets are opt-in: without a profile nothing is limited.
 10. Read **CPU on this machine**, below.
 

@@ -20,7 +20,7 @@ title: Direct Draw
 
 ## Direct Draw とは
 
-Direct Draw は **レンダラーカード** を持ちます。CPU パーティクルと同じレンダラーです。
+Direct Draw は **レンダラーカード** を持ちます。**Particle** カードと同じレンダラーです。
 
 | カード | 描くもの | Direct Draw に増えるピン |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ LIBERA FX は計算（スコープ）と描画を完全に分離しているた�
 * **モデル** は Draw Matrix に合わせて回転・拡大縮小します。既定の Render Graph が、モデルの軸を Draw Matrix から取っているためです（**描画コンテキスト → Orient Axes → X/Y/Z Axis**。Orientation は単位クォータニオン）。スケールを 0 にすると消えるので、縮めて消すこともできます。
 * **スプライト** はカメラの方を向き、既定で 1 × 1 m（**描画倍率**（Draw scale）倍）です。大きさや向きを変えるには、Render Graph の **サイズ**・**右方向**・**上方向** を変えます。Draw Matrix のスケールは、スプライトがどちらを向いていてもこの大きさに掛かります。X 軸が幅、Y 軸が高さで、Z は影響しません。スケールを 0 にすると消えます。
 * **メタボール** の大きさは、Render Graph の **半径** に Draw Matrix の 3 軸のうち最も長いものを掛けたものです。半径は 1 つなので、3 軸とも 0 のときに消えます。**Voxel Size** より小さいメタボールは描かれないことがあります。
-* スプライトとメタボールでは、マイナスのスケールはプラスと同じ大きさになり、絵は反転しません。**親の行列** を Draw Matrix につないだときは、持ち主のスケールも効きます。**CPU Particle** と **GPU Particle** の Draw Matrix は、パーティクルの間隔を変えるだけで、スプライトとメタボールの大きさは変えません（[単位](engine-differences.md#units)）。
+* スプライトとメタボールでは、マイナスのスケールはプラスと同じ大きさになり、絵は反転しません。**親の行列** を Draw Matrix につないだときは、持ち主のスケールも効きます。**Particle** カードの Draw Matrix は、パーティクルの間隔を変えるだけで、スプライトとメタボールの大きさは変えません（[単位](engine-differences.md#units)）。
 * **リボン** は **Points** につないだ点（**リボン点リスト** または **リボン点履歴**）を通ります。[Ribbon](ribbon-renderer.md) を参照してください。各点の位置は Render Graph で決め（[Ribbon の契約](render-graph.md#ribbon-contract-direct-draw)）、Direct Draw の Draw Matrix が 1 回かかります。点にかかる Draw Matrix はこれだけです。パーティクルシステムの ◆ Topology は、そのシステムの Draw Matrix をかけずに届きます（[Ribbon](ribbon-renderer.md)）。
 
 ## 3. Render Graph でアニメーションさせる
@@ -91,7 +91,7 @@ Render Graph には Effect Graph からの入力がありません。グラフ�
 
 ## 制限
 
-* Direct Draw に入れられるのは、レンダラーカード、その Material/Model 入力、コメントだけです。Emission・Spawn・Update はありません。たくさん描くときは [CPU](cpu-particles.md) か [GPU Particle](gpu-particles.md) を使います。
+* Direct Draw に入れられるのは、レンダラーカード、その Material/Model 入力、コメントだけです。Emission・Spawn・Update はありません。たくさん描くときは **Particle** カード（[CPU](cpu-particles.md)・[GPU](gpu-particles.md)）を使います。
 * 描かれるものに寿命はなく、スコープが動いている間だけ描かれ、スコープの終わりに従います。Spawnable インスタンスは自分の **寿命** で終わり、その中の Direct Draw も一緒に消えます。ルートの Direct Draw はエフェクトを引き止めません。**アイドル時に自動終了** なら、パーティクルと Spawnable が終われば Direct Draw があってもエフェクトは終わります。Finish（ほかに何も残っていないとき）や Stop でも消えます（[エフェクトの終わり方](signals-and-lifecycle.md#how-an-effect-ends)）。ルートに Direct Draw だけがあるエフェクトには、自分で終わるものがないので、寿命がありません。**アイドル時に自動終了** がオンでも、ゲームが止めるまで残ります。早めに消したいときは、Render Graph でフェードアウトさせるか、寿命を付けた Spawnable Group に入れます。
 * ルート、Graph Group、Spawnable Group に置けます。パーティクルのステージの中には置けません。
 * ゲームコードからメッシュやテクスチャを割り当てる方法は [SDK・ランタイムの詳細](engine-integration.md) を参照してください。

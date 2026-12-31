@@ -26,7 +26,7 @@ every device with compute shaders, and Godot with each of the engine's three ren
 
 1. Add a **Vertex Animation** node.
 2. Select it, press **Choose File…** and pick an animated `.glb`. The card shows a picture of the movement.
-3. Wire the node to the **Model** input of a **CPU** or **GPU Model Renderer**, or of a **Direct Draw** with a Model Renderer.
+3. Wire the node to the **Model** input of a **Model Renderer** (on a **Particle** card or a **Direct Draw** card).
 4. For the colours, wire a [Procedural Material](procedural-resources.md) to **Material**. It gets the UV, the normals and the
    vertex colours of the file, with the plain colours of its materials in them. Without one, the model is drawn in one colour.
 
@@ -66,7 +66,7 @@ With a loop, 1 is the first frame again.
 
 * **Memory**: a model whose parts only move and turn (a breaking box) stores a few numbers for each part and frame. A model that
   bends (a flag, shape keys) stores one for each vertex and frame: 1,000 vertices and 60 frames are half a megabyte.
-* **Drawing**: like a model that does not move, and a few texture reads for each vertex. For many copies take **GPU Particles**: then the graphics
+* **Drawing**: like a model that does not move, and a few texture reads for each vertex. For many copies set **Runs on** to **GPU**: then the graphics
   card also works out where each one is and how far its movement is.
 * The largest sizes are in [Limits and costs](limits-and-costs.md).
 
@@ -122,7 +122,7 @@ The engine's own material can move the vertices instead, for example the one tha
 
 **In the effect**
 
-1. Wire an **Engine Model** and an **Engine Material** into the **CPU** or **GPU Model Renderer**.
+1. Wire an **Engine Model** and an **Engine Material** into the **Model Renderer** (CPU or GPU).
 2. Open its **Render Graph**, select the **Render Output** and tick `libera.params/ParticleTime` under **Material parameters**
    ([Material Parameters](material-parameters.md#pass)). It holds the age in seconds, the age / lifetime, the lifetime, and a random number
    that each particle keeps.
@@ -183,7 +183,7 @@ v2f vert(appdata v)
 }
 ```
 
-For GPU Particles, include `LiberaGpuModel.hlsl` too, as in [Engine integration](engine-integration.md), and call `UNITY_SETUP_INSTANCE_ID(v)` first.
+For GPU particles, include `LiberaGpuModel.hlsl` too, as in [Engine integration](engine-integration.md), and call `UNITY_SETUP_INSTANCE_ID(v)` first.
 In Shader Graph the sub graphs of [The model's own space](material-parameters.md#model-space) do the same for CPU Particles. For the box, give *Auto* bounds some
 padding, or use *Fixed* bounds.
 
@@ -207,9 +207,7 @@ void vertex() {
 
 For the box, set **Custom AABB** of the mesh, or give *Auto* bounds some padding.
 
-*A test plays a small cloth in the three engines this way, on turned and scaled CPU and GPU Particles, each at its own place: Unreal with Deferred, Unity
-with the Built-in pipeline, Godot with its three renderers. The Compatibility renderer of Godot has no GPU Particles. Normals from a second texture, and
-pieces that turn, were not tested.*
+*A test plays a small cloth in the three engines this way, on turned and scaled CPU and GPU particles, each at its own place: Unreal with Deferred, Unity with the Built-in pipeline, Godot with its three renderers. The Compatibility renderer of Godot has no GPU particles. Normals from a second texture, and pieces that turn, were not tested.*
 
 ## Not possible yet
 

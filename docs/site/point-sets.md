@@ -114,7 +114,7 @@ What a shape cannot do stays in the list, grey, with the reason:
 
 If you change a shape so that the pick in use no longer fits, the export stops with the same sentence.
 
-A GPU Particle has the same choice at its Spawn step: see [Choose the initial Spawn shape](gpu-particles.md#choose-the-initial-spawn-shape).
+A **Particle** card on the GPU has the same choice at its Spawn step: see [Point Sets and Spawn shapes](gpu-particles.md#choose-the-initial-spawn-shape).
 
 ### Emit from part of the shape
 
@@ -314,9 +314,9 @@ This is **experimental, a first stage**.
 
 Name a GPU particle system in **System** and its events are recorded on the GPU:
 
-* **Deaths** are recorded by themselves. For **Emit Event**, add the **Emit Event** node to the GPU program's Spawn or Update graph (DSL `emitEvent(condition)`, with a name `emitEvent("Glitter", condition)`): when its input is above 0.5, the particle becomes an event as it is at the start of the step (after aging), as on the CPU.
+* **Deaths** are recorded by themselves. For **Emit Event**, add the **Emit Event** node to the **Particle** card's Spawn or Update graph: when its input is above 0.5, the particle becomes an event as it is at the start of the step (after aging), as on the CPU.
 * Each particle slot keeps at most one Emit Event and one death a frame. A set holds at most the system's capacity (up to 65536) points; Emit Events come before deaths, each in slot order.
-* **GPU readers** (GPU Point Set Sample / Read Point Attributes / Point Set Info) see the previous frame's events, as with CPU sources.
+* **GPU readers** (**Point Set Sample** / **Read Point Attributes** / **Point Set Info** in a GPU **Particle** card) see the previous frame's events, as with CPU sources.
 * **CPU readers** get the events through the GPU readback, 2–3 frames late. A frame whose readback is still busy is skipped, so a CPU reader can miss the events of some frames; use CPU particles as the source when every event must reach the CPU.
 * **K particles a GPU event, on the GPU.** When the reader is a **GPU** particle system, **Events so far** × K added into its Emission's Requested total spawns K particles per event without the CPU: the count, the spawn range and the children are all decided on the GPU, one frame after the events, as with a CPU source. Use it exactly as above (Point Set Sample with Index = Floor(**Spawn Index** ÷ K)); K is a whole number from 1 to 1024. The children of a step come first, in event order, then the system's own rate and bursts. A step spawns at most the system's capacity; the rest are dropped and counted in the statistics as `gpuEventSpawns` ([Limits and costs](limits-and-costs.md#what-is-counted)). It cannot be combined with GPU Constraints. It also works inside a Spawnable Group, when the system that makes the events and the one that counts them are in the same group. The system of Broken links and the water of Spray of water must stand outside of the groups. Sample: `GpuFireworks.lfxproj`.
 * For a **CPU** reader, **Events so far** is not available for a GPU source: it would count on the CPU, which misses frames. Count **Points** (this frame's events) instead.
@@ -353,7 +353,7 @@ The source card says which case applies: **GPU · readers see the previous frame
 
 Two more samples use such a loop:
 
-* `CpuRibbonFaceCamera.lfxproj`: 96 particles spread evenly along a smaller loop (**Curve uniform**), joined in birth order by a Chain topology and drawn by **CPU Ribbon Renderers** with **Loop** on: the curve drawn as a closed ribbon ([Close a ring](ribbon-renderer.md#loop)).
+* `CpuRibbonFaceCamera.lfxproj`: 96 particles spread evenly along a smaller loop (**Curve uniform**), joined in birth order by a Chain topology and drawn by **Ribbon Renderers** with **Loop** on: the curve drawn as a closed ribbon ([Close a ring](ribbon-renderer.md#loop)).
 * `CpuGlowTrails.lfxproj`: six particles keep their Location, and **Follow Curve** in Update moves them along the loop while they circle it. Each leaves a trail that winds round the loop.
 
 * **Curve:** **Catmull-Rom** passes through every knot. **Bezier** shapes each segment with the knots' handles: `arrive` and `leave`, offsets from the knot.
@@ -388,9 +388,9 @@ CPU and GPU particles read a curve the same way. On other Point Sets, **Binormal
 ### Move along a curve
 
 * **Sample Curve** reads a curve at any **U**: **Position**, **Tangent**, **Normal**, **Binormal** and the **Curve Matrix**. The matrix's X, Y and Z axes are the normal, binormal and tangent times the knot scale, and its origin is the position, so **Transform Point** with it places a point in the curve's frame. **Length**, **Roll**, **Scale** and the **Location** are under advanced. **Curve number** (advanced) chooses a curve when the Point Set holds several, such as [a text](#text-curves).
-* **Follow Curve** moves a particle along a curve every step and sets its position. Put it in the Update stage's signal chain, and do not also write the position in **Attributes Output**. u = **Start U** (plus the global u of **Start Location**, when connected) + **Speed** × age. With a **Radius**, the particle circles the curve in the normal–binormal plane, from **Phase** at **Angular speed** (degrees per second). **At the end:** **Loop** wraps u, **Clamp** stops at the end, **Kill** ends the particle when u leaves 0 to 1. **Matrix** places the curve; unconnected, it is the Emitter Input matrix. With a Ribbon renderer, the particles draw a spiral.
+* **Follow Curve** moves a particle along a curve every step and sets its position. Put it in the Update stage's signal chain, and do not also write the position in **Particle Stage Output**. u = **Start U** (plus the global u of **Start Location**, when connected) + **Speed** × age. With a **Radius**, the particle circles the curve in the normal–binormal plane, from **Phase** at **Angular speed** (degrees per second). **At the end:** **Loop** wraps u, **Clamp** stops at the end, **Kill** ends the particle when u leaves 0 to 1. **Matrix** places the curve; unconnected, it is the Emitter Input matrix. With a Ribbon renderer, the particles draw a spiral.
 
-GPU particles have the same picks and values in the GPU graph. Follow Curve works there with those values and the particle's age.
+GPU particles have the same picks and values in Spawn and Update.
 
 ### Choose the shape while playing
 
@@ -398,13 +398,13 @@ The **Point Set** input of **Point Set Sample**, **Point Set Info**, **Sample Cu
 
 1. Add one **Point Set** card for each shape and choose its name.
 2. Wire the cards to the inputs of one **Select**. Wire a number or a Bool to **Choose**.
-3. Wire the Select to the **Point Set** input. Without a wire there, the name on the card is used, as before.
+3. Wire the Select to the **Point Set** input (CPU only; without a wire there, the name on the card is used).
 
 All shapes on the Select are in the package. A particle that keeps its **Location** stays on the old shape until it samples again.
 
 To blend two shapes instead of switching, sample both, read a **Position** from each and mix them with **Lerp**.
 
-In a GPU particle's graph, sample each shape and wire the Locations to a **Select**, then read the chosen one.
+When **Runs on** is **GPU**, sample each shape and wire the Locations to a **Select**, then read the chosen one.
 
 ### Edit the knots
 
@@ -537,7 +537,7 @@ The Effect Graph can read a Point Set too. So an effect finds one letter and put
 
 1. In the **Effect Graph**, add **Point Set Sample**. Choose the Point Set of the text, set **Pick** to **Vertex** and give an **Index**: the number of a point of that letter.
 2. Wire its **Location** into **Read Point Attribute**. Set **Attribute** to `LetterCenter` and **Type** to **Float3**.
-3. Wire the value into **Position** of a **Transform**, and the **Matrix** into a CPU Particle, an Effect node or a model.
+3. Wire the value into **Position** of a **Transform**, and the **Matrix** into a **Particle**, an Effect node or a model.
 
 The same nodes work in a Spawnable Group and in an Emission. The effect reads the points of the same step as its particles do.
 

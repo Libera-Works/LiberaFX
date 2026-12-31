@@ -8,7 +8,7 @@ title: Topology Graph
 
 > **対象：** 点を線でつなぐエフェクトアーティスト・デザイナー。Topology Graph の開き方、すべてのつなぎ方と数の上限、自分で決めるつなぎ方を説明します。何が作れるかは、先に [Topology](topology.md) を見てください。
 
-CPU / GPU パーティクルには **Connect** のステージがあります。その中の **Topology** カードが、それぞれ **Topology Graph** を持ちます。そこで粒をつなぎ、結果に ◆ 名前を付けます。線を使うものは、その名前で読みます。
+どの **Particle** カード（CPU でも GPU でも）にも **Connect** のステージがあります。その中の **Topology** カードが、それぞれ **Topology Graph** を持ちます。そこで粒をつなぎ、結果に ◆ 名前を付けます。線を使うものは、その名前で読みます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -20,14 +20,14 @@ CPU / GPU パーティクルには **Connect** のステージがあります。
 
 ## Topology Graph を開く {#open}
 
-1. パーティクルを開きます（CPU Particle をダブルクリック、GPU Particle なら Flow を開く）。
+1. パーティクルを開きます（**Particle** カードをダブルクリックして Flow を開きます）。
 2. **Connect** で **+ 追加 ▸ Topology** を押し、カードの **グラフを編集** をクリックします。階層バーの最後が **Topology Graph** になります。
 3. グラフは上から下へ流れます。最初に **ソース** があり、これがこのパーティクルです（ここではソース名は使いません）。パーティクルのソースと Topology の出力の間には、つなぎ方（トレイル・チェーン・カスタム Topology など）が必要です。
 4. **ソース** を選んで右クリックし、**ノードを追加 ▸ トレイル**（または下のほかのつなぎ方）を選びます。新しいノードは選んでいたノードの下につながるので、続けてトレイルを選んだまま **ノードを追加 ▸ Topology の出力** を選ぶと `ソース → トレイル → Topology の出力` になります。手でつなぐときは、ノードの下の点からほかのノードへドラッグします（上の点から、つなぎ元にしたいノードへドラッグしてもつながります）。同じメニューに、選択中のものの **削除**（Delete キーでも可）・**コピー**・**貼り付け** もあります。何もないところをドラッグすると、ノードと線を範囲選択できます（Ctrl で追加選択）。
 5. Topology の出力に名前（**Topology 名**）を付けます（例：`Wake`）。ノードを選ぶと Inspector で設定を編集できます。
 6. パーティクルの Flow に戻ると、Topology カードに **つなぐ: ◆ Wake** と出ます。
 
-描くには、**+ Renderer を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**）を選び、新しいカードを選んでインスペクターの **Topology** で **◆ Wake** を選びます。Effect Graph に [Direct Ribbon Renderer](ribbon-renderer.md) を持つ Direct Draw を置いて（**ノード追加 ▸ Topology ▸ ◆ Wake** で置けます）描くこともできます。[パーティクルをリボンで描く](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
+描くには、**+ Renderer を追加 → Ribbon Renderer** を選び、新しいカードを選んでインスペクターの **Topology** で **◆ Wake** を選びます。Effect Graph に [Direct Ribbon Renderer](ribbon-renderer.md) を持つ Direct Draw を置いて（**ノード追加 ▸ Topology ▸ ◆ Wake** で置けます）描くこともできます。[パーティクルをリボンで描く](cpu-particles.md#draw-particles-as-a-ribbon)を参照してください。
 
 1 枚のカードに Topology の出力をいくつも置けます。1 つが 1 つの ◆ 名前です。2 枚目の Topology カードが要るのは、[Constraint の下](constraints.md#connect)でもう一度つなぐときだけです。リボンはどの ◆ も、直ったあとの位置に描きます。◆ 名前はファイル全体（すべてのパーティクルの Topology Graph と World Topology グラフ）で共通なので、重複しない名前にします。
 
@@ -71,7 +71,7 @@ Topology を選んでいない Ribbon 描画は何も描きません。選んだ
 | **B スプライン** | より柔らかい曲線です。点の近くを通ります。閉じていない線の両端は、端の点から動きません。 |
 | **直線** | 形は変えず、点だけを増やします。増やした点を動かすときなどに使います。 |
 
-足した点も、ほかの点と同じ点です。幅、色、パーティクルの値は、両隣の点の間の値になります。Ribbon レンダラーの Render Graph は足した点ごとにも動くので、そこで点を動かせます。`ソース → チェーン → 補間（直線、分割数 32）→ Topology の出力` とし、CPU Ribbon Renderer の Render Graph で **位置** にノイズを足すと、2 つのパーティクルを結ぶ線が稲妻になります。Topology Points と Derived Field からも、足した点が見えます（Render Graph で動かした後ではなく、補間が置いた位置です）。
+足した点も、ほかの点と同じ点です。幅、色、パーティクルの値は、両隣の点の間の値になります。Ribbon レンダラーの Render Graph は足した点ごとにも動くので、そこで点を動かせます。`ソース → チェーン → 補間（直線、分割数 32）→ Topology の出力` とし、Ribbon Renderer の Render Graph で **位置** にノイズを足すと、2 つのパーティクルを結ぶ線が稲妻になります。Topology Points と Derived Field からも、足した点が見えます（Render Graph で動かした後ではなく、補間が置いた位置です）。
 
 * **除去** は補間の上に置きます。下に置くと短く分けた後の長さを測ることになるので、コンパイルエラーになります。
 * **合成** の下に置くと、両方の枝に効きます。1 つの経路に置ける補間は 1 つです。
@@ -122,7 +122,7 @@ ComputeOnly でも、GPU では同じ線にならない場合は CPU で作り�
 | ソース | 補足 |
 | --- | --- |
 | その **ソース名** を持つ **リボン点リスト** / **リボン点履歴** | すでに線なので、ソースを Topology の出力に直接つなぎます（つなぎ方、除去、補間は入れません）。 |
-| その **ソース名** を持つ CPU / GPU パーティクル | 間につなぎ方が必要です。パーティクルシステムは、その ◆ 名前を描くリボンレンダラーと同じグラフに置きます。 |
+| その **ソース名** を持つ **Particle** カード | 間につなぎ方が必要です。パーティクルシステムは、その ◆ 名前を描くリボンレンダラーと同じグラフに置きます。 |
 | その名前の [World Field](fields.md) | Field の **入ったものを覚える** をオンにし、間につなぎ方を入れます。リボンレンダラーの隣に CPU パーティクルシステムが必要です（Field は CPU パーティクルと一緒に動くため）。 |
 | その名前の [Point Set](point-sets.md) | 間につなぎ方が必要です。Field と Point Set が同じ名前のときは、どちらかの名前を変えます。パーティクルシステムは要りません。Direct Ribbon Renderer だけで描けます。セットが変わらない間、Topology は一度だけ作られます。つなぎ方はセット自身の空間で動き、Direct Draw の **描画行列**（Draw Matrix）が毎フレーム結果を動かし・回し・拡大縮小するので、複数の Direct Ribbon で同じ ◆ 名前を別の場所に描けます。ファイルの概要では、World Topology のソースが読む Point Set の名前が Attribute Graph カードからの矢印に出ます。 |
 
@@ -147,4 +147,4 @@ ComputeOnly でも、GPU では同じ線にならない場合は CPU で作り�
 
 ## 古い下書き
 
-初期のプレビュー版のファイルには、パーティクルに Trail / Chain の「下書き」が残っていることがあります。下書きはコンパイルできません。**Trail / Chain の下書きを削除**（Inspector または GPU Flow）で消し、Topology Graph で作り直してください。
+初期のプレビュー版のファイルには、パーティクルに Trail / Chain の「下書き」が残っていることがあります。下書きはコンパイルできません。インスペクターの **Trail / Chain の下書きを削除** で消し、Topology Graph で作り直してください。

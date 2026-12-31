@@ -8,10 +8,9 @@ title: Light
 
 > **Audience:** Effect Artists & Designers — let sparks, flames and flashes light the ground and walls around them.
 
-A **Light renderer** makes each particle a light. It is a renderer card, like Sprite and Decal, in three places:
+A **Light renderer** makes each particle a light. It is a renderer card, like Sprite and Decal, in two places:
 
-* **CPU Light Renderer** in a CPU particle: each live particle lights what is near it. Put it beside the card that draws the particle itself. See [CPU particles](cpu-particles.md).
-* **GPU Light Renderer** in a GPU particle: the same for many more particles. See [GPU particles](#gpu-particles) below.
+* **Light Renderer** in a **Particle** card (CPU or GPU): each live particle lights what is near it. Put it beside the card that draws the particle itself. See [Particles](cpu-particles.md) and [GPU particles](#gpu-particles) below.
 * **Direct Light Renderer** in a [Direct Draw](direct-draw.md): one light, for example the flash of an explosion.
 
 <details class="page-toc" markdown="1">
@@ -24,7 +23,7 @@ A **Light renderer** makes each particle a light. It is a renderer card, like Sp
 
 ## Light the ground
 
-1. In a CPU particle, add a **CPU Light Renderer** (+ Add Renderer) beside its sprite.
+1. In a **Particle** card, add a **Light Renderer** (+ Add Renderer) beside its sprite.
 2. Open the card's Render Graph and set **Radius**: how far the light reaches, in metres.
 3. Set **Brightness**. 1 lights a white matte surface that faces the light from one metre away to white.
 4. Fade the light with the **Color**: it is the particle's color unless you change it, so a particle that fades out takes its light with it.
@@ -46,7 +45,7 @@ A light takes no material and has no picture of its own: use a sprite for what t
 
 ## GPU particles
 
-The **GPU Light Renderer** has the same outputs and settings. Two things are different:
+When **Runs on** is **GPU**, the **Light Renderer** card has the same outputs and settings. Two things are different:
 
 * **Bounds.** The CPU does not know where GPU particles are, so a camera draws their fake lights only while it sees the particle's box. Make the [Bounds](draw-order.md#bounds) large enough for what the lights reach, not only for the particles: a light that shines out of the box goes out when the box leaves the picture.
 * **Engine lights follow late.** The engine needs the lights on the CPU, so their places come back from the graphics card 2 to 3 frames later. With fast sparks the light trails a little behind. Fake lights are exact: they never leave the graphics card.

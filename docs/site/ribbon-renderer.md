@@ -8,12 +8,12 @@ title: Ribbon
 
 > **Audience:** Effect Artists & Designers — draw ropes, beams, sword arcs, and trails from point lists, histories, or topologies.
 
-A **Ribbon renderer** turns an ordered line of points into a textured ribbon: a rope, a beam, a sword arc or a trail. It is a renderer card, like Sprite and Model, in one of three places:
+A **Ribbon renderer** turns an ordered line of points into a textured ribbon: a rope, a beam, a sword arc or a trail. It is a renderer card, like Sprite and Model, in two places:
 
-* **CPU Ribbon Renderer** in a CPU particle and **GPU Ribbon Renderer** in a GPU particle: they draw a ◆ topology, for example the particle's Trail built in its [Topology Graph](particle-topology.md); see [CPU particles](cpu-particles.md#draw-particles-as-a-ribbon).
+* **Ribbon Renderer** in a **Particle** card (CPU or GPU): it draws a ◆ topology, for example the particle's Trail built in its [Topology Graph](particle-topology.md); see [Particles](cpu-particles.md#draw-particles-as-a-ribbon).
 * **Direct Ribbon Renderer** in a [Direct Draw](direct-draw.md): it draws the **Ribbon Point List** (points you place) or **Ribbon Point History** (the path of a moving point) wired to the Direct Draw's **Points** pin for the card, or a ◆ topology picked in its **Topology** setting. **Add Node ▸ Topology ▸ ◆ name** adds a Direct Draw whose Direct Ribbon Renderer draws that topology.
 
-Every card has a Render Graph: it runs for each strip point and can change its position, width and color or twist the ribbon with a Normal ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). To face the camera, a target point or lie along the ground while following the path, use the **Orientation** presets or a **Ribbon Facing** node in that Render Graph; a connected Normal always wins over Camera facing / Fixed up below ([Ribbon orientation](render-graph.md#ribbon-orientation)). All three cards use the settings below.
+Every card has a Render Graph: it runs for each strip point and can change its position, width and color or twist the ribbon with a Normal ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). To face the camera, a target point or lie along the ground while following the path, use the **Orientation** presets or a **Ribbon Facing** node in that Render Graph; a connected Normal always wins over Camera facing / Fixed up below ([Ribbon orientation](render-graph.md#ribbon-orientation)). Both cards use the settings below.
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>
@@ -58,7 +58,7 @@ In a Ribbon card's Render Graph, the **Render Particle** values Age, Life and No
 
 ## Draw a ◆ topology
 
-Select the card and pick a name under **Topology** in the Inspector, or add a Direct Draw that draws it with **Add Node ▸ Topology ▸ ◆ name**. The list shows every ◆ topology in the file: particle topologies and those built in the World Topology graph. While a topology is picked, the Direct Draw's **Points** pin for the card is hidden; choose **(none)** to wire points again. A card cannot have both a topology and a Points wire. A CPU or GPU Ribbon Renderer without a topology draws nothing.
+Select the card and pick a name under **Topology** in the Inspector, or add a Direct Draw that draws it with **Add Node ▸ Topology ▸ ◆ name**. The list shows every ◆ topology in the file: particle topologies and those built in the World Topology graph. While a topology is picked, the Direct Draw's **Points** pin for the card is hidden; choose **(none)** to wire points again. A card cannot have both a topology and a Points wire. A **Ribbon Renderer** without a topology draws nothing.
 
 Each point's width and color come from the topology (for particles, from their size and color); **Width multiplier** and **Tint** multiply them.
 
@@ -81,13 +81,13 @@ Turn on **Loop** to join each strip's last point back to its first, for a ring, 
 * A strip with two points or fewer is drawn open. When the last point already sits on the first, it is the join, not an extra segment.
 * Loop applies to every strip the card draws: each strip of a topology closes on its own. A strip that **Filter** or **Break longer than** cuts is drawn as its open pieces. When every link is short enough but the way from the last point back to the first is longer than the **Filter** allows, the strip stays open too.
 
-It works the same on CPU Ribbon, GPU Ribbon and Direct Ribbon Renderers, and on Point Lists, histories and ◆ topologies. On a trail it joins the head to the tail end, which is rarely what you want. A Render Graph that thins the ribbon by Normalized Age makes the join visible, because Age runs from the last point (0) round to the first (1).
+It works the same on **Ribbon Renderer** (CPU or GPU) and **Direct Ribbon Renderer**, and on Point Lists, histories and ◆ topologies. On a trail it joins the head to the tail end, which is rarely what you want. A Render Graph that thins the ribbon by Normalized Age makes the join visible, because Age runs from the last point (0) round to the first (1).
 
 The sample `CpuRibbonFaceCamera` draws a closed curve with Loop on.
 
 ## Material {#material}
 
-Like every renderer card, a Ribbon card takes its look from its **Material** pin on its container (the CPU Particle, GPU Particle or Direct Draw), shown as *card name: Material*. The pin takes either kind of material:
+Like every renderer card, a Ribbon card takes its look from its **Material** pin on its container (the **Particle** card or **Direct Draw**), shown as *card name: Material*. The pin takes either kind of material:
 
 - An **Engine Material** (one material slot, slot 0). Its textures and parameters are set on the Engine Material node; parameters can be wired from the Effect Graph.
 - A **Procedural Material**, with its Procedural Textures. See [A Procedural Material on a ribbon](#procedural-material).
@@ -113,7 +113,7 @@ The material runs in the ribbon's own pixels, as on a sprite or a model, and its
 - **To change the look along the ribbon, use U**, not Particle Normalized Age: with **Stretch**, U goes from 0 at one end to 1 at the other, whatever the particles' ages are.
 - The **Normalized Age of the card's Render Graph** is something else: there it is the place along the ribbon ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)).
 - A **Point List** and a **Point History** have no particles: the ages, Particle Life, Particle Seed and Particle Param are 0. A ribbon of a Field has the ages; Particle Seed and Particle Param are 0. A ribbon over a Point Set has none of them either, but in a net each link has its own Particle Seed.
-- **Particle values → Material** on the Ribbon card of a CPU or GPU Particle picks which particle value feeds each **Particle Param**, as on a Sprite card. On a CPU Particle, a Particle Param that is not linked is 0, unless a Set Material node writes its name. On a GPU Particle, it reads the attribute with its own name and number of values, and the export tells you when there is none. The material and the Render Graph of a GPU Particle's Ribbon card read at most 16 numbers of your own attributes together.
+- **Particle values → Material** on the Ribbon card of a **Particle** picks which particle value feeds each **Particle Param**, as on a Sprite card. On the CPU, a Particle Param that is not linked is 0, unless a Set Material node writes its name. On the GPU, it reads the attribute with its own name and number of values, and the export tells you when there is none. The material and the Render Graph of a GPU particle's Ribbon card read at most 16 numbers of your own attributes together.
 
 ## Settings
 
@@ -125,7 +125,7 @@ The material runs in the ribbon's own pixels, as on a sprite or a model, and its
 | Camera facing | on | The ribbon turns to face the camera. Turn it off to use **Fixed up**. |
 | Cross ribbon (2 planes) | off | Adds a second plane at right angles, so the ribbon looks solid from the side. |
 | Loop | off | Joins each strip's last point to its first, closing a ring. See [Close a ring](#loop). |
-| Exposure compensation (no material) | 0 | GPU Ribbon Renderer without a material, in Unreal and in Unity with URP: 0 follows the camera's exposure, 1 looks the same at every exposure. See [Exposure compensation](fluid.md#exposure-compensation). |
+| Exposure compensation (no material) | 0 | **Ribbon Renderer** on the GPU without a material, in Unreal and in Unity with URP: 0 follows the camera's exposure, 1 looks the same at every exposure. See [Exposure compensation](fluid.md#exposure-compensation). |
 | Fixed up | `[0,1,0]` | The direction the ribbon's width follows when Camera facing is off. |
 | UV mode | Stretch | How the texture runs along the ribbon. See [UV modes](#uv-modes). |
 | Repeat length | 1 | Tile and Tile (World): length of one texture repeat, in scene units. |
@@ -140,7 +140,7 @@ A Direct Ribbon Renderer uses the Direct Draw's **Draw Matrix**, and only that o
 
 ## Ribbons of GPU particles
 
-A GPU particle's ribbon (a **GPU Ribbon Renderer**, or a Direct Ribbon Renderer that draws a GPU particle's ◆ topology) is built on the GPU, with no readback. Its Render Graph (for example an **Orientation** preset or **Ribbon Facing**) runs on the GPU for each strip point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). What draws it depends on the card's Material pin:
+A GPU particle's ribbon (a **Ribbon Renderer** on a **Particle** card with **Runs on: GPU**, or a Direct Ribbon Renderer that draws a GPU particle's ◆ topology) is built on the GPU, with no readback. Its Render Graph (for example an **Orientation** preset or **Ribbon Facing**) runs on the GPU for each strip point ([Ribbon contract](render-graph.md#ribbon-contract-direct-draw)). What draws it depends on the card's Material pin:
 
 | Material pin | How the ribbon is drawn |
 |---|---|

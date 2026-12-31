@@ -8,11 +8,10 @@ title: Decal
 
 > **対象:** エフェクトアーティスト・デザイナー — 焦げ跡・足跡・魔法陣・飛び散りを地面や壁に描きます。
 
-**デカールのレンダラー**（Decal renderer）は、箱の中にある面へマテリアルを投影します。地面・壁・小物など、形を問わず貼り付きます。Sprite や Model と同じレンダラーカードで、置ける場所は 3 つです。
+**デカールのレンダラー**（Decal renderer）は、箱の中にある面へマテリアルを投影します。地面・壁・小物など、形を問わず貼り付きます。Sprite や Model と同じレンダラーカードで、置ける場所は 2 つです。
 
-* CPU パーティクルの **CPU Decal Renderer**：生きているパーティクルごとに 1 枚のデカールを描きます。たとえば火花が落ちた場所ごとの焦げ跡です。[CPU Particle](cpu-particles.md)を見てください。
+* **Particle** カード（CPU・GPU）の **Decal Renderer**：生きているパーティクルごとに 1 枚のデカールを描きます。たとえば火花が落ちた場所ごとの焦げ跡です。[Particles](cpu-particles.md) と下の [GPU パーティクル](#gpu-particles)を見てください。
 * [Direct Draw](direct-draw.md) の **Direct Decal Renderer**：1 枚のデカールを描きます。たとえば爆発の下の焦げ跡や、魔法陣の下の光です。
-* GPU パーティクルの **GPU Decal Renderer**：CPU のカードと同じく、生きているパーティクルごとに 1 枚描きます。下の [GPU パーティクル](#gpu-particles)を見てください。
 
 描くのはエンジン自身のデカールです。Unreal Engine は Deferred Decal、Unity は URP の Decal Projector、Godot は Decal を使います。
 
@@ -100,7 +99,7 @@ Godot の **Mobile** と **Compatibility** のレンダラーは、**1 つのメ
 
 ## GPU パーティクル {#gpu-particles}
 
-**GPU Decal Renderer** のカードは CPU のカードと同じように働きます。箱・Max angle・Material の決まりも同じです。Render Graph は GPU で動き、エンジンはその箱を CPU に読み戻して、そこにデカールを置きます。エンジンのデカールは CPU 側のオブジェクトだからです。そのため：
+**動かす場所** が **GPU** のときも、**Decal Renderer** のカードは CPU のときと同じように働きます。箱・Max angle・Material の決まりも同じです。Render Graph は GPU で動き、エンジンはその箱を CPU に読み戻して、そこにデカールを置きます。エンジンのデカールは CPU 側のオブジェクトだからです。そのため：
 
 * デカールはパーティクルから**数フレーム遅れて**ついていきます（ふつうは 2〜3 フレーム）。読み戻しは待ちません。GPU が混んでいるときは、デカールは前のフレームの場所にもう 1 フレームとどまります。
 * 読み戻しは毎フレーム、パーティクルのスロットごとに 1 行の数値をコピーします。Particle capacity は必要な分だけにしてください。
@@ -108,4 +107,4 @@ Godot の **Mobile** と **Compatibility** のレンダラーは、**1 つのメ
 
 ## コスト
 
-デカール 1 枚がエンジンのデカール 1 つです。CPU と GPU の Decal Renderer は 65,536 パーティクルまでで、数百枚くらいが目安です。Godot の Mobile と Compatibility では、[1 つのメッシュに 8 枚まで](#eight-decals)です。画面の多くを覆う大きな箱がいちばん重くなります。
+デカール 1 枚がエンジンのデカール 1 つです。パーティクルの Decal Renderer は 65,536 パーティクルまでで、数百枚くらいが目安です。Godot の Mobile と Compatibility では、[1 つのメッシュに 8 枚まで](#eight-decals)です。画面の多くを覆う大きな箱がいちばん重くなります。

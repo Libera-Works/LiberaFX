@@ -2,7 +2,7 @@
 title: Local Field
 ---
 
-[Home](index.md) · [World Fields](fields.md) · [Fluid](fluid.md) · [GPU particles](gpu-particles.md)
+[Home](index.md) · [World Fields](fields.md) · [Fluid](fluid.md) · [Particles on the GPU](gpu-particles.md)
 
 # Local Field
 
@@ -99,8 +99,8 @@ A reader sees the Local Fields of its own scope and the scopes above it.
 
 Everything in the graph is read by its name, like a World Field: the Field nodes, the fluids and the Flow Map Fields.
 
-- **CPU particles:** the **World Field** node in a Spawn or Update stage. **Add Node ▸ Field ▸ ◇ name** lists the Local Fields this scope can read, then the World Fields.
-- **GPU particles:** `worldField("Vortex:force", @Position)` or the World Field operation. The particle's **Local Field** card lists the Fields it can read.
+- **Particle card (CPU or GPU):** place the **World Field** node in Spawn or Update. **Add Node ▸ Field ▸ ◇ name** lists the Local Fields this scope can read, then the World Fields; wire **Position** to sample somewhere other than the particle's current position.
+- When **Runs on** is **GPU**, the particle's **Local Field** card at the top of its Flow also lists the Fields it can read.
 
 A fluid or a Flow Map Field gives **Velocity**, **Density**, **Temperature** and **Inside**. A fluid that nobody reads makes no grid for readers. See [Drive another GPU particle system](fluid.md#drive-another-gpu-particle-system) for an example.
 

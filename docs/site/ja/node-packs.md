@@ -2,7 +2,7 @@
 title: 自分のノードを作る
 ---
 
-[ホーム](index.md) · [GPU Particle](gpu-particles.md) · [CPU Particle](cpu-particles.md) · [シェーダー言語](shader-language.md) · [一括変換](batch-conversion.md)
+[ホーム](index.md) · [GPU で動かすパーティクル](gpu-particles.md) · [Particle](cpu-particles.md) · [シェーダー言語](shader-language.md) · [一括変換](batch-conversion.md)
 
 # 自分のノードを作る
 
@@ -12,9 +12,9 @@ title: 自分のノードを作る
 
 | 書き方 | 使えるところ | 必要なもの |
 |---|---|---|
-| [数式](#own-gpu-nodes) | すべてのエンジンの GPU パーティクル。[CPU パーティクル](#own-nodes-cpu)でも使える | テキストファイル |
-| [C# のコード](#own-code-nodes) | すべてのエンジンの GPU パーティクル | 自分でビルドし、実行を許可した DLL |
-| [シェーダー関数](#own-shader-nodes) | Godot と Unity の GPU パーティクル | プロジェクトのシェーダー（変えるたびに書き出し直す） |
+| [数式](#own-gpu-nodes) | すべてのエンジンの Particle カード（GPU と [CPU](#own-nodes-cpu)）、Render Graph | テキストファイル |
+| [C# のコード](#own-code-nodes) | すべてのエンジンの GPU で動かす Particle カード | 自分でビルドし、実行を許可した DLL |
+| [シェーダー関数](#own-shader-nodes) | Godot と Unity の GPU で動かす Particle カード | プロジェクトのシェーダー（変えるたびに書き出し直す） |
 
 まず数式で試してください。
 
@@ -32,7 +32,7 @@ title: 自分のノードを作る
 
 1. フォルダー `Samples/NodePack.Studio` を、自分の場所にコピーします。ダウンロードしたものでは `Editor` フォルダーの中にあります。macOS ではアプリの中の `Contents/MacOS` にあります。リポジトリでは一番上の階層にあります。
 2. **設定 > プロジェクト > プロジェクトとフォルダー** でプロファイルを作ります。**プロジェクト専用ノード定義のディレクトリ** にコピーの `nodes` フォルダーを、**プロジェクト設定ファイル** にコピーの `project.lfxsettings` を指定します。
-3. `effects/Pulse.lfxproj` を開き、[接続したエンジン](production-workflow.md)でプレビューします。上の列が GPU Particle、下の列が CPU Particle です。どちらも大きさに **Pulse** を使っているので、同じ見た目になります。
+3. `effects/Pulse.lfxproj` を開き、[接続したエンジン](production-workflow.md)でプレビューします。上の列が GPU、下の列が CPU の Particle です。どちらも大きさに **Pulse** を使っているので、同じ見た目になります。
 4. `nodes/fx/liberafx-node-pack.json` の **Pulse** の数式を変えて保存すると、両方の列が変わります。
 
 `effects/Wobble.lfxproj` は、高さに **Wobble**、明るさに **Glow** を使います。[シェーダー関数を使うノード](#own-shader-nodes)の手順のあと、Godot と Unity で再生できます。
@@ -65,18 +65,18 @@ LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings
 
 パックの id の最初の部分は、プロジェクトの owner（ここでは `studio`）です。**設定 > プロジェクト > ノードパック** で一度だけ決めます。
 
-これで、カーネルのノード検索に出ます。**設定 > プロジェクト > ノードパック** には、フォルダーにあるパックがチェックボックス付きで並びます。チェックが付いているあいだ、そのパックが使われます。チェックを外すと、パックのノードは一覧に出なくなります。すでに使っているエフェクトでは、ノードは消えずに印が付き、もう一度チェックを付けるまで変換できません。間違いのあるパックには、その理由が出ます。この選択は[プロジェクト設定ファイル](editor-reference.md#servers-and-projects)に入るので、チームとコマンドラインも同じ選択に従います。
+これで、GPU 向けのノード検索（**動かす場所** が **GPU** のときの Spawn・Update と、GPU の Render Graph）に出ます。**設定 > プロジェクト > ノードパック** には、フォルダーにあるパックがチェックボックス付きで並びます。チェックが付いているあいだ、そのパックが使われます。チェックを外すと、パックのノードは一覧に出なくなります。すでに使っているエフェクトでは、ノードは消えずに印が付き、もう一度チェックを付けるまで変換できません。間違いのあるパックには、その理由が出ます。この選択は[プロジェクト設定ファイル](editor-reference.md#servers-and-projects)に入るので、チームとコマンドラインも同じ選択に従います。
 
 ```json
 "owner": "studio",
 "nodePacksOff": ["studio.nodes.sky"]
 ```
 
-数式の `time` はこのノード自身の入力で、エフェクトの時計ではありません。**Time** でも **Age** でも、好きな値をつなぎます。数式に使えるのは、自分の入力、数値、`+ - * /`、入力だけで結果が決まるカーネルの関数、同じパックの別のノードです。入力は 5 つまでです。数式に間違いがあると、その行と場所に印を付けて知らせます。
+数式の `time` はこのノード自身の入力で、エフェクトの時計ではありません。**Time** でも **Age** でも、好きな値をつなぎます。数式に使えるのは、自分の入力、数値、`+ - * /`、入力だけで結果が決まる GPU の関数、同じパックの別のノードです。入力は 5 つまでです。数式に間違いがあると、その行と場所に印を付けて知らせます。
 
 パックのノードを変えると、それを使うすべてのエフェクトが、次の変換から変わります。開いているプレビューはすぐに変わります。一部のエフェクトだけを変えたいときは、入力を足すか、別のノードを作ります。
 
-このノードがあるカーネルには、テキスト表示がありません。コマンドラインでは `--nodes` と `--project` を付けます（[一括変換](batch-conversion.md)）。
+コマンドラインでは `--nodes` と `--project` を付けます（[一括変換](batch-conversion.md)）。
 
 ## C# のコードで作るノード {#own-code-nodes}
 
@@ -146,7 +146,7 @@ LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings 
 
 ## 同じノードを CPU パーティクルで使う {#own-nodes-cpu}
 
-パックのノードは、CPU での計算のしかたを書くまでは GPU のカーネル専用です。CPU パーティクル、Effect Graph、CPU の Render Graph に GPU 専用のノードを置くと、何を足せばよいかを書いたエラーになります。
+パックのノードは、CPU での計算のしかたを書くまでは GPU 専用です。CPU パーティクル、Effect Graph、CPU の Render Graph に GPU 専用のノードを置くと、何を足せばよいかを書いたエラーになります。
 
 **数式のノード**には `"cpu": "graph"` を足します。CPU でも同じ数式を計算し、値は GPU と同じです。ビルドはいりません。
 
@@ -156,11 +156,11 @@ LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings 
   "graph": "0.5 + 0.5 * sin(time)", "cpu": "graph" }
 ```
 
-これで、Effect Graph、CPU パーティクル、Render Graph のノード検索に、パックの名前のグループで出ます。ポートは演算の入力と同じで、名前・型・初期値もそのままです。LIBERA FX がパックのファイルから毎回作るので、内容をそろえておく 2 つ目のファイルはありません。入力を足す、消す、名前を変えるときは、エディターを起動し直してください。
+これで、Effect Graph、Spawn・Update（CPU と GPU）、Render Graph のノード検索に、パックの名前のグループで出ます。ポートは演算の入力と同じで、名前・型・初期値もそのままです。LIBERA FX がパックのファイルから毎回作るので、内容をそろえておく 2 つ目のファイルはありません。入力を足す、消す、名前を変えるときは、エディターを起動し直してください。
 
 - エフェクトは、パックの `id` と演算の `id` でノードを保存します。使っているエフェクトがあるあいだは、この 2 つを変えないでください。
-- 入力と結果は `Float`、`Float2`、`Float3`、`Float4` のどれかにします。ほかの型の数式は、カーネルだけで使えます。
-- `"cpu"` を書かない数式もノードになります。使えるのは GPU の Render Graph だけです。
+- 入力と結果は `Float`、`Float2`、`Float3`、`Float4` のどれかにします。ほかの型の数式は、GPU だけで使えます。
+- `"cpu"` を書かない数式もノードになります。使えるのは GPU の Spawn・Update と GPU の Render Graph だけです。
 
 **ノード定義ファイルを自分で書く**と、ノードの名前・ポート・説明を自分で決められます。ノードフォルダーに[ファイル](editor-reference.md#servers-and-projects)を置き（ポートは `Float`、`FloatX2`、`FloatX3`、`FloatX4`）、たとえば `Studio.Pulse` なら、パックに `"renderNodes": ["Studio.Pulse"]` と書きます。そのファイルが使われ、ノードは自動では作られません。エフェクトはファイルの `typeId` を保存するので、すでに使っているファイルは消さないでください。
 
@@ -174,7 +174,7 @@ LiberaFxConverter batch effects out --nodes nodes --project project.lfxsettings 
 
 ## シェーダー関数を使うノード（Godot と Unity） {#own-shader-nodes}
 
-数式では足りないとき、自分でシェーダーに書いた関数をノードから呼べます。Godot と Unity の、Spawn と Update のカーネルで使えます。[エンジンの違い](engine-differences.md)を見てください。数式で書けるものは数式で書いてください。どのエンジンでも動き、この手順もいりません。
+数式では足りないとき、自分でシェーダーに書いた関数をノードから呼べます。Godot と Unity の、**動かす場所** が **GPU** の Spawn と Update で使えます。[エンジンの違い](engine-differences.md)を見てください。数式で書けるものは数式で書いてください。どのエンジンでも動き、この手順もいりません。
 
 1. パックのファイルで、`"graph"` の代わりに `"lsl": "StudioWobble"` と書きます。`typePolicy` は `FloatUnary` か `FloatBroadcast`、入力は `Float` を 1〜4 個です。
 2. パックの `shaders` フォルダーの `.lsl` ファイルに関数を書きます：`float StudioWobble(float time, float speed) { ... }`。名前は、プロジェクトの owner から始めます（`studio` なら `Studio`）。関数は数値を受け取って数値を返すだけで、パーティクルやテクスチャは読めません。

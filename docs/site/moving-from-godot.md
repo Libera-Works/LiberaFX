@@ -2,7 +2,7 @@
 title: Moving from Godot particles
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [Render Graph](render-graph.md)
+[Home](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md) · [Render Graph](render-graph.md)
 
 # Moving from Godot particles
 
@@ -24,14 +24,14 @@ The marks say whether the idea exists in LIBERA FX. They do not say that it was 
 
 | You know | LIBERA FX |
 |---|---|
-| GPUParticles3D / CPUParticles3D node | **GPU Particle** / **CPU Particle** node in the Effect Graph |
+| GPUParticles3D / CPUParticles3D node | **Particle** node in the Effect Graph (**Runs on**: **GPU** or **CPU**) |
 | Scene with several particle nodes | One effect (`.lfxproj`) with several particle nodes |
 | ParticleProcessMaterial (start values) | **Spawn** stage |
 | ParticleProcessMaterial (per-frame) | **Update** stage |
 | Amount, Explosiveness | The particle's **Emission** graph and **Capacity** |
 | Draw Passes + material | Renderer cards, each with a **Render Graph** |
 
-One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups. The same modules work in the kernels of GPU particles ([GPU standard modules](gpu-particles.md#gpu-standard-modules)).
+One layer (one flame layer, say) sets its start values once in Spawn, moves each step in Update and draws through its renderer cards. The modules you know are [standard modules](cpu-particles.md#standard-modules) placed in Spawn or Update (Initialize Particle, Add Velocity, Size / Color over Life, Drag, Noise Force…), set in the Inspector; the rest are a few nodes. Save combinations you reuse as Graph Groups. The same nodes and modules work on both CPU and GPU ([Particles on the GPU](gpu-particles.md#gpu-standard-modules)).
 
 ## A different way of thinking {#mindset}
 
@@ -50,7 +50,7 @@ Three habits change when you come to LIBERA FX:
 | Amount | ↔ Different way | **Particle capacity** on the particle (fixed; what goes over it is [not born, and counted](limits-and-costs.md#what-is-counted)). |
 | Lifetime | ✓ Same idea | **Initialize Particle** standard module in Spawn: random Life, Size (± Size Random), Color, random Rotation and Inverse Mass in one node. See [Standard modules](cpu-particles.md#standard-modules). |
 | One Shot / Explosiveness | ✓ Same idea | **Initial Burst** (once at start) or **Burst** fed by a Signal, in the Emission graph. |
-| Preprocess | ✓ Same idea | [Effect Warmup](time-and-determinism.md#effect-warmup) on the root, for the whole effect. CPU particles only. |
+| Preprocess | ✓ Same idea | [Effect Warmup](time-and-determinism.md#effect-warmup) on the root, for the whole effect (CPU and GPU particles; not fluids). |
 | Speed Scale | ↔ Different way | The game advances the effect with its own time (pause and slow motion follow it); no per-effect speed setting in the graph. |
 | Randomness / Seed | ✓ Same idea | **Seed** on the particle; same graph and seed give the same result ([Time and determinism](time-and-determinism.md)). |
 | Fixed FPS / Interpolate | ↔ Different way | **Fixed Step** on the effect root: 30, 60 or 120 Hz, off by default ([Fixed step](time-and-determinism.md#fixed-step)). It covers CPU and GPU particles and fluids; particles are drawn interpolated between the last two steps (one step behind; the game can turn it off), fluids at the last step. |
@@ -75,9 +75,9 @@ Three habits change when you come to LIBERA FX:
 | Color, Color Ramp, Initial Ramp | ✓ Same idea | **Color over Life** (Start → End Color, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
 | Hue Variation | ↔ Different way | Random hue: **Random Scalar** into a colour **LerpVector4** in Spawn. |
 | Animation (Anim Speed, Offset) | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
-| Turbulence | ✓ Same idea | CPU particles: the **Noise Force** standard module (flowing curl noise), or the **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** nodes in Update. GPU particles: `curlnoise`, `turbulence`, `fbm` in the program, with the same values. |
-| Collision + GPUParticlesCollision nodes | ✓ Same idea | **Collide Plane**, **Collide Sphere** and **Collide Box** in a CPU Update (no Field), **Collide Shape** in a GPU Update: bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). With the level itself: **Collide Scene Depth** in a CPU Update (no Field; only what is on screen, with a depth one or two frames old), see [Collide with what the camera sees](cpu-particles.md#collide-with-the-scene-depth); GPU particles use **Collide** with a Scene Depth Field. |
-| GPUParticlesAttractor (sphere, box) | ✓ Same idea | CPU: **Point Attraction Force** standard module (Strength, Radius falloff). GPU: the same module [in the Update kernel](gpu-particles.md#gpu-standard-modules), or **Spring / Arrive** ([Goals](particle-goals.md)). |
+| Turbulence | ✓ Same idea | **Noise Force** standard module (flowing curl noise), or **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** in Update (CPU and GPU). |
+| Collision + GPUParticlesCollision nodes | ✓ Same idea | **Collide Plane**, **Collide Sphere**, **Collide Box** or **Collide Shape** in Update (CPU and GPU): bounce, friction, inside a sphere or box, and a **Hit** output to kill, count or spawn from hits (Emit Event → [Event Points](point-sets.md#event-points)). See [Collision](cpu-particles.md#collide-with-planes-spheres-and-boxes). With the level itself: **Collide Field** in Update (CPU and GPU) with a Scene Depth Field or SDF Field, or **Collide Scene Depth** on the CPU (no Field; only what is on screen, with a depth one or two frames old), see [Collide with what the camera sees](cpu-particles.md#collide-with-the-scene-depth). |
+| GPUParticlesAttractor (sphere, box) | ✓ Same idea | **Point Attraction Force** standard module (Strength, Radius falloff), or **Spring / Arrive** ([Goals](particle-goals.md)), on CPU and GPU. |
 | GPUParticlesAttractor (vector field) | ✗ Missing | Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond). |
 | Custom process shader / custom data | ✓ Same idea | **Particle Custom Attribute** / **Set Particle Custom Attribute**, by name on CPU and GPU; read in the Render Graph with **Render Particle Custom**. |
 
@@ -87,14 +87,14 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 
 | Feature | Status | In LIBERA FX |
 |---|---|---|
-| Draw Pass meshes (quad, mesh) | ✓ Same idea | **CPU / GPU Model Renderer** card (Engine Model or Procedural Model). |
-| Particle billboard mode | ✓ Same idea | **CPU / GPU Sprite Renderer** card, with its [Render Graph](render-graph.md). |
+| Draw Pass meshes (quad, mesh) | ✓ Same idea | **Model Renderer** card (Engine Model or Procedural Model; CPU and GPU). |
+| Particle billboard mode | ✓ Same idea | **Sprite Renderer** card, with its [Render Graph](render-graph.md) (CPU and GPU). |
 | Align Y to Velocity | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
-| Trails (ribbon / tube) | ✓ Same idea | **CPU/GPU Ribbon Renderer** along a particle Trail, or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). Not yet: a tube shape of the ribbon itself. For a tube along a fixed curve, use a **Procedural Model** that starts with a [Sweep](procedural-resources.md#sweep-along-a-spline) (#192). |
-| Draw Order (View Depth, Lifetime) | ✓ Same idea | **Sort particles** on the CPU and GPU Sprite / Model Renderer: view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). An exact or a faster approximate [Sort method](cpu-particles.md#sort-method). Order between renderers and effects: [Draw order](draw-order.md). |
+| Trails (ribbon / tube) | ✓ Same idea | **Ribbon Renderer** along a particle Trail (CPU and GPU), or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). Not yet: a tube shape of the ribbon itself. For a tube along a fixed curve, use a **Procedural Model** that starts with a [Sweep](procedural-resources.md#sweep-along-a-spline) (#192). |
+| Draw Order (View Depth, Lifetime) | ✓ Same idea | **Sort particles** on the **Sprite Renderer** or **Model Renderer** (CPU and GPU): view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). An exact or a faster approximate [Sort method](cpu-particles.md#sort-method). Order between renderers and effects: [Draw order](draw-order.md). |
 | Proximity Fade / Distance Fade | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. With no Material connected, the sprite renderer's **Soft distance** and **Camera fade** settings do the same. |
-| Decal node | ✓ Same idea | **Direct Decal Renderer** in a Direct Draw, or **CPU Decal Renderer** for one decal per particle; see [Decal renderer](decal-renderer.md). |
-| Lights in particles | ✓ Same idea | **CPU Light Renderer** beside the particle's other renderer cards, or **Direct Light Renderer** in a Direct Draw; without shadows. See [Light renderer](light-renderer.md). |
+| Decal node | ✓ Same idea | **Direct Decal Renderer** in a Direct Draw, or **Decal Renderer** for one decal per particle (CPU and GPU); see [Decal renderer](decal-renderer.md). |
+| Lights in particles | ✓ Same idea | **Light Renderer** beside the particle's other renderer cards (CPU and GPU), or **Direct Light Renderer** in a Direct Draw; without shadows. See [Light renderer](light-renderer.md). |
 | Materials | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
 | Screen-reading (distortion) shaders | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render Target](render-targets.md)). |
 
@@ -139,5 +139,5 @@ For more trails and ribbons, see [Ribbon renderer](ribbon-renderer.md).
 ## Next steps
 
 * [Make a fountain](first-fountain.md): Spawn, Update and a renderer, one step at a time.
-* [CPU particles](cpu-particles.md) and [GPU particles](gpu-particles.md): stages, standard modules and limits.
+* [Particles](cpu-particles.md) and [Particles on the GPU](gpu-particles.md): stages, standard modules and limits.
 * [Render Graph](render-graph.md): orientation, colour and size just before drawing.

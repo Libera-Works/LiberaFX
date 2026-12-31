@@ -2,7 +2,7 @@
 title: Make your first fire
 ---
 
-[Home](index.md) · [Build your first fountain](first-fountain.md) · [CPU particles](cpu-particles.md)
+[Home](index.md) · [Build your first fountain](first-fountain.md) · [Particles](cpu-particles.md)
 
 # Make your first fire
 
@@ -55,7 +55,7 @@ In **Update**, the velocity goes through **Drag** and **Noise Force** into **Int
 
 ## Build it yourself
 
-1. Add a **CPU Particle** and name it *Flames*. Set the rate on **Emission → Edit Graph → Emitter Rate**.
+1. Add a **Particle** and name it *Flames*. Set the rate on **Emission → Edit Graph → Emitter Rate**.
 2. Wire **Spawn** and **Update** as in the pictures, with the numbers of the column *Flames*.
 3. Give it a material: copy *Flames material* from the sample, or wire a round **Procedural Texture** into a **Procedural Material** with **Additive** blending.
 4. Play. Change the rate and the size until the flames touch each other but do not become one white spot.
@@ -89,4 +89,4 @@ An [AI client](mcp-guide.md) can append this fire with the tool `libera_create_p
 - [Make a flame from a glow](simple-flame.md), for a torch or a candle out of one small material.
 - [Draw a flame with nodes](flame-picture.md), for one large flame with a shape of its own.
 - [Make a fire breath and a lightning strike](breath-and-lightning.md).
-- [All stages of a CPU particle](cpu-particles.md).
+- [All stages of a particle](cpu-particles.md).

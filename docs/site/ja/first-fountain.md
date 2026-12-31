@@ -18,7 +18,7 @@ title: 最初の噴水を作る
 
 **ウィンドウ → ローカルプロジェクト** で `CpuFountain` をダブルクリックして開き、**ファイル → 名前を付けて保存** で `MyFountain.lfxproj` として保存します。
 ドキュメントはルートのカードで開くので、**Effect Graph** のカードで **グラフを編集** を選びます。
-Effect Graph には `Fountain`（CPU Particle）、`Glow texture`、`Glow material`、`Owner Matrix`（親の行列）と説明のコメントがあります。
+Effect Graph には `Fountain`（**Particle** カード）、`Glow texture`、`Glow material`、`Owner Matrix`（親の行列）と説明のコメントがあります。
 
 ![エディターで開いた CpuFountain の Effect Graph（Fountain・Glow texture・Glow material・Owner Matrix）](../images/editor/workspace-graph-ja.png)
 
@@ -30,7 +30,7 @@ Effect Graph には `Fountain`（CPU Particle）、`Glow texture`、`Glow materi
 4. 再生バーで **プレビュー範囲** を `0`〜`600`、**FPS** を `60` にして再生します。
 
 **確認：** 生まれるパーティクルが減り、一本ずつの動きを追いやすくなります。
-CPU パーティクルの **パーティクル上限** は放出量ではありません。上限だけを増やしても数は増えません。
+**Particle** の **パーティクル上限** は放出量ではありません。上限だけを増やしても数は増えません。
 
 同じグラフに **Emission Start → Then → Initial Burst** もあり、Count は `0` です。噴水は連続放出だけで、まとめて一度に出すことはありません。
 パーティクルの開始時に一度だけ出したいときは、**毎秒の生成数** を `0`、Initial Burst の **Count** を `200` などにします。その形で作ったサンプルが `CpuRadial` です。
@@ -78,9 +78,9 @@ Effect Graph に戻り、`Glow texture` をダブルクリックします。や�
 
 ![CpuFountain の構成（Emission・Spawn・Update・Render）と放物線の軌道](../images/diagrams/first-fountain-anatomy.png)
 
-### 1. CPU Particle を置く
+### 1. Particle を置く
 
-**ファイル → 新規** を選び、**Effect Graph** のカードで **グラフを編集** を選びます。ノード一覧で **CPU Particle** を探してグラフにドラッグします。
+**ファイル → 新規** を選び、**Effect Graph** のカードで **グラフを編集** を選びます。ノード一覧で **Particle** を探してグラフにドラッグします（キャンバスのメニューからは **CPU Particle を追加**）。
 置いた時点で動きます。毎秒 30 個が 2.5 m/s で上がり、重力で落ち、1.5 秒で消えます。
 
 ### 2. 量を変える
@@ -101,9 +101,9 @@ Flow に戻り、**生成（Spawn）→ グラフを編集** を押します。*
 
 ### 5. 見た目を決めて再生する
 
-Effect Graph に **Procedural Texture** と **Procedural Material** を置きます。置いたばかりのテクスチャは、もう丸いグローになっています（絵を変えるときはダブルクリックします）。その出力をマテリアルの **テクスチャ 0**（Texture 0）につなぎます。マテリアルは CPU Particle の **CPU Sprite Renderer: Material** ピンにつなぎます。描画（レンダラー）にはテクスチャのピンがなく、テクスチャは必ずマテリアルを通して渡します。
+Effect Graph に **Procedural Texture** と **Procedural Material** を置きます。置いたばかりのテクスチャは、もう丸いグローになっています（絵を変えるときはダブルクリックします）。その出力をマテリアルの **テクスチャ 0**（Texture 0）につなぎます。マテリアルは Particle の **Sprite Renderer: Material** ピンにつなぎます。描画（レンダラー）にはテクスチャのピンがなく、テクスチャは必ずマテリアルを通して渡します。
 
-再生しているアクターに噴水を付いていかせるには、**親の行列**（Owner Matrix）ノードを置き、CPU Particle の **Emitter 行列** につなぎます。つながないと、パーティクルはワールドの原点で生まれます。
+再生しているアクターに噴水を付いていかせるには、**親の行列**（Owner Matrix）ノードを置き、Particle の **Emitter 行列** につなぎます。つながないと、パーティクルはワールドの原点で生まれます。
 保存し、接続したエンジンのプレビューで再生します。
 
 **確認：** 毎秒 120 個の小さな粒が上がり、曲がって落ち、2 秒後に消えます。
@@ -117,7 +117,7 @@ Effect Graph に **Procedural Texture** と **Procedural Material** を置きま
 | --- | --- |
 | グラフは開くが何も描かれない | エンジンの接続、プレビューの画面、再生状態。 |
 | 噴水がワールドの原点から動かない | **親の行列**（Owner Matrix）が **Emitter 行列** につながっているか。 |
-| Emission・生成・更新のカードがない | 親のグラフから CPU Particle をダブルクリックします。 |
+| Emission・生成・更新のカードがない | 親のグラフから **Particle** をダブルクリックします。 |
 | 追加したノードが効かない | 出力が **Spawn output** / **Update output** につながっているか。 |
 | 上がらない | 生成の速度の Y が正か。 |
 | 落ちない | 更新の加速度の Y が負か。 |
@@ -125,4 +125,4 @@ Effect Graph に **Procedural Texture** と **Procedural Material** を置きま
 | ただの四角に見える | 描画にマテリアルがつながっているか。 |
 | 上限を超える | 量か寿命を減らすか、上限を増やします。目安は 量 × 寿命 です。 |
 
-続きは [CPU Particle](cpu-particles.md)、[エディターツアー](workspace-tour.md)、[ノードリファレンス](node-reference.md)へ。
+続きは [Particles](cpu-particles.md)、[エディターツアー](workspace-tour.md)、[ノードリファレンス](node-reference.md)へ。

@@ -127,7 +127,7 @@ with the MCP tool `libera_fixed_step`.
   the frame rate you show, or motion moves in steps.
 * Everything runs in fixed steps: CPU particles, CPU topologies and
   constraints, the World Field, the effect graph, Signals, the timeline, Delays,
-  spawned instances, and on the GPU the **GPU particles**, their topologies and
+  spawned instances, and on the GPU the **particles**, their topologies and
   Field reads and the **fluids**. The engine runs the GPU once per step with
   that step's spawns, bursts and emitter position, so a burst in the middle of
   a 30 fps frame is born in the same step as at 60 fps. The results (CPU
@@ -153,7 +153,7 @@ All random numbers of a play come from one number, its **seed**. The effect says
 
 Spawnable Groups and effects inside the effect get seeds of their own, made from the seed of the play. So ten sparks from one group differ, and all ten repeat with the play.
 
-**One particle system can differ from the rest.** Each CPU and GPU Particle has **Random from** beside its **Seed**:
+**One particle system can differ from the rest.** Each Particle card has **Random from** beside its **Seed**:
 
 | **Random from** | The particles, and the Random nodes of their Emission |
 |---|---|

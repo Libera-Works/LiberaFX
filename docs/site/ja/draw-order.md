@@ -2,7 +2,7 @@
 title: Draw Order
 ---
 
-[ホーム](index.md) · [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Render Target](render-targets.md)
+[ホーム](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md) · [Direct Draw](direct-draw.md) · [Render Target](render-targets.md)
 
 # Draw Order
 
@@ -43,8 +43,8 @@ Draw Stack はドキュメント全体で 1 本のリストです。
   Spawnable のインスタンスはそれぞれ別々に並べ替えられるからです。レンダラーは自分のスコープの中でだけ動かせます。
 - **項目はレンダラーカード**で、ノードではありません。Sprite と Ribbon の
   レンダラーを持つパーティクルは 2 項目になり、離れた位置にも置けます。
-  項目には、それを持つノード（CPU パーティクル、GPU パーティクル、
-  Direct Draw）の名前とカード名が出ます。
+  項目には、それを持つノード（**Particle** カードまたは
+  **Direct Draw**）の名前とカード名が出ます。
 - **リストの上ほど先に描かれます**（奥になります）。
 - 項目を**ドラッグ**すると順番が変わります。Framebuffer では別の Sort Group に
   ドロップするとそのグループへ移り、対応する別の Target セクションへドラッグして
@@ -52,7 +52,7 @@ Draw Stack はドキュメント全体で 1 本のリストです。
   **Target**・**Sort Group**・**Sort Order** を直接確認・変更できます
   （[Render Target](render-targets.md) も参照）。
   ドラッグや Inspector での変更 1 回が元に戻す 1 回分です。
-- 項目を**クリック**するとノードを開きます。GPU パーティクルは Flow を開き、
+- 項目を**クリック**するとノードを開きます。GPU の Particle は Flow を開き、
   ほかはそのグラフでノードを選択します。
 - **新しいレンダラーは末尾に入ります**（Target の下の、自分の Sort Group
   または最初のグループの末尾）。順番に入っていないレンダラーはありません。
@@ -136,11 +136,11 @@ CPU の Sprite / Model レンダラー 1 つの中の粒の順番は、そのレ
   描いたインスタンスを測り、**バウンズの余白**（各辺に足すメートル。既定 0.5）
   だけ広げます。スプライトの大きさ、Render Graph のオフセット、揺れの分です。
 - **固定ボックス**：設定した **バウンズの中心** と **バウンズの半サイズ**
-  （メートル。半サイズはどれも 0 より大きく）に余白を足した箱です。GPU の
+  （メートル。半サイズはどれも 0 より大きく）に余白を足した箱です。GPU で動く
   レンダラーは自動にできません（位置が CPU に届かないため）。オーナーの位置に
   半サイズ 5 m、余白 0 の固定で始まり、Inspector は固定とカメラの位置の
-  ボックスを出します。GPU Ribbon Renderer と、GPU パーティクルを描く Direct Ribbon Renderer も
-  自動にはできず、GPU Ribbon Renderer は最初から固定です。
+  ボックスを出します。GPU で動かす **Ribbon Renderer** と、GPU パーティクルを描く Direct Ribbon Renderer も
+  自動にはできず、GPU の Ribbon Renderer は最初から固定です。
 - **カメラの位置のボックス**（GPU も含むどのレンダラーでも）：同じ箱を、描く
   カメラの位置にバウンズの中心を足した点に、ワールドの軸のまま毎フレーム
   置き直します。[Camera Wrap](render-graph.md#camera-wrap-rain-snow-dust) でカメラの
@@ -163,7 +163,7 @@ Draw Matrix でその点から遠くへ動くレンダラーには、大きな�
 そこでエンジンのプレビューは、GPU のスプライト、モデル、リボンが描かれた場所を
 測ります。最後の編集のあとに、プレビューが始まった時からです。
 
-- 箱の外に描かれたものがあると、GPU Particle の中のレンダラーカード、
+- 箱の外に描かれたものがあると、**Particle** の中のレンダラーカード、
   Inspector、**問題** に、どちら側へどれだけ出たかが表示されます
   （例：「+X 側に 2.5 m、下（−Y）に 1 m」）。1 cm より小さい差は出ません。
 - カードと Inspector の **プレビューに合わせてボックスを決める** を押すと、

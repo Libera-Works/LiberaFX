@@ -224,14 +224,14 @@ Spawnable Group の中のゲーム I/O ノードと **現在のカメラ** は�
 <a id="particle-signals"></a>
 ## パーティクルから送る Signal
 
-CPU パーティクルは、ゲームへ Signal を送れます。例えば、火花が地面に当たった場所を知らせられます。パーティクルのステージに **パーティクル Signal 出力**、場所のための **パーティクル Vector3 出力**、強さのための **パーティクル Scalar 出力** を置きます。CPU Particle の外で、これらのピンを出力 Signal の **Signal**・**Position**・**Value** につなぎます。
+CPU で動かすパーティクルは、ゲームへ Signal を送れます。例えば、火花が地面に当たった場所を知らせられます。パーティクルのステージに **パーティクル Signal 出力**、場所のための **パーティクル Vector3 出力**、強さのための **パーティクル Scalar 出力** を置きます。**Particle** カードの外で、これらのピンを出力 Signal の **Signal**・**Position**・**Value** につなぎます。
 
 * イベントごとに、送ったパーティクル自身の値が入ります。1 ステップに火花 200 個なら、場所と強さがそれぞれ違うイベントが 200 個届きます。
 * ピンと出力 Signal の間のノード（Multiply など）も、その値で計算します。前の値を覚えるノード（数値比較、Previous Value）は、そのステップの値のままです。
-* Signal がないとき、CPU Particle の出力ピンは一番新しいパーティクルの値です。
+* Signal がないとき、**Particle** カードの出力ピンは一番新しいパーティクルの値です。
 * 強さは Signal の **Value** に入れてください。出力プロパティの値は 1 ステップに 1 つなので、同じステップの Signal がすべて同じ値になります。
 * イベントは、パーティクルが送った次のシミュレーションステップで届きます。LIBERA FX は数を制限しません。
-* GPU パーティクルは Signal を送れません。
+* GPU で動かすパーティクルは Signal を送れません。
 
 <a id="signal-properties"></a>
 ## Signal と一緒に届く出力プロパティ
@@ -336,22 +336,15 @@ effect.bind_signal("Hit", func(event): shake(event.get_property("Strength")))
 Position（ワールドの軸）、Position and yaw（ピッチもロールもなし）、
 Full rotation で、自分の軸での Offset を足せます。
 
-**GPU Particle** も同じように反応できます。Emission のバーストのほかに、
-GPU Particle には不連続の入力（**Happened**、**Kind**、**Distance**、
-**Offset**、**Delta Matrix**）があり、毎フレーム Spawn と Update のプログラムに
-`discontinuity`、`discontinuityKind`、`discontinuityDistance`、
-`discontinuityOffset`、`discontinuityDeltaMatrix`（行列。点は
-`transformPoint(discontinuityDeltaMatrix, @Position)` で動かします）として届きます。
-つないでいない入力は、プログラムが読んでいれば Owner Discontinuity の値に
-自動でつながります。判定を絞ったり値を変えたりしたいとき（遠くへの跳びの判定
-など）は自分の値をつなぎます。Update はプログラムの前にパーティクルの年齢を
-進めるので、このステップで生まれたパーティクルは `@Age == dt` です。CPU と同じく
-残すには `greaterthan(@Age, dt)` で絞ります。`GpuCameraSnowFollow` は
-`CameraSnowFollow` の GPU 版です。`CameraDustAhead` のように GPU パーティクルを置き直すには、
-アンカーの変化（新しい行列の Camera Anchor × 前の行列の Camera Anchor の逆行列）を
-Delta Matrix につなぎ、前からいるパーティクルをその行列で動かします。
-GPU のプログラムも、CPU と同じく前のステップからの Emitter Matrix の変化
-（Emitter Delta Matrix、`emitterDeltaMatrix`）を読めます。
+**GPU で動かすパーティクル** も同じように反応できます。Emission のバーストのほかに、
+GPU でも Spawn と Update の中で **Owner Discontinuity** と **Emitter 入力 → Delta Matrix** が
+CPU と同じように使えます。ステージの前に値を絞ったり変えたりしたいときは、**Owner Discontinuity** の
+出力を **Particle** カードの入力ピン（**パーティクル入力**）につなぐこともできます。Update では、
+（**パーティクルステージ入力** の）**Age** と **Step Delta** を比べて（`Age > Step Delta`）、
+このステップで生まれたパーティクルを残します。`GpuCameraSnowFollow` は `CameraSnowFollow` の
+GPU 版です。`CameraDustAhead` のように GPU パーティクルを置き直すには、アンカーの変化
+（新しい行列の Camera Anchor × 前の行列の Camera Anchor の逆行列）を **Delta Matrix** に
+つなぎ、前からいるパーティクルをその行列で動かします。
 
 <a id="global-game-io"></a>
 ## すべてのエフェクトに共通の入出力（グローバルゲーム I/O）

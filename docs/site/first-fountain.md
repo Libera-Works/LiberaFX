@@ -18,7 +18,7 @@ First explore the bundled sample, then build a simple version from an empty grap
 
 Choose **Window → Local projects**, double-click `CpuFountain`, then **Save As** `MyFountain.lfxproj`.
 The document opens on its root cards; on the **Effect Graph** card, choose **Edit Graph**.
-The Effect Graph contains `Fountain` (a CPU Particle), `Glow texture`, `Glow material`, `Owner Matrix` and a guide comment.
+The Effect Graph contains `Fountain` (a **Particle** card), `Glow texture`, `Glow material`, `Owner Matrix` and a guide comment.
 
 ![CpuFountain Effect Graph in the editor showing Fountain, Glow texture, Glow material, and Owner Matrix](images/editor/workspace-graph-en.png)
 
@@ -79,10 +79,10 @@ You have now found the controls for emission, initial velocity, gravity, size, l
 
 ![Anatomy of CpuFountain: Emission, Spawn, Update, Render and parabolic trajectory](images/diagrams/first-fountain-anatomy.png)
 
-### 1. Add CPU Particle
+### 1. Add Particle
 
-Choose **File → New**, then on the **Effect Graph** card choose **Edit Graph**. Search the Node List for **CPU Particle** and drag it into the graph.
-A new CPU Particle already works: it emits 30 particles per second that rise at 2.5 m/s, fall under gravity and live 1.5 seconds.
+Choose **File → New**, then on the **Effect Graph** card choose **Edit Graph**. Search the Node List for **Particle** (or choose **New CPU Particle** in the canvas menu) and drag it into the graph.
+A new **Particle** already works: it emits 30 particles per second that rise at 2.5 m/s, fall under gravity and live 1.5 seconds.
 
 ### 2. Change the amount
 
@@ -102,9 +102,9 @@ Open **Update → Edit Graph**. **Integrate Motion** moves the particles; its **
 
 ### 5. Choose the appearance and play
 
-In the Effect Graph, add a **Procedural Texture** and a **Procedural Material**. A new texture is already a round glow; double-click it to change the picture. Connect its output to the material's **Texture 0**. Connect the material to the CPU Particle's **CPU Sprite Renderer: Material** pin. Renderers have no texture pin; textures always reach them through a material.
+In the Effect Graph, add a **Procedural Texture** and a **Procedural Material**. A new texture is already a round glow; double-click it to change the picture. Connect its output to the material's **Texture 0**. Connect the material to the Particle's **Sprite Renderer: Material** pin. Renderers have no texture pin; textures always reach them through a material.
 
-To make the fountain follow the actor that plays it, add an **Owner Matrix** node and connect it to the CPU Particle's **Emitter Matrix**. Without it, the particles are born at the world origin.
+To make the fountain follow the actor that plays it, add an **Owner Matrix** node and connect it to the Particle's **Emitter Matrix**. Without it, the particles are born at the world origin.
 Save, then play in the connected engine preview.
 
 **Check:** 120 small particles per second travel upward, curve downward and disappear after two seconds.
@@ -118,7 +118,7 @@ Next: [make a hit effect](first-hit.md) that plays once, or [your first fire](fi
 | --- | --- |
 | The graph opens but nothing is drawn | Engine connection, preview window and playback state. |
 | The fountain stays at the world origin | **Owner Matrix** is connected to **Emitter Matrix**. |
-| The Emission, Spawn and Update cards are missing | Double-click CPU Particle from its parent graph. |
+| The Emission, Spawn and Update cards are missing | Double-click **Particle** from its parent graph. |
 | A new node has no effect | Its output is connected to **Spawn output** / **Update output**. |
 | Particles do not rise | Spawn velocity has positive Y. |
 | Particles never fall | Update acceleration has negative Y. |
@@ -126,4 +126,4 @@ Next: [make a hit effect](first-hit.md) that plays once, or [your first fire](fi
 | Particles look like plain squares | The renderer has no material connected. |
 | Capacity is exceeded | Reduce rate or lifetime, or increase capacity. A useful estimate is rate × lifetime. |
 
-Continue with the [CPU Particle guide](cpu-particles.md), [window tour](workspace-tour.md) or [node reference](node-reference.md).
+Continue with the [Particles guide](cpu-particles.md), [window tour](workspace-tour.md) or [node reference](node-reference.md).

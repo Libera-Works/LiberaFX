@@ -224,14 +224,14 @@ Every event of an **Output Signal** has a position, so one Signal is enough to p
 <a id="particle-signals"></a>
 ## Signals from particles
 
-A CPU particle can send a Signal to the game, for example where a spark hits the ground. In the particle's stage, place a **Particle Output Signal**, a **Particle Output Vector3** for the place and a **Particle Output Scalar** for the strength. Outside the CPU Particle, wire these pins to the **Signal**, **Position** and **Value** of an Output Signal.
+A particle on the CPU can send a Signal to the game, for example where a spark hits the ground. In the particle's stage, place a **Particle Output Signal**, a **Particle Output Vector3** for the place and a **Particle Output Scalar** for the strength. Outside the **Particle** card, wire these pins to the **Signal**, **Position** and **Value** of an Output Signal.
 
 * Each event has the values of the particle that sent it. 200 sparks in one step are 200 events, each with its own place and strength.
 * Nodes between the pins and the Output Signal, such as a Multiply, work with those values too. A node that remembers something (Compare, Previous Value) keeps the value of the step.
-* Without a Signal, an output pin of the CPU Particle has the value of the newest particle.
+* Without a Signal, an output pin of the **Particle** card has the value of the newest particle.
 * The strength belongs into the Signal's **Value**. An Output Property has one value per step, so all Signals of a step would share it.
 * The events arrive one simulation step after the particle sent them. LIBERA FX sets no limit on their number.
-* GPU particles cannot send Signals.
+* Particles on the GPU cannot send Signals.
 
 <a id="signal-properties"></a>
 ## Output Properties that come with a Signal
@@ -334,22 +334,7 @@ Current Camera matrix into an emitter matrix: Follow = Position (world
 axes), Position and yaw (no pitch or roll), or Full rotation, plus an Offset
 in its own axes.
 
-**GPU particles** react the same way. Besides the Emission burst, a GPU
-Particle has Discontinuity inputs (**Happened**, **Kind**, **Distance**,
-**Offset**, **Delta Matrix**) that reach its Spawn and Update programs every
-frame as `discontinuity`, `discontinuityKind`, `discontinuityDistance`,
-`discontinuityOffset` and `discontinuityDeltaMatrix` (a Matrix: move a point with
-`transformPoint(discontinuityDeltaMatrix, @Position)`). An input you leave
-unconnected takes Owner Discontinuity's own value when the program reads it;
-wire your own value to gate or change it (for example the far-jump gate).
-Update ages a particle before its program runs, so a particle born this step
-has `@Age == dt`: gate with `greaterthan(@Age, dt)` to spare it, as on CPU.
-`GpuCameraSnowFollow` is the GPU twin of `CameraSnowFollow`. To relocate GPU
-particles as `CameraDustAhead` does, wire Delta Matrix with the anchor's change
-(the Camera Anchor of the new matrix × the inverse of the one of the previous
-matrix) and move the older particles by it.
-A GPU program also reads the Emitter Delta Matrix (`emitterDeltaMatrix`), the
-change of the Emitter Matrix since the previous step, as on CPU.
+**GPU particles** react the same way. Besides the Emission burst, **Owner Discontinuity** and **Emitter Input → Delta Matrix** work inside Spawn and Update on the GPU just as on the CPU. You can also wire an **Owner Discontinuity** output into a **Particle** card's input pins (**Particle Input**) if you want to gate or modify it before the stage. In Update, compare **Age** (on **Particle Stage Input**) against **Step Delta** (`Age > Step Delta`) to spare particles born in this step. `GpuCameraSnowFollow` is the GPU twin of `CameraSnowFollow`. To relocate GPU particles as `CameraDustAhead` does, wire **Delta Matrix** with the anchor's change (the Camera Anchor of the new matrix × the inverse of the one of the previous matrix) and move older particles by it.
 
 <a id="global-game-io"></a>
 ## One input or output for all effects (Global Game I/O)

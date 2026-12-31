@@ -1,15 +1,15 @@
 ---
 layout: bilingual
-title: CPU Particle
+title: Particles
 lang: ja
 translation_url: /cpu-particles/
 ---
 
-# CPU Particle
+# Particles
 
-> **対象：** エフェクトアーティスト・デザイナー向け — 通常ノードをフルに使って表現力の高いパーティクルを組みます。
+> **対象：** エフェクトアーティスト・デザイナー向け — 1 枚の **Particle** カードで、CPU と GPU のどちらでも粒の発生・動き・見た目を作ります。
 
-**CPU Particle** では、通常のグラフノードでパーティクルの初期位置・動き・寿命・見た目を作れます。ノードをダブルクリックして Flow を開き、上から **Emission → 生成 → 更新 → Connect → 描画** の順にカードを進めます。
+**Particle** カードでは、グラフノードでパーティクルの初期位置・動き・寿命・見た目を作れます。インスペクター先頭の **動かす場所**（Runs on）で **CPU**（既定）または **GPU** を選びます。切り替えても変わるのはこの設定だけで、グラフ・線・レンダラーはすべてそのまま残ります（[Particles on the GPU](gpu-particles.md)）。キャンバスの追加メニューにある **CPU Particle を追加** と **GPU Particle を追加** は、どちらも同じ **Particle** カードを置きます。ダブルクリックして Flow を開き、上から **Emission → 生成 → 更新 → Connect → 描画** の順にカードを進めます。
 
 手順を追って作るなら、まず[最初の噴水を作る](first-fountain.md)から始めてください。このページでは各ステージと変更できる設定を説明します。
 
@@ -23,15 +23,15 @@ translation_url: /cpu-particles/
 
 ## エディターの画面を順に見る
 
-新しく置いた CPU Particle のエディター画面です。画像をクリックすると、ピンやインスペクターの項目を原寸で確認できます。
+**動かす場所** を **CPU** にした **Particle** のエディター画面です。画像をクリックすると、ピンやインスペクターの項目を原寸で確認できます。
 
 ### 1. 親グラフ：パーティクルを置く
 
-**CPU Particle** を選ぶと、インスペクターで **パーティクル上限**・**シード**・**Signal キューのサイズ**（1 ステップにパーティクルへ入る Signal の数）・**World Field に書き込む** を設定できます。ピンには **Emitter 行列**（Emitter Matrix）（Emitter の位置）と **描画行列**（Draw Matrix）（描く位置）をつなぎます。どちらもつながないとワールド原点です。エフェクトを再生するオブジェクトから出すには **親の行列 → Emitter 行列** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。生まれる数は、ここではなく Emission ステージで決めます。
+**Particle** を選ぶと、インスペクターで **動かす場所**（CPU / GPU）・**パーティクル上限**・**シード**・**Signal キューのサイズ**（CPU で動かすとき、1 ステップにパーティクルへ入る Signal の数）・**World Field に書き込む** を設定できます。ピンには **Emitter 行列**（Emitter Matrix）（Emitter の位置）と **描画行列**（Draw Matrix）（描く位置）をつなぎます。どちらもつながないとワールド原点です。エフェクトを再生するオブジェクトから出すには **親の行列 → Emitter 行列** をつなぎます（[エフェクトをワールドに置く](authoring.md#world-placement)）。生まれる数は、ここではなく Emission ステージで決めます。
 
-[![CPU Particle を置いた親グラフとインスペクター](../images/editor/cpu-particles-root-ja.png)](../images/editor/cpu-particles-root-ja.png)
+[![Particle カードを置いた親グラフとインスペクター](../images/editor/cpu-particles-root-ja.png)](../images/editor/cpu-particles-root-ja.png)
 
-### 2. CPU Particle の中：Flow
+### 2. Particle の中：Flow
 
 パーティクルをダブルクリックすると Flow が開きます。各カードから、そのステージのグラフや設定を開きます。ステージの順番は固定で、中は自由にノードをつなげます。**Flow のメモ** にはパーティクルについてのコメントを残せます。**Connect** は最初は空です。**+ 追加** で、[Topology と Constraint のカード](constraints.md#connect)を好きな順番に置けます。
 
@@ -39,7 +39,7 @@ translation_url: /cpu-particles/
 
 ### 3. 生成：生まれたときに一度だけ値を決める
 
-生成ステージは、パーティクルが生まれたときに一度だけ実行されます。新しいパーティクルは Emitter の位置から `(0, 2.5, 0)` の速度で上へ進み、1.5 秒生き、大きさは 0.16 × 0.16 です。値を変えたり、形状やランダム値に置き換えたりして、**パーティクルステージ出力**（Particle Stage Output）につなぎます。
+生成ステージは、パーティクルが生まれたときに一度だけ実行されます。新しいパーティクルは Emitter の位置から `(0, 2.5, 0)` の速度で上へ進み、1.5 秒生き、大きさは 0.16 × 0.16 です。値を変えたり、形状やランダム値に置き換えたりして、**パーティクルステージ出力** につなぎます。
 
 [![Particle Stage Output を選んだ生成グラフ](../images/editor/cpu-particles-spawn-ja.png)](../images/editor/cpu-particles-spawn-ja.png)
 
@@ -47,7 +47,7 @@ translation_url: /cpu-particles/
 
 更新ステージは、生きているすべてのパーティクルにシミュレーションの各ステップで実行されます。最初のグラフでは **移動積分** で重力（Y に `-9.81`）をかけています。**移動積分** の前に **Gravity Force**・**Drag**・**Vortex Force**・**Noise Force**・**Radial Velocity** を足すと、計算ノードを自分で組まずに動きを作れます。
 
-**Noise Force** は、時間とともに流れるカールノイズに沿って速度を押します。パーティクルは渦を巻き、一か所に溜まりません。**Strength**（カールノイズの長さはだいたい 0.5 なので、押す強さは Strength のおよそ半分の m/s²）、**Frequency**（1 m あたりの渦の細かさ）、**Flow Speed**（模様が流れる速さ）、**Octaves**（1〜8。増やすと細かい揺らぎが加わる）、**Seed** を設定します。ノイズを自分で組むときは、**ノイズ** グループの **グラディエント ノイズ**（-1〜1）・**FBM**（-1〜1）・**タービュランス**（0〜1）・**カールノイズ**（ベクトル）を使います。入力は Position・Seed・Octaves・Gain です。GPU プログラムの `gradientnoise3d`・`fbm`・`turbulence`・`curlnoise` と同じ式・同じ数値なので、同じ位置なら CPU と GPU のパーティクルで同じ値になります。サンプル **ReferenceFire** と **ReferenceSmoke** は Update でカールノイズを使っています。
+**Noise Force** は、時間とともに流れるカールノイズに沿って速度を押します。パーティクルは渦を巻き、一か所に溜まりません。**Strength**（カールノイズの長さはだいたい 0.5 なので、押す強さは Strength のおよそ半分の m/s²）、**Frequency**（1 m あたりの渦の細かさ）、**Flow Speed**（模様が流れる速さ）、**Octaves**（1〜8。増やすと細かい揺らぎが加わる）、**Seed** を設定します。ノイズを自分で組むときは、**ノイズ** グループの **グラディエント ノイズ**（-1〜1）・**FBM**（-1〜1）・**タービュランス**（0〜1）・**カールノイズ**（ベクトル）を使います。入力は Position・Seed・Octaves・Gain です。CPU でも GPU でも同じ式・同じ数値を使うので、同じ位置ならどちらも同じ値になります。サンプル **ReferenceFire** と **ReferenceSmoke** は Update でカールノイズを使っています。
 
 [![移動積分とインスペクターが表示された更新グラフ](../images/editor/cpu-particles-update-ja.png)](../images/editor/cpu-particles-update-ja.png)
 
@@ -58,14 +58,14 @@ translation_url: /cpu-particles/
 
 | Renderer | 描くもの |
 |---|---|
-| **CPU Sprite Renderer** | パーティクルごとの四角形。Material ピンのマテリアル（Engine Material または Procedural Material。なければ、パーティクルの色の無地の四角をアルファ合成）で描きます。合成のしかたはマテリアルが決めます。光らせるには、合成方式を **加算（Additive）** にした Procedural Material をつなぎます。インスペクターで **描画倍率**（Draw scale）・**フレームブレンド** を設定します。Material をつながないときは、**ソフト距離** と **カメラフェード** で、シーンと交わる所やカメラに近い所をぼかせます（[ソフトパーティクル](procedural-resources.md#soft-particles)）。[Sprite エディター](sprite-animation.md)のアニメーションは、マテリアルが再生します。 |
-| **CPU Model Renderer** | パーティクルごとのモデル。Model ピンに Engine Model か Procedural Model をつなぎます。Material ピンにマテリアルをつなぐと、モデル自身のマテリアルを置き換えます。 |
-| **CPU Metaball Renderer** | 生存しているパーティクルを Marching Cubes で 1 つの滑らかな 3D メッシュとして描画します。インスペクターで **Iso Level**・**Voxel Size**・**Max Grid Resolution** を設定でき、Material ピンにマテリアルをつなげます。パーティクルの色は頂点カラーとしてブレンドされます。 |
-| **CPU Decal Renderer** | 生きているパーティクルごとに 1 枚のデカールを、箱の中の地面や壁に投影します（焦げ跡・足跡）。インスペクターで **最大の角度** を設定し、エンジンのデカール用に作った Engine Material をつなぎます。[デカールのレンダラー](decal-renderer.md)を参照してください。 |
-| **CPU Light Renderer** | 生きているパーティクルが、それぞれまわりのシーンを照らします（影は出ません）。位置・色・明るさ・半径は Render Graph で決めます。マテリアルはありません。[Light のレンダラー](light-renderer.md)を参照してください。 |
-| **CPU Ribbon Renderer** | パーティクルの ◆ Topology に沿ったリボン。Material ピンのマテリアル（Engine Material か Procedural Material。なければ組み込みの頂点カラーのリボン）で描きます。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
+| **Sprite Renderer** | パーティクルごとの四角形。Material ピンのマテリアル（Engine Material または Procedural Material。なければ、パーティクルの色の無地の四角をアルファ合成）で描きます。合成のしかたはマテリアルが決めます。光らせるには、合成方式を **加算（Additive）** にした Procedural Material をつなぎます。インスペクターで **描画倍率**（Draw scale）・**フレームブレンド** を設定します。Material をつながないときは、**ソフト距離** と **カメラフェード** で、シーンと交わる所やカメラに近い所をぼかせます（[ソフトパーティクル](procedural-resources.md#soft-particles)）。[Sprite エディター](sprite-animation.md)のアニメーションは、マテリアルが再生します。 |
+| **Model Renderer** | パーティクルごとのモデル。Model ピンに Engine Model か Procedural Model をつなぎます。Material ピンにマテリアルをつなぐと、モデル自身のマテリアルを置き換えます。 |
+| **Metaball Renderer** | 生存しているパーティクルを Marching Cubes で 1 つの滑らかな 3D メッシュとして描画します。インスペクターで **Iso Level**・**Voxel Size**・**Max Grid Resolution** を設定でき、Material ピンにマテリアルをつなげます。パーティクルの色は頂点カラーとしてブレンドされます。 |
+| **Decal Renderer** | 生きているパーティクルごとに 1 枚のデカールを、箱の中の地面や壁に投影します（焦げ跡・足跡）。インスペクターで **最大の角度** を設定し、エンジンのデカール用に作った Engine Material をつなぎます。[デカールのレンダラー](decal-renderer.md)を参照してください。 |
+| **Light Renderer** | 生きているパーティクルが、それぞれまわりのシーンを照らします（影は出ません）。位置・色・明るさ・半径は Render Graph で決めます。マテリアルはありません。[Light のレンダラー](light-renderer.md)を参照してください。 |
+| **Ribbon Renderer** | パーティクルの ◆ Topology に沿ったリボン。Material ピンのマテリアル（Engine Material か Procedural Material。なければ組み込みの頂点カラーのリボン）で描きます。[パーティクルをリボンで描く](#draw-particles-as-a-ribbon)を参照。 |
 
-どのカードも、マテリアル（Model のカードはモデルも）を CPU Particle のピン（*カード名: Material*、*カード名: Model*）で受けます。どのピンにも両方の種類をつなげます。Engine Material と Procedural Material、Engine Model と Procedural Model です。どちらのマテリアルも、どちらのモデルにも使えます。Procedural Material は Engine Model のすべてのスロットを、モデル自身のマテリアルの代わりに描きます。Procedural Model のスロットは 0 の 1 つだけです（Decal のカードだけはデカール用の Engine Material のみ）。カードにはテクスチャのピンも設定もなく、テクスチャはマテリアルを通してだけ届きます。カードに Procedural Material をつなぐと、カードのインスペクターに **パーティクルの値 → マテリアル** が出て、パーティクルの値をマテリアルの **ParticleParam** 入力に渡せます（Metaball のカードにはありません）。
+どのカードも、マテリアル（Model のカードはモデルも）を **Particle** カードのピン（*カード名: Material*、*カード名: Model*）で受けます。どのピンにも両方の種類をつなげます。Engine Material と Procedural Material、Engine Model と Procedural Model です。どちらのマテリアルも、どちらのモデルにも使えます。Procedural Material は Engine Model のすべてのスロットを、モデル自身のマテリアルの代わりに描きます。Procedural Model のスロットは 0 の 1 つだけです（Decal のカードだけはデカール用の Engine Material のみ）。カードにはテクスチャのピンも設定もなく、テクスチャはマテリアルを通してだけ届きます。カードに Procedural Material をつなぐと、カードのインスペクターに **パーティクルの値 → マテリアル** が出て、パーティクルの値をマテリアルの **ParticleParam** 入力に渡せます（Metaball のカードにはありません）。
 
 Sprite・Model・Metaball のカードの **グラフを編集** で、そのレンダラーの [Render Graph](render-graph.md) が開きます。Render Graph はカメラや表面に対して各パーティクルをどう置くかを決めます。Sprite の既定グラフはカメラを向き、Model の既定グラフは Draw Matrix に従います。Render Graph の色はインスタンスごとのカスタムデータ（Metaball では頂点カラー）としてマテリアルに渡るので、それを読むマテリアルならパーティクルごとに色を付けられます。
 
@@ -92,7 +92,7 @@ Sprite・Model・Metaball のカードの **グラフを編集** で、そのレ
 - **Burst**：Signal を受け取るたびに **Count** を足します。
 - **Emitter Context**：Emitter の現在と前回の変換・時刻。動く Emitter の軌跡に沿って出すときなどに使います。
 - **Previous Value**：前回のシミュレーションステップの値を覚えます。
-- **Group Input**：ここに置いた Group Input は、外側の CPU／GPU Particle の入力ピンになります。Group Input Signal と **Burst** を使うと、親グラフからバーストを発火できます。
+- **Group Input**：ここに置いた Group Input は、外側の **Particle** カードの入力ピンになります。Group Input Signal と **Burst** を使うと、親グラフからバーストを発火できます。
 
 <a id="births-along-the-way"></a>
 
@@ -108,7 +108,7 @@ Sprite・Model・Metaball のカードの **グラフを編集** で、そのレ
 * Emitter が速く回ると、広げた粒をつなぐリボンには角ができます。フレームの間の道がまっすぐだからです。丸い軌跡にするには、この設定を外して 1 フレームに 1 粒にし、Topology Graph に **Interpolate** ノードを置きます。
 * **パーティクル上限** がいっぱいのときは、そのフレームの最後のほうに生まれる粒が捨てられます。だから軌跡は Emitter の後ろで終わります。上限を上げてください。
 
-止めるには、**CPU Particle** か **GPU Particle** を選び、Inspector の **動いた道に沿って発生させる** を外します。すると 1 フレームに生まれる粒は、すべてフレームの終わりに Emitter がある場所に出ます。
+止めるには、**Particle** カードを選び、Inspector の **動いた道に沿って発生させる** を外します。すると 1 フレームに生まれる粒は、すべてフレームの終わりに Emitter がある場所に出ます。
 
 <a id="continuous-or-burst"></a>
 
@@ -142,14 +142,14 @@ Warmup はエフェクト全体の設定です。パーティクルごとの設�
 * **Point Set Sample** と **Read Point Attributes**：Attribute Graph で名前を付けた **Procedural Model**（Procedural Model）上の点。[Procedural Mesh から放出する](#emit-from-a-procedural-mesh-point-sets)を参照。
 * **標準モジュール**：**Normalize Age**・**Drag**・**Gravity Force**・**Vortex Force**・**Noise Force**・**Radial Velocity**・**Follow Emitter**。**移動積分** と組み合わせて使います。Spawn の開始位置には **Sphere / Box / Torus / Cone Location** と **Mesh Shell** を使います。よく使うモジュールの並び（Initialize Particle、Add Velocity、Size / Color over Life など）は [標準モジュール](#standard-modules) を参照してください。
 
-パーティクルはそれぞれ、CPU パーティクルの **シード** とパーティクル ID から作った自分の **シード** を持つので、同じグラフとシードなら再生のたびに同じ結果になります。Spawn や Update に置いた Random ノードはつなぐ必要がありません。つながっていない Seed はパーティクルのシードになり、Sample Index もノードごとに決まります（[シード付き乱数](quaternion-random.md#unconnected-seed)）。すべてのパーティクルで同じ値にしたいときは、Seed に定数をつなぎます。同じ Seed で同じ順番に生まれた GPU のパーティクルは、同じ乱数を引きます（[GPU の乱数](gpu-particles.md#random)）。エフェクトのインスタンスはそれぞれ自分のインスタンスシードもシードに混ぜるので、置いたものや生成されたものは見た目がばらつきます。インスタンスシードが同じなら、同じ結果になります（[同じ見た目をくり返す、毎回変える](time-and-determinism.md#seeds)）。Random ノードの **ノードシード** を変えると、そのノード専用の乱数列になります（[ノードシード](quaternion-random.md#node-seed) を見てください）。
+パーティクルはそれぞれ、**Particle** カードの **シード** とパーティクル ID から作った自分の **シード** を持つので、同じグラフとシードなら再生のたびに同じ結果になります。Spawn や Update に置いた Random ノードはつなぐ必要がありません。つながっていない Seed はパーティクルのシードになり、Sample Index もノードごとに決まります（[シード付き乱数](quaternion-random.md#unconnected-seed)）。すべてのパーティクルで同じ値にしたいときは、Seed に定数をつなぎます。同じ Seed で同じ順番に生まれた GPU のパーティクルも、同じ乱数を引きます（[GPU の乱数](gpu-particles.md#random)）。エフェクトのインスタンスはそれぞれ自分のインスタンスシードもシードに混ぜるので、置いたものや生成されたものは見た目がばらつきます。インスタンスシードが同じなら、同じ結果になります（[同じ見た目をくり返す、毎回変える](time-and-determinism.md#seeds)）。Random ノードの **ノードシード** を変えると、そのノード専用の乱数列になります（[ノードシード](quaternion-random.md#node-seed) を見てください）。
 
-動く Emitter にパーティクルを追従させるには、**CPU Particle → Emitter 行列** に変換をつなぎ、更新ステージで **Follow Emitter** モジュールを使います（**Emitter 入力 → Delta Matrix** を自分でつないでも構いません）。最初のステップや Emitter Matrix が未接続のときは動きません。新しい粒の最初の Update には、その粒が生まれてから Emitter が動いた分だけが届きます。**Burst** の粒では 0 です。
+動く Emitter にパーティクルを追従させるには、**Particle → Emitter 行列** に変換をつなぎ、更新ステージで **Follow Emitter** モジュールを使います（**Emitter 入力 → Delta Matrix** を自分でつないでも構いません）。最初のステップや Emitter Matrix が未接続のときは動きません。新しい粒の最初の Update には、その粒が生まれてから Emitter が動いた分だけが届きます。**Burst** の粒では 0 です。
 
 生成・更新ステージの中では：
 
 * Position などの読み取りノードは、ステージ開始時の値を返します。同じステージで先に書いた値は返しません。
-* **パーティクルステージ入力**（Particle Stage Input）の **Age** は粒自身の年齢（秒）です。**Time** はエフェクト（Spawnable の中ではそのインスタンス）の時間で、どの粒でも同じ値です。線のない F-Curve もこの時間に従います。[時間](signals-and-lifecycle.md#time) を参照してください。
+* **パーティクルステージ入力** の **Age** は粒自身の年齢（秒）です。**Time** はエフェクト（Spawnable の中ではそのインスタンス）の時間で、どの粒でも同じ値です。線のない F-Curve もこの時間に従います。[時間](signals-and-lifecycle.md#time) を参照してください。
 * 同じカードの **Step Delta** はシミュレーションのステップ時間（生まれた瞬間は 0）です。**Frame Delta** はゲームのフレーム時間です。
 * 年齢が寿命に達したパーティクルは消えます。ただし、[残す](#stay) こともできます。
 
@@ -157,7 +157,7 @@ Warmup はエフェクト全体の設定です。パーティクルごとの設�
 
 ### 残るパーティクル
 
-開いてからそのまま立っている光、文字、シールドなどには、**CPU Particle** か **GPU Particle** を選び、Inspector の **寿命が来たら** を **エフェクトの終わりまで残る** にします。粒の寿命には、開くまでの長さ（たとえば 2 秒）を入れ、いつものように年齢や over Life のモジュールで形を作ります。100 万秒のような寿命はいりません。
+開いてからそのまま立っている光、文字、シールドなどには、**Particle** カードを選び、Inspector の **寿命が来たら** を **エフェクトの終わりまで残る** にします。粒の寿命には、開くまでの長さ（たとえば 2 秒）を入れ、いつものように年齢や over Life のモジュールで形を作ります。100 万秒のような寿命はいりません。
 
 * **年齢が止まる所（× 寿命）** で、止まる場所を決めます。既定の 1 では、寿命の終わりの見た目のまま残ります。年齢はここで止まります。終わらない動きには Time を使います。
 * 0.7 のように小さくすると、残りの寿命がお別れの部分になります。エフェクトが終わるとき、年齢はそこから進み、寿命の終わりで粒が消えます。1 では残りがないので、すぐに消えます。
@@ -172,7 +172,7 @@ Warmup はエフェクト全体の設定です。パーティクルごとの設�
 
 | ステージ | モジュール | すること |
 | --- | --- | --- |
-| Spawn | **パーティクルの初期化**（Initialize Particle） | Life（Min〜Max の乱数）、Size ×（1 ± Size Random）、Color、Rotation の乱数（度で入力、ラジアンで出力）、Inverse Mass をまとめて作り、Particle Stage Output につなげます |
+| Spawn | **パーティクルの初期化**（Initialize Particle） | Life（Min〜Max の乱数）、Size ×（1 ± Size Random）、Color、Rotation の乱数（度で入力、ラジアンで出力）、Inverse Mass をまとめて作り、パーティクルステージ出力 につなげます |
 | Spawn | **速度を足す**（Add Velocity） | Direction のまわりのコーン（Cone Angle は度）の中のランダムな向きに、Speed Min〜Max の速さ |
 | Spawn | **点から速度を足す**（Add Velocity from Point） | Point から離れる向きにランダムな速さ（負の速さで Point に向かいます） |
 | Spawn | **速度の継承**（Inherit Velocity） | エミッターの速度 × Amount を足します（Delta Matrix と Delta Time から求めます） |
@@ -190,17 +190,17 @@ Warmup はエフェクト全体の設定です。パーティクルごとの設�
 | Render Graph | **カメラ方向へずらす**（Camera Offset） | 描く Position をカメラの方へずらします。[Render Graph](render-graph.md) を参照 |
 | どこでも | **1 つずつ順番に**（One by One） | Number ごとに遅れて始まる 0〜1 の Amount。[1 つずつ順番に](one-by-one.md) を参照 |
 
-パーティクルのシード・Age・Life を読むモジュール（Initialize Particle、Add Velocity、寿命で変えるモジュール）は、CPU パーティクルの Spawn か Update で使います。乱数は Sample Index 1000 以上を使うので、自分で置いた Random ノードと同じ値にはなりません。速いほど長く伸びる筋には、スプライトの Render Graph のプリセット **速さで伸ばす** を使います。`Reference*` のサンプルはこれらのモジュールで作っていて、1 層が 15 ノードほどです。同じモジュールを、GPU パーティクルのカーネルにも置けます。[GPU パーティクル](gpu-particles.md#gpu-standard-modules)を参照してください。
+パーティクルのシード・Age・Life を読むモジュール（Initialize Particle、Add Velocity、寿命で変えるモジュール）は、CPU と GPU のどちらでも Spawn や Update で使えます。乱数は Sample Index 1000 以上を使うので、自分で置いた Random ノードと同じ値にはなりません。速いほど長く伸びる筋には、スプライトの Render Graph のプリセット **速さで伸ばす** を使います。`Reference*` のサンプルはこれらのモジュールで作っていて、1 層が 15 ノードほどです。[Particles on the GPU](gpu-particles.md#gpu-standard-modules) も参照してください。
 
 <a id="emit-from-a-procedural-mesh-point-sets"></a>
 
 ## Procedural Mesh から放出する（Point Set）
 
-CPU パーティクルは **Procedural Model** の表面から出せます。エンジンのメッシュを取り込まずに、Emitter の形をエディターの中だけで作れます。モデルは **Point Set** になります。Point Set は、モデルの点と、各点が持つ値（位置・法線・UV・色）の集まりです。Effect Graph は Point Set を名前で使います。
+パーティクルは **Procedural Model** の表面から出せます。エンジンのメッシュを取り込まずに、Emitter の形をエディターの中だけで作れます。モデルは **Point Set** になります。Point Set は、モデルの点と、各点が持つ値（位置・法線・UV・色）の集まりです。Effect Graph は Point Set を名前で使います。
 
 1. ドキュメントの最初の画面で、**Attribute Graph** カードの **グラフを編集** を選びます。
 2. **Procedural Model** と **Point Set Output** を置きます。モデルの形（たとえば Sphere）を選び、**Point Set Output → ソース** につなぎます。Point Set に名前（たとえば `Sphere`）を付けます。
-3. ルートに戻って **Effect Graph** を開き、**CPU Particle → 生成** を開きます。
+3. ルートに戻って **Effect Graph** を開き、**Particle → 生成** を開きます。
 4. **Point Set Sample** を置き、設定の **Point Set** で `Sphere` を選びます。パーティクルごとに表面の場所を 1 つ選び、**Location** として出力します。
 5. Location を **Read Point Attributes** につなぎます。**位置** をパーティクルの位置に、**法線** に速さを掛けたものを速度につなぎます。
 6. エフェクトを再生します。新しいパーティクルが形の上に現れ、外へ進みます。
@@ -217,35 +217,37 @@ CPU パーティクルは **Procedural Model** の表面から出せます。エ
 
 ## 値を出し入れする
 
-生成・更新ステージの中に、名前を付けた **パーティクル入力**（Particle Input）と **パーティクル出力**（Particle Output）を置くと、CPU Particle ノードのピンになります。[型](groups.md#input-type)は最初につないだ線で決まります。自分で選ぶこともできます（Scalar・Bool・Vector 3・Vector 4・Signal）。
+生成・更新ステージの中に、名前を付けた **パーティクル入力**（Particle Input）と **パーティクル出力**（Particle Output）を置くと、**Particle** カードのピンになります。[型](groups.md#input-type)は最初につないだ線で決まります。自分で選ぶこともできます（Scalar・Bool・Vector 3・Vector 4・Signal）。
 
-* **生成** の入力は各パーティクルが生まれたときに、**更新** の入力は毎ステップ読まれます。
-* **パーティクル Signal 入力**（Particle Input Signal）は更新ステージに置きます。親グラフからの Signal は、次のステップですべてのパーティクルに届きます。
+* **生成** の入力は各パーティクルが生まれたときに、**更新** の入力は毎ステップ読まれます。**動かす場所** が **GPU** のときは、エフェクトグラフから最大 22 個の数値を渡せます（[Particles on the GPU](gpu-particles.md)）。
+* **パーティクル Signal 入力**（Particle Input Signal）と **パーティクル出力** は CPU 専用です。親グラフからの Signal は、次のステップですべてのパーティクルに届きます。
 * **Particle Output** はパーティクルごとに値を送ります。多くのパーティクルが 1 つの出力に書く場合は、一番新しいパーティクルの値が残ります。
 
-パーティクル 1 つずつの出来事をゲームで受け取ることもできます。**パーティクル Signal 出力** をグラフの出力 Signal につなぎます。[パーティクルから送る Signal](game-io.md#particle-signals) を参照してください。
+パーティクル 1 つずつの出来事をゲームで受け取ることもできます。**パーティクル Signal 出力** をグラフの出力 Signal につなぎます（CPU 専用）。[パーティクルから送る Signal](game-io.md#particle-signals) を参照してください。
 
 ## 近くのパーティクルに反応する
 
-生成・更新ステージに **近傍のパーティクル** を置くと、同じ CPU Particle のほかのパーティクルに反応できます。たとえば、群れから煙を押し出したり、固まった火花を薄くしたりできます。**Radius** を決めて、出力を使います。
+生成・更新ステージに **近傍のパーティクル** を置くと、同じ **Particle** カードのほかのパーティクルに反応できます。たとえば、群れから煙を押し出したり、固まった火花を薄くしたりできます。**Radius** を決めて、出力を使います。
 
 * **Count** と **Found**：Radius より近いほかのパーティクルの数。
 * **Nearest ID** と **Nearest Distance**：一番近いパーティクル。Nearest ID を **ID 指定でパーティクルを読み取る** につなぐと、その値を読めます。近くに誰もいなければ Nearest ID は 0、Nearest Distance は Radius です。
 * **Center**：近くのパーティクルの平均位置。Position から引くと、群れから離れる向きになります。
 * **Complete**：**Search Limit**（既定 256）に達すると false。上限を上げるか Radius を小さくします。
 
-すべてのパーティクルがステップ開始時の位置を読むので、パーティクルの順番で結果は変わりません。GPU Particle では使えません。
+すべてのパーティクルがステップ開始時の位置を読むので、パーティクルの順番で結果は変わりません。CPU 専用です（**動かす場所** が **GPU** のときは使えません）。
 
 ## ほかのパーティクルやエフェクトに反応する（World Field）
 
-流れの近くを漂う間だけ火花を光らせる、爆風で吹き飛ばす、ほかのエフェクトのリボンに塵を付いていかせる、といったことができます。**生成** か **更新** に **World Field** ノードを置き、Field を選びます。粒ごとに、どれだけ押されるか、どれだけ近いかが分かります。作れるものは [Field](field.md) に、最初の例は [流れの近くで光る火花](fields.md#glow-near-a-stream) にあります。
+流れの近くを漂う間だけ火花を光らせる、爆風で吹き飛ばす、ほかのエフェクトのリボンに塵を付いていかせる、といったことができます。**生成** か **更新** に **World Field** ノードを置き、Field を選びます。粒ごとに、どれだけ押されるか、どれだけ近いかが分かります。CPU でも GPU でも、**位置** ピンにつなぐとパーティクルの現在位置以外の場所でも Field を読めます。作れるものは [Field](field.md) に、最初の例は [流れの近くで光る火花](fields.md#glow-near-a-stream) にあります。
 
-ほかのエフェクトからこのパーティクルが見えるのは、CPU パーティクルのインスペクターで **World Field に書き込む** をオンにしたときだけです（既定はオフ）。オンにすると、エフェクトと自分のタグを付けて、Libera のパーティクルを集める World Field グラフに公開します。
+ほかのエフェクトからこのパーティクルが見えるのは、**Particle** カードのインスペクターで **World Field に書き込む** をオンにしたときだけです（既定はオフ）。オンにすると、エフェクトと自分のタグを付けて、Libera のパーティクルを集める World Field グラフに公開します。
 
 <a id="collide-with-planes-spheres-and-boxes"></a>
 ## 平面・球・箱との衝突
 
-Update に **平面に衝突**、**球に衝突**、**箱に衝突** を置くと、Field を使わずにパーティクルを跳ね返せます。地面、壁、球、箱などです。パーティクルの **動いたあとの** 位置（たとえば **移動積分** の Position）と Velocity をつなぎ、ノードの **Position** と **Velocity** の出力を Particle Stage Output へつなぎます。形が複数あるときはノードを続けてつなぎます。サンプル `CpuCollideSparks` と `CpuCollideRain` を開いてみてください。
+Update に **平面に衝突**、**球に衝突**、**箱に衝突**、**Collide Shape**、**Field に衝突**（Collide Field）を置くと、パーティクルを地面・壁・球・箱や Field で跳ね返せます。パーティクルの **動いたあとの** 位置（たとえば **移動積分** の Position）と Velocity をつなぎ、ノードの **Position** と **Velocity** の出力を パーティクルステージ出力 へつなぎます。形が複数あるときはノードを続けてつなぎます。サンプル `CpuCollideSparks` と `CpuCollideRain` を開いてみてください。
+
+* **Field に衝突**：CPU でも GPU でも動きます。名前で **SDF Field** か **Scene Depth** フィールドを選び、位置・速度・半径（または **サイズから半径** と **サイズの倍率**）・Bounce・Friction をつないで、位置・速度・Hit を受け取ります。
 
 * **Radius**：パーティクルの半径（m）。面からこの距離で止まります。
 * **サイズから半径**（はじめはオフ）：オンにすると、半径がパーティクルの **Size** に合わせて変わります。大きくなるときも小さくなるときも、スプライトの端がいつも面に触れます。Radius の代わりに **サイズの倍率** を使います。半径は、Size の小さいほうの辺の半分 × サイズの倍率です。[下の説明](#radius-from-the-size)を参照してください。
@@ -253,11 +255,11 @@ Update に **平面に衝突**、**球に衝突**、**箱に衝突** を置く�
 * **Friction**（0〜1）：当たるたびに面に沿う速さをどれだけ失うか。Bounce 0 と Friction 1 で、着いた場所に止まります。
 * **平面**：**Point** と **Normal**。Normal の向く側が空いている側です。**球** と **箱**：**Center** と **Sphere Radius** または **Half Size**（軸にそろった箱。パーティクルの空間）。**Inside** を 1 にすると、球や箱の中に閉じ込めます（部屋や瓶）。
 * **Hit** は、そのステップで形に触れていれば 1、ほかは 0 です。
-  * 当たったら消す：Life に 1 − Hit を掛けるか、**数値比較** のあとに、**Life** だけをつないだ 2 つ目の **パーティクルステージ出力**（Particle Stage Output）を置きます（線のないピンは何も変えません）。
+  * 当たったら消す：Life に 1 − Hit を掛けるか、**数値比較** のあとに、**Life** だけをつないだ 2 つ目の **パーティクルステージ出力** を置きます（線のないピンは何も変えません）。
   * 当たった回数：Hit をカスタム属性に足します（**パーティクルカスタム属性** → 足す → **パーティクルカスタム属性を設定**）。
   * 当たった所から生む：**数値比較**（Hit > 0.5）→ **イベントを発行**（Emit Event）とし、[Event Points](point-sets.md#event-points) で当たりを読みます。`CpuCollideRain` のしぶきがこの例です。
 
-衝突は 1 ステップに 1 回、動いたあとの位置で調べます。1 ステップで進む距離（速さ ÷ フレームレート）より薄い形は、すり抜けることがあります。床や屋根はそれより厚くしてください。中心が中身の詰まった箱の中に入ったパーティクルは、いちばん近い面から外へ出ます。GPU パーティクルでは **Collide Shape** を使い、同じ結果になります。[GPU パーティクル](gpu-particles.md#bounce-off-planes-spheres-and-boxes) を参照してください。
+衝突は 1 ステップに 1 回、動いたあとの位置で調べます。1 ステップで進む距離（速さ ÷ フレームレート）より薄い形は、すり抜けることがあります。床や屋根はそれより厚くしてください。中心が中身の詰まった箱の中に入ったパーティクルは、いちばん近い面から外へ出ます。**Collide Shape** も CPU と GPU で同じ結果になります。[Particles on the GPU](gpu-particles.md#bounce-off-planes-spheres-and-boxes) を参照してください。
 
 <a id="radius-from-the-size"></a>
 ### サイズから半径を決める
@@ -281,15 +283,15 @@ Update に **平面に衝突**、**球に衝突**、**箱に衝突** を置く�
 * Unreal・Unity・Godot では、エフェクトがこのノードを使うと、エンジンが自動で深度を渡します。メインカメラの深度の小さなコピー（1 辺 256 テクセルまで）で、1〜2 フレーム遅れます。Unity では[エフェクトのカメラ](render-graph.md#engine-support)の深度で、`MainCamera` のタグは要りません。カメラが違うエフェクトが並ぶときは、そのうち 1 台の深度をみんなで使います。ほかのエンジンでは C ABI（`libera_effect_world_set_scene_depth`）で渡します。[エンジン統合](engine-integration.md) を参照してください。
 * 当たるのは画面に映っている物だけです。画面の外や、最初の深度が届く前は、何にも当たりません（Hit は 0）。
 * カメラには遠近感が要ります。Orthographic のカメラでは、間違った場所で跳ね返ります。
-* 深度はエンジンのワールドのもので、その中のすべてのエフェクトが同じ画像を読みます。GPU パーティクルは、Collide と Scene Depth の Field で、元の解像度の深度を読みます（[GPU Particle](gpu-particles.md)）。どちらも同じ跳ね返り方になります。
+* 深度はエンジンのワールドのもので、その中のすべてのエフェクトが同じ画像を読みます。GPU では、**Field に衝突**（Collide Field）に Scene Depth の Field を選んで元の解像度の深度を読みます（[Particles on the GPU](gpu-particles.md)）。どちらも同じ跳ね返り方になります。
 
 <a id="custom-attributes"></a>
 ## パーティクルに自分で決めた値を持たせる
 
-CPU Particle、またはそのステージの中の Particle Stage Input / Output を選び、Inspector の **＋ カスタム属性を追加** を押します。属性には名前と型（Scalar、Vector 2〜4、Color、Bool）があり、パーティクルごとに値を持ちます。
+**Particle** カード、またはそのステージの中の **パーティクルステージ入力** / **パーティクルステージ出力** を選び、Inspector の **＋ カスタム属性を追加** を押します。属性には名前と型（Scalar、Vector 2〜4、Color、Bool）があり、パーティクルごとに値を持ちます。
 
 * **書く**：**パーティクルステージ出力** の、その属性のピンにつなぎます（毎ステップ書きます）。Signal が来たときだけ書くには **パーティクルカスタム属性を設定** を使います。
-* **読む**：**パーティクルステージ入力**（Particle Stage Input）や **ID 指定でパーティクルを読み取る** のピンか、**パーティクルカスタム属性** で読みます。
+* **読む**：**パーティクルステージ入力** や **ID 指定でパーティクルを読み取る** のピンか、**パーティクルカスタム属性** で読みます。
 * **描画に使う**：[Render Graph](render-graph.md) の **描画パーティクルのカスタム属性**（Render Particle Custom）か、**パーティクルの値 → マテリアル** で使います。スプライトとモデルのカードでは、リンクのないマテリアルのパラメーターは、名前と値の数が同じ属性を読みます。
 
 何かが書くまで、属性は 0 です。数 1 つにつき、パーティクルごとに 4 バイトを使います。名前や型を変えると、使っているカードにも反映されます。Update の中だけで使う値には、**Variable**（変数）を使ってください。変数のカードや、Update にある属性のカードを右クリックすると、互いに変換できます。
@@ -320,27 +322,27 @@ CPU Particle、またはそのステージの中の Particle Stage Input / Outpu
 ## パーティクルをリボンで描く
 
 1. パーティクルの **Connect** で **+ 追加 ▸ Topology** を押し、カードの **グラフを編集** を選びます。パーティクルをトレイル・チェーン・放射でつなぎ、**Topology の出力**（Topology Output）で名前（たとえば `Wake`）を付けます。[Topology](particle-topology.md)を参照してください。
-2. Flow に戻り、**+ Renderer を追加 → CPU Ribbon Renderer**（GPU では **GPU Ribbon Renderer**）を選びます。新しいカードには、まだ Topology が選ばれていないと表示されます。
+2. Flow に戻り、**+ Renderer を追加 → Ribbon Renderer** を選びます。新しいカードには、まだ Topology が選ばれていないと表示されます。
 3. Ribbon のカードを選び、インスペクターの **Topology** で **◆ Wake** を選びます。幅と乗算色もここで設定します。
-4. テクスチャを貼るには、CPU Particle の *CPU Ribbon Renderer: Material* ピンにマテリアルをつなぎます。中で Procedural Texture を使う Procedural Material か、Engine Material です。つながないと、パーティクルの色で塗った白いリボンになります（[リボンレンダラー](ribbon-renderer.md#material)）。
+4. テクスチャを貼るには、**Particle** カードの *Ribbon Renderer: Material* ピンにマテリアルをつなぎます。中で Procedural Texture を使う Procedural Material か、Engine Material です。つながないと、パーティクルの色で塗った白いリボンになります（[リボンレンダラー](ribbon-renderer.md#material)）。
 
 [![◆ Wake を描く Ribbon 描画。Topology はインスペクターで選ぶ](../images/editor/ribbon-renderer-ja.png)](../images/editor/ribbon-renderer-ja.png)
 
-Topology を作る前に描画を追加しても構いません。Topology を選ぶまでは何も描きません。GPU Particle にも同じ Ribbon 描画があります。両端を固定した縄のように、パーティクルではない線を描くときは[Ribbon](ribbon-renderer.md)を参照してください。
+Topology を作る前に描画を追加しても構いません。Topology を選ぶまでは何も描きません。同じ Ribbon カードが CPU と GPU の両方で使えます。両端を固定した縄のように、パーティクルではない線を描くときは[Ribbon](ribbon-renderer.md)を参照してください。
 
 <a id="spawnable-ownership"></a>
 
 ## Spawnable の中のパーティクル
 
-CPU Particle は Spawnable Group の中にも置けます（入れ子も可）。生成されたインスタンスはそれぞれ自分のパーティクルを持ち、Capture／Live の入力はそのインスタンスの親を読みます。Spawnable の寿命が終わると放出は止まり、残ったパーティクルが寿命を終えてから消えます。親を止めると、その親の子だけが消えます。
+**Particle** カードは CPU と GPU のどちらでも Spawnable Group の中に置けます（入れ子も可）。生成されたインスタンスはそれぞれ自分のパーティクルを持ち、Capture／Live の入力はそのインスタンスの親を読みます。Spawnable の寿命が終わると放出は止まり、残ったパーティクルが寿命を終えてから消えます。親を止めると、その親の子だけが消えます。
 
 ## テクスチャシートをアニメーションさせる
 
-**CPU Sprite Renderer** に、Sprite エディターで作ったアニメーションを適用します。セルの並び・フレームの順番・フレームごとの長さ・再生範囲・ループ・重ねたパーツを自由に作れます。
+**Sprite Renderer** に、Sprite エディターで作ったアニメーションを適用します。セルの並び・フレームの順番・フレームごとの長さ・再生範囲・ループ・重ねたパーツを自由に作れます。
 
-1. パーティクルの Flow で **CPU Sprite Renderer** のカードを選びます。
+1. パーティクルの Flow で **Sprite Renderer** のカードを選びます。
 2. **ウィンドウ → スプライトアニメーション** を開き、テクスチャを選んでセルとタイムラインを編集します。等間隔のシートなら **Grid (px)** にセルの大きさを入れ、**グリッドからトラックへ自動配置** を選びます。
-3. CPU Particle を選び、Sprite エディターの **選択ノードに適用** をクリックします。アニメーションはレンダラーに保存され、テクスチャはレンダラーのマテリアルに入ります（つないだ Engine Material の最初のテクスチャ。何もつないでいなければ、組み込みの **Sprite マテリアル** を新しく作ります）。
+3. **Particle** カードを選び、Sprite エディターの **選択ノードに適用** をクリックします。アニメーションはレンダラーに保存され、テクスチャはレンダラーのマテリアルに入ります（つないだ Engine Material の最初のテクスチャ。何もつないでいなければ、組み込みの **Sprite マテリアル** を新しく作ります）。
 4. エフェクトを再生します。新しいパーティクルはそれぞれ自分のアニメーションを始め、エフェクトを一時停止・スローにするとアニメーションも止まる・遅くなります。ループしないクリップは最後のフレームで止まります。
 5. もう一度編集するには、描画を選んで **選択ノードの設定を読み込む** を選びます。
 
@@ -350,9 +352,7 @@ CPU Particle は Spawnable Group の中にも置けます（入れ子も可）�
 
 ## 煙を奥から順に描く
 
-通常合成（アルファ）の煙・雲・砂ぼこりは、手前の粒を奥の粒より先に描くと前後が崩れて見えます。**CPU Sprite Renderer**
-か **CPU Model Renderer**（Direct のカードも同じ）、または GPU Particle の **GPU Sprite Renderer** か **GPU Model Renderer**
-のカードを選び、**パーティクルの並べ替え** を設定します。
+通常合成（アルファ）の煙・雲・砂ぼこりは、手前の粒を奥の粒より先に描くと前後が崩れて見えます。**Sprite Renderer** か **Model Renderer** のカード（Direct のカードも同じ）を選び、**パーティクルの並べ替え** を設定します。
 
 | 選択肢 | 先に描くもの |
 | --- | --- |
@@ -377,11 +377,7 @@ GPU のスプライトは、粒ごとにそのパーツをまとめて描きま�
 | **セル（セルの中心で。速い）** | 粒の箱を **軸ごとのセル数**（2〜8。2・4・8 は 1・2・3 段の八分木と同じ）で縦横奥に切り、セルの中心で奥から順に描きます。1 つのセルの中の粒はシミュレーションの順のまま | 2 つの粒の奥行き（または距離）の差がセル 1 つ分くらいより小さいとき |
 | **バケット（距離の幅で。いちばん速い）** | 奥行き（または距離）の範囲を **バケット数**（16〜512）に切り、奥のバケットから描きます。1 つのバケットの中の粒はシミュレーションの順のまま | 2 つの粒の奥行き（または距離）の差がバケット 1 つ分より小さいとき |
 
-箱は、CPU のレンダラーでは粒そのものの箱（毎フレーム測ります）、GPU のレンダラーではレンダラーの **Fixed** の Bounds
-（[Draw Order](draw-order.md#bounds)）です。箱の外の粒は、いちばん近い端のセルやバケットに入ります。Fixed の箱がない GPU のレンダラーは
-正確に並べます。同じフレームなら順番は決まっているので、どのエンジンでも同じ絵になり、GPU のレンダラーもカーネルの CPU 版と
-同じ順に描きます。近くの粒どうしの順番が少し違っても見えない、大きくてやわらかい煙にはセルかバケットを、大きくて輪郭のはっきりした
-少ない粒には正確を選びます。古い順・新しい順はいつも正確です。
+箱は、**動かす場所** が **CPU** のときは粒そのものの箱（毎フレーム測ります）、**GPU** のときはレンダラーの **Fixed** の Bounds（[Draw Order](draw-order.md#bounds)）です。箱の外の粒は、いちばん近い端のセルやバケットに入ります。Fixed の箱がない GPU レンダラーは正確に並べます。同じフレームなら順番は決まっているので、どのエンジンでも同じ絵になり、GPU と CPU で同じ順に描きます。近くの粒どうしの順番が少し違っても見えない、大きくてやわらかい煙にはセルかバケットを、大きくて輪郭のはっきりした少ない粒には正確を選びます。古い順・新しい順はいつも正確です。
 
 並べ替えは毎フレーム時間がかかります。正確では 1 万個で約 0.6 ms、10 万個で約 7 ms、セルやバケットではその 6〜15 分の 1 くらいです
 （[制限と費用](limits-and-costs.md#sorting-cost)）。加算合成のスプライトはどの順でも同じ見た目なので、**しない** のままにします。レンダラーどうし・エフェクトどうしの順番は
@@ -400,7 +396,7 @@ GPU のスプライトは、粒ごとにそのパーツをまとめて描きま�
 <a id="speed"></a>
 ## CPU パーティクルを速く保つ
 
-CPU パーティクルの各ステップでは、Spawn と Update のグラフが次のどちらかで動きます。
+**動かす場所** が **CPU** のとき、各ステップでは Spawn と Update のグラフが次のどちらかで動きます。
 
 * **まとめて実行する経路**：32 粒ずつまとめて計算します。通常はこちらで、何倍も速く動きます。
 * **インタープリター**：1 粒ずつ計算します。まとめて実行する経路でまだ扱えないグラフに使います。Loop Clock、Signal Capture、粒自身の Signal が Reset に届く Previous Value、状態を持つカスタムノードです。段階に Input Signal が届いたステップも、そのステップだけこちらで動きます。近くの粒・World Field・シーン深度の読み取り、Spawn Index、Compare・Signal AND・Signal OR・Signal to Number・Quality Branch・Sequence とそれらが送る Signal、Emit Event、Constraint Solver、Current Phase、Phase Time、Enum Select、Branch Time、Previous Value、Game I/O の出力は、まとめて実行する経路で動きます。
@@ -411,7 +407,7 @@ CPU パーティクルの各ステップでは、Spawn と Update のグラフ�
 
 ## 制限
 
-* CPU Particle はルート・Graph Group・Spawnable Group に置けます。パーティクルのステージの中に、別のパーティクル・描画ノード・Delay や Life Time などの寿命ノードは置けません。
+* **Particle** カードはルート・Graph Group・Spawnable Group に置けます。パーティクルのステージの中に、別のパーティクル・描画ノード・Delay や Life Time などの寿命ノードは置けません。
 * 親グラフからの Signal はすべてのパーティクルに届きます。特定の 1 つだけには送れません。
 * **パーティクル上限** とキューの容量は固定です。超えた粒とメッセージは捨てられて[数えられ](limits-and-costs.md#what-is-counted)、エンジンが警告を 1 度出し、エフェクトは続きます。数が 0 でなければ上限を上げてください。
 * メモリーは上限ではなく、生きているパーティクルの数に合わせて増えます。放出が増えると 64 個単位で上限まで確保し、停止するまで解放しません。そのため、一定の数で再生している間は新しく確保しません。[準備済みの再生](engine-integration.md#prepared-playback)は最初から上限分を確保します。

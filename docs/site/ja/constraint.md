@@ -133,7 +133,7 @@ title: Constraint
 | **衝突の半径** | 形の表面にぴったり付く | 表面から浮く。太いロープなら、太さの半分にする |
 | **衝突の摩擦** | つるつる滑る。球にかかった布は、するりと下へ集まる | 触れた所に貼り付くように止まる |
 
-**コツ：** 形そのものは見えません。同じ場所に、同じ大きさのモデルを置いてください。**行列** のピンに行列をつなぐと、形を[動かせます](constraints.md#moving-shapes)。使えるのは CPU パーティクルと Point Set です。GPU パーティクルでつなぐと、ノードの名前を示すエラーになります。粒は形に当たっても跳ね返りません。跳ねさせたいときは、[衝突のノード](cpu-particles.md#collide-with-planes-spheres-and-boxes) を使います。
+**コツ：** 形そのものは見えません。同じ場所に、同じ大きさのモデルを置いてください。**行列** のピンに行列をつなぐと、形を[動かせます](constraints.md#moving-shapes)。使えるのは CPU パーティクルと Point Set です。**動かす場所** が **GPU** のときにつなぐと、ノードの名前を示すエラーになります。粒は形に当たっても跳ね返りません。跳ねさせたいときは、[衝突のノード](cpu-particles.md#collide-with-planes-spheres-and-boxes) を使います。
 
 **コツ：** 2 つ目の Constraint は、1 つ目の形を知りません。粒を引っ張って、床を突き抜けさせることがあります。同じ形を[両方に](constraints.md#several)置いてください。
 
@@ -158,7 +158,7 @@ title: Constraint
 
 | ドメイン | 例 |
 | --- | --- |
-| [Particle](particle.md) | 一列に出した粒がロープになる。強く張った粒ほど赤くする（パーティクルステージ入力の **Tension**）。 |
+| [Particle](particle.md) | 一列に出した粒がロープになる。強く張った粒ほど赤くする（パーティクルステージ入力 の **Tension**）。 |
 | [Attribute](attribute.md) | 円の縁の点が、垂れ下がる輪になる。切れたつながりの場所から火花を出す。 |
 | [Field](field.md) | 風が鎖を揺らし、旗をはためかせる。 |
 | [Topology](topology.md) | どの点とどの点をつなぐかを決める。Constraint は、このつながりに沿って働く。 |
@@ -168,4 +168,4 @@ title: Constraint
 
 - サンプル `CpuConstraintRope` を開き、Constraint Solver の **伸びやすさ** を 0.001 にして再生してみます。ロープがゴムに変わります。
 - [Constraint Solver](constraints.md)：サンプルの説明、すべての設定、つなぐ数の上限。
-- [GPU Particle の Constraint](gpu-particles.md#gpu-constraints)：GPU の粒でロープや布を作る。
+- [GPU での Constraint](gpu-particles.md#gpu-constraints)：GPU の粒でロープや布を作る。

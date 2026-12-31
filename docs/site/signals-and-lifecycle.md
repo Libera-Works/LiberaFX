@@ -74,7 +74,7 @@ To pick a *value* instead of a path, use [**Select**](#select).
 | **Xor** | an odd number of connected inputs are True; with two, when they differ. |
 | **Not** | the input is False. |
 
-The same four nodes are in the kernels of a GPU Particle.
+The same four nodes work on a Particle card on the GPU.
 
 ### Choose one of several values {#select}
 
@@ -82,7 +82,7 @@ The same four nodes are in the kernels of a GPU Particle.
 
 - Wire a number to **Choose** to pick by the number on the pin: 0 is the first input, and 1.9 still picks input 1. Wire a **Bool**, such as Compare's **Condition**, and the first two inputs are named **False** and **True**.
 - **+** adds inputs, up to 16. An input without a wire is the number typed on its pin.
-- The first wire decides the type: Scalar, Vector, Color, Bool or Matrix. Remove the last wire and it can take another type. (GPU Particle kernels have no Matrix.)
+- The first wire decides the type: Scalar, Vector, Color, Bool or Matrix. Remove the last wire and it can take another type. (On the GPU, **Select** does not take Matrix.)
 - **Out of range** says what a number below 0 or past the last input picks: stop at the end, or wrap around.
 - An input that is not chosen cannot stop the effect, for example with a division by zero. The CPU still spends the time to compute it.
 
@@ -91,7 +91,7 @@ The same four nodes are in the kernels of a GPU Particle.
 | Node | Reads |
 | --- | --- |
 | **Time** | Seconds since the current scope started: the effect at the root, the instance inside a Spawnable Group. A particle's Spawn and Update, a Render Graph and a Custom Topology read the same time. In **Point Attributes** it is 0. |
-| **Age** on **Particle Stage Input** | Seconds since the particle was born. In a CPU particle's Spawn and Update. |
+| **Age** on **Particle Stage Input** | Seconds since the particle was born. In a particle's Spawn and Update (CPU and GPU). |
 | **Effect Age** | Seconds since the effect that the game plays started, also inside a Spawnable Group and in an effect that an Effect node plays (scaled and real time). |
 | **Instance Age** | Seconds since this part began (scaled and real): the instance inside a Spawnable Group, the effect at the root. In an effect that an [Effect node](groups.md#effect-nodes) plays, it starts at 0 with that effect. |
 | **Instance Normalized Age** / **Instance Remaining** | Age divided by the instance's Life Time, and the time left. Use them in a Spawnable Group that has a Life Time. |
@@ -110,8 +110,8 @@ Every effect and every Spawnable instance has one current phase: **Start**, **Lo
 
 * **Enter Start**, **Enter Loop**, **Enter End**: switch phase when a Signal arrives. Entering a phase, even the current one, restarts its **Phase Time**. The switch takes effect at the next update. State, random streams, children and Life Time are kept.
 * **Current Phase** outputs the phase; feed it to an **Enum Select** to choose values per phase and skip the branches of the other phases.
-* **In the Spawn and Update stages of CPU particles**, Current Phase and Phase Time give the phase of the effect or Spawnable instance the particles belong to, so every particle reads the same values in a step. Enter Start, Enter Loop and Enter End cannot be placed in these stages: enter the phase in the effect or in the Spawnable Group. In a Render Graph, a Custom Topology and Point Attributes the two nodes do not follow the phase yet: they always give Start and 0. Pass the value in through the particle instead, for example its colour or a custom value written in Update.
-* **Loop Clock** turns a time into repeating intervals (time in interval, index, boundaries passed, complete) and sends **Boundary** and **Complete** Signals. Connect **Phase Time** for a loop that restarts with the phase, or leave **Time** at −1 for the instance's age. In a particle's Spawn and Update, −1 is the age of the particle.
+* **In the Spawn and Update stages**, **Phase Time** (CPU and GPU) and **Current Phase** (CPU only) read the phase of the effect or Spawnable instance the particles belong to, so every particle reads the same values in a step. Enter Start, Enter Loop and Enter End cannot be placed in these stages: enter the phase in the effect or in the Spawnable Group. In a Render Graph, a Custom Topology and Point Attributes the nodes do not follow the phase yet: they always give Start and 0. Pass the value in through the particle instead, for example its colour or a custom value written in Update.
+* **Loop Clock** turns a time into repeating intervals (time in interval, index, boundaries passed, complete) and sends **Boundary** and **Complete** Signals. Connect **Phase Time** for a loop that restarts with the phase, or leave **Time** at −1 for the instance's age. In a particle's Spawn and Update on the CPU, −1 is the age of the particle.
 * The standard module **Start / Loop / End** (Node List, standard groups) wires these together: Start for a set time, Loop for a count of intervals or until an End request, then End. **End Complete** reports when End has run its length. Clone it to your project library to change it.
 
 ## How an effect ends

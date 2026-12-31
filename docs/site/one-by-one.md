@@ -9,8 +9,7 @@ the same movement, each a little later than the one before it. The standard modu
 
 ## The module
 
-Add **One by One** from the node menu (**Standard Modules**). It is a [group](groups.md) of ordinary math nodes, so it works in the Effect Graph, in particle stages, in GPU
-kernels and in a CPU Render Graph.
+Add **One by One** from the node menu (**Standard Modules**). It is a [group](groups.md) of ordinary math nodes, so it works in the Effect Graph, in particle stages (CPU and GPU) and in a Render Graph.
 
 | Pin | Meaning | At first |
 | --- | --- | --- |
@@ -51,7 +50,7 @@ Change what goes into **Number**. For *N* copies:
 A game often wants to turn round half way, wait, or begin with everything in place. Give the effect a number instead of the time:
 
 1. Put an [Input Property](game-io.md) in the Effect Graph, a Scalar with the name `Progress`.
-2. In Update, put a **Particle Input Scalar** in the place of **Time**. It becomes a pin on the CPU Particle node; wire the property to it.
+2. In Update, put a **Particle Input Scalar** in the place of **Time**. It becomes a pin on the Particle node; wire the property to it.
 3. Pull the property's **Initial value** in the Inspector, and the copies come and go.
 
 | The game wants | The game does |

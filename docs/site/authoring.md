@@ -85,7 +85,7 @@ To follow the actor, node or GameObject that plays the effect, wire
 
 - CPU and GPU particles: **Owner Matrix → Emitter Matrix**. Particles are then
   simulated in world space, so World Fields and topologies see world positions.
-  On a CPU Particle the matrix is a value for its stages: use it in Spawn, with
+  On a Particle card the matrix is a value for its stages: use it in Spawn, with
   **Emitter Input** or with **Follow emitter** in Emit from Shape. If no stage reads
   it, the particles stay at the effect's origin, and **Graph problems** says so.
 - Fluid 2D, Fluid 3D and Direct Draw: **Owner Matrix → Draw Matrix**. A Direct Draw

@@ -6,7 +6,7 @@ title: クォータニオンとシード付き乱数
 
 方向を回したり、姿勢を補間したりするときは Quaternion、パーティクルの初期位置や方向に再現可能なばらつきを加えるときはシード付き Random を使います。
 
-ここで説明するノードは、エンジン固有のクォータニオン型とは別です。クォータニオンのノードは、GPU の Render Graph と、GPU パーティクルの Graph Group の中でも使えます。そこでは通常のベクトル計算になり、結果は CPU と約 5 桁まで一致します。軸が 0 の **Quaternion Axis Angle** は回転なしになります。自分で軸を 0 にしたときは、カードにそう表示されます。
+クォータニオンのノードは、Particle のグラフ（CPU と GPU）・Graph Group・GPU の Render Graph で使えます。GPU では通常のベクトル計算になり、結果は CPU と約 5 桁まで一致します。軸が 0 の **Quaternion Axis Angle** は回転なしになります。自分で軸を 0 にしたときは、カードにそう表示されます。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>
@@ -64,7 +64,7 @@ Compose・Conjugate・Multiply は生の代数演算で、
 ゼロを生成できますが、それが有効な回転になるわけではありません。
 共役が逆クォータニオンと一致するのは単位長の場合だけです。
 ジンバルロック時は Decompose Transform と同様に Roll = 0 とし、等価な Yaw を求めます。
-Decompose Transform には **Rotation（Quaternion XYZW）** 出力もあり、Rotation を Quaternion From Euler したもの（TRS でない行列では単位回転）を CPU・GPU カーネル・GPU Render Graph で返します。
+Decompose Transform には **Rotation（Quaternion XYZW）** 出力もあり、Rotation を Quaternion From Euler したもの（TRS でない行列では単位回転）を CPU・GPU の Particle グラフ・GPU Render Graph で返します。
 符号の標準化はせず、`q` と `-q` は同じ回転です。
 ちょうど180度では最短経路が2つあり、端点表現で選択が変わり得ます。
 
@@ -84,15 +84,13 @@ Int32 からは明示的に **Int32→Scalar** を通してください。
 <a id="unconnected-seed"></a>
 **つながないとき**は 2 つのピンが自動で決まるので、Random ノードは置くだけで使えます。
 
-* **Seed**：CPU パーティクルの **Spawn**・**Update** ステージと、CPU レンダラーの **Render Graph** では、つながっていない Seed は **パーティクルのシード** になり、パーティクルごとに違う値が出ます。ノードには数値の代わりに **パーティクルのシード** と表示されます。それ以外の場所（Effect Graph、Emission、Spawnable Group、Custom Topology、Point Attributes）では入力した Seed を使います。Effect Graph・Emission・Spawnable Group では、その Seed にエフェクトのインスタンスのシードを混ぜるので、置いたものや生成されたものごとに違う値になります（インスタンスシードが同じなら、同じ値になります）。
+* **Seed**：Particle の **Spawn**・**Update** ステージ（CPU と GPU）と、**Render Graph** では、つながっていない Seed は **パーティクルのシード** になり、パーティクルごとに違う値が出ます。ノードには数値の代わりに **パーティクルのシード** と表示されます。それ以外の場所（Effect Graph、Emission、Spawnable Group、Custom Topology、Point Attributes）では入力した Seed を使います。Effect Graph・Emission・Spawnable Group では、その Seed にエフェクトのインスタンスのシードを混ぜるので、置いたものや生成されたものごとに違う値になります（インスタンスシードが同じなら、同じ値になります）。
 * **Sample Index**：Seed がつながっていないとき、**0** のままの Sample Index はノード自身の ID から作った番号になり、同じグラフの 2 つの Random ノードが同じ値になりません。ID はエフェクトと一緒に保存されるので、保存・読み込みのあとも、どのエンジンでも同じ値です。0 以外を入力したときはその番号を使います。
 
 **Seed をつないだ** Random ノードは、つないだとおりに動きます（自動で決まるものはありません）。2 つのノードでパーティクルごとに同じ値を使いたいとき（Spawn で決めたサイズを Update でも使うなど）は、両方に **同じ 0 以外の Sample Index** を入力します。すべてのパーティクルで 1 つの値にしたいときは、Seed に定数をつなぎます。
 
-GPU パーティクルも同じ考え方です。形状や Render Particle の **Seed** は、パーティクルそれぞれのシードから決まります。GPU のプログラムにはつなぐ Random ノードはありません。
-
 <a id="node-seed"></a>
-**Node Seed（ノードシード）**（0〜65535 の整数、既定は 0、入力ピンもあります）は、そのノード専用の乱数列を選びます。ノードシードだけが違う 2 つの Random ノードは違う値になり、同じノードシードなら同じ値に戻ります。Seed の代わりにはなりません。つながっていない Seed は引き続きパーティクルのシードなので、パーティクルとインスタンスのシードにも従います（[GPU の乱数](gpu-particles.md#random) を見てください）。GPU では `random(seed, sampleIndex, nodeSeed * 65536u)` が同じ値になります。
+**Node Seed（ノードシード）**（0〜65535 の整数、既定は 0、入力ピンもあります）は、そのノード専用の乱数列を選びます。ノードシードだけが違う 2 つの Random ノードは違う値になり、同じノードシードなら同じ値に戻ります。Seed の代わりにはなりません。つながっていない Seed は引き続きパーティクルのシードなので、パーティクルとインスタンスのシードにも従います（[GPU の乱数](gpu-particles.md#random) を見てください）。
 
 | ノード | その他の入力・既定値 | 出力 |
 |---|---|---|
@@ -116,7 +114,7 @@ GPU パーティクルも同じ考え方です。形状や Render Particle の *
   結果は約 `(0,1,0)`。エンジン Transform や4成分への型変換とは別です。
 - 2つの姿勢を From Euler → Slerp → To Euler で補間して、
   **Transform** ノードの Rotation のようにオイラー角を受け取る入力へ渡します。方向の回転なら XYZW のまま使えます。
-- CPU パーティクルの生成ステージに単位球内の乱数を置き、Seed と Sample Index はつながずに、
+- Particle の生成ステージに単位球内の乱数を置き、Seed と Sample Index はつながずに、
   出力をパーティクルの Position につなぎます。パーティクルはそれぞれ別の位置から始まり、再生のたびに同じ位置になります。
   Random ノードは値を計算するだけで、それだけでパーティクルが生まれるわけではありません。
 

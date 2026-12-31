@@ -20,10 +20,7 @@ node or its inspector to reveal them. Connected input and output pins remain
 visible when collapsed, as do the associated advanced parameters in the
 inspector and inline on the node. The node labels the displayed value as the
 fallback used when disconnected, not the live connected value. The summary counts modified advanced values, advanced
-connections and field errors; node diagnostics are reported separately. Opening
-or closing this view does not change the project or undo history. This applies to
-the ordinary graph editor, not the separate GPU kernel editor.
-Field errors belong to the inspector draft: discarding that editor or replacing
+connections and field errors; node diagnostics are reported separately. Opening or closing this view does not change the project or undo history. Field errors belong to the inspector draft: discarding that editor or replacing
 the value clears its error without clearing a different inspector's draft.
 
 [Workspace and editing](#workspace-and-editing) · [Animation](#animation) ·
@@ -54,7 +51,7 @@ the value clears its error without clearing a different inspector's draft.
 | Timeline | **Window → Timeline** | Set playback range, scrub or step, and author timed Signal keys. Preview playback and the F-Curve pane share the playhead. A preview loop does not define runtime lifetime. |
 | Playback controls | Timeline and workspace transport | Play, pause, seek, or step. Use the engine connection status to distinguish moving the playhead from successfully displaying a frame in an engine. |
 | Color editor | Open a color control in the inspector | Edit color channels and alpha. Editable color curves, where exposed, are opened from the corresponding curve control. |
-| GPU workspace | Double-click a GPU Particle node | Edit Spawn and Update kernels or billboard settings. See [GPU Particle Authoring](gpu-particles.md) for the separate workflow. |
+| Particle Flow | Double-click a **Particle** card | Edit Emission, Spawn, Update, Connect and Renderers, on the CPU or the GPU. See [Particles](cpu-particles.md) and [Particles on the GPU](gpu-particles.md). |
 | Procedural workspace | Double-click a Procedural Model, Texture or Material | Edit the producer's ordered Flow in the main window. It can also be shown as nodes: use the **Stack / Nodes** switch at the top. Connect a Procedural Model to a Model renderer's **Model** pin, a Procedural Texture to a Procedural Material's **Texture 0**–**3**, and a material to a renderer's **Material** pin. Renderers have no texture pin. See [Procedural resources](procedural-resources.md). |
 | Effect lifetime | Inspector, after clicking empty space in the root Effect Graph | Change **End automatically when idle** in the **Effect lifetime** card. The setting is available from the root graph, not nested graphs. |
 | Sprite Animation | **Window → Sprite Animation** | Author sprite animation and composition data using the atlas, cells, and timeline. Previewing a composition in this pane is different from drawing a compiled package in an engine. |
@@ -68,7 +65,7 @@ point; selected wires that leave the same output share one. During a drag, affec
 nodes, including outside an expanded child canvas; settled wires stay below nodes.
 
 The breadcrumb bar shows the document and its graph or workspace path. Use
-**Back** and **Forward** to revisit graph, GPU and procedural locations, or click
+**Back** and **Forward** to revisit graph, particle and procedural locations, or click
 a segment to return to it. Navigation does not add an edit to History.
 
 For MCP, `libera_graph_read` lists node IDs and connection port IDs.
@@ -163,7 +160,7 @@ the effect's data lives and how it flows:
   Constraints, then topologies.
 * **Effect Graph** (middle) is how the effect looks: particles, renderers and
   Spawnable Groups. Most of the work happens here. The card shows how many
-  Direct Draw, CPU Particle, GPU Particle and Spawnable Group nodes there are,
+  Direct Draw, **Particle** and Spawnable Group nodes there are,
   with those inside Spawnable Groups; a 0 is muted. Between it and World or
   Local, a solid line means the effect reads (a Field read, a ◆ name drawn) and
   a dashed line means it writes (tagged particles collected into a Field, or
@@ -222,18 +219,18 @@ fluids and Direct Draw).
 
 1. **Document tabs:** select `CpuFountain.lfxproj` to edit the sample rather than the adjacent untitled document. For your own experiment, use **File → Save As** before editing the sample.
 2. **Breadcrumb:** shows where you are, here `CpuFountain.lfxproj › Effect Graph`. Select the document name to go back to the root cards; the arrows step back and forward through the graphs you visited.
-3. **Graph canvas:** CpuFountain wires a generated **Glow texture** into a **Glow material**, and the material into the **Fountain** CPU Particle's sprite renderer. **Owner Matrix** places the emitter at the actor that plays the effect. The zoom and framing controls under the canvas only change what you see.
+3. **Graph canvas:** CpuFountain wires a generated **Glow texture** into a **Glow material**, and the material into the **Fountain** Particle's sprite renderer. **Owner Matrix** places the emitter at the actor that plays the effect. The zoom and framing controls under the canvas only change what you see.
 4. **Tool tabs:** use the right-side tabs to switch between the Inspector, Outliner and Node List, and below them Resources, History and Debug, without leaving the active document. Docking and resizing the panels do not change the graph.
 5. **Transport:** the bottom bar shows the current frame, preview range, FPS, speed, **Game FPS** (plays the preview in whole frames of a game's frame rate, for example 30; empty = the editor's own rate; see [Fixed step](time-and-determinism.md#fixed-step)) and whether a preview viewer is connected. It is not a runtime lifetime editor.
 
-![The CpuFountain Effect Graph framed: Owner Matrix and Glow material feed the Fountain CPU Particle](images/editor/workspace-graph-en.png)
+![The CpuFountain Effect Graph framed: Owner Matrix and Glow material feed the Fountain Particle](images/editor/workspace-graph-en.png)
 
 #### Small pictures of what a card uses
 
 A card shows a small picture of what it works with, so you see a wrong choice at once.
 
 - A **Procedural Texture**, **Procedural Material** or **Procedural Model** shows its own result. These pictures are open at first.
-- A node that chooses a **Point Set** by name shows its points, or the line of a spline. With a **Point Set Weight** you see only the points that it leaves. Nodes of GPU stages and Fields derived from a Point Set show it too.
+- A node that chooses a **Point Set** by name shows its points, or the line of a spline. With a **Point Set Weight** you see only the points that it leaves. Fields derived from a Point Set and stage nodes on the GPU show it too.
 - A node with one of these results wired in shows that result. These pictures are folded at first.
 - An asset of the engine shows its name and an icon.
 
@@ -273,12 +270,13 @@ and assets keep their own names.
 #### Where nodes are usable
 
 Every node type says in its definition where it is usable: the Effect Graph, a
-Spawnable Group, an Emission graph, a CPU stage, a CPU or GPU Render Graph, a
+Spawnable Group, an Emission graph, a particle stage (and whether it runs on CPU
+and GPU), a CPU or GPU Render Graph, a
 Custom Topology or Point Attributes rule, or the World Field, Topology and
 Attribute graphs. The Node List, the right-click **Add Node** menu, the node
 search, the candidates when you drop a wire on empty canvas and the MCP node
 tools offer only the types usable in the graph you are in (the Node List dims
-the others and shows why). The [node reference](node-reference.md) lists the
+the others and shows why). Inside a **Particle** card with **Runs on** set to **GPU**, nodes left from a switch or paste that do not run on the GPU appear in grey with the reason why. The [node reference](node-reference.md) lists the
 places of each node under **Usable in**.
 
 A node can still arrive where it is not usable, by paste or in an older file. It
@@ -355,14 +353,14 @@ wrapping; the timeline scrolls along with the playhead. That is the case when:
 * its GPU particles cannot be shown to end (see below).
 
 GPU particles run on the GPU, which the editor does not run, so their end is
-worked out from the GPU program: a GPU particle dies when its Age reaches its
-Lifetime, so they end at the **last spawn + the longest Lifetime** the Spawn
-kernel can write. The last spawn is 0 s for a burst at the effect root, and the
+worked out from the compiled program: a GPU particle dies when its Age reaches its
+Lifetime, so they end at the **last spawn + the longest Lifetime** its Spawn graph
+can write. The last spawn is 0 s for a burst at the effect root, and the
 end of the rest of the effect for a burst in a Spawnable Group or one fed by an
 Emission card; children of GPU events end one Lifetime after the last of their
 parents. The Lifetime must be made of constants (random ranges, `+`, `*`,
 `min`, `max`, `clamp`, `lerp` and similar are fine). They count as never ending
-when they spawn at a rate, their rate is wired, an Update kernel rewrites Age or
+when they spawn at a rate, their rate is wired, an Update graph rewrites Age or
 Lifetime, the Lifetime reads anything else (time, attributes, noise), or they
 live longer than 60 s. Set your own range for these.
 
@@ -468,7 +466,7 @@ instead. Before the first key and after the last key the curve holds its end
 values. A jump (the end of a Constant key, or two keys at the same time) moves
 to the nearest sample and stays a sharp jump; with 512 samples it lands within
 0.1 % of the curve's length of the key. Raise **Table samples** on the node to
-bring it closer. The line in this pane shows where it lands. F-Curves in GPU particle graphs always use a table, with the effect's
+bring it closer. The line in this pane shows where it lands. F-Curves in GPU-simulated **Particle** cards always use a table, with the effect's
 **Samples per curve** and **Precision**. Before this change they used 17
 samples.
 
@@ -480,7 +478,7 @@ For loading, editing and applying the animation, follow [Sprite Animation](sprit
 
 1. Open a local source image or pick a supported texture from a connected editor. **Source dimensions** must be known to edit exact pixel rectangles.
 2. In **Cut cells**, draw or add a rectangle and refine its pixel position and size. For an evenly spaced atlas, enter its grid dimensions, enable snap if useful, and use **Fill track from grid**.
-3. Use the bottom **Timeline** to insert, reorder, and preview frames. Use **Arrange parts** if you need to layer parts and key their transforms separately. The **Frame preview** lets you review the result before applying it to the selected CPU Particle, GPU Particle or Direct Draw. With nothing selected, it adds a new Direct Draw.
+3. Use the bottom **Timeline** to insert, reorder, and preview frames. Use **Arrange parts** if you need to layer parts and key their transforms separately. The **Frame preview** lets you review the result before applying it to the selected **Particle** or **Direct Draw**. With nothing selected, it adds a new Direct Draw.
 
 ### Content and asset references
 

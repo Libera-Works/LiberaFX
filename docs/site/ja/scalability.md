@@ -32,18 +32,18 @@ title: 品質とプラットフォームの上限
 
 ### GPU パーティクルで使う {#in-gpu-particles}
 
-[GPU Particle](gpu-particles.md) の Spawn と Update のグラフでも、同じ 2 つが使えます。
+GPU で動かす [Particle](gpu-particles.md) カードの Spawn と Update のグラフでも、同じ 2 つが使えます。
 
-- **Scalability**（GPU ノードパレット）は入力を持ちません。インスペクターで 5 つの値を入れると、CPU のノードと同じくティアにその場で追従する Scalar を出します。テキストでは `scalability(0.25, 0.5, 1, 1, 1)`（Low、Medium、High、Ultra、Cinematic の順）です。
-- **Uniformを読む → 品質ティア**（テキストでは `qualityTier`）は、ティアを Scalar で出します（0 Low … 4 Cinematic）。
+- **スケーラビリティ（Scalability）** は入力を持ちません。インスペクターで 5 つの値を入れると、CPU のときと同じくティアにその場で追従する Scalar を出します。
+- **Uniformを読む → 品質ティア** は、ティアを Scalar で出します（0 Low … 4 Cinematic）。
 - ゲームがティアを渡す前は、CPU と同じく **High** を使います。
-- 容量は作者が決めた最大のままです。Scalability は容量ではなく、ステップごとの処理（サイズ、寿命、ノイズの細かさなど）に使います。
+- 容量は作者が決めた最大のままです。スケーラビリティ（Scalability）は容量ではなく、ステップごとの処理（サイズ、寿命、ノイズの細かさなど）に使います。
 
 ### Render Graph で使う {#in-render-graphs}
 
 レンダラーの [Render Graph](render-graph.md) でも、CPU・GPU どちらのレンダラーでも **Scalability** と **品質ティア** を使えます。シミュレーションと同じティアに追従するので、サイズや色、フェードを品質設定に合わせて下げられます。ゲームがティアを渡す前は **High** を使います。
 
-Custom Topology のルールグラフでは使えません。GPU パーティクルではエフェクトのコンパイル時にエラーになり、CPU パーティクルでは常に High の値になります。
+Custom Topology のルールグラフでは使えません。GPU で動かす Particle ではエフェクトのコンパイル時にエラーになり、CPU パーティクルでは常に High の値になります。
 
 ### エディタでティアを試す
 

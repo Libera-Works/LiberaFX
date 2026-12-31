@@ -96,8 +96,8 @@ You build an effect by connecting these seven parts.
 Emit particles and move them. CPU for fine control, GPU for very many.
 {: .doc-card-desc}
 
-[CPU Particle](cpu-particles.md) ·
-[GPU Particle](gpu-particles.md) ·
+[Particles](cpu-particles.md) ·
+[Particles on the GPU](gpu-particles.md) ·
 [Goal](particle-goals.md)
 {: .doc-card-links}
 

@@ -2,7 +2,7 @@
 title: 最初の火を作る
 ---
 
-[ホーム](index.md) · [最初の噴水を作る](first-fountain.md) · [CPU パーティクル](cpu-particles.md)
+[ホーム](index.md) · [最初の噴水を作る](first-fountain.md) · [Particles](cpu-particles.md)
 
 # 最初の火を作る
 
@@ -55,7 +55,7 @@ title: 最初の火を作る
 
 ## 自分で作る
 
-1. **CPU Particle** を置き、*Flames* と名前を付けます。数は **Emission → グラフを編集 → 連続放出 Emitter** で決めます。
+1. **Particle** を置き、*Flames* と名前を付けます。数は **Emission → グラフを編集 → 連続放出 Emitter** で決めます。
 2. 絵のとおりに **生成** と **更新** をつなぎ、表の「炎」の列の数値を入れます。
 3. マテリアルを付けます。サンプルの *Flames material* をコピーするか、丸い **Procedural Texture** を、ブレンドが **加算** の **Procedural Material** につなぎます。
 4. 再生します。炎どうしが重なり、しかも白い 1 つの塊にならないように、数と大きさを合わせます。
@@ -89,4 +89,4 @@ title: 最初の火を作る
 - [光の玉から炎を作る](simple-flame.md)：たいまつやろうそくを、小さなマテリアル 1 つで作ります。
 - [ノードで炎を描く](flame-picture.md)：形のある大きな炎を 1 つ作ります。
 - [炎のブレスと落雷を作る](breath-and-lightning.md)
-- [CPU パーティクルの全ステージ](cpu-particles.md)
+- [Particles の全ステージ](cpu-particles.md)

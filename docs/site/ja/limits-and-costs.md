@@ -30,7 +30,7 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 
 | 制限 ID | 種類 | 値 |
 | --- | --- | --- |
-| `cpu-particle-capacity` | 本当の制約 | 各 CPU パーティクルシステムの容量：最大 1,000,000 粒、容量いっぱいで最大 512 MiB（粒の列、バッチで動かない Spawn / Update ステージの粒ごとの VM、使うときは近傍・パス・Constraint のデータ）。超えるシステムは開始せず、再生の呼び出しが *InsufficientWork* を返します。 |
+| `cpu-particle-capacity` | 本当の制約 | CPU で動かす各 Particle カードの容量：最大 1,000,000 粒、容量いっぱいで最大 512 MiB（粒の列、バッチで動かない Spawn / Update ステージの粒ごとの VM、使うときは近傍・パス・Constraint のデータ）。超えるシステムは開始せず、再生の呼び出しが *InsufficientWork* を返します。 |
 | `cpu-particle-signal-queue` | 本当の制約 | システムのシグナルキューの容量（メモリを使うのはシグナル入力があるシステムだけ） |
 | `field-max-sources` | 本当の制約 | Field の Max Sources。[Derived Field と Line Velocity Field](fields.md) は 4,096 点 |
 | `particle-field-points` | 本当の制約 | Particle Field 1 つにつき 65536 パーティクル |
@@ -48,18 +48,18 @@ LIBERA FX は、エフェクトにどれだけコストがかかっているか�
 | `constraint-shapes` | 本当の制約 | Constraint 1 つにつき [Constraint Shape](constraints.md#constraint-shapes) 8 つ |
 | `fluid-memory-cap` | 本当の制約 | プラットフォームプロファイルの `fluidMemoryMiB`（[品質とプラットフォームの上限](scalability.md)） |
 | `fluid-light-grid-cells` | 本当の制約 | [Fluid 3D に当たる光](fluid.md#light)：1 軸 64 セル、全体で 32768 セル、最大 512 KiB。大きな Fluid では影がやわらかくなります。光を当てなければ格子も負荷もありません |
-| `gpu-particle-capacity` | 本当の制約 | 各 GPU パーティクルシステムの容量 |
-| `gpu-registers` | 本当の制約 | カーネルあたり 512 ワードのレジスタ（Float は 1 ワード、Float3 は 3 ワード。読まれなくなった値のワードは再利用され、定数はレジスタを使わない） |
-| `gpu-texture-slots` | 本当の制約 | GPU パーティクルあたりテクスチャ 4 枚（Scene Depth が 1 枚使います。Field は使いません） |
-| `unreal-srv-64` | 本当の制約 | シェーダーステージあたり 64 SRV（GPU パーティクルは 8） |
-| `unity-d3d11-uav-8` | 本当の制約 | D3D11 のコンピュートカーネルあたり 8 UAV（GPU パーティクルは 4） |
+| `gpu-particle-capacity` | 本当の制約 | GPU で動かす各 Particle カードの容量 |
+| `gpu-registers` | 本当の制約 | コンパイルされた GPU ステージあたり 512 ワードのレジスタ（Float は 1 ワード、Float3 は 3 ワード。読まれなくなった値のワードは再利用され、定数はレジスタを使わない） |
+| `gpu-texture-slots` | 本当の制約 | GPU で動かす Particle 1 つにつきテクスチャ 4 枚（Scene Depth が 1 枚使います。Field は使いません） |
+| `unreal-srv-64` | 本当の制約 | シェーダーステージあたり 64 SRV（GPU で動かす Particle は 8） |
+| `unity-d3d11-uav-8` | 本当の制約 | D3D11 のコンピュートカーネルあたり 8 UAV（GPU で動かす Particle は 4） |
 | `generated-draw-bindings` | 本当の制約 | スコープあたり 64 の生成描画テクスチャ |
 | `gpu-particle-stride` | 本当の制約 | GPU パーティクル 1 粒につき 512 バイト（カスタム属性を含む） |
 | `gpu-work-budget` | 一時的な制限 | GPU プログラム 1 つ、スコープ 1 つにつき 256 MiB |
 | `effect-gpu-memory` | 本当の制約 | 1 つのエフェクトの中で生きているもの全部で、GPU のメモリ 512 MiB（テクスチャのピクセルは数えません）。もっと必要なエフェクトは止まり、ログにエフェクトの名前、必要だった量、上限が出ます。Unreal はパーティクル、流体、プロシージャルのリソースを数えます。Unity と Godot は今のところ流体だけを数え、プロシージャルのリソースには別の上限があります（Unity は 128 MiB、Godot は 256 MiB）。流体の数に上限はありません |
 | `render-scope-draws` | 一時的な制限 | レンダースコープあたり 128 描画 |
 | `gpu-programs-per-scope` | 一時的な制限 | スコープあたり 16 GPU プログラム |
-| `gpu-ribbon-draws` | 一時的な制限 | GPU パーティクル 1 つにつき 8 リボンレンダラー |
+| `gpu-ribbon-draws` | 一時的な制限 | GPU で動かす Particle 1 つにつき Ribbon Renderer 8 つ |
 | `gpu-interpolated-points` | 本当の制約 | [補間](particle-topology.md#interpolate) のあとの GPU リボン 1 本につき 1,048,576 点（容量 × つなぎ方の点の数 × 1 つなぎの分割数） |
 | `procedural-texture-size` | 本当の制約 | [Procedural Texture](procedural-resources.md) は一辺 8,192 ピクセルまで（グラフィックスメモリ 512 MiB）。デバイスの上限がこれより小さいこともあります |
 | `pixel-program-rows` | 本当の制約 | Procedural Texture・Material のプログラムは 65,536 行（約 32,000 ステップ）まで。ノードの数に制限はありません |
@@ -116,7 +116,7 @@ GPU の Sprite / Model レンダラーでは GPU で並べ替えます。**正�
 
 エンジンは、LIBERA FX のシェーダーをプロジェクトで初めて使うとき（Unity では、パッケージを初めて読み込んだときや、
 シェーダーのバリアントを初めて使うとき）にコンパイルし、結果を残します。2 回目からはすぐに始まります。開発用の PC 1 台で新しいプロジェクトを測ると、Unity 6.3（D3D11）ではパッケージ全体で約 1.5 分です。
-GPU パーティクルのカーネルが約 30 秒、Fluid 2D と Fluid 3D の力のカーネルがそれぞれ 2〜3 秒、ほかのカーネルは
+GPU パーティクルのコンピュートシェーダーが約 30 秒、Fluid 2D と Fluid 3D の力のカーネルがそれぞれ 2〜3 秒、ほかのカーネルは
 どれも 5 秒未満、描画のパス（スプライトのバリアントをすべて含む）は全部で約 30 秒です。Unity 7.0 もほぼ同じです。時間は PC によって変わります。
 この時間は、プロジェクトのシェーダーのキャッシュ（Unity の `Library` フォルダー）
 ごとに 1 回だけかかります。そのフォルダーを消すと、もう一度かかります。
@@ -162,10 +162,10 @@ Godot のゲームでは、compute シェーダーの分がプレイヤーの PC
 2. 動かす秒数（既定 2 秒）を決めて **計測** を押します。
 3. フレームあたりの CPU 時間（最新・平均・最大）、システムごとの CPU パーティクル数・容量・メモリ、0 でないカウンターとその制限を確認します。システムのメモリーは生きているパーティクルの数に合わせて 64 個単位で容量まで増え、再生中は解放されません（準備済みの再生は最初から容量分を持ちます）。
 4. 各システムの Spawn と Update がどちらの経路で動いたかを確認します。CPU パーティクルの段階は通常 **まとめて実行する経路**（32 粒ずつ。インタープリターの約 10 倍速い）で動きます。乗れない段階には `Update: interpreter (reason: a custom node with state, set-up or clean-up)` のような行が出て、原因が 1 つのノードならそのノード名も出ます。理由は、まとめて実行する経路で扱えない Logical ノード（Loop Clock、Signal Capture、粒自身の Signal が Reset に届く Previous Value）、状態を持つカスタムノード、まとめて実行する経路でまだ扱えないパーティクルのノード、まとめて実行する経路で扱えない Signal のノードやとても長い Signal の流れ、カスタムノードにつないだ Particle Input、そのステップに届いたイベントやシグナル、値のエラー（0 での割り算など）、そして Update がまとめて動くときだけまとめて動く Spawn です。速くするには、そのノードを置き換えるか別の段階に移します。
-5. <a id="gpu-children"></a>Spawnable Group の中の GPU Particle が、インスタンスをまとめて動かしているかを確認します。エンジンは 1 つのテンプレートの生きているインスタンスすべてを **1 ステップ 1 回のディスパッチ** でシミュレーションします（同じエフェクトのヒット 100 個でも GPU のパスは 1 個分とほぼ同じ）。インスタンスごとの時間・デルタ・シード・ステップ数・行列はデータとして渡すので、時間の速さが違ってもまとめて動きます。まだインスタンスごとに動くシステムには `GPU Sparks (Hit): one dispatch per instance (topology: ...)` のような行が出ます。理由はまとめ処理の現在の制限で、広げていく予定のものです（避けるべきノードという意味ではありません）。GPU Topology（Ribbon レンダラー、カスタム Topology）、Constraint、GPU のイベントスポーンと Event Points、GPU Point Set の公開、Particle Field と Field の読み戻し、同じインスタンスの流体を読むテクスチャスロット、World Field や Point Set の読み取りです。3 つのエンジンとも同じようにまとめて動かします。まとめて動くシステムは、パーティクルを自分のプログラムの **共有 GPU プール** に置きます。プールはプログラムごとに 1 つで、そのプログラムを使うエフェクトやパッケージがすべて共有し、1 フレームにカーネルごと 1 回でまとめて進みます。`Shared GPU pools: Sparks (Hit) 20.0 KiB a running system` の行は、動いているシステム 1 つがそこで使うメモリです。空になったプールは 2 秒残すので、数フレームごとに生成と破棄を繰り返すエフェクト（ヒットや足音）は、確保し直さずに同じプールを使います。MCP の `libera_statistics` も同じ内容を `gpuBatch`（`storage`、`slotBytes`）で返し、エンジンごとの理由は `engines` に入ります。
+5. <a id="gpu-children"></a>Spawnable Group の中の GPU で動かす Particle が、インスタンスをまとめて動かしているかを確認します。エンジンは 1 つのテンプレートの生きているインスタンスすべてを **1 ステップ 1 回のディスパッチ** でシミュレーションします（同じエフェクトのヒット 100 個でも GPU のパスは 1 個分とほぼ同じ）。インスタンスごとの時間・デルタ・シード・ステップ数・行列はデータとして渡すので、時間の速さが違ってもまとめて動きます。まだインスタンスごとに動くシステムには `GPU Sparks (Hit): one dispatch per instance (topology: ...)` のような行が出ます。理由はまとめ処理の現在の制限で、広げていく予定のものです（避けるべきノードという意味ではありません）。GPU Topology（Ribbon レンダラー、カスタム Topology）、Constraint、GPU のイベントスポーンと Event Points、GPU Point Set の公開、Particle Field と Field の読み戻し、同じインスタンスの流体を読むテクスチャスロット、World Field や Point Set の読み取りです。3 つのエンジンとも同じようにまとめて動かします。まとめて動くシステムは、パーティクルを自分のプログラムの **共有 GPU プール** に置きます。プールはプログラムごとに 1 つで、そのプログラムを使うエフェクトやパッケージがすべて共有し、1 フレームにステージごと 1 回でまとめて進みます。`Shared GPU pools: Sparks (Hit) 20.0 KiB a running system` の行は、動いているシステム 1 つがそこで使うメモリです。空になったプールは 2 秒残すので、数フレームごとに生成と破棄を繰り返すエフェクト（ヒットや足音）は、確保し直さずに同じプールを使います。MCP の `libera_statistics` も同じ内容を `gpuBatch`（`storage`、`slotBytes`）で返し、エンジンごとの理由は `engines` に入ります。
 6. <a id="unmerged-draws"></a>まとめて描けないレンダラーを確認します。同じテンプレートのエフェクトはマテリアルを共有するので、たくさん出してもまとめて描けます（[描画のバッチ化](engine-integration.md#draw-batching)）。`Not merged: Sparks: /Game/M_Spark: animated material parameter Glow: ...` のような行は、エンジンマテリアルのパラメーターをグラフで動かしているという意味です。この場合はエフェクトごとに別のマテリアルになり、描画もまとまりません。パラメーターを定数にするか、パーティクルの色を使うとまとまります。MCP の `libera_statistics` も同じ内容を `unmerged` で返します。
-7. <a id="unwritten-attributes"></a>GPU Particle のカスタム属性が 0 のままなら、`GPU Sparks: nothing writes Heat, so it is not stored and reads 0` のような行を探します。Spawn か Update のカーネルでその属性に書き込んでください。書き込むまではメモリーを使いません。MCP `libera_statistics` では `gpuUnwrittenAttributes` に同じ内容が入ります。
-8. <a id="gpu-instructions"></a>GPU が 1 粒ごとに実行する命令の数を確認します。`GPU Sparks: Spawn 15, Update 17, Render Graph 36 instructions per particle` のような行です（数字は例です）。書き出したパッケージに入る命令をそのまま数えています。Render Graph は、CPU Particle の粒も含めて、描く粒ごとに動きます。レンダラーが複数あるシステムでは、レンダラーごとの数が並びます。グラフの 2 つの版を比べるための数で、時間ではありません。ノイズ 1 回は、足し算 1 回よりずっと重い命令です。前の版で書き出したエフェクトには、もっと多くの命令が入っていることがあります。その場合は書き出し直してください。MCP `libera_statistics` では `gpuInstructions` に同じ内容が入ります。
+7. <a id="unwritten-attributes"></a>GPU で動かす Particle のカスタム属性が 0 のままなら、`GPU Sparks: nothing writes Heat, so it is not stored and reads 0` のような行を探します。**Spawn** か **Update** のグラフでその属性に書き込んでください。書き込むまではメモリーを使いません。MCP `libera_statistics` では `gpuUnwrittenAttributes` に同じ内容が入ります。
+8. <a id="gpu-instructions"></a>GPU が 1 粒ごとに実行する命令の数を確認します。`GPU Sparks: Spawn 15, Update 17, Render Graph 36 instructions per particle` のような行です（数字は例です）。書き出したパッケージに入る命令をそのまま数えています。Render Graph は、CPU で動く粒も含めて、描く粒ごとに動きます。レンダラーが複数あるシステムでは、レンダラーごとの数が並びます。グラフの 2 つの版を比べるための数で、時間ではありません。ノイズ 1 回は、足し算 1 回よりずっと重い命令です。前の版で書き出したエフェクトには、もっと多くの命令が入っていることがあります。その場合は書き出し直してください。MCP `libera_statistics` では `gpuInstructions` に同じ内容が入ります。
 9. 任意（バジェット）: **計測** の前に **予算プロファイル** にランタイムプロファイル（`.lfxprofile`）を入れると、そのバジェットの下で再生します。非表示や停止になるか、いつからか、どの上限（全体か予算グループ）を超えたかを、それぞれの使用量と上限と一緒に表示します（[Quality and LOD](quality-lod.md#budget)）。バジェットは使うときだけです。プロファイルがなければ何も制限されません。
 10. 続けて、下の **このマシンでの CPU** を確認します。
 

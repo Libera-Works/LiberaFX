@@ -97,7 +97,7 @@ LIBERA FX uses three small VMs:
 | VM | What it runs |
 | --- | --- |
 | CPU | CPU Particle, Effect Graph, Render Graph |
-| GPU | GPU Particle, GPU Render Graph |
+| GPU | Particle (when **Runs on** is **GPU**), GPU Render Graph |
 | Pixel | Procedural Textures and Procedural Materials |
 
 The CPU VM processes many particles at a time, running one instruction after another across them. Core never creates threads of its own; the engine lends its own.
@@ -154,7 +154,7 @@ While you edit, you see the effect in the engine itself. Live Preview compiles t
 | If you want to | Read |
 | --- | --- |
 | Integrate LIBERA FX into your own engine | [Integrate into your own engine](custom-engine.md) |
-| Author and run GPU particles | [GPU Particle Authoring](gpu-particles.md) |
+| Author and run particles on the GPU | [Particles on the GPU](gpu-particles.md) |
 | Add your own operators with node packs | [Node packs](node-packs.md) |
 | Check differences between the engines | [Engine differences](engine-differences.md) |
 | Convert projects from the command line | [Batch conversion](batch-conversion.md) |

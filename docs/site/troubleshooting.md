@@ -59,7 +59,7 @@ then connect the material to the renderer's **Material** pin. Also check the ren
 
 ## A texture animation is not playing
 
-Select the particle (CPU or GPU) or Direct Draw and choose **Apply to selected node** in the
+Select the Particle card (running on CPU or GPU) or Direct Draw and choose **Apply to selected node** in the
 **Sprite Animation** pane. The animation is stored on its Sprite renderer, and the material plays it:
 the built-in Sprite material does so by itself; your own material must read the flipbook values.
 FPS, range and loop come from that editor. The texture bound in the engine must have
@@ -68,7 +68,7 @@ the same pixel size. See [Sprite Animation](sprite-animation.md).
 ## The effect ends or loops too soon
 
 The preview range/loop and **Life Time** serve different purposes. Check both.
-Continuously running root GPU/Fluid 2D effects also need the appropriate
+Continuously running root **Particle** (GPU) / Fluid 2D effects also need the appropriate
 **End automatically when idle** setting (click empty space in the root Effect Graph: the inspector's **Effect lifetime** card);
 spawned effects need a Spawn Signal and lifetime.
 See [time and lifetime](glossary.md#time).
@@ -159,13 +159,7 @@ project, or replace the node with an installed type. Replacing keeps the
 node's name, position and the parameters that match; wires follow ports with
 the same id or name, and the wires that find no port are listed (you can also ask AI Chat or an MCP client to replace it).
 
-A node inside a GPU Particle's kernel shows the same mark when its operator comes
-from a node pack that is not installed, or that does not have it. The name on the
-node starts with the pack (`studio.nodes.fx/Pulse`). Its settings and wires are
-kept in the same way, and the export stops and names the GPU Particle, the node
-and the pack.
-
-[![A GPU node whose node pack is not installed](images/editor/gpu-missing-operator-en.png)](images/editor/gpu-missing-operator-en.png)
+A node from a node pack that is not installed, or that does not have that node, shows the same mark in Spawn, Update, Render Graphs and Effect Graphs. Its settings and wires are kept in the same way, and **Export VFX** stops and names the card, the node and the pack.
 
 <span id="missing-asset"></span>
 
@@ -188,8 +182,8 @@ A custom attribute is now chosen by its name, not by a number. This concerns **R
 **Particle values → Material**, and on CPU particles also the numbered pins of the stage cards and the cards that read and write
 one. The error points at the card.
 
-* **GPU particles:** choose the attribute in the list: 0, 1 and 2 were `Custom0`, `Custom1` and `Custom2`.
-  These are attributes like your own now: you can rename or remove them, and a new GPU Particle does not have them.
+* **On the GPU:** choose the attribute in the list: 0, 1 and 2 were `Custom0`, `Custom1` and `Custom2`.
+  These are attributes like your own now: you can rename or remove them, and a new Particle card does not have them.
 * **CPU particles:** add the attributes to the particle first ([Give particles values of your own](cpu-particles.md#custom-attributes)),
   then wire the new pins and place **Particle Custom Attribute** or **Set Particle Custom Attribute** instead of the old cards.
 
@@ -199,17 +193,13 @@ A material link that took two or three numbers at once now needs one attribute w
 
 A Procedural Material on a particle's card has a **Particle Param** that finds no value. Without a link it reads the
 attribute with its own name and the same number of values. Choose a value in the card's Inspector, under
-**Particle values → Material**, or add that attribute to the particle and write it in **Spawn**. A CPU
-Particle can also write the value with a **Set Material Param** node of that name and **Type**. A Ribbon card of CPU particles always
+**Particle values → Material**, or add that attribute to the particle and write it in **Spawn**. On the CPU, a Particle card can also write the value with a **Set Material Param** node of that name and **Type**. A Ribbon card on the CPU always
 needs the link or that node. A Metaball card has
 no particle values for its material: take the Particle Param out of that material.
 
-## A GPU operator "has no pack name" {#gpu-operator-names}
+## An old GPU operator "has no pack name" {#gpu-operator-names}
 
-Projects store GPU Particle operators with the name of their node pack
-(`libera.nodes.gpu/Add`). A project saved by an older preview version has only `Add`,
-and the message names the GPU Particle, the node and the operator. Convert the project
-with this script (Python 3). It is in the LIBERA FX repository, and the
+Projects saved by an older preview version stored legacy GPU operators without the name of their node pack (`Add` instead of `libera.nodes.gpu/Add`), and the message names the card, the node and the operator. Convert the project before opening it with this script (Python 3). It is in the LIBERA FX repository, and the
 [release page](https://github.com/Libera-Works/LiberaFX/releases) has it as a
 download that runs by itself (leave out `Tools/` then):
 

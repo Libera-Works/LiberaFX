@@ -288,7 +288,7 @@ Keep the same per-frame order used by the reference implementations:
 2. **Advance** with monotonic, unscaled time and unscaled frame delta: `advance(time, delta)`. If it returns `QueueRejected`, `eventCapacity` or more events are unread and nothing advanced; drain events and retry at the same time, up to 16 times. `host::advanceRetrying(host, time, delta, drain)` does this, and `host::advanceFrame(host, inputs, time, delta, drain)` (C ABI `libera_frame_inputs_advance`) runs steps 1–3 in one call (in the C ABI, `drain` runs outside the library lock). GPU particle births come from `host::scopeEmissionWindow` (`libera_spawnable_host_emission_window`).
 3. **Drain outputs**: `popEvent` (lifecycle, spawns, ends), `popGameIoEvent` (Output Signals and properties), CPU particle events and statistics.
 4. **Render**: read each scope's particles, execute GPU work in Stage 2, draw renderers and read post-process entries if your engine has a post stack.
-5. **End**: soft end with `finish(seconds)` (`libera_spawnable_host_finish`), hard end with `stop()` ([Finish and Stop](signals-and-lifecycle.md#finish)). Release or return the host to a pool when the root reports finished. Read `finishState()` (`libera_spawnable_host_finish_state`) every frame for **Finish State** nodes: pass `FinishTime` (time + 1 while finishing, else 0) and `FinishProgress` to GPU kernels and `libera_render_graph_set_finish_state`. When `requested` (first C value is 2) is set, stop setting the take-events bit on root GPU event spawns.
+5. **End**: soft end with `finish(seconds)` (`libera_spawnable_host_finish`), hard end with `stop()` ([Finish and Stop](signals-and-lifecycle.md#finish)). Release or return the host to a pool when the root reports finished. Read `finishState()` (`libera_spawnable_host_finish_state`) every frame for **Finish State** nodes: pass `FinishTime` (time + 1 while finishing, else 0) and `FinishProgress` to GPU particle programs and `libera_render_graph_set_finish_state`. When `requested` (first C value is 2) is set, stop setting the take-events bit on root GPU event spawns.
 
 Ordinary host calls are owner-thread only and never concurrent; see [Threads](#threads) to share simulation across cores.
 
@@ -573,7 +573,7 @@ Core orders passes inside one list automatically: fluids run first (so Point Set
 | `graphs`, `sorts`, `instances`, `parameters` | `LiberaGpuWorkGraph`, `LiberaGpuWorkSort`, `LiberaGpuWorkInstances`, `LiberaGpuWorkParameters` | Per-camera Render Graph rows, particle draw order, sprite/model instance transforms and material parameters |
 | `metaballs` | `LiberaGpuWorkMetaballs` | Fused triangle surface and indirect draw arguments (`libera_metaball_tri_table`) |
 | `boxes`, `reaches` | `LiberaGpuWorkBox`, `LiberaGpuWorkReach` | Measured draw bounds (`libera_drawn_box_add`) and reach / longest World Offset read-backs |
-| `lights` | `LiberaGpuWorkLights` | GPU Light Renderer fake lights appended after CPU fake lights (`libera_fake_light_rows`) |
+| `lights` | `LiberaGpuWorkLights` | Light Renderer fake lights from GPU particles appended after CPU fake lights (`libera_fake_light_rows`) |
 | `procedurals` | `LiberaGpuWorkProcedural` | A band of lines of a Procedural Texture; split long bakes into several bands, one call and one submission each, using `libera_procedural_pixel_bake_lines` |
 
 </details>

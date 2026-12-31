@@ -2,7 +2,7 @@
 title: Niagara から移る
 ---
 
-[トップ](index.md) · [CPU Particle](cpu-particles.md) · [Render Graph](render-graph.md)
+[トップ](index.md) · [Particle](cpu-particles.md) · [GPU で動かす Particle](gpu-particles.md) · [Render Graph](render-graph.md)
 
 # Niagara から移る
 
@@ -25,7 +25,7 @@ title: Niagara から移る
 | あなたの知っているもの | LIBERA FX |
 |---|---|
 | Niagara System | エフェクト（`.lfxproj`）。ルートの Effect Graph |
-| Emitter | Effect Graph の **CPU Particle** / **GPU Particle** ノード |
+| Emitter | Effect Graph の **Particle** ノード（**動かす場所** で **CPU** / **GPU** を選択） |
 | Emitter Spawn / Emitter Update | パーティクルの **Emission** グラフ |
 | Particle Spawn | **Spawn** ステージ |
 | Particle Update | **Update** ステージ |
@@ -34,7 +34,7 @@ title: Niagara から移る
 | User Parameters | ゲーム I/O の入力・Spawn Input・Owner Matrix |
 | Niagara Component | エンジン側の Libera Effect コンポーネント（SDK） |
 
-1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。同じモジュールを、GPU パーティクルのカーネルにも置けます（[GPU の標準モジュール](gpu-particles.md#gpu-standard-modules)）。
+1 つの層（炎の 1 層など）は、Spawn で初期値を 1 回だけ決め、Update で毎ステップ動かし、レンダラーのカードで描きます。よく知っているモジュールは、Spawn や Update に置く [標準モジュール](cpu-particles.md#standard-modules)（Initialize Particle、Add Velocity、Size / Color over Life、Drag、Noise Force など）で、設定はインスペクターで変えます。ほかは数個のノードの組み合わせです。よく使う組み合わせは Graph Group にして再利用できます。同じノードとモジュールが CPU と GPU の両方で動きます（[GPU で動かすパーティクル](gpu-particles.md#gpu-standard-modules)）。
 
 ## 考え方の違い {#mindset}
 
@@ -60,7 +60,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Add Velocity / Add Velocity in Cone | ✓ あり | **速度を足す**（Add Velocity）標準モジュール（Direction のまわりのコーン、ランダムな速さ）、外向きの速さは **点から速度を足す**（Add Velocity from Point）。エミッターの向きには **方向を変換** で合わせる。[標準モジュール](cpu-particles.md#standard-modules) を参照。 |
 | Inherit Velocity | ✓ あり | Spawn の **速度の継承**（Inherit Velocity）標準モジュール（Amount）。追いかけ続けるには Update の **Emitter 追従 (Follow Emitter)**。 |
 | Local Space | ↔ 別のやり方 | パーティクルはエフェクトの空間で動く。**Emitter 行列**（Emitter Matrix）に変換をつなぎ、Update に **Emitter 追従 (Follow Emitter)** を足すとエミッターと一緒に動く。 |
-| Warmup Time | ✓ あり | ルートの [Effect Warmup](time-and-determinism.md#effect-warmup)。エフェクト全体に働きます。CPU パーティクルだけが対象です。 |
+| Warmup Time | ✓ あり | ルートの [Effect Warmup](time-and-determinism.md#effect-warmup)。エフェクト全体に働きます（CPU・GPU パーティクルが対象。流体は対象外）。 |
 | Max particles (fixed allocation) | ✓ あり | パーティクルの **パーティクル上限**（固定。超えた分は[生まれず、数えられる](limits-and-costs.md#what-is-counted)）。 |
 | Deterministic random seed | ✓ あり | パーティクルの **Seed**。同じグラフと Seed なら同じ結果（[時間と決定性](time-and-determinism.md)）。 |
 
@@ -73,19 +73,19 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Drag | ✓ あり | 標準モジュール **ドラッグ (Drag)**。 |
 | Vortex Velocity / Force | ✓ あり | 標準モジュール **渦フォース (Vortex Force)**。 |
 | Acceleration Force / Linear Force | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
-| Point Attraction Force | ✓ あり | CPU：**点への引力**（Point Attraction Force）標準モジュール（Strength、Radius で減衰）。GPU：同じモジュールを [Update カーネルに](gpu-particles.md#gpu-standard-modules)置く、または **Spring / Arrive**（[Goal](particle-goals.md)）。 |
-| Curl Noise Force | ✓ あり | CPU パーティクル：標準モジュール **ノイズフォース (Noise Force)**（流れるカールノイズ）、または Update の **カールノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード。GPU パーティクル：プログラムの `curlnoise`・`turbulence`・`fbm`（同じ値）。 |
+| Point Attraction Force | ✓ あり | **点への引力**（Point Attraction Force）標準モジュール（Strength、Radius で減衰）、または **Spring / Arrive**（[Goal](particle-goals.md)）。CPU でも GPU でも使えます。 |
+| Curl Noise Force | ✓ あり | 標準モジュール **ノイズフォース (Noise Force)**（流れるカールノイズ）、または Update の **カールノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード（CPU・GPU 共通）。 |
 | Scale Color / Color from curve | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life）標準モジュール。 |
 | Scale Sprite Size / Scale Mesh Size | ✓ あり | **寿命でサイズ**（Size over Life）標準モジュール（Start / End Scale と Scale Curve）。速さでは **速さでサイズ**（Size by Speed）。 |
 | Sprite Rotation Rate / Mesh Rotation | ✓ あり | ロールは **回転の速さ**（Rotation Rate）（毎秒の度、± 乱数）か **寿命で回転**（Rotation over Life）標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |
 | Limit velocity | ✓ あり | **速度の制限**（Limit Velocity）標準モジュール（Max Speed、Dampen）。 |
 | Kill Particles in Volume | ✓ あり | Update の **球の中で消す**（Kill in Sphere） / **箱の中で消す**（Kill in Box）標準モジュール（Invert で外側を消す）。 |
-| Collision | ✓ あり | CPU の Update で **平面に衝突**・**球に衝突**・**箱に衝突**（Field なし）、GPU の Update で **Collide Shape**。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。レベルそのものとの衝突は、CPU の Update で **シーンの深度に衝突**（Field なし。画面に映っている物だけで、深度は 1〜2 フレーム前のもの。[カメラに映る物との衝突](cpu-particles.md#collide-with-the-scene-depth) を参照）。GPU パーティクルは Scene Depth の Field に **Collide**。 |
+| Collision | ✓ あり | Update の **平面に衝突**・**球に衝突**・**箱に衝突**・**Collide Shape**（CPU・GPU 共通）。跳ね返り、摩擦、球や箱の中に閉じ込める、当たったら消す・数える・そこから生むための **Hit** の出力（Emit Event → [Event Points](point-sets.md#event-points)）。[衝突](cpu-particles.md#平面球箱との衝突) を参照。レベルそのものとの衝突は、Update で **Field に衝突**（Scene Depth の Field や SDF の Field。CPU・GPU 共通）、または CPU の **シーンの深度に衝突**（Field なし。画面に映っている物だけで、深度は 1〜2 フレーム前のもの。[カメラに映る物との衝突](cpu-particles.md#collide-with-the-scene-depth) を参照）。 |
 | Sub UV Animation | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
 | Dynamic Material Parameters / custom attributes | ✓ あり | **パーティクルカスタム属性** / **パーティクルカスタム属性を設定**（CPU でも GPU でも名前で選ぶ）。Render Graph では **描画パーティクルのカスタム属性** で読む。 |
 | Simulation stages, Grid 2D / 3D | ✗ なし | Effect Graph だけではできない。グリッドのシミュレーションは [Fluid](fluid.md) と World Field（「その先」参照）。 |
 | Neighbor Grid 3D | ✗ なし | Effect Graph だけではできない。近くのパーティクルを調べるのは Topology と World Field（「その先」参照）。 |
-| GPU simulation, custom HLSL | ✓ あり | **GPU Particle** ノード。カーネルを編集するか [.lsl シェーダー](shader-language.md) を書く。 |
+| GPU simulation, custom HLSL | ✓ あり | **動かす場所** を **GPU** にした **Particle** ノード、またはノードパックの[.lsl シェーダー関数](node-packs.md#own-shader-nodes)。 |
 
 ### 描画
 
@@ -93,15 +93,15 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
-| Sprite Renderer | ✓ あり | **CPU / GPU Sprite Renderer** のカードと、その [Render Graph](render-graph.md)。 |
+| Sprite Renderer | ✓ あり | **Sprite Renderer** カードと、その [Render Graph](render-graph.md)（CPU・GPU 共通）。 |
 | Facing and alignment modes | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
-| Mesh Renderer | ✓ あり | **CPU / GPU Model Renderer** のカード（Engine Model か Procedural Model）。 |
-| Ribbon Renderer | ✓ あり | パーティクルのトレイルに沿う **CPU/GPU Ribbon Renderer**、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
+| Mesh Renderer | ✓ あり | **Model Renderer** カード（Engine Model か Procedural Model。CPU・GPU 共通）。 |
+| Ribbon Renderer | ✓ あり | パーティクルのトレイルに沿う **Ribbon Renderer**（CPU・GPU 共通）、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
 | Beam Emitter Setup（ビームの始点と終点） | ↔ 別のやり方 | マテリアル [光る線](procedural-resources.md#glowing-line) の **Direct Ribbon** を **2 点の間の変換**で置いて伸ばす（始点と終点で位置・向き・長さが決まる。太さは **インスタンス経過時間**（Instance Age）で脈打つ）と、根元の光と当たった所の CPU パーティクル。`ReferenceBeam.lfxproj` を参照。動く 2 点の間のビームは、その 2 点を始点と終点につなぐだけです。 |
 | Light Renderer | ✗ なし | [Light のレンダラー](light-renderer.md)が動くのは、今は Godot だけ（#150）。 |
-| Decal Renderer | ✓ あり | **CPU Decal Renderer**（パーティクルごとに 1 枚）または Direct Draw の **Direct Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。GPU パーティクルには **GPU Decal Renderer** がある（デカールは数フレーム遅れてついていく）。 |
+| Decal Renderer | ✓ あり | **Decal Renderer** カード（パーティクルごとに 1 枚。GPU では数フレーム遅れてついていく）または Direct Draw の **Direct Decal Renderer**。[デカールのレンダラー](decal-renderer.md)を参照。 |
 | Component Renderer | ✗ なし | パーティクルごとのシーンオブジェクトはない。ゲームのコードは Game I/O のスクリプトアクションで呼ぶ。 |
-| Sort mode (view depth, distance) | ✓ あり | CPU・GPU の Sprite / Model Renderer の **パーティクルの並べ替え**：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [Draw Order](draw-order.md)。 |
+| Sort mode (view depth, distance) | ✓ あり | **Sprite Renderer** / **Model Renderer** の **パーティクルの並べ替え**（CPU・GPU 共通）：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [Draw Order](draw-order.md)。 |
 | Camera Offset | ✓ あり | Render Graph の **カメラ方向へずらす**（Camera Offset）標準モジュール。 |
 | Materials, dynamic parameters | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **Procedural Material**。色はインスタンスごとのデータとして届く。 |
 | Distortion / custom render targets | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[Render Target](render-targets.md)）。 |
@@ -163,5 +163,5 @@ Effect Graph だけではまだ作れないものと、その課題です。近�
 ## 次に読む
 
 * [最初の噴水を作る](first-fountain.md)：Spawn・Update・レンダラーを 1 つずつ触ります。
-* [CPU Particle](cpu-particles.md)・[GPU Particle](gpu-particles.md)：ステージ・標準モジュール・上限。
+* [Particle](cpu-particles.md)・[GPU で動かすパーティクル](gpu-particles.md)：ステージ・標準モジュール・上限。
 * [Render Graph](render-graph.md)：向き・色・サイズを描く直前に決めます。

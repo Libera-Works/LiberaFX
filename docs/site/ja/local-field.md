@@ -2,7 +2,7 @@
 title: Local Field
 ---
 
-[ホーム](index.md) · [World Field](fields.md) · [Fluid](fluid.md) · [GPU Particle](gpu-particles.md)
+[ホーム](index.md) · [World Field](fields.md) · [Fluid](fluid.md) · [Particles on the GPU](gpu-particles.md)
 
 # Local Field
 
@@ -101,8 +101,8 @@ World Field のグラフとの違い:
 
 グラフにあるものは、Field のノードも、流体も、Flow Map Field も、World Field と同じように名前で読みます。
 
-- **CPU パーティクル:** Spawn / Update ステージの **World Field** ノード。**ノードを追加 ▸ Field ▸ ◇ 名前** に、このスコープから読める Local Field、続いて World Field が並びます。
-- **GPU パーティクル:** `worldField("Vortex:force", @Position)` または World Field 命令。パーティクルの **Local Field** カードに、読める Field が出ます。
+- **Particle カード（CPU・GPU 共通）：** Spawn / Update ステージに **World Field** ノードを置きます。**ノードを追加 ▸ Field ▸ ◇ 名前** にこのスコープから読める Local Field、続いて World Field が並びます。粒の現在位置以外で読むときは **位置** ピンをつなぎます。
+- **動かす場所** が **GPU** のときは、Flow の先頭にある **Local Field** カードにも読める Field が並びます。
 
 流体と Flow Map Field は、**Velocity**・**Density**・**Temperature**・**Inside** を出します。だれも読まない流体は、読むための格子を作りません。例は [別の GPU パーティクルを動かす](fluid.md#drive-another-gpu-particle-system) を参照してください。
 

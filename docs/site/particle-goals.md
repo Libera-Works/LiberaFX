@@ -2,7 +2,7 @@
 title: Goals
 ---
 
-[Home](index.md) · [CPU particles](cpu-particles.md) · [GPU particles](gpu-particles.md)
+[Home](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md)
 
 # Goals
 
@@ -18,7 +18,7 @@ Each particle can remember where it should go (its **Target**, and a **Target Co
 
 ## Give each particle a target
 
-In a CPU particle's **Spawn** graph, open the advanced pins of **Particle Stage Output** and wire any position into **Target**: a fixed point, the **Owner Matrix** position, a **Game I/O** value, a random point, or a point read from a [Point Set](point-sets.md). Wire a colour into **Target Color** to blend toward it later.
+In a **Particle** card's **Spawn** graph, open the advanced pins of **Particle Stage Output** and wire any position into **Target**: a fixed point, the **Owner Matrix** position, a **Game I/O** value, a random point, or a point read from a [Point Set](point-sets.md). Wire a colour into **Target Color** to blend toward it later.
 
 **Home** needs no wiring. When something reads it (a Spring set to Home, an Arrive without Start, or **Particle Stage Input → Home**), each particle remembers the Position it was given in Spawn. Wire **Home** yourself to store another point. A Spawn that writes no Position cannot record Home; the compiler says so.
 
@@ -35,7 +35,7 @@ Add **Spring** to Update and wire its **Acceleration** into **Integrate Motion �
 | **Stiffness** | How hard it pulls. Higher returns faster. |
 | **Damping Ratio** | 1 arrives without bouncing; below 1 overshoots and wobbles; above 1 creeps in slowly. |
 
-Spring stays stable at high stiffness and low frame rates. When it is the only force, its **Velocity** output is the particle's next velocity: wire it straight to Particle Stage Output's Velocity.
+Spring stays stable at high stiffness and low frame rates. When it is the only force, its **Velocity** output is the particle's next velocity: wire it straight to **Particle Stage Output**'s Velocity.
 
 Add a World Field force to the Spring to let a character scatter or gather particles that settle back home when it leaves: see [Actor Field](fields.md#actor-field-characters-that-push-effects) and the `FieldActorSwarm` sample.
 
@@ -47,9 +47,7 @@ Home does not have to stay where the particle was born. Update may write **Parti
 
 Use it to keep a flow after a disturbance. In Update, move Home with the same motion the particle follows when nothing pushes it (for example a **Curl Noise** drift: **Particle Stage Input → Home** + drift × Step Delta → **Particle Stage Output → Home**), and add a **Spring** toward Home to the particle's forces. Move Home only by that drift, never by Fields or other forces. When a World Field or an [Actor Field](fields.md#actor-field-characters-that-push-effects) scatters the swarm, each particle settles back onto the path it would have followed, not back to where it was born. A particle nothing pushed stays on its Home, so pushed and calm particles with the same seed end on the same track.
 
-On GPU particles, write `@Home` in the Update kernel, for example `@Home += curlnoise(@Home, 7u, 2i, 0.5) * 0.6 * dt;` next to `spring(@Position, @Velocity, @Home, 6, 1)`.
-
-Sample: `CpuDriftHome` (a swarm drifting for ever on curl noise; a World Field Blast scatters it at 2 s and it rejoins the flow).
+Sample: `CpuDriftHome` (a swarm drifting for ever on curl noise; a World Field Blast scatters it at 2 s and it rejoins the flow). This works the same way whether **Runs on** is **CPU** or **GPU**.
 
 ## Arrive on time
 
@@ -59,16 +57,14 @@ Add **Arrive** to Update and wire its **Position** into **Particle Stage Output 
 
 - **Time** chooses the clock when the Time pin is unconnected: **Age** counts seconds since spawn; **Normalized Age** counts from 0 at birth to 1 at the end of life, so Arrival Time 1 means "at death".
 - **Easing** shapes the trip (the same easings as the Ease node). Back and Elastic swing past the goal on the way and still end on it.
-- **Color** blends **Source Color** into **Target Color** by the same progress: wire it into Particle Stage Output's Color. Each channel, alpha included, is mixed in linear space, and the progress is held between 0 and 1 for colour, so Back and Elastic swing the position but never push the colour past either end. The advanced inputs **Start Color** and **Target Color** replace the stored colours.
+- **Color** blends **Source Color** into **Target Color** by the same progress: wire it into **Particle Stage Output**'s Color. Each channel, alpha included, is mixed in linear space, and the progress is held between 0 and 1 for colour, so Back and Elastic swing the position but never push the colour past either end. The advanced inputs **Start Color** and **Target Color** replace the stored colours.
 - **Progress** goes from 0 to 1 with the same easing, for anything else you want to drive with the trip.
 
 Arrive sets the position directly, so forces (gravity, Fields, Spring) have no effect while its Position is written. To hand the particle back to forces after it lands, stop writing Arrive's Position (for example with a branch on Progress) and let a Spring hold it.
 
-## GPU particles
+## GPU particles {#gpu-particles}
 
-GPU particles store goals as custom attributes. In the stage settings, **+ Add Custom Attribute**: `Target` (Float3), `TargetColor` (Float4), `Home` (Float3) and `SourceColor` (Float4). Write Target and TargetColor in the Spawn kernel; a declared `Home` records the Spawn position by itself, and a declared `SourceColor` records the Spawn colour.
-
-The **Spring**, **Arrive**, **Arrive Progress** and **Arrive Color** operations work like the CPU nodes. When you place one, the editor wires the particle's Position, Velocity, Age, Home, Target, SourceColor and TargetColor for you. Spring gives an acceleration: multiply it by `DeltaTime` and add it to Velocity with your other forces. Arrive Color (`arriveColor(@SourceColor, @TargetColor, @Age, time, easing)` in the kernel text) gives the blended colour: write it to `@Color`.
+Goals work with the same **Particle Stage Output** / **Particle Stage Input** goal pins, **Spring**, and **Arrive** (`Position`, `Progress`, `Color`) nodes on both CPU and GPU: place **Spring** or **Arrive** in **Update** and the editor uses `Target`, `TargetColor`, `Home`, and `SourceColor` just like on the CPU.
 
 ## Morph between shapes {#morph-between-shapes}
 
@@ -80,7 +76,7 @@ A [Point Set](point-sets.md) gives every particle both a birth point and a goal.
 
 Change either shape in the Attribute Graph to morph between other forms. A **Point Set Weight** on either set narrows the count and the picks to the selected part (one section of a mesh, say). With engine meshes, the count is 0 until the engine has sent the mesh.
 
-On GPU particles, the kernels do the same by hand: one burst of 4,096, `@Lifetime` 0 for a `particleId` past `pointSetCount("MorphFrom:points")`, and `pointSetSample("MorphTo:vertex", floor(particleId * to / from))` for `@Target`.
+The same **Point Set Count**, **Point Set Sample**, **Read Point Attributes**, **Spring**, and **Arrive** nodes also run on the GPU when you switch **Runs on** to **GPU** (picking the Point Sets by name on the nodes).
 
 ## Morph between two logos {#morph-between-logos}
 
@@ -90,7 +86,7 @@ Particles can carry colour from one picture to another. Open the `CpuLogoMorph` 
 2. **Spawn**: a **Point Set Sample** on `LogoA` gives the Position and, through **Read Point Attributes → Color**, the particle's Color. A second Point Set Sample on `LogoB` (Stream 1, so it picks independently) gives **Target** and **Target Color**.
 3. **Update**: **Arrive** (2.5 s, In-Out Cubic) wires **Position** into Position and **Color** into Color. Source Color is the colour Spawn gave, so each particle turns from its place on logo A into its place on logo B.
 
-Edit either Procedural Texture to morph between your own logos, or pick an engine texture in a Point Texture's **Engine texture** to read an image from the engine. GPU particles do the same with `@Color` and `@TargetColor` from `pointSetRead("Color", …)` in Spawn, then `arrive` and `arriveColor` in Update.
+Edit either Procedural Texture to morph between your own logos, or pick an engine texture in a Point Texture's **Engine texture** to read an image from the engine. The same setup works on the GPU as well.
 
 ## From shape to shape without end: a drone show {#drone-show}
 
@@ -122,5 +118,5 @@ In a game, delete the Visitor and put a Field Source on the player or on a proje
 
 ## Next steps
 
-- [CPU particles](cpu-particles.md) and [GPU particles](gpu-particles.md).
+- [Particles](cpu-particles.md) and [Particles on the GPU](gpu-particles.md).
 - [Look up a node](node-reference.md).

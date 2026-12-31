@@ -2,7 +2,7 @@
 title: Particle
 ---
 
-[ホーム](index.md) · [CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md) · [Goal](particle-goals.md)
+[ホーム](index.md) · [Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md) · [Goal](particle-goals.md)
 
 # Particle
 
@@ -38,7 +38,7 @@ title: Particle
 
 ## 作って使う {#use}
 
-1. **粒を置きます。** Effect Graph に **CPU Particle** を置き、ダブルクリックして開きます。
+1. **粒を置きます。** Effect Graph に **Particle** カードを置き（**CPU Particle を追加** で **CPU**、**GPU Particle を追加** で **GPU** が設定されます）、ダブルクリックして開きます。
 2. **数を決めます。** **Emission** カードで、1 秒に出す数か、一度に出す数を入れます。
 3. **生まれたときを決めます。** **生成** カードで、場所、速さ、寿命、大きさ、色を決めます。
 4. **生きている間を決めます。** **更新** カードで、重力や風を加え、色や大きさを変えていきます。
@@ -47,19 +47,19 @@ title: Particle
 
 **コツ：** 手を動かして覚えるなら、[最初の噴水を作る](first-fountain.md) から始めます。
 
-## CPU Particle と GPU Particle {#cpu-or-gpu}
+## CPU と GPU {#cpu-or-gpu}
 
-カードの並びは同じです。迷ったら CPU Particle から始めてください。
+どちらも同じ **Particle** カードで、Flow の並び（**Emission → 生成 → 更新 → Connect → 描画**）も同じです。インスペクターの **動かす場所**（Runs on）で **CPU**（既定）か **GPU** を選び、グラフやレンダラーを保ったままいつでも切り替えられます。迷ったら **CPU** から始めてください。
 
-| | CPU Particle | GPU Particle |
+| | **CPU** で動かす | **GPU** で動かす |
 | --- | --- | --- |
 | 得意なこと | 火花、破片、花火の玉のように、1 粒ずつ細かく動かす | 砂嵐、魔法の塵、大雪のように、粒で空間を埋める |
-| 作り方 | ふつうのノードをつなぐ | GPU 用のノードをつなぐ |
-| ここにしかないもの | 近くの粒を調べる **近傍のパーティクル** | 煙の流れに乗る（[Fluid](fluid.md#drive-another-gpu-particle-system)） |
+| 作り方 | Spawn・Update・Connect・描画グラフ | 同じグラフ（切り替えたとき GPU で動かない Signal や近傍ノードは理由付きでグレー表示） |
+| ここにしかないもの | **近傍のパーティクル**、**Particle Output**、ステージ内の Signal | GPU での大量描画と、同じフレームの煙の流れに乗る処理（[Fluid](fluid.md#drive-another-gpu-particle-system)） |
 
 **コツ：** 1 つのエフェクトに両方を入れられます。目立つ火花は CPU、まわりの細かい塵は GPU にします。
 
-詳しく：[CPU Particle](cpu-particles.md) · [GPU Particle](gpu-particles.md)
+詳しく：[Particles](cpu-particles.md) · [Particles on the GPU](gpu-particles.md)
 
 ## 粒を生む {#birth}
 
@@ -217,6 +217,6 @@ title: Particle
 ## 次に進む
 
 - サンプル `CpuFountain` を開き、**Emitter Rate** を 20 と 2000 にして見比べます。
-- [CPU Particle](cpu-particles.md)：カードごとの画面と、すべての設定。
-- [GPU Particle](gpu-particles.md)：たくさんの粒を動かす。
+- [Particles](cpu-particles.md)：カードごとの画面と、すべての設定。
+- [Particles on the GPU](gpu-particles.md)：たくさんの粒を動かす。
 - [Goal](particle-goals.md)：形から形への変身。

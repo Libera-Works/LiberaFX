@@ -133,7 +133,7 @@ A floor, a ball or a box that joined particles cannot enter. Put one card for ea
 | **Collide radius** | It lies close on the surface | It floats above the surface. For a thick rope take half its thickness |
 | **Collide friction** | Slippery: the cloth on the ball slides down and gathers below | It stays where it touched, as if glued |
 
-**Tip:** you do not see the shape itself. Put a model of the same size at the same place. With a matrix on its **Matrix** pin the shape [moves](constraints.md#moving-shapes), for CPU particles and Point Sets. On a GPU particle a wired Matrix is an error that names the node. Nothing bounces off a shape; for that, use the [Collide nodes](cpu-particles.md#collide-with-planes-spheres-and-boxes).
+**Tip:** you do not see the shape itself. Put a model of the same size at the same place. With a matrix on its **Matrix** pin the shape [moves](constraints.md#moving-shapes), for CPU particles and Point Sets. When **Runs on** is **GPU**, a wired Matrix is an error that names the node. Nothing bounces off a shape; for that, use the [Collide nodes](cpu-particles.md#collide-with-planes-spheres-and-boxes).
 
 **Tip:** a second Constraint does not know the shapes of the first one and can pull particles through its floor. Put the same shape into [both](constraints.md#several).
 
@@ -168,4 +168,4 @@ More: [Constrain Points](constraints.md#point-sets-constrain-points) · [Every c
 
 - Open the sample `CpuConstraintRope`, set **Compliance** of the Constraint Solver to 0.001, and play it. The rope turns into rubber.
 - [Constraint Solver](constraints.md), for the samples, every setting and how much can be joined.
-- [Constraints of GPU Particle](gpu-particles.md#gpu-constraints), for ropes and cloth made of GPU particles.
+- [Constraints on the GPU](gpu-particles.md#gpu-constraints), for ropes and cloth made of GPU particles.

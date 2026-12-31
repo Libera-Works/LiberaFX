@@ -2,7 +2,7 @@
 title: Fluid
 ---
 
-[Home](index.md) · [Local Field](local-field.md) · [World Fields](fields.md) · [GPU particles](gpu-particles.md)
+[Home](index.md) · [Local Field](local-field.md) · [World Fields](fields.md) · [Particles on the GPU](gpu-particles.md)
 
 # Fluid
 
@@ -239,8 +239,8 @@ Try the ready-to-edit [Fluid 2D velocity and GPU particle sample](gpu-particles.
 
 A fluid is a [Field](local-field.md) of its Local Field graph. A particle reads it by its name, like every other Field.
 
-1. Put the fluid in a scope's Local Field graph and give it a name, for example `Smoke`. Put the GPU Particle in that scope or a scope below it.
-2. In a kernel of the particle, add the **World Field** operation and pick the fluid and an output, or write `worldField("Smoke:velocity", @Position)`.
+1. Put the fluid in a scope's Local Field graph and give it a name, for example `Smoke`. Put a **Particle** card (with **Runs on** set to **GPU**) in that scope or a scope below it.
+2. In Spawn or Update of the **Particle** card, add a **World Field** node and pick the fluid and an output (wire **Position** to sample anywhere else).
 
 | Output | Meaning |
 | --- | --- |
@@ -249,12 +249,7 @@ A fluid is a [Field](local-field.md) of its Local Field graph. A particle reads 
 | **Temperature** | The heat of a fire or of smoke. |
 | **Inside** | 1 where the fluid is, 0 outside its box. |
 
-```text
-@Velocity = worldField("Smoke:velocity", @Position);
-@Alive = greaterthan(worldField("Smoke:density", @Position), .01);
-```
-
-Outside its box a fluid gives 0. For another value there, choose it with Inside: `select(greaterthan(worldField("Smoke:inside", @Position), 0), worldField("Smoke:velocity", @Position), float3(0, 1, 0))`. A particle can read as many fluids as it likes, 2D and 3D together.
+Outside its box a fluid gives 0. For another value there, use **Compare** (`Inside > 0`) and **Select** to choose between the fluid's velocity and a fallback vector. A particle can read as many fluids as it likes, 2D and 3D together.
 
 To spawn particles only where there is smoke, compare the density at random positions in Spawn. The fluid runs before the particles in the same frame. For a fixed flow from a texture, use a [Flow Map Field](local-field.md#flow-map-field).
 

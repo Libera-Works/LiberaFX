@@ -1153,7 +1153,7 @@ GPU · [Point Set](point-sets.md)
 GpuDecalLights
 {: .doc-card-title}
 
-地面の上を走る光の輪。GPU Decal Renderer を使います。Godot の Mobile では、1 つのメッシュの床に、40 枚のうち 8 枚だけ出ます。  
+地面の上を走る光の輪。GPU で動かす Particle カードの Decal Renderer を使います。Godot の Mobile では、1 つのメッシュの床に、40 枚のうち 8 枚だけ出ます。  
 GPU · [Decal](decal-renderer.md)
 {: .doc-card-desc}
 
