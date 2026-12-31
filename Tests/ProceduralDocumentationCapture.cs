@@ -114,7 +114,8 @@ internal static class ProceduralDocumentationCapture
             Settle(window, 1500);
             Save("material-stack");
             graph.SwitchCardDisplay(nodes: true);
-            Settle(window, 2500);
+            Pictures(graph);
+            Settle(window, 700);
             Save("material-nodes");
             // #192: a model with branches.
             graph.NavigateToGraph(0);
@@ -122,7 +123,8 @@ internal static class ProceduralDocumentationCapture
             var flowers = graph.CreateNode(new("ProceduralModel"), 100, 400);
             graph.ApplyProceduralGraph(flowers, ParticleSamples.Create(ParticleSamples.PetalsName).Nodes.Single(node => ProceduralGraph.IsModel(node.Kind)).ChildGraph!);
             graph.OpenCardDisplay(graph.GetNode(flowers.Id), nodes: true);
-            Settle(window, 2500);
+            Pictures(graph);
+            Settle(window, 700);
             Save("model-nodes");
             graph.NavigateToGraph(0);
             graph.EnterLayer(GraphLayer.Effect);
@@ -140,6 +142,10 @@ internal static class ProceduralDocumentationCapture
             Save("model-revolve");
         }
         finally { window.Close(); }
+
+        // Each node draws its small picture in the background, on a busy PC long after the canvas stands.
+        void Pictures(GraphWorkspaceViewModel shown) => DocumentationPicture.WaitFor(window,
+            () => shown.Nodes.Any(node => node.HasPicture) && shown.Nodes.All(node => !node.HasPicture || node.Picture is not null), "the pictures on the nodes");
 
         void Save(string display)
         {
