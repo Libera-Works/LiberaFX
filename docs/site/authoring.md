@@ -75,7 +75,7 @@ Each calculation in a formula is one ordinary node, so a formula costs the same 
 - **Timeline** Signal keys are timed arrivals. Keep the distinction between
   the graph's authored keys and the editor's playback range, speed, and loop.
 
-![F-Curve editor pane for shaping parameter curves over time](images/editor/f-curve-en.png)
+![F-Curve pane with a curve of four keys, the second one selected](images/editor/f-curve-en.png)
 
 ## Choose a group
 

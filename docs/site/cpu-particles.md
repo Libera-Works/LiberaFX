@@ -34,7 +34,7 @@ Select **Particle** to set **Runs on** (**CPU** or **GPU**), **Particle capacity
 
 Double-click the particle to open its Flow. Each card opens the graph or settings for one stage. The order of the stages is fixed; inside each stage you wire nodes freely. **Flow notes** keeps comments for the particle. **Connect** is empty at first: **+ Add** puts [Topology and Constraint cards](constraints.md#connect) into it, in the order you choose.
 
-[![CPU Particle Flow with the stages Emission, Spawn, Update and Connect](images/editor/cpu-particles-stages-en.png)](images/editor/cpu-particles-stages-en.png)
+[![CPU Particle Flow with the stages Emission, Spawn, Update and Connect, and the renderer under Target: Framebuffer](images/editor/cpu-particles-stages-en.png)](images/editor/cpu-particles-stages-en.png)
 
 ### 3. Spawn: set initial values once
 

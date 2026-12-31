@@ -24,7 +24,7 @@ renderers under their Target cards. A new particle starts with
 particle has only **Target: Render Texture “Distortion”**, so its sprite draws
 into the slot and not on screen:
 
-[![The Flow of the Shock wave particle: Spawn, Update and Connect, then Target: Render Texture “Distortion” with a Sprite Renderer, + Add Renderer and + Add Target](images/editor/render-targets-flow-en.png)](images/editor/render-targets-flow-en.png)
+[![The Flow of the Shock wave particle: Emission, Spawn, Update and Connect, then Target: Render Texture “Distortion” with a Sprite Renderer, + Add Renderer and + Add Target](images/editor/render-targets-flow-en.png)](images/editor/render-targets-flow-en.png)
 
 - Each Target card has its own **+ Add Renderer**. It offers only the
   renderers that Target can take. Sprite, Model, Metaball and Ribbon cards go

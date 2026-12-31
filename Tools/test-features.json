@@ -7559,6 +7559,7 @@
       "summary": "Headless editor captures that render the screenshots used by the documentation, and the docs tooling.",
       "paths": [
         "Tests/*DocumentationCapture.cs",
+        "Tests/DocumentationPicture.cs",
         "Tests/DocumentationCaptureTests.cs",
         "Tools/Stage-Documentation.py",
         "Tools/Generate-NodeReference.py",

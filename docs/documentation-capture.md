@@ -32,7 +32,18 @@ output directory:
 - `--procedural-documentation <newdir>`
 - `--noise-documentation <newdir>` (every kind of the Noise card, for `noises.md`; no screens). `--noise-card` fails when a stored
   picture is not what the noise draws today
-- `--all-documentation <newdir>` (runs all eight suites into one new directory)
+- `--feature-documentation <newdir>` (what single tests draw, under the names of the pages: `draw-lines`, `emit-from-shape`,
+  `emit-from-shape-reason`, `point-set-shape-cards`, `text-curves`, `formula-field`; `revision-history` of a small Git repository,
+  so `git` must be installed; and `readme-fireworks-en` and `readme-chat-en` of the README, where a test adapter plays back the conversation)
+- `--all-documentation <newdir>` (runs all nine suites into one new directory)
+
+`Tests/DocumentationPicture.cs` holds what every capture needs. `Ready` waits until transitions have ended, shows the data folder
+as `%LOCALAPPDATA%`, and **fails when a visible text still has a folder of the PC or the name of its account**. `Fit` makes the
+window as high as a Flow. The editor suite starts each language with an empty data folder and a new window, so the English and the
+Japanese picture show the same state. Panes that need an engine, a game or a model (Content, Debug, Profiler, Live Game, AI Chat) are
+shown unconnected, and their pages say so; do not invent measurements for them.
+
+Look at each new picture before you commit it: nothing cut off, nothing empty, both languages alike.
 
 ## Private documentation capture
 

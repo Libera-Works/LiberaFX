@@ -11,8 +11,8 @@
 
 <h3 align="center">Hello, new beginning.</h3>
 <p align="center">
-  <a href="docs/images/fireworks-editor.png">
-    <img src="docs/images/fireworks-editor.png" width="1100" alt="LIBERA FX in Libera Dark with the sample Fireworks: the effect graph, the Timeline and the Inspector">
+  <a href="docs/site/images/editor/readme-fireworks-en.png">
+    <img src="docs/site/images/editor/readme-fireworks-en.png" width="1100" alt="LIBERA FX with the sample Fireworks: the Effect Graph, and the Inspector of the selected group Launch">
   </a>
 </p>
 <p align="center">
@@ -47,8 +47,8 @@
 
 <h3 align="center">Hello, your new buddy.</h3>
 <p align="center">
-  <a href="docs/images/ai-buddy.png">
-    <img src="docs/images/ai-buddy.png" width="1100" alt="LIBERA FX editor with the Fireworks node graph and, beside it, the AI Chat panel with an example conversation">
+  <a href="docs/site/images/editor/readme-chat-en.png">
+    <img src="docs/site/images/editor/readme-chat-en.png" width="1100" alt="LIBERA FX editor with the Fireworks node graph and, beside it, the AI Chat panel with an example conversation">
   </a>
 </p>
 <p align="center">

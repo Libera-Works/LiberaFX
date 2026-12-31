@@ -50,7 +50,7 @@ Fluid 2D の **Fluid Flow** には上から **グリッドと範囲**・**ソー
 
 [![グリッドと範囲・ソース・フォース・出力・表示のカードが並ぶ Fluid Flow](../images/editor/fluid-2d-flow-ja.png)](../images/editor/fluid-2d-flow-ja.png)
 
-[![出力と描画の設定を表示したインスペクター](../images/editor/fluid-2d-output-ja.png)](../images/editor/fluid-2d-output-ja.png)
+[![エディターの Fluid Flow と、シミュレーション方式・出力面・グリッドの設定を表示したインスペクター](../images/editor/fluid-2d-output-ja.png)](../images/editor/fluid-2d-output-ja.png)
 
 | モデル | 計算するもの | 描き方 |
 | --- | --- | --- |

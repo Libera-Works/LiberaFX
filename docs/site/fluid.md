@@ -44,7 +44,7 @@ The Fluid Flow of a Fluid 2D shows five cards from top to bottom: **Grid and dom
 
 [![Fluid Flow with Grid and domain, Source, Forces, Outputs and Display cards](images/editor/fluid-2d-flow-en.png)](images/editor/fluid-2d-flow-en.png)
 
-[![Inspector with the output and renderer settings](images/editor/fluid-2d-output-en.png)](images/editor/fluid-2d-output-en.png)
+[![The Fluid Flow in the editor, and in the Inspector the simulation model, the output plane and the grid](images/editor/fluid-2d-output-en.png)](images/editor/fluid-2d-output-en.png)
 
 | Model | What it simulates | How it is drawn |
 | --- | --- | --- |

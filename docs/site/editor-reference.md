@@ -312,7 +312,7 @@ their English names, independent of the interface language.
 
 ### History
 
-![History panel showing the Main branch of CpuFountain](images/editor/history-en.png)
+![History panel: the edits as a tree with two branches, and the active edit marked at its left](images/editor/history-en.png)
 
 Open **Window → History** to browse edits in the current session as a connected,
 branching tree. The header shows the current branch, active edit, state count,
@@ -327,10 +327,10 @@ unpinned states are trimmed automatically while pinned states are kept.
 
 ### Revision history and graph diff
 
-![Revision history and graph diff window with Git and two revision selectors](images/editor/revision-history-en.png)
+![Two saved revisions side by side: the changed node has a purple frame, the new one a green frame, and the list below names both](images/editor/revision-history-en.png)
 
 Open **Edit → Revision history and graph diff** to inspect differences between
-saved files. For a Git-tracked project, refresh the revision list, choose two
+saved files. For a Git-tracked project, enable **Git** under **Settings → Extensions** once and restart the editor. Then refresh the revision list, choose two
 saved revisions, and run the comparison. To compare two saved copies directly
 (such as unversioned files or bundled samples), use **Compare Graph Files**.
 This view is read-only and does not merge changes or modify files.
@@ -339,7 +339,7 @@ This view is read-only and does not merge changes or modify files.
 
 ### Timeline and transport
 
-![Timeline with the playhead at frame zero and the main preview transport below](images/editor/timeline-en.png)
+![Timeline with two Preview keys and one Runtime key of an Input Signal, and an F-Curve below them](images/editor/timeline-en.png)
 
 #### Preview range: Auto or your own {#preview-range}
 
@@ -446,7 +446,7 @@ inputs cannot be replayed on arbitrary backward seeks.
 
 ### F-Curve
 
-![F-Curve pane with key controls and the prompt to select a curve node](images/editor/f-curve-en.png)
+![F-Curve pane with a curve of four keys; the second key is selected, and its time, value and slopes stand above](images/editor/f-curve-en.png)
 
 Select a **Scalar F-Curve** node to show its curve. Add or select a key, then edit
 its time, value, and interpolation in **Selected key**. Slope fields apply where
@@ -758,4 +758,4 @@ Use **Inspectors** to see registered inspector providers and select defaults by
 type. Choose **Automatic / built-in** to go back to the default picker. The
 **Extensions** tab lists registered extension commands separately from
 inspectors. Only enable code you trust; a plugin is not an isolated graph file.
-Local directories are hidden in these screenshots.
+In these pictures `%LOCALAPPDATA%` stands for the folder of your Windows account; the editor shows the full path.

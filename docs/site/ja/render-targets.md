@@ -23,7 +23,7 @@ title: Render Target
 *Shock wave* パーティクルには **ターゲット: レンダーテクスチャー「Distortion」** だけがあるので、
 スプライトは画面ではなくスロットに描かれます。
 
-[![Shock wave の Particle の Flow：Spawn・Update・Connect の後に、ターゲット: レンダーテクスチャー「Distortion」と Sprite Renderer、+ Renderer を追加、+ ターゲットを追加](../images/editor/render-targets-flow-ja.png)](../images/editor/render-targets-flow-ja.png)
+[![Shock wave の Particle の Flow：Emission・生成・更新・Connect の後に、ターゲット: レンダーテクスチャー「Distortion」と Sprite Renderer、+ Renderer を追加、+ ターゲットを追加](../images/editor/render-targets-flow-ja.png)](../images/editor/render-targets-flow-ja.png)
 
 - Target カードごとに **+ Renderer を追加** があります。そのターゲットに置けるレンダラーだけが
   出てきます。Sprite・Model・Metaball・Ribbon のカードは、どのターゲットにも置けます。

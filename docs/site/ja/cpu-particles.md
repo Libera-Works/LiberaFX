@@ -35,7 +35,7 @@ translation_url: /cpu-particles/
 
 パーティクルをダブルクリックすると Flow が開きます。各カードから、そのステージのグラフや設定を開きます。ステージの順番は固定で、中は自由にノードをつなげます。**Flow のメモ** にはパーティクルについてのコメントを残せます。**Connect** は最初は空です。**+ 追加** で、[Topology と Constraint のカード](constraints.md#connect)を好きな順番に置けます。
 
-[![Emission・生成・更新・Connect のステージが並ぶ CPU Particle の Flow](../images/editor/cpu-particles-stages-ja.png)](../images/editor/cpu-particles-stages-ja.png)
+[![Emission・生成・更新・Connect のステージと、フレームバッファーの描画が並ぶ CPU Particle の Flow](../images/editor/cpu-particles-stages-ja.png)](../images/editor/cpu-particles-stages-ja.png)
 
 ### 3. 生成：生まれたときに一度だけ値を決める
 
