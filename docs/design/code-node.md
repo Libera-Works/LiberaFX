@@ -1,0 +1,174 @@
+# Code node: a part of the graph as text (#612)
+
+**Status:** design, 2026-12-31. Nothing is built. It stands on [effect-ir.md](effect-ir.md) (the language Carina, Pyxis), [graph-group-inputs.md](graph-group-inputs.md) and the formulas in number fields (#621).
+Marked: **decided** (the user, in an issue or a skill), **recommended** (this page), **tried** (run for this page).
+
+## In short
+
+**A Code node is a Graph Group whose inside is shown as text.** The text is Carina, the language every graph is saved in. Reading it gives ordinary nodes, so the converter, both VMs, the package and the engines get nothing new.
+
+That answers most of the issue at once: it works on the CPU and the GPU because groups do, it knows its places, it can go into the group library, and each calculation stays a node with instructions of its own.
+What has to be built is the language for several calculations in a line, the field to write in, and the way between text and cards.
+
+## 1. What the user sees
+
+- **Code** in the node list, everywhere a Graph Group of values can stand: Effect Graph, Spawnable Group, Spawn and Update on the CPU and the GPU, Render Graph. Not in pictures (Procedural Texture and Material) until groups can stand there (#464).
+- The card shows its name, its pins and the first lines. A double click opens the text where a group opens its graph. Beside the text stands a list of its inputs and outputs.
+- Pins come from the lines `x : input Scalar = 0` and `output y = …`. The "+" of the card writes such a line. So the text is the only place that says what the pins are.
+- **A mistake** is underlined at its place, with the message below and near names proposed. The last text without a mistake plays on (recommended; proposed for #621 too). Pins and wires stay while the text is wrong.
+- **Completion** is the one of #621, with the inputs and lines of this text added.
+- Right click on cards: **Turn into code**. Right click on a Code node: **Turn into nodes**.
+
+### Example
+
+An ember on a Particle card glows up fast, fades and flickers:
+
+```text
+// How bright one ember is
+Age  : input Scalar = 0
+Life : input Scalar = 1
+
+t       = clamp(Age / max(Life, 0.001))
+flicker = 0.8 + 0.2 * sin(Age * 40)
+fade    = t * 8 * (1 - t)
+
+output Brightness = clamp(fade * flicker)
+```
+
+In the graph around it: `embers = code(Age: particle.age, Life: particle.life)`, and `embers.Brightness` goes on to the colour.
+
+**Tried** with today's converter: the same calculations as a Graph Group, one per line, in the Update of `CpuFountain`, once on each side.
+
+| | CPU | GPU |
+| --- | --- | --- |
+| Converts, with today's code | yes | yes |
+| Instructions of their own for each calculation | yes, also `Multiply` and `Add` of `0.8 + 0.2 * …` | yes |
+| Owner named in the listing of Pyxis | `Fountain/update/embers/flicker` | **lost**: `update00022` |
+
+The last line is the one thing that is missing below the language (section 5).
+
+## 2. The language
+
+Carina as it is, with these additions. All but the first two are for the text of a Code node only.
+
+| Addition | Becomes | State |
+| --- | --- | --- |
+| Calculations inside others, brackets, a minus in front | one node for each. `EffectExpression` reads and writes them | built for #621 |
+| `node.parameter` | the same value, read | in work for #621 |
+| `// text`, on its own line or at the end of one; empty lines | nothing; kept as written | new |
+| `a > b`, `<`, `>=`, `<=` | Compare | new |
+| `not a`, `a and b`, `a or b` | Not, And, Or | new |
+| `c ? yes : no` | Select on a Bool | new |
+| `repeat` with a fixed number of turns | the calculations of each turn, one after the other (section 2.2) | new, last |
+
+- **No `let`.** The issue asked for it on 2026-12-29; on the next day `name = value` was decided for Carina. A line that begins with `let` gets the message that it is not needed.
+- **No line changes a name that has a value.** Order means nothing, as everywhere in Carina.
+- **Every node that gives values and can stand in this place** can be called: noise, curves of maths, random, Point Set Sample, World Field. No list of its own: `NodeAvailability` decides, as for cards.
+- **Not in the first version:** Signals, `on`, variables, writing attributes, cards with a graph or a table inside (F-Curve, groups). They stay outside and come in by a pin. The message says which card to use.
+- Int, Bool, Color and Matrix pins as on groups. Types are written at inputs only; all others follow.
+
+### 2.1 Choices calculate both sides
+
+`c ? a : b` gives the value of one side, but both are calculated, as with the card Select (`value-logic.md`). A division by zero on the other side is ignored. The page for users says it once: a choice saves no time.
+
+### 2.2 Loops
+
+```text
+waves = repeat 4 from 0 { waves + sin(Age * (index + 1)) / (index + 1) }
+```
+
+Inside the brackets the name of the line is the value of the turn before, and `index` counts from 0. So it needs no line that changes a name.
+The number of turns is a plain number, at most 64. The converter writes the turns out; each has its own instructions, and their owner is the line and the turn. The VMs get no loop. **Recommended**, and to be tried with two real effects before the form is fixed.
+
+## 3. Text, cards and files
+
+**The text is the truth of a Code node; its nodes are made from it.** A formula in a number field (#621) is the other way round: its text is made from the nodes. *Why different:* one line has nothing to lose, while a text of twenty lines has comments,
+empty lines and an order that belong to its author. There is still one truth, because nobody can touch the nodes: they are not shown.
+
+| | |
+| --- | --- |
+| In the file | the text stands line by line in `graphs`, under the name of the card, like every graph. `"view": "code"` in its `settings` says that it is shown as text. No `layout` |
+| In memory | the group's child graph as always, and beside it the text. Reading the text is the only way to change it |
+| A line `a = x * y + z` | the node `a` is the last calculation, the `+`. The inner ones belong to its pin, with the same mark as a formula in a field (`ExpressionOwner`) |
+| Ids | from the names, as for new nodes today: `…/embers/flicker`, and inside a line its number, `…/embers/flicker#2`. Editing a line touches no other line |
+| Names of pins | a renamed input keeps its wire when exactly one input went and one of the same type came in the same edit. Otherwise the wire goes, with a message and Undo |
+| A file with a mistake in it | opens. The lines that can be read give the pins; the card says what is wrong; only the export stops, as for every line that cannot be read |
+| Undo | while typing: the letters. When the field is left or after a pause: one step of the document |
+| Group library | as other groups, with versions and locks. A locked one shows its text for reading |
+
+**Turn into code** takes the selected cards, makes a group as **Group selected nodes** does, and prints it. Names of cards become names of lines; a value that is read once goes into the line that reads it when it has no name of its own.
+Cards that text cannot hold are named, and nothing changes. **Turn into nodes** is always possible: inner calculations become cards, the graph is arranged, and the comments become one comment card. Both are one Undo step, and both give the same package values.
+
+## 4. Mistakes
+
+`LineSyntaxException` has a column; a graph read from a file has all its mistakes at once (`EffectReader`). The field needs both for one text: line and column in the text **as the author wrote it**, also for what comes later:
+
+| Found by | Points at |
+| --- | --- |
+| Reading | line and column |
+| Types, places, cycles | the line and the call in it |
+| Converting (a limit, a texture that is missing) | the node's id → its line and column. A table from id to place is made when the text is read |
+| A value that is wrong in play (division by 0, #581) | the same table. Needs the owner on the GPU (section 5) |
+
+## 5. What it needs of the foundation
+
+- **P4 is not needed to begin.** The note on this issue feared that the lowering would be written twice. It is not written at all: a Code node is gone before lowering, as groups are.
+- **P4 gives the owner on the GPU.** Today a kernel makes its own ids (`update00022`), so a mistake or a cost cannot be led back to a line there. P4 gives GPU stages the program of Carina with its names. Until then the message names the Code node.
+- **P7 and P8** write one statement for each instruction with the name of its node beside it. A Code node then reads almost like its text in the shader. Nothing to do for it.
+- **#621 step 5** (completion) comes first. It has to be made for a text with several lines, and say so in its interface.
+
+**The rule of owners holds** by itself: `--ir-owners` sees ordinary nodes. A Code node is no owner of an instruction, and there is no operation "code". A test looks for exactly that.
+
+## 6. Limits
+
+The limits of the place count as for cards. A Code node of its own: 400 lines, 4,096 letters in a line, 64 brackets deep (as #621), 64 turns, 1,024 calculations after writing out the turns. The card shows the number of calculations, so that a loop is no surprise.
+
+## 7. AI interface
+
+`libera_graph_read` gives the text of a Code node instead of its nodes. One new tool, `libera_graph_set_code` (card, text), also as a step of `libera_graph_apply_plan`; it answers with all mistakes, each with line, column and near names, and changes nothing when there is one.
+`libera_graph_create_node` makes an empty one. `libera_graph_describe_node_ports` names what can be called in a place already.
+
+## 8. Order
+
+| | Piece | Size | Needs |
+| --- | --- | --- | --- |
+| 1 | Language: a text of several lines with calculations inside, comments, ids, table of places; saving; converting on both sides | M | – |
+| 2 | Card, text field, list of pins, mistakes, Undo | L | #621 step 5 |
+| 3 | Compare, `and` `or` `not`, `? :` | S | 1 |
+| 4 | Turn into code, turn into nodes | M | 1, 2 |
+| 5 | AI tool, pages EN and JA, operator skill, a sample that reads well | S–M | 2 |
+| 6 | Owner on the GPU in messages | S | P4 |
+| 7 | `repeat` | M | 3, two real effects |
+
+1 to 5 are the first version. Files: `Converter/Compiler/Language` (a new `CodeText.cs`, `LineParser.Expression.cs`), `Editor/Models/Graph` (`GraphSnapshot`, `EffectForm` in the compiler), `Editor/ViewModels/Graph` (`GraphWorkspaceViewModel.Code.cs`), a new view in `Editor/Views/Graph`,
+`Editor/Services/Mcp`, `docs/site/carina.md`, a page `code-node.md`. No file of Core or of a plugin.
+
+The editor has no text field with several lines, marks and line numbers (kernel text uses a plain box). **Recommended:** the box we have, with a layer for marks and numbers behind it, as the field of #621 needs the same marks; no new package. If selecting and scrolling
+long texts turns out badly in piece 2, look at a ready-made control then.
+
+**Tests**
+
+- The example as code, as cards and as formula of a pack: equal values on both sides; code and cards also equal instructions.
+- `--ir-owners` over a graph with code; no owner is the card itself.
+- Every text goes to nodes and back; every sample group without Signals to code and back gives the same package values.
+- Changing the name of a line changes no value (a random number hangs on its Sample Index, not on the id).
+- Damaged texts with a fixed seed: never an exception that is no message, always a place inside the text.
+- One engine question, for the example on both sides.
+
+## 9. Decisions
+
+| | Question | Recommended |
+| --- | --- | --- |
+| 1 | What is a Code node? | a Graph Group shown as text |
+| 2 | Which language? The issue says "the one of the kernel text, made larger" | Carina, decided the day after the issue. Kernel text stays as it is |
+| 3 | What is the truth, text or nodes? | the text, for Code nodes only |
+| 4 | Where do pins come from? | from the text; the "+" writes a line |
+| 5 | A wrong text while playing | the last good one plays on |
+| 6 | Choice in a line | `c ? yes : no` |
+| 7 | Loops in the first version? | no, piece 7 |
+
+**Only the user can say:** 3 and 6. In 3 the price is that a Code node cannot be edited half as text, half as cards. In 6 the question is what an artist reads more easily: `Age > 2 ? red : blue` or `select(Age > 2, blue, red)`. The second needs nothing new, but the order is that of the card: False first.
+
+## 10. Not in it
+
+Signals, state and loops with an end that is worked out in play; HLSL, C++ or an engine's language in the graph (decided in the issue); a debugger that walks through lines; text for a whole stage in the place of its graph.
