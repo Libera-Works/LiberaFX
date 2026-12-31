@@ -1,152 +1,245 @@
-# Formation: one after the other, arranged, and decided by time (#138)
+# Formation (#138)
 
-> **Draft.** Nothing here is built. The user chooses between the ways below; until then only the section
-> "Decided" binds. It is built after #562, #574 and #611, so that its drawing is written once.
+Status: draft for a decision (2027-01-01). Nothing is built. This replaces the first draft, which compared four editing
+screens for things without life that only follow the clock.
 
-## The question it answers
+**Formation gives each particle its own place by the clock, hands a push on to its neighbours, and brings each particle back
+to its place.**
 
-A **Point Set** says where the places are. A **Formation** says **what stands on each place, and how it looks at this moment**.
+## 1. What is decided (user, 2027-01-01)
 
-| In a Formation | Not in a Formation |
+- Formation is about particles: how they are placed, how they move, how a force is handed on from one to the next.
+- It stands beside Attribute, Topology and Constraint, as a simple graph read from top to bottom.
+- No new editing screen based on a timeline. A later screen of its own would be node based.
+- No preview picture inside the editor. Previews stay in the engine.
+- The Timeline and the F-Curves that exist are used where they fit. No second ones are built.
+- The overview card shows overview pattern 1.
+
+The user also asked whether standing in line by the clock and moving by a force can hold together, since a particle can have
+endless life. Section 2 is the answer: yes.
+
+## 2. Home now + displacement
+
+    place of a particle = home now (time, member number) + displacement (state)
+
+- **Home now** is a pure function: arrangement, order, delay, change to another arrangement. Asked twice, it gives the same bits.
+- **Displacement** is state, stepped each frame: a push arrives, is handed on, and springs back to 0.
+- **Letting go** means that the home is no longer added. The particle keeps its place and speed and is an ordinary particle.
+
+Rotation works the same way (home turn, then a small turn), and scale by a factor that is 1 at rest.
+
+The displacement is an attribute of its own. It is never found by subtracting the home from the position, so it is exactly 0
+where nothing pushed.
+
+Measured with a small simulation outside the product (letters that come in one after the other, hit at 0.85 s):
+
+| Question | Result |
 | --- | --- |
-| A given number of members, each with a home place | Birth, death, lifetime |
-| A look computed from time and from the member's number: position, rotation, scale, colour | Forces, collisions, connections |
-| Any moment at once, without playing up to it | Anything that must know the frame before |
+| No push, 24/30/60/144 Hz | displacement exactly 0; bit-identical to the home |
+| The same by adding up a velocity | 8.0 / 4.0 / 2.0 cm off after 3 s at 30 / 60 / 120 Hz |
+| Pushed: distance from the home | 9 cm at 1.5 s, 3.7 cm at 2 s, 3 mm at 3 s |
+| Pushed: difference from 480 Hz, at most | 0.13 / 0.11 / 0.05 m at 30 / 60 / 120 Hz, of a swing of about 0.6 m |
+| Start late at time T with displacement 0 | home exact; the swing that is missing is 0.49 m at T = 1.0 s, 0.09 m at 1.5 s, 1 cm at 2.5 s |
+| Fast home, spring on the place itself | lags 0.20 m at 4 m/s with a return time of 0.16 s |
+| Fast home, spring on the displacement | lags 0 |
 
-The working name is Formation.
+So the arrangement is exact at any step length, and the swing after a push is not: it is as exact as any stepped particle.
 
-## Decided
+- **Riding along** is the default. A lag that is wanted (**Follow: late**) feeds the acceleration of the home into the
+  displacement.
+- **Speed at letting go** is read from the home at two moments 1 ms apart. The difference over one step was wrong by
+  0.16 m/s of 3.8 m/s at 60 Hz.
+- A 32-bit clock has steps of 0.24 ms after one hour and 7.8 ms after one day. Effects that run for a day need the time since
+  the start of a change, not the time since the start of the effect.
 
-* What is different is treated as different: Formation is a domain of its own, not a setting of a neighbour that saves work.
-* An **effector is an ordinary node or card**. It blends "as it was" and "changed" by a weight.
-* A **Field answers where and how strongly**. It does not learn to rotate or to scale.
-* The weight may come from a Field, the member's number, noise, sound, a Signal or a Code node. Weights can be layered.
-* Members become particles through explicit data: position, rotation, scale, colour, velocity.
+Why pushes are stepped and not a formula of the time since the hit: a formula costs members x hits, cannot go around holes or
+come back from an edge, and cannot take a magnet that moves. Steps cost members x links, whatever the number of hits.
 
-## What does it give beyond "particles that stay, a Point Set and a Field"?
+## 3. One count in one place
 
-This is the test the design has to pass. If the answer were "nothing", better particle nodes would be the right work.
+The Arrangement card says how many members there are. Emission then shows "count from Formation" and has no count of its own.
+**Particle capacity** stays the upper limit.
 
-| | Particles that stay | Formation |
-| --- | --- | --- |
-| Go to any moment, also backwards | Plays up to it | Direct: the look is a function of time |
-| Velocity at the moment of release | A second formula, kept in step by hand | Follows from the motion |
-| Orientation, number, word and line of a member | Carried through Attributes by hand | Part of the member |
-| Lifetime, Emission, "never die" | Must be set, and can be set wrongly | Do not exist |
-| Many members | One state per particle, kept every frame | No kept state. **Any gain in speed is not measured yet** |
+- **Life.** Members stay until the effect ends (the setting that exists today), unless the count or Let Go says otherwise.
+- **Count goes up.** New members come in as the Come and Go card says, each to its own place.
+- **Count goes down.** Members with a number of at least the new count leave as the card says.
+- **The others make room.** With 8 to 9 members on a ring of 1 m, a whole number jumps by up to 0.60 m in one frame. A count
+  that glides over one second moves them by 1.1 cm a frame. The arrangements therefore take the count as a real number.
+- **CPU.** The particle keeps a `Member` number from birth to death.
+- **GPU.** Today a slot is the spawn index modulo the capacity. Proposal: with a Formation the slot is the member number, so
+  nothing has to be searched. This is a different way to give out slots, and probably the largest change in the GPU stages.
 
-The answer is "something" for logos, tiles and grids, above all because of seeking and of the hand-over.
-It is **not** "everything": morphing between clouds of points is nearly enough as it is with particles, and liquid metal needs no Formation.
+## 4. The cards
 
-## Four ways to make one
+Only the cards that are needed are placed. "Exists" says what does part of the work today.
 
-The same three tasks are drawn in each way:
-
-1. The letters of a logo come in one after the other.
-2. A grid whose members rise and grow near a moving Field.
-3. The logo breaks into particles, from the last letter to the first.
-
-### A. A Formation Graph of its own (recommended)
-
-A root graph per scope, like the Attribute Graph, with cards that run from top to bottom:
-**Members** (which Point Set, and whether one member is a point, a letter, a word or a line), any number of **effector** cards, an optional **Release** card, and **Formation Output** with a name (`◉ Logo`).
-
-* An effector card holds a list of weights with a way to layer them (Add, Multiply, Min, Max) and the change they drive. A small strip in the card shows who moves when. It is a picture, not a control.
-* The Effect Graph draws a Formation by its name with a **Formation Draw** card. That card also has the **Released** output, which goes to a Particle.
-* The border is the border of the graph: everything inside is decided by time alone, because nothing else can be placed there. Emission receives the released members through one node, **Released Members**.
-
-*Cost: medium.* One more root graph (navigation, Outliner, checks, manual, the rule for where nodes may be placed), four cards, Formation Draw, the hand-over.
-*Weak at:* branching, since the cards only run downwards; a calculation that branches lives behind "Edit Graph" of an effector. The place of making and the place of use are two screens.
-
-### B. A Formation card in the Effect Graph, beside Particle
-
-Opened, it shows four stages like a Particle: 1. Members, 2. Look, 3. Release, 4. Renderer. **Look** is a value graph per member, with a Member Input, a Member Output and an effector node (Blend Transform).
-
-The border runs between stage 2 and stage 3, and the hand-over is a wire to the Particle next to it.
-
-*Cost: medium.* No new root graph, but the card, its stages and three nodes.
-*Weak at:* using one Formation in two places. Simple things need five or six nodes.
-
-### C. A kind of Attribute card
-
-Point Attributes that are computed again every frame. Particles that stay read them by their ID.
-
-*Cost: small.* Point Attributes must run every frame and must be able to read a Field; World Field is a node of the particle stages today.
-*Weak at:* everything after the look. Particles are needed to draw it, so there is no direct jump to a moment. Release and velocity are built by hand, and the border hides inside the particle's Update. It also goes against "what is different is treated as different".
-
-### D. An editing view of its own
-
-A stage shows the arrangement itself, with handles for the falloff, the order and the starting look. Below it is a strip with one row per member: pulling the slope changes Delay, pulling the end of a bar changes Duration. After the release a row is hatched, which shows the border better than any other way. The cards of way A stand at the left, and Stage / Both / Graph switches between the two.
-
-**No second source of truth.** The view stores nothing of its own:
-
-* Every handle and every bar writes one named input of one card, through the same command as the Inspector, so there is one undo.
-* What the view shows is read from the cards again after each change.
-* An input that is driven by a wire shows its handle locked. The view never cuts a wire.
-* An effector whose inside was changed with "Edit Graph" shows no handles. Its card and its graph remain the way to change it.
-* The handles of a Field write the inputs of the Field's own card.
-
-*Cost: large.* All of A, and then the stage, the picking in 3D, the handles, the strip and their tests.
-*Weak at:* thousands of members (the strip must show a selection), and anything that has no fixed shape. When the weight comes from a Field, the strip can only show the weight of the selected members as curves; there is nothing to pull.
-
-### Side by side
-
-| | A | B | C | D |
+| Card | Says | Settings | Exists | Version |
 | --- | --- | --- | --- | --- |
-| Cost | Medium | Medium | Small | Large, contains A |
-| New things placed for task 1 | 3 cards, 1 in the Effect Graph | 1 card, 5 nodes | 1 card, 7 nodes, 5 in the particle | As A |
-| Any moment at once (released particles excepted) | Yes | Yes | No | Yes |
-| Velocity at release | Computed | Computed | By hand | Computed |
-| The border is | The graph's border | Between two stages | Hidden in Update | The graph's border and the strip |
-| Used again by name | Yes | Hardly | The points only | Yes |
+| **Arrangement** | how many, where | kind, count, size, turn, facing | only ◎ Point Sets | 1 |
+| **Come and Go** | when they come, how they leave | start, order, delay, course, first pose, way out | One by One, Arrive | 1 |
+| **Change** | to another arrangement | arrangement, who goes where, start, delay, course | one Lerp per shape, by hand | 1 |
+| **Push** | what pushes, how much | ◇ Field or Signal with a place, strength, limit, radius, once or always | Field forces (reach no neighbour) | 1 |
+| **Pass On** | how neighbours hand it on | ◆ Topology, Ripple or Spread, speed, half-life | nothing | 1 |
+| **Answer** | what a pushed member does | move, direction, tilt, return time, wobble, follow | Spring (return only) | 1 |
+| **Let Go** | when it leaves its home | push over a limit, order or Signal; back after | by hand | 1 |
+| **Stick** | what it touches becomes its home | ◇ Field, distance, holding force, particles on particles 0 to 8 | nothing | 2 |
 
-The numbers of nodes are counted in the drawings, not in a finished editor.
+- **Arrangements of version 1:** ring, spiral, grid (square, hexagonal), ball (even, hexagons), ◎ Point Set.
+- **Not built again:** points of a mesh, a text, a curve, an image or a file come from a Point Set. A Formation arrangement
+  is only for shapes that follow from a count and move every frame.
+- **Later:** nested arrangements (a ring in place of each member of a ring), layers, along a curve beyond ◎, Relay.
+- **Every number has a pin.** A wire from the time or an F-Curve moves it.
+- **Who goes where** is decided once, at the start of a change. Ball to spiral, 162 members, mean and longest way: by number
+  1.43 / 2.52 m, in order from the top 1.12 / 1.94 m, nearest free place 0.33 / 2.12 m.
+- The material can read `Push` and `Member`, as it reads `Tension` of a constraint.
 
-## Recommendation
+### Ways to pass on
 
-**Build A, and keep the road to D open.** A makes the border true by construction, a member can be used by name in several places, and its cards are exactly the data that D would need. D is attractive for letters, but most of its cost brings nothing for a grid driven by a Field.
+Links of 0.2 m, 3 m/s. Time and height of the peak at 0.6 / 1.2 / 1.8 m:
 
-The steps towards D are useful one by one, and work can stop after any of them:
+| | Peak after | Height of the peak |
+| --- | --- | --- |
+| **Ripple** | 0.2 / 0.4 / 0.6 s | 0.12 / 0.054 / 0.029 |
+| **Spread** | 0.22 / 0.70 / 1.27 s | 0.033 / 0.0048 / 0.0011: for near neighbours only |
+| **Relay** (later) | 0.28 / 0.48 / 0.68 s | 0.36 / 0.27 / 0.20 |
 
-1. The strip as a picture inside the effector card. This is part of A.
-2. Handles for the Field and the effector in the existing preview. No new view.
-3. The strip opened large, with Delay and Duration to pull.
-4. Stage, strip and cards in one view.
+Ripple arrives at the same time at 30, 60 and 120 Hz. A push moves at most half a link per pass, so a higher speed needs more
+passes in a step.
 
-Step 2 is the smaller first step: it shows whether handles are used at all before a view is built around them.
+## 5. The border to the neighbours
 
-## Rules that hold in every way
+| Feature | Its question | Border |
+| --- | --- | --- |
+| **Attribute** | What does a point have? | Formation takes the points as ◎ and makes no shapes from meshes or text. |
+| **Topology** | Who is linked to whom? | Formation takes the links as ◆ and makes none. |
+| **Constraint** | What must hold (length, pin, floor)? | It corrects within the step. How far a pull reaches follows from substeps and iterations (8, 12 or 16 links in our test), not from a speed. |
+| **Field** | What acts at this place? | Field knows no neighbours. The Push card reads it. |
+| **Formation** | How many, where now, and how is a push handed on? | Its home is a formula; its push has a speed. |
 
-* **One direction.** Formation → particles, never back. A Formation reads time, properties set by the game, the owner's matrix, assets, Point Sets, Fields and other Formations.
-* **Only Fields that time decides.** Primitive, Procedural, Composite and SDF Fields can be weights. Fluid Fields, Particle Fields and what is derived from them keep a state.
-* **A Point Set that depends on the frame before** has the same problem as such a Field, and the same answer applies.
-* **A hit** reaches all members through a Field: a Primitive Field already has Shell, Growth and Delay, which make a ring that runs outward from a moment on.
-* **Release** gives each member a moment. A released member is hidden, and its particles do not return when time runs backwards.
-* **One node keeps its own instructions.** A list of layered weights is several nodes for the program too.
+The card goes into the stage Connect (**+ Add**), beside Topology and Constraint. It uses a Topology above it, and a
+Constraint below it corrects afterwards.
 
-## Not solved yet
+## 6. F-Curves, Timeline and Signals
 
-* Tiles on a ball need a new shape with centres, directions and neighbours. A ball cannot be closed with hexagons alone: twelve pentagons remain.
-* For a wave of boxes: which wave the members follow, and where foam begins.
-* How many members a frame can carry on each engine. This has to be measured with a first version.
+| Card | An F-Curve drives | A Signal decides |
+| --- | --- | --- |
+| Arrangement | size, turn, count: one value for all, by a wire | – |
+| Come and Go, Change | **course**: one curve, read by each member at its own time; **delay**: member number (0 to 1) across, waiting time up | the start |
+| Push | the strength of a push that lasts | the moment of the hit |
+| Answer | the amount: one value for all | – |
+| Let Go | the delay over the members | the moment |
 
-## Questions to the user
+**Works today**
 
-1. Which way: A, B, C or D, and if A, is step 2 wanted soon after it?
-2. May a Field with a state be a weight, if the Formation then carries a mark "cannot jump to a moment"? Recommended: no, at first.
-3. Does a member appear again when time runs back over its release? Recommended: yes, as a setting on the Release card.
-4. Is the velocity at release computed from two moments very near each other? Recommended: yes, because it works for every effector and also for Code nodes.
-5. Does the game drive a Formation with one number, `Progress`, as in [motion-graphics.md](motion-graphics.md), or with play heads? Recommended: the one number.
-6. Which pattern for the overview card?
+- An F-Curve can be read by each particle at its own time, on the CPU and on the GPU. Both read the same kind of table (512
+  samples, 16 bits by default), so the number of keys does not change the cost.
+- Cost: about 30 clock cycles per particle and read on the CPU, measured before the tables. That is about 0.1 ms for 10,000
+  members. GPU: not measured.
+- Runtime Signal keys of the Timeline are in the package and fire in the engine at their time.
+- The easing names stay as the short way; a curve is for what they cannot say, such as going a little too far.
+- In the main example the tables moved a member by at most 0.2 mm against the exact curves.
 
-## The Effect Graph card in the overview (#628)
+**Missing**
 
-Common to all patterns: a fixed size, a small picture of the graph made of card rectangles and wires only, one line of the user's comment, and icons with a number for CPU particles, GPU particles and Direct Draw. A zero stays in its place and is dimmed, so nothing moves. There are no tiles and no permanent explanations.
+1. A setting that **holds** a curve and opens it in the F-Curve window. A wire carries one value, so it cannot give each member
+   its own time. The window edits F-Curve nodes today.
+2. Repeat for an F-Curve. Outside its keys it holds the end value.
+3. A place for a hit. A Signal carries none, so the Push card needs an input for it.
 
-| Pattern | Size | Idea | Weak at |
-| --- | --- | --- | --- |
-| 1. Picture first (recommended) | 280 × 238 | Title and "Edit Graph" button in one row, a wide picture, the comment, the icons | The tallest of the three |
-| 2. Smallest | 280 × 146 | Icons in a column beside a small picture; the whole card opens the graph | A large graph is only a shape |
-| 3. Picture to the edge | 280 × 200 | Title and icons in the header, the comment in the footer | Nothing shows that it can be pressed |
+**Exactness.** With a Timeline key the start is known beforehand and the home stays a pure function of time. With a Signal of the
+game, Formation keeps one number, the time of the start; from then on the home is a function of time again.
 
-Today's card is about 280 × 354. Pattern 1 keeps the button that people look for, and puts it where the neighbours have theirs.
+## 7. Together with the other domains
+
+Formation uses the exits and names that exist. What runs later in a step is read as the step before
+([dependency-graph.md](dependency-graph.md) §6). Read in the documentation, not tried.
+
+- **Works:** with what exists, once Formation moves the particles.
+- **Small:** needs a small exit, or an input on a card of version 1.
+- **Not now:** left out.
+
+| Domain | Formation gives | Formation takes |
+| --- | --- | --- |
+| **Field** | speed and crowding, through a Particle Field: **works**. `Push`, as the attribute that a Particle Field gathers: **small** | the force of a Field, by Push: **small**. The Field it touches, by Stick: **not now** |
+| **Topology** | the places now, for Spatial and Chain: **works** | links ◆, by Pass On, from the step before: **small** |
+| **Constraint** | its places, corrected by a Constraint below: **small** | the correction, added to the displacement: **small**. Without it the next step would forget the correction |
+| **Attribute / Point Set** | its particles, as Particle Points of the frame before: **works**. The homes alone as a ◎: **not now** | points ◎, by Arrangement: **small** |
+| **Fluids** | speed, through a Particle Field, as a force of the fluid: **works**. Members as sources or walls: **not now** | the flow, a Field like any other, by Push: **small** |
+| **Draw** | particles to every renderer, links to a Ribbon: **works**. `Push` and `Member` in a material: **small** | nothing |
+
+Delays: a Particle Field of a CPU system is one frame late, of a GPU system 2 to 3 frames. CPU particles read a fluid 2 to 3
+frames late.
+
+### Loops
+
+Formation moves particles, a Particle Field reads them, and the Field pushes the Formation. The delay makes the order clear, so
+no loop has to be forbidden. Whether it calms down depends on its strength. Measured with one member (return time 0.18 s,
+wobble 0.3): the strongest push of the Field, as a multiple of the pull of the spring, that still dies away.
+
+| The Field pushes | Hz | 1 step late | 2 | 3 |
+| --- | --- | --- | --- | --- |
+| **along the displacement** (pulls together) | 30 / 60 / 120 | 1.0 | 1.0 | 1.0 |
+| **against the displacement** (keeps apart) | 30 | 4.8 | 2.7 | 1.9 |
+| | 60 | 9.6 | 5.1 | 3.5 |
+| **along the speed** (stirred air carries it) | 30 | 1.5 | 1.6 | 1.7 |
+| | 60 | 1.4 | 1.5 | 1.5 |
+| **against the speed** (drag) | 30 | 4.8 | 3.3 | 2.6 |
+| | 60 | 8.4 | 5.5 | 4.2 |
+
+- Pulling together runs away above 1 with no delay too. The delay is not the cause.
+- Keeping apart starts to tremble because of the delay, and sooner at a low frame rate. A Fixed Step makes it the same everywhere.
+- The Push card therefore has a **limit**. With a push three times too strong and a limit of 0.3 m, the member stayed at 0.3 m
+  at 30, 60 and 120 Hz instead of flying away.
+- This is one member, not a whole Formation: neighbours can add up their pushes.
+
+### Two strong combinations
+
+1. **The shield stirs the smoke, and the smoke rocks the shield.** A hit → Ripple moves the tiles → a Particle Field gathers their
+   speed → it is a force of a fluid → Push reads the flow. This is a loop along the speed: keep the force below the spring.
+2. **A hit jumps to another Formation.** A Particle Field gathers `Push` of the shield → Push of a floor of boxes reads that Field →
+   a wave of the same shape rises in the floor. The two Formations meet only by the name of a Field.
+
+Version 1 needs three things for this: the Push card reads any Field, `Push` is an attribute that others can read, and Formation
+takes back what a Constraint corrected.
+
+## 8. Today and with a Formation
+
+The sample `CpuDroneShowBreak`: 420 lights go from a pad through four shapes and back, fly around a visitor, and break when hit.
+
+| | Today (counted) | With a Formation (estimate) |
+| --- | --- | --- |
+| Places where 420 is written by hand | 2 (the burst, and the division that spreads them along a line) | 1 |
+| Attribute Graph | 8 nodes | the same 8: heart and butterfly stay Point Sets |
+| Spawn | 15 nodes | none for the places |
+| Update | 123 nodes | lights, beating wings and the hit on the floor stay |
+| Formation | – | 9 cards: Arrangement, 5 x Change, Push, Answer, Let Go |
+| One more shape | a Point Set and a row in Update | a Point Set and one Change card |
+
+What gets less is the wiring for placing, changing and coming back. What belongs to one effect alone does not get less.
+
+## 9. Examples
+
+| Example | Cards | Version |
+| --- | --- | --- |
+| Ball of 162 hexagons, opens as a spiral, becomes a ring of rings that turns inside out, passes on hits meanwhile | Arrangement, Change x 2, Push, Pass On (Ripple 2.4 m/s), Answer | 1; the ring of rings needs 2 |
+| Letters come in one after the other and are pushed while they do | Arrangement ◎, Come and Go, Push, Pass On (Ripple 4 m/s), Answer | 1 |
+| Shield of hexagons | Arrangement, Push, Pass On (Ripple 2.4 m/s), Answer, Let Go | 1 |
+| Wave of 442 boxes | Arrangement, Push, Pass On (Ripple 1.5 m/s), Answer | 1 |
+| Spikes under a magnet | the same four, with Spread 1.2 m/s | 1 |
+| Balls that stick to a magnet and fall | Stick, Answer, Let Go | 2 |
+
+## 10. Limits
+
+- **Speed is not measured**, on the CPU or the GPU. State is about 14 floats per member.
+- On the GPU a Topology by distance takes at most 8192 particles.
+- A ball of hexagons exists only for some counts (12, 42, 92, 162, ...), and 12 of its tiles are pentagons. The even ball takes
+  any number.
+- A wave that curls over needs a moving home. Foam is another particle.
+- The number of spikes is the number of members; they do not split when the magnet gets stronger.
+
+## 11. Open
+
+1. **Does Stick belong in Formation or in Constraint?** Recommended: Formation. The home moves onto the partner, so leaving and
+   coming back need no new rule. In Constraint, the end of a rope or a cloth could stick more easily.
+2. **The size of version 1.** Recommended: the five arrangements and seven cards above, CPU and GPU together. Nested
+   arrangements and Stick follow in version 2.
