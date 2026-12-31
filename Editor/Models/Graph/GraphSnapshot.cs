@@ -60,7 +60,9 @@ public sealed record GraphSnapshot(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Code { get; init; }
 
-    public static bool ContentEquals(GraphSnapshot left, GraphSnapshot right) =>
+    /// <param name="ignoreKeyIds">For two files: the ids of the keys of a curve or a signal are not in a file; they come from the names on the way to the key
+    /// (#395), so a new name of a node above them gives them others.</param>
+    public static bool ContentEquals(GraphSnapshot left, GraphSnapshot right, bool ignoreKeyIds = false) =>
         left.AutoDestroyWhenIdle == right.AutoDestroyWhenIdle &&
         left.EndWhenIdle == right.EndWhenIdle &&
         left.WarmupTime.Equals(right.WarmupTime) &&
@@ -81,15 +83,15 @@ public sealed record GraphSnapshot(
         left.Nodes.Zip(right.Nodes).All(pair =>
             pair.First with { Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null } ==
                 pair.Second with { Curve = null, ChildGraph = null, Parameters = null, GroupOverrides = null, SignalKeys = null } &&
-            SignalTimeline.Equal(pair.First.SignalKeys, pair.Second.SignalKeys) &&
+            SignalTimeline.Equal(pair.First.SignalKeys, pair.Second.SignalKeys, ignoreKeyIds) &&
             ParametersEqual(pair.First.Parameters, pair.Second.Parameters) &&
-            GroupExposedItems.OverridesEqual(pair.First.GroupOverrides, pair.Second.GroupOverrides) &&
+            GroupExposedItems.OverridesEqual(pair.First.GroupOverrides, pair.Second.GroupOverrides, ignoreKeyIds) &&
             (pair.First.Curve is null && pair.Second.Curve is null ||
              pair.First.Curve is not null && pair.Second.Curve is not null &&
-             pair.First.Curve.Keys.SequenceEqual(pair.Second.Curve.Keys)) &&
+             pair.First.Curve.SameKeys(pair.Second.Curve, ignoreKeyIds)) &&
             (pair.First.ChildGraph is null && pair.Second.ChildGraph is null ||
              pair.First.ChildGraph is not null && pair.Second.ChildGraph is not null &&
-             ContentEquals(pair.First.ChildGraph, pair.Second.ChildGraph))) &&
+             ContentEquals(pair.First.ChildGraph, pair.Second.ChildGraph, ignoreKeyIds))) &&
         Graph.GroupPlaces.Equal(left, right) &&
         left.Code == right.Code &&
         left.Connections.SequenceEqual(right.Connections);

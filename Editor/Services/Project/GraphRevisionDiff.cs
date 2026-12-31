@@ -35,7 +35,7 @@ public static class GraphRevisionDiff
         List<GraphNodeDifference> result)
     {
         if (!GraphSnapshot.ContentEquals(before with { Nodes = [], Connections = [] },
-                after with { Nodes = [], Connections = [] }))
+                after with { Nodes = [], Connections = [] }, ignoreKeyIds: true))
             result.Add(new(prefix + "$graph", null, null, GraphDiffKind.Modified));
         var old = before.Nodes.ToDictionary(node => node.Id);
         var current = after.Nodes.ToDictionary(node => node.Id);
@@ -56,7 +56,7 @@ public static class GraphRevisionDiff
     private static bool EqualNode(GraphNodeSnapshot left, GraphNodeSnapshot right) =>
         (left.ChildGraph is null) == (right.ChildGraph is null) &&
         GraphSnapshot.ContentEquals(new([left with { ChildGraph = null }], []),
-            new([right with { ChildGraph = null }], []));
+            new([right with { ChildGraph = null }], []), ignoreKeyIds: true);
 
     private static IEnumerable<string> Edges(GraphSnapshot graph, Guid id) =>
         graph.Connections.Where(edge => edge.SourceNodeId == id || edge.TargetNodeId == id)

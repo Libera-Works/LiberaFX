@@ -11,8 +11,10 @@ public static class SignalTimeline
     public static bool Supports(GraphNodeKind kind) =>
         kind.Value is "Signal" or "InputSignal" or "GroupInputSignal" or "SpawnInputSignal";
 
-    public static bool Equal(IReadOnlyList<SignalTimelineKey>? left, IReadOnlyList<SignalTimelineKey>? right) =>
-        (left ?? []).SequenceEqual(right ?? []);
+    /// <param name="ignoreIds">As in <see cref="FCurveSnapshot.SameKeys"/>.</param>
+    public static bool Equal(IReadOnlyList<SignalTimelineKey>? left, IReadOnlyList<SignalTimelineKey>? right, bool ignoreIds = false) =>
+        ignoreIds ? (left ?? []).Select(key => key with { Id = Guid.Empty }).SequenceEqual((right ?? []).Select(key => key with { Id = Guid.Empty }))
+            : (left ?? []).SequenceEqual(right ?? []);
 
     public static bool ContainsKeys(GraphSnapshot graph) => graph.Nodes.Any(node =>
         node.SignalKeys is { Count: > 0 } ||

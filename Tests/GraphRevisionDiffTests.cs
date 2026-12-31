@@ -43,6 +43,49 @@ internal static class GraphRevisionDiffTests
         if (GraphRevisionDiff.Compare(new([source], []), new([target], [])).Select(change => change.Kind)
             .Order().SequenceEqual(new[] { GraphDiffKind.Added, GraphDiffKind.Removed }.Order()) is false)
             throw new InvalidOperationException("Added and removed identities must be distinct.");
+        VerifySavedKeys();
+    }
+
+    /// <summary>Two saved files: the ids of their keys come from the names on the way to them (#395), so after a new name above them
+    /// a curve or a signal that nobody changed has other ids, and is the same all the same.</summary>
+    private static void VerifySavedKeys()
+    {
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var curve = workspace.CreateNode(GraphNodeKind.FloatFCurve);
+        var signal = workspace.CreateNode(GraphNodeKind.Signal);
+        workspace.SetSignalKeys(signal, [new(Guid.NewGuid(), 0.5, SignalTimelineMode.Preview)], "Key");
+        var before = Saved();
+        Expect("nothing", Saved());
+        workspace.SetCurve(curve, new([.. curve.Curve!.Keys.Select((key, index) => index == 0 ? key with { Value = 0.25 } : key)]), "Key");
+        Expect("the value of a curve key", Saved(), curve.Id);
+        before = Saved();
+        workspace.SetSignalKeys(signal, [new(Guid.NewGuid(), 0.75, SignalTimelineMode.Preview)], "Key");
+        Expect("the time of a signal key", Saved(), signal.Id);
+
+        workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create("CpuFountain"));
+        workspace.EnterLayer(GraphLayer.Effect);
+        before = Saved();
+        var particle = workspace.Nodes.First(node => GraphLayers.IsParticle(node.Definition.Kind));
+        workspace.RenameNode(particle, "Slow drift");
+        Expect("the name of a particle with an F-Curve inside", Saved(), particle.Id);
+
+        GraphSnapshot Saved()
+        {
+            using var stream = new MemoryStream();
+            new ProjectFileService().SaveAsync(stream, workspace).GetAwaiter().GetResult();
+            stream.Position = 0;
+            return new ProjectFileService().LoadAsync(stream).GetAwaiter().GetResult().Graph;
+        }
+
+        void Expect(string what, GraphSnapshot after, params Guid[] changed)
+        {
+            var found = GraphRevisionDiff.Compare(before, after).Where(change => change.Kind != GraphDiffKind.Unchanged)
+                .Select(change => change.After?.Name ?? change.Path).Order().ToArray();
+            var expected = changed.Select(id => workspace.GetNode(id).Name).Order().ToArray();
+            if (!found.SequenceEqual(expected))
+                throw new InvalidOperationException($"Changed {what} between two saved files; the comparison names: {string.Join(", ", found)}; expected: {string.Join(", ", expected)}.");
+        }
     }
 
     public static void VerifyFileComparison()
