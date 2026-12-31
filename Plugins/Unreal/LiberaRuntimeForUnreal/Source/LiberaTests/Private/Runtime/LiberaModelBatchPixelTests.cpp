@@ -33,8 +33,8 @@
 // #394 (docs/design/draw-batching.md): the models of CPU particles of many effects share one draw, and the picture stays as it was with a
 // draw for each effect (libera.Render.BatchDraws 0): to the last bit with an Engine Material. A batch keeps its particles around one
 // origin, so a position is rounded once more, and a texture on the model is then read a hair beside: a few pixels may be one step of 255
-// away. With all effects in one place nothing is moved, and there too no bit may differ. Eight effects overlap in the picture, one is hidden, and a floor in the sun would
-// show a shadow (models of particles cast none). Each case is compared from four places while the camera moves. The packages are beside
+// away, and more where moving the camera by a hair does the same. With all effects in one place nothing is moved, and there too no bit may
+// differ. Eight effects overlap in the picture, one is hidden, and a floor in the sun would show a shadow (models of particles cast none). Each case is compared from four places while the camera moves. The packages are beside
 // the -LiberaDrawOrderFixtures=<dir> folder: fountains of turned, stretched cubes, with an Engine Material (one, two, a translucent one)
 // and with a Procedural Material (opaque and alpha, unsorted and sorted by depth). Needs a real RHI.
 namespace LiberaModelBatch

@@ -69,7 +69,7 @@ class FNAMEModule : public FDefaultGameModuleImpl
                 Debugger = StaticEnum<ELiberaRuntimeResult>()->GetNameStringByValue(Values[Function->ReturnValueOffset]);
                 break;
             }
-            FFileHelper::SaveStringToFile(FString::Join(TArray<FString>{Preview, LiveGame, Debugger}, TEXT("\n")),
+            FFileHelper::SaveStringToFile(FString::Join(TArray<FString>{Preview, LiveGame, Debugger}, LINE_TERMINATOR),
                 *(FPaths::ProjectSavedDir() / TEXT("preview.txt")));
         });
     }
@@ -116,7 +116,7 @@ def sort_sprites(project: Path) -> None:
     found = 0
     for graph in described['graphs'].values():
         for index, line in enumerate(graph['code']):
-            if match := re.search(r'\bgpuParticle\.spriteRenderer\((.*)\)$', line):
+            if match := re.search(r'\bparticle\.spriteRenderer\((.*)\)$', line):
                 others = re.sub(r"(, )?\bsortMode: '[^']*'", '', match[1]).removeprefix(', ')
                 graph['code'][index] = f"{line[:match.start(1)]}{others}{', ' if others else ''}sortMode: 'ViewDepth')"
                 found += 1

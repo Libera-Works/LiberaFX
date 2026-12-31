@@ -1,5 +1,6 @@
 """Checks what Tools/Check-UnrealPackagedGame.py and Check-UnrealPackagedSlots.py say about pictures, packages and answers, without an engine."""
 import importlib.util
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -67,6 +68,13 @@ for configuration in ('Shipping', 'Development'):
     check(len(packaged.wrong_answers(configuration, [['no component', 'no component', 'no effect']])) == 3, f'A {configuration} game without its components passes.')
 for effect in packaged.EFFECTS:
     check((paths.REPOSITORY / f'Editor/Assets/Samples/{effect.sample}.lfxproj').is_file(), f'There is no sample {effect.sample}.')
+
+with tempfile.TemporaryDirectory() as name:
+    for effect in packaged.EFFECTS:
+        if effect.sorted:
+            copy = Path(shutil.copy2(paths.REPOSITORY / f'Editor/Assets/Samples/{effect.sample}.lfxproj', name))
+            packaged.sort_sprites(copy)
+            check("sortMode: 'ViewDepth'" in copy.read_text(encoding='utf-8'), f'The sprites of {effect.sample} are not sorted.')
 
 early, slot = 'loaded before the first level', f'slot {packaged_slots.SLOT}'
 check(packaged_slots.wrong_with(f'{early}\n{slot}\nend\n') == [], 'A game with its slots fails.')
