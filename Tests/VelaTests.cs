@@ -19,7 +19,8 @@ internal static partial class VelaTests
     public static void Run(bool write)
     {
         var samples = VelaPrograms.Samples();
-        var operations = VelaPrograms.Operations();
+        var readers = VelaPrograms.Readers();
+        VelaParticle[] operations = [.. VelaPrograms.Operations(), .. readers.Fields, .. readers.PointSets, .. readers.Others];
         var particles = samples.SelectMany(sample => sample.Particles).ToArray();
         foreach (var particle in particles.Concat(operations))
             foreach (var (kernel, vela) in particle.Kernels) OneStatementForEachInstruction(particle, kernel, vela);
@@ -34,13 +35,13 @@ internal static partial class VelaTests
         IrOp[] able = [.. catalogue.Where(op => GpuVelaCalls.Of(op).Length > 0)], unseen = [.. able.Where(op => !written.Contains(op))];
         Require(unseen.Length == 0, "A program with each operation is written; none has " + string.Join(", ", unseen));
 
-        // What it cannot write is named, and gives no text.
-        var refused = particles.SelectMany(item => item.Kernels).Where(item => item.Vela.Missing.Count > 0).ToArray();
+        // What it cannot write is named, and gives no text: Render Graphs, and the operators of a project's pack, which are no operations of the catalogue.
         var not = catalogue.Except(able).Select(op => op.ToString()).ToHashSet();
-        Require(refused.Length > 0 && refused.All(item => item.Vela.Missing.All(name => not.Contains(name) || name.Contains('/'))), "Only an operation without a function is refused: " +
-            string.Join(", ", refused.SelectMany(item => item.Vela.Missing).Where(name => !not.Contains(name)).Distinct()));
-        try { refused[0].Vela.Text(); Require(false, "A program that cannot be written gives no text."); }
-        catch (NotSupportedException error) { Require(error.Message.Contains(refused[0].Vela.Missing[0], StringComparison.Ordinal), error.Message); }
+        var names = particles.SelectMany(item => item.Kernels).SelectMany(item => item.Vela.Missing).Where(name => !not.Contains(name) && !name.Contains('/')).ToArray();
+        Require(names.Length == 0, "Only an operation without a function is refused: " + string.Join(", ", names.Distinct()));
+        var refused = new GpuVela(GpuRenderKernel.Compile(new KernelGraph { Id = "render", Stage = KernelStage.Render, Nodes = [new() { Id = "one", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] }], Writes = [new("w", "output:0", "one")] }, GpuParticleRecord.Fixed));
+        try { refused.Text(); Require(false, "A program that cannot be written gives no text."); }
+        catch (NotSupportedException error) { Require(refused.Missing.Contains("Render Graph") && error.Message.Contains("Render Graph", StringComparison.Ordinal), error.Message); }
 
         Texts(write);
         Coverage(samples, able.Length, catalogue.Length, not);

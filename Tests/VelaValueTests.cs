@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using LiberaFx.Converter.Gpu;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Shaders;
 
 namespace LiberaFx.Tests;
@@ -22,7 +23,10 @@ internal static partial class VelaValueTests
     private const uint Capacity = 256;
     private static readonly string[] Timed = ["GpuCurlTurbulence", "GpuStandardModules", "GpuFireworks"];
 
-    private sealed record Case(string Name, CompiledRegisterKernel? Spawn, string? SpawnShader, CompiledRegisterKernel? Update, string? UpdateShader, uint Capacity, int Stride, byte[] First, int Steps);
+    private sealed record Case(string Name, CompiledRegisterKernel? Spawn, string? SpawnShader, CompiledRegisterKernel? Update, string? UpdateShader, uint Capacity, int Stride, byte[] First, int Steps, uint[]? Fields = null)
+    {
+        public bool Remembers => Spawn?.Remembers == true || Update?.Remembers == true;
+    }
 
     public static void Run(string godot, string? mode)
     {
@@ -45,28 +49,47 @@ internal static partial class VelaValueTests
             var vm = VelaShaders.Emit(interpreter, "godot", null);
             File.WriteAllText(Path.Combine(project, "interpreter.glsl"), vm);
             var cases = new List<Case>();
-            foreach (var particle in VelaPrograms.Samples().SelectMany(sample => sample.Particles).Where(particle => mode is null || Timed.Any(name => particle.Name.StartsWith(name + "-", StringComparison.Ordinal))))
+            var samples = VelaPrograms.Samples(true, out var data);
+            foreach (var particle in samples.SelectMany(sample => sample.Particles).Where(particle => mode is null || Timed.Any(name => particle.Name.StartsWith(name + "-", StringComparison.Ordinal))))
             {
                 var (spawn, update) = (Shader(particle.SpawnVela), Shader(particle.UpdateVela));
                 if (spawn is null && update is null || mode is not null && update is null) continue;
                 var stride = GpuParticleLayout.Bytes(particle.Kernels.First().Kernel.ParticleLayout);
-                cases.Add(new(particle.Name, particle.Spawn, spawn, particle.Update, update, Capacity, stride, new byte[Capacity * stride], Steps));
+                cases.Add(new(particle.Name, particle.Spawn, spawn, particle.Update, update, Capacity, stride, new byte[Capacity * stride], Steps, particle.Fields));
             }
             // The inputs of the operations are in the particles from the start, so there is no Spawn and one step.
             foreach (var particle in mode is null ? VelaPrograms.Operations() : [])
-                cases.Add(new(particle.Name, null, null, particle.Update, Shader(particle.UpdateVela), 512, GpuParticleLayout.Bytes(particle.Update!.ParticleLayout), Inputs(particle.Update, 512), 1));
+                Made(particle, "", null);
+            // Every program that reads fields or Point Sets, with the data of every sample that has them.
+            if (mode is null)
+            {
+                var (ofFields, ofSets, others) = VelaPrograms.Readers();
+                foreach (var particle in others) Made(particle, "", null);
+                foreach (var (sample, words) in data.Concat(WorldFieldTests.WithGpuData().Select(effect => (effect.Name, VelaFields.Of(SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(effect.Graph)))
+                    ?? throw new InvalidOperationException(effect.Name + " has no data.")))))
+                    foreach (var particle in (VelaFields.Fields(words) > 0 ? ofFields : []).Concat(VelaFields.PointSets(words) > 0 ? ofSets : [])) Made(particle, " of " + sample, words);
+                Console.WriteLine($"Vela on the card: the data of {data.Count} samples, {data.Count(item => VelaFields.Fields(item.Fields) > 0)} with fields and {data.Count(item => VelaFields.PointSets(item.Fields) > 0)} with Point Sets");
+            }
+            void Made(VelaParticle particle, string of, uint[]? fields)
+            {
+                var stride = GpuParticleLayout.Bytes(particle.Update!.ParticleLayout);
+                cases.Add(particle.Spawned ? new(particle.Name + of, particle.Spawn, Shader(particle.SpawnVela), particle.Update, Shader(particle.UpdateVela), Capacity, stride, new byte[Capacity * stride], Steps, fields)
+                    : new(particle.Name + of, null, null, particle.Update, Shader(particle.UpdateVela), 512, stride, Inputs(particle.Update, 512), 1, fields));
+            }
             foreach (var (text, file) in shaders) File.WriteAllText(Path.Combine(project, file), text);
 
             // The names of the buffers and their places, from the text that the engine gets.
             var places = Place().Matches(vm).ToDictionary(match => match.Groups[2].Value + match.Groups[3].Value, match => int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture));
+            var blocks = cases.Select(item => item.Fields).OfType<uint[]>().Distinct().ToList();
+            for (var index = 0; index < blocks.Count; ++index) File.WriteAllBytes(Path.Combine(project, $"f{index}.fields"), System.Runtime.InteropServices.MemoryMarshal.AsBytes<uint>(blocks[index]).ToArray());
             var list = cases.Select((item, index) =>
             {
                 File.WriteAllBytes(Path.Combine(project, $"c{index}.first"), item.First);
-                if (item.Spawn is not null) File.WriteAllBytes(Path.Combine(project, $"c{index}.spawn"), item.Spawn.SerializeLittleEndian());
-                if (item.Update is not null) File.WriteAllBytes(Path.Combine(project, $"c{index}.update"), item.Update.SerializeLittleEndian());
+                if (item.Spawn is not null) File.WriteAllBytes(Path.Combine(project, $"c{index}.spawn"), Packet(item.Spawn));
+                if (item.Update is not null) File.WriteAllBytes(Path.Combine(project, $"c{index}.update"), Packet(item.Update));
                 return new
                 {
-                    name = item.Name, capacity = item.Capacity, stride = item.Stride, steps = item.Steps, registers = Math.Max(item.Spawn?.RegisterWords ?? 1, item.Update?.RegisterWords ?? 1),
+                    fields = item.Fields is null ? -1 : blocks.IndexOf(item.Fields), remembers = item.Remembers, name = item.Name, capacity = item.Capacity, stride = item.Stride, steps = item.Steps, registers = Math.Max(item.Spawn?.RegisterWords ?? 1, item.Update?.RegisterWords ?? 1),
                     spawn = item.Spawn is null ? "none" : item.SpawnShader ?? "", update = item.Update is null ? "none" : item.UpdateShader ?? ""
                 };
             }).ToArray();
@@ -83,32 +106,50 @@ internal static partial class VelaValueTests
 
     private static void Compare(string project, IReadOnlyList<Case> cases)
     {
-        var (values, same, worst, worstPlace, faults, alive, cancelled) = (0L, 0L, 0f, "", new List<string>(), 0, new List<string>());
+        var (values, same, worst, worstPlace, faults, alive, cancelled, happened) = (0L, 0L, 0f, "", new List<string>(), 0, new List<string>(), 0L);
+        // What each made-up program that reads something gave, over all data: a read that never gives anything would hide a fault.
+        var given = new SortedDictionary<string, bool>(StringComparer.Ordinal);
         for (var index = 0; index < cases.Count; ++index)
         {
             var item = cases[index];
             var data = File.ReadAllBytes(Path.Combine(project, $"c{index}.out"));
+            // The particles, then the events of the step: a copy of a particle for each slot, and one for its death.
             var state = (int)item.Capacity * item.Stride;
+            var events = (int)item.Capacity * 2 * EventBytes;
             var kernels = new[] { (Kernel: item.Spawn, Shader: item.SpawnShader), (Kernel: item.Update, Shader: item.UpdateShader) }.Where(kernel => kernel.Kernel is not null).ToArray();
-            Require(data.Length == state * 2 * kernels.Length * item.Steps, $"{item.Name}: {data.Length} bytes came back.");
+            Require(data.Length == (state + events) * 2 * kernels.Length * item.Steps, $"{item.Name}: {data.Length} bytes came back.");
             var at = 0;
             for (var step = 0; step < item.Steps; ++step)
                 foreach (var (kernel, shader) in kernels)
                 {
                     ReadOnlySpan<byte> vm = data.AsSpan(at, state), own = data.AsSpan(at + state, state);
-                    at += state * 2;
+                    ReadOnlySpan<byte> told = data.AsSpan(at + state * 2, events), ownTold = data.AsSpan(at + state * 2 + events, events);
+                    at += (state + events) * 2;
                     alive += Alive(vm, item);
                     if (shader is null) continue;
+                    for (var word = 0; word < events / 4; ++word)
+                    {
+                        uint a = BinaryPrimitives.ReadUInt32LittleEndian(told[(word * 4)..]), b = BinaryPrimitives.ReadUInt32LittleEndian(ownTold[(word * 4)..]);
+                        if (a != 0) ++happened;
+                        if (a == b) continue;
+                        float x = BitConverter.UInt32BitsToSingle(a), y = BitConverter.UInt32BitsToSingle(b);
+                        if (!(Math.Abs(x - y) <= Tolerance * Math.Max(1, Math.Abs(x)))) faults.Add($"{item.Name}, {kernel!.Stage}, step {step}, event {word / (EventBytes / 4)}, word {word % (EventBytes / 4)}: {x:R}, not {y:R}");
+                    }
                     var types = Words(kernel!.Record);
                     for (var word = 0; word < state / 4; ++word)
                     {
                         uint a = BinaryPrimitives.ReadUInt32LittleEndian(vm[(word * 4)..]), b = BinaryPrimitives.ReadUInt32LittleEndian(own[(word * 4)..]);
                         ++values;
+                        if (Reader().IsMatch(item.Name) && types[word % (item.Stride / 4)].Name is var name && name.StartsWith("out", StringComparison.Ordinal))
+                        {
+                            var read = $"{Regex.Replace(item.Name, " of .*", "")}, {name}";
+                            given[read] = given.GetValueOrDefault(read) || a != 0;
+                        }
                         if (a == b) { ++same; continue; }
                         var place = $"{item.Name}, {kernel.Stage}, step {step}, particle {word / (item.Stride / 4)}, {types[word % (item.Stride / 4)].Name}";
                         if (types[word % (item.Stride / 4)].Type is GpuType.Int or GpuType.UInt or GpuType.Bool) { faults.Add($"{place}: {a}, not {b}"); continue; }
                         float x = BitConverter.UInt32BitsToSingle(a), y = BitConverter.UInt32BitsToSingle(b), far = Math.Abs(x - y) / Math.Max(1, Math.Abs(x));
-                        if (!(far <= Tolerance) && Math.Abs(x - y) <= Cancelled(item, word / (item.Stride / 4))) { cancelled.Add($"{place}: {x:R}, not {y:R}"); continue; }
+                        if (!(far <= Tolerance) && Math.Abs(x - y) <= Cancelled(item, word / (item.Stride / 4), types[word % (item.Stride / 4)].Name)) { cancelled.Add($"{place}: {x:R}, not {y:R}"); continue; }
                         if (!(far <= worst)) (worst, worstPlace) = (far, place);
                         if (!(far <= Tolerance)) faults.Add($"{place}: {x:R}, not {y:R}");
                     }
@@ -118,14 +159,32 @@ internal static partial class VelaValueTests
             "\nby place:\n" + string.Join('\n', faults.GroupBy(fault => Regex.Replace(fault, @", step.*particle \d+|: .*", "")).Select(group => $"{group.Count()} {group.Key}").Take(40)));
         Require(cancelled.Count <= 10, "Too many values are only as near as the rounding of large inputs:\n" + string.Join('\n', cancelled.Take(40)));
         foreach (var value in cancelled) Console.WriteLine("Vela on the card: only as near as the rounding of its inputs: " + value);
+        Require(happened > 1000, $"Events were recorded: {happened} words.");
+        var silent = given.Where(item => !item.Value).Select(item => item.Key).ToArray();
+        Console.WriteLine($"Vela on the card: {given.Count - silent.Length} of {given.Count} made-up reads gave something; only 0: {string.Join("; ", silent)}");
+        // No effect here has captures, channels, colours, heat, bones or own columns for the card; a place on a curve has no UV0, the second set no UV1; and "none" asks for an ID that no particle has.
+        var unexpected = silent.Where(read => !Silent().IsMatch(read)).ToArray();
+        Require(given.Count > 200 && unexpected.Length == 0, "These reads never gave anything: " + string.Join("; ", unexpected));
         Require(alive > 10000, $"The programs ran with particles that live: {alive}.");
-        Console.WriteLine($"PASS values of Vela against the interpreter: {cases.Count} GPU Particles, {values} values, {same} with the same bits; the largest difference {worst:G3} ({(worst > 0 ? worstPlace : "none")}), allowed {Tolerance:G3}");
+        Console.WriteLine($"PASS values of Vela against the interpreter: {cases.Count} GPU Particles, {values} values, {same} with the same bits, and {happened} words of events; the largest difference {worst:G3} ({(worst > 0 ? worstPlace : "none")}), allowed {Tolerance:G3}");
+    }
+
+    private const int EventBytes = 64; // LiberaParticle_FULL_LAYOUT: four rows
+
+    // With the bit that an Event Points set sets when it reads this system: header word 14.
+    private static byte[] Packet(CompiledRegisterKernel kernel)
+    {
+        var bytes = kernel.SerializeLittleEndian();
+        bytes[14 * 4] |= 1;
+        return bytes;
     }
 
     // The made-up inputs of the operations go up to 1000. Where two such numbers nearly cancel, the driver's choice which multiplication it joins with
     // the addition shows in the result: Lerp(380.006, -975.453, 0.2808846) is -0.7215177 or -0.7215299 in single precision. 0 for a sample.
-    private static float Cancelled(Case item, int particle)
+    private static float Cancelled(Case item, int particle, string name)
     {
+        // SparkPortal's Out is 4.6 times a noise that is read at the sine and the cosine of 6.28 times the place on the ring: one rounding of the place (1.2e-7) comes out up to a hundred times as large.
+        if (name == "Out" && item.Name.StartsWith("SparkPortal-", StringComparison.Ordinal)) return 2 * Tolerance;
         if (item.SpawnShader is not null || item.Spawn is not null) return 0;
         var largest = 0f;
         foreach (var (word, type) in item.Update!.Record.Named.Values)
@@ -133,6 +192,12 @@ internal static partial class VelaValueTests
                 largest = Math.Max(largest, Math.Abs(BitConverter.ToSingle(item.First, particle * item.Stride + (word + lane) * 4)));
         return largest * 1e-7f;
     }
+
+    [GeneratedRegex("none$|outown[0-3]$|outread[89]$|^field-(captureOrder|captured|sinceCaptured|channels|color|temperature),|outvelocityfield1$|^set0-place[2-4].*outread3$|^set1-place0, outread4$")]
+    private static partial Regex Silent();
+
+    [GeneratedRegex("^(field|set|scene|by)")]
+    private static partial Regex Reader();
 
     private static int Alive(ReadOnlySpan<byte> particles, Case item)
     {
@@ -216,6 +281,7 @@ var places: Dictionary
 var pipelines := {}
 var compiled := [0, 0.0, 0.0]
 var broken := false
+var field_words := 0
 
 func _process(_delta: float) -> bool:
     frames += 1
@@ -266,8 +332,9 @@ func zeros(bytes: int) -> PackedByteArray:
 # The 35 rows of a step: Scene Depth, Owner Discontinuity, Emitter Delta, and births that are spread along a way.
 func mappings(births: int) -> PackedByteArray:
     var rows := []
-    for i in 16 * 4:
-        rows.append(0.0)
+    # Scene Depth: the way into the view of each of the 4 slots, and its projection: a picture of 16 x 16.
+    for i in 4:
+        rows += [0.8, 0.0, 0.6, 0.1,  0.0, 1.0, 0.0, -0.2,  -0.6, 0.0, 0.8, 5.0,  1.2, 1.2, 10.0, 1.0 / 16.0]
     rows += [1.0, 2.0, 3.5, 0.25,  0.5, -1.0, 2.0, 1.75]
     rows += [0.8, -0.6, 0.0, 0.1,  0.6, 0.8, 0.0, 0.2,  0.0, 0.0, 1.0, 0.3,  0.0, 0.0, 0.0, 1.0]
     rows += [1.0, 0.0, 0.0, 0.02,  0.0, 1.0, 0.0, -0.01,  0.0, 0.0, 1.0, 0.03,  0.0, 0.0, 0.0, 1.0,  0.02, -0.01, 0.03, 0.0]
@@ -285,6 +352,7 @@ func constants(capacity: int, start: int, births: int, step: int, born: int) -> 
     bytes.encode_float(16, 0.5 + step / 60.0)
     bytes.encode_u32(20, 1234)
     bytes.encode_u32(24, born)
+    bytes.encode_u32(28, field_words)
     bytes.encode_u32(40, 4)
     var rows := [0.5, 1.0, -0.25, 0.0,  0.9, -0.1, 0.0, 0.5,  0.1, 0.9, 0.0, 1.0,  0.0, 0.0, 1.0, -0.25,  0.0, 0.0, 0.0, 1.0]
     for i in 20:
@@ -308,11 +376,15 @@ func set_of(shader: RID, buffers: Dictionary) -> RID:
 
 func shared(records: int) -> Dictionary:
     var format := RDTextureFormat.new()
-    format.width = 1
-    format.height = 1
+    format.width = 16
+    format.height = 16
     format.format = RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT
     format.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
-    return {"sampler": rd.sampler_create(RDSamplerState.new()), "texture": rd.texture_create(format, RDTextureView.new(), [zeros(16)]),
+    # A slope with a step and some waves; depth times 10 is in effect units.
+    var depth := []
+    for i in 256:
+        depth += [0.35 + 0.01 * (i % 16) + 0.02 * sin(i * 0.7) + (0.3 if i / 16 > 9 else 0.0), 0.0, 0.0, 0.0]
+    return {"sampler": rd.sampler_create(RDSamplerState.new()), "texture": rd.texture_create(format, RDTextureView.new(), [floats(depth)]),
         "WorldFieldData": rd.storage_buffer_create(256, zeros(256)), "Events": rd.storage_buffer_create(records, zeros(records)),
         "Instances": rd.storage_buffer_create(256, zeros(256)), "SpawnState": rd.storage_buffer_create(64, zeros(64)),
         "FieldMappings": rd.storage_buffer_create(35 * 16, zeros(35 * 16))}
@@ -349,6 +421,11 @@ func values(cases: Array) -> void:
         buffers["Registers"] = rd.storage_buffer_create(capacity * int(item.registers) * 4)
         buffers["Particles"] = rd.storage_buffer_create(state.size())
         var births := 40
+        var empty: RID = buffers["WorldFieldData"]
+        if item.fields >= 0:
+            var block := FileAccess.get_file_as_bytes("res://f%d.fields" % int(item.fields))
+            field_words = block.size() / 4
+            buffers["WorldFieldData"] = rd.storage_buffer_create(block.size(), block)
         for step in int(item.steps):
             rd.buffer_update(buffers["FieldMappings"], 0, 35 * 16, mappings(births))
             var push := constants(capacity, (step * births) % capacity, births, step, step * births)
@@ -358,18 +435,33 @@ func values(cases: Array) -> void:
                 var packet := FileAccess.get_file_as_bytes("res://c%d.%s" % [index, stage])
                 buffers["Instructions"] = rd.storage_buffer_create(packet.size(), packet)
                 var results := []
+                var told := []
                 for file: String in ["interpreter.glsl", item[stage]]:
                     if file == "":
                         results.append(state)
                         continue
                     rd.buffer_update(buffers["Particles"], 0, state.size(), state)
+                    rd.buffer_clear(buffers["Events"], 0, 1 << 20)
+                    if item.remembers:
+                        var before := push.duplicate()
+                        before.encode_u32(36, 1)
+                        dispatch(file, buffers, before, capacity)
                     dispatch(file, buffers, push, capacity)
                     results.append(rd.buffer_get_data(buffers["Particles"]))
+                    told.append(rd.buffer_get_data(buffers["Events"], 0, capacity * 2 * 64))
+                if results.size() < 2 or told.size() < 2:
+                    told.append(told[0])
                 out.store_buffer(results[0])
                 out.store_buffer(results[1])
+                out.store_buffer(told[0])
+                out.store_buffer(told[1])
                 state = results[0]
                 rd.free_rid(buffers["Instructions"])
         out.close()
+        if item.fields >= 0:
+            rd.free_rid(buffers["WorldFieldData"])
+            buffers["WorldFieldData"] = empty
+            field_words = 0
         rd.free_rid(buffers["Registers"])
         rd.free_rid(buffers["Particles"])
     print("VELA_INFO %d shaders of programs compile in %.1f ms each and %.1f ms in the driver" % [compiled[0], compiled[1] / maxf(compiled[0], 1), compiled[2] / maxf(compiled[0], 1)])

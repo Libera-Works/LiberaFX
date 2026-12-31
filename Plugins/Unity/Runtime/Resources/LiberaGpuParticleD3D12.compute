@@ -3472,6 +3472,37 @@ uint4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at
     return result;
 }
 
+// The operations that need the particle or its step. The interpreter below and a shader written from a program (Converter/Gpu/GpuVela.cs) both call them.
+
+// How long the particle has moved before this look: not at all in its Spawn.
+float LiberaGpuMovedTime(float deltaTime) { return _Instructions[1u].y == 0u ? 0.0 : deltaTime; }
+
+// Point Sets: a place in a set. domain 0 and 1: a point or a triangle, by an index or by the particle's Seed and a stream. Curve picks (#105): 2 at index,
+// 3 Sweep (stream = its duration), 4 Uniform over this step's spawns; curve = its number in a set of several (#116).
+float4 LiberaGpuPointSetPlace(uint set, uint domain, float index, float curve, float stream, LiberaParticle p, LiberaGpuStep sim)
+{
+    if (domain < 2u) return LiberaPointSetSample(set, domain, index, LiberaParticleGetSeed(p), stream);
+    uint capacity = _Capacity;
+    return LiberaPointSetCurvePick(set, domain, curve, index, stream, sim.time, (sim.local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim));
+}
+
+// #562 Read Particle By ID: whether that particle lived before the step, and its attribute (word = the first kept word, LiberaGpuKeepForOthers).
+bool LiberaGpuLived(uint id, uint i, LiberaGpuStep sim) { return LiberaGpuRememberedBy(i, id, sim) != 0xffffffffu; }
+uint4 LiberaGpuAttributeOf(uint id, uint word, uint type, uint i, LiberaGpuStep sim)
+{
+    uint thread = LiberaGpuRememberedBy(i, id, sim);
+    if (thread == 0xffffffffu) return uint4(0u, 0u, 0u, 0u);
+    return LiberaGpuLoadOperand((word & 0xffffu) | (type << 24u), sim.stride, thread);
+}
+
+// #175 Emit Event: the particle as it is now becomes an event when the condition is above 0.5 (one per slot and step); name = the number of its name.
+// The value of the operation is 0.
+float LiberaGpuEmitEvent(uint i, LiberaParticle p, float condition, uint name)
+{
+    if (condition > 0.5 && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(i, p, 1u << (name & 7u));
+    return 0.0;
+}
+
 // i: the thread (its register words); at = ParticleBase + i its particle in Particles (#278 pools);
 // sim.local its index in its own ring.
 void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
@@ -3558,30 +3589,14 @@ void LiberaGpuRunParticle(uint i, LiberaGpuStep sim)
         // World Field (#82 W6-1): aux = Field index, integer.x = output selector; positions in effect space.
         else if (op == LIBERA_OP_WORLD_FIELD) result = asuint(LiberaWorldFieldRead(aux, integer, asfloat(a).xyz));
         else if (op == LIBERA_OP_SCENE_DEPTH) result = LiberaGpuSceneDepthRead(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz);
-        else if (op == LIBERA_OP_SCENE_COLLIDE) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz,
-            _Instructions[1u].y == 0u ? 0.0 : deltaTime);
+        else if (op == LIBERA_OP_SCENE_COLLIDE) result = LiberaGpuSceneCollide(sim.mapBase, aux, integer, asfloat(d).x, asfloat(a).xyz, asfloat(b).xyz, asfloat(c).xyz, LiberaGpuMovedTime(deltaTime));
         // Point Sets: aux = set, integer.x = domain or attribute, immediate.x = random stream.
-        // Curve picks (#105): integer.x 2 at u, 3 Sweep (immediate.x = duration), 4 Uniform over this step's spawns; b = the curve's
-        // number in a set of several (#116).
-        else if (op == LIBERA_OP_POINT_SET_SAMPLE && integer >= 2u)
-            result = asuint(LiberaPointSetCurvePick(aux, integer, asfloat(b).x, asfloat(a).x, asfloat(d).x, sim.time,
-                (local + capacity - LiberaGpuRangeStart(sim)) % capacity, LiberaGpuRangeCount(sim)));
-        else if (op == LIBERA_OP_POINT_SET_SAMPLE) result = asuint(LiberaPointSetSample(aux, integer, asfloat(a).x, LiberaParticleGetSeed(p), asfloat(d).x));
+        else if (op == LIBERA_OP_POINT_SET_SAMPLE) result = asuint(LiberaGpuPointSetPlace(aux, integer, asfloat(a).x, asfloat(b).x, asfloat(d).x, p, sim));
         else if (op == LIBERA_OP_POINT_SET_READ) result = asuint(LiberaPointSetRead(asfloat(a), integer));
         else if (op == LIBERA_OP_POINT_SET_COUNT) result = asuint(float4(LiberaPointSetCount(aux, integer), 0.0, 0.0, 0.0));
-        // #562 Read Particle By ID: a = the ID, integer = the first kept word of the attribute (LiberaGpuKeepForOthers).
-        else if (op == LIBERA_OP_READ_ATTRIBUTE_BY_ID || op == LIBERA_OP_READ_PARTICLE_FOUND)
-        {
-            uint thread = LiberaGpuRememberedBy(i, LiberaGpuWholeId(first.z, a.x), sim);
-            if (op == LIBERA_OP_READ_PARTICLE_FOUND) result.x = thread != 0xffffffffu ? 1u : 0u;
-            else if (thread != 0xffffffffu)
-                result = LiberaGpuLoadOperand((integer & 0xffffu) | (type << 24u), sim.stride, thread);
-        }
-        // #175 Emit Event: the particle as it is now becomes an event when a > 0.5 (one per slot and step); integer = the number of its name.
-        else if (op == LIBERA_OP_EMIT_EVENT)
-        {
-            if (asfloat(a).x > 0.5 && LiberaGpuRecordsEvents()) LiberaGpuRecordEvent(i, p, 1u << (integer & 7u));
-        }
+        else if (op == LIBERA_OP_READ_ATTRIBUTE_BY_ID) result = LiberaGpuAttributeOf(LiberaGpuWholeId(first.z, a.x), integer, type, i, sim);
+        else if (op == LIBERA_OP_READ_PARTICLE_FOUND) result.x = LiberaGpuLived(LiberaGpuWholeId(first.z, a.x), i, sim) ? 1u : 0u;
+        else if (op == LIBERA_OP_EMIT_EVENT) result.x = asuint(LiberaGpuEmitEvent(i, p, asfloat(a).x, integer));
         if (op != LIBERA_OP_WRITE_ATTRIBUTE) LiberaGpuStoreResult(first.y, type, sim.stride, i, result);
     }
     // END Program

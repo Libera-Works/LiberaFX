@@ -6,8 +6,8 @@ import re
 
 # What a call gives. 'same': the type of the instruction; 'bits': a uint4; 'none': no value.
 RESULTS = ("float", "float2", "float3", "float4", "int", "uint", "bool", "same", "bits", "none")
-# What it takes. 'whole': a Seed or Sample Index, which may be a calculated Float.
-OPERANDS = ("float", "float2", "float3", "float4", "int", "uint", "bool", "same", "bits", "whole")
+# What it takes. 'whole': a Seed or Sample Index, which may be a calculated Float; 'id': a Particle ID, which may be one too.
+OPERANDS = ("float", "float2", "float3", "float4", "int", "uint", "bool", "same", "bits", "whole", "id")
 SETTINGS = ("aux", "integer", "immediate", "type")
 LINE = re.compile(r"(\w+): (.+)")
 PART = re.compile(r"\{([^{}]*)\}")

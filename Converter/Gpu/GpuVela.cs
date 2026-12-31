@@ -119,19 +119,21 @@ public sealed partial class GpuVela
     private static int Lanes(IrOperand operand) => operand.Lane == IrOperand.Whole ? (int)GpuEncodedKernel.Lanes(operand.Value.ValueType) : 1;
     private static int Lanes(string type) => type is "float2" or "float3" or "float4" ? type[^1] - '0' : 1;
 
-    private static bool Loses(IrInstruction item, Match part) => part.Groups["type"].Value is not ("" or "same" or "bits" or "whole") && Input(item, part) is { } input && Lanes(input) > Lanes(part.Groups["type"].Value);
+    private static bool Loses(IrInstruction item, Match part) => part.Groups["type"].Value is not ("" or "same" or "bits" or "whole" or "id") && Input(item, part) is { } input && Lanes(input) > Lanes(part.Groups["type"].Value);
 
     /// <summary>An operand as a call wants it. An input that is not there is 0, and so are the lanes that a value does not have.</summary>
     /// <param name="lane">Of a vector that a call of one float reads.</param>
     private string Convert(string to, IrOperand? operand, bool wide, int lane)
     {
-        if (operand is not { } from) return to switch { "bits" => "uint4(0u, 0u, 0u, 0u)", "int" => "0", "uint" or "whole" => "0u", "bool" => "false", "float" => "0.0", _ => $"{to}({Zeros(Lanes(to))})" };
+        if (operand is not { } from) return to switch { "bits" => "uint4(0u, 0u, 0u, 0u)", "int" => "0", "uint" or "whole" or "id" => "0u", "bool" => "false", "float" => "0.0", _ => $"{to}({Zeros(Lanes(to))})" };
         var (name, type) = (_names[from.Value], Name(from.Value.ValueType));
         if (from.Lane != IrOperand.Whole && Lanes(type) > 1) (name, type) = ($"{name}.{"xyzw"[from.Lane]}", "float");
         // The interpreter reads a lane as a float, whatever the value is.
         else if (from.Lane != IrOperand.Whole) (name, type) = (Scalar("float", name, type), "float");
         var lanes = Lanes(type);
         if (to == "whole") return type == "float" ? $"LiberaGpuWhole(0u, asuint({name}))" : Scalar("uint", lanes > 1 ? name + ".x" : name, lanes > 1 ? "float" : type);
+        // The interpreter's function takes the type of the operand's word: a Float, or the bits of a whole number.
+        if (to == "id") return $"LiberaGpuWholeId({(type == "float" ? 0 : (uint)(type == "uint" ? GpuType.UInt : GpuType.Int) << 24).ToString(CultureInfo.InvariantCulture)}u, {Scalar("uint", name, type)})";
         if (to == "bits") return lanes > 1 ? $"asuint({Convert("float4", operand, false, 0)})" : $"uint4({Scalar("uint", name, type)}, 0u, 0u, 0u)";
         if (type == to) return name;
         if (Lanes(to) == 1) return lanes > 1 ? Scalar(to, $"{name}.{"xyzw"[Math.Min(lane, lanes - 1)]}", "float") : Scalar(to, name, type);

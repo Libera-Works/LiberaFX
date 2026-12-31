@@ -13,20 +13,24 @@ public sealed record VelaProgram(string Name, CompiledRegisterKernel Kernel, Gpu
 public static partial class PyxisText
 {
     /// <summary>The programs of a file's GPU Particles as Vela (docs/design/foundation-2.md, P7). No package has them yet: the interpreter runs every effect.</summary>
-    public static async Task<IReadOnlyList<VelaProgram>> VelaOfFileAsync(string path, string? engine = null)
+    public static async Task<IReadOnlyList<VelaProgram>> VelaOfFileAsync(string path, string? engine = null) => (await VelaAndPackageAsync(path, engine).ConfigureAwait(false)).Programs;
+
+    /// <summary>With the package that the interpreter runs.</summary>
+    internal static async Task<(IReadOnlyList<VelaProgram> Programs, byte[] Package)> VelaAndPackageAsync(string path, string? engine)
     {
         var (graph, authored, target) = await ReadAsync(path, engine).ConfigureAwait(false);
         var lines = Lines(authored);
         var kernels = new List<CompiledRegisterKernel>();
         var before = GpuVela.Listener;
         GpuVela.Listener = kernels.Add;
-        try { EnginePackageExport.CompileFor(graph, target); }
+        byte[] package;
+        try { package = EnginePackageExport.CompileFor(graph, target); }
         finally { GpuVela.Listener = before; }
         // The kernels of one GPU Particle share its record. The same particle is written for several places of a package.
-        return [.. kernels.Where(kernel => kernel.Stage != KernelStage.Render).GroupBy(kernel => kernel.Record)
+        return ([.. kernels.Where(kernel => kernel.Stage != KernelStage.Render).GroupBy(kernel => kernel.Record)
             .DistinctBy(particle => string.Concat(particle.Select(kernel => kernel.KernelId + Convert.ToBase64String(kernel.SerializeLittleEndian()))))
             .SelectMany(particle => particle).Where(kernel => kernel.Encoded.Program.Instructions.Count > 0)
-            .Select(kernel => new VelaProgram($"{kernel.Stage} {Known(kernel.KernelId, lines)}", kernel, new GpuVela(kernel), node => Find(node, lines)))];
+            .Select(kernel => new VelaProgram($"{kernel.Stage} {Known(kernel.KernelId, lines)}", kernel, new GpuVela(kernel), node => Find(node, lines)))], package);
     }
 
     /// <summary>Those programs for a reader.</summary>
