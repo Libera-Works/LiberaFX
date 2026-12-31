@@ -194,7 +194,10 @@ internal static class NodePackCpuTests
             }
             else
             {
-                made = CoreValues.Vm(Enum.Parse<VmOp>(kind.Split("Vector")[0] + "F" + width), width, [.. Input("a", width), .. Input("b", width)]);
+                var by = Input("b", width);
+                made = CoreValues.Vm(Enum.Parse<VmOp>(kind.Split("Vector")[0] + "F" + width), width, [.. Input("a", width), .. by]);
+                // What a running effect puts there (Core/Source/Vm/LbValueRules.cpp, #581).
+                if (kind.StartsWith("Divide", StringComparison.Ordinal)) made = [.. made.Select((value, lane) => by[lane] == 0 ? 0 : value)];
                 if (made.Any(value => !float.IsFinite(value))) throw new InvalidOperationException($"{kind} is not finite");
             }
             return values[(id, port)] = made;

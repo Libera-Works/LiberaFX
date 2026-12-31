@@ -119,8 +119,8 @@ another order. `cpu` says how the CPU computes it:
   operator and the change that would help. The node search does not offer the node there. A formula without `cpu` is GPU only too, and the message
   says that `"cpu": "graph"` is enough.
 - **The same value.** `PackNodeLowering` (`Converter/Cpu`) makes the built-in nodes just before the graph's types are resolved; no VM operation is new.
-  Where a built-in CPU node and the GPU's function part, it adds nodes for the GPU's rule: something divided by 0 is 0, the root and the
-  logarithm of a negative number are 0, Clamp with swapped limits gives the upper one. `--node-pack-cpu` compares every function with the GPU reference.
+  Each function becomes the node of the same operation, and both run the same formula (`Core/Shared/Vm/Formulas.lsl`). Something divided by 0 is 0 on both, and so are the root and
+  the logarithm of a negative number; the CPU also tells the author which node had it (#581). `--node-pack-cpu` compares every function with the GPU reference.
 - **What still differs.** A result that is larger than a float is 0 on both (#581). Sine and
   cosine of angles above about a million differ, as the built-in nodes do.
 - **Formulas the CPU does not take**, with a message at the place: Int and UInt maths, `random`, a noise seed or octave count or an ease type that

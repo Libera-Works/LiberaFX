@@ -7,8 +7,8 @@ namespace LiberaFx.Converter.Cpu;
 /// <summary>
 /// #328: a node of the project that is an operator of a pack, with <c>"cpu": "graph"</c>, becomes LIBERA FX's own nodes before a CPU
 /// program compiles (docs/design/node-pack-contract.md, section 1.2). The VM needs nothing new and nothing is compiled into the game.
-/// The value is the GPU's: where a GPU function gives 0 (a division by 0, the root of a negative number) and the CPU's node stops the
-/// effect with an error, the nodes around it keep such a number away from it and put the GPU's value there.
+/// The value is the GPU's: both sides run the formulas of Core/Shared/Vm/Formulas.lsl, and where one has no result (a division by 0, the root
+/// of a negative number) both give 0. The CPU also tells the author (#581).
 /// A GPU Render Graph keeps the node and reads the operator itself (GpuRenderGraph).
 /// </summary>
 internal static class PackNodeLowering
@@ -80,7 +80,7 @@ internal static class PackNodeLowering
                     : Add(Multiply(Widen(v[0], width), Widen(v[1], width)), Widen(v[2], width));
                 case GpuOp.Min: return Wide("Min", Widen(v[0], width), Widen(v[1], width));
                 case GpuOp.Max: return Wide("Max", Widen(v[0], width), Widen(v[1], width));
-                case GpuOp.Div when v[1].Constant?.All(number => (float)number != 0) == true: return Wide("Divide", Widen(v[0], width), Widen(v[1], width));
+                case GpuOp.Div: return Wide("Divide", Widen(v[0], width), Widen(v[1], width));
                 // The Clamp node has one number only; its formula is these two (Core/Shared/Vm/Formulas.lsl).
                 case GpuOp.Clamp: return Wide("Min", Wide("Max", Widen(v[0], width), Widen(v[1], width)), Widen(v[2], width));
                 case GpuOp.Abs: return Wide("Abs", v[0]);
@@ -114,23 +114,18 @@ internal static class PackNodeLowering
         {
             switch (op)
             {
-                case GpuOp.Div: return Divide(v[0], v[1]);
-                case GpuOp.Mod: return NotByZero(v[1], by => Node("Modulo", 1, ("a", v[0]), ("b", by)));
+                case GpuOp.Mod: return Node("Modulo", 1, ("a", v[0]), ("b", v[1]));
                 case GpuOp.Floor: return Floor(v[0]);
                 case GpuOp.Lerp: return Lerp(1, v[0], v[1], v[2]);
-                case GpuOp.Sqrt: return Node("Sqrt", 1, ("a", Wide("Max", v[0], Number(0))));
-                case GpuOp.Log: return Logarithm("Log", v[0]);
-                case GpuOp.FLog: return Logarithm(MathPrecision.FastPrefix + "Log", v[0]);
-                case GpuOp.Exp: return Exponential("Exp", v[0]);
-                case GpuOp.FExp: return Exponential(MathPrecision.FastPrefix + "Exp", v[0]);
-                case GpuOp.Pow: return Power("Pow", v[0], v[1]);
-                case GpuOp.FPow: return Power(MathPrecision.FastPrefix + "Pow", v[0], v[1]);
+                case GpuOp.Sqrt: return Node("Sqrt", 1, ("a", v[0]));
+                case GpuOp.Log: return Node("Log", 1, ("a", v[0]));
+                case GpuOp.FLog: return Node(MathPrecision.FastPrefix + "Log", 1, ("a", v[0]));
+                case GpuOp.Exp: return Node("Exp", 1, ("a", v[0]));
+                case GpuOp.FExp: return Node(MathPrecision.FastPrefix + "Exp", 1, ("a", v[0]));
+                case GpuOp.Pow: return Node("Pow", 1, ("a", v[0]), ("b", v[1]));
+                case GpuOp.FPow: return Node(MathPrecision.FastPrefix + "Pow", 1, ("a", v[0]), ("b", v[1]));
                 case GpuOp.FAtan2: return Node(MathPrecision.FastPrefix + "ATan2", 1, ("a", v[0]), ("b", v[1]));
-                case GpuOp.Smoothstep:
-                    if (v[0].Constant is [var low] && v[1].Constant is [var high] && (float)low != (float)high)
-                        return Node("Smoothstep", 1, ("a", v[2]), ("b", v[0]), ("c", v[1]));
-                    var t = Node("Saturate", 1, ("a", Divide(Subtract(v[2], v[0]), Subtract(v[1], v[0]))));
-                    return Multiply(Multiply(t, t), Subtract(Number(3), Multiply(Number(2), t)));
+                case GpuOp.Smoothstep: return Node("Smoothstep", 1, ("a", v[2]), ("b", v[0]), ("c", v[1]));
                 case GpuOp.Remap:
                     // An empty source range gives 0, not the target's start.
                     if (v[1].Constant is { } range && (float)range[0] == (float)range[1]) return Number(0);
@@ -161,47 +156,6 @@ internal static class PackNodeLowering
 
         /// <summary>A number that is no type is Linear, on both sides.</summary>
         private static int EaseType(double type) => Math.Round(type, MidpointRounding.AwayFromZero) is >= 0 and <= EaseSchema.Speeds and var known ? (int)known : 0;
-
-        private Value Divide(Value a, Value b) => NotByZero(b, by => Node("Divide", 1, ("a", a), ("b", by)));
-
-        /// <summary>The GPU gives 0 for something divided by 0. 1 stands in for the 0, and the result is taken away.</summary>
-        private Value NotByZero(Value b, Func<Value, Value> divided)
-        {
-            if (b.Constant is [var number]) return (float)number == 0 ? Number(0) : divided(b);
-            var some = NotZero(b);
-            return Multiply(divided(Add(b, Not(some))), some);
-        }
-
-        private Value Logarithm(string kind, Value a)
-        {
-            var positive = Greater(a, Number(0));
-            return Node(kind, 1, ("a", Add(Multiply(a, positive), Not(positive)))); // the logarithm of 1 is 0
-        }
-
-        /// <summary>The GPU gives 0 where the result is larger than a float.</summary>
-        private Value Exponential(string kind, Value a)
-        {
-            var fits = Not(Greater(a, Number(88.72283172607422)));
-            return Multiply(Node(kind, 1, ("a", Multiply(a, fits))), fits);
-        }
-
-        /// <summary>The GPU: 0 to a power is 0 (1 for the power 0), a negative number to a power that is not whole is 0.</summary>
-        private Value Power(string kind, Value a, Value b)
-        {
-            Value Of(Value value) => Node(kind, 1, ("a", value), ("b", b));
-            var known = b.Constant is [var number] ? (float)number : float.NaN;
-            if (known == 0) return Number(1);
-            var whole = known == MathF.Floor(known);
-            if (known > 0 && whole) return Of(a);
-            var usable = whole ? NotZero(a) : Greater(a, Number(0));
-            if (b.Constant is null)
-            {
-                var isWhole = Not(NotZero(Subtract(b, Floor(b))));
-                usable = Wide("Max", usable, Multiply(NotZero(a), isWhole));
-            }
-            var power = Multiply(Of(Add(Multiply(a, usable), Not(usable))), usable);
-            return b.Constant is null ? Add(power, Multiply(Not(NotZero(a)), Not(NotZero(b)))) : power;
-        }
 
         private Value Lerp(int width, Value a, Value b, Value amount) =>
             Node(width == 1 ? "Lerp" : $"LerpVector{width}", width, ("a", a), ("b", b), ("c", amount));

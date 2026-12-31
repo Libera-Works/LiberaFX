@@ -29,18 +29,17 @@ public static class VariableLowering
         var nodes = graph.Nodes.Where(node => !VariableSchema.Is(node.Kind)).Select(node =>
             node.ChildGraph is { } child && !CpuParticleSchema.IsStage(node.Kind) ? node with { ChildGraph = LowerScope(child) } : node).ToList();
         var edges = graph.Connections.ToList();
-        foreach (var variable in graph.Nodes.Where(node => VariableSchema.IsDeclaration(node.Kind)))
+        foreach (var variable in VariableSchema.Of(graph))
         {
-            var name = VariableSchema.NameOf(variable.Parameters, variable.Kind);
-            var type = VariableSchema.TypeOf(variable.Parameters);
-            var initial = VariableSchema.Numbers(variable, VariableSchema.Initial);
+            var type = VariableSchema.TypeOf(variable.Card.Parameters);
+            double[] initial = [.. variable.Initial];
             Source? state = null;
-            if (VariableSchema.NeedsMemory(graph, name))
+            if (variable.Remembers)
             {
-                var b = new CameraLoweringBuilder(Space, variable, nodes, edges);
+                var b = new CameraLoweringBuilder(Space, variable.Card, nodes, edges);
                 state = b.Op("VariableRuntimeValue", "state", ("value", Constant(b, initial)));
             }
-            foreach (var use in graph.Nodes.Where(node => VariableSchema.IsUse(node.Kind) && VariableSchema.NameOf(node.Parameters, node.Kind) == name))
+            foreach (var use in graph.Nodes.Where(node => variable.Reads.Contains(node) || variable.Sets.Contains(node)))
             {
                 var b = new CameraLoweringBuilder(Space, use, nodes, edges);
                 if (VariableSchema.IsSet(use.Kind)) Write(b, use, type, state, edges);

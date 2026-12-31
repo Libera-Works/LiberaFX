@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LiberaFx.Converter.Ir;
 
 namespace LiberaFx.Models.Graph;
 
@@ -109,13 +110,12 @@ public static class VariableSchema
             if ((number == 1 ? "Variable" : $"Variable {number}") is var name && !names.Contains(name)) return name;
     }
 
-    /// <summary>Whether a variable needs a place in every particle: something sets it and something reads it.</summary>
-    public static bool NeedsMemory(GraphSnapshot graph, string name)
-    {
-        bool Used(string kind, bool input, string port) => graph.Nodes.Any(node => node.Kind.Value == kind && NameOf(node.Parameters, node.Kind) == name &&
-            graph.Connections.Any(edge => input ? edge.TargetNodeId == node.Id && edge.TargetPortId == port : edge.SourceNodeId == node.Id && edge.SourcePortId == port));
-        return Used(SetKind, true, "signal") && Used(ReadKind, false, Value);
-    }
+    /// <summary>The variables of one graph, not of the graphs in it.</summary>
+    internal static IReadOnlyList<IrVariable<GraphNodeSnapshot>> Of(GraphSnapshot graph) => IrVariables.Of(graph.Nodes, node =>
+        !Is(node.Kind) ? null : NameOf(node.Parameters, node.Kind) is var name && IsDeclaration(node.Kind)
+            ? new(IrVariableCardKind.Declares, name, Initial: Numbers(node, Initial))
+            : IsSet(node.Kind) ? new(IrVariableCardKind.Sets, name, graph.Connections.Any(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == "signal"))
+            : new(IrVariableCardKind.Reads, name, graph.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == Value)));
 
     /// <summary>Compile check: names are unique in their graph, and every Read and Set names a variable of its own graph.</summary>
     public static void Require(GraphSnapshot root) => Require(root, root, []);

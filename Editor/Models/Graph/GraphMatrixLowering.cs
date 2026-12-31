@@ -12,6 +12,11 @@ public sealed record MatrixLoweringResult(GraphSnapshot Graph,
     public IReadOnlyDictionary<Guid, string> MatrixTypes { get; init; } = new Dictionary<Guid, string>();
 }
 
+/// <summary>
+/// Matrices as four rows of Float4, for the graphs that become GPU instructions: the GPU has no matrix. What a matrix node means, where a
+/// host's matrix comes from and which type it has is decided before, once for both targets (<see cref="GraphTypedMatrixLowering"/>); here the
+/// typed operations that are left become vector operations. A 3x3 or 3x4 has the last row (0, 0, 0, 1), and a row of a 3x3 has w = 0.
+/// </summary>
 public static class GraphMatrixLowering
 {
     private static readonly HashSet<string> Kinds =
@@ -26,18 +31,14 @@ public static class GraphMatrixLowering
     /// <summary>A renderer (CPU, GPU, Ribbon) whose child graph is its Render Graph, compiled by RenderGraphCompilation.</summary>
     private static bool OwnsRenderGraph(GraphNodeKind kind) =>
         GraphNodeDefinition.Find(kind) is { RenderGraph: not null, RendererTarget: "Cpu" or "Gpu" or "Both" };
-    private static bool IsMatrixNode(GraphNodeSnapshot node) => IsMatrixNode(node.Kind) ||
-        (node.Kind == GraphNodeKind.InputProperty || node.Kind == GraphNodeKind.OutputProperty) &&
-        GameIoSchema.Effective(GraphNodeDefinition.All.Single(item => item.Kind == node.Kind),
-            node.Parameters).PortType == "Matrix";
-    // An instance's own Game I/O exists only inside a Spawnable Group, and this lowering meets it only when it walks through the
-    // group from outside: the group's own program lowers it before (GameIoSchema.Lower). So its Matrix just has to pass here.
-    private static bool InstanceMatrix(GraphNodeSnapshot node, string? portType) =>
-        GameIoSchema.IsInstanceNode(node.Kind) && GraphMatrixTypes.IsMatrix(portType);
     private static bool SameMatrix(string? actual, string expected) =>
         expected == "Matrix" ? GraphMatrixTypes.IsMatrix(actual) : actual == expected;
 
-    public static MatrixLoweringResult Lower(GraphSnapshot graph)
+    public static MatrixLoweringResult Lower(GraphSnapshot graph) => ToRows(GraphTypedMatrixLowering.Lower(graph, forRows: true));
+
+    private static bool IsTyped(GraphNodeSnapshot node) => GraphTypedMatrixLowering.TypedKinds.Contains(node.Kind.Value);
+
+    private static MatrixLoweringResult ToRows(MatrixLoweringResult typed)
     {
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
         var byName = GraphNodeDefinition.All.ToDictionary(item => item.QualifiedName);
@@ -48,7 +49,9 @@ public static class GraphMatrixLowering
                     node.Parameters),
                 node.ChildGraph);
         var occupied = new HashSet<Guid>();
-        var outputs = new Dictionary<(Guid, string?), IReadOnlyList<GraphRuntimeOutput>>();
+        var outputs = new Dictionary<(Guid, string?), IReadOnlyList<GraphRuntimeOutput>>(); // four for a matrix
+        // An output that no definition names, as those of a Spawnable Group, stands for itself.
+        IReadOnlyList<GraphRuntimeOutput> Values(Guid node, string? port) => outputs.TryGetValue((node, port), out var made) ? made : [new(node, port)];
         void Collect(GraphSnapshot current)
         {
             foreach (var node in current.Nodes)
@@ -57,15 +60,10 @@ public static class GraphMatrixLowering
                 if (node.ChildGraph is not null) Collect(node.ChildGraph);
             }
         }
-        Collect(graph);
+        Collect(typed.Graph);
 
         GraphSnapshot Rewrite(GraphSnapshot current)
         {
-            // #127: a Render Graph's Orient Axes takes a Matrix (Draw Matrix by default). It becomes vector math
-            // (Matrix Axes and friends) first, so the Matrix wire lands on a node this lowering understands.
-            // #128: Camera Wrap first, so a Facing that reads the wrapped position sees the lowered math.
-            current = LiberaFx.Converter.Cpu.RenderGraphCameraWrapLowering.Lower(current);
-            current = LiberaFx.Converter.Cpu.RenderGraphOrientationLowering.Lower(current);
             var original = current.Nodes.ToDictionary(node => node.Id);
             var incoming = current.Connections.ToLookup(edge => edge.TargetNodeId);
             var lowered = new List<GraphNodeSnapshot>();
@@ -78,26 +76,14 @@ public static class GraphMatrixLowering
                 if (built.Contains(node.Id)) return;
                 if (!visiting.Add(node.Id)) throw new InvalidDataException("The graph contains a cycle.");
                 var definition = Definition(node);
-                if (!IsMatrixNode(node))
+                if (!IsTyped(node))
                 {
                     // #128: a renderer's Render Graph is lowered by RenderGraphCompilation, which samples Render View
                     // and Render Context from the host; lowering it here would turn them into constant identity rows.
                     lowered.Add(node with { ChildGraph = node.ChildGraph is null || CpuParticleSchema.IsContainer(node.Kind) ||
                         OwnsRenderGraph(node.Kind) ? node.ChildGraph : Rewrite(node.ChildGraph) });
-                    if (definition.OutputPorts is null)
-                        outputs[(node.Id, null)] = [new(node.Id, null)];
-                    else
-                        foreach (var port in definition.OutputPorts)
-                            outputs[(node.Id, port.Id)] = InstanceMatrix(node, port.PortType)
-                                ? Enumerable.Repeat(new GraphRuntimeOutput(node.Id, port.Id), 4).ToArray() : [new(node.Id, port.Id)];
-                    // #369: a Spawnable Group inside another one can send its Signals to a Group Output around it.
-                    if (node.Kind == GraphNodeKind.SpawnableGroup)
-                        foreach (var item in node.ChildGraph?.Nodes.Where(item => SpawnableGroupSchema.IsSignalOutput(item.Kind) || SpawnableGroupSchema.IsOutput(item.Kind)) ?? [])
-                            outputs[(node.Id, SpawnableGroupSchema.OutputPortId(item.Id))] = [new(node.Id, SpawnableGroupSchema.OutputPortId(item.Id))];
-                    // #402: what the particles of a CPU Particle inside a Spawnable Group send to the group's graph.
-                    if (CpuParticleSchema.IsContainer(node.Kind))
-                        foreach (var item in CpuParticleSchema.Boundaries(node.ChildGraph).Where(item => CpuParticleSchema.IsOutput(item.Kind)))
-                            outputs[(node.Id, CpuParticleSchema.PortId(item.Id))] = [new(node.Id, CpuParticleSchema.PortId(item.Id))];
+                    foreach (var port in definition.OutputPorts?.Select(port => (string?)port.Id) ?? [null])
+                        outputs[(node.Id, port)] = [new(node.Id, port)];
                 }
                 else
                 {
@@ -130,7 +116,7 @@ public static class GraphMatrixLowering
                         if (!SameMatrix(Definition(source).GetOutputPortType(edge.SourcePortId), expectedType))
                             throw new InvalidDataException($"Matrix input '{port}' expects {expectedType}.");
                         Build(source);
-                        return outputs[(source.Id, edge.SourcePortId)];
+                        return Values(source.Id, edge.SourcePortId);
                     }
 
                     GraphRuntimeOutput Numeric(string port, int width)
@@ -159,27 +145,6 @@ public static class GraphMatrixLowering
                             [("value", "vector4", Enumerable.Range(0, 4).Select(column => row == column ? 1d : 0d).ToArray())])).ToArray();
                     }
 
-                    // A 3x3 or a 3x4 has the last row (0, 0, 0, 1); a 4x4 has any.
-                    bool Affine(Guid id, string? port)
-                    {
-                        var source = original[id];
-                        bool From(string input) => incoming[id].FirstOrDefault(edge => edge.TargetPortId == input) is not { } edge || Affine(edge.SourceNodeId, edge.SourcePortId);
-                        return Definition(source).GetOutputPortType(port) switch
-                        {
-                            GraphMatrixTypes.Matrix3x3 or GraphMatrixTypes.Matrix3x4 => true,
-                            GraphMatrixTypes.Matrix4x4 => false,
-                            _ => source.Kind.Value switch
-                            {
-                                "MatrixCompose" => source.Parameters?.FirstOrDefault(item => item.Id == "type")?.Value is not { ValueKind: JsonValueKind.Number } type || type.GetDouble() != 2,
-                                "MatrixMultiply" => From("parent") && From("local"),
-                                "MatrixInverse" => From("matrix"),
-                                SelectSchema.RuntimeMatrixKind => From("below") && From("reached"),
-                                "RenderContext" or "OwnerMatrix" => true,
-                                _ => false
-                            }
-                        };
-                    }
-
                     GraphRuntimeOutput Lane(GraphRuntimeOutput source, int lane, string key)
                     {
                         var split = Emit("BreakVector4", key, inputs: [("a", source)]);
@@ -190,19 +155,17 @@ public static class GraphMatrixLowering
                         Emit("ComposeVector4", key, inputs: lanes.Select((source, index) =>
                             (new[] { "r", "g", "b", "a" }[index], source)));
 
-                    GraphRuntimeOutput[] MultiplyMatrices(GraphRuntimeOutput[] parent, GraphRuntimeOutput[] local, string prefix)
+                    GraphRuntimeOutput[] MultiplyMatrices(GraphRuntimeOutput[] parent, GraphRuntimeOutput[] local)
                     {
                         var columns = Enumerable.Range(0, 4).Select(column =>
-                            Compose(local.Select((source, row) => Lane(source, column, $"{prefix}local-{row}-{column}")).ToArray(),
-                                $"{prefix}column{column}")).ToArray();
+                            Compose(local.Select((source, row) => Lane(source, column, $"local-{row}-{column}")).ToArray(),
+                                $"column{column}")).ToArray();
                         return Enumerable.Range(0, 4).Select(row => Compose(
-                            columns.Select((column, index) => Emit("DotVector4", $"{prefix}dot-{row}-{index}",
-                                inputs: [("a", parent[row]), ("b", column)])).ToArray(), $"{prefix}row{row}")).ToArray();
+                            columns.Select((column, index) => Emit("DotVector4", $"dot-{row}-{index}",
+                                inputs: [("a", parent[row]), ("b", column)])).ToArray(), $"row{row}")).ToArray();
                     }
 
                     void Output(string port, params GraphRuntimeOutput[] values) => outputs[(node.Id, port)] = values;
-                    // #144: the row form keeps four rows for every matrix type. A 3x3 or 3x4 has the implied row
-                    // (0, 0, 0, 1); a 3x3 row has w = 0. The VM path keeps typed matrices (GraphTypedMatrixLowering).
                     GraphRuntimeOutput AffineRow(string key) => Emit("FloatX4", key, [("value", "vector4", new[] { 0d, 0d, 0d, 1d })]);
                     GraphRuntimeOutput ZeroW(GraphRuntimeOutput row, string key) => Emit("Vector3ToVector4", key,
                         [("fill", "float", 0d)], [("a", Emit("Vector4ToVector3", key + "-xyz", inputs: [("a", row)]))]);
@@ -216,25 +179,6 @@ public static class GraphMatrixLowering
                         case "MatrixRuntimeBoundary":
                             Output("value", Matrix("matrix"));
                             break;
-                        case "OwnerMatrix":
-                        case "InputProperty":
-                            Output("value", Enumerable.Range(0, 4).Select(row =>
-                                Emit("FloatX4", $"input-row{row}",
-                                    [("value", "vector4", Enumerable.Range(0, 4)
-                                        .Select(column => row == column ? 1d : 0d).ToArray())])).ToArray());
-                            break;
-                        case "RenderView":
-                        case "RenderContext":
-                            {
-                                // Host-sampled Render Graph matrices: four identity rows whose IDs
-                                // the Render Graph compiler derives with RenderGraphIds.MatrixRow.
-                                var port = node.Kind.Value == "RenderView" ? "matrix" : "drawMatrix";
-                                Output(port, Enumerable.Range(0, 4).Select(row =>
-                                    Emit("FloatX4", $"render-{port}-row{row}",
-                                        [("value", "vector4", Enumerable.Range(0, 4)
-                                            .Select(column => row == column ? 1d : 0d).ToArray())])).ToArray());
-                                break;
-                            }
                         case "MatrixAxes":
                             {
                                 var matrix = Matrix("matrix");
@@ -250,9 +194,6 @@ public static class GraphMatrixLowering
                                 }
                                 break;
                             }
-                        case "OutputProperty":
-                            Output("value", Matrix("value"));
-                            break;
                         case "MatrixCompose":
                             {
                                 var type = TypeParameter();
@@ -323,17 +264,6 @@ public static class GraphMatrixLowering
                                 for (var row = 0; row < 4; row++) Output($"row{row}", matrix[row]);
                                 break;
                             }
-                        case "ExtractTRMatrix":
-                            {
-                                var inputs = RowInputs(Matrix("matrix"));
-                                var pos = Emit("MatrixRuntimeDecomposePosition", "tr-pos", inputs: inputs);
-                                var rot = Emit("MatrixRuntimeDecomposeRotation", "tr-rot", inputs: inputs);
-                                var scale = Emit("FloatX3", "tr-scale", [("value", "vector3", new double[] { 1d, 1d, 1d })]);
-                                Output("value", Enumerable.Range(0, 4).Select(row =>
-                                    Emit($"MatrixRuntimeTransformRow{row}", $"tr-row{row}",
-                                        inputs: [("position", pos), ("rotation", rot), ("scale", scale)])).ToArray());
-                                break;
-                            }
                         case "Transform":
                             {
                                 var inputs = new List<(string, GraphRuntimeOutput)> { ("position", Numeric("position", 3)),
@@ -349,19 +279,14 @@ public static class GraphMatrixLowering
                                 var local = Enumerable.Range(0, 4).Select(row =>
                                     Emit(value == 0 ? $"MatrixRuntimeTransformRow{row}" : $"MatrixRuntimeOrderedTransformRow{row}",
                                         $"row{row}", inputs: inputs)).ToArray();
-                                var parent = Connected("parent", "Matrix");
-                                if (parent is not null && parent.Count != 4)
-                                {
-                                    throw new InvalidDataException("A Matrix requires four row values.");
-                                }
-                                Output("value", parent is null ? local : MultiplyMatrices(parent.ToArray(), local, "parented-"));
+                                Output("value", local);
                                 break;
                             }
                         case "MatrixMultiply":
                             {
                                 var parent = Matrix("parent");
                                 var local = Matrix("local");
-                                Output("value", MultiplyMatrices(parent, local, ""));
+                                Output("value", MultiplyMatrices(parent, local));
                                 break;
                             }
                         case "TransformPoint":
@@ -382,7 +307,7 @@ public static class GraphMatrixLowering
                         case "MatrixInverse":
                             {
                                 var rows = Matrix("matrix");
-                                if (incoming[node.Id].FirstOrDefault(edge => edge.TargetPortId == "matrix") is { } from && Affine(from.SourceNodeId, from.SourcePortId))
+                                if (incoming[node.Id].Any(edge => edge.TargetPortId == "matrix") && typed.MatrixTypes[node.Id] != GraphMatrixTypes.Matrix4x4)
                                     rows = [rows[0], rows[1], rows[2], AffineRow("affine-row3")];
                                 var inputs = RowInputs(rows);
                                 Output("value", Enumerable.Range(0, 4).Select(row =>
@@ -409,75 +334,16 @@ public static class GraphMatrixLowering
             foreach (var node in current.Nodes) Build(node);
             foreach (var edge in current.Connections)
             {
-                if (IsMatrixNode(original[edge.TargetNodeId])) continue;
-                var source = outputs[(edge.SourceNodeId, edge.SourcePortId)];
-                if (source.Count == 4 && GameIoSchema.IsInstanceNode(original[edge.TargetNodeId].Kind)) continue; // InstanceMatrix
-                if (original[edge.TargetNodeId].Kind.Value is "DebugText" or "DebugModel" &&
-                    edge.TargetPortId == "matrix")
-                {
-                    if (source.Count != 4) throw new InvalidDataException("Debug world Matrix requires four rows.");
-                    for (var row = 0; row < 4; row++)
-                        edges.Add(new(source[row].NodeId, edge.TargetNodeId, $"row{row}", source[row].PortId));
-                    continue;
-                }
-                // CPU particles and Direct Draws bind their matrices in their own scope (CpuEmitterMatrixLowering); a copy
-                // seen from a parent scope (inside a Spawnable Group) gets the same row form as the GPU nodes.
-                if ((original[edge.TargetNodeId].Kind.Value is "GpuParticle" or "Fluid2D" or "Fluid3D" ||
-                     CpuParticleSchema.IsContainer(original[edge.TargetNodeId].Kind) || DirectDrawSchema.IsNode(original[edge.TargetNodeId].Kind)) &&
-                    edge.TargetPortId is "drawMatrix" or "emitterMatrix" ||
-                    // #128: a GPU Particle's Owner Discontinuity Delta Matrix (GpuDiscontinuityLowering).
-                    original[edge.TargetNodeId].Kind.Value == "GpuParticle" && edge.TargetPortId == "discontinuityDelta")
-                {
-                    var role = edge.TargetPortId switch { "emitterMatrix" => "emitter", "discontinuityDelta" => "discontinuityDelta", _ => "draw" };
-                    if (source.Count != 4)
-                    {
-                        throw new InvalidDataException("A GPU Draw Matrix requires four rows.");
-                    }
-                    var target = original[edge.TargetNodeId];
-                    var definition = byName["LiberaFx.FloatX4"];
-                    for (var row = 0; row < 4; row++)
-                    {
-                        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.gpu-{role}.v1:{target.Id:D}:{row}"));
-                        var rowId = new Guid(hash.AsSpan(0, 16));
-                        if (rowId == Guid.Empty || !occupied.Add(rowId))
-                        {
-                            throw new InvalidDataException($"GPU Draw Matrix row ID conflicts at node {target.Id}.");
-                        }
-                        lowered.Add(new(rowId, definition.Kind, $"{target.Name}: draw row {row}",
-                            target.X, target.Y, definition.PortType, definition.PortCategory));
-                        edges.Add(new(source[row].NodeId, rowId, SourcePortId: source[row].PortId));
-                        edges.Add(new(rowId, target.Id, $"{role}Row{row}"));
-                    }
-                    continue;
-                }
-                if (original[edge.TargetNodeId].Kind.Value == "GpuParticle" && edge.TargetPortId == "emitterPosition")
-                {
-                    if (source.Count != 1)
-                        throw new InvalidDataException("A GPU emitter position requires one Vector3 value.");
-                    var target = original[edge.TargetNodeId];
-                    var definition = byName["LiberaFx.FloatX3"];
-                    var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.gpu-emitter-position.v1:{target.Id:D}"));
-                    var positionId = new Guid(hash.AsSpan(0, 16));
-                    if (edge.SourceNodeId == positionId && original[edge.SourceNodeId].Kind == definition.Kind &&
-                        source[0].NodeId == positionId)
-                    {
-                        edges.Add(new(positionId, target.Id, "emitterPosition", source[0].PortId));
-                        continue;
-                    }
-                    if (positionId == Guid.Empty || !occupied.Add(positionId))
-                        throw new InvalidDataException($"GPU emitter position ID conflicts at node {target.Id}.");
-                    lowered.Add(new(positionId, definition.Kind, $"{target.Name}: emitter position",
-                        target.X, target.Y, definition.PortType, definition.PortCategory));
-                    edges.Add(new(source[0].NodeId, positionId, SourcePortId: source[0].PortId));
-                    edges.Add(new(positionId, target.Id, "emitterPosition"));
-                    continue;
-                }
+                if (IsTyped(original[edge.TargetNodeId])) continue;
+                var source = Values(edge.SourceNodeId, edge.SourcePortId);
                 if (source.Count != 1)
                     throw new InvalidDataException($"A Matrix output requires a Matrix-aware input ({original[edge.SourceNodeId].Kind.Value}.{edge.SourcePortId} -> {original[edge.TargetNodeId].Kind.Value}.{edge.TargetPortId}).");
                 edges.Add(new(source[0].NodeId, edge.TargetNodeId, edge.TargetPortId, source[0].PortId));
             }
             return new(lowered, edges);
         }
-        return new(Rewrite(graph), outputs);
+        var graph = Rewrite(typed.Graph);
+        foreach (var (output, rows) in typed.Outputs) outputs[output] = rows; // the rows that the host writes or reads
+        return typed with { Graph = graph, Outputs = outputs };
     }
 }

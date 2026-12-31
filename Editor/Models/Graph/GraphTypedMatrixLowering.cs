@@ -12,6 +12,8 @@ namespace LiberaFx.Models.Graph;
 /// a node per row, Float4 copies. Transform with a parent, Extract TR, Rotate Point and Translate Point become the
 /// typed nodes they are made of. Each kept matrix node gets one concrete type (<see cref="MatrixLoweringResult.MatrixTypes"/>);
 /// mixed types are a compile diagnostic that names a conversion node.
+/// The GPU's instructions start here too: <see cref="GraphMatrixLowering"/> makes rows of what is left. It asks for them
+/// (<c>forRows</c>), as rows of different types can be mixed, and Decompose Transform has its quaternion in one instruction there.
 /// </summary>
 public static class GraphTypedMatrixLowering
 {
@@ -31,7 +33,7 @@ public static class GraphTypedMatrixLowering
 
     private static readonly string[] MatrixInputs = ["matrix", "parent", "local"];
 
-    public static MatrixLoweringResult Lower(GraphSnapshot graph)
+    public static MatrixLoweringResult Lower(GraphSnapshot graph, bool forRows = false)
     {
         var definitions = GraphNodeDefinition.All.ToDictionary(item => item.Kind);
         var byName = GraphNodeDefinition.All.ToDictionary(item => item.QualifiedName);
@@ -100,6 +102,10 @@ public static class GraphTypedMatrixLowering
             string? InputType(GraphNodeSnapshot node, string port) =>
                 Edge(node.Id, port) is { } edge ? SourceType(edge.SourceNodeId, edge.SourcePortId) : null;
 
+            // Rows: a 4x4 with any other matrix is a 4x4.
+            string? Mixed(GraphNodeSnapshot node, string first, string second) =>
+                forRows && (InputType(node, first) == GraphMatrixTypes.Matrix4x4 || InputType(node, second) == GraphMatrixTypes.Matrix4x4) ? GraphMatrixTypes.Matrix4x4 : null;
+
             // The one matrix type a typed node operates on.
             string Domain(GraphNodeSnapshot node)
             {
@@ -112,8 +118,8 @@ public static class GraphTypedMatrixLowering
                     "ToMatrix4x4" or "ToMatrix3x3" => GraphMatrixTypes.Matrix3x4,
                     "QuaternionToMatrix" => GraphMatrixTypes.Matrix3x3,
                     "ToMatrix3x4" => InputType(node, "matrix") ?? GraphMatrixTypes.Matrix4x4,
-                    "MatrixMultiply" => InputType(node, "parent") ?? InputType(node, "local") ?? GraphMatrixTypes.Matrix3x4,
-                    SelectSchema.RuntimeMatrixKind => InputType(node, "below") ?? InputType(node, "reached") ?? GraphMatrixTypes.Matrix3x4,
+                    "MatrixMultiply" => Mixed(node, "parent", "local") ?? InputType(node, "parent") ?? InputType(node, "local") ?? GraphMatrixTypes.Matrix3x4,
+                    SelectSchema.RuntimeMatrixKind => Mixed(node, "below", "reached") ?? InputType(node, "below") ?? InputType(node, "reached") ?? GraphMatrixTypes.Matrix3x4,
                     "MatrixBreak" => InputType(node, "matrix") ?? GraphMatrixTypes.FromTypeValue(TypeParameter(node)),
                     _ => InputType(node, "matrix") ?? GraphMatrixTypes.Matrix3x4
                 };
@@ -124,7 +130,7 @@ public static class GraphTypedMatrixLowering
 
             void Expect(GraphNodeSnapshot node, string port, params string[] accepted)
             {
-                if (Edge(node.Id, port) is not { } edge || SourceType(edge.SourceNodeId, edge.SourcePortId) is not { } actual ||
+                if (forRows || Edge(node.Id, port) is not { } edge || SourceType(edge.SourceNodeId, edge.SourcePortId) is not { } actual ||
                     accepted.Contains(actual)) return;
                 var expected = accepted[0];
                 diagnostics.Add(new(node.Id, port, edge.SourceNodeId, actual, expected)
@@ -162,7 +168,8 @@ public static class GraphTypedMatrixLowering
             void HostMatrix(GraphNodeSnapshot node, string port, string rowKey, string type, Guid composeId)
             {
                 var compose = Create("MatrixCompose", composeId, node.Name, node,
-                    ("type", GraphMatrixTypes.TypeEnum, GraphMatrixTypes.TypeValue(type)));
+                    // The host writes all four rows, so none of them is made here.
+                    ("type", GraphMatrixTypes.TypeEnum, GraphMatrixTypes.TypeValue(forRows ? GraphMatrixTypes.Matrix4x4 : type)));
                 types[compose.Id] = type;
                 var rows = new GraphRuntimeOutput[4];
                 // Identity until the host writes it; a global input (#290) starts at the project's initial value.
@@ -278,7 +285,7 @@ public static class GraphTypedMatrixLowering
                                 Expect(node, "matrix", GraphMatrixTypes.Matrix3x4, GraphMatrixTypes.Matrix4x4);
                                 // #182: the quaternion output is Quaternion From Euler of the decomposed rotation (the VM
                                 // operation has position, rotation, scale and valid); a failure gives the identity.
-                                if (current.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == "quaternion"))
+                                if (!forRows && current.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == "quaternion"))
                                 {
                                     var quaternion = Create("QuaternionFromEuler", Derived(node.Id, "quaternionFromEuler"), $"{node.Name}: quaternion", node);
                                     edges.Add(new(node.Id, quaternion.Id, "euler", "rotation"));

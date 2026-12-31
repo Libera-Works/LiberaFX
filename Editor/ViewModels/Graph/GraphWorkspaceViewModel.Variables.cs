@@ -1,3 +1,4 @@
+using LiberaFx.Converter.Ir;
 using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
@@ -12,12 +13,10 @@ public sealed partial class GraphWorkspaceViewModel
 
     private static string VariableNameOf(GraphNodeViewModel node) => VariableSchema.NameOf(node.Parameters, node.BaseDefinition.Kind);
 
-    internal bool VariableNeedsMemory(GraphNodeViewModel variable)
-    {
-        var name = VariableNameOf(variable);
-        return Connections.Any(edge => VariableSchema.IsSet(edge.Target.BaseDefinition.Kind) && edge.TargetPortId == "signal" && VariableNameOf(edge.Target) == name) &&
-            Connections.Any(edge => VariableSchema.IsRead(edge.Source.BaseDefinition.Kind) && VariableNameOf(edge.Source) == name);
-    }
+    internal bool VariableNeedsMemory(GraphNodeViewModel variable) => IrVariables.Of(Nodes, node => node.BaseDefinition.Kind is var kind && !VariableSchema.Is(kind) ? null
+        : VariableSchema.IsDeclaration(kind) ? new(IrVariableCardKind.Declares, VariableNameOf(node))
+        : VariableSchema.IsSet(kind) ? new(IrVariableCardKind.Sets, VariableNameOf(node), Connections.Any(edge => edge.Target == node && edge.TargetPortId == "signal"))
+        : new(IrVariableCardKind.Reads, VariableNameOf(node), Connections.Any(edge => edge.Source == node))).Any(item => item.Remembers && item.Name == VariableNameOf(variable));
 
     /// <summary>
     /// The parameters of a variable card after an edit. A new name or type of a Variable card goes to the cards that name it, and a

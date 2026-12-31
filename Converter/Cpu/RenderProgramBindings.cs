@@ -118,7 +118,7 @@ public static class RenderProgramBindings
         {
             graph = GameIoSchema.Lower(graph).Graph;
         }
-        graph = GraphPolymorphism.Lower(GroupBoundaryLowering.Lower(graph));
+        graph = GraphPolymorphism.LowerWithOutputs(GroupBoundaryLowering.Lower(graph), typedMatrices: true).Graph;
         var nodes = Flatten(graph).ToDictionary(node => node.Id);
         var connections = Connections(graph).ToLookup(connection => connection.TargetNodeId);
         var proceduralResources = ProceduralProgramBindings.Resources(nodes, connections, instanceScopes);

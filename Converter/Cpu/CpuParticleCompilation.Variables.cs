@@ -32,24 +32,22 @@ public static partial class CpuParticleCompilation
             throw new InvalidDataException("A Variable belongs in the Update stage of a CPU particle: Spawn runs once, so there is no later step to remember for. " +
                 "To pass a value from Spawn to another place, use an attribute.");
         var update = stages[1];
-        var variables = update.Nodes.Where(node => VariableSchema.IsDeclaration(node.Kind)).ToArray();
-        if (variables.Length == 0) return stages;
+        var variables = VariableSchema.Of(update);
+        if (variables.Count == 0) return stages;
         var nodes = update.Nodes.Where(node => !VariableSchema.Is(node.Kind)).ToList();
         var edges = update.Connections.ToList();
         var starts = new List<(GraphNodeSnapshot Variable, int Slot, double Number)>();
         foreach (var variable in variables)
         {
-            var name = variable.Id.ToString("D");
-            var type = VariableSchema.TypeOf(variable.Parameters);
-            var initial = VariableSchema.Numbers(variable, VariableSchema.Initial);
-            int? slot = VariableSchema.NeedsMemory(update, name) ? customCount : null;
+            var type = VariableSchema.TypeOf(variable.Card.Parameters);
+            double[] initial = [.. variable.Initial];
+            int? slot = variable.Remembers ? customCount : null;
             if (slot is { } first)
             {
                 customCount += initial.Length;
-                // A new particle's channels are 0 already.
-                starts.AddRange(initial.Select((number, lane) => (variable, first + lane, number)).Where(start => start.number != 0));
+                starts.AddRange(variable.Starts.Select(start => (variable.Card, first + start.Lane, start.Number)));
             }
-            foreach (var use in update.Nodes.Where(node => VariableSchema.IsUse(node.Kind) && VariableSchema.NameOf(node.Parameters, node.Kind) == name))
+            foreach (var use in update.Nodes.Where(node => variable.Reads.Contains(node) || variable.Sets.Contains(node)))
             {
                 var b = new CameraLoweringBuilder("Variable", use, nodes, edges);
                 if (VariableSchema.IsSet(use.Kind)) ParticleChannels.Write(b, use, type, slot, edges);

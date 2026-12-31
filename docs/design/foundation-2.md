@@ -310,7 +310,19 @@ of Fields and textures and the emitter matrices of a GPU Particle, and whether a
 passes, so an unread Render View is still in its program. `Tests --ir-heads` holds the CPU's program, the GPU's packet and the graph of 276 Render Graphs against each other. No package changed by a byte.
 
 Still from a graph, because it is asked before there is a program: which channel an attribute of a CPU particle gets, the table of inputs that is written into a Render Graph's CPU program, and the camera question of a
-card that is not compiled yet. P4 gives those the program of Carina. On the CPU the head does not name Fields, Point Sets and events yet: their nodes have only numbers there. The head of a picture is empty.
+card that is not compiled yet. On the CPU the head does not name Fields, Point Sets and events yet: their nodes have only numbers there. The head of a picture is empty.
+
+**P4 is built (2026-12-31).** No package changed by a byte (the same 837 packages as for P2 and P3).
+
+- **Formulas of node packs.** On the CPU each function is now the node of the same operation, without other nodes around it. Those kept a wrong number away from a node that stopped the effect; since #581 both
+  targets give 0 there. 115 formulas give the same as the GPU for 22,348 inputs (`--node-pack-cpu`). An effect with such a node gets fewer instructions, and the CPU tells the author about a wrong number, as for
+  a built-in node. No sample that is exported has one, so this is the one change that the comparison of the packages does not show.
+- **Matrices.** `GraphTypedMatrixLowering` decides for both targets where a matrix comes from, which type it has and what Transform and Extract TR are made of. The GPU makes rows of what is left
+  (`GraphMatrixLowering`). Only these rows are the GPU's own.
+- **Variables.** `Converter/Ir/IrVariables.cs` says what is remembered, what is only its initial value and what must be written at a birth. The effect, the CPU's particles, the GPU's kernels and the two editors ask
+  it; each says only where its memory is.
+
+Not once yet: Transform Point and Transform Direction in the text of a kernel (`GpuMatrixLowering`) and in a graph are two spellings of the same rows.
 
 ### 3.7 After P8: what is left of Carina, Pyxis and Vela, in the same version (user, 2026-12-31)
 

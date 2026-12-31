@@ -14,7 +14,7 @@ namespace LiberaFx.Views.Gpu;
 // #359: the settings of Variable, Read Variable and Set Variable in a kernel, as on the cards of the other graphs.
 public partial class GpuWorkspaceView
 {
-    private static string VariableSummary(KernelGraph kernel, GpuNode variable) => GpuVariables.NeedsMemory(kernel, variable.Attribute)
+    private static string VariableSummary(KernelGraph kernel, GpuNode variable) => GpuVariables.Of(kernel).Any(item => item.Name == variable.Attribute && item.Remembers)
         ? LocalizationService.Shared.Get("Variable.Card.Memory", GpuOperationRegistry.Width(variable.Type) * sizeof(float))
         : LocalizationService.Shared.Get("Variable.Card.Unused");
 

@@ -19,11 +19,15 @@ public static class GpuVariables
     /// <summary>Whether nothing may read the node: a Variable and a Set Variable have no output.</summary>
     public static bool HasNoOutput(GpuOp op) => op is GpuOp.Variable or GpuOp.SetVariable;
 
-    /// <summary>Whether a variable needs a place in every particle: something sets it and something reads it.</summary>
-    public static bool NeedsMemory(KernelGraph kernel, string? name) =>
-        kernel.Nodes.Any(node => node.Op == GpuOp.SetVariable && node.Attribute == name) &&
-        kernel.Nodes.Any(node => node.Op == GpuOp.ReadVariable && node.Attribute == name &&
-            (kernel.Nodes.Any(reader => reader.Inputs.Contains(node.Id)) || kernel.Writes.Any(write => write.Value == node.Id)));
+    /// <summary>The variables of one kernel.</summary>
+    public static IReadOnlyList<IrVariable<GpuNode>> Of(KernelGraph kernel) => IrVariables.Of(kernel.Nodes, node => node.Op switch
+    {
+        GpuOp.Variable => new(IrVariableCardKind.Declares, node.Attribute ?? "", Initial: node.Value),
+        GpuOp.SetVariable => new(IrVariableCardKind.Sets, node.Attribute ?? ""),
+        GpuOp.ReadVariable => new(IrVariableCardKind.Reads, node.Attribute ?? "",
+            kernel.Nodes.Any(reader => reader.Inputs.Contains(node.Id)) || kernel.Writes.Any(write => write.Value == node.Id)),
+        _ => null
+    });
 
     internal static void Validate(KernelGraph kernel, GpuProgram program, List<GpuDiagnostic> diagnostics)
     {
@@ -77,8 +81,6 @@ public static class GpuVariables
         var starts = new List<(AttributeDeclaration Attribute, GpuNode Variable)>();
         var kernels = program.Kernels.Select(kernel => kernel.Nodes.Any(node => Is(node.Op))
             ? Lower(GpuCompiler.MaterializeUnconnectedDefaults(kernel), attributes, starts) : kernel).ToList();
-        // A new particle's named attributes are 0 already.
-        starts.RemoveAll(start => start.Variable.Value.All(value => value == 0));
         if (starts.Count > 0)
         {
             var spawn = program.Flow.FirstOrDefault(step => step.Kind == FlowKind.Spawn)?.Kernel;
@@ -100,14 +102,13 @@ public static class GpuVariables
     {
         var builder = new GpuKernelBuilder(kernel, IdPrefix, kernel.Nodes.Where(node => !Is(node.Op)));
         var writes = kernel.Writes.ToList();
-        foreach (var variable in kernel.Nodes.Where(node => node.Op == GpuOp.Variable).OrderBy(node => node.Attribute, StringComparer.Ordinal))
+        foreach (var (variable, _, _, reads, sets, remembers) in Of(kernel).OrderBy(item => item.Name, StringComparer.Ordinal))
         {
-            var reads = kernel.Nodes.Where(node => node.Op == GpuOp.ReadVariable && node.Attribute == variable.Attribute).ToArray();
             // One that starts at 0 needs no instruction in Spawn; any other one gets its two there.
-            if (variable.Owner is { } card) card.Lowered = reads.Length > 0 ? IrNodeState.Constant : IrNodeState.Unread;
-            if (!NeedsMemory(kernel, variable.Attribute))
+            if (variable.Owner is { } card) card.Lowered = reads.Count > 0 ? IrNodeState.Constant : IrNodeState.Unread;
+            if (!remembers)
             {
-                foreach (var unread in kernel.Nodes.Where(node => node.Op == GpuOp.SetVariable && node.Attribute == variable.Attribute))
+                foreach (var unread in sets)
                     if (unread.Owner is { } nobody) nobody.Lowered = IrNodeState.Unread;
                 foreach (var read in reads)
                     builder.Add(new GpuNode { Id = read.Id, Op = GpuOp.Constant, Type = read.Type, Value = variable.Value, SourceSpan = read.SourceSpan });
@@ -117,10 +118,10 @@ public static class GpuVariables
             while (attributes.Any(item => item.Id == AttributePrefix + number)) number++;
             var attribute = new AttributeDeclaration(AttributePrefix + number, variable.Type);
             attributes.Add(attribute);
-            starts.Add((attribute, variable));
+            if (variable.Value.Any(value => value != 0)) starts.Add((attribute, variable)); // new memory is 0
             foreach (var read in reads)
                 builder.Add(new GpuNode { Id = read.Id, Op = GpuOp.ReadAttribute, Type = read.Type, Attribute = attribute.Id, SourceSpan = read.SourceSpan });
-            var set = kernel.Nodes.Single(node => node.Op == GpuOp.SetVariable && node.Attribute == variable.Attribute);
+            var set = sets.Single();
             var always = kernel.Nodes.FirstOrDefault(node => node.Id == set.Inputs[0]) is { Op: GpuOp.Constant, Value: [1] };
             writes.Add(new(set.Id, attribute.Id, always ? set.Inputs[1] :
                 builder.Add(new GpuNode { Id = builder.Id(), Op = GpuOp.Select, Type = set.Type, Inputs = [set.Inputs[0], set.Inputs[1], reads[0].Id], Owner = set.Owner }),
