@@ -564,7 +564,7 @@
         "particleAttributes3": {"x":3295,"y":120,"title":"Particle attributes"},
         "Swallowed": {"x":4077,"y":273,"title":"Named Reroute Declaration","uses":[{"x":7071,"y":1094,"to":["write.life"]}]},
         "Size": {"x":5171,"y":289,"title":"Named Reroute Declaration","uses":[{"x":7071,"y":956,"to":["write.size"]}]},
-        "Distance from the hole": {"x":4077,"y":655,"title":"Named Reroute Declaration","uses":[{"x":5591,"y":120,"to":["darkerNearTheHole.a"]}]}
+        "Distance from the hole": {"x":4077,"y":655,"title":"Named Reroute Declaration","uses":[{"x":5591,"y":120,"to":["darkerNearTheHole.value"]}]}
       },
       "comments": [
         {
@@ -1342,7 +1342,7 @@
         "particleAttributes3": {"x":3295,"y":120,"title":"Particle attributes"},
         "Swallowed": {"x":4077,"y":273,"title":"Named Reroute Declaration","uses":[{"x":7071,"y":1094,"to":["write.life"]}]},
         "Size": {"x":5171,"y":289,"title":"Named Reroute Declaration","uses":[{"x":7071,"y":956,"to":["write.size"]}]},
-        "Distance from the hole": {"x":4077,"y":655,"title":"Named Reroute Declaration","uses":[{"x":5591,"y":120,"to":["darkerNearTheHole.a"]}]}
+        "Distance from the hole": {"x":4077,"y":655,"title":"Named Reroute Declaration","uses":[{"x":5591,"y":120,"to":["darkerNearTheHole.value"]}]}
       },
       "comments": [
         {

@@ -581,8 +581,8 @@
           "y": 1312,
           "title": "Named Reroute Declaration",
           "uses": [
-            {"x":8505,"y":926,"to":["bendsForThePicture.a"]},
-            {"x":6332,"y":3514,"to":["bendsForThePicture3.a"]},
+            {"x":8505,"y":926,"to":["bendsForThePicture.value"]},
+            {"x":6332,"y":3514,"to":["bendsForThePicture3.value"]},
             {
               "x": 10248,
               "y": 880,
@@ -607,8 +607,8 @@
           "y": 638,
           "title": "Named Reroute Declaration",
           "uses": [
-            {"x":8505,"y":1136,"to":["bendsForThePicture2.a"]},
-            {"x":6332,"y":3724,"to":["bendsForThePicture4.a"]},
+            {"x":8505,"y":1136,"to":["bendsForThePicture2.value"]},
+            {"x":6332,"y":3724,"to":["bendsForThePicture4.value"]},
             {
               "x": 10248,
               "y": 1018,

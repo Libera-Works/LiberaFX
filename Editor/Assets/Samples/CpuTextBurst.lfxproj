@@ -293,17 +293,17 @@
         "particleAttributes": {"x":1480,"y":147,"title":"Particle attributes"},
         "Letter": {"x":1060,"y":396,"title":"Named Reroute Declaration","uses":[{"x":1480,"y":495,"to":["laterForEachLetter.a","secondOfItsBurst.a"]}]},
         "Its place": {"x":1060,"y":120,"title":"Named Reroute Declaration","uses":[{"x":3352,"y":474,"to":["sum.a","cloudWord.b"]},{"x":5826,"y":120,"to":["outOfTheLetter.a"]}]},
-        "Not all at once": {"x":2932,"y":221,"title":"Named Reroute Declaration","uses":[{"x":3352,"y":612,"to":["onItsWay0To1.a"]},{"x":9971,"y":610,"to":["comesIntoSight.a"]}]},
+        "Not all at once": {"x":2932,"y":221,"title":"Named Reroute Declaration","uses":[{"x":3352,"y":612,"to":["onItsWay0To1.value"]},{"x":9971,"y":610,"to":["comesIntoSight.value"]}]},
         "LetterCenter": {"x":1060,"y":534,"title":"Named Reroute Declaration","uses":[{"x":5826,"y":258,"to":["outOfTheLetter.b"]}]},
         "Seconds since the burst": {
           "x": 2932,
           "y": 572,
           "title": "Named Reroute Declaration",
-          "uses": [{"x":5126,"y":798,"to":["seconds04.a","fastThenSlower.a","seconds.a","seconds.b"]},{"x":9641,"y":456,"to":["justBurst.a","goesOut.a"]}]
+          "uses": [{"x":5126,"y":798,"to":["seconds04.a","fastThenSlower.a","seconds.a","seconds.b"]},{"x":9641,"y":456,"to":["justBurst.value","goesOut.value"]}]
         },
         "Cloud → word": {"x":4706,"y":384,"title":"Named Reroute Declaration","uses":[{"x":7557,"y":408,"to":["sum4.a"]}]},
         "In the world": {"x":8891,"y":324,"title":"Named Reroute Declaration","uses":[{"x":12131,"y":258,"to":["write.position"]}]},
-        "Its place (UV0)": {"x":1060,"y":258,"title":"Named Reroute Declaration","uses":[{"x":9311,"y":238,"to":["placeAcrossTheWord.a"]}]}
+        "Its place (UV0)": {"x":1060,"y":258,"title":"Named Reroute Declaration","uses":[{"x":9311,"y":238,"to":["placeAcrossTheWord.value"]}]}
       },
       "comments": [
         {

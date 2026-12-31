@@ -371,7 +371,7 @@
         "towardsTheNextPart = inverseLerp(`Seconds in this round`, oneBeatBeforeTheTurn, `Length of this round`)",
         "towardsTheNextSeconds = `Length of this round` - oneBeatBeforeTheTurn",
         "speedAtTheEnd = towardsTheNextSeconds * 1.2",
-        "howFarToTheNext = ease(t: towardsTheNextPart, endSpeed: speedAtTheEnd, type: .Speeds)",
+        "howFarToTheNext = ease(time: towardsTheNextPart, endSpeed: speedAtTheEnd, type: .Speeds)",
         "fromTheMiddle = mad(towardsTheGoal, 0.5, 0.5)",
         "toTheGoal = lerpVector3(`Last goal`, Goal, fromTheMiddle)",
         "goalToNext = `Next goal` - Goal",
@@ -440,10 +440,10 @@
         "turnedDegrees = randomScalar(sampleIndex: 22, min: 0, max: 180, nodeSeed: 0)",
         "itsDirection = quaternionAxisAngle(axis: (0, 1, 0), angle: Direction)",
         "aside = vector3(`Aside (metres)`, `Height above home`)",
-        "asideFromTheWay = quaternionRotateVector(q: itsDirection, vector: aside)",
+        "asideFromTheWay = quaternionRotateVector(quaternion: itsDirection, vector: aside)",
         "onItsWay = `Bend between the goals` + asideFromTheWay",
         "aboutTheHeight = quaternionAxisAngle(axis: (0, 1, 0), angle: turnedDegrees)",
-        "turned = quaternionRotateVector(q: aboutTheHeight, vector: onItsWay)",
+        "turned = quaternionRotateVector(quaternion: aboutTheHeight, vector: onItsWay)",
         "homeBefore = particle.readAttribute(attribute: 'Home', type: 'FloatX3')",
         "aboutItsHome = turned + homeBefore",
         "emitterInput = particle.emitterInput()",
@@ -828,9 +828,9 @@
           "uses": [
             {"x":19835,"y":810,"to":["write.`attribute:Second`"]},
             {"x":8881,"y":342,"to":["beatsAndIntoTheGlide.a","secondsLeft.b","beforeOrAfterTheMiddle.number"]},
-            {"x":12551,"y":607,"to":["towardsTheNextPart.a"]},
-            {"x":12551,"y":2109,"to":["downPart.a"]},
-            {"x":12181,"y":3718,"to":["afterTheTurnPart.a","afterTheTurn.a"]}
+            {"x":12551,"y":607,"to":["towardsTheNextPart.value"]},
+            {"x":12551,"y":2109,"to":["downPart.value"]},
+            {"x":12181,"y":3718,"to":["afterTheTurnPart.value","afterTheTurn.value"]}
           ]
         },
         "Which round": {
@@ -852,9 +852,9 @@
           "uses": [
             {"x":19835,"y":948,"to":["write.`attribute:Length`"]},
             {"x":8881,"y":620,"to":["secondsLeft.a"]},
-            {"x":12181,"y":817,"to":["towardsTheNextPart.c","towardsTheNextSeconds.a"]},
-            {"x":12551,"y":1647,"to":["downPart.c","downSeconds.a"]},
-            {"x":12551,"y":3992,"to":["afterTheTurnPart.c","afterTheTurnSeconds.a"]}
+            {"x":12181,"y":817,"to":["towardsTheNextPart.end","towardsTheNextSeconds.a"]},
+            {"x":12551,"y":1647,"to":["downPart.end","downSeconds.a"]},
+            {"x":12551,"y":3992,"to":["afterTheTurnPart.end","afterTheTurnSeconds.a"]}
           ]
         },
         "Beats until": {

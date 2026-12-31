@@ -152,7 +152,7 @@
             }
           }
         },
-        "opacity0To1": {"held":{"c":{"type":"float","value":1}}}
+        "opacity0To1": {"held":{"max":{"type":"float","value":1}}}
       },
       "layout": {
         "uv": {"x":30,"y":486,"title":"UV"},

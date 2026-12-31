@@ -366,11 +366,11 @@
           "title": "Named Reroute Declaration",
           "uses": [
             {"x":6702,"y":844,"to":["acrossBendTime.a","acrossWaveTime.a","upBendTime.a","upWaveTime.a","alongBendTime.a","alongWaveTime.a"]},
-            {"x":6702,"y":2460,"to":["opened.a","wavesOfLightBendTime.a","wavesOfLightWaveTime.a"]}
+            {"x":6702,"y":2460,"to":["opened.value","wavesOfLightBendTime.a","wavesOfLightWaveTime.a"]}
           ]
         },
-        "Fast, then slower and slower": {"x":6282,"y":120,"title":"Named Reroute Declaration","uses":[{"x":9062,"y":749,"to":["onlyWhenOpen.a","size3.a"]}]},
-        "Way, 0 to 1": {"x":4802,"y":378,"title":"Named Reroute Declaration","uses":[{"x":10190,"y":2391,"to":["afterTheStart.a"]}]},
+        "Fast, then slower and slower": {"x":6282,"y":120,"title":"Named Reroute Declaration","uses":[{"x":9062,"y":749,"to":["onlyWhenOpen.a","size3.value"]}]},
+        "Way, 0 to 1": {"x":4802,"y":378,"title":"Named Reroute Declaration","uses":[{"x":10190,"y":2391,"to":["afterTheStart.value"]}]},
         "Leads or follows": {"x":3692,"y":196,"title":"Named Reroute Declaration","uses":[{"x":6702,"y":1797,"to":["whichPatchGoesLater.a"]}]},
         "In the world": {"x":11526,"y":518,"title":"Named Reroute Declaration","uses":[{"x":12420,"y":1028,"to":["fromTheCamera.a"]}]},
         "Never 0": {"x":11670,"y":2286,"title":"Named Reroute Declaration","uses":[{"x":13767,"y":330,"to":["fadesNearIt.a"]}]},
@@ -600,8 +600,8 @@
         "image.result(color: withoutTheNumbers, r: withoutTheNumbers, g: withoutTheNumbers, b: withoutTheNumbers, channels: true, rComponent: 0, rConstant: 0, gComponent: 1, gConstant: 0, bComponent: 2, bConstant: 0, aComponent: 0, aConstant: 1)"
       ],
       "data": {
-        "onlyOnSomeLinks": {"held":{"b":{"type":"float","value":0}}},
-        "afterTheRow": {"held":{"b":{"type":"float","value":0}}},
+        "onlyOnSomeLinks": {"held":{"edge":{"type":"float","value":0}}},
+        "afterTheRow": {"held":{"edge":{"type":"float","value":0}}},
         "withoutTheNumbers": {"held":{"b":{"type":"float","value":0}}}
       },
       "layout": {
@@ -781,7 +781,7 @@
         "image.result(color: colored, r: colored, g: colored, b: colored, channels: true, rComponent: 0, rConstant: 0, gComponent: 1, gConstant: 0, bComponent: 2, bConstant: 0, aComponent: 0, aConstant: 1)"
       ],
       "data": {
-        "which": {"held":{"b":{"type":"float","value":0}}},
+        "which": {"held":{"edge":{"type":"float","value":0}}},
         "goesDark": {"held":{"b":{"type":"float","value":0}}}
       },
       "layout": {
@@ -1166,11 +1166,11 @@
           "title": "Named Reroute Declaration",
           "uses": [
             {"x":6702,"y":844,"to":["acrossBendTime.a","acrossWaveTime.a","upBendTime.a","upWaveTime.a","alongBendTime.a","alongWaveTime.a"]},
-            {"x":6702,"y":2460,"to":["opened.a","wavesOfLightBendTime.a","wavesOfLightWaveTime.a"]}
+            {"x":6702,"y":2460,"to":["opened.value","wavesOfLightBendTime.a","wavesOfLightWaveTime.a"]}
           ]
         },
-        "Fast, then slower and slower": {"x":6282,"y":120,"title":"Named Reroute Declaration","uses":[{"x":9062,"y":749,"to":["onlyWhenOpen.a","size3.a"]}]},
-        "Way, 0 to 1": {"x":4802,"y":378,"title":"Named Reroute Declaration","uses":[{"x":10190,"y":2391,"to":["afterTheStart.a"]}]},
+        "Fast, then slower and slower": {"x":6282,"y":120,"title":"Named Reroute Declaration","uses":[{"x":9062,"y":749,"to":["onlyWhenOpen.a","size3.value"]}]},
+        "Way, 0 to 1": {"x":4802,"y":378,"title":"Named Reroute Declaration","uses":[{"x":10190,"y":2391,"to":["afterTheStart.value"]}]},
         "Leads or follows": {"x":3692,"y":196,"title":"Named Reroute Declaration","uses":[{"x":6702,"y":1797,"to":["whichPatchGoesLater.a"]}]},
         "Never 0": {"x":11670,"y":2286,"title":"Named Reroute Declaration","uses":[{"x":12090,"y":120,"to":["lightOfTheJoint.a"]}]},
         "Which patch goes later": {"x":7492,"y":1797,"title":"Named Reroute Declaration","uses":[{"x":12460,"y":339,"to":["light2.a"]}]},

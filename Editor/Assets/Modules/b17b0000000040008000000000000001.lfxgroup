@@ -189,7 +189,7 @@
         "`local axes orthogonal` = localAxesOrthogonal"
       ],
       "layout": {
-        "Position": {"x":30,"y":420,"reroute":{"x":477,"y":558,"uses":[{"x":5891,"y":678,"to":["worldColumn3.a"]}]}},
+        "Position": {"x":30,"y":420,"reroute":{"x":477,"y":558,"uses":[{"x":5891,"y":678,"to":["worldColumn3.value"]}]}},
         "Target": {"x":30,"y":120},
         "World Up": {"x":30,"y":282,"reroute":{"x":477,"y":420,"uses":[{"x":4241,"y":225,"to":["worldUnitUp.a"]},{"x":7998,"y":258,"to":["worldUpValidLength.a"]}]}},
         "Local Forward": {"x":30,"y":1072,"reroute":{"x":477,"y":913,"uses":[{"x":11108,"y":230,"to":["localDirectionValidLength.a","unitLocalForward.a"]}]}},

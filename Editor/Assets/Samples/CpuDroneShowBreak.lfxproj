@@ -456,10 +456,10 @@
           "x": 1100,
           "y": 902,
           "title": "Named Reroute Declaration",
-          "uses": [{"x":9474,"y":864,"to":["globeFrom15S.a","heartFrom8S.a","helixFrom145S.a","butterflyFrom21S.a","landingFrom275S.a"]}]
+          "uses": [{"x":9474,"y":864,"to":["globeFrom15S.value","heartFrom8S.value","helixFrom145S.value","butterflyFrom21S.value","landingFrom275S.value"]}]
         },
         "Place on the pad": {"x":2210,"y":201,"title":"Named Reroute Declaration","uses":[{"x":9804,"y":492,"to":["goalGlobe.a","goalLanding.b"]}]},
-        "Globe: from 1.5 s": {"x":10174,"y":290,"title":"Named Reroute Declaration","uses":[{"x":12794,"y":308,"to":["colourGlobe.c"]}]},
+        "Globe: from 1.5 s": {"x":10174,"y":290,"title":"Named Reroute Declaration","uses":[{"x":12794,"y":308,"to":["colourGlobe.t"]}]},
         "Place along the line": {
           "x": 1100,
           "y": 1812,
@@ -489,17 +489,17 @@
           ]
         },
         "Globe in the sky": {"x":7244,"y":210,"title":"Named Reroute Declaration","uses":[{"x":9804,"y":354,"to":["goalGlobe.b"]}]},
-        "Heart: from 8 s": {"x":10174,"y":752,"title":"Named Reroute Declaration","uses":[{"x":13321,"y":552,"to":["colourHeart.c"]}]},
+        "Heart: from 8 s": {"x":10174,"y":752,"title":"Named Reroute Declaration","uses":[{"x":13321,"y":552,"to":["colourHeart.t"]}]},
         "Heart in the sky": {"x":7244,"y":876,"title":"Named Reroute Declaration","uses":[{"x":10174,"y":614,"to":["goalHeart.b"]}]},
-        "Helix: from 14.5 s": {"x":10174,"y":890,"title":"Named Reroute Declaration","uses":[{"x":13848,"y":715,"to":["colourHelix.c"]}]},
+        "Helix: from 14.5 s": {"x":10174,"y":890,"title":"Named Reroute Declaration","uses":[{"x":13848,"y":715,"to":["colourHelix.t"]}]},
         "Helix in the sky": {"x":7244,"y":1542,"title":"Named Reroute Declaration","uses":[{"x":10614,"y":773,"to":["goalHelix.b"]}]},
-        "Butterfly: from 21 s": {"x":10174,"y":1043,"title":"Named Reroute Declaration","uses":[{"x":14375,"y":877,"to":["colourButterfly.c"]}]},
+        "Butterfly: from 21 s": {"x":10174,"y":1043,"title":"Named Reroute Declaration","uses":[{"x":14375,"y":877,"to":["colourButterfly.t"]}]},
         "Butterfly in the sky": {"x":8724,"y":2232,"title":"Named Reroute Declaration","uses":[{"x":11054,"y":854,"to":["goalButterfly.b"]}]},
-        "Landing: from 27.5 s": {"x":10174,"y":1277,"title":"Named Reroute Declaration","uses":[{"x":14902,"y":852,"to":["colourLanding.c"]}]},
+        "Landing: from 27.5 s": {"x":10174,"y":1277,"title":"Named Reroute Declaration","uses":[{"x":14902,"y":852,"to":["colourLanding.t"]}]},
         "Goal → Landing": {"x":12374,"y":749,"title":"Named Reroute Declaration","uses":[{"x":12794,"y":1453,"to":["goalInTheWorld.point"]}]},
-        "How near the nearest one is (1 = there)": {"x":730,"y":2374,"title":"Named Reroute Declaration","uses":[{"x":2960,"y":886,"to":["hitNearerThan14M.a"]}]},
+        "How near the nearest one is (1 = there)": {"x":730,"y":2374,"title":"Named Reroute Declaration","uses":[{"x":2960,"y":886,"to":["hitNearerThan14M.value"]}]},
         "particleAttributes2": {"x":4030,"y":606,"title":"Particle attributes"},
-        "Time in the show": {"x":730,"y":1090,"title":"Named Reroute Declaration","uses":[{"x":3660,"y":1164,"to":["theShowStartsOver.a"]}]},
+        "Time in the show": {"x":730,"y":1090,"title":"Named Reroute Declaration","uses":[{"x":3660,"y":1164,"to":["theShowStartsOver.value"]}]},
         "Seconds, kept for the next step": {"x":5140,"y":988,"title":"Named Reroute Declaration","uses":[{"x":22710,"y":685,"to":["setAttribute.value"]}]},
         "Goal in the world": {"x":13564,"y":1312,"title":"Named Reroute Declaration","uses":[{"x":20152,"y":342,"to":["springToTheGoal.target"]}]},
         "Sum": {"x":1547,"y":2352,"title":"Named Reroute Declaration","uses":[{"x":20482,"y":576,"to":["sum2.b"]}]},
@@ -507,9 +507,9 @@
           "x": 4400,
           "y": 1194,
           "title": "Named Reroute Declaration",
-          "uses": [{"x":20859,"y":609,"to":["fliesOrFalls.c"]},{"x":18342,"y":468,"to":["colourOfTheShowOrBroken.c"]}]
+          "uses": [{"x":20859,"y":609,"to":["fliesOrFalls.t"]},{"x":18342,"y":468,"to":["colourOfTheShowOrBroken.t"]}]
         },
-        "Seconds since it broke": {"x":3290,"y":1118,"title":"Named Reroute Declaration","uses":[{"x":16362,"y":342,"to":["blinks7ASecond.a","runsOutOfPower.a"]}]},
+        "Seconds since it broke": {"x":3290,"y":1118,"title":"Named Reroute Declaration","uses":[{"x":16362,"y":342,"to":["blinks7ASecond.a","runsOutOfPower.value"]}]},
         "Colour → Landing": {"x":15942,"y":735,"title":"Named Reroute Declaration","uses":[{"x":18342,"y":120,"to":["colourOfTheShowOrBroken.a"]}]},
         "Light colour": {"x":19732,"y":258,"title":"Named Reroute Declaration","uses":[{"x":22228,"y":693,"to":["updateOutput.color"]}]}
       },

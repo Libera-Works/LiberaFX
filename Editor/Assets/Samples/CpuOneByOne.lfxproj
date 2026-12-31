@@ -193,10 +193,10 @@
         "timeInThisTurn = modulo(time, 6)",
         "time = time()",
         "oneByOne = group(Time: `Time in this turn`, Number: Number, Delay: 0.07, Duration: 0.7)",
-        "comesEased = ease(t: oneByOne, type: .OutBack)",
+        "comesEased = ease(time: oneByOne, type: .OutBack)",
         "secondsSinceTheyLeave = `Time in this turn` - 3.2",
         "oneByOne2 = group(Time: secondsSinceTheyLeave, Number: Number, Delay: 0.07, Duration: 0.5)",
-        "leavesEased = ease(t: oneByOne2, type: .InCubic)",
+        "leavesEased = ease(time: oneByOne2, type: .InCubic)",
         "across = mad(Number, 0.22, -2.53)",
         "risesTo12M = mad(`Comes, eased`, 1.2, 0)",
         "goesOnUp = mad(`Leaves, eased`, 1.1, risesTo12M)",
@@ -254,8 +254,8 @@
             {"x":5270,"y":523,"to":["partOfTheRow.a"]}
           ]
         },
-        "Comes, eased": {"x":2180,"y":177,"title":"Named Reroute Declaration","uses":[{"x":2970,"y":612,"to":["risesTo12M.a"]},{"x":5982,"y":661,"to":["fromTheDark.c"]}]},
-        "Leaves, eased": {"x":2550,"y":678,"title":"Named Reroute Declaration","uses":[{"x":3300,"y":474,"to":["goesOnUp.a"]},{"x":6522,"y":694,"to":["toTheDark.c"]}]},
+        "Comes, eased": {"x":2180,"y":177,"title":"Named Reroute Declaration","uses":[{"x":2970,"y":612,"to":["risesTo12M.a"]},{"x":5982,"y":661,"to":["fromTheDark.t"]}]},
+        "Leaves, eased": {"x":2550,"y":678,"title":"Named Reroute Declaration","uses":[{"x":3300,"y":474,"to":["goesOnUp.a"]},{"x":6522,"y":694,"to":["toTheDark.t"]}]},
         "In the world": {"x":4850,"y":237,"title":"Named Reroute Declaration","uses":[{"x":7602,"y":415,"to":["write.position"]}]}
       },
       "comments": [

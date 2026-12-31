@@ -419,7 +419,7 @@
         "secondsOfTheMovement = progress * 1.2",
         "oneByOne = group(Time: secondsOfTheMovement, Number: letter, Delay: 0.1, Duration: 0.5)",
         "letter = pointSet.readAttribute(location: ownPoint, attribute: 'Letter', type: 'Float')",
-        "amountEased = ease(t: oneByOne, type: .OutCubic)",
+        "amountEased = ease(time: oneByOne, type: .OutCubic)",
         "standsUp = group(Amount: amountEased, Place: itsPlaceInTheWord, `Middle of its letter`: letterCenter)",
         "letterCenter = pointSet.readAttribute(location: ownPoint, attribute: 'LetterCenter', type: 'Float3')",
         "driftsAway = group(Progress: progress, Place: standsUp)",
