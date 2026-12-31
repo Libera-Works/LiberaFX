@@ -3115,6 +3115,18 @@
       "program": "842bc1f5a1edbdec"
     },
     {
+      "file": "Tests/PastAssets/GpuCurlTurbulenceFormerWord/GpuCurlTurbulenceFormerWord.lfxproj",
+      "node": "8fb9352a-74ac-4996-a7c8-ed7c065ff3b6",
+      "kind": "ProceduralTexture",
+      "program": "d0cf00a70fc4fef8"
+    },
+    {
+      "file": "Tests/PastAssets/GpuCurlTurbulenceFormerWord/GpuCurlTurbulenceFormerWord.lfxproj",
+      "node": "49cf30ec-d755-4806-b677-5c5aa903af2d",
+      "kind": "ProceduralMaterial",
+      "program": "99055539fb14e1f9"
+    },
+    {
       "file": "Tests/PastAssets/GpuCurlTurbulence/GpuCurlTurbulence.lfxproj",
       "node": "8fb9352a-74ac-4996-a7c8-ed7c065ff3b6",
       "kind": "ProceduralTexture",
@@ -3149,6 +3161,18 @@
       "node": "7070583f-2239-4680-83eb-1da2d42f7cdc",
       "kind": "ProceduralMaterial",
       "program": "c3f38e7e7a626abd"
+    },
+    {
+      "file": "Tests/PastAssets/GpuRibbonDustFormerWord/GpuRibbonDustFormerWord.lfxproj",
+      "node": "af7ac16a-71d4-447c-a832-ed1f73fe6dce",
+      "kind": "ProceduralMaterial",
+      "program": "125d1b0ba9642573"
+    },
+    {
+      "file": "Tests/PastAssets/GpuRibbonDustFormerWord/GpuRibbonDustFormerWord.lfxproj",
+      "node": "0c12720b-e40b-4f84-a592-e932d579c15f",
+      "kind": "ProceduralMaterial",
+      "program": "fa6bcbe46110495b"
     },
     {
       "file": "Tests/PastAssets/GpuRibbonDust/GpuRibbonDust.lfxproj",

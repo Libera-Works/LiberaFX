@@ -1132,6 +1132,12 @@
       "program": "c569b32b6630be74"
     },
     {
+      "file": "Tests/PastAssets/GpuCurlTurbulenceFormerWord/GpuCurlTurbulenceFormerWord.lfxproj",
+      "node": "a98f0368-8ad9-42ac-af8c-e08cd01f020a",
+      "kind": "ProceduralModel",
+      "program": "c569b32b6630be74"
+    },
+    {
       "file": "Tests/PastAssets/GpuCurlTurbulence/GpuCurlTurbulence.lfxproj",
       "node": "8c1854ad-20e3-5937-1798-fe3f61c5b7b4",
       "kind": "ProceduralModel",
