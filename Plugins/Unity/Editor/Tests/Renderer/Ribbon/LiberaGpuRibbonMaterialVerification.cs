@@ -58,7 +58,9 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_TOPOLOGY_FIXTURES.");
                 lines = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-material.txt")).Select(line => line.Split(' ')).ToArray();
                 Require(lines.Length == 2, "Two GPU ribbon material fixtures (engine, procedural).");
-                var widths = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-width.txt")).Select(line => line.Split(' ')).ToArray();
+                // The wired ribbons (#562) get wider with the time: Tests/Engines/ribbon_width.py measures them, at a fixed step.
+                var widths = File.ReadAllLines(Path.Combine(directory, "gpu-ribbon-width.txt")).Select(line => line.Split(' '))
+                    .Where(line => !line[0].StartsWith("ribbon-width-wired-", StringComparison.Ordinal)).ToArray();
                 Require(widths.Length == 8 && widths[0][0] == "ribbon-width-cpu" && widths[4][0] == "ribbon-width-slant-cpu", "Eight ribbon width fixtures, the CPU ribbons first.");
                 lines = lines.Concat(widths).ToArray();
                 (project, quality) = (GraphicsSettings.defaultRenderPipeline, QualitySettings.renderPipeline);
