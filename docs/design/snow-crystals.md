@@ -1,0 +1,103 @@
+# Snow crystals that grow by calculation (#542)
+
+**A proposal with a trial outside the product. Nothing of it is built.** It keeps the decision of 2026-12-30: a Procedural Texture can **repeat** its graph and
+read its **Last Picture**, the crystal is a ready-made group, and there is no node that only makes snow. New is **where the steps run: at export**.
+Then no plugin and no part of Core has to change.
+
+## What the author sees
+
+| Part | Meaning |
+| --- | --- |
+| Setting **Repeat** on the Result of a Procedural Texture | Off, or a number of steps. With it come the slots **Start** (the picture before the first step) and **Next** (one step) |
+| New node **Last Picture** | Reads one cell of the step before: this cell, or one so many cells beside it. Setting **Mirror**: *None* or *Six-fold*, where a twelfth is calculated and the rest is its mirror image |
+| Group **Snow Crystal** | Made of these and of existing nodes. Pins: **Seed**, **Kind** (*Mixed*, *Plates*, *Stars*, *Ferns*), **Changes of weather**, **Crystals** (how many stand side by side in the texture) |
+| Group **Snow Crystal Look** | For a Procedural Material: one Texture Sample, light and colour. Pins: **Growth** (0 to 1), **Light direction**, **Colour**, **Fresh ice** (how bright the growing edge is) |
+
+After the last step the ordinary graph of the texture goes on from Last Picture, once: here it makes the slope and the shape. Each node keeps its own instructions.
+
+**The simplest effect:** a Spawn Rate, a Sprite Renderer, a Procedural Material with *Snow Crystal Look*, and a Procedural Texture with *Snow Crystal* on its slot.
+**Growth** gets the particle's age through a Curve. Without that wire the crystals are complete.
+
+## The rule
+
+The published model of Gravner and Griffeath (2008) on a hexagonal lattice: vapour spreads, freezes at the rim, and a cell becomes ice when it has enough water.
+All six arms have the same weather, so they are equal. The weather changes while the crystal grows, and that makes its shape.
+
+The seed chooses three to five spells out of five climates (plate, broad branches, leaves, star, fern) and moves their numbers a little.
+Two limits came from looking at the pictures: only **one** broad spell for each crystal, because two of them look like a flower, and a small first plate, because a large one looks like a button.
+
+## What makes each flake different
+
+- **The shape:** the seed of the texture and the number of the crystal in it. The same seed gives the same crystal.
+- **The particle:** its Particle Seed chooses one of the crystals, the turn and the mirror image. Size, tilt and growth are its own as well.
+
+So two flakes can have the same shape in another position. A shape of its own for every particle would need a calculation for every particle, which costs seconds each.
+Recommended: 4 crystals for `WeatherSnow`, 16 for a close-up.
+
+## Growth
+
+The texture keeps **when** each place froze. The material shows what is older than **Growth**, so any moment can be shown, forwards, backwards or held, with the same single read.
+The time is counted by the reach of the tips, so a crystal gets larger evenly.
+
+| Channel | Holds |
+| --- | --- |
+| Red | When the place froze, 0 to 1. It goes on for four cells past the edge, so that a blended read is right there |
+| Green, blue | The slope of the ice, for a light that stays in its place while the flake turns |
+| Alpha | 0 outside, 0.5 to 1 on the ice: shape and thickness |
+
+Melting is not part of this proposal. It is a second rule with the same nodes, not growth backwards.
+
+## How it reaches an engine without plugin code
+
+The converter runs the steps and writes the last picture into the program of the texture as held curves. Blue noise is stored in this way today, as 4,096 samples.
+The engine then bakes the texture with operations that it has. An engine never sees Repeat or Last Picture.
+
+| | One crystal | 4 | 16 | Limit |
+| --- | --- | --- | --- | --- |
+| Rows of the program, two numbers of up to 16 bits for each of 3,721 cells | 1,861 | 7,444 | 29,776 | 65,536 |
+| Size in the package | 30 KB | 119 KB | 476 KB | |
+| Baked texture, 256 x 256 a crystal, 16 bits a channel | 512 KiB | 2 MiB | 8 MiB | |
+
+**The price of this way:**
+
+- A pattern without mirrors is limited. One number a cell at 256 x 256 needs 16,384 rows (and two curves, since one holds 65,535 samples), so three numbers are the most.
+- The seed is fixed at export. An effect cannot get new crystals while the game runs.
+- The first export takes time. The result has to be kept by the content of the graph, so that only a change of the crystal calculates again.
+
+Steps on the graphics card, at import or while the effect runs, stay possible later with the same nodes. **They need code in all three plugins.**
+
+## Cost
+
+| What | Measured |
+| --- | --- |
+| Growing, compiled C++, one core, 24 crystals with 120 cells from the middle to the tip | 110 to 527 ms, mean 280 ms, for 3,209 to 16,728 steps |
+| Growing through the interpreter with mirrors | About 4 s for one star in the trial of 2026-12-25. **Not measured for these crystals** |
+| While the effect runs | One texture read and about 30 to 40 simple operations a pixel (estimated from the trial's formula). Nothing is calculated again |
+
+## What the trial shows
+
+Twelve seeds in a row (1 to 12, none left out), three crystals in six moments, a scene with sizes from 6 to 430 pixels, and small sizes. Every picture went through
+the route above: numbers, texture of 256 x 256, one read a pixel. It ran in Python and C++, not in an engine.
+
+- **A person sees a snow crystal at the first look**, in all 24 crystals that were drawn.
+- Seeds 1 and 2 are like sisters: both are a fern that ends in plates. Five climates are few, and a sixth or wider changes would help.
+- At 400 pixels the ice looks a little like embossed paper: no refraction, and hard white rims. Enough for falling snow, not for a macro shot.
+- **Below about 48 pixels thin arms glitter**, because the engines bake textures without smaller copies (mip levels). A second texture with 64 pixels a crystal,
+  or the soft dots of today, solves it without plugin code.
+
+## Decisions
+
+| Question | Recommended |
+| --- | --- |
+| Where do the steps run? | At export. No plugin code, the same bytes in every engine |
+| Which layers of `WeatherSnow` change? | Only the near flakes, which then have to be in focus. The two far layers keep their soft dots |
+| Neighbours as a node of its own? | No. Six Last Pictures in a group do the same |
+| Melting | Later |
+
+## Order of work
+
+1. Repeat and Last Picture in the converter and in the preview, with the store for finished pictures. Tests: a pattern on a square lattice and a crystal, both compared with a plain calculation.
+2. The two groups and a sample that shows growth.
+3. The near flakes of `WeatherSnow`, seen in all three engines.
+
+Step 1 changes `PixelProgramCompiler.cs`, so it waits for the work that is under way there.
