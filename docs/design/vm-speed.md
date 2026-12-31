@@ -491,6 +491,12 @@ Bit identity: every sample, benchmark and comparison package compiled with passe
 (`liberafx_particle_phase_benchmarks --checksum`: a hash of every CPU system's particle snapshots) at 1, 2 and 8
 lanes and on the interpreter: 435 comparisons over 109 packages, none differ.
 
+Again on 2027-01-01, with the shared passes and with every unread calculation gone (foundation 2, P5): 96 of the 105 samples have CPU
+systems that can be stepped this way, and 240 frames of each, hashed from the first one, are the same with passes 0, 1 and all, at 1, 2 and 8 lanes and on the interpreter,
+each at the package's own step and at 30 steps a second: 2,112 comparisons, none differ. The passes change 73 of the 105 packages, and 61 of these have particles
+in those frames. 22 samples have none there (they wait for a Signal or a game), so they say nothing. `SoundSignals` stops in the third
+second, with and without passes, as this program does not collect what an effect sends; its first 60 frames are the same as well.
+
 Timings: ms per frame, 1 lane, 300 warm-up + 600 frames at 1/60 s, median of 5 interleaved rounds in one locked
 session. Each sample's three packages come from one graph (separate compiles draw new ids and moved even identical
 programs by ±10–17 %); the fixtures are the same bytes three times, as the control.
