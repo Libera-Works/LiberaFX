@@ -308,3 +308,7 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
 5. What a game needs and what the editor needs stand in modules of their own (section 2.6). This comes first.
 6. What is left of Carina, Pyxis and Vela is worked off together after P8, in version 2 (section 3.7).
 7. First goal for the lines of the runtime (section 2.7): 35,300 (Unreal), 26,200 (Unity), 36,400 (Godot). The final goal is set after the trial with sprites, F5.
+8. These numbers are a stage on the way, not the end. A comparison on 2026-12-31 with an open source effect plugin for Unreal: its connection to the engine has about 7,400 lines, because its shared code makes the
+   vertices and calls the engine to draw them. About 27,000 lines of ours do work that it has too (components, playback, assets, CPU sprites and models; sorted by file name, so roughly). So:
+   - After E1 and before F2 and F5, these lines are read with one question: why does the plugin need this?
+   - The trial F5 writes the smallest draw executor anew and adds only what is missing. It does not cut down the present code.
