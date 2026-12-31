@@ -50,6 +50,7 @@ public sealed class CompiledGpuProgram
     public bool RuntimeExecuted => false;
     public string ProgramId { get; }
     public string CanonicalJson { get; }
+    /// <summary>Of what the simulation runs (<see cref="GpuProgramHash"/>), not of <see cref="CanonicalJson"/>.</summary>
     public string ContentHash { get; }
     public uint Capacity { get; }
     public ulong ParticleBufferBytes => (ulong)Capacity * (uint)ParticleStride;
@@ -80,7 +81,7 @@ public sealed class CompiledGpuProgram
         // The lists below name only what an instruction reads.
         var p = lowered with { Kernels = kernels.Select(kernel => kernel.Graph).ToList() };
         UnwrittenAttributes = unwritten;
-        snapshot = p; ProgramId = p.Id; Capacity = p.Capacity; CanonicalJson = json; ContentHash = GpuHash.Of(json);
+        snapshot = p; ProgramId = p.Id; Capacity = p.Capacity; CanonicalJson = json;
         Kernels = Array.AsReadOnly(p.Kernels.Select((k, i) => new KernelMetadata(
             k.Id, k.Stage, 64, (p.Capacity + 63) / 64)).ToArray());
         head = IrHead.Of(kernels.Select(kernel => kernel.Program.Head));
@@ -96,7 +97,10 @@ public sealed class CompiledGpuProgram
         Record = GpuStoredAttributes.Record(p, head);
         var remembered = GpuRememberedAttributes.Of(head);
         RegisterKernels = Array.AsReadOnly(kernels.Select(k => new CompiledRegisterKernel(k, slots, Record, worldFields, pointSets, p.Seed ?? 1, EventNames, remembered)).ToArray());
+        ContentHash = GpuProgramHash.Of(Capacity, ParticleStride, RegisterKernels, Resources, Constraints);
     }
+    /// <summary>The hash of the program whose packets record events (<see cref="CompiledRegisterKernel.SerializeLittleEndian"/>).</summary>
+    public string ContentHashWithEvents() => GpuProgramHash.Of(Capacity, ParticleStride, RegisterKernels, Resources, Constraints, recordsEvents: true);
     /// <summary>What every engine needs besides the register packets: capacity, flow, resources and
     /// emitter settings. The shaders are the shared interpreter (shader SDK module GpuParticle).</summary>
     public GpuExportMetadata GetExportMetadata()

@@ -21,7 +21,8 @@ Public frontend contract (namespace LiberaFx.Converter.Gpu):
     Simulate) and each sprite's Render Graph on GpuRenderGraph (kernel Render).
   Export is NOT runtime execution. No engine preview is provided here.
   GetExportMetadata() returns the backend export DTO; ExportMetadataJson()
-    uses camelCase and enum names. contentHash identifies canonical IR.
+    uses camelCase and enum names. contentHash is the hash of what the
+    simulation runs (effect-ir.md, section 4.3).
 
 Particle ABI: stride80, five16-byte slots (LiberaGpuParticle):
   0 float4 positionAge: Position.xyz, Age.w

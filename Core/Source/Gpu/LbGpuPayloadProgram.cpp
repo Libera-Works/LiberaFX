@@ -7,6 +7,7 @@
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 
 #include <algorithm>
+#include <cstring>
 #include <limits>
 #include <string_view>
 #include <unordered_set>
@@ -55,6 +56,67 @@ auto constraint(const BlockReader& in, const blocks::GpuConstraintRecord& values
             "most 8 shapes, collide radius 0 or more, collide friction 0-1, and solver words inside the particle");
     out = c;
     return true;
+}
+
+// #572: the hash of what the simulation runs, as Converter/Gpu/GpuProgramHash.cs writes it: the same parts in the same order.
+auto contentHash(const BlockReader& in, const blocks::GpuProgramRecord& record, const blocks::GpuMetadataRecord& metadata) -> std::string
+{
+    auto bytes = std::vector<std::uint8_t>{};
+    const auto number = [&](std::uint32_t value) {
+        for (auto shift = 0u; shift < 32u; shift += 8u) bytes.push_back(static_cast<std::uint8_t>(value >> shift));
+    };
+    const auto real = [&](float value) {
+        auto bits = std::uint32_t{};
+        std::memcpy(&bits, &value, sizeof(bits));
+        number(bits);
+    };
+    const auto text = [&](std::string_view value) {
+        number(static_cast<std::uint32_t>(value.size()));
+        bytes.insert(bytes.end(), value.begin(), value.end());
+    };
+    text("LiberaFx.GpuProgram.1");
+    number(metadata.capacity);
+    number(metadata.particleStride);
+    const auto kernels = in.rows(record.registerKernels);
+    for (const auto stage : {blocks::GpuStage::Spawn, blocks::GpuStage::Update})
+        for (const auto& kernel : kernels)
+        {
+            if (kernel.stage != stage) continue;
+            // As it is in the package: the numbers of the engine's own operators are not in it yet.
+            const auto packet = in.block.data(kernel.packet);
+            text(in.text(kernel.id));
+            number(static_cast<std::uint32_t>(packet.size()));
+            bytes.insert(bytes.end(), packet.begin(), packet.end());
+            const auto operators = in.rows(kernel.operators);
+            number(static_cast<std::uint32_t>(operators.size()));
+            for (const auto& item : operators)
+            {
+                number(item.op);
+                text(in.text(item.name));
+            }
+        }
+    const auto resources = in.rows(metadata.resources);
+    number(static_cast<std::uint32_t>(resources.size()));
+    for (const auto& resource : resources)
+    {
+        text(in.text(resource.id));
+        text(resource.kind == blocks::GpuResourceKind::SceneDepth ? "SceneDepth" : "Texture2D");
+    }
+    const auto constraints = in.rows(metadata.constraints);
+    number(static_cast<std::uint32_t>(constraints.size()));
+    for (const auto& item : constraints)
+    {
+        number(item.iterations);
+        number(item.substeps);
+        for (const auto value : {item.compliance, item.bendCompliance, item.damping, item.breakStretch, item.collideRadius, item.collideFriction}) real(value);
+        const auto shapes = in.rows(item.shapes);
+        number(static_cast<std::uint32_t>(shapes.size()));
+        for (const auto& shape : shapes)
+            for (const auto value : shape.values) real(value);
+        for (const auto word : {item.idOffset, item.prevOffset, item.linkOffset, item.restOffset, item.invMassOffset}) number(word);
+        for (const auto word : {item.restScaleOffset, item.tensionOffset}) number(static_cast<std::uint32_t>(word));
+    }
+    return sha256Hex(bytes.data(), bytes.size());
 }
 
 // metadata.constraints: the system's Constraints from top to bottom. Each has link words of its own; the rest is the particle's.
@@ -285,7 +347,6 @@ auto program(const BlockReader& in, const blocks::GpuProgramRecord& record, cons
     const auto meta = path(where, "metadata");
     out.nodeId = record.nodeId;
     out.programId = in.string(metadata.programId);
-    // The SHA-256 of the program that the packets were compiled from: a number to compare. The program itself is not in the package (#589).
     out.contentHash = in.string(metadata.contentHash);
     if (out.contentHash.size() != 64 || out.contentHash.find_first_not_of("0123456789abcdef") != std::string::npos)
         return reader.fail(meta + ".contentHash", "must be 64 lowercase hex digits");
@@ -448,6 +509,9 @@ auto program(const BlockReader& in, const blocks::GpuProgramRecord& record, cons
             return reader.fail(path(where + ".rendererBindings", index), "the binding names no RenderSprite step, or one already bound");
         out.renderers[static_cast<std::size_t>(step - renderSteps.begin())] = std::move(binding);
     }
+    // Last, so that a value that is wrong in itself is named. An older package has the hash of the program's text here.
+    if (contentHash(in, record, metadata) != out.contentHash)
+        return reader.fail(meta + ".contentHash", "an older version wrote this program, or the file is damaged: export the effect again", Result::UnsupportedBinary);
     return topologyDraws(in, record, where + ".topologyDraws", out.capacity, out.particleLayout, out.topologyDraws) &&
         fieldSource(in, record.fieldSource, where + ".fieldSource", out.fieldSource) &&
         particleFields(in, record, where + ".particleFields", out.particleLayout, out.particleFields) &&

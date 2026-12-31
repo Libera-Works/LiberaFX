@@ -682,7 +682,8 @@ public static class GpuProgramDeliveryService
                 if (published.Publishes.Any(publish => (publish.Events & 3) != 0)) // broken links come from the Constraint
                     delivery = delivery with
                     {
-                        RegisterKernels = compiled.RegisterKernels.Select(k => GpuKernelPacket.Of(k, recordsEvents: true)).ToArray()
+                        RegisterKernels = compiled.RegisterKernels.Select(k => GpuKernelPacket.Of(k, recordsEvents: true)).ToArray(),
+                        Metadata = delivery.Metadata with { ContentHash = compiled.ContentHashWithEvents() }
                     };
             }
             if (GpuEventSpawnLowering.Read(node) is { } eventSpawn)

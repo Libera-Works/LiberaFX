@@ -120,7 +120,7 @@ inline const std::string renderOperators = packs +
 
 inline auto delivery() -> std::string
 {
-    const auto hash = sha256Hex(reinterpret_cast<const std::uint8_t*>("{}"), 2);
+    const auto hash = std::string(64, '0'); // PackageBlockEncoder.h puts the program's own there
     auto kernels = R"([{"id":")" + spawnKernel + R"(","stage":"Spawn","threadsX":64,"dispatchGroupsX":2},)"
         R"({"id":")" + updateKernel + R"(","stage":"Update","threadsX":64,"dispatchGroupsX":2}])";
     auto flow = R"([{"id":"spawn","kind":"Spawn","kernelId":")" + spawnKernel + R"("},{"id":"update","kind":"Update","kernelId":")" +

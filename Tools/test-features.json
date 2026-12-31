@@ -1527,7 +1527,7 @@
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuRenderGraphs.cpp",
         "Plugins/Unity/Runtime/Resources/LiberaGpuParticleCustom.hlsl.meta",
         "Plugins/Unity/Runtime/Resources/LiberaParticlePayloadCopy.compute.meta",
-        "Converter/Gpu/CompiledGpuProgram.cs",
+        "Converter/Gpu/CompiledGpuProgram.cs", "Converter/Gpu/GpuProgramHash.cs",
         "Converter/Gpu/GpuProgramBudget.cs",
         "Converter/Gpu/GpuCompiler.cs",
         "Converter/Gpu/GpuVariables.cs", "Editor/Services/Gpu/GpuAttributeConversion.cs", "Editor/Services/Gpu/GpuVariableEdits.cs", "Editor/Views/Gpu/GpuWorkspaceView.Variables.cs",

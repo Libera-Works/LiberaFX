@@ -3,6 +3,7 @@
 // A second writer of the package's blocks, for tests alone: it makes a block of the JSON that Converter/Gpu/PackageBlock.cs takes, by the
 // definition itself (Editor/Assets/Package/Blocks.json, read when a test runs) and the generated places. Unknown keys are passed over, so a
 // test can leave its text as it is.
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Package/LbJson.h"
 #include "liberafx/engine/Package/LbPackageBlocks.generated.h"
 
@@ -350,6 +351,76 @@ inline auto encode(const BlockInfo& info, const std::string& text) -> Bytes
 inline auto drawBlock(const std::string& text) -> Bytes { return encode(kLbDrawBlock, text); }
 
 // The LFGE block of a scope: a list of containers ([{"id":...}]) and the programs, as the compiler has them. No containers: no block.
+// In a test's text: the hash of the program as it stands there (docs/design/effect-ir.md, section 4.3).
+inline const std::string kLbHashOfProgram = std::string(64, '0');
+
+inline auto contentHash(const json::Value& delivery) -> std::string
+{
+    auto bytes = Bytes{};
+    const auto number = [&](double value) {
+        const auto bits = static_cast<std::uint32_t>(static_cast<std::int64_t>(value));
+        for (auto shift = 0u; shift < 32u; shift += 8u) bytes.push_back(static_cast<std::uint8_t>(bits >> shift));
+    };
+    const auto real = [&](double value) {
+        const auto narrow = static_cast<float>(value);
+        auto bits = std::uint32_t{};
+        std::memcpy(&bits, &narrow, sizeof(bits));
+        number(bits);
+    };
+    const auto text = [&](std::string_view value) {
+        number(static_cast<double>(value.size()));
+        bytes.insert(bytes.end(), value.begin(), value.end());
+    };
+    const auto& metadata = delivery["metadata"];
+    text("LiberaFx.GpuProgram.1");
+    number(metadata["capacity"].number());
+    number(metadata["particleStride"].number());
+    for (const auto* stage : {"Spawn", "Update"})
+        for (const auto& kernel : delivery["registerKernels"].items())
+        {
+            if (kernel["stage"].string() != stage) continue;
+            auto packet = Bytes{};
+            decode64(kernel["base64"].string(), packet);
+            text(kernel["id"].string());
+            number(static_cast<double>(packet.size()));
+            bytes.insert(bytes.end(), packet.begin(), packet.end());
+            number(static_cast<double>(kernel["operators"].size()));
+            for (const auto& item : kernel["operators"].items())
+            {
+                number(item["op"].number());
+                text(item["name"].string());
+            }
+        }
+    number(static_cast<double>(metadata["resources"].size()));
+    for (const auto& resource : metadata["resources"].items())
+    {
+        text(resource["id"].string());
+        text(resource["kind"].string());
+    }
+    number(static_cast<double>(metadata["constraints"].size()));
+    for (const auto& item : metadata["constraints"].items())
+    {
+        for (const auto* name : {"iterations", "substeps"}) number(item[name].number());
+        for (const auto* name : {"compliance", "bendCompliance", "damping", "breakStretch", "collideRadius", "collideFriction"}) real(item[name].number());
+        number(static_cast<double>(item["shapes"].size()));
+        for (const auto& shape : item["shapes"].items())
+            for (const auto& value : shape.items()) real(value.number());
+        for (const auto* name : {"idOffset", "prevOffset", "linkOffset", "restOffset", "invMassOffset", "restScaleOffset", "tensionOffset"}) number(item[name].number());
+    }
+    return gpu_payload::sha256Hex(bytes.data(), bytes.size());
+}
+
+// A block of these programs, each with its own hash where the text has kLbHashOfProgram.
+inline auto encodePrograms(std::string text) -> Bytes
+{
+    auto scope = json::Value{};
+    if (json::parse(text, scope) && scope["programs"].isArray())
+        for (const auto& program : scope["programs"].items())
+            if (program["delivery"]["metadata"]["contentHash"].string() == kLbHashOfProgram)
+                text.replace(text.find(kLbHashOfProgram), kLbHashOfProgram.size(), contentHash(program["delivery"]));
+    return encode(kLbGpuBlock, text);
+}
+
 inline auto gpuBlock(const std::string& containers, const std::string& programs) -> Bytes
 {
     auto list = json::Value{};
@@ -357,13 +428,13 @@ inline auto gpuBlock(const std::string& containers, const std::string& programs)
     if (list.size() == 0) return {};
     auto ids = std::string{};
     for (const auto& item : list.items()) ids += (ids.empty() ? "\"" : ",\"") + std::string(item["id"].string()) + "\"";
-    return encode(kLbGpuBlock, "{\"containers\":[" + ids + "]," + programs.substr(programs.find('{') + 1));
+    return encodePrograms("{\"containers\":[" + ids + "]," + programs.substr(programs.find('{') + 1));
 }
 
 // One program on its own, as a .lfxgpu bundle has it.
 inline auto programBlock(const std::string& delivery) -> Bytes
 {
-    return encode(kLbGpuBlock, R"({"containers":[],"programs":[{"delivery":)" + delivery + "}]}");
+    return encodePrograms(R"({"containers":[],"programs":[{"delivery":)" + delivery + "}]}");
 }
 
 } // namespace liberafx::blocks::test

@@ -21,7 +21,7 @@ storage limits are checked during export, before the file reaches Unreal.
 
 The block holds, under the names of Editor/Assets/Package/Blocks.json, metadata (Core's export
 metadata: version, purpose SourceExport, runtimeExecuted false, contentHash of
-the canonical IR, which is not in the file, kernels, flow, resources), registerKernels (id, stage, the
+what the simulation runs, kernels, flow, resources), registerKernels (id, stage, the
 LGPK packet), resourceAssetPaths (resource id -> object path or
 builtin:white) and rendererBindings. Core checks
 every rule when it reads the file (one Spawn and one Update kernel, packets,

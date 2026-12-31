@@ -516,7 +516,35 @@ void rules()
 
     // Metadata and kernels.
     rejects(withPrograms(R"("contentHash":")", R"("contentHash":"0)"), "contentHash");
-    rejects(withPrograms(R"("contentHash":"44)", R"("contentHash":"4G)"), "contentHash");
+    rejects(withPrograms(R"("contentHash":"00)", R"("contentHash":"4G)"), "64 lowercase hex digits");
+    // #572: the hash is of what runs. An older package has another one, and so has a program of which one part was changed: each part counts.
+    rejects(withPrograms(R"("contentHash":"00)", R"("contentHash":"44)"), "an older version wrote this program");
+    {
+        const auto text = delivery();
+        const auto made = [](const std::string& program) {
+            auto value = json::Value{};
+            require(json::parse(program, value));
+            return blocks::test::contentHash(value);
+        };
+        auto other = kernel(updateKernel, 1);
+        other[60] ^= 1;
+        const auto differs = [&](const std::string& from, const std::string& to) {
+            const auto changed = replace(text, from, to);
+            require(made(changed) != made(text));
+            // The program with the hash of the first one.
+            auto program = gpu_payload::Program{};
+            auto error = draw::DescribeError{};
+            require(readProgram(replace(changed, blocks::test::kLbHashOfProgram, made(text)), program, error) != Result::Ok);
+        };
+        differs(R"("capacity":100)", R"("capacity":101)");
+        differs(R"("particleStride":32)", R"("particleStride":48)");
+        differs(base64(kernel(updateKernel, 1)), base64(other));
+        differs(noOperators + R"(,"base64":")", packs + R"(,"operators":[{"op":3,"name":"libera.nodes.gpu/Add"}],"base64":")");
+        differs(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})");
+        // What is not in it: drawing, names for a person, the rate.
+        for (const auto& [from, to] : {std::pair{R"("spawnRate":10)", R"("spawnRate":11)"}, std::pair{R"("sizeScale":2)", R"("sizeScale":3)"}, std::pair{R"("programId":"p")", R"("programId":"q")"}})
+            require(made(replace(text, from, to)) == made(text));
+    }
     rejects(withPrograms(R"("contentHash")", R"("noHash")"), "contentHash");
     rejects(withPrograms(R"("capacity":100)", R"("capacity":1000001)"), "capacity");
     rejects(withPrograms(R"("capacity":100)", R"("capacity":100.5)"), "capacity");

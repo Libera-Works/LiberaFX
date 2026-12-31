@@ -65,7 +65,7 @@ Parent/backend integration APIs (LiberaFx.Services):
   GpuProgramDeliveryService.Create(graph,programSequence)
     -> deliveries {programSequence,nodeId,metadata,
                    registerKernels:[{id,stage,base64}],resourceAssetPaths}
-Metadata is Core GpuExportMetadata, including canonical contentHash, flow/kernel
+Metadata is Core GpuExportMetadata, including the contentHash of what runs, flow/kernel
 dispatch sizes and the bytes of a particle. LGPK packets
 come unmodified from Core SerializeLittleEndian. This delivery is still a
 SourceExport DTO; engine adapters must explicitly implement/verify execution.

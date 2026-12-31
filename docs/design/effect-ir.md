@@ -401,8 +401,14 @@ code trusts the block. A refusal gives a reason and the place (*table 3, record 
   the third row does. No reader for the JSON form stays behind.
 - **Core fills the same structures as today** (`RenderDescription`, `ScopePayload`). The engines notice nothing. Unreal had a reader of its own
   for the render configuration; it asks Core now, as Unity and Godot do. Using the block in place, without these structures, is a second step and needs a measurement.
-- **`canonicalJson` and `recipe` are not written** (built). The hash of the program stays, as a number to compare; Core checks its form only. The value `LIBERA_GPU_STRING_CANONICAL_JSON` has
+- **`canonicalJson` and `recipe` are not written** (built). The value `LIBERA_GPU_STRING_CANONICAL_JSON` has
   left the C ABI, and its number 3 stays free. While a scene is compiled, `recipe` still stands in it, because a renderer's copy of a material is made from it (`WithoutRecipes`).
+- **`contentHash` is of what runs** (#572, decided and built 2026-12-31): SHA-256, written by `Converter/Gpu/GpuProgramHash.cs` and calculated again by Core at the load (`LbGpuPayloadProgram.cpp`). In it, in this
+  order: a name with the version of the rule, the capacity, the bytes of a particle, the Spawn and then the Update kernel (id, packet, numbers and full names of its operators), the resources (id, kind) and
+  the numbers of the Constraints. Each text, packet and list has its length in front, so two programs cannot give the same bytes. The operators' names are in it because a packet has only a number for an operator of a
+  project's own shaders. Not in it: drawing (flow, renderers, topologies), because the hash is of the simulation; the paths of textures, because no kernel samples one; the spawn rate, a value of each
+  instance; the program's id, a name; the hashes of the node packs, which Core compares by themselves. Another hash is refused with "an older version wrote this program, or the file is damaged: export the effect
+  again". No pool of particles is chosen by the hash: Core compares the packets, the capacity and the layout themselves.
 - **As built** (2026-12-30, `LFGE`): `Tools/Write-PackageBlocks.py` writes `LbPackageBlocks.generated.h` (records, offsets, what a check needs) and `PackageBlocks.generated.cs` (the
   same for the writer). One reader for all blocks, `LbPackageBlock.h/.cpp`, checks a block against that table; the byte swap (`blocks::swapped`) uses it too. The directory lists only tables with
   records, and a block has one valid form: a name twice, a gap or an unused byte is refused. A scope without GPU work has no block. The C# writer refuses a key that the definition does not know.
