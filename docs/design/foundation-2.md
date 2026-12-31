@@ -307,3 +307,4 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
    The content of node packs in Carina comes after it, in version 2 as well (P9).
 5. What a game needs and what the editor needs stand in modules of their own (section 2.6). This comes first.
 6. What is left of Carina, Pyxis and Vela is worked off together after P8, in version 2 (section 3.7).
+7. First goal for the lines of the runtime (section 2.7): 35,300 (Unreal), 26,200 (Unity), 36,400 (Godot). The final goal is set after the trial with sprites, F5.
