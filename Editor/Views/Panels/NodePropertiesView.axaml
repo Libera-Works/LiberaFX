@@ -76,9 +76,8 @@
                    Foreground="{DynamicResource EffectMutedForegroundBrush}" TextWrapping="Wrap" Margin="2,4" />
         <Border x:Name="EffectTagsCard" Classes="editor-card" IsVisible="{Binding ShowEffectTags}">
             <StackPanel Spacing="6">
-                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Layers.EffectTags}" />
-                <TextBlock Text="{DynamicResource Text.Layers.EffectTagsHelp}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Layers.EffectTags}"
+                           ToolTip.Tip="{DynamicResource Text.Layers.EffectTagsHelp}" AutomationProperties.HelpText="{DynamicResource Text.Layers.EffectTagsHelp}" />
                 <TextBlock Text="{DynamicResource Text.Layers.NoTags}" IsVisible="{Binding HasNoEffectTags}"
                            Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 <ItemsControl ItemsSource="{Binding EffectTags}">
@@ -124,7 +123,8 @@
         </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
-                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Warmup.Title}" />
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Warmup.Title}"
+                           ToolTip.Tip="{DynamicResource Text.Warmup.EffectHelp}" AutomationProperties.HelpText="{DynamicResource Text.Warmup.EffectHelp}" />
                 <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
                     <TextBlock Text="{DynamicResource Text.Warmup.Time}" VerticalAlignment="Center" />
                     <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="600" Grid.Column="1" Text="{Binding RootWarmupTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
@@ -136,13 +136,12 @@
                              IsEnabled="{Binding CanEditRootWarmup}" />
                 </Grid>
                 <TextBlock Text="{Binding RootWarmupSummary}" Foreground="{DynamicResource EffectMutedForegroundBrush}" />
-                <TextBlock Text="{DynamicResource Text.Warmup.EffectHelp}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
         </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
-                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.FixedStep.Title}" />
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.FixedStep.Title}"
+                           ToolTip.Tip="{DynamicResource Text.FixedStep.Help}" AutomationProperties.HelpText="{DynamicResource Text.FixedStep.Help}" />
                 <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
                     <TextBlock Text="{DynamicResource Text.FixedStep.Rate}" VerticalAlignment="Center" />
                     <ComboBox x:Name="RootFixedStepRateBox" Grid.Column="1" HorizontalAlignment="Stretch"
@@ -156,13 +155,12 @@
                              Text="{Binding RootFixedStepMaxSteps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                              IsEnabled="{Binding CanEditRootFixedStepMaxSteps}" />
                 </Grid>
-                <TextBlock Text="{DynamicResource Text.FixedStep.Help}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
         </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
-                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Seed.Title}" />
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Seed.Title}"
+                           ToolTip.Tip="{DynamicResource Text.Seed.Help}" AutomationProperties.HelpText="{DynamicResource Text.Seed.Help}" />
                 <CheckBox x:Name="RootUseSeedBox" Content="{DynamicResource Text.Seed.Use}"
                           IsChecked="{Binding RootUseSeed, Mode=TwoWay}" IsEnabled="{Binding CanEditRootWarmup}" />
                 <Grid ColumnDefinitions="*,120" ColumnSpacing="6" IsVisible="{Binding RootUseSeed}">
@@ -178,27 +176,25 @@
                               SelectedIndex="{Binding RootSeedSourceIndex, Mode=TwoWay}"
                               IsEnabled="{Binding CanEditRootWarmup}" />
                 </Grid>
-                <TextBlock Text="{DynamicResource Text.Seed.Help}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
         </Border>
         <!-- #289: the effect's game tags (the team's game rules; separate from the effect tags of World Fields). -->
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
-                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.GameTags.Title}" />
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.GameTags.Title}"
+                           ToolTip.Tip="{DynamicResource Text.GameTags.Help}" AutomationProperties.HelpText="{DynamicResource Text.GameTags.Help}" />
                 <TextBox x:Name="RootGameTagsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="48"
                          PlaceholderText="Battle.Enemy, Cutscene.Keep"
                          Text="{Binding RootGameTags, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                          IsEnabled="{Binding CanEditRootWarmup}" />
-                <TextBlock Text="{DynamicResource Text.GameTags.Help}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
         </Border>
         <!-- #270: F-Curve tables, an Advanced effect setting (closed by default). -->
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <Expander x:Name="RootCurveLutExpander" HorizontalAlignment="Stretch" IsExpanded="False">
                 <Expander.Header>
-                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.CurveLut.Effect.Title}" />
+                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.CurveLut.Effect.Title}"
+                           ToolTip.Tip="{DynamicResource Text.CurveLut.Effect.Help}" AutomationProperties.HelpText="{DynamicResource Text.CurveLut.Effect.Help}" />
                 </Expander.Header>
                 <StackPanel Spacing="6">
                     <CheckBox x:Name="RootCurveLutBox" Content="{DynamicResource Text.CurveLut.Effect.Enabled}"
@@ -215,29 +211,25 @@
                                   ItemsSource="{Binding CurveLutBitChoices}" SelectedItem="{Binding RootCurveLutBits, Mode=TwoWay}"
                                   IsEnabled="{Binding CanEditRootCurveLutTable}" />
                     </Grid>
-                    <TextBlock Text="{DynamicResource Text.CurveLut.Effect.Help}" TextWrapping="Wrap"
-                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </StackPanel>
             </Expander>
         </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
-                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.RenderView.Title}" />
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.RenderView.Title}"
+                           ToolTip.Tip="{DynamicResource Text.RenderGraph.RenderView.Help}" AutomationProperties.HelpText="{DynamicResource Text.RenderGraph.RenderView.Help}" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsEnabled="{Binding CanEditRootWarmup}">
                     <TextBox x:Name="RootRenderViewBox" Text="{Binding RootRenderView, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
                     <Button x:Name="RootRenderViewNames" Grid.Column="1" Content="&#x25BE;" Click="OnRenderViewNamesClick"
                             ToolTip.Tip="{DynamicResource Text.RenderGraph.RenderView.Used}"
                             AutomationProperties.Name="{DynamicResource Text.RenderGraph.RenderView.Used}" />
                 </Grid>
-                <TextBlock Text="{DynamicResource Text.RenderGraph.RenderView.Help}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
             </StackPanel>
         </Border>
         <Border Classes="editor-card" IsVisible="{Binding ShowRootEffectSettings}">
             <StackPanel Spacing="6">
-                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Resources.TargetEngines}" />
-                <TextBlock Text="{DynamicResource Text.Resources.TargetEnginesHelp}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Resources.TargetEngines}"
+                           ToolTip.Tip="{DynamicResource Text.Resources.TargetEnginesHelp}" AutomationProperties.HelpText="{DynamicResource Text.Resources.TargetEnginesHelp}" />
                 <ItemsControl ItemsSource="{Binding TargetEngineOptions}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
@@ -268,27 +260,25 @@
             </Grid>
             <Border Classes="editor-card" IsVisible="{Binding HasSpawnableWarmup}">
                 <StackPanel Spacing="6">
-                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Warmup.GroupTitle}" />
+                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Warmup.GroupTitle}"
+                           ToolTip.Tip="{DynamicResource Text.Warmup.GroupHelp}" AutomationProperties.HelpText="{DynamicResource Text.Warmup.GroupHelp}" />
                     <Grid ColumnDefinitions="*,100" ColumnSpacing="6">
                         <TextBlock Text="{DynamicResource Text.Warmup.Time}" VerticalAlignment="Center" />
                         <TextBox viewsControls:NumberDrag.Kind="Real" viewsControls:NumberDrag.Invariant="True" viewsControls:NumberDrag.Minimum="0" viewsControls:NumberDrag.Maximum="600" Grid.Column="1" Text="{Binding SpawnableWarmupTime, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                  IsEnabled="{Binding CanEditSpawnableWarmup}" />
                     </Grid>
-                    <TextBlock Text="{DynamicResource Text.Warmup.GroupHelp}" TextWrapping="Wrap"
-                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </StackPanel>
             </Border>
             <Border Classes="editor-card" IsVisible="{Binding ShowSpawnableWarmupSettings}">
                 <StackPanel Spacing="6">
-                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.RenderView.Title}" />
+                    <TextBlock Classes="editor-heading" Text="{DynamicResource Text.RenderGraph.RenderView.Title}"
+                           ToolTip.Tip="{DynamicResource Text.RenderGraph.RenderView.Help}" AutomationProperties.HelpText="{DynamicResource Text.RenderGraph.RenderView.Help}" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsEnabled="{Binding CanEditSpawnableWarmup}">
                         <TextBox x:Name="SpawnableRenderViewBox" Text="{Binding SpawnableRenderView, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
                         <Button x:Name="SpawnableRenderViewNames" Grid.Column="1" Content="&#x25BE;" Click="OnRenderViewNamesClick"
                                 ToolTip.Tip="{DynamicResource Text.RenderGraph.RenderView.Used}"
                                 AutomationProperties.Name="{DynamicResource Text.RenderGraph.RenderView.Used}" />
                     </Grid>
-                    <TextBlock Text="{DynamicResource Text.RenderGraph.RenderView.Help}" TextWrapping="Wrap"
-                               Foreground="{DynamicResource EffectMutedForegroundBrush}" />
                 </StackPanel>
             </Border>
             <Border Classes="editor-card" IsVisible="{Binding HasLiveDebugValues}">

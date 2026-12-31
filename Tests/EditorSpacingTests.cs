@@ -61,6 +61,11 @@ internal static partial class EditorSpacingTests
             show("menu", window, 150);
             show("breadcrumbs", View<GraphEditorView>(), 90);
             show("inspector", View<NodePropertiesView>(), 160);
+            graph.SetSelection([]);
+            Settle(window);
+            show("inspector-effect", View<NodePropertiesView>(), 1000);
+            graph.SelectNode(graph.Nodes.First(node => node.Definition.Kind.Value == "CpuParticle"));
+            Settle(window);
             show("resources", View<ProjectResourcesView>(), 460);
             var resources = main.AssetBrowser.ViewModel.ProjectResources;
             resources.SourceIndex = 1;
