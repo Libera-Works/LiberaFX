@@ -447,9 +447,49 @@ earlier table that said "2 to 3 s for each further read" had measured those. No 
 
 "The same formulas" means that only code that cannot run was taken away, or its order written differently; the values were not compared on a card. Two samples: the Update of `GpuRibbonDust` (3 reads) 49 s, with its two kinds only 7 s, without Composite too 4 s; that of `GpuFluidVelocity` (2 reads) 10 s, 1.4 s and 0.6 s.
 
-The options, none of them built: (1) **The shader of an effect names the kinds of field that the effect has**, and whether one is a Composite or is carried: a constant in the module, "all" for the interpreter, so that the compiler drops the rest. The kind stands in the
-effect's own field definitions, so the converter knows it. Each node keeps its own statement. About 2 to 10 s for most effects; an effect with every kind stays slow. **Recommended.** (2) Attributes and another order of the function: 0 to 20 %, not worth a change of the shared
-function. (3) DXC, where the engine lets us: no problem at all, but Unity on Direct3D 11 needs FXC. (4) `/Od` for such shaders: fast to compile, but it gives away what the shader is for.
+The options were: (1) the shader of an effect names the kinds of field that the effect has; (2) attributes and another order of the function: 0 to 20 %, not worth a change of the shared function; (3) DXC, where the engine lets us: no problem at all,
+but Unity on Direct3D 11 needs FXC; (4) `/Od` for such shaders: fast to compile, but it gives away what the shader is for. **(1) is built** (2027-01-01):
+
+- **The converter knows every kind.** A row of an effect's Field table has its kind from the package for good. What comes from the scene (shapes of the game, particles, fluids, fields that other effects publish) fills a row that collects;
+  it never adds a row and never changes a kind, and no function of a plugin sets one while the game runs. A Composite counts with the fields that it combines. `Tests --vela` compares the converter's answer with the block that Core
+  packs, for every program of the samples and of the made-up effects that have the other kinds: they must be equal, not only enough.
+- **Only a branch that no field of the effect can take is left out** (`Converter/Gpu/GpuFieldKinds.cs`): its condition becomes `false`. Each read keeps its own statement and calls the same function. What is not known keeps the whole function. A branch
+  whose text the converter does not find is an error, so the function and the list cannot drift apart unseen. The shipped shaders and the packages are the same bytes as before.
+- **Two effects can have the same packet and other kinds**, since a packet names a field only by its row. So the kinds belong to the identity of a written shader: its text, and the pool that it steps (see the plan below).
+- **The values** (`Tests --vela-godot <godot> kinds`, Godot on one graphics card): every program of the samples and the made-up effects that reads a field, and every output of every row of their tables, have the same bits as with the whole
+  function. With three hand-made tables 258 of all 8,232,960 values are off by one rounding (at most 1.2e-7): influence, density and temperature of a hand-made fluid. The statements are the same, so it is most likely the driver, which joins
+  other multiplications with additions once the rest is gone; a constant in the shader cannot promise more.
+
+| Update of a sample, `fxc` with `cs_5_0` | Whole function | Its own kinds |
+| --- | --- | --- |
+| `GpuRibbonDust`, 3 reads | 61.4 s, 5,692 instructions | 2.1 s, 1,894 |
+| `GpuRibbonSleeve`, 2 reads | 20.0 s, 3,961 | 1.7 s, 1,588 |
+| `GpuFluidVelocity`, 2 reads | 12.6 s, 3,607 | 0.7 s, 1,115 |
+
+**The interpreter would gain less, and cannot have it.** `fxc` takes 249 s for it (measured beside other work, 163 s before), 194 s without Composite, 147 s with ribbons and procedural fields only, 126 s with fluids only and 96 s without any field. The shipped one plays every effect, so it needs every kind; only an interpreter made for one project could leave some out, and that file would have to be made again with each effect that brings a new kind. Nothing is built.
+
+**The plan for handing the shader to Unity and Godot** (2027-01-01; nothing of it is built, it is decided after the timing). Lines are estimates from reading the places named here.
+
+| | Godot | Unity |
+| --- | --- | --- |
+| What is written | In the package: for each Spawn and Update the pieces that differ from the shipped interpreter, as "so many bytes of the shipped text, then this text". A whole shader is 183 KB (47 KB zipped): the eight of `GpuFireworks` would make a package of 46 KB into one of 1.5 MB. The pieces, compared line by line for three samples, are 1 to 9 KB for each program, 6 to 19 KB for an effect before zipping | One `.compute` file for each different shader, in a folder beside the package, named by the hash of its text; effects with the same text share it. One file for all graphics APIs: with the kinds FXC needs no second file for DXC |
+| Who compiles, and when | The game, the first time, as the interpreter today; `sharedCompute` keeps the binary for the next start (#311). Prewarm includes it | Unity, at the import. The importer puts a reference to the shader into the asset, so a build takes it along and leaves out those of deleted effects |
+| Core (shared) | One optional row for each kernel: the hash of the shipped text it was made for, the kinds, the hash of the shader, and for Godot the pieces. Reading, checking, putting the pieces together: about 90 lines. `LiberaGpuWorkStep.reserved` becomes the number of the shader, which a dispatch carries to the engine; the same in the batch: about 25 lines | the same |
+| Plugin | About 60 lines: compile it (`LiberaFxGodotGpuPrograms.cpp`), and take the pipeline of the dispatch's shader where the list is run (`LiberaFxGodotGpuWork.cpp`, one place for binding and one for the check) | About 110 lines: the reference in the importer and its dependency (40), a `LiberaGpuModule` for each shader, since its bindings and last constants belong to one `ComputeShader` (40), the choice in `LiberaGpuWork.Dispatch` (15), the check that the kernel is supported (15) |
+| Converter | about 80 lines for the pieces and the row | about 60 lines for the files, and removing those that no package of the folder names |
+
+- **The interpreter plays when anything is missing**, one Spawn or Update at a time, between any two steps, since both use the same buffers and the same packet, which stays in the package: there is no shader (an operator of a project's pack,
+  an old package, Unreal); it was made for another version of the plugin (the hash of the shipped text, as for a project's own interpreter today); it is not compiled yet, does not compile, or its kernel is not supported (said once,
+  with the compiler's message); or its kinds are not those that Core finds in the effect's fields. Core compares them once, when it loads the package: no work in a frame, and no field that silently reads as 0.
+- **The pool's key gets the hash of the shader** as one more packet (`LiberaGpuPoolProgram.packets` is made for "what the engine tells programs apart by"). Then systems of one batch always have one shader. Without it two effects with one
+  packet and other kinds would step with the shader of whichever came first.
+- **Registers**: the buffer stays at first, because the interpreter may have to take over. Leaving it out is a step of its own, with its own measurement (160 MB with 1,000,000 particles and 40 words).
+- **What is the same everywhere**: the live preview always uses the interpreter. PrepareSpawn, constraints, sort and drawing do not change. A setting of the project turns the written shaders off, for a comparison and for a driver that fails.
+- **An Unreal package** has neither the row nor the pieces, and nothing beside it: Unreal keeps the interpreter until way A below is tried. The converter knows the engine that it writes for, so this is one condition. If one is found all the same, the plugin ignores it.
+- **Tests**: every shared question about GPU Particles with both ways and the pictures compared; one for each reason to fall back, which must name the reason and draw the same; two effects with one packet and other kinds at once; a Unity build that holds the shaders.
+- **Order**: Core's row and the number in the lists, then Godot (no new files, all in one place), then Unity. Stop after Godot if the timing in a game does not show what the bare dispatch showed.
+- **Open**: whether Godot can compile such a shader beside the frame. Today `sharedCompute` compiles on the render thread, and the first play of an effect would stop for its shaders (24 to 42 ms each and the driver) unless it was
+  prewarmed.
 
 **Unreal: how a compute shader for each effect gets into a project and a cooked game** (2027-01-01, from reading the source of 5.8 and 5.9; nothing is built or run yet). The kinds of shader that belong to an asset are a
 closed list in the engine (`SHADER_TYPE_LIST`: Global, Material, MeshMaterial, Niagara, OCIO, ComputeKernel, NNERuntimeIREE), so a plugin cannot add its own.

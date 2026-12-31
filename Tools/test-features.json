@@ -1524,6 +1524,7 @@
         "Converter/Cli/InspectCommand.cs",
         "Converter/Compiler/VelaText.cs",
         "Converter/Cli/VelaShaders.cs",
+        "Converter/Gpu/GpuFieldKinds.cs",
         "Converter/Gpu/GpuVela.cs",
         "Converter/Gpu/GpuVelaCalls.generated.cs",
         "Tests/Fixtures/Pyxis/**",
