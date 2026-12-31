@@ -373,9 +373,10 @@ Result CpuParticleWorld::fieldGrid(std::size_t field, std::uint32_t dims[3], dou
 
 const std::vector<std::uint32_t>& CpuParticleWorld::gpuFieldData() const noexcept { return impl_->gpuFieldData; }
 
-void CpuParticleWorld::useEmitterJump(const bool* jumped, const std::uint64_t* step) noexcept
+void CpuParticleWorld::useEmitterJump(const bool* jumped, const bool* rested, const std::uint64_t* step) noexcept
 {
     impl_->emitterJumped = jumped;
+    impl_->emitterRested = rested;
     impl_->hostStep = step;
 }
 
@@ -705,7 +706,7 @@ auto CpuParticleWorld::advance(Instance& root, double time, bool emitting, const
         system->realTime = root.realEffectTime();
         system->ownerRealAge = root.realInstanceAge();
         system->realDelta = root.realFrameDelta();
-        auto result = system->tick(root, time, emitting, impl_->emitterJumped && *impl_->emitterJumped,
+        auto result = system->tick(root, time, emitting, impl_->emitterJumped && *impl_->emitterJumped, impl_->emitterRested && *impl_->emitterRested,
             impl_->hostStep ? *impl_->hostStep : 0, quality);
         if (result != Result::Ok)
         {

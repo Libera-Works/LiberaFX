@@ -159,7 +159,7 @@ void System::tellBirths(const Id& source, const ValueNoteText* note) const noexc
     tellValue(tables->notePlace, node, 1, *note);
 }
 
-auto System::tick(Instance& root, double time, bool emitting, bool jumped, std::uint64_t hostStep, const HostQualitySnapshot& quality) noexcept -> Result
+auto System::tick(Instance& root, double time, bool emitting, bool jumped, bool rested, std::uint64_t hostStep, const HostQualitySnapshot& quality) noexcept -> Result
 {
     phase_timers::Scope tickPhase{phase_timers::Phase::SystemTick};
     phase_timers::Scope inputsPhase{phase_timers::Phase::Inputs};
@@ -387,6 +387,13 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, std::
     }
     updatePhase.stop();
     phase_timers::Scope emissionPhase{phase_timers::Phase::Emission};
+    // The particles that lived through a rest of the effect have followed the emitter by now. For births there is no way: a Spawn that
+    // inherits the velocity would take all that the emitter went during the rest for the way of one step.
+    if (rested && emitterMotion)
+    {
+        emitterMotion->delta = world_field::kLbIdentity;
+        emitterMotion->deltaPosition = {};
+    }
     auto requested = double{};
     auto plain = double{};
     if (emitting)

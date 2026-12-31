@@ -410,8 +410,9 @@ void wholeSteps(const std::filesystem::path& directory)
 }
 
 // An emitter that goes 10 m while its system is off (a Stop row of the quality tier) or while the effect rests, and a late start: the births
-// after it are where the emitter is, not on a line over those 10 m. After a stop they do not inherit the 10 m as velocity either. After a
-// rest the Emitter Delta still has them (docs/design/spread-births.md): the particles that lived on follow the emitter by it.
+// after it are where the emitter is, not on a line over those 10 m, and they do not inherit the 10 m as velocity. The
+// particles that lived through a rest still follow the emitter by them. A jump that the game reports is another matter: its Spawn has the
+// whole Emitter Delta (docs/design/spread-births.md).
 void away(const std::filesystem::path& directory)
 {
     const auto names = directory / "stopped-births.txt";
@@ -467,13 +468,26 @@ void away(const std::filesystem::path& directory)
             LIBERAFX_CHECK(player.gpu(gpu, 0, rows) && std::fabs(rows[19] - rows[7] - kLbStep) < 1e-4);
             const auto after = player.read(inherit);
             for (const auto& old : before) {
-                if (old.id <= oldestInherited || gap == Gap::Rest) continue;
+                if (old.id <= oldestInherited) continue;
                 const auto same = std::find_if(after.begin(), after.end(), [&](const Particle& particle) { return particle.id == old.id; });
                 LIBERAFX_CHECK(same != after.end());
                 LIBERAFX_CHECK(std::fabs(same->position[0] - old.position[0]) * kLbFps < kLbStep + 1e-3);
             }
         }
-    std::cout << "PASS: births after a stop, a rest and a late start are at the emitter, and those after a stop do not fly away\n";
+    auto player = Player(readFile(directory / "stopped-births.lfxp"));
+    for (auto frame = 0; frame < 20; ++frame) player.advance(static_cast<double>(frame) / kLbFps, frame ? 1.0 / kLbFps : 0, ownerAt(0));
+    auto far = ownerAt(0);
+    far[3] += 10;
+    const auto oldest = player.read(inherit).back().id;
+    player.advance(20.0 / kLbFps, 1.0 / kLbFps, far, true);
+    const auto before = player.read(inherit);
+    player.advance(21.0 / kLbFps, 1.0 / kLbFps, far);
+    const auto after = player.read(inherit);
+    LIBERAFX_CHECK(before.back().id > oldest);
+    for (const auto& old : before)
+        for (const auto& particle : after)
+            if (old.id == particle.id && old.id > oldest) LIBERAFX_CHECK(std::fabs((particle.position[0] - old.position[0]) * kLbFps - 10) < 1e-2);
+    std::cout << "PASS: births after a stop, a rest and a late start are at the emitter and do not fly away; a reported jump gives its way to Spawn\n";
 }
 
 // The way itself: exact ends, scale, half a turn, matrices that cannot be inverted or are mirrored.

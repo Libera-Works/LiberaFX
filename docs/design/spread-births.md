@@ -88,10 +88,13 @@ way since the last part (`OwnerWay` in `LbSpawnableHostInternal.h`), unless it j
 before. An advance of one part changes nothing.
 
 While an effect stands still (frozen, a time scale of 0, held by its budget) its owner may go elsewhere: the first step after it
-spreads nothing.
+spreads nothing. Its Spawn has no Emitter Delta either (2027-01-01): the delta covers the whole rest but the step has the time of one frame, so
+births that inherit the velocity flew away with all of it. The particles that lived through the rest still get the whole delta in
+their Update, because they follow the emitter by it. (GPU particles: from the frame of foundation 2 on.)
 
 A birth that is not spread is born where the emitter is at the end of the step. So the Emitter Delta of its first Update is
-none, on the CPU and on the GPU, also for births of GPU events (#502). Its Spawn still reads the whole step's (Inherit Velocity).
+none, on the CPU and on the GPU, also for births of GPU events (#502). Its Spawn still reads the whole step's (Inherit Velocity), also
+in a step with a jump that the game reports: what that means is for the graph to decide. The exceptions are the first step after a stop and after a rest, above.
 
 When the capacity is full, the first births of the step are kept and the ones at the end of the way are dropped (the rule of every
 spawn), so a full trail ends behind the emitter.

@@ -330,7 +330,7 @@ struct SpawnableHost::Impl final {
   static auto loadGpuBirths(const blocks::Block &draws, std::vector<GpuBirthSystem> &systems) -> void;
   void recordGpuBirths(std::uint32_t step) noexcept;
   // The effect stood still in this frame: where its owner went meanwhile is no way for births.
-  void noteStillOwner() noexcept { ownerJumped = ownerJumped || (started && readsOwner() && ownerMatrix != passedOwner); }
+  void noteStillOwner() noexcept { if (started && readsOwner() && ownerMatrix != passedOwner) ownerJumped = ownerRested = true; }
   // The owner's way in an advance that is cut into several boundaries (fixed steps, Delays, ends of lives): each reads the
   // owner at its own time of the way since the last boundary, the last one the owner itself.
   struct OwnerWay final {
@@ -352,7 +352,7 @@ struct SpawnableHost::Impl final {
   void attachWorld(CpuParticleWorld &world, const std::uint8_t *group = nullptr) noexcept {
     world.tellsValuesTo(packageData, &pointSetMessages, group);
     world.usePointSetMeshes(&pointSetMeshes, &pointSetMessages);
-    world.useEmitterJump(&ownerJumped, &stepNumber);
+    world.useEmitterJump(&ownerJumped, &ownerRested, &stepNumber);
   }
   struct InstanceInfo final : spawnable_host_detail::ScopeRecord {
     GeneratorInstanceId id = 0;
@@ -602,6 +602,7 @@ struct SpawnableHost::Impl final {
   std::array<double, 16> boneOwner{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}; // #165: the owner in the world, metres
   bool boneOwnerJumped = false;
   bool ownerJumped = false; // #437: until a step has run; read by every CPU world (useEmitterJump)
+  bool ownerRested = false; // the owner went elsewhere while the effect stood still (noteStillOwner); lives as long as ownerJumped
   std::uint64_t stepNumber = 0; // #624: of the step that runs, from 1 (useEmitterJump)
   std::vector<shared_points::Read> sharedPointReads; // #201: what the package reads, gathered once by initialize
   PointSetMessages pointSetMessages; // #192

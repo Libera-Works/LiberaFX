@@ -794,7 +794,7 @@ struct System final : ProgramTraits {
     Result buildTables(const CustomNodeDescriptor* registry, std::size_t registryCount);
     // #153: after the stage programs are loaded, keeps only the descriptors and callbacks they use (buildTables).
     void compactBindings();
-    Result tick(Instance& root, double time, bool emitting, bool jumped, std::uint64_t hostStep, const HostQualitySnapshot& quality) noexcept;
+    Result tick(Instance& root, double time, bool emitting, bool jumped, bool rested, std::uint64_t hostStep, const HostQualitySnapshot& quality) noexcept;
     Result run(std::uint32_t slot, std::uint32_t stage, double time, const HostQualitySnapshot& quality) noexcept;
     void buildBatches();
     void buildBatch(std::uint32_t stageIndex);
@@ -960,6 +960,7 @@ struct CpuParticleWorld::Impl final {
     // The rows of the Fields that were too large to linger this frame, and of those that were told of.
     std::vector<std::uint32_t> tooLargeToLinger, toldTooLarge;
     const bool* emitterJumped = nullptr;          // #437: the host's (useEmitterJump)
+    const bool* emitterRested = nullptr;          // the host's, too: it jumped while the effect stood still
     const std::uint64_t* hostStep = nullptr;      // #624: the same
     PointSetMessages* messages = nullptr;         // the host's, for what the Fields tell their author
     void tellTooLargeToLinger();
