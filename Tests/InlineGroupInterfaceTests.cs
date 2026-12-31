@@ -146,7 +146,8 @@ internal static class InlineGroupInterfaceTests
                     Pump(window);
                     Pump(window);
                 }
-                var (level, view) = (zoom.Value, new Rect(scroller.Viewport));
+                var (level, view) = (zoom.Value, new Rect(editor.VisibleViewport()));
+                Require(view.Width < scroller.Viewport.Width && view.Height < scroller.Viewport.Height, "The scroll bars lie over the canvas.");
                 Toggle();
                 var opened = Card();
                 Require(root.GetNode(group.Id).IsInlineExpanded && zoom.Value == level, "Opening a group does not zoom.");

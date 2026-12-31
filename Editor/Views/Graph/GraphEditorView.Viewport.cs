@@ -296,7 +296,7 @@ public partial class GraphEditorView : UserControl
         Dispatcher.UIThread.Post(() =>
         {
             GraphScrollViewer.UpdateLayout();
-            var viewport = GraphScrollViewer.Viewport;
+            var viewport = VisibleViewport();
             if (viewport.Width <= 0 || viewport.Height <= 0 || GraphCanvas.GetVisualDescendants().OfType<GraphNodeView>()
                     .FirstOrDefault(card => ReferenceEquals(card.DataContext, node)) is not { } view) return;
             var old = GraphScrollViewer.Offset;
@@ -314,6 +314,18 @@ public partial class GraphEditorView : UserControl
             var margin = Math.Clamp((view - length) / 2, 0, 12);
             return Math.Max(0, start < offset || length > view ? start - margin : start + length + margin - view);
         }
+    }
+
+    // The scroll bars lie over the canvas: what is under them can be seen, but not taken with the mouse.
+    internal Size VisibleViewport()
+    {
+        var viewport = GraphScrollViewer.Viewport;
+        foreach (var bar in GraphScrollViewer.GetVisualDescendants().OfType<ScrollBar>()
+                     .Where(bar => ReferenceEquals(bar.TemplatedParent, GraphScrollViewer) && bar.IsVisible))
+            viewport = bar.Orientation == Avalonia.Layout.Orientation.Horizontal
+                ? viewport.WithHeight(Math.Min(viewport.Height, Math.Max(0, bar.Bounds.Top)))
+                : viewport.WithWidth(Math.Min(viewport.Width, Math.Max(0, bar.Bounds.Left)));
+        return viewport;
     }
 
     private void SetZoom(double zoom, Point anchor)
