@@ -1,0 +1,181 @@
+# Foundation version 2
+
+**Status:** design, 2026-12-31. Nothing is built. Issues: #574 (shared code), #611 (one interface for drawing), #609 (asset adapters), #572 (package), and the review of
+Carina, Pyxis and Vela (comment on #574 of the same day). It starts from [shared-plugin-code-left.md](shared-plugin-code-left.md), whose row numbers are used here.
+
+Aim: **the engine tells Core what only it knows, Core answers with finished lists, and the engine carries them out.** The converter does the same on its side: one instruction
+language with one meaning, and each target only writes it down.
+
+## 1. What version 1 taught
+
+Version 1 moved about 15 areas, and the plugins shrank by 774 (Unreal), 2,059 (Unity) and 4,407 (Godot) lines where 10,000 to 13,000 were expected. New features added lines in the same
+days. The main reason is in the survey, section 3.2: Core answered *questions*. For each question a plugin still collects 15 to 35 numbers, packs them, keeps the buffers and unpacks the answer.
+
+Rules that follow:
+
+1. **No question whose answer goes back into Core.** If a plugin fetches a value from Core to give it to another function of Core, Core does both.
+2. **No copy of a description.** A plugin keeps the handle of a description and reads it in place.
+3. **A step counts what it takes away.** Its commit has the lines expected and the lines reached, per engine. Under half of what was expected: stop and look before the next step.
+4. **Moved code is deleted in the same step.** No switch between old and new stays.
+5. Same picture, same numbers, no new allocation in a frame. Where moving alone makes it slower, that is a fault to repair.
+
+What counts for an own engine is not the size of our plugins but what it has to write: two executors and one frame loop (section 2.4).
+
+## 2. The frame
+
+### 2.1 Today and after
+
+| | Today | After |
+| --- | --- | --- |
+| Values of a step (births, distance, matrices, fields) | each plugin reads them from the host and packs them (rows 1 and 2) | Core fills them: it owns the host, the births and the packets already |
+| Compute | Core makes a list per feature, the plugin packs the input of each | Core makes **one** list per frame and group of effects |
+| Draws | each plugin decides and keeps state per renderer | Core makes a **draw list**; one executor |
+| Buffers | each plugin grows, clears and frees them | Core names a buffer, its size and its end of life; the engine makes it |
+| Read-backs | three rings of three slots by hand | an entry of the list with a tag; the engine hands the bytes back with the tag |
+
+### 2.2 One call
+
+```
+advance(world, time, cameras, limits)   game thread; Core steps all effects of the world
+take(world) -> Frame                    a finished block that nobody changes: buffers, uploads, compute list, draw list, read-backs, messages
+give(world, tag, bytes)                 what a read-back brought, at any later time
+```
+
+- `Frame` is one block of memory with offsets, as `LiberaGpuWorkList` is today. C# reads it in place: one native call a frame, none per draw.
+- A frame belongs to the engine from `take` until it gives it back. Two or three exist, so a render thread reads one while the next is made. This answers the main danger of row 1:
+  Core holds no state that two threads touch.
+- `LiberaGpuWorkList` stays as it is and becomes a part of the frame. The functions that make single lists stay inside Core and leave the C API; until the RC it may still change.
+- `cameras`: place, projection, what they see, and the few numbers that only an engine has (its scaling of the picture, no perspective or perspective).
+- `limits`: what this engine can do, asked once. A draw or a dispatch that is not possible there never comes; one message names what was left out.
+
+### 2.3 The draw list (#611)
+
+One entry is one object of the engine's scene.
+
+| Part | Content |
+| --- | --- |
+| Who | a number that stays the same from frame to frame, and what changed: made, shape, material, values, instances, order, box, gone. Nothing changed: no entry |
+| Shape | the quad, a model of the engine (slot of the package), or a buffer of vertices and indices by its number |
+| How many | instances from a buffer of the list with first and count, or an indirect argument buffer |
+| Material | one of ours (shader module and state) or an Engine Material (slot), its values as one block with the names from the package, its textures: file, generated picture, fluid, Render Target slot |
+| Where | matrix, box, order, cameras, target slot, fade of the level of detail, **mirrored** (the front side is the other one) |
+
+- Core decides what is one draw. An engine may say "do not join" or "at most n"; that is a number in `limits`, not a second logic.
+- Not on the list, as decided before: passes over the whole picture (fake lights, blur, distortion, the volume of a fluid). They stay in the plugins and get their numbers from the frame.
+- Lights and decals of the engine: an entry of their own kind with place and values. The engine makes its light or decal from it.
+- Procedural Textures and fluids: their pictures are buffers and textures of the frame; the step is compute.
+
+### 2.4 What an own engine writes
+
+| Stage | It writes | Limit, lines |
+| --- | --- | ---: |
+| Play, advance, events | the loop | 200 |
+| Sprites, models, ribbons of CPU particles | the draw executor | 500 |
+| GPU particles, sort, topology, metaballs, fluids | the compute executor | 500 |
+| Read-backs, Render Targets | two more kinds of entries | 150 |
+| Live preview | the three callbacks | 100 |
+
+The limits are goals, not measurements. An example engine in the CI has exactly these files, and the CI counts them. It draws into memory without a graphics card, so that it proves the lists and
+not a picture; the pictures are proved by our three plugins, which use the same two executors.
+
+### 2.5 Order, with what the survey expects
+
+Lines away are the estimates of the survey, made by reading. They are the upper end.
+
+| Step | Content (row of the survey) | Unreal | Unity | Godot | Danger |
+| --- | --- | ---: | ---: | ---: | --- |
+| F1 | Descriptions are read in place (9) | 200 | 150 | 340 | low |
+| F2 | Values of a step and of the emitter in Core (1, 2) | 1,900 | 1,070 | 1,300 | medium to high: threads, fixed steps |
+| F3 | Read-backs with a tag, field cells, constraints, topology settings (5, 6, 7) | 590 | 940 | 920 | low |
+| F4 | One frame and one compute list; the queues of the pools (10) | 70 | 410 | 130 | medium |
+| F5 | Draw list: **trial with sprites** (3, 8) | 1,080 | 840 | 1,060 | medium, the hottest path |
+| F6 | Draw list: models, ribbons, metaballs, decals, lights; views (11, #571) | not estimated | | | medium |
+| F7 | Fluids (4) | 150 | 310 | 700 | medium |
+| F8 | Example engine and its limits, `docs/site/custom-engine.md` | – | – | – | low |
+
+**Stop rule of F5:** one engine first (Unreal: its CPU side is the most sensitive). If the sprites of the benchmark scenes get slower than what the measurement can tell apart, or the sprite code of the engine
+does not come under 500 lines, we stop and look at the design again. F6 starts only after that.
+
+## 3. Pyxis, one language
+
+### 3.1 Today
+
+`Converter/Ir` is one container with one set of passes. The operations are three tables (CPU, GPU, pictures), a type is a different number in each, and constants, slots and reads of the
+host have numbers of their own from 0x10000. It works. But a new target would have to know one of the three.
+
+### 3.2 The catalogue
+
+One file, `Editor/Assets/Vm/Operations.json`, says for every operation of Pyxis:
+
+- its name and its inputs and result with **real types** (Float, Float2 to 4, Int, UInt, Bool, Quaternion, Matrix), the same words as in Carina;
+- what it does beside the value: reads the particle, reads outside, writes, stands alone;
+- for each target its number, or that it does not exist there. **The numbers in packages stay.**
+
+`Tools/Write-VmOperations.py` writes the C#, the C++ and, new, the names for the interpreters in Vela, in the place of `op == 7u`. The hand-kept `PixelStepKind` and `PixelOperation` come from it too.
+`IrOperation` then is an entry of the catalogue, and `Type` one of its types. Constants, uniforms, attributes and resources become ordinary operations (`Constant`, `ReadUniform`, `ReadAttribute` …).
+
+### 3.3 The program says what it uses
+
+`IrProgram` gets a head: attributes read and written, uniforms, resources, whether it reads other particles. The passes keep it right. The particle record, the upload of CPU particles and the bindings of a
+Render Graph come from it and no longer from the graph of one target. This was wanted already ([effect-ir.md](effect-ir.md), section 3.2).
+
+### 3.4 What moves behind the start of Pyxis
+
+| Step of the converter | Today | After |
+| --- | --- | --- |
+| Formulas of node packs, variables, matrices as rows | twice: on the graph for the CPU, on the `GpuProgram` for the GPU | once, where the graph becomes Pyxis |
+| Shape of a spawn, goals, constraints, collision | the GPU's own, as the CPU has another way to run them | stays |
+| Which branch runs (`Select`, Enum Select) | the CPU skips branches, the GPU calculates all | stays different, but the program says it in one form |
+
+### 3.5 Rules that stay
+
+- One node keeps its own instructions. No pass and no target makes one instruction of several nodes, and `--ir-owners` proves it.
+- The VM is the reference. Whatever comes later is compared with it.
+- Authors see Carina only.
+
+### 3.6 Order
+
+| Step | Content | Proof |
+| --- | --- | --- |
+| P1 | Pyxis as text: `LiberaFxConverter inspect <file> --pyxis`; one line per instruction with its node | golden texts of a few samples |
+| P2 | One catalogue and real types; generated names in the interpreters | **every package of the samples has the same bytes as before**, for three engines |
+| P3 | The head of the program; record and bindings from it | the same bytes |
+| P4 | Formulas, variables, matrices once | the same bytes, or each difference explained; the shared questions |
+| P5 | An operation that nobody reads goes on the CPU too (`MayFail` is no reason since #581) | only the warnings of values that nobody reads disappear |
+| P6 | `canonicalJson` leaves the package, the hash is of what runs (#572) | size before and after |
+| P7 | **Trial** Pyxis → Vela | below |
+
+**P7, the trial.** A Spawn and an Update of plain calculations are written as Vela: one statement for each instruction, with the name of its node beside it. Compared with the VM: the same values within the tolerance of the
+shared questions, and the time on the graphics card with 1,000, 100,000 and 1,000,000 particles. It ends with numbers and a recommendation, not with a feature. What it must also answer: when such a
+shader is compiled (at export, by the engine), how long that takes, and what an effect does until it is there. The content of node packs and own nodes in Carina waits for this answer.
+
+## 4. Not in version 2
+
+- Native shaders as a feature, other than the trial; node packs in Carina (after it).
+- Passes over the whole picture on a list; a renderer of our own.
+- Loading without a stop of the game (#589): F1 and P6 take some of its work away. It is measured again after them.
+- Reading files of old versions (#564), after the format is settled by P6.
+
+## 5. Working on it
+
+Three lanes that seldom touch the same files:
+
+| Lane | Steps | Files |
+| --- | --- | --- |
+| Converter | P1 → P7 | `Converter/`, `Editor/Assets/Vm`, `Tools/Write-Vm*` |
+| Frame | F1 → F2 → F4 → F7 | `Core/Source/Host`, `Core/Source/Gpu`, the playback part of the plugins |
+| Drawing | F3 → F5 → F6 | `Core/Source/Renderer`, the renderer part of the plugins |
+
+F8 grows with each step. #609 (asset adapters) fits beside them at any time.
+
+- P2 and F5 change the most and land alone.
+- Each step lands on the batch branch only with the same picture in three engines. After F2, F5 and P4 all shared questions run in the three engines.
+- One comparison of times with the start of the batch at the end, with the computer quiet. Between, a time is taken only for F5 and P7.
+- The C API changes in F4 and F5. Both are done before the RC.
+
+## 6. To decide
+
+1. The frame of section 2.2 takes the place of the single functions of `GpuWork.h` in the C API. *Recommended: yes*, as there is one way for an own engine then.
+2. The draw list starts with sprites in Unreal and has the stop rule of section 2.5. *Recommended: yes.*
+3. A value that nobody reads no longer warns on the CPU (P5). *Recommended: yes*, it has no effect on what is seen.
+4. The trial P7 is part of version 2, the feature is not. *Recommended: yes.*
