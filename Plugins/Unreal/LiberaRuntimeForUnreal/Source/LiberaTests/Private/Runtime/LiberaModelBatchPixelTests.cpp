@@ -224,7 +224,12 @@ bool Run(FAutomationTestBase& test, const FString& root, const FCase& item)
         }
         auto drawn = 0, different = 0;
         auto worst = 0.0f;
-        auto shown = 0;
+        TArray<int32> away; // more than one step of 255 away
+        const auto steps = [](const FFloat16Color& left, const FFloat16Color& right)
+        {
+            const auto a = FLinearColor(left).ToFColor(true), b = FLinearColor(right).ToFColor(true);
+            return FMath::Max3(FMath::Abs(a.R - b.R), FMath::Abs(a.G - b.G), FMath::Abs(a.B - b.B));
+        };
         const auto distance = [](const FFloat16Color& left, const FFloat16Color& right)
         {
             const auto a = FLinearColor(left), b = FLinearColor(right);
@@ -236,14 +241,31 @@ bool Run(FAutomationTestBase& test, const FString& root, const FCase& item)
             const auto wrong = distance(on[index], off[index]);
             worst = FMath::Max(worst, wrong);
             if (wrong > 0) ++different;
-            const auto a = FLinearColor(on[index]).ToFColor(true), b = FLinearColor(off[index]).ToFColor(true);
-            shown = FMath::Max(shown, FMath::Max3(FMath::Abs(a.R - b.R), FMath::Abs(a.G - b.G), FMath::Abs(a.B - b.B)));
+            if (steps(on[index], off[index]) > 1) away.Add(index);
         }
-        test.AddInfo(FString::Printf(TEXT("%s: the effects draw %d pixels, %d differ (worst %.5f, %d steps of 255)"), *where, drawn, different, worst, shown));
+        test.AddInfo(FString::Printf(TEXT("%s: the effects draw %d pixels, %d differ (worst %.5f), %d of them by more than one step of 255"), *where, drawn, different, worst, away.Num()));
         test.TestTrue(*(where + TEXT(": the effects are drawn")), drawn > 200);
         const auto moved = item.Materials == EMaterials::Package && item.Batches && !item.bOnePlace;
         test.TestTrue(*(where + TEXT(": pixels that differ")), different <= (moved ? drawn / 50 : 0));
-        test.TestTrue(*(where + TEXT(": no pixel is more than one step of 255 away")), shown <= 1);
+        // A batch rounds a position once more. On a face that is seen almost from its edge, the texture jumps with the last bit of a corner,
+        // so there a pixel may be farther away, but no farther than the separate draws are from themselves when the camera moves by about a
+        // micrometre.
+        if (moved)
+        {
+            for (auto axis = 0; axis < 3 && !away.IsEmpty(); ++axis)
+            {
+                auto by = FVector::ZeroVector;
+                by[axis] = 1.2e-4;
+                capture->SetActorLocation(capture->GetActorLocation() + by);
+                frames(3, true);
+                TArray<FFloat16Color> nudged;
+                if (!test.TestTrue(*(where + TEXT(": read the picture of the moved camera")), read(nudged))) return false;
+                away.RemoveAll([&](int32 index) { return steps(on[index], off[index]) <= steps(nudged[index], off[index]); });
+                look(place);
+            }
+        }
+        for (const auto index : away)
+            test.AddError(FString::Printf(TEXT("%s: the pixel %d, %d is %d steps of 255 away"), *where, index % kLbSize, index / kLbSize, steps(on[index], off[index])));
         LiberaTestCapture::Save(FString::Printf(TEXT("%s-%d-batches"), item.Name, place), target, on);
         LiberaTestCapture::Save(FString::Printf(TEXT("%s-%d-separate"), item.Name, place), target, off);
     }

@@ -279,7 +279,9 @@ The 100 × 1,000 "off" row varies between runs (frame 10.1–15.1 ms). Compariso
   owners, over a floor in the sun, one of them hidden, from four camera places, against the picture with batching off.
   With an Engine Material (one, two, a translucent one) no bit differs. With a textured Procedural Material (opaque and
   alpha, unsorted and sorted) at most 1.5 % of the drawn pixels differ, by one step of 255: a batch keeps its particles
-  around one origin, so a position is rounded once more. With all effects in one place no bit differs there either.
+  around one origin, so a position is rounded once more. On a face that is seen almost from its edge the texture jumps with the last bit
+  of a corner. There a pixel may be farther away, but no farther than separate draws change when the camera moves by 0.00012 cm: the test
+  takes that picture and compares (measured: 66 pixels by the batch, 788 by the camera, and the same 1.49 steps in the worst one). With all effects in one place no bit differs there either.
 - **Order:** overlapping alpha members at known depths: far drawn first.
 - **Timing (quiet machine, #269 measure lock; results local only):** Unreal scaling N = 100 / 500 with 1 and 1,000
   live, render thread + GPU, batching off vs on; the same with time scales mixed 0.25–2×; Godot 1,000
