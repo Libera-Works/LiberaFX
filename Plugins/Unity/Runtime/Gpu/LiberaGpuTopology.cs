@@ -13,17 +13,18 @@ namespace LiberaFx.Unity
         public string nodeId, material;
         public uint surfaceVertices;
         public uint viewDependent; // #285 LIBERA_VIEW_DEPENDENT_* bits
-        public uint rule, trailPoints, maxNeighbors, metric, falloff, aggregate, passes;
+        // Where Core reads the rest of it for the work lists (libera_gpu_payload_topology).
+        internal NativeGpuPayload Payload;
+        internal uint Program, Index;
+        public uint rule;
         // #409 Interpolate: the pieces of every link (1: no added points) and their curve (0 Catmull-Rom, 1 B-spline, 2 linear).
         public uint subdivisions = 1, curve;
-        public float maxAge, maxSegment, tailWidth, tailAlpha, minDistance, width, sizeScale;
-        public float maxLength; // #149 Trail Max Length (the kernels' Center.w)
+        public float width, sizeScale;
         // How much of the camera's exposure is taken out again (docs/design/fluid-3d.md §5.3):
         // the draw's shader takes out URP's Post Exposure (_LiberaExposure). Without a material only.
         public float exposureCompensation;
-        public float[] center, tint, up;
-        public bool cameraFacing, crossRibbon, includeSelf;
-        public bool loop; // #186: the renderer's Loop (Build closes every strip of three or more points)
+        public float[] tint, up;
+        public bool cameraFacing, crossRibbon;
         // #286: drawn by a Direct Draw's card: built with OwnDraw alone, not on top of the system's Draw Matrix.
         public bool direct;
         // #140: built only to publish Topology Points (LIBERA_GPU_TOPOLOGY_PUBLISH_ONLY); never drawn.
@@ -32,16 +33,8 @@ namespace LiberaFx.Unity
         public uint links;
         public uint constraint, group; // #469: of one, the Constraint it feeds, and the Constraints that run before it is built
         public int surfaceSet = -1; // #479 Surface Edges: the Point Set of the scope whose edges join the particles
-        // #341, #225: the rows of particle values behind every point and trail point (GpuShared/RibbonMaterialValues.lsl), and
-        // what the lanes of all but the first hold (LIBERA_GPU_VALUES_TOPOLOGY_POINT_VALUES).
-        public uint valueRows;
-        public uint[] pointValues = Array.Empty<uint>();
-        // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio) and the shader's Uv
-        // constant (GpuShared/GpuRibbonUv.lsl): Tile (repeat length, 0, 0, 0); 3-Slice (head, tail, head U, tail U).
-        public uint uvMode;
-        public float[] uvParams;
-        // Neighbour rules (spatial, shortestPath, propagation) and the Filter length.
-        public float radius, maxDistance, blendWeight, filterLength;
+        public uint valueRows; // #341, #225: the rows of particle values behind every point and trail point (GpuShared/RibbonMaterialValues.lsl)
+        public uint uvMode; // #89: LIBERA_RIBBON_UV_* (0 stretch, 1 tile, 2 3-Slice Length, 3 3-Slice Ratio)
         // Custom Topology (rule 7): the rule graph (CustomTopologyCompilation.GpuProgram).
         public LiberaGpuTopologyCustomPayload custom;
         // #92: the Ribbon renderer's own Draw Matrix rows (FloatX4 values in the program's scope) when connected; it
@@ -54,33 +47,16 @@ namespace LiberaFx.Unity
         internal uint[] RenderWords;
         internal uint RenderRegisters, RenderStride;
 
-        internal bool Neighbours => rule >= 3 && rule <= 5;
         internal bool Custom => rule == 7;
-        internal uint Rule => rule;
         internal uint Planes => crossRibbon ? 2u : 1u;
-        // Worst-case built points: a trail's history plus its head, two per radial line or path link,
-        // two per neighbour pair (at most capacity x neighbours), one per chain point; a Loop (#186) adds a seam point
-        // per ring (liberafx::gpu::TopologyDraw::builtCapacity). Interpolate makes subdivisions times as many of them.
-        internal uint BuiltCapacity(int capacity)
-        {
-            var points = (uint)capacity * (rule == 1 ? trailPoints + 1 :
-                rule == 2 || rule == 4 || rule == 7 ? 2u : rule == 3 || rule == 5 ? 2u * maxNeighbors : rule == 9 ? 6u : 1u);
-            return Math.Max(loop ? points + points / 3u + 1u : points, 2u);
-        }
         // The CurvePieces constant of the draw and of the Render Graph: only Catmull-Rom swings (TopologyDraw::curvePieces).
         internal int CurvePieces => curve == 0 ? (int)subdivisions : 1;
-        internal Vector4 Uv => new Vector4(uvParams[0], uvParams[1], uvParams[2], uvParams[3]);
     }
 
-    // The rule graph of a Custom Topology: a Render-stage register packet, its output row (Link To, Width and Color
-    // offsets), wrap, and per input (kind, pick, parameter, 0).
+    // The rule graph of a Custom Topology: a Render-stage register packet.
     internal sealed class LiberaGpuTopologyCustomPayload
     {
-        public uint stride, linkTo, width, color;
-        public bool wrap;
         internal uint[] Words;
-        internal Vector4[] Inputs = new Vector4[32];
-        internal int InputCount;
         internal uint Registers;
     }
 
@@ -127,7 +103,6 @@ namespace LiberaFx.Unity
         GraphicsBuffer history, meta, points, segments, counters, args, pointRows;
         readonly Vector4[] pointRowValues = new Vector4[3];
         int capacity;
-        uint pointCapacity;
         // #92: the Ribbon renderer's own Draw Matrix (effect space; identity unconnected) and, per build,
         // simulation space -> effect world (OwnDraw x the system's Draw Matrix). Topologies live in effect world.
         internal Matrix4x4 OwnDraw = Matrix4x4.identity;
@@ -169,6 +144,7 @@ namespace LiberaFx.Unity
                 new LiberaFxSharedMaterials.Constant(DstBlendAlphaId, destination));
         }
 
+        // Core makes room for as many points as segments.
         internal uint SegmentCapacity => segments == null ? 0u : (uint)segments.count;
 
         /// <summary>
@@ -210,7 +186,6 @@ namespace LiberaFx.Unity
             pointRows ??= Structured(3, 16);
             pointRows.SetData(pointRowValues, 0, 0, 3);
             var settings = Settings(particleCapacity, time, stage);
-            pointCapacity = settings.builtCapacity * draw.subdivisions;
             if (meta == null || capacity != particleCapacity)
             {
                 Release();
@@ -222,7 +197,7 @@ namespace LiberaFx.Unity
             if (step) BuiltCounters.SetData(zeroCounters);
             else BuiltCounters.SetData(zeroCounters, 0, 0, 2);
             LiberaGpuWork.Clear(); // an exception may have left some
-            ref var item = ref LiberaGpuWork.AddTopology(work, settings, draw.custom?.Inputs, draw.pointValues);
+            ref var item = ref LiberaGpuWork.AddTopology(work, settings);
             item.particles = LiberaGpuWork.Give(particles);
             item.particleLayout = particleLayout;
             item.drawn = LiberaGpuWork.Give(drawn ?? particles); // #277: what this build's points show
@@ -253,46 +228,30 @@ namespace LiberaFx.Unity
             // its copies and arguments are not made, and its Render Graph only while a link reads the built points.
             var skipped = DrawSkipped && !PublishOnly;
             if (skipped && draw.links == 0) return;
-            if (!skipped) RunFurtherViews(pointCapacity, time, qualityTier, scope, camera, effectToWorld ?? Matrix4x4.identity); // #285
-            renderPass?.Run(points, counters, pointCapacity, draw.CurvePieces, time, qualityTier, scope, camera, effectToWorld ?? Matrix4x4.identity);
+            if (!skipped) RunFurtherViews(SegmentCapacity, time, qualityTier, scope, camera, effectToWorld ?? Matrix4x4.identity); // #285
+            renderPass?.Run(points, counters, SegmentCapacity, draw.CurvePieces, time, qualityTier, scope, camera, effectToWorld ?? Matrix4x4.identity);
             if (skipped) return;
             // Counters 4..7 are the draw arguments (vertices, 1 instance, 0, 0).
             Graphics.CopyBuffer(counters, args);
         }
 
-        // The draw's settings and the values of this step, without the buffers.
+        // The values of this step, without the buffers. Core reads the draw's settings in the payload.
         unsafe NativeGpuWorkTopology Settings(int particleCapacity, float time, LiberaGpuTopologyStage stage)
         {
             var settings = new NativeGpuWorkTopology
             {
-                stage = (uint)stage, capacity = (uint)particleCapacity, builtCapacity = draw.BuiltCapacity(particleCapacity), rule = draw.rule, metric = draw.metric,
-                falloff = draw.falloff, aggregate = draw.aggregate, passes = draw.passes, includeSelf = draw.includeSelf ? 1u : 0u, links = draw.links,
-                trailPoints = draw.trailPoints, maxNeighbors = draw.maxNeighbors, subdivisions = draw.subdivisions, curve = draw.curve,
-                crossRibbon = draw.crossRibbon ? 1u : 0u, loop = draw.loop ? 1u : 0u, valueRows = draw.valueRows, uvMode = draw.uvMode, time = time,
-                maxAge = draw.maxAge, minDistance = draw.minDistance, maxSegment = draw.maxSegment, maxLength = draw.maxLength, tailWidth = draw.tailWidth,
-                tailAlpha = draw.tailAlpha, width = Width, radius = draw.radius, maxDistance = draw.maxDistance, blendWeight = draw.blendWeight,
-                filterLength = draw.filterLength
+                stage = (uint)stage, capacity = (uint)particleCapacity, time = time, width = Width,
+                payload = draw.Payload.Handle, program = draw.Program, draw = draw.Index
             };
-            NativeGpuWork.Set(settings.uv, draw.Uv);
             for (var lane = 0; lane < 4; ++lane) settings.tint[lane] = Tint[lane];
-            for (var axis = 0; axis < 3; ++axis) settings.center[axis] = draw.center[axis];
             NativeGpuWork.Rows(settings.toEffect, PointsToEffect);
-            if (!draw.Custom) return settings;
-            var custom = draw.custom;
-            settings.customRegisters = custom.Registers;
-            settings.customStride = custom.stride;
-            settings.customLinkTo = custom.linkTo;
-            settings.customWidth = custom.width;
-            settings.customColor = custom.color;
-            settings.customWrap = custom.wrap ? 1u : 0u;
-            settings.customInputCount = (uint)custom.InputCount;
             return settings;
         }
 
         void Allocate(in NativeGpuWorkTopology settings)
         {
             var sizes = LiberaGpuWork.TopologySizes(settings);
-            if (draw.Custom && (sizes.outputs == 0 || (ulong)settings.capacity * settings.customRegisters * 4 > 512UL * 1024 * 1024))
+            if (draw.Custom && (sizes.outputs == 0 || (ulong)settings.capacity * draw.custom.Registers * 4 > 512UL * 1024 * 1024))
                 throw new NotSupportedException("GPU Custom Topology register budget exceeded.");
             history = Structured((int)sizes.history, 16);
             meta = Structured((int)sizes.meta, 16);
@@ -325,7 +284,7 @@ namespace LiberaFx.Unity
             LiberaFxLodFade.Apply(surface != null ? surface.Properties : properties, Material, camera, Sort, owner); // #285
             if (surface != null)
             {
-                surface.Build(PointsFor(camera), pointCapacity, segments, counters, camera, effectToWorld, draw);
+                surface.Build(PointsFor(camera), SegmentCapacity, segments, counters, camera, effectToWorld, draw);
                 surface.Draw(camera, layer, bounds, drawMaterial);
                 return;
             }
@@ -369,7 +328,6 @@ namespace LiberaFx.Unity
         internal GraphicsBuffer PointsBuffer => points;
         internal GraphicsBuffer SegmentsBuffer => segments;
         internal GraphicsBuffer CountersBuffer => counters;
-        internal uint PointCapacity => points == null ? 0u : pointCapacity;
 
         /// <summary>
         /// Under a Render Texture target (#132): the indirect draw into the bound slot texture with drawMaterial (the
@@ -380,7 +338,7 @@ namespace LiberaFx.Unity
             if (!built || !camera) return;
             if (surface != null)
             {
-                surface.Build(PointsFor(camera), pointCapacity, segments, counters, camera, effectToWorld, draw);
+                surface.Build(PointsFor(camera), SegmentCapacity, segments, counters, camera, effectToWorld, draw);
                 surface.Record(commands, drawMaterial);
                 return;
             }
@@ -423,7 +381,7 @@ namespace LiberaFx.Unity
             pointValues = Array.Empty<Vector4>();
             if (!built) return false;
             counters.GetData(counterValues, 0, 0, counterValues.Length);
-            var shown = Math.Min(Math.Min((int)counterValues[0], maxPoints), (int)pointCapacity);
+            var shown = Math.Min(Math.Min((int)counterValues[0], maxPoints), (int)SegmentCapacity);
             pointValues = new Vector4[shown * 3];
             if (shown > 0) points.GetData(pointValues, 0, 0, shown * 3);
             return true;

@@ -55,7 +55,6 @@ namespace LiberaFx.Unity
         }
         private uint[] worldFieldWords;
         private uint[] consumerFieldWords; // worldFieldWords with one GPU system's Draw Matrix header (#92)
-        private readonly double[] fieldDrawLanes = new double[16];
         private readonly double startTime;
         private readonly Transform owner;
         private readonly List<LiberaFxRibbonRenderer> ribbons =
@@ -132,6 +131,7 @@ namespace LiberaFx.Unity
                 RenderView = LiberaFxRenderViewFilter.Effective(prepared.renderView),
                 creationEffectToHost = coordinateBasis?.EffectToHostMatrix() ?? Matrix4x4.identity
             };
+            var sources = new LiberaGpuSourceScope(seeds, isRoot ? null : containerId, instanceId);
             try
             {
                 if (prepared.renderNodes.Length == 0 && prepared.cpuParticles.Length == 0 &&
@@ -173,12 +173,12 @@ namespace LiberaFx.Unity
                     if (producer.definition.kind == "ProceduralMaterial") scope.proceduralOrder.Add(producer);
                 // #123: a fluid the fluid memory cap refuses does not run (warned once); the effect keeps running.
                 foreach (var fluid in prepared.fluidPrograms ?? Array.Empty<LiberaFxPreparedFluidProgram>())
-                    try { scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics)); }
+                    try { scope.fluidPrograms.Add(new LiberaFluid2DInstance(renderParent, fluid, statistics, sources)); }
                     catch (LiberaFluidGridDroppedException) { }
                 foreach (var material in scope.proceduralOrder)
                     material.ConnectFluids((producer, output) => scope.TryGetOwnGeneratedOutput(producer, output, out var picture) ? picture : null);
                 foreach (var volume in prepared.fluid3DPrograms ?? Array.Empty<LiberaFxPreparedFluid3DProgram>())
-                    try { scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, statistics, unchecked((uint)seed))); }
+                    try { scope.volumePrograms.Add(new LiberaFluid3DInstance(renderParent, volume, statistics, unchecked((uint)seed), sources)); }
                     catch (LiberaFluidGridDroppedException) { }
                 foreach (var node in prepared.renderNodes)
                 {
@@ -245,13 +245,12 @@ namespace LiberaFx.Unity
                     else if (gpu.draws) runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend, metresPerUnit);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyMaterials, scope.proceduralResources, Resolve);
-                    runtime.ConfigurePointSetPublishes(gpu.pointSetPublishes); // #140, after its topologies
+                    runtime.ConfigurePointSetPublishes(gpu.pointSetPublishes, sources); // #140, after its topologies
                     runtime.ConfigureEventSpawn(gpu.eventSpawnSet, gpu.eventSpawnPerEvent); // #212
                     runtime.EventSpawnDrops = effect ? effect.EventSpawnDrops : null; // #399
                     runtime.ConfigureDrawSort(gpu.sort);
                     runtime.ConfigureRenderTarget(gpu.sort);
-                    runtime.ConfigureFieldSource(gpu.fieldSource);
-                    runtime.ConfigureParticleFields(gpu.particleFields);
+                    runtime.ConfigureSources(gpu.fieldSource, gpu.particleFields, sources);
                     if (drawBoxes != null) runtime.MeasureDrawBoxes(drawBoxes, gpu.nodeId, gpu.rendererId); // #413
                     scope.gpuPrograms.Add(runtime);
                     scope.gpuDrawTransforms.Add(runtime, gpu);
@@ -276,6 +275,11 @@ namespace LiberaFx.Unity
         {
             if (disposed) throw new ObjectDisposedException(nameof(LiberaFxRenderScope));
             fixedSteps = FixedSteps(host, out _);
+            if (host != null && (gpuPrograms.Count != 0 || fluidPrograms.Count != 0 || volumePrograms.Count != 0))
+            {
+                PlaceSources(host);
+                NativeInstance.Check(host.Core.PublishGpuSources()); // the first steps are taken here
+            }
             Apply(host, effectTime);
             HoldStoppedFluids(host);
             foreach (var volume in volumePrograms)
@@ -456,18 +460,7 @@ namespace LiberaFx.Unity
                     if (fixedSteps == 0) ReadStepFields(host, -1, LocalTime(effectTime) - previousLocalTime, true);
                 }
             }
-            // Domain to world: the coordinate basis and O times the Draw Matrix (identity when unconnected). A scope
-            // without a host (standalone fluid checks) keeps the fluid at the host world origin.
-            // Before the hand-off below: a fluid is registered as a Field source where it stands.
-            if (host != null)
-                foreach (var fluid in fluidPrograms)
-                    fluid.UpdateTransform(host.EffectToHostMatrix() *
-                        ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows),
-                        host.EffectToHostMatrix());
-            ApplyVolumes(host);
-            if (gpuPrograms.Count != 0 || volumePrograms.Count != 0) HandOffFieldSources(host);
-            HandOffFluidFieldSources(host);
-            HandOffParticleFieldSources(host);
+            ReadVolumeFields(host);
             foreach (var gpu in gpuPrograms)
             {
                 gpu.SkipUnseenDraws = skipUnseenDraws; // #135
@@ -814,59 +807,24 @@ namespace LiberaFx.Unity
             debugDraws.Clear();
         }
 
-        // W6-3 / W8-5: this scope's GPU World Field sources as handed to the host (source -> has points).
-        private readonly Dictionary<uint, bool> fieldSources = new Dictionary<uint, bool>();
-        private NativeInstance.NativeSpawnableHostBase fieldSourceHost;
-
-        // Each frame, as Unreal's render update: registers every GPU Field source of this scope, enables its
-        // reduction while a Field collects its tags, hands fresh points to the host (a few frames late) and
-        // clears them when nobody collects.
-        private void HandOffFieldSources(NativeInstance.NativeSpawnableHostBase host)
+        /// <summary>What the CPU reads of the GPU systems and fluids stands where they do in this frame. Then the host publishes the sources of all its
+        /// scopes, before any of them steps.</summary>
+        internal void PlaceSources(NativeInstance.NativeSpawnableHostBase host)
         {
-            HandOffVolumeFieldSources(host);
+            if (disposed || !owner || host == null) return;
+            // #92: a GPU system's points are in its simulation space; its Draw Matrix places them in effect world.
             foreach (var gpu in gpuPrograms)
-            {
-                if (!gpu || !gpu.IsFieldSource) continue;
-                var prepared = gpuDrawTransforms[gpu];
-                var source = FieldSourceId(prepared.nodeId);
-                fieldSourceHost = host;
-                var registered = fieldSources.TryGetValue(source, out var hasPoints);
-                var collected = registered && !SystemStopped(host, gpu, prepared.nodeId) && host.GpuFieldSourceCollected(source); // stopped: it has no points
-                gpu.SetFieldReduceEnabled(collected);
-                var fresh = gpu.ConsumeFieldPoints(out var points, out var ids);
-                if (registered) PlaceFieldSource(host, source, prepared.drawMatrixRowNodeBytes); // follows a moving Draw Matrix
-                if (registered && !(fresh && collected) && (collected || !hasPoints)) continue;
-                if (!collected)
-                {
-                    points = Array.Empty<double>();
-                    ids = Array.Empty<ulong>();
-                }
-                var result = host.SetGpuFieldSource(source, prepared.fieldSource.tags, points, ids);
-                if (result != NativeResult.Ok)
-                    throw new InvalidOperationException("Cannot hand GPU particles to the World Field: " + result + ".");
-                fieldSources[source] = ids.Length != 0;
-                if (!registered) ScopeFieldSource(host, LiberaNative.LIBERA_FIELD_SOURCE_GPU_POINTS, source);
-                if (!registered) PlaceFieldSource(host, source, prepared.drawMatrixRowNodeBytes);
-            }
-        }
-
-        // #377: a new source belongs to the effect that this scope plays in, a placed one with Fields of its own too.
-        private void ScopeFieldSource(NativeInstance.NativeSpawnableHostBase host, uint kind, uint source)
-        {
-            var result = host.SetFieldSourceScope(kind, source, rootScope ? null : containerId, rootScope ? 0ul : instanceId);
-            if (result != NativeResult.Ok)
-                throw new InvalidOperationException("Cannot tell which effect a World Field source belongs to: " + result + ".");
-        }
-
-        // #92: a GPU system's points are in its simulation space; its Draw Matrix places them in effect world.
-        private void PlaceFieldSource(NativeInstance.NativeSpawnableHostBase host, uint source, byte[][] drawRows)
-        {
-            var draw = ReadDrawTransform(host, rootScope, containerId, instanceId, drawRows);
-            for (var row = 0; row < 4; row++)
-                for (var column = 0; column < 4; column++) fieldDrawLanes[row * 4 + column] = draw[row, column];
-            var result = host.SetGpuFieldSourceDrawMatrix(source, fieldDrawLanes);
-            if (result != NativeResult.Ok)
-                throw new InvalidOperationException("Cannot place GPU particles in the World Field: " + result + ".");
+                if (gpu && gpu.SourceCount != 0)
+                    gpu.PlaceSources(ReadDrawTransform(host, rootScope, containerId, instanceId, gpuDrawTransforms[gpu].drawMatrixRowNodeBytes));
+            if (fluidPrograms.Count == 0 && volumePrograms.Count == 0) return;
+            // Domain to world: the coordinate basis times the Draw Matrix (identity when unconnected). The owner's transform is never applied
+            // implicitly. A scope without a host (standalone fluid checks) keeps the fluid at the host world origin.
+            var effectToWorld = host.EffectToHostMatrix();
+            foreach (var fluid in fluidPrograms)
+                fluid.UpdateTransform(effectToWorld * ReadDrawTransform(host, rootScope, containerId, instanceId, fluid.DrawRows), effectToWorld);
+            var shown = owner.gameObject.activeInHierarchy;
+            foreach (var volume in volumePrograms)
+                volume.UpdateTransform(effectToWorld * ReadDrawTransform(host, rootScope, containerId, instanceId, volume.DrawRows), effectToWorld, shown);
         }
 
         // Writes a consumer's Draw Matrix (effect space) and its inverse into a world_field::pack header
@@ -882,37 +840,10 @@ namespace LiberaFx.Unity
                 return LiberaNative.libera_world_field_set_consumer_matrix(data, (uint)count, matrix) == NativeResult.Ok;
         }
 
-        // FNV-1a over the scope's container, instance id and the program's node id.
-        // Asked for in every frame and always the same, so it is worked out once.
-        private readonly Dictionary<string, uint> fieldSourceIds = new Dictionary<string, uint>();
-        private uint FieldSourceId(string nodeId)
-        {
-            if (fieldSourceIds.TryGetValue(nodeId, out var known)) return known;
-            var hash = 2166136261u;
-            void Mix(byte value) => hash = (hash ^ value) * 16777619u;
-            foreach (var value in rootScope ? new byte[16] : containerId) Mix(value);
-            foreach (var value in BitConverter.GetBytes(rootScope ? 0ul : instanceId)) Mix(value);
-            foreach (var value in Guid.Parse(nodeId).ToByteArray()) Mix(value);
-            return fieldSourceIds[nodeId] = hash;
-        }
-
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
-            // The scope's instance is gone: its GPU systems stop being World Field sources.
-            if (fieldSourceHost != null)
-            {
-                try
-                {
-                    foreach (var source in fieldSources.Keys) fieldSourceHost.SetGpuFieldSource(source, null, null, null);
-                }
-                catch (ObjectDisposedException) { }
-                fieldSources.Clear();
-                fieldSourceHost = null;
-            }
-            ReleaseFluidFieldSources();
-            ReleaseParticleFieldSources();
             if (scopeObject) scopeObject.SetActive(false);
             foreach (var gpu in gpuPrograms)
             {

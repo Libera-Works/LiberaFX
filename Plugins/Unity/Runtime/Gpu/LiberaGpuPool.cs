@@ -134,7 +134,7 @@ namespace LiberaFx.Unity
         internal static Slot Allocate(LiberaGpuProgram program, int registerCount, ComputeShader simulate)
         {
             var metadata = program.Metadata;
-            if (!Enabled || metadata.batchFallback != 0 || metadata.constraints.Length != 0 || metadata.capacity <= 0 ||
+            if (!Enabled || metadata.batchFallback != 0 || metadata.constraintShapes.Length != 0 || metadata.capacity <= 0 ||
                 string.IsNullOrEmpty(metadata.contentHash))
                 return null;
             var place = Take(program, registerCount, simulate);

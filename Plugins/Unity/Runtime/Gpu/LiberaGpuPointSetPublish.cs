@@ -40,22 +40,21 @@ namespace LiberaFx.Unity
     /// <summary>
     /// One GPU Point Set source (#140): a persistent, zero-initialised snapshot (the region and the kernels' scratch)
     /// written each frame before any system of the scope steps (GpuPointSetParticles or GpuPointSetTopology: Count,
-    /// Scan, Write), installed into every reader's World Field data (GpuPointSetInstall) and, only while a CPU reader
-    /// reads the set, read back asynchronously: at most three in flight, a frame with none free is skipped, never
-    /// awaited. The render scope hands finished regions to the native host before the next advance (2–3 frames late).
+    /// Scan, Write) and installed into every reader's World Field data (GpuPointSetInstall). Core reads it back for the readers on the CPU
+    /// (LiberaGpuSource).
     /// </summary>
     internal sealed class LiberaGpuPointSetPublish : IDisposable
     {
-        internal const int Ring = 3;
         readonly LiberaGpuPointSetPublishPayload payload;
         readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // the lists make none for it
         GraphicsBuffer region, scratch;
-        int pending, run; // run: the times it was stopped
-        uint[] newest = Array.Empty<uint>();
-        bool fresh, disposed, snapshotted;
+        readonly LiberaGpuSource source; // null: only the GPU reads it
+        bool snapshotted;
 
-        internal LiberaGpuPointSetPublish(LiberaGpuPointSetPublishPayload payload)
+        // It owns the source.
+        internal LiberaGpuPointSetPublish(LiberaGpuPointSetPublishPayload payload, LiberaGpuSource source = null)
         {
+            this.source = source;
             this.payload = payload ?? throw new ArgumentNullException(nameof(payload));
             if (payload.regionWords == 0 || payload.scratchWords == 0 || payload.slots == 0)
                 throw new InvalidOperationException("A GPU Point Set publish has an empty region.");
@@ -72,101 +71,47 @@ namespace LiberaFx.Unity
         internal uint Set => payload.set;
         /// <summary>Tests: the snapshot region (regionWords words).</summary>
         internal GraphicsBuffer Region => region;
-        /// <summary>Readbacks requested and regions handed to the host (with the last result).</summary>
-        internal int ReadbackRequests { get; private set; }
-        internal int HandOffs { get; private set; }
-        internal NativeResult LastHandOff { get; private set; } = NativeResult.Ok;
+        /// <summary>Tests: the copies that came back to the CPU, and those on their way.</summary>
+        internal NativeGpuSourceState State => source?.State ?? default;
 
         /// <summary>GpuPointSetParticles over the system's particle buffer (slots particles with the rows of particleLayout), or for Event
-        /// Points over its Events buffer (2 x capacity copies). It runs with the next LiberaGpuWork.Run.</summary>
-        internal void AddParticles(ComputeBuffer particles, uint particleLayout)
+        /// Points over its Events buffer (2 x capacity copies). It runs with the next LiberaGpuWork.Run. last: the last step of the frame, which
+        /// is read back while a reader on the CPU wants it.</summary>
+        internal void AddParticles(ComputeBuffer particles, uint particleLayout, bool last = false)
         {
-            if (disposed || particles == null || LiberaGpuLayout.ParticleCount(particles, particleLayout) < payload.slots) return;
-            LiberaGpuWork.AddPointSet(work, payload, particles, particleLayout, region, scratch);
+            if (region == null || particles == null || LiberaGpuLayout.ParticleCount(particles, particleLayout) < payload.slots) return;
+            ref var item = ref LiberaGpuWork.AddPointSet(work, payload, source, region, scratch);
+            item.particles = LiberaGpuWork.Give(particles);
+            item.particleLayout = particleLayout;
+            item.last = last ? 1u : 0u;
             snapshotted = true;
         }
 
-        /// <summary>The same at once.</summary>
-        internal void SnapshotParticles(ComputeBuffer particles, uint particleLayout)
+        /// <summary>GpuPointSetTopology over the points, segments and counters the topology built last step, in the same way. stopped: the
+        /// list empties the region and reads nothing.</summary>
+        internal void AddTopology(LiberaGpuTopology topology, bool last, bool stopped)
         {
-            LiberaGpuWork.Clear(); // an exception may have left some
-            AddParticles(particles, particleLayout);
-            LiberaGpuWork.Run();
-        }
-
-        /// <summary>GpuPointSetTopology over the points, segments and counters the topology built last step. It runs with the next
-        /// LiberaGpuWork.Run.</summary>
-        internal void AddTopology(LiberaGpuTopology topology)
-        {
-            if (disposed || topology == null || !topology.Built || topology.PointCapacity < payload.slots ||
-                topology.SegmentCapacity < payload.slots) return;
-            LiberaGpuWork.AddPointSet(work, payload, topology.PointsBuffer, topology.SegmentsBuffer, topology.CountersBuffer, region, scratch);
+            if (region == null || !stopped && (!topology.Built || topology.SegmentCapacity < payload.slots)) return;
+            ref var item = ref LiberaGpuWork.AddPointSet(work, payload, source, region, scratch);
+            item.points = LiberaGpuWork.Give(topology.PointsBuffer);
+            item.segments = LiberaGpuWork.Give(topology.SegmentsBuffer);
+            item.counters = LiberaGpuWork.Give(topology.CountersBuffer);
+            item.last = last ? 1u : 0u;
             snapshotted = true;
         }
 
         /// <summary>GpuPointSetInstall: the region into a reader's World Field data (a reader without the set is untouched).</summary>
         internal void Install(ComputeBuffer worldField)
         {
-            if (disposed || !snapshotted || worldField == null) return;
+            if (region == null || !snapshotted || worldField == null) return;
             LiberaGpuWork.Clear();
             LiberaGpuWork.AddInstall(work, payload, region, worldField);
             LiberaGpuWork.Run();
         }
 
-        /// <summary>After this frame's snapshot, while a CPU reader reads the set: an async copy, unless the ring is full.</summary>
-        internal void RequestReadback()
-        {
-            if (disposed || !snapshotted || pending >= Ring || !SystemInfo.supportsAsyncGPUReadback) return; // never wait
-            ++pending;
-            ++ReadbackRequests;
-            var asked = run;
-            AsyncGPUReadback.Request(region, request => Received(request, asked));
-        }
-
-        /// <summary>#549: the source is switched off and begins anew later: an empty region for the GPU readers and, by the next
-        /// Consume, for the CPU's; no region that it had before comes back.</summary>
-        internal void Stop()
-        {
-            if (disposed) return;
-            ++run;
-            // As the kernels write it for a source with nothing in it (Core gpu_point_set::decode checks this header).
-            newest = new uint[payload.regionWords];
-            newest[3] = payload.points;
-            newest[4] = payload.primitives;
-            newest[5] = payload.IsTopology ? 1u : payload.EventKinds == LiberaGpuPointSetPublishPayload.EventLinks ? 2u : payload.StoresValues ? 3u : 0u;
-            region.SetData(newest);
-            fresh = true;
-        }
-
-        void Received(AsyncGPUReadbackRequest request, int asked)
-        {
-            --pending;
-            if (disposed || asked != run || request.hasError) return;
-            var data = request.GetData<uint>();
-            if (data.Length < payload.regionWords) return;
-            if (newest.Length != payload.regionWords) newest = new uint[payload.regionWords];
-            for (var index = 0; index < newest.Length; ++index) newest[index] = data[index];
-            fresh = true;
-        }
-
-        /// <summary>The newest read-back region, once.</summary>
-        internal bool Consume(out uint[] words)
-        {
-            words = newest;
-            if (!fresh) return false;
-            fresh = false;
-            return true;
-        }
-
-        internal void RecordHandOff(NativeResult result)
-        {
-            ++HandOffs;
-            LastHandOff = result;
-        }
-
         public void Dispose()
         {
-            disposed = true;
+            source?.Dispose();
             region?.Release();
             scratch?.Release();
             region = scratch = null;

@@ -140,8 +140,8 @@ namespace LiberaFx.Unity
         public LiberaGpuTopologyDrawPayload[] topologyDraws = Array.Empty<LiberaGpuTopologyDrawPayload>();
         // #181: each topology draw's Material pin (null: none, the white strip).
         public LiberaFxPreparedMetaballMaterial[] topologyMaterials = Array.Empty<LiberaFxPreparedMetaballMaterial>();
-        public LiberaGpuFieldSourcePayload fieldSource; // null: not a World Field source
-        public LiberaGpuParticleFieldPayload[] particleFields = Array.Empty<LiberaGpuParticleFieldPayload>(); // #120
+        internal bool fieldSource; // of a World Field
+        internal uint particleFields; // #120: how many it feeds
         public LiberaGpuPointSetPublishPayload[] pointSetPublishes = Array.Empty<LiberaGpuPointSetPublishPayload>(); // #140
         public uint eventSpawnSet, eventSpawnPerEvent; // #212 (perEvent 0: no event spawn)
     }
@@ -149,6 +149,8 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxPreparedFluidProgram
     {
         public string nodeId;
+        internal NativeGpuPayload payload;
+        internal uint index; // in it
         public LiberaFluid2DSettings settings;
         public float sizeScale;
         public byte[][] drawMatrixRowNodeBytes;

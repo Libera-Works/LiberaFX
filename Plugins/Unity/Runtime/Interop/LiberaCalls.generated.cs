@@ -894,6 +894,11 @@ namespace LiberaFx.Unity
             return LiberaNative.libera_spawnable_host_global_io_mismatches(Host, out count);
         }
 
+        internal NativeResult PublishGpuSources()
+        {
+            return LiberaNative.libera_spawnable_host_publish_gpu_sources(Host);
+        }
+
         internal NativeResult ScopedCpuParticleReadMaterial(byte[] containerId, ulong instanceId, byte[] systemId, uint first, NativeCpuParticleMaterialValues[] values, uint capacity, out uint written)
         {
             written = default;

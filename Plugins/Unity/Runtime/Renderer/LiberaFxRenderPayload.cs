@@ -151,9 +151,9 @@ namespace LiberaFx.Unity
                 () => NativeRenderDescription.Describe(renderBytes, true));
 
         // describe: with the preview's draws; asked only when there is a render configuration.
-        private LiberaFxPreparedScope Prepare(string templateId, byte[] renderBytes, NativeGpuPayload read, Func<NativeRenderDescription> describe)
+        private LiberaFxPreparedScope Prepare(string templateId, byte[] renderBytes, NativeGpuPayload payload, Func<NativeRenderDescription> describe)
         {
-            using var payload = read;
+            // It lives as long as something that is prepared here and names an entry of it.
             if (LiberaFxGraphics.Missing) return LiberaFxPreparedScope.WithoutDraws(templateId, (int)payload.Info.containerCount);
             cannotPass.Clear();
             var generatedDrawBindings = GeneratedDrawBindings(payload);
@@ -254,7 +254,8 @@ namespace LiberaFx.Unity
                 automaticPlane = (info.flags & LiberaNative.LIBERA_GPU_FLUID_AUTOMATIC_PLANE) != 0,
                 drawMatrixRowNodeBytes = (info.flags & LiberaNative.LIBERA_GPU_FLUID_HAS_DRAW_MATRIX) != 0
                     ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
-                fluidField = FluidField(payload, info, LiberaNative.LIBERA_GPU_STRING_FLUID2D_FIELD_TAG, index),
+                payload = payload, index = index,
+                fluidField = FluidField(info),
                 texture = FlowMapTexture(payload.String(LiberaNative.LIBERA_GPU_STRING_FLUID2D_TEXTURE, index))
             };
         }
@@ -268,13 +269,9 @@ namespace LiberaFx.Unity
                 settings = LiberaFluid3DSettings.FromCore(payload.Fluid3DSettings(index)),
                 drawMatrixRowNodeBytes = (info.flags & LiberaNative.LIBERA_GPU_FLUID_HAS_DRAW_MATRIX) != 0
                     ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
-                fieldSource = (info.flags & LiberaNative.LIBERA_GPU_FLUID_HAS_FIELD_SOURCE) == 0 ? null : new LiberaGpuFieldSourcePayload
-                {
-                    tags = Enumerable.Range(0, (int)info.fieldSourceTagCount)
-                        .Select(tag => payload.String(LiberaNative.LIBERA_GPU_STRING_FLUID3D_SOURCE_TAG, 0, index, (uint)tag)).ToArray(),
-                    cell = info.fieldSourceCell
-                },
-                fluidField = FluidField(payload, info, LiberaNative.LIBERA_GPU_STRING_FLUID3D_FIELD_TAG, index),
+                payload = payload, index = index,
+                fieldSource = (info.flags & LiberaNative.LIBERA_GPU_FLUID_HAS_FIELD_SOURCE) != 0,
+                fluidField = FluidField(info),
                 surfaceEvents = SurfaceEvents(payload, index, info.surfaceEventCount)
             };
         }
@@ -291,25 +288,16 @@ namespace LiberaFx.Unity
             return events;
         }
 
-        // A fluid's coarse grid for Collect Libera Fluids Fields (Core checked it against the fluid's settings); null:
-        // not a Fluid Field source.
-        private static unsafe LiberaFluidFieldGrid FluidField(NativeGpuPayload payload, NativeGpuFluidInfo info, uint tagString, uint index)
+        // A fluid's grid for the readers of its tags on the GPU (Core checked it against the fluid's settings); null: not a Fluid Field source.
+        private static unsafe LiberaFluidFieldGrid FluidField(NativeGpuFluidInfo info)
         {
             if (info.fieldTagCount == 0) return null;
-            var grid = new LiberaFluidFieldGrid
-            {
-                gpu = new LiberaFluidFieldGrid(),
-                factor = (int)info.fieldFactor,
-                tags = Enumerable.Range(0, (int)info.fieldTagCount).Select(tag => payload.String(tagString, 0, index, (uint)tag)).ToArray()
-            };
+            var grid = new LiberaFluidFieldGrid();
             for (var axis = 0; axis < 3; ++axis)
             {
-                grid.dims[axis] = info.fieldDims[axis];
-                grid.boxMin[axis] = info.fieldBoxMin[axis];
-                grid.boxSize[axis] = info.fieldBoxSize[axis];
-                grid.gpu.dims[axis] = info.fieldGpuDims[axis];
-                grid.gpu.boxMin[axis] = info.fieldGpuBoxMin[axis];
-                grid.gpu.boxSize[axis] = info.fieldGpuBoxSize[axis];
+                grid.dims[axis] = info.fieldGpuDims[axis];
+                grid.boxMin[axis] = info.fieldGpuBoxMin[axis];
+                grid.boxSize[axis] = info.fieldGpuBoxSize[axis];
             }
             return grid;
         }

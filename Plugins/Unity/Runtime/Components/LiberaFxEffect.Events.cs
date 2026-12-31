@@ -144,6 +144,10 @@ namespace LiberaFx.Unity
 
         private void UpdateRenderScopes(NativeSpawnableHost current, double time)
         {
+            // What came back from the graphics card goes to the host first, with where its systems stand now: then their steps ask again.
+            rootRenderScope?.PlaceSources(current);
+            foreach (var scope in instanceScopes) scope?.PlaceSources(current);
+            NativeInstance.Check(current.Core.PublishGpuSources());
             var tier = GpuQualityTier();
             if (rootRenderScope != null)
             {

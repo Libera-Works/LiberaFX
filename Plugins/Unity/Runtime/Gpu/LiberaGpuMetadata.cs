@@ -25,8 +25,9 @@ namespace LiberaFx.Unity
         public bool hasSpawnRate, dynamicSpawnRate;
         public float spawnRate;
         public LiberaGpuResourceMetadata[] resources = Array.Empty<LiberaGpuResourceMetadata>();
-        // #108, #469: the Constraints after Update, in the order they run (LiberaGpuConstraints.cs).
-        public LiberaGpuConstraintMetadata[] constraints = Array.Empty<LiberaGpuConstraintMetadata>();
+        // #108, #193, #469: the Constraints after Update, in the order they run (LiberaGpuConstraints.cs): of each its Constraint Shapes, two
+        // rows a shape (center and kind, then the size).
+        internal Vector4[][] constraintShapes = Array.Empty<Vector4[]>();
         // #274 / #278: why this program cannot run with others (Core LIBERA_GPU_BATCH_FALLBACK_*; 0 = it can, so its
         // systems live in the shared GPU pools, LiberaGpuPool.cs). Programs not read from a payload never join.
         internal uint batchFallback = 2;
@@ -44,6 +45,9 @@ namespace LiberaFx.Unity
         internal const int BlockBytes = 64;
         internal const uint Missing = 0xffffffffu;
         public LiberaGpuMetadata Metadata { get; }
+        // Where Core reads the program again for its work lists.
+        internal NativeGpuPayload Payload { get; }
+        internal uint Index { get; }
         // Packets as uint4 words (16 bytes each), Spawn then Update.
         internal readonly uint[][] kernelWords = new uint[2][];
         internal readonly int[] registerCounts = new int[2];
@@ -100,6 +104,8 @@ namespace LiberaFx.Unity
 
         unsafe LiberaGpuProgram(NativeGpuPayload payload, uint index, uint rendererIndex, string effect)
         {
+            Payload = payload;
+            Index = index;
             var info = new NativeGpuProgramInfo { structSize = (uint)sizeof(NativeGpuProgramInfo) };
             NativeDescriptions.Require(LiberaNative.libera_gpu_payload_program(payload.Handle, index, ref info),
                 "libera_gpu_payload_program");
@@ -128,7 +134,7 @@ namespace LiberaFx.Unity
                     path = payload.String(LiberaNative.LIBERA_GPU_STRING_RESOURCE_PATH, index, slot)
                 };
             }
-            metadata.constraints = new LiberaGpuConstraintMetadata[info.constraintCount];
+            metadata.constraintShapes = new Vector4[info.constraintCount][];
             for (uint constraint = 0; constraint < info.constraintCount; ++constraint)
             {
                 var c = new NativeGpuConstraints { structSize = (uint)sizeof(NativeGpuConstraints) };
@@ -136,16 +142,7 @@ namespace LiberaFx.Unity
                     "libera_gpu_payload_constraints");
                 var shapes = new Vector4[c.shapeCount * 2];
                 for (var lane = 0; lane < shapes.Length * 4; ++lane) shapes[lane / 4][lane % 4] = c.shapes[lane];
-                metadata.constraints[constraint] = new LiberaGpuConstraintMetadata
-                {
-                    iterations = (int)c.iterations, substeps = (int)c.substeps, compliance = c.compliance,
-                    bendCompliance = c.bendCompliance, damping = c.damping, breakStretch = c.breakStretch,
-                    collideRadius = c.collideRadius, collideFriction = c.collideFriction, shapes = shapes,
-                    idOffset = (int)c.idOffset, prevOffset = (int)c.prevOffset, linkOffset = (int)c.linkOffset,
-                    restOffset = (int)c.restOffset, invMassOffset = (int)c.invMassOffset,
-                    restScaleOffset = c.restScaleOffset, tensionOffset = c.tensionOffset,
-                    scratchFloat4PerParticle = (int)c.scratchFloat4PerParticle
-                };
+                metadata.constraintShapes[constraint] = shapes;
             }
             Metadata = metadata;
             nodePacks = payload.NodePacks(index, info.nodePackCount, effect);
@@ -210,7 +207,7 @@ namespace LiberaFx.Unity
             if (bundle == null || bundle.Length == 0) throw new ArgumentException("GPU bundle is empty.");
             try
             {
-                using var payload = NativeGpuPayload.ReadProgram(bundle);
+                var payload = NativeGpuPayload.ReadProgram(bundle); // the program keeps it
                 if (payload.Info.programCount != 1) throw new ArgumentException("A GPU bundle holds one program.");
                 var program = FromCore(payload, 0, 0);
                 if (!program.HasRenderGraph) throw new ArgumentException("A GPU bundle needs one renderer binding.");

@@ -118,7 +118,9 @@ namespace LiberaFx.Unity
         internal string nodeId;
         internal LiberaFluid3DSettings settings;
         internal byte[][] drawMatrixRowNodeBytes;
-        internal LiberaGpuFieldSourcePayload fieldSource;
+        internal NativeGpuPayload payload;
+        internal uint index; // in it
+        internal bool fieldSource; // of a World Field
         internal LiberaFluidFieldGrid fluidField;
         internal LiberaFluid3DEventsPayload[] surfaceEvents = Array.Empty<LiberaFluid3DEventsPayload>(); // #399
     }

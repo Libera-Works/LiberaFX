@@ -165,7 +165,16 @@ namespace LiberaFx.Unity
 
         internal IntPtr Handle => handle != IntPtr.Zero ? handle : throw new ObjectDisposedException(nameof(NativeGpuPayload));
 
+        // What is prepared from it keeps it (a play's sources, constraints and ribbons name entries of it), and nobody disposes that.
+        ~NativeGpuPayload() => Free();
+
         public void Dispose()
+        {
+            Free();
+            GC.SuppressFinalize(this);
+        }
+
+        private void Free()
         {
             if (handle == IntPtr.Zero) return;
             LiberaNative.libera_gpu_payload_destroy(handle);

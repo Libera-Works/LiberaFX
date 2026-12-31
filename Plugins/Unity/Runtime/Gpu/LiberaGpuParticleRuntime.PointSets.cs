@@ -14,7 +14,7 @@ namespace LiberaFx.Unity
         ComputeBuffer events;
 
         /// <summary>The program's validated pointSetPublishes entries (null or empty: publishes none).</summary>
-        internal void ConfigurePointSetPublishes(LiberaGpuPointSetPublishPayload[] publishes)
+        internal void ConfigurePointSetPublishes(LiberaGpuPointSetPublishPayload[] publishes, in LiberaGpuSourceScope scope)
         {
             ReleasePointSetPublishes();
             if (publishes == null || publishes.Length == 0) return;
@@ -28,7 +28,10 @@ namespace LiberaFx.Unity
                         throw new InvalidOperationException("A GPU Topology Points source names no publish-only topology draw.");
                     if (!publish.IsTopology && publish.slots != (uint)(program.capacity * publish.Copies))
                         throw new InvalidOperationException("A GPU Particle Points source does not walk the system's capacity.");
-                    created[index] = new LiberaGpuPointSetPublish(publish);
+                    var source = LiberaGpuSource.Of(scope, gpuProgram.Payload, LiberaNative.LIBERA_GPU_SOURCE_OF_PROGRAM, gpuProgram.Index,
+                        LiberaNative.LIBERA_GPU_SOURCE_POINT_SET, (uint)index);
+                    try { created[index] = new LiberaGpuPointSetPublish(publish, source); }
+                    catch { source?.Dispose(); throw; }
                 }
             }
             catch
@@ -52,39 +55,29 @@ namespace LiberaFx.Unity
 
         /// <summary>
         /// Snapshots every published set from what the last step left (particles, or the topology built last step).
-        /// Called before any system of the scope steps this frame.
+        /// Called before any system of the scope steps this frame. last: the last step of the frame. stopped (#549): the system is switched off and
+        /// begins anew later: the list only empties the regions, for the readers on the GPU; Core has told those on the CPU.
         /// </summary>
-        internal void SnapshotPointSets()
+        internal void SnapshotPointSets(bool last = false, bool stopped = false)
         {
             if (pointSetPublishes.Length == 0 || !IsConfigured || resources == null) return;
             LiberaGpuWork.Clear(); // an exception may have left some
             foreach (var publish in pointSetPublishes)
             {
-                if (publish.Payload.IsTopology) publish.AddTopology(topologies[(int)publish.Payload.topology]);
+                if (publish.Payload.IsTopology)
+                {
+                    var topology = topologies[(int)publish.Payload.topology];
+                    publish.AddTopology(topology, last, stopped);
+                    if (stopped) topology.Forget();
+                }
                 else
                 {
                     resources.MarkSubmitted();
-                    if (publish.Payload.EventKinds != 0) publish.AddParticles(events, LiberaGpuLayout.FullLayout);
-                    else publish.AddParticles(resources.particles, program.particleLayout);
+                    if (publish.Payload.EventKinds != 0) publish.AddParticles(events, LiberaGpuLayout.FullLayout, last);
+                    else publish.AddParticles(resources.particles, program.particleLayout, last);
                 }
             }
             if (events != null) LiberaGpuWork.AddEventsClear(work, simulate, events); // #175: the snapshots read the last frame's; this frame's steps start from none
-            LiberaGpuWork.Run();
-        }
-
-        /// <summary>#549: the system is switched off and begins anew later: its sets are empty for the readers on the GPU and on the
-        /// CPU, and nothing that it had before comes back.</summary>
-        internal void StopPointSets()
-        {
-            if (!IsConfigured || resources == null) return;
-            foreach (var publish in pointSetPublishes)
-            {
-                publish.Stop();
-                if (publish.Payload.IsTopology) topologies[(int)publish.Payload.topology].Forget();
-            }
-            if (events == null) return;
-            LiberaGpuWork.Clear();
-            LiberaGpuWork.AddEventsClear(work, simulate, events);
             LiberaGpuWork.Run();
         }
 
@@ -94,17 +87,15 @@ namespace LiberaFx.Unity
         {
             if (events == null || publish.Payload.EventKinds == 0 || copies.Length != LiberaGpuLayout.ParticleCount(events, LiberaGpuLayout.FullLayout))
                 throw new InvalidOperationException("The system records no Event Points of this size.");
-            publish.SnapshotParticles(events, LiberaGpuLayout.FullLayout);
+            LiberaGpuWork.Clear();
+            publish.AddParticles(events, LiberaGpuLayout.FullLayout);
+            LiberaGpuWork.Run();
             events.GetData(copies);
         }
 
         // The Events buffer the simulation binds: the system's copies (packets that record events index 2 x capacity of
         // them), or the one-copy stand-in.
         ComputeBuffer EventsBinding => events ?? LiberaGpuWork.NoEvents;
-
-        // The first broken link copy of that buffer, 0 when nobody reads broken links.
-        int BreakEvents => events != null && LiberaGpuLayout.ParticleCount(events, LiberaGpuLayout.FullLayout) == program.capacity * LiberaGpuPointSetPublishPayload.LinkEventCopies
-            ? program.capacity * LiberaGpuPointSetPublishPayload.EventCopies : 0;
 
         /// <summary>Copies a snapshot into this system's World Field data (after its upload, before it steps).</summary>
         internal void InstallPointSet(LiberaGpuPointSetPublish publish)

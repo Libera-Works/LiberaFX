@@ -202,7 +202,7 @@ namespace LiberaFx.Unity
                 nextMappings.SetData(NewFieldMappings());
                 nextRows = Buffer(1, 16);
                 nextRows.SetData(new uint[4]);
-                nextConstraints = lent ? null : CreateConstraintPasses(metadata);
+                nextConstraints = lent ? null : CreateConstraintPasses(next);
                 created.Remove(particles); created.Remove(args);
                 nextResources = new LiberaGpuParticleResources(particles, metadata.particleLayout, null, args, nextQuad,
                     poolSlot: lent ? lent.resources.poolSlot : poolSlot, borrowed: lent);
@@ -481,8 +481,7 @@ namespace LiberaFx.Unity
             hasPrevEmitterTransform = true;
             DispatchSimulation(state, values, step.constraintTotal);
             BuildTopologies(state, elapsed, camera, BlendsRender ? LiberaGpuTopologyStage.Step : LiberaGpuTopologyStage.All);
-            ReduceFieldSource(state);
-            GatherParticleFields(state); // #120
+            ReadSources(state);
             StepDecals(state, camera); // #175
             StepLights(state, camera); // #150
             RuntimeExecuted = true;
@@ -536,7 +535,7 @@ namespace LiberaFx.Unity
             LiberaGpuWork.Run();
             if (constraints != null)
             {
-                constraints.Begin(state.particles, EventsBinding, BreakEvents, born, values.spawnCount, values.deltaTime);
+                constraints.Begin(state.particles, EventsBinding, born, values.spawnCount, values.deltaTime);
                 LinkConstraint(state, 0);
                 LiberaGpuWork.Clear();
                 AddStep(state, values, NativeGpuWorkStepPart.Update);
@@ -735,8 +734,6 @@ namespace LiberaFx.Unity
                 state.BeginMutation();
                 ClearParticles(state);
                 billboardSubmission?.Clear();
-                fieldReadback?.Stop(); // its points
-                foreach (var gather in particleFieldGathers) gather.Stop(); // its grids
                 ResetEventSpawn();
                 LiberaNative.libera_gpu_spawn_clock_stop(ref births);
                 QualityStopped = true;
@@ -808,8 +805,7 @@ namespace LiberaFx.Unity
             billboardSubmission?.Dispose();
             billboardSubmission = null;
             ReleaseTopologies();
-            ReleaseFieldReadback();
-            ReleaseParticleFieldGathers();
+            ReleaseSources();
             ReleaseModel();
             ReleaseMetaball();
             ReleaseDecal();

@@ -6,58 +6,15 @@ namespace LiberaFx.Unity
 {
     // #150 GPU Light Renderer ("builtin:light", docs/site/light-renderer.md). A fake light never leaves the GPU: a camera whose
     // view the card's box reaches has the Render Graph evaluated once a step, and LiberaFxFakeLights makes lights of the rows.
-    // Engine lights are objects of the scene: the rows are read back as for a GPU Decal Renderer (a ring of 3 that never waits),
+    // Engine lights are objects of the scene: the rows are read back as for a GPU Decal Renderer,
     // Core chooses among them, and the lights follow the particles 2-3 frames late.
     public sealed partial class LiberaGpuParticleRuntime
     {
-        // One read-back on its way. Kept, with its callback: a step allocates nothing (#388).
-        sealed class LightReadback
-        {
-            readonly LiberaGpuParticleRuntime owner;
-            readonly Action<AsyncGPUReadbackRequest> received;
-            Matrix4x4 place;
-            double time;
-            ulong ticket;
-            internal bool Busy { get; private set; }
-
-            internal LightReadback(LiberaGpuParticleRuntime owner)
-            {
-                this.owner = owner;
-                received = Received;
-            }
-
-            internal void Request(ulong forTicket)
-            {
-                Busy = true;
-                place = owner.effectToWorld;
-                time = owner.elapsed;
-                ticket = forTicket;
-                AsyncGPUReadback.Request(owner.work.Rows, received);
-            }
-
-            void Received(AsyncGPUReadbackRequest request)
-            {
-                Busy = false;
-                if (Array.IndexOf(owner.lightReadbacks, this) < 0 || request.hasError) return; // of a card that is gone
-                var data = request.GetData<float>();
-                if (owner.lightRows.Length != data.Length) owner.lightRows = new float[data.Length];
-                data.CopyTo(owner.lightRows);
-                owner.lightPlace = place;
-                owner.lightTime = time;
-                owner.lightTicket = ticket;
-                owner.lightFresh = true;
-            }
-        }
-
-        LightReadback[] lightReadbacks = Array.Empty<LightReadback>();
+        LiberaGpuRowsReadback lightReadback;
         LiberaFxFakeLights.Rows fakeLights;
         LiberaFxEngineLights engineLights;
         LiberaFxLightCard lightCard;
-        float[] lightRows = Array.Empty<float>();
-        bool lightFresh, lightStale;
-        ulong lightTicket;
-        double lightTime;
-        Matrix4x4 lightPlace = Matrix4x4.identity;
+        bool lightStale;
 
         internal int LightCapacity => program.capacity;
         internal float LightUnits => LiberaFxDrawSort.UnitsPerMetre(effectToWorld);
@@ -71,24 +28,24 @@ namespace LiberaFx.Unity
             lightStale = true;
             lightCard = new LiberaFxLightCard(gpuProgram.EngineLights, gpuProgram.LightMaximum);
             engineLights = new LiberaFxEngineLights(transform, nodeId);
-            lightReadbacks = new LightReadback[DecalReadbackRing];
-            for (var index = 0; index < lightReadbacks.Length; ++index) lightReadbacks[index] = new LightReadback(this);
+            lightReadback = new LiberaGpuRowsReadback(program.capacity * gpuProgram.renderStride);
             if (!gpuProgram.EngineLights) fakeLights = LiberaFxFakeLights.Add(this, sort);
         }
 
         // After a simulation step. Fake lights wait for a camera that sees them.
-        void StepLights(LiberaGpuParticleResources state, Camera camera)
+        unsafe void StepLights(LiberaGpuParticleResources state, Camera camera)
         {
             if (engineLights == null) return;
             lightStale = true;
             var ticket = PlaceLights(LiberaFxLodViews.DrawnAnywhere(drawSort, transform));
-            if (ticket == 0 || !SystemInfo.supportsAsyncGPUReadback) return;
-            foreach (var readback in lightReadbacks)
-            {
-                if (readback.Busy) continue;
-                if (EvaluateLights(state, camera)) readback.Request(ticket);
-                return;
-            }
+            if (ticket == 0) return;
+            var stamp = stackalloc double[16];
+            for (var lane = 0; lane < 12; ++lane) stamp[lane] = effectToWorld[lane / 4, lane % 4];
+            stamp[12] = elapsed;
+            stamp[13] = BitConverter.Int64BitsToDouble((long)ticket);
+            if (!lightReadback.Ask(stamp, out var tag)) return;
+            if (EvaluateLights(state, camera)) lightReadback.Copy(work.Rows, tag);
+            else LiberaGpuCopies.Lost(tag);
         }
 
         bool EvaluateLights(LiberaGpuParticleResources state, Camera camera)
@@ -126,18 +83,22 @@ namespace LiberaFx.Unity
         // The engine lights by Core, with the newest rows that came back. Not 0: Core wants the rows of this frame, with this ticket.
         unsafe ulong PlaceLights(bool visible)
         {
+            // As they were when the copy was asked for.
+            var fresh = lightReadback.Consume();
+            var stamp = lightReadback.stamp;
+            var place = Matrix4x4.identity;
+            for (var lane = 0; lane < 12; ++lane) place[lane / 4, lane % 4] = (float)stamp[lane];
             var rows = new NativeLightRows
             {
-                structSize = (uint)sizeof(NativeLightRows), count = (uint)Math.Min(program.capacity, lightRows.Length / gpuProgram.renderStride), stride = (uint)gpuProgram.renderStride,
-                unitsPerMetre = LiberaFxDrawSort.UnitsPerMetre(lightPlace), time = lightTime
+                structSize = (uint)sizeof(NativeLightRows), count = (uint)program.capacity, stride = (uint)gpuProgram.renderStride,
+                unitsPerMetre = LiberaFxDrawSort.UnitsPerMetre(place), time = stamp[12]
             };
             for (var slot = 0; slot < 4; ++slot) rows.slots[slot] = (uint)gpuProgram.lightSlots[slot];
-            for (var lane = 0; lane < 12; ++lane) rows.toWorld[lane] = lightPlace[lane / 4, lane % 4];
-            fixed (float* values = lightRows)
+            for (var lane = 0; lane < 12; ++lane) rows.toWorld[lane] = place[lane / 4, lane % 4];
+            fixed (float* values = lightReadback.rows)
             {
                 rows.values = values;
-                var output = lightCard.Update(visible, LiberaFxFakeLights.RowsAvailable, LightUnits, rows: lightFresh ? &rows : null, ticket: lightTicket);
-                lightFresh = false;
+                var output = lightCard.Update(visible, LiberaFxFakeLights.RowsAvailable, LightUnits, rows: fresh ? &rows : null, ticket: (ulong)BitConverter.DoubleToInt64Bits(stamp[13]));
                 engineLights.Show(output.lights, (int)output.count);
                 return output.ticket;
             }
@@ -158,8 +119,8 @@ namespace LiberaFx.Unity
             engineLights = null;
             lightCard?.Dispose();
             lightCard = null;
-            lightReadbacks = Array.Empty<LightReadback>();
-            lightFresh = false;
+            lightReadback?.Dispose();
+            lightReadback = null;
         }
     }
 }

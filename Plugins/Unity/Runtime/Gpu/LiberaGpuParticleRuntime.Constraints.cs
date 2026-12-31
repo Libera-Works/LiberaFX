@@ -16,9 +16,8 @@ namespace LiberaFx.Unity
 
         // Configure: the kernels and scratch of a program with constraints (null without); the caller adopts or
         // disposes the result.
-        static LiberaGpuConstraintPasses CreateConstraintPasses(LiberaGpuMetadata metadata) =>
-            metadata.constraints.Length == 0 ? null
-                : new LiberaGpuConstraintPasses(metadata.constraints, metadata.capacity, metadata.particleLayout);
+        static LiberaGpuConstraintPasses CreateConstraintPasses(LiberaGpuProgram program) =>
+            program.Metadata.constraintShapes.Length == 0 ? null : new LiberaGpuConstraintPasses(program);
 
         void AdoptConstraintPasses(LiberaGpuConstraintPasses next)
         {

@@ -142,7 +142,7 @@ namespace LiberaFx.Unity.Editor
                 Time.timeScale = 1;
                 Time.captureDeltaTime = 1f / 60;
                 LiberaFxQuality.Tier = -1;
-                LiberaFluidFieldReadback.LoseNext = 0;
+                LiberaGpuCopies.LoseNext = 0;
                 File.WriteAllText(Path.Combine(output, scene.name + ".json"),
                     $"{{\"error\":{Quoted(wrong)},\"reads\":{{{reads}}},\"frames\":{{{counts}}},\"answers\":{{{answers}}},\"told\":[{string.Join(",", told.Select(Quoted))}]}}");
                 yield return null;
@@ -445,7 +445,7 @@ namespace LiberaFx.Unity.Editor
                         break;
                     case "interpolate": effect.RenderInterpolation = step.on; break;
                     case "tier": LiberaFxQuality.Tier = step.tier; break;
-                    case "lose": LiberaFluidFieldReadback.LoseNext = step.frames; break;
+                    case "lose": LiberaGpuCopies.LoseNext = step.frames; break;
                     case "play":
                         result = effect.Play();
                         if (effect == first) played = 0;
@@ -502,9 +502,11 @@ namespace LiberaFx.Unity.Editor
             var particles = asked ? effect.GetComponentsInChildren<LiberaGpuParticleRuntime>(true) : Array.Empty<LiberaGpuParticleRuntime>();
             var flat = asked ? effect.RootFluidsForDiagnostics.Concat(effect.GroupFluidsForDiagnostics()).ToArray() : null;
             var volumes = asked ? effect.RootVolumesForDiagnostics.Concat(effect.GroupVolumesForDiagnostics()).ToArray() : null;
-            var points = !asked ? Array.Empty<int>() : volumes.Where(volume => volume.FieldReadback != null).Select(volume => volume.FieldReadback.Deliveries)
-                .Concat(particles.Where(gpu => gpu.IsFieldSource).Select(gpu => gpu.FieldPointDeliveries)).ToArray();
-            var gathers = particles.Where(gpu => gpu.ParticleFieldCount != 0).Select(gpu => gpu.ParticleFieldGather(0).Deliveries);
+            IEnumerable<uint> Deliveries(uint kind) => particles.Select(gpu => Enumerable.Range(0, gpu.SourceCount).Select(gpu.Source).FirstOrDefault(source => source.kind == kind))
+                .Where(source => source != null).Select(source => source.State.deliveries);
+            var points = !asked ? Array.Empty<uint>() : volumes.Where(volume => volume.CellsSource != null).Select(volume => volume.CellsSource.State.deliveries)
+                .Concat(Deliveries(LiberaNative.LIBERA_GPU_SOURCE_POINTS)).ToArray();
+            var gathers = Deliveries(LiberaNative.LIBERA_GPU_SOURCE_PARTICLE_GRID);
             var simulated = asked ? flat.Select(fluid => (double)fluid.SimulationTime).Concat(volumes.Select(volume => (double)volume.SimulationTime)) : Array.Empty<double>();
             return $"\"points\":[{string.Join(",", points)}],\"gathers\":[{string.Join(",", gathers)}],\"simulated\":[{string.Join(",", simulated.Select(Number))}],";
         }
@@ -529,7 +531,7 @@ namespace LiberaFx.Unity.Editor
             }).ToArray();
             var fields = !wanted.fluids || !alive ? Array.Empty<string>() : effect.RootFluidsForDiagnostics.Concat(effect.GroupFluidsForDiagnostics()).Select(item => ("Fluid 2D", item.FluidField))
                 .Concat(effect.RootVolumesForDiagnostics.Concat(effect.GroupVolumesForDiagnostics()).Select(item => ("Fluid 3D", item.FluidField))).Where(item => item.FluidField != null)
-                .Select(item => $"{{\"kind\":{Quoted(item.Item1)},\"grids\":{item.FluidField.GridsMade},\"deliveries\":{item.FluidField.Deliveries},\"speed\":{Number(item.FluidField.LastMaxSpeed)},\"texture\":0}}").ToArray();
+                .Select(item => $"{{\"kind\":{Quoted(item.Item1)},\"grids\":{item.FluidField.GridsMade},\"deliveries\":{item.FluidField.Source.State.deliveries},\"speed\":{Number(LiberaNative.libera_gpu_source_fastest(item.FluidField.Source.Handle))},\"texture\":0}}").ToArray();
             states.Add($"{{\"particles\":{effect.Statistics?.CpuParticles ?? 0},\"unborn\":{effect.Statistics?.Counters.Single(counter => counter.Id == "gpuEventSpawns").Value ?? 0},\"drawn\":{effect.RenderStatistics.uploadedVertices - HiddenRibbons(effect)},\"fluids\":[{string.Join(",", fields)}],{Received(effect, wanted.fluids && alive)}{Joined(effect, wanted.compute != "" && alive)}\"playing\":{(alive ? "true" : "false")},\"error\":{Quoted(effect.LastError ?? "")},\"time\":{Number(effect.EffectTime)},\"blend\":{Number(effect.RenderBlend)},\"together\":{effect.LastSimulationBatchSize},\"values\":{{{string.Join(",", values)}}},\"nodes\":{{{string.Join(",", nodes)}}}}}");
             foreach (var group in wanted.instances)
                 instances.Add(Quoted(group.role) + ":[" + string.Join(",", Instances(effect, Container(group)).Select(item => "{" + string.Join(",", group.values.Select(name =>
@@ -615,7 +617,7 @@ namespace LiberaFx.Unity.Editor
             publish.Region.GetData(region);
             if (made != NativeResult.Ok) throw new InvalidOperationException("Core makes no points of these particles");
             var words = region[0] == 0 && reference[0] == 0 && region.Length == reference.Length ? 8 : int.MaxValue;
-            return $"{{\"events\":{publish.Payload.events},\"joined\":{(publish.Payload.IsTopology ? "true" : "false")},\"primitives\":{publish.Payload.primitives},\"points\":{publish.Payload.points},\"queued\":{publish.ReadbackRequests},\"handedOver\":{publish.HandOffs},\"region\":{Bytes(region, words)},\"reference\":{Bytes(reference, words)}}}";
+            return $"{{\"events\":{publish.Payload.events},\"joined\":{(publish.Payload.IsTopology ? "true" : "false")},\"primitives\":{publish.Payload.primitives},\"points\":{publish.Payload.points},\"queued\":{publish.State.deliveries + publish.State.pending},\"handedOver\":{publish.State.deliveries},\"region\":{Bytes(region, words)},\"reference\":{Bytes(reference, words)}}}";
         }
 
         static string Bytes(uint[] words, int most)

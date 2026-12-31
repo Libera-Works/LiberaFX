@@ -17,9 +17,7 @@
     <Compile Include="..\Runtime\Interop\LiberaFxNativeTypes.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxName.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxPackageNames.cs" />
-    <Compile Include="..\Runtime\Interop\LiberaFxNativeFluidField.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxNativeGpuPointSets.cs" />
-    <Compile Include="..\Runtime\Interop\LiberaFxNativeParticleField.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxNativePostProcess.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxNativeStateSignals.cs" />
     <Compile Include="..\Runtime\Interop\LiberaFxNativeStatistics.cs" />

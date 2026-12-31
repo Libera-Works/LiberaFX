@@ -71,7 +71,7 @@ namespace LiberaFx.Unity
                 private ulong Alive => handle != 0 ? handle : throw new ObjectDisposedException(nameof(NativeSpawnableHostBase));
 
                 // Core's functions for this host (LiberaCalls.generated.cs). A wrong length is refused there, before the host is asked for.
-                private NativeHostCalls Core => new NativeHostCalls(this);
+                internal NativeHostCalls Core => new NativeHostCalls(this);
 
                 private static NativeResult Text(NativeResult result, byte[] bytes, out string text)
                 {
@@ -616,30 +616,6 @@ namespace LiberaFx.Unity
                         return LiberaNative.libera_spawnable_host_cpu_field_read(Alive, container, instance, field, first,
                             particles + offset, (uint)capacity, out written);
                 }
-                // #92: registered GPU source `source`'s Draw Matrix (16 lanes, row-major, translation at 3/7/11,
-                // effect space; null = identity): its points are captured into effect world through it.
-                internal NativeResult SetGpuFieldSourceDrawMatrix(uint source, double[] values) => Core.SetGpuFieldSourceDrawMatrix(source, values);
-                // W6-3 / W8-5: GPU particle system `source` as a World Field source (no tags removes it);
-                // points are count xyz triples in simulation space, ids one cell key per point.
-                internal NativeResult SetGpuFieldSource(uint source, string[] tags, double[] points, ulong[] ids)
-                {
-                    tags ??= Array.Empty<string>();
-                    points ??= Array.Empty<double>();
-                    ids ??= Array.Empty<ulong>();
-                    if (points.Length != ids.Length * 3) return NativeResult.InvalidArgument;
-                    var names = stackalloc IntPtr[Math.Max(tags.Length, 1)];
-                    var size = TextSize(tags);
-                    Span<byte> text = size <= 1024 ? stackalloc byte[size] : new byte[size];
-                    fixed (byte* first = text)
-                    fixed (double* xyz = points)
-                    fixed (ulong* keys = ids)
-                    {
-                        WriteText(tags, text, first, names);
-                        return LiberaNative.libera_spawnable_host_set_gpu_field_source(Alive, source, tags.Length == 0 ? null : (byte**)names,
-                            (uint)tags.Length, ids.Length == 0 ? null : xyz, ids.Length == 0 ? null : keys, (uint)ids.Length);
-                    }
-                }
-                internal bool GpuFieldSourceCollected(uint source) => Core.GpuFieldSourceCollected(source, out var collected) == NativeResult.Ok && collected != 0;
                 // W6-1: this scope's World Field bindings packed for GPU particles; grows words as needed.
                 internal NativeResult WorldFieldGpuData(byte[] containerId, ulong instance, int step, ref uint[] words, out int count)
                 {

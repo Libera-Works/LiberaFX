@@ -52,9 +52,8 @@ namespace LiberaFx.Unity
             return host.GpuSystemStopped(rootScope ? null : containerId, id);
         }
 
-        // domain -> world: the coordinate basis times the Draw Matrix (identity when unconnected). The owner's
-        // transform is never applied implicitly.
-        private void ApplyVolumes(NativeInstance.NativeSpawnableHostBase host)
+        // The Fields that push the fluids, as of this frame's advance.
+        private void ReadVolumeFields(NativeInstance.NativeSpawnableHostBase host)
         {
             if (host == null || volumePrograms.Count == 0) return;
             if (volumePrograms.Exists(volume => volume.UsesWorldFields))
@@ -63,38 +62,6 @@ namespace LiberaFx.Unity
                 if (fields != NativeResult.Ok)
                     throw new InvalidOperationException("Cannot read the World Fields of a Fluid 3D: " + fields + ".");
                 foreach (var volume in volumePrograms) volume.SetWorldFieldData(worldFieldWords, fieldWords);
-            }
-            var effectToWorld = host.EffectToHostMatrix();
-            var shown = owner && owner.gameObject.activeInHierarchy;
-            foreach (var volume in volumePrograms)
-                volume.UpdateTransform(effectToWorld * ReadDrawTransform(host, rootScope, containerId, instanceId, volume.DrawRows),
-                    effectToWorld, shown);
-        }
-
-        // As the GPU particle systems: register, enable Collect while a Field takes the tags, hand fresh points over.
-        private void HandOffVolumeFieldSources(NativeInstance.NativeSpawnableHostBase host)
-        {
-            if (host == null) return;
-            foreach (var volume in volumePrograms)
-            {
-                if (volume.FieldReadback == null) continue;
-                var source = FieldSourceId(volume.NodeId);
-                fieldSourceHost = host;
-                var registered = fieldSources.TryGetValue(source, out var hasPoints);
-                var collected = registered && !volume.Stopped && host.GpuFieldSourceCollected(source);
-                volume.FieldReadback.Enabled = collected;
-                var fresh = volume.FieldReadback.Consume(out var points, out var ids);
-                if (registered && !(fresh && collected) && (collected || !hasPoints)) continue;
-                if (!collected)
-                {
-                    points = Array.Empty<double>();
-                    ids = Array.Empty<ulong>();
-                }
-                var result = host.SetGpuFieldSource(source, volume.FieldSource.tags, points, ids);
-                if (result != NativeResult.Ok)
-                    throw new InvalidOperationException("Cannot hand a Fluid 3D to the World Field: " + result + ".");
-                fieldSources[source] = ids.Length != 0;
-                if (!registered) ScopeFieldSource(host, LiberaNative.LIBERA_FIELD_SOURCE_GPU_POINTS, source);
             }
         }
     }

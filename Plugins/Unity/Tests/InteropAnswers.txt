@@ -90,11 +90,6 @@ DispatchSignal(String nodeGuid)
   gone: FormatException: Unrecognized Guid format. <- (nodeGuid port); nodeGuid ''; nodeGuid with 0
   gone: ArgumentNullException: Value cannot be null. (Parameter 'input') <- nodeGuid null
   gone: disposed <- nodeGuid guid; nodeGuid guid 0
-FieldOrigin(Byte[] containerId, UInt64 instance, Double[] origin)
-  InvalidArgument <- (containerId known, instance 1, origin[1]); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; origin[0]; origin[12]; origin[16]; origin[17]; origin null
-  Ok <- origin[3]
-  gone: InvalidArgument <- (containerId known, instance 1, origin[1]); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; origin[0]; origin[12]; origin[16]; origin[17]; origin null
-  gone: disposed <- origin[3]
 Finish(Double seconds)
   Ok <- (seconds 0.5); seconds 0; seconds -1
   InvalidArgument <- seconds NaN
@@ -147,9 +142,6 @@ FireInstanceSignal(UInt64 generation, Byte[] container, UInt64 instance, String 
   InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0; values null; kind 99
   gone: disposed <- (generation known, container known, instance 1, name port, values[1], kind null); generation 0; container zero; container unknown; instance 0; instance 999; name ''; name guid; name guid 0; values[0]; values[3]; values[12]; values[16]; values[17]; kind Position; kind Vector; kind 99
   gone: InvalidArgument <- container null; container[0]; container[15]; container[17]; name null; name with 0; values null
-FluidFieldSourceReaders(UInt32 source)
-  0 <- (source 0); source 1; source 2
-  gone: disposed <- (source 0); source 1; source 2
 ForceTerminate()
   Ok <- ()
   gone: disposed <- ()
@@ -279,13 +271,6 @@ GpuBirths(Boolean burst, Byte[] container, Byte[] node, Double value)
   0 <- burst True; container[0]; container[15]; container[17]; node null; node[0]; node[15]; node[17]; value 0; value -1; value NaN
   gone: disposed <- (burst False, container known, node known, value 0.5); burst True; container null; container zero; container unknown; node null; node zero; node unknown; value 0; value -1; value NaN
   gone: 0 <- container[0]; container[15]; container[17]; node[0]; node[15]; node[17]
-GpuFieldSourceCollected(UInt32 source)
-  'False' <- (source 0); source 1; source 2
-  gone: disposed <- (source 0); source 1; source 2
-GpuPointSetReadBack(Byte[] containerId, UInt64 instance, UInt32 set)
-  'False' <- (containerId known, instance 1, set 0); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; instance 0; instance 999; set 1; set 2
-  gone: disposed <- (containerId known, instance 1, set 0); containerId null; containerId zero; containerId unknown; instance 0; instance 999; set 1; set 2
-  gone: 'False' <- containerId[0]; containerId[15]; containerId[17]
 GpuSystemStopped(Byte[] containerId, Byte[] system)
   'False' <- (containerId known, system known); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; system null; system[0]; system[15]; system[17]; system zero; system unknown
   gone: disposed <- (containerId known, system known); containerId null; containerId zero; containerId unknown; system null; system zero; system unknown
@@ -312,9 +297,6 @@ NotifyEndRequest(String userSignalNodeGuid)
   NodeNotFound <- userSignalNodeGuid guid
   gone: InvalidArgument <- (userSignalNodeGuid port); userSignalNodeGuid null; userSignalNodeGuid ''; userSignalNodeGuid with 0; userSignalNodeGuid guid 0
   gone: disposed <- userSignalNodeGuid guid
-ParticleFieldSourceCollected(UInt32 source)
-  'False' <- (source 0); source 1; source 2
-  gone: disposed <- (source 0); source 1; source 2
 PointSetBoneTurns(UInt64 slot, out Boolean wanted)
   Ok, wanted 'False' <- (slot 1); slot 0; slot 4839389974674415512
   gone: disposed, wanted null <- (slot 1); slot 0; slot 4839389974674415512
@@ -402,20 +384,6 @@ ScopeClock(Byte[] containerId, UInt64 instance)
 SetCoordinateBasis(CoordinateBasis basis)
   Busy <- (basis default)
   gone: disposed <- (basis default)
-SetFieldSourceScope(UInt32 kind, UInt32 source, Byte[] containerId, UInt64 instance)
-  NotReady <- (kind 0, source 0, containerId known, instance 1); kind 1; kind 2; source 1; source 2; containerId unknown; instance 999
-  InvalidArgument <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0
-  gone: disposed <- (kind 0, source 0, containerId known, instance 1); kind 1; kind 2; source 1; source 2; containerId null; containerId zero; containerId unknown; instance 0; instance 999
-  gone: InvalidArgument <- containerId[0]; containerId[15]; containerId[17]
-SetFluidFieldSource(UInt32 source, String[] tags, Double[] domainToEffect, Double[] boxMin, Double[] boxSize, UInt32[] dims, Single[] cells)
-  InvalidArgument <- (source 0, tags[1], domainToEffect[1], boxMin[1], boxSize[1], dims[16], cells[36]); source 1; source 2; tags[2]; domainToEffect[0]; domainToEffect[3]; domainToEffect[12]; domainToEffect[16]; domainToEffect[17]; domainToEffect null; boxMin[0]; boxMin[3]; boxMin[12]; boxMin[16]; boxMin[17]; boxMin null; boxSize[0]; boxSize[3]; boxSize[12]; boxSize[16]; boxSize[17]; boxSize null; dims[0]; dims[3]; dims[15]; dims[17]; dims null; cells[0]; cells[17]; cells[18]; cells[48]; cells null
-  Ok <- tags null; tags[0]
-  gone: InvalidArgument <- (source 0, tags[1], domainToEffect[1], boxMin[1], boxSize[1], dims[16], cells[36]); source 1; source 2; tags[2]; domainToEffect[0]; domainToEffect[3]; domainToEffect[12]; domainToEffect[16]; domainToEffect[17]; domainToEffect null; boxMin[0]; boxMin[3]; boxMin[12]; boxMin[16]; boxMin[17]; boxMin null; boxSize[0]; boxSize[3]; boxSize[12]; boxSize[16]; boxSize[17]; boxSize null; dims[0]; dims[3]; dims[15]; dims[17]; dims null; cells[0]; cells[17]; cells[18]; cells[48]; cells null
-  gone: disposed <- tags null; tags[0]
-SetFluidGrid(UInt32 source, UInt32[] dims, out UInt32 grid)
-  InvalidArgument, grid 0 <- (source 0, dims[16]); source 1; source 2; dims[0]; dims[3]; dims[15]; dims[17]; dims null
-  gone: InvalidArgument, grid 0 <- (source 0, dims[16]); source 1; source 2; dims[0]; dims[15]; dims[17]; dims null
-  gone: disposed, grid null <- dims[3]
 SetGameProperty(LiberaFxName name, Double[] values)
   NodeNotFound <- (name 'spawn', values[1]); name ''; name 'nobody'; values[0]; values[3]; values[12]; values[16]; values[17]
   InvalidArgument <- values null
@@ -441,21 +409,6 @@ SetGameSpatialProperty(String name, SpatialValueKind kind, Double[] values)
   NodeNotFound <- values[3]
   gone: disposed <- (name port, kind Position, values[1]); name ''; name with 0; name guid; name guid 0; kind Vector; kind 99; values[0]; values[3]; values[12]; values[16]; values[17]
   gone: InvalidArgument <- name null; values null
-SetGpuFieldSource(UInt32 source, String[] tags, Double[] points, UInt64[] ids)
-  InvalidArgument <- (source 0, tags[1], points[1], ids[1]); source 1; source 2; tags null; tags[0]; tags[2]; points[0]; points[12]; points[16]; points[17]; points null; ids[0]; ids[4]; ids null
-  Ok <- points[3]
-  gone: InvalidArgument <- (source 0, tags[1], points[1], ids[1]); source 1; source 2; tags null; tags[0]; tags[2]; points[0]; points[12]; points[16]; points[17]; points null; ids[0]; ids[4]; ids null
-  gone: disposed <- points[3]
-SetGpuFieldSourceDrawMatrix(UInt32 source, Double[] values)
-  InvalidArgument <- (source 0, values[1]); source 1; source 2; values[0]; values[3]; values[12]; values[17]
-  NotReady <- values[16]; values null
-  gone: InvalidArgument <- (source 0, values[1]); source 1; source 2; values[0]; values[3]; values[12]; values[17]
-  gone: disposed <- values[16]; values null
-SetGpuPointSet(Byte[] containerId, UInt64 instance, UInt32 set, UInt32[] words)
-  InvalidHandle <- (containerId known, instance 1, set 0, words[16]); containerId unknown; instance 999; set 1; set 2; words[3]; words[15]; words[17]
-  InvalidArgument <- containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; instance 0; words[0]; words null
-  gone: disposed <- (containerId known, instance 1, set 0, words[16]); containerId null; containerId zero; containerId unknown; instance 0; instance 999; set 1; set 2; words[3]; words[15]; words[17]
-  gone: InvalidArgument <- containerId[0]; containerId[15]; containerId[17]; words[0]; words null
 SetHostQuality(HostQualitySnapshot snapshot)
   Ok <- (snapshot default)
   gone: disposed <- (snapshot default)
@@ -479,11 +432,6 @@ SetOwnerMatrix(Double[] values)
   NodeNotFound <- values[12]; values[16]
   gone: InvalidArgument <- (values[1]); values[0]; values[3]; values[17]; values null
   gone: disposed <- values[12]; values[16]
-SetParticleFieldSource(UInt32 source, UInt32 field, UInt32[] dims, UInt32[] cells)
-  InvalidArgument <- (source 0, field 0, dims[16], cells[16]); source 1; source 2; field 1; field 2; dims[0]; dims[3]; dims[15]; dims[17]; cells[0]; cells[3]; cells[15]; cells[17]
-  Ok <- dims null; cells null
-  gone: InvalidArgument <- (source 0, field 0, dims[16], cells[16]); source 1; source 2; field 1; field 2; dims[0]; dims[3]; dims[15]; dims[17]; cells[0]; cells[3]; cells[15]; cells[17]
-  gone: disposed <- dims null; cells null
 SetPointSetBonePose(UInt64 slot, Single[] matrices, Single[] bones, Single[] rest)
   InvalidArgument <- (slot 1, matrices[36], bones[36], rest[36]); slot 0; slot 4839389974674415512; matrices[0]; matrices[17]; matrices[18]; matrices[48]; matrices null; bones[0]; bones[17]; bones[18]; bones[48]; bones null; rest[0]; rest[17]; rest[18]; rest[48]; rest null
   gone: disposed <- (slot 1, matrices[36], bones[36], rest[36]); slot 0; slot 4839389974674415512; bones null; rest null

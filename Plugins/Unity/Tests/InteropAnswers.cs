@@ -16,7 +16,7 @@ namespace LiberaFx.Unity.Tests
     {
         // Not calls of Core, or calls that hand a host over.
         private static readonly HashSet<string> Left = new HashSet<string> { "Dispose", "GiveToPlayer", "UseNamesOf", "MakeEvent", "GetEventPort", "Finalize",
-            "GpuPayload", "RenderDescription" }; // no answers but objects, with destructors of their own
+            "GpuPayload", "RenderDescription", "get_Core" }; // no answers but objects, with destructors of their own
         private const int Most = 6000; // combinations of one method
 
         internal static string Table(string[] packages, bool all)

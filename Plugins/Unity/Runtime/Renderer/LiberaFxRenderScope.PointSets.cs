@@ -4,8 +4,8 @@ namespace LiberaFx.Unity
 {
     // GPU particles and GPU topologies as Point Set sources (#140, docs/design/gpu-point-set-sources.md §4): after
     // every system's World Field upload and before any system steps, each published set is snapshotted (what the
-    // last step left), installed into every GPU system of this scope that has World Field data, and read back for
-    // CPU readers only while one reads it.
+    // last step left), installed into every GPU system of this scope that has World Field data, and read back by
+    // Core for readers on the CPU (LiberaGpuSource).
     internal sealed partial class LiberaFxRenderScope
     {
         // #479: the surfaces whose edges join GPU particles (Surface Edges), sent to the topologies when they change.
@@ -38,26 +38,9 @@ namespace LiberaFx.Unity
                 if (!gpu || gpu.PointSetPublishCount == 0) continue;
                 any = true;
                 var stopped = gpuDrawTransforms.TryGetValue(gpu, out var prepared) && SystemStopped(host, gpu, prepared.nodeId);
-                if (stopped && !gpu.QualityStopped) gpu.StopPointSets(); // #549: its sets are empty from now on
-                // Regions read back in earlier frames reach CPU readers before the next advance (2-3 frames late).
-                for (var index = 0; index < gpu.PointSetPublishCount; ++index)
-                {
-                    var publish = gpu.PointSetPublish(index);
-                    if (!publish.Consume(out var words) || !host.GpuPointSetReadBack(scopeContainer, scopeInstance, publish.Set)) continue;
-                    var result = host.SetGpuPointSet(scopeContainer, scopeInstance, publish.Set, words);
-                    publish.RecordHandOff(result);
-                    if (result != NativeResult.Ok)
-                        throw new InvalidOperationException("Cannot hand a GPU Point Set to its CPU readers: " + result + ".");
-                }
-                if (stopped) continue;
-                // A frame without a step takes no snapshot: that would clear the events before a reader took them.
-                if (!gpu.WantsStep(delta)) continue;
-                gpu.SnapshotPointSets();
-                for (var index = 0; index < gpu.PointSetPublishCount; ++index)
-                {
-                    var publish = gpu.PointSetPublish(index);
-                    if (last && host.GpuPointSetReadBack(scopeContainer, scopeInstance, publish.Set)) publish.RequestReadback();
-                }
+                // A frame without a step takes no snapshot: that would clear the events before a reader took them. #549: a system that stops has
+                // empty sets from now on.
+                if (stopped ? !gpu.QualityStopped : gpu.WantsStep(delta)) gpu.SnapshotPointSets(last, stopped);
             }
             if (!any) return;
             foreach (var source in gpuPrograms)

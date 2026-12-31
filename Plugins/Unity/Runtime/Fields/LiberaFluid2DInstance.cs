@@ -41,8 +41,7 @@ namespace LiberaFx.Unity
         internal RenderTexture ColorOutput => colorOutput;
         internal double DiscardedDelta { get; private set; }
         internal int LastSubsteps { get; private set; }
-        // Fluid Field (field-kinds.md §7.1): the coarse grid's downloads while a Field collects the tags.
-        internal LiberaFluidFieldReadback FluidField { get; private set; }
+        internal LiberaFluidField FluidField { get; private set; } // null: not a source
 
         internal static ComputeShader ValidateAssets()
         {
@@ -59,7 +58,7 @@ namespace LiberaFx.Unity
         }
 
         internal LiberaFluid2DInstance(Transform owner, LiberaFxPreparedFluidProgram prepared,
-            LiberaFxRenderStatisticsCounter statistics)
+            LiberaFxRenderStatisticsCounter statistics, in LiberaGpuSourceScope scope = default)
         {
             this.owner = owner;
             // Identity until the scope places it: an unconnected Draw Matrix is the host world origin.
@@ -72,8 +71,8 @@ namespace LiberaFx.Unity
             drawRows = prepared.drawMatrixRowNodeBytes;
             var native = settings.Native();
             NativeDescriptions.Require(LiberaNative.libera_fluid2d_validate(&native), "libera_fluid2d_validate");
-            work = new LiberaGpuKeptBuffers { readBack = _ => FluidField.Taken() };
-            if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
+            work = new LiberaGpuKeptBuffers();
+            FluidField = LiberaFluidField.Of(prepared.fluidField, scope, prepared.payload, LiberaNative.LIBERA_GPU_SOURCE_OF_FLUID2D, prepared.index);
             PlaceDomain();
             memoryCounter = statistics;
             try
@@ -157,21 +156,19 @@ namespace LiberaFx.Unity
             if (delta == 0) return;
             // A Flow Map stands still: it is made once for each of its readers. One that went away and comes back is served again.
             var native = settings.Native();
-            NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid2d_needs_step(&native, ref state, FluidField?.Readers ?? 0,
-                FluidField != null && FluidField.TakeLost() ? 1u : 0u, out var needed), "libera_gpu_work_fluid2d_needs_step");
+            NativeDescriptions.Require(LiberaNative.libera_gpu_work_fluid2d_needs_step(&native, ref state, FluidField?.Source.State.readers ?? 0,
+                FluidField != null && FluidField.Source.TakeLost() ? 1u : 0u, out var needed), "libera_gpu_work_fluid2d_needs_step");
             if (needed == 0) return;
             if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
-            FluidField?.BeginStep();
-            Run(delta);
+            Run(delta, FluidField != null && FluidField.BeginStep());
         }
 
         // delta 0: a fluid that has not started shows how it begins.
-        private void Run(double delta)
+        private void Run(double delta, bool toGpu = false)
         {
             LiberaGpuWork.Clear(); // an exception may have left some
             var native = settings.Native(); // read each time: settings stay live
             var discarded = state.discarded;
-            var toGpu = delta > 0 && FluidField != null && FluidField.ForGpu;
             ref var item = ref LiberaGpuWork.AddFluid2D(work);
             fixed (NativeGpuWorkFluid2DState* kept = &state)
             {
@@ -194,19 +191,11 @@ namespace LiberaFx.Unity
                     item.sourceMapWhole = delta > 0 && SourceMapIsWhole() ? 1u : 0u;
                     item.sourceMapFromBottom = 1; // Unity's textures start at the bottom, a Flow Map at the first row of the picture
                 }
-                // Fluid Field: once per frame while a Field collects the tags, the coarse grids for its readers.
-                item.cpuGrid = delta > 0 && FluidField != null && FluidField.ForCpu() ? 1u : 0u;
+                // Fluid Field: once per frame while a Field collects the tags, the coarse grids for its readers. Core knows those on the CPU.
+                if (delta > 0 && FluidField != null) item.gridSource = FluidField.Source.Handle;
                 item.gpuGrid = toGpu ? 1u : 0u;
-                try
-                {
-                    LiberaGpuWork.Run();
-                    if (item.valid == 0) throw new InvalidOperationException("Core cannot step this Fluid 2D: its settings or its placement are not usable.");
-                }
-                catch
-                {
-                    FluidField?.GiveBack();
-                    throw;
-                }
+                LiberaGpuWork.Run();
+                if (item.valid == 0) throw new InvalidOperationException("Core cannot step this Fluid 2D: its settings or its placement are not usable.");
             }
             LastSubsteps = (int)item.substeps;
             DiscardedDelta = state.discarded - discarded;

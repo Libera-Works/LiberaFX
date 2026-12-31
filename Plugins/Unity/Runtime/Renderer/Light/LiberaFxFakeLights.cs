@@ -34,7 +34,8 @@ namespace LiberaFx.Unity
             internal int count;                                      // lights in rows
             internal readonly List<Rows> gpu = new List<Rows>();     // drawn behind them
             internal GraphicsBuffer buffer, counts;
-            internal uint step; // n of its last picture, 0: none
+            internal readonly ulong id = ++views; // the camera's, for Core, which keeps its resolution from picture to picture
+            static ulong views;
             internal int idle;
             internal Matrix4x4 toCamera; // Unity's
         }
@@ -90,7 +91,7 @@ namespace LiberaFx.Unity
         }
 
         internal static double UsedResolution(Camera camera) =>
-            camera && views.TryGetValue(camera, out var view) && view.step != 0 ? 1.0 / view.step : 0.0;
+            camera && views.TryGetValue(camera, out var view) ? LiberaNative.libera_fake_light_used(view.id) : 0.0;
 
         // Whether this graphics card can draw them: the balls read the lights in the vertex shader.
         internal static bool Available => !Refused && SystemInfo.maxComputeBufferInputsVertex > 0 && Shader && Shader.isSupported;
@@ -163,7 +164,8 @@ namespace LiberaFx.Unity
                 view.toCamera = toCamera;
                 return view;
             }
-            view.step = 0;
+            var unseen = new NativeFakeLightView();
+            NativeInstance.Check(LiberaNative.libera_fake_light_next(view.id, (ulong)Time.frameCount, resolution, 0, null, ref unseen, null, out _));
             if (++view.idle >= IdleFrames) Forget(camera, view);
             return null;
         }
@@ -197,9 +199,25 @@ namespace LiberaFx.Unity
                 if (!Shader) return;
                 material = new Material(Shader) { hideFlags = HideFlags.HideAndDontSave };
             }
-            var step = LiberaNative.libera_fake_light_step(resolution, (uint)width, (uint)height, view.step);
-            view.step = step == 0 ? 1u : step;
-            var n = (int)view.step;
+            // The picture lies in a texture as Unity draws it: its row 0 is the bottom of the view. Where rows count downwards,
+            // clip y points the other way (Options.z). Row 2 of the projection is the depth that the device stores, 0 to 1.
+            var stored = GL.GetGPUProjectionMatrix(projection, true);
+            var depthRow = stored.GetRow(2);
+            if (!SystemInfo.usesReversedZBuffer && !SystemInfo.graphicsUVStartsAtTop) depthRow = (depthRow + stored.GetRow(3)) * 0.5f; // OpenGL: -1 to 1
+            var lanes = stackalloc double[16];
+            for (var lane = 0; lane < 16; ++lane)
+            {
+                double value = lane / 4 == 2 ? depthRow[lane % 4] : projection[lane / 4, lane % 4];
+                lanes[lane] = lane % 4 == 2 ? -value : value; // Unity's camera looks along -z
+            }
+            var seen = new NativeFakeLightView
+            {
+                structSize = (uint)sizeof(NativeFakeLightView), width = (uint)width, height = (uint)height, pictureLight = 1,
+                clipUp = SystemInfo.graphicsUVStartsAtTop ? -1 : 1
+            };
+            fixed (Vector4* values = constants)
+                NativeInstance.Check(LiberaNative.libera_fake_light_next(view.id, (ulong)Time.frameCount, resolution, 1, lanes, ref seen, (float*)values, out _));
+            var n = (int)seen.step;
             int smallWidth = (width + n - 1) / n, smallHeight = (height + n - 1) / n;
             var count = view.count;
             var particles = count == MaximumLights ? 1ul : 0ul; // the CPU lights alone reach the limit
@@ -216,30 +234,6 @@ namespace LiberaFx.Unity
             if (counted) Collect(view, count, room);
             commands.SetGlobalBuffer(lightsId, view.buffer);
 
-            // The picture lies in a texture as Unity draws it: its row 0 is the bottom of the view. Where rows count downwards,
-            // clip y points the other way (Options.z).
-            var p = projection;
-            var flat = p.m33 != 0; // orthographic
-            // The depth that the device stores: row 2 of its own projection, 0 to 1.
-            var stored = GL.GetGPUProjectionMatrix(p, true);
-            float a = stored.m22, b = stored.m23;
-            if (!SystemInfo.usesReversedZBuffer && !SystemInfo.graphicsUVStartsAtTop) // OpenGL: -1 to 1
-            {
-                a = (a + stored.m32) * 0.5f;
-                b = (b + stored.m33) * 0.5f;
-            }
-            var seen = new NativeFakeLightView
-            {
-                structSize = (uint)sizeof(NativeFakeLightView), width = (uint)width, height = (uint)height, step = view.step,
-                orthographic = flat ? 1u : 0u, pictureLight = 1, clipUp = SystemInfo.graphicsUVStartsAtTop ? -1 : 1
-            };
-            seen.scale[0] = p.m00;
-            seen.scale[1] = p.m11;
-            seen.shift[0] = flat ? p.m03 : -p.m02;
-            seen.shift[1] = flat ? p.m13 : -p.m12;
-            seen.depth[0] = flat ? b : -a;
-            seen.depth[1] = flat ? -a : b;
-            fixed (Vector4* values = constants) NativeInstance.Check(LiberaNative.libera_fake_light_constants(&seen, (float*)values));
             commands.SetGlobalVector(screenId, constants[0]);
             commands.SetGlobalVector(smallId, constants[1]);
             commands.SetGlobalVector(unprojectId, constants[2]);

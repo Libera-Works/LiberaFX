@@ -27,9 +27,7 @@ namespace LiberaFx.Unity
         readonly LiberaFxRenderStatisticsCounter memoryCounter;
         readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
         long reservedBytes;
-        // The tags of the read-backs that a list asks for.
-        const uint CellsTag = 0, GridTag = 1;
-        readonly LiberaGpuKeptBuffers work;
+        readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers();
         readonly uint seed;
         NativeGpuWorkFluid3DState state;
         ComputeBuffer[] fields;
@@ -50,10 +48,9 @@ namespace LiberaFx.Unity
 
         internal string NodeId { get; }
         internal byte[][] DrawRows { get; }
-        internal LiberaGpuFieldSourcePayload FieldSource { get; }
-        internal LiberaGpuFieldReadback FieldReadback { get; private set; }
-        // Fluid Field (field-kinds.md §7.1): the coarse grid's downloads while a Field collects the tags.
-        internal LiberaFluidFieldReadback FluidField { get; private set; }
+        // Its dense cells as points of a World Field, already in effect space. Null: not a source, as FluidField.
+        internal LiberaGpuSource CellsSource { get; private set; }
+        internal LiberaFluidField FluidField { get; private set; }
         internal bool UsesWorldFields => settings.pushedBy >= 0;
         internal uint StepOrder => settings.stepOrder;
         internal int LastSubsteps { get; private set; }
@@ -74,14 +71,12 @@ namespace LiberaFx.Unity
         }
 
         internal LiberaFluid3DInstance(Transform owner, LiberaFxPreparedFluid3DProgram prepared, LiberaFxRenderStatisticsCounter statistics,
-            uint seed = 0)
+            uint seed = 0, in LiberaGpuSourceScope scope = default)
         {
             this.owner = owner;
             this.seed = seed;
-            work = new LiberaGpuKeptBuffers { readBack = tag => tag == CellsTag ? FieldReadback.Taken() : FluidField.Taken() };
             NodeId = prepared.nodeId;
             DrawRows = prepared.drawMatrixRowNodeBytes;
-            FieldSource = prepared.fieldSource;
             settings = prepared.settings;
             fluidGrids = new LiberaFluidGridReader(settings.inLoop != 0);
             var native = settings.Native();
@@ -105,8 +100,9 @@ namespace LiberaFx.Unity
                 var nodeData = new Vector4[32];
                 for (var index = 0; index < nodeData.Length; index++) nodeData[index] = Vector(nodeVectors.vectors, index);
                 nodes.SetData(nodeData);
-                if (FieldSource != null) FieldReadback = new LiberaGpuFieldReadback(FieldSource, reduction: false);
-                if (prepared.fluidField != null) FluidField = new LiberaFluidFieldReadback(prepared.fluidField);
+                const uint source = LiberaNative.LIBERA_GPU_SOURCE_OF_FLUID3D;
+                if (prepared.fieldSource) CellsSource = LiberaGpuSource.Of(scope, prepared.payload, source, prepared.index, LiberaNative.LIBERA_GPU_SOURCE_POINTS);
+                FluidField = LiberaFluidField.Of(prepared.fluidField, scope, prepared.payload, source, prepared.index);
                 for (var index = 0; index < surfaceEvents.Length; ++index)
                     surfaceEvents[index] = new LiberaFluid3DSurfaceEvents(prepared.surfaceEvents[index]);
                 light = LiberaFluid3DLight.Create(settings, owner);
@@ -132,7 +128,6 @@ namespace LiberaFx.Unity
             {
                 LastSubsteps = 0;
                 FluidField?.Stop();
-                FieldReadback?.Stop();
                 Run(0, stop: true);
             }
             Stopped = stopped;
@@ -149,17 +144,16 @@ namespace LiberaFx.Unity
 
         void Run(double delta, bool stop)
         {
-            var steps = delta > 0;
+            bool steps = delta > 0, toGpu = false;
             if (steps)
             {
                 if (worldFieldWords > 0) fluidGrids.Place(worldFieldData);
-                FluidField?.BeginStep();
+                toGpu = FluidField != null && FluidField.BeginStep();
             }
             LiberaGpuWork.Clear(); // an exception may have left some
             var native = settings.Native();
             var sprays = stackalloc NativeGpuWorkFluid3DSpray[surfaceEvents.Length];
             ref var item = ref LiberaGpuWork.AddFluid3D(work);
-            var toGpu = steps && FluidField != null && FluidField.ForGpu;
             fixed (NativeGpuWorkFluid3DState* kept = &state)
             {
                 item.settings = &native;
@@ -184,29 +178,11 @@ namespace LiberaFx.Unity
                 if (steps || state.sprayed != 0)
                     foreach (var events in surfaceEvents) events.Publish.AddParticles(events.Records, LiberaGpuLayout.FullLayout);
                 // Once per frame while a Field collects the tags: the coarse grids, and dense cells into the table (W6-3).
-                if (steps && FluidField != null && FluidField.ForCpu())
-                {
-                    item.cpuGrid = 1;
-                    item.cpuGridTag = GridTag;
-                }
+                if (steps && FluidField != null) item.gridSource = FluidField.Source.Handle;
                 item.gpuGrid = toGpu ? 1u : 0u;
-                if (steps && FieldReadback != null && FieldReadback.Begin(out var table))
-                {
-                    item.cells = LiberaGpuWork.Give(table);
-                    item.cellSlots = LiberaGpuFieldReadback.Slots;
-                    item.cellSize = FieldReadback.Cell;
-                    item.cellsTag = CellsTag;
-                }
-                try
-                {
-                    LiberaGpuWork.Run();
-                    if (item.valid == 0) throw new InvalidOperationException("Core cannot step this Fluid 3D: its settings or its placement are not usable.");
-                }
-                catch
-                {
-                    FluidField?.GiveBack();
-                    throw;
-                }
+                if (steps && CellsSource != null) item.cellsSource = CellsSource.Handle;
+                LiberaGpuWork.Run();
+                if (item.valid == 0) throw new InvalidOperationException("Core cannot step this Fluid 3D: its settings or its placement are not usable.");
             }
             LastSubsteps = (int)item.substeps;
             if (item.recorded == 0) return;
@@ -302,8 +278,8 @@ namespace LiberaFx.Unity
             submission = null;
             if (extent) LiberaFxWaterExtent.Remove();
             extent = false;
-            FieldReadback?.Dispose();
-            FieldReadback = null;
+            CellsSource?.Dispose();
+            CellsSource = null;
             FluidField?.Dispose();
             FluidField = null;
             light?.Dispose();

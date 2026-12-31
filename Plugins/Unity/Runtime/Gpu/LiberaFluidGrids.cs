@@ -4,6 +4,71 @@ using UnityEngine;
 
 namespace LiberaFx.Unity
 {
+    /// <summary>The grid of a tagged Fluid 2D / 3D for the readers on the GPU (docs/design/field-kinds.md §7.1, liberafx/engine/Fields/LbFluidField.h),
+    /// read and checked by Core against the fluid's settings (libera_gpu_payload_fluid).</summary>
+    internal sealed class LiberaFluidFieldGrid
+    {
+        internal readonly uint[] dims = { 1, 1, 1 };
+        internal readonly double[] boxMin = new double[3], boxSize = { 1, 1, 1 };
+        internal int CellCount => (int)(dims[0] * dims[1] * dims[2]);
+    }
+
+    /// <summary>A fluid as a Fluid Field source (field-kinds.md §7.1): Core reads its coarse grid for the CPU (Source); its readers on the GPU copy
+    /// the one that is made here (LiberaFluidGrids, #455).</summary>
+    internal sealed class LiberaFluidField : IDisposable
+    {
+        readonly LiberaFluidFieldGrid grid;
+        readonly double[] placement = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }; // domain -> effect, row-major
+        uint id; // of the grid; 0 until the host has published
+
+        internal LiberaGpuSource Source { get; }
+        /// <summary>Grids made on the GPU (tests).</summary>
+        internal int GridsMade { get; private set; }
+
+        LiberaFluidField(LiberaFluidFieldGrid grid, LiberaGpuSource source)
+        {
+            this.grid = grid;
+            Source = source;
+        }
+
+        /// <summary>Null: the fluid has no tags, or there is no host.</summary>
+        internal static LiberaFluidField Of(LiberaFluidFieldGrid grid, in LiberaGpuSourceScope scope, NativeGpuPayload payload, uint owner, uint index)
+        {
+            var source = grid == null ? null : LiberaGpuSource.Of(scope, payload, owner, index, LiberaNative.LIBERA_GPU_SOURCE_FLUID_GRID);
+            return source == null ? null : new LiberaFluidField(grid, source);
+        }
+
+        internal void Place(in Matrix4x4 domainToEffect)
+        {
+            for (var lane = 0; lane < 16; ++lane) placement[lane] = domainToEffect[lane / 4, lane % 4];
+            Source.Place(domainToEffect);
+        }
+
+        /// <summary>Before the fluid steps, which overwrites its scratch. Whether somebody reads its grid on the GPU.</summary>
+        internal bool BeginStep()
+        {
+            var state = Source.State;
+            id = state.grid;
+            LiberaFluidGrids.BeginStep(id);
+            return (state.readers & LiberaNative.LIBERA_FLUID_READ_BY_GPU) != 0;
+        }
+
+        internal void Made(ComputeBuffer cells)
+        {
+            LiberaFluidGrids.Made(id, cells, grid, placement);
+            ++GridsMade;
+        }
+
+        /// <summary>The fluid is switched off: its readers on the GPU find no grid until it steps again.</summary>
+        internal void Stop() => LiberaFluidGrids.Remove(id);
+
+        public void Dispose()
+        {
+            Stop();
+            Source.Dispose();
+        }
+    }
+
     /// <summary>
     /// The grids of tagged fluids on the GPU (#455, docs/design/fluid-fields.md), as Core's gpu::FluidGridShare for the C++
     /// engines (liberafx/engine/Fields/LbFluidGridShare.h, which says who takes which grid). One table for the whole engine,
@@ -111,7 +176,7 @@ namespace LiberaFx.Unity
         const int HeaderWords = 28; // world_field_pack::kLbFluidHeaderWords
         readonly bool late;
         uint[] words = Array.Empty<uint>();
-        NativeFluidGrid[] grids = Array.Empty<NativeFluidGrid>();
+        NativeWorldFieldFluidGrid[] grids = Array.Empty<NativeWorldFieldFluidGrid>();
         int count, gridCount;
 
         /// <param name="late">The reader is a fluid in a loop: it takes the grid of the frame before.</param>
@@ -126,9 +191,9 @@ namespace LiberaFx.Unity
             {
                 Require(LiberaNative.libera_world_field_fluid_grids(data, (uint)sourceCount, null, 0, out var found, out var block));
                 if (found == 0) return sourceCount;
-                if (grids.Length < found) grids = new NativeFluidGrid[found];
-                fixed (NativeFluidGrid* output = grids)
-                    Require(LiberaNative.libera_world_field_fluid_grids(data, (uint)sourceCount, (NativeWorldFieldFluidGrid*)output, found, out found, out block));
+                if (grids.Length < found) grids = new NativeWorldFieldFluidGrid[found];
+                fixed (NativeWorldFieldFluidGrid* output = grids)
+                    Require(LiberaNative.libera_world_field_fluid_grids(data, (uint)sourceCount, output, found, out found, out block));
                 if (words.Length < sourceCount) words = new uint[source.Length];
                 Array.Copy(source, words, sourceCount);
                 count = sourceCount;
