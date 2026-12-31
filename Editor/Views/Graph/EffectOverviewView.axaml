@@ -20,8 +20,7 @@
             <Setter Property="Padding" Value="12" />
         </Style>
         <Style Selector="TextBox.overview-comment">
-            <Setter Property="MinHeight" Value="0" />
-            <Setter Property="Height" Value="20" />
+            <Setter Property="MinHeight" Value="20" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Background" Value="Transparent" />
@@ -106,7 +105,7 @@
                 <ContentControl x:Name="WorldEffectLines" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" />
                 <!-- Middle: the Effect Graph. -->
                 <Border x:Name="EffectCard" Classes="overview-card middle" Grid.Row="2" Grid.Column="2" PointerPressed="OnCardPointerPressed">
-                    <Grid RowDefinitions="24,8,118,8,20,8,*">
+                    <Grid RowDefinitions="24,8,118,8,Auto,8,*">
                         <DockPanel>
                             <Button x:Name="EditEffect" DockPanel.Dock="Right" Tag="Effect" Click="OnEditGraphClick" MinHeight="0" Height="24" Padding="10,0"
                                     VerticalContentAlignment="Center" FontSize="12" Background="{DynamicResource EffectBorderBrush}"

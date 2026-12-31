@@ -454,7 +454,7 @@ internal static class NumberDragTests
     // Boxes that hold a text. A number box that is missing here has no drag: give it NumberDrag.Kind.
     private static readonly string[] Texts =
     [
-        "Query", "Folder", "Details", "SearchHint", "EngineFolder", "Description", "SemanticUsage", "Tags", "PhysicalFolderName", "ResourceName", "Binding", "Legacy",
+        "EffectComment", "Query", "Folder", "Details", "SearchHint", "EngineFolder", "Description", "SemanticUsage", "Tags", "PhysicalFolderName", "ResourceName", "Binding", "Legacy",
         "Parameter", "HexBox", "KernelText", "Search", "CommentSource", "NewTag", "RootGameTags", "RenderView", "InspectorNodeName", "PointSetLibraryName", "Attribute",
         "Invitation", "StatisticsBudgetProfile", "PreviewEndpoint", "PreviewAccessToken", "PreviewFingerprint", "SelectedPart.Name", "CellName", "LibraryName", "PathPoints",
         "ScatterSizeText", "NameField", "DescriptionField", "CategoryField", "NoticesText", "FilterText", "LogText", "McpEndpoint", "TokenBox", "OperatorSkill", "WatchInput",
