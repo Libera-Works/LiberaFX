@@ -4,6 +4,7 @@ using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
 using LiberaFx.Tests;
 
@@ -44,13 +45,14 @@ internal static class NodePackCpuTests
         try
         {
             Values(root);
+            Messages(root);
             Refusals(root);
             CpuVersions(root);
             MadeByDll(root);
             MadeNodes(root);
         }
         finally { ProjectNodePacks.Use([], null); }
-        Console.WriteLine("Node pack operators on the CPU: values, refusals, C++, GPU only and nodes without a definition file.");
+        Console.WriteLine("Node pack operators on the CPU: values, messages, refusals, C++, GPU only and nodes without a definition file.");
     }
 
     private static void Values(string root)
@@ -186,6 +188,8 @@ internal static class NodePackCpuTests
             else if (kind.StartsWith("BreakVector", StringComparison.Ordinal)) made = [Input("a", 0)["xyzw".IndexOf(port![0])]];
             else if (kind.StartsWith("ScalarToVector", StringComparison.Ordinal)) made = [.. Enumerable.Repeat(Input("a", 0)[0], width)];
             else if (kind.StartsWith("Vector4ToVector", StringComparison.Ordinal)) made = Input("a", 0)[..width];
+            else if (SelectSchema.IsRuntime(node.Kind))
+                made = CoreValues.Vm(Enum.Parse<VmOp>("SelectF" + width), width, [Input("number", 1)[0], Input("limit", 1)[0], .. Input("below", width), .. Input("reached", width)]);
             else if (definition.Runtime is not null)
             {
                 var inputs = definition.InputPorts!.SelectMany(item => Input(item.Id, 0)).ToList();
@@ -195,14 +199,66 @@ internal static class NodePackCpuTests
             else
             {
                 var by = Input("b", width);
-                made = CoreValues.Vm(Enum.Parse<VmOp>(kind.Split("Vector")[0] + "F" + width), width, [.. Input("a", width), .. by]);
-                // What a running effect puts there (Core/Source/Vm/LbValueRules.cpp, #581).
-                if (kind.StartsWith("Divide", StringComparison.Ordinal)) made = [.. made.Select((value, lane) => by[lane] == 0 ? 0 : value)];
+                made = kind.StartsWith("Divide", StringComparison.Ordinal) && by.Contains(0) ? Divided(Input("a", width), by)
+                    : CoreValues.Vm(Enum.Parse<VmOp>(kind.Split("Vector")[0] + "F" + width), width, [.. Input("a", width), .. by]);
                 if (made.Any(value => !float.IsFinite(value))) throw new InvalidOperationException($"{kind} is not finite");
             }
             return values[(id, port)] = made;
         }
         return Of(result, null);
+    }
+
+    // A division by 0 in an effect that plays: Core's own rule for it (LbValueRules.cpp, #581).
+    private static readonly Dictionary<string, float[]> Known = [];
+    private static float[] Divided(float[] a, float[] b)
+    {
+        var key = string.Join(" ", a.Concat(b).Select(BitConverter.SingleToUInt32Bits));
+        if (Known.TryGetValue(key, out var known)) return known;
+        GraphNodeSnapshot Number(float[] value) => value.Length == 1 ? Node("Float", ("value", "float", (double)value[0])) : Node($"FloatX{value.Length}", ("value", $"vector{value.Length}", value.Select(lane => (double)lane).ToArray()));
+        var (first, second, divide) = (Number(a), Number(b), Node(a.Length == 1 ? "Divide" : $"DivideVector{a.Length}"));
+        return Known[key] = Play(new([first, second, divide], [new(first.Id, divide.Id, "a"), new(second.Id, divide.Id, "b")]), divide.Id, out _);
+    }
+
+    private static float[] Play(GraphSnapshot graph, Guid read, out string[] notes)
+    {
+        using var effect = new NativeSpawnableSession(new SpawnableGroupPackage(VfxProgram.Compile(graph).ToPackageBinary(), []) { AutoDestroyWhenIdle = false }, TestEnvironment.NativeLibrary());
+        effect.Advance(0);
+        notes = [.. effect.Report().Values.Select(note => note.Note)];
+        var value = effect.ReadRoot(read);
+        return [.. value.Lanes.Take(value.Width).Select(lane => (float)lane)];
+    }
+
+    /// <summary>A formula that guards itself: the side that select did not choose is no mistake of the author (#359), the chosen one is told (#581).</summary>
+    private static void Messages(string root)
+    {
+        // v is a Float3 and x its first number: each formula is played with v and, as one number, with x for v.
+        (string Formula, float A, float Want, bool Told)[] cases =
+        [
+            ("select(greaterthan(x, 0), 1 / v, v * 0)", 0, 0, false), ("select(greaterthan(x, 0), 1 / v, v * 0)", 2, 0.5f, false), ("select(greaterthan(x, 0), 1 / v + 1, v + 3)", 0, 3, false),
+            ("select(greaterthan(x, 0), v + 1, 1 / v)", 0, 0, true), ("select(greaterthan(x, 0), v + 1, 1 / v)", 2, 3, false), ("1 / v", 0, 0, true),
+            ("select(greaterthan(x, 0), select(greaterthan(x, 1), v + 5, 1 / (v - 1)), v)", 1, 0, true), ("select(greaterthan(x, 0), select(greaterthan(x, 1), v + 5, 1 / (v - 1)), v)", 2, 7, false),
+            ("1 / v * select(greaterthan(x, 0), 1, 0)", 0, 0, true), // read by more than a Select
+            ("select(lessthan(x, 1), v, v + 5)", -0f, -0f, false) // the value as it is, as on the GPU
+        ];
+        var played = cases.SelectMany(item => new[] { (item, Wide: true), (item, Wide: false) })
+            .Select((one, index) => (one.item.A, one.item.Want, one.item.Told, one.Wide, Name: "Guard" + index,
+                Formula: one.Wide ? one.item.Formula.Replace("greaterthan(x", "greaterthan(a.x").Replace("lessthan(x", "lessthan(a.x").Replace("v", "a")
+                    : $"float3({one.item.Formula.Replace("(x", "(a.x").Replace("v", "a.x")}, 0, 1)")).ToArray();
+        var folder = Path.Combine(root, "messages");
+        Pack(folder, string.Join(",\n", played.Select(item => $$"""{ "id": "{{item.Name}}", "typePolicy": "Cross", "cpu": "graph", "renderNodes": ["Studio.{{item.Name}}"], "inputs": [{ "id": "a", "type": "Float3" }, { "id": "b", "type": "Float3" }], "graph": "{{item.Formula}}" }""")));
+        ProjectNodePacks.Use([folder], "studio");
+        if (ProjectNodePacks.Found.Single().Error is { } error) throw new InvalidOperationException(error);
+        foreach (var item in played) Definition(folder, item.Name, "FloatX3", 2);
+        Load(folder);
+        foreach (var item in played)
+        {
+            // The value is read behind the pack's node, times 1.
+            GraphNodeSnapshot Three(double value) => Node("FloatX3", ("value", "vector3", new[] { value, value, value }));
+            var (source, one, node, after) = (Three(item.A), Three(1), Node(GraphNodeDefinition.All.Single(found => found.QualifiedName == "Studio." + item.Name)), Node("MultiplyVector3"));
+            var got = Play(new([source, one, node, after], [new(source.Id, node.Id, "a"), new(node.Id, after.Id, "a", "value"), new(one.Id, after.Id, "b")]), after.Id, out var notes);
+            Require(got.Length == 3 && got.Take(item.Wide ? 3 : 1).All(value => BitConverter.SingleToInt32Bits(value) == BitConverter.SingleToInt32Bits(item.Want)), $"{item.Formula} of {item.A}: {Text([got])}, not {item.Want}");
+            Require(notes.SequenceEqual(item.Told ? ["Divide"] : []), $"{item.Formula} of {item.A} tells [{string.Join(", ", notes)}]");
+        }
     }
 
     private static void Refusals(string root)
@@ -474,6 +530,8 @@ internal static class NodePackCpuTests
     }
 
     private static GraphNodeSnapshot Node(string kind) => Node(GraphNodeDefinition.All.Single(item => item.QualifiedName == "LiberaFx." + kind));
+    private static GraphNodeSnapshot Node(string kind, params (string Id, string Type, object Value)[] numbers) =>
+        Node(kind) with { Parameters = [.. numbers.Select(item => new NodeParameterSnapshot(item.Id, item.Type, JsonSerializer.SerializeToElement(item.Value)))] };
     private static GraphNodeSnapshot Node(GraphNodeDefinition definition) =>
         new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory);
 

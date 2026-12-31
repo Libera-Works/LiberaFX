@@ -96,8 +96,12 @@ internal static class PackNodeLowering
                     return apart.Width == 1 ? Wide("Abs", apart) : Node($"LengthVector{apart.Width}", 1, ("a", apart));
                 case GpuOp.GreaterThan: return Greater(v[0], v[1]);
                 case GpuOp.LessThan: return Greater(v[1], v[0]);
-                case GpuOp.Select:
-                    return Add(Multiply(v[1], Widen(v[0], width)), Multiply(v[2], Widen(Not(v[0]), width)));
+                case GpuOp.Select: // the GPU's: the chosen value as it is; what the other side is does not count (#359)
+                    var chosen = _builder.Node(SelectSchema.RuntimePrefix + (width == 1 ? "Float" : $"Vector{width}"), Role(), ("limit", "float", 1d));
+                    _builder.Wire(v[0].Source, chosen, "number");
+                    _builder.Wire(Widen(v[2], width).Source, chosen, "below");
+                    _builder.Wire(Widen(v[1], width).Source, chosen, "reached");
+                    return new(new(chosen, "value"), width);
                 case GpuOp.GradientNoise3D: return Node("GradientNoise", 1, ("position", v[0]), ("seed", v[1]));
                 case GpuOp.Fbm or GpuOp.Turbulence or GpuOp.CurlNoise:
                     return Node(item.Op.ToString(), width, ("position", v[0]), ("seed", v[1]), ("octaves", v[2]), ("gain", v[3]));
