@@ -639,9 +639,11 @@ internal static class Fluid2DAuthoringTests
                 {
                     Pump(window);
                     Require(view.Workspace!.ValidateSources(), "Documentation must capture a valid fluid Flow.");
+                    // The pages show the smoke alone; the other models must open and be valid.
+                    if (model != Fluid2DModel.Smoke) continue;
                     Save("flow");
                     // The resource plan sits inside the collapsed "Solver steps (advanced)"; the Pages no longer show it.
-                    if (model == Fluid2DModel.Smoke && view.GetVisualDescendants().OfType<Expander>()
+                    if (view.GetVisualDescendants().OfType<Expander>()
                             .SingleOrDefault(control => control.Name == "ResourcePlanEditor") is { } declarations)
                     {
                         declarations.IsExpanded = true;
@@ -663,7 +665,7 @@ internal static class Fluid2DAuthoringTests
                         Pump(window);
                         using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
                         bitmap.Render(window);
-                        bitmap.Save(Path.Combine(directory, "fluid-2d-" + (model == Fluid2DModel.Smoke ? "" : model.ToString().ToLowerInvariant() + "-") + screen + "-" + id + ".png"), PngBitmapEncoderOptions.Default);
+                        bitmap.Save(Path.Combine(directory, "fluid-2d-" + screen + "-" + id + ".png"), PngBitmapEncoderOptions.Default);
                     }
                 }
                 finally

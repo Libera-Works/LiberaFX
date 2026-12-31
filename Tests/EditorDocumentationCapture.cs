@@ -196,10 +196,11 @@ internal static class EditorDocumentationCapture
             graph.EnterGraph(graph.Nodes.First(node => GraphLayers.IsParticle(node.Definition.Kind)));
             graph.ShowRootOverview();
             Settle(window);
+            // null: the pane must open, but no page shows a picture of it.
             foreach (var (id, name) in new[] { ("Content", "content"), ("Log", "log"), ("Chat", "chat"),
-                         ("PreviewProfiler", "profiler"), ("PreviewConnections", "preview-connections"),
-                         ("LiveGame", "live-game"), ("RevisionHistory", "revision-history"), ("Problems", "problems"),
-                         ("LocalProjects", "local-projects") })
+                         ("PreviewProfiler", "profiler"), ("PreviewConnections", null),
+                         ("LiveGame", "live-game"), ("RevisionHistory", "revision-history"), ("Problems", null),
+                         ("LocalProjects", (string?)null) })
                 SaveTool(factory, id, name);
 
             // A query keeps file paths of the open documents out of the results.
@@ -217,14 +218,16 @@ internal static class EditorDocumentationCapture
             try
             {
                 var tabs = settings.FindControl<TabControl>("SettingsTabs")!;
-                string[] names = ["appearance", "shortcuts", "undo-history", "recovery", "servers", "projects", "render-targets", "material-parameters", "global-game-io", "shared-names", "node-packs", "target-renderers", "quality-lod", "inspectors", "extensions"];
+                // The pages in their order: render targets, material parameters, global Game I/O, shared names, node packs, target renderers, quality and
+                // LOD, and recovery are null: they must open, but no document shows a picture of them.
+                string?[] names = ["appearance", "shortcuts", "undo-history", null, "servers", "projects", null, null, null, null, null, null, null, "inspectors", "extensions"];
                 var pages = tabs.Items.OfType<TabItem>().Where(item => item.IsEnabled).ToArray();
                 if (pages.Length != names.Length)
                     throw new InvalidOperationException($"Settings has {pages.Length} pages; the capture names {names.Length}.");
                 for (var index = 0; index < pages.Length; index++)
                 {
                     tabs.SelectedItem = pages[index];
-                    Save(settings, "settings-" + names[index]);
+                    if (names[index] is { } name) Save(settings, "settings-" + name);
                 }
             }
             finally
@@ -274,7 +277,7 @@ internal static class EditorDocumentationCapture
             resources.SourceIndex = 0;
         }
 
-        void SaveTool(DockFactory factory, string id, string name)
+        void SaveTool(DockFactory factory, string id, string? name)
         {
             if (!main.ShowDockPanel(id)) throw new InvalidOperationException($"Missing tool: {id}");
             var tool = factory.Tools.Single(item => item.Id == id);
@@ -287,7 +290,7 @@ internal static class EditorDocumentationCapture
                     control.GetVisualParent() is Control parent && !ReferenceEquals(parent.DataContext, tool))
                 .OrderByDescending(control => control.Bounds.Width * control.Bounds.Height).FirstOrDefault();
             if (view is null) throw new InvalidOperationException($"The {id} tool has no visible view.");
-            Save(view, name);
+            if (name is not null) Save(view, name);
         }
 
         void Dialog(Window dialog, string name, Action<Window>? prepare = null)
