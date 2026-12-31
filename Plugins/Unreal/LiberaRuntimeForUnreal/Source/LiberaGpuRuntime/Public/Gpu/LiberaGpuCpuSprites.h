@@ -77,7 +77,6 @@ public:
     // The draw's gpuRenderGraph as a GPU sprite flow step (with its sort and sprite timeline). False when the draw
     // has none.
     bool Configure(const liberafx::draw::Draw& draw);
-    bool IsConfigured() const { return Step.IsValid(); }
     int32 Parts() const;
     // Instances the primitive needs for count particles.
     int32 InstanceCount(int32 count) const { return count * Parts(); }

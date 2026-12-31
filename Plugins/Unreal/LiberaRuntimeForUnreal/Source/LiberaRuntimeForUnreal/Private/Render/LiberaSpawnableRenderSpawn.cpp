@@ -32,10 +32,6 @@ ULiberaGpuEffectRuntime* FLiberaSpawnableRenderState::FImpl::FindAncestorProduce
 
 bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance)
 {
-    if (bGpuFrameStaged)
-    {
-        return Fail(TEXT("GPU scope creation between mixed frame stage and issue is unsupported."));
-    }
     if (bGpuAdmissionClosed)
     {
         return false; // A failed effect cannot reopen one system alone.
@@ -76,8 +72,6 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     auto* root = actor->GetRootComponent();
     // The presentation root is the host world origin: an unconnected Draw Matrix is identity, and the
     // owner actor's transform is never applied implicitly (wire Owner Matrix to follow the actor).
-    instance->PresentationRootTransform = FTransform::Identity;
-    instance->bHasPresentationRootTransform = true;
     const auto visible = !actor->IsHidden() && !BudgetHidden() && (!root || root->IsVisible());
     const auto ownerMatrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed());
     instance->Procedural = MakeUnique<FLiberaProceduralScope>();

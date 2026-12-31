@@ -21,12 +21,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadPlacement(const liberafx::draw::Tar
     return true;
 }
 
-FName FLiberaSpawnableRenderState::GetRenderView(const FGuid& container) const
-{
-    const auto* definition = Impl->Definitions.Find(container);
-    return definition && *definition ? (*definition)->RenderView : FName(TEXT("Game"));
-}
-
 FPrimitiveComponentId FLiberaSpawnableRenderState::GetRenderViewToken(const FGuid& container) const
 {
     const auto* definition = Impl->Definitions.Find(container);

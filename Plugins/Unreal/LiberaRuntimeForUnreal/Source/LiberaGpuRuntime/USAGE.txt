@@ -108,13 +108,6 @@ ordinary UE camera distances without an explicit scale. A UE starter can
 explicitly choose sizeScale100 (10cm half-extents); its velocity3 remains
 3cm/second along UE Y, not a silently converted meters/Y-up simulation.
 
-Runtime GetPreviewBounds(FBox&) returns false when LocalPreviewBounds is
-invalid/unknown. An explicitly supplied conservative emitter-relative
-LocalPreviewBounds is shifted by owner actor translation into world space;
-it is not readback, alive-particle bounds, or inferred arbitrary-IR bounds.
-For the canonical starter with sizeScale100, an explicitly selected
-[-100,+100]cm box covers its lifetime/gravity/quad extent. Preview owners must
-route Frame to this box only when their authored bounds/policy is known.
 Preview cache/reuse identity must include full rendererBindingsVersion and
 rendererBindings: changing alpha/additive/sizeScale must replace the snapshot.
 

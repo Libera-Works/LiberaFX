@@ -90,7 +90,6 @@ public:
     FLiberaRenderTargetHandle(const FLiberaRenderTargetHandle&) = delete;
     FLiberaRenderTargetHandle& operator=(const FLiberaRenderTargetHandle&) = delete;
 
-    FName GetSlot() const { return Slot; }
 
     /** Game thread: this frame's draw (its Slot, blend override and order are set here). */
     void Submit(FLiberaRenderTargetSprites&& Sprites);

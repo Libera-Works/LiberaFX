@@ -51,6 +51,8 @@ struct LIBERATESTS_API FLiberaGpuVerification
     static int32 FieldPointDeliveries(const ULiberaGpuEffectRuntime& runtime) { return runtime.FieldPointDeliveries; }
     static int32 FluidFieldDeliveries(const ULiberaGpuEffectRuntime& runtime) { return runtime.FluidFieldDeliveries; }
     static float LastFluidFieldSpeed(const ULiberaGpuEffectRuntime& runtime) { return runtime.LastFluidFieldSpeed; }
+    // From the simulation's space to the host, relative to the emitter.
+    static const FMatrix44f& DrawTransform(const ULiberaGpuEffectRuntime& runtime) { return runtime.DrawTransform; }
     static TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>& State(ULiberaGpuEffectRuntime& runtime) { return runtime.State; }
 };
 #endif

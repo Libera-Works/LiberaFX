@@ -17,12 +17,6 @@ bool ULiberaSpawnableComponent::DrawsRootRenderView(const FSceneView& View) cons
     return !RenderState || LiberaRenderViews::Draws(View, RenderState->GetRenderViewToken(FGuid()));
 }
 
-FName ULiberaSpawnableComponent::GetRootRenderView() const
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return RenderState ? RenderState->GetRenderView(FGuid()) : FName(TEXT("Game"));
-}
-
 bool ULiberaSpawnableComponent::CollectPostProcessModules(const double CameraToWorld[16], const double Projection[4],
     TArray<liberafx::post_process::ModuleEntry>& Out) const
 {

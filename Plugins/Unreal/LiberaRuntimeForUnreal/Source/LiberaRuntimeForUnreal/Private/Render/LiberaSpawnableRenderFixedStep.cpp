@@ -69,7 +69,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageFixedSteps(FInstance& instance, in
                 countWidth < 1 || valueWidth < 1 || !FMath::IsFinite(count.X) || !FMath::IsFinite(value.X))
                 return Fail(TEXT("GPU burst source is unreadable or non-finite in its own system scope."));
             auto plan = LiberaGpuFrameBoundary::FBurstPlan{};
-            if (!LiberaGpuFrameBoundary::BuildBurst(count.X, Owner.TakenGpuBirths(true, instance.Container, burstPair->Value, value.X), counter, false, plan))
+            if (!LiberaGpuFrameBoundary::BuildBurst(count.X, Owner.TakenGpuBirths(true, instance.Container, burstPair->Value, value.X), counter, plan))
                 return Fail(TEXT("GPU burst source exceeds finite scheduling range."));
             counter = plan.Counter;
             next.Burst = plan.Burst;

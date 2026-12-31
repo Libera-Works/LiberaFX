@@ -209,26 +209,6 @@ int32 ULiberaSpawnableAsset::CheckDependencies(TArray<FString>& Problems) const
     return Problems.Num();
 }
 
-bool ULiberaSpawnableAsset::HasUniqueResourceOverride(const FString& identity,
-    ELiberaPackageResourceKind kind) const
-{
-    check(IsInGameThread());
-    auto found = false;
-    for (const auto& entry : ResourceOverrides)
-    {
-        if (entry.Kind != kind || !entry.Identity.Equals(identity, ESearchCase::CaseSensitive))
-        {
-            continue;
-        }
-        if (found || !entry.Asset)
-        {
-            return false;
-        }
-        found = true;
-    }
-    return true;
-}
-
 #if WITH_EDITOR
 void ULiberaSpawnableAsset::GetAssetRegistryTags(FAssetRegistryTagsContext context) const
 {

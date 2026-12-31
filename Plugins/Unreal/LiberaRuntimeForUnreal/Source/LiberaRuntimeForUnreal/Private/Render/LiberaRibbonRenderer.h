@@ -76,7 +76,6 @@ public:
     // Its own material instance; a Procedural Material's program is bound to it every update (FLiberaProceduralScope).
     UMaterialInstanceDynamic* Material() const { return materialInstance_.Get(); }
     bool UsesParticles() const { return definition_.native.particles; }
-    void ResetTopology() { geometry_.reset(); }
     liberafx::EffectFinishState Finish; // #290: what Finish State in its Render Graph reads at the next Update
     // #88: where the last update built the topology (tests and diagnostics).
     const liberafx::ribbon_adapter::TopologyStatus& TopologyStatus() const { return geometry_.topologyStatus(); }
@@ -98,7 +97,6 @@ public:
     // same points for that view's camera; else the groups differ by the LOD Fade their material reads and share one strip.
     bool UpdateGroups(ULiberaSpawnableComponent& owner, const FTransform& worldTransform, int32 groups, bool perView,
         TFunctionRef<bool(int32, FLiberaRibbonGroup&)> groupOf, FString& error);
-    int32 VariantCount() const { return variants_.Num(); }
     void SetTexture(UTexture* texture, FName textureParameter = FName(TEXT("Texture")));
     uint64 GetSubmittedBytes() const;
     // #130 / #133: the sort keys and bounds its primitive got (tests).

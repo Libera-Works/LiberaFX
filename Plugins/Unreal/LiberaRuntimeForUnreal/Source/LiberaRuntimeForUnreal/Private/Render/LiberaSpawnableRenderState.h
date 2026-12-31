@@ -30,26 +30,6 @@ public:
     explicit FLiberaSpawnableRenderState(ULiberaSpawnableComponent& owner);
     ~FLiberaSpawnableRenderState();
     bool Prepare(const liberafx::host::EffectPlan& plan);
-    // Only after the schema19 CPU entries and full-package authority have
-    // been validated. Scenes contain GPU bindings only; CPU draws belong to
-    // the CPU particle renderer, never a second generic renderer.
-    bool PrepareMixedGpu(const liberafx::host::EffectPlan& plan);
-    // One serialized mixed-effect boundary, after its ONLY Host advance
-    // (or a reserved, time-nonadvancing scoped Force):
-    // apply all lifecycle events, Stage all GPU inputs, publish the prepared
-    // CPU copies, then Issue. No lifecycle/presentation changes between the
-    // last two calls. Any failure requires removal of BOTH render paths.
-    // boundaryOnly requires every surviving GPU scope's previous time to
-    // equal effectTime. It validates/presents, but never consumes burst
-    // counters, clears queued bursts or issues simulation.
-    bool StageGpuFrame(double effectTime, bool rootFinished, bool boundaryOnly = false);
-    bool IssueGpuFrame();
-    bool GpuAdmissionCurrent() const;
-    // Serialized Host boundary only (also while paused), before user event
-    // callbacks. Retires only child scopes that the SAME Host generation
-    // reports absent; finite emission end alone never retires live history.
-    // No Host advance, event consumption or GPU dispatch.
-    bool ReconcileGpuScopes();
     bool Spawn(FGuid container, int64 instance, double time, uint64 seed, int64 parentInstance = 0);
     void Stop(FGuid container, int64 instance);
     bool Update(double time, bool rootFinished);
@@ -85,8 +65,7 @@ public:
     // After a scope started (FGuid() = the effect root): counts its draws that were left out; the root also warns, once per
     // renderer name and run.
     void CountMissingRenderers(const FGuid& container, liberafx::SpawnableHost& host) const;
-    // #128: the Render View a scope (FGuid() = the effect root) draws into; Game when the scope is unknown.
-    FName GetRenderView(const FGuid& container) const;
+    // #128: of the Render View a scope (FGuid() = the effect root) draws into; Game when the scope is unknown.
     FPrimitiveComponentId GetRenderViewToken(const FGuid& container) const;
     int32 GpuCount() const;
     // #128 (LiberaSpawnableRenderVisibility.cpp): GPU particle slots of every GPU effect, and the bytes of their particles (added to both).

@@ -119,7 +119,6 @@ struct FBatch
     TArray<FLinearColor> Colors;
     TArray<LiberaParticleMaterialValues> ParticleValues;
     TArray<float> ExtraValues;
-    TArray<float> ExtraReadBatch;
     uint32 ExtraCount = 0;
     TStrongObjectPtr<UTexture2D> ExtraTexture;
     TStrongObjectPtr<UTexture2D> ParticleValuesTexture;
@@ -357,7 +356,6 @@ struct FCpuParticleDraw
     // #300: the material parameters every instance holds (sprites and models; also in FGpuModel::Sprite of a GPU model).
     liberafx::draw::MaterialParameters Parameters;
     // Scene identity of the slot-0 custom material; empty otherwise.
-    FString MaterialIdentity;
     // #112: the render target slot of a renderer under a Render Texture target; None for the Framebuffer.
     FName TargetSlot;
     // #129: the renderer's slot blend override (ELiberaRenderTargetBlend), -1 for the slot's blend.
@@ -543,8 +541,6 @@ struct FInstance
     double GpuEmissionSeconds = 0;
     TOptional<FVector> FieldOrigin; // #377: where its effect's Fields stand; constant while it lives, so it is read once
     bool bGpuEmissionOpen = true;
-    FTransform PresentationRootTransform = FTransform::Identity;
-    bool bHasPresentationRootTransform = false;
     FDefinition* Definition = nullptr;
     // #262 (instance-matrix.md): this instance's LOD scope (its own tokens; null when the levels limit nothing) and,
     // for a Spawnable instance, its anchor (Instance Matrix position, refreshed every update; null for the root).
@@ -636,32 +632,6 @@ using namespace LiberaSpawnableRender;
 struct FLiberaSpawnableRenderState::FImpl
 {
     ULiberaSpawnableComponent& Owner;
-    bool PrivateSharedSpriteStaged = false;
-    bool PrivateSharedSpriteEverStaged = false;
-    double PrivateSharedSpriteTime = 0;
-    FMatrix PrivateSharedSpriteWorld = FMatrix::Identity;
-    FTransform PrivateSharedSpriteRoot;
-    bool PrivateSharedSpriteVisible = false;
-    TWeakObjectPtr<UWorld> PrivateSharedSpriteWorldOwner;
-    TWeakObjectPtr<USceneComponent> PrivateSharedSpriteRootOwner;
-    TWeakObjectPtr<UObject> PrivateSharedSpriteCamera;
-    FQuat PrivateSharedSpriteView = FQuat::Identity;
-    bool PrivateSharedSpriteNeedsCamera = false;
-    // Last staged particle frame, kept so a paused scope can be re-presented
-    // without advancing or resampling the simulation.
-    TArray<liberafx::CpuParticleSnapshot> PrivateSharedSpriteParticles;
-    // Fixed at prepare; the retained frame and the instance batch are
-    // reserved to it so staging never reallocates.
-    SIZE_T PrivateSharedSpriteCapacity = 0;
-    FGuid PrivateSharedSpriteSystem;
-    bool PrivateSharedSpritePiePreview = false;
-    // Set only by PreparePrivateSharedCpuSprite: admits the shared Sprite's
-    // own slot-0 material. LFSA16 Sprite topology stays builtin-only.
-    bool PrivateSharedSprite = false;
-    EBlendMode SpriteMaterialBlend = BLEND_Opaque;
-
-    bool SharedSpriteHostAllowed(const UWorld* world) const;
-    FGuid SpriteMaterialState;
     TMap<FGuid, TUniquePtr<FDefinition>> Definitions;
     // #394: the procedural resources of Instances (which release theirs), one that several instances share once. GpuBytes
     // is what every instance has for itself.
@@ -686,9 +656,6 @@ struct FLiberaSpawnableRenderState::FImpl
     // sources, switches each source's readback on while a CPU reader reads it and hands read-back regions to Core.
     bool PublishGpuPointSets(FInstance& instance);
     bool bGpuAdmissionClosed = false;
-    bool bGpuFrameStaged = false;
-    bool bGpuBoundaryOnlyStaged = false;
-    bool bMixedGpuOnly = false;
     uint64 GpuHostGeneration = 0; // Runtime boundary only, never a saved UUID.
     uint64 GpuBytes = 0;
     ELiberaRuntimeResult Failure = ELiberaRuntimeResult::InvalidValueType;
@@ -717,10 +684,6 @@ struct FLiberaSpawnableRenderState::FImpl
     void RetireScope(FGuid container, int64 instance);
 
     bool ReconcileGpuScopes();
-
-    bool ReadSharedSpriteCamera(UObject*& object, FQuat& view) const;
-
-    bool SharedSpriteCameraCurrent() const;
 
     template<class T> T* Resolve(const FString& identity, ELiberaPackageResourceKind kind,
         bool bAllowPackageOverride = true)
@@ -935,7 +898,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // hidden actor.
     bool BudgetHidden() const;
     void FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind, FLiberaNativePrimitiveSortInfo& info) const;
-    bool StageUpdate(double time, bool boundaryOnly = false);
+    bool StageUpdate(double time);
     // #147: one dispatch step per fixed step of the advance, each with its step's emission window, burst and spawn rate.
     bool StageFixedSteps(FInstance& instance, int32 gpuIndex, int32 steps, const double fieldDraw[16], FLiberaScopedGpuDispatch& dispatch);
 

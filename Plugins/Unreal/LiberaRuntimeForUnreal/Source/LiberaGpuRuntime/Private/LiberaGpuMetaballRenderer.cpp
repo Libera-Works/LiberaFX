@@ -37,11 +37,6 @@ FLiberaGpuMetaballSurface::~FLiberaGpuMetaballSurface()
     }
 }
 
-uint32 FLiberaGpuMetaballSurface::GetMaxVertices() const
-{
-    return State->MaxVertices;
-}
-
 void FLiberaGpuMetaballSurface::Draw(const FPrimitiveSceneProxy& proxy, const FMaterialRenderProxy* material,
     int32 viewIndex, FMeshElementCollector& collector, bool turned) const
 {

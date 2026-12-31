@@ -58,7 +58,6 @@ public:
     /** Forgets what plays on this mesh, and stops its effects but those that the preview shows. */
     void StopPlaying(const USkeletalMeshComponent& Mesh, TFunctionRef<bool(const ULiberaEffectComponent*)> IsShown);
 
-    int32 NumPlaying() const { return Plays.Num(); }
     int32 NumSpawned() const { return Spawned.Num(); }
 
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;

@@ -55,7 +55,6 @@ struct FLiberaGpuFluid3DConfiguration;
 struct FLiberaGpuFluidSurfaceEvents;
 struct FStreamableHandle;
 class FLiberaGpuViewExtension;
-class ISceneViewExtension;
 struct FLiberaProceduralMaterialBinding;
 class FSceneInterface;
 struct FPrimitiveSceneDesc;
@@ -118,7 +117,6 @@ public:
     static void EndGpuBatch();
     /// #274: batching on (default) or off (comparisons; the results are the same, bit for bit).
     static void SetGpuBatching(bool enabled);
-    static bool IsGpuBatching();
     /// #309 (docs/design/gpu-live-particles.md): simulation passes over the particles they concern only (default) or over
     /// every slot (comparisons; the results are the same, bit for bit).
     static void SetGpuLiveOnly(bool enabled);
@@ -147,12 +145,7 @@ public:
 
     FString LastError;
 
-    FBox LocalPreviewBounds = FBox(ForceInit);
-
-    bool GetPreviewBounds(FBox& outBounds) const;
     bool HasRuntimeState() const { return State.IsValid(); }
-    // SceneCapture components explicitly opt in to this billboard extension.
-    TSharedPtr<ISceneViewExtension, ESPMode::ThreadSafe> GetSceneViewExtension() const;
     double GetSimulationTime() const;
 
     bool SetEffect(ULiberaGpuEffectAsset* newEffect);
@@ -338,8 +331,6 @@ public:
     /// slot's row is zero), and the float offsets of position, xAxis, yAxis, zAxis, size and color. #150: of a light step
     /// position, color, brightness and radius; outTicket is the ticket of the request.
     bool ConsumeDecalRows(const FString& flowId, TArray<float>& rows, int32& stride, int32 slots[6], uint64* outTicket = nullptr);
-    /// Tests: the decal readbacks queued so far.
-    int32 GetDecalReadbacksQueued(const FString& flowId) const;
     bool SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId = FString());
     /// #341: the rows of particle values a point of a GPU Ribbon Renderer has for its Procedural Material
     /// (GetTopologyDraws() order; 0: it reads none), and the texture WriteTopologySurface copies them to, 256 points a line
@@ -418,7 +409,6 @@ private:
     TMap<FString, TSharedPtr<FLiberaGpuDecalReadback, ESPMode::ThreadSafe>> DecalReadbacks;
     TMap<FString, LiberaFakeLights::FRowSourceRef> LightSources; // of State
     TArray<int32> PointSetHandOffs;
-    FMatrix44f AuthoredDrawTransform = FMatrix44f::Identity;
     bool bHasDrawTransform = false;
     bool bDrawsWater = false; // #470: counted in RemoveWater
     bool bCanonicalSimulation = false;

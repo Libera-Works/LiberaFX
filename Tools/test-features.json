@@ -1663,7 +1663,6 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/LiberaGpuLifecycleTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/LiberaGpuRuntimeTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaScopedGpuKeyTests.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaMixedGpuSceneTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaGpuFrameBoundaryTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaGpuScopeRetirementTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaSpawnableGpuTests.cpp",
@@ -1731,7 +1730,7 @@
           "without": {"godot": "Unreal's asset of a GPU program", "unity": "Unreal's asset of a GPU program"}
         },
         "render_thread_boundary": {
-          "unreal": ["Libera.Runtime.Gpu.NonadvancingBoundary", "Libera.Runtime.Gpu.MixedSceneBoundary"],
+          "unreal": ["Libera.Runtime.Gpu.FrameBoundary"],
           "byHand": "runs in the engine's own threads and frame",
           "without": {"godot": "Unreal render thread", "unity": "Unreal render thread"}
         }

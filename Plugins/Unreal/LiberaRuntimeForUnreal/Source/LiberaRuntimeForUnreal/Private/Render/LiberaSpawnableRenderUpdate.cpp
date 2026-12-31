@@ -4,15 +4,11 @@
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "Transport/LiberaQualityContext.h"
 
-bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryOnly)
+bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
 {
     check(IsInGameThread());
     TRACE_CPUPROFILER_EVENT_SCOPE(Libera_StageDraws);
     LiberaLodViews::BeginBuild(); // #249: the views drawn since the last update decide this build's LOD Fade groups
-    if (bGpuFrameStaged)
-    {
-        return Fail(TEXT("A GPU frame is already staged; never retry the Host advance or stage."));
-    }
     if (bGpuAdmissionClosed)
     {
         return false;
@@ -32,7 +28,7 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     const auto finish = Owner.HostFinishState(); // #290
     // #147, #562: the GPU programs are dispatched once per step of an advance that ran several (StageFixedSteps).
     auto fixedSteps = int32{};
-    if (!boundaryOnly) Owner.ReadFixedStep(fixedSteps);
+    Owner.ReadFixedStep(fixedSteps);
     auto gpuCount = 0;
     for (const auto& instance : Instances)
     {
@@ -42,9 +38,9 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
         }
         gpuCount += instance->Gpu.Num();
         if (!instance->Gpu.IsEmpty() &&
-            !LiberaGpuFrameBoundary::CanStage(time, instance->Previous, boundaryOnly))
+            !LiberaGpuFrameBoundary::CanStage(time, instance->Previous))
         {
-            return Fail(TEXT("GPU scope frame time is invalid or a nonadvancing boundary would advance it; no system advanced."));
+            return Fail(TEXT("GPU scope frame time is invalid; no system advanced."));
         }
     }
     if (gpuCount != GpuScopes.Num())
@@ -531,10 +527,10 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             // once and it resumes empty, a fluid from its start.
             const auto stageStopped = [&]()
             {
-                if (!boundaryOnly && !gpu->HoldStopped(static_cast<float>(delta)))
+                if (!gpu->HoldStopped(static_cast<float>(delta)))
                     return Fail(gpu->LastError.IsEmpty() ? TEXT("A stopped GPU system could not be cleared.") : gpu->LastError);
                 PendingGpuDispatches.Add(FLiberaScopedGpuDispatch{
-                    {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]}, 0.f, 0.f, 0u, !boundaryOnly});
+                    {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]}, 0.f, 0.f, 0u, true});
                 return true;
             };
             if (fixedSteps > 0)
@@ -571,21 +567,14 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
                 {
                     return Fail(TEXT("GPU burst source is unreadable or non-finite in its own system scope."));
                 }
-                // A scoped Force copies the current frame without a Host
-                // advance. An unseen/changed counter must neither spawn at
-                // delta zero nor be consumed before the next normal frame.
                 auto burstPlan = LiberaGpuFrameBoundary::FBurstPlan{};
                 if (!LiberaGpuFrameBoundary::BuildBurst(countVec.X,
                     Owner.TakenGpuBirths(true, instance->Container, burstPair->Value, valVec.X),
-                    instance->GpuBurstCounters.FindRef(instance->GpuRuntimeNodeIds[gpuIndex]),
-                    boundaryOnly, burstPlan))
+                    instance->GpuBurstCounters.FindRef(instance->GpuRuntimeNodeIds[gpuIndex]), burstPlan))
                 {
                     return Fail(TEXT("GPU burst source exceeds finite scheduling range."));
                 }
-                if (burstPlan.bConsumeCounter)
-                {
-                    instance->GpuBurstCounters.Add(instance->GpuRuntimeNodeIds[gpuIndex], burstPlan.Counter);
-                }
+                instance->GpuBurstCounters.Add(instance->GpuRuntimeNodeIds[gpuIndex], burstPlan.Counter);
                 triggeredBurst = burstPlan.Burst;
             }
             if (stopped)
@@ -596,12 +585,10 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
             PendingGpuDispatches.Add(FLiberaScopedGpuDispatch{
                 {instance->Container, instance->Id, instance->GpuRuntimeNodeIds[gpuIndex]},
                 static_cast<float>(delta), static_cast<float>(FMath::Min(delta, instance->GpuEmissionSeconds)),
-                triggeredBurst, !boundaryOnly && !instance->bGpuEmissionOpen});
+                triggeredBurst, !instance->bGpuEmissionOpen});
         }
-        instance->PresentationRootTransform = FTransform::Identity;
-        instance->bHasPresentationRootTransform = true;
         instance->Previous = time;
-        if (!boundaryOnly) instance->StepsUntil = time;
+        instance->StepsUntil = time;
     }
     // All root/template instances and all system inputs/material/presentation
     // bindings have been resolved before the first simulation submission.
@@ -619,11 +606,5 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time, bool boundaryO
     FluidFieldSourcesWithFlow = FluidFieldSourcesWithFlow.Intersect(FluidFieldSourcesSeen);
     FluidFieldSourcesSeen.Reset();
     RetireParticleFieldSources();
-    bGpuBoundaryOnlyStaged = boundaryOnly;
-    if (!ValidatePendingGpuDispatches())
-    {
-        return false;
-    }
-    bGpuFrameStaged = true;
-    return true;
+    return ValidatePendingGpuDispatches();
 }

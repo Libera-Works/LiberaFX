@@ -3,19 +3,6 @@
 #include "LiberaSceneLight.h"
 #include "LiberaGraphics.h"
 
-bool FLiberaSpawnableRenderState::FImpl::SharedSpriteHostAllowed(const UWorld* world) const
-{
-    if (!world)
-    {
-        return false;
-    }
-    if (PrivateSharedSpritePiePreview)
-    {
-        return GIsEditor && world->WorldType == EWorldType::PIE;
-    }
-    return FPlatformProperties::RequiresCookedData() && world->WorldType == EWorldType::Game;
-}
-
 bool FLiberaSpawnableRenderState::FImpl::FailMemory(uint64 wanted)
 {
     const auto* actor = Owner.GetOwner();
@@ -29,11 +16,8 @@ bool FLiberaSpawnableRenderState::FImpl::Fail(const FString& message, ELiberaRun
 {
     Failure = result;
     Owner.LastError = message;
-    // A failed mixed-system effect must not leave another system's view
-    // publishing while the caller handles the one effect/Host error.
-    bGpuAdmissionClosed = bGpuAdmissionClosed || bMixedGpuOnly || !GpuScopes.IsEmpty();
-    bGpuFrameStaged = false;
-    bGpuBoundaryOnlyStaged = false;
+    // An effect that failed must not leave another system's view publishing while the caller handles the error.
+    bGpuAdmissionClosed = bGpuAdmissionClosed || !GpuScopes.IsEmpty();
     PendingGpuDispatches.Reset();
     for (auto& instance : Instances)
     {
@@ -47,39 +31,6 @@ bool FLiberaSpawnableRenderState::FImpl::Fail(const FString& message, ELiberaRun
         }
     }
     return false;
-}
-
-bool FLiberaSpawnableRenderState::FImpl::ReadSharedSpriteCamera(UObject*& object, FQuat& view) const
-{
-    auto* world = Owner.GetWorld();
-    auto* controller = world ? world->GetFirstPlayerController() : nullptr;
-    auto* camera = controller ? controller->PlayerCameraManager.Get() : nullptr;
-    auto* overrideCamera = Owner.EffectCameraOverride.Get();
-    if (IsValid(overrideCamera))
-    {
-        object = overrideCamera;
-        view = overrideCamera->GetComponentQuat();
-        return true;
-    }
-    if (IsValid(camera))
-    {
-        object = camera;
-        view = camera->GetCameraRotation().Quaternion();
-        return true;
-    }
-    return false;
-}
-
-bool FLiberaSpawnableRenderState::FImpl::SharedSpriteCameraCurrent() const
-{
-    if (!PrivateSharedSpriteNeedsCamera)
-    {
-        return true;
-    }
-    auto* camera = static_cast<UObject*>(nullptr);
-    auto view = FQuat::Identity;
-    return ReadSharedSpriteCamera(camera, view) && camera == PrivateSharedSpriteCamera.Get() &&
-        view.Equals(PrivateSharedSpriteView, 0);
 }
 
 FLiberaSpawnableRenderState::FLiberaSpawnableRenderState(ULiberaSpawnableComponent& owner) : Impl(MakeUnique<FImpl>(owner)) {}
@@ -151,84 +102,6 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::host::EffectPlan& plan
     return true;
 }
 
-bool FLiberaSpawnableRenderState::PrepareMixedGpu(const liberafx::host::EffectPlan& plan)
-{
-    check(IsInGameThread());
-    const auto world = Impl->Owner.GetWorld();
-    if (GIsEditor || !FPlatformProperties::RequiresCookedData() ||
-        !world || world->WorldType != EWorldType::Game || !IsValid(Impl->Owner.Package) ||
-        !Impl->Owner.Package->GetOutermost()->HasAnyPackageFlags(PKG_Cooked) ||
-        !Impl->Definitions.IsEmpty() || !Impl->Instances.IsEmpty())
-    {
-        return Impl->Fail(TEXT("Mixed CPU/GPU Ribbon requires a fresh render state and an immutable cooked Game package; PIE is unsupported."),
-            ELiberaRuntimeResult::UnsupportedBinary);
-    }
-    if (!Prepare(plan))
-    {
-        return false;
-    }
-    auto systemCount = 0;
-    for (const auto& entry : Impl->Definitions)
-    {
-        const auto& definition = *entry.Value;
-        if (!definition.FluidPrograms.IsEmpty() || !definition.Fluid3DPrograms.IsEmpty())
-        {
-            return Impl->Fail(TEXT("Mixed CPU/GPU Ribbon does not support embedded GPU Fluid2D or Fluid3D systems."),
-                ELiberaRuntimeResult::UnsupportedBinary);
-        }
-        if (!definition.CpuParticles.IsEmpty() ||
-            !definition.Ribbons.IsEmpty() || !definition.DebugDraws.empty() ||
-            LiberaProcedural::Bytes(definition.Procedural) != 0)
-        {
-            return Impl->Fail(TEXT("Mixed GPU render state must not create another CPU/generic draw or early procedural GPU producer."),
-                ELiberaRuntimeResult::UnsupportedBinary);
-        }
-        systemCount += definition.Gpu.Num();
-    }
-    if (systemCount == 0)
-    {
-        return Impl->Fail(TEXT("Mixed CPU/GPU package contains no GPU system; never report an ignored GPU path as success."),
-            ELiberaRuntimeResult::UnsupportedBinary);
-    }
-    Impl->bMixedGpuOnly = true;
-    return true;
-}
-
-bool FLiberaSpawnableRenderState::StageGpuFrame(double effectTime, bool rootFinished, bool boundaryOnly)
-{
-    check(IsInGameThread());
-    if (!Impl->bMixedGpuOnly)
-    {
-        return Impl->Fail(TEXT("Split GPU frame staging requires the validated mixed cooked path."));
-    }
-    if (rootFinished)
-    {
-        Stop(FGuid{}, 0);
-    }
-    return Impl->StageUpdate(effectTime, boundaryOnly);
-}
-
-bool FLiberaSpawnableRenderState::IssueGpuFrame()
-{
-    check(IsInGameThread());
-    if (!Impl->bMixedGpuOnly)
-    {
-        return Impl->Fail(TEXT("Split GPU issue requires the validated mixed cooked path."));
-    }
-    return Impl->IssueGpuFrame();
-}
-
-bool FLiberaSpawnableRenderState::GpuAdmissionCurrent() const
-{
-    check(IsInGameThread());
-    return !Impl->bGpuAdmissionClosed;
-}
-
-bool FLiberaSpawnableRenderState::ReconcileGpuScopes()
-{
-    return Impl->ReconcileGpuScopes();
-}
-
 bool FLiberaSpawnableRenderState::Spawn(FGuid container, int64 instance, double time, uint64 seed, int64 parentInstance)
 {
     return Impl->Spawn(container, instance, time, seed, parentInstance);
@@ -236,20 +109,11 @@ bool FLiberaSpawnableRenderState::Spawn(FGuid container, int64 instance, double 
 
 void FLiberaSpawnableRenderState::Stop(FGuid container, int64 instance)
 {
-    if (Impl->bGpuFrameStaged)
-    {
-        Impl->Fail(TEXT("GPU scope stopped between frame staging and issue; all effect GPU admission was closed."));
-    }
-    Impl->PrivateSharedSpriteStaged = false;
     Impl->RetireScope(container, instance);
 }
 
 bool FLiberaSpawnableRenderState::Update(double time, bool rootFinished)
 {
-    if (Impl->bMixedGpuOnly)
-    {
-        return Impl->Fail(TEXT("Mixed GPU rendering must use the shared CPU frame stage/issue boundary, not standalone Update."));
-    }
     if (rootFinished) Stop(FGuid{}, 0);
     return Impl->Update(time);
 }
@@ -275,11 +139,6 @@ void FLiberaSpawnableRenderState::DiscardPrepared() { ++Impl->Preparation; }
 void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
 {
     check(IsInGameThread());
-    if (Impl->bGpuFrameStaged)
-    {
-        Impl->Fail(TEXT("GPU presentation changed between frame staging and issue."));
-        return;
-    }
     if (Impl->bGpuAdmissionClosed)
     {
         return;
@@ -297,7 +156,6 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
     auto* root = actor->GetRootComponent();
     // Presentation never follows the owner actor implicitly (unconnected Draw Matrix = identity): the
     // root is the host world origin, so only visibility is refreshed here once the scope exists.
-    const auto rootTransform = FTransform::Identity;
     const auto visible = !actor->IsHidden() && !Impl->BudgetHidden() && (!root || root->IsVisible());
     for (auto& instance : Impl->Instances)
     {
@@ -306,10 +164,8 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
             return;
         }
         // #144 stage 5: ribbon geometry is relative to the instance origin O.
-        const auto canonicalRoot = FTransform(Impl->Owner.EffectToWorldMatrix() * rootTransform.ToMatrixWithScale());
-        const auto transformChanged = !instance->bHasPresentationRootTransform ||
-            !instance->PresentationRootTransform.Equals(rootTransform);
-        const auto ownerMatrix = FMatrix44f((Impl->Owner.EffectToHostMatrix() * rootTransform.ToMatrixWithScale()).GetTransposed());
+        const auto canonicalRoot = FTransform(Impl->Owner.EffectToWorldMatrix());
+        const auto ownerMatrix = FMatrix44f(Impl->Owner.EffectToHostMatrix().GetTransposed());
         if (instance->GpuRuntimeNodeIds.Num() != instance->Gpu.Num() ||
             instance->GpuRuntimeIsFluid.Num() != instance->Gpu.Num())
         {
@@ -339,80 +195,26 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                 return;
             }
         }
-        if (transformChanged)
+        for (auto& batch : instance->CpuDraws)
         {
-            for (auto cpuIndex = 0; cpuIndex < instance->CpuDraws.Num(); ++cpuIndex)
-            {
-                auto& batch = instance->CpuDraws[cpuIndex];
-                bool updated = true;
-                const auto follows = instance->Definition->CpuParticles[cpuIndex].DrawRows.IsEmpty();
-                const auto sprite = !instance->Definition->CpuParticles[cpuIndex].bModel;
-                LiberaCpuParticleRendering::ForEachCopy(batch, [&](auto& set) {
-                    LiberaCpuParticleRendering::ForEach(set, [&](auto& frameBatch) {
-                        if (!frameBatch.Primitive.IsValid()) return;
-                        if (sprite)
-                        {
-                            // Quad instances: move the matrices with the owner, keep the system channels.
-                            const auto moved = instance->PresentationRootTransform.ToMatrixWithScale().Inverse() * rootTransform.ToMatrixWithScale();
-                            if (follows)
-                                for (auto& matrix : frameBatch.Matrices) matrix = matrix * moved;
-                            updated = frameBatch.Primitive->UpdateMatrices(frameBatch.Matrices, frameBatch.Colors, rootTransform, {},
-                                frameBatch.SpriteChannels) && updated;
-                        }
-                        else
-                        {
-                            for (auto& transform : frameBatch.Transforms)
-                                if (follows) transform = transform.GetRelativeTransform(instance->PresentationRootTransform) * rootTransform;
-                            updated = frameBatch.Primitive->Update(frameBatch.Transforms, frameBatch.Colors, rootTransform, {},
-                                frameBatch.SpriteChannels) && updated;
-                        }
-                        frameBatch.Primitive->SetVisible(visible);
-                    });
-                    // #151 fix 2b: the GPU-written sprite instances follow the owner at the next write.
-                    if (set.GpuSpritePrimitive.IsValid()) set.GpuSpritePrimitive->SetVisible(visible);
-                    // #265: a batched draw leaves (or rejoins) its batch.
-                    if (set.BatchMember && set.BatchMember->bVisible != visible)
-                    {
-                        set.BatchMember->bVisible = visible;
-                        LiberaCpuSpriteBatches::Touch(*set.BatchMember);
-                    }
-                    if (set.MetaballPrimitive.IsValid() && !visible) set.MetaballPrimitive->SetVisible(false);
+            LiberaCpuParticleRendering::ForEachCopy(batch, [&](auto& set) {
+                LiberaCpuParticleRendering::ForEach(set, [&](auto& frameBatch) {
+                    if (frameBatch.Primitive.IsValid()) frameBatch.Primitive->SetVisible(visible);
                 });
-                if (!updated) {
-                    Impl->Fail(TEXT("Could not update cached CPU particle presentation after owner transform change."));
-                    return;
+                if (set.GpuSpritePrimitive.IsValid()) set.GpuSpritePrimitive->SetVisible(visible);
+                // #265: a batched draw leaves (or rejoins) its batch.
+                if (set.BatchMember && set.BatchMember->bVisible != visible)
+                {
+                    set.BatchMember->bVisible = visible;
+                    LiberaCpuSpriteBatches::Touch(*set.BatchMember);
                 }
-            }
-            for (auto& plane : instance->Ribbons)
-            {
-                plane->SetOwnerPresentation(canonicalRoot, visible);
-            }
-            instance->PresentationRootTransform = rootTransform;
-            instance->bHasPresentationRootTransform = true;
+                // A metaball surface hides with its owner; its next update shows it again only when visible.
+                if (set.MetaballPrimitive.IsValid() && !visible) set.MetaballPrimitive->SetVisible(false);
+            });
         }
-        else
+        for (auto& plane : instance->Ribbons)
         {
-            for (auto& batch : instance->CpuDraws)
-            {
-                LiberaCpuParticleRendering::ForEachCopy(batch, [&](auto& set) {
-                    LiberaCpuParticleRendering::ForEach(set, [&](auto& frameBatch) {
-                        if (frameBatch.Primitive.IsValid()) frameBatch.Primitive->SetVisible(visible);
-                    });
-                    if (set.GpuSpritePrimitive.IsValid()) set.GpuSpritePrimitive->SetVisible(visible);
-                    // #265: a batched draw leaves (or rejoins) its batch.
-                    if (set.BatchMember && set.BatchMember->bVisible != visible)
-                    {
-                        set.BatchMember->bVisible = visible;
-                        LiberaCpuSpriteBatches::Touch(*set.BatchMember);
-                    }
-                    // A metaball surface hides with its owner; its next update shows it again only when visible.
-                    if (set.MetaballPrimitive.IsValid() && !visible) set.MetaballPrimitive->SetVisible(false);
-                });
-            }
-            for (auto& plane : instance->Ribbons)
-            {
-                plane->SetOwnerPresentation(canonicalRoot, visible);
-            }
+            plane->SetOwnerPresentation(canonicalRoot, visible);
         }
     }
 }
@@ -550,7 +352,7 @@ void FLiberaSpawnableRenderState::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& 
                 draw.Mesh = batch.ModelMesh.Get();
                 for (const auto& material : batch.ModelMaterials) draw.Materials.Add(material.Get());
                 draw.WorldTransform = transform;
-                draw.LocalTransform = transform.GetRelativeTransform(instance->PresentationRootTransform);
+                draw.LocalTransform = transform;
                 draw.bBatched = true;
                 draw.bHasSceneProxy = (batch.Primitive.IsValid() && batch.Primitive->HasSceneProxy()) ||
                     (batch.GpuSpritePrimitive.IsValid() && batch.GpuSpritePrimitive->HasSceneProxy()) ||

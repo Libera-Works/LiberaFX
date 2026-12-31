@@ -501,8 +501,6 @@ public:
     liberafx::SpawnableHost* RenderHost() const;
     /** #128: whether View draws the effect root's Render View (its post process takes part in that view). */
     bool DrawsRootRenderView(const class FSceneView& View) const;
-    /** #128: the Render View the effect root draws into (Game before the package is prepared). */
-    FName GetRootRenderView() const;
     /** #526: appends what this effect asks for on the screen (its Output Properties "PostProcess.<module>.<value>") as seen by one camera (Unreal
         world, columns Right, Up, Forward, Position; Projection: the host projection of LiberaCameraProjection.h). False when that is nothing. */
     bool CollectPostProcessModules(const double CameraToWorld[16], const double Projection[4],
@@ -709,8 +707,6 @@ public:
     ELiberaRuntimeResult ReadCpuParticleCount(FGuid systemId, uint32& count) const;
     ELiberaRuntimeResult ReadCpuParticleCount(FGuid containerId, int64 instanceId,
         FGuid systemId, uint32& count) const;
-    ELiberaRuntimeResult ReadCpuParticleTiming(FGuid containerId, int64 instanceId,
-        FGuid systemId, SIZE_T index, double& age, double& life) const;
     ELiberaRuntimeResult ReadCpuParticleBatch(FGuid containerId, int64 instanceId, FGuid systemId,
         SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, liberafx::CpuParticleTiming* timings,
         SIZE_T capacity, SIZE_T& written) const;
@@ -748,8 +744,6 @@ public:
     // Fields that the scope reads stand (effect space): the box of a Particle Field counts from there.
     ELiberaRuntimeResult SetFieldSourceScope(liberafx::FieldSourceKind kind, uint32 source, FGuid containerId, int64 instanceId);
     ELiberaRuntimeResult ReadFieldOrigin(FGuid containerId, int64 instanceId, double (&origin)[3]) const;
-    ELiberaRuntimeResult ReadCpuFieldBatch(FGuid containerId, int64 instanceId, int32 field,
-        SIZE_T first, liberafx::CpuParticleSnapshot* snapshots, SIZE_T capacity, SIZE_T& written) const;
     // #574: the host and the scope for Core code that reads the playing effect itself (a CPU ribbon: LbRibbonHostUpdate.h), on the game
     // thread; null with the reason in result.
     const liberafx::SpawnableHost* GetHostToRead(FGuid containerId, int64 instanceId, liberafx::SpawnableScope& scope,

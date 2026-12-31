@@ -310,11 +310,6 @@ double ULiberaGpuEffectRuntime::GetSimulationTime() const
     return Elapsed;
 }
 
-TSharedPtr<ISceneViewExtension, ESPMode::ThreadSafe> ULiberaGpuEffectRuntime::GetSceneViewExtension() const
-{
-    return ViewExtension;
-}
-
 bool ULiberaGpuEffectRuntime::SetEffect(ULiberaGpuEffectAsset* newEffect)
 {
     FString error;
@@ -646,7 +641,7 @@ bool ULiberaGpuEffectRuntime::SetRenderBasis(const liberafx::CoordinateBasis& ba
     bHasRenderBasis = true;
     RenderEffectToHost = effectToHost;
     // #162: without a Draw Matrix the Render Graph's draw is identity in effect space, so the host draw is the basis.
-    if (!bHasDrawTransform) DrawTransform = AuthoredDrawTransform = effectToHost;
+    if (!bHasDrawTransform) DrawTransform = effectToHost;
     if (State)
     {
         auto state = State;
@@ -687,8 +682,7 @@ bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, 
         LastError = TEXT("GPU draw Matrix must be finite and affine so its bounds remain conservative.");
         return false;
     }
-    auto nextAuthoredTransform = connected ? drawTransform : UnconnectedDrawTransform();
-    auto nextDrawTransform = nextAuthoredTransform;
+    auto nextDrawTransform = connected ? drawTransform : UnconnectedDrawTransform();
     if (connected)
     {
         auto owner = Owner.Get();
@@ -703,7 +697,7 @@ bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, 
             LastError = TEXT("GPU draw Matrix emitter anchor exceeds finite float range.");
             return false;
         }
-        nextDrawTransform = RelativeToEmitter(nextAuthoredTransform, anchor);
+        nextDrawTransform = RelativeToEmitter(drawTransform, anchor);
         if (!IsFiniteAffineDrawTransform(nextDrawTransform))
         {
             LastError = TEXT("GPU draw Matrix relative to its emitter anchor exceeds finite float range.");
@@ -711,7 +705,6 @@ bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, 
         }
     }
     InvalidateParticleScope();
-    AuthoredDrawTransform = nextAuthoredTransform;
     DrawTransform = nextDrawTransform;
     bHasDrawTransform = connected;
     if (State)
@@ -1032,24 +1025,6 @@ void ULiberaGpuEffectRuntime::Pause()
     bIsPlaying = false;
 }
 
-bool ULiberaGpuEffectRuntime::GetPreviewBounds(FBox& outBounds) const
-{
-    if (!Effect || !LocalPreviewBounds.IsValid ||
-        LocalPreviewBounds.Min.ContainsNaN() || LocalPreviewBounds.Max.ContainsNaN() ||
-        !Owner.IsValid() || (!bHasDrawTransform && Owner->GetActorLocation().ContainsNaN()) ||
-        LocalPreviewBounds.Min.X > LocalPreviewBounds.Max.X ||
-        LocalPreviewBounds.Min.Y > LocalPreviewBounds.Max.Y ||
-        LocalPreviewBounds.Min.Z > LocalPreviewBounds.Max.Z) return false;
-    if (bHasDrawTransform)
-    {
-        if (!TransformGpuBounds(LocalPreviewBounds, AuthoredDrawTransform, outBounds)) return false;
-    }
-    // #162: the box is in effect units around the emitter; the basis turns it into host units.
-    else if (!TransformGpuBounds(LocalPreviewBounds, UnconnectedDrawTransform(), outBounds)) return false;
-    else outBounds = outBounds.ShiftBy(Owner->GetActorLocation());
-    return !outBounds.Min.ContainsNaN() && !outBounds.Max.ContainsNaN();
-}
-
 void ULiberaGpuEffectRuntime::Stop()
 {
     if (bDrawsWater) RemoveWater();
@@ -1110,7 +1085,7 @@ void ULiberaGpuEffectRuntime::Stop()
     Elapsed = 0;
     PreviousEmitterTransform = FMatrix44f::Identity;
     bHasPreviousEmitterTransform = false; // #182
-    DrawTransform = AuthoredDrawTransform = UnconnectedDrawTransform();
+    DrawTransform = UnconnectedDrawTransform();
     bHasDrawTransform = false;
 }
 
@@ -1340,11 +1315,6 @@ void ULiberaGpuEffectRuntime::SetGpuStaged(bool enabled)
 {
     check(IsInGameThread());
     ENQUEUE_RENDER_COMMAND(LiberaGpuStaged)([enabled](FRHICommandListImmediate&) { GLiberaGpuStaged = enabled; });
-}
-
-bool ULiberaGpuEffectRuntime::IsGpuBatching()
-{
-    return GLiberaGpuBatching;
 }
 
 void ULiberaGpuEffectRuntime::BeginDestroy()

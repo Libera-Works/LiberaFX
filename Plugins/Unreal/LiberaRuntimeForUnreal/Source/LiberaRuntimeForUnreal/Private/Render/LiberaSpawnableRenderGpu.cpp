@@ -59,7 +59,7 @@ bool FLiberaSpawnableRenderState::FImpl::ValidateGpuScope(const FInstance& insta
 
 bool FLiberaSpawnableRenderState::FImpl::RegisterGpuScope(const FInstance& instance)
 {
-    if (!instance.Gpu.IsEmpty() || bMixedGpuOnly)
+    if (!instance.Gpu.IsEmpty())
     {
         const auto generation = Owner.GetRenderHostGeneration();
         if (!generation || (GpuHostGeneration && GpuHostGeneration != generation))
@@ -113,19 +113,15 @@ bool FLiberaSpawnableRenderState::FImpl::ReconcileGpuScopes()
     {
         return false;
     }
-    if (bGpuFrameStaged)
-    {
-        return Fail(TEXT("GPU retirement must precede mixed frame staging, not alter a staged plan."));
-    }
     if (!GpuHostGeneration)
     {
-        return (GpuScopes.IsEmpty() && !bMixedGpuOnly) ||
+        return GpuScopes.IsEmpty() ||
             Fail(TEXT("GPU scope reconciliation requires its registered Host generation."));
     }
     auto scopes = TArray<LiberaGpuScopeRetirement::FScope>{};
     for (const auto& instance : Instances)
     {
-        if (bMixedGpuOnly || !instance->Gpu.IsEmpty())
+        if (!instance->Gpu.IsEmpty())
         {
             scopes.Add({instance->Container, instance->Id});
         }
@@ -586,10 +582,6 @@ bool FLiberaSpawnableRenderState::FImpl::ValidatePendingGpuDispatches()
     auto scheduled = TSet<FLiberaScopedGpuKey>{};
     for (const auto& dispatch : PendingGpuDispatches)
     {
-        if (!LiberaGpuFrameBoundary::CanIssue(dispatch, bGpuBoundaryOnlyStaged))
-        {
-            return Fail(TEXT("A nonadvancing GPU boundary contains simulation or burst mutation."));
-        }
         const auto runtime = GpuScopes.Find(dispatch.Key);
         const auto definition = Definitions.Find(dispatch.Key.Container);
         if (!dispatch.Key.IsValid() || !runtime || !IsValid(*runtime) || scheduled.Contains(dispatch.Key))
@@ -612,29 +604,6 @@ bool FLiberaSpawnableRenderState::FImpl::ValidatePendingGpuDispatches()
 bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
 {
     check(IsInGameThread());
-    if (bGpuAdmissionClosed)
-    {
-        return false;
-    }
-    if (!bGpuFrameStaged)
-    {
-        return Fail(TEXT("GPU issue requires one complete staged frame, not another Host advance."));
-    }
-    // CPU scene submission must not turn a stale GPU plan into success.
-    // Recheck the same owners and async revocation immediately before
-    // issuing any producer; no borrowed Host storage survives Stage.
-    for (const auto& instance : Instances)
-    {
-        if (!ValidateGpuScope(*instance))
-        {
-            return false;
-        }
-    }
-    if (!ValidatePendingGpuDispatches())
-    {
-        return false;
-    }
-    const auto boundaryOnly = bGpuBoundaryOnlyStaged; // presents only
     // #250: a fixed-step effect that interpolates draws its GPU particles between the step before the last and the last
     // step: the particles are copied just before the frame's last step and mixed by the clock's alpha after it.
     auto fixedSteps = int32{};
@@ -664,7 +633,7 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
         static auto lasts = TArray<ULiberaGpuEffectRuntime*>{};
         for (const auto& dispatch : PendingGpuDispatches)
         {
-            if (boundaryOnly || round >= FMath::Max(dispatch.Steps.Num(), dispatch.bSteps ? 0 : 1)) continue;
+            if (round >= FMath::Max(dispatch.Steps.Num(), dispatch.bSteps ? 0 : 1)) continue;
             const auto runtime = GpuScopes.FindChecked(dispatch.Key);
             if (!runtime->WantsStep(dispatch.bSteps ? dispatch.Steps[round].Delta : dispatch.Delta)) continue; // its events wait for its next step
             (round + 1 < dispatch.Steps.Num() ? earlier : lasts).Add(runtime);
@@ -699,12 +668,10 @@ bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
             {
                 runtime->QueueBurst(dispatch.Burst);
             }
-            if (!boundaryOnly && runtime->WantsStep(dispatch.Delta)) runtime->Tick(dispatch.Delta, dispatch.EmissionDelta); // in a pause the burst waits
+            if (runtime->WantsStep(dispatch.Delta)) runtime->Tick(dispatch.Delta, dispatch.EmissionDelta); // in a pause the burst waits
             if (fixedStep) runtime->SetRenderBlend(renderBlend); // #250: a frame without a step mixes by the new alpha
         }
     }
-    bGpuFrameStaged = false;
-    bGpuBoundaryOnlyStaged = false;
     PendingGpuDispatches.Reset();
     WriteGpuModels();
     return true;

@@ -583,3 +583,17 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
 11. **F5, F6 and G4 are one piece of work** (user, 2027-01-01), after F2 and F3 are in all three engines. The order of the steps is F2, F3, then this. It begins with a trial in Unreal that looks only at the
     picture and the time; if sprites get slower than the measurement can tell apart, we stop. Lines are judged after F6: each engine must have fewer than today. *Why:* F5 alone adds lines, because the old
     sprite code is still needed until F6 (`draw-list.md`, section 9).
+
+## 7. Public C++ names of the Unreal plugin that are gone or changed (for the release notes)
+
+None of them was a Blueprint function, and neither docs, examples nor samples name one.
+
+| Step | Name | Use instead |
+| --- | --- | --- |
+| H1 | `ULiberaSpawnableComponent::ReadCpuParticleTiming` | `ReadCpuParticleBatch`, which gives age and life too |
+| H1 | `ULiberaSpawnableComponent::ReadCpuFieldBatch` | nothing; nobody called it |
+| H1 | `ULiberaSpawnableComponent::GetRootRenderView` | `DrawsRootRenderView` says whether a view draws it |
+| H1 | `ULiberaSpawnableAsset::HasUniqueResourceOverride` | `FindResourceOverride` |
+| H1 | `ULiberaGpuEffectRuntime::GetPreviewBounds`, `LocalPreviewBounds` | nothing; the runtime measures the bounds itself |
+| H1 | `ULiberaGpuEffectRuntime::GetSceneViewExtension`, `IsGpuBatching`, `GetDecalReadbacksQueued` | nothing |
+| H1 | `FLiberaGpuCpuSprites::IsConfigured`, `FLiberaGpuMetaballSurface::GetMaxVertices` | nothing |

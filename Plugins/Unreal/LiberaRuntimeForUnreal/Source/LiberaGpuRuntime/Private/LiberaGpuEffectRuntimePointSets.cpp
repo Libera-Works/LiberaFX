@@ -6,11 +6,6 @@
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "RenderGraphUtils.h"
 
-bool FLiberaGpuState::RecordsEvents() const
-{
-    return EventCopies() != 0;
-}
-
 uint32 FLiberaGpuState::EventCopies() const
 {
     auto copies = 0u;

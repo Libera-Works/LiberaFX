@@ -105,8 +105,6 @@ public:
         The same lines are logged as warnings when the asset loads or gets new bytes. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     int32 CheckDependencies(TArray<FString>& Problems) const;
-    // Checks the selected key without changing the existing lookup behavior.
-    bool HasUniqueResourceOverride(const FString& identity, ELiberaPackageResourceKind kind) const;
     virtual void PostLoad() override;
 #if WITH_EDITOR
     virtual void PreEditChange(FProperty* propertyAboutToChange) override;

@@ -65,27 +65,6 @@ inline FMatrix44f RelativeToEmitter(const FMatrix44f& authored, const FVector3f&
     return result;
 }
 
-inline bool TransformGpuBounds(const FBox& source, const FMatrix44f& matrix, FBox& result)
-{
-    if (!source.IsValid || !IsFiniteAffineDrawTransform(matrix)) return false;
-    result = FBox(ForceInit);
-    for (auto corner = 0; corner < 8; ++corner)
-    {
-        auto point = FVector3f(
-            (corner & 1) == 0 ? source.Min.X : source.Max.X,
-            (corner & 2) == 0 ? source.Min.Y : source.Max.Y,
-            (corner & 4) == 0 ? source.Min.Z : source.Max.Z);
-        auto transformed = FVector3f(
-            matrix.M[0][0] * point.X + matrix.M[0][1] * point.Y + matrix.M[0][2] * point.Z + matrix.M[0][3],
-            matrix.M[1][0] * point.X + matrix.M[1][1] * point.Y + matrix.M[1][2] * point.Z + matrix.M[1][3],
-            matrix.M[2][0] * point.X + matrix.M[2][1] * point.Y + matrix.M[2][2] * point.Z + matrix.M[2][3]);
-        if (!FMath::IsFinite(transformed.X) || !FMath::IsFinite(transformed.Y) ||
-            !FMath::IsFinite(transformed.Z)) return false;
-        result += FVector(transformed);
-    }
-    return result.IsValid != 0;
-}
-
 struct FLiberaGpuRenderTexture
 {
     bool bBuiltinWhite = false;
@@ -260,7 +239,6 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     // #140: the Point Sets this program publishes (pointSetPublishes, in order); shared with the readers of its scope.
     TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSetPublishes;
     // #175: a publish has Event Points, so the packets record events into the Events buffer.
-    bool RecordsEvents() const;
     // The Events buffer's copies in capacities (0 without Event Points): 2, or 10 when a publish has broken links (#193).
     uint32 EventCopies() const;
     // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): K children per event of the Event Points set at scope

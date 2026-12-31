@@ -21,7 +21,6 @@ struct FLiberaGpuDecalReadback
     int32 Strides[Ring] = {};
     uint64 Tickets[Ring] = {};
     uint32 Sequence = 0;
-    std::atomic<int32> Queued{0};
     // Shared with the game thread under Lock.
     FCriticalSection Lock;
     TArray<float> Rows;
@@ -158,7 +157,6 @@ bool ULiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMat
                 AddEnqueueCopyPass(graph, readback->Readbacks[free].Get(), outputs, readback->Bytes[free]);
                 readback->Enqueued[free] = ++readback->Sequence;
                 readback->bPending[free] = true;
-                ++readback->Queued;
             }
         }
         graph.Execute();
@@ -186,8 +184,3 @@ bool ULiberaGpuEffectRuntime::ConsumeDecalRows(const FString& flowId, TArray<flo
     return true;
 }
 
-int32 ULiberaGpuEffectRuntime::GetDecalReadbacksQueued(const FString& flowId) const
-{
-    const auto* readback = DecalReadbacks.Find(flowId);
-    return readback && *readback ? (*readback)->Queued.load() : 0;
-}
