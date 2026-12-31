@@ -236,6 +236,7 @@ auto PackageGpuRenderer::testReadParticleState(std::size_t emitterIndex,
     };
     liberafx::gpu::fullGpuParticles(values.ptrw(), bytes.ptr(), emitter.capacity, emitter.particleLayout);
     fields["capacity"] = static_cast<std::int64_t>(emitter.capacity);
+    fields["borrowed"] = emitter.borrowed; // the particles of an emitter in front (#562)
     fields["state"] = values;
     fields["spawn_state"] = spawnState; // #212: SpawnState words (LbGpuEventSpawn.h), zero without an event spawn
     // #250: the particles before the last step and the particles drawn (empty without a fixed step).

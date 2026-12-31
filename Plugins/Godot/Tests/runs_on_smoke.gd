@@ -118,10 +118,15 @@ func look(player: Variant) -> void:
 			for n in values.size() / 10:
 				there[int(values[n * 10])] = Vector3(values[n * 10 + 1], values[n * 10 + 2], values[n * 10 + 3])
 	var emitter := 0
+	var lent := 0
 	while true:
 		var read: Dictionary = player._test_read_gpu_particles(emitter)
 		if read.get("result", -1) != 0:
 			break
+		if read["borrowed"]: # one more renderer of the emitter in front, which is counted
+			emitter += 1
+			lent += 1
+			continue
 		var state: PackedByteArray = (read["state"] as PackedFloat32Array).to_byte_array()
 		for slot in int(read["capacity"]):
 			if GpuParticles.alive(state, slot):
@@ -131,7 +136,7 @@ func look(player: Variant) -> void:
 		emitter += 1
 	counts[turn].append(living)
 	# With one GPU system only it is the card. A slot is the number of a birth until the ring is full.
-	if emitter == turn:
+	if emitter - lent == turn:
 		places[turn].append(there)
 
 
