@@ -527,7 +527,7 @@ def a_repair_of_one_of_two(world: World) -> None:
 
 def a_suite_beside_a_single_test(world: World) -> None:
     # The selector of the commit leaves the suite out when single ctests stand beside it.
-    world.change('one', {'Core/tests/cmake/some.cmake': 'plain_tests\n', 'features/a.txt': BETTER})
+    world.change('one', {'Core/tests/cmake/some.cmake': 'add_test(NAME plain_tests COMMAND x)\n', 'features/a.txt': BETTER})
     a = world.submit('one', 'ctest:plain_tests', 'suite:native-fixture-ctest')
     world.run_once()
     world.is_state(green=a)
@@ -699,11 +699,13 @@ def names_of_new_tests(world: World) -> None:
     cpp, unity, cmake = 'Plugins/Unreal/Tests.cpp', 'Plugins/Unity/Editor/Tests/verifications.json', 'Core/tests/cmake/some.cmake'
     before = world.change('before', {cpp: 'TEST(A,\n    "Libera.Group.Old", 1)', unity: '{"verifications": {"N.Old.Run": {}}}', cmake: 'add_test(NAME old_more_tests COMMAND x)'})
     after = world.change('after', {cpp: 'TEST(A,\n    "Libera.Group.Renamed", 1) TEST(B, "Libera.Group", 2)', unity: '{"verifications": {"N.Old.Run": {}, "N.New.Run": {}}}',
-                                   cmake: 'add_test(NAME old_more_tests COMMAND x)\nadd_test(NAME old_more COMMAND y)', 'Tests/Program.cs': '"--net1" "--net2"\n',
+                                   cmake: 'add_test(NAME old_more_tests COMMAND x)\nadd_test(NAME old_more COMMAND y)\nforeach(name a b)\nadd_test(NAME loop_${name} COMMAND z)\nendforeach()', 'Tests/Program.cs': '"--net1" "--net2"\n',
                                    SMOKES: '{"smokes": {"a": {}, "f": {}}}'}, 'before')
     found = ci_git.new_tests(ci, before, after)
-    check(found == ['ctest:old_more', 'dotnet:--net2', 'godot:f', 'unity:N.New.Run', 'unreal:Libera.Group', 'unreal:Libera.Group.Renamed'], f'every kind: {found}')
+    check(found == ['ctest:loop_a', 'ctest:loop_b', 'ctest:old_more', 'dotnet:--net2', 'godot:f', 'unity:N.New.Run', 'unreal:Libera.Group', 'unreal:Libera.Group.Renamed'], f'every kind: {found}')
     check(ci_git.new_tests(ci, after, after) == [], 'nothing is new to itself')
+    check([ci_git.test_exists(ci, after, f'ctest:{name}') for name in ('loop_a', 'old_more_tests', 'loop_c', 'old')] == [True, True, False, False],
+          'a name that a loop makes exists, and the beginning of a name does not')
     group, child = 'unreal:Libera.Group', 'unreal:Libera.Group.Renamed'
     check(ci_kept.concerns(group, [child]) and ci_kept.concerns(child, [group]) and ci_kept.concerns(child, ['unreal:*']), 'a group and its tests belong together')
     check(not ci_kept.concerns(group, ['unreal:Libera.GroupOfOthers', 'godot:*']) and not ci_kept.concerns('ctest:old', ['ctest:old.more']), 'a name that only starts the same does not')

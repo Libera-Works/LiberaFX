@@ -3,7 +3,7 @@
     "Test impact map for Tools/Select-Tests.py. See .agents/skills/liberafx-local-test-suites/SKILL.md.",
     "Every changed path is matched against every rule (union). A path that no rule matches selects @all (fail safe).",
     "A rule with an empty suite list marks a known path that no automated suite covers.",
-    "A suite's readsFrom: scripts whose reads() names the paths they check. A change to one of these selects the suite beside the rules; it is no rule, so a path that no rule matches still selects @all.",
+    "A step {python} Tools/<script>.py [--check]: a change of the script selects the suite, without a rule. When the script has a reads(), a change of what that names selects the suite beside the rules; it is no rule, so a path that no rule matches still selects @all.",
     "A suite's drivers: its engine tests with a \"driver\" are started by the test program, so that setup runs when one of them is chosen.",
     "Globs: ** spans folders, * stays inside one folder, ? is one character; matched against the repo-relative path, case-insensitive.",
     "Placeholders in steps: {repo} {work} {bin} {nativeBuild} {native} {fixtures} {data} {python}",
@@ -111,7 +111,6 @@
     "generated-code": {
       "tier": "Docs",
       "title": "The generated tables of the GPU record, of the binary blocks in a package and of the VM and GPU instructions are up to date, and no code has a copy of its own; the limits header, the C# declarations of the C interface, the header of the post process modules, the blue noise, the vertex animation test data and the point file Shell.ply are as their scripts write them",
-      "readsFrom": ["Tools/Write-GpuLayout.py", "Tools/Write-PackageBlocks.py", "Tools/Write-VmOperations.py", "Tools/Write-VmFormulas.py", "Tools/Write-Rotations.py", "Tools/Write-LimitsHeader.py", "Tools/Write-CSharpDeclarations.py", "Tools/Write-PostProcessModules.py", "Tools/Write-BlueNoise.py", "Tools/Write-VertexAnimationData.py", "Tools/Write-ShellPointFile.py"],
       "sideBySide": true,
       "steps": [
         { "run": ["{python}", "Tools/Write-GpuLayout.py", "--check"] },
@@ -195,7 +194,7 @@
     },
     "core-compile": {
       "tier": "L1",
-      "title": "Core and its native tests compiled with GCC and with Clang, and all of Core as one file, as GitHub does after a push (#462), and as WebAssembly for web builds (#407); the tests without fixtures run with GCC and as WebAssembly. A compiler that is not installed is a named skip",
+      "title": "Core and its native tests compiled with GCC and with Clang, and all of Core as one file, as GitHub does after a push (#462), and as WebAssembly for web builds (#407); the benchmarks compile with Clang; the tests without fixtures run with GCC and as WebAssembly. A compiler that is not installed is a named skip",
       "steps": [
         { "run": ["{python}", "Tools/Compile-Core.py", "--output", "{work}/core-compile"] }
       ]
@@ -554,11 +553,6 @@
       "suites": ["shader-sdk", "dotnet-smoke", "gpu-core", "engine-parity", "fixtures-regen", "sample-programs", "unity-interop"]
     },
     {
-      "name": "Writers of generated tables and data (generated-code compares what they wrote)",
-      "globs": ["Tools/Write-BlueNoise.py", "Tools/Write-LimitsHeader.py", "Tools/Write-ShellPointFile.py", "Tools/Write-VertexAnimationData.py"],
-      "suites": ["generated-code"]
-    },
-    {
       "name": "GPU Unreal export",
       "globs": ["Converter/UnrealExport/**", "Converter/UnrealExport.Tests/**"],
       "suites": ["gpu-core", "unreal"]
@@ -570,7 +564,7 @@
     },
     {
       "name": "What GCC and Clang compile beside Core's own sources (#462)",
-      "globs": ["Core/tests/**", "Core/examples/**", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/*/Private/**/LbUnreal*.cpp",
+      "globs": ["Core/tests/**", "Core/examples/**", "Core/benchmarks/**", "Plugins/Unreal/LiberaRuntimeForUnreal/Source/*/Private/**/LbUnreal*.cpp",
         "Tools/Compile-Core.py", "Tools/liberatools/core_compile.py", "Tools/test-skip-allowlist.json"],
       "exclude": ["**/*.md", "**/*.txt"],
       "suites": ["core-compile"]
@@ -649,8 +643,7 @@
       "name": "Packaging and SDK export tooling",
       "globs": ["SDK/*.json", "docs/sdk-distribution.md", "docs/runtime-shared-simulation.md", "docs/particle-performance.md", "Core/examples/CustomNodes/**", 
         "Tools/Export-EngineSdk.*", "Tools/Stage-CopyReadyEngineFolder.*", "Tools/Build-UnrealBinaryPlugin.*", "Tools/liberatools/packaging.py", "Tools/liberatools/package_checks.py", "Tools/Check-DesktopPackage.py", "Tools/liberatools/finished_game.py", "Tools/FinishedGame/**", "Tools/Test-UnityFinishedGame.py", "Tools/Test-GodotFinishedGame.py",
-        "Tools/Package-UnrealBinaryReleases.*", "Tools/Invoke-LocalVerification.ps1", "Tools/Packaging/**",
-        "Tests/Verify-*.ps1", "Tests/Verify-*.py", "Tests/UnrealInstallerTests.ps1", ".github/workflows/build.yml", ".config/**"
+        "Tools/Package-UnrealBinaryReleases.*", "Tools/Packaging/**", "Tests/Verify-*.py", ".github/workflows/build.yml", ".config/**"
       ],
       "suites": ["packaging-verify"]
     },
@@ -679,12 +672,12 @@
     },
     {
       "name": "Timing scripts (#315: checked with stand-ins, never measured here)",
-      "globs": ["Tools/Measure-VmBaseline.*", "Tools/Measure-GraphOpening.py", "Tools/Benchmarks/*.ps1", "Tools/Benchmarks/Measure-ParticleCommit.py", "Tools/Benchmarks/Run-UnityFountainComparison.py", "Tools/Test-Benchmarks.py"],
+      "globs": ["Tools/Measure-VmBaseline.*", "Tools/Measure-GraphOpening.py", "Tools/Benchmarks/Measure-ParticleCommit.py", "Tools/Benchmarks/Run-UnityFountainComparison.py"],
       "suites": ["docs-links"]
     },
     {
       "name": "Live game session helpers (#315)",
-      "globs": ["Core/tools/*LiveGameSession*", "Tools/Test-LiveGameTools.py"],
+      "globs": ["Core/tools/*LiveGameSession*"],
       "suites": ["docs-links"]
     },
     {
@@ -698,7 +691,7 @@
     },
     {
       "name": "Documentation",
-      "globs": ["docs/**", "README.md", "*/README.md", ".github/workflows/*.yml", "Tools/Test-DocumentationLinks.*", "Tools/Update-DocumentationScreenshots.*", "Tools/Capture-PrivateDocumentation.*", "Tools/Test-DocumentationTools.py"],
+      "globs": ["docs/**", "README.md", "*/README.md", ".github/workflows/*.yml", "Tools/Test-DocumentationLinks.*", "Tools/Update-DocumentationScreenshots.*", "Tools/Capture-PrivateDocumentation.*"],
       "suites": ["docs-links"]
     },
     {
@@ -718,7 +711,7 @@
     },
     {
       "name": "The check of the test suite runners (#315)",
-      "globs": ["Tools/Test-EngineRunners.py", "Tools/Test-EngineTests.py", "Tools/Engine-Tests.py", "Tools/liberatools/engine_tests.py", "Tests/Engines/**", "Tools/Test-UnityGroups.py", "Tools/liberatools/unity_groups.py", "Plugins/Unity/Editor/Tests/verifications.json", "Plugins/Unity/Editor/Tests/LiberaVerification.cs", "Tools/liberatools/engine_run.py", ".agents/skills/liberafx-local-test-suites/scripts/*.py"],
+      "globs": ["Tools/Engine-Tests.py", "Tools/liberatools/engine_tests.py", "Tests/Engines/**", "Tools/liberatools/unity_groups.py", "Plugins/Unity/Editor/Tests/verifications.json", "Plugins/Unity/Editor/Tests/LiberaVerification.cs", "Tools/liberatools/engine_run.py", ".agents/skills/liberafx-local-test-suites/scripts/*.py"],
       "suites": ["docs-links"]
     },
     {
@@ -743,7 +736,7 @@
     },
     {
       "name": "GPU operator name conversion tool (#294)",
-      "globs": ["Tools/Convert-GpuOperatorNames.py", "Tools/Test-ConvertGpuOperatorNames.py", "Tools/Test-GpuOperators.py", "Tools/liberatools/gpu_operators.py"],
+      "globs": ["Tools/Convert-GpuOperatorNames.py", "Tools/liberatools/gpu_operators.py"],
       "suites": ["docs-links"]
     },
     {
@@ -758,35 +751,34 @@
     },
     {
       "name": "Committed Unreal assets and the supported Unreal versions (#248: saved by the oldest supported version)",
-      "globs": ["**/*.uasset", "**/*.umap", "SDK/compatibility.json", "Tools/Test-UnrealAssetVersions.py"],
+      "globs": ["**/*.uasset", "**/*.umap", "SDK/compatibility.json"],
       "suites": ["docs-links"]
     },
     {
       "name": "The solution lists every project that its projects refer to, and the library that makes packages uses .NET alone (#395)",
-      "globs": ["LiberaFx.slnx", "**/*.csproj", "Tools/Test-Solution.py"],
+      "globs": ["LiberaFx.slnx", "**/*.csproj"],
       "suites": ["docs-links"]
     },
     {
       "name": "What a finished game is made of, where no new place reads JSON (#589; Core selects every suite) and the runtime names nothing of the editor (#574)",
-      "globs": ["Plugins/Unreal/LiberaRuntimeForUnreal/Source/**", "Plugins/Unreal/**/*.uplugin", "Plugins/Unity/**", "Plugins/Godot/**",
-        "Tools/Test-JsonReaders.py", "Tools/json-readers.json", "Tools/liberatools/json_readers.py", "Tools/Test-PluginParts.py", "Tools/Count-PluginLines.py", "Tools/plugin-parts/**", "Tools/liberatools/plugin_parts.py"],
+      "globs": ["Plugins/Unreal/LiberaRuntimeForUnreal/Source/**", "Plugins/Unreal/**/*.uplugin", "Plugins/Unity/**", "Plugins/Godot/**", "Tools/json-readers.json", "Tools/liberatools/json_readers.py", "Tools/Count-PluginLines.py", "Tools/plugin-parts/**", "Tools/liberatools/plugin_parts.py"],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["docs-links"]
     },
     {
       "name": "Fixed GUIDs of the Unity package (#290)",
-      "globs": ["Plugins/Unity/**/*.meta", "Plugins/Unity/**/*.cs", "Plugins/Unity/**/*.asmdef", "Plugins/Unity/**/*.shader", "Plugins/Unity/**/*.shadersubgraph", "Tools/Test-UnityGuids.py"],
+      "globs": ["Plugins/Unity/**/*.meta", "Plugins/Unity/**/*.cs", "Plugins/Unity/**/*.asmdef", "Plugins/Unity/**/*.shader", "Plugins/Unity/**/*.shadersubgraph"],
       "suites": ["docs-links"]
     },
     {
       "name": "Local CI (#313) and the tools it calls",
-      "globs": ["Tools/LocalCi.py", "Tools/Test-LocalCi.py", "Tools/Write-FeatureGraph.py", "Tools/Generate-NodeReference.py", "Tools/Write-NodeAvailability.py", "Tools/LocalCi.ps1", "Tools/LocalCi/**", "Tools/Test-LocalCi.ps1", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py"],
+      "globs": ["Tools/LocalCi.py", "Tools/Write-FeatureGraph.py", "Tools/Generate-NodeReference.py", "Tools/Write-NodeAvailability.py", "Tools/Select-Tests.py", "Tools/liberatools/**", "Tools/Invoke-WithEngineLock.py"],
       "suites": ["local-ci"]
     },
     {
       "name": "Test selection data, the feature graph and its page",
       "$comment": "The three .ps1 went with #315 stage 3; named so that a change that deletes or still edits them does not select everything.",
-      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/Select-Tests.ps1", "Tools/Test-TestSelection.py", "Tools/Test-FixtureCache.py", "Tools/Test-TestSelection.ps1", "Tools/TestSpecs.ps1", "Tools/ProgramSwitchBlocks.ps1", "Tools/liberatools/**", "Tools/LiberaToolsBridge.py", "Tools/Invoke-WithEngineLock.py", "Tools/Test-LiberaToolsBridge.py", "Tools/Test-EngineLock.py", "Tools/Test-EngineLockCancel.py", "Tools/Test-EngineLockSlots.py", "Tools/Test-QuietMachine.py", "Tools/Test-CrashDialogs.py", "Tools/Test-UnityCompile.py", "Tools/Compile-UnityPackage.py", "Tools/Test-CoreCompile.py", "Tools/Compile-Core.py", "Tools/Test-UnrealShippedPlugin.py", "Tools/Test-UnrealPackagedGame.py", "Tools/Check-UnrealPackagedGame.py", "Tools/Check-UnrealPackagedSlots.py", "Tools/unreal-packaged-level.py", "Tools/unreal-packaged-slots.py", "Tools/Test-Packaging.py", "Tools/Check-Release.py", "Tools/Test-CheckRelease.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "Tools/Write-FeatureGraph.py", "docs/design/feature-graph.md"],
+      "globs": ["Tools/test-impact.json", "Tools/Select-Tests.py", "Tools/liberatools/**", "Tools/Invoke-WithEngineLock.py", "Tools/Compile-UnityPackage.py", "Tools/Compile-Core.py", "Tools/Check-UnrealPackagedGame.py", "Tools/Check-UnrealPackagedSlots.py", "Tools/unreal-packaged-level.py", "Tools/unreal-packaged-slots.py", "Tools/Check-Release.py", "Tools/Build-UnrealShippedPlugin.py", "Tools/test-features.json", "docs/design/feature-graph.md"],
       "suites": ["docs-links"]
     },
     {

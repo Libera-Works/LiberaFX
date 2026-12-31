@@ -7,14 +7,14 @@
     "  ui     : only the UI tests that drive the changed view (no ctest, no engine tests, no downstream spread). Resolution order: sharedStyles, views[], translations[prefix] / views[] with a translation glob, then the owning feature's ui list.",
     "features[].paths: repo-relative globs (** spans folders, * stays inside one folder). A changed file selects every feature whose paths match it.",
     "features[].dependsOn: features this one builds on; an edge points to the dependency. When a feature changes in the full or editor layer, the smoke tests of every feature that (transitively) depends on it run.",
-    "TEST LAYERS: features[].tests lists every test per kind: dotnet = Tests/Program.cs switch; ctest = add_test NAME in Core/tests/cmake/<feature>.cmake (#238: one registration file per feature, so a new test selects only its feature; shared.cmake holds tests no feature lists yet and runs every ctest); the tests in the engines follow from the questions (below). The layers are derived: ui = features[].ui (a subset of tests.dotnet that drives the feature's views), logic = the rest of tests.dotnet, native = ctest, engine = unreal + godot + unity.",
+    "TEST LAYERS: features[].tests lists every test per kind: dotnet = Tests/Program.cs switch; ctest = add_test NAME in Core/tests/cmake/<feature>.cmake (#238: one registration file per feature, so a new test selects only its feature; #597: the file, its tests and the sources it names belong to the feature without a list, and tests.ctest names only tests that another feature registers; shared.cmake holds tests no feature lists yet and runs every ctest); the tests in the engines follow from the questions (below). The layers are derived: ui = features[].ui (a subset of tests.dotnet that drives the feature's views), logic = the rest of tests.dotnet, native = ctest, engine = unreal + godot + unity.",
     "QUESTIONS (#602, docs/design/engine-tests.md): what the engines are asked about a feature. features[].questions: a name -> {} for a test that every engine plays (Tests/Engines/<name>.py), and that is how a question is written. One with tests by hand names them for godot, unity and unreal (an Unreal name may be the beginning of several), and says why it is not shared: byHand, or toShare while it still has to move. An engine without a test needs its reason: without (it has no such feature) or open (nobody asks it yet: a hole). A question belongs to one feature; the others that need it name it in alsoAsks. smokeQuestions: the ones that run when an upstream feature changes. tests and smoke of the engines follow from them.",
     "features[].smoke: small subset of tests (1-2 per kind) run when an upstream feature changes.",
     "views[]: per window / pane / view: paths (globs, may include translation files), tests (the .NET switches that drive it), driven (false when no test constructs the view: the listed tests are the closest ones and the view appears in the 'without a UI test' list), note.",
     "translations: Editor/Assets/Translations/<Prefix>.<lang>.json -> owning feature (uses that feature's ui tests; a feature without ui tests falls back to its dotnet smoke tests).",
     "sharedStyles: styles every view uses (EditorChrome.axaml, App.axaml); a change runs only these few representative UI suites.",
     "ownership: required = areas where every tracked file must belong to a feature (checked by Select-Tests.py --check; an unowned file there is warned by name); everything = files that deliberately run every test (shared test harness); they need no feature. A feature that owns such a file narrows it to the tests of its owners, so Select-Tests.py --check refuses that unless the feature gives the reason: \"narrows\": { \"<file>\": \"<why these tests are enough>\" }.",
-    "unassigned: switches/tests that are not part of any feature's suite (fixture writers, engine-bound runners, child processes, manual captures and measurements). Select-Tests.py --check fails when an entry of smokes.json or verifications.json is in neither a feature nor this list.",
+    "unassigned: switches/tests that are not part of any feature's suite (fixture writers that regen-fixtures.py does not run, engine-bound runners, child processes, manual captures and measurements). Select-Tests.py --check fails when an entry of smokes.json or verifications.json is in neither a feature nor this list.",
     "Node definitions (Editor/Assets/Nodes/*.json) are assigned to the feature that owns the node; generic math nodes belong to builtin-nodes."
   ],
   "schemaVersion": 2,
@@ -290,17 +290,14 @@
       "group": "core",
       "summary": "Version constants and compatibility contract shared by the editor, the package writer and every runtime reader.",
       "paths": [
-        "Core/tests/cmake/format-versions.cmake",
         "Editor/Models/FormatVersions.cs",
         "Core/include/liberafx/engine/Package/LbFormatVersions.h",
         "SDK/*.json",
-        "Tests/FormatVersionContractTests.cs",
-        "Core/tests/Package/SpawnablePackageVersionTests.cpp"
+        "Tests/FormatVersionContractTests.cs"
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--format-versions"],
-        "ctest": ["liberafx_spawnable_package_version_tests"]
+        "dotnet": ["--format-versions"]
       },
       "smoke": {
         "dotnet": ["--format-versions"],
@@ -412,7 +409,6 @@
       "group": "core",
       "summary": "Lowers a graph to the bytecode VfxProgram (custom nodes, time outputs, reroutes, groups) and runs it in the native instance VM.",
       "paths": [
-        "Core/tests/cmake/vfx-program.cmake",
         "docs/design/bytecode.md",
         "Converter/Cpu/VfxProgram*.cs",
         "Converter/Cpu/VmOperations.generated.cs",
@@ -454,12 +450,8 @@
         "Tests/Int32CompilationTests.cs",
         "Tests/BoolCompilationTests.cs",
         "Tests/VectorArithmeticTests.cs",
-        "Core/tests/Vm/VfxRuntimeTests.cpp",
-        "Core/tests/Vm/Int32RuntimeTests.cpp",
         "Core/tests/Vm/ProgramFixture.h",
         "Core/tests/Vm/CustomNodeProgramFixture.h",
-        "Core/tests/Vm/ProgramLayoutValidationTests.cpp",
-        "Core/tests/Vm/ProgramInputsTests.cpp",
         "Plugins/Godot/Tests/smoke.gd",
         "Plugins/Godot/Tests/clock.lfxproj",
         "Editor/Assets/Nodes/Comment.json",
@@ -470,8 +462,7 @@
       ],
       "dependsOn": ["graph-model", "format-versions"],
       "tests": {
-        "dotnet": ["--effect-binary", "--int32", "--custom-node-compilation", "--time-contract", "--editor-checks"],
-        "ctest": ["liberafx_runtime_tests", "liberafx_int32_tests", "liberafx_program_layout_validation_tests", "liberafx_program_inputs_tests", "liberafx_program_inputs_fixture_tests"]
+        "dotnet": ["--effect-binary", "--int32", "--custom-node-compilation", "--time-contract", "--editor-checks"]
       },
       "alsoAsks": ["package_plays"],
       "smokeQuestions": ["package_plays"],
@@ -560,7 +551,6 @@
       "group": "core",
       "summary": "Scalar, vector, integer, quaternion and random nodes with their native implementations.",
       "paths": [
-        "Core/tests/cmake/builtin-nodes.cmake",
         "docs/design/builtin-math.md",
         "Core/Source/Vm/LbBuiltinNodes.cpp",
         "Core/Source/Vm/LbBuiltinNodesInternal.h",
@@ -569,7 +559,6 @@
         "Core/Source/Math/QuaternionRandom/**",
         "Core/Source/Math/LbNoiseNodes.cpp", "Core/Source/Math/LbNoiseNodes.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/LbUnrealNoiseNodes.cpp",
-        "Core/tests/Math/NoiseNodeTests.cpp",
         "Tests/NoiseNodeTests.cs",
         "Editor/Assets/Nodes/CurlNoise.json",
         "Editor/Assets/Nodes/Fbm.json",
@@ -586,10 +575,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/QuaternionRandom/LbUnrealRandom*.cpp",
         "Tests/BuiltinMathCompilationTests.cs",
         "Tests/QuaternionRandomCompilationTests.cs",
-        "Tests/QuaternionMatrixNodeTests.cs",
-        "Core/tests/Vm/BuiltinMathTests.cpp",
-        "Core/tests/Math/VectorMathTests.cpp",
-        "Core/tests/Math/QuaternionRandomTests.cpp", "Core/include/liberafx/engine/Math/LbSeeds.h",
+        "Tests/QuaternionMatrixNodeTests.cs", "Core/include/liberafx/engine/Math/LbSeeds.h",
         "Editor/Assets/Nodes/Abs*.json",
         "Editor/Assets/Nodes/Add*.json",
         "Editor/Assets/Nodes/Break*.json",
@@ -671,8 +657,7 @@
       ],
       "dependsOn": ["vfx-program"],
       "tests": {
-        "dotnet": ["--quaternion-random", "--noise-nodes", "--math-precision", "--operation-differences", "--ease-speeds"],
-        "ctest": ["liberafx_builtin_math_tests", "liberafx_vector_math_tests", "liberafx_quaternion_random_tests", "liberafx_noise_node_tests"]
+        "dotnet": ["--quaternion-random", "--noise-nodes", "--math-precision", "--operation-differences", "--ease-speeds"]
       },
       "alsoAsks": ["gpu_arithmetic"],
       "smoke": {
@@ -686,7 +671,6 @@
       "group": "core",
       "summary": "#144 float VM math: typed matrices and quaternions, the deterministic math library, the operation table and the golden bits every platform must reproduce.",
       "paths": [
-        "Core/tests/cmake/vm-typed-math.cmake",
         "docs/design/math-backend-measurements.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/LbUnrealTypedMath.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/LbUnrealTypedRotation.cpp",
@@ -699,7 +683,6 @@
         "Core/Source/Math/FastMathCpp.cmake",
         "Core/Source/Math/RandomCpp.cmake",
         "Core/include/liberafx/engine/Math/LbRandom.generated.h",
-        "Core/tests/Gpu/GpuMathParityTests.cpp",
         "Core/Shared/Shaders/GpuShared/LiberaMath.lsl",
         "Tests/DeterministicMathScanTests.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Vm/LbUnrealVmReference.cpp",
@@ -718,7 +701,6 @@
         "Converter/Gpu/VmFormulas.generated.cs",
         "Core/Source/Vm/LbVmFormulaNode.h",
         "Core/Shared/Shaders/GpuShared/VmFormulas.generated.lsl",
-        "Core/tests/Vm/FormulaTests.cpp",
         "Core/tests/Vm/FormulaReference.txt",
         "Core/include/liberafx/engine/Vm/LbVmOperations.generated.h",
         "Core/include/liberafx/engine/Gpu/LbGpuInstructions.generated.h",
@@ -732,8 +714,6 @@
         "Tools/liberatools/vm_catalogue.py",
         "Tools/liberatools/operation_names.py",
         "Tools/liberatools/vela_calls.py",
-        "Core/tests/Interop/InteropMathTests.cpp",
-        "Core/tests/Gpu/GpuReferenceTests.cpp",
         "Core/Source/Vm/LbVmReference.h",
         "Core/include/liberafx/Math.h",
         "Core/Source/Math/LbFloatPolicy.h",
@@ -755,9 +735,6 @@
         "Converter/Gpu/RotationFormulas.cs",
         "Converter/Gpu/RotationFormulas.generated.cs",
         "Core/Source/Vm/LbVmReference.cpp",
-        "Core/tests/Math/DeterministicMathTests.cpp",
-        "Core/tests/Math/TypedMathTests.cpp",
-        "Core/tests/Math/CurveLutTests.cpp",
         "Core/Source/Math/LbCurveLut.h",
         "Editor/Models/Graph/FCurveLut.cs",
         "Editor/Models/Graph/CoreCurve.cs",
@@ -770,7 +747,6 @@
       ],
       "dependsOn": [],
       "tests": {
-        "ctest": ["liberafx_deterministic_math_tests", "liberafx_typed_math_tests", "liberafx_vm_operations_generated", "liberafx_gpu_math_parity_tests", "liberafx_fast_math_current", "liberafx_random_current", "liberafx_curve_lut_tests", "liberafx_interop_math_tests", "liberafx_gpu_reference_tests", "liberafx_vm_formulas_generated", "liberafx_formula_tests"],
         "dotnet": ["--shader-sdk", "--curve-lut"]
       },
       "questions": {
@@ -792,7 +768,6 @@
       "group": "core",
       "summary": "#144 stage 5: exact tick time, the instance origin O (far-origin equality), World Position Game I/O, the World Field origin F and camera-relative placement.",
       "paths": [
-        "Core/tests/cmake/large-worlds.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectRuntimeOrigin.cpp",
         "Core/Source/Host/LbTicks.h",
         "Core/Source/Host/LbTicks.cpp",
@@ -802,7 +777,6 @@
         "Core/Source/Host/LbNamedIoProperties.cpp",
         "Core/Source/Host/LbEffectWorld.cpp",
         "Core/Source/Renderer/LbRenderGraphSpace.cpp",
-        "Core/tests/Host/LargeWorldTests.cpp",
         "Tests/SignalTimelineTests.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeOrigin.cs",
         "Plugins/Unity/Editor/Tests/Host/LiberaFxLargeWorldVerification.cs",
@@ -810,8 +784,7 @@
       ],
       "dependsOn": ["runtime-host", "game-io", "world-field"],
       "tests": {
-        "dotnet": ["--game-io", "--world-fields", "--signal-timeline", "--editor-checks"],
-        "ctest": ["liberafx_large_world_tests"]
+        "dotnet": ["--game-io", "--world-fields", "--signal-timeline", "--editor-checks"]
       },
       "questions": {
         "far_origin": {}
@@ -827,8 +800,6 @@
       "group": "core",
       "summary": "Matrix nodes, coordinate bases, Owner Matrix / Spawn Input Matrix lowering and world-space billboards.",
       "paths": [
-        "Core/tests/cmake/matrix-transforms.cmake",
-        "Core/tests/Math/UnitsBasisParityTests.cpp",
         "Editor/Models/Graph/EmitterMatrixHints.cs",
         "Editor/Models/Graph/WorldOriginLowering.cs",
         "Editor/Models/Graph/GraphMatrixLowering.cs",
@@ -862,8 +833,6 @@
         "Tests/SolarSystemFixture.cs",
         "Tests/SolarSystemSampleTests.cs",
         "Tests/BillboardGroupTests.cs",
-        "Core/tests/Host/CoordinateTimeTests.cpp",
-        "Core/tests/Math/SolarSystemMatrixTests.cpp",
         "Tests/DecalFixtures.cs",
         "Tests/WorldFieldTests.Units.cs",
         "Plugins/Unity/Editor/Tests/Host/LiberaUnitsVerification.cs",
@@ -887,8 +856,7 @@
       ],
       "dependsOn": ["builtin-nodes", "runtime-host"],
       "tests": {
-        "dotnet": ["--emitter-matrix-hints", "--matrix-nodes", "--transform-inputs", "--two-point-transform", "--host-read-outputs", "--solar-system", "--billboard-groups", "--engine-resources"],
-        "ctest": ["liberafx_coordinate_time_tests", "liberafx_units_basis_parity_tests", "liberafx_two_point_transform_tests", "liberafx_solar_system_tests", "liberafx_solar_system_spin_tests", "liberafx_matrix_rows_tests"]
+        "dotnet": ["--emitter-matrix-hints", "--matrix-nodes", "--transform-inputs", "--two-point-transform", "--host-read-outputs", "--solar-system", "--billboard-groups", "--engine-resources"]
       },
       "questions": {
         "units": {},
@@ -924,14 +892,12 @@
         "Tests/EffectNodeTests.cs",
         "Tests/EffectNodeEndTests.cs", "Tests/EffectNodePlayTests.cs", "Tests/EffectNodeLateTests.cs", "Editor/Models/Graph/EffectAgeHints.cs", "Tests/InnerOnDestroyTests.cs", "Tests/InnerParticleSignalTests.cs", "Tests/RootDelayTests.cs",
         "Tests/PlacedPicturesFixture.cs", "Tests/ScopeDrawsFixture.cs", "Tests/ScopeLifeFixture.cs", "Tests/ScopeFixtureTests.cs",
-        "Core/tests/Package/ScopeDrawsTests.cpp", "Core/tests/Package/ScopeLifeTests.cpp", "Core/tests/cmake/effect-node.cmake",
         "docs/design/effect-node.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaScopeTestScene.h"
       ],
       "dependsOn": ["spawnable-package", "graph-groups"],
       "tests": {
-        "dotnet": ["--effect-node", "--effect-node-plays", "--inner-on-destroy", "--inner-particle-signal", "--root-delay", "--wait-for-signal"],
-        "ctest": ["liberafx_scope_draws_tests", "liberafx_scope_life_tests"]
+        "dotnet": ["--effect-node", "--effect-node-plays", "--inner-on-destroy", "--inner-particle-signal", "--root-delay", "--wait-for-signal"]
       },
       "questions": {
         "effect_nodes": {},
@@ -949,7 +915,6 @@
       "group": "authoring",
       "summary": "#203: project-wide dependency graph (ID edges reference/read/publish, hard/soft/copy), checks (dangling read, category mismatch, similar name, loop info), impact, the package dependency table (Core + C ABI), Dependencies window and libera_dependencies.",
       "paths": [
-        "Core/tests/cmake/dependency-graph.cmake",
         "Editor/Models/Dependencies/**",
         "Editor/Services/Dependencies/**",
         "Converter/Cpu/PackageDependency.cs",
@@ -959,13 +924,11 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Dependencies.cs",
         "Editor/Views/Windows/DependenciesWindow.cs",
         "Tests/DependencyGraphTests.cs",
-        "Core/tests/Package/PackageDependencyTests.cpp",
         "docs/design/dependency-graph.md"
       ],
       "dependsOn": ["spawnable-package", "effect-node", "world-field"],
       "tests": {
-        "dotnet": ["--dependency-graph"],
-        "ctest": ["liberafx_package_dependency_tests"]
+        "dotnet": ["--dependency-graph"]
       },
       "smoke": {
         "dotnet": ["--dependency-graph"]
@@ -1022,7 +985,6 @@
         "Core/include/liberafx/renderer/Procedural.h",
         "Core/include/liberafx/renderer/RenderGraph.h",
         "Core/include/liberafx/renderer/Sprite.h",
-        "Core/tests/cmake/runtime-host.cmake",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerDiscontinuity.cpp",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Discontinuity.cs",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.Discontinuity.cs",
@@ -1094,20 +1056,11 @@
         "Plugins/Unity/Runtime/Host/LiberaFxSharedSimulation.cs",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.PreviewWorld.cs",
         "Plugins/Unity/Runtime/Assets/LiberaFxUnityBindingAsset.cs",
-        "Core/tests/Host/SpawnableHostPoolTests.cpp",
-        "Core/tests/Host/PreparedPoolMemoryTests.cpp",
         "Core/tests/CountingAllocator.h",
         "Core/tests/Host/SpawnableHostTests.cpp",
-        "Core/tests/Host/GeneratorPoolTests.cpp",
-        "Core/tests/Host/ScopedTerminationTests.cpp",
-        "Core/tests/Interop/InteropScopedTerminationTests.cpp",
-        "Core/tests/Interop/InteropHostPoolTests.cpp",
-        "Core/tests/Interop/InteropPackageTests.cpp",
-        "Core/tests/Host/EffectPlanTests.cpp",
         "Core/Source/Host/LbEffectPlan.cpp",
         "Core/include/liberafx/engine/Host/LbEffectPlan.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealEffectPlan.cpp",
-        "Core/tests/Host/EffectWorldTests.cpp",
         "Core/benchmarks/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaEngineAdapterTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaSpawnableComponentTests.cpp",
@@ -1120,7 +1073,7 @@
       ],
       "dependsOn": ["spawnable-package", "vfx-program"],
       "tests": {
-        "ctest": ["liberafx_public_entries_c", "liberafx_public_entries_dll_c", "liberafx_spawnable_host_pool_tests", "liberafx_effect_plan_tests", "liberafx_spawnable_host_pool_fixture_tests", "liberafx_prepared_pool_memory_tests", "liberafx_generator_pool_tests", "liberafx_scoped_termination_tests", "liberafx_interop_scoped_termination_tests", "liberafx_interop_host_pool_tests", "liberafx_interop_host_pool_fixture_tests", "liberafx_spawnable_package_fixture_tests", "liberafx_spawnable_host_fixture_tests", "liberafx_nested_spawnable_fixture_tests", "liberafx_interop_package_cpu_tests", "liberafx_interop_package_debug_tests", "liberafx_effect_world_tests", "liberafx_effect_world_fixture_tests", "liberafx_scoped_termination_fixture_tests", "liberafx_steady_frames_fixture_tests"]
+        "ctest": ["liberafx_spawnable_package_fixture_tests", "liberafx_spawnable_host_fixture_tests", "liberafx_nested_spawnable_fixture_tests"]
       },
       "questions": {
         "package_plays": {
@@ -1166,7 +1119,6 @@
       "group": "core",
       "summary": "Effect lifecycle phases, signals, logical/enum branches, delays, temporal values and the host signal context.",
       "paths": [
-        "Core/tests/cmake/lifecycle-signals.cmake",
         "docs/design/host-signal-context.md",
         "docs/design/scoped-lifecycle.md",
         "Editor/Models/Graph/GraphLogicalSchema.cs", "Editor/Models/Graph/FixedStepSettings.cs", "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.FixedStep.cs", "Editor/Services/Mcp/FixedStepMcpTools.cs", "Tests/FixedStepTests.cs", "Editor/Models/Graph/WarmupHints.cs", "Tests/WarmupTests.cs", "Editor/Services/Mcp/SeedMcpTools.cs", "Editor/Models/Graph/SeedSetting.cs", "Tests/SeedTests.cs", "Tests/SystemSeedTests.cs", "Editor/Models/Graph/SystemSeed*.cs", "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Seeds.cs", "Editor/Assets/Enums/SystemSeedSource.json", "Converter/Cpu/SystemSeed*.cs", "Tests/SeedFixtures.cs", "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.Seed.cs",
@@ -1204,12 +1156,6 @@
         "Tests/LifecycleAuthoringInterfaceTests.cs",
         "Tests/FireworksLifecycleTests.cs",
         "Tests/TemporalGraphTests.cs",
-        "Core/tests/Vm/EnumBranchTests.cpp",
-        "Core/tests/Vm/LogicalNodeTests.cpp",
-        "Core/tests/Host/HostSignalContextTests.cpp",
-        "Core/tests/Host/EffectLifecycleTests.cpp",
-        "Core/tests/Vm/PhasePrimitivesTests.cpp",
-        "Core/tests/Host/LifetimeTests.cpp",
         "Editor/Assets/Nodes/Enter*.json",
         "Editor/Assets/Nodes/Real*.json",
         "Editor/Assets/Nodes/Signal*.json",
@@ -1238,8 +1184,7 @@
       "dependsOn": ["runtime-host", "vfx-program"],
       "ui": ["--lifecycle-authoring-ui"],
       "tests": {
-        "dotnet": ["--warmup", "--logical-signals", "--value-logic", "--select-node", "--branch", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle", "--fixed-step"],
-        "ctest": ["liberafx_enum_branch_tests", "liberafx_logical_node_tests", "liberafx_logical_node_fixture_tests", "liberafx_emission_context_fixture_tests", "liberafx_host_signal_context_tests", "liberafx_effect_lifecycle_tests", "liberafx_effect_lifecycle_fixture_tests", "liberafx_phase_primitives_tests", "liberafx_lifetime_tests", "liberafx_host_signal_context_fixture_tests"]
+        "dotnet": ["--warmup", "--logical-signals", "--value-logic", "--select-node", "--branch", "--runtime-enum-branches", "--authored-lifecycle", "--lifecycle-authoring-ui", "--fireworks-lifecycle", "--fixed-step"]
       },
       "questions": {
         "authored_phases": {}
@@ -1256,10 +1201,9 @@
       "group": "core",
       "summary": "Named game inputs/outputs, instance properties and signals and scene bindings exchanged with the game.",
       "paths": [
-        "Core/tests/cmake/game-io.cmake",
         "docs/design/instance-game-io.md",
         "Editor/Models/Graph/GameIoSchema.cs",
-        "Editor/Models/Graph/NameId.cs", "Tests/NameIdTests.cs", "Core/include/liberafx/engine/Math/LbNameId.h", "Core/tests/Math/NameIdTests.cpp", "Core/include/liberafx/engine/Math/LbSharedName.h", "Core/Source/Math/LbSharedName.cpp", "Core/tests/Math/SharedNameTests.cpp", "Core/include/liberafx/engine/Host/LbMessageQueue.h", "Core/include/liberafx/engine/PointSets/LbPointSetKey.h",
+        "Editor/Models/Graph/NameId.cs", "Tests/NameIdTests.cs", "Core/include/liberafx/engine/Math/LbNameId.h", "Core/include/liberafx/engine/Math/LbSharedName.h", "Core/Source/Math/LbSharedName.cpp", "Core/include/liberafx/engine/Host/LbMessageQueue.h", "Core/include/liberafx/engine/PointSets/LbPointSetKey.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Math/LbUnrealSharedName.cpp", "docs/design/names.md",
         "Plugins/Unity/Runtime/Interop/LiberaFxPackageNames.cs", "Plugins/Unity/Runtime/Interop/LiberaFxName.cs", "Plugins/Unity/Runtime/Components/LiberaFxScopeKey.cs",
         "Editor/Models/Graph/InnerGameIoLowering.cs",
@@ -1282,17 +1226,11 @@
         "Core/Source/Host/LbStateSignals.cpp",
         "Core/Source/Host/LbPlayRecord.h",
         "Core/Source/Interop/LbInteropStateSignals.cpp",
-        "Core/tests/Host/StateSignalTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealStateSignals.cpp",
-        "Core/tests/Host/InstanceGameIoTests.cpp",
-        "Core/tests/Host/InnerSignalTests.cpp",
-        "Core/tests/Host/DeliveriesTests.cpp",
-        "Core/tests/Host/LateSignalTests.cpp",
         "Core/Source/Host/LbSpawnableHostSignals.cpp",
         "Core/Source/Host/LbSpawnableHostValueRoutes.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostValueRoutes.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostSignals.cpp",
-        "Core/tests/Host/SceneBindingTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaInstanceGameIoFacadeTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/LivePreview/LiberaSignalValueTests.cpp",
         "Plugins/Godot/Tests/signal_value_smoke.gd",
@@ -1316,7 +1254,7 @@
       "dependsOn": ["runtime-host"],
       "tests": {
         "dotnet": ["--initial-value", "--game-io", "--inner-game-io", "--inner-game-io-played", "--signal-positions", "--signal-properties", "--particle-signals", "--state-signals", "--source-batch-contracts", "--editor-checks"],
-        "ctest": ["liberafx_stage_tests", "liberafx_name_id_tests", "liberafx_shared_name_tests", "liberafx_instance_game_io_tests", "liberafx_inner_signal_tests", "liberafx_deliveries_tests", "liberafx_deliveries_fixture_tests", "liberafx_late_signal_tests", "liberafx_state_signal_tests", "liberafx_scene_binding_tests", "liberafx_global_game_io_tests", "liberafx_global_game_io_reentry_tests"]
+        "ctest": ["liberafx_stage_tests", "liberafx_global_game_io_tests", "liberafx_global_game_io_reentry_tests"]
       },
       "questions": {
         "instance_values": {},
@@ -1367,7 +1305,6 @@
       "group": "particles",
       "summary": "CPU particle emitters, update stages, custom attributes, modules and the native batch simulator.",
       "paths": [
-        "Core/tests/cmake/cpu-particles.cmake",
         "Editor/Models/Graph/CpuParticleNodeCatalog.cs",
         "Editor/Models/Graph/CpuParticleSchema.cs",
         "Editor/Models/Graph/ParticleEmission.cs",
@@ -1439,10 +1376,6 @@
         "Tests/ParticleStageFixtures.cs",
         "Tests/PhaseFixtures.cs",
         "Tests/EngineComparisonFixtures.cs",
-        "Core/tests/Particles/CpuParticleTests.cpp",
-        "Core/tests/Particles/CpuParticleBatchTests.cpp",
-        "Core/tests/Particles/CpuParticlePhaseTests.cpp",
-        "Core/tests/Particles/CpuParticleStageTimeTests.cpp",
         "Plugins/Godot/Tests/cpu_render_submission_smoke.gd",
         "Plugins/Godot/Tests/sort_order_spike_smoke.gd",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaSortOrderVerification.cs",
@@ -1493,8 +1426,7 @@
       "dependsOn": ["runtime-host", "builtin-nodes", "world-field", "point-sets"],
       "ui": ["--emission-ui", "--standard-modules-ui"],
       "tests": {
-        "dotnet": ["--variables", "--particle-attributes", "--cpu-particles", "--emitter-input", "--emission-ui", "--emission-graphs", "--burst-signals", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules", "--procedural-program-bytes"],
-        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests", "liberafx_cpu_particle_batch_tests", "liberafx_cpu_particle_batch_logic_tests", "liberafx_cpu_particle_batch_event_tests", "liberafx_cpu_particle_batch_signal_tests", "liberafx_cpu_particle_batch_group_tests", "liberafx_cpu_particle_phase_tests", "liberafx_cpu_particle_stage_time_tests"]
+        "dotnet": ["--variables", "--particle-attributes", "--cpu-particles", "--emitter-input", "--emission-ui", "--emission-graphs", "--burst-signals", "--particle-dynamic-rate", "--standard-modules", "--standard-modules-ui", "--linked-standard-modules", "--procedural-program-bytes"]
       },
       "questions": {
         "cpu_render_submission": {
@@ -1524,7 +1456,6 @@
       "paths": [
         "Tests/GpuFastMathTests.cs",
         "Tests/IrOwnerTests.cs",
-        "Core/tests/cmake/gpu-particles.cmake",
         "Editor/Assets/Gpu/**",
         "Tools/Write-GpuLayout.py",
         "Core/include/liberafx/engine/Gpu/LbGpuLayout.generated.h",
@@ -1649,9 +1580,6 @@
         "Core/include/liberafx/Constraints.h",
         "Core/Source/Gpu/LbGpuPayload*",
         "Core/Source/Interop/LbInteropGpuPayload.cpp",
-        "Core/tests/Gpu/GpuPayloadTests.cpp",
-        "Core/tests/Gpu/GpuParticleRecordTests.cpp",
-        "Core/tests/Gpu/GpuNamedAttributeTests.cpp",
         "Core/tests/Gpu/GpuPayloadFixture.h",
         "Editor/Assets/Package/Blocks.json",
         "Tools/Write-PackageBlocks.py",
@@ -1666,8 +1594,6 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealPackageBlock.cpp",
         "Plugins/Unity/Editor/Tests/Host/LiberaTestGpuPrograms.cs",
         "Core/tests/Host/PackOperator/**",
-        "Core/tests/Host/PackOperatorNodeTests.cpp",
-        "Core/tests/Interop/InteropGpuPayloadTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuPayload*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuEditor/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/LiberaGpuRuntime.Build.cs",
@@ -1729,7 +1655,6 @@
         "Tests/CheckedInGpuProgramTests.cs",
         "Tests/EngineParityAuditTests.cs",
         "Tests/UnityGpuFixtureExport.cs",
-        "Core/tests/Gpu/GpuContractParityTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/Fixtures/**",
         "docs/design/converter-gpu.md",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/LiberaGpuAssetTests.cpp",
@@ -1754,8 +1679,7 @@
       "dependsOn": ["runtime-host", "shader-sdk", "spawnable-package", "world-field", "point-sets"],
       "ui": ["--gpu-editor"],
       "tests": {
-        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--checked-in-gpu-programs", "--gpu-fast-math", "--ir-owners", "--ir-heads", "--pyxis-text", "--vela"],
-        "ctest": ["liberafx_gpu_contract_parity_tests", "liberafx_gpu_layout_generated", "liberafx_gpu_payload_tests", "liberafx_gpu_particle_record_tests", "liberafx_gpu_named_attribute_tests", "liberafx_package_block_tests", "liberafx_package_blocks_generated", "liberafx_pack_operator_node_tests", "liberafx_gpu_payload_fixture_tests", "liberafx_interop_gpu_payload_tests", "liberafx_interop_gpu_payload_fixture_tests"]
+        "dotnet": ["--gpu-editor", "--engine-parity", "--gpu-program-export", "--checked-in-gpu-programs", "--gpu-fast-math", "--ir-owners", "--ir-heads", "--pyxis-text", "--vela"]
       },
       "questions": {
         "pack_operator": {
@@ -1829,21 +1753,16 @@
         "Core/Source/Gpu/LbGpuPool.cpp",
         "Core/include/liberafx/engine/Gpu/LbGpuStepOrder.h",
         "Core/include/liberafx/engine/Gpu/LbGpuSpawnClock.h",
-        "Core/tests/Gpu/GpuSpawnClockTests.cpp",
         "Core/Source/Gpu/LbGpuStepOrder.cpp",
-        "Core/tests/Gpu/GpuStepOrderTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuStepOrder.cpp",
         "Core/include/liberafx/GpuPool.h",
         "Core/Source/Interop/LbInteropGpuPool.cpp",
-        "Core/tests/Gpu/GpuPoolTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuPool.cpp",
         "Core/include/liberafx/engine/Gpu/LbGpuWork.h",
         "Core/Source/Gpu/LbGpuWork*",
-        "Core/tests/Gpu/GpuWorkTests.cpp",
         "Core/tests/Gpu/WorkListSlots.h",
         "Core/include/liberafx/GpuWork.h",
         "Core/Source/Interop/LbInteropGpuWork.cpp",
-        "Core/tests/Interop/InteropGpuWorkTests.cpp",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeGpuWork.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuWork.cs",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuModule.cs",
@@ -1887,8 +1806,6 @@
         "Editor/Services/Preview/GpuUnwrittenReport.cs",
         "Editor/Services/Preview/MaterialMergeReport.cs",
         "Tests/DrawOrderTests.GpuChildren.cs",
-        "Core/tests/Gpu/GpuBatchTests.cpp",
-        "Core/tests/cmake/gpu-children.cmake",
         "docs/design/gpu-children.md",
         "docs/design/gpu-live-particles.md",
         "docs/design/gpu-small-systems.md"
@@ -1896,7 +1813,7 @@
       "dependsOn": ["gpu-particles", "emit-patterns"],
       "tests": {
         "dotnet": ["--statistics"],
-        "ctest": ["liberafx_interop_gpu_payload_tests", "liberafx_gpu_batch_tests", "liberafx_gpu_pool_tests", "liberafx_gpu_step_order_tests", "liberafx_gpu_spawn_clock_tests", "liberafx_gpu_work_tests", "liberafx_interop_gpu_work_tests"]
+        "ctest": ["liberafx_interop_gpu_payload_tests"]
       },
       "questions": {
         "birth_slots": {},
@@ -1955,11 +1872,9 @@
       "group": "particles",
       "summary": "Goal-seeking particle behaviour (arrive at targets) for CPU and GPU particles.",
       "paths": [
-        "Core/tests/cmake/particle-goal.cmake",
         "Converter/Cpu/CpuParticleCompilation.Goal.cs",
         "Converter/Gpu/GpuGoalLowering.cs",
         "Tests/ParticleGoalTests.cs",
-        "Core/tests/Particles/ParticleGoalTests.cpp",
         "Editor/Assets/Nodes/CpuParticleArrive.json",
         "Tests/MovingHomeFixtures.cs",
         "Editor/Services/Samples/ParticleSamples.DriftHome.cs",
@@ -1971,8 +1886,7 @@
       ],
       "dependsOn": ["cpu-particles", "gpu-particles"],
       "tests": {
-        "dotnet": ["--particle-goal", "--moving-home", "--cpu-particles"],
-        "ctest": ["liberafx_particle_goal_tests"]
+        "dotnet": ["--particle-goal", "--moving-home", "--cpu-particles"]
       },
       "questions": {
         "moving_home": {}
@@ -1988,16 +1902,13 @@
       "group": "particles",
       "summary": "Play runs Core's start step: the t = 0 burst is born at Play on CPU and GPU in every engine, and each frame then advances by its delta.",
       "paths": [
-        "Core/tests/cmake/spawn-timing.cmake",
         "Tests/SpawnTimingFixtures.cs",
-        "Core/tests/Host/SpawnTimingTests.cpp",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayer.cpp",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuFrameInputs.cpp"
       ],
       "dependsOn": ["cpu-particles", "gpu-particles"],
       "tests": {
-        "dotnet": ["--spawn-timing"],
-        "ctest": ["liberafx_spawn_timing_tests"]
+        "dotnet": ["--spawn-timing"]
       },
       "questions": {
         "spawn_timing": {}
@@ -2013,11 +1924,9 @@
       "group": "core",
       "summary": "Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifetime of GPU particles at the effect root, the automatic end with them, and the Finish State node (finishing, time, progress) for CPU and GPU particles.",
       "paths": [
-        "Core/tests/cmake/finish.cmake",
         "Core/Source/Host/LbSpawnableHostFinish.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostFinish.cpp",
-        "Core/include/liberafx/engine/Host/LbHostSignalContext.h",
-        "Core/tests/Host/FinishTests.cpp", "Core/tests/Host/ScopeRecordTests.cpp", "Core/tests/Host/StopTests.cpp", "Core/tests/Package/ScopeLifePackages.h", "Core/tests/Host/ScopeRecord.expected.txt",
+        "Core/include/liberafx/engine/Host/LbHostSignalContext.h", "Core/tests/Package/ScopeLifePackages.h", "Core/tests/Host/ScopeRecord.expected.txt",
         "Core/tests/Package/ScopedPackageFixture.h",
         "Editor/Assets/Nodes/FinishState*.json",
         "Converter/Gpu/GpuFinishUniforms.cs",
@@ -2035,8 +1944,7 @@
       ],
       "dependsOn": ["lifecycle-signals", "runtime-host", "cpu-particles", "gpu-particles", "render-graph"],
       "tests": {
-        "dotnet": ["--finish", "--lifecycle-authoring-ui"],
-        "ctest": ["liberafx_finish_tests", "liberafx_scope_record_tests", "liberafx_stop_tests"]
+        "dotnet": ["--finish", "--lifecycle-authoring-ui"]
       },
       "questions": {
         "finish": {},
@@ -2135,9 +2043,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealThreads.cpp",
         "Core/Source/Interop/LbInteropThreads.cpp",
         "Core/Source/Interop/LbInteropThreads.h",
-        "Core/tests/Host/ThreadProviderTests.cpp",
         "Core/tests/TestThreads.h",
-        "Core/tests/cmake/thread-provider.cmake",
         "Core/tests/Host/NoCoreThreads.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaThreadProviderTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaEarlyAdvanceTests.cpp",
@@ -2157,7 +2063,7 @@
       ],
       "tests": {
         "dotnet": ["--package-cost-weight"],
-        "ctest": ["liberafx_thread_provider_tests", "liberafx_thread_provider_fixture_tests", "liberafx_no_core_threads", "liberafx_effect_world_tests", "liberafx_effect_world_fixture_tests", "liberafx_interop_playback_tests"]
+        "ctest": ["liberafx_effect_world_tests", "liberafx_effect_world_fixture_tests", "liberafx_interop_playback_tests"]
       },
       "questions": {
         "threads": {
@@ -2187,8 +2093,6 @@
       "paths": [
         "Editor/Services/Samples/ParticleSamples.ElementHits.cs",
         "Editor/Services/Samples/ParticleSamples.EmitPatterns.cs",
-        "Core/tests/Particles/EmitPatternTests.cpp",
-        "Core/tests/cmake/emit-patterns.cmake",
         "docs/site/emit-without-new-effects.md",
         "docs/site/ja/emit-without-new-effects.md",
         "Editor/Assets/Samples/ElementHits.lfxproj",
@@ -2203,7 +2107,7 @@
       ],
       "tests": {
         "dotnet": ["--particle-samples", "--emit-patterns", "--limits", "--scalability"],
-        "ctest": ["liberafx_emit_pattern_fixture_tests", "liberafx_runtime_profile_tests"]
+        "ctest": ["liberafx_runtime_profile_tests"]
       },
       "questions": {
         "emit_from_shape": {}
@@ -2227,9 +2131,7 @@
         "Core/Source/Host/LbSpawnableHostCpuStep.h",
         "Core/Source/Host/LbGeneratorPoolFrame.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostInstanceLoop.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGeneratorPoolFrame.cpp",
-        "Core/tests/Host/InstanceGroupTests.cpp",
-        "Core/tests/cmake/instance-groups.cmake"
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGeneratorPoolFrame.cpp"
       ],
       "dependsOn": [
         "runtime-host",
@@ -2237,7 +2139,7 @@
         "emit-patterns"
       ],
       "tests": {
-        "ctest": ["liberafx_instance_group_fixture_tests", "liberafx_emit_pattern_fixture_tests", "liberafx_thread_provider_tests"]
+        "ctest": ["liberafx_emit_pattern_fixture_tests", "liberafx_thread_provider_tests"]
       },
       "smoke": {
         "ctest": ["liberafx_instance_group_fixture_tests"]
@@ -2300,14 +2202,11 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostBirthSpread.cpp",
         "Editor/Models/Graph/BirthSpreadSetting.cs",
         "Converter/Cpu/BirthSpreadLowering.cs",
-        "Core/tests/Particles/SpreadBirthsTests.cpp",
-        "Core/tests/cmake/spread-births.cmake",
         "Tests/SpreadBirthsFixtures.cs", "Tests/SpreadBirthsFixtures.LifeSteps.cs", "Tests/SpreadBirthsFixtures.Standing.cs", "Tests/SpreadBirthsFixtures.Stopped.cs"
       ],
       "dependsOn": ["spawn-timing", "fixed-step-engines"],
       "tests": {
-        "dotnet": ["--spread-births"],
-        "ctest": ["liberafx_spread_births_tests"]
+        "dotnet": ["--spread-births"]
       },
       "questions": {
         "spread_births": {},
@@ -2340,15 +2239,12 @@
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Blend.cs",
         "Tests/FixedStepFixtures.cs",
         "Tests/FixedStepRibbonFixtures.cs",
-        "Core/tests/Host/FixedStepTests.cpp",
-        "Core/tests/cmake/fixed-step-engines.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFixedStep.cpp",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.FixedStep.cs"
       ],
       "dependsOn": ["spawn-timing", "lifecycle-signals"],
       "tests": {
-        "dotnet": ["--fixed-step", "--fixed-step-gpu", "--signal-timeline"],
-        "ctest": ["liberafx_fixed_step_tests"]
+        "dotnet": ["--fixed-step", "--fixed-step-gpu", "--signal-timeline"]
       },
       "questions": {
         "fixed_step": {},
@@ -2407,13 +2303,10 @@
       "group": "geometry",
       "summary": "#201: Point Sets that publishers put under an asset-rooted shared name in the shared effect world (stable slots, Alive, grace, schemas, per-effect origins), the Point Set table's Shared Points source (kind 12) and the C ABI.",
       "paths": [
-        "Core/tests/cmake/shared-point-sets.cmake",
         "Core/include/liberafx/engine/PointSets/LbSharedPointSets.h",
         "Core/Source/PointSets/LbSharedPointSets.cpp",
         "Core/Source/PointSets/LbSharedPointSetsInternal.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealSharedPointSets.cpp",
-        "Core/tests/PointSets/SharedPointSetsTests.cpp",
-        "Core/tests/Interop/InteropSharedPointSetsTests.cpp",
         "docs/design/shared-point-sets.md",
         "Editor/Models/Graph/SharedPointNames.cs",
         "Editor/Services/Mcp/SharedPointMcpTools.cs",
@@ -2451,8 +2344,7 @@
         "world-field"
       ],
       "tests": {
-        "dotnet": ["--particle-samples", "--dependency-graph", "--project-settings", "--shared-names-ui", "--settings-fonts", "--shared-chandelier"],
-        "ctest": ["liberafx_shared_point_sets_tests", "liberafx_interop_shared_point_sets_tests"]
+        "dotnet": ["--particle-samples", "--dependency-graph", "--project-settings", "--shared-names-ui", "--settings-fonts", "--shared-chandelier"]
       },
       "questions": {
         "shared_chandelier": {},
@@ -2474,7 +2366,6 @@
       "group": "particles",
       "summary": "Sort Points (order and strips of a Point Set), the Point Order topology rule with Closed (#186's strip flag), Point Set topologies drawn by Direct Ribbons with no particle system, built once and placed by the Draw Matrix, and the overview's Attribute → World Topology arrow (#183).",
       "paths": [
-        "Core/tests/cmake/point-set-ribbons.cmake",
         "Editor/Assets/Nodes/PointSetSort.json",
         "Editor/Assets/Nodes/TopologyPointOrder.json",
         "Core/Source/PointSets/LbPointSetSort.cpp",
@@ -2483,13 +2374,11 @@
         "Editor/Assets/Samples/DirectPointSetRings.lfxproj",
         "Editor/Views/Graph/EffectOverviewView.axaml",
         "Editor/Views/Graph/EffectOverviewView.axaml.cs",
-        "Tests/PointSetSortTests.cs",
-        "Core/tests/PointSets/PointSetSortTests.cpp"
+        "Tests/PointSetSortTests.cs"
       ],
       "dependsOn": ["point-sets", "direct-draw", "topology"],
       "tests": {
-        "dotnet": ["--point-set-sort"],
-        "ctest": ["liberafx_point_set_sort_tests"]
+        "dotnet": ["--point-set-sort"]
       },
       "alsoAsks": ["topology_ribbon"],
       "smoke": {
@@ -2528,8 +2417,6 @@
       "group": "geometry",
       "summary": "The topology rule that joins points along the edges of a Point Set's surface (Surface Edges), on the CPU and the GPU (#479).",
       "paths": [
-        "Core/tests/cmake/surface-edges.cmake",
-        "Core/tests/Topology/SurfaceEdgesTests.cpp",
         "Core/Source/PointSets/LbPointSetEdges.cpp",
         "Core/Source/Particles/LbCpuParticleSurface.cpp",
         "Core/Source/Renderer/Ribbon/LbRibbonTopologyEdges.cpp",
@@ -2541,8 +2428,7 @@
       ],
       "dependsOn": ["topology", "point-sets"],
       "tests": {
-        "dotnet": ["--surface-edges"],
-        "ctest": ["liberafx_surface_edges_tests"]
+        "dotnet": ["--surface-edges"]
       },
       "alsoAsks": ["topology_ribbon"],
       "smoke": {
@@ -2556,7 +2442,6 @@
       "group": "particles",
       "summary": "Texture colour at a point's UV as a Point Attribute (Point Texture: procedural and engine textures), Source Color recorded like Home, and the Arrive Color blend on CPU and GPU (#102).",
       "paths": [
-        "Core/tests/cmake/morph-colors.cmake",
         "Editor/Assets/Nodes/PointSetTexture.json",
         "Core/Source/PointSets/LbPointSetTexture.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealPointSetTexture.cpp",
@@ -2564,13 +2449,11 @@
         "Editor/Assets/Samples/CpuLogoMorph.lfxproj",
         "Tests/MorphFixtures.cs",
         "Tests/MorphColorTests.cs",
-        "Core/tests/Particles/MorphColorTests.cpp",
         "docs/design/morph-colors.md"
       ],
       "dependsOn": ["particle-goal", "point-sets", "procedural-resources"],
       "tests": {
-        "dotnet": ["--morph-color"],
-        "ctest": ["liberafx_morph_color_tests"]
+        "dotnet": ["--morph-color"]
       },
       "questions": {
         "point_set_texture": {}
@@ -2586,7 +2469,6 @@
       "group": "particles",
       "summary": "The Constraint domain: position correction along topology links for particles (ropes, cloth) and Point Sets (Constrain Points), on CPU and GPU.",
       "paths": [
-        "Core/tests/cmake/constraints.cmake",
         "Core/Shared/Vm/ConstraintFormulas.lsl",
         "Core/Source/Constraints/LbConstraintFormulas.generated.h",
         "Core/Shared/Shaders/GpuShared/ConstraintFormulas.generated.lsl",
@@ -2626,9 +2508,6 @@
         "Tests/ConstraintTests.Connect.cs",
         "Tests/ConstraintTests.Matrix.cs",
         "Tests/GpuConstraintTests.cs",
-        "Core/tests/Constraints/ConstraintTests.cpp",
-        "Core/tests/Constraints/ConstraintParityTests.cpp",
-        "Core/tests/Constraints/ConstrainedPointsTests.cpp",
         "Editor/Assets/Nodes/CpuParticleConstraintSolver.json",
         "Editor/Assets/Nodes/ParticleConnectLayer.json",
         "Editor/Services/Mcp/LiberaFxMcpTools.Connect.cs",
@@ -2641,8 +2520,7 @@
       "dependsOn": ["cpu-particles", "gpu-particles"],
       "ui": ["--gpu-constraints"],
       "tests": {
-        "dotnet": ["--constraints", "--constrain-points", "--shared-chains", "--gpu-constraints", "--cpu-particles"],
-        "ctest": ["liberafx_constraint_tests", "liberafx_constraint_parity_tests", "liberafx_constrained_points_tests"]
+        "dotnet": ["--constraints", "--constrain-points", "--shared-chains", "--gpu-constraints", "--cpu-particles"]
       },
       "questions": {
         "gpu_constraints": {}
@@ -2658,7 +2536,6 @@
       "group": "particles",
       "summary": "Quality tiers, quality branches and authored scalability applied by the compiler and the engine quality context.",
       "paths": [
-        "Core/tests/cmake/scalability.cmake",
         "Converter/Gpu/GpuScalabilityLowering.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaQualityContext.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Transport/LiberaQualityContext.h",
@@ -2687,11 +2564,9 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostQualityStops.cpp",
         "Core/include/liberafx/engine/Renderer/LbDrawLevels.h",
         "Core/Source/Renderer/LbDrawLevels.cpp",
-        "Core/tests/Renderer/DrawLevelsTests.cpp",
         "Core/include/liberafx/engine/Renderer/LbLodViews.h",
         "Core/Source/Renderer/LbLodViews.cpp",
         "Core/Source/Interop/LbInteropLodViews.cpp",
-        "Core/tests/Renderer/LodViewsTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealLodViews.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawLevels.cpp",
         "Plugins/Godot/src/Host/LiberaFxGodotQuality.*",
@@ -2737,7 +2612,7 @@
       "ui": ["--quality-lod"],
       "tests": {
         "dotnet": ["--scalability", "--authored-quality", "--project-settings", "--quality-lod", "--quality-stop", "--draw-order", "--preview-protocol"],
-        "ctest": ["liberafx_draw_levels_tests", "liberafx_lod_views_tests", "liberafx_draw_description_tests", "liberafx_host_signal_context_tests", "liberafx_draw_visibility_tests", "liberafx_draw_batches_tests"]
+        "ctest": ["liberafx_draw_description_tests", "liberafx_host_signal_context_tests", "liberafx_draw_visibility_tests", "liberafx_draw_batches_tests"]
       },
       "questions": {
         "quality_branch": {},
@@ -2847,8 +2722,6 @@
       "paths": [
         "docs/design/game-api.md",
         "docs/design/sound.md",
-        "Core/tests/Interop/InteropGameApiTests.cpp",
-        "Core/tests/cmake/game-api.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaGameIoEvents.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaGameIoEventLibrary.h",
@@ -2898,7 +2771,6 @@
         "Core/Source/Host/LbStageEvents.cpp",
         "Core/Source/Host/LbStageInternal.h",
         "Core/Source/Interop/LbInteropPlayer.cpp",
-        "Core/tests/Host/StageTests.cpp",
         "Core/examples/MinimalAdapter/PlaybackAdapter.c",
         "Core/examples/MinimalAdapter/expected/playback-GameIo.log",
         "Core/examples/MinimalAdapter/expected/playback-nested-cpu-retention.log",
@@ -2925,7 +2797,7 @@
       "dependsOn": ["runtime-host", "game-io", "fixed-step-engines"],
       "tests": {
         "dotnet": ["--playback-table"],
-        "ctest": ["liberafx_interop_game_api_tests", "liberafx_stage_tests", "liberafx_playback_adapter_GameIo", "liberafx_playback_adapter_nested-cpu-retention"]
+        "ctest": ["liberafx_playback_adapter_GameIo", "liberafx_playback_adapter_nested-cpu-retention"]
       },
       "questions": {
         "game_values": {},
@@ -3054,14 +2926,11 @@
         "Core/Source/Host/LbSpawnableHostGameTags.cpp",
         "Core/Source/Interop/LbInteropGameTags.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostGameTags.cpp",
-        "Core/tests/Host/GameTagTests.cpp",
-        "Core/tests/Interop/InteropGameTagTests.cpp",
         "docs/design/instance-tags-and-time.md",
         "Editor/Models/Graph/GameTags.cs",
         "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.GameTags.cs",
         "Editor/Services/Mcp/GameTagsMcpTools.cs",
         "Tests/GameTagEditorTests.cs",
-        "Core/tests/cmake/game-tags.cmake",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerGameTags.cpp",
         "Plugins/Godot/Tests/game_tags_smoke.gd",
         "Plugins/Unity/Runtime/Host/LiberaFxGameTags.cs",
@@ -3074,8 +2943,7 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "dotnet": ["--game-tags"],
-        "ctest": ["liberafx_game_tag_tests", "liberafx_interop_game_tag_tests"]
+        "dotnet": ["--game-tags"]
       },
       "questions": {
         "game_tags": {
@@ -3095,7 +2963,6 @@
       "group": "fields",
       "summary": "World-wide Field: category nodes and tags merge every Libera source across actors; kinds, SDF shapes, writes/linger and particle reads.",
       "paths": [
-        "Core/tests/cmake/world-field.cmake",
         "Converter/Cpu/WorldFieldTable*.cs",
         "Editor/Services/Gpu/GpuWorldFieldBinding.cs",
         "Converter/Gpu/GpuWorldFields.cs",
@@ -3147,16 +3014,7 @@
         "Tests/FieldInterfaceTests.cs",
         "Tests/RouteFixtures.cs",
         "Tests/RibbonFieldTests.cs",
-        "Core/tests/Fields/FieldTests.cpp",
-        "Core/tests/Fields/WorldFieldMemoryTests.cpp",
-        "Core/tests/Fields/WorldFieldReuseTests.cpp",
         "Core/include/liberafx/engine/Host/LbKeptLists.h",
-        "Core/tests/Fields/WorldFieldWriteTests.cpp",
-        "Core/tests/Fields/WorldFieldKindsTests.cpp",
-        "Core/tests/Fields/WorldFieldGridTests.cpp",
-        "Core/tests/Fields/WorldFieldSdfTests.cpp",
-        "Core/tests/Fields/WorldFieldDrawMatrixTests.cpp",
-        "Core/tests/Vm/NodeBodyBitsTests.cpp",
         "Core/tests/Fields/WorldFieldReference.h",
         "Plugins/Unity/Editor/Tests/Host/LiberaFxScopedForceVerification.cs",
         "Editor/Assets/Nodes/CpuParticleWorld*.json",
@@ -3172,8 +3030,6 @@
         "Editor/Assets/Nodes/WorldFieldLineVelocity.json",
         "docs/design/line-velocity-field.md",
         "Core/Source/Topology/LbLineVelocity.*",
-        "Core/tests/Fields/LineVelocityTests.cpp",
-        "Core/tests/Fields/LineVelocityCostTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Topology/LbUnrealLineVelocity.cpp",
         "Editor/Assets/Nodes/WorldFieldProcedural.json",
         "Editor/Assets/Nodes/WorldFieldPublishAttractor.json",
@@ -3183,8 +3039,7 @@
       ],
       "dependsOn": ["runtime-host", "vfx-program", "shader-sdk"],
       "tests": {
-        "dotnet": ["--world-fields"],
-        "ctest": ["liberafx_field_tests", "liberafx_world_field_memory_tests", "liberafx_world_field_write_tests", "liberafx_world_field_kinds_tests", "liberafx_world_field_grid_tests", "liberafx_world_field_sdf_tests", "liberafx_world_field_draw_matrix_tests", "liberafx_node_body_bits_tests", "liberafx_line_velocity_tests", "liberafx_line_velocity_cost_tests", "liberafx_world_field_reuse_tests"]
+        "dotnet": ["--world-fields"]
       },
       "questions": {
         "world_field": {},
@@ -3309,7 +3164,6 @@
       "group": "fields",
       "summary": "Fields made from one CPU or GPU particle system (density, velocity, custom attribute) gathered into a fixed-point grid, World or Local; GPU sources gathered by GpuFieldGather and read back (#120 phase 2).",
       "paths": [
-        "Core/tests/cmake/particle-field.cmake",
         "Core/Shared/Shaders/GpuFieldGather/**",
         "Plugins/Godot/src/Gpu/Shaders/LiberaGpuFieldGather.*",
         "Plugins/Unity/Runtime/Resources/LiberaGpuFieldGather.compute",
@@ -3335,7 +3189,6 @@
         "Editor/Services/Samples/ParticleSamples.ParticleFields.cs",
         "Tests/WorldFieldTests.Gather.cs",
         "Tests/WorldFieldTests.GatherFixture.cs",
-        "Core/tests/Fields/WorldFieldGatherTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleFieldReadback.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderParticleFields.cpp",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuParticleField.cpp",
@@ -3344,8 +3197,7 @@
       ],
       "dependsOn": ["local-field-kinds", "world-field", "gpu-field-readback"],
       "tests": {
-        "dotnet": ["--local-field-kinds", "--world-fields", "--past-assets"],
-        "ctest": ["liberafx_world_field_gather_tests"]
+        "dotnet": ["--local-field-kinds", "--world-fields", "--past-assets"]
       },
       "questions": {
         "particle_field": {}
@@ -3361,7 +3213,6 @@
       "group": "fields",
       "summary": "2D grid fluid simulation (forces, vorticity, wind) with draw and field consumers on every engine.",
       "paths": [
-        "Core/tests/cmake/fluid-2d.cmake",
         "Core/Source/Interop/LbInteropFluid.cpp",
         "Core/Source/Interop/LbInteropFluidSettings.h",
         "Core/include/liberafx/Fields.h",
@@ -3388,11 +3239,8 @@
         "Tests/FluidMaterialFixtures.cs",
         "Tests/FluidInspectorRoutingTests.cs",
         "Tests/ResourcePlanAuthoringTests.cs",
-        "Core/tests/Gpu/Fluid2DContractTests.cpp",
         "Core/Source/Gpu/LbGpuWorkFluid2D.cpp",
         "Core/include/liberafx/engine/Gpu/LbGpuWorkFluids.h",
-        "Core/tests/Gpu/GpuWorkFluid2DTests.cpp",
-        "Core/tests/Gpu/Fluid2DWaterTests.cpp",
         "Core/Source/Gpu/Fluid2DReference.cmake",
         "Core/Source/Gpu/LbFluid2DReference.h",
         "Core/Source/Gpu/LbKernelDispatch.h",
@@ -3406,8 +3254,7 @@
       "dependsOn": ["gpu-particles", "shader-sdk", "world-field"],
       "ui": ["--fluid-2d"],
       "tests": {
-        "dotnet": ["--fluid-2d", "--fluid-material"],
-        "ctest": ["liberafx_fluid2d_contract_tests", "liberafx_fluid2d_water_tests", "liberafx_gpu_work_fluid2d_tests", "liberafx_fluid2d_contract_fixture_tests"]
+        "dotnet": ["--fluid-2d", "--fluid-material"]
       },
       "questions": {
         "water_amount": {},
@@ -3439,7 +3286,6 @@
       "group": "fields",
       "summary": "3D volumetric fluid simulation and volume rendering on every engine.",
       "paths": [
-        "Core/tests/cmake/fluid-3d.cmake",
         "Core/Source/Interop/LbInteropFluid.cpp",
         "Core/Source/Interop/LbInteropFluidSettings.h",
         "Core/include/liberafx/Fields.h",
@@ -3478,12 +3324,9 @@
         "Plugins/Unity/Runtime/Resources/LiberaFluid3D*",
         "Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.Fluid3D.cs",
         "Tests/Fluid3DTests.cs",
-        "Core/tests/Gpu/Fluid3DContractTests.cpp",
         "Core/Source/Gpu/LbGpuWorkFluids.cpp",
         "Core/include/liberafx/engine/Gpu/LbGpuWorkFluids.h",
-        "Core/tests/Gpu/GpuWorkFluidTests.cpp",
         "Core/tests/Gpu/Fluid3DLight*",
-        "Core/tests/Gpu/Fluid3DWaterTests.cpp",
         "Tests/WorldFieldTests.LargeFrame.cs",
         "Editor/Assets/Nodes/Fluid3D.json"
       ],
@@ -3491,7 +3334,7 @@
       "ui": ["--fluid-3d"],
       "tests": {
         "dotnet": ["--fluid-3d", "--world-fields"],
-        "ctest": ["liberafx_fluid3d_contract_tests", "liberafx_fluid3d_events_tests", "liberafx_fluid3d_light_tests", "liberafx_fluid3d_water_tests", "liberafx_gpu_work_fluid_tests", "liberafx_fluid3d_contract_fixture_tests"]
+        "ctest": ["liberafx_fluid3d_events_tests"]
       },
       "questions": {
         "fluid_3d_drawn": {},
@@ -3563,7 +3406,6 @@
         "Core/Shared/Shaders/Fluid3DSurfaceEvents/**",
         "Core/Source/Fields/LbFluid3DEvents.cpp",
         "Core/include/liberafx/engine/Fields/LbFluid3DEvents.h",
-        "Core/tests/Gpu/Fluid3DEventsTests.cpp",
         "Editor/Services/Samples/ParticleSamples.WaterSpray.cs",
         "Editor/Services/Mcp/SprayMcpTools.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Spray.cs",
@@ -3582,8 +3424,7 @@
       "dependsOn": ["fluid-3d", "gpu-event-spawn"],
       "ui": ["--fluid-spray"],
       "tests": {
-        "dotnet": ["--fluid-spray"],
-        "ctest": ["liberafx_fluid3d_events_tests"]
+        "dotnet": ["--fluid-spray"]
       },
       "questions": {
         "fluid_spray": {}
@@ -3599,9 +3440,7 @@
       "group": "fields",
       "summary": "Size-keyed pool of Fluid 2D / 3D grid sets: package prewarm, reuse on play, idle limit and the profile fluidMemoryMiB cap (#123).",
       "paths": [
-        "Core/tests/cmake/fluid-grid-pool.cmake",
         "Core/include/liberafx/engine/Fields/LbFluidGridPool.h",
-        "Core/tests/Gpu/FluidGridPoolTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluidPool.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFluidGrids.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuFluidPool.h",
@@ -3617,9 +3456,6 @@
         "docs/design/fluid-prealloc.md"
       ],
       "dependsOn": ["fluid-2d", "fluid-3d", "scalability"],
-      "tests": {
-        "ctest": ["liberafx_fluid_grid_pool_tests"]
-      },
       "questions": {
         "fluid_pool": {
           "godot": ["fluid_pool_smoke"],
@@ -3639,7 +3475,6 @@
       "group": "fields",
       "summary": "Publishes 2D/3D fluid velocity into the world field so particles and other effects feel the fluid (lingering wind).",
       "paths": [
-        "Core/tests/cmake/fluid-field.cmake",
         "Core/Source/Fields/LbWorldFieldFluids.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Fields/LbUnrealWorldFieldFluids.cpp",
         "Core/include/liberafx/engine/Fields/LbFluidField.h",
@@ -3657,14 +3492,10 @@
         "Plugins/Unity/Runtime/Gpu/LiberaFluidGrids.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeFluidField.cs",
         "Plugins/Unity/Runtime/Renderer/LiberaFxRenderScope.FluidField.cs",
-        "Core/tests/Fields/WorldFieldFluidsTests.cpp",
         "Tests/WorldFieldTests.FluidGrids.cs", "Tests/WorldFieldTests.FlowMaps.cs", "Tests/WorldFieldTests.FluidPushes.cs", "Converter/Cpu/WorldFieldTable.Fluids.cs",
         "Editor/Assets/Nodes/WorldFieldCollectFluids.json"
       ],
       "dependsOn": ["world-field", "fluid-2d", "fluid-3d"],
-      "tests": {
-        "ctest": ["liberafx_world_field_fluids_tests"]
-      },
       "questions": {
         "fluid_field": {},
         "fluid_wind": {},
@@ -3680,7 +3511,6 @@
       "group": "fields",
       "summary": "Captures engine scene depth into a field and collides GPU particles against it (W7c).",
       "paths": [
-        "Core/tests/cmake/scene-depth.cmake",
         "Converter/Gpu/GpuSceneDepth.cs",
         "Editor/Services/Gpu/GpuSdfCollide.cs",
         "Core/Shared/Shaders/SceneDepth/**",
@@ -3698,7 +3528,6 @@
         "Editor/Assets/Nodes/WorldFieldSceneDepth.json",
         "Core/Source/Collision/LbSceneDepthCollide.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Collision/LbUnrealSceneDepthCollide.cpp",
-        "Core/tests/Collision/SceneDepthCollideTests.cpp",
         "Editor/Assets/Nodes/CollideField.json", "Converter/Cpu/CpuParticleCompilation.CollideField.cs", "Tests/WorldFieldTests.CollideField.cs",
         "Editor/Assets/Nodes/CollideSceneDepth.json",
         "Editor/Assets/Samples/CpuCollideSparks.lfxproj",
@@ -3711,8 +3540,7 @@
       ],
       "dependsOn": ["world-field", "gpu-particles", "shader-sdk", "collide-shapes"],
       "tests": {
-        "dotnet": ["--scene-depth", "--collide-shapes"],
-        "ctest": ["liberafx_scene_depth_collide_tests"]
+        "dotnet": ["--scene-depth", "--collide-shapes"]
       },
       "questions": {
         "scene_depth": {},
@@ -3741,19 +3569,14 @@
       "group": "fields",
       "summary": "Bakes fields, flow maps, SDFs and point sets to files the runtime loads instead of simulating.",
       "paths": [
-        "Core/tests/cmake/bake.cmake",
         "Editor/Services/Bake/**",
         "Core/Source/Package/LbBake.cpp",
         "Core/Source/Package/LbBake.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealBake.cpp",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Bake.cs",
-        "Editor/Services/Mcp/LiberaFxMcpTools.Bake.cs",
-        "Core/tests/Package/BakeTests.cpp"
+        "Editor/Services/Mcp/LiberaFxMcpTools.Bake.cs"
       ],
       "dependsOn": ["world-field", "point-sets", "spawnable-package"],
-      "tests": {
-        "ctest": ["liberafx_bake_tests"]
-      },
       "smoke": {
         "ctest": ["liberafx_bake_tests"]
       }
@@ -3764,7 +3587,6 @@
       "group": "geometry",
       "summary": "Point Sets from meshes, skeletal meshes, particles and procedural shapes, point attributes (LFPA rule) and their CPU/GPU reads.",
       "paths": [
-        "Core/tests/cmake/point-sets.cmake",
         "Plugins/Godot/src/Gpu/Shaders/LiberaGpuPointSet*",
         "Plugins/Unity/Runtime/Resources/LiberaGpuPointSet*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuPointSet*",
@@ -3831,8 +3653,6 @@
         "Tests/EmitShapeTests*.cs",
         "Tests/PointSetMeshBasisTests.cs",
         "Tests/PointSetEngineMeshTip.cs",
-        "Core/tests/PointSets/PointSetTests.cpp",
-        "Core/tests/PointSets/PointSetBasisTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPointSetGpuTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPointSetSkeletalMeshTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaEngineMeshPreviewTests.cpp",
@@ -3846,10 +3666,7 @@
         "Core/Source/PointSets/LbGpuPointSetSource.cpp",
         "Core/Source/Interop/LbInteropGpuPointSets.cpp",
         "Core/include/liberafx/engine/PointSets/LbGpuPointSetSource.h",
-        "Core/tests/PointSets/PointSetReuseTests.cpp",
-        "Core/tests/PointSets/SparePointSetsTests.cpp",
         "Core/Source/PointSets/LbSparePointSets.h",
-        "Core/tests/Gpu/GpuPointSetSourceTests.cpp",
         "Core/Shared/Shaders/GpuPointSetParticles/**",
         "Core/Shared/Shaders/GpuPointSetTopology/**",
         "Core/Shared/Shaders/GpuPointSetInstall/**",
@@ -3909,8 +3726,7 @@
       "dependsOn": ["runtime-host", "procedural-resources", "shader-sdk"],
       "ui": ["--point-set-viewer", "--shape-cards", "--emit-shapes"],
       "tests": {
-        "dotnet": ["--curve-uniform-hints", "--point-set-gpu", "--point-set-viewer", "--shape-cards", "--emit-shapes", "--point-files", "--gltf-file", "--damaged-model-files", "--point-set-morph", "--gpu-point-set-sources"],
-        "ctest": ["liberafx_point_set_tests", "liberafx_point_set_basis_tests", "liberafx_gpu_point_set_tests", "liberafx_point_set_reuse_tests", "liberafx_spare_point_sets_tests"]
+        "dotnet": ["--curve-uniform-hints", "--point-set-gpu", "--point-set-viewer", "--shape-cards", "--emit-shapes", "--point-files", "--gltf-file", "--damaged-model-files", "--point-set-morph", "--gpu-point-set-sources"]
       },
       "questions": {
         "point_sets": {},
@@ -4020,10 +3836,8 @@
       "group": "particles",
       "summary": "#212: GPU particles spawn K children per GPU event (death, Emit Event, Collide Hit) on the GPU with no readback: Events so far x K in a GPU Emission lowers to eventSpawn; SpawnState + PrepareSpawn own the ring; cap, dropped count, once a frame; the GpuEventRockets graph matches the CPU semantics in every engine.",
       "paths": [
-        "Core/tests/cmake/gpu-event-spawn.cmake",
         "docs/design/gpu-event-spawn.md",
         "Core/include/liberafx/engine/Gpu/LbGpuEventSpawn.h",
-        "Core/tests/Gpu/GpuEventSpawnTests.cpp",
         "Converter/Gpu/GpuEventSpawn.cs",
         "Editor/Services/Gpu/GpuEventSpawnLowering.cs",
         "Editor/Services/Samples/ParticleSamples.GpuEventSpawn.cs",
@@ -4039,8 +3853,7 @@
         "point-sets"
       ],
       "tests": {
-        "dotnet": ["--gpu-event-spawn"],
-        "ctest": ["liberafx_gpu_event_spawn_tests"]
+        "dotnet": ["--gpu-event-spawn"]
       },
       "questions": {
         "event_births": {}
@@ -4056,10 +3869,8 @@
       "group": "particles",
       "summary": "Collide Plane / Sphere / Box CPU nodes and the GPU Collide Shape (lowered to existing math): push-out, bounce, friction, inside containers, Hit for Emit Event (#167).",
       "paths": [
-        "Core/tests/cmake/collide-shapes.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Collision/LbUnrealCollideNodes.cpp", "Core/Source/Collision/LbCollideNodes.cpp",
         "Core/Source/Collision/LbCollideNodes.h",
-        "Core/tests/Collision/CollideNodeTests.cpp",
         "Converter/Gpu/GpuCollideLowering.cs",
         "Converter/Gpu/GpuCollideRadius.cs",
         "Converter/Cpu/CpuParticleCompilation.CollideRadius.cs",
@@ -4083,8 +3894,7 @@
         "event-points"
       ],
       "tests": {
-        "dotnet": ["--collide-shapes"],
-        "ctest": ["liberafx_collide_node_tests"]
+        "dotnet": ["--collide-shapes"]
       },
       "smoke": {
         "dotnet": ["--collide-shapes"]
@@ -4096,10 +3906,8 @@
       "group": "geometry",
       "summary": "#165: a list on the placed component fills an External Points slot with bones and sockets of its character (order, patterns, missing names, axes and units in Core; the names and transforms from each engine).",
       "paths": [
-        "Core/tests/cmake/bone-points.cmake",
         "Core/include/liberafx/engine/PointSets/LbBonePoints.h",
         "Core/Source/PointSets/LbBonePoints.cpp",
-        "Core/tests/PointSets/BonePointsTests.cpp",
         "Tests/PointSetCompilationTests.BoneSlots.cs",
         "Tests/PointSetCompilationTests.BoneTurns.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealBonePoints.cpp",
@@ -4113,9 +3921,6 @@
         "docs/design/bones.md"
       ],
       "dependsOn": ["point-sets"],
-      "tests": {
-        "ctest": ["liberafx_bone_points_tests", "liberafx_bone_slot_fixture_tests"]
-      },
       "questions": {
         "bone_slot": {
           "godot": ["bone_slot_smoke"],
@@ -4135,7 +3940,6 @@
       "group": "geometry",
       "summary": "Bezier/Catmull-Rom spline Point Sets (engine and procedural splines) with fixed-LUT sampling and curve follow.",
       "paths": [
-        "Core/tests/cmake/splines-curves.cmake",
         "Converter/Cpu/CurveNodeLowering.cs", "Converter/Cpu/PointSetChoices.cs", "Editor/Assets/Nodes/PointSet.json",
         "Converter/Cpu/ProceduralSplineKnots.cs",
         "Editor/Services/PointSets/CurvePreviewTable.cs",
@@ -4149,7 +3953,6 @@
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.PointSetCurves.cs",
         "Tests/PointSetCompilationTests.Curves.cs",
         "Tests/PointSetCompilationTests.EngineCurves.cs",
-        "Core/tests/PointSets/PointSetCurveTests.cpp",
         "Editor/Assets/Nodes/CpuParticlePointSetRuntimeCurveLocation.json",
         "Editor/Assets/Nodes/CpuParticlePointSetRuntimeCurveNumberLocation.json",
         "Editor/Assets/Nodes/PointSetCurveFollow.json",
@@ -4158,9 +3961,6 @@
         "Editor/Assets/Nodes/PointSetProceduralSpline.json"
       ],
       "dependsOn": ["point-sets"],
-      "tests": {
-        "ctest": ["liberafx_point_set_curve_tests"]
-      },
       "questions": {
         "point_set_engine_spline": {}
       },
@@ -4174,7 +3974,6 @@
       "group": "geometry",
       "summary": "Topology graphs over points (chain, radial, spatial, shortest path, propagation, custom Link To) on CPU and GPU.",
       "paths": [
-        "Core/tests/cmake/topology.cmake",
         "docs/design/topology-paths.md",
         "Plugins/Unity/Runtime/Gpu/LiberaGpuTopologyRender.cs",
         "Editor/Models/Graph/ParticleTopology.cs",
@@ -4232,9 +4031,6 @@
         "Plugins/Unity/Editor/Tests/Renderer/Ribbon/LiberaGpuRibbonMaterialVerification.cs",
         "Tests/CustomTopologyTests.cs",
         "Tests/TopologyDrawMatrixTests.cs",
-        "Core/tests/Topology/TopologyTests.cpp",
-        "Core/tests/Topology/TopologyPathsTests.cpp",
-        "Core/tests/Topology/TopologySequentialTests.cpp",
         "Editor/Assets/Nodes/CpuParticleNeighbor*.json",
         "Editor/Assets/Nodes/CpuParticlePath*.json",
         "Editor/Assets/Nodes/Topology*.json",
@@ -4243,8 +4039,7 @@
       ],
       "dependsOn": ["runtime-host", "cpu-particles", "gpu-particles", "point-sets"],
       "tests": {
-        "dotnet": ["--topology", "--custom-topology"],
-        "ctest": ["liberafx_topology_tests", "liberafx_topology_paths_tests", "liberafx_topology_sequential_tests"]
+        "dotnet": ["--topology", "--custom-topology"]
       },
       "questions": {
         "gpu_topology": {},
@@ -4269,7 +4064,6 @@
       "group": "render",
       "summary": "Mandatory Render Graph between simulation and renderers: contract, compilation, native evaluator, render queue and generic engine submission.",
       "paths": [
-        "Core/tests/cmake/render-graph.cmake",
         "Editor/Models/Graph/RenderGraphContract.cs",
         "Editor/Models/Graph/RenderGraphSchema.cs",
         "Editor/Models/Graph/RenderParticleCustomSchema.cs",
@@ -4340,8 +4134,6 @@
         "Tests/GpuRibbonValuesTests.cs",
         "Tests/RealRhiFixtures.cs",
         "Tests/DrawJson.cs",
-        "Core/tests/Renderer/RenderGraphTests.cpp",
-        "Core/tests/Host/RenderQueueTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaNativeRenderPrimitiveTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaNativeRenderRhiTest*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaCompilingMaterialTests.cpp",
@@ -4354,8 +4146,7 @@
       ],
       "dependsOn": ["runtime-host", "vfx-program"],
       "tests": {
-        "dotnet": ["--render-graph", "--editor-checks"],
-        "ctest": ["liberafx_render_graph_tests", "liberafx_render_queue_tests"]
+        "dotnet": ["--render-graph", "--editor-checks"]
       },
       "questions": {
         "instanced_draws": {
@@ -4423,8 +4214,6 @@
       "group": "render",
       "summary": "Models that move from a texture: the baked file, the texture in an engine's axes and the shared shader functions.",
       "paths": [
-        "Core/tests/cmake/vertex-animation.cmake",
-        "Core/tests/Procedural/VertexAnimationTests.cpp",
         "Core/include/liberafx/engine/Procedural/LbVertexAnimation.h",
         "Core/Source/Procedural/LbVertexAnimation.cpp",
         "Core/include/liberafx/renderer/VertexAnimation.h",
@@ -4476,7 +4265,6 @@
         "procedural-resources"
       ],
       "tests": {
-        "ctest": ["liberafx_vertex_animation_tests", "liberafx_vertex_animation_shader_current"],
         "dotnet": ["--vertex-animation", "--vertex-animation-card", "--finished-textures", "--damaged-model-files", "--shader-sdk"]
       },
       "questions": {
@@ -4493,7 +4281,6 @@
       "summary": "CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/next/blend) animation via the sprite material.",
       "paths": [
         "Core/include/liberafx/renderer/Sprite.h",
-        "Core/tests/cmake/sprite-material.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaSprite_*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_Libera*",
         "Core/Source/Interop/LbInteropParticleSprite.cpp",
@@ -4525,7 +4312,6 @@
         "Core/include/liberafx/renderer/DrawBatches.h",
         "Core/Source/Renderer/LbDrawBatches.cpp",
         "Core/Source/Interop/LbInteropDrawBatches.cpp",
-        "Core/tests/Renderer/DrawBatchesTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawBatches.cpp",
         "docs/design/shared-materials.md",
         "docs/design/ribbon-materials.md",
@@ -4571,7 +4357,6 @@
         "Tests/SpriteCompositionTests.cs",
         "Tests/SpriteInsideTests.cs",
         "Tests/SpriteEditorTests.cs",
-        "Core/tests/Renderer/Sprite/ParticleSpriteTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaCpuSpriteAlphaCandidateTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaLitSpriteTests.cpp",
         "Plugins/Godot/Tests/lit_sprite_smoke.gd",
@@ -4582,8 +4367,7 @@
       "dependsOn": ["render-graph", "particle-material", "cpu-particles", "gpu-particles"],
       "ui": ["--sprite-editor"],
       "tests": {
-        "dotnet": ["--particle-sprite", "--sprite-composition", "--sprite-editor", "--sprite-inside"],
-        "ctest": ["liberafx_particle_sprite_tests", "liberafx_draw_batches_tests"]
+        "dotnet": ["--particle-sprite", "--sprite-composition", "--sprite-editor", "--sprite-inside"]
       },
       "questions": {
         "bounds": {},
@@ -4631,7 +4415,6 @@
       "group": "render",
       "summary": "#215/#227: library assets many effects reference (one form with Graph Group libraries), resolved to the latest revision at compile, stored once in the package's content-addressed library block and expanded by Core; library dependency edges. #244: soft libraries are .lfxpts slots (bound by output name and point kind, swappable in the engine); .lfxbundle carries an effect with its libraries.",
       "paths": [
-        "Core/tests/cmake/shared-libraries.cmake",
         "Editor/Services/Assets/LibraryAssetStore.cs",
         "Editor/Services/Sprite/SpriteAnimationLibrary.cs",
         "Editor/Services/Sprite/ParticleSpriteAuthoring.Library.cs",
@@ -4651,7 +4434,6 @@
         "Tests/PointSetLibraryTests*.cs",
         "Core/Source/Package/LbPackageLibraries.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealPackageLibraries.cpp",
-        "Core/tests/Package/PackageLibraryTests.cpp",
         "Tests/SharedLibraryTests.cs",
         "docs/design/shared-libraries.md",
         "Editor/Services/Assets/EffectBundle.cs",
@@ -4677,8 +4459,7 @@
       "dependsOn": ["sprite-material", "spawnable-package", "dependency-graph", "graph-groups", "point-sets"],
       "ui": ["--sprite-editor"],
       "tests": {
-        "dotnet": ["--shared-libraries", "--particle-sprite", "--dependency-graph", "--sprite-editor", "--point-set-gpu"],
-        "ctest": ["liberafx_package_library_tests"]
+        "dotnet": ["--shared-libraries", "--particle-sprite", "--dependency-graph", "--sprite-editor", "--point-set-gpu"]
       },
       "questions": {
         "library_bundle": {
@@ -4801,7 +4582,6 @@
       "summary": "CPU / GPU / Direct Ribbon Renderer cards drawing point lists, histories and topologies: width profiles, frames, UVs and the engine ribbon renderers.",
       "paths": [
         "Core/include/liberafx/renderer/Ribbon.h",
-        "Core/tests/cmake/ribbon.cmake",
         "Core/Source/Renderer/Ribbon/LbRibbonTrail.h", "Core/Source/Renderer/LbDrawDescriptionRibbon.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealDrawDescriptionRibbon.cpp",
         "docs/design/ribbon-profile.md",
@@ -4858,28 +4638,14 @@
         "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxRibbon.Views.cs",
         "Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotRibbonViews.cpp",
         "Tests/RibbonRendererCompilerTests.cs",
-        "Core/tests/Renderer/Ribbon/RibbonDrawTests.cpp",
-        "Core/tests/Renderer/Ribbon/RibbonLoopTests.cpp",
-        "Core/tests/Renderer/Ribbon/RibbonInterpolateTests.cpp",
-        "Core/tests/Renderer/Ribbon/RibbonDegenerateTests.cpp",
-        "Core/tests/Renderer/Ribbon/RibbonBendTests.cpp",
-        "Core/tests/Renderer/Ribbon/RibbonStripLengthTests.cpp",
-        "Core/tests/Renderer/Ribbon/RibbonInterpolateGpuTests.cpp",
         "Core/tests/Renderer/Ribbon/GpuInterpolateKernels.h",
         "docs/design/ribbon-loop.md",
-        "Core/tests/Renderer/Ribbon/RibbonProfileTests.cpp",
-        "Core/tests/Renderer/Ribbon/RibbonTopologyTests.cpp",
-        "Core/tests/Renderer/Ribbon/RibbonAdapterTests.cpp",
-        "Core/tests/Renderer/Ribbon/RibbonStripTests.cpp",
-        "Core/tests/Renderer/Ribbon/RibbonCustomTests.cpp",
         "Tests/RenderBlockFixtures.cs",
-        "Core/tests/Renderer/Ribbon/RibbonTopologyDrawMatrixTests.cpp",
         "Editor/Assets/Nodes/Ribbon*.json"
       ],
       "dependsOn": ["render-graph", "cpu-particles", "topology"],
       "tests": {
-        "dotnet": ["--ribbon", "--cpu-particles"],
-        "ctest": ["liberafx_ribbon_tests", "liberafx_ribbon_loop_tests", "liberafx_ribbon_interpolate_tests", "liberafx_ribbon_profile_tests", "liberafx_ribbon_topology_tests", "liberafx_ribbon_adapter_tests", "liberafx_ribbon_strip_tests", "liberafx_ribbon_custom_tests", "liberafx_ribbon_topology_draw_matrix_tests", "liberafx_ribbon_degenerate_tests", "liberafx_ribbon_bend_tests", "liberafx_ribbon_strip_length_tests", "liberafx_ribbon_interpolate_gpu_tests"]
+        "dotnet": ["--ribbon", "--cpu-particles"]
       },
       "questions": {
         "ribbon_width": {},
@@ -4900,8 +4666,6 @@
       "paths": [
         "Core/include/liberafx/renderer/Procedural.h",
         "Core/include/liberafx/renderer/Ribbon.h",
-        "Core/tests/cmake/topology-backend.cmake",
-        "Core/tests/Interop/InteropAdaptersTests.cpp",
         "docs/design/topology-backend.md",
         "Core/Source/Renderer/Ribbon/LbRibbonTopologyCompute.cpp",
         "Core/Source/Renderer/Ribbon/LbRibbonTopologyInternal.h",
@@ -4912,14 +4676,9 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaTopologySettings.h",
         "Plugins/Godot/src/Renderer/Ribbon/LiberaFxGodotTopologyCompute.*",
         "Plugins/Unity/Runtime/Renderer/Ribbon/LiberaFxTopologyCompute.cs",
-        "Core/tests/Topology/TopologyComputeEmulator.h",
-        "Core/tests/Topology/TopologyComputeParityTests.cpp",
-        "Core/tests/Interop/InteropTopologyBackendTests.cpp"
+        "Core/tests/Topology/TopologyComputeEmulator.h"
       ],
       "dependsOn": ["topology", "ribbon"],
-      "tests": {
-        "ctest": ["liberafx_topology_compute_parity_tests", "liberafx_interop_topology_backend_tests"]
-      },
       "questions": {
         "topology_compute": {}
       },
@@ -4960,7 +4719,6 @@
       "group": "render",
       "summary": "Metaball surface meshing of particles on CPU (native mesher) and GPU (compute marching).",
       "paths": [
-        "Core/tests/cmake/metaball.cmake",
         "Core/Source/Renderer/Metaball/LbMetaballMesher.cpp",
         "Core/Source/Math/LbFloat4.h",
         "Core/Source/Interop/LbInteropMetaball.cpp",
@@ -4985,9 +4743,6 @@
         "Plugins/Unity/Runtime/Resources/LiberaGpuMetaball*.compute",
         "Plugins/Unity/Runtime/Resources/LiberaMetaball.shader",
         "Tests/MetaballRendererTests.cs",
-        "Core/tests/Renderer/Metaball/MetaballMesherTests.cpp",
-        "Core/tests/Renderer/Metaball/MetaballSurfaceTests.cpp",
-        "Core/tests/Renderer/Metaball/MetaballInteropTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaMetaballTests.cpp",
         "Plugins/Godot/Tests/metaball_smoke.gd",
         "Plugins/Unity/Editor/Tests/Renderer/Metaball/LiberaMetaballVerification.cs",
@@ -4996,8 +4751,7 @@
       ],
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles"],
       "tests": {
-        "dotnet": ["--metaball"],
-        "ctest": ["liberafx_metaball_mesher_tests", "liberafx_metaball_surface_tests", "liberafx_metaball_interop_tests"]
+        "dotnet": ["--metaball"]
       },
       "questions": {
         "metaball": {},
@@ -5066,7 +4820,6 @@
         "Core/include/liberafx/engine/Renderer/LbRendererFrame.h", "Core/Source/Renderer/LbRendererFrame.cpp",
         "Core/Source/Renderer/LbDrawDescriptionProject.cpp",
         "Core/include/liberafx/renderer/Project.h", "Core/Source/Interop/LbInteropRenderers.cpp",
-        "Core/tests/Renderer/RendererFrameTests.cpp", "Core/tests/Interop/InteropRenderersTests.cpp", "Core/tests/cmake/project-renderers.cmake",
         "Tests/ProjectRendererFixture.cs", "Tests/ProjectRendererTests.cs",
         "Editor/Models/Graph/ProjectRenderers.cs", "Converter/Cpu/CpuParticleCompilation.ProjectDraws.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRendererFrame.cpp",
@@ -5078,8 +4831,7 @@
       ],
       "dependsOn": ["spawnable-package", "limits-and-costs"],
       "tests": {
-        "dotnet": ["--project-renderers"],
-        "ctest": ["liberafx_renderer_frame_tests", "liberafx_interop_renderers_tests"]
+        "dotnet": ["--project-renderers"]
       },
       "questions": {
         "project_renderer": {
@@ -5100,13 +4852,11 @@
       "group": "render",
       "summary": "#420, #562: a Particle on the CPU or the GPU, or a Direct Draw, with several renderers or none: each draw has its card's id (nodeId) and names the system whose particles it shows (systemNodeId); copies of a system, group or placed effect have cards of their own.",
       "paths": [
-        "Tests/ManyRenderersTests.cs", "Tests/ManyRenderersFixture.cs",
-        "Core/tests/Package/ManyRenderersTests.cpp", "Core/tests/cmake/many-renderers.cmake"
+        "Tests/ManyRenderersTests.cs", "Tests/ManyRenderersFixture.cs"
       ],
       "dependsOn": ["render-graph", "cpu-particles", "effect-node"],
       "tests": {
-        "dotnet": ["--many-renderers"],
-        "ctest": ["liberafx_many_renderers_tests"]
+        "dotnet": ["--many-renderers"]
       },
       "questions": {
         "many_renderers": {}
@@ -5124,8 +4874,7 @@
         "Core/include/liberafx/engine/Renderer/LbLights.h", "Core/Source/Renderer/LbLights.cpp",
         "Core/include/liberafx/renderer/Light.h", "Core/Source/Interop/LbInteropLights.cpp",
         "Core/include/liberafx/engine/Renderer/LbFakeLight.h", "Core/Source/Renderer/LbFakeLight.cpp",
-        "Core/Shared/Shaders/FakeLight/**", "Core/Shared/Shaders/FakeLightRows/**", "Core/tests/Renderer/FakeLightTests.cpp",
-        "Core/tests/Renderer/LightsTests.cpp", "Core/tests/Interop/InteropLightsTests.cpp", "Core/tests/cmake/lights.cmake",
+        "Core/Shared/Shaders/FakeLight/**", "Core/Shared/Shaders/FakeLightRows/**",
         "Editor/Assets/Nodes/CpuParticleLightRenderer.json", "Editor/Assets/Nodes/GpuParticleLightRenderer.json", "Editor/Models/Graph/LightRenderer.cs",
         "Editor/Services/Samples/ParticleSamples.TrailLights.cs", "Editor/Assets/Samples/CpuTrailLights.lfxproj",
         "Tests/LightRendererTests.cs", "Tests/LightsFixture.cs",
@@ -5155,7 +4904,7 @@
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles", "project-renderers"],
       "tests": {
         "dotnet": ["--light-renderer"],
-        "ctest": ["liberafx_lights_tests", "liberafx_interop_lights_tests", "liberafx_fake_light_tests", "liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"]
+        "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"]
       },
       "questions": {
         "lights": {},
@@ -5178,9 +4927,8 @@
       "group": "render",
       "summary": "CPU / Direct / GPU Decal Renderer (#171, #175): a box per particle projected by the engine's decals (Unreal deferred decal, Unity URP Decal Projector, Godot Decal); GPU rows are read back.",
       "paths": [
-        "Core/tests/cmake/decal.cmake",
         "Core/include/liberafx/engine/Renderer/LbDecalBox.h", "Core/include/liberafx/renderer/Decal.h",
-        "Core/Source/Interop/LbInteropDecal.cpp", "Core/tests/Interop/InteropDecalTests.cpp",
+        "Core/Source/Interop/LbInteropDecal.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaDecal*",
         "Editor/Assets/Nodes/CpuParticleDecalRenderer.json",
         "Editor/Assets/Nodes/GpuParticleDecalRenderer.json",
@@ -5208,8 +4956,7 @@
       ],
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles"],
       "tests": {
-        "dotnet": ["--decal-renderer"],
-        "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests", "liberafx_interop_decal_tests"]
+        "dotnet": ["--decal-renderer"]
       },
       "questions": {
         "gpu_decals": {},
@@ -5234,12 +4981,8 @@
       "summary": "Meshes from a graph of shapes, modifiers, Merge and groups (#192): what every procedural model is in a package.",
       "paths": [
         "Core/include/liberafx/renderer/Procedural.h",
-        "Core/tests/cmake/geometry-plan.cmake",
         "Core/Source/Procedural/GeometryPlan.cmake", "Core/Source/Procedural/GeometryPlanInternal.h", "Core/Source/Procedural/GeometryPlanLayout.cpp", "Core/Source/Procedural/GeometryPlanMesh.cpp", "Core/Source/Procedural/GeometryPlanPacket.cpp", "Core/Source/Procedural/GeometryPlanPointSet.cpp", "Core/Source/Procedural/GeometryPlanPreview.cpp", "Core/Source/Procedural/GeometryPlanRun.cpp", "Core/Source/Procedural/GeometryPlanSweep.cpp", "Core/Source/Procedural/LbGeometryPlan.cpp",
         "Core/include/liberafx/engine/Procedural/LbGeometryPlan.h",
-        "Core/tests/Procedural/GeometryPlanTests.cpp",
-        "Core/tests/Procedural/GeometryPlanPacketTests.cpp",
-        "Core/tests/Procedural/GeometryPlanSweepTests.cpp", "Core/tests/Procedural/GeometryPlanSweepCornerTests.cpp", "Core/tests/Procedural/GeometryPlanRevolveTests.cpp", "Core/tests/Procedural/GeometryPlanPointSetTests.cpp", "Core/tests/Procedural/GeometryPlanNormalTests.cpp", "Core/tests/Procedural/GeometryPlanEvenSphereTests.cpp",
         "Core/tests/Procedural/GeometryPlanPacketFixture.h",
         "Core/tests/Procedural/ModelPacket.h",
         "Core/Source/Procedural/ProceduralModel*",
@@ -5259,7 +5002,6 @@
       ],
       "dependsOn": ["runtime-host"],
       "tests": {
-        "ctest": ["liberafx_geometry_plan_tests", "liberafx_geometry_plan_packet_tests", "liberafx_geometry_plan_sweep_tests", "liberafx_geometry_plan_sweep_corner_tests", "liberafx_geometry_plan_revolve_tests", "liberafx_geometry_plan_point_set_tests", "liberafx_geometry_plan_normal_tests", "liberafx_geometry_plan_even_sphere_tests"],
         "dotnet": ["--geometry-plan-writer"]
       },
       "smoke": {
@@ -5273,7 +5015,6 @@
       "summary": "Procedural models, textures and materials: graph lowering, native pixel/model evaluation, caches and per-engine resources.",
       "paths": [
         "Core/include/liberafx/renderer/Procedural.h",
-        "Core/tests/cmake/procedural-resources.cmake",
         "Core/Shared/Shaders/Exposure/**", "Plugins/Unity/Runtime/LiberaParams/Exposure.*", "Plugins/Unity/Runtime/Universal/LiberaFxExposurePass.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/Exposure.ush", "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_LiberaExposure.uasset",
         "Plugins/Godot/shaders/params/exposure.gdshaderinc", "Plugins/Godot/Tests/exposure_smoke.gd",
@@ -5358,9 +5099,8 @@
         "Editor/Models/Graph/NoiseCard.cs", "Editor/Models/Graph/PictureCards.cs", "Editor/Assets/Enums/TileRows.json", "Editor/Models/Graph/NoisePresets.cs", "Editor/Models/Graph/BlueNoise.cs",
         "Editor/Assets/Textures/BlueNoise.pgm", "Editor/Assets/Enums/NoiseDistance.json", "Tools/Write-BlueNoise.py",
         "Tests/Fixtures/Procedural/GeometryPlans.json",
-        "Tests/Fixtures/Procedural/PixelPrograms.json",
-        "Core/tests/Procedural/ProceduralResourceTests.cpp", "Core/tests/Procedural/PixelNoiseTests.cpp", "Core/tests/Procedural/PixelTileTests.cpp",
-        "Core/tests/Procedural/PixelProgramBuilder.h", "Core/tests/Procedural/PixelProgramOperationTests.cpp", "Core/tests/Procedural/PixelRepeatTests.cpp", "Core/Source/Procedural/LbPixelRepeat.inl",
+        "Tests/Fixtures/Procedural/PixelPrograms.json", "Core/tests/Procedural/PixelNoiseTests.cpp", "Core/tests/Procedural/PixelTileTests.cpp",
+        "Core/tests/Procedural/PixelProgramBuilder.h", "Core/tests/Procedural/PixelProgramOperationTests.cpp", "Core/Source/Procedural/LbPixelRepeat.inl",
         "Core/Source/Procedural/LbPixelInterpreter.cpp", "Core/Source/Procedural/LbPixelInterpreter.h", "Core/Source/Procedural/LbPixelShader.generated.inl", "Core/Source/Procedural/LbPixelShaderForm.inl", "Core/Source/Procedural/PixelShaderCpp.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaNativeRenderRhiTests.cpp",
         "Plugins/Unity/Editor/Tests/Procedural/LiberaProceduralPixelCost.cs",
@@ -5372,7 +5112,7 @@
       "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes"],
       "tests": {
         "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats"],
-        "ctest": ["liberafx_procedural_tests", "liberafx_pixel_noise_tests", "liberafx_pixel_tile_tests", "liberafx_pixel_program_packet_tests", "liberafx_pixel_program_operation_tests", "liberafx_pixel_repeat_tests", "liberafx_pixel_shader_current", "liberafx_draw_description_tests", "liberafx_interop_adapters_tests"]
+        "ctest": ["liberafx_draw_description_tests", "liberafx_interop_adapters_tests"]
       },
       "questions": {
         "exposure": {
@@ -5447,13 +5187,11 @@
       "group": "render",
       "summary": "#526: an effect gives post process values (Output Properties), Core merges them for each camera, and the Controller of each engine passes them to one material for each module, which runs in the engine's own post process.",
       "paths": [
-        "Core/tests/cmake/post-process.cmake",
         "Editor/Services/Samples/ParticleSamples.PostProcess.cs",
         "Core/Source/Renderer/LbPostProcessModules.cpp",
         "Core/Source/Renderer/LbRadialBlur.cpp",
         "Core/Source/Renderer/LbRadialBlurCards.cpp",
         "Core/include/liberafx/engine/Renderer/LbRadialBlurCards.h",
-        "Core/tests/Renderer/RadialBlurCardTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRadialBlurCards.cpp",
         "Editor/Assets/Nodes/CpuParticleRadialBlurRenderer.json",
         "Editor/Models/Graph/RadialBlurRenderer.cs",
@@ -5463,7 +5201,6 @@
         "Tests/RadialBlurRendererTests.cs",
         "Core/include/liberafx/engine/Renderer/LbRadialBlur.h",
         "Core/Shared/Shaders/RadialBlur/**",
-        "Core/tests/Renderer/RadialBlurTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRadialBlur.cpp",
         "Plugins/Godot/src/Gpu/LiberaFxGodotRadialBlur*",
         "Plugins/Unity/Runtime/Resources/LiberaRadialBlurBuffer.shader*",
@@ -5503,7 +5240,6 @@
         "Plugins/Unity/Runtime/Universal/**",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.PostProcess.cs",
         "Tests/PostProcessTests.cs",
-        "Core/tests/Renderer/PostProcessTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPostProcessBlurTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPostProcessControllerTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Content/PostProcess/**",
@@ -5513,8 +5249,7 @@
       ],
       "dependsOn": ["runtime-host", "render-graph", "shader-sdk"],
       "tests": {
-        "dotnet": ["--post-process", "--radial-blur-renderer"],
-        "ctest": ["liberafx_post_process_tests", "liberafx_radial_blur_tests", "liberafx_radial_blur_card_tests"]
+        "dotnet": ["--post-process", "--radial-blur-renderer"]
       },
       "questions": {
         "post_process_controller": {
@@ -5565,9 +5300,6 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnrealEditor/Private/Assets/LiberaProjectFactory.*",
         "Core/Source/Host/LbSignalProperties.h",
         "Core/Source/Interop/LbInteropGlobalGameIo.cpp",
-        "Core/tests/Host/GlobalGameIoTests.cpp",
-        "Core/tests/Host/GlobalGameIoEndTests.cpp",
-        "Core/tests/Host/GlobalGameIoReentryTests.cpp",
         "Core/tests/Host/GlobalGameIoTestSupport.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalGameIo*.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealGlobalListConvert.cpp",
@@ -5597,8 +5329,7 @@
       ],
       "dependsOn": ["game-io", "project-settings"],
       "tests": {
-        "dotnet": ["--global-game-io", "--global-game-io-ui", "--material-parameters", "--project-settings"],
-        "ctest": ["liberafx_global_game_io_tests"]
+        "dotnet": ["--global-game-io", "--global-game-io-ui", "--material-parameters", "--project-settings"]
       },
       "questions": {
         "globals_picker": {
@@ -5633,8 +5364,6 @@
         "Core/Shared/Shaders/GpuInstanceParameters/**",
         "Core/Source/Renderer/LbMaterialParameters.cpp",
         "Core/Source/Interop/LbInteropMaterialParameters.h",
-        "Core/tests/Renderer/MaterialParameterConstantsTests.cpp",
-        "Core/tests/cmake/material-parameters.cmake",
         "Editor/Services/Materials/MaterialParameterFiles*.cs",
         "Editor/Views/Controls/MaterialParametersView.cs",
         "Editor/Views/Windows/SettingsWindow.MaterialParameters.cs",
@@ -5684,7 +5413,7 @@
       "dependsOn": ["render-graph", "project-settings"],
       "tests": {
         "dotnet": ["--material-parameters", "--material-parameters-ui", "--project-settings"],
-        "ctest": ["liberafx_draw_description_tests", "liberafx_material_parameter_constants_tests", "liberafx_interop_draw_description_tests"]
+        "ctest": ["liberafx_draw_description_tests", "liberafx_interop_draw_description_tests"]
       },
       "questions": {
         "material_parameters": {
@@ -5743,9 +5472,7 @@
       "group": "render",
       "summary": "Project render target slots, Target cards above CPU / GPU / Direct Draw renderers (Sprite, Model, Metaball and Ribbon cards take a Render Texture target), the per-renderer target in packages, the Procedural Material RGBA output mapping, the builtin:distortion-ring preset, and Unreal, Godot and Unity slot drawing (sprites into slots; models, ribbons, metaballs and Engine Material sprites with their own materials; slot registry and settings, distortion composite input).",
       "paths": [
-        "Core/tests/cmake/render-targets.cmake",
         "Core/tests/Renderer/RenderTargetSlotCases.json",
-        "Core/tests/Renderer/RenderTargetSlotTests.cpp",
         "Core/include/liberafx/engine/Renderer/LbRenderTargetSlots.h",
         "Core/Source/Renderer/LbRenderTargetSlots.cpp",
         "Core/include/liberafx/engine/Renderer/LbTargetSlotBlock.h",
@@ -5806,8 +5533,7 @@
       "dependsOn": ["post-process", "render-graph", "cpu-particles", "gpu-particles", "direct-draw", "procedural-resources", "shader-sdk", "metaball"],
       "ui": ["--render-targets"],
       "tests": {
-        "dotnet": ["--render-targets"],
-        "ctest": ["liberafx_render_target_slot_tests"]
+        "dotnet": ["--render-targets"]
       },
       "questions": {
         "render_targets": {
@@ -5866,14 +5592,12 @@
       "group": "render",
       "summary": "#128: a scope draws only into cameras that draw its Render View (untagged = Game; tagged or mapped cameras draw the views they name), view-dependent Render Graph inputs, facing and Camera bounds evaluate for the view's camera, VR faces the stereo centre; #285 viewDependent draws evaluate per camera (split screen). Core rules (LbRenderViews), Unreal view tokens in HiddenPrimitives, Unity per-camera filter, Godot view layers.",
       "paths": [
-        "Core/tests/cmake/render-views.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealRenderViews.cpp",
         "Core/Source/Interop/LbInteropRenderViews.cpp",
         "Plugins/Godot/src/Renderer/LiberaFxGodotCameraProjection.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Render/LiberaCameraProjection.h",
         "Core/include/liberafx/engine/Renderer/LbRenderViews.h",
         "Core/Source/Renderer/LbRenderViews.cpp",
-        "Core/tests/Renderer/RenderViewsTests.cpp",
         "Tests/DrawOrderTests.RenderView.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotRenderViews.*",
         "Plugins/Godot/src/Player/LiberaFxGodotViewPlace*",
@@ -5910,7 +5634,7 @@
       ],
       "dependsOn": ["draw-order"],
       "tests": {
-        "ctest": ["liberafx_render_views_tests", "liberafx_draw_description_tests"],
+        "ctest": ["liberafx_draw_description_tests"],
         "dotnet": ["--draw-order", "--particle-sort", "--cpu-particles"]
       },
       "questions": {
@@ -5961,8 +5685,6 @@
         "Core/include/liberafx/renderer/RenderGraph.h",
         "Core/include/liberafx/renderer/Ribbon.h",
         "Core/include/liberafx/renderer/Sprite.h",
-        "Core/tests/Interop/CSharpDeclarationsTests.generated.cpp",
-        "Core/tests/cmake/csharp-declarations.cmake",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeFluid.cs",
         "Plugins/Unity/Editor/Preview/LiberaFxNativePreview.cs",
         "Plugins/Unity/Runtime/Interop/LiberaFxNativeTypes.cs",
@@ -5982,8 +5704,7 @@
       ],
       "dependsOn": [],
       "tests": {
-        "dotnet": ["--csharp-declarations"],
-        "ctest": ["liberafx_csharp_declarations_tests"]
+        "dotnet": ["--csharp-declarations"]
       },
       "smoke": {
         "dotnet": ["--csharp-declarations"],
@@ -5996,11 +5717,9 @@
       "group": "render",
       "summary": "#135: engines report per renderer card whether it was drawn last frame; the Core tracker (grace 2 frames, refresh 1 in 8) skips the card's render data build and upload while the simulation runs. Unreal last render time, Godot and Unity frustum tests of the culling box; per-engine switch and per-card state (drawn, unseen, skipped (not visible)).",
       "paths": [
-        "Core/tests/cmake/visibility-skip.cmake",
         "Core/include/liberafx/engine/Renderer/LbDrawVisibility.h",
         "Core/Source/Renderer/LbDrawVisibility.cpp",
         "Core/Source/Interop/LbInteropDrawVisibility.cpp",
-        "Core/tests/Renderer/DrawVisibilityTests.cpp",
         "Tests/VisibilitySkipTests.cs",
         "Plugins/Godot/src/Renderer/LiberaFxGodotDrawVisibility.*",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpuVisibility.cpp",
@@ -6018,8 +5737,7 @@
         "draw-order"
       ],
       "tests": {
-        "dotnet": ["--visibility-skip"],
-        "ctest": ["liberafx_draw_visibility_tests"]
+        "dotnet": ["--visibility-skip"]
       },
       "alsoAsks": ["visibility_skip"],
       "smoke": {
@@ -6032,16 +5750,11 @@
       "group": "render",
       "summary": "#571 which draws a view may show, once for all engines (docs/design/culling-in-core.md): the box of every draw against every view as a pure function over plain arrays, errors only to the side of drawing, one list for each group of views that may draw the same.",
       "paths": [
-        "Core/tests/cmake/view-boxes.cmake",
         "Core/include/liberafx/engine/Renderer/LbViewBoxes.h",
         "Core/Source/Renderer/LbViewBoxes.cpp",
-        "Core/tests/Renderer/ViewBoxesTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Renderer/LbUnrealViewBoxes.cpp"
       ],
       "dependsOn": ["bounds"],
-      "tests": {
-        "ctest": ["liberafx_view_boxes_tests"]
-      },
       "smoke": {
         "ctest": ["liberafx_view_boxes_tests"]
       }
@@ -6098,12 +5811,10 @@
       "group": "render",
       "summary": "#168 Sort Mode on the CPU and GPU Sprite / Model renderers (None, View depth, Distance, Oldest / Youngest first): the package's sortMode, Core's keys and tie rule (LbParticleSort, C ABI libera_particle_sort), the CPU engine glue (Unreal, Godot, Unity), and the GPU sort (shader SDK gpu-particle-sort, dispatched by all three engines before the instance kernels) with its CPU twin and a shared fixture every engine must order identically (#175); #226 Sort method Exact / Cells / Buckets (sortMethod, sortResolution; Core plan libera_gpu_particle_sort_plan, counting-sort kernels and twin GpuParticleBucketSort).",
       "paths": [
-        "Core/tests/cmake/particle-sort.cmake",
         "Editor/Models/Graph/ParticleSort.cs",
         "Editor/Assets/Translations/ParticleSort.*.json",
         "Core/include/liberafx/engine/Particles/LbParticleSort.h",
         "Core/Source/Particles/LbParticleSort.cpp",
-        "Core/tests/Particles/ParticleSortTests.cpp",
         "Core/Shared/Shaders/GpuParticleSort/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Private/LiberaGpuParticleSort.usf",
         "Plugins/Godot/src/Gpu/Shaders/LiberaGpuParticleSort.*",
@@ -6124,8 +5835,7 @@
       ],
       "dependsOn": ["render-graph", "cpu-particles", "gpu-particles", "draw-order", "shader-sdk"],
       "tests": {
-        "dotnet": ["--particle-sort"],
-        "ctest": ["liberafx_particle_sort_tests", "liberafx_interop_draw_rules_tests"]
+        "dotnet": ["--particle-sort"]
       },
       "questions": {
         "particle_sort": {
@@ -6177,7 +5887,6 @@
       "group": "live",
       "summary": "Editor-to-engine preview protocol, compiled package preview, viewer discovery, connection invitations and prepared playback.",
       "paths": [
-        "Core/tests/cmake/live-preview.cmake",
         "Core/Source/Interop/LbInteropPreview.cpp",
         "Core/tests/Interop/InteropPreviewTests.cpp",
         "Plugins/Godot/LIVE_PREVIEW.txt",
@@ -6247,10 +5956,6 @@
         "Tests/ViewerDiscovery*Tests.cs",
         "Tests/GodotPackagePreviewTests.cs",
         "Tests/LocalPreviewMcpClient.cs",
-        "Core/tests/Live/LivePreviewTests.cpp",
-        "Core/tests/Live/LivePackageTests.cpp",
-        "Core/tests/Live/PreviewInvitationTests.cpp",
-        "Core/tests/Host/PreparedExecutionTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaEditorPreviewSessionTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaPreviewMaterialTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaEffectPlacementTests.cpp",
@@ -6269,8 +5974,7 @@
       "dependsOn": ["runtime-host", "spawnable-package", "world-field"],
       "ui": ["--runtime-integration"],
       "tests": {
-        "dotnet": ["--preview-pictures", "--preview-protocol", "--game-io", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"],
-        "ctest": ["liberafx_live_preview_tests", "liberafx_live_package_tests", "liberafx_preview_invitation_tests", "liberafx_preview_trust_tests", "liberafx_preview_discovery_tests", "liberafx_preview_editor_name_tests", "liberafx_preview_session_tests", "liberafx_prepared_execution_tests", "liberafx_prepared_execution_fixture_tests", "liberafx_live_preview_fixture_tests"]
+        "dotnet": ["--preview-pictures", "--preview-protocol", "--game-io", "--compiled-preview-protocol", "--runtime-integration", "--editor-checks"]
       },
       "questions": {
         "preview_copies": {
@@ -6395,7 +6099,6 @@
       "group": "live",
       "summary": "Debug Model/Text nodes and the preview visibility filter drawn by each engine's debug-draw scope.",
       "paths": [
-        "Core/tests/cmake/debug-draw.cmake",
         "Converter/Cpu/PreviewDebugDraw.cs",
         "Converter/Cpu/PreviewVisibilityFilter.cs",
         "Editor/Services/Preview/PreviewVisibilityState.cs",
@@ -6407,7 +6110,6 @@
         "Plugins/Unity/Runtime/Renderer/LiberaFxDebugDrawInstance.cs",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.PreviewDebug.cs",
         "Tests/PreviewDebugDrawTests.cs",
-        "Core/tests/Host/DebugDrawQueueTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaDebugDrawTests.cpp",
         "Plugins/Unity/Editor/Tests/Renderer/LiberaFxDebugDrawVerification.cs",
         "Editor/Assets/Nodes/DebugModel.json",
@@ -6415,8 +6117,7 @@
       ],
       "dependsOn": ["runtime-host", "live-preview"],
       "tests": {
-        "dotnet": ["--preview-debug", "--source-batch-contracts"],
-        "ctest": ["liberafx_debug_draw_queue_tests"]
+        "dotnet": ["--preview-debug", "--source-batch-contracts"]
       },
       "questions": {
         "debug_draw": {
@@ -6438,7 +6139,6 @@
       "group": "live",
       "summary": "Breakpoints and step capture of package execution through a debug worker, shown in the editor's execution debug pane.",
       "paths": [
-        "Core/tests/cmake/execution-debugger.cmake",
         "docs/design/execution-debugger.md",
         "Core/Source/Vm/ExecutionDebugCapture.inl",
         "Core/include/liberafx/engine/Vm/LbExecutionDebug*.h",
@@ -6459,8 +6159,6 @@
         "Tests/ExecutionDebugPaneTests.cs",
         "Tests/ExecutionDebuggerFixtures.cs",
         "Tests/GodotBreakpointTests.cs",
-        "Core/tests/Vm/ExecutionDebuggerTests.cpp",
-        "Core/tests/Vm/ExecutionDebuggerRuntimeTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaPackageDebuggerTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaEditorTests/Private/LiberaDebuggerResumeTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Public/LiberaTestDebugger.h",
@@ -6469,9 +6167,6 @@
         "Plugins/Unity/Editor/Tests/Vm/LiberaFxPackageDebuggerVerification.cs"
       ],
       "dependsOn": ["runtime-host", "live-preview"],
-      "tests": {
-        "ctest": ["liberafx_execution_debugger_tests", "liberafx_execution_debugger_runtime_tests"]
-      },
       "questions": {
         "debugger": {
           "godot": ["breakpoint_smoke", "package_debug_smoke", "package_debug_scene_smoke", "package_debug_gpu_scene_smoke"],
@@ -6491,9 +6186,7 @@
       "group": "live",
       "summary": "Attaches the editor to a running game: endpoint components, session spool and live graph recompilation.",
       "paths": [
-        "Core/tests/cmake/live-game.cmake",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Live/LbUnrealLiveGame.cpp",
-        "Core/tests/Live/LiveGameTests.cpp",
         "Core/tests/Interop/InteropLiveGameTests.cpp",
         "docs/design/live-game-sessions.md",
         "Editor/Services/Preview/LiveGameGraphCompiler.cs",
@@ -6521,8 +6214,6 @@
         "Core/Source/Interop/LbInteropAssetOverrides.cpp",
         "Core/include/liberafx/engine/Host/LbAssetOverrides.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealAssetOverrides.cpp",
-        "Core/tests/Host/AssetOverrideTests.cpp",
-        "Core/tests/Interop/InteropAssetOverrideTests.cpp",
         "Core/examples/MinimalAdapter/expected/AssetOverride.log",
         "Tests/LiveGameAssetOverrideTests.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Assets/LiberaAssetOverride.*",
@@ -6537,8 +6228,7 @@
       "dependsOn": ["live-preview", "execution-debugger"],
       "ui": ["--live-game-editor-ui"],
       "tests": {
-        "dotnet": ["--live-game-asset-override", "--live-game-editor-ui", "--linked-standard-modules"],
-        "ctest": ["liberafx_live_game_tests", "liberafx_asset_override_tests", "liberafx_interop_asset_override_tests", "liberafx_minimal_adapter_AssetOverride", "liberafx_minimal_adapter_usage", "liberafx_minimal_adapter_CpuFountain", "liberafx_minimal_adapter_CameraSnowFollow", "liberafx_minimal_adapter_GameIo", "liberafx_minimal_adapter_nested-cpu-retention", "liberafx_minimal_adapter_GpuFluidVelocity", "liberafx_minimal_adapter_Slash", "liberafx_minimal_adapter_two_cameras"]
+        "dotnet": ["--live-game-asset-override", "--live-game-editor-ui", "--linked-standard-modules"]
       },
       "questions": {
         "live_game": {
@@ -6566,7 +6256,6 @@
       "group": "live",
       "summary": "Per-effect runtime profile recording, the preview profiler window and engine-side cost measurement.",
       "paths": [
-        "Core/tests/cmake/runtime-profiling.cmake",
         "Core/Source/Host/LbRuntimeProfile.cpp",
         "Core/Source/Interop/LbInteropRuntimeProfile.cpp",
         "Core/include/liberafx/engine/Host/LbRuntimeProfile.h",
@@ -6581,14 +6270,9 @@
         "Editor/Views/Controls/Profiler*.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaCpuProfiler.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Render/LiberaProfileMeasurement.h",
-        "Plugins/Unity/Runtime/Interop/LiberaFxRuntimeProfile.cs",
-        "Core/tests/Host/RuntimeProfileTests.cpp",
-        "Core/tests/Host/ProfileRecorderTests.cpp"
+        "Plugins/Unity/Runtime/Interop/LiberaFxRuntimeProfile.cs"
       ],
       "dependsOn": ["runtime-host"],
-      "tests": {
-        "ctest": ["liberafx_runtime_profile_tests", "liberafx_profile_recorder_tests"]
-      },
       "alsoAsks": ["engine_tasks"],
       "smokeQuestions": ["engine_tasks"],
       "smoke": {
@@ -6601,7 +6285,6 @@
       "group": "tooling",
       "summary": "#128 / #94 section 6: one limit registry (Editor/Assets/Limits/Limits.json: temporary limit, feature not available yet, real constraint) cited by compile errors and runtime warnings; per-effect and per-system statistics (CPU time, particles, bytes, engine reports) and counters of every drop, truncation and skip through a C ABI; engine APIs, the editor's Preview card and MCP tools; #271 the effect's CPU cost on this machine on 1 and N threads with its sections (opt-in host cost timing).",
       "paths": [
-        "Core/tests/cmake/limits-and-costs.cmake",
         "Editor/Assets/Limits/Limits.json",
         "Tools/Write-LimitsHeader.py",
         "Core/include/liberafx/engine/Host/LbLimits.generated.h",
@@ -6611,7 +6294,6 @@
         "Core/Source/Interop/LbInteropStatistics.cpp",
         "Core/Source/Host/LbSpawnableHostStatistics.cpp",
         "Core/Source/Particles/LbCpuParticleStatistics.cpp",
-        "Core/tests/Host/StatisticsTests.cpp",
         "Editor/Models/Graph/LimitRegistry.cs",
         "Editor/Services/Preview/CpuBatchFallback.cs",
         "Editor/Services/Preview/StageNotes.cs",
@@ -6626,8 +6308,6 @@
         "Editor/Services/Mcp/StatisticsMcpTools.cs",
         "Tests/StatisticsTests.cs",
         "Tests/InstanceLimitTests.cs",
-        "Core/tests/Host/InstanceLimitTests.cpp",
-        "Core/tests/Host/LateWorkTests.cpp",
         "Core/Source/Host/LbGrowingRing.h",
         "Core/Source/Host/LbRunningList.h",
         "Plugins/Godot/src/Player/LiberaFxGodotPlayerStatistics.cpp",
@@ -6644,7 +6324,7 @@
       "dependsOn": ["runtime-host", "cpu-particles", "visibility-skip"],
       "tests": {
         "dotnet": ["--limits", "--statistics", "--instance-limits"],
-        "ctest": ["liberafx_statistics_tests", "liberafx_instance_limit_tests", "liberafx_late_work_tests", "liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests"]
+        "ctest": ["liberafx_cpu_particle_tests", "liberafx_cpu_particle_fixture_tests", "liberafx_cpu_particle_material_fixture_tests", "liberafx_cpu_particle_material_z_fixture_tests", "liberafx_cpu_particle_material_high_fixture_tests", "liberafx_cpu_particle_material_dynamic_fixture_tests"]
       },
       "alsoAsks": ["visibility_skip"],
       "smoke": {
@@ -7232,8 +6912,6 @@
         "docs/design/target-renderers.md",
         "Tests/EngineRendererTests.cs",
         "Core/Source/Host/LbSpawnableHostQualityStops.cpp",
-        "Core/tests/Host/RendererLevelTests.cpp",
-        "Core/tests/cmake/target-renderers.cmake",
         "Plugins/Godot/src/Host/LiberaFxGodotGraphics.h",
         "Plugins/Unity/Runtime/Host/LiberaFxGraphics.cs",
         "Plugins/Unity/Editor/Importers/LiberaFxRendererCheck.cs",
@@ -7274,8 +6952,7 @@
       "dependsOn": ["graph-model", "builtin-nodes"],
       "ui": ["--target-renderers", "--not-drawn", "--quality-view"],
       "tests": {
-        "dotnet": ["--engine-renderers", "--package-needs", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings", "--preview-protocol"],
-        "ctest": ["liberafx_renderer_level_tests"]
+        "dotnet": ["--engine-renderers", "--package-needs", "--target-renderers", "--not-drawn", "--quality-view", "--project-settings", "--preview-protocol"]
       },
       "questions": {
         "renderer_check": {
@@ -7589,52 +7266,11 @@
     }
   ],
   "unassigned": [
-    {"kind": "dotnet", "name": "--finish-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--global-game-io-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--preview-range-lengths", "reason": "diagnostic listing of every sample's measured length"},
-    {"kind": "dotnet", "name": "--constraint-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--cpu-particle-fixture", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--debugger-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--direct-draw-fixture", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--fireworks-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--render-graph-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--particle-material-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--signal-timeline-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--particle-sample-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--render-target-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--shared-chandelier-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--shared-chains-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--fluid-2d-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--fluid-3d-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--gpu-constraint-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--gpu-model-fixture", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--gpu-particle-sort-fixture", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--gpu-procedural-model-fixture", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--driven-model-material-fixture", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--live-game-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--metaball-fixture", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--particle-benchmark-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--engine-comparison-fixtures", "reason": "fixture writer (Tools/Benchmarks engine comparisons)"},
     {"kind": "dotnet", "name": "--project-shader-timing-fixtures", "reason": "fixture writer (Tools/Benchmarks/Measure-ProjectShader.py)"},
-    {"kind": "dotnet", "name": "--particle-goal-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--morph-color-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--point-set-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--post-process-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--procedural-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--procedural-program-fixture", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--pixel-program-fixture", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--real-rhi-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--scene-depth-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--spawnable-adapter-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--spawnable-hierarchy-extra-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--spawnable-hierarchy-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--topology-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--unity-gpu-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--world-field-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--units-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--emitter-delta-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--moving-home-fixtures", "reason": "fixture writer"},
-    {"kind": "dotnet", "name": "--engine-content-fixtures", "reason": "fixture writer"},
     {"kind": "dotnet", "name": "--regenerate-samples", "reason": "fixture writer (sample output)"},
     {"kind": "dotnet", "name": "--relayout-samples", "reason": "fixture writer (places of the cards in samples and modules)"},
     {"kind": "dotnet", "name": "--card-sizes", "reason": "tool (one quarter of the card size check, which --authoring-batch runs whole)"},

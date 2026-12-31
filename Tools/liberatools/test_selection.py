@@ -9,7 +9,7 @@ import subprocess
 from collections.abc import Iterable
 from pathlib import Path
 
-from . import program_switches, test_names
+from . import native_tests, program_switches, test_names
 from .paths import REPOSITORY
 from .questions import SHARED_PLAYERS, question_count, with_questions, wrong_questions
 from .test_names import KIND_SUITES
@@ -23,6 +23,8 @@ SYSTEM_SCRIPT = re.compile(r'\.(ps1|psm1|psd1|sh|bash|zsh|bat|cmd|vbs)', re.IGNO
 SYSTEM_SCRIPT_NOTE = '(a script for one system; write it in Python)'
 NO_RULE_NOTE = '(no rule in Tools/test-impact.json: a change of it runs every suite of every engine)'
 GAP_NOTES = (SYSTEM_SCRIPT_NOTE, NO_RULE_NOTE)   # a line of --check without one names a file in no feature
+CHECK_SCRIPT = re.compile(r'Tools/[\w-]+\.py')
+READS = re.compile(r'^def reads\(', re.MULTILINE)
 UNREAL_TEST = re.compile(r'IMPLEMENT_\w*TEST\w*\s*\([^"]*"([\w.]+)"')
 TRANSLATION = re.compile(r'Editor/Assets/Translations/([A-Za-z0-9]+)\.[A-Za-z-]+\.json')
 
@@ -69,7 +71,15 @@ class ImpactMap:
         data = json.loads(path.read_text(encoding='utf-8-sig'))
         self.tiers, self.setup, self.suites, self.groups = data['tiers'], data.get('setup', {}), data['suites'], data.get('groups', {})
         self.rules = [(rule['name'], Globs(rule['globs']), Globs(rule.get('exclude')), self.expand(rule['suites'])) for rule in data['rules']]
-        self.readers = [(suite, script, Globs(load_script(script).reads())) for suite, about in self.suites.items() for script in about.get('readsFrom', [])]
+        # The steps say which scripts a suite checks with. A change of such a script runs its suite, and so does one of what its
+        # reads() names (the generators that search the code).
+        self.checks = [(suite, script) for suite, about in self.suites.items() for script in check_scripts(about)]
+        self.readers = [(suite, script, Globs(load_script(script).reads())) for suite, script in self.checks
+                        if (REPOSITORY / script).is_file() and READS.search((REPOSITORY / script).read_text(encoding='utf-8-sig'))]
+
+    def knows(self, path: str) -> bool:
+        """Does a rule or a step say which suites the path needs?"""
+        return any(path == script for _, script in self.checks) or any(globs.match(path) and not exclude.match(path) for _, globs, exclude, _ in self.rules)
 
     def expand(self, names: list[str]) -> list[str]:
         found = []
@@ -78,6 +88,12 @@ class ImpactMap:
                 raise ValueError(f"test-impact.json: unknown {'group' if name.startswith('@') else 'suite'} {name}")
             found += self.expand(self.groups[name]) if name in self.groups else [name]
         return found
+
+
+def check_scripts(suite: dict) -> list[str]:
+    """The scripts of a suite's steps that only check, `{python} Tools/<script>.py [--check]`: they take nothing of a run."""
+    words = [step.get('run', []) for step in suite.get('steps', [])]
+    return [run[1] for run in words if run[:1] == ['{python}'] and run[2:] in ([], ['--check']) and CHECK_SCRIPT.fullmatch(run[1])]
 
 
 def setup_order(setup: dict[str, dict], names: list[str]) -> list[str]:
@@ -96,7 +112,8 @@ class UiTests:
 class FeatureGraph:
     def __init__(self, path: Path):
         written = path.read_text(encoding='utf-8-sig')
-        self.written, self.data = json.loads(written), with_questions(json.loads(written))
+        self.written = json.loads(written)
+        self.data = native_tests.with_native_tests(with_questions(json.loads(written)), REPOSITORY / native_tests.FOLDER)
         self.features = {feature['id']: feature for feature in self.data['features']}
         self.paths = {name: Globs(feature.get('paths')) for name, feature in self.features.items()}
         self.layers = {name: Globs(self.data['layers'].get(name)) for name in ('ui', 'editor', 'compiler', 'runtime')}
@@ -222,8 +239,8 @@ def check_ownership(repository: Path, graph: FeatureGraph, impact: ImpactMap | N
                   '(ownership.everything): an owner\'s tests run instead of all. Leave the file out of the feature, or give the reason '
                   'in the feature\'s "narrows":', *(f'  {line}' for line in narrowed)]
     # The fail safe of a change is every suite of every engine: right for a file nobody knows yet, far too much once it is tracked.
-    rules = (impact or ImpactMap(repository / 'Tools/test-impact.json')).rules
-    if unmapped := [path for path in tracked if not any(globs.match(path) and not exclude.match(path) for _, globs, exclude, _ in rules)]:
+    impact = impact or ImpactMap(repository / 'Tools/test-impact.json')
+    if unmapped := [path for path in tracked if not impact.knows(path)]:
         lines += [f'FAIL: {len(unmapped)} file(s) match no rule in Tools/test-impact.json; add them to one:', *(f'  {path} {NO_RULE_NOTE}' for path in unmapped)]
     scripts = [path for path in tracked if SYSTEM_SCRIPT.fullmatch(Path(path).suffix)]
     if scripts:
@@ -354,11 +371,15 @@ class Selection:
         for name, suites in rules:
             for suite in suites:
                 self._add_reason(suite, f'{name} [{self.layers[path]}]', path)
+        for suite, script in self.impact.checks:
+            if path == script:
+                self.path_suites[path].add(suite)
+                self._add_reason(suite, f'a step of {suite}', path)
         for suite, script, globs in self.impact.readers:
             if globs.match(path):
                 self.path_suites[path].add(suite)
                 self._add_reason(suite, f'read by {script}', path)
-        if not rules:
+        if not self.impact.knows(path):
             self.unmapped.append(path)
             self.path_suites[path] = set(self.impact.suites)
             for suite in self.impact.suites:

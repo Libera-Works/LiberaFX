@@ -195,7 +195,7 @@ A stacked hand-in made before that rebase also works: the CI knows the old commi
 
 ## Generated pages
 
-`docs/design/feature-graph.md` is written from `Tools/test-features.json`, and nearly every request changes both. `docs/site/node-reference.md` and
+`docs/design/feature-graph.md` is written from `Tools/test-features.json` and the registration of the native tests (`Core/tests/cmake`), and nearly every request changes both. `docs/site/node-reference.md` and
 its Japanese page are written, by one run of one script, from the node definitions and their texts. Two requests never conflict for such a page: when
 a commit conflicts in generated pages only, the CI replays it without them, and at the end of each request that touches a page or its sources it runs
 the page's script and puts the result into the request's last commit. So the page also comes right when its author forgot it, and what was tested is

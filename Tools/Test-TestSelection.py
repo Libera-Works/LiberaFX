@@ -2,9 +2,9 @@
 
 Native tests are registered per feature in Core/tests/cmake/<feature>.cmake. This check fails when:
 - Core/CMakeLists.txt registers a test itself (add_test belongs in Core/tests/cmake/);
-- a registration file is not named after a feature of Tools/test-features.json, or that feature does not list it;
-- a test registered in a feature's file is missing from that feature's tests.ctest (shared.cmake is exempt);
-- a test a feature lists under tests.ctest is registered nowhere;
+- a registration file is not named after a feature of Tools/test-features.json;
+- the name of a registered test cannot be read (Tools/liberatools/native_tests.py: a feature has the tests and sources of its file);
+- a test a feature lists under tests.ctest is registered nowhere, or in its own file, which says it already;
 - a test that reads compiler fixtures (registered inside an if(...LIBERAFX_RUNTIME_FIXTURE_ROOT...) block, with the root in its
   command, or with LIBERAFX_RUNTIME_FIXTURE_ROOT or SKIP_RETURN_CODE 77 in its set_tests_properties) is not in its file's
   liberafx_fixture_tests(...), so native-ctest would skip it silently (#255);
@@ -36,7 +36,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from liberatools import files, paths, program_switches, suite_run, test_names, test_selection
+from liberatools import files, native_tests, paths, program_switches, suite_run, test_names, test_selection
 from liberatools import questions as questions_of_graph
 from liberatools.test_selection import FeatureGraph, ImpactMap, Request, Selection, is_cmake_name
 
@@ -57,10 +57,6 @@ def read(path: Path | str) -> str:
 
 
 # --- The registration of native tests --------------------------------------------------------------------------------
-def registered_tests(text: str) -> list[str]:
-    return re.findall(r'add_test\(\s*NAME\s+([^\s)]+)', text)
-
-
 def calls(text: str, name: str) -> list[tuple[int, str]]:
     """Where each call of a CMake command starts, and what stands between its brackets."""
     found = []
@@ -93,21 +89,22 @@ def fixture_readers(text: str) -> set[str]:
 
 def registrations() -> tuple[set[str], set[str]]:
     """Checks the files; returns every registered and every fixture-labelled name."""
-    for name in registered_tests(read('Core/CMakeLists.txt')):
+    for name in native_tests.registered(read('Core/CMakeLists.txt')):
         failures.append(f'Core/CMakeLists.txt registers {name}; register it in Core/tests/cmake/<feature>.cmake instead.')
     registered, labelled = set(), set()
+    by_hand = {feature['id']: feature for feature in graph.written['features']}
     for file in REGISTRATIONS:
-        names, shown = registered_tests(read(file)), f'Core/tests/cmake/{file.name}'
+        names, shown = native_tests.registered(read(file)), f'Core/tests/cmake/{file.name}'
         registered.update(names)
         if file.stem == 'shared':
             continue
         if file.stem not in graph.features:
             failures.append(f'{shown} is not named after a feature of Tools/test-features.json.')
             continue
-        check(shown in graph.features[file.stem]['paths'], f"Feature '{file.stem}' does not list {shown} in its paths.")
         for name in names:
-            check('${' in name or name in graph.tests(file.stem, 'ctest'),
-                  f"{shown} registers {name}, but feature '{file.stem}' does not list it under tests.ctest.")
+            check('${' not in name, f'{shown}: the name {name} cannot be read (Tools/liberatools/native_tests.py). Write the names of the loop out.')
+        twice = {*names, shown, *native_tests.sources(read(file))} & {*by_hand[file.stem]['paths'], *by_hand[file.stem].get('tests', {}).get('ctest', [])}
+        check(not twice, f"{shown} says it already; take it out of the feature '{file.stem}' in Tools/test-features.json: {sorted(twice)}")
 
     def is_registered(name: str) -> bool:
         return any(is_cmake_name(pattern, name) for pattern in registered)
@@ -132,6 +129,57 @@ def registrations() -> tuple[set[str], set[str]]:
             check(re.search(rf'\b{variable}=', text),
                   f'Core/tests/{file.name} reads {variable}, which no Core/tests/cmake registration sets: its checks never run (#305).')
     return registered, labelled
+
+
+def without_a_list(folder: Path) -> None:
+    """#597: a feature has what its registration file says: the file, the tests, also of a loop or a function, and their sources."""
+    text = '''# add_test(NAME gone COMMAND x)
+add_executable(plain tests/Vm/Plain.cpp tests/Vm/Shared.cpp)
+add_test(NAME plain COMMAND plain tests/${unknown}.txt)
+foreach(part IN ITEMS one two)
+    add_executable(loop_${part} tests/Loop/${part}.cpp)
+    add_test(NAME loop_${part} COMMAND loop_${part})
+endforeach()
+if(ROOT)
+    foreach(package a/First
+            b/second-one)
+        get_filename_component(name "${package}" NAME)
+        add_test(NAME play_${name} COMMAND x -DPACKAGE=${package})
+    endforeach()
+endif()
+function(program name)
+    add_test(NAME ${name} COMMAND ${name} ${ARGN})
+endfunction()
+program(called_c library)
+foreach(entry IN LISTS entries)
+    add_test(NAME ${entry} COMMAND x)
+endforeach()
+'''
+    names, files_named = native_tests.registered(text), native_tests.sources(text)
+    check(names == ['plain', 'loop_one', 'loop_two', 'play_First', 'play_second-one', 'called_c', '${entry}'], f'The tests of a registration file are {names}.')
+    check(files_named == [f'Core/tests/{name}.cpp' for name in ('Vm/Plain', 'Vm/Shared', 'Loop/one', 'Loop/two')], f'The sources of a registration file are {files_named}.')
+    (folder / 'new.cmake').write_text(text)
+    data = {'features': [{'id': 'new', 'paths': ['a.h'], 'tests': {'ctest': ['of_another', 'plain']}}, {'id': 'none', 'paths': []}], 'ownership': {'everything': ['Core/tests/Vm/Sh*']}}
+    new, none = native_tests.with_native_tests(data, folder)['features']
+    check(new['paths'] == ['a.h', 'Core/tests/cmake/new.cmake', *(f'Core/tests/{name}.cpp' for name in ('Vm/Plain', 'Loop/one', 'Loop/two'))]
+          and new['tests']['ctest'] == [*names, 'of_another'] and none == {'id': 'none', 'paths': []}, f'A feature with a registration file: {data}')
+
+
+def steps_select_their_suite() -> None:
+    """#597: a script that a suite checks with selects the suite, and no rule says so."""
+    suites = json.loads(read('Tools/test-impact.json'))['suites']
+    scripts = {(name, step['run'][1]) for name in ('generated-code', 'docs-links', 'local-ci') for step in suites[name]['steps']}
+    check(len(scripts) > 40 and scripts <= set(impact.checks), f'These steps do not select their suite: {sorted(scripts - set(impact.checks))}')
+    for suite, script in scripts:
+        found = selection(script)
+        check(suite in found.selected and not found.unmapped, f'{script} is a step of {suite}, but selects {found.selected}.')
+    made_up = ImpactMap(TOOLS / 'test-impact.json')
+    made_up.checks = [*made_up.checks, ('docs-links', 'Tools/Test-New.py')]
+    found = Selection(paths.REPOSITORY, made_up, graph, Request(paths=['Tools/Test-New.py']))
+    check(found.selected == ['docs-links'] and not found.unmapped, f'A new script of docs-links selects {found.selected}.')
+    for step, checks in ((['{python}', 'Tools/A.py'], True), (['{python}', 'Tools/A.py', '--check'], True), (['{python}', 'Tools/A.py', '--output', '{work}'], False),
+                         (['{python}', 'Tests/A.py'], False), (['dotnet', 'Tools/A.py'], False)):
+        check(bool(test_selection.check_scripts({'steps': [{'run': step}, {'manual': 'x'}]})) == checks, f'The step {step} is taken for a check, or not for one.')
 
 
 # --- What is selected ------------------------------------------------------------------------------------------------
@@ -390,8 +438,8 @@ def every_generator() -> None:
     scripts = {f'Tools/{path.name}' for path in TOOLS.glob('Write-*.py') if re.search(r'["\']--check["\']', read(path))}
     missing = scripts - steps['generated-code'] - steps['docs-links']
     check(missing == set(NOT_IN_A_SUITE), f'--check of these scripts and the list NOT_IN_A_SUITE differ: {sorted(missing ^ set(NOT_IN_A_SUITE))}')
-    known = set(suites['generated-code']['readsFrom'])
-    check(steps['generated-code'] == known, f'The steps of generated-code and its readsFrom differ: {sorted(steps["generated-code"] ^ known)}')
+    known = {script for suite, script, _ in impact.readers if suite == 'generated-code'}
+    check(steps['generated-code'] == known, f'These steps of generated-code have no reads(), so what they read does not select it: {sorted(steps["generated-code"] ^ known)}')
     for script in sorted(known):
         for path in (script, *test_selection.load_script(script).reads()):
             made_up = path.replace('**/*', 'Some/New').replace('**', 'New.bin')
@@ -637,6 +685,7 @@ def side_by_side(folder: Path) -> None:
 
 def main() -> int:
     registered, labelled = registrations()
+    steps_select_their_suite()
     selected(registered, labelled)
     named_suites(labelled)
     switch_blocks()
@@ -655,6 +704,7 @@ def main() -> int:
         os.environ['LIBERAFX_LOCK_DIR'] = str(root / 'locks')
         for name in [name for name in os.environ if name.startswith('LIBERAFX_ENGINE_LOCK_OWNER_') or name in ('LIBERAFX_LOCK_WAIT_LOG', 'LIBERAFX_REQUIRE_NO_SKIPS', 'LIBERAFX_TEST_CAPTURES')]:
             del os.environ[name]
+        without_a_list(root)
         spread(root)
         names(root)
         failed_names(root / 'failed')

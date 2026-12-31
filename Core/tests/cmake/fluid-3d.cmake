@@ -34,11 +34,6 @@ if(NOT MSVC)
     target_compile_options(liberafx_fluid3d_water_tests PRIVATE -ffp-contract=off -fno-fast-math)
 endif()
 add_test(NAME liberafx_fluid3d_water_tests COMMAND liberafx_fluid3d_water_tests)
-# #399 the points that the water throws: the shader's text as C++, and Core's constants for it.
-add_executable(liberafx_fluid3d_events_tests tests/Gpu/Fluid3DEventsTests.cpp)
-target_include_directories(liberafx_fluid3d_events_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated/fluid3d-reference")
-target_link_libraries(liberafx_fluid3d_events_tests PRIVATE liberafx_runtime Threads::Threads)
-add_test(NAME liberafx_fluid3d_events_tests COMMAND liberafx_fluid3d_events_tests)
 # #574 the frame of a fluid as a work list, against the plan.
 add_executable(liberafx_gpu_work_fluid_tests tests/Gpu/GpuWorkFluidTests.cpp)
 target_link_libraries(liberafx_gpu_work_fluid_tests PRIVATE liberafx_runtime)

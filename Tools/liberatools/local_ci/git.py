@@ -16,7 +16,7 @@ import time
 from collections.abc import Iterable
 from pathlib import Path
 
-from .. import engine_run, processes, unity_groups
+from .. import engine_run, native_tests, processes, unity_groups
 from . import store
 from .store import Ci
 
@@ -149,7 +149,8 @@ class Pages:
 
 
 GENERATED = (
-    Pages(('docs/design/feature-graph.md',), 'Tools/Write-FeatureGraph.py', ('Tools/test-features.json', 'Tools/liberatools/questions.py', 'Editor/Assets/Translations')),
+    Pages(('docs/design/feature-graph.md',), 'Tools/Write-FeatureGraph.py', ('Tools/test-features.json', 'Tools/liberatools/questions.py', 'Tools/liberatools/native_tests.py',
+                                                                                        'Core/tests/cmake', 'Editor/Assets/Translations')),
     Pages(('docs/site/node-reference.md', 'docs/site/ja/node-reference.md'), 'Tools/Generate-NodeReference.py',
           ('Tools/Write-NodeAvailability.py', 'Tools/liberatools/doc_links.py', 'Editor/Assets/Nodes', 'Editor/Assets/Enums', 'Editor/Assets/Modules/manifest.json',
            'Editor/Assets/Translations'), ('docs/site',)),
@@ -382,22 +383,27 @@ def test_exists(ci: Ci, commit: str, test: str) -> bool:
         case 'dotnet':
             return _has_text(ci, commit, f'"{name}"', 'Tests/Program.cs')
         case 'ctest':
-            found = _has_text(ci, commit, name, 'Core/tests/cmake')
+            return name in _native_tests(ci, commit)
         case 'unreal':   # a path may name a group of tests
             found = _has_text(ci, commit, f'"{name}', 'Plugins/Unreal')
         case _:
             return False
-    # Names that a loop makes are written out only in the feature graph.
+    # A name that the test's code puts together is written out only in the feature graph.
     return found or _has_text(ci, commit, f'"{name}"', 'Tools/test-features.json')
 
 
 _LISTS = {'godot': ('Plugins/Godot/Tests/smokes.json', 'smokes'), 'unity': ('Plugins/Unity/Editor/Tests/verifications.json', 'verifications')}
-_IN_CODE = {'dotnet': (r'"(--[a-z0-9-]+)"', 'Tests/Program.cs'), 'ctest': (r'add_test\(NAME +([A-Za-z0-9_.-]+)', 'Core/tests/cmake'),
-            'unreal': (r'"(Libera\.[A-Za-z0-9_.]+)"', 'Plugins/Unreal')}
+_IN_CODE = {'dotnet': (r'"(--[a-z0-9-]+)"', 'Tests/Program.cs'), 'unreal': (r'"(Libera\.[A-Za-z0-9_.]+)"', 'Plugins/Unreal')}
+
+
+def _native_tests(ci: Ci, commit: str) -> list[str]:
+    """Those that the commit registers, with the names that a loop makes."""
+    lines = run(ci, 'grep', '-h', '-e', '', commit, '--', native_tests.FOLDER + '/*.cmake', check=False).out.decode('utf-8', errors='replace')
+    return native_tests.registered(lines.replace('\r\n', '\n'))
 
 
 def _test_names(ci: Ci, commit: str) -> set[str]:
-    found = set()
+    found = {f'ctest:{name}' for name in _native_tests(ci, commit)}
     for kind, (file, key) in _LISTS.items():
         text = run(ci, 'show', f'{commit}:{file}', check=False).out.decode('utf-8-sig')
         found |= {f'{kind}:{name}' for name in (json.loads(text)[key] if text else ())}
@@ -408,7 +414,7 @@ def _test_names(ci: Ci, commit: str) -> set[str]:
 
 
 def new_tests(ci: Ci, before: str, after: str) -> list[str]:
-    """The tests that only the second commit has, also under a new name (#541). Names that a loop makes are missing here."""
+    """The tests that only the second commit has, also under a new name (#541)."""
     return sorted(_test_names(ci, after) - _test_names(ci, before))
 
 

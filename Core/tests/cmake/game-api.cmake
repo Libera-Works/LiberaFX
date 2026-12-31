@@ -9,3 +9,6 @@ if(LIBERAFX_BUILD_INTEROP)
     set_tests_properties(liberafx_interop_game_api_tests PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 liberafx_fixture_tests(liberafx_interop_game_api_tests)
+add_executable(liberafx_stage_tests tests/Host/StageTests.cpp) # #574
+target_link_libraries(liberafx_stage_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_stage_tests COMMAND liberafx_stage_tests)
