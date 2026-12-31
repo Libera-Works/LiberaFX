@@ -337,7 +337,7 @@ internal static class GraphCardLayerTests
     {
         using var test = new Fixture();
         test.Enter();
-        foreach (var (kind, most) in new[] { (GraphNodeKind.Float, 95), (GraphNodeKind.Add, 120), (GraphNodeKind.Comment, 55) })
+        foreach (var (kind, most) in new[] { (GraphNodeKind.Float, 64), (GraphNodeKind.Add, 82), (GraphNodeKind.Comment, 52) })
         {
             var controls = Controls(test.Shown().First(card => ((GraphNodeViewModel)card.DataContext!).Definition.Kind == kind));
             Console.WriteLine($"  a card of {kind.Value} has {controls} controls");

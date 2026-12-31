@@ -255,7 +255,7 @@
                                   HorizontalAlignment="Stretch" VerticalAlignment="Top">
                         <ItemsControl.DataTemplates>
                             <DataTemplate DataType="vmGraph:GraphInputPortItem">
-                                <StackPanel Spacing="0">
+                                <viewsControls:LazyStackPanel Spacing="0">
                                     <viewsControls:LazyPart When="{Binding HasGroupHeader}">
                                         <Border
                                                 BorderBrush="{DynamicResource EditorChromeDividerBrush}"
@@ -304,7 +304,7 @@
                                                    Foreground="{DynamicResource EffectMutedForegroundBrush}"
                                                    TextTrimming="CharacterEllipsis" />
                                     </viewsControls:LazyPart>
-                                </StackPanel>
+                                </viewsControls:LazyStackPanel>
                             </DataTemplate>
                             <DataTemplate DataType="vmGraph:GraphFoldedInputs">
                                 <Button x:Name="FoldedInputs" Height="24" Padding="4,0" Margin="18,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"

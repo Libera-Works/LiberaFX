@@ -20,6 +20,10 @@ public sealed class LazyPart : Decorator
 
     [Content, TemplateContent] public object? Part { get; set; }
 
+    /// <summary>Set while this part was never shown and stands outside the tree.</summary>
+    internal LazyParts? Waiting { get; set; }
+    private LazyParts? _parts; // of the content
+
     private Control? _kept;
     private bool _held;
 
@@ -41,6 +45,7 @@ public sealed class LazyPart : Decorator
     {
         base.OnPropertyChanged(change);
         if (change.Property != WhenProperty) return;
+        if (When && DataContext is not null) Waiting?.Place(this);
         if (When) Make();
         IsVisible = When;
     }
@@ -54,13 +59,18 @@ public sealed class LazyPart : Decorator
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        if (When && DataContext is not null) Waiting?.Place(this);
         if (When) Make();
+        _parts?.Give(DataContext);
     }
 
     // The bindings of this control can come before its content.
     private void Make()
     {
         // Without data the view is on its way out, and conditions like "not connected" become true: nothing is made for that.
-        if (!_held && Child is null && Part is not null && DataContext is not null) Child = TemplateContent.Load(Part)?.Result;
+        if (_held || Child is not null || Part is null || DataContext is null || TemplateContent.Load(Part)?.Result is not { } content) return;
+        _parts = new LazyParts(content);
+        Child = content;
+        _parts.Give(DataContext);
     }
 }
