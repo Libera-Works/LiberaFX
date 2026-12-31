@@ -1236,6 +1236,14 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 R"LFX(uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
 
+// #562: a Seed or Sample Index that was calculated is a float; the whole number below it, 0 below 0 and where it is not a number, as on the CPU.
+uint LiberaGpuWhole(uint operand, uint bits)
+{
+    if (LiberaGpuOperandType(operand) != 0u) return bits;
+    float value = asfloat(bits);
+    return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
 uint LiberaGpuConstantWord(uint k)
 {
     uvec4 row = _Instructions[4u + 2u * LiberaGpuInstructionCount() + (k >> 2u)];
@@ -1442,7 +1450,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -1488,14 +1496,14 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
         vec4 x = asfloat(a);
         vec4 y = asfloat(b);
         float value = 0.0;
-        if (op == 33u) value = LiberaGpuDot(x, y);
+)LFX"
+R"LFX(        if (op == 33u) value = LiberaGpuDot(x, y);
         else if (LiberaGpuOperandType(first.z) == 0u) value = LiberaGpuAbs(x.x - y.x);
         else value = LiberaGpuLength(x - y);
         result = uvec4(asuint(value), 0u, 0u, 0u);
     }
     else if (op == 34u) result = asuint(vec4(LiberaGpuCross(asfloat(a).xyz, asfloat(b).xyz), 0.0));
-)LFX"
-R"LFX(    // #270 Curve table: a = time, d = (time min, steps per second, unit, bias), aux = first sample word in the
+    // #270 Curve table: a = time, d = (time min, steps per second, unit, bias), aux = first sample word in the
     // constant pool, integer = samples | bits << 16 | steps << 24.
     else if (op == 77u) result = uvec4(asuint(LiberaGpuCurveLut(asfloat(a.x), asfloat(d), aux, second.w)), 0u, 0u, 0u);
     else if (op == 37u) result = uvec4(asuint(LiberaGpuGradientNoise3D(asfloat(a).xyz, b.x)), 0u, 0u, 0u);
@@ -1572,6 +1580,8 @@ void LiberaGpuRenderEvaluate(uint i, uint at, vec4 view0, vec4 view1, vec4 view2
             else if (aux == 22u) result = asuint(vec4(qualityTier == 0u ? 2.0 : float(min(qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             // #124: the view's projection (mode, vertical FOV or orthographic height, aspect, near).
             else if (aux == 23u) result = asuint(pc.ViewProjection);
+            // #562 Particle ID: the number that Spawn stored (second.w = its attribute slot), as in GpuParticle.lsl.
+            else if (aux == 25u) result = asuint(vec4(LiberaParticleIdValue(LiberaGpuRenderAttribute(p, second.w, at, 2u).x), 0.0, 0.0, 0.0));
             else if (aux >= 64u) result = LiberaGpuFinishUniform(aux, finish.x, finish.y);
         }
         else if (op == 18u)

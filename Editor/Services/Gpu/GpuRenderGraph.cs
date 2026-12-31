@@ -225,6 +225,13 @@ public static partial class GpuRenderGraph
     private static Guid Id(Guid owner, string flowId) =>
         new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.GpuRenderer.v1:{owner:D}:{flowId}")).AsSpan(0, 16), true);
 
+    /// <summary>#562: whether a renderer of a particle card reads the Particle ID.</summary>
+    internal static bool ReadsId(GraphSnapshot card) => card.Nodes.Any(renderer => renderer.ChildGraph is { } child && GraphNodeDefinition.Find(renderer.Kind)?.RendererTarget is { } &&
+        RenderGraphSchema.Flatten(child).Any(node => node.Kind.Value == RenderGraphSchema.ParticleKind &&
+            Edges(child).Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == "id")));
+
+    private static IEnumerable<GraphConnectionSnapshot> Edges(GraphSnapshot graph) => graph.Connections.Concat(graph.Nodes.SelectMany(node => node.ChildGraph is { } child ? Edges(child) : []));
+
     /// <summary>
     /// Compiles a GPU renderer's Render Graph. GPU particle Size is the full width and height in
     /// metres, as on CPU particles (#240); Render Particle Size is it times the renderer's size
@@ -506,8 +513,7 @@ public static partial class GpuRenderGraph
                 "orientation" => Orientation(),
                 "tangent" => throw new InvalidDataException(
                     $"Render Particle Tangent is only available in a ribbon's Render Graph ('{renderer.Name}')."),
-                "id" => throw new InvalidDataException(
-                    $"Render Particle ID is not available on GPU particles ('{renderer.Name}'). Use Seed for a stable per-particle value."),
+                "id" => Emit(GpuOp.ReadUniform, GpuType.Float, uniform: GpuBirthNumber.Uniform), // #562: ReadsId makes Spawn store it
                 _ => throw new InvalidDataException($"Render Particle '{attribute}' is not available on GPU particles.")
             };
         }

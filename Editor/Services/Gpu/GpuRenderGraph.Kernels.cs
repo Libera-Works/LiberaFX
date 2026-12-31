@@ -50,7 +50,17 @@ public static partial class GpuRenderGraph
                 add(t => t.Output(t.Emit(type, op, t.Noise(op != GpuOp.GradientNoise3D))), [name]);
         }
 
-        /// <summary>The nodes that read the particle or draw a random number. In a Render Graph other nodes do that (Render Particle).</summary>
+        /// <summary>The Random nodes, in a kernel and in a Render Graph; ParticleRandomLowering gave those without a wire the particle's Seed.</summary>
+        private static void AddRandomNodes(Action<Action<Translation>, ReadOnlySpan<string>> add)
+        {
+            add(t => t.Output(t.Range("min", "max", GpuType.Float, t.Random(0)), "value"), ["RandomFloat"]);
+            add(t => t.Output(t.Range("min", "max", GpuType.Float3, t.Emit(GpuType.Float3, GpuOp.Compose, t.Random(0), t.Random(1), t.Random(2))), "value"), ["RandomVector3"]);
+            add(t => t.Output(Direction(t), "value"), ["RandomUnitSphere"]);
+            add(t => t.Output(t.Emit(GpuType.Float3, GpuOp.Mul, Direction(t),
+                t.Emit(GpuType.Float, GpuOp.Pow, t.Random(2), t.Scalar(1d / 3))), "value"), ["RandomInSphere"]);
+        }
+
+        /// <summary>The nodes that read the particle. In a Render Graph Render Particle does that.</summary>
         private static void AddKernelNodes(Action<Action<Translation>, ReadOnlySpan<string>> add)
         {
             void Add(string name, Action<Translation> translate) => add(t => { if (t.Builder.IsKernel) translate(t); else throw t.Missing(); }, [name]);
@@ -59,11 +69,6 @@ public static partial class GpuRenderGraph
             Add("CpuParticleAttributesInput", StageInput);
             AddParticleNodes(Add);
             AddStageNodes(Add);
-            Add("RandomFloat", t => t.Output(t.Range("min", "max", GpuType.Float, t.Random(0)), "value"));
-            Add("RandomVector3", t => t.Output(t.Range("min", "max", GpuType.Float3, t.Emit(GpuType.Float3, GpuOp.Compose, t.Random(0), t.Random(1), t.Random(2))), "value"));
-            Add("RandomUnitSphere", t => t.Output(Direction(t), "value"));
-            Add("RandomInSphere", t => t.Output(t.Emit(GpuType.Float3, GpuOp.Mul, Direction(t),
-                t.Emit(GpuType.Float, GpuOp.Pow, t.Random(2), t.Scalar(1d / 3))), "value"));
         }
 
         /// <summary>Core's randomSphereDirection: z = 2u - 1 of the first draw, the angle of the second.</summary>
@@ -131,7 +136,7 @@ public static partial class GpuRenderGraph
             public string Random(uint lane)
             {
                 var stream = GpuRandom.NodeSeedStream((uint)Number("nodeSeed", GpuRandom.NodeSeedMax)) + lane;
-                string[] inputs = [Whole("seed"), Whole("sampleIndex")];
+                string[] inputs = [Whole("seed", calculated: true), Whole("sampleIndex", calculated: true)];
                 return Emit(GpuType.Float, GpuOp.Random, stream == 0 ? inputs : [.. inputs, builder.Constant(GpuType.UInt, stream)]); // without a stream it is 0
             }
 
@@ -142,9 +147,11 @@ public static partial class GpuRenderGraph
                 return octaves ? [.. place, builder.Constant(GpuType.Int, Number("octaves", 8)), Input("gain", GpuType.Float)] : place;
             }
 
-            public string Whole(string port) => Source(port) is not { } source ? builder.Constant(GpuType.UInt, Number(port, uint.MaxValue))
+            /// <summary><paramref name="calculated"/>: the operator takes a Float too and rounds it down itself.</summary>
+            public string Whole(string port, bool calculated = false) => Source(port) is not { } source ? builder.Constant(GpuType.UInt, Number(port, uint.MaxValue))
                 : builder._types[source] == GpuType.UInt ? source
                 : builder._nodes.FirstOrDefault(item => item.Id == source) is { Op: GpuOp.Constant, Value: [var number] } ? builder.Constant(GpuType.UInt, WholeNumber(number, port, uint.MaxValue))
+                : calculated && builder._types[source] == GpuType.Float ? source
                 : throw new InvalidDataException($"'{node.Name}' takes a number or the particle's Seed on '{port}' in a GPU kernel, not a computed value.");
 
             private double Number(string port, double most) => Source(port) is { } source

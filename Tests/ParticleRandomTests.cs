@@ -71,9 +71,9 @@ public static class ParticleRandomTests
         Require(Edge(lowered, floor.Id, random.Id, "seed", "value") &&
                 lowered.Connections.Any(edge => edge.SourceNodeId == particle.Id && edge.SourcePortId == "seed" && edge.TargetNodeId == scale.Id) &&
                 lowered.Connections.Any(edge => edge.SourceNodeId == scale.Id && edge.TargetNodeId == floor.Id),
-            "In a CPU Render Graph the Seed is floor(Render Particle Seed × 2^24).");
-        Require(ParticleRandomLowering.Lower(new GraphSnapshot([random], []), NodePlace.GpuRender).Nodes.Count == 1,
-            "GPU Render Graphs add no seed reader (they have no Random nodes).");
+            "In a Render Graph the Seed is floor(Render Particle Seed × 2^24).");
+        Require(ParticleRandomLowering.Lower(new GraphSnapshot([random], []), NodePlace.GpuRender).Nodes.Count == lowered.Nodes.Count,
+            "A GPU Render Graph gets the same Seed (#562).");
     }
 
     private static void EffectGraphSampleIndex()

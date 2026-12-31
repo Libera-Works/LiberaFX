@@ -57,6 +57,8 @@ void LiberaGpuRenderEvaluate(uint i, uint at, float4 view0, float4 view1, float4
             else if (aux == 22u) result = asuint(float4(qualityTier == 0u ? 2.0 : float(min(qualityTier - 1u, 4u)), 0.0, 0.0, 0.0));
             // #124: the view's projection (mode, vertical FOV or orthographic height, aspect, near).
             else if (aux == 23u) result = asuint(LIBERA_CONST(ViewProjection));
+            // #562 Particle ID: the number that Spawn stored (second.w = its attribute slot), as in GpuParticle.lsl.
+            else if (aux == 25u) result = asuint(float4(LiberaParticleIdValue(LiberaGpuRenderAttribute(p, second.w, at, 2u).x), 0.0, 0.0, 0.0));
             else if (aux >= 64u) result = LiberaGpuFinishUniform(aux, finish.x, finish.y);
         }
         else if (op == 18u)

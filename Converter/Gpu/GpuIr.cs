@@ -96,7 +96,7 @@ internal static class GpuIr
     {
         GpuOp.ReadAttribute => new(AttributeSlot(node.Attribute!, named)),
         GpuOp.ReadUniform => new(UniformSlot(node.Uniform, stage),
-            node.Uniform == GpuBirthNumber.Uniform && stage == KernelStage.Update ? AttributeSlot(GpuBirthNumber.Attribute, named) : 0),
+            node.Uniform == GpuBirthNumber.Uniform && stage != KernelStage.Spawn ? AttributeSlot(GpuBirthNumber.Attribute, named) : 0),
         GpuOp.Component => new((uint)node.ComponentIndex!.Value),
         GpuOp.Constant when GpuOperationRegistry.Float(node.Type) => new(Immediate: new(Number(node, 0), Number(node, 1), Number(node, 2), Number(node, 3))),
         GpuOp.Constant => new(Integer: node.Type == GpuType.Int ? unchecked((uint)(int)node.Value[0]) : (uint)node.Value[0]),
@@ -114,6 +114,7 @@ internal static class GpuIr
         // #212 Spawn Index (Spawn/Update; slot 13 is ViewRow0 only in render kernels).
         "spawnIndex" when stage != KernelStage.Render => (uint)GpuUniformSlot.SpawnIndex,
         GpuBirthNumber.Uniform when stage != KernelStage.Render => (uint)GpuUniformSlot.BirthNumber,
+        GpuBirthNumber.Uniform => (uint)GpuUniformSlot.RenderBirthNumber,
         GpuBirthNumber.WholeUniform when stage == KernelStage.Spawn => (uint)GpuUniformSlot.WholeBirthNumber,
         // #109: Spawn/Update read it from the gpu-particle constants, render kernels from the render-graph constants.
         "qualityTier" => (uint)GpuUniformSlot.QualityTier,

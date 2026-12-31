@@ -96,6 +96,7 @@ public static class RunsOnLowering
             NodeAvailability.NodeError($"'{card.Name}' runs on the GPU: '{node.Name}' {why} Node {node.Id:D}.", node.Id, [.. path, card.Id]);
         var definition = GraphNodeDefinition.Find(GpuParticleEditorService.Kind)!;
         var (program, inputs) = Program(card, wires, path);
+        if (GpuRenderGraph.ReadsId(card.ChildGraph!)) program = GpuBirthNumber.Keep(program);
         var flow = program.Flow.Where(step => step.Kind != FlowKind.RenderSprite).ToList();
         var settings = new Dictionary<string, GpuRendererSettings>(StringComparer.Ordinal);
         var nodes = new List<GraphNodeSnapshot>();

@@ -33,6 +33,8 @@ public enum GpuUniformSlot : uint
     DiscontinuityDeltaRow0 = 28, DiscontinuityDeltaRow1 = 29, DiscontinuityDeltaRow2 = 30, DiscontinuityDeltaRow3 = 31,
     // #128, render stage of a GPU ribbon's Render Graph only (GpuTopologyRender): the strip point's unit tangent.
     RibbonTangent = 24,
+    // #562, a Render Graph that is no ribbon: the Particle ID that Spawn stored (GpuBirthNumber.Keep).
+    RenderBirthNumber = 25,
     // Custom Topology only: host inputs 0..31 of the rule graph (TopologyInput0 + k).
     TopologyInput0 = 32,
     // #290 Finish State in Spawn, Update and Render Graph kernels (GpuFinishUniforms), all Float.

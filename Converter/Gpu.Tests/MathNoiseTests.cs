@@ -131,7 +131,7 @@ internal static partial class Program
             {
                 ("@Velocity = curlnoise(@Position, 0.25, 2, time);",
                     "'curlnoise' does not take (Float3, Float, Float, Float). Its inputs: position Float3, seed UInt, octaves Int, gain Float. A whole number is written 2i (Int) or 7u (UInt)."),
-                ("@Age = random(@Seed, 1);", "'random' does not take (UInt, Float). Its inputs: seed UInt, sampleIndex UInt, stream UInt."),
+                ("@Age = random(@Seed, 1, 2);", "'random' does not take (UInt, Float, Float). Its inputs: seed UInt, sampleIndex UInt, stream UInt."),
                 ("@Age = dot(@Position, 1);", "'dot' does not take (Float3, Float). Its inputs: a, b."),
                 ("@Age = clamp(@Age, 1);", "'clamp' does not take 2 inputs. Its inputs: value, minimum, maximum.")
             })

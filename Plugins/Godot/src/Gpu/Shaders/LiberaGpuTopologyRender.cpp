@@ -1244,6 +1244,14 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
 
+// #562: a Seed or Sample Index that was calculated is a float; the whole number below it, 0 below 0 and where it is not a number, as on the CPU.
+uint LiberaGpuWhole(uint operand, uint bits)
+{
+    if (LiberaGpuOperandType(operand) != 0u) return bits;
+    float value = asfloat(bits);
+    return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
 uint LiberaGpuConstantWord(uint k)
 {
     uvec4 row = _Instructions[4u + 2u * LiberaGpuInstructionCount() + (k >> 2u)];
@@ -1450,7 +1458,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -1486,7 +1494,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec2 targetRange = asfloat(c).xy;
             vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
             for (uint lane = 0u; lane < LiberaGpuLanes(type); ++lane)
-                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
+)LFX"
+R"LFX(                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
                     LiberaGpuLane(z, lane), sourceRange, targetRange));
             result = asuint(r);
         }
@@ -1496,8 +1505,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
         vec4 x = asfloat(a);
         vec4 y = asfloat(b);
         float value = 0.0;
-)LFX"
-R"LFX(        if (op == 33u) value = LiberaGpuDot(x, y);
+        if (op == 33u) value = LiberaGpuDot(x, y);
         else if (LiberaGpuOperandType(first.z) == 0u) value = LiberaGpuAbs(x.x - y.x);
         else value = LiberaGpuLength(x - y);
         result = uvec4(asuint(value), 0u, 0u, 0u);
@@ -1696,7 +1704,8 @@ vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint pla
 // How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
 // outward: the unit direction to the corner; facing: see LiberaTopologyStripFacing; link and away as above, all in one space.
 // A corner that is not held keeps reach bit by bit.
-float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
+)LFX"
+R"LFX(float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
 {
     float turn = -dot(outward, away);
     float room = dot(link, away) - dot(link, facing) * dot(away, facing);
@@ -1704,8 +1713,7 @@ float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link,
     return max(room, 0.0) / turn;
 }
 
-)LFX"
-R"LFX(// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
+// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
 float LiberaTopologyStripAcross(float held, float reach, uint right)
 {
     if (!(held < reach)) return float(right);
@@ -1968,14 +1976,14 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     }
     bool hasNext = next <= last;
     uint previousIndex = run > first ? run - 1u : (last > first + 1u ? last - 1u : first);
-    bool hasPrevious = run > first || (closed && last > first + 1u);
+)LFX"
+R"LFX(    bool hasPrevious = run > first || (closed && last > first + 1u);
     vec3 direction = vec3(0.0, 0.0, 0.0);
     if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-)LFX"
-R"LFX(        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
+        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
@@ -3409,6 +3417,14 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
 
+// #562: a Seed or Sample Index that was calculated is a float; the whole number below it, 0 below 0 and where it is not a number, as on the CPU.
+uint LiberaGpuWhole(uint operand, uint bits)
+{
+    if (LiberaGpuOperandType(operand) != 0u) return bits;
+    float value = asfloat(bits);
+    return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
 uint LiberaGpuConstantWord(uint k)
 {
     uvec4 row = _Instructions[4u + 2u * LiberaGpuInstructionCount() + (k >> 2u)];
@@ -3615,7 +3631,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -3651,7 +3667,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec2 targetRange = asfloat(c).xy;
             vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
             for (uint lane = 0u; lane < LiberaGpuLanes(type); ++lane)
-                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
+)LFX"
+R"LFX(                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
                     LiberaGpuLane(z, lane), sourceRange, targetRange));
             result = asuint(r);
         }
@@ -3661,8 +3678,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
         vec4 x = asfloat(a);
         vec4 y = asfloat(b);
         float value = 0.0;
-)LFX"
-R"LFX(        if (op == 33u) value = LiberaGpuDot(x, y);
+        if (op == 33u) value = LiberaGpuDot(x, y);
         else if (LiberaGpuOperandType(first.z) == 0u) value = LiberaGpuAbs(x.x - y.x);
         else value = LiberaGpuLength(x - y);
         result = uvec4(asuint(value), 0u, 0u, 0u);
@@ -3861,7 +3877,8 @@ vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint pla
 // How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
 // outward: the unit direction to the corner; facing: see LiberaTopologyStripFacing; link and away as above, all in one space.
 // A corner that is not held keeps reach bit by bit.
-float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
+)LFX"
+R"LFX(float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
 {
     float turn = -dot(outward, away);
     float room = dot(link, away) - dot(link, facing) * dot(away, facing);
@@ -3869,8 +3886,7 @@ float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link,
     return max(room, 0.0) / turn;
 }
 
-)LFX"
-R"LFX(// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
+// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
 float LiberaTopologyStripAcross(float held, float reach, uint right)
 {
     if (!(held < reach)) return float(right);
@@ -4133,14 +4149,14 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     }
     bool hasNext = next <= last;
     uint previousIndex = run > first ? run - 1u : (last > first + 1u ? last - 1u : first);
-    bool hasPrevious = run > first || (closed && last > first + 1u);
+)LFX"
+R"LFX(    bool hasPrevious = run > first || (closed && last > first + 1u);
     vec3 direction = vec3(0.0, 0.0, 0.0);
     if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-)LFX"
-R"LFX(        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
+        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));
@@ -5574,6 +5590,14 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
 
+// #562: a Seed or Sample Index that was calculated is a float; the whole number below it, 0 below 0 and where it is not a number, as on the CPU.
+uint LiberaGpuWhole(uint operand, uint bits)
+{
+    if (LiberaGpuOperandType(operand) != 0u) return bits;
+    float value = asfloat(bits);
+    return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
 uint LiberaGpuConstantWord(uint k)
 {
     uvec4 row = _Instructions[4u + 2u * LiberaGpuInstructionCount() + (k >> 2u)];
@@ -5780,7 +5804,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -5816,7 +5840,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             vec2 targetRange = asfloat(c).xy;
             vec4 r = vec4(0.0, 0.0, 0.0, 0.0);
             for (uint lane = 0u; lane < LiberaGpuLanes(type); ++lane)
-                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
+)LFX"
+R"LFX(                r = LiberaGpuWithLane(r, lane, LiberaGpuExtendedScalar(op, LiberaGpuLane(x, lane), LiberaGpuLane(y, lane),
                     LiberaGpuLane(z, lane), sourceRange, targetRange));
             result = asuint(r);
         }
@@ -5826,8 +5851,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
         vec4 x = asfloat(a);
         vec4 y = asfloat(b);
         float value = 0.0;
-)LFX"
-R"LFX(        if (op == 33u) value = LiberaGpuDot(x, y);
+        if (op == 33u) value = LiberaGpuDot(x, y);
         else if (LiberaGpuOperandType(first.z) == 0u) value = LiberaGpuAbs(x.x - y.x);
         else value = LiberaGpuLength(x - y);
         result = uvec4(asuint(value), 0u, 0u, 0u);
@@ -6026,7 +6050,8 @@ vec3 LiberaTopologyStripFacing(vec3 side, vec3 tangent, vec3 reference, uint pla
 // How far a corner may go from its point, at most reach, before it crosses the line across the strip at one neighbour.
 // outward: the unit direction to the corner; facing: see LiberaTopologyStripFacing; link and away as above, all in one space.
 // A corner that is not held keeps reach bit by bit.
-float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
+)LFX"
+R"LFX(float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link, vec3 away)
 {
     float turn = -dot(outward, away);
     float room = dot(link, away) - dot(link, facing) * dot(away, facing);
@@ -6034,8 +6059,7 @@ float LiberaTopologyStripHeld(float reach, vec3 outward, vec3 facing, vec3 link,
     return max(room, 0.0) / turn;
 }
 
-)LFX"
-R"LFX(// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
+// The place across the strip (v) of a corner held at held of reach: the picture is cut there, not squeezed.
 float LiberaTopologyStripAcross(float held, float reach, uint right)
 {
     if (!(held < reach)) return float(right);
@@ -6298,14 +6322,14 @@ vec3 LiberaRenderTangent(uint i, uint first, uint last, bool closed, bool fromOu
     }
     bool hasNext = next <= last;
     uint previousIndex = run > first ? run - 1u : (last > first + 1u ? last - 1u : first);
-    bool hasPrevious = run > first || (closed && last > first + 1u);
+)LFX"
+R"LFX(    bool hasPrevious = run > first || (closed && last > first + 1u);
     vec3 direction = vec3(0.0, 0.0, 0.0);
     if (hasNext) direction = LiberaRenderPosition(next, fromOutputs) - p;
     else if (hasPrevious) direction = p - LiberaRenderPosition(previousIndex, fromOutputs);
     if (hasNext && hasPrevious)
     {
-)LFX"
-R"LFX(        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
+        vec3 central = LiberaRenderPosition(next, fromOutputs) - LiberaRenderPosition(previousIndex, fromOutputs);
         if (length(central) > 0.000000000001) direction = central;
     }
     return LiberaTopologyStripSafeNormal(direction, vec3(0.0, 0.0, 0.0));

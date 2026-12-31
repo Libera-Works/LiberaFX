@@ -2,7 +2,7 @@ namespace LiberaFx.Converter.Gpu;
 
 /// <summary>
 /// #562: the Particle ID, one meaning on the CPU and the GPU: the number of the birth in its system, from 1, never used again. The Spawn
-/// kernel gets it from the engine; a particle keeps it (4 bytes, a whole number) only when a later kernel reads it. The Float of
+/// kernel gets it from the engine; a particle keeps it (4 bytes, a whole number) only when a later kernel or a Render Graph reads it. The Float of
 /// the pin is exact up to 16,777,216 and the nearest Float after that, as on the CPU. The slot of a particle, which later particles get
 /// again, is the uniform particleId.
 /// </summary>
@@ -19,11 +19,15 @@ public static class GpuBirthNumber
             diagnostics.Add(new("AttributeAbi", $"The attribute name '{Attribute}' is reserved for the Particle ID."));
     }
 
-    /// <summary>Spawn stores the number that a later kernel reads.</summary>
+    /// <summary>The program of an emitter whose renderers read the ID: declared, so that Spawn stores it.</summary>
+    public static GpuProgram Keep(GpuProgram program) => program.Attributes.Any(attribute => attribute.Id == Attribute) ? program
+        : program with { Attributes = [.. program.Attributes, new(Attribute, GpuType.UInt)] };
+
+    /// <summary>Spawn stores the number that a later kernel or a Render Graph (<see cref="Keep"/>) reads.</summary>
     public static GpuProgram Lower(GpuProgram program)
     {
         static bool Reads(GpuNode node) => node.Op == GpuOp.ReadUniform && node.Uniform == Uniform;
-        if (!program.Kernels.Any(kernel => kernel.Stage == KernelStage.Update && kernel.Nodes.Any(Reads))) return program;
+        if (program.Attributes.All(attribute => attribute.Id != Attribute) && !program.Kernels.Any(kernel => kernel.Stage == KernelStage.Update && kernel.Nodes.Any(Reads))) return program;
         var spawn = program.Flow.FirstOrDefault(flow => flow.Kind == FlowKind.Spawn)?.Kernel;
         return program with
         {

@@ -143,7 +143,7 @@ public static partial class GpuOperationRegistry
             TypePolicy.Length => Float(inputs[0]) && Components(inputs[0]) > 1,
             TypePolicy.Compose => Float(result) && Components(result) == inputs.Count && inputs.All(t => t == GpuType.Float),
             TypePolicy.Select => inputs[0] == GpuType.Bool && inputs[1] == result && inputs[2] == result,
-            TypePolicy.Random => inputs.Count is >= 1 and <= 3 && inputs.All(t => t == GpuType.UInt),
+            TypePolicy.Random => inputs.Count is >= 1 and <= 3 && inputs.Take(2).All(t => t is GpuType.UInt or GpuType.Float) && inputs.Skip(2).All(t => t == GpuType.UInt),
             TypePolicy.Component => inputs[0] is GpuType.Float2 or GpuType.Float3 or GpuType.Float4,
             TypePolicy.Identity => inputs[0] == result,
             TypePolicy.Dot => inputs[0] == inputs[1] && Float(inputs[0]) && Components(inputs[0]) > 1,

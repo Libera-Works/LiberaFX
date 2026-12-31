@@ -7,7 +7,7 @@ namespace LiberaFx.Models.Graph;
 /// Vector3, Random Unit Sphere, Random In Sphere) whose <b>Seed</b> pin is not connected is completed:
 /// <list type="bullet">
 /// <item>In a CPU Particle's Spawn or Update stage its Seed becomes the particle's Seed (Particle Stage Input → Seed),
-/// and in a CPU Render Graph the same range from Render Particle → Seed (floor(Seed × 2^24)), so every particle gets its own value. The
+/// and in a Render Graph the same range from Render Particle → Seed (floor(Seed × 2^24)), so every particle gets its own value. The
 /// Seed value typed on the node is not used there; the node shows "Particle Seed" instead.</item>
 /// <item>Everywhere, a Sample Index left at 0 and not connected becomes a whole number derived from the node's id
 /// (<see cref="AutomaticSampleIndex"/>), so two Random nodes in one graph give unrelated values. The id is saved
@@ -31,7 +31,7 @@ public static class ParticleRandomLowering
     public static bool IsRandom(GraphNodeKind kind) => Kinds.Contains(kind.Value);
 
     /// <summary>Whether a Random node at <paramref name="place"/> takes the particle's seed when its Seed is unconnected.</summary>
-    public static bool UsesParticleSeed(NodePlace place) => place is NodePlace.CpuSpawn or NodePlace.CpuUpdate or NodePlace.CpuRender ||
+    public static bool UsesParticleSeed(NodePlace place) => place is NodePlace.CpuSpawn or NodePlace.CpuUpdate or NodePlace.CpuRender or NodePlace.GpuRender ||
         NodePlaces.IsGpuStage(place);
 
     /// <summary>Whether it takes any seed there: the particle's, or in the preview's Motion graph (#187) the copy's.</summary>

@@ -1317,6 +1317,14 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
 
+// #562: a Seed or Sample Index that was calculated is a float; the whole number below it, 0 below 0 and where it is not a number, as on the CPU.
+uint LiberaGpuWhole(uint operand, uint bits)
+{
+    if (LiberaGpuOperandType(operand) != 0u) return bits;
+    float value = asfloat(bits);
+    return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
 uint LiberaGpuConstantWord(uint k)
 {
     uvec4 row = _Instructions[4u + 2u * LiberaGpuInstructionCount() + (k >> 2u)];
@@ -1474,7 +1482,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
+)LFX"
+R"LFX(    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -1485,8 +1494,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-)LFX"
-R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
@@ -1524,7 +1532,7 @@ R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -1756,7 +1764,8 @@ void EvaluateMain(uvec3 id)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uvec4 a = LiberaGpuLoadOperand(first.z, pc.Capacity, i);
-        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
+)LFX"
+R"LFX(        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, pc.Capacity, i);
         uvec4 d = LiberaGpuLoadOperand(second.y, pc.Capacity, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
@@ -1764,8 +1773,7 @@ void EvaluateMain(uvec3 id)
         else if (op == 1u) result = LiberaParticleAttribute(p, aux);
         else if (op == 2u)
         {
-)LFX"
-R"LFX(            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
+            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
             else if (aux >= 32u) result = asuint(vec4(LiberaCustomInput(i, aux - 32u), 0.0, 0.0, 0.0));
         }
         else if (op == 18u)
@@ -3166,6 +3174,14 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
 
+// #562: a Seed or Sample Index that was calculated is a float; the whole number below it, 0 below 0 and where it is not a number, as on the CPU.
+uint LiberaGpuWhole(uint operand, uint bits)
+{
+    if (LiberaGpuOperandType(operand) != 0u) return bits;
+    float value = asfloat(bits);
+    return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
 uint LiberaGpuConstantWord(uint k)
 {
     uvec4 row = _Instructions[4u + 2u * LiberaGpuInstructionCount() + (k >> 2u)];
@@ -3323,7 +3339,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
+)LFX"
+R"LFX(    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -3334,8 +3351,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-)LFX"
-R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
@@ -3373,7 +3389,7 @@ R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -3605,7 +3621,8 @@ void EvaluateMain(uvec3 id)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uvec4 a = LiberaGpuLoadOperand(first.z, pc.Capacity, i);
-        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
+)LFX"
+R"LFX(        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, pc.Capacity, i);
         uvec4 d = LiberaGpuLoadOperand(second.y, pc.Capacity, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
@@ -3613,8 +3630,7 @@ void EvaluateMain(uvec3 id)
         else if (op == 1u) result = LiberaParticleAttribute(p, aux);
         else if (op == 2u)
         {
-)LFX"
-R"LFX(            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
+            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
             else if (aux >= 32u) result = asuint(vec4(LiberaCustomInput(i, aux - 32u), 0.0, 0.0, 0.0));
         }
         else if (op == 18u)
@@ -5015,6 +5031,14 @@ uvec4 LiberaGpuFinishUniform(uint aux, float time, float progress)
 uint LiberaGpuLanes(uint type) { return type >= 4u ? type - 2u : 1u; }
 uint LiberaGpuOperandType(uint operand) { return (operand >> 24u) & 15u; }
 
+// #562: a Seed or Sample Index that was calculated is a float; the whole number below it, 0 below 0 and where it is not a number, as on the CPU.
+uint LiberaGpuWhole(uint operand, uint bits)
+{
+    if (LiberaGpuOperandType(operand) != 0u) return bits;
+    float value = asfloat(bits);
+    return value > 0.0 ? uint(min(value, 4294967040.0)) : 0u;
+}
+
 uint LiberaGpuConstantWord(uint k)
 {
     uvec4 row = _Instructions[4u + 2u * LiberaGpuInstructionCount() + (k >> 2u)];
@@ -5172,7 +5196,8 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
     uvec4 a, uvec4 b, uvec4 c, uvec4 d, inout uvec4 result)
 {
     uint aux = second.z;
-    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
+)LFX"
+R"LFX(    if ((op >= 3u && op <= 6u) || (op >= 9u && op <= 11u) || op == 89u)
     {
         if (type == 1u || type == 2u)
         {
@@ -5183,8 +5208,7 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
             if (op == 3u) r = x + y;
             else if (op == 4u) r = x - y;
             else if (op == 5u) r = x * y;
-)LFX"
-R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
+            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(x), asint(y))) : LiberaGpuDiv(x, y);
             else if (type == 1u)
             {
                 if (op == 9u) r = asuint(min(max(asint(x), asint(y)), asint(z)));
@@ -5222,7 +5246,7 @@ R"LFX(            else if (op == 6u) r = type == 1u ? asuint(LiberaGpuDiv(asint(
     }
     else if (op == 14u) result = uvec4(a.x, b.x, c.x, d.x);
     else if (op == 15u) result = a.x != 0u ? b : c;
-    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(a.x, b.x, c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
+    else if (op == 16u) result = uvec4(asuint(LiberaRandomUnit(LiberaGpuWhole(first.z, a.x), LiberaGpuWhole(first.w, b.x), c.x)), 0u, 0u, 0u); // #213: seed, sample, stream
     else if (op == 17u) result = uvec4(a[aux], 0u, 0u, 0u);
     else if (op == 7u || op == 8u || (op >= 19u && op <= 32u) || op == 36u || op == 48u || (op >= 70u && op <= 76u) || op == 88u)
     {
@@ -5454,7 +5478,8 @@ void EvaluateMain(uvec3 id)
         uint type = (first.x >> 16u) & 0xffu;
         uint aux = second.z;
         uvec4 a = LiberaGpuLoadOperand(first.z, pc.Capacity, i);
-        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
+)LFX"
+R"LFX(        uvec4 b = LiberaGpuLoadOperand(first.w, pc.Capacity, i);
         uvec4 c = LiberaGpuLoadOperand(second.x, pc.Capacity, i);
         uvec4 d = LiberaGpuLoadOperand(second.y, pc.Capacity, i);
         uvec4 result = uvec4(0u, 0u, 0u, 0u);
@@ -5462,8 +5487,7 @@ void EvaluateMain(uvec3 id)
         else if (op == 1u) result = LiberaParticleAttribute(p, aux);
         else if (op == 2u)
         {
-)LFX"
-R"LFX(            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
+            if (aux == 1u) result = asuint(vec4(pc.Time, 0.0, 0.0, 0.0));
             else if (aux >= 32u) result = asuint(vec4(LiberaCustomInput(i, aux - 32u), 0.0, 0.0, 0.0));
         }
         else if (op == 18u)
