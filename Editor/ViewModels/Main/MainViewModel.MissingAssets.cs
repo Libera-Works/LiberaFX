@@ -64,7 +64,7 @@ public partial class MainViewModel
 
     // Export goes on with missing engine assets (the engine draws its fallback until they are reassigned); the
     // status names them. Only what the package cannot hold stops the export, in the compiler, with the node named.
-    private void SetExportedStatus(GraphSnapshot snapshot, IReadOnlyList<string> written)
+    private void SetExportedStatus(GraphSnapshot snapshot, IReadOnlyList<string> written, string? projectFile, IReadOnlyList<RendererReportLine> notDrawn)
     {
         IReadOnlyList<AssetReferenceState> missing;
         try { missing = MissingAssets.Missing(snapshot); }
@@ -74,8 +74,8 @@ public partial class MainViewModel
         else SetFileStatus("Messages.BinaryExportedMissingAssets", string.Join(", ", written), missing.Count,
             string.Join("; ", MissingAssets.Describe(missing)));
         // #203: the effect's dependency warnings (reads nothing publishes, …) do not stop the export either.
-        FileStatus += DependencyExportWarnings(snapshot, ActiveDocument?.Workspace.ProjectFilePath) +
-            string.Concat(RendererReport.Of(snapshot).Select(line => Environment.NewLine + NotDrawnState.Report(line))); // #391
+        FileStatus += DependencyExportWarnings(snapshot, projectFile) +
+            string.Concat(notDrawn.Select(line => Environment.NewLine + NotDrawnState.Report(line)));
     }
 
     // #391: one line when an effect is opened, not one per edit. In the background: Core compiles every texture for it.

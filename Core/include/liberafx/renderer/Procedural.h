@@ -254,6 +254,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_draw
 
 /* A repeated picture, for the export and an editor (#542): `next` runs `steps` times over the picture of the step before, which it reads
    with Last Picture; the first step reads the picture of `start`. It ends early when a step changes nothing; outSteps is what ran.
+   Who writes UINT32_MAX to outSteps, before or from another thread meanwhile, stops it before the next step: LIBERA_NOT_READY.
    size is the cells a side, 4 to 512, line by line. With sixFold the cells are hexagons, size is their number from the middle to a
    tip, and rgba gets one twelfth, which the rest mirrors: ring by ring from the middle, and in ring n the cells (n - k, k) for k from
    0 to n / 2, along two axes 60 degrees apart. keepsStart: around the picture is what `start` says there, else it repeats; sixFold

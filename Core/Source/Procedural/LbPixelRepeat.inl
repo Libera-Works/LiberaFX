@@ -89,7 +89,7 @@ public:
 
     // `picture` has four lanes, each with a value for every cell of the picture and around it. Gives the steps that ran. Each of the
     // runs is a thread's own, made of the same program; which one calculates a block changes nothing.
-    static auto run(std::vector<std::unique_ptr<RepeatRun>>& runs, std::uint32_t cells, std::vector<float> (&picture)[4], std::uint32_t steps) -> std::uint32_t
+    static auto run(std::vector<std::unique_ptr<RepeatRun>>& runs, std::uint32_t cells, std::vector<float> (&picture)[4], std::uint32_t steps, const volatile std::uint32_t& stop) -> std::uint32_t
     {
         const auto blocks = runs[0]->blocks_, count = static_cast<std::uint32_t>(runs.size());
         std::vector<float> other[4];
@@ -98,7 +98,7 @@ public:
             for (auto lane = 0; lane < 4; ++lane) { run->from_[lane] = picture[lane].data(); run->to_[lane] = other[lane].data(); }
         auto changed = std::vector<std::uint8_t>(blocks, 1), next = std::vector<std::uint8_t>(blocks);
         auto ran = 0u;
-        auto ends = steps == 0;
+        auto ends = steps == 0 || stop == kStop;
         std::atomic<std::uint32_t> due{0}, arrived{0}, round{0};
         const auto work = [&](RepeatRun& run) {
             run.still();
@@ -115,7 +115,7 @@ public:
                 {
                     // The last one to come prepares the next step for all.
                     changed.swap(next);
-                    ends = ++ran == steps || std::none_of(changed.begin(), changed.end(), [](std::uint8_t is) { return is != 0; });
+                    ends = ++ran == steps || stop == kStop || std::none_of(changed.begin(), changed.end(), [](std::uint8_t is) { return is != 0; });
                     due = arrived = 0;
                     round = mine + 1;
                 }
@@ -131,6 +131,8 @@ public:
             if (runs[0]->from_[lane] != picture[lane].data()) picture[lane].swap(other[lane]);
         return ran;
     }
+
+    static constexpr std::uint32_t kStop = 0xffffffffu; // in outSteps: the caller wants no more
 
 private:
     static constexpr std::uint32_t kBlock = 256; // a multiple of 4
@@ -539,7 +541,9 @@ auto repeat(const LiberaProceduralPixelProgram& start, const float* startRows, s
         if (result != LIBERA_OK) return result;
         for (auto lane = 0; lane < 4; ++lane) picture[lane][cell] = std::clamp(std::isfinite(value[lane]) ? value[lane] : 0.0f, -65504.0f, 65504.0f);
     }
-    ran = RepeatRun::run(runs, cells.all(), picture, steps);
+    const auto done = RepeatRun::run(runs, cells.all(), picture, steps, ran);
+    if (static_cast<const volatile std::uint32_t&>(ran) == RepeatRun::kStop) return LIBERA_NOT_READY;
+    ran = done;
     for (auto cell = 0u; cell < cells.count(); ++cell)
         for (auto lane = 0; lane < 4; ++lane) rgba[std::size_t{cell} * 4 + lane] = picture[lane][cell];
     return LIBERA_OK;

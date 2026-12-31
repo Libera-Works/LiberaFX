@@ -23,6 +23,7 @@ internal static class ProceduralTexturePreview
         if (size is < 16 or > ProceduralPictureFile.MaximumSize || !double.IsFinite(time) || time < 0) throw new ArgumentOutOfRangeException(nameof(size));
         var kind = ProceduralResourceSchema.Name(node.Kind);
         if (kind is not ("ProceduralTexture" or "ProceduralMaterial")) throw new ArgumentException("Select a procedural texture or material.");
+        using var until = PictureRepeats.Until(cancellation);
         var bytes = Convert.FromBase64String(partial ? PictureKey(node) : Key(node));
         // An example (Procedural.PictureExample): a white particle, so a material times its colour shows its own colour, at
         // half of a life of one second, so what follows the age is neither at its start nor gone, with the middle seed (0 to 1), so an offset by "seed - 0.5" is none. Its custom values are 0.

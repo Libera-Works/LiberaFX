@@ -27,7 +27,8 @@ internal static partial class PictureRepeatTests
         Refused();
         Graph();
         Export();
-        Console.WriteLine("Repeated pictures passed: square and six-fold steps against a plain calculation, a snow crystal, blending, several pictures, the store, refusals, the graph, an export.");
+        Editor();
+        Console.WriteLine("Repeated pictures passed: square and six-fold steps against a plain calculation, a snow crystal, blending, several pictures, the store, refusals, the graph, an export, the editor beside them.");
     }
 
     private static void Require(bool condition, string message)

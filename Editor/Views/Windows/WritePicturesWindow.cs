@@ -23,7 +23,8 @@ public sealed class WritePicturesWindow : Window
     private readonly MainViewModel _main;
     private readonly GraphSnapshot _effect;
     private readonly GraphNodeSnapshot _source;
-    private readonly bool _texture, _still;
+    private readonly bool _texture;
+    private bool _still, _asking;
     private readonly StackPanel _form = new() { Spacing = 6 };
     private readonly TextBox _name = new();
     private readonly ComboBox _output = new(), _view = new(), _alpha = new();
@@ -81,11 +82,9 @@ public sealed class WritePicturesWindow : Window
         _texture = PictureWriting.IsTexture(node.Kind);
         var start = PictureWriting.Settings(node);
         again &= PictureWriting.CanRepeat(node);
-        string? problem = null;
-        if (_texture)
-            try { _still = !ProceduralPictures.UsesTime(PictureWriting.WithLines(_effect, node)); }
-            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException or IOException or DllNotFoundException or
-                EntryPointNotFoundException or BadImageFormatException) { problem = MessageLocalization.Error(ex.Message); }
+        // The steps of a picture that repeats (#542) can take seconds: its answer comes later.
+        _asking = _texture && ProceduralResourceSchema.ReadEffective(node).Repeat is not null;
+        var problem = _texture && !_asking ? AskWhetherItMoves() : null;
         Title = T("Title", node.Name);
         Width = 480;
         MinWidth = 380;
@@ -114,7 +113,8 @@ public sealed class WritePicturesWindow : Window
         _replace.Content = T("Replace");
         _replace.IsChecked = again || PictureWriting.CanRepeat(node);
         // A picture that does not change with time is one frame.
-        foreach (var control in new Control[] { _frames, _seconds, _loop, _empty }) control.IsEnabled = !_still;
+        void Moves() { foreach (var control in new Control[] { _frames, _seconds, _loop, _empty }) control.IsEnabled = !_still; }
+        Moves();
 
         var size = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), ColumnSpacing = 6 };
         var by = new TextBlock { Text = "x", VerticalAlignment = VerticalAlignment.Center };
@@ -123,13 +123,14 @@ public sealed class WritePicturesWindow : Window
         size.Children.AddRange([_width, by, _height]);
         var advanced = new Expander { Header = T("Advanced"), HorizontalAlignment = HorizontalAlignment.Stretch, Content = Row("Alpha", _alpha) };
 
-        var hint = Muted(_texture ? string.Join(Environment.NewLine, new[] { "Hint.Texture", _still ? "Hint.Still" : null,
+        string Hint() => _texture ? string.Join(Environment.NewLine, new[] { "Hint.Texture", _still ? "Hint.Still" : null,
             PictureWriting.HasWiredInputs(_effect, node.Id) ? "Hint.Wired" : null }.OfType<string>().Select(key => T(key))) : T(FluidPictures.LitBy(node) switch
         {
             Fluid3DLightSource.Scene => "Hint.SceneLight",
             Fluid3DLightSource.Own => "Hint.OwnLight",
             _ => "Hint"
-        }));
+        });
+        var hint = Muted(Hint());
         _summary.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
         _form.Children.AddRange([hint, Row("Name", _name), Row("Output", _output), Row("Size", size, _width),
             Row("Frames", _frames), Row("Seconds", _seconds), Row("Start", _start)]);
@@ -165,8 +166,30 @@ public sealed class WritePicturesWindow : Window
         Running(false);
         Summarise();
         if (!Ready) Say(T("NoEngine"), error: true);
+        else if (_asking) _ = AnswerAsync();
         else if (problem is not null) Say(problem, error: true);
         else if (again) Opened += async (_, _) => await WriteAsync(views);
+
+        async Task AnswerAsync()
+        {
+            Say(T("Texture.Working", 0));
+            problem = await Task.Run(AskWhetherItMoves);
+            _asking = false;
+            Moves();
+            hint.Text = Hint();
+            Say(problem ?? "", error: problem is not null);
+            Summarise();
+            if (problem is null && again && IsVisible) await WriteAsync(views);
+        }
+    }
+
+    // Sets _still, or says why there is no answer.
+    private string? AskWhetherItMoves()
+    {
+        try { _still = !ProceduralPictures.UsesTime(PictureWriting.WithLines(_effect, _source)); }
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException or IOException or DllNotFoundException or
+            EntryPointNotFoundException or BadImageFormatException) { return MessageLocalization.Error(ex.Message); }
+        return null;
     }
 
     // The editor draws a texture itself.
@@ -191,7 +214,7 @@ public sealed class WritePicturesWindow : Window
             var (columns, rows) = settings.Layout();
             _summary.Text = settings.Output == PictureOutput.Sheet
                 ? T("Summary.Sheet", rate, columns, rows, columns * settings.Width, rows * settings.Height) : T("Summary.Files", rate, settings.Frames);
-            _write.IsEnabled = true;
+            _write.IsEnabled = !_asking;
         }
         catch (ArgumentException ex)
         {

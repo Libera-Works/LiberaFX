@@ -220,12 +220,18 @@ internal sealed class PixelProgramCompiler
         return [.. nodes.Select(node => node.Kind == PictureKind.LastPicture ? node with { Last = new(0, false, cells.SixFold, held) } : node)];
     }
 
-    /// <summary>Runs the steps of a repeated picture, so that <see cref="Compile(string, ProceduralRecipe, GraphNodeSnapshot, ILookup{Guid, GraphConnectionSnapshot}, bool)"/> finds them done.</summary>
-    public static void Prepare(ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming)
+    /// <summary>Runs the steps of repeated pictures side by side, so that <see cref="Compile(string, ProceduralRecipe, GraphNodeSnapshot, ILookup{Guid, GraphConnectionSnapshot}, bool)"/> finds them done.</summary>
+    public static void Prepare(IReadOnlyList<(GraphNodeSnapshot Node, ProceduralRecipe Recipe)> textures, ILookup<Guid, GraphConnectionSnapshot> incoming)
     {
-        if (recipe.Repeat is null) return;
-        try { Nodes(ProceduralResourceSchema.WithOutputChannels(recipe), node, Wired(node, incoming)); }
-        catch (InvalidDataException) { } // it is said where the picture is compiled
+        if (textures.Count < 2) return;
+        void One((GraphNodeSnapshot Node, ProceduralRecipe Recipe) texture)
+        {
+            try { Nodes(ProceduralResourceSchema.WithOutputChannels(texture.Recipe), texture.Node, Wired(texture.Node, incoming)); }
+            catch (InvalidDataException) { } // it is said where the picture is compiled
+        }
+        // They only wait, so they must not take the threads that the steps need.
+        try { Parallel.ForEach(textures, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 4) }, One); }
+        catch (AggregateException error) when (error.InnerExceptions.All(inner => inner is OperationCanceledException)) { throw new OperationCanceledException(PictureRepeats.Token); }
     }
 
     private static readonly Guid NormalSlotId = new("89e9b18d-9ea2-48c0-bb26-a890000000f1");

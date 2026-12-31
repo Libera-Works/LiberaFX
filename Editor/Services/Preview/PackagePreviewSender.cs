@@ -108,7 +108,7 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
                 throw new InvalidDataException("The preview package exceeds the 16 MiB packet limit.");
             return CompiledPreviewProtocol.CreatePayload(publication, CompiledPreviewKind.Program, bytes, 0);
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
+        catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException and not OperationCanceledException)
         {
             return Error(publication, ex.Message);
         }

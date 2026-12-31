@@ -1,5 +1,5 @@
-using System.Collections.Concurrent;
 using System.IO.Compression;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -70,52 +70,117 @@ internal sealed record PictureHeld(PictureCells Cells, int Pictures, PictureChan
 /// </summary>
 internal static class PictureRepeats
 {
-    private const int KeptInMemory = 32, KeptFiles = 512;
+    private const long KeptInMemory = 64L << 20;
+    private const int KeptFiles = 512;
     private const uint FileMark = 0x3152584Cu; // LXR1
 
     private sealed record Made(float[] Values, int Steps);
-    private static readonly ConcurrentDictionary<string, (Lazy<Made> Made, long Used)> Known = new(StringComparer.Ordinal);
+    /// <summary>One picture that is calculated or known. Those who wait for it are counted: when the last one goes, its steps end.</summary>
+    private sealed class Calculation
+    {
+        public readonly CancellationTokenSource Stop = new();
+        public Task<Made> Task = null!;
+        public int Waiting;
+        public long Used;
+    }
+
+    private static readonly Dictionary<string, Calculation> Known = new(StringComparer.Ordinal);
+    // Half of the processors, for all effects together: the window, the preview and the engine beside it go on.
+    private static readonly TaskFactory Turns = new(new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default, Math.Max(1, Environment.ProcessorCount / 2)).ConcurrentScheduler);
+    private static readonly AsyncLocal<CancellationToken> Wanted = new();
     private static long _clock;
     private static int _running, _calculated;
     private static readonly Lazy<byte[]> Evaluator = new(() => SHA256.HashData(File.ReadAllBytes(PreviewNativeLibrary.ResolveLibraryPath())));
 
-    /// <summary>How many pictures were really calculated, for tests.</summary>
+    /// <summary>How many pictures were really calculated, and how many are at this moment, for tests.</summary>
     internal static int Calculated => Volatile.Read(ref _calculated);
+    internal static int Running => Volatile.Read(ref _running);
+    /// <summary>For tests: on the thread that waits for the steps.</summary>
+    internal static Action? Asked { get; set; }
     internal static string Folder => Path.Combine(AppDataDirectory.Root, "LiberaFx", "RepeatedPictures");
     /// <summary>As after a start of the program.</summary>
-    internal static void Forget() => Known.Clear();
+    internal static void Forget() { lock (Known) Known.Clear(); }
+
+    /// <summary>
+    /// Until this is disposed, what is compiled here waits for steps only as long as <paramref name="token"/> is not cancelled, and then throws an
+    /// <see cref="OperationCanceledException"/>: a newer edit ends the older calculation. Many layers lie between an edit and the steps, and only the steps take long.
+    /// </summary>
+    internal static Scope Until(CancellationToken token)
+    {
+        var before = Wanted.Value;
+        if (token.CanBeCanceled) Wanted.Value = token;
+        return new(before);
+    }
+
+    internal readonly struct Scope(CancellationToken before) : IDisposable
+    {
+        public void Dispose() => Wanted.Value = before;
+    }
+
+    /// <summary>The token of <see cref="Until"/>.</summary>
+    internal static CancellationToken Token => Wanted.Value;
 
     /// <summary>The pictures after their last step. <paramref name="programs"/> gives the packets of Start and of Next for a picture, by its number.</summary>
     public static PictureHeld Run(PictureCells cells, int steps, int pictures, Func<int, (byte[] Start, byte[] Next)> programs)
     {
+        Asked?.Invoke();
+        var token = Wanted.Value;
+        var keys = new string[pictures];
+        var asked = new Calculation[pictures];
         var made = new Made[pictures];
-        var packets = Enumerable.Range(0, pictures).Select(programs).ToArray();
-        var threads = Math.Max(1, Environment.ProcessorCount / 2);
+        var joined = 0;
         try
         {
-            Parallel.For(0, pictures, new ParallelOptions { MaxDegreeOfParallelism = threads }, picture => made[picture] = Get(cells, steps, packets[picture], pictures));
+            for (; joined < pictures; ++joined)
+            {
+                token.ThrowIfCancellationRequested();
+                var packets = programs(joined);
+                keys[joined] = Key(cells, steps, packets);
+                asked[joined] = Join(keys[joined], cells, steps, packets, pictures);
+            }
+            for (var picture = 0; picture < pictures; ++picture)
+            {
+                try { asked[picture].Task.Wait(token); }
+                catch (AggregateException error) { ExceptionDispatchInfo.Throw(error.InnerExceptions[0]); }
+                made[picture] = asked[picture].Task.Result;
+            }
         }
-        catch (AggregateException error) when (error.InnerExceptions.Count > 0) { System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(error.InnerExceptions[0]); }
+        finally
+        {
+            for (var picture = 0; picture < joined; ++picture) Leave(keys[picture], asked[picture]);
+        }
         return PictureHeld.Of(cells, [.. made.Select(picture => picture.Values)], [.. made.Select(picture => picture.Steps)]);
     }
 
-    private static Made Get(PictureCells cells, int steps, (byte[] Start, byte[] Next) programs, int together)
+    // Several pictures of the editor ask for the same one at the same time: it is calculated once.
+    private static Calculation Join(string key, PictureCells cells, int steps, (byte[] Start, byte[] Next) programs, int together)
     {
-        var key = Key(cells, steps, programs);
-        // Several pictures of the editor ask for the same one at the same time: one of them calculates it.
-        var entry = Known.AddOrUpdate(key, _ => (new Lazy<Made>(() => Read(key, cells) ?? Write(key, Calculate(cells, steps, programs, together))), Interlocked.Increment(ref _clock)),
-            (_, known) => (known.Made, Interlocked.Increment(ref _clock)));
-        try
+        lock (Known)
         {
-            var made = entry.Made.Value;
-            if (Known.Count > KeptInMemory)
-                foreach (var old in Known.Where(item => item.Value.Made.IsValueCreated).OrderByDescending(item => item.Value.Used).Skip(KeptInMemory)) Known.TryRemove(old.Key, out _);
-            return made;
+            if (!Known.TryGetValue(key, out var known))
+            {
+                Known[key] = known = new();
+                var stop = known.Stop.Token;
+                // Without the token of who asks first: others may still want it when that one goes.
+                using (ExecutionContext.SuppressFlow())
+                    known.Task = Turns.StartNew(() => Read(key, cells) ?? Write(key, Calculate(cells, steps, programs, together, stop)), stop);
+            }
+            ++known.Waiting;
+            known.Used = ++_clock;
+            return known;
         }
-        catch
+    }
+
+    private static void Leave(string key, Calculation from)
+    {
+        lock (Known)
         {
-            Known.TryRemove(key, out _);
-            throw;
+            var goes = --from.Waiting == 0 && !from.Task.IsCompleted;
+            if ((goes || from.Task.IsFaulted) && Known.TryGetValue(key, out var known) && known == from) Known.Remove(key);
+            if (goes) from.Stop.Cancel();
+            var kept = 0L;
+            foreach (var (old, item) in Known.Where(item => item.Value.Task.IsCompletedSuccessfully).OrderByDescending(item => item.Value.Used).ToArray())
+                if ((kept += item.Task.Result.Values.LongLength * sizeof(float)) > KeptInMemory) Known.Remove(old);
         }
     }
 
@@ -130,24 +195,28 @@ internal static class PictureRepeats
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
-    private static Made Calculate(PictureCells cells, int steps, (byte[] Start, byte[] Next) programs, int together)
+    private static Made Calculate(PictureCells cells, int steps, (byte[] Start, byte[] Next) programs, int together, CancellationToken stop)
     {
         const int header = 48;
         var count = CoreLibrary.Function<CountCells>("libera_procedural_pixel_repeat_cells")((uint)cells.Cells, cells.SixFold ? 1u : 0);
         if (count != cells.Count) throw new InvalidDataException("The native Core counts the cells of a repeated picture in another way. Reinstall LIBERA FX.");
         var values = new float[count * 4];
-        var pins = new[] { GCHandle.Alloc(programs.Start, GCHandleType.Pinned), GCHandle.Alloc(programs.Next, GCHandleType.Pinned) };
+        var ran = new uint[1];
+        var pins = new[] { GCHandle.Alloc(programs.Start, GCHandleType.Pinned), GCHandle.Alloc(programs.Next, GCHandleType.Pinned), GCHandle.Alloc(ran, GCHandleType.Pinned) };
         // Threads for the cells of one step help only until each processor has a picture of its own.
         var threads = Math.Clamp(Environment.ProcessorCount / 2 / Math.Max(together, Interlocked.Increment(ref _running)), 1, 4);
         try
         {
+            // Core looks there before each step.
+            using var stops = stop.Register(() => Volatile.Write(ref ran[0], uint.MaxValue));
             var (start, next) = (pins[0].AddrOfPinnedObject(), pins[1].AddrOfPinnedObject());
             var result = CoreLibrary.Function<Repeat>("libera_procedural_pixel_repeat")(start, start + header, (uint)(programs.Start.Length - header) / 16,
                 next, next + header, (uint)(programs.Next.Length - header) / 16, (uint)cells.Cells, cells.SixFold ? 1u : 0, cells.KeepsStart ? 1u : 0,
-                (uint)steps, (uint)threads, values, count, out var ran);
+                (uint)steps, (uint)threads, values, count, pins[2].AddrOfPinnedObject());
+            stop.ThrowIfCancellationRequested();
             if (result != 0) throw new InvalidDataException($"The native Core refuses the steps of a repeated picture (result {result}).");
             Interlocked.Increment(ref _calculated);
-            return new(values, (int)ran);
+            return new(values, (int)ran[0]);
         }
         finally
         {
@@ -205,5 +274,5 @@ internal static class PictureRepeats
     private delegate uint CountCells(uint size, uint sixFold);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int Repeat(nint start, nint startRows, uint startCount, nint next, nint nextRows, uint nextCount, uint size, uint sixFold, uint keepsStart,
-        uint steps, uint threads, [Out] float[] rgba, ulong capacity, out uint ran);
+        uint steps, uint threads, [Out] float[] rgba, ulong capacity, nint ran);
 }

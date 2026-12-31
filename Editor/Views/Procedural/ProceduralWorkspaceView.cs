@@ -377,7 +377,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 var showChecker = _previewCheckerToggle.IsChecked != false;
                 checker.IsVisible = showChecker;
                 solid.IsVisible = !showChecker;
-                var img = new Image { Stretch = Avalonia.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+                var img = new Image { Source = _stageBitmaps.GetValueOrDefault(previewKey), Stretch = Avalonia.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
                 previewBox.HorizontalAlignment = HorizontalAlignment.Left;
                 previewBox.Width = 128;
                 previewBox.Height = 128;
@@ -675,6 +675,20 @@ public sealed partial class ProceduralWorkspaceView : UserControl
         box.LostFocus += (_, _) => Commit();
         parent.Children.Add(Controls.ParameterRow.Named(label, null, box));
     }
+    internal bool IsCompiling { get; private set; }
+    // Beside the window: steps of repeated pictures (#542) that nobody has calculated yet take seconds.
+    internal async void CheckCompiles()
+    {
+        if (IsCompiling) return;
+        var (graph, node) = (_workspace.CreateSnapshot(), _nodeId);
+        IsCompiling = true;
+        _status.Text = T("Checking");
+        string said;
+        try { await Task.Run(() => LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(graph)); said = T("Valid"); }
+        catch (Exception error) { said = T("Invalid") + " " + error.Message; }
+        finally { IsCompiling = false; }
+        if (_nodeId == node) _status.Text = said;
+    }
     // #114: a graph the cards cannot show (a node that is not installed, a circle, no result). The editor changes
     // nothing in it; undo, replacing the node or installing its definition brings the cards back.
     private void ShowUnreadable(string problem)
@@ -726,7 +740,6 @@ public sealed partial class ProceduralWorkspaceView : UserControl
             _inspector.IsEnabled = !_workspace.IsReadOnly;
             _breadcrumb.Text = T(ProceduralResourceSchema.Name(_node.Definition.Kind)!) + " / " + T("Flow");
             _cards.Clear(); _cardRows.Clear();
-            ClearStageBitmaps();
             _stagePreviewSlots.Clear();
             _flow.Children.Clear(); _inspector.Children.Clear();
             _toolbar.Children.Clear();
@@ -735,7 +748,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 Button(_toolbar, "Back", CloseWorkspace);
                 _toolbar.Children.Add(_breadcrumb);
             }
-            Button(_toolbar, "Compile", () => { try { _ = LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(_workspace.CreateSnapshot()); _status.Text = T("Valid"); } catch (Exception error) { _status.Text = T("Invalid") + " " + error.Message; } });
+            Button(_toolbar, "Compile", CheckCompiles);
             if (_workspace.IsReadOnly)
             {
                 _flowScroll.ContextMenu = null;

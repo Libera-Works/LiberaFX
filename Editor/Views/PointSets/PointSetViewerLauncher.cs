@@ -10,7 +10,7 @@ namespace LiberaFx.Views.PointSets;
 // node canvas, or on its card in the Attribute Graph's card flow (#106).
 public static class PointSetViewerLauncher
 {
-    public static void Open(Control anchor, GraphNodeViewModel node)
+    public static async void Open(Control anchor, GraphNodeViewModel node)
     {
         var graph = node.Workspace.CreateCurrentSnapshot();
         // #192: a shape card is a source and its output in one; one without a name yet is looked at under the node's own.
@@ -39,7 +39,7 @@ public static class PointSetViewerLauncher
         try
         {
             weighting = PointSetTable.Source(graph, id)?.Weighting;
-            rule = PointSetTable.Attributes(graph, id) is { } attributes ? PointAttributeCompilation.Compile(attributes) : null;
+            rule = PointSetTable.Attributes(graph, id) is { } attributes ? await System.Threading.Tasks.Task.Run(() => PointAttributeCompilation.Compile(attributes)) : null; // a picture that repeats can take seconds (#542)
         }
         catch (InvalidDataException exception) { node.Workspace.ReportStatus(exception.Message); }
         // A Procedural Spline's knots are edited in the viewer: each edit is one undoable parameter change.

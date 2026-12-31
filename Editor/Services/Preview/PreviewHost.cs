@@ -336,7 +336,11 @@ public sealed class PreviewHost : IDisposable
                     graph, _model.PreviewVisibility.MutedSnapshot, _model.PreviewVisibility.SoloSnapshot)
             };
             _latest = publication;
-            foreach (var client in _clients.Values) client.Channel.Writer.TryWrite(publication);
+            foreach (var client in _clients.Values)
+            {
+                client.Channel.Writer.TryWrite(publication);
+                client.EndOlder(publication);
+            }
         }
         if (_model.PreviewStatus.StartsWith("Snapshot error:", StringComparison.Ordinal))
             _model.PreviewStatus = "Running (TLS; token required)";
@@ -507,8 +511,15 @@ public sealed class PreviewHost : IDisposable
                 var supportsCurveDelta = _assets?.Supports(id, "fcurveDeltaV1") == true;
                 var supportsParameterDelta = preview.ParameterDeltaCapability is not { } deltaCapability ||
                     _assets?.Supports(id, deltaCapability) == true;
+                using var _ = client.Compiles(publication);
                 message = withBindings ? bindingsPackage.Prepare(publication, force, resourceContext, supportsCurveDelta, engineDefinition.Id) :
                     package.Prepare(publication, force, resourceContext, supportsCurveDelta, supportsParameterDelta, engineDefinition.Id);
+            }
+            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+            {
+                // A newer effect is waiting already. The engine keeps the last one until then.
+                if (force) Interlocked.Exchange(ref client.ForceSnapshot, 1);
+                continue;
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or
                 TimeoutException or JsonException or ArgumentException or NotSupportedException)
@@ -676,6 +687,35 @@ public sealed class PreviewHost : IDisposable
         public SemaphoreSlim ControlSlots { get; } = new(16, 16);
         public Channel<PreviewPublication> Channel { get; } = System.Threading.Channels.Channel.CreateBounded<PreviewPublication>(
             new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+
+        private readonly Lock _compiling = new();
+        private (GraphSnapshot Graph, CancellationTokenSource Stop)? _compiled;
+
+        /// <summary>#542: until this is disposed, a newer effect ends the steps of repeated pictures that the package waits for.</summary>
+        public IDisposable Compiles(PreviewPublication publication)
+        {
+            var stop = new CancellationTokenSource();
+            lock (_compiling) _compiled = (publication.Graph, stop);
+            if (Channel.Reader.TryPeek(out var newer)) EndOlder(newer);
+            var scope = Converter.Cpu.PictureRepeats.Until(stop.Token);
+            return new Compiling(() =>
+            {
+                scope.Dispose();
+                lock (_compiling) _compiled = null;
+            });
+        }
+
+        // Live values alone do not make a new package, so they must not end one.
+        public void EndOlder(PreviewPublication newer)
+        {
+            lock (_compiling)
+                if (_compiled is { } older && !newer.ParametersOnly && !ReferenceEquals(older.Graph, newer.Graph)) older.Stop.Cancel();
+        }
+
+        private sealed class Compiling(Action done) : IDisposable
+        {
+            public void Dispose() => done();
+        }
     }
 
     private void UpdateClientCount()

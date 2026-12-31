@@ -19,6 +19,7 @@
   "Messages.NoDocumentToExport": "エクスポートするアクティブなドキュメントがありません。",
   "Messages.ExportBinaryTitle": "LIBERA FX バイナリをエクスポート",
   "Messages.BinaryExported": "{0} をエクスポートしました。",
+  "Messages.Exporting": "{0} のエクスポートを準備しています…",
   "Messages.ExportFailed": "VFX をエクスポートできませんでした: {0}",
   "Messages.NoDocumentToSave": "保存するアクティブなドキュメントがありません。",
   "Messages.SaveProjectTitle": "LIBERA FX プロジェクトを保存",

@@ -34,6 +34,7 @@ internal sealed class ReferencePictures : IDisposable
     private readonly Dictionary<Guid, (PointSetStats Stats, IImage? Picture)> _points = [];
     private readonly CancellationTokenSource _closed = new();
     private List<ReferencedResource> _wanted = [];
+    private (ReferencedResource Resource, CancellationTokenSource Stop)? _drawing;
     private long _use;
 
     public ReferencePictures() => PointSetCardStats.Changed += PointsChanged;
@@ -77,6 +78,9 @@ internal sealed class ReferencePictures : IDisposable
     public void Ask(IEnumerable<ReferencedResource> visible)
     {
         _wanted = [.. visible.Where(resource => resource is { Kind: ReferencedKind.Procedural, Source: not null }).DistinctBy(resource => resource.Source!.Id)];
+        // What is drawn now is of no use when its card was edited.
+        if (_drawing is { } drawing && _wanted.FirstOrDefault(resource => resource.Source!.Id == drawing.Resource.Source!.Id) is { } newer && !drawing.Resource.IsDrawnFromSame(newer))
+            drawing.Stop.Cancel();
         if (Work.IsCompleted && !_closed.IsCancellationRequested && Next() is not null) Work = DrawAsync();
     }
 
@@ -93,21 +97,25 @@ internal sealed class ReferencePictures : IDisposable
             var lines = Services.CardPictures.ReferencedResources.PictureLines(resource.LinesOf);
             ResultPicture.Drawing drawing;
             Shown? shown = null;
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
+            _drawing = (resource, stop);
             try
             {
                 if (!PreviewNativeLibrary.TryResolveLibraryPath(out _, out var missing)) throw new DllNotFoundException(missing);
-                drawing = await Task.Run(() => ResultPicture.Draw(lines(source), () => ResultPicture.Textures(resource.Textures ?? [], _closed.Token, lines), known, _closed.Token));
+                drawing = await Task.Run(() => ResultPicture.Draw(lines(source), () => ResultPicture.Textures(resource.Textures ?? [], stop.Token, lines), known, stop.Token));
                 // Typing and moving come first; then one picture.
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                 if (_closed.IsCancellationRequested) return;
                 if (drawing.Key != known) shown = new(ResultPicture.ToBitmap(drawing));
             }
+            catch (OperationCanceledException) when (!_closed.IsCancellationRequested) { continue; } // it was edited: the loop takes the newer one
             catch (OperationCanceledException) { return; } // the graph was closed
             catch (Exception error) when (ResultPicture.IsProblem(error))
             {
                 drawing = new("!" + error.Message, null, null);
                 if (drawing.Key != known) shown = new(null, error.Message);
             }
+            finally { _drawing = null; }
             if (_closed.IsCancellationRequested) return;
             if (drawing.Frame is not null || drawing.Mesh is not null) Evaluated++;
             entry.Drawn = resource;

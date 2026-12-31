@@ -39,7 +39,7 @@ public sealed partial class ProceduralWorkspaceView
     private readonly Stopwatch _texturePreviewClock = new();
     private double _texturePreviewEpoch;
     private WriteableBitmap? _textureBitmap;
-    private readonly List<WriteableBitmap> _stageBitmaps = [];
+    private readonly Dictionary<Guid, WriteableBitmap> _stageBitmaps = [];
     private CancellationTokenSource? _texturePreviewCancellation;
     private int _texturePreviewGeneration;
     private bool _texturePreviewBusy;
@@ -161,7 +161,6 @@ public sealed partial class ProceduralWorkspaceView
     {
         if (!IsVisible) return;
         _texturePreviewCancellation?.Cancel();
-        _texturePreviewCancellation?.Dispose();
         var cancellation = _texturePreviewCancellation = new CancellationTokenSource();
         var token = cancellation.Token;
         var generation = ++_texturePreviewGeneration;
@@ -261,8 +260,9 @@ public sealed partial class ProceduralWorkspaceView
         if (_stagePreviewSlots.Count == 0) return;
         var slots = _stagePreviewSlots.ToArray();
         var lines = _workspace.PictureLines();
-        ClearStageBitmaps();
-        foreach (var (_, slot) in slots)
+        // The last picture of a stage stays until its new one is there.
+        foreach (var gone in _stageBitmaps.Keys.Except(slots.Select(item => item.Key)).ToArray()) ShowStage(gone, null, null);
+        foreach (var (stage, slot) in slots)
         {
             if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
             var stageSnapshot = BuildSlicedSnapshot(snapshot, slot.StageIndex);
@@ -280,8 +280,7 @@ public sealed partial class ProceduralWorkspaceView
                     var stageFrame = await Task.Run(() => ProceduralTexturePreview.Render(lines(stageSnapshot), time, token, size: 96, textures: renderedInputs, partial: true));
                     if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
                     var bmp = ProceduralPictureFile.ToBitmap(stageFrame);
-                    _stageBitmaps.Add(bmp);
-                    img.Source = bmp;
+                    ShowStage(stage, img, bmp);
                     slot.Status.Text = stageFrame.ValueRange is { } values ? string.Format(T("PictureValues"), $"{values:0.###}") : "";
                     slot.Status.IsVisible = stageFrame.ValueRange is not null;
                 }
@@ -292,25 +291,32 @@ public sealed partial class ProceduralWorkspaceView
             {
                 if (generation != _texturePreviewGeneration || !IsVisible) return;
                 slot.MeshPreview?.Show(null);
-                if (slot.TextureImage is not null) slot.TextureImage.Source = null;
+                if (slot.TextureImage is not null) ShowStage(stage, slot.TextureImage, null);
                 slot.Status.Text = error.Message;
                 slot.Status.IsVisible = true;
             }
         }
     }
 
+    private void ShowStage(Guid stage, Image? image, WriteableBitmap? bitmap)
+    {
+        if (image is not null) image.Source = bitmap;
+        if (_stageBitmaps.Remove(stage, out var before)) before.Dispose();
+        if (bitmap is not null) _stageBitmaps[stage] = bitmap;
+    }
+
     private void ClearStageBitmaps()
     {
         foreach (var slot in _stagePreviewSlots.Values)
             if (slot.TextureImage is not null) slot.TextureImage.Source = null;
-        foreach (var bmp in _stageBitmaps) bmp.Dispose();
+        foreach (var bmp in _stageBitmaps.Values) bmp.Dispose();
         _stageBitmaps.Clear();
     }
 
     private void ClearTexturePreview()
     {
         ++_texturePreviewGeneration;
-        _texturePreviewCancellation?.Cancel(); _texturePreviewCancellation?.Dispose(); _texturePreviewCancellation = null;
+        _texturePreviewCancellation?.Cancel(); _texturePreviewCancellation = null;
         _texturePreviewTimer.Stop(); _texturePreviewClock.Stop(); _texturePreviewBusy = false;
         _texturePreviewPlay.Icon = Models.Appearance.EditorIcon.Play;
         _textureImage.Source = null; _textureBitmap?.Dispose(); _textureBitmap = null;

@@ -22,6 +22,7 @@
   "Procedural.PreviewDefaults": "Showing authored values. Connected values are evaluated by the effect runtime.",
   "Procedural.PreviewUnavailable": "Preview unavailable:",
   "Procedural.Valid": "Validation passed.",
+  "Procedural.Checking": "Validating…",
   "Procedural.Group": "Procedural",
   "Procedural.Port.Texture0": "Texture 0",
   "Procedural.Port.Texture1": "Texture 1",

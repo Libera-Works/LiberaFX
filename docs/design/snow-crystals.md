@@ -74,8 +74,12 @@ Steps on the graphics card, at import or while the effect runs, stay possible la
   last picture is calculated once, channels that nobody reads are left out, and a block sleeps while it and its neighbours stay the same. The run ends when
   nothing changes. **The bits are those of the interpreter**; `PixelRepeatTests.cpp` compares them.
 - `Converter/Cpu/PictureRepeats.cs` calls it. Several pictures of a texture, and several textures of an effect, run side by side.
-- **Where results are kept:** in memory (the last 32), and in `LiberaFx/RepeatedPictures` of the application data (the last 512), which the editor and the
+- **Where results are kept:** in memory (up to 64 MiB, the last used), and in `LiberaFx/RepeatedPictures` of the application data (the last 512), which the editor and the
   command line share. The name is a hash of both programs, the cells, the steps and Core's own library. Seeds are part of the programs.
+- **The window never waits for the steps.** Export, Write Pictures, the check of a texture and the Point Set viewer calculate beside it, and the last picture
+  stays until the new one is there. The steps of all effects together use half of the processors.
+- **A newer edit ends the older steps**, unless something else still waits for the same picture. The caller writes the largest number into the counter of
+  `libera_procedural_pixel_repeat`, and Core ends before the next step.
 - Each channel that is read becomes a curve of 16-bit numbers. Whole numbers stay exact. Even rings at the rim are not kept.
 - After the steps Last Picture is made of ordinary operations: the cell from the UV, one Curve for each channel, and a blend of four cells (three hexagons).
   No operation does the work of several nodes.
@@ -91,6 +95,8 @@ Steps on the graphics card, at import or while the effect runs, stay possible la
 | Core's function, the same crystal | 2.2 s with one thread, 1.1 s with four |
 | Export of a texture whose crystals are made of image nodes, radius 120 cells, 32 logical processors | 1 crystal 0.8 s, 4 crystals 1.0 s, 12 crystals 3.8 s |
 | The same export again | 4 ms, 20 ms, 31 ms, from memory or from the files |
+| Longest time the window stood still, 12 crystals that nobody had calculated | Before: Export 4,243 ms, Write Pictures 4,258 ms. Now: 25 ms and 55 ms. Opening the texture 184 ms, a compile of the live preview 260 ms: that is the work of the window itself, not the steps |
+| From a newer edit to the end of the older steps | 15 ms |
 | While the effect runs | One texture read and about 30 to 40 simple operations a pixel (estimated from the trial's formula). Nothing is calculated again |
 
 ## What the trial shows
@@ -101,8 +107,8 @@ the route above: numbers, texture of 256 x 256, one read a pixel. It ran in Pyth
 - **A person sees a snow crystal at the first look**, in all 24 crystals that were drawn.
 - Seeds 1 and 2 are like sisters: both are a fern that ends in plates. Five climates are few, and a sixth or wider changes would help.
 - At 400 pixels the ice looks a little like embossed paper: no refraction, and hard white rims. Enough for falling snow, not for a macro shot.
-- **Below about 48 pixels thin arms glitter**, because the engines bake textures without smaller copies (mip levels). A second texture with 64 pixels a crystal,
-  or the soft dots of today, solves it without plugin code.
+- **Below about 48 pixels thin arms glitter**, because the engines bake textures without smaller copies (mip levels). The ways out are compared in
+  [Small sizes of a baked texture](small-sizes.md).
 
 ## Decisions
 

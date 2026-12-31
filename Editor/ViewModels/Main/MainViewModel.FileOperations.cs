@@ -163,7 +163,13 @@ public sealed partial class MainViewModel
             foreach (var note in GlobalGameIoLowering.Notes(snapshot)) Log.Add("Export", note); // #290: names the game cannot use
             // #97: one package per target engine, Name.<engine>.lfxp, from the assets recorded for each engine.
             var baseName = EnginePackageExport.BaseName(document.FileName);
-            var packages = EnginePackageExport.Compile(snapshot, baseName, ConnectedEngineProject);
+            // Beside the window: the steps of repeated pictures (#542) can take seconds. What is connected is asked here.
+            var projects = EngineTargets.Effective(snapshot).ToDictionary(id => id, ConnectedEngineProject);
+            Task<IReadOnlyList<EnginePackageExport.EnginePackage>> CompileAs(string name) => Task.Run(() => EnginePackageExport.Compile(snapshot, name, id => projects[id]));
+            var (statusKey, statusArgs, status) = (_fileStatusKey, _fileStatusArgs, FileStatus);
+            SetFileStatus("Messages.Exporting", baseName);
+            var packages = await CompileAs(baseName);
+            (FileStatus, _fileStatusKey, _fileStatusArgs) = (status, statusKey, statusArgs);
             if (Services.Native.PackageLoadCheck.TakeNote() is { } notChecked) Log.Add("Export", notChecked);
             file = await _storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
@@ -179,7 +185,7 @@ public sealed partial class MainViewModel
                 throw new IOException(LocalizationService.Shared.Get("Messages.Error.ChooseBinaryFile"));
             var chosenBase = EnginePackageExport.BaseName(bundle ? Path.ChangeExtension(file.Name, EffectBinary.FileExtension) : file.Name);
             if (chosenBase != baseName)
-                packages = EnginePackageExport.Compile(snapshot, chosenBase, ConnectedEngineProject);
+                packages = await CompileAs(chosenBase);
             var localPath = file.TryGetLocalPath();
             var folder = string.IsNullOrWhiteSpace(localPath) ? null : Path.GetDirectoryName(localPath);
             if (folder is null && packages.Count > 1)
@@ -213,7 +219,9 @@ public sealed partial class MainViewModel
                     written.Add(libraryFile.FileName);
                 }
             }
-            SetExportedStatus(snapshot, written);
+            var projectFile = document.Workspace.ProjectFilePath;
+            var notDrawn = await Task.Run(() => RendererReport.Of(snapshot)); // #391
+            SetExportedStatus(snapshot, written, projectFile, notDrawn);
         }
         catch (Exception ex) when (IsFileOperationException(ex) ||
                                    ex is InvalidDataException or InvalidOperationException or ArgumentException)

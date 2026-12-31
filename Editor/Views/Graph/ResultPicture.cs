@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Media.Imaging;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Procedural;
 using LiberaFx.Views.Procedural;
@@ -29,6 +30,7 @@ internal static class ResultPicture
             var plan = ProceduralMeshPreview.Key(shown);
             return new(plan, null, plan == known ? null : ProceduralMeshPreview.Render(shown, 0, token));
         }
+        using var until = PictureRepeats.Until(token);
         var (frames, wired) = textures();
         var key = ProceduralTexturePreview.PictureKey(shown) + "|" + look + "|" + wired;
         return new(key, key == known ? null : ProceduralTexturePreview.Render(shown, 0, token, Size, frames, partial: true), null);
@@ -38,6 +40,7 @@ internal static class ResultPicture
     public static (IReadOnlyList<ProceduralTexturePreviewFrame?> Frames, string Key) Textures(IReadOnlyList<GraphNodeSnapshot?> textures, CancellationToken token,
         Func<GraphNodeSnapshot, GraphNodeSnapshot> lines)
     {
+        using var until = PictureRepeats.Until(token);
         textures = [.. textures.Select(texture => texture is null ? null : lines(texture))];
         return (textures.Select(texture => texture is null ? null : ProceduralTexturePreview.Render(texture, 0, token, asInput: true)).ToArray(),
             string.Join('|', textures.Select(texture => texture is null ? "" : ProceduralTexturePreview.PictureKey(texture))));

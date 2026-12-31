@@ -78,7 +78,7 @@ public sealed partial class ProceduralWorkspaceView
         var last = cell.Rows[^1];
         var text = cell.Rows.Count == 1 ? T("CalculationOne") : string.Format(T("Calculation"), cell.Rows.Count);
         var selected = cell.Rows.Contains(_selected);
-        var picture = new Image { Stretch = Stretch.Uniform };
+        var picture = new Image { Source = _stageBitmaps.GetValueOrDefault(r.Operations[last].Id), Stretch = Stretch.Uniform };
         var box = new Border
         {
             Width = 36, Height = 36, CornerRadius = new CornerRadius(3), ClipToBounds = true, BorderThickness = new Thickness(1),

@@ -5,6 +5,7 @@
 #include "liberafx/LiberaFX.h"
 #include "../TestCheck.h"
 
+#include <thread>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -325,6 +326,30 @@ void testBits()
     same("crystal", small, crystalStart(crystal), crystalStep(crystal, small), 700);
 }
 
+// The caller ends it from another thread; a rule that never comes to rest would take a minute.
+void testStopped()
+{
+    const auto shape = Shape{256};
+    const auto start = compile(shape, [](Writer& w) { return w.add(Writer::kUv, w.k(0)); }, false), next = compile(shape, [](Writer& w) { return w.add(w.last(1, 0), w.k(1)); }, false);
+    auto values = std::vector<float>(std::size_t{256} * 256 * 4);
+    for (const auto threads : {1u, 3u})
+        for (const auto before : {true, false})
+        {
+            std::uint32_t ran = before ? 0xffffffffu : 0u;
+            auto other = std::thread([&] {
+                if (before) return;
+                std::this_thread::sleep_for(std::chrono::milliseconds(30));
+                *static_cast<volatile std::uint32_t*>(&ran) = 0xffffffffu;
+            });
+            const auto begin = std::chrono::steady_clock::now();
+            const auto result = libera_procedural_pixel_repeat(&start.header, start.rows.data(), start.count(), &next.header, next.rows.data(), next.count(), 256, 0, 0,
+                kPixelMaximumRepeatSteps, threads, values.data(), 256 * 256, &ran);
+            const auto took = std::chrono::steady_clock::now() - begin;
+            other.join();
+            LIBERAFX_CHECK(result == LIBERA_NOT_READY && took < std::chrono::seconds(5));
+        }
+}
+
 void testRefused()
 {
     const auto shape = Shape{16};
@@ -369,6 +394,7 @@ int main(int count, char** values)
 {
     if (count > 1 && std::string_view(values[1]) == "--time") { time(); return 0; }
     testBits();
+    testStopped();
     testRefused();
     return 0;
 }

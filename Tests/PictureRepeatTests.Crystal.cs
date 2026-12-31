@@ -123,6 +123,11 @@ internal static partial class PictureRepeatTests
             var file = Milliseconds(Export);
             Console.WriteLine($"{pictures} crystals: {first:0} ms the first time, {again:0} ms from memory, {file:0} ms from the files; {bytes.Length / 1024} KB, {Program(recipe).Steps.Length} steps a pixel.");
         }
+        // Once before, so that the windows are not opened for the first time.
+        InEditor(() => Blinks(3, 16), (_, _, _) => { });
+        InEditor(() => SnowTexture(Snow(162, 120, 12, Weather, Random.Shared.NextSingle() * .01f), 0), (what, longest, blocked) =>
+            Console.WriteLine($"{what}, 12 crystals that nobody has calculated: the window stands still for at most {longest:0} ms{(blocked ? ", and it is the window's thread that waits for the steps" : "")}."));
+        Console.WriteLine($"A newer edit ends the older steps after {Stops():0} ms.");
         for (var picture = 0; picture < 4; ++picture)
         {
             var recipe = SnowTexture(Snow(162, 120, 4, Weather, other + .0004f), picture);

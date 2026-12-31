@@ -19,6 +19,7 @@
   "Messages.NoDocumentToExport": "There is no active document to export.",
   "Messages.ExportBinaryTitle": "Export LIBERA FX binary",
   "Messages.BinaryExported": "Exported {0}.",
+  "Messages.Exporting": "Preparing the export of {0}…",
   "Messages.ExportFailed": "Could not export VFX: {0}",
   "Messages.NoDocumentToSave": "There is no active document to save.",
   "Messages.SaveProjectTitle": "Save LIBERA FX project",

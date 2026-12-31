@@ -22,6 +22,7 @@
   "Procedural.PreviewDefaults": "設定値を表示中です。接続した値はエフェクトのruntimeで評価します。",
   "Procedural.PreviewUnavailable": "プレビューできません:",
   "Procedural.Valid": "検証できました。",
+  "Procedural.Checking": "検証しています…",
   "Procedural.Group": "Procedural",
   "Procedural.Port.Texture0": "テクスチャ 0",
   "Procedural.Port.Texture1": "テクスチャ 1",
