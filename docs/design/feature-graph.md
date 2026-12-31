@@ -23,7 +23,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 218 questions to the engines about 86 features: 100 written once for all, 118 by hand with a reason, 0 still to be shared; 42 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 219 questions to the engines about 86 features: 101 written once for all, 118 by hand with a reason, 0 still to be shared; 42 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -2081,6 +2081,7 @@ CPU particle model draw and the GPU mesh renderer: per-instance custom data, mat
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
 | `gpu_model` | the same test | the same test | the same test | [Tests/Engines/gpu_model.py](../../Tests/Engines/gpu_model.py) |
+| `gpu_model_mirrored` | the same test | the same test | the same test | [Tests/Engines/gpu_model_mirrored.py](../../Tests/Engines/gpu_model_mirrored.py) |
 | `shared_materials` | `shared_material_smoke` | **not asked yet**: as many copies of a material as templates | `Libera.Render.SharedMaterials` | by hand: what each engine allocates and frees |
 | `models_drawn` (smoke) | the same test | the same test | the same test | [Tests/Engines/models_drawn.py](../../Tests/Engines/models_drawn.py) |
 | `saved_scene` | **not asked yet**: an effect in a scene that was saved and loaded again | `LiberaFxModelDrawVerification.RunBatch`, `LiberaFxModelDrawVerification.VerifySavedScene` | `ModelDraw.SavedScenePlay` | by hand: every engine saves and loads its scenes in its own way |

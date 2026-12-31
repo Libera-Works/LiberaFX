@@ -405,29 +405,31 @@ internal static class SpawnablePackageBinaryTests
         return (package, identities);
     }
 
-    // The Direct Draw drawId's model renderer gets a Render Graph scale of (-1, 1, 1).
-    private static GraphSnapshot MirrorRenderScale(GraphSnapshot graph, Guid drawId)
+    // A model renderer with a Render Graph scale of (-1, 1, 1).
+    internal static GraphNodeSnapshot MirrorRenderScale(GraphNodeSnapshot renderer)
     {
         var vector = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.FloatX3);
-        GraphNodeSnapshot Renderer(GraphNodeSnapshot renderer)
+        if (renderer.ChildGraph is not { } render || render.Nodes.All(node => node.Kind.Value != RenderGraphSchema.OutputKind)) return renderer;
+        var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var scale = new GraphNodeSnapshot(Guid.NewGuid(), vector.Kind, "Mirror scale", 400, 600, vector.PortType, vector.PortCategory,
+            Parameters: [new("value", "vector3", JsonSerializer.SerializeToElement(new[] { -1d, 1, 1 }))]);
+        return renderer with { ChildGraph = render with
         {
-            if (renderer.ChildGraph is not { } render || render.Nodes.All(node => node.Kind.Value != RenderGraphSchema.OutputKind)) return renderer;
-            var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-            var scale = new GraphNodeSnapshot(Guid.NewGuid(), vector.Kind, "Mirror scale", 400, 600, vector.PortType, vector.PortCategory,
-                Parameters: [new("value", "vector3", JsonSerializer.SerializeToElement(new[] { -1d, 1, 1 }))]);
-            return renderer with { ChildGraph = render with
-            {
-                Nodes = [.. render.Nodes, scale],
-                Connections = [.. render.Connections.Where(edge => !(edge.TargetNodeId == output.Id && edge.TargetPortId == "scale")),
-                    new(scale.Id, output.Id, "scale")]
-            } };
-        }
+            Nodes = [.. render.Nodes, scale],
+            Connections = [.. render.Connections.Where(edge => !(edge.TargetNodeId == output.Id && edge.TargetPortId == "scale")),
+                new(scale.Id, output.Id, "scale")]
+        } };
+    }
+
+    // The Direct Draw drawId's model renderer gets it.
+    private static GraphSnapshot MirrorRenderScale(GraphSnapshot graph, Guid drawId)
+    {
         var mirrored = 0;
         var nodes = graph.Nodes.Select(node =>
         {
             if (node.Id != drawId || node.ChildGraph is not { } child) return node;
             mirrored++;
-            return node with { ChildGraph = child with { Nodes = child.Nodes.Select(Renderer).ToArray() } };
+            return node with { ChildGraph = child with { Nodes = child.Nodes.Select(MirrorRenderScale).ToArray() } };
         }).ToArray();
         Require(mirrored == 1, "The mirrored-render fixture needs the root Direct Draw.");
         return graph with { Nodes = nodes };

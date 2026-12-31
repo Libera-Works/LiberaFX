@@ -49,6 +49,7 @@ Notes the next release must carry (#562, one Particle card, and #581; remove thi
 - **Emit from Shape** (#562): CPU and GPU particles of one effect can both start inside of the same shape (a cone, a mesh); the export refused it.
 - **Read Particle By ID and Current Phase** (#562) work in the Spawn and Update of GPU particles too.
 - **A picture on a ribbon stands upright in Unreal and Godot** (#626), as in Unity: an image of the engine or the output of a fluid on LIBERA FX's own ribbon material. Before, it was upside down. Your own Engine Materials get the same UV as before; one bound to `builtin:ribbon` in Unreal does too.
+- **A mirrored model shows its outside in Unreal** (#625): Direct Draw, CPU and GPU particles. Before, a model with a negative scale was drawn inside out.
 - **A wrong number never stops an effect** (#581). A division by 0, the root of a number below 0, a result that is too large, a Lifetime below 0 or 5.5 births stopped a CPU effect with an error. Now it goes on with 0 or the nearest value, the same on CPU and GPU, and the editor's status bar and the game's log name the node once. An effect that used to end by such an error goes on.
 - **A soft library that is bound but missing from the build no longer stops the effect** (#581, Unreal and Unity). It plays without those points, and one warning names the library. A slot without a library still waits.
 - **A GPU particle whose stored value is not finite gets 0 there** (#581), as a CPU particle does. Before, the particle ended.

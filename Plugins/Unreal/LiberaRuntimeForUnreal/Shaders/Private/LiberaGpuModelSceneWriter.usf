@@ -62,6 +62,11 @@ float4 LiberaUnusedVector(uint Vector)
     }
 }
 #endif
+#if LIBERA_SHARE == 1
+RWStructuredBuffer<uint> LiberaMirrored; // set when a model mirrors its mesh (#625)
+#elif LIBERA_SHARE == 2
+uint LiberaShowsMirrored; // 1: only the models that mirror their mesh, 0: only the others
+#endif
 // #144 stage 5: the instance origin O (double-float); the rows are relative to it.
 float3 LiberaOriginHigh;
 float3 LiberaOriginLow;
@@ -86,6 +91,18 @@ void WriteInstances(const uint3 GroupId : SV_GroupID, const uint GroupIndex : SV
         WriteInstancePrimitiveIdAndFlags(InstanceId, LiberaPrimitiveId, INSTANCE_SCENE_DATA_FLAG_HIDDEN);
         return;
     }
+#if LIBERA_SHARE
+    const bool Mirrors = dot(cross(Row0.xyz, Row1.xyz), Row2.xyz) < 0.0f;
+#if LIBERA_SHARE == 1
+    if (Mirrors) LiberaMirrored[0] = 1u;
+#else
+    if (Mirrors != (LiberaShowsMirrored != 0u))
+    {
+        WriteInstancePrimitiveIdAndFlags(InstanceId, LiberaPrimitiveId, INSTANCE_SCENE_DATA_FLAG_HIDDEN);
+        return;
+    }
+#endif
+#endif
     // Row-major column-vector rows to Unreal's row-vector LocalToWorld.
     float4x4 LocalToWorld;
     LocalToWorld[0] = Row0;

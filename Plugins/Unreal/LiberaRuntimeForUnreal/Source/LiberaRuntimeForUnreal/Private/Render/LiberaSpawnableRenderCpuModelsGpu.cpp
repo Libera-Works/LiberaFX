@@ -196,6 +196,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
         if (!batch.BatchMember) batch.BatchMember = MakeShared<FLiberaCpuSpriteBatchMember>();
         auto& member = *batch.BatchMember;
         member.bModel = true;
+        member.bMirrored = batch.bMirrored;
         member.bProcedural = !system.ProceduralMaterial.IsEmpty();
         member.ModelMaterials = batch.ModelMaterials;
         member.Material.Reset(member.bProcedural ? Cast<UMaterialInstanceDynamic>(batch.ModelMaterials[0].Get()) : nullptr);
@@ -224,6 +225,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = placement;
         created->bVertexOffset = LiberaInstanceParameters::MovesVertices(system.Parameters);
+        created->bSplitMirrored = true;
         batch.GpuSpritePrimitive.Reset();
         // Custom data 0-3: the Render Graph colour, as on the CPU path; #300: the material parameters from channel 16. No
         // float more without them: a material then gets the default of a parameter it reads, not an unwritten 0.
@@ -238,7 +240,9 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModelOnGpu(FInstance& instance
     primitive.SetVisible(visible);
     primitive.LiveInstanceCount = count;
     // False only while the new primitive has no scene proxy yet (new instances are hidden until the first write).
-    sprites.Write(primitive.GetScene(), primitive.GetSceneDesc(), batch.GpuSpriteCapacity, frame);
+    if (batch.bMirrored) primitive.ExpectMirrored();
+    primitive.WriteShares([&](auto& part, const auto& share)
+        { sprites.Write(part.GetScene(), part.GetSceneDesc(), batch.GpuSpriteCapacity, frame, share); });
     batch.ModelRoute = TEXT("instanced-gpu");
     return true;
 }

@@ -3,7 +3,6 @@
 The model is a plane of 1 m that is seen only from above."""
 from liberatools.engine_tests import Effect, LIMITED, Record, Scene, View, must
 
-WITHOUT = {'unreal': 'an instance that is mirrored on its own is drawn inside out (#625)'}
 PLANE = {name: 'plane' for name in ('/Engine/BasicShapes/Cube.Cube', '/Game/Tests/Transparent')}
 SCENES = {f'{name}{", mirrored owner" if owner < 0 else ""}, {side}':
           Scene(Effect(f'spawnable/spawnable.{name}.lfxp', meshes=PLANE, scale=(owner, 1, 1)), view=View(4, (.5, y, -1.5), up=(0, 1, 0), sun=(0, -1, .1)), also=LIMITED).step(6, rendered=True).picture('end')

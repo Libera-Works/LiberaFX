@@ -194,6 +194,57 @@ TArray<FMatrix> LiberaMatrices(TConstArrayView<FTransform> transforms)
     for (const auto& transform : transforms) matrices.Add(transform.ToMatrixWithScale());
     return matrices;
 }
+
+bool Mirrors(const FTransform& transform) { return transform.GetDeterminant() < 0; }
+
+// The frame of a primitive whose instances are mirrored: the same place, but for the engine its transform mirrors too.
+FTransform MirroredFrame(FTransform frame)
+{
+    frame.SetScale3D(frame.GetScale3D() * FVector(-1, 1, 1));
+    return frame;
+}
+
+struct FShare
+{
+    TArray<FMatrix> Matrices;
+    TArray<FLinearColor> Colors;
+    TArray<float> Extra;
+
+    FShare(bool mirrored, TConstArrayView<FTransform> transforms, TConstArrayView<FLinearColor> colors, TConstArrayView<float> extra, int32 stride)
+    {
+        for (auto index = 0; index < transforms.Num(); ++index)
+        {
+            if (Mirrors(transforms[index]) != mirrored) continue;
+            Matrices.Add(transforms[index].ToMatrixWithScale());
+            Colors.Add(colors[index]);
+            if (stride) Extra.Append(extra.GetData() + index * stride, stride);
+        }
+    }
+};
+}
+
+bool FLiberaNativeInstancedMeshPrimitive::MakeMirrored(
+    TFunctionRef<bool(FLiberaNativeInstancedMeshPrimitive&, ULiberaSpawnableComponent&, TArrayView<TObjectPtr<UMaterialInterface>>)> create)
+{
+    auto materials = TArray<TObjectPtr<UMaterialInterface>>{};
+    for (const auto& material : Impl->Materials) materials.Add(material.Get());
+    auto made = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
+    made->Placement = Placement;
+    made->bVertexOffset = bVertexOffset;
+    made->VertexReach = VertexReach;
+    made->bMirroredFrame = true;
+    if (!create(*made, *CastChecked<ULiberaSpawnableComponent>(Impl->OwnerObject.Get()), MakeArrayView(materials))) return false;
+    made->SetVisible(bVisible);
+    if (LodFade) made->SetLodFade(*LodFade);
+    Mirrored = MoveTemp(made);
+    return true;
+}
+
+void FLiberaNativeInstancedMeshPrimitive::AddMirrored(bool upright)
+{
+    if (Mirrored->LiveInstanceCount > 0) WorldBounds = upright ? WorldBounds + Mirrored->WorldBounds : Mirrored->WorldBounds;
+    LiveInstanceCount += Mirrored->LiveInstanceCount;
+    SubmittedBytes += Mirrored->SubmittedBytes;
 }
 
 bool FLiberaNativeInstancedMeshPrimitive::CreateWithInstances(ULiberaSpawnableComponent& owner,
@@ -202,8 +253,21 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateWithInstances(ULiberaSpawnableCo
     const FTransform& primitiveTransform, TConstArrayView<LiberaParticleMaterialValues> particleValues,
     TConstArrayView<float> extraCustom, int32 extraStride)
 {
-    return CreateWithMatrices(owner, mesh, materials, LiberaMatrices(worldTransforms), customData, primitiveTransform,
-        particleValues, extraCustom, extraStride);
+    if (!bSplitMirrored || customData.Num() != worldTransforms.Num() || extraCustom.Num() != worldTransforms.Num() * extraStride ||
+        !worldTransforms.ContainsByPredicate(Mirrors))
+        return CreateWithMatrices(owner, mesh, materials, LiberaMatrices(worldTransforms), customData, primitiveTransform,
+            particleValues, extraCustom, extraStride);
+    const auto upright = FShare(false, worldTransforms, customData, extraCustom, extraStride);
+    const auto mirrored = FShare(true, worldTransforms, customData, extraCustom, extraStride);
+    if (!CreateWithMatrices(owner, mesh, materials, upright.Matrices, upright.Colors, primitiveTransform, {}, upright.Extra, extraStride) ||
+        !MakeMirrored([&](auto& second, auto& component, auto slots)
+        {
+            return second.CreateWithMatrices(component, mesh, slots, mirrored.Matrices, mirrored.Colors, MirroredFrame(primitiveTransform), {},
+                mirrored.Extra, extraStride);
+        }))
+        return false;
+    AddMirrored(!upright.Matrices.IsEmpty());
+    return true;
 }
 
 bool FLiberaNativeInstancedMeshPrimitive::CreateWithMatrices(ULiberaSpawnableComponent& owner,
@@ -362,7 +426,26 @@ bool FLiberaNativeInstancedMeshPrimitive::Update(TConstArrayView<FTransform> wor
     TConstArrayView<FLinearColor> customData, const FTransform& primitiveTransform,
     TConstArrayView<LiberaParticleMaterialValues> particleValues, TConstArrayView<float> extraCustom)
 {
-    return UpdateMatrices(LiberaMatrices(worldTransforms), customData, primitiveTransform, particleValues, extraCustom);
+    if (!bSplitMirrored || !Impl || customData.Num() != worldTransforms.Num() || extraCustom.Num() != worldTransforms.Num() * Impl->ExtraStride ||
+        (!Mirrored && !worldTransforms.ContainsByPredicate(Mirrors)))
+        return UpdateMatrices(LiberaMatrices(worldTransforms), customData, primitiveTransform, particleValues, extraCustom);
+    const auto upright = FShare(false, worldTransforms, customData, extraCustom, Impl->ExtraStride);
+    const auto mirrored = FShare(true, worldTransforms, customData, extraCustom, Impl->ExtraStride);
+    const auto frame = MirroredFrame(primitiveTransform);
+    if (!UpdateMatrices(upright.Matrices, upright.Colors, primitiveTransform, {}, upright.Extra)) return false;
+    if (Mirrored)
+    {
+        Mirrored->VertexReach = VertexReach;
+        if (!Mirrored->UpdateMatrices(mirrored.Matrices, mirrored.Colors, frame, {}, mirrored.Extra)) return false;
+    }
+    else if (!MakeMirrored([&](auto& second, auto& component, auto slots)
+        {
+            return second.CreateWithMatrices(component, Impl->Mesh.Get(), slots, mirrored.Matrices, mirrored.Colors, frame, {}, mirrored.Extra,
+                Impl->ExtraStride);
+        }))
+        return false;
+    AddMirrored(!upright.Matrices.IsEmpty());
+    return true;
 }
 
 bool FLiberaNativeInstancedMeshPrimitive::UpdateMatrices(TConstArrayView<FMatrix> worldTransforms,
@@ -439,7 +522,9 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateForCompute(ULiberaSpawnableCompo
     if (capacity <= 0 || extraStride < 0 || extraStride > kLbMaxExtraFloats) return false;
     // #335: no instance data on the CPU. With it the engine would upload all of it again for every GPU write, which
     // then replaces it. New GPU Scene instances are hidden until the first write (FGPUScene::AddClearInstancesPass).
-    if (!CreateInstanced(owner, mesh, materials, {}, {}, FTransform::Identity, {}, {}, extraStride, capacity)) return false;
+    const auto frame = bMirroredFrame ? MirroredFrame(FTransform::Identity) : FTransform::Identity;
+    if (!CreateInstanced(owner, mesh, materials, {}, {}, frame, {}, {}, extraStride, capacity)) return false;
+    if (bSplitMirrored) MirrorWatch = MakeShared<FLiberaGpuMirrorWatch, ESPMode::ThreadSafe>();
     // Without authored bounds (#133) they cover the world; a Fixed box replaces them.
     const auto world = SceneWideBounds();
     WorldBounds = world;
@@ -447,6 +532,31 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateForCompute(ULiberaSpawnableCompo
         Impl->SceneDesc.RenderMatrix);
     Impl->Scene->UpdatePrimitiveTransform(&Impl->SceneDesc);
     return true;
+}
+
+void FLiberaNativeInstancedMeshPrimitive::ExpectMirrored()
+{
+    if (MirrorWatch) MirrorWatch->bFound.store(true, std::memory_order_relaxed);
+}
+
+void FLiberaNativeInstancedMeshPrimitive::WriteShares(
+    TFunctionRef<void(FLiberaNativeInstancedMeshPrimitive&, const FLiberaGpuModelShare&)> write)
+{
+    using EShows = FLiberaGpuModelShare::EShows;
+    if (MirrorWatch && !Mirrored && Impl && Impl->bAdded && MirrorWatch->bFound.load(std::memory_order_relaxed))
+        MakeMirrored([this](auto& second, auto& component, auto slots)
+        {
+            if (!second.CreateForCompute(component, Impl->Mesh.Get(), slots, Impl->GpuCapacity, Impl->ExtraStride)) return false;
+            second.SetComputeBounds(WorldBounds);
+            return true;
+        });
+    if (!Mirrored)
+    {
+        write(*this, {EShows::All, MirrorWatch});
+        return;
+    }
+    write(*this, {EShows::Upright, nullptr});
+    write(*Mirrored, {EShows::Mirrored, nullptr});
 }
 
 bool FLiberaNativeInstancedMeshPrimitive::FollowMesh()
@@ -463,6 +573,7 @@ void FLiberaNativeInstancedMeshPrimitive::RefreshBounds()
 {
     check(IsInGameThread());
     if (!Impl || !Impl->bAdded || !Impl->Scene) return;
+    if (Mirrored) Mirrored->RefreshBounds();
     const auto moved = FollowMesh();
     if (!Placement.ChangesBounds())
     {
@@ -486,6 +597,11 @@ void FLiberaNativeInstancedMeshPrimitive::SetComputeBounds(const FBoxSphereBound
 {
     check(IsInGameThread());
     if (!Impl || !Impl->bAdded || !Impl->Scene) return;
+    if (Mirrored)
+    {
+        Mirrored->Placement.BatchAnchor = Placement.BatchAnchor;
+        Mirrored->SetComputeBounds(world);
+    }
     WorldBounds = world;
     const auto moved = FollowMesh();
     const auto previousOrigin = Impl->SceneDesc.Bounds.Origin;
@@ -525,7 +641,8 @@ bool FLiberaNativeInstancedMeshPrimitive::HasSceneProxy() const
 
 float FLiberaNativeInstancedMeshPrimitive::GetLastDrawnTime() const
 {
-    return Impl ? LiberaNativeRenderPrimitives::LastDrawnTime(Impl->SceneData, Impl->CreatedTime) : -1000.0f;
+    const auto drawn = Impl ? LiberaNativeRenderPrimitives::LastDrawnTime(Impl->SceneData, Impl->CreatedTime) : -1000.0f;
+    return Mirrored ? FMath::Max(drawn, Mirrored->GetLastDrawnTime()) : drawn;
 }
 
 int32 FLiberaNativeInstancedMeshPrimitive::GetAllocatedInstanceCapacity() const
@@ -543,6 +660,8 @@ int32 FLiberaNativeInstancedMeshPrimitive::GetAllocatedInstanceCapacity() const
 void FLiberaNativeInstancedMeshPrimitive::SetVisible(bool visible)
 {
     check(IsInGameThread());
+    bVisible = visible;
+    if (Mirrored) Mirrored->SetVisible(visible);
     if (Impl)
     {
         if (auto* proxy = static_cast<FLiberaInstancedStaticMeshSceneProxy*>(Impl->SceneDesc.GetSceneProxy()))
@@ -555,6 +674,7 @@ void FLiberaNativeInstancedMeshPrimitive::SetVisible(bool visible)
 void FLiberaNativeInstancedMeshPrimitive::Remove()
 {
     check(IsInGameThread());
+    if (Mirrored) Mirrored->Remove();
     if (Impl && Impl->bAdded && Impl->Scene)
     {
         Impl->SlotHandle.Reset();
@@ -582,10 +702,13 @@ FLiberaNativeInstancedMeshPrimitive::~FLiberaNativeInstancedMeshPrimitive()
 
 void FLiberaNativeInstancedMeshPrimitive::SetViews(const FLiberaViewFilter& views)
 {
+    if (Mirrored) Mirrored->SetViews(views);
     SetProxyViews<FLiberaInstancedStaticMeshSceneProxy>(Impl->SceneDesc, Placement, views);
 }
 
 void FLiberaNativeInstancedMeshPrimitive::SetLodFade(const FVector3f& stored)
 {
+    LodFade = stored;
+    if (Mirrored) Mirrored->SetLodFade(stored);
     SetLodFadeData(Impl->SceneDesc, Impl->CustomPrimitiveData, Impl->Scene, stored);
 }

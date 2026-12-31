@@ -865,6 +865,7 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
         auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         primitive->Placement = InstancePlacement(model.Placement, instance);
         primitive->bVertexOffset = LiberaInstanceParameters::MovesVertices(model.Sprite.Parameters);
+        primitive->bSplitMirrored = true;
         if (!primitive->CreateForCompute(Owner, model.Draw.Mesh.Get(), overrides,
                 runtime->GetParticleCapacity(), LiberaInstanceParameters::ExtraFloats(model.Sprite.Parameters, 0)))
             return Fail(TEXT("Could not register a GPU model primitive."));

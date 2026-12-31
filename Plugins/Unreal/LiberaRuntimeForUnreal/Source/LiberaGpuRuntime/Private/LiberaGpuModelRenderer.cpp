@@ -32,7 +32,9 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
     class FParametersDim : SHADER_PERMUTATION_BOOL("LIBERA_PARAMETERS");
     // #340: only a sprite whose Procedural Material reads its particle's attributes.
     class FWordsDim : SHADER_PERMUTATION_BOOL("LIBERA_WORDS");
-    using FPermutationDomain = TShaderPermutationDomain<FParametersDim, FWordsDim>;
+    // #625: 1 tells whether a model mirrors its mesh, 2 shows only those that do or only the others.
+    class FShareDim : SHADER_PERMUTATION_INT("LIBERA_SHARE", 3);
+    using FPermutationDomain = TShaderPermutationDomain<FParametersDim, FWordsDim, FShareDim>;
     BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
         SHADER_PARAMETER(uint32, LiberaPrimitiveId)
         SHADER_PARAMETER(uint32, LiberaInstanceCount)
@@ -52,6 +54,8 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
         SHADER_PARAMETER(uint32, LiberaWordParticleLayout)
         SHADER_PARAMETER(uint32, LiberaFirstWordVector)
         SHADER_PARAMETER(uint32, LiberaWordVectors)
+        SHADER_PARAMETER(uint32, LiberaShowsMirrored)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<uint>, LiberaMirrored)
         // #144 stage 5: the instance origin O as a double-float (high + low); the instance rows are relative to it.
         SHADER_PARAMETER(FVector3f, LiberaOriginHigh)
         SHADER_PARAMETER(FVector3f, LiberaOriginLow)
@@ -59,6 +63,8 @@ class FLiberaGpuModelSceneWriterCS : public FGlobalShader
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
+        const auto permutation = FPermutationDomain(parameters.PermutationId);
+        if (permutation.Get<FWordsDim>() && permutation.Get<FShareDim>() != 0) return false; // words are a sprite's
 #if UE_VERSION_OLDER_THAN(5, 9, 0)
         return UseGPUScene(parameters.Platform);
 #else
@@ -140,7 +146,7 @@ void LiberaGpuInstanceRows(const FLiberaGpuRenderView& render, bool sprite, FVec
 
 void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params, FRDGBufferRef instances,
     FRDGBufferRef extra, int32 instanceCount, const FVector& hostOrigin, FRDGBufferRef drawnSlots, FRDGBufferRef parameters,
-    const FLiberaGpuFlowStep& step, const FLiberaGpuInstanceWords& words)
+    const FLiberaGpuFlowStep& step, const FLiberaGpuInstanceWords& words, const FLiberaGpuModelShare& share)
 {
     auto write = graph.AllocParameters<FLiberaGpuModelSceneWriterCS::FParameters>();
     write->LiberaPrimitiveId = params.PersistentPrimitiveId;
@@ -174,6 +180,11 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
     FLiberaGpuModelSceneWriterCS::FPermutationDomain permutation;
     permutation.Set<FLiberaGpuModelSceneWriterCS::FWordsDim>(hasWords);
     permutation.Set<FLiberaGpuModelSceneWriterCS::FParametersDim>(parameters != nullptr);
+    const auto whole = share.Shows == FLiberaGpuModelShare::EShows::All;
+    const auto mirrored = whole && share.Watch ? share.Watch->Look(graph) : nullptr;
+    if (mirrored) write->LiberaMirrored = graph.CreateUAV(mirrored);
+    write->LiberaShowsMirrored = share.Shows == FLiberaGpuModelShare::EShows::Mirrored ? 1u : 0u;
+    permutation.Set<FLiberaGpuModelSceneWriterCS::FShareDim>(whole ? (mirrored ? 1 : 0) : 2);
     const auto origin = FDFVector3(hostOrigin);
     write->LiberaOriginHigh = origin.High;
     write->LiberaOriginLow = origin.Low;
@@ -183,6 +194,7 @@ void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDele
     FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.ModelInstances.Write"),
         ERDGPassFlags::Compute | ERDGPassFlags::NeverCull, TShaderMapRef<FLiberaGpuModelSceneWriterCS>(GetGlobalShaderMap(GMaxRHIFeatureLevel), permutation),
         write, FComputeShaderUtils::GetGroupCountWrapped(FMath::DivideAndRoundUp(instanceCount, 64)));
+    if (mirrored) share.Watch->Ask(graph, mirrored);
 }
 
 void AddLiberaGpuInstanceSceneHide(FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params, int32 instanceCount)
@@ -496,7 +508,7 @@ FLiberaGpuBuiltInstances TakeLiberaGpuInstances(FRDGBuilder& graph, const FLiber
 
 bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive,
     const FString& flowId, const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
-    int32 wordFirstVector, int32 wordVectors, const FLiberaGpuDrawBoxPlace* box)
+    int32 wordFirstVector, int32 wordVectors, const FLiberaGpuDrawBoxPlace* box, const FLiberaGpuModelShare& share)
 {
     check(IsInGameThread());
     if (!State || !scene || !primitive || !primitive->GetSceneProxy() || !bIsPlaying ||
@@ -523,14 +535,14 @@ bool ULiberaGpuEffectRuntime::WriteModelInstances(FSceneInterface* scene, FPrimi
     });
     PRAGMA_DISABLE_DEPRECATION_WARNINGS // Experimental since 5.6; Engine/Plugins/PCG uses it the same way.
     scene->UpdatePrimitiveInstancesFromCompute(primitive, FGPUSceneWriteDelegate::CreateLambda(
-        [work](FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params)
+        [work, share](FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params)
     {
         if (params.PersistentPrimitiveId == uint32(INDEX_NONE) || params.InstanceSceneDataOffset == uint32(INDEX_NONE)) return;
         RDG_EVENT_SCOPE(graph, "LiberaGpu.RendererInstances");
         const auto built = TakeLiberaGpuInstances(graph, work);
         if (built.Instances)
             AddLiberaGpuInstanceSceneWrite(graph, params, built.Instances, built.Extra, built.Count, built.State->HostOrigin, nullptr,
-                built.Parameters, *built.Step, built.Words);
+                built.Parameters, *built.Step, built.Words, share);
         else // #335: a write without particles shows nothing, instead of the instances of an earlier frame.
             AddLiberaGpuInstanceSceneHide(graph, params, work->Instances);
     }));

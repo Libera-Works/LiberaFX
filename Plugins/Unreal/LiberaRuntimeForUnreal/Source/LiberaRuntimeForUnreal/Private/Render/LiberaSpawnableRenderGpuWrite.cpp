@@ -70,6 +70,7 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuFadeVariant(FInstance& instanc
     out.Model = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
     out.Model->Placement = placement;
     out.Model->bVertexOffset = LiberaInstanceParameters::MovesVertices(model.Sprite.Parameters);
+    out.Model->bSplitMirrored = !model.bSprite;
     const auto created = model.bSprite
         ? out.Model->CreateForCompute(Owner, mesh, overrides, runtime->GetStepInstanceCount(model.FlowId),
             model.SpriteFloats())
@@ -103,6 +104,7 @@ bool FLiberaSpawnableRenderState::FImpl::CreateGpuProceduralModel(FInstance& ins
     auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
     primitive->Placement = InstancePlacement(model.Placement, instance);
     primitive->bVertexOffset = LiberaInstanceParameters::MovesVertices(model.Sprite.Parameters);
+    primitive->bSplitMirrored = true;
     if (!primitive->CreateForCompute(Owner, mesh, overrides, runtime->GetParticleCapacity(),
             LiberaInstanceParameters::ExtraFloats(model.Sprite.Parameters, 0)))
         return Fail(TEXT("Could not register a GPU Procedural Model primitive."));
@@ -316,17 +318,23 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
                 {
                     auto box = FLiberaGpuDrawBoxPlace{}; // #413
                     const auto measured = ModelBoxPlace(*instance, index, box);
-                    runtime->WriteModelInstances(primitive->GetScene(), primitive->GetSceneDesc(),
-                        model.FlowId, inverseView, origin, projection, model.WordChannel / 4, model.WordVectors,
-                        measured ? &box : nullptr);
+                    primitive->WriteShares([&](auto& part, const auto& share)
+                    {
+                        runtime->WriteModelInstances(part.GetScene(), part.GetSceneDesc(),
+                            model.FlowId, inverseView, origin, projection, model.WordChannel / 4, model.WordVectors,
+                            measured && &part == primitive.Get() ? &box : nullptr, share);
+                    });
                 });
                 if (variants)
                     for (auto group = 0; group < variants->Num(); ++group)
                         if (const auto& extra = (*variants)[group].Model)
                             build(group + 1, extra, [&]
                             {
-                                runtime->WriteModelInstances(extra->GetScene(), extra->GetSceneDesc(), model.FlowId, inverseView,
-                                    origin, projection, model.WordChannel / 4, model.WordVectors);
+                                extra->WriteShares([&](auto& part, const auto& share)
+                                {
+                                    runtime->WriteModelInstances(part.GetScene(), part.GetSceneDesc(), model.FlowId, inverseView,
+                                        origin, projection, model.WordChannel / 4, model.WordVectors, nullptr, share);
+                                });
                             });
             }
         }

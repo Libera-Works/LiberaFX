@@ -600,6 +600,7 @@ void Flush(UWorld* world)
             auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             created->Placement = first.Placement;
             created->bVertexOffset = first.bVertexOffset;
+            created->bSplitMirrored = first.bModel;
             if (!single)
             {
                 created->Placement.BoundsMode = ELiberaBoundsMode::Legacy; // the members' boxes are resolved already
@@ -629,7 +630,9 @@ void Flush(UWorld* world)
         }
         primitive.SetVisible(true);
         primitive.LiveInstanceCount = first.Sprites->InstanceCount(frame->Count);
-        first.Sprites->Write(primitive.GetScene(), primitive.GetSceneDesc(), batch.Capacity, frame);
+        if (members.ContainsByPredicate([](const auto& member) { return member->bMirrored; })) primitive.ExpectMirrored();
+        primitive.WriteShares([&](auto& part, const auto& share)
+            { first.Sprites->Write(part.GetScene(), part.GetSceneDesc(), batch.Capacity, frame, share); });
         for (const auto& member : members) member->DrawnBy = &primitive;
     }
 }

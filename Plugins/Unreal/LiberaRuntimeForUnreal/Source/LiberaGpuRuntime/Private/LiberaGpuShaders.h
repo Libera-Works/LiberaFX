@@ -259,9 +259,11 @@ struct FLiberaGpuInstanceWords
 /// channels 4-19 into the primitive's GPU Scene instances; the rows are relative to hostOrigin. drawnSlots (#151, CPU
 /// sprites): each instance's particle index as channel 20 (custom vector 5), for procedural materials. parameters (#300,
 /// AddLiberaGpuInstanceParameters of step; null: none): the blocks from step's first channel, zeros in the unused ones before it.
+/// share (#625, models): which of them the primitive shows.
 void AddLiberaGpuInstanceSceneWrite(FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params, FRDGBufferRef instances,
     FRDGBufferRef extra, int32 instanceCount, const FVector& hostOrigin, FRDGBufferRef drawnSlots,
-    FRDGBufferRef parameters, const FLiberaGpuFlowStep& step, const FLiberaGpuInstanceWords& words = {});
+    FRDGBufferRef parameters, const FLiberaGpuFlowStep& step, const FLiberaGpuInstanceWords& words = {},
+    const FLiberaGpuModelShare& share = {});
 
 /// #335: hides instanceCount instances of the primitive. A scene write that has nothing to draw must call it: the
 /// instances exist on the GPU only, so without a write they keep showing what they last held.

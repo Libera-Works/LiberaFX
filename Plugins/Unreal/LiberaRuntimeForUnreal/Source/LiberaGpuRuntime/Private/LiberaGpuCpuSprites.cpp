@@ -246,7 +246,7 @@ bool Add(FRDGBuilder& graph, const FLiberaGpuFlowStep& step, FLiberaGpuCpuSprite
 }
 
 bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, int32 capacity,
-    TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame)
+    TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame, const FLiberaGpuModelShare& share)
 {
     check(IsInGameThread());
     if (!Step || !scene || !primitive || !primitive->GetSceneProxy() || capacity < InstanceCount(frame->Count) ||
@@ -258,7 +258,7 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
     const auto parts = Parts();
     PRAGMA_DISABLE_DEPRECATION_WARNINGS // Experimental since 5.6; Engine/Plugins/PCG uses it the same way.
     scene->UpdatePrimitiveInstancesFromCompute(primitive, FGPUSceneWriteDelegate::CreateLambda(
-        [step, resources, bounds, frame, parts, capacity](FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params)
+        [step, resources, bounds, frame, parts, capacity, share](FRDGBuilder& graph, const FGPUSceneWriteDelegateParams& params)
     {
         if (params.PersistentPrimitiveId == uint32(INDEX_NONE) || params.InstanceSceneDataOffset == uint32(INDEX_NONE))
             return;
@@ -268,9 +268,10 @@ bool FLiberaGpuCpuSprites::Write(FSceneInterface* scene, FPrimitiveSceneDesc* pr
         FRDGBufferRef slots = nullptr, extra = nullptr, parameters = nullptr, outputs = nullptr;
         const auto built = LiberaGpuCpuSpriteChain::Add(graph, *step, *resources, *frame, parts, instances, &slots, &extra,
             &parameters, &outputs);
-        bounds->Update(graph, instances, built ? uint32(frame->Count * parts) : 0u, *frame, step.Get(), outputs);
+        if (share.Shows != FLiberaGpuModelShare::EShows::Mirrored) // measured with the others
+            bounds->Update(graph, instances, built ? uint32(frame->Count * parts) : 0u, *frame, step.Get(), outputs);
         AddLiberaGpuInstanceSceneWrite(graph, params, instances, extra, capacity, frame->HostOrigin,
-            frame->bParticleIndex ? slots : nullptr, parameters, *step);
+            frame->bParticleIndex ? slots : nullptr, parameters, *step, {}, share);
     }));
     PRAGMA_ENABLE_DEPRECATION_WARNINGS
     return true;

@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "Gpu/LiberaGpuEffectAsset.h"
+#include "Gpu/LiberaGpuModelShare.h"
 #include "Render/LiberaRenderTargetPass.h"
 #include "liberafx/engine/Renderer/LbCpuSpriteGpu.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
@@ -81,9 +82,9 @@ public:
     // Instances the primitive needs for count particles.
     int32 InstanceCount(int32 count) const { return count * Parts(); }
     // Queues the chain for this frame; the primitive (CreateForCompute, 20 extra floats) must hold capacity instances
-    // (at least InstanceCount(frame.Count)); the rest are hidden.
+    // (at least InstanceCount(frame.Count)); the rest are hidden. share (models): which of them it shows.
     bool Write(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, int32 capacity,
-        TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame);
+        TSharedRef<const FLiberaGpuCpuSpriteFrame, ESPMode::ThreadSafe> frame, const FLiberaGpuModelShare& share = {});
     // Whether the chain writes model instances (the draw is a CPU Model Renderer's).
     bool IsModel() const { return Step.IsValid() && Step->bModel; }
     // #285 stage 1: the chain for a Render Texture target: the slot pass runs it on frame in each view that draws the

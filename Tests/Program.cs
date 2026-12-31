@@ -590,6 +590,8 @@ internal static class Program
             InitializeIsolatedUi();
             File.WriteAllBytes(gpuModelPath, LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(
                 LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(LiberaFx.Tests.GpuModelRendererTests.Sample(out _))));
+            File.WriteAllBytes(Path.ChangeExtension(gpuModelPath, ".mirrored.lfxp"), LiberaFx.Converter.Cpu.SpawnableGroupPackageBinary.Serialize(
+                LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(LiberaFx.Tests.GpuModelRendererTests.MirroredSample())));
             return;
         }
         if (args is ["--gpu-procedural-model-fixture", var gpuProceduralModelPath])

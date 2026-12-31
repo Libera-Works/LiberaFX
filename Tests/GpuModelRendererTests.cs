@@ -40,6 +40,15 @@ public static class GpuModelRendererTests
         return new([gpu, model], [new(model.Id, gpu.Id, modelPin, "value")]) { AutoDestroyWhenIdle = false };
     }
 
+    /// <summary>#625: the same, every model mirrored by the scale of its Render Graph.</summary>
+    public static GraphSnapshot MirroredSample()
+    {
+        var graph = Sample(out var gpu);
+        gpu = gpu with { ChildGraph = gpu.ChildGraph! with { Nodes = [.. gpu.ChildGraph.Nodes.Select(node =>
+            GpuRenderGraph.IsRenderer(node.Kind) ? SpawnablePackageBinaryTests.MirrorRenderScale(node) : node)] } };
+        return graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == gpu.Id ? gpu : node)] };
+    }
+
     // #181: the same GPU Particle with a Procedural Model (its default box) on the Model pin instead of the Cube.
     public static GraphSnapshot ProceduralSample(out GraphNodeSnapshot gpu)
     {

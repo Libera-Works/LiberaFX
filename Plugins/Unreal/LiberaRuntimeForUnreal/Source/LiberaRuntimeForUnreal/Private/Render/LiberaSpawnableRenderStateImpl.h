@@ -131,6 +131,10 @@ struct FBatch
     TUniquePtr<FLiberaRenderTargetHandle> RenderTarget;
     // A CPU Model Renderer's slot materials (instances where it sets parameters or textures).
     TArray<TStrongObjectPtr<UMaterialInterface>> ModelMaterials;
+    // #625: what the CPU knows of a model that the GPU places: whether one of the first was mirrored when it looked, and for which
+    // sign of the Draw Matrix that was (0: not yet).
+    bool bMirrored = false;
+    int32 MirrorSign = 0;
     TStrongObjectPtr<UStaticMesh> ModelMesh; // the model drawn: the definition's, or the scope's Procedural Model
     std::shared_ptr<liberafx::RenderGraphEvaluator> ModelEvaluator;
     // CPU Metaball Renderer: dynamic Marching Cubes mesh. The upload arrays and their fence come before the

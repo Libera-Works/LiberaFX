@@ -10,6 +10,7 @@
 #include "liberafx/engine/Gpu/LbGpuSpawnClock.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "Render/LiberaRenderTargetPass.h"
+#include "Gpu/LiberaGpuModelShare.h"
 #include "Render/LiberaFakeLights.h"
 #include "LiberaGpuEffectRuntime.generated.h"
 
@@ -303,10 +304,11 @@ public:
     /// particle slot becomes one instance; dead slots are hidden. Call once per frame on the game thread, after the
     /// frame's simulation. #340: wordVectors float4 of a sprite's custom data from the vector wordFirstVector on get its
     /// particle's attribute words (those of its named attributes). #413: with a place the box of the drawn
-    /// instances is measured (an editor's preview only).
+    /// instances is measured (an editor's preview only). share (#625): which of a model step's instances the primitive shows.
     bool WriteModelInstances(FSceneInterface* scene, FPrimitiveSceneDesc* primitive, const FString& flowId,
         const FMatrix& cameraInverseView, const FVector& cameraOrigin, const FVector4d& cameraProjection,
-        int32 wordFirstVector = 0, int32 wordVectors = 0, const FLiberaGpuDrawBoxPlace* box = nullptr);
+        int32 wordFirstVector = 0, int32 wordVectors = 0, const FLiberaGpuDrawBoxPlace* box = nullptr,
+        const FLiberaGpuModelShare& share = {});
     /// #112 render targets: a sprite step under a Render Texture target draws into its slot instead of the GPU Scene.
     /// The source builds its instances per view on the render thread (the Render Graph for that view's camera,
     /// LiberaGpuSpriteInstances.usf); null while the program is not playing. Call on the game thread.

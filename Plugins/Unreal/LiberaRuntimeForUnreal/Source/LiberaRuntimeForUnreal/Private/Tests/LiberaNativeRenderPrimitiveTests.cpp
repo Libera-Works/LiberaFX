@@ -71,6 +71,23 @@ bool FLiberaNativeRenderPrimitiveTest::RunTest(const FString&)
         actor->GetComponents(components);
         TestEqual(TEXT("CPU instance rendering creates no ISM Component"), components.Num(), 0);
 
+        // #625: a second primitive for mirrored models, made with the first of them.
+        {
+            auto models = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
+            models->bSplitMirrored = true;
+            TestTrue(TEXT("Models register"), models->CreateWithInstances(*owner, mesh, MakeArrayView(materials), transforms, colors, FTransform::Identity));
+            TestFalse(TEXT("Nothing is mirrored: one primitive"), models->HasMirrored());
+            auto turned = transforms;
+            turned[1].SetScale3D(FVector(-1, 1, 1));
+            TestTrue(TEXT("One of three is mirrored"), models->Update(turned, colors, FTransform::Identity));
+            TestTrue(TEXT("It has a primitive of its own"), models->HasMirrored());
+            TestEqual(TEXT("Three models are live"), models->LiveInstanceCount, 3);
+            TestTrue(TEXT("The box holds all three"), models->WorldBounds.BoxExtent.X >= primitive->WorldBounds.BoxExtent.X - 0.01);
+            TestTrue(TEXT("The way back"), models->Update(transforms, colors, FTransform::Identity));
+            TestEqual(TEXT("Three models are live again"), models->LiveInstanceCount, 3);
+            models->Remove();
+        }
+
         // #335: GPU-written instances have no copy on the CPU (the engine would upload it for every GPU write), and stay
         // out of what reads instance transforms there (distance fields, Lumen's surface cache: engine asserts).
         auto compute = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();

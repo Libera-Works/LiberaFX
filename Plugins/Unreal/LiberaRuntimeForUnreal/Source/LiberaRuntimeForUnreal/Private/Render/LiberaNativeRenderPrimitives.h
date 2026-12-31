@@ -11,6 +11,7 @@
 #include "LiberaCompiledMaterialRefresh.h"
 #include "LiberaCpuMetaballSurface.h"
 #include "LiberaDrawPlacement.h"
+#include "Gpu/LiberaGpuModelShare.h"
 // Complete type: the primitives own a TUniquePtr<FLiberaRenderTargetHandle>, and their implicit constructors need its
 // destructor in every translation unit that builds one (unity builds group files differently).
 #include "Render/LiberaRenderTargetRegistry.h"
@@ -101,8 +102,27 @@ public:
     bool bVertexOffset = false;
     // How far, in host units: Create and Update grow the measured box by it. Compute-written instances: SetComputeBounds.
     double VertexReach = 0;
+    // #625, models (set before Create): the engine picks the front side once for a whole primitive, from the sign of its own
+    // transform, so an instance that mirrors the mesh would be drawn inside out. Such instances get a second primitive with a
+    // mirrored transform. It is made with the first of them and then follows this one in everything. For Create,
+    // CreateWithInstances and Update without particleValues, and for CreateForCompute with WriteShares.
+    bool bSplitMirrored = false;
+    // Of CreateForCompute: calls write(primitive, its share of the instances) for this primitive and, when there is one, for the second.
+    void WriteShares(TFunctionRef<void(FLiberaNativeInstancedMeshPrimitive&, const FLiberaGpuModelShare&)> write);
+    // The CPU knows that an instance of CreateForCompute is mirrored; else the GPU says so some frames after it drew one.
+    void ExpectMirrored();
+    bool HasMirrored() const { return Mirrored.IsValid(); }
 
 private:
+    // Makes the second primitive: create(primitive, owner, materials) puts it into the scene.
+    bool MakeMirrored(TFunctionRef<bool(FLiberaNativeInstancedMeshPrimitive&, ULiberaSpawnableComponent&, TArrayView<TObjectPtr<UMaterialInterface>>)> create);
+    // Counts and measures the second one's instances as this one's.
+    void AddMirrored(bool upright);
+    TUniquePtr<FLiberaNativeInstancedMeshPrimitive> Mirrored;
+    bool bMirroredFrame = false; // it is the second one
+    bool bVisible = true;
+    TOptional<FVector3f> LodFade; // the last SetLodFade
+    TSharedPtr<FLiberaGpuMirrorWatch, ESPMode::ThreadSafe> MirrorWatch; // CreateForCompute with bSplitMirrored
     // gpuCapacity > 0: that many instances without data on the CPU, instead of worldTransforms.
     bool CreateInstanced(ULiberaSpawnableComponent& owner, UStaticMesh* mesh,
         TArrayView<TObjectPtr<UMaterialInterface>> materials,

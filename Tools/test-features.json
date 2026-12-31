@@ -4720,6 +4720,7 @@
       },
       "questions": {
         "gpu_model": {},
+        "gpu_model_mirrored": {},
         "shared_materials": {
           "godot": ["shared_material_smoke"],
           "unreal": ["Libera.Render.SharedMaterials"],

@@ -40,6 +40,7 @@ struct FLiberaCpuSpriteBatchMember
     // #394: a CPU model. ModelMaterials: the Engine Material of each slot of its mesh; with a Procedural Material (bProcedural)
     // Material is drawn on every slot instead.
     bool bModel = false;
+    bool bMirrored = false; // #625: the CPU knows that a model of it is
     TArray<TStrongObjectPtr<UMaterialInterface>> ModelMaterials;
     FLiberaDrawPlacement Placement;
     // What Core compares of it (LiberaCpuSpriteBatches::MakeKeys; liberafx/engine/Renderer/LbDrawBatches.h).

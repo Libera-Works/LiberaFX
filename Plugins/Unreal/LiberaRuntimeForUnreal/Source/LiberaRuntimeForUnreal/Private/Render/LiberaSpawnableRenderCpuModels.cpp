@@ -300,8 +300,38 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         return Fail(TEXT("Invalid CPU model Render View."));
     if (SetLiberaRenderGraphQuality(evaluator, Owner, instance.Container, instance.Id) != liberafx::Result::Ok) return Fail(TEXT("Could not set the CPU model quality tier."));
     const auto visible = (!root || root->IsVisible()) && !actor->IsHidden() && !BudgetHidden();
+    const auto* slots = system.ModelSlots;
     if (CpuModelOnGpu(system))
+    {
+        // #625: a mirrored model is right from its first frame on. Later ones are found by the GPU (FLiberaGpuMirrorWatch).
+        const auto sign = effectDraw.Determinant() < 0 ? -1 : 1;
+        if (count > 0 && batch.MirrorSign != sign)
+        {
+            constexpr auto first = 256;
+            const auto looked = FMath::Min(count, first);
+            const auto width = static_cast<int32>(evaluator.program().stride()), custom = static_cast<int32>(evaluator.program().customSlotCount());
+            auto some = TArray<liberafx::RenderParticle>{};
+            auto extra = TArray<double>{}, rows = TArray<double>{};
+            some.SetNumUninitialized(looked);
+            extra.SetNumZeroed(looked * custom);
+            rows.SetNumUninitialized(looked * width);
+            auto written = SIZE_T{};
+            if (Owner.ReadCpuParticleRender(instance.Container, instance.Id, system.SystemId, 0, some.GetData(), looked, written,
+                    custom ? extra.GetData() : nullptr, custom) == ELiberaRuntimeResult::Ok && written == static_cast<SIZE_T>(looked) &&
+                evaluator.evaluate(some.GetData(), static_cast<std::size_t>(looked), custom ? extra.GetData() : nullptr,
+                    static_cast<std::size_t>(custom), rows.GetData()) == liberafx::Result::Ok)
+            {
+                batch.MirrorSign = sign;
+                for (auto index = 0; index < looked && !batch.bMirrored; ++index)
+                {
+                    const auto at = [row = rows.GetData() + index * width](int32 slot) { return FVector(row[slot], row[slot + 1], row[slot + 2]); };
+                    const auto scale = at(slots[4]);
+                    batch.bMirrored = FVector::DotProduct(FVector::CrossProduct(at(slots[1]), at(slots[2])), at(slots[3])) * scale.X * scale.Y * scale.Z < 0;
+                }
+            }
+        }
         return UpdateCpuModelOnGpu(instance, system, batch, count, context, view.data(), projection.data(), visible);
+    }
     // The paths never share a primitive: switching (the cvar) removes the GPU chain's.
     batch.GpuSpritePrimitive.Reset();
     batch.BatchMember.Reset();
@@ -335,7 +365,6 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
     batch.Transforms.Reset(count);
     batch.Colors.Reset(count);
     const auto hostOrigin = Owner.EffectOriginHost();
-    const auto* slots = system.ModelSlots;
     for (auto rank = 0; rank < count; ++rank)
     {
         const auto index = static_cast<int32>(order[rank]);
@@ -375,6 +404,7 @@ bool FLiberaSpawnableRenderState::FImpl::UpdateCpuModel(FInstance& instance, con
         auto created = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
         created->Placement = InstancePlacement(system.Placement, instance);
         created->bVertexOffset = LiberaInstanceParameters::MovesVertices(system.Parameters);
+        created->bSplitMirrored = true;
         created->VertexReach = vertexReach;
         if (!created->CreateWithInstances(Owner, batch.ModelMesh.Get(), MakeArrayView(materials),
                 batch.Transforms, batch.Colors, rootTransform, {}, batch.SpriteChannels, extraStride))
