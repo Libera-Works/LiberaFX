@@ -9,7 +9,9 @@ to its place.**
 ## 1. What is decided (user, 2027-01-01)
 
 - Formation is about particles: how they are placed, how they move, how a force is handed on from one to the next.
-- It stands beside Attribute, Topology and Constraint, as a simple graph read from top to bottom.
+- It stands beside Attribute, Topology and Constraint. The motion, the seven parts and the sum of home and displacement stand.
+- It is not a stack inside one particle: it is a graph of cards and wires like the one of Topology, because one effect may hold
+  several Formations.
 - No new editing screen based on a timeline. A later screen of its own would be node based.
 - No preview picture inside the editor. Previews stay in the engine.
 - The Timeline and the F-Curves that exist are used where they fit. No second ones are built.
@@ -69,7 +71,68 @@ The Arrangement card says how many members there are. Emission then shows "count
 - **GPU.** Today a slot is the spawn index modulo the capacity. Proposal: with a Formation the slot is the member number, so
   nothing has to be searched. This is a different way to give out slots, and probably the largest change in the GPU stages.
 
-## 4. The cards
+## 4. The graph
+
+One **Formation Graph** an effect, beside the Attribute Graph on the overview. It holds any number of Formations side by side.
+Each ends in a **Formation Output** with a name, sign **⬢**. Cards are joined from the dot at the bottom to the dot at the top, as
+in the Topology and Attribute Graphs. There is one kind of wire; it carries the members with their homes and their push.
+
+**How the siblings do it today, and what Formation follows**
+
+| | Where the graph lives | Name | Reader picks it |
+| --- | --- | --- | --- |
+| Attribute Graph | in the effect | ◎ | by name |
+| World / Local Topology | in the effect, or in a scope | ◆ | by name |
+| a particle's Topology (#469) | in a card of its stage Connect | ◆ | by name |
+| **Formation Graph** | in the effect, as the Attribute Graph | ⬢ | by name, in Connect |
+
+A graph inside the Connect card would be nearer to the particle's Topology, but two particles could not share anything.
+
+**The card in Connect** (**+ Add ▸ Formation**) says at which place in the order the Formation acts. It holds
+
+- the **⬢** to stand on, and **Edit Graph**;
+- the **links**: a ◆ of a Topology above it, by default the nearest one, as a Constraint takes it. So a Formation knows no
+  particle's ◆ and several particles can use it;
+- the **inputs** of the Formation. A Signal or value that comes from outside (`Open`, `Hit`) has a name in the graph and
+  becomes a pin of the particle, as a Group Input does today. Two particles on one ⬢ can be hit at different times.
+
+A particle takes at most one Formation, because it has one home. A second card is an error that points to Change and Merge.
+The clock is that of the scope of the particle that picks the ⬢, so each instance of a Spawnable Group starts from 0.
+
+**The simple case** is one click: **+ Add ▸ Formation** on the particle makes Arrangement → Push → Pass On → Answer → Output, names it
+after the particle and picks it. It reads from top to bottom as the stack did.
+
+**Direct Draw: not now.** It has no particles, so nobody would keep the displacement. Particles that stay until the effect ends
+give the same picture. Homes without particles would come with the exit "homes as a ◎" (section 7).
+
+### What wires give beyond a stack
+
+| Wire | Example | Version |
+| --- | --- | --- |
+| **Shared arrangement** | two Formations start from one Arrangement: count and shape are changed once | 1 |
+| **Branch** | the same homes and push, two answers: the tiles go in, their glow jumps out | 1 |
+| **Join of arrangements** | Change takes *now* and *to*. With its course driven by a wire it blends the two | 1 |
+| **Join of pushes** | Merge adds two pushes that are handed on in different ways (Ripple and Spread) | 1 |
+| **Nesting** | an Arrangement wired into another stands in place of each of its members | 2 |
+
+- Two Push cards in a row add up. Merge is needed only when each push has its own Pass On.
+- Merge takes only wires that come from the same members. Anything else is an error on the card.
+- A Change to an arrangement with another count: the count glides from one to the other, as in section 3. By default the second
+  arrangement takes the count of the first.
+
+### Two particle systems on one Formation
+
+**Each has its own members.** Count and homes come from the same formula, so they are equal without anything being shared. The push
+and the displacement are state, and state belongs to the particle system, as with a Constraint.
+
+- No system waits for another, and one may run on the CPU and the other on the GPU.
+- The cost is that a push is computed once for each system.
+- Two answers can drift apart when the links depend on the places. Measured with a push of up to 1.7 and answers of -0.2 m and
+  +0.2 m: with links by distance (Spatial) the two pushes differed by up to 0.17, and by up to 0.05 after half a second. With links
+  that never change (Surface Edges, Chain) they were equal. For a branch that must match exactly, use such links.
+- On the CPU and the GPU the push is not promised to have the same bits.
+
+### The cards
 
 Only the cards that are needed are placed. "Exists" says what does part of the work today.
 
@@ -77,21 +140,34 @@ Only the cards that are needed are placed. "Exists" says what does part of the w
 | --- | --- | --- | --- | --- |
 | **Arrangement** | how many, where | kind, count, size, turn, facing | only ◎ Point Sets | 1 |
 | **Come and Go** | when they come, how they leave | start, order, delay, course, first pose, way out | One by One, Arrive | 1 |
-| **Change** | to another arrangement | arrangement, who goes where, start, delay, course | one Lerp per shape, by hand | 1 |
-| **Push** | what pushes, how much | ◇ Field or Signal with a place, strength, limit, radius, once or always | Field forces (reach no neighbour) | 1 |
-| **Pass On** | how neighbours hand it on | ◆ Topology, Ripple or Spread, speed, half-life | nothing | 1 |
+| **Change** (two wires in) | to another arrangement | who goes where, start, delay, course | one Lerp per shape, by hand | 1 |
+| **Push** | what pushes, how much | ◇ Field or an input with a place, strength, limit, radius, once or always | Field forces (reach no neighbour) | 1 |
+| **Pass On** | how neighbours hand it on | Ripple or Spread, speed, half-life; the ◆ is picked in Connect | nothing | 1 |
+| **Merge** (two wires in) | adds two pushes | none | Merge of Topology | 1 |
 | **Answer** | what a pushed member does | move, direction, tilt, return time, wobble, follow | Spring (return only) | 1 |
 | **Let Go** | when it leaves its home | push over a limit, order or Signal; back after | by hand | 1 |
+| **Formation Output** | the name ⬢ | name | as Topology Output | 1 |
 | **Stick** | what it touches becomes its home | ◇ Field, distance, holding force, particles on particles 0 to 8 | nothing | 2 |
+
+With Stick comes a second start, **These Particles**: the members are those that Emission made, as the Source of a Topology Graph.
 
 - **Arrangements of version 1:** ring, spiral, grid (square, hexagonal), ball (even, hexagons), ◎ Point Set.
 - **Not built again:** points of a mesh, a text, a curve, an image or a file come from a Point Set. A Formation arrangement
   is only for shapes that follow from a count and move every frame.
-- **Later:** nested arrangements (a ring in place of each member of a ring), layers, along a curve beyond ◎, Relay.
+- **Later:** nesting, layers, along a curve beyond ◎, Relay.
 - **Every number has a pin.** A wire from the time or an F-Curve moves it.
 - **Who goes where** is decided once, at the start of a change. Ball to spiral, 162 members, mean and longest way: by number
   1.43 / 2.52 m, in order from the top 1.12 / 1.94 m, nearest free place 0.33 / 2.12 m.
 - The material can read `Push` and `Member`, as it reads `Tension` of a constraint.
+
+### What the graph costs beyond the stack
+
+- **Editor:** a sixth card on the overview, a new graph with named outputs, the list of ⬢ in Connect, the pins for the inputs.
+- **Names:** ⬢ joins the dependency graph: unique in the effect, renamed and deleted safely, shown with its readers.
+- **Converter:** it walks from the picked Output upwards and gets a list of cards in order; every card keeps its own instructions.
+  New errors: a loop, a Merge of different members, two Formations on one particle, an Output that nobody picks (a hint).
+- **Runtime:** nothing for a straight line: the list is the one of the stack. Each further Pass On keeps a push of its own, 2 floats
+  a member. A part that two systems share is computed by each of them.
 
 ### Ways to pass on
 
@@ -111,13 +187,13 @@ passes in a step.
 | Feature | Its question | Border |
 | --- | --- | --- |
 | **Attribute** | What does a point have? | Formation takes the points as ◎ and makes no shapes from meshes or text. |
-| **Topology** | Who is linked to whom? | Formation takes the links as ◆ and makes none. |
+| **Topology** | Who is linked to whom? | The Connect card takes the links as ◆. Formation makes none. |
 | **Constraint** | What must hold (length, pin, floor)? | It corrects within the step. How far a pull reaches follows from substeps and iterations (8, 12 or 16 links in our test), not from a speed. |
 | **Field** | What acts at this place? | Field knows no neighbours. The Push card reads it. |
 | **Formation** | How many, where now, and how is a push handed on? | Its home is a formula; its push has a speed. |
 
-The card goes into the stage Connect (**+ Add**), beside Topology and Constraint. It uses a Topology above it, and a
-Constraint below it corrects afterwards.
+The graph belongs to the effect; the card that picks a ⬢ stands in the stage Connect, beside Topology and Constraint. It uses a
+Topology above it, and a Constraint below it corrects afterwards.
 
 ## 6. F-Curves, Timeline and Signals
 
@@ -147,7 +223,7 @@ Constraint below it corrects afterwards.
 3. A place for a hit. A Signal carries none, so the Push card needs an input for it.
 
 **Exactness.** With a Timeline key the start is known beforehand and the home stays a pure function of time. With a Signal of the
-game, Formation keeps one number, the time of the start; from then on the home is a function of time again.
+game, each particle system keeps one number, the time of the start; from then on the home is a function of time again.
 
 ## 7. Together with the other domains
 
@@ -208,20 +284,23 @@ The sample `CpuDroneShowBreak`: 420 lights go from a pad through four shapes and
 
 | | Today (counted) | With a Formation (estimate) |
 | --- | --- | --- |
-| Places where 420 is written by hand | 2 (the burst, and the division that spreads them along a line) | 1 |
+| Places where 420 is written by hand | 2 (the burst, and the division that spreads them along a line) | 1 (the first Arrangement; the others follow it) |
 | Attribute Graph | 8 nodes | the same 8: heart and butterfly stay Point Sets |
 | Spawn | 15 nodes | none for the places |
 | Update | 123 nodes | lights, beating wings and the hit on the floor stay |
-| Formation | – | 9 cards: Arrangement, 5 x Change, Push, Answer, Let Go |
-| One more shape | a Point Set and a row in Update | a Point Set and one Change card |
+| Formation | – | 14 cards: 5 x Arrangement, 5 x Change, Push, Answer, Let Go, Output |
+| One more shape | a Point Set and a row in Update | a Point Set, an Arrangement and a Change |
 
 What gets less is the wiring for placing, changing and coming back. What belongs to one effect alone does not get less.
 
 ## 9. Examples
 
+Each ends in a Formation Output.
+
 | Example | Cards | Version |
 | --- | --- | --- |
-| Ball of 162 hexagons, opens as a spiral, becomes a ring of rings that turns inside out, passes on hits meanwhile | Arrangement, Change x 2, Push, Pass On (Ripple 2.4 m/s), Answer | 1; the ring of rings needs 2 |
+| Ball of 162 hexagons, opens as a spiral, becomes a ring of rings that turns inside out, passes on hits meanwhile | Arrangement x 4, Change x 2, Push, Pass On (Ripple 2.4 m/s), Answer | 1; the ring of rings needs 2 |
+| Three Formations in one effect: tiles and their glow (branch), a floor with two pushes (Merge) | see section 4 | 1 |
 | Letters come in one after the other and are pushed while they do | Arrangement ◎, Come and Go, Push, Pass On (Ripple 4 m/s), Answer | 1 |
 | Shield of hexagons | Arrangement, Push, Pass On (Ripple 2.4 m/s), Answer, Let Go | 1 |
 | Wave of 442 boxes | Arrangement, Push, Pass On (Ripple 1.5 m/s), Answer | 1 |
@@ -230,7 +309,7 @@ What gets less is the wiring for placing, changing and coming back. What belongs
 
 ## 10. Limits
 
-- **Speed is not measured**, on the CPU or the GPU. State is about 14 floats per member.
+- **Speed is not measured**, on the CPU or the GPU. State is about 14 floats per member, and 2 more for each further Pass On.
 - On the GPU a Topology by distance takes at most 8192 particles.
 - A ball of hexagons exists only for some counts (12, 42, 92, 162, ...), and 12 of its tiles are pentagons. The even ball takes
   any number.
@@ -241,5 +320,5 @@ What gets less is the wiring for placing, changing and coming back. What belongs
 
 1. **Does Stick belong in Formation or in Constraint?** Recommended: Formation. The home moves onto the partner, so leaving and
    coming back need no new rule. In Constraint, the end of a rope or a cloth could stick more easily.
-2. **The size of version 1.** Recommended: the five arrangements and seven cards above, CPU and GPU together. Nested
-   arrangements and Stick follow in version 2.
+2. **The size of version 1.** Recommended: the graph, the five arrangements, the seven parts, Merge and Output, CPU and GPU
+   together. Nesting and Stick follow in version 2.
