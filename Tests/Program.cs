@@ -1293,6 +1293,12 @@ internal static class Program
             CardCornersTests.Run();
             return;
         }
+        if (args is ["--folded-inputs"])
+        {
+            InitializeIsolatedUi();
+            FoldedInputsTests.Run();
+            return;
+        }
         if (args is ["--graph-reroute"])
         {
             InitializeIsolatedUi();

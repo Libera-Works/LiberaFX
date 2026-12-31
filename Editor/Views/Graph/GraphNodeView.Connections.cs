@@ -57,6 +57,10 @@ public partial class GraphNodeView : UserControl
         _connectionStart = e.GetPosition(canvas);
         _connectionMoved = false;
         _connectionSourcePortId = port.Tag is GraphOutputPortDefinition outputPort ? outputPort.Id : null;
+        if (_connectionSourcePortId is null) node.SelectOutputPortCommand.Execute(null);
+        else node.Workspace.BeginConnection(node, _connectionSourcePortId);
+        // The cards offer their folded inputs now (#519): the pins of these have to be there.
+        canvas.UpdateLayout();
         _connectionTargets = canvas.GetVisualDescendants().OfType<Button>()
             .Where(button => button.IsEffectivelyVisible &&
                 button.FindAncestorOfType<GraphEditorView>()?.DataContext == node.Workspace)
@@ -66,8 +70,6 @@ public partial class GraphNodeView : UserControl
                 node.Workspace.CanConnectNodes(node, item.Node, out _, item.PortId, _connectionSourcePortId,
                     replaceExisting: true, allowAutoConversion: true))
             .Select(item => (item.Pin, item.Node!, item.PortId)).ToArray();
-        if (_connectionSourcePortId is null) node.SelectOutputPortCommand.Execute(null);
-        else node.Workspace.BeginConnection(node, _connectionSourcePortId);
         e.Pointer.Capture(port);
         e.Handled = true;
     }

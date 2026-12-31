@@ -115,6 +115,7 @@ public partial class GraphNodeView : UserControl
         AttachImageNode();
         AttachLifecycleNode();
         AttachAnchorNode();
+        AttachFoldNode();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -123,6 +124,7 @@ public partial class GraphNodeView : UserControl
         DetachImageNode();
         DetachLifecycleNode();
         DetachAnchorNode();
+        DetachFoldNode();
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -132,11 +134,13 @@ public partial class GraphNodeView : UserControl
         DetachImageNode();
         DetachLifecycleNode();
         DetachAnchorNode();
+        DetachFoldNode();
         if (this.IsAttachedToVisualTree())
         {
             AttachImageNode();
             AttachLifecycleNode();
             AttachAnchorNode();
+            AttachFoldNode();
         }
     }
 
@@ -160,7 +164,7 @@ public partial class GraphNodeView : UserControl
         if (e.PropertyName is nameof(GraphNodeViewModel.InputPorts) or
             nameof(GraphNodeViewModel.OutputPorts) or
             nameof(GraphNodeViewModel.VisibleInputPorts) or
-            nameof(GraphNodeViewModel.VisibleInputPortItems) or
+            nameof(GraphNodeViewModel.CardInputs) or
             nameof(GraphNodeViewModel.VisibleOutputPorts) or
             nameof(GraphNodeViewModel.HasVisibleLegacyInput) or
             nameof(GraphNodeViewModel.HasPorts) or

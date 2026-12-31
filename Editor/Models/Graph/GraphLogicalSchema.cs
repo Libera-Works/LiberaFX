@@ -77,6 +77,8 @@ public static class GraphLogicalSchema
         IReadOnlyList<NodeParameterSnapshot>? nodeParameters)
     {
         if (!IsLogical(definition)) return;
+        // What the editor keeps for the card alone (a lock, folded inputs) is no value of the node.
+        nodeParameters = nodeParameters?.Where(parameter => !parameter.Id.StartsWith("editor.", StringComparison.Ordinal)).ToArray();
         if (TemporalValueSchema.IsRuntime(definition.Kind))
         {
             if (TemporalValueSchema.IsValid(definition.Kind))

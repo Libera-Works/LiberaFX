@@ -117,6 +117,14 @@
                                     </Grid>
                                 </ToggleButton>
                             </viewsControls:LazyPart>
+                            <viewsControls:LazyPart DockPanel.Dock="Right" When="{Binding CanFoldInputs}">
+                                <ToggleButton x:Name="FoldInputsToggle"
+                                              MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Margin="6,0,0,0"
+                                              VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                              IsChecked="{Binding AreInputsFolded, Mode=OneWay}" Click="OnFoldInputsClick" Content="≡"
+                                              ToolTip.Tip="{DynamicResource Text.Inline.Inputs.Fold}"
+                                              AutomationProperties.Name="{DynamicResource Text.Inline.Inputs.Fold}" />
+                            </viewsControls:LazyPart>
                             <viewsControls:LazyPart DockPanel.Dock="Right" When="{Binding HasReferences}">
                                 <ToggleButton x:Name="ReferencesToggle"
                                               MinWidth="24" MinHeight="24" Width="24" Height="24" Padding="0" Margin="6,0,0,0"
@@ -242,10 +250,10 @@
                                        Foreground="{DynamicResource EffectForegroundBrush}" />
                         </StackPanel>
                     </viewsControls:LazyPart>
-                    <ItemsControl ItemsSource="{Binding VisibleInputPortItems}" IsVisible="{Binding HasCustomInputs}"
+                    <ItemsControl ItemsSource="{Binding CardInputs}" IsVisible="{Binding HasCustomInputs}"
                                   Grid.ColumnSpan="{Binding InputColumnSpan}"
                                   HorizontalAlignment="Stretch" VerticalAlignment="Top">
-                        <ItemsControl.ItemTemplate>
+                        <ItemsControl.DataTemplates>
                             <DataTemplate DataType="vmGraph:GraphInputPortItem">
                                 <StackPanel Spacing="0">
                                     <viewsControls:LazyPart When="{Binding HasGroupHeader}">
@@ -298,7 +306,13 @@
                                     </viewsControls:LazyPart>
                                 </StackPanel>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vmGraph:GraphFoldedInputs">
+                                <Button x:Name="FoldedInputs" Height="24" Padding="4,0" Margin="18,0,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                        VerticalContentAlignment="Center" Background="Transparent" Click="OnFoldInputsClick" Content="{Binding Text}"
+                                        FontSize="{DynamicResource EditorSmallFontSize}" Foreground="{DynamicResource EffectMutedForegroundBrush}"
+                                        ToolTip.Tip="{Binding Help}" AutomationProperties.Name="{Binding Text}" AutomationProperties.HelpText="{Binding Help}" />
+                            </DataTemplate>
+                        </ItemsControl.DataTemplates>
                     </ItemsControl>
                     <Grid Grid.Column="{Binding OutputColumn}" Grid.ColumnSpan="{Binding OutputColumnSpan}"
                           ColumnDefinitions="Auto,*" ColumnSpacing="4" HorizontalAlignment="Stretch" VerticalAlignment="Top">

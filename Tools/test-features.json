@@ -236,6 +236,7 @@
     {"paths": ["Editor/Views/Graph/EffectOverviewView*"], "tests": ["--draw-order", "--graph-layers", "--local-topology", "--point-set-sort"]},
     {"paths": ["Editor/Views/Graph/GraphComparisonView.cs"], "tests": ["--graph-revision-diff"]},
     {"paths": ["Editor/Views/Graph/GraphNodeView.Picture.cs"], "tests": ["--procedural-graphs", "--graph-ux"]},
+    {"paths": ["Editor/Views/Graph/GraphNodeView.Folding.cs", "Editor/ViewModels/Graph/GraphNodeViewModel.Folding.cs"], "tests": ["--folded-inputs"]},
     {"paths": ["Editor/Views/Graph/GraphNodeView*"], "tests": ["--graph-ux", "--spawnable-group"]},
     {"paths": ["Editor/Views/Graph/GraphInteractionOverlay.cs", "Editor/Views/Graph/GraphSceneLayer.cs"], "tests": ["--graph-ux"]},
     {"paths": ["Editor/Views/Graph/PortSnapFeedback.cs", "Editor/Views/Graph/GraphPortBrushConverter.cs"], "tests": ["--graph-ux"], "driven": false},
@@ -6664,9 +6665,9 @@
         "Tests/LocalProjectCatalogTests.cs"
       ],
       "dependsOn": ["graph-model"],
-      "ui": ["--graph-ux", "--graph-cards", "--graph-reroute", "--first-steps"],
+      "ui": ["--graph-ux", "--graph-cards", "--folded-inputs", "--graph-reroute", "--first-steps"],
       "tests": {
-        "dotnet": ["--graph-ux", "--graph-cards", "--hidden-graphs", "--graph-reroute", "--first-steps", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
+        "dotnet": ["--graph-ux", "--graph-cards", "--folded-inputs", "--hidden-graphs", "--graph-reroute", "--first-steps", "--connection-rule", "--authoring-batch", "--mcp-authoring-transitions", "--asset-render", "--editor-checks"]
       },
       "smoke": {
         "dotnet": ["--graph-reroute"]

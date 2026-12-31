@@ -474,6 +474,13 @@ public sealed partial class GraphWorkspaceViewModel
             LocalizationService.Shared.Get(locked ? "Panels.LockParameter" : "Panels.UnlockParameter", parameterId));
     }
 
+    internal void SetInputsFolded(GraphNodeViewModel node, bool folded)
+    {
+        if (!Nodes.Contains(node) || IsReadOnly) return;
+        UpdateBoolEditorFlag(node, GraphNodeViewModel.InputsFoldedId, folded,
+            LocalizationService.Shared.Get(folded ? "Inline.Inputs.Fold" : "Inline.Inputs.ShowAll"));
+    }
+
     private void UpdateBoolEditorFlag(GraphNodeViewModel node, string id, bool enabled, string description)
     {
         var values = node.Parameters?.Where(value => value.Id != id).ToList() ?? [];

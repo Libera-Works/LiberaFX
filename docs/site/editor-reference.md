@@ -236,6 +236,10 @@ A card shows a small picture of what it works with, so you see a wrong choice at
 
 The picture button in the header of a card folds or opens the pictures of all cards of that kind. **Procedural Texture**, **Procedural Material** and **Procedural Model** count as one kind, so one click folds them all. The editor remembers this for you; the project does not change. Pictures show time 0 and do not move. Instead of a picture you may read **Not found** (no Point Set has this name), **No source yet**, or **Known while playing** (for example live particles or points from the game).
 
+#### Show only the inputs in use {#folded-inputs}
+
+A card with four or more unused inputs has a button with three lines in its header. Press it and the card shows only the inputs that have a wire or a value other than their default; the last line says how many are left out, for example **16 more**. Press that line, or the button again, to see all inputs. While you draw a wire, the card offers all its inputs, so you can still connect a folded one. The project remembers which cards are folded. Folding changes only the look of the card: values, wires and the package stay the same.
+
 ### Outliner, Node List, and Properties
 
 | Find an existing node | Add a node |

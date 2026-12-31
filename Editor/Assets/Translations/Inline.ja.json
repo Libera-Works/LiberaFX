@@ -11,5 +11,8 @@
   "Inline.MissingGraph": "子グラフが存在しないか、この場所では開けません。",
   "Inline.ExternalEditorUnavailable": "このノードの専用エディターを開くホストが接続されていません。",
   "Inline.History.Presentation": "子グラフのサイズ変更／展開",
-  "Inline.PinDefault": "{0}：つながなければ、グループの中の既定値「{1}」になります。"
+  "Inline.PinDefault": "{0}：つながなければ、グループの中の既定値「{1}」になります。",
+  "Inline.Inputs.Fold": "使っている入力だけを表示",
+  "Inline.Inputs.ShowAll": "すべての入力を表示",
+  "Inline.Inputs.More": "ほか{0}個"
 }

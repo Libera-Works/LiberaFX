@@ -11,5 +11,8 @@
   "Inline.MissingGraph": "The child graph no longer exists or cannot be opened here.",
   "Inline.ExternalEditorUnavailable": "No host is connected for this node's dedicated editor.",
   "Inline.History.Presentation": "Resize / expand child graph",
-  "Inline.PinDefault": "{0}: without a wire it is {1}, the default inside the group."
+  "Inline.PinDefault": "{0}: without a wire it is {1}, the default inside the group.",
+  "Inline.Inputs.Fold": "Show only the inputs in use",
+  "Inline.Inputs.ShowAll": "Show all inputs",
+  "Inline.Inputs.More": "{0} more"
 }
