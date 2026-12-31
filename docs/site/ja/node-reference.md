@@ -908,11 +908,11 @@ title: 標準ノード図鑑
 
 `Floor` — Multiple の倍数に切り下げます。
 
-- **入力:** Src `a`: `Float`, Multiple `b`: `Float`
+- **入力:** Value `a`: `Float`, Multiple `b`: `Float`
 - **出力:** Value `value`: `Float`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
 - **設定と既定値:**
-  - Src `a` (`float`): `0.0`
+  - 値 `a` (`float`): `0.0`
   - Multiple `b` (`float`): `1.0`
 
 <span id="node-fraction"></span>

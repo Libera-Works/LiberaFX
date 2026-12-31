@@ -814,9 +814,10 @@ public sealed record GraphNodeDefinition(
                     (port.PortType is not null && (string.IsNullOrWhiteSpace(port.PortType) || port.PortType.Length > 128)) ||
                     inputs.Count >= 32)
                     throw new InvalidDataException("Invalid input port definition.");
-                // The id is still read, so no two pins or values may share a word.
-                if (port.Call is { } word && (!IsIdentifier(word) || node.InputPorts.Any(other => other != port && (other?.Id == word || other?.Call == word)) || node.Parameters?.Any(item => item?.Id == word) == true))
-                    throw new InvalidDataException($"The name '{word}' of an input in the effect language belongs to another pin or value.");
+                // The id and the names of before are still read, so no two pins or values may share a word.
+                foreach (var word in (port.FormerCalls ?? []).Append(port.Call).OfType<string>())
+                    if (!IsIdentifier(word) || node.InputPorts.Any(other => other != port && (other?.Id == word || other?.Call == word || other?.FormerCalls?.Contains(word) == true)) || node.Parameters?.Any(item => item?.Id == word) == true)
+                        throw new InvalidDataException($"The name '{word}' of an input in the effect language belongs to another pin or value.");
                 if (!TryPortCategory(port.Category, category, out var portCategory))
                     throw new InvalidDataException("Invalid input port category.");
                 JsonElement? defaultValue = port.DefaultValue.ValueKind == JsonValueKind.Undefined
@@ -832,7 +833,7 @@ public sealed record GraphNodeDefinition(
                 if (node.Runtime is not null && portCategory == GraphPortCategory.Signal && portType != "Signal")
                     throw new InvalidDataException("Signal input ports must use the Signal type.");
                 inputs.Add(new GraphInputPortDefinition(port.Id!, port.Name, port.PortType, portCategory, defaultValue)
-                    { DisplayNameKey = port.DisplayNameKey, Hint = port.Hint, Advanced = port.Advanced, Hidden = port.Hidden, Call = port.Call, After = port.After, EnabledWhen = Condition(port.EnabledWhen) });
+                    { DisplayNameKey = port.DisplayNameKey, Hint = port.Hint, Advanced = port.Advanced, Hidden = port.Hidden, Call = port.Call, FormerCalls = port.FormerCalls ?? [], After = port.After, EnabledWhen = Condition(port.EnabledWhen) });
             }
         }
         List<GraphOutputPortDefinition>? outputs = null;
@@ -1063,6 +1064,7 @@ public sealed record GraphNodeDefinition(
             if (shared.InputPorts?.FirstOrDefault(item => item.Id == port.Id) is not { } same) throw new InvalidDataException($"'{shared.Name}' has no input '{port.Id}'.");
             (port.Name, port.DisplayNameKey, port.Hint) = (port.Name ?? same.Name, port.DisplayNameKey ?? same.DisplayNameKey, port.Hint ?? (port.Name is null ? same.Hint : null));
             port.Call ??= same.Call;
+            port.FormerCalls ??= [.. same.FormerCalls];
         }
         // Many nodes with one output do not write it down: it is called Value.
         foreach (var (port, same) in (node.OutputPorts ?? []).Zip(shared.OutputPorts ?? [new("value", "Value")]))
@@ -1155,6 +1157,7 @@ public sealed record GraphNodeDefinition(
         public bool Advanced { get; set; }
         public bool Hidden { get; set; }
         public string? Call { get; set; }
+        public List<string>? FormerCalls { get; set; }
         public string? After { get; set; }
         public ParameterConditionFile? EnabledWhen { get; set; }
         public string? PortType { get; set; }
@@ -1232,6 +1235,8 @@ public sealed record GraphInputPortDefinition(
     /// <summary>#395: the name of the pin in the effect language, where its id is no word that somebody could read: a value of an inner node, a case of an enum.
     /// English, whatever language the editor has. Null: the id. A value with the same id has this name too, and the id is still read.</summary>
     public string? Call { get; init; }
+    /// <summary>Names that the pin had in the effect language before. They are read and never written.</summary>
+    public IReadOnlyList<string> FormerCalls { get; init; } = [];
     public string? DisplayNameKey { get; init; }
     public bool Advanced { get; init; }
     // Internal wiring the compiler adds (shown only when something is connected, e.g. a legacy file).

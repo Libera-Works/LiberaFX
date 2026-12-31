@@ -516,6 +516,12 @@ internal static class EffectLanguageTests
             "The names of today are not written: " + printed);
         foreach (var code in new[] { "held = clamp(a: 1, value: 2)", "held = clamp(min: 1, b: 2)", "held = clamp(max: speed, c: speed)" })
             Require(EffectReader.Read(File("speed = 5", code)).HasClosedLines, $"'{code}' gives one pin two values.");
+        // A pin that got another word later: the word of before, the id and the word of today are one pin.
+        var floors = new[] { "a", "src", "value" }.Select(word => EffectReader.Read(File("speed = 5", $"whole = floor({word}: speed, multiple: 2)", $"fixed = floor({word}: 3.5, multiple: 1)", $"reads = fixed.{(word == "value" ? "a" : word)}"))).ToArray();
+        Require(floors.All(read => read.Problems.Count == 0 && Same(read.Graph, floors[0].Graph)), "Floor does not read its former words: " + string.Join("; ", floors.SelectMany(read => read.Problems)));
+        Require(floors[0].Graph.Nodes.Single(node => node.Name == "reads").ReadsParameter?.ParameterId == "a" && !EffectPrinter.Print(floors[1].Graph).Write().Contains("src", StringComparison.Ordinal),
+            "A former word of Floor is written, or its value is not read.");
+        Require(EffectReader.Read(File("speed = 5", "whole = floor(src: speed, value: speed)")).HasClosedLines, "Two words of one pin take two wires.");
     }
 
     private static void Renderers()

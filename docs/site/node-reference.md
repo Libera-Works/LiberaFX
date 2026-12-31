@@ -908,11 +908,11 @@ This reference covers 485 built-in authoring definitions. Some typed variants ar
 
 `Floor` — Round down to a multiple of Multiple.
 
-- **Inputs:** Src `a`: `Float`, Multiple `b`: `Float`
+- **Inputs:** Value `a`: `Float`, Multiple `b`: `Float`
 - **Outputs:** Value `value`: `Float`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
 - **Settings and defaults:**
-  - Src `a` (`float`): `0.0`
+  - Value `a` (`float`): `0.0`
   - Multiple `b` (`float`): `1.0`
 
 <span id="node-fraction"></span>

@@ -17,8 +17,9 @@
   "inputPorts": [
     {
       "id": "a",
-      "call": "src",
-      "name": "Src",
+      "call": "value",
+      "formerCalls": ["src"],
+      "name": "Value",
       "portType": "Float",
       "category": "Parameter"
     },
@@ -41,7 +42,8 @@
   "parameters": [
     {
       "id": "a",
-      "name": "Src",
+      "name": "Value",
+      "displayNameKey": "ScalarMath.Value",
       "type": "float",
       "defaultValue": 0.0
     },
