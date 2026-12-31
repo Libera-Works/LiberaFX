@@ -158,11 +158,14 @@ if ($LASTEXITCODE -ne 0) {
 
 ```text
 CPU Fountain/spawn: 30 instructions
+  # ReadsAttribute: Seed
+  # WritesAttribute: Color, Lifetime, Position, Size, Velocity
   v16 = Constant Float 21                      ; Fountain/spawn/deterministicRandomDirection
   v18 = CallParameter Float3 RandomInSphere v7, v16, v17  ; Fountain/spawn/deterministicRandomDirection
 ```
 
-- 1 行が 1 つの命令です。値の名前、すること、型、読む値が並びます。`;` の後ろは、その命令の元になったエフェクトの行です。かっこに入った名前は、コンバーターが足した処理です。
+- `#` の行は、プログラムが外と読み書きするものです。パーティクルの Attribute、エンジンが渡す数値（`Uniform`）、Field、Point Set、テクスチャがあります。
+- ほかの行は、1 行が 1 つの命令です。値の名前、すること、型、読む値が並びます。`;` の後ろは、その命令の元になったエフェクトの行です。かっこに入った名前は、コンバーターが足した処理です。
 - `--engine` でエンジンを選びます。付けない時は、プロジェクトの最初のターゲットエンジンです。`--output` を付けない時は、コンソールに表示します。
 - パッケージは書きません。読むための表示なので、形は版ごとに変わることがあります。
 

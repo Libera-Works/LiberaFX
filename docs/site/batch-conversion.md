@@ -170,11 +170,14 @@ The effects stay the same. Commit or copy your files first, and convert when nob
 
 ```text
 CPU Fountain/spawn: 30 instructions
+  # ReadsAttribute: Seed
+  # WritesAttribute: Color, Lifetime, Position, Size, Velocity
   v16 = Constant Float 21                      ; Fountain/spawn/deterministicRandomDirection
   v18 = CallParameter Float3 RandomInSphere v7, v16, v17  ; Fountain/spawn/deterministicRandomDirection
 ```
 
-- Each line is one instruction: its value, what it does, its type and the values it reads. Behind the `;` stands the line of the effect that it comes from. A name in brackets is a
+- The lines with `#` say what the program reads and writes outside itself: attributes of the particle, numbers from the engine (`Uniform`), Fields, Point Sets, textures.
+- Each other line is one instruction: its value, what it does, its type and the values it reads. Behind the `;` stands the line of the effect that it comes from. A name in brackets is a
   step that the converter added.
 - `--engine` chooses the engine; without it, the first target engine of the project counts. Without `--output` the text goes to the console.
 - It writes no package. The text is for reading, and its form may change with each version.
