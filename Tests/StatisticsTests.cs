@@ -103,6 +103,19 @@ internal static class StatisticsTests
         Require(interpreted.Length > 0 && interpreted.All(path => path!.InterpretedRuns > 0 && CpuBatchFallbackText.Describe(path.Fallback).Length > 0),
             "an interpreted stage reports its reason: " + string.Join("; ", events.Lines()));
         Require(events.Lines().Any(line => line.Contains("Update: interpreter (reason: a Logical node")), "the panel names the reason");
+        // #151: the run after each edit finds the same, and says it in the editor's language on the particle, its stage and the node.
+        var clocked = WithLoopClock(root);
+        var slow = EffectLengthMeasurement.Measure(clocked, library, maximumSeconds: 1).SlowStages ?? [];
+        Require(slow.Count > 0 && slow.All(stage => stage is { Update: true, Reason: CpuBatchFallback.Logical, Node: not null }), "the run after an edit finds the slow stages");
+        Require(EffectLengthMeasurement.Measure(root, library, maximumSeconds: 1).SlowStages is null or { Count: 0 }, "the fountain has none");
+        var notes = StageNotes.Of(slow, clocked);
+        Require(notes.Count == 3 * slow.Count && notes[slow[0].System].Text.Contains("Loop Clock") && notes[slow[0].Node!.Value].Text.Length > 0, "the notes: " + string.Join("; ", notes.Values));
+        var text = LiberaFx.Services.Settings.LocalizationService.Shared;
+        var language = text.SelectedLanguage;
+        text.SelectedLanguage = text.Languages.First(item => item.Id == "en");
+        var told = Enum.GetValues<CpuBatchFallback>().Where(reason => text.GetOrDefault("StagePath.Reason." + reason, "") != "").ToArray();
+        Require(told.Length == 11 && told.All(reason => text.Get("StagePath.Reason." + reason) == CpuBatchFallbackText.Describe(reason)), "the reasons in the editor are the ones that MCP says");
+        text.SelectedLanguage = language;
         var eventsJson = JsonSerializer.Serialize(LiberaFx.Services.Mcp.StatisticsMcpTools.Describe(events));
         Require(eventsJson.Contains("\"path\":\"interpreter\"") && eventsJson.Contains("\"reasonText\":\""), "MCP names the reason");
         Console.WriteLine("Statistics paths: " + string.Join("; ", events.Lines().Where(line => line.Contains(": "))));

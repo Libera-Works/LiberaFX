@@ -50,7 +50,7 @@
                 AutomationProperties.HelpText="{Binding DiagnosticToolTip}"
                 BorderThickness="{x:Static appearance:CardFrame.Border}"
                 CornerRadius="{x:Static appearance:CardFrame.Radius}">
-            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                   Background="Transparent"
                   PointerPressed="OnHeaderPointerPressed"
                   PointerMoved="OnHeaderPointerMoved"
@@ -224,6 +224,12 @@
                     <TextBlock Margin="8,4"
                                Text="{Binding CpuSpriteDrawSummary}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </viewsControls:LazyPart>
+                <!-- #151: a stage that calculates one particle at a time. The last line, so that no pin moves when it comes. -->
+                <viewsControls:LazyPart Grid.Row="7" When="{Binding HasStageNote}">
+                    <TextBlock x:Name="StageNoteMark" Margin="8,4" TextWrapping="Wrap" Text="{Binding StageNote}"
+                               ToolTip.Tip="{Binding StageNoteText}" AutomationProperties.HelpText="{Binding StageNoteText}"
+                               Foreground="{DynamicResource EffectMutedForegroundBrush}" FontSize="{DynamicResource EditorSmallFontSize}" />
                 </viewsControls:LazyPart>
                 <Grid Grid.Row="2"
                       Margin="8"

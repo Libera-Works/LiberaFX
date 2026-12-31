@@ -1,0 +1,18 @@
+{
+  "StagePath.Cause": "Because of this node, {0} of {1} calculates one particle at a time, about ten times slower than in blocks of 32. Reason: {2}.",
+  "StagePath.CauseShort": "Makes {0} slow",
+  "StagePath.Reason.BoundCustomInput": "a Particle Input is bound to a custom node's input",
+  "StagePath.Reason.BranchGuard": "a node in an Enum Select branch whose choice can change for a reason other than Current Phase",
+  "StagePath.Reason.Columns": "the stage needs more than 4096 value columns",
+  "StagePath.Reason.CustomNodeState": "a custom node with state, set-up or clean-up",
+  "StagePath.Reason.EnumSelect": "an Enum Select whose choice can change for a reason other than Current Phase",
+  "StagePath.Reason.GameIo": "a Game I/O port the batch path cannot place",
+  "StagePath.Reason.Logical": "a Logical node (Loop Clock, Signal Capture, or Previous Value with a Reset)",
+  "StagePath.Reason.Operation": "an operation without a batch kernel",
+  "StagePath.Reason.ParticleRead": "a particle node the batch path does not take yet",
+  "StagePath.Reason.SignalFlow": "a Signal node the batch path does not take, or a very long Signal flow",
+  "StagePath.Reason.StatefulNode": "a node with per-particle state",
+  "StagePath.Short": "{0}: one particle at a time (slow)",
+  "StagePath.Text": "{0} calculates one particle at a time, about ten times slower than in blocks of 32. Reason: {1}.",
+  "StagePath.TextNode": "{0} calculates one particle at a time, about ten times slower than in blocks of 32. Reason: {1}. The node is {2}."
+}

@@ -183,6 +183,7 @@
   - The value now is calculated by Core from the nodes of the formula, never by a second calculator in the editor. What only a playing effect has shows no number.
   - One completion popup (`CompletionPopup`, `ICompletionSource`) for the fields, the Code node (#612) and kernel texts. Its words come from the node definitions; there is no list by hand. A value of the wrong type stands lower and pale.
   - Tools set a formula with `libera_graph_set_parameter` and a string that starts with `=`.
+- **A stage that calculates one particle at a time says so (#151, 2026-12-31):** the last line of the particle's card and of the node that is the cause, and a sentence with the reason in the Inspector. It comes from the run that measures the length of the effect after each edit. Only reasons that the graph decides are shown, not those of one step or of the host.
 
 ## Copies of unsaved work (#575, 2026-12-26)
 

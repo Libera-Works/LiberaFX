@@ -14,6 +14,17 @@ public sealed partial class GraphNodeViewModel
     public bool HasCardNote => _cardNote.Length != 0;
     private string _cardNote = string.Empty;
 
+    /// <summary>#151: this particle, stage or node is calculated for one particle at a time, or is why a stage is: a line for the card, and why.</summary>
+    public string StageNote => _workspace.StageNotes.GetValueOrDefault(Id)?.Short ?? string.Empty;
+    public string StageNoteText => _workspace.StageNotes.GetValueOrDefault(Id)?.Text ?? string.Empty;
+    public bool HasStageNote => _workspace.StageNotes.ContainsKey(Id);
+    internal void RaiseStageNote()
+    {
+        OnPropertyChanged(nameof(StageNote));
+        OnPropertyChanged(nameof(StageNoteText));
+        OnPropertyChanged(nameof(HasStageNote));
+    }
+
     /// <summary>#328: the node runs C++ of the game, which the editor does not have. The card says so in a line; CardNote has the details.</summary>
     public bool RunsGameCode
     {

@@ -2618,6 +2618,7 @@ An .lfxp import makes the effect's textures as assets beside it: the table, reim
 - Depends on: `runtime-host`, `cpu-particles`, `visibility-skip`
 - Used by: `project-renderers`
 - Files: `Core/tests/cmake/limits-and-costs.cmake`, `Editor/Assets/Limits/Limits.json`, `Tools/Write-LimitsHeader.py`, `Core/include/liberafx/engine/Host/LbLimits.generated.h`, `Core/include/liberafx/engine/Host/LbStatistics.h`, `Core/include/liberafx/engine/Host/LbEffectMemory.h`, `Core/include/liberafx/Statistics.h`, `Core/Source/Interop/LbInteropStatistics.cpp`, `Core/Source/Host/LbSpawnableHostStatistics.cpp`, `Core/Source/Particles/LbCpuParticleStatistics.cpp`, `Core/tests/Host/StatisticsTests.cpp`, `Editor/Models/Graph/LimitRegistry.cs`, `Editor/Services/Preview/CpuBatchFallback.cs`, `Editor/Services/Preview/StageNotes.cs`, `Editor/Services/Preview/EffectStatisticsMeasurement.cs`, `Editor/Services/Preview/EditorNativeHostSession.Statistics.cs`, `Core/Source/Host/LbCostTiming.h`, `Editor/Services/Preview/EffectCpuCostMeasurement.cs`, `Editor/Services/Preview/EditorNativeHostSession.Cost.cs`, `Editor/Services/Preview/EditorPlayback.Hold.cs`, `Tests/CpuCostTests.cs`, `Editor/ViewModels/Main/MainViewModel.Statistics.cs`, `Editor/Services/Mcp/StatisticsMcpTools.cs`, `Tests/StatisticsTests.cs`, `Tests/InstanceLimitTests.cs`, `Core/tests/Host/InstanceLimitTests.cpp`, `Core/tests/Host/LateWorkTests.cpp`, `Core/Source/Host/LbGrowingRing.h`, `Core/Source/Host/LbRunningList.h`, `Plugins/Godot/src/Player/LiberaFxGodotPlayerStatistics.cpp`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuStatistics.cpp`, `Plugins/Godot/liberafx_statistics_overlay.gd`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentStatistics.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealSpawnableHostStatistics.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleStatistics.cpp`, `Plugins/Unity/Runtime/Interop/LiberaFxNativeStatistics.cs`, `Plugins/Unity/Runtime/Components/LiberaFxEffect.Statistics.cs`, `Plugins/Unity/Editor/Preview/LiberaFxStatisticsWindow.cs`, `docs/design/limits-and-costs.md`
+- Translations: `StagePath.*`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -2944,6 +2945,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `SharedRibbon` | `ribbon` |
 | `SpawnableRibbon` | `ribbon` |
 | `Sprite` | `sprite-material` |
+| `StagePath` | `limits-and-costs` |
 | `TargetRenderers` | `target-renderers` |
 | `Timeline` | `signal-timeline` |
 | `TransformOrder` | `matrix-transforms` |

@@ -1,0 +1,18 @@
+{
+  "StagePath.Cause": "このノードがあるため、{1} の {0} は粒を 1 つずつ計算しています。32 個ずつまとめた計算より約 10 倍遅くなります。理由：{2}。",
+  "StagePath.CauseShort": "{0} を遅くしています",
+  "StagePath.Reason.BoundCustomInput": "カスタムノードの入力につないだ Particle Input",
+  "StagePath.Reason.BranchGuard": "現在のフェーズのほかの理由で選択が変わる Enum Select の分岐にあるノード",
+  "StagePath.Reason.Columns": "4096 を超える値の列",
+  "StagePath.Reason.CustomNodeState": "状態、準備、後始末のあるカスタムノード",
+  "StagePath.Reason.EnumSelect": "現在のフェーズのほかの理由で選択が変わる Enum Select",
+  "StagePath.Reason.GameIo": "まとめて計算できない Game I/O のポート",
+  "StagePath.Reason.Logical": "Logical ノード（区間ループ時計、Signal Capture、Reset のある Previous Value）",
+  "StagePath.Reason.Operation": "まとめて計算する方法にまだない計算",
+  "StagePath.Reason.ParticleRead": "まとめて計算する方法にまだないパーティクルのノード",
+  "StagePath.Reason.SignalFlow": "まとめて計算できない Signal のノード、または長すぎる Signal の流れ",
+  "StagePath.Reason.StatefulNode": "粒ごとに状態を持つノード",
+  "StagePath.Short": "{0}：粒を 1 つずつ計算（遅い）",
+  "StagePath.Text": "{0} は粒を 1 つずつ計算しています。32 個ずつまとめた計算より約 10 倍遅くなります。理由：{1}。",
+  "StagePath.TextNode": "{0} は粒を 1 つずつ計算しています。32 個ずつまとめた計算より約 10 倍遅くなります。理由：{1}。原因のノードは {2} です。"
+}

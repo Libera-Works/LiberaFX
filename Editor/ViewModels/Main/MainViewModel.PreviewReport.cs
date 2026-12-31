@@ -48,6 +48,10 @@ public partial class MainViewModel
     public IReadOnlyList<SentSignalRow> SentSignals { get => _sentSignals; private set => SetProperty(ref _sentSignals, value); }
     public string SentSignalsStatus { get => _sentSignalsStatus; private set => SetProperty(ref _sentSignalsStatus, value); }
 
+    /// <summary>#151: the stages that calculated particles one by one in the editor's own run.</summary>
+    internal void SetSlowStages(IReadOnlyList<SlowStage> stages) => _slowStages = stages;
+    private IReadOnlyList<SlowStage> _slowStages = [];
+
     private void SetOwnFailure(EffectFailure? failure, IReadOnlyList<EffectValueNote> values)
     {
         _ownValues = values;
@@ -70,7 +74,7 @@ public partial class MainViewModel
             peers.SelectMany(peer => peer.ValueNotes.Select(note => (Engine: (string?)(peer.ViewerName ?? peer.Engine), Note: note)))).ToList();
         var sent = ShowSentSignals ? peers.SelectMany(peer => peer.SentSignals).GroupBy(signal => signal.Node)
             .ToDictionary(group => group.Key, group => group.Max(signal => signal.Count)) : [];
-        var graph = (failures.Count > 0 || values.Count > 0 || sent.Count > 0) && ActiveDocument is { } document ? document.Workspace.CreateSnapshot() : null;
+        var graph = (failures.Count > 0 || values.Count > 0 || sent.Count > 0 || _slowStages.Count > 0) && ActiveDocument is { } document ? document.Workspace.CreateSnapshot() : null;
 
         _failurePlace = null;
         var lines = new List<string>();
@@ -112,9 +116,13 @@ public partial class MainViewModel
         _sentCounts = sent;
 
         var workspace = ActiveGraphProvider.Graph;
-        if (!ReferenceEquals(_marked, workspace)) _marked?.SetPreviewReport([], new Dictionary<Guid, ulong>(), []);
+        if (!ReferenceEquals(_marked, workspace)) {
+            _marked?.SetPreviewReport([], new Dictionary<Guid, ulong>(), []);
+            _marked?.SetStageNotes(new Dictionary<Guid, StageNote>());
+        }
         _marked = workspace;
         workspace.SetPreviewReport(marks, sent, grown);
+        workspace.SetStageNotes(graph is null ? new Dictionary<Guid, StageNote>() : StageNotes.Of(_slowStages, graph));
     }
 
     private void Show(EffectFailurePlace place) => ActiveDocument?.Workspace.NavigateToNode(place.Path, place.NodeId);

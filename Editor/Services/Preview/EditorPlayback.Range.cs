@@ -18,9 +18,10 @@ public enum EffectLengthKind
 }
 
 /// <summary>An effect's length: <see cref="Reason"/> is a short, user-facing explanation for NeverEnds/Unavailable;
-/// <see cref="Failure"/> (#445) is the error that stopped the effect while its length was measured.</summary>
+/// <see cref="Failure"/> (#445) is the error that stopped the effect while its length was measured;
+/// <see cref="SlowStages"/> (#151) are the stages that calculated particles one by one in that run.</summary>
 public sealed record EffectLength(EffectLengthKind Kind, double Seconds = 0, string? Reason = null, EffectFailure? Failure = null,
-    IReadOnlyList<EffectValueNote>? Values = null)
+    IReadOnlyList<EffectValueNote>? Values = null, IReadOnlyList<SlowStage>? SlowStages = null)
 {
     public static readonly EffectLength Unknown = new(EffectLengthKind.Unknown);
 }

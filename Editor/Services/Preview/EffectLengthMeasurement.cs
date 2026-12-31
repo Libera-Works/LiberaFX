@@ -36,15 +36,35 @@ public static class EffectLengthMeasurement
         if (!double.IsFinite(maximumSeconds) || maximumSeconds <= 0 || maximumSeconds > 600)
             throw new ArgumentException("maximumSeconds must be more than 0 and at most 600.");
         var gpu = GpuPart(Gpu.GpuKernelGroups.Expand(LiberaFx.Converter.Cpu.RunsOnLowering.InEditor(root)));
-        if (gpu.Reason is { } gpuReason) return new(EffectLengthKind.NeverEnds, Reason: gpuReason);
+        if (gpu.Reason is { } gpuReason) return new(EffectLengthKind.NeverEnds, Reason: gpuReason, SlowStages: SlowBesideGpu(root, nativeLibrary, framesPerSecond, cancellation));
         var package = SpawnableGroupPackage.Compile(root with { AutoDestroyWhenIdle = true }, includePreviewSignalKeys: true);
         cancellation.ThrowIfCancellationRequested();
         if (package.RootGpuLifetime is { Known: false })
             return new(EffectLengthKind.NeverEnds, Reason: $"GPU particles {string.Join(", ", (GpuRootLifetime.Of(root)?.Unbounded ?? []).Select(item => item.Name))}: no longest lifetime is known");
         IReadOnlyList<EffectValueNote> values = [];
-        var cpu = CpuEnd(package, nativeLibrary, framesPerSecond, maximumSeconds, gpu.Lifetime is not null, ref values, cancellation);
-        return Length(package, gpu, cpu, framesPerSecond, maximumSeconds) with { Values = values };
+        var slow = new Dictionary<(Guid, bool), SlowStage>();
+        var cpu = CpuEnd(package, nativeLibrary, framesPerSecond, maximumSeconds, gpu.Lifetime is not null, ref values, slow, cancellation);
+        return Length(package, gpu, cpu, framesPerSecond, maximumSeconds) with { Values = values, SlowStages = slow.Count == 0 ? null : [.. slow.Values] };
     }
+
+    // #151: GPU particles that never end need no run for the length. Particles on the CPU beside them play for a second, to see how they are calculated.
+    private static IReadOnlyList<SlowStage> SlowBesideGpu(GraphSnapshot root, string nativeLibrary, double framesPerSecond, CancellationToken cancellation)
+    {
+        if (!HasCpuParticles(root)) return [];
+        var slow = new Dictionary<(Guid, bool), SlowStage>();
+        try
+        {
+            var package = SpawnableGroupPackage.Compile(root, includePreviewSignalKeys: true);
+            cancellation.ThrowIfCancellationRequested();
+            IReadOnlyList<EffectValueNote> values = [];
+            CpuEnd(package, nativeLibrary, framesPerSecond, 1, false, ref values, slow, cancellation);
+        }
+        // The length does not need this run, and the preview itself says what is wrong with the effect.
+        catch (Exception error) when (error is InvalidDataException or InvalidOperationException or NotSupportedException or ArgumentException) { }
+        return [.. slow.Values];
+    }
+
+    private static bool HasCpuParticles(GraphSnapshot graph) => graph.Nodes.Any(node => CpuParticleSchema.IsContainer(node.Kind) || node.ChildGraph is { } child && HasCpuParticles(child));
 
     private static EffectLength Length(SpawnableGroupPackage package, GpuLength gpu, double? cpu, double framesPerSecond, double maximumSeconds)
     {
@@ -68,7 +88,7 @@ public static class EffectLengthMeasurement
     }
 
     private static double? CpuEnd(SpawnableGroupPackage package, string nativeLibrary, double framesPerSecond, double maximumSeconds,
-        bool hasGpuParticles, ref IReadOnlyList<EffectValueNote> values, CancellationToken cancellation)
+        bool hasGpuParticles, ref IReadOnlyList<EffectValueNote> values, Dictionary<(Guid, bool), SlowStage> slow, CancellationToken cancellation)
     {
         // Without RootGpuLifetime: the CPU's own end. The GPU part is added by Measure.
         // #393: with GPU particles only, a Delay of the root still says when the last of them is born.
@@ -87,6 +107,8 @@ public static class EffectLengthMeasurement
             if ((frame & 31) == 0) cancellation.ThrowIfCancellationRequested();
             var time = frame * delta;
             host.Advance(time, delta);
+            // Often at the start, where short particles live, then now and then.
+            if (frame <= 8 || frame <= 256 && frame % 16 == 0 || frame % 256 == 0) StageNotes.Collect(host, slow);
             if (host.RootVisible) continue;
             values = host.Report().Values;
             return time;

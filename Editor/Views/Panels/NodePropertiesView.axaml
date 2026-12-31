@@ -70,6 +70,10 @@
         <TextBlock x:Name="NodeNoteText" Text="{Binding InspectorNode.CardNote, FallbackValue=''}"
                    IsVisible="{Binding InspectorNode.HasCardNote, FallbackValue=False}"
                    Foreground="{DynamicResource EffectMutedForegroundBrush}" TextWrapping="Wrap" Margin="2,4" />
+        <!-- #151: why this stage calculates one particle at a time. -->
+        <TextBlock x:Name="NodeStageNoteText" Text="{Binding InspectorNode.StageNoteText, FallbackValue=''}"
+                   IsVisible="{Binding InspectorNode.HasStageNote, FallbackValue=False}"
+                   Foreground="{DynamicResource EffectMutedForegroundBrush}" TextWrapping="Wrap" Margin="2,4" />
         <Border x:Name="EffectTagsCard" Classes="editor-card" IsVisible="{Binding ShowEffectTags}">
             <StackPanel Spacing="6">
                 <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Layers.EffectTags}" />

@@ -72,6 +72,31 @@ internal static class PreviewReportViewTests
             Report("""{"signals":[]}""");
             Require(main.PlayFailure == "" && graph.FailedNodes.Count == 0, "The mark goes with the error.");
 
+            // #151: the reason why a stage calculates its particles one by one: on the node that is the cause, on the stage, and on the particle.
+            graph.NavigateToNode([sparks.Id, update.Id], wrong.Id);
+            main.SetSlowStages([new(sparks.Id, true, LiberaFx.Services.Preview.CpuBatchFallback.Logical, wrong.Id)]);
+            main.RefreshPreviewReport();
+            Settle(window);
+            var said = graph.Nodes.Single(node => node.Id == wrong.Id);
+            Require(said.HasStageNote && said.StageNoteText.Contains("Sparks", StringComparison.Ordinal) && graph.Nodes.Count(node => node.HasStageNote) == 1, "The cause says nothing, or another node does.");
+            var mark = View().GetVisualDescendants().OfType<TextBlock>().Single(item => item.Name == "StageNoteMark" && item.IsEffectivelyVisible);
+            Require(mark.Text == said.StageNote && mark.Bounds.Height > 0, "The card does not show the line.");
+            main.ShowDockPanel("Properties");
+            Save("slow-cause");
+            graph.NavigateToNode([], sparks.Id);
+            foreach (var language in new[] { "ja", "en" })
+            {
+                LocalizationService.Shared.SelectedLanguage = LocalizationService.Shared.Languages.First(item => item.Id == language);
+                Settle(window);
+                var card = graph.Nodes.Single(node => node.Id == sparks.Id);
+                Require(card.StageNoteText.Contains(wrong.Name, StringComparison.Ordinal) && card.StageNoteText.Any(letter => letter > 0x3000) == (language == "ja"), card.StageNoteText);
+                Require(window.GetVisualDescendants().OfType<TextBlock>().Any(item => item.Name == "NodeStageNoteText" && item.IsEffectivelyVisible && item.Text == card.StageNoteText), "The Inspector does not say why.");
+                Save("slow-particle-" + language);
+            }
+            main.SetSlowStages([]);
+            main.RefreshPreviewReport();
+            Require(graph.Nodes.All(node => !node.HasStageNote), "The line stays after the cause is gone.");
+
             void Report(string effect)
             {
                 Require(main.PreviewTelemetry.Receive(peer, Encoding.UTF8.GetBytes(
@@ -94,7 +119,7 @@ internal static class PreviewReportViewTests
             if (pictures is null) return;
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
-            using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
+            using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width * 2, (int)window.Bounds.Height * 2), new Vector(192, 192));
             bitmap.Render(window);
             Directory.CreateDirectory(pictures);
             bitmap.Save(Path.Combine(pictures, name + ".png"), PngBitmapEncoderOptions.Default);
