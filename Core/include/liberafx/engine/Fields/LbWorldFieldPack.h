@@ -65,6 +65,13 @@ inline bool setConsumerMatrix(std::uint32_t *words, std::size_t count, const dou
     return true;
 }
 
+// For a consumer that is scaled to nothing: its matrix has no inverse, and setConsumerMatrix is false. No Field is there for it, so every
+// reading is 0, as where no Field reaches. The Point Sets of the block stay: they do not ask where the consumer is.
+inline void hideFields(std::uint32_t *words, std::size_t count) noexcept
+{
+    if (words && count >= kLbHeaderWords) words[1] = 0;
+}
+
 // #455: the grids of fluids in a block. Their cells never cross the CPU: the block lists the grids that it reads, and behind
 // its last word the engine keeps a place for each (blockWords). Once the fluids of the frame have stepped, and before the
 // words go to the GPU, the engine calls placeFluidGrid with the placement that the grid was made with, and then copies the

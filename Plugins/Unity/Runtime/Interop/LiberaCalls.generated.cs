@@ -947,6 +947,11 @@ namespace LiberaFx.Unity
             return LiberaNative.libera_spawnable_host_topology_backend(Host, out backend);
         }
 
+        internal NativeResult AddGpuFrame(IntPtr frames, NativeGpuFrameInput* input, byte* message, ulong messageCapacity)
+        {
+            return LiberaNative.libera_spawnable_host_add_gpu_frame(Host, frames, input, message, messageCapacity);
+        }
+
         internal NativeResult EffectId(out ulong id)
         {
             return LiberaNative.libera_spawnable_host_effect_id(Host, out id);
@@ -1441,6 +1446,20 @@ namespace LiberaFx.Unity
             return room;
         }
 
+        internal ulong Text(uint which, out byte* outText, uint owner = 0, uint index = 0, uint part = 0)
+        {
+            ulong byteCount;
+            NativeDescriptions.Require(LiberaNative.libera_gpu_payload_text(Handle, which, owner, index, part, out outText, out byteCount), "libera_gpu_payload_text");
+            return byteCount;
+        }
+
+        internal ulong List(uint which, out IntPtr outValues, uint owner = 0, uint index = 0)
+        {
+            ulong count;
+            NativeDescriptions.Require(LiberaNative.libera_gpu_payload_list(Handle, which, owner, index, out outValues, out count), "libera_gpu_payload_list");
+            return count;
+        }
+
         internal string NodePackNotice(uint program, uint index, string effect)
         {
             fixed (byte* effectAt = Text(effect, stackalloc byte[LiberaFxPackageNames.TextRoom]))
@@ -1469,6 +1488,13 @@ namespace LiberaFx.Unity
             var field = new NativeGpuParticleField { structSize = (uint)sizeof(NativeGpuParticleField) };
             NativeDescriptions.Require(LiberaNative.libera_gpu_payload_particle_field(Handle, program, index, ref field), "libera_gpu_payload_particle_field");
             return field;
+        }
+
+        internal ulong Bytes()
+        {
+            ulong bytes;
+            NativeDescriptions.Require(LiberaNative.libera_gpu_payload_bytes(Handle, out bytes), "libera_gpu_payload_bytes");
+            return bytes;
         }
 
         internal NativeGpuPointSetPublish PointSetPublish(uint program, uint index)

@@ -100,7 +100,6 @@ step_work::ParticleStepInput LiberaGpuParticleStep(const FLiberaGpuFrame& frame,
 {
     auto input = step_work::ParticleStepInput{};
     input.capacity = capacity;
-    input.particleStride = liberafx::gpu::kLbGpuParticleRowBytes;
     input.qualityTier = frame.QualityTier;
     input.spawnStart = frame.SpawnStart;
     input.spawnCount = frame.SpawnCount;

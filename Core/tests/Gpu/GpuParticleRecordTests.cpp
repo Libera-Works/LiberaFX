@@ -133,13 +133,14 @@ struct Step
 constexpr std::uint32_t kCapacity = 3;
 
 // Two particles are born in the first step and none later.
-static auto play(const Kernel& spawn, const Kernel& update, std::uint32_t layout, const std::vector<float>& steps) -> std::vector<Step>
+static auto play(const Kernel& spawn, const Kernel& update, std::uint32_t layout, const std::vector<float>& steps, const std::vector<lsl::float4>& way = {}) -> std::vector<Step>
 {
     LIBERAFX_CHECK(record::gpuParticleLayoutKnown(layout));
     lsl::gParticles.values.assign(kCapacity * record::gpuParticleRows(layout), {});
     lsl::gRegisters.values.assign(kCapacity * 16, 0);
     lsl::gSpawnState.values.assign(16, 0);
     lsl::gFieldMappings.values.assign(35, {});
+    std::copy(way.begin(), way.end(), lsl::gFieldMappings.values.begin() + 22); // of the emitter in each step
     lsl::gInstances.values.assign(8, {});
     lsl::cCapacity = kCapacity;
     lsl::cSpawnStart = lsl::cSpawnTotal = lsl::cSpawnRange = lsl::cQualityTier = lsl::cParticleBase = 0;
@@ -363,6 +364,19 @@ int main()
         const auto run = playAll(born(1), update, steps);
         const auto& particle = run[0].particles[0];
         LIBERAFX_CHECK(particle.alive && particle.position[1] == 0 && deaths(run, 0) == 0);
+    }
+    for (const auto rested : {0.0f, 1.0f})
+    {
+        // After a rest the births have no way of the emitter; the particles that live have it, and never the mark.
+        auto spawn = born(9), update = Kernel{};
+        const auto way = [](Kernel& kernel, std::uint32_t row, std::uint32_t type) { return kernel.add(2, type, kNone, kNone, row); };
+        spawn.write(kPosition, kFloat3, way(spawn, 11, kFloat3));
+        spawn.write(record::kLbGpuParticleColorSlot, kFloat4, way(spawn, 10, kFloat4));
+        update.write(record::kLbGpuParticleVelocitySlot, kFloat3, way(update, 11, kFloat3));
+        const auto run = play(spawn, update, record::kLbGpuFullParticleLayout, {0.125f, 0.125f}, {{1, 0, 0, 4}, {0, 1, 0, 5}, {0, 0, 1, 6}, {2, 0, 0, 1}, {4, 5, 6, rested}});
+        const auto& first = run[0].particles[0];
+        LIBERAFX_CHECK(first.position[0] == (rested ? 0 : 4) && first.position[2] == (rested ? 0 : 6) && first.color[0] == (rested ? 0 : 2) && first.color[3] == 1);
+        LIBERAFX_CHECK(first.velocity[0] == 0 && run[1].particles[0].velocity[0] == 4 && run[1].particles[0].velocity[2] == 6);
     }
     namedAttributes();
     std::puts("The GPU particle record: ok");

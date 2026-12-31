@@ -74,16 +74,55 @@ give(world, tag, bytes)                 what a read-back brought, at any later t
   and points allocate nothing in a steady frame. Handing over a **grid** still makes one block for each delivery, as before F3: a binding of the last frame may still hold the one before.
 - **A list that is refused** (`libera_gpu_work_make` returns an error) gives its tags back by itself, and a region that it would have cleared is cleared by the next one.
 - **What goes first:** when the world is released, what is on its way is lost and its sources ask for nothing any more; make them anew for the next world. When the host goes, or goes back to its pool, its sources stay out of the lists.
-- **Constraints and topologies** name their place in the package (`payload`, `program`, `constraint` or `draw`) instead of 16 and 45 copied numbers. The values of the step stay in the record until F2.
+- **Constraints and topologies** name their place in the package (`payload`, `program`, `constraint` or `draw`) instead of 16 and 45 copied numbers. The values of the step come from the frame of F2.
 
 What the survey had not seen, or had otherwise:
 
 - The rows 5 to 7 were read as three rings. The larger part is the talk with the host around them, four kinds in three engines: is it collected, is it stopped, register it, say whose it is, name its grid, take it out. All of it is a
   question whose answer goes back into Core.
-- The Draw Matrix still comes from the engine (`libera_gpu_source_place`), because its rows are values of the step: rows 1 and 2, F2.
+- In F3 the Draw Matrix still comes from the engine (`libera_gpu_source_place`), because its rows are values of the step. With F2 Core places the sources of particle systems itself; the domain of a fluid stays with the engine until F7.
 - The camera of the fake lights: Core keeps how large its sum is and reads the projection (`libera_fake_light_next`). The matrix into camera space and the passes stay.
 - Only Godot fades a decal by a cosine (`decal::normalFade`); Unity gives its projector two angles.
 - `libera_spawnable_host_set_gpu_field_source` stays in the C API: the preview without an engine hands its own points over.
+
+#### The values of a step, as step F2 makes them
+
+`liberafx/GpuFrame.h` (C) and `LbGpuFrame.h` (C++). The plugins follow, file by file: [f1-f2-plugins.md](shared-plugin-code-left/f1-f2-plugins.md).
+
+- **A system** (`libera_gpu_system_create`) is one GPU program or fluid of one scope. The host knows it only as long as the engine holds it. Core admits it before the engine makes a buffer: the GPU systems of an effect may hold
+  512 MiB, particles and fluids together, the same in all engines. A refusal names the effect, what it wants, what it holds and the limit. The payload has to be that of the scope.
+- **A frame** has five lists: scopes, systems, steps, topologies, views, and behind them the words of the World Fields and the 35 rows of the field mappings. `LiberaGpuWorkStepValues` of a step is finished: births, seed, time, emitter
+  matrix, events. The engine adds its buffers and, in place, the rows 0 to 15 of the scene depth, which only it has.
+- **The order** is the order of the list: by step of the host; in each step the fluids by their order in the effect, then the particles. A step says whether it is the last one, whether the engine keeps the particles before it (render
+  interpolation), and whether Point Sets are published before it.
+- **begin, add, end, take, give:** hosts are added on their thread, each after its advance. Any thread takes the frames in their order and gives each back; a taken frame does not change. None may be left out, because births would be
+  missing. At most eight wait; the ninth is refused before any system has moved. `give` takes the number of the frame, too: the same memory gets the next frames, and a second give that comes late must not free
+  one of those. Whoever releases the frames while some are out does not wait: they stay until the last give. That fits an engine that unloads its scripts while a render thread still reads.
+- **A frame that fails** leaves every system and source of its host as it was, and the other hosts in the frame alone.
+- **A Draw Matrix without an inverse** (a scale of 0, a common way to hide something) is no error. No World Field is there for that system, all readings are 0, and it steps on. Numbers that are not finite are an error.
+- **A stop by the quality tier** ends the way of the emitter, too: the first step after it has no Emitter Delta.
+- **Several advances in one frame** (after `BUSY` or `onlyDraw`): the births of all of them come, but only as many as the last advance had are spread along its way; the others stand where the emitter is at the end. The number of births is
+  right; the place and the age of those from the advances without a frame are off, at most by the way and the time of these advances. It needs an engine that is eight frames behind, or a pause that
+  moves time. To put it right, the host would have to keep a way for each advance until a frame takes it, and the kernel to read several. That is not worth it while F4 is coming: there an advance makes its frame itself.
+- **Who owns what:** births, burst counter, the matrix of the step before, times and the count of snapshots belong to the system and are touched on the thread of the host only. The frame belongs to whoever has taken it. A steady frame
+  allocates nothing.
+- **For F4:** the world owns one `GpuFrames` and does begin, add and end in `advance`. `take` and `give` stay as they are.
+
+What the survey had not seen, or had otherwise:
+
+- The engines did not agree. Now all do as listed: the time of a system is the effect clock less its start (Godot), not a sum of floats; Emitter Delta moves only in a step (Unreal, Unity); snapshots of Point Sets and the taking of
+  events go by step (Unreal), not by frame; the 512 MiB counted fluids only in Unity and Godot. Two limits are gone, because they refused what fits: a million GPU particles an effect (Godot; Core reads at most that many
+  for one scope, which stays) and 256 MiB a scope (Unreal; a budget from its first GPU assets, no limit of a buffer or of the graphics interface).
+- **Procedural resources** are not in the sum. The host could read their sizes with the package, but not all (a Vertex Animation and a model that reads Point Sets are known only when they are made), and it does not know which are alive or shared. G4
+  gives Core their life and adds them. Until then Unreal, which counted them with the rest, admits up to that much more than before; the limits of their own in Unity and Godot stay.
+- Unreal learns its cameras on the render thread. `libera_gpu_frame_view` makes the rows of a camera there; the frame has them for engines that know their cameras before.
+- The limit of 4,096 renderers in Unreal counts CPU draws, too. It belongs to the draw list (F5, F6).
+- A step with a fixed rate is recorded for one advance. So an engine makes a frame for each advance, also when it draws none of them.
+
+#### Descriptions in place, as step F1 reads them
+
+C++ has had it since #562: `EffectPlan::gpu` hands out one shared `ScopePayload`. C# had only copies of packets, lists and texts; `libera_gpu_payload_text` and `libera_gpu_payload_list` give their address until the payload is released. A
+record (`libera_gpu_payload_program` and the like) is one struct of Core, read when an asset is looked up, not kept in a class. Nothing of a frame needs the description any more: the nodes of matrices, bursts, rate and discontinuity are Core's.
 
 ### 2.3 The draw list (#611)
 
@@ -117,7 +156,7 @@ not a picture; the pictures are proved by our three plugins, which use the same 
 
 ### 2.5 Order, with what the survey expects
 
-Lines away are the estimates of the survey, made by reading. They are the upper end. F1 and F2 have the numbers of the second reading (section 2.8): the first one had put much of F1 into F2.
+Lines away are the estimates of the survey, made by reading. They are the upper end. F1 and F2 have the numbers of the second reading (section 2.8): the first one had put much of F1 into F2. Their trials in Unity and Godot gave less: F1 about 600 and 249 lines, F2 318 and 338 ([what was counted](shared-plugin-code-left/f1-f2-plugins.md)). F2 comes first, with the little of F1 that it needs, and is judged by the rules that exist once.
 
 | Step | Content (row of the survey) | Unreal | Unity | Godot | Danger |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -597,7 +636,7 @@ Three lanes that seldom touch the same files:
 | Lane | Steps | Files |
 | --- | --- | --- |
 | Converter | P1 → P8, then P9 to P12 | `Converter/`, `Editor/Assets/Vm`, `Tools/Write-Vm*` |
-| Frame | E1 → E2 → F1 → F2 → G1, G2 → F4 → F7 | `Core/Source/Host`, `Core/Source/Gpu`, the playback part of the plugins |
+| Frame | E1 → E2 → F2 (F1 later) → G1, G2 → F4 → F7 | `Core/Source/Host`, `Core/Source/Gpu`, the playback part of the plugins |
 | Drawing | F3 → F5 → F6, G4 | `Core/Source/Renderer`, the renderer part of the plugins |
 
 F8 grows with each step. #609 (asset adapters) fits beside them at any time.

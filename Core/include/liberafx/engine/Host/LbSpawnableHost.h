@@ -31,7 +31,7 @@
 namespace liberafx {
 namespace point_set { struct SurfaceEdges; }
 class EffectWorld;
-namespace gpu { class GpuSource; }
+namespace gpu { class GpuSource; class GpuSystem; class GpuFrames; }
 namespace gpu_payload { struct PointSetPublish; struct ParticleField; }
 class GlobalGameIo;
 namespace host { class EffectPlan; }
@@ -393,6 +393,14 @@ public:
     // advance read it. It asks the host itself what the engines had to ask (gpuSystemStopped, collected, readers, fieldOrigin). A source that
     // fails leaves the others alone; the first failure is returned. Owner thread, between advances.
     Result publishGpuSources() noexcept;
+    // Foundation 2, rows 1 and 2: a GPU system of the scope (LbGpuFrame.h). The host keeps no hold on it, as of a source. InsufficientWork: over
+    // the memory that an effect may have. InvalidArgument: its payload is that of another scope or effect. InvalidHandle: the scope's instance is
+    // not alive. effect: its name, for why. why: for the log.
+    Result addGpuSystem(const std::shared_ptr<gpu::GpuSystem>& system, const SpawnableScope& scope, std::string_view effect = {}, std::string* why = nullptr);
+    // After an advance: writes what the systems do in this frame into the frame that is being made, and places their sources (GpuSource::place), so
+    // that publishGpuSources comes after it. On failure the frame has nothing of this host, and every
+    // system and source of it is as it was. Owner thread, between advances.
+    Result fillGpuFrame(gpu::GpuFrames& frames, const LiberaGpuFrameInput& input, std::string* why = nullptr);
     Result setCoordinateBasis(const CoordinateBasis& basis);
     CoordinateBasis coordinateBasis() const noexcept;
     Result setGameSpatialProperty(NameId name, SpatialValueKind kind, const double* values, std::size_t width);

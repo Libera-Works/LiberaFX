@@ -361,7 +361,6 @@ namespace LiberaFx.Unity
             ref var item = ref Next(ref steps, ref stepCount);
             item = new NativeGpuWorkStep { structSize = (uint)sizeof(NativeGpuWorkStep), owner = Owner(kept), part = (uint)part };
             item.values.structSize = (uint)sizeof(NativeGpuWorkStepValues);
-            item.values.particleStride = LiberaGpuLayout.RowStride;
             return ref item;
         }
 
@@ -370,7 +369,7 @@ namespace LiberaFx.Unity
         {
             Simulate(shader);
             ref var item = ref Next(ref stepBatches, ref stepBatchCount);
-            item = new NativeGpuWorkStepBatch { structSize = (uint)sizeof(NativeGpuWorkStepBatch), owner = Owner(kept), particleStride = LiberaGpuLayout.RowStride };
+            item = new NativeGpuWorkStepBatch { structSize = (uint)sizeof(NativeGpuWorkStepBatch), owner = Owner(kept) };
             item.buffers.fieldMappings = NativeGpuWork.Unbound;
             return ref item;
         }

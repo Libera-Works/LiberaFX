@@ -521,6 +521,7 @@ struct ProceduralBandInput {
 LIBERA_RUNTIME_CORE_API void addProceduralBand(Builder& builder, const ProceduralBandInput& input);
 
 // ---- A step of GPU particle systems (GpuParticle.lsl) ----
+// The particle and the event buffers have elements of 16 bytes (kLbGpuParticleRowBytes), however many rows a particle keeps.
 
 inline constexpr std::uint32_t kLbStepTextures = 4;
 
@@ -528,7 +529,6 @@ struct ParticleStepInput {
     std::uint32_t structSize = sizeof(ParticleStepInput);
     std::uint32_t capacity = 0;                   // particles; 0: nothing runs
     std::uint32_t particleBase = 0;               // #278: the first in the pool; of a batch it follows from the slot
-    std::uint32_t particleStride = 16;            // the element size of the engine's particle buffers, for a stand-in
     std::uint32_t worldFieldWords = 0, qualityTier = 0; // tier + 1; 0: not given
     std::uint32_t spawnStart = 0, spawnCount = 0; // the host's range of the ring, not wrapped
     std::uint32_t spawnTotal = 0, emitterSeed = 0; // births before this step
@@ -575,7 +575,7 @@ struct ParticleBatchInput {
     std::uint32_t structSize = sizeof(ParticleBatchInput);
     std::uint32_t capacity = 0;              // of each slot
     std::uint32_t registerWords = 0;         // of a particle, the most that a member needs
-    std::uint32_t particleStride = 16, spawnPerSlot = 0; // as in ParticleStepInput
+    std::uint32_t spawnPerSlot = 0;          // as in ParticleStepInput
     std::uint32_t memberCount = 0;
     const ParticleBatchMember* members = nullptr; // by slot, each slot once; all of one chunk (LbGpuPool.h)
 };

@@ -497,6 +497,15 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(
     LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner, uint32_t index, void* destination, uint64_t capacity,
     uint64_t* outCount);
 
+/* The same text (UTF-8, ends with NUL) and the same list where they lie: they stay as they are until you release the payload, and any thread may read
+   them. So keep the handle and copy neither (docs/design/foundation-2.md section 2.2, step F1). A list that is empty has no address.
+   LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS is put together by libera_gpu_payload_values and lies nowhere: INVALID_ARGUMENT. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_text(
+    LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner, uint32_t index, uint32_t part, const uint8_t** outText,
+    uint64_t* outByteCount);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_list(
+    LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner, uint32_t index, const void** outValues, uint64_t* outCount);
+
 /* #327: the operators of the project's own shaders, from the list that "LiberaFxConverter shaders --project" writes beside
    them. For the whole process: payloads read afterwards may use them, and a payload read before keeps the numbers it got.
    NULL with 0 bytes: none, only the shipped shaders run. On failure nothing changes and message says why, as above. No JSON is read (#589). */

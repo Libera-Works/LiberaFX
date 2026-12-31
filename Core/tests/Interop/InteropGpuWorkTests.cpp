@@ -709,7 +709,6 @@ int main()
         step.buffers = {0, 2, 3, 4, 5, {6, 7, 8, 9}, none, none, none};
         step.values.structSize = sizeof step.values;
         step.values.capacity = 200;
-        step.values.particleStride = 16;
         step.values.spawnCount = 5;
         step.values.time = 6;
         step.values.fieldMappings = mappings;
@@ -722,7 +721,6 @@ int main()
         batch.buffers = {10, none, 12, 13, 14, {15, 16, 17, 18}, none, none, none};
         batch.capacity = 64;
         batch.registerWords = 8;
-        batch.particleStride = 16;
         batch.memberCount = 2;
         batch.members = members;
         inputs.sortCount = 0;
@@ -744,7 +742,7 @@ int main()
         step.buffers.registers = none; // only a batch may do without
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         step.buffers.registers = 2;
-        step.values.particleStride = 0;
+        step.buffers.updateProgram = none;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         inputs.eventsClearCount = inputs.stepCount = inputs.stepBatchCount = 0;
     }

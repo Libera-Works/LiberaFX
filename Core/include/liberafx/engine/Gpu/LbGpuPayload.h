@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -32,6 +33,10 @@
 #ifndef LIBERA_RUNTIME_CORE_API
 #define LIBERA_RUNTIME_CORE_API
 #endif
+
+namespace liberafx {
+struct SpawnablePackage;
+}
 
 namespace liberafx::gpu_payload {
 
@@ -399,6 +404,9 @@ struct AncestorProducer final {
 };
 
 struct ScopePayload final {
+    // Of an EffectPlan: the package that it was read from, and which scope of it (0: the effect, 1 + i: templates[i]). Null: read on its own.
+    std::shared_ptr<const SpawnablePackage> package;
+    std::size_t scope = 0;
     std::vector<Id> containers; // the scope's GPU container snapshots
     std::string renderView = "Game";
     std::vector<std::int32_t> sortGroups;

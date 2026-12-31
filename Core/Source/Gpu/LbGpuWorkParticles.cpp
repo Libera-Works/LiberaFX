@@ -47,7 +47,7 @@ inline auto rangeOf(const ParticleStepInput& step, std::uint32_t capacity) noexc
 struct ParticleBindings {
     std::uint32_t bound[ParticleSlots];
 
-    ParticleBindings(Builder& builder, const ParticleStepBuffers& buffers, std::uint32_t particleStride)
+    ParticleBindings(Builder& builder, const ParticleStepBuffers& buffers)
     {
         constexpr auto module = Module::Particles;
         const auto standIn = [&](std::uint32_t stride, std::uint32_t count, std::uint32_t slot)
@@ -61,7 +61,7 @@ struct ParticleBindings {
         bound[InstructionsSlot] = kLbUnbound;
         bound[WorldFieldSlot] = given(builder, buffers.worldFields, module, WorldFieldSlot);
         bound[EventsSlot] = buffers.events != kLbUnbound ? given(builder, buffers.events, module, EventsSlot)
-            : standIn(particleStride, gpu::kLbGpuFullParticleBytes / particleStride, EventsSlot);
+            : standIn(gpu::kLbGpuParticleRowBytes, gpu::kLbGpuFullParticleRows, EventsSlot);
         bound[FieldMappingsSlot] = bound[InstancesSlot] = kLbUnbound;
         bound[SamplerSlot] = kLbUnbound;
         for (auto index = 0u; index < kLbStepTextures; ++index)
@@ -107,8 +107,6 @@ inline auto filled(Builder& builder, std::uint32_t count, std::uint32_t slot, st
     return index;
 }
 
-inline auto particleStrideFits(std::uint32_t stride) noexcept -> bool { return stride != 0 && gpu::kLbGpuFullParticleBytes % stride == 0; }
-
 } // namespace gpu_work_detail
 
 using namespace gpu_work_detail;
@@ -127,8 +125,8 @@ void addEventsClear(Builder& builder, std::uint32_t events, std::uint32_t copies
 
 auto addParticleStep(Builder& builder, const ParticleStepInput& input, const ParticleStepBuffers& buffers, ParticleStepPart part) -> ParticleStepResources
 {
-    if (input.capacity == 0 || !particleStrideFits(input.particleStride)) return {};
-    auto bindings = ParticleBindings(builder, buffers, input.particleStride);
+    if (input.capacity == 0) return {};
+    auto bindings = ParticleBindings(builder, buffers);
     auto& bound = bindings.bound;
     if (input.clearEvents != 0 && buffers.events != kLbUnbound) builder.resources[bound[EventsSlot]].clear = 1;
     if (buffers.fieldMappings != kLbUnbound) bound[FieldMappingsSlot] = given(builder, buffers.fieldMappings, Module::Particles, FieldMappingsSlot);
@@ -188,10 +186,10 @@ auto addParticleStep(Builder& builder, const ParticleStepInput& input, const Par
 
 void addParticleBatch(Builder& builder, const ParticleBatchInput& input, const ParticleStepBuffers& buffers)
 {
-    if (input.capacity == 0 || input.memberCount == 0 || !input.members || !particleStrideFits(input.particleStride)) return;
+    if (input.capacity == 0 || input.memberCount == 0 || !input.members) return;
     const auto first = input.members[0].slot;
     const auto slots = input.members[input.memberCount - 1].slot - first + 1;
-    auto bindings = ParticleBindings(builder, buffers, input.particleStride);
+    auto bindings = ParticleBindings(builder, buffers);
     auto& bound = bindings.bound;
     if (bound[RegistersSlot] == kLbUnbound)
         bound[RegistersSlot] = made(builder, 4, std::max(slots * input.capacity * input.registerWords, 1u), Module::Particles, RegistersSlot);

@@ -61,7 +61,6 @@ static_assert(sizeof(LiberaGpuWorkStepBuffers) == sizeof(work::ParticleStepBuffe
 static_assert(sizeof(LiberaGpuWorkStepValues) == sizeof(work::ParticleStepInput) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, capacity) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, particleBase) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, particleStride) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, worldFieldWords) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, qualityTier) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, spawnStart) &&
@@ -493,7 +492,6 @@ void addParticles(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
         auto input = work::ParticleBatchInput{};
         input.capacity = item.capacity;
         input.registerWords = item.registerWords;
-        input.particleStride = item.particleStride;
         input.spawnPerSlot = item.spawnPerSlot;
         input.memberCount = item.memberCount;
         input.members = reinterpret_cast<const work::ParticleBatchMember*>(item.members);
@@ -563,9 +561,8 @@ bool sized(const Item* items, std::uint32_t count)
 }
 
 // The buffers that a step cannot do without are there.
-bool stepBuffersReadable(const LiberaGpuWorkStepBuffers& buffers, std::uint32_t particleStride)
+bool stepBuffersReadable(const LiberaGpuWorkStepBuffers& buffers)
 {
-    if (particleStride == 0 || liberafx::gpu::kLbGpuFullParticleBytes % particleStride != 0) return false;
     for (const auto buffer : {buffers.particles, buffers.worldFields, buffers.spawnProgram, buffers.updateProgram, buffers.textures[0],
              buffers.textures[1], buffers.textures[2], buffers.textures[3]})
         if (buffer == LIBERA_GPU_WORK_UNBOUND) return false;
@@ -583,12 +580,12 @@ bool particlesReadable(const LiberaGpuWorkInputs& inputs)
     {
         const auto& item = inputs.steps[index];
         if (item.values.structSize != sizeof item.values || item.part > LIBERA_GPU_WORK_STEP_UPDATE || item.values.capacity > mostParticles ||
-            item.buffers.registers == LIBERA_GPU_WORK_UNBOUND || !stepBuffersReadable(item.buffers, item.values.particleStride)) return false;
+            item.buffers.registers == LIBERA_GPU_WORK_UNBOUND || !stepBuffersReadable(item.buffers)) return false;
     }
     for (auto index = 0u; index < inputs.stepBatchCount; ++index)
     {
         const auto& item = inputs.stepBatches[index];
-        if ((item.memberCount != 0 && !item.members) || !stepBuffersReadable(item.buffers, item.particleStride)) return false;
+        if ((item.memberCount != 0 && !item.members) || !stepBuffersReadable(item.buffers)) return false;
         for (auto member = 0u; member < item.memberCount; ++member)
         {
             const auto& one = item.members[member];

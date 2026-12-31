@@ -384,6 +384,8 @@ struct SpawnableHost::Impl final {
     std::uint32_t seed = 0;
     std::uint32_t seedBelow = 0;
     std::vector<birth_spread::Track> gpuBirths; // #437
+    std::uint64_t gpuFrame = 0; // the last gpuFrames with this scope, and its index there
+    std::uint32_t gpuFrameScope = 0;
   };
   struct TemplateState final {
     const SpawnablePackageTemplate *data = nullptr;
@@ -795,11 +797,33 @@ struct SpawnableHost::Impl final {
     SpawnableScope scope{};
     std::array<std::uint8_t, 16> node{};
     std::array<double, 3> origin{}; // fieldOrigin, which stays while the instance lives
-    std::uint32_t id = 0, kind = 0;
+    std::uint32_t id = 0, kind = 0, lastSystem = 0; // its place in gpuSystems, when it was found
     bool registered = false, filled = false, stopped = false;
   };
   std::vector<GpuSourceEntry> gpuSources;
   std::uint32_t lastGpuSource = 0x80000000u; // above the numbers that an engine counts
+  // Foundation 2, rows 1 and 2 (LbSpawnableHostGraphics.cpp): fluids by their step order, then the particle systems as they came.
+  struct GpuSystemEntry {
+    std::weak_ptr<gpu::GpuSystem> system;
+    SpawnableScope scope{};
+    std::uint64_t bytes = 0;
+    std::uint32_t order = 0;
+    // Of the frame that is being made.
+    std::shared_ptr<gpu::GpuSystem> held;
+    gpu::GpuSystem *eventsOf = nullptr; // publishes the events that it is born of
+    std::uint32_t index = 0;            // in the frame's systems
+    GpuStep ran{};      // runs: the step is one of this system
+    bool runs = false;  // its particles step
+    const std::uint32_t *words = nullptr;    // the World Fields of the host that were copied last,
+    std::array<std::uint32_t, 4> wordsAt{};  // and where: first, words, upload, block
+    std::uint32_t lastEvents = 0;            // where eventsOf was found
+  };
+  struct GpuFrameMaker;
+  std::vector<GpuSystemEntry> gpuSystems;
+  std::uint64_t gpuSystemBytes = 0; // of gpuSystems; at most kLbEffectMemoryBytes
+  std::uint64_t gpuFrames = 0;         // so far; InstanceInfo::gpuFrame
+  bool gpuRested = false;              // ownerRested of an advance that no frame has seen yet
+  void sweepGpuSystems(bool hold) noexcept;
   double frameDelta = 0;
   double realElapsed = 0, effectElapsed = 0, realFrameDelta = 0, timeScale = 1;
   // #144 stage 5: the clocks accumulate in exact ticks (Core/Source/Host/LbTicks.h); realElapsed and effectElapsed are their

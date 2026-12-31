@@ -289,7 +289,10 @@ auto SpawnableHost::advanceFrameImpl(double at, double delta, bool effectWorld, 
   impl_->endCpuGroupFrame();
   if (!fixed && result == Result::Ok && !impl_->warmingUp) impl_->recordGpuBirths(0);
   // A jump of the owner counts for the steps of one advance; without a step it waits for the next.
-  if (result == Result::Ok && !still && (!fixed || impl_->fixedStepsLast != 0)) impl_->ownerJumped = impl_->ownerRested = false;
+  if (result == Result::Ok && !still && (!fixed || impl_->fixedStepsLast != 0)) {
+    impl_->gpuRested = impl_->gpuRested || impl_->ownerRested;
+    impl_->ownerJumped = impl_->ownerRested = false;
+  }
   return result;
 }
 

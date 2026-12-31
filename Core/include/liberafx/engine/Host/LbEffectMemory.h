@@ -18,11 +18,11 @@ inline auto fitsEffectMemory(std::uint64_t held, std::uint64_t wanted) noexcept 
     return held <= kLbEffectMemoryBytes && wanted <= kLbEffectMemoryBytes - held;
 }
 
-// What an engine writes into its log when something does not fit.
+// What an engine writes into its log when something does not fit. effect: its name; empty when nobody gave one.
 inline auto effectMemoryRefusal(std::string_view effect, std::uint64_t held, std::uint64_t wanted) -> std::string
 {
     const auto mebibytes = [](std::uint64_t bytes) { return std::to_string(bytes / (1024 * 1024) + (bytes % (1024 * 1024) != 0 ? 1 : 0)); };
-    return "The effect '" + std::string(effect) + "' needs " + mebibytes(wanted) + " MiB more graphics memory. It holds " + mebibytes(held) +
+    return (effect.empty() ? std::string("The effect") : "The effect '" + std::string(effect) + "'") + " needs " + mebibytes(wanted) + " MiB more graphics memory. It holds " + mebibytes(held) +
         " MiB, and one effect may hold " + mebibytes(kLbEffectMemoryBytes) +
         " MiB. Use smaller grids, lower capacities or fewer instances at once.";
 }

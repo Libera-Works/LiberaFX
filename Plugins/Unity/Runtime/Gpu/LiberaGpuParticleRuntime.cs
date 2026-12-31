@@ -505,7 +505,7 @@ namespace LiberaFx.Unity
         {
             var values = new NativeGpuWorkStepValues
             {
-                capacity = (uint)program.capacity, particleBase = (uint)state.ParticleBase, particleStride = LiberaGpuLayout.RowStride, // #278
+                capacity = (uint)program.capacity, particleBase = (uint)state.ParticleBase, // #278
                 worldFieldWords = (uint)worldFieldWordCount, qualityTier = (uint)qualityTier, spawnStart = step.start, spawnCount = step.count,
                 spawnTotal = step.bornBefore, emitterSeed = emitterSeed, spawnPerSlot = LiberaGpuPool.LiveOnly ? 0u : 1u, deltaTime = deltaTime, time = elapsed,
                 remembers = program.remembers

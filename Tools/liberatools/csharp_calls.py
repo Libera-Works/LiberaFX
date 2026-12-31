@@ -110,7 +110,7 @@ class Writer:
                     given.append(f'out {called}')
                 continue
             text = rules.parameter(item)
-            taken.append(text)
+            taken.insert(self._required(taken), text)
             given.append((re.match(r'(out|ref) ', text) or [''])[0] + self.safe(name))
         return self._text(calls, function, taken, given, pins, checks, before, outs, copy)
 

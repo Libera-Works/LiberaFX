@@ -415,10 +415,16 @@ uint4 LiberaGpuParticleUniform(uint aux, uint integer, LiberaParticle p, uint at
     // #182 Emitter Delta Matrix rows (7-10, Float4) and Delta Position (11, Float3), FieldMappings rows 22-26.
     else if (aux >= 7u && aux <= 11u && part >= 0.0 && LIBERA_LOAD(Instructions, 1u).y != 0u && LiberaGpuBirthMoves(sim))
         result = asuint(LiberaGpuBirthDelta(sim, part, aux - 7u)); // #437
-    // #502: any other birth is where the emitter is now, which has not moved since.
-    else if (aux >= 7u && aux <= 11u && bornNow && LIBERA_LOAD(Instructions, 1u).y != 0u)
+    // #502: any other birth is where the emitter is now, which has not moved since. After a rest of the effect (the last lane of the
+    // Delta Position) its Spawn has no way either: what the emitter went meanwhile is not the way of one step.
+    else if (aux >= 7u && aux <= 11u && (LIBERA_LOAD(Instructions, 1u).y != 0u ? bornNow
+        : LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuEmitterDeltaRow() + 4u).w != 0.0))
         result = asuint(float4(aux == 7u ? 1.0 : 0.0, aux == 8u ? 1.0 : 0.0, aux == 9u ? 1.0 : 0.0, aux == 10u ? 1.0 : 0.0));
-    else if (aux >= 7u && aux <= 11u) result = asuint(LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u));
+    else if (aux >= 7u && aux <= 11u)
+    {
+        float4 row = LIBERA_LOAD(FieldMappings, sim.mapBase + LiberaGpuEmitterDeltaRow() + aux - 7u);
+        result = asuint(float4(row.xyz, aux == 11u ? 0.0 : row.w));
+    }
     // #128 Owner Discontinuity (FieldMappings rows LiberaGpuDiscontinuityRow() + 0..5): 24 Happened, 25 Kind,
     // 26 Distance (row 0 lanes), 27 Offset (row 1), 28-31 the Delta Matrix rows (rows 2-5).
     else if (aux >= 24u && aux <= 26u)

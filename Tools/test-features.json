@@ -1457,6 +1457,8 @@
       "paths": [
         "Tests/GpuFastMathTests.cs",
         "Tests/IrOwnerTests.cs",
+        "Core/include/liberafx/GpuFrame.h",
+        "Core/include/liberafx/engine/Gpu/LbGpuFrame.h",
         "Editor/Assets/Gpu/**",
         "Tools/Write-GpuLayout.py",
         "Core/include/liberafx/engine/Gpu/LbGpuLayout.generated.h",

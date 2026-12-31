@@ -90,7 +90,7 @@ before. An advance of one part changes nothing.
 While an effect stands still (frozen, a time scale of 0, held by its budget) its owner may go elsewhere: the first step after it
 spreads nothing. Its Spawn has no Emitter Delta either (2027-01-01): the delta covers the whole rest but the step has the time of one frame, so
 births that inherit the velocity flew away with all of it. The particles that lived through the rest still get the whole delta in
-their Update, because they follow the emitter by it. (GPU particles: from the frame of foundation 2 on.)
+their Update, because they follow the emitter by it. (GPU particles: in an engine that draws from the frames of foundation 2.)
 
 A birth that is not spread is born where the emitter is at the end of the step. So the Emitter Delta of its first Update is
 none, on the CPU and on the GPU, also for births of GPU events (#502). Its Spawn still reads the whole step's (Inherit Velocity), also

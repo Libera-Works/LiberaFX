@@ -59,6 +59,7 @@ public:
 
     // Simulation or domain space to effect world, row-major, for column vectors: before a publish whenever it has moved. False: not finite.
     auto place(const double matrix[16]) noexcept -> bool;
+    [[nodiscard]] auto placed() const noexcept -> const std::array<double, 16>& { return matrix_; }
 
     // Any thread. The system begins anew: what is on its way is dropped, and a Point Set is empty before its next points.
     void forget();

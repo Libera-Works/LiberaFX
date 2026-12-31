@@ -28,6 +28,9 @@ auto text(LiberaGpuPayloadHandle handle, uint32_t which, uint32_t owner, uint32_
     if (size)
         require(libera_gpu_payload_string(handle, which, owner, index, part, reinterpret_cast<uint8_t*>(bytes.data()), size, &size) ==
             LIBERA_OK);
+    const std::uint8_t* lies = nullptr; // the same, where it lies
+    require(libera_gpu_payload_text(handle, which, owner, index, part, &lies, &size) == LIBERA_OK && size == bytes.size());
+    require(bytes == reinterpret_cast<const char*>(lies));
     return bytes;
 }
 
@@ -39,6 +42,15 @@ auto values(LiberaGpuPayloadHandle handle, uint32_t which, uint32_t owner, uint3
     require(first == (count ? LIBERA_INSUFFICIENT_WORK : LIBERA_OK));
     auto out = std::vector<T>(static_cast<std::size_t>(count) * width);
     if (count) require(libera_gpu_payload_values(handle, which, owner, index, out.data(), count, &count) == LIBERA_OK);
+    const void *lies = nullptr, *again = nullptr;
+    const auto result = libera_gpu_payload_list(handle, which, owner, index, &lies, &count);
+    if (which == LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS) require(result == LIBERA_INVALID_ARGUMENT && !lies);
+    else
+    {
+        require(result == LIBERA_OK && static_cast<std::size_t>(count) * width == out.size() && (lies != nullptr) == !out.empty());
+        require(out.empty() || std::memcmp(lies, out.data(), out.size() * sizeof(T)) == 0);
+        require(libera_gpu_payload_list(handle, which, owner, index, &again, &count) == LIBERA_OK && again == lies);
+    }
     return out;
 }
 
@@ -250,6 +262,13 @@ void crafted()
     program.structSize = sizeof(program);
     require(libera_gpu_payload_program(handle, 0, &program) == LIBERA_INVALID_ARGUMENT);
     require(libera_gpu_payload_string(handle, 99, 0, 0, 0, nullptr, 0, &byteCount) == LIBERA_INVALID_ARGUMENT);
+    const std::uint8_t* lies = small;
+    const void* list = small;
+    require(libera_gpu_payload_text(handle, 99, 0, 0, 0, &lies, &byteCount) == LIBERA_INVALID_ARGUMENT && !lies && byteCount == 0);
+    require(libera_gpu_payload_text(handle, LIBERA_GPU_STRING_RENDER_VIEW, 0, 0, 0, nullptr, &byteCount) == LIBERA_INVALID_ARGUMENT);
+    require(libera_gpu_payload_text(nullptr, LIBERA_GPU_STRING_RENDER_VIEW, 0, 0, 0, &lies, &byteCount) == LIBERA_INVALID_HANDLE);
+    require(libera_gpu_payload_list(handle, LIBERA_GPU_VALUES_KERNEL_PACKET, 0, 0, &list, &byteCount) == LIBERA_INVALID_ARGUMENT && !list);
+    require(libera_gpu_payload_list(nullptr, LIBERA_GPU_VALUES_CONTAINERS, 0, 0, &list, &byteCount) == LIBERA_INVALID_HANDLE);
     libera_gpu_payload_destroy(handle);
     require(libera_gpu_payload_info(nullptr, &info) == LIBERA_INVALID_HANDLE);
 

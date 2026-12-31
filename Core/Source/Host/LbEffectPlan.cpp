@@ -209,7 +209,10 @@ Result EffectPlan::gpu(std::size_t scope, std::uint32_t featureLevel, std::share
         return effect_plan_detail::readOnce(impl_->mutex, impl_->gpus, scope, featureLevel, false, out,
             [&](::liberafx::gpu_payload::ScopePayload &value) {
                 const auto source = ::liberafx::gpu_payload::ScopeSource{block.data(), block.size(), render.data(), render.size(), featureLevel, impl_->opened(scope)};
-                return ::liberafx::gpu_payload::readGpuPayload(source, value, error);
+                const auto result = ::liberafx::gpu_payload::readGpuPayload(source, value, error);
+                value.package = impl_->package;
+                value.scope = scope;
+                return result;
             });
     }
     catch (...) { return Result::InsufficientWork; }

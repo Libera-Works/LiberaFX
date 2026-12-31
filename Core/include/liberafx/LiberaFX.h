@@ -22,6 +22,7 @@
 #include "liberafx/Readbacks.h"
 #include "liberafx/GpuPool.h"
 #include "liberafx/GpuWork.h"
+#include "liberafx/GpuFrame.h"
 #include "liberafx/CustomNodes.h"
 #include "liberafx/Statistics.h"
 #include "liberafx/Live.h"

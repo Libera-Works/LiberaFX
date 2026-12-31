@@ -5,6 +5,7 @@
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuFrame.h"
 
 #include <algorithm>
 #include <cstring>
@@ -826,10 +827,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_ancestor_producer(
     return copyOut(full, producer);
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner,
-    uint32_t index, uint32_t part, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount)
+namespace interop_gpu_payload_detail {
+// The text, or null: the package has no such place.
+auto textOf(LiberaGpuPayloadHandle payload, std::uint32_t which, std::uint32_t owner, std::uint32_t index, std::uint32_t part) -> const std::string*
 {
-    if (!payload) return LIBERA_INVALID_HANDLE;
     const auto& scope = payload->payload;
     const std::string* text = nullptr;
     const auto* item = program(payload, owner);
@@ -906,24 +907,25 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandl
     }
     default: break;
     }
-    return text ? copyText(*text, destination, capacity, outByteCount) : LIBERA_INVALID_ARGUMENT;
+    return text;
 }
 
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner,
-    uint32_t index, void* destination, uint64_t capacity, uint64_t* outCount)
+struct Values final {
+    const void* data = nullptr;
+    std::size_t count = 0, element = 0; // element 0: the package has no such list
+};
+
+auto valuesOf(LiberaGpuPayloadHandle payload, std::uint32_t which, std::uint32_t owner, std::uint32_t index) -> Values
 {
-    if (!payload) return LIBERA_INVALID_HANDLE;
     const auto& scope = payload->payload;
     const auto* item = program(payload, owner);
-    const auto bytes = [&](const std::vector<std::uint8_t>& values) {
-        return copyBytes(values.data(), values.size(), 1, destination, capacity, outCount);
-    };
+    const auto bytes = [](const std::vector<std::uint8_t>& values) { return Values{values.data(), values.size(), 1}; };
     switch (which)
     {
     case LIBERA_GPU_VALUES_CONTAINERS:
-        return copyBytes(scope.containers.data(), scope.containers.size(), 16, destination, capacity, outCount);
+        return Values{scope.containers.data(), scope.containers.size(), 16};
     case LIBERA_GPU_VALUES_PARENT_SCOPES:
-        return copyBytes(scope.parentScopes.data(), scope.parentScopes.size(), 16, destination, capacity, outCount);
+        return Values{scope.parentScopes.data(), scope.parentScopes.size(), 16};
     case LIBERA_GPU_VALUES_KERNEL_PACKET:
         if (item && index < 2) return bytes(item->kernels[index].packet);
         break;
@@ -935,13 +937,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(LiberaGpuPayloadHandl
         if (which == LIBERA_GPU_VALUES_RENDERER_RENDER_GRAPH) return bytes(binding->renderGraph.packet);
         static const std::vector<double> none;
         const auto& values = binding->spriteAnimation ? binding->spriteAnimation->values : none;
-        return copyBytes(values.data(), values.size(), sizeof(double), destination, capacity, outCount);
-    }
-    case LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS:
-    {
-        const auto* binding = renderer(payload, owner, index);
-        if (!binding) break;
-        return liberafx::draw::detail::copyMaterialParameterBlocks(binding->materialParameters, destination, capacity, outCount);
+        return Values{values.data(), values.size(), sizeof(double)};
     }
     case LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_PACKET:
     case LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_INPUTS:
@@ -953,17 +949,66 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(LiberaGpuPayloadHandl
         if (which == LIBERA_GPU_VALUES_TOPOLOGY_CUSTOM_PACKET) return bytes(draw->custom ? draw->custom->packet : nothing);
         if (which == LIBERA_GPU_VALUES_TOPOLOGY_RENDER_GRAPH) return bytes(draw->renderGraph ? draw->renderGraph->packet : nothing);
         const auto count = draw->custom ? draw->custom->inputs.size() * 4 : 0u;
-        return copyBytes(count ? draw->custom->inputs.data() : nullptr, count, sizeof(float), destination, capacity, outCount);
+        return Values{count ? draw->custom->inputs.data() : nullptr, count, sizeof(float)};
     }
     case LIBERA_GPU_VALUES_TOPOLOGY_POINT_VALUES:
     {
         const auto* draw = topology(payload, owner, index);
         if (!draw) break;
-        return copyBytes(draw->pointValues.data(), draw->pointValues.size(), sizeof(std::uint32_t), destination, capacity, outCount);
+        return Values{draw->pointValues.data(), draw->pointValues.size(), sizeof(std::uint32_t)};
     }
     default: break;
     }
-    return LIBERA_INVALID_ARGUMENT;
+    return {};
+}
+} // namespace interop_gpu_payload_detail
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_text(LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner, uint32_t index,
+    uint32_t part, const uint8_t** outText, uint64_t* outByteCount)
+{
+    if (outText) *outText = nullptr;
+    if (outByteCount) *outByteCount = 0;
+    if (!payload) return LIBERA_INVALID_HANDLE;
+    const auto* text = outText && outByteCount ? textOf(payload, which, owner, index, part) : nullptr;
+    if (!text) return LIBERA_INVALID_ARGUMENT;
+    *outText = reinterpret_cast<const uint8_t*>(text->c_str());
+    *outByteCount = text->size();
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_list(LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner, uint32_t index,
+    const void** outValues, uint64_t* outCount)
+{
+    if (outValues) *outValues = nullptr;
+    if (outCount) *outCount = 0;
+    if (!payload) return LIBERA_INVALID_HANDLE;
+    const auto values = outValues && outCount ? valuesOf(payload, which, owner, index) : Values{};
+    if (!values.element) return LIBERA_INVALID_ARGUMENT;
+    if (values.count) *outValues = values.data;
+    *outCount = values.count;
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_string(LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner,
+    uint32_t index, uint32_t part, uint8_t* destination, uint64_t capacity, uint64_t* outByteCount)
+{
+    if (!payload) return LIBERA_INVALID_HANDLE;
+    const auto* text = textOf(payload, which, owner, index, part);
+    return text ? copyText(*text, destination, capacity, outByteCount) : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_values(LiberaGpuPayloadHandle payload, uint32_t which, uint32_t owner,
+    uint32_t index, void* destination, uint64_t capacity, uint64_t* outCount)
+{
+    if (!payload) return LIBERA_INVALID_HANDLE;
+    if (which == LIBERA_GPU_VALUES_RENDERER_MATERIAL_PARAMETERS)
+    {
+        const auto* binding = renderer(payload, owner, index);
+        if (!binding) return LIBERA_INVALID_ARGUMENT;
+        return liberafx::draw::detail::copyMaterialParameterBlocks(binding->materialParameters, destination, capacity, outCount);
+    }
+    const auto values = valuesOf(payload, which, owner, index);
+    return values.element ? copyBytes(values.data, values.count, values.element, destination, capacity, outCount) : LIBERA_INVALID_ARGUMENT;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_draw_levels_entry(
@@ -1047,4 +1092,120 @@ const char* LIBERA_INTEROP_CALL libera_gpu_batch_fallback_name(uint32_t fallback
 {
     return fallback < static_cast<uint32_t>(liberafx::gpu_batch::Fallback::Count)
         ? liberafx::gpu_batch::fallbackName(static_cast<liberafx::gpu_batch::Fallback>(fallback)) : "unknown";
+}
+
+// ---- The GPU systems of a host and their frame (liberafx/GpuFrame.h) ----
+
+// Defined with the CPU particle interop: a zero container and instance 0 select the root.
+auto readCpuParticleScope(const uint8_t containerId[16], uint64_t instanceId, liberafx::SpawnableScope& out) -> bool;
+
+struct LiberaGpuSystem final { std::shared_ptr<liberafx::gpu::GpuSystem> system; };
+struct LiberaGpuFrames final { liberafx::gpu::GpuFrames frames; };
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_system_create(LiberaSpawnableHostHandle host, const LiberaGpuSystemInput* input,
+    const char* effect, LiberaGpuSystemHandle* outSystem, char* message, uint64_t messageCapacity)
+{
+    if (message && messageCapacity) message[0] = '\0';
+    if (!outSystem) return LIBERA_INVALID_ARGUMENT;
+    *outSystem = nullptr;
+    auto scope = liberafx::SpawnableScope{};
+    if (!input || input->structSize != sizeof(LiberaGpuSystemInput) || !input->payload || !input->payload->payload.package || input->reserved || input->kind > LIBERA_GPU_SYSTEM_FLUID3D ||
+        !readCpuParticleScope(input->containerId, input->instanceId, scope)) return LIBERA_INVALID_ARGUMENT;
+    const auto name = effect ? std::string_view(effect) : std::string_view{};
+    const auto result = liberafx::interop_detail::guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        auto made = std::make_unique<LiberaGpuSystem>();
+        made->system = liberafx::gpu::GpuSystem::create(input->payload->shared, static_cast<liberafx::gpu::GpuSystemKind>(input->kind), input->index, input->user);
+        if (!made->system) return LIBERA_INVALID_ARGUMENT;
+        auto why = std::string{};
+        const auto result = liberafx::interop_detail::findSpawnableHost(host)->addGpuSystem(made->system, scope, name, &why);
+        writeMessage(why, message, messageCapacity);
+        if (result == liberafx::Result::Ok) *outSystem = made.release();
+        return static_cast<LiberaResult>(result);
+    });
+    if (result == LIBERA_OUT_OF_MEMORY) writeMessage("The computer has no memory left for a GPU system.", message, messageCapacity);
+    return result;
+}
+
+void LIBERA_INTEROP_CALL libera_gpu_system_release(LiberaGpuSystemHandle system) { delete system; }
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_bytes(LiberaGpuPayloadHandle payload, uint64_t* outBytes)
+{
+    if (!payload) return LIBERA_INVALID_HANDLE;
+    if (!outBytes) return LIBERA_INVALID_ARGUMENT;
+    *outBytes = liberafx::gpu::scopeBytes(payload->payload);
+    return LIBERA_OK;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_frames_create(LiberaGpuFramesHandle* outFrames)
+{
+    if (!outFrames) return LIBERA_INVALID_ARGUMENT;
+    *outFrames = new (std::nothrow) LiberaGpuFrames{};
+    return *outFrames ? LIBERA_OK : LIBERA_OUT_OF_MEMORY;
+}
+
+void LIBERA_INTEROP_CALL libera_gpu_frames_release(LiberaGpuFramesHandle frames)
+{
+    if (frames && frames->frames.close()) delete frames;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_frames_begin(LiberaGpuFramesHandle frames)
+{
+    if (!frames) return LIBERA_INVALID_HANDLE;
+    try { return static_cast<LiberaResult>(frames->frames.begin()); }
+    catch (const std::bad_alloc&) { return LIBERA_OUT_OF_MEMORY; }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_add_gpu_frame(LiberaSpawnableHostHandle host, LiberaGpuFramesHandle frames,
+    const LiberaGpuFrameInput* input, char* message, uint64_t messageCapacity)
+{
+    if (message && messageCapacity) message[0] = '\0';
+    if (!frames) return LIBERA_INVALID_HANDLE;
+    if (!input) return LIBERA_INVALID_ARGUMENT;
+    return liberafx::interop_detail::guardedSpawnable(host, [&]() -> LiberaResult
+    {
+        auto why = std::string{};
+        const auto result = liberafx::interop_detail::findSpawnableHost(host)->fillGpuFrame(frames->frames, *input, &why);
+        writeMessage(why, message, messageCapacity);
+        return static_cast<LiberaResult>(result);
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_frames_end(LiberaGpuFramesHandle frames)
+{
+    return frames ? static_cast<LiberaResult>(frames->frames.end()) : LIBERA_INVALID_HANDLE;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_frames_take(LiberaGpuFramesHandle frames, const LiberaGpuFrame** outFrame)
+{
+    if (!outFrame) return LIBERA_INVALID_ARGUMENT;
+    *outFrame = nullptr;
+    if (!frames) return LIBERA_INVALID_HANDLE;
+    *outFrame = frames->frames.take();
+    return *outFrame ? LIBERA_OK : LIBERA_NOT_READY;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_frames_give(LiberaGpuFramesHandle frames, const LiberaGpuFrame* frame, uint64_t number)
+{
+    if (!frames) return LIBERA_INVALID_HANDLE;
+    auto last = false;
+    const auto given = frames->frames.giveLast(frame, number, last);
+    if (last) delete frames; // released before
+    return given ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_frame_view(const LiberaCoordinateBasis* basis, const double* effectOrigin,
+    const LiberaGpuFrameCamera* camera, LiberaGpuFrameView* outView)
+{
+    if (!camera || !outView) return LIBERA_INVALID_ARGUMENT;
+    const auto from = basis ? liberafx::CoordinateBasis{{basis->axisX, basis->axisY, basis->axisZ}, basis->unitsPerMetre} : liberafx::CoordinateBasis{};
+    return liberafx::gpu::frameView(from, effectOrigin, camera, *outView) ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_gpu_frame_depth(const LiberaCoordinateBasis* basis, const double* effectOrigin,
+    const float* draw, const LiberaGpuFrameDepth* picture, float* outRows)
+{
+    if (!draw || !picture || !outRows) return LIBERA_INVALID_ARGUMENT;
+    const auto from = basis ? liberafx::CoordinateBasis{{basis->axisX, basis->axisY, basis->axisZ}, basis->unitsPerMetre} : liberafx::CoordinateBasis{};
+    return liberafx::gpu::frameDepth(from, effectOrigin, draw, *picture, outRows) ? LIBERA_OK : LIBERA_INVALID_ARGUMENT;
 }

@@ -72,7 +72,6 @@ void DispatchBatch(FRHICommandListImmediate& commandList, const TArray<FLiberaGp
     auto batch = work::ParticleBatchInput{};
     batch.capacity = pool.Capacity;
     batch.registerWords = leader.MaximumRegisters;
-    batch.particleStride = liberafx::gpu::kLbGpuParticleRowBytes;
     batch.spawnPerSlot = GLiberaGpuLiveOnly ? 0 : 1;
     batch.memberCount = uint32(places.Num());
     batch.members = places.GetData();

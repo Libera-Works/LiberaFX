@@ -262,7 +262,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkEventsClear {
     uint32_t copies;                   /* particles in it, an even number */
 } LiberaGpuWorkEventsClear;
 
-/* The external buffers and textures of a step. */
+/* The external buffers and textures of a step. particles and events have elements of 16 bytes, however many rows a particle keeps. */
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkStepBuffers {
     uint32_t particles;
     uint32_t registers;                /* as many words as the program has registers, for each particle; UNBOUND in a batch: made */
@@ -276,9 +276,8 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkStepBuffers {
 /* What one system does in one step. */
 typedef struct LiberaGpuWorkStepValues {
     uint32_t structSize;
-    uint32_t capacity;                 /* particles; 0: nothing runs. Of a batch the first five after structSize are not read, but qualityTier is */
+    uint32_t capacity;                 /* particles; 0: nothing runs. Of a batch the first four after structSize are not read, but qualityTier is */
     uint32_t particleBase;             /* the first in its pool */
-    uint32_t particleStride;           /* the element size of the particle buffers */
     uint32_t worldFieldWords;
     uint32_t qualityTier;              /* tier + 1; 0: not given */
     uint32_t spawnStart, spawnCount;   /* the births as a range of the ring, not wrapped */
@@ -316,7 +315,7 @@ typedef struct LiberaGpuWorkStepBatch {
     LiberaGpuWorkStepBuffers buffers;
     uint32_t capacity;                 /* particles of a slot */
     uint32_t registerWords;            /* of a particle */
-    uint32_t particleStride, spawnPerSlot; /* as in LiberaGpuWorkStepValues */
+    uint32_t spawnPerSlot;             /* as in LiberaGpuWorkStepValues */
     uint32_t memberCount;
     const LiberaGpuWorkStepMember* members; /* in ascending order of the slots, each slot once */
 } LiberaGpuWorkStepBatch;

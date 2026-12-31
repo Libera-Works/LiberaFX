@@ -1164,61 +1164,6 @@ namespace LiberaFx
         internal ulong waitingSignals, mostWaitingSignals, typeMismatches, droppedProperties, droppedSignals;
     }
 
-    // liberafx/GpuPool.h
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuPoolPacket
-    {
-        internal IntPtr data;
-        internal ulong size;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuPoolProgram
-    {
-        internal uint structSize, capacity, particleLayout, registerWords;
-        internal NativeGpuPoolPacket* packets;
-        internal uint packetCount;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuPoolSlot
-    {
-        internal uint pool, chunk, slot, slots, newChunk;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuPoolTotals
-    {
-        internal uint structSize, waiting;
-        internal ulong pools, chunks, slots, usedSlots, bytes, usedBytes, allocations;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuStepEntry
-    {
-        internal ulong system;
-        internal fixed ulong textures[4];
-        internal uint step, fallback, pool, chunk, slot, reserved;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuStepRun
-    {
-        internal uint first, count, batch;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuSpawnClock
-    {
-        internal fixed ulong state[4];
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuSpawnStep
-    {
-        internal uint start, count, bornBefore, frame, constraintTotal;
-    }
-
     // liberafx/Readbacks.h
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuSourceInput
@@ -1755,8 +1700,8 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkStepValues
     {
-        internal uint structSize, capacity, particleBase, particleStride, worldFieldWords, qualityTier, spawnStart, spawnCount, spawnTotal;
-        internal uint emitterSeed, eventSpawn, takeEvents, clearEvents, spawnPerSlot, remembers;
+        internal uint structSize, capacity, particleBase, worldFieldWords, qualityTier, spawnStart, spawnCount, spawnTotal, emitterSeed;
+        internal uint eventSpawn, takeEvents, clearEvents, spawnPerSlot, remembers;
         internal float deltaTime, time;
         internal fixed float emitterPosition[3];
         internal fixed float emitterRows[16];
@@ -1784,7 +1729,7 @@ namespace LiberaFx
     {
         internal uint structSize, owner;
         internal NativeGpuWorkStepBuffers buffers;
-        internal uint capacity, registerWords, particleStride, spawnPerSlot, memberCount;
+        internal uint capacity, registerWords, spawnPerSlot, memberCount;
         internal NativeGpuWorkStepMember* members;
     }
 
@@ -2014,6 +1959,153 @@ namespace LiberaFx
         internal uint fluid3DLightCount, proceduralCount;
         internal NativeGpuWorkFluid3DLight* fluid3DLights;
         internal NativeGpuWorkProcedural* procedurals;
+    }
+
+    // liberafx/GpuFrame.h
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuSystemInput
+    {
+        internal uint structSize, kind;
+        internal IntPtr payload;
+        internal uint index, reserved;
+        internal fixed byte containerId[16];
+        internal ulong instanceId, user;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuFrameScope
+    {
+        internal fixed byte containerId[16];
+        internal ulong instanceId;
+        internal uint views, viewCount;
+        internal float finishTime, finishProgress;
+        internal fixed float clock[5];
+        internal float time, blend;
+        internal uint qualityTier, over, reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuFrameSystem
+    {
+        internal ulong user;
+        internal uint kind, scope, flags, stepCount, topologies, topologyCount;
+        internal float time;
+        internal fixed float draw[16];
+        internal uint reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuFrameTopology
+    {
+        internal fixed float pointsToEffect[12];
+        internal float width;
+        internal fixed float tint[4];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuFrameStep
+    {
+        internal uint system, round, flags, constraintTotal, worldFields, worldFieldWords, worldFieldUpload, mappings;
+        internal NativeGpuWorkStepValues values;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuFrameView
+    {
+        internal fixed float view[16];
+        internal fixed float projection[4];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuFrame
+    {
+        internal uint structSize, scopeCount, systemCount, stepCount, topologyCount, viewCount;
+        internal ulong wordCount, mappingCount, number;
+        internal NativeGpuFrameScope* scopes;
+        internal NativeGpuFrameSystem* systems;
+        internal NativeGpuFrameStep* steps;
+        internal NativeGpuFrameTopology* topologies;
+        internal NativeGpuFrameView* views;
+        internal uint* words;
+        internal float* mappings;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuFrameCamera
+    {
+        internal fixed double cameraToWorld[16];
+        internal fixed double projection[4];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuFrameInput
+    {
+        internal uint structSize, cameraCount;
+        internal NativeGpuFrameCamera* cameras;
+        internal uint onlyDraw, reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuFrameDepth
+    {
+        internal fixed double worldToView[16];
+        internal fixed double projection[2];
+        internal uint orthographic, width;
+    }
+
+    // liberafx/GpuPool.h
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuPoolPacket
+    {
+        internal IntPtr data;
+        internal ulong size;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuPoolProgram
+    {
+        internal uint structSize, capacity, particleLayout, registerWords;
+        internal NativeGpuPoolPacket* packets;
+        internal uint packetCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuPoolSlot
+    {
+        internal uint pool, chunk, slot, slots, newChunk;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuPoolTotals
+    {
+        internal uint structSize, waiting;
+        internal ulong pools, chunks, slots, usedSlots, bytes, usedBytes, allocations;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuStepEntry
+    {
+        internal ulong system;
+        internal fixed ulong textures[4];
+        internal uint step, fallback, pool, chunk, slot, reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuStepRun
+    {
+        internal uint first, count, batch;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuSpawnClock
+    {
+        internal fixed ulong state[4];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGpuSpawnStep
+    {
+        internal uint start, count, bornBefore, frame, constraintTotal;
     }
 
     // liberafx/Vm.h
@@ -2918,9 +3010,6 @@ namespace LiberaFx
         internal const int LIBERA_GLOBAL_INPUT_SIGNAL = 1;
         internal const int LIBERA_GLOBAL_OUTPUT_SIGNAL = 2;
 
-        // liberafx/GpuPool.h
-        internal const uint LIBERA_GPU_POOL_NONE = 4294967295;
-
         // liberafx/Readbacks.h
         internal const int LIBERA_GPU_SOURCE_POINTS = 0;
         internal const int LIBERA_GPU_SOURCE_FLUID_GRID = 1;
@@ -3087,6 +3176,20 @@ namespace LiberaFx
         internal const int LIBERA_GPU_WORK_CONSTRAINT_BEGIN = 0;
         internal const int LIBERA_GPU_WORK_CONSTRAINT_LINKS = 1;
         internal const int LIBERA_GPU_WORK_CONSTRAINT_SOLVE = 2;
+
+        // liberafx/GpuFrame.h
+        internal const int LIBERA_GPU_SYSTEM_PARTICLES = 0;
+        internal const int LIBERA_GPU_SYSTEM_FLUID2D = 1;
+        internal const int LIBERA_GPU_SYSTEM_FLUID3D = 2;
+        internal const int LIBERA_GPU_FRAME_STOPPED = 1;
+        internal const int LIBERA_GPU_FRAME_CLEAR = 2;
+        internal const int LIBERA_GPU_FRAME_LAST = 1;
+        internal const int LIBERA_GPU_FRAME_COPY = 2;
+        internal const int LIBERA_GPU_FRAME_SNAPSHOT = 4;
+        internal const int LIBERA_GPU_FRAME_MOST_CAMERAS = 1024;
+
+        // liberafx/GpuPool.h
+        internal const uint LIBERA_GPU_POOL_NONE = 4294967295;
 
         // liberafx/Vm.h
         internal const int LIBERA_GENERATOR_SPAWN = 1;
@@ -3442,6 +3545,10 @@ namespace LiberaFx
         internal static extern NativeResult libera_gpu_payload_string(IntPtr payload, uint which, uint owner, uint index, uint part, byte* destination, ulong capacity, out ulong outByteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_payload_values(IntPtr payload, uint which, uint owner, uint index, IntPtr destination, ulong capacity, out ulong outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_payload_text(IntPtr payload, uint which, uint owner, uint index, uint part, out byte* outText, out ulong outByteCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_payload_list(IntPtr payload, uint which, uint owner, uint index, out IntPtr outValues, out ulong outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_set_project_operators(byte* block, ulong byteCount, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4029,36 +4136,6 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_global_io_mismatches(ulong host, out uint outCount);
 
-        // liberafx/GpuPool.h
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_pools_create(out ulong outPools);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_pools_release(ulong pools);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_pools_take(ulong pools, NativeGpuPoolProgram* program, out NativeGpuPoolSlot outSlot);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_pools_drop(ulong pools, NativeGpuPoolSlot* slot);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_pools_give_back(ulong pools, NativeGpuPoolSlot* slot, double now);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_pools_trim(ulong pools, double now, double hold, out uint* outChunks, out uint outCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_pools_plan_steps(ulong pools, NativeGpuStepEntry* entries, uint count, out NativeGpuStepRun* outRuns, out uint outRunCount, out uint* outOrder);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_pools_totals(ulong pools, ref NativeGpuPoolTotals outTotals);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern uint libera_gpu_spawn_clock_runs(NativeGpuSpawnClock* clock, double moved);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_spawn_clock_add_burst(ref NativeGpuSpawnClock inOutClock, uint count, uint capacity);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_spawn_clock_clear_burst(ref NativeGpuSpawnClock inOutClock);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_spawn_clock_step(ref NativeGpuSpawnClock inOutClock, uint capacity, double rate, double seconds, out NativeGpuSpawnStep outStep);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_spawn_clock_place(ref NativeGpuSpawnClock inOutClock, uint capacity, uint start, uint count, out NativeGpuSpawnStep outStep);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_spawn_clock_stop(ref NativeGpuSpawnClock inOutClock);
-
         // liberafx/Readbacks.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_effect_world_give(ulong world, uint tag, IntPtr bytes, ulong size);
@@ -4338,6 +4415,62 @@ namespace LiberaFx
         internal static extern NativeResult libera_gpu_work_release(ulong work);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_work_make(ulong work, NativeGpuWorkInputs* inputs, NativeGpuWorkList* outList);
+
+        // liberafx/GpuFrame.h
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_system_create(ulong host, NativeGpuSystemInput* input, byte* effect, out IntPtr outSystem, byte* message, ulong messageCapacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_gpu_system_release(IntPtr system);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_payload_bytes(IntPtr payload, out ulong outBytes);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_frames_create(out IntPtr outFrames);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern void libera_gpu_frames_release(IntPtr frames);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_frames_begin(IntPtr frames);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_add_gpu_frame(ulong host, IntPtr frames, NativeGpuFrameInput* input, byte* message, ulong messageCapacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_frames_end(IntPtr frames);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_frames_take(IntPtr frames, out NativeGpuFrame* outFrame);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_frames_give(IntPtr frames, NativeGpuFrame* frame, ulong number);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_frame_view(NativeCoordinateBasis* basis, double* effectOrigin, NativeGpuFrameCamera* camera, out NativeGpuFrameView outView);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_frame_depth(NativeCoordinateBasis* basis, double* effectOrigin, float* draw, NativeGpuFrameDepth* picture, out float outRows);
+
+        // liberafx/GpuPool.h
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_pools_create(out ulong outPools);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_pools_release(ulong pools);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_pools_take(ulong pools, NativeGpuPoolProgram* program, out NativeGpuPoolSlot outSlot);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_pools_drop(ulong pools, NativeGpuPoolSlot* slot);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_pools_give_back(ulong pools, NativeGpuPoolSlot* slot, double now);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_pools_trim(ulong pools, double now, double hold, out uint* outChunks, out uint outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_pools_plan_steps(ulong pools, NativeGpuStepEntry* entries, uint count, out NativeGpuStepRun* outRuns, out uint outRunCount, out uint* outOrder);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_pools_totals(ulong pools, ref NativeGpuPoolTotals outTotals);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern uint libera_gpu_spawn_clock_runs(NativeGpuSpawnClock* clock, double moved);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_spawn_clock_add_burst(ref NativeGpuSpawnClock inOutClock, uint count, uint capacity);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_spawn_clock_clear_burst(ref NativeGpuSpawnClock inOutClock);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_spawn_clock_step(ref NativeGpuSpawnClock inOutClock, uint capacity, double rate, double seconds, out NativeGpuSpawnStep outStep);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_spawn_clock_place(ref NativeGpuSpawnClock inOutClock, uint capacity, uint start, uint count, out NativeGpuSpawnStep outStep);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_gpu_spawn_clock_stop(ref NativeGpuSpawnClock inOutClock);
 
         // liberafx/Vm.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
