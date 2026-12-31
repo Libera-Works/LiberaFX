@@ -25,6 +25,8 @@ internal static class EffectLanguageTests
         UnknownNode();
         PinsOfNodesInside();
         PinsThatCouldMeanTwoThings();
+        NamesOfPins();
+        FormerNames();
         Renderers();
         ExposedValues();
         ClosedLinesComeBack();
@@ -466,6 +468,54 @@ internal static class EffectLanguageTests
         file.Graphs["choice"] = new() { Code = ["Phase : input LifecyclePhase = .End"] };
         var read = Unchanged(file, "Enums");
         Require(read.Problems.Count == 0 && read.Graph.Connections.Count == 4, $"Enums: {read.Problems.FirstOrDefault()}");
+    }
+
+    /// <summary>A pin whose id is one letter has the word of its card in the text. The exceptions: pins that are called A and B, and those beside a value of the same name.</summary>
+    private static void NamesOfPins()
+    {
+        var named = 0;
+        foreach (var definition in GraphNodeDefinition.Core)
+        {
+            var pins = NodePins.Of(definition, null, _ => null);
+            foreach (var port in definition.InputPorts ?? [])
+            {
+                var text = pins.InputText(port.Id);
+                if (port.Id.Length == 1 && text == port.Id && !port.Name.Equals(port.Id, StringComparison.OrdinalIgnoreCase) && !port.Name.StartsWith("Input ", StringComparison.Ordinal) &&
+                    !(port.Name == "Value" && definition.Parameters.Any(item => item.Id == "value")))
+                    throw new InvalidOperationException($"{definition.Kind.Value}: the text says '{text}' for the pin '{port.Name}'. Give it a \"call\".");
+                if (port.Call is null || port.Id.Length != 1) continue;
+                named++;
+                Require(text == port.Call && pins.Input(text) == port.Id && pins.Input(port.Id) == port.Id && pins.Inputs.Count(name => name == text) == 1 && !pins.Inputs.Contains(port.Id),
+                    $"{definition.Kind.Value}: '{port.Call}' and '{port.Id}' do not both mean the pin.");
+                Require(definition.Parameters.All(item => item.Id != port.Id) || pins.Value(text)?.Id == port.Id && pins.Value(port.Id)?.Id == port.Id && pins.ValueText(port.Id) == text, $"{definition.Kind.Value}: the value of '{text}' has another name.");
+            }
+        }
+        Require(named > 50, $"Only {named} pins have a word.");
+    }
+
+    /// <summary>Text from before 2027, with the ids of the pins: in the lines, in the data and in the layout.</summary>
+    private static void FormerNames()
+    {
+        static EffectFile Written(string value, string low, string high, string y, string x)
+        {
+            var file = File("speed = 5", "`Wind speed` = speed", $"held = clamp({value}: speed, {low}: @, {high}: `Wind speed`)", $"turned = atan2({x}: `Wind speed`, {y}: 2)", $"reads = held.{high}");
+            var text = file.Graphs[EffectFile.Main];
+            text.Data["held"] = JsonNode.Parse($$"""{ "values": { "{{low}}": { "type": "float", "value": 0.25 } }, "held": { "{{value}}": { "type": "float", "value": 3 } } }""");
+            text.Layout["Wind speed"] = JsonNode.Parse($$"""{ "x": 1, "y": 2, "uses": [{ "x": 3, "y": 4, "to": ["held.{{high}}", "turned.{{x}}"] }] }""");
+            return file;
+        }
+        EffectRead before = EffectReader.Read(Written("a", "b", "c", "a", "b")), today = EffectReader.Read(Written("value", "min", "max", "y", "x"));
+        Require(before.Problems.Count == 0 && today.Problems.Count == 0, "Not read: " + string.Join("; ", before.Problems.Concat(today.Problems)));
+        Require(Same(before.Graph, today.Graph), "The former names give another graph.");
+        var clamp = before.Graph.Nodes.Single(node => node.Kind.Value == "Clamp");
+        Require(before.Graph.Connections.Count(wire => wire.TargetNodeId == clamp.Id && wire.TargetPortId is "a" or "c") >= 2 && clamp.Parameters!.Single(item => item.Id == "b").Value.GetDouble() == .25 &&
+            clamp.Parameters!.Single(item => item.Id == "a").Value.GetDouble() == 3 && before.Graph.Nodes.Any(node => node.Kind == NamedValues.Usage) &&
+            before.Graph.Nodes.Any(node => node.ReadsParameter?.ParameterId == "c"), "A value, a card or a wire is lost.");
+        var printed = EffectPrinter.Print(before.Graph).Write();
+        Require(new[] { "reads = held.max", "\"held.max\"", "\"turned.x\"", "{\"value\":{" }.All(part => printed.Contains(part, StringComparison.Ordinal)),
+            "The names of today are not written: " + printed);
+        foreach (var code in new[] { "held = clamp(a: 1, value: 2)", "held = clamp(min: 1, b: 2)", "held = clamp(max: speed, c: speed)" })
+            Require(EffectReader.Read(File("speed = 5", code)).HasClosedLines, $"'{code}' gives one pin two values.");
     }
 
     private static void Renderers()

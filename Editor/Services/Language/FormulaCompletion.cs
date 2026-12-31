@@ -91,7 +91,7 @@ internal sealed class FormulaCompletion : ICompletionSource
                 entries.Add(new(found.Pins.OutputText(port.Id), found.Pins.OutputText(port.Id), Type(port.PortType ?? found.Definition.PortType), port.Name, port.ToolTip, Fits(port.PortType ?? found.Definition.PortType, _wanted, false)));
         foreach (var parameter in found.Definition.Parameters.Where(CanBeRead))
         {
-            var name = Words.Pin(parameter.Id);
+            var name = found.Pins.ReadText(parameter.Id);
             if (entries.Any(entry => entry.Label == name)) continue;
             var label = LocalizationService.Shared.GetOrDefault(parameter.DisplayNameKey, parameter.Name);
             entries.Add(new(name, name, Type(ParameterReads.Constant(parameter.Type)!.PortType), label, LocalizationService.Shared.Get("Formula.Completion.Value", label, Title(found.Definition)),
@@ -124,7 +124,7 @@ internal sealed class FormulaCompletion : ICompletionSource
     {
         if (place.Call is not { } call || place.HasName || call.InputPorts is null && call.Parameters.Count == 0) yield break;
         foreach (var argument in ArgumentsOf(call).Skip(place.Argument))
-            yield return new(argument.Name + ":", argument.Name + ": ", argument.Type, string.Equals(argument.Shown, argument.Name, StringComparison.OrdinalIgnoreCase) ? LocalizationService.Shared.Get("Formula.Completion.Argument") : LocalizationService.Shared.Get("Formula.Completion.ArgumentFor", argument.Shown), argument.Default is { } value ? LocalizationService.Shared.Get("Formula.Completion.Default", value) : "", Fits: false);
+            yield return new(argument.Name + ":", argument.Name + ": ", argument.Type, LocalizationService.Shared.Get("Formula.Completion.Argument"), argument.Default is { } value ? LocalizationService.Shared.Get("Formula.Completion.Default", value) : "", Fits: false);
     }
 
     public CallHint? Hint(string text, int caret)
@@ -132,7 +132,7 @@ internal sealed class FormulaCompletion : ICompletionSource
         if (Place(text, Math.Clamp(caret, 0, text.Length)) is not { Call: { } call } place) return null;
         var arguments = ArgumentsOf(call);
         if (arguments.Count == 0) return null;
-        var current = place.ArgumentName is { } name ? arguments.ToList().FindIndex(item => item.Name == name) : place.Argument;
+        var current = place.ArgumentName is { } name ? arguments.ToList().FindIndex(item => item.Name == NodePins.Of(call, null, static _ => null).Today(name)) : place.Argument;
         return new(EffectCalls.Name(call.Kind) ?? call.Name, Help(call), arguments, current < arguments.Count ? current : -1);
     }
 
@@ -143,11 +143,11 @@ internal sealed class FormulaCompletion : ICompletionSource
         var inputs = (definition.InputPorts ?? []).Where(port => !port.Hidden && (port.Category ?? definition.PortCategory) != GraphPortCategory.Signal).ToList();
         var any = IsAnyType(definition);
         // Those that need no name stand in the order in which they are written.
-        var order = Enumerable.Range(0, inputs.Count).Select(pins.Positional).ToList();
+        var order = Enumerable.Range(0, inputs.Count).Select(index => pins.Input(pins.Positional(index) ?? "")).ToList();
         return
         [
-            .. inputs.OrderBy(port => order.IndexOf(pins.InputText(port.Id)) is var at && at < 0 ? int.MaxValue : at).Select(port => new CallArgument(pins.InputText(port.Id), order.Contains(pins.InputText(port.Id)) ? PinName(port) : pins.InputText(port.Id), any && port.PortType is null or "Float" ? "" : Type(port.PortType ?? definition.PortType), Default(port.Id))),
-            .. definition.Parameters.Where(item => !item.Hidden && inputs.All(port => port.Id != item.Id)).Select(item => new CallArgument(Words.Pin(item.Id), Words.Pin(item.Id), "", Say(item.DefaultValue)))
+            .. inputs.OrderBy(port => order.IndexOf(port.Id) is var at && at < 0 ? int.MaxValue : at).Select(port => new CallArgument(pins.InputText(port.Id), any && port.PortType is null or "Float" ? "" : Type(port.PortType ?? definition.PortType), Default(port.Id))),
+            .. definition.Parameters.Where(item => !item.Hidden && inputs.All(port => port.Id != item.Id)).Select(item => new CallArgument(Words.Pin(item.Id), "", Say(item.DefaultValue)))
         ];
     }
 
@@ -163,7 +163,6 @@ internal sealed class FormulaCompletion : ICompletionSource
 
     // As somebody would type it: 1 and 0.5, not 1.00 and 0.500.
     private static string Say(double value) => value != 0 && Math.Abs(value) < .0001 ? value.ToString("G3", CultureInfo.InvariantCulture) : value.ToString("0.####", CultureInfo.InvariantCulture);
-    private static string PinName(GraphInputPortDefinition port) => LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name);
 
     private static string Type(string? port) => port is null ? "" : GraphNodeDefinition.DisplayPortType(port);
     private static string Title(GraphNodeDefinition definition) => LocalizationService.Shared.GetNodeLabel(

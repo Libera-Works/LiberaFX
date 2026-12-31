@@ -173,6 +173,7 @@
 - **A formula is ordinary hidden nodes, one for each calculation; the text is made from them each time.** Nothing saves the text and nothing makes one instruction of several nodes. `layout` says which field owns a node. *Why:* the field and the graph can never differ, and a formula costs what the cards cost.
 - **Lines (user, 2026-12-31):** a thin dotted line from the output that a formula reads to the pin of the field. Nobody can pull it off; it goes with the name in the text. No output pin, no line.
 - **`node.parameter` follows the number on the other card (user, 2026-12-31).** A parameter that a wire or a formula gives is no number, and the message says so.
+- **Arguments have the word of their pin (2026-12-31, 2027-01-01):** `clamp(value:, min:, max:)`. The word stands as `"call"` in the node's JSON, so a new label changes no file; the one-letter id is read for ever and never written. `a:` stays where the pin is called A or Input A, and where the node has a value `value` beside the pin (Bool to Scalar, the Spawnable outputs). Port ids do not change.
 - **A constant without inputs keeps its card, id and wires (user, 2026-12-31).** Inside it is a Compose node (one component) or a named value (the whole); back to numbers makes it the constant again.
 - By recommendation, 2026-12-31:
   - `time` needs no brackets in a field; a card called `time` goes first, and then the time of the effect is `time()`.

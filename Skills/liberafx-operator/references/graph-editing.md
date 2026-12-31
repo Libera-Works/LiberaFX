@@ -19,7 +19,7 @@ rows).
 - Single edits: `libera_graph_create_node`, `libera_graph_set_parameter`, `libera_graph_connect_nodes`,
   `libera_graph_disconnect_nodes`, `libera_graph_move_node`, `libera_graph_rename_node`, `libera_graph_delete_node`.
 - A number or vector takes a formula in place of its number: `libera_graph_set_parameter` with a string that starts with
-  `=`, such as `"=sin(time * 2) * 3 + 5"` or `"=vector3(0, limits.c, 0)"`. Each calculation is one ordinary node, hidden
+  `=`, such as `"=sin(time * 2) * 3 + 5"` or `"=vector3(0, limits.max, 0)"`. Each calculation is one ordinary node, hidden
   behind the field (`expressionOwner` in `libera_graph_read`), so it costs what the same nodes cost. A number ends it.
   Use it for a short calculation of one value; use cards for what several pins read.
 - `libera_graph_apply_plan`: one wrong value and nothing changes; the answer names every wrong one. Use `layout:

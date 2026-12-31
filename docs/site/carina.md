@@ -65,9 +65,9 @@ Once you know how values, names and pins are written, you can read any node line
 - **Booleans** are `true` and `false`.
 - **Text** stands in single quotes, such as `'additive'`.
 - **Choices** start with a dot, such as `.Loop`.
-- **Arguments** are given either by place or by pin name, such as `rate: 160`.
+- **Arguments** are given either by place or by pin name, such as `rate: 160` or `clamp(speed, min: 0, max: 5)`. The first test versions wrote some of them as `a:`, `b:` and `c:`; such files open, and the names of today are written when you save.
 - **A calculation in an argument** is a node of its own in the text. In the editor you can write it [in the field of a value](authoring.md#formulas), such as `time * 0.5 + 1`; the project file then holds one line for each calculation, and `"layout"` says which field they belong to.
-- **A number of another node** is `limits.c`: the value of its parameter `c`, when `c` is no output.
+- **A number of another node** is `limits.max`: the value **Max** on the card `limits`. A name that is also an output reads the output.
 - **Multiple outputs** are read with a dot, such as `particleAttributes.velocity`. Without a dot, the name reads the node's first output.
 - **Names with spaces** stand in backticks, such as `` `Glow material` ``.
 - **A named reroute** is only a name: `` `Wind speed` = speed `` gives the value a second name, and other lines read `` `Wind speed` ``. The cards that you place to read it stand in `"layout"`, not in the code.

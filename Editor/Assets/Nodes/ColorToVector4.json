@@ -12,5 +12,5 @@
   "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "conversions": [{ "inputPortId": "a", "mode": "explicit" }],
-  "inputPorts": [{ "id": "a", "name": "Color", "portType": "Color" }]
+  "inputPorts": [{ "id": "a", "call": "color", "name": "Color", "portType": "Color" }]
 }

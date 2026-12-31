@@ -28,8 +28,7 @@ internal static class ParameterReads
     };
 
     /// <summary>The value with this name in the text; null when the node has none that can be read.</summary>
-    public static NodeParameterDefinition? Find(GraphNodeDefinition? definition, string text) =>
-        definition?.Parameters.FirstOrDefault(item => !item.Hidden && Words.Pin(item.Id) == text && Constant(item.Type) is not null);
+    public static NodeParameterDefinition? Find(NodePins pins, string text) => pins.Value(text) is { Hidden: false } found && Constant(found.Type) is not null ? found : null;
 
     public static JsonElement ValueOf(GraphNodeSnapshot node, NodeParameterDefinition parameter) =>
         node.Parameters?.FirstOrDefault(item => item.Id == parameter.Id && item.Type == parameter.Type)?.Value ?? parameter.DefaultValue;

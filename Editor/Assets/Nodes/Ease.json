@@ -4,7 +4,7 @@
   "group": "Math", "portType": "Float", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
-  "inputPorts": [{ "id": "t", "name": "Time", "hint": "0..1", "displayNameKey": "ScalarMath.Time01" }, { "id": "startSpeed", "name": "Speed at the Start", "displayNameKey": "ScalarMath.StartSpeed" }, { "id": "endSpeed", "name": "Speed at the End", "displayNameKey": "ScalarMath.EndSpeed" }],
+  "inputPorts": [{ "id": "t", "call": "time", "name": "Time", "hint": "0..1", "displayNameKey": "ScalarMath.Time01" }, { "id": "startSpeed", "name": "Speed at the Start", "displayNameKey": "ScalarMath.StartSpeed" }, { "id": "endSpeed", "name": "Speed at the End", "displayNameKey": "ScalarMath.EndSpeed" }],
   "outputPorts": [{ "id": "value", "name": "Value", "displayNameKey": "ScalarMath.Value" }],
   "parameters": [
     { "id": "t", "name": "Time", "hint": "0..1", "displayNameKey": "ScalarMath.Time01", "type": "float", "defaultValue": 0.0 },

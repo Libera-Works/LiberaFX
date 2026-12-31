@@ -21,6 +21,7 @@
   "inputPorts": [
     {
       "id": "a",
+      "call": "value",
       "name": "Value"
     }
   ],

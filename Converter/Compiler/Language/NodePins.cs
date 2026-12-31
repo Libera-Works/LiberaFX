@@ -13,6 +13,8 @@ internal sealed partial class NodePins
 {
     private readonly Dictionary<string, string> _inputs = new(StringComparer.Ordinal), _outputs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _inputTexts = new(StringComparer.Ordinal), _outputTexts = new(StringComparer.Ordinal);
+    // The ids of the pins that have another name in the text. Files from before 2027 have them.
+    private readonly Dictionary<string, string> _former = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Guid> _items = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, string> _itemTexts = [];
 
@@ -73,6 +75,8 @@ internal sealed partial class NodePins
             }
         }
         Add(definition?.InputPorts?.Select(port => (port.Id, port.Call)) ?? [], _inputs, _inputTexts);
+        foreach (var port in definition?.InputPorts ?? [])
+            if (port.Call is not null && !Id().IsMatch(port.Id) && _inputs.TryAdd(Words.Pin(port.Id), port.Id)) _former[Words.Pin(port.Id)] = _inputTexts[port.Id];
         Add(definition?.OutputPorts?.Select(port => (port.Id, (string?)null)) ?? [], _outputs, _outputTexts);
         foreach (var item in child?.ExposedItems ?? [])
         {
@@ -90,6 +94,16 @@ internal sealed partial class NodePins
     public string InputText(string port) => _inputTexts.GetValueOrDefault(port) ?? Words.Pin(port);
     public string OutputText(string port) => _outputTexts.GetValueOrDefault(port) ?? Words.Pin(port);
     public string ItemText(Guid item) => _itemTexts.GetValueOrDefault(item) ?? Words.Pin(item.ToString("D"));
+
+    /// <summary>The name of a value on the card: that of the pin that it stands for.</summary>
+    public string ValueText(string parameter) => _former.GetValueOrDefault(Words.Pin(parameter)) ?? Words.Pin(parameter);
+    /// <summary>The name of a value behind the name of its line (<c>clamp1.min</c>), where an output of that name goes first.</summary>
+    public string ReadText(string parameter) => ValueText(parameter) is var text && Output(text) is null ? text : Words.Pin(parameter);
+    public NodeParameterDefinition? Value(string text) => Definition?.Parameters.FirstOrDefault(item => Words.Pin(item.Id) is var id && (id == text || ValueText(item.Id) == text));
+    /// <summary>The name that the text has today for a pin or a value.</summary>
+    public string Today(string text) => _former.GetValueOrDefault(text) ?? text;
+    /// <summary>The names of the inputs that files from before have, with those of today.</summary>
+    public IReadOnlyDictionary<string, string> Former => _former;
 
     public string? Input(string text) => _inputs.GetValueOrDefault(text);
     public string? Output(string text) => _outputs.GetValueOrDefault(text);

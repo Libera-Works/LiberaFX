@@ -116,7 +116,7 @@ internal sealed class CompletionPopup : Popup
         for (var index = 0; index < call.Arguments.Count; index++)
         {
             var argument = call.Arguments[index];
-            var run = new Run(argument.Shown + (argument.Type.Length > 0 ? ": " + argument.Type : "") + (argument.Default is { } value ? " = " + value : ""));
+            var run = new Run(argument.Name + (argument.Type.Length > 0 ? ": " + argument.Type : "") + (argument.Default is { } value ? " = " + value : ""));
             if (index == call.Current)
             {
                 run.FontWeight = FontWeight.Bold;

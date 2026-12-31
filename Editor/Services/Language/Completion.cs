@@ -7,8 +7,7 @@ public sealed record CompletionEntry(string Label, string Insert, string Type, s
 public sealed record CompletionOffer(int Start, int Length, IReadOnlyList<CompletionEntry> Entries);
 
 /// <param name="Name">What is written before the colon.</param>
-/// <param name="Shown">What the pin of the card is called, for an argument that needs no name.</param>
-public sealed record CallArgument(string Name, string Shown, string Type, string? Default);
+public sealed record CallArgument(string Name, string Type, string? Default);
 
 /// <summary>The call that the caret is in, with the argument that is being typed.</summary>
 public sealed record CallHint(string Name, string Help, IReadOnlyList<CallArgument> Arguments, int Current);

@@ -17,18 +17,21 @@
   "inputPorts": [
     {
       "id": "a",
+      "call": "value",
       "name": "Value",
       "portType": "Float",
       "category": "Parameter"
     },
     {
       "id": "b",
+      "call": "min",
       "name": "Min",
       "portType": "Float",
       "category": "Parameter"
     },
     {
       "id": "c",
+      "call": "max",
       "name": "Max",
       "portType": "Float",
       "category": "Parameter"

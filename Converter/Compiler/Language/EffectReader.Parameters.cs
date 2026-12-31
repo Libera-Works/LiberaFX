@@ -15,7 +15,7 @@ public static partial class EffectReader
                 row.Reads = null;
                 if (row.Closed is not null || row.Line is not { Form: LineForm.Named } line || line.Arguments[0].Value is not WireOperand { Pin: { } pin } value ||
                     !_byName.TryGetValue(value.Name, out var source) || source == row || source.IsBlock || source.Closed is not null ||
-                    source.Pins.Definition is not { } definition || source.Pins.Output(pin) is not null || ParameterReads.Find(definition, pin) is not { } parameter) continue;
+                    source.Pins.Definition is null || source.Pins.Output(pin) is not null || ParameterReads.Find(source.Pins, pin) is not { } parameter) continue;
                 row.Reads = (source, parameter);
                 row.Node = ParameterReads.Make(source.Node, parameter, row.Id, row.Name);
                 row.Kind = row.Node.Kind;

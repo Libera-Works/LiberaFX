@@ -168,13 +168,13 @@ internal static class FormulaFieldTests
         source.ValueText = "4";
         using var row = Row(graph, other, "a");
         row.ValueText = "=limits.c * 2";
-        Require(row.FormulaText == "limits.c * 2", $"The text is '{row.FormulaText}': {row.FormulaMistake}");
+        Require(row.FormulaText == "limits.max * 2", $"The text is '{row.FormulaText}': {row.FormulaMistake}");
         using var watch = row.WatchFormula();
         Settle();
         Require(row.FormulaResult is [8], "limits.c is not read.");
         source.ValueText = "5";
         Settle();
-        Require(row.FormulaResult is [10] && row.FormulaText == "limits.c * 2", "The formula does not follow the number of the other card.");
+        Require(row.FormulaResult is [10] && row.FormulaText == "limits.max * 2", "The formula does not follow the number of the other card.");
         Require(graph.ExpressionInputWires.Count == 0, "There is a line from a card without an output for it.");
         graph.History.Undo();
         Settle();
@@ -260,15 +260,15 @@ internal static class FormulaFieldTests
             File.WriteAllLines(dump, lines);
             Speak("en");
         }
-        Require(At("limits.").Select(entry => entry.Label).Intersect(["value", "a", "b", "c"]).Count() == 4, "The values of another card are missing.");
+        Require(At("limits.").Select(entry => entry.Label).Intersect(["value", "a", "min", "max"]).Count() == 4, "The values of another card are missing.");
         Require(At("").Length == 0 && At("", asked: true).Length > 20, "An empty field has a list, or Ctrl+Space none.");
         Require(At("2.").Length == 0 && At("12").Length == 0, "A number has a list.");
         Require(At("time * clamp(1, ti").Any(entry => entry.Label == "time"), "There is no list in the brackets of a call.");
         var list = At("vector");
         Require(list.First(entry => entry.Label == "vector3") is { Fits: false }, "A Vector3 fits a Scalar.");
         var call = words.Hint("clamp(time, ", 12)!;
-        Require(call.Name == "clamp" && call.Current == 1 && call.Arguments.Count == 3 && call.Arguments[2] is { Name: "c", Shown: "Max", Default: "1" }, $"The arguments of clamp: {call}");
-        Require(words.Hint("clamp(sin(time), c: 2", 21) is { Current: 2 }, "A named argument is not found.");
+        Require(call.Name == "clamp" && call.Current == 1 && call.Arguments.Count == 3 && call.Arguments[2] is { Name: "max", Default: "1" }, $"The arguments of clamp: {call}");
+        Require(words.Hint("clamp(sin(time), max: 2", 23) is { Current: 2 } && words.Hint("clamp(sin(time), c: 2", 21) is { Current: 2 }, "A named argument is not found.");
         Require(words.Hint("clamp(1, 2)", 11) is null, "Behind the bracket there is still a call.");
         // Every word that is offered is one that the formula takes.
         var offered = new List<string>();

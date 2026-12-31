@@ -17,7 +17,7 @@
     { "inputPortId": "a", "outputPortId": "z", "mode": "explicit" },
     { "inputPortId": "a", "outputPortId": "w", "mode": "explicit" }
   ],
-  "inputPorts": [{ "id": "a", "name": "Value", "portType": "FloatX4" }],
+  "inputPorts": [{ "id": "a", "call": "value", "name": "Value", "portType": "FloatX4" }],
   "outputPorts": [
     { "id": "x", "name": "X", "portType": "Float" },
     { "id": "y", "name": "Y", "portType": "Float" },

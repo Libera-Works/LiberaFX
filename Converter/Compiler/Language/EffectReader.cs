@@ -765,15 +765,19 @@ public static partial class EffectReader
                     else if (!row.Pins.First(false, out port)) continue;
                 if (name is null) continue;
                 var ends = new Dictionary<string, int>(StringComparer.Ordinal);
+                var former = new Dictionary<string, string>(StringComparer.Ordinal);
                 for (var index = 0; index < _wires.Count; index++)
                     if (_wires[index] is var wire && wire.SourceNodeId == row.Id && wire.SourcePortId == port && byId.TryGetValue(wire.TargetNodeId, out var target) && target.Closed is null)
+                    {
                         ends.TryAdd(NamedValues.Pin(target.Name, target.Pins, wire.TargetPortId), index);
+                        foreach (var (before, today) in target.Pins.Former) former[target.Name + "." + before] = target.Name + "." + today;
+                    }
                 bool Take(JsonObject card, Guid id)
                 {
                     var pins = (card[NamedValues.To] as JsonArray ?? []).Select(Text).OfType<string>().ToArray();
                     var found = 0;
                     foreach (var pin in pins)
-                        if (ends.Remove(pin, out var at))
+                        if (ends.Remove(former.GetValueOrDefault(pin) ?? pin, out var at))
                         {
                             _wires[at] = _wires[at] with { SourceNodeId = id, SourcePortId = NamedValues.Out };
                             found++;
@@ -971,13 +975,22 @@ public static partial class EffectReader
         bool allowData,
         bool allowHeld)
     {
-        var values = allowData ? data?["values"] as JsonObject ?? [] : [];
-        var held = allowHeld ? data?["held"] as JsonObject ?? [] : [];
         var used = new HashSet<string>(StringComparer.Ordinal);
         var parameters = new List<NodeParameterSnapshot>();
         var overrides = new List<GroupInstanceValue>();
         NodePins? own = null;
         NodePins Pins() => own ??= NodePins.Of(definition, child, nameOf);
+        // The data of a line from before has the names of that time.
+        JsonObject Named(JsonNode? saved)
+        {
+            if (saved is not JsonObject given || given.All(item => Pins().Today(item.Key) == item.Key)) return saved as JsonObject ?? [];
+            var today = new JsonObject();
+            foreach (var (key, value) in given)
+                if (!today.TryAdd(Pins().Today(key), value?.DeepClone())) throw LineParser.Error(line.WordColumn, $"The data of this line has two values for {Pins().Today(key)}.");
+            return today;
+        }
+        var values = Named(allowData ? data?["values"] : null);
+        var held = Named(allowHeld ? data?["held"] : null);
         void Add(NodeParameterSnapshot parameter, int column)
         {
             if (parameters.Any(item => item.Id == parameter.Id)) throw LineParser.Error(column, $"'{parameter.Id}' has two values.");
@@ -1003,16 +1016,17 @@ public static partial class EffectReader
             var pinName = argument.Pin ?? (line.Form == LineForm.Named ? NamedValues.In : line.Form == LineForm.Infix ? index == 0 ? "a" : "b"
                 : definition?.InputPorts is null || line.Form is not LineForm.Call ? definition?.Parameters.FirstOrDefault()?.Id is { } only && index == 0 ? Words.Pin(only) : null
                 : Pins().Positional(index));
+            if (pinName is not null) pinName = Pins().Today(pinName);
             if (argument.Value is WireOperand)
             {
                 // A value that stood here before the wire came; it is back when the wire goes.
                 if (allowHeld && pinName is not null && used.Add("held " + pinName) && held.TryGetPropertyValue(pinName, out var under))
-                    Add(Saved(under, Known(definition, pinName)?.Id ?? Words.Raw(pinName) ?? "", "held value", argument.Column), argument.Column);
+                    Add(Saved(under, Pins().Value(pinName)?.Id ?? Words.Raw(pinName) ?? "", "held value", argument.Column), argument.Column);
                 continue;
             }
             var value = (LiteralOperand)argument.Value;
             if (pinName is null) throw LineParser.Error(argument.Column, "A value needs the name of its pin here: 'pin: value'.");
-            var parameter = Known(definition, pinName);
+            var parameter = Pins().Value(pinName);
             if (parameter is null && value.Type is null && Pins().Item(pinName) is { } item)
             {
                 used.Add(pinName);
@@ -1036,7 +1050,7 @@ public static partial class EffectReader
             }
             if (parameter is null && value.Type is null && definition is not null)
                 throw LineParser.Error(argument.Column, Pins().Input(pinName) is not null ? $"{pinName} takes the value of a line, not a fixed one."
-                    : $"This node has no {pinName}. It has: {List(definition.Parameters.Where(entry => !entry.Hidden).Select(entry => Words.Pin(entry.Id)).Concat(Pins().Inputs).Concat(Pins().Items))}.");
+                    : $"This node has no {pinName}. It has: {List(definition.Parameters.Where(entry => !entry.Hidden).Select(entry => Pins().ValueText(entry.Id)).Union(Pins().Inputs).Concat(Pins().Items))}.");
             if (value.Kind == LiteralKind.Choice)
             {
                 if (parameter is null || !GraphEnumDefinition.TryGetTypeId(parameter.Type, out _)) throw LineParser.Error(value.Column, $"{pinName} is no choice.");
@@ -1093,9 +1107,6 @@ public static partial class EffectReader
         if (overrides.Count > 0) made = made with { GroupOverrides = overrides };
         if (made.Kind == GraphNodeKind.FloatFCurve && made.Curve is null) throw LineParser.Error(line.WordColumn, "The curve of this line is missing in its data.");
         return made;
-
-        static NodeParameterDefinition? Known(GraphNodeDefinition? nodeDefinition, string parameterName) =>
-            nodeDefinition?.Parameters.FirstOrDefault(entry => Words.Pin(entry.Id) == parameterName);
     }
 
     internal static NodeParameterSnapshot ReadChoice(NodeParameterDefinition parameter, string name, int column)

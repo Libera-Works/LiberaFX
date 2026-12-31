@@ -97,7 +97,7 @@ internal static partial class ExpressionNodes
         // A mistake says the part of the formula, as nobody knows the names of the hidden nodes.
         string Said(GraphNodeSnapshot node)
         {
-            if (node.ReadsParameter is { } read) return $"{idToName[read.NodeId]}.{read.ParameterId}";
+            if (node.ReadsParameter is { } read) return $"{idToName[read.NodeId]}.{(baseNodes.FirstOrDefault(item => item.Id == read.NodeId) is { } from ? NodePins.Of(GraphNodeDefinition.Find(from.Kind), null, static _ => null).ReadText(read.ParameterId) : read.ParameterId)}";
             if (linesToBuild.Any(line => line.Name == node.Name) && createdNodes.Contains(node))
                 return EffectExpression.Write(new WireOperand(node.Name, null, 1), wire => wire.Pin is null ? linesToBuild.FirstOrDefault(line => line.Name == wire.Name) : null);
             return createdNodes.Contains(node) ? EffectCalls.Name(node.Kind) ?? node.Name : node.Name;
@@ -121,7 +121,7 @@ internal static partial class ExpressionNodes
             }
             var found = ResolveSource(value, exprByName, existingByName);
             if (value.Pin is not { } pin || found.Closed || exprByName.ContainsKey(value.Name) || found.Pins.Output(pin) is not null ||
-                ParameterReads.Find(found.Pins.Definition, pin) is not { } parameter) return found;
+                ParameterReads.Find(found.Pins, pin) is not { } parameter) return found;
             if (baseWires.Any(wire => wire.TargetNodeId == found.Node.Id && (wire.TargetPortId ?? ParameterReads.Value) == parameter.Id))
                 throw LineParser.Error(value.Column, $"'{value.Name}.{pin}' has no number: a wire or a formula gives its value.");
             var made = createdNodes.FirstOrDefault(node => node.ReadsParameter == new ParameterReference(found.Node.Id, parameter.Id));

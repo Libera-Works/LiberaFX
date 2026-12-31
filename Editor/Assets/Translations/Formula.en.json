@@ -2,7 +2,6 @@
   "Formula.AsParts": "Show each number on its own",
   "Formula.At": "{0} (at sign {1})",
   "Formula.Completion.Argument": "Name of an argument",
-  "Formula.Completion.ArgumentFor": "Name of the argument “{0}”",
   "Formula.Completion.Attribute": "The attribute or variable {0}.",
   "Formula.Completion.AttributeOf": "Attribute",
   "Formula.Completion.Card": "Card: {0}",

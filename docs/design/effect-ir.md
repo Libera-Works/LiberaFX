@@ -104,7 +104,7 @@ Today a node has a GUID, and much depends on it: values that a game sets, the de
 | --- | --- |
 | `EffectLine.cs` | one line: its words, its forms, its errors with their column. It never calls itself, so no line is too deep |
 | `EffectFile.cs` | the JSON around the code, and its one way to be written |
-| `EffectCalls.cs`, `NodePins.cs` | names of calls and pins, all from the node definitions. A node can choose its name with `"call"` in its JSON; the others get it from their kind (`ImageNoise` is `image.noise`). Every built-in node has a short one; a node of a project has its namespace in front. The long name, such as `LiberaFx.Gpu.Fluid2D`, is always read too |
+| `EffectCalls.cs`, `NodePins.cs` | names of calls and pins, all from the node definitions. A node can choose its name with `"call"` in its JSON; the others get it from their kind (`ImageNoise` is `image.noise`). Every built-in node has a short one; a node of a project has its namespace in front. The long name, such as `LiberaFx.Gpu.Fluid2D`, is always read too. An input whose id is one letter has a word with `"call"` in the same way (`clamp(value, min, max)`); its id is still read, and the word stands for the value on the card too |
 | `EffectReader.cs` | text → graph. All problems at once, each with graph, line and column |
 | `EffectPrinter.cs` | graph → text. It reads its own text again before it gives it out, so what the language cannot say is an error and never a loss |
 

@@ -4,7 +4,7 @@
   "group": "Math", "portType": "Float", "portCategory": "Parameter",
   "places": { "default": "usable", "gpuRender": "usable" },
   "runtime": { "kind": "custom", "abiVersion": 1, "execution": "parameter" },
-  "inputPorts": [{ "id": "a", "name": "Value" }, { "id": "b", "name": "Low" }, { "id": "c", "name": "High" }],
+  "inputPorts": [{ "id": "a", "call": "value", "name": "Value" }, { "id": "b", "call": "low", "name": "Low" }, { "id": "c", "call": "high", "name": "High" }],
   "outputPorts": [{ "id": "value", "name": "Value" }],
   "parameters": [{ "id": "a", "name": "Value", "displayNameKey": "ScalarMath.Value", "type": "float", "defaultValue": 0.0 }, { "id": "b", "name": "Low", "displayNameKey": "ScalarMath.Low", "type": "float", "defaultValue": 0.0 }, { "id": "c", "name": "High", "displayNameKey": "ScalarMath.High", "type": "float", "defaultValue": 1.0 }]
 }

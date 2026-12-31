@@ -19,12 +19,14 @@
   "inputPorts": [
     {
       "id": "a",
+      "call": "y",
       "name": "Y",
       "portType": "Float",
       "category": "Parameter"
     },
     {
       "id": "b",
+      "call": "x",
       "name": "X",
       "portType": "Float",
       "category": "Parameter"

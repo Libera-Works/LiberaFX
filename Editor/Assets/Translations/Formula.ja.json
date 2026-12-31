@@ -2,7 +2,6 @@
   "Formula.AsParts": "成分ごとに見せる",
   "Formula.At": "{0}（{1} 文字目）",
   "Formula.Completion.Argument": "引数の名前",
-  "Formula.Completion.ArgumentFor": "引数「{0}」の名前",
   "Formula.Completion.Attribute": "属性または変数「{0}」の値です。",
   "Formula.Completion.AttributeOf": "属性",
   "Formula.Completion.Card": "カード: {0}",

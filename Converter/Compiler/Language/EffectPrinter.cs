@@ -367,7 +367,7 @@ public static class EffectPrinter
             if (card.Node.ReadsParameter is { } reads && _byId.TryGetValue(reads.NodeId, out var other))
             {
                 read.Add(reads.NodeId);
-                return ($"{Words.Name(card.Name)} = {Words.Name(other.Name)}.{Words.Pin(reads.ParameterId)}", null);
+                return ($"{Words.Name(card.Name)} = {Words.Name(other.Name)}.{other.Pins.ReadText(reads.ParameterId)}", null);
             }
             if (card.Closed)
             {
@@ -447,7 +447,7 @@ public static class EffectPrinter
                 // What the place of the line says already, and what stands in a table of its own.
                 if (_renderer is not null && EffectCalls.IsRenderer(card.Definition, parameter.Id) && parameter is { Type: "string", Value.ValueKind: JsonValueKind.String } && parameter.Value.GetString() == _renderer ||
                     parameter.Id == EffectForm.Link && EffectForm.LinkOf(card.Node) is not null) continue;
-                var name = Words.Pin(parameter.Id);
+                var name = card.Pins.ValueText(parameter.Id);
                 var over = free.FindIndex(wire => wire.TargetPortId == parameter.Id && card.Pins.InputText(parameter.Id) == name);
                 if (over >= 0)
                 {
