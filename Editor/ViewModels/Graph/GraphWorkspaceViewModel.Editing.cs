@@ -455,7 +455,7 @@ public sealed partial class GraphWorkspaceViewModel
         }
         commands.Add(new SetNodeParametersCommand(node, node.Parameters, parameters.AsReadOnly(),
             id == ParticleTopology.ParameterId
-                ? LocalizationService.Shared.Get("Particle.TopologyTitle") : definition.Name));
+                ? LocalizationService.Shared.Get("Particle.TopologyTitle") : LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, definition.Name)));
         ExecuteEdit(commands.Count == 1 ? commands[0] :
             new CompositeUndoableCommand(LocalizationService.Shared.Get("Editor.Sequence.EditOutputs"), commands));
     }
@@ -501,7 +501,7 @@ public sealed partial class GraphWorkspaceViewModel
         var assetPath = RenderNodeSchema.IsSafeAssetPath(asset.Path)
             ? asset.Path
             : throw new ArgumentException("The engine asset path is invalid.", nameof(asset));
-        ApplyRenderSchema(node, RenderNodeSchema.Encode(asset), assetPath, "Assign engine asset");
+        ApplyRenderSchema(node, RenderNodeSchema.Encode(asset), assetPath, HostTexts.Get("History.AssignEngineAsset", "Assign engine asset"));
     }
 
     public void AssignRenderMaterial(GraphNodeViewModel node, EngineAsset asset, int slot)
@@ -575,7 +575,7 @@ public sealed partial class GraphWorkspaceViewModel
         var commands = new List<IUndoableCommand>();
         if (!ParameterSnapshotsEqual(node.Parameters, updated))
         {
-            commands.Add(new SetNodeParametersCommand(node, node.Parameters, updated, "engine asset"));
+            commands.Add(new SetNodeParametersCommand(node, node.Parameters, updated, HostTexts.Get("History.EngineAsset", "engine asset")));
         }
 
         foreach (var connection in Connections.Where(connection => connection.Target == node).ToArray())

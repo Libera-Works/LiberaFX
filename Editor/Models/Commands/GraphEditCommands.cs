@@ -10,7 +10,7 @@ public sealed class SetNodeParametersCommand(
     IReadOnlyList<NodeParameterSnapshot> newValues,
     string parameterName) : IUndoableCommand
 {
-    public string Description => $"Edit {node.Name}: {parameterName}";
+    public string Description => HostTexts.Get("History.Edit", "Edit {0}: {1}", node.DisplayName, parameterName);
     public void Execute() => node.SetParametersValue(newValues);
     public void Undo() => node.SetParametersValue(oldValues);
 }
@@ -31,7 +31,7 @@ public sealed class SetGroupAssetCommand(
     GroupAssetReference? previous,
     GroupAssetReference? current) : IUndoableCommand
 {
-    public string Description => $"Link {node.Name} to group asset";
+    public string Description => HostTexts.Get("History.LinkGroup", "Link {0} to group asset", node.DisplayName);
     public void Execute() => node.SetGroupAssetValue(current);
     public void Undo() => node.SetGroupAssetValue(previous);
 }
@@ -41,7 +41,7 @@ public sealed class SetGroupOverridesCommand(
     IReadOnlyList<GroupInstanceValue>? previous,
     IReadOnlyList<GroupInstanceValue>? current) : IUndoableCommand
 {
-    public string Description => $"Edit {node.Name}: group instance value";
+    public string Description => HostTexts.Get("History.EditInstanceValue", "Edit {0}: group instance value", node.DisplayName);
     public void Execute() => node.SetGroupOverridesValue(current);
     public void Undo() => node.SetGroupOverridesValue(previous);
 }
@@ -55,7 +55,7 @@ public sealed class ReplaceGraphSnapshotCommand(
 {
     private bool _executed;
 
-    public string Description => description ?? "Update linked groups";
+    public string Description => description ?? HostTexts.Get("History.UpdateLinkedGroups", "Update linked groups");
 
     /// <summary>The path of the canvas that this edit belongs to. The inside of a hidden graph elsewhere must then stay as it is (#604). Null: the
     /// edit may change the whole document, as a rename that its readers follow or the update of a group does.</summary>
@@ -77,7 +77,7 @@ public sealed class AddGraphNodeCommand : IUndoableCommand
     private readonly GraphNodeViewModel _node;
     private readonly int _index;
 
-    public string Description => $"Add {_node.Definition.Name} node";
+    public string Description => HostTexts.Get("History.AddNode", "Add {0} node", _node.OriginalNodeName);
 
     public AddGraphNodeCommand(GraphWorkspaceViewModel graph, GraphNodeViewModel node, int index)
     {
@@ -104,7 +104,7 @@ public sealed class DeleteGraphNodeCommand : IUndoableCommand
     private int _nodeIndex;
     private List<(GraphConnectionViewModel Connection, int Index)> _connections = [];
 
-    public string Description => $"Delete {_node.Name} node";
+    public string Description => HostTexts.Get("History.DeleteNode", "Delete {0} node", _node.DisplayName);
 
     public DeleteGraphNodeCommand(GraphWorkspaceViewModel graph, GraphNodeViewModel node)
     {
@@ -151,7 +151,7 @@ public sealed class MoveGraphNodeCommand : IUndoableCommand
     private readonly double _newX;
     private readonly double _newY;
 
-    public string Description => $"Move {_node.Name} node";
+    public string Description => HostTexts.Get("History.MoveNode", "Move {0} node", _node.DisplayName);
 
     public MoveGraphNodeCommand(
         GraphNodeViewModel node,
@@ -182,14 +182,16 @@ public sealed class RenameGraphNodeCommand : IUndoableCommand
 {
     private readonly GraphNodeViewModel _node;
     private readonly string _oldName;
+    private readonly string _shownName;
     private readonly string _newName;
 
-    public string Description => $"Rename {_oldName} node";
+    public string Description => HostTexts.Get("History.RenameNode", "Rename {0} node", _shownName);
 
     public RenameGraphNodeCommand(GraphNodeViewModel node, string oldName, string newName)
     {
         _node = node;
         _oldName = oldName;
+        _shownName = node.DisplayName; // still the old one
         _newName = newName;
     }
 
@@ -210,7 +212,7 @@ public sealed class AddGraphConnectionCommand : IUndoableCommand
     private readonly GraphConnectionViewModel _connection;
     private int _index;
 
-    public string Description => $"Connect {_connection.Source.Name} to {_connection.Target.Name}";
+    public string Description => HostTexts.Get("History.Connect", "Connect {0} to {1}", _connection.Source.DisplayName, _connection.Target.DisplayName);
 
     public AddGraphConnectionCommand(
         GraphWorkspaceViewModel graph,
@@ -242,7 +244,7 @@ public sealed class RemoveGraphConnectionCommand : IUndoableCommand
     private readonly GraphConnectionViewModel _connection;
     private int _index;
 
-    public string Description => $"Disconnect {_connection.Source.Name} from {_connection.Target.Name}";
+    public string Description => HostTexts.Get("History.Disconnect", "Disconnect {0} from {1}", _connection.Source.DisplayName, _connection.Target.DisplayName);
 
     public RemoveGraphConnectionCommand(GraphWorkspaceViewModel graph, GraphConnectionViewModel connection)
     {

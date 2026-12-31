@@ -292,20 +292,20 @@ public partial class GpuWorkspaceView : UserControl
         entries.AddRange(vm.LibraryGroups.Select(group => (group.Name, group.SearchTerms, (GpuOperationDescriptor?)null, (string?)null, GpuType.Float, (Guid?)group.Id)));
         if (pendingSourceId is null)
         {
-            entries.Add(("Emitter Position", "emitterPosition", null, "emitterPosition", GpuType.Float3, null));
-            entries.Add(("Emitter Delta Position", "emitterDeltaPosition", null, "emitterDeltaPosition", GpuType.Float3, null));
-            entries.Add(("Emitter Matrix", "emitterMatrix", null, "emitterMatrix", GpuType.Matrix, null));
-            entries.Add(("Delta Matrix", "emitterDeltaMatrix", null, "emitterDeltaMatrix", GpuType.Matrix, null));
-            entries.Add(("Delta Time", "deltaTime", null, "deltaTime", GpuType.Float, null));
-            entries.Add(("Time", "time", null, "time", GpuType.Float, null));
+            entries.Add((UniformPinLabel("emitterPosition"), GpuNodeCards.UniformSearchTerms("emitterPosition"), null, "emitterPosition", GpuType.Float3, null));
+            entries.Add((UniformPinLabel("emitterDeltaPosition"), GpuNodeCards.UniformSearchTerms("emitterDeltaPosition"), null, "emitterDeltaPosition", GpuType.Float3, null));
+            entries.Add((UniformPinLabel("emitterMatrix"), GpuNodeCards.UniformSearchTerms("emitterMatrix"), null, "emitterMatrix", GpuType.Matrix, null));
+            entries.Add((UniformPinLabel("emitterDeltaMatrix"), GpuNodeCards.UniformSearchTerms("emitterDeltaMatrix"), null, "emitterDeltaMatrix", GpuType.Matrix, null));
+            entries.Add((UniformPinLabel("deltaTime"), GpuNodeCards.UniformSearchTerms("deltaTime"), null, "deltaTime", GpuType.Float, null));
+            entries.Add((UniformPinLabel("time"), GpuNodeCards.UniformSearchTerms("time"), null, "time", GpuType.Float, null));
             foreach (var (_, key) in GpuFinishUniforms.Ports)
                 entries.Add((LocalizationService.Shared.Get("Gpu.Uniform." + key), GpuNodeCards.UniformSearchTerms(key), null, key, GpuType.Float, null));
-            entries.Add(("Particle ID", GpuBirthNumber.Uniform, null, GpuBirthNumber.Uniform, GpuType.Float, null));
-            entries.Add(("Slot", "particleId", null, "particleId", GpuType.Float, null));
-            entries.Add(("Spawn Index", "spawnIndex", null, "spawnIndex", GpuType.Float, null));
+            entries.Add((UniformPinLabel(GpuBirthNumber.Uniform), GpuNodeCards.UniformSearchTerms(GpuBirthNumber.Uniform), null, GpuBirthNumber.Uniform, GpuType.Float, null));
+            entries.Add((UniformPinLabel("particleId"), GpuNodeCards.UniformSearchTerms("particleId"), null, "particleId", GpuType.Float, null));
+            entries.Add((UniformPinLabel("spawnIndex"), GpuNodeCards.UniformSearchTerms("spawnIndex"), null, "spawnIndex", GpuType.Float, null));
         }
         var items = entries.ToArray();
-        var search = new TextBox { PlaceholderText = pendingSourceId is null ? "Search GPU node…" : "Search & connect…" };
+        var search = new TextBox { PlaceholderText = pendingSourceId is null ? LocalizationService.Shared.Get("Gpu.SearchNode") : LocalizationService.Shared.Get("Gpu.SearchAndConnect") };
         var list = new ListBox
         {
             MaxHeight = 240,

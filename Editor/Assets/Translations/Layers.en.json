@@ -519,5 +519,9 @@
   "Root.Comment": "Comment",
   "Root.Comment.Write": "Write a comment…",
   "Root.Comment.Help": "The first line of the top comment card in the Effect Graph. Change it here or there.",
-  "Root.Comment.History": "Edit the comment of the effect"
+  "Root.Comment.History": "Edit the comment of the effect",
+  "Warmup.Summary": "{0} steps · dt = {1} ms",
+  "Warmup.TimeInvalid": "Warmup time must be a valid number (0..600).",
+  "Warmup.FpsInvalid": "Warmup FPS must be an integer (1..240).",
+  "Layers.TagsSelectOne": "Select one node to edit its tags."
 }

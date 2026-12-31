@@ -139,10 +139,10 @@ public partial class GpuWorkspaceView : UserControl
                     .FirstOrDefault(name => !string.IsNullOrEmpty(name));
                 var customBindingCount = ParticleMaterialBindings.Read(rendererCard?.Parameters).Count;
                 var materialSummary = boundMaterialName is not null
-                    ? $"Material: {boundMaterialName}" + (customBindingCount > 0 ? $" ({customBindingCount} bindings)" : "")
+                    ? LocalizationService.Shared.Get(customBindingCount > 0 ? "Gpu.Flow.MaterialAndLinks" : "Gpu.Flow.Material", boundMaterialName, customBindingCount)
                     : customBindingCount > 0
-                        ? $"Material ({customBindingCount} bindings)"
-                        : "Material Pin — connect an Engine or Procedural Material";
+                        ? LocalizationService.Shared.Get("Gpu.Flow.MaterialLinks", customBindingCount)
+                        : LocalizationService.Shared.Get("Gpu.Flow.MaterialPin");
                 var summaryText = new TextBlock
                 {
                     Text = materialSummary,
@@ -291,7 +291,7 @@ public partial class GpuWorkspaceView : UserControl
         {
             FlowPanel.Children.Add(new TextBlock
             {
-                Text = "Source validation / compilation diagnostics · no runtime execution is implied",
+                Text = LocalizationService.Shared.Get("Gpu.Flow.Diagnostics"),
                 TextWrapping = TextWrapping.Wrap,
                 FontWeight = FontWeight.SemiBold,
                 Margin = new Thickness(0, 8, 0, 0)
@@ -300,7 +300,7 @@ public partial class GpuWorkspaceView : UserControl
             {
                 var diagText = new TextBlock
                 {
-                    Text = $"{diagnostic.Code}: {diagnostic.Message}",
+                    Text = $"{diagnostic.Code}: {MissingOperatorTexts.Message(diagnostic)}",
                     TextWrapping = TextWrapping.Wrap,
                     MaxWidth = 640
                 };
@@ -308,7 +308,7 @@ public partial class GpuWorkspaceView : UserControl
                 FlowPanel.Children.Add(diagText);
             }
             if (map.Diagnostics.Count > 8)
-                FlowPanel.Children.Add(new TextBlock { Text = $"… {map.Diagnostics.Count - 8} more diagnostics" });
+                FlowPanel.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.Flow.MoreDiagnostics", map.Diagnostics.Count - 8) });
         }
     }
 

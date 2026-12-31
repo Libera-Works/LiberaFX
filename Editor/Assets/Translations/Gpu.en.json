@@ -232,5 +232,21 @@
   "Gpu.Group.Settings": "Settings of this use",
   "Gpu.Group.Gone": "The Graph Group of this card is gone. Delete the card.",
   "Gpu.Group.PinGone": "(pin is gone)",
-  "Gpu.Group.PinGoneHelp": "The group no longer has this pin. Remove the wire."
+  "Gpu.Group.PinGoneHelp": "The group no longer has this pin. Remove the wire.",
+  "Gpu.Flow.Material": "Material: {0}",
+  "Gpu.Flow.MaterialAndLinks": "Material: {0} ({1} bindings)",
+  "Gpu.Flow.MaterialLinks": "Material ({0} bindings)",
+  "Gpu.Flow.MaterialPin": "Material Pin — connect an Engine or Procedural Material",
+  "Gpu.Flow.Diagnostics": "Problems found while checking and compiling",
+  "Gpu.Flow.MoreDiagnostics": "… {0} more problems",
+  "Gpu.CurveHelp": "F-Curve (double-click to add, right-click/Del to remove)",
+  "Gpu.ExportTitle": "Export the GPU source",
+  "Gpu.SearchNode": "Search GPU node…",
+  "Gpu.SearchAndConnect": "Search & connect…",
+  "Gpu.Uniform.emitterDeltaPosition": "Emitter Delta Position",
+  "Gpu.Uniform.birthNumber": "Particle ID",
+  "Gpu.Uniform.particleId": "Slot",
+  "Gpu.Uniform.spawnIndex": "Spawn Index",
+  "Gpu.ReadAttributeById": "Read By ID",
+  "Gpu.ReadParticleFound": "Exists By ID"
 }

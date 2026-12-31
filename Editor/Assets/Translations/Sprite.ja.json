@@ -127,5 +127,8 @@
   "Sprite.Pictures.Kept": "同じ {0} 枚の絵の書き直しです。タイミングはそのままです。",
   "Sprite.Pictures.Changed": "絵が {0} 枚から {1} 枚に変わったので、トラックを新しくしました。",
   "Sprite.Pictures.NoEmptyTile": "暗いコマに使う空のタイルがシートからなくなったので、トラックを新しくしました。",
-  "Sprite.Pictures.Import": "適用する前に、PNG をエンジンに読み込み、テクスチャとして選んでください。"
+  "Sprite.Pictures.Import": "適用する前に、PNG をエンジンに読み込み、テクスチャとして選んでください。",
+  "Sprite.Summary.MaterialPin": "Material ピン",
+  "Sprite.Summary.BuiltIn": "組み込み",
+  "Sprite.Summary.Flipbook": "フリップブック"
 }

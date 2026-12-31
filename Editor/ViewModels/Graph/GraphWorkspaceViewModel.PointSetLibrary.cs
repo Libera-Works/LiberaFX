@@ -53,7 +53,7 @@ public sealed partial class GraphWorkspaceViewModel
             Connections = [.. current.Connections.Where(edge => !upstream.Contains(edge.TargetNodeId) && !upstream.Contains(edge.SourceNodeId)),
                 new GraphConnectionSnapshot(card.Id, output.Id, "model", "points")]
         };
-        ReplaceCurrent(updated, "Save as Point Set library");
+        ReplaceCurrent(updated, HostTexts.Get("PointSet.Library.Save", "Save as Point Set library"));
         return asset;
     }
 
@@ -66,7 +66,7 @@ public sealed partial class GraphWorkspaceViewModel
         ReplaceCurrent(current with
         {
             Nodes = current.Nodes.Select(item => item.Id == card.Id ? PointSetLibrary.WithLink(item, asset, output, soft) : item).ToArray()
-        }, "Use Point Set library");
+        }, HostTexts.Get("History.UsePointSetLibrary", "Use Point Set library"));
     }
 
     /// <summary>Replaces a library-reading External Points card with the library's nodes, as the effect's own.</summary>
@@ -100,7 +100,7 @@ public sealed partial class GraphWorkspaceViewModel
             }).ToArray(),
             Connections = lowered.Connections.Select(edge => edge with { SourceNodeId = Map(edge.SourceNodeId), TargetNodeId = Map(edge.TargetNodeId) }).ToArray()
         };
-        ReplaceCurrent(updated, "Make Point Set library local");
+        ReplaceCurrent(updated, HostTexts.Get("History.PointSetLibraryLocal", "Make Point Set library local"));
     }
 
     private static HashSet<Guid> Upstream(GraphSnapshot graph, Guid id)

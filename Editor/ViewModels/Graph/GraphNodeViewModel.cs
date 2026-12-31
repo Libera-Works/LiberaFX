@@ -104,8 +104,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
             var hasMaterial = _workspace.Connections.Any(c => c.Target == this && c.TargetPortId == "material");
             var animated = Parameters?.FirstOrDefault(p => p.Id == "spriteData")?.Value is { ValueKind: JsonValueKind.Object } data &&
                 data.EnumerateObject().Any();
-            var summary = hasMaterial ? "Material Pin" : "Built-in";
-            return animated ? summary + " • Flipbook" : summary;
+            var summary = LocalizationService.Shared.Get(hasMaterial ? "Sprite.Summary.MaterialPin" : "Sprite.Summary.BuiltIn");
+            return animated ? summary + " • " + LocalizationService.Shared.Get("Sprite.Summary.Flipbook") : summary;
         }
     }
     public bool IsVariable => VariableSchema.IsDeclaration(Definition.Kind);
@@ -185,7 +185,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool IsUnknownNode => UnknownNodes.IsUnknown(BaseDefinition);
     public string UnknownNodeText => !IsUnknownNode ? string.Empty :
         IsUnreadLine ? LocalizationService.Shared.Get("Editor.UnreadLine.Label", UnknownNodes.AboutUnreadLine(_parameters).Text, UnknownNodes.AboutUnreadLine(_parameters).Reason) :
-        !IsSealedNode ? LocalizationService.Shared.Get("Editor.UnknownNode.Label", BaseDefinition.Kind.Value) + (UnknownNodes.PackProblem(BaseDefinition.Kind) is { } problem ? "\n" + problem : "") :
+        !IsSealedNode ? LocalizationService.Shared.Get("Editor.UnknownNode.Label", BaseDefinition.Kind.Value) + (UnknownNodes.PackProblem(BaseDefinition.Kind) is { } problem ? "\n" + MissingOperatorTexts.Problem(problem) : "") :
         LocalizationService.Shared.Get("Editor.SealedNode.Label", UnknownNodes.AboutSealed(_parameters).Version, UnknownNodes.AboutSealed(_parameters).Reason);
     public string UnknownNodeHelp => !IsUnknownNode ? string.Empty : LocalizationService.Shared.Get(IsUnreadLine ? "Editor.UnreadLine.Help" : IsSealedNode ? "Editor.SealedNode.Help" : "Editor.UnknownNode.Help");
     private bool IsUnreadLine => UnknownNodes.IsUnreadLine(BaseDefinition.Kind);

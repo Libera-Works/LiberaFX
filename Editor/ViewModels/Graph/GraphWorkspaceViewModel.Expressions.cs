@@ -170,7 +170,8 @@ public sealed partial class GraphWorkspaceViewModel
             var updated = new NodeParameterSnapshot(parameter.Id, parameter.Type, literalValue.Clone());
             if (existingIndex < 0) parameters.Add(updated);
             else parameters[existingIndex] = updated;
-            commands.Add(new SetNodeParametersCommand(owner, owner.Parameters, parameters.AsReadOnly(), parameter.Name));
+            commands.Add(new SetNodeParametersCommand(owner, owner.Parameters, parameters.AsReadOnly(),
+                LocalizationService.Shared.GetNodeLabel(parameter.DisplayNameKey, parameter.Name)));
         }
 
         if (commands.Count == 0) return;

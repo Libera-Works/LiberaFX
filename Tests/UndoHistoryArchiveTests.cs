@@ -414,6 +414,7 @@ internal static class UndoHistoryArchiveTests
             string Shown(HistoryPaneViewModel shown) => string.Join("|", shown.Entries.Select(entry => (entry.Id, entry.Description, entry.IsCurrent, entry.IsPinned, entry.X, entry.Y))) +
                 string.Join("|", shown.Edges) + string.Join("|", shown.PinnedEntries.Select(entry => entry.Id));
             Require(Shown(pane) == Shown(fresh) && pane.PinnedEntries.Count == 1, "The panel must show what a panel opened now shows.");
+            VerifyLanguage();
         }
         finally
         {
@@ -428,6 +429,40 @@ internal static class UndoHistoryArchiveTests
             }
             UndoHistoryPreferences.MemoryBudgetBytes = savedBudget;
         }
+    }
+
+    /// <summary>The steps, the first state and the names of the branches are in the language of the editor; the file keeps the same words in every language.</summary>
+    private static void VerifyLanguage()
+    {
+        var text = LocalizationService.Shared;
+        var before = text.SelectedLanguage;
+        try
+        {
+            text.SelectedLanguage = text.Languages.Single(item => item.Id == "ja");
+            using var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+            workspace.InitializeFromSnapshot(new GraphSnapshot([], []));
+            using var pane = new HistoryPaneViewModel(new ActiveGraphProvider(workspace));
+            var value = workspace.CreateNode(GraphNodeKind.Float, 0, 0);
+            var sum = workspace.CreateNode(GraphNodeKind.Add, 300, 0);
+            Require(workspace.TryConnectNodes(value, sum, out _, "a"), "Connect a value.");
+            workspace.RenameNode(value, "Speed");
+            workspace.DeleteNode(sum);
+            workspace.History.Undo();
+            workspace.History.Undo();
+            workspace.CreateNode(GraphNodeKind.Float, 600, 0); // a branch
+            FlushUiThread();
+            var shown = pane.Entries.SelectMany(entry => new[] { entry.Description, entry.BranchName }).Append(pane.CurrentDescription).Append(pane.CurrentBranch).Distinct().ToArray();
+            var english = shown.Where(line => !line.Any(letter => letter > 0x3000)).ToArray();
+            Require(english.Length == 0, "The history of the Japanese editor is English: " + string.Join(" | ", english));
+            var stored = System.Text.Json.JsonSerializer.Serialize(workspace.History.CreateSnapshot());
+            Require(stored.Contains("\"Start\"") && stored.Contains("\"Main\"") && stored.Contains("\"Branch "), "The file keeps the names that nobody typed as they were.");
+
+            text.SelectedLanguage = text.Languages.Single(item => item.Id == "en");
+            FlushUiThread();
+            Require(pane.Entries.Any(entry => entry.Description == "Start") && pane.Entries.Any(entry => entry.BranchName == "Main") && pane.CurrentBranch.StartsWith("Branch "),
+                "The first state and the branches follow the language: " + string.Join(" | ", pane.Entries.Select(entry => entry.Description + "/" + entry.BranchName)) + " | " + pane.CurrentBranch);
+        }
+        finally { text.SelectedLanguage = before; }
     }
 
     private static void FlushUiThread()

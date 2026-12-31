@@ -1,6 +1,7 @@
 using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
@@ -39,7 +40,7 @@ public sealed partial class GraphWorkspaceViewModel
             second.ApplyPlan(plan with { Changes = null, Nodes = [.. plan.Nodes.Select(node =>
                 node with { Values = null, Parameters = made[node.Id!.Value].Parameters, ChildGraph = made[node.Id!.Value].ChildGraph })] });
         }
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, second._document.CreateSnapshot(), "Apply graph plan") { Canvas = [.. _graphPath] });
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, second._document.CreateSnapshot(), HostTexts.Get("History.GraphPlan", "Apply graph plan")) { Canvas = [.. _graphPath] });
         return CreateCurrentSnapshot();
     }
 
@@ -54,7 +55,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (name is not null) copy.RenameNode(node, name);
         var refused = (values ?? new Dictionary<string, JsonElement>()).Select(value => copy.Refuses(new(node.Id, $"'{node.Name}'", value.Key, value.Value))).OfType<string>().ToArray();
         if (refused.Length > 0) throw new ArgumentException("Nothing was changed. " + string.Join(" ", refused));
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, copy._document.CreateSnapshot(), $"Add {node.Definition.Name} node") { Canvas = [.. _graphPath] });
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, copy._document.CreateSnapshot(), HostTexts.Get("History.AddNode", "Add {0} node", node.OriginalNodeName)) { Canvas = [.. _graphPath] });
         return node.Id;
     }
 

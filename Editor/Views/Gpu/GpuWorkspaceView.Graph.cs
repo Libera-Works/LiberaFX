@@ -484,6 +484,8 @@ public partial class GpuWorkspaceView : UserControl
     private static string UniformDisplayName(string? id) => id is null
         ? "?"
         : LocalizationService.Shared.Get("Gpu.Uniform." + id);
+    // The name on a pin or in a list, without the name in the program that a node of its own shows as well.
+    private static string UniformPinLabel(string id) => id == "deltaTime" ? LocalizationService.Shared.GetNodeLabel("Editor.Node.DeltaTime", "Delta Time") : UniformDisplayName(id);
     private string NodeDisplayName(GpuNode node)
     {
         if (GpuGroupCards.Is(node.Op)) return GroupDisplayName(node);
@@ -491,8 +493,8 @@ public partial class GpuWorkspaceView : UserControl
         {
             GpuOp.ReadAttribute => LocalizationService.Shared.GetNodeLabel("Gpu.ReadAttribute", "Read Attribute") + " · " +
                 AttributeDisplayName(node.Attribute),
-            GpuOp.ReadAttributeById => "Read By ID · " + AttributeDisplayName(node.Attribute),
-            GpuOp.ReadParticleFound => "Exists By ID",
+            GpuOp.ReadAttributeById => OperationDisplayName(node.Op) + " · " + AttributeDisplayName(node.Attribute),
+            GpuOp.ReadParticleFound => OperationDisplayName(node.Op),
             GpuOp.ReadUniform => LocalizationService.Shared.GetNodeLabel("Gpu.ReadUniform", "Read Uniform") + " · " +
                 UniformDisplayName(node.Uniform),
             GpuOp.WorldField => "◇ " + GpuWorldFields.Format(node.Resource ?? "", node.ComponentIndex ?? 0),
@@ -521,7 +523,13 @@ public partial class GpuWorkspaceView : UserControl
         _ => type.ToString()
     };
     private static string OperationDisplayName(GpuOp operation) => operation is GpuOp.GreaterThan or GpuOp.LessThan
-        ? LocalizationService.Shared.Get("Fluid.Operation." + operation) : GpuNodeCards.Name(operation) ?? GpuOperationRegistry.Describe(operation).DisplayName;
+        ? LocalizationService.Shared.Get("Fluid.Operation." + operation) : GpuNodeCards.Name(operation) ??
+            operation switch
+            {
+                GpuOp.ReadAttributeById => LocalizationService.Shared.GetNodeLabel("Gpu.ReadAttributeById", "Read By ID"),
+                GpuOp.ReadParticleFound => LocalizationService.Shared.GetNodeLabel("Gpu.ReadParticleFound", "Exists By ID"),
+                _ => null
+            } ?? GpuOperationRegistry.Describe(operation).DisplayName;
     private static string OutputDisplayName(GpuNode node) => node.Op switch
     {
         GpuOp.ReadAttribute => AttributeDisplayName(node.Attribute),

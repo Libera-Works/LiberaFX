@@ -287,7 +287,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         if (before.WarmupTime.Equals(warmupTime) && before.WarmupFps == warmupFps) return;
         ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before,
             before with { WarmupTime = warmupTime, WarmupFps = warmupFps },
-            "Update Effect Warmup") { Canvas = [] });
+            HostTexts.Get("History.EffectWarmup", "Update Effect Warmup")) { Canvas = [] });
         OnPropertyChanged(nameof(WarmupTime));
         OnPropertyChanged(nameof(WarmupFps));
     }
@@ -402,7 +402,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         var normalized = RenderViews.Normalize(name);
         var before = CreateSnapshot();
         if (before.RenderView == normalized) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { RenderView = normalized }, "Update Render View") { Canvas = [] });
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, before with { RenderView = normalized }, HostTexts.Get("History.RenderView", "Update Render View")) { Canvas = [] });
         OnPropertyChanged(nameof(RenderView));
     }
 
@@ -427,7 +427,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         var updatedScope = ReplaceNodeChild(before, scopeId.Value,
             child => child.RenderView == normalized ? null : child with { RenderView = normalized });
         if (updatedScope is null) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, updatedScope, "Update Spawnable Render View") { Canvas = [] });
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, updatedScope, HostTexts.Get("History.SpawnableRenderView", "Update Spawnable Render View")) { Canvas = [] });
     }
 
     /// <summary>#127: every package scope (effect root first, then Spawnable Groups depth-first) and its Render View.</summary>
@@ -488,7 +488,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         var before = CreateSnapshot();
         var updatedScope = ReplaceNodeChildWarmup(before, spawnableNode.Id, warmupTime, warmupFps);
         if (updatedScope is null) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, updatedScope, "Update Spawnable Warmup") { Canvas = [] });
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, updatedScope, HostTexts.Get("History.SpawnableWarmup", "Update Spawnable Warmup")) { Canvas = [] });
     }
 
     private static GraphSnapshot? ReplaceNodeChildWarmup(GraphSnapshot graph, Guid targetId, double warmupTime, int warmupFps)
@@ -827,7 +827,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             {
                 problems.Add(new GraphProblemViewModel(node,
                     $"GPU {node.Id} / {diagnostic.KernelId} / {diagnostic.NodeId} / {diagnostic.PinId}: " +
-                    $"{diagnostic.Code}: {diagnostic.Message}" + LimitRegistry.CiteDiagnostic(diagnostic.Code) +
+                    $"{diagnostic.Code}: {MissingOperatorTexts.Message(diagnostic)}" + LimitRegistry.CiteDiagnostic(diagnostic.Code) +
                     (diagnostic.Span is { } span ? $" [text {span.Start}:{span.Length}]" : "")));
             }
         }

@@ -232,5 +232,21 @@
   "Gpu.Group.Settings": "この使用場所の設定",
   "Gpu.Group.Gone": "このカードの Graph Group はもうありません。カードを削除してください。",
   "Gpu.Group.PinGone": "（ピンなし）",
-  "Gpu.Group.PinGoneHelp": "Group にこのピンはもうありません。ワイヤーを外してください。"
+  "Gpu.Group.PinGoneHelp": "Group にこのピンはもうありません。ワイヤーを外してください。",
+  "Gpu.Flow.Material": "マテリアル: {0}",
+  "Gpu.Flow.MaterialAndLinks": "マテリアル: {0}（値の接続 {1} 個）",
+  "Gpu.Flow.MaterialLinks": "マテリアル（値の接続 {0} 個）",
+  "Gpu.Flow.MaterialPin": "Material ピン — エンジンマテリアルか Procedural Material を接続してください",
+  "Gpu.Flow.Diagnostics": "確認とコンパイルで見つかった問題",
+  "Gpu.Flow.MoreDiagnostics": "… ほかに {0} 個の問題",
+  "Gpu.CurveHelp": "F-Curve（ダブルクリックでキーを追加、右クリックか Del で削除）",
+  "Gpu.ExportTitle": "GPU のソースを書き出す",
+  "Gpu.SearchNode": "GPU ノードを検索…",
+  "Gpu.SearchAndConnect": "検索して接続…",
+  "Gpu.Uniform.emitterDeltaPosition": "Emitter の移動量",
+  "Gpu.Uniform.birthNumber": "パーティクル ID",
+  "Gpu.Uniform.particleId": "スロット",
+  "Gpu.Uniform.spawnIndex": "生成インデックス",
+  "Gpu.ReadAttributeById": "ID 指定で読み取る",
+  "Gpu.ReadParticleFound": "その ID が存在するか"
 }

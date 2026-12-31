@@ -127,7 +127,7 @@ public sealed partial class GraphWorkspaceViewModel
             Nodes = [.. current.Nodes, .. nodesByKey.Values.Select(PlannedSnapshot)],
             Connections = [.. current.Connections, .. plannedConnections]
         }));
-        ExecuteEdit(new CompositeUndoableCommand("Apply graph plan", commands));
+        ExecuteEdit(new CompositeUndoableCommand(HostTexts.Get("History.GraphPlan", "Apply graph plan"), commands));
         _nextNodeIndex += plan.Nodes.Count;
         return CreateCurrentSnapshot();
     }

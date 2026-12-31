@@ -90,14 +90,14 @@ public sealed class ParticleMaterialBindingsView : UserControl
                 {
                     var topoLabel = !string.IsNullOrWhiteSpace(topo.TopologyName)
                         ? topo.TopologyName
-                        : topo.Topology switch
+                        : LocalizationService.Shared.Get("Editor.Node.Topology" + topo.Topology switch
                         {
                             ParticleTopologyMode.Trail => "Trail",
                             ParticleTopologyMode.Spatial => "Spatial",
-                            ParticleTopologyMode.ShortestPath => "Shortest Path",
-                            ParticleTopologyMode.NeighborPropagation => "Neighbor Propagation",
+                            ParticleTopologyMode.ShortestPath => "ShortestPath",
+                            ParticleTopologyMode.NeighborPropagation => "Propagation",
                             _ => "Chain"
-                        };
+                        });
                     foreach (var output in TopologyOutputCatalog.ForMode(topo.Topology))
                         sources.Add(new(TopologyOutputCatalog.AttributePrefix + output.Id,
                             TopologyOutputCatalog.VirtualSlotBase + output.SlotOffset, 1,

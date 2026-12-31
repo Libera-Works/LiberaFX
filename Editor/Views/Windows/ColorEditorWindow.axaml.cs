@@ -81,22 +81,7 @@ public partial class ColorEditorWindow : Window
         UpdatePaletteStatus();
     }
 
-    private void UpdatePaletteStatus()
-    {
-        const string loadFailure = "Could not load colors: ";
-        const string saveFailure = "Could not save colors: ";
-        var status = _palette.Status;
-        PaletteStatus.Text = status switch
-        {
-            "Invalid color." => LocalizationService.Shared.Get("Panels.PaletteInvalidColor"),
-            "Favorites are full." => LocalizationService.Shared.Get("Panels.PaletteFavoritesFull"),
-            _ when status.StartsWith(loadFailure, StringComparison.Ordinal) =>
-                LocalizationService.Shared.Get("Panels.PaletteLoadFailed", status[loadFailure.Length..]),
-            _ when status.StartsWith(saveFailure, StringComparison.Ordinal) =>
-                LocalizationService.Shared.Get("Panels.PaletteSaveFailed", status[saveFailure.Length..]),
-            _ => status
-        };
-    }
+    private void UpdatePaletteStatus() => PaletteStatus.Text = _palette.Status;
 
     private void Populate(WrapPanel panel, IReadOnlyList<RgbaColor> colors, bool favorite)
     {

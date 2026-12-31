@@ -152,7 +152,7 @@ public partial class GpuWorkspaceView
             .Where(a => a.Id != "Seed" && (!ParticleAbi.IsBuiltinAttribute(a.Id) || _visibleOutputAttributes.Contains(a.Id) || k.Writes.Any(w => w.Attribute == a.Id)))
             .ToArray();
         var panel = new StackPanel { Spacing = 4 };
-        var stageTitle = k.Stage == KernelStage.Spawn ? "Spawn Output" : "Update Output";
+        var stageTitle = LocalizationService.Shared.Get(k.Stage == KernelStage.Spawn ? "Cpu.Flow.Spawn" : "Cpu.Flow.Update");
         panel.Children.Add(new TextBlock
         {
             Text = $"{LocalizationService.Shared.Get("Gpu.StageOutput")} ({stageTitle})",
@@ -257,20 +257,20 @@ public partial class GpuWorkspaceView
             }
             particleItems.Add((attr.Id, AttributePinLabel(attr.Id), attr.Type, false));
         }
-        particleItems.Add((GpuBirthNumber.Uniform, "Particle ID", GpuType.Float, true));
-        particleItems.Add(("particleId", "Slot", GpuType.Float, true));
-        particleItems.Add(("spawnIndex", "Spawn Index", GpuType.Float, true));
+        particleItems.Add((GpuBirthNumber.Uniform, UniformPinLabel(GpuBirthNumber.Uniform), GpuType.Float, true));
+        particleItems.Add(("particleId", UniformPinLabel("particleId"), GpuType.Float, true));
+        particleItems.Add(("spawnIndex", UniformPinLabel("spawnIndex"), GpuType.Float, true));
 
         // #182: the same names and order as the CPU Emitter Input; matrices are one Matrix pin each (rows exist only
         // after compilation).
         var emitterItems = new List<(string Key, string Label, GpuType Type, bool IsUniform)>
         {
-            ("deltaTime", "DeltaTime", GpuType.Float, true),
-            ("time", "Time", GpuType.Float, true),
+            ("deltaTime", UniformPinLabel("deltaTime"), GpuType.Float, true),
+            ("time", UniformPinLabel("time"), GpuType.Float, true),
             ("emitterMatrix", LocalizationService.Shared.Get("Gpu.Uniform.emitterMatrix"), GpuType.Matrix, true),
             ("emitterDeltaMatrix", LocalizationService.Shared.Get("Gpu.Uniform.emitterDeltaMatrix"), GpuType.Matrix, true),
-            ("emitterPosition", "Emitter Position", GpuType.Float3, true),
-            ("emitterDeltaPosition", "Emitter Delta Position", GpuType.Float3, true)
+            ("emitterPosition", UniformPinLabel("emitterPosition"), GpuType.Float3, true),
+            ("emitterDeltaPosition", UniformPinLabel("emitterDeltaPosition"), GpuType.Float3, true)
         };
         // #128: the GPU Particle's Owner Discontinuity inputs (per frame, from the Effect Graph).
         foreach (var (key, type) in new[] { ("discontinuity", GpuType.Float), ("discontinuityKind", GpuType.Float),

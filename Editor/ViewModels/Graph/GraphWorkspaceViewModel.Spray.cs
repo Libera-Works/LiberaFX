@@ -22,7 +22,7 @@ public sealed partial class GraphWorkspaceViewModel
     public Guid AddSpray(Guid water)
     {
         var drops = Guid.Empty;
-        _document.EditDocument("Add spray", before => ParticleSamples.AddSpray(before, water, out drops));
+        _document.EditDocument(HostTexts.Get("Fluid3D.AddSpray", "Add spray"), before => ParticleSamples.AddSpray(before, water, out drops));
         _document.ShowInEffectGraph(drops);
         return drops;
     }

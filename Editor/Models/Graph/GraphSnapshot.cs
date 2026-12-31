@@ -260,6 +260,6 @@ public static class WarmupSettings
                 $"The Effect Warmup of {timeSeconds:0.###} s takes {steps} steps in the first frame. At most {MaxSteps} are allowed: {(double)MaxSteps / Rate(fps, fixedStepRate):0.##} s at {Rate(fps, fixedStepRate)} steps per second."));
     }
 
-    public static string FormatSummary(double timeSeconds, int fps, int fixedStepRate) => FormattableString.Invariant(
-        $"{Steps(timeSeconds, fps, fixedStepRate)} steps · dt = {1000.0 / Rate(fps, fixedStepRate):0.##} ms");
+    public static string FormatSummary(double timeSeconds, int fps, int fixedStepRate) => Services.Settings.HostTexts.Get("Warmup.Summary", "{0} steps · dt = {1} ms",
+        Steps(timeSeconds, fps, fixedStepRate), FormattableString.Invariant($"{1000.0 / Rate(fps, fixedStepRate):0.##}"));
 }

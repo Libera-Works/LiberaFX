@@ -31,15 +31,15 @@ public sealed class ColorPaletteService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            Status = $"Could not load colors: {ex.Message}";
+            Status = LocalizationService.Shared.Get("Panels.PaletteLoadFailed", ex.Message);
         }
     }
 
     public void AddFavorite(RgbaColor color)
     {
-        if (!color.IsValid) { Status = "Invalid color."; return; }
+        if (!color.IsValid) { Status = LocalizationService.Shared.Get("Panels.PaletteInvalidColor"); return; }
         if (_favorites.Contains(color)) return;
-        if (_favorites.Count >= MaxFavorites) { Status = "Favorites are full."; return; }
+        if (_favorites.Count >= MaxFavorites) { Status = LocalizationService.Shared.Get("Panels.PaletteFavoritesFull"); return; }
         _favorites.Add(color);
         Save();
     }
@@ -51,7 +51,7 @@ public sealed class ColorPaletteService
 
     public void AddRecent(RgbaColor color)
     {
-        if (!color.IsValid) { Status = "Invalid color."; return; }
+        if (!color.IsValid) { Status = LocalizationService.Shared.Get("Panels.PaletteInvalidColor"); return; }
         _recent.Remove(color);
         _recent.Insert(0, color);
         if (_recent.Count > MaxRecent) _recent.RemoveAt(_recent.Count - 1);
@@ -93,7 +93,7 @@ public sealed class ColorPaletteService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Status = $"Could not save colors: {ex.Message}";
+            Status = LocalizationService.Shared.Get("Panels.PaletteSaveFailed", ex.Message);
         }
         finally
         {

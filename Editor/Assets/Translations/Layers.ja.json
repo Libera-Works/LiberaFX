@@ -519,5 +519,9 @@
   "Root.Comment": "コメント",
   "Root.Comment.Write": "コメントを書く…",
   "Root.Comment.Help": "Effect Graph のいちばん上にあるコメントの1行目です。ここでも、グラフの中でも変えられます。",
-  "Root.Comment.History": "エフェクトのコメントを編集"
+  "Root.Comment.History": "エフェクトのコメントを編集",
+  "Warmup.Summary": "{0} ステップ · dt = {1} ms",
+  "Warmup.TimeInvalid": "Warmup の時間には 0〜600 の数値を入力してください。",
+  "Warmup.FpsInvalid": "Warmup の FPS には 1〜240 の整数を入力してください。",
+  "Layers.TagsSelectOne": "タグを編集するノードを 1 つ選んでください。"
 }

@@ -1,5 +1,6 @@
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
@@ -44,7 +45,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             if (IsReadOnly) return false;
             var after = MapGraph(before, scopePath, graph => GraphLayers.EnsureLocalTopology(graph, out _));
-            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Add Local Topology graph") { Canvas = [.. scopePath] });
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, HostTexts.Get("History.AddLocalTopology", "Add Local Topology graph")) { Canvas = [.. scopePath] });
         }
         var container = GraphLayers.LocalTopology(GraphAt(_rootSnapshot, scopePath)!)!;
         LeaveRootOverview();

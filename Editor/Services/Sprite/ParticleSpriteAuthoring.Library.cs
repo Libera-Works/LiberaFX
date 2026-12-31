@@ -4,6 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.ViewModels.Graph;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Services.Sprite;
 
@@ -36,19 +37,19 @@ public static partial class ParticleSpriteAuthoring
         var (animation, composition, _) = Read(target);
         if (animation is null && composition is null) throw new InvalidDataException("The renderer has no sprite animation to save.");
         var asset = store.Create(SpriteAnimationLibrary.New(name, animation, composition));
-        SetLink(graph, target, new(asset.Id, asset.Revision), asset.Animation, asset.Composition, "Save sprite animation as library");
+        SetLink(graph, target, new(asset.Id, asset.Revision), asset.Animation, asset.Composition, HostTexts.Get("History.SpriteSaveAsLibrary", "Save sprite animation as library"));
         return asset;
     }
 
     /// <summary>Links the renderer to <paramref name="asset"/>; the asset's content becomes the renderer's copy.</summary>
     public static void UseLibrary(GraphWorkspaceViewModel graph, GraphNodeViewModel target, SpriteAnimationAsset asset) =>
-        SetLink(graph, target, new(asset.Id, asset.Revision), asset.Animation, asset.Composition, "Use library sprite animation");
+        SetLink(graph, target, new(asset.Id, asset.Revision), asset.Animation, asset.Composition, HostTexts.Get("History.SpriteUseLibrary", "Use library sprite animation"));
 
     /// <summary>Drops the renderer's link; its copy stays as a local animation.</summary>
     public static void MakeLocal(GraphWorkspaceViewModel graph, GraphNodeViewModel target)
     {
         var (animation, composition, _) = Read(target);
-        SetLink(graph, target, null, animation, composition, "Make sprite animation local");
+        SetLink(graph, target, null, animation, composition, HostTexts.Get("History.SpriteLocal", "Make sprite animation local"));
     }
 
     /// <summary>
@@ -62,7 +63,7 @@ public static partial class ParticleSpriteAuthoring
         var (animation, composition, _) = Read(target);
         var current = store.Load(link.Id);
         var saved = store.Save(current with { Animation = animation, Composition = composition }, link.Revision);
-        SetLink(graph, target, new(saved.Id, saved.Revision), saved.Animation, saved.Composition, "Save library sprite animation");
+        SetLink(graph, target, new(saved.Id, saved.Revision), saved.Animation, saved.Composition, HostTexts.Get("History.SpriteSaveLibrary", "Save library sprite animation"));
         return saved;
     }
 
@@ -81,7 +82,7 @@ public static partial class ParticleSpriteAuthoring
             return asset;
         });
         if (!ReferenceEquals(after, before) && !GraphSnapshot.ContentEquals(before, after))
-            graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, after, "Update library sprite animations"));
+            graph.ExecuteEdit(new ReplaceGraphSnapshotCommand(graph, before, after, HostTexts.Get("History.SpriteUpdateLibrary", "Update library sprite animations")));
         return missing.Distinct().ToArray();
     }
 

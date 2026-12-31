@@ -150,9 +150,9 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
         var pending = new List<EditorExtensionEntry>();
         foreach (var entry in Extensions)
         {
-            if (duplicateIds.Contains(entry.Id)) { entry.Status = "Duplicate extension ID."; continue; }
+            if (duplicateIds.Contains(entry.Id)) { entry.Status = "Extensions.DuplicateId"; continue; }
             if (!Compatible(entry.Manifest))
-            { entry.Status = "Incompatible SDK or target framework."; continue; }
+            { entry.Status = "Extensions.Incompatible"; continue; }
             entry.Enabled = _preferencesValid && _enabled.GetValueOrDefault(entry.Id) == entry.Fingerprint;
             if (!entry.Enabled)
             { entry.Status = "Extensions.Disabled"; continue; }
@@ -167,7 +167,7 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
                      System.Version.Parse(other.Version) <= System.Version.Parse(dependency.MaximumVersion))))).ToArray();
             if (ready.Length == 0)
             {
-                foreach (var entry in pending) entry.Status = "Missing, incompatible, failed or cyclic dependency.";
+                foreach (var entry in pending) entry.Status = "Extensions.DependencyMissing";
                 break;
             }
             foreach (var entry in ready) { pending.Remove(entry); Load(entry); }
@@ -239,7 +239,7 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
             // The load failure is what gets reported; a broken extension failing to dispose only goes to the trace.
             try { extension?.Dispose(); } catch (Exception disposeError) { System.Diagnostics.Trace.TraceWarning("Extension dispose failed: {0}", disposeError.Message); }
             context?.Unload();
-            entry.Status = "Load failed: " + ex.GetBaseException().Message;
+            entry.Status = HostTexts.Get("Editor.InspectorNote.LoadFailed", "Load failed: {0}", ex.GetBaseException().Message);
         }
     }
 
@@ -313,7 +313,7 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, context.Lifetime);
         try { await command.Definition.ExecuteAsync(context, linked.Token); }
         catch (OperationCanceledException) when (linked.IsCancellationRequested) { } // the user or the closing document cancelled the command
-        catch (Exception ex) { Status = "Command failed: " + ex.GetBaseException().Message; }
+        catch (Exception ex) { Status = HostTexts.Get("Extensions.CommandFailed", "Command failed: {0}", ex.GetBaseException().Message); }
         finally
         {
             contexts.Remove(context);

@@ -1,5 +1,6 @@
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
@@ -33,7 +34,7 @@ public sealed partial class GraphWorkspaceViewModel
     public Guid AddConnectCard(IReadOnlyList<Guid> parentPath, Guid particleId, GraphNodeKind kind, int index = int.MaxValue)
     {
         var added = Guid.Empty;
-        EditConnect(parentPath, particleId, kind == GraphLayers.ParticleTopologyKind ? "Add Topology" : "Add Constraint", particle =>
+        EditConnect(parentPath, particleId, kind == GraphLayers.ParticleTopologyKind ? HostTexts.Get("History.AddTopology", "Add Topology") : HostTexts.Get("History.AddConstraint", "Add Constraint"), particle =>
         {
             var result = ParticleConnect.Add(particle, kind, out var card, index);
             added = card.Id;
@@ -43,10 +44,10 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     public void MoveConnectCard(IReadOnlyList<Guid> parentPath, Guid particleId, Guid card, int index) =>
-        EditConnect(parentPath, particleId, "Move in Connect", particle => ParticleConnect.Move(particle, card, index));
+        EditConnect(parentPath, particleId, HostTexts.Get("History.MoveInConnect", "Move in Connect"), particle => ParticleConnect.Move(particle, card, index));
 
     public void RemoveConnectCard(IReadOnlyList<Guid> parentPath, Guid particleId, Guid card) =>
-        EditConnect(parentPath, particleId, "Remove from Connect", particle => ParticleConnect.Remove(particle, card),
+        EditConnect(parentPath, particleId, HostTexts.Get("History.RemoveFromConnect", "Remove from Connect"), particle => ParticleConnect.Remove(particle, card),
             particle =>
             {
                 var cards = ParticleConnect.Cards(particle);
@@ -58,7 +59,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     /// <summary>The way out of a Constraint card's problem, where there is one: a Topology above it, or its Topology moved up.</summary>
     public void RepairConstraint(IReadOnlyList<Guid> parentPath, Guid particleId, Guid card) =>
-        EditConnect(parentPath, particleId, "Repair Constraint", particle => ParticleConnect.Cards(particle).FirstOrDefault(item => item.Id == card) is not { } constraint ? particle
+        EditConnect(parentPath, particleId, HostTexts.Get("History.RepairConstraint", "Repair Constraint"), particle => ParticleConnect.Cards(particle).FirstOrDefault(item => item.Id == card) is not { } constraint ? particle
             : ParticleConnect.Check(particle, constraint).Problem switch
             {
                 ParticleConnect.Problem.NoTopology => ParticleConnect.AddTopologyAbove(particle, card, TopologyLayer.Names(_rootSnapshot).ToHashSet(StringComparer.Ordinal)),
@@ -77,7 +78,7 @@ public sealed partial class GraphWorkspaceViewModel
         var allowed = allowRemovingHidden?.Invoke(particle);
         var after = edit(particle);
         if (!ReferenceEquals(after, particle))
-            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, MapNode(before, particleId, _ => after), $"{particle.Name}: {label}", allowed) { Canvas = [.. parentPath] });
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, MapNode(before, particleId, _ => after), $"{Nodes.FirstOrDefault(node => node.Id == particleId)?.DisplayName ?? particle.Name}: {label}", allowed) { Canvas = [.. parentPath] });
     }
 
     /// <summary>Opens the graph of one card.</summary>

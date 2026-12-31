@@ -15,6 +15,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia.Controls.Templates;
 using Avalonia.Threading;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Views.Graph;
 
@@ -166,7 +167,7 @@ public partial class GraphEditorView : UserControl
         if (sender is not Control control || DataContext is not GraphWorkspaceViewModel graph) return;
         if (graph.SelectedNodes.Count != 1)
         {
-            graph.ReportStatus("Select one node to edit its tags.");
+            graph.ReportStatus(LocalizationService.Shared.Get("Layers.TagsSelectOne"));
             return;
         }
         var id = graph.SelectedNodes[0].Id;

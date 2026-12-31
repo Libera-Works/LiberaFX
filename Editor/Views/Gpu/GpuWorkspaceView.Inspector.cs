@@ -370,7 +370,7 @@ public partial class GpuWorkspaceView : UserControl
 
         if (n.Op == GpuOp.FCurve)
         {
-            NodeInspector.Children.Add(new TextBlock { Text = "F-Curve (double-click to add, right-click/Del to remove)" });
+            NodeInspector.Children.Add(new TextBlock { Text = LocalizationService.Shared.Get("Gpu.CurveHelp") });
             var curveEditor = new CurveKeysEditor(n.Curve ?? GpuCurveData.DefaultLinear());
             curveEditor.Committed += curve => Run(() =>
             {
@@ -617,7 +617,7 @@ public partial class GpuWorkspaceView : UserControl
     {
         if (Workspace is not { } vm) return;
         DiagnosticText.Text = string.Join("\n", vm.Diagnostics.Select(d =>
-            $"{d.Code} · {d.KernelId}/{d.NodeId}/{d.PinId}\n{d.Message}" +
+            $"{d.Code} · {d.KernelId}/{d.NodeId}/{d.PinId}\n{MissingOperatorTexts.Message(d)}" +
             (d.Span is { } span ? $" [text {span.Start}:{span.Length}]" : "")));
         if (LiberaFx.Models.Graph.ParticleTopology.Read(vm.Graph.Nodes.FirstOrDefault(node => node.Id == vm.ContainerId)?.Parameters) is not null)
             DiagnosticText.Text += (DiagnosticText.Text.Length == 0 ? "" : "\n") +
@@ -728,7 +728,7 @@ public partial class GpuWorkspaceView : UserControl
             var extension = format == "packets" ? "packets.json" : format;
             var file = await top.StorageProvider.SaveFilePickerAsync(new()
             {
-                Title = "GPU source export (not runtime execution)",
+                Title = LocalizationService.Shared.Get("Gpu.ExportTitle"),
                 SuggestedFileName = GpuParticleEditorService.SafeFileName(vm.State.Program.Id) + "." + extension,
                 DefaultExtension = extension,
                 FileTypeChoices = [new FilePickerFileType(format) { Patterns = ["*." + extension] }]

@@ -113,7 +113,7 @@ public sealed partial class GraphWorkspaceViewModel
     private string AddCardFor(Func<string, double, GraphNodeSnapshot> create, string wanted, Func<GraphSnapshot, string, GraphSnapshot> use)
     {
         var name = ShapeCards.FreeName(wanted, PointSetNames());
-        EditDocument($"Add shape {name}", before =>
+        EditDocument(HostTexts.Get("History.AddShape", "Add shape {0}", name), before =>
         {
             var root = GraphLayers.Ensure(before, GraphLayer.Attribute, out var layer);
             var graph = layer.ChildGraph ?? new([], []);
@@ -130,7 +130,7 @@ public sealed partial class GraphWorkspaceViewModel
         var recipe = edit(source.Recipe);
         try { ProceduralResourceSchema.Validate(recipe, "ProceduralModel"); }
         catch (InvalidDataException error) { throw new InvalidOperationException(error.Message, error); }
-        EditDocument($"Edit shape {name}", before => MapNode(before, source.Card.Id, card => ProceduralGraph.WithRecipe(card, recipe)));
+        EditDocument(HostTexts.Get("History.EditShape", "Edit shape {0}", name), before => MapNode(before, source.Card.Id, card => ProceduralGraph.WithRecipe(card, recipe)));
     }
 
     /// <summary>The document with parameters of one node set, for the edits above.</summary>

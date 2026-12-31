@@ -15,8 +15,8 @@ public sealed class HistoryPaneViewModel : Tool, IDisposable
 {
     private readonly ActiveGraphProvider _activeGraph;
     private UndoRedoManager _history;
-    private string _currentBranch = "Main";
-    private string _currentDescription = "Start";
+    private string _currentBranch = "";
+    private string _currentDescription = "";
     private string _memorySummary = "";
     private string _memoryToolTip = "";
     private int _stateCount;
@@ -105,7 +105,7 @@ public sealed class HistoryPaneViewModel : Tool, IDisposable
         _activeGraph.PropertyChanged += OnActiveGraphChanged;
         _history.StateChanged += OnHistoryStateChanged;
         UndoHistoryPreferences.BudgetChanged += OnBudgetChanged;
-        MessageLocalization.Observe(this, static pane => pane.RefreshMemorySummary());
+        MessageLocalization.Observe(this, static pane => pane.Refresh());
         Refresh();
     }
 
@@ -151,13 +151,13 @@ public sealed class HistoryPaneViewModel : Tool, IDisposable
     private void Refresh()
     {
         if (_disposed || _history.IsDisposed) return;
-        CurrentBranch = _history.CurrentBranch;
-        CurrentDescription = _history.CurrentDescription;
         RefreshMemorySummary();
         OnPropertyChanged(nameof(CanPinCurrent));
         PinCurrentCommand.NotifyCanExecuteChanged();
         var items = _history.GetDisplayItems();
         var rootId = items.Single(item => item.ParentId is null).Id;
+        CurrentBranch = UndoRedoManager.ShownBranch(_history.CurrentBranch);
+        CurrentDescription = UndoRedoManager.ShownDescription(_history.CurrentDescription, _history.CurrentNodeId == rootId);
         var itemsById = items.ToDictionary(item => item.Id);
         var children = items.Where(entry => entry.ParentId is not null)
             .GroupBy(entry => entry.ParentId!.Value)
@@ -270,9 +270,10 @@ public sealed class HistoryEntryViewModel : ObservableObject
 
     public Guid Id { get; }
 
-    public string Description { get; }
+    public string Description => IsArchive ? LocalizationService.Shared.Get("History.Archive", _item.ArchiveCount)
+        : UndoRedoManager.ShownDescription(_item.Description, _item.ParentId is null);
 
-    public string BranchName { get; }
+    public string BranchName => UndoRedoManager.ShownBranch(_item.BranchName);
 
     public int Depth { get; }
 
@@ -299,8 +300,6 @@ public sealed class HistoryEntryViewModel : ObservableObject
         _history = history;
         _item = item;
         Id = item.Id;
-        Description = item.IsArchive ? LocalizationService.Shared.Get("History.Archive", item.ArchiveCount) : item.Description;
-        BranchName = item.BranchName;
         Depth = item.Depth;
         IsCurrent = item.IsCurrent;
         IsPinned = item.IsPinned;
@@ -311,6 +310,9 @@ public sealed class HistoryEntryViewModel : ObservableObject
         Height = height;
         NavigateCommand = new RelayCommand(() => { if (IsArchive) _history.ToggleArchive(Id); else _history.NavigateTo(Id); });
         TogglePinCommand = new RelayCommand(() => _history.SetPinned(Id, !IsPinned), () => !IsArchive);
-        MessageLocalization.Observe(this, static entry => entry.OnPropertyChanged(nameof(PinToolTip)));
+        MessageLocalization.Observe(this, static entry =>
+        {
+            foreach (var name in new[] { nameof(PinToolTip), nameof(Description), nameof(BranchName), nameof(ToolTipText) }) entry.OnPropertyChanged(name);
+        });
     }
 }

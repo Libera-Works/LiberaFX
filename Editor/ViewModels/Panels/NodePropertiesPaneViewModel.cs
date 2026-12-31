@@ -69,7 +69,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             if (!CanEditRootWarmup) return;
             if (!NumberText.Read(value, _graph.WarmupTime, 3, CultureInfo.InvariantCulture, out var parsed))
             {
-                _graph.ReportStatus("Warmup time must be a valid number (0..600).");
+                _graph.ReportStatus(LocalizationService.Shared.Get("Warmup.TimeInvalid"));
                 OnPropertyChanged(nameof(RootWarmupTime));
                 return;
             }
@@ -87,7 +87,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             if (!CanEditRootWarmup) return;
             if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
             {
-                _graph.ReportStatus("Warmup FPS must be an integer (1..240).");
+                _graph.ReportStatus(LocalizationService.Shared.Get("Warmup.FpsInvalid"));
                 OnPropertyChanged(nameof(RootWarmupFps));
                 return;
             }
@@ -125,7 +125,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             if (!CanEditSpawnableWarmup || _node is not { } node) return;
             if (!NumberText.Read(value, node.ChildGraph?.WarmupTime ?? 0, 3, CultureInfo.InvariantCulture, out var parsed))
             {
-                _graph.ReportStatus("Warmup time must be a valid number (0..600).");
+                _graph.ReportStatus(LocalizationService.Shared.Get("Warmup.TimeInvalid"));
                 OnPropertyChanged(nameof(SpawnableWarmupTime));
                 return;
             }
@@ -249,7 +249,11 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         _debugger = debugger;
         _graph = activeGraph.Graph;
         Parameters.CollectionChanged += (_, _) => OnPropertyChanged(nameof(VisibleParameters));
-        MessageLocalization.Observe(this, static pane => pane.RefreshRootTexts());
+        MessageLocalization.Observe(this, static pane =>
+        {
+            pane.RefreshRootTexts();
+            pane.OnPropertyChanged(nameof(RootWarmupSummary));
+        });
         SaveGroupCommand = new RelayCommand(() => RunGroupAction(_graph.SaveSelectedGroupAsset),
             () => CanManageGroup && _graph.GroupAssets?.HasLibraryDirectory == true &&
                   (!IsLinkedGroup || CurrentAsset is { Locked: false, Origin: GroupAssetOrigin.Project }));

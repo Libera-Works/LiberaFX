@@ -34,7 +34,7 @@ public sealed class PreviewMotionPad : Control
         Width = 180;
         Height = 180;
         Cursor = new Cursor(StandardCursorType.Hand);
-        AutomationProperties.SetName(this, "Preview motion pad");
+        AutomationProperties.SetName(this, LiberaFx.Services.Settings.LocalizationService.Shared.Get("Timeline.Motion"));
     }
 
     /// <summary>The pad shows ±Extent metres around the origin.</summary>

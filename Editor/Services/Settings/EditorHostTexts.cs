@@ -6,5 +6,5 @@ namespace LiberaFx.Services.Settings;
 internal static class EditorHostTexts
 {
     [ModuleInitializer]
-    internal static void Use() => HostTexts.Translate = key => LocalizationService.Shared.Get(key);
+    internal static void Use() => HostTexts.Translate = key => LocalizationService.Shared?.Get(key);
 }

@@ -1,6 +1,7 @@
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
@@ -21,7 +22,7 @@ public sealed partial class GraphWorkspaceViewModel
 
     private sealed class SetRenderGraphCommand(GraphNodeViewModel node, GraphSnapshot? before, GraphSnapshot after) : IUndoableCommand
     {
-        public string Description => "Apply Render Graph preset";
+        public string Description => HostTexts.Get("History.RenderGraphPreset", "Apply Render Graph preset");
         public void Execute() => node.SetChildGraphValue(after);
         public void Undo() => node.SetChildGraphValue(before);
     }

@@ -249,6 +249,28 @@ internal static class UnknownNodeTests
             Require(vm.Diagnostics.Any(item => item.Code == "MissingOperator" && item.NodeId == "pulse" && item.Message.Contains("needs node pack 'studio.nodes.fx', which is not installed")),
                 "The GPU Particle reports the pack.");
             Require(!vm.TryCompile(out _) && vm.Status.Contains("studio.nodes.fx"), "It does not compile: " + vm.Status);
+            var texts = LocalizationService.Shared;
+            var language = texts.SelectedLanguage;
+            try
+            {
+                texts.SelectedLanguage = texts.Languages.Single(item => item.Id == "ja");
+                view.Open(workspace, particle);
+                view.Workspace!.EnterKernel("update");
+                Dispatcher.UIThread.RunJobs();
+                var lines = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view).OfType<TextBlock>().Select(item => item.Text ?? "").Where(line => line.Contains("studio.nodes.fx")).ToArray();
+                using var opened = new MemoryStream(WithPackNode());
+                var levels = new GraphWorkspaceViewModel(new UndoRedoManager());
+                levels.InitializeFromSnapshot(ProjectDocumentReader.LoadAsync(opened).GetAwaiter().GetResult().Graph);
+                foreach (var name in new[] { "Pulse (GPU)", "Update" }) Require(levels.EnterGraph(levels.Nodes.Single(node => node.Name == name)), "Open " + name);
+                lines = [.. lines, levels.Nodes.Single(node => node.IsUnknownNode).UnknownNodeText];
+                Require(lines[^1].Contains("入っていません"), "The card of a graph says it in Japanese too: " + lines[^1]);
+                Require(lines.Any(line => line.Contains("入っていません")) && !lines.Any(line => line.Contains("not installed")), "The Japanese editor names the missing pack in Japanese: " + string.Join(" | ", lines));
+            }
+            finally { texts.SelectedLanguage = language; }
+            view.Open(workspace, particle);
+            vm = view.Workspace!;
+            vm.EnterKernel("update");
+            Dispatcher.UIThread.RunJobs();
             var pasted = vm.PasteNodes(vm.CopyNodes(["pulse", "limit"]), new(0, 400));
             var copy = vm.Kernel!.Nodes.Single(node => pasted.Contains(node.Id) && GpuOperatorNames.IsMissing(node.Op));
             Require(GpuOperatorNames.FullName(copy.Op) == MissingOperator && copy.Value.Count == 6 && copy.ComponentIndex == 9, "Copy and paste keep it.");

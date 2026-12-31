@@ -90,7 +90,7 @@ public sealed partial class GraphWorkspaceViewModel
         if (GraphSnapshot.ContentEquals(EffectNodeAssets.StripCopies(before), EffectNodeAssets.StripCopies(after)))
             RestoreSnapshotForCommand(after);
         else
-            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Update Effect nodes",
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, HostTexts.Get("History.EffectNodes", "Update Effect nodes"),
                 EffectHiddenIds(before)));
         if (count > 0) SetConnectionStatus("Effect.Updated", count);
         return count;
@@ -152,7 +152,7 @@ public sealed partial class GraphWorkspaceViewModel
                 ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.MakeUniqueMissing", node.Name))
                 : WithShapesOf(document, node.ChildGraph!, out var content) is not { } whole
                     ? throw new InvalidOperationException(LocalizationService.Shared.Get("Effect.MakeUniqueGraphs", node.Name)) // #377: a group has none of its own
-                    : (EffectNodeSchema.WithLink(node, null) with { ChildGraph = content }, whole), "Make Effect node unique",
+                    : (EffectNodeSchema.WithLink(node, null) with { ChildGraph = content }, whole), HostTexts.Get("History.EffectUnique", "Make Effect node unique"),
             node => node.ChildGraph is { } child && GraphLayers.Find(child, GraphLayer.Attribute) is { } layer ? new HashSet<Guid> { layer.Id } : null);
 
     /// <summary>Opens the Effect node's file in its own tab.</summary>

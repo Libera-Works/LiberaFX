@@ -1,4 +1,5 @@
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Models.Commands;
 
@@ -31,9 +32,9 @@ public sealed partial class UndoRedoManager : IDisposable
 
     public bool CanRedo => _current?.Children.Count > 0;
 
-    public string CurrentBranch => _current?.BranchName ?? "Main";
+    public string CurrentBranch => _current?.BranchName ?? FirstBranch;
 
-    public string CurrentDescription => _current?.Description ?? "Start";
+    public string CurrentDescription => _current?.Description ?? FirstDescription;
 
     public Guid CurrentNodeId => RequireCurrent().Id;
 
@@ -172,7 +173,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
         _current = parent;
         OnStateChanged();
-        ActionPerformed?.Invoke($"Undo: {current.Description}");
+        ActionPerformed?.Invoke(HostTexts.Get("History.Undo", "Undo: {0}", ShownDescription(current)));
         return true;
     }
 
@@ -195,7 +196,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
         _current = child;
         OnStateChanged();
-        ActionPerformed?.Invoke($"Redo: {child.Description}");
+        ActionPerformed?.Invoke(HostTexts.Get("History.Redo", "Redo: {0}", ShownDescription(child)));
         return true;
     }
 
@@ -220,7 +221,7 @@ public sealed partial class UndoRedoManager : IDisposable
 
         _current = target;
         OnStateChanged();
-        ActionPerformed?.Invoke($"History: {target.Description}");
+        ActionPerformed?.Invoke(HostTexts.Get("History.Navigate", "History: {0}", ShownDescription(target)));
         return true;
     }
 
@@ -240,7 +241,7 @@ public sealed partial class UndoRedoManager : IDisposable
         node.IsPinned = isPinned;
         _timelineRevisionId = Guid.NewGuid();
         OnStateChanged();
-        ActionPerformed?.Invoke($"{(isPinned ? "Pin" : "Unpin")}: {node.Description}");
+        ActionPerformed?.Invoke(isPinned ? HostTexts.Get("History.Pin", "Pin: {0}", ShownDescription(node)) : HostTexts.Get("History.Unpin", "Unpin: {0}", ShownDescription(node)));
     }
 
     public bool DeleteNode(Guid nodeId)
@@ -271,7 +272,7 @@ public sealed partial class UndoRedoManager : IDisposable
         RemoveSubtree(node);
         _timelineRevisionId = Guid.NewGuid();
         OnStateChanged();
-        ActionPerformed?.Invoke($"Delete history: {node.Description}");
+        ActionPerformed?.Invoke(HostTexts.Get("History.Delete", "Delete history: {0}", ShownDescription(node)));
         return true;
     }
 
@@ -457,7 +458,7 @@ public sealed partial class UndoRedoManager : IDisposable
     private void ResetToCurrentState()
     {
         var state = CaptureState();
-        var root = CreateNode(null, "Start", "Main", false, state);
+        var root = CreateNode(null, FirstDescription, FirstBranch, false, state);
         _nodesById.Clear();
         _nodesById.Add(root.Id, root);
         _root = root;
@@ -495,12 +496,23 @@ public sealed partial class UndoRedoManager : IDisposable
         return true;
     }
 
+    private const string FirstDescription = "Start";
+    private const string FirstBranch = "Main";
+    private const string BranchPrefix = "Branch ";
+
+    // The first state and the branches have names that nobody typed. They are stored in English, so that a file does not change with the language of the
+    // editor, and are shown in its language.
+    private static string ShownDescription(HistoryNode node) => ShownDescription(node.Description, node.Parent is null);
+    internal static string ShownDescription(string description, bool isFirst) => isFirst && description == FirstDescription ? HostTexts.Get("History.Start", FirstDescription) : description;
+    internal static string ShownBranch(string name) => name == FirstBranch ? HostTexts.Get("History.MainBranch", FirstBranch)
+        : name.StartsWith(BranchPrefix, StringComparison.Ordinal) && int.TryParse(name.AsSpan(BranchPrefix.Length), out var number) ? HostTexts.Get("History.Branch", "Branch {0}", number) : name;
+
     private string CreateBranchName()
     {
         string branchName;
         do
         {
-            branchName = $"Branch {_nextBranchNumber++}";
+            branchName = $"{BranchPrefix}{_nextBranchNumber++}";
         }
         while (_nodesById.Values.Any(node => node.BranchName == branchName));
 
@@ -552,7 +564,7 @@ public sealed partial class UndoRedoManager : IDisposable
             RemoveSingleNode(node);
             _timelineRevisionId = Guid.NewGuid();
             OnStateChanged();
-            ActionPerformed?.Invoke($"History entry left out: {node.Description} ({error.Message})");
+            ActionPerformed?.Invoke(HostTexts.Get("History.LeftOut", "History entry left out: {0} ({1})", ShownDescription(node), error.Message));
             return false;
         }
     }

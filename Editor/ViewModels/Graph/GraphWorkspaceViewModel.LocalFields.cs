@@ -4,6 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
@@ -38,7 +39,7 @@ public sealed partial class GraphWorkspaceViewModel
         {
             if (IsReadOnly) return false;
             var after = MapGraph(before, scopePath, graph => GraphLayers.EnsureLocalField(graph, out _));
-            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Add Local Field graph") { Canvas = [.. scopePath] });
+            ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, HostTexts.Get("History.AddLocalField", "Add Local Field graph")) { Canvas = [.. scopePath] });
         }
         var container = GraphLayers.LocalField(GraphAt(_rootSnapshot, scopePath)!)!;
         LeaveRootOverview();

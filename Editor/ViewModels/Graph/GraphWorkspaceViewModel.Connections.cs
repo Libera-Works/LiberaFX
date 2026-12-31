@@ -171,7 +171,7 @@ public sealed partial class GraphWorkspaceViewModel
             commands.Add(new AddGraphConnectionCommand(this, converter, target,
                 targetPortId: targetPortId, sourcePortId: conversionRule.OutputPortId));
             ExecuteEdit(new CompositeUndoableCommand(
-                $"Connect {source.Name} to {target.Name} via {conversionRule.Node.Name}", commands));
+                HostTexts.Get("History.ConnectVia", "Connect {0} to {1} via {2}", source.DisplayName, target.DisplayName, converter.DisplayName), commands));
             return true;
         }
 

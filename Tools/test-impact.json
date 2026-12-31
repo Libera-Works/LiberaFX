@@ -66,6 +66,7 @@
       "title": "The .NET smoke switches of the changed features (every switch when a change is outside Tools/test-features.json), run in parallel; includes --shader-sdk",
       "setup": ["dotnet-bin", "native-library"],
       "steps": [
+        { "run": ["{python}", "Tools/Test-UntranslatedTexts.py"] },
         {
           "run": ["{python}", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.py", "{work}/dotnet-results", "{dotnetSwitches...}"],
           "env": { "LIBERAFX_TEST_BIN": "{bin}", "LIBERAFX_PREVIEW_NATIVE_LIBRARY": "{native}", "LIBERAFX_NATIVE_TEST_LIBRARY": "{native}" },
@@ -758,6 +759,11 @@
       "name": "The solution lists every project that its projects refer to, and the library that makes packages uses .NET alone (#395)",
       "globs": ["LiberaFx.slnx", "**/*.csproj"],
       "suites": ["docs-links"]
+    },
+    {
+      "name": "The editor, where no English sentence in the code goes to the user without a translation",
+      "globs": ["Tools/Test-UntranslatedTexts.py"],
+      "suites": ["dotnet-smoke"]
     },
     {
       "name": "What a finished game is made of, where no new place reads JSON (#589; Core selects every suite) and the runtime names nothing of the editor (#574)",

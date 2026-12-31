@@ -11,5 +11,9 @@
   "Extensions.Commands": "Extension commands",
   "Extensions.Run": "Run selected command",
   "Extensions.Confirm": "Trust this extension?",
-  "Extensions.Cancel": "Cancel"
+  "Extensions.Cancel": "Cancel",
+  "Extensions.CommandFailed": "Command failed: {0}",
+  "Extensions.DuplicateId": "Duplicate extension ID.",
+  "Extensions.Incompatible": "Incompatible SDK or target framework.",
+  "Extensions.DependencyMissing": "Missing, incompatible, failed or cyclic dependency."
 }

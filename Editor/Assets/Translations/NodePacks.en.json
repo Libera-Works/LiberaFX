@@ -41,5 +41,8 @@
   "NodePacks.Dll.Question": "This DLL is a program. It runs with your permissions, without a sandbox, as soon as the editor lists its nodes or converts an effect that uses them. Allow it only when you know who made it. The permission is for this computer and for the file as it is now: any other version is asked for separately. It never comes with a project.",
   "NodePacks.Dll.Confirm": "Allow this file",
   "NodePacks.Dll.Cancel": "Do not allow",
-  "NodePacks.Dll.TakeBack": "Untick it to take back the permission for this version. Other versions of the DLL that you allowed keep theirs."
+  "NodePacks.Dll.TakeBack": "Untick it to take back the permission for this version. Other versions of the DLL that you allowed keep theirs.",
+  "NodePacks.Operator.NotInstalled": "'{0}' needs node pack '{1}', which is not installed.",
+  "NodePacks.Operator.Off": "'{0}' needs node pack '{1}', which is switched off in the project settings.",
+  "NodePacks.Operator.Refused": "A pack was refused:"
 }

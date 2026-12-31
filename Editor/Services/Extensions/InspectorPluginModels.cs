@@ -59,7 +59,7 @@ public sealed class InspectorPluginEntry : ObservableObject
             }
         }
     }
-    public string Status => StatusKey(_status) is { } key ? LocalizationService.Shared.Get(key) : _status;
+    public string Status => _status.StartsWith("Editor.InspectorStatus", StringComparison.Ordinal) ? LocalizationService.Shared.Get(_status) : _status;
     public string ActionLabel => LocalizationService.Shared.Get(
         IsEnabled ? "Editor.InspectorDisable" : IsTrusted ? "Editor.InspectorEnable" : "Editor.InspectorTrustEnable");
     public string TrustHelp => LocalizationService.Shared.Get("Editor.InspectorTrustHelp");
@@ -75,26 +75,12 @@ public sealed class InspectorPluginEntry : ObservableObject
         OnPropertyChanged(nameof(Status));
     }
 
+    /// <param name="status">A translation key Editor.InspectorStatus…, which follows the language, or a text.</param>
     internal void SetStatus(string status)
     {
         _status = status;
         OnPropertyChanged(nameof(Status));
     }
-
-    private static string? StatusKey(string status) => status switch
-    {
-        "Enabled for next restart. DLL code runs with the editor user's permissions; no sandbox is provided." =>
-            "Editor.InspectorStatusEnabledRestart",
-        "Enabled for next restart; this new DLL has not been executed." => "Editor.InspectorStatusEnabledNew",
-        "Trusted, disabled. DLL not executed." => "Editor.InspectorStatusTrustedDisabled",
-        "Not trusted or enabled. DLL not executed." => "Editor.InspectorStatusUntrusted",
-        "Enabled preference ignored because this DLL has not been explicitly trusted." =>
-            "Editor.InspectorStatusTrustRequired",
-        "Disabled for next restart." => "Editor.InspectorStatusDisabledRestart",
-        "Trusted and loaded. DLL code runs with the editor user's permissions; no sandbox is provided." =>
-            "Editor.InspectorStatusLoaded",
-        _ => null
-    };
 }
 
 public sealed class InspectorDefaultChoice : ObservableObject

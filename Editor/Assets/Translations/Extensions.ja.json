@@ -11,5 +11,9 @@
   "Extensions.Commands": "拡張コマンド",
   "Extensions.Run": "選択したコマンドを実行",
   "Extensions.Confirm": "この拡張を信頼しますか？",
-  "Extensions.Cancel": "キャンセル"
+  "Extensions.Cancel": "キャンセル",
+  "Extensions.CommandFailed": "コマンドを実行できませんでした: {0}",
+  "Extensions.DuplicateId": "拡張機能の ID が重複しています。",
+  "Extensions.Incompatible": "SDK またはターゲットフレームワークが合いません。",
+  "Extensions.DependencyMissing": "必要な拡張機能がないか、合わないか、読み込めないか、依存が循環しています。"
 }

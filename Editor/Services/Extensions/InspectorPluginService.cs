@@ -89,17 +89,17 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
     {
         if (Plugins.FirstOrDefault(item => item.Id == pluginId) is not { } entry)
         {
-            Status = $"Unknown inspector plugin: {pluginId}";
+            Status = HostTexts.Get("Editor.InspectorNote.UnknownPlugin", "Unknown inspector plugin: {0}", pluginId);
             return false;
         }
         if (!_preferencesValid)
         {
-            Status = "Inspector preferences are invalid and were preserved. Repair inspector-plugins.json before changing settings.";
+            Status = HostTexts.Get("Editor.InspectorNote.PreferencesInvalid", "Inspector preferences are invalid and were preserved. Repair inspector-plugins.json before changing settings.");
             return false;
         }
         if (enabled && (!userConfirmed || !entry.IsCompatible))
         {
-            Status = entry.IsCompatible ? "Enabling a plugin requires explicit trust confirmation." : entry.Status;
+            Status = entry.IsCompatible ? HostTexts.Get("Editor.InspectorNote.ConfirmTrust", "Enabling a plugin requires explicit trust confirmation.") : entry.Status;
             return false;
         }
 
@@ -110,7 +110,7 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
         next.Enabled[pluginId] = enabled;
         if (!TrySave(next, out var error))
         {
-            Status = $"Could not save inspector preferences; the current setting is unchanged. {error}";
+            Status = HostTexts.Get("Editor.InspectorNote.SaveFailedSetting", "Could not save inspector preferences; the current setting is unchanged. {0}", error);
             return false;
         }
 
@@ -118,8 +118,8 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
         entry.IsTrusted = next.Trusted.GetValueOrDefault(pluginId);
         entry.IsEnabled = enabled;
         entry.SetStatus(enabled
-            ? "Enabled for next restart. DLL code runs with the editor user's permissions; no sandbox is provided."
-            : "Disabled for next restart.");
+            ? "Editor.InspectorStatusEnabledRestart"
+            : "Editor.InspectorStatusDisabledRestart");
         RefreshDefaultChoices();
         DefaultsChanged?.Invoke(this, EventArgs.Empty);
         RefreshStatus();
@@ -130,17 +130,17 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
     {
         if (string.IsNullOrWhiteSpace(type) || type.Length > 128 || inspectorKey.Length > 260)
         {
-            Status = "Invalid inspector type or selection.";
+            Status = HostTexts.Get("Editor.InspectorNote.InvalidSelection", "Invalid inspector type or selection.");
             return false;
         }
         if (!_preferencesValid)
         {
-            Status = "Inspector preferences are invalid and were preserved. Repair inspector-plugins.json before changing settings.";
+            Status = HostTexts.Get("Editor.InspectorNote.PreferencesInvalid", "Inspector preferences are invalid and were preserved. Repair inspector-plugins.json before changing settings.");
             return false;
         }
         if (inspectorKey.Length != 0 && !TrySplitInspectorKey(inspectorKey, out _, out _))
         {
-            Status = "Inspector selection must use plugin-id/inspector-id.";
+            Status = HostTexts.Get("Editor.InspectorNote.SelectionFormat", "Inspector selection must use plugin-id/inspector-id.");
             return false;
         }
 
@@ -148,7 +148,7 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
         next.Defaults[type] = inspectorKey;
         if (!TrySave(next, out var error))
         {
-            Status = $"Could not save inspector preferences; the current selection is unchanged. {error}";
+            Status = HostTexts.Get("Editor.InspectorNote.SaveFailedSelection", "Could not save inspector preferences; the current selection is unchanged. {0}", error);
             return false;
         }
         _preferences = next;
@@ -164,7 +164,7 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
         message = string.Empty;
         if (!Directory.Exists(sourceDirectory))
         {
-            message = "The selected directory does not exist.";
+            message = HostTexts.Get("Editor.InspectorNote.NoFolder", "The selected directory does not exist.");
             return false;
         }
         try
@@ -179,7 +179,7 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
             }
             if (Plugins.Any(item => item.Id == manifest.PluginId))
             {
-                message = $"Plugin ID '{manifest.PluginId}' is already installed. Remove or update it manually before adding another copy.";
+                message = HostTexts.Get("Editor.InspectorNote.AlreadyInstalled", "Plugin ID '{0}' is already installed. Remove or update it manually before adding another copy.", manifest.PluginId);
                 OperationStatus = message;
                 return false;
             }
@@ -187,7 +187,7 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
             Directory.CreateDirectory(_pluginsDirectory);
             if (Directory.Exists(target))
             {
-                message = $"The destination already exists: {target}";
+                message = HostTexts.Get("Editor.InspectorNote.DestinationExists", "The destination already exists: {0}", target);
                 OperationStatus = message;
                 return false;
             }
@@ -209,8 +209,8 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
                     IsEnabled = _preferences.Enabled.GetValueOrDefault(installed.PluginId)
                 };
                 entry.SetStatus(entry.IsEnabled && entry.IsTrusted
-                    ? "Enabled for next restart; this new DLL has not been executed."
-                    : entry.IsTrusted ? "Trusted, disabled. DLL not executed." : "Not trusted or enabled. DLL not executed.");
+                    ? "Editor.InspectorStatusEnabledNew"
+                    : entry.IsTrusted ? "Editor.InspectorStatusTrustedDisabled" : "Editor.InspectorStatusUntrusted");
                 Plugins.Add(entry);
             }
             catch
@@ -222,13 +222,13 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
             RefreshDefaultChoices();
             DefaultsChanged?.Invoke(this, EventArgs.Empty);
             RefreshStatus();
-            message = $"Added '{manifest.DisplayName}'. Review its trust and enablement below; changes take effect after restart.";
+            message = HostTexts.Get("Editor.InspectorNote.Added", "Added '{0}'. Review its trust and enablement below; changes take effect after restart.", manifest.DisplayName);
             OperationStatus = message;
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException)
         {
-            message = $"Could not add inspector plugin: {ex.Message}";
+            message = HostTexts.Get("Editor.InspectorNote.AddFailed", "Could not add inspector plugin: {0}", ex.Message);
             AddDiagnostic(message);
             OperationStatus = message;
             return false;
@@ -252,18 +252,18 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
     {
         if (!_loaded.TryGetValue(key, out var inspector))
         {
-            AddDiagnostic($"Selected inspector '{key}' is missing or not loaded; using the built-in editor.");
+            AddDiagnostic(HostTexts.Get("Editor.InspectorNote.Missing", "Selected inspector '{0}' is missing or not loaded; using the built-in editor.", key));
             return null;
         }
         if (inspector.Definition.SupportedTypes.Contains(type, StringComparer.Ordinal) is false)
         {
-            AddDiagnostic($"Selected inspector '{key}' does not support type '{type}'; using the built-in editor.");
+            AddDiagnostic(HostTexts.Get("Editor.InspectorNote.WrongType", "Selected inspector '{0}' does not support type '{1}'; using the built-in editor.", key, type));
             return null;
         }
         if (!inspector.Entry.IsEnabled || !inspector.Entry.IsTrusted) return null;
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            AddDiagnostic($"Inspector '{key}' was requested off the UI thread; using the built-in editor.");
+            AddDiagnostic(HostTexts.Get("Editor.InspectorNote.OffThread", "Inspector '{0}' was requested off the UI thread; using the built-in editor.", key));
             return null;
         }
         var isCurrent = parameter.IsCurrentInspectorTarget;
@@ -277,7 +277,7 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
         catch (Exception ex)
         {
             context.Dispose();
-            AddDiagnostic($"Inspector '{key}' factory failed: {ex.GetBaseException().Message}");
+            AddDiagnostic(HostTexts.Get("Editor.InspectorNote.FactoryFailed", "Inspector '{0}' factory failed: {1}", key, ex.GetBaseException().Message));
             return null;
         }
     }
@@ -292,7 +292,7 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
         try { directories = ExtensionPackagePolicy.DiscoverDirectories(_pluginsDirectory, "Inspectors"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            AddDiagnostic($"Inspector plugin directory could not be read: {ex.Message}");
+            AddDiagnostic(HostTexts.Get("Editor.InspectorNote.FolderUnreadable", "Inspector plugin directory could not be read: {0}", ex.Message));
             UpdateVisiblePlugins();
             return;
         }
@@ -324,9 +324,9 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
             foreach (var entry in manifests.Where(entry => entry.Id == duplicate))
             {
                 entry.MarkIdentityConflict();
-                entry.SetStatus($"Duplicate plugin ID '{duplicate}'; none of these copies will load.");
+                entry.SetStatus(HostTexts.Get("Editor.InspectorNote.DuplicatePluginEntry", "Duplicate plugin ID '{0}'; none of these copies will load.", duplicate));
             }
-            AddDiagnostic($"Duplicate plugin ID '{duplicate}'.");
+            AddDiagnostic(HostTexts.Get("Editor.InspectorNote.DuplicatePlugin", "Duplicate plugin ID '{0}'.", duplicate));
         }
 
         var duplicateInspectors = manifests.SelectMany(entry => entry.Manifest.Inspectors.Select(inspector =>
@@ -346,19 +346,19 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
             if (entry.Manifest.Inspectors.Any(inspector => duplicateInspectors.Contains(InspectorKey(entry.Id, inspector.Id))))
             {
                 entry.MarkIdentityConflict();
-                entry.SetStatus("Duplicate inspector ID; this plugin is not loaded.");
-                AddDiagnostic($"{entry.Name}: duplicate inspector ID.");
+                entry.SetStatus(HostTexts.Get("Editor.InspectorNote.DuplicateInspectorEntry", "Duplicate inspector ID; this plugin is not loaded."));
+                AddDiagnostic(HostTexts.Get("Editor.InspectorNote.DuplicateInspector", "{0}: duplicate inspector ID.", entry.Name));
                 continue;
             }
             if (!entry.IsEnabled)
             {
-                entry.SetStatus(entry.IsTrusted ? "Trusted, disabled. DLL not executed." : "Not trusted or enabled. DLL not executed.");
+                entry.SetStatus(entry.IsTrusted ? "Editor.InspectorStatusTrustedDisabled" : "Editor.InspectorStatusUntrusted");
                 continue;
             }
             if (!entry.IsTrusted)
             {
-                entry.SetStatus("Enabled preference ignored because this DLL has not been explicitly trusted.");
-                AddDiagnostic($"{entry.Name}: enabled but not trusted; DLL not executed.");
+                entry.SetStatus("Editor.InspectorStatusTrustRequired");
+                AddDiagnostic(HostTexts.Get("Editor.InspectorNote.NotTrusted", "{0}: enabled but not trusted; DLL not executed.", entry.Name));
                 continue;
             }
             TryLoad(entry);
@@ -406,12 +406,12 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
             foreach (var item in pending)
                 _loaded.Add(InspectorKey(plugin.Id, item.Definition.Id), item);
             _loadContexts.Add(loadContext);
-            entry.SetStatus("Trusted and loaded. DLL code runs with the editor user's permissions; no sandbox is provided.");
+            entry.SetStatus("Editor.InspectorStatusLoaded");
         }
         catch (Exception ex)
         {
             loadContext?.Unload();
-            entry.SetStatus($"Load failed: {ex.GetBaseException().Message}");
+            entry.SetStatus(HostTexts.Get("Editor.InspectorNote.LoadFailed", "Load failed: {0}", ex.GetBaseException().Message));
             AddDiagnostic($"{entry.Name}: {entry.Status}");
         }
     }
@@ -431,8 +431,8 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
             _preferencesValid = false;
-            AddDiagnostic($"Inspector preference file preserved but unusable: {ex.Message}");
-            Status = "Inspector preferences could not be read; the original file is preserved and settings are read-only.";
+            AddDiagnostic(HostTexts.Get("Editor.InspectorNote.PreferencesUnusable", "Inspector preference file preserved but unusable: {0}", ex.Message));
+            Status = HostTexts.Get("Editor.InspectorNote.PreferencesUnreadable", "Inspector preferences could not be read; the original file is preserved and settings are read-only.");
             return new();
         }
     }
@@ -546,9 +546,9 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
                 throw new InvalidDataException("An inspector declaration is invalid or duplicated.");
         }
         manifest.CompatibilityError =
-            manifest.ApiVersion != InspectorSdk.ApiVersion ? $"Unsupported Inspector SDK API {manifest.ApiVersion}." :
-            manifest.TargetFramework != "net10.0" ? $"Unsupported target framework '{manifest.TargetFramework}' (expected net10.0)." :
-            manifest.AvaloniaVersion != RequiredAvaloniaVersion ? $"Avalonia version mismatch (expected {RequiredAvaloniaVersion})." :
+            manifest.ApiVersion != InspectorSdk.ApiVersion ? HostTexts.Get("Editor.InspectorNote.WrongApi", "Unsupported Inspector SDK API {0}.", manifest.ApiVersion) :
+            manifest.TargetFramework != "net10.0" ? HostTexts.Get("Editor.InspectorNote.WrongFramework", "Unsupported target framework '{0}' (expected {1}).", manifest.TargetFramework, "net10.0") :
+            manifest.AvaloniaVersion != RequiredAvaloniaVersion ? HostTexts.Get("Editor.InspectorNote.WrongAvalonia", "Avalonia version mismatch (expected {0}).", RequiredAvaloniaVersion) :
             null;
         return manifest;
     }

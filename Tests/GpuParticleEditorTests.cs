@@ -585,7 +585,7 @@ internal static class GpuParticleEditorTests
             .OfType<TextBlock>().Select(block => block.Text ?? "").ToArray();
         Check(nodeLabels.Any(text => text.Contains("Position", StringComparison.Ordinal)) &&
             nodeLabels.Any(text => text.Contains("Color", StringComparison.Ordinal)) &&
-            nodeLabels.Any(text => text.Contains("DeltaTime", StringComparison.Ordinal)) &&
+            nodeLabels.Any(text => text.Contains("Delta Time", StringComparison.Ordinal)) &&
             nodeLabels.All(text => !text.Contains("in0", StringComparison.Ordinal)),
             "GPU graph labels expose particle attributes, uniforms and semantic math inputs");
         // #182: Emitter Matrix and Delta Matrix are Matrix pins with the CPU Emitter Input's names; no row pins.

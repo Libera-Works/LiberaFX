@@ -19,14 +19,15 @@ public sealed partial class GraphWorkspaceViewModel
     /// from legacy node paths or names.
     /// </summary>
     public void SetResourceIdentityDocument(ResourceIdentityDocument? identities,
-        string description = "Update resource identities")
+        string? description = null)
     {
         var root = _document;
         if (identities is not null) ResourceIdentityStore.Validate(identities);
         var before = root.CreateSnapshot();
         var after = before with { ResourceIdentities = identities };
         if (GraphSnapshot.ContentEquals(before, after)) return;
-        root.ExecuteEdit(new ReplaceGraphSnapshotCommand(root, before, after, description) { Canvas = [] });
+        root.ExecuteEdit(new ReplaceGraphSnapshotCommand(root, before, after,
+            description ?? Services.Settings.HostTexts.Get("History.ResourceIdentities", "Edit resource identities")) { Canvas = [] });
     }
 
     private ResourceIdentityDocument? _pendingResourceIdentities;
@@ -84,7 +85,7 @@ public sealed partial class GraphWorkspaceViewModel
     /// The mutation is validated before it enters undo history.
     /// </summary>
     public void EditResourceIdentityDocument(Func<ResourceIdentityDocument?, ResourceIdentityDocument> edit,
-        string description = "Edit resource identities")
+        string? description = null)
     {
         ArgumentNullException.ThrowIfNull(edit);
         SetResourceIdentityDocument(edit(ResourceIdentities), description);

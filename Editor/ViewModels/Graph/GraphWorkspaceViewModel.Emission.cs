@@ -2,6 +2,7 @@ using System.Text.Json;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
@@ -43,7 +44,7 @@ public sealed partial class GraphWorkspaceViewModel
     private sealed class SetEmissionStateCommand(GraphNodeViewModel node, GraphSnapshot before, GraphSnapshot after,
         IReadOnlyList<NodeParameterSnapshot>? oldParameters, IReadOnlyList<NodeParameterSnapshot> newParameters) : IUndoableCommand
     {
-        public string Description => "Edit GPU Particle";
+        public string Description => HostTexts.Get("History.GpuParticle", "Edit GPU Particle");
         public void Execute() { node.SetChildGraphValue(after); node.SetParametersValue(newParameters); }
         public void Undo() { node.SetChildGraphValue(before); node.SetParametersValue(oldParameters); }
     }

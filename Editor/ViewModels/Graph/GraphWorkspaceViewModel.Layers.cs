@@ -1,5 +1,6 @@
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Settings;
 
 namespace LiberaFx.ViewModels.Graph;
 
@@ -153,9 +154,9 @@ public sealed partial class GraphWorkspaceViewModel
             ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after,
                 layer switch
                 {
-                    GraphLayer.Field => "Add World Field graph",
-                    GraphLayer.Topology => "Add World Topology graph",
-                    _ => "Add Attribute graph"
+                    GraphLayer.Field => HostTexts.Get("History.AddWorldField", "Add World Field graph"),
+                    GraphLayer.Topology => HostTexts.Get("History.AddWorldTopology", "Add World Topology graph"),
+                    _ => HostTexts.Get("History.AddAttributeGraph", "Add Attribute graph")
                 }));
         }
         var container = GraphLayers.Find(_rootSnapshot, layer)!;
@@ -428,7 +429,7 @@ public sealed partial class GraphWorkspaceViewModel
             Nodes = withLayer.Nodes.Select(node => node.Id == container.Id ? node with { Parameters = parameters } : node).ToArray()
         };
         if (GraphSnapshot.ContentEquals(before, after)) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, "Edit effect tags") { Canvas = [] });
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, HostTexts.Get("History.EffectTags", "Edit effect tags")) { Canvas = [] });
         OnPropertyChanged(nameof(EffectTags));
     }
 
@@ -502,7 +503,7 @@ public sealed partial class GraphWorkspaceViewModel
         var before = _document.CreateSnapshot();
         var after = MapNode(before, nodeId, item => item with { Parameters = parameters });
         if (GraphSnapshot.ContentEquals(before, after)) return;
-        ExecuteEdit(new ReplaceGraphSnapshotCommand(_document, before, after, $"Edit {node.Name}: tags") { Canvas = [.. _graphPath] });
+        ExecuteEdit(new ReplaceGraphSnapshotCommand(_document, before, after, HostTexts.Get("History.NodeTags", "Edit {0}: tags", node.DisplayName)) { Canvas = [.. _graphPath] });
     }
 
     // A graph without the node stays the same object: the check of the hidden graphs (#604) then has nothing to compare there.
