@@ -149,6 +149,42 @@ static void solver()
     refuses(constrained(9, offsets(12, 20, 28, 28, 32), invMass), "solver words", __LINE__);
     refuses(constrained(9, offsets(12, 20, 28, 31, 200), invMass), "solver words", __LINE__);
     refuses(constrained(9, offsets(8, 20, 28, 31, 32), invMass), "export the effect again", __LINE__);
+
+    // #572: each number of a Constraint is in the hash of the program.
+    const auto made = [](const std::string& text) {
+        auto value = json::Value{};
+        require(json::parse(text, value));
+        return blocks::test::contentHash(value);
+    };
+    constexpr auto older = "an older version wrote this program";
+    const auto first = replace(replace(constrained(9, offsets(12, 20, 28, 31, 32, 33), invMass), R"("breakStretch":0)", R"("breakStretch":2)"),
+        R"("shapes":[])", R"("shapes":[[1,2,3,0,5,6,7,0],[1,2,3,1,5,6,7,0]])");
+    refuses(first, linkless, __LINE__); // its own hash is right
+    const auto counts = [&](const std::string& second, int line) {
+        refuses(second, linkless, line);
+        refuses(replace(second, blocks::test::kLbHashOfProgram, made(first)), older, line);
+    };
+    for (const auto& [from, to] : {std::pair{"iterations\":8", "iterations\":9"}, std::pair{"substeps\":1", "substeps\":2"}, std::pair{"\"compliance\":0", "\"compliance\":1"},
+             std::pair{"bendCompliance\":0", "bendCompliance\":1"}, std::pair{"damping\":0", "damping\":0.5"}, std::pair{"breakStretch\":2", "breakStretch\":3"},
+             std::pair{"collideRadius\":0", "collideRadius\":1"}, std::pair{"collideFriction\":0", "collideFriction\":0.5"}, std::pair{",[1,2,3,1,5,6,7,0]", ""}})
+        counts(replace(first, from, to), __LINE__);
+    const auto shape = std::vector<std::string>{"1", "2", "3", "1", "5", "6", "7", "0"};
+    for (auto value = std::size_t{}; value < shape.size(); ++value)
+    {
+        auto list = std::string{};
+        for (auto index = std::size_t{}; index < shape.size(); ++index) list += (index == 0 ? "" : ",") + (index == value ? std::string("2") : shape[index]);
+        if (value != 1) counts(replace(first, "[1,2,3,1,5,6,7,0]", "[" + list + "]"), __LINE__);
+    }
+    // The words of the particle stand close together: in a program that is right two of them change places, and PrevPosition stays. In the hash each one counts.
+    const auto placed = [&](const std::string& words) {
+        return replace(first, offsets(12, 20, 28, 31, 32, 33), words);
+    };
+    counts(placed(offsets(20, 12, 28, 31, 32, 33)), __LINE__);
+    counts(placed(offsets(12, 20, 28, 33, 32, 31)), __LINE__);
+    counts(placed(replace(offsets(12, 20, 28, 31, 32), R"("restScaleOffset":-1)", R"("restScaleOffset":33)")), __LINE__);
+    for (const auto& words : {offsets(13, 20, 28, 31, 32, 33), offsets(12, 21, 28, 31, 32, 33), offsets(12, 20, 29, 31, 32, 33), offsets(12, 20, 28, 30, 32, 33),
+             offsets(12, 20, 28, 31, 34, 33), offsets(12, 20, 28, 31, 32, 34), replace(offsets(12, 20, 28, 31, 32, 33), R"("restScaleOffset":-1)", R"("restScaleOffset":0)")})
+        require(made(placed(words)) != made(first));
 }
 
 // #225: a renderer's Render Graph reads the program's named attributes, and nothing past them.

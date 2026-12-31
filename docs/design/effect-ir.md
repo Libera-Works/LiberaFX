@@ -407,7 +407,9 @@ code trusts the block. A refusal gives a reason and the place (*table 3, record 
   order: a name with the version of the rule, the capacity, the bytes of a particle, the Spawn and then the Update kernel (id, packet, numbers and full names of its operators), the resources (id, kind) and
   the numbers of the Constraints. Each text, packet and list has its length in front, so two programs cannot give the same bytes. The operators' names are in it because a packet has only a number for an operator of a
   project's own shaders. Not in it: drawing (flow, renderers, topologies), because the hash is of the simulation; the paths of textures, because no kernel samples one; the spawn rate, a value of each
-  instance; the program's id, a name; the hashes of the node packs, which Core compares by themselves. Another hash is refused with "an older version wrote this program, or the file is damaged: export the effect
+  instance; the program's id, a name; the hashes of the node packs, which Core compares by themselves; what connects the simulation with
+  the rest of the effect: the names of World Fields, Point Sets and events, and the lists `eventSpawn`, `fieldSource`, `particleFields` and `pointSetPublishes`. So **it is no key to share programs by**: two
+  systems with the same hash can publish to other Fields and Point Sets, and take their births from another event. It says only that the kernels are the ones that this version wrote. Another hash is refused with "an older version wrote this program, or the file is damaged: export the effect
   again". No pool of particles is chosen by the hash: Core compares the packets, the capacity and the layout themselves.
 - **As built** (2026-12-30, `LFGE`): `Tools/Write-PackageBlocks.py` writes `LbPackageBlocks.generated.h` (records, offsets, what a check needs) and `PackageBlocks.generated.cs` (the
   same for the writer). One reader for all blocks, `LbPackageBlock.h/.cpp`, checks a block against that table; the byte swap (`blocks::swapped`) uses it too. The directory lists only tables with

@@ -526,6 +526,10 @@ void rules()
             require(json::parse(program, value));
             return blocks::test::contentHash(value);
         };
+        const auto everywhere = [](std::string in, const std::string& from, const std::string& to) {
+            for (auto at = in.find(from); at != std::string::npos; at = in.find(from, at + to.size())) in.replace(at, from.size(), to);
+            return in;
+        };
         auto other = kernel(updateKernel, 1);
         other[60] ^= 1;
         const auto differs = [&](const std::string& from, const std::string& to) {
@@ -536,11 +540,34 @@ void rules()
             auto error = draw::DescribeError{};
             require(readProgram(replace(changed, blocks::test::kLbHashOfProgram, made(text)), program, error) != Result::Ok);
         };
+        // Two programs that are right, each with its own hash; the second one with the hash of the first is refused for that alone.
+        const auto apart = [&](const std::string& first, const std::string& second) {
+            auto program = gpu_payload::Program{};
+            auto error = draw::DescribeError{};
+            require(readProgram(first, program, error) == Result::Ok && readProgram(second, program, error) == Result::Ok);
+            require(readProgram(replace(second, blocks::test::kLbHashOfProgram, made(first)), program, error) == Result::UnsupportedBinary &&
+                error.message.find("an older version wrote this program") != std::string::npos);
+        };
         differs(R"("capacity":100)", R"("capacity":101)");
         differs(R"("particleStride":32)", R"("particleStride":48)");
         differs(base64(kernel(updateKernel, 1)), base64(other));
         differs(noOperators + R"(,"base64":")", packs + R"(,"operators":[{"op":3,"name":"libera.nodes.gpu/Add"}],"base64":")");
         differs(R"("resources":[]})", R"("resources":[{"id":"t","kind":"Texture2D","register":0}]})");
+        // The kernel's id, which its packet holds as well.
+        const auto name = std::string("another-update-kernel");
+        auto renamed = replace(text, base64(kernel(updateKernel, 1)), base64(kernel(name, 1)));
+        apart(text, everywhere(renamed, updateKernel, name));
+        require(made(everywhere(text, updateKernel, name)) != made(text)); // the id alone
+        // A resource: that it is there, its name and its kind. Its texture is no part of what runs.
+        const auto resource = [&](const std::string& id, const std::string& kind, const std::string& path) {
+            return replace(replace(text, R"("resources":[]})", R"("resources":[{"id":")" + id + R"(","kind":")" + kind + R"(","register":0}]})"),
+                R"("resourceAssetPaths":{})", R"("resourceAssetPaths":{")" + id + R"(":")" + path + R"("})");
+        };
+        const auto texture = resource("t", "Texture2D", "builtin:white");
+        apart(text, texture);
+        apart(texture, resource("u", "Texture2D", "builtin:white"));
+        apart(texture, resource("t", "SceneDepth", "builtin:sceneDepth"));
+        require(made(resource("t", "Texture2D", "res://other.png")) == made(texture));
         // What is not in it: drawing, names for a person, the rate.
         for (const auto& [from, to] : {std::pair{R"("spawnRate":10)", R"("spawnRate":11)"}, std::pair{R"("sizeScale":2)", R"("sizeScale":3)"}, std::pair{R"("programId":"p")", R"("programId":"q")"}})
             require(made(replace(text, from, to)) == made(text));
