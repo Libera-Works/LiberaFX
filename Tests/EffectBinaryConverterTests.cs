@@ -64,7 +64,7 @@ internal static class EffectBinaryConverterTests
             }
             var gpuOutput = Path.Combine(directory, "gpu-spawnable.lfxp");
             Invoke(executable, ["convert", gpuInput, gpuOutput], expectedSuccess: true);
-            RequireExport(directory, EnginePackageExport.Compile(particle.CreateSnapshot(), "gpu-spawnable"),
+            RequireExport(directory, EnginePackageExport.Compile(SampleRegeneration.Today(particle.CreateSnapshot()), "gpu-spawnable"),
                 "Nested GPU/Spawnable conversion must match the editor's executable package.");
             // A project for one engine still names the engine, and gets no other package.
             var godotOnly = workspace.CreateSnapshot() with { TargetEngines = ["Godot"] };
@@ -86,7 +86,7 @@ internal static class EffectBinaryConverterTests
             Invoke(executable, ["batch", "--list", list, listed], expectedSuccess: true);
             const string listMessage = "List conversion must preserve both simple and nested GPU effect packages.";
             RequireExport(listed, effect, listMessage);
-            RequireExport(Path.Combine(listed, "particles"), EnginePackageExport.Compile(particle.CreateSnapshot(), "nested"), listMessage);
+            RequireExport(Path.Combine(listed, "particles"), EnginePackageExport.Compile(SampleRegeneration.Today(particle.CreateSnapshot()), "nested"), listMessage);
             File.WriteAllText(list, "input/effect.lfxproj\t../escaped.lfxp\n");
             Invoke(executable, ["batch-list", list, listed], expectedSuccess: false);
             Require(Directory.GetFiles(directory, "escaped*").Length == 0, "List conversion must keep outputs inside its output directory.");
@@ -163,7 +163,7 @@ internal static class EffectBinaryConverterTests
             File.WriteAllBytes(input, stream.ToArray());
         }
         IReadOnlyList<EnginePackageExport.EnginePackage> Expected(GroupCompilationResolver resolver) =>
-            EnginePackageExport.Compile(resolver.Resolve(project.CreateSnapshot(), input), "linked");
+            EnginePackageExport.Compile(resolver.Resolve(SampleRegeneration.Today(project.CreateSnapshot()), input), "linked");
         var latest = Expected(new([library]));
         var frozen = Expected(new([], useEmbedded: true));
         Require(!latest[0].Bytes.SequenceEqual(frozen[0].Bytes), "The two versions of the group make different packages.");

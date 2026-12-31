@@ -109,7 +109,7 @@ internal static class UnknownNodeTests
         Require(age.Count == 1 && age[0].SourceNodeId == unknown.Id && reopened.CreateSnapshot().Connections.Count == 1,
             "A wire that finds no port is reported and removed, not silently rewired.");
         Console.WriteLine("Unknown node load, save, export guard and replace passed.");
-        MissingGpuOperator();
+        using (new LiberaFx.Tests.EarlierFiles()) MissingGpuOperator();
         GameCodeMark();
     }
 
@@ -171,6 +171,17 @@ internal static class UnknownNodeTests
             node["resource"] = "a setting";
         }
         return ProjectDocumentReader.LoadAsync(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(document.ToJsonString()))).GetAwaiter().GetResult().Graph;
+    }
+
+    /// <summary>The file of an effect with a GPU particle whose Update has the card of a node pack's operator Pulse.</summary>
+    public static byte[] WithPackNode()
+    {
+        var graph = NodePackSampleTests.Load(File.ReadAllBytes(Path.Combine(GodotPackagePreviewTests.FindRepositoryRoot(), "Samples", "NodePack.Studio", "effects", "Pulse.lfxproj")));
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(graph with { Nodes = [.. graph.Nodes.Where(node => RunsOnSetting.IsOnGpu(node))] });
+        using var saved = new MemoryStream();
+        new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
+        return saved.ToArray();
     }
 
     /// <summary>The same effect with the node as the editor makes it: one wire, no settings.</summary>
@@ -273,18 +284,13 @@ internal static class UnknownNodeTests
     {
         Directory.CreateDirectory(root);
         string effect = Path.Combine(root, "pulse.lfxproj"), output = Path.Combine(root, "pulse.lfxp");
-        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        workspace.InitializeFromSnapshot(WithMissingGpuOperator(out _));
-        // Into memory first: waiting here for a real file's writes would block the UI thread they continue on.
-        using var saved = new MemoryStream();
-        new ProjectFileService().SaveAsync(saved, workspace).GetAwaiter().GetResult();
-        File.WriteAllBytes(effect, saved.ToArray());
+        File.WriteAllBytes(effect, WithPackNode());
         var start = new System.Diagnostics.ProcessStartInfo(TestEnvironment.ConverterExecutable(), ["convert", effect, output])
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
         using var process = System.Diagnostics.Process.Start(start)!;
         var error = process.StandardError.ReadToEnd();
         process.WaitForExit();
-        Require(process.ExitCode == 1 && Directory.GetFiles(root, "*.lfxp").Length == 0 && error.Contains("node \"pulse\"") && error.Contains("needs node pack 'studio.nodes.fx', which is not installed"),
+        Require(process.ExitCode == 1 && Directory.GetFiles(root, "*.lfxp").Length == 0 && error.Contains("\"Pulse\"") && error.Contains("needs node pack 'studio.nodes.fx', which is not installed"),
             $"The command line must stop and name the node and the pack ({process.ExitCode}): {error}");
     }
 

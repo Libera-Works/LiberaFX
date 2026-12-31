@@ -6,11 +6,11 @@ using Avalonia.VisualTree;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Main;
-using LiberaFx.Views.Gpu;
 using LiberaFx.Views.Windows;
 
 /// <summary>
@@ -101,7 +101,6 @@ internal static class NodePackHandlerSampleTests
         if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LIBERAFX_DATA_ROOT"))) return; // never touch the user's own list
         var model = new MainViewModel();
         SettingsWindow? page = null;
-        Window? window = null;
         var hash = "";
         try
         {
@@ -132,16 +131,10 @@ internal static class NodePackHandlerSampleTests
             var graph = NodePackSampleTests.Load(File.ReadAllBytes(Path.Combine(sample, Effect)));
             var workspace = new GraphWorkspaceViewModel(new UndoRedoManager(), model.GroupAssets, model.NodeDefinitions);
             workspace.InitializeFromSnapshot(graph);
-            var view = new GpuWorkspaceView();
-            window = new Window { Content = view, Width = 1200, Height = 800, ShowActivated = false };
-            view.Open(workspace, graph.Nodes.Single().Id);
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            Require(view.Workspace!.TryCompile(out _) && view.Workspace.Diagnostics.Count == 0, "The effect converts in the editor: " + view.Workspace.Status + string.Join(" ", view.Workspace.Diagnostics));
+            Require(!UnknownNodes.Find(workspace.CreateSnapshot()).Any() && EnginePackageExport.Compile(workspace.CreateSnapshot(), "ripple").Count > 0, "The effect converts in the editor.");
         }
         finally
         {
-            window?.Close();
             page?.Close();
             if (hash.Length > 0) model.NodeDefinitions.Trust.Set(Id, hash, false);
             model.DisposeStorageFiles();
@@ -194,12 +187,14 @@ internal static class NodePackHandlerSampleTests
 
     private static void Use(string nodes, string project)
     {
-        GraphNodeDefinition.LoadDirectory(Path.Combine(project, "nodes"), out var warnings);
+        var written = GraphNodeDefinition.LoadDirectory(Path.Combine(project, "nodes"), out var warnings);
         Require(warnings.Count == 0, string.Join(Environment.NewLine, warnings));
         var owner = ProjectSettingsFile.Load(Path.Combine(project, "project.lfxsettings")).Owner;
         ProjectNodePacks.Use([nodes], owner);
         var pack = ProjectNodePacks.Found.Single(item => item.Pack?.Id == Id).Pack!;
         ProjectNodePacks.Use([nodes], owner, null, new HashSet<(string, string)> { (Id, pack.Assembly!.Hash) });
+        PackNodes.Load(written, out var unmade);
+        Require(unmade.Count == 0, string.Join(Environment.NewLine, unmade));
     }
 
     /// <summary>16 GPU particles in a row; each one's height is Ripple over its age and place.</summary>

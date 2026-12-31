@@ -61,6 +61,13 @@ public static class UnknownNodes
         ["CpuParticleEmitterSphere"] = EmitterShapes, ["CpuParticleEmitterBox"] = EmitterShapes, ["CpuParticleEmitterCircle"] = EmitterShapes // #192
     };
 
+    /// <summary>What is wrong with the node pack that a missing node is of (its type is &lt;owner&gt;.nodes.&lt;area&gt;.&lt;operator&gt;); null for any other node.</summary>
+    public static string? PackProblem(GraphNodeKind kind)
+    {
+        if (kind.Value.Split('.') is not [_, "nodes", _, _] words || !IsUnknown(kind)) return null;
+        return GpuOperatorNames.TryParse($"{string.Join('.', words[..^1])}/{words[^1]}", out _, out var problem) ? null : problem;
+    }
+
     /// <summary>The unknown nodes anywhere in a graph (depth first), for diagnostics and the replace dialog.</summary>
     public static IEnumerable<GraphNodeSnapshot> Find(GraphSnapshot graph)
     {
@@ -94,6 +101,11 @@ public static class UnknownNodes
                     $"\nGPU Particle \"{item.Particle.Name}\", node \"{item.Node.Id}\": {GpuOperatorNames.MissingProblem(item.Node.Op)}")) +
                 (operators.Length > 8 ? "\n..." : "") + "\nInstall the node pack, or replace these nodes, before exporting.");
         if (unknown.Length == 0) return;
+        var fromPacks = unknown.Select(node => (node.Name, Problem: PackProblem(node.Kind))).Where(item => item.Problem is not null).ToArray();
+        if (fromPacks.Length > 0)
+            throw new InvalidDataException($"The effect contains {fromPacks.Length} node(s) of a node pack that cannot be used:" +
+                string.Concat(fromPacks.Take(8).Select(item => $"\n\"{item.Name}\": {item.Problem}")) + (fromPacks.Length > 8 ? "\n..." : "") +
+                "\nInstall the node pack, or replace these nodes, before exporting.");
         var names = string.Join(", ", unknown.Take(8).Select(node => $"'{node.Name}' ({node.Kind.Value})"));
         throw new InvalidDataException(
             $"The effect contains {unknown.Length} unknown node(s) whose definition is missing: {names}" +

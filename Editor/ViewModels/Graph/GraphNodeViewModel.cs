@@ -181,7 +181,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool IsUnknownNode => UnknownNodes.IsUnknown(BaseDefinition);
     public string UnknownNodeText => !IsUnknownNode ? string.Empty :
         IsUnreadLine ? LocalizationService.Shared.Get("Editor.UnreadLine.Label", UnknownNodes.AboutUnreadLine(_parameters).Text, UnknownNodes.AboutUnreadLine(_parameters).Reason) :
-        !IsSealedNode ? LocalizationService.Shared.Get("Editor.UnknownNode.Label", BaseDefinition.Kind.Value) :
+        !IsSealedNode ? LocalizationService.Shared.Get("Editor.UnknownNode.Label", BaseDefinition.Kind.Value) + (UnknownNodes.PackProblem(BaseDefinition.Kind) is { } problem ? "\n" + problem : "") :
         LocalizationService.Shared.Get("Editor.SealedNode.Label", UnknownNodes.AboutSealed(_parameters).Version, UnknownNodes.AboutSealed(_parameters).Reason);
     public string UnknownNodeHelp => !IsUnknownNode ? string.Empty : LocalizationService.Shared.Get(IsUnreadLine ? "Editor.UnreadLine.Help" : IsSealedNode ? "Editor.SealedNode.Help" : "Editor.UnknownNode.Help");
     private bool IsUnreadLine => UnknownNodes.IsUnreadLine(BaseDefinition.Kind);

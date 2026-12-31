@@ -74,11 +74,12 @@ internal static partial class KernelConversionTests
     }
 
     /// <summary>The graph as the file has it: opening a file runs the steps (#564), and here they are what is tested.</summary>
-    private static GraphSnapshot AsSaved(string file) => With(new([], []), () =>
+    private static GraphSnapshot AsSaved(string file)
     {
+        using var asSaved = new EarlierFiles();
         using var stream = File.OpenRead(file);
         return Task.Run(() => ProjectDocumentReader.LoadAsync(stream)).GetAwaiter().GetResult().Graph;
-    });
+    }
 
     private static T With<T>(ConversionChain chain, Func<T> work)
     {

@@ -56,9 +56,12 @@ public static class PackNodes
         };
     }
 
-    /// <summary>Why a node made from a pack does nothing now: the pack is switched off or gone since. Null for every other node.</summary>
+    /// <summary>Why a node made from a pack does nothing now: its DLL is not allowed, or the pack is switched off or gone since. Null for every other node.</summary>
     internal static string? Unlinked(GraphNodeDefinition definition) => definition.NodePack is { } pack && Link(definition) is null
-        ? $"it is a node of the node pack '{pack}', which is {(ProjectNodePacks.IsUsed(pack) ? "not in the project's node folder now, or no longer has it" : "switched off in the project settings")}."
+        ? ProjectNodePacks.Found.Select(item => item.Pack).FirstOrDefault(item => item?.Id == pack)?.Operators
+            .FirstOrDefault(item => item.RenderNodes.Any(node => string.Equals(node.Node, definition.QualifiedName, StringComparison.OrdinalIgnoreCase))) is { } item &&
+            !GpuOperatorNames.TryParse(item.Descriptor.FullName, out _, out var problem) ? problem
+        : $"it is a node of the node pack '{pack}', which is {(ProjectNodePacks.IsUsed(pack) ? "not in the project's node folder now, or no longer has it" : "switched off in the project settings")}."
         : null;
 
     public static PackNodeLink? Link(GraphNodeKind kind) => GraphNodeDefinition.Find(kind) is { } definition ? Link(definition) : null;

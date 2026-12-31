@@ -30,6 +30,7 @@ internal static class NodePackTests
         Pack("sin(time)");
         var settings = Path.Combine(root, "packs.lfxsettings");
         ProjectSettingsFile.Save(settings, ProjectSettings.Empty with { Owner = "studio" });
+        using var kernels = new LiberaFx.Tests.EarlierFiles();
         var model = new MainViewModel();
         Window? window = null;
         try

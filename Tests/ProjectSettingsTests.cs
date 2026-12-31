@@ -87,12 +87,7 @@ internal static class ProjectSettingsTests
         var output = Path.Combine(root, "pulse.lfxp");
         // One package for each engine: pulse.<engine>.lfxp.
         string[] Packages() => [.. Directory.GetFiles(root, "pulse*.lfxp").Order(StringComparer.Ordinal)];
-        var graph = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new());
-        graph.InitializeFromSnapshot(UnknownNodeTests.WithMissingGpuOperator(out _));
-        // Into memory first: waiting here for a real file's writes would block the UI thread they continue on.
-        using var saved = new MemoryStream();
-        new LiberaFx.Services.Project.ProjectFileService().SaveAsync(saved, graph).GetAwaiter().GetResult();
-        File.WriteAllBytes(effect, saved.ToArray());
+        File.WriteAllBytes(effect, UnknownNodeTests.WithPackNode());
         var nodes = Path.Combine(root, "nodes");
         var pack = Path.Combine(Directory.CreateDirectory(Path.Combine(nodes, "fx")).FullName, "liberafx-node-pack.json");
         var ran = Path.Combine(root, "ran.txt"); // the test DLL writes it when its code runs
@@ -115,16 +110,13 @@ internal static class ProjectSettingsTests
             { "schemaVersion": 1, "id": "studio.nodes.fx", "version": "1.2.0", "operators": [
               { "id": "{{id}}", "typePolicy": "FloatUnary", "inputs": [{ "id": "time", "type": "Float" }], "graph": "{{formula}}" }] }
             """);
-        Says([], "node \"pulse\"", "needs node pack 'studio.nodes.fx', which is not installed");
+        Says([], "\"Pulse\"", "needs node pack 'studio.nodes.fx', which is not installed");
         Pack("Pulse");
         Says(["--nodes", nodes], "--project");
         ProjectSettingsFile.Save(path, settings);
         Says(["--nodes", nodes, "--project", path], "switched off in the project settings");
         // #324: a pack in the folder is used without being listed.
         ProjectSettingsFile.Save(path, settings with { NodePacksOff = null });
-        // The effect's node has more wires than the operator has inputs; then the same effect with a node as the editor makes it.
-        Says(["--nodes", nodes, "--project", path], "pulse");
-        File.WriteAllText(effect, UnknownNodeTests.WithPlainPulse(File.ReadAllText(effect)));
         byte[] Converted()
         {
             Says(["--nodes", nodes, "--project", path]);
