@@ -1,8 +1,9 @@
 {
-  "about": "Which part of the Unreal plugin a file is, for the count of lines (Tools/Count-PluginLines.py); the same form as unity.json. The rules of its modules are checked elsewhere.",
+  "about": "Which part of the Unreal plugin a file is, and what its runtime modules never name; the same form as unity.json. The folders Tests, Live and the names below development also sort older commits for the count.",
   "root": "Plugins/Unreal",
   "parts": {
     "tests": [
+      "/Source/Libera(Editor)?Tests/",
       "(^|/)Tests?/",
       "[Vv]erification",
       "TestHooks"
@@ -16,6 +17,7 @@
       "Statistics"
     ],
     "editor": [
+      "/Source/LiberaUncooked/",
       "Editor/"
     ]
   },
@@ -24,6 +26,186 @@
     "WITH_EDITORONLY_DATA": "editor"
   },
   "leaveOut": [],
-  "rules": [],
-  "allowed": []
+  "rules": [
+    {
+      "files": "^LiberaRuntimeForUnreal/Source/(LiberaRuntimeCore|LiberaGpuRuntime|LiberaRuntimeForUnreal)/.*\\.(h|cpp|cs)$",
+      "names": "\"(?:\\w*UnrealEd|EditorFramework|EditorStyle|PropertyEditor|LevelEditor|ToolMenus|AssetTools|Slate|SlateCore|UMG)\"",
+      "why": "A module of the engine's editor, or of its windows.",
+      "finds": [
+        "PrivateDependencyModuleNames.Add(\"UnrealEd\");",
+        "\"PropertyEditor\"",
+        "\"Slate\""
+      ],
+      "passes": [
+        "#include \"EditorFramework/AssetImportData.h\"",
+        "// \"UnrealEd\""
+      ]
+    },
+    {
+      "files": "^LiberaRuntimeForUnreal/Source/(LiberaRuntimeCore|LiberaGpuRuntime|LiberaRuntimeForUnreal)/.*\\.(h|cpp|cs)$",
+      "names": "\\bbBuildEditor\\b",
+      "why": "The module would depend on something else in the editor than in a game.",
+      "finds": [
+        "if (Target.bBuildEditor)"
+      ]
+    },
+    {
+      "files": "^LiberaRuntimeForUnreal/Source/(LiberaRuntimeCore|LiberaGpuRuntime|LiberaRuntimeForUnreal)/.*\\.(h|cpp|cs)$",
+      "names": "\"Libera(?:Uncooked|LivePreview|Tests|EditorTests|RuntimeForUnrealEditor|GpuEditor)\"",
+      "why": "A module that a finished game does not have.",
+      "finds": [
+        "\"LiberaUncooked\"",
+        "\"LiberaTests\"",
+        "\"LiberaLivePreview\""
+      ],
+      "passes": [
+        "\"LiberaGpuRuntime\"",
+        "#include \"LiberaEditorServices.h\""
+      ]
+    },
+    {
+      "files": "^LiberaRuntimeForUnreal/Source/(LiberaRuntimeCore|LiberaGpuRuntime|LiberaRuntimeForUnreal)/.*\\.(h|cpp|cs)$",
+      "names": "#\\s*include\\s*\"(?:Editor|UnrealEd\\w*|LevelEditorViewport|EditorViewportClient|ScopedTransaction)\\.h\"",
+      "why": "A header of the engine's editor.",
+      "finds": [
+        "#include \"LevelEditorViewport.h\"",
+        "#include \"Editor.h\""
+      ]
+    },
+    {
+      "files": "^LiberaRuntimeForUnreal/Source/(LiberaRuntimeCore|LiberaGpuRuntime|LiberaRuntimeForUnreal)/.*\\.(h|cpp|cs)$",
+      "names": "\\bG(?:Editor|UnrealEd|CurrentLevelEditingViewportClient)\\b",
+      "why": "The engine's editor.",
+      "finds": [
+        "GEditor->A();",
+        "GUnrealEd->A();"
+      ],
+      "passes": [
+        "if (GIsEditor) a();",
+        "// GEditor"
+      ]
+    },
+    {
+      "files": "^LiberaRuntimeForUnreal/Source/(LiberaRuntimeCore|LiberaGpuRuntime|LiberaRuntimeForUnreal)/.*\\.(h|cpp|cs)$",
+      "names": "\\bIMPLEMENT_\\w*AUTOMATION_TEST\\w*|\\bWITH_(?:DEV_)?AUTOMATION_\\w+|\\bWITH_AUTOMATION_WORKER\\b",
+      "why": "A test belongs in the module LiberaTests or LiberaEditorTests.",
+      "finds": [
+        "#if WITH_DEV_AUTOMATION_TESTS",
+        "IMPLEMENT_SIMPLE_AUTOMATION_TEST(A, \"a\", b)"
+      ]
+    },
+    {
+      "files": "^LiberaRuntimeForUnreal/Source/(LiberaRuntimeCore|LiberaGpuRuntime|LiberaRuntimeForUnreal)/.*\\.(h|cpp|cs)$",
+      "names": "^\\s*#\\s*(?:el)?if\\w*\\b.*(?<![!\\w])WITH_EDITOR(?:ONLY_DATA)?\\b",
+      "place": "block",
+      "why": "What only the editor needs is in LiberaUncooked, behind ILiberaEditorServices. What has to stay in the class stands in allowed.",
+      "finds": [
+        "#if WITH_EDITOR\nint b;\n#endif",
+        "#if X && WITH_EDITORONLY_DATA\nint b;\n#endif"
+      ],
+      "passes": [
+        "#if !WITH_EDITOR\nint b;\n#endif"
+      ]
+    }
+  ],
+  "reasons": {
+    "saved": "The engine has this data only in the editor: it is saved in the asset or edited in the details panel, and never cooked.",
+    "called": "The engine declares this function of the class only in editor builds, and calls it there. Its helpers and includes stand with it.",
+    "button": "A button of the component in the details panel (CallInEditor): the engine wants it as a function of the class.",
+    "event": "The engine tells of this event only in editor builds.",
+    "border": "The interface to the editor itself: a game has a constant null in its place.",
+    "old": "Tells the user of a project setting that an older version read."
+  },
+  "allowed": {
+    "LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuEffectAssetValidation.cpp": {
+      "::IsDataValid(": "called"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/LiberaGpuEffectAsset.h": {
+      "IsDataValid(": "called",
+      "AssetImportData": "saved"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Animation/LiberaEffectNotifies.cpp": {
+      "Logging/MessageLog.h": "called",
+      "::ValidateAssociatedAssets(": "called",
+      "NotifyColor": [
+        "saved",
+        "saved"
+      ]
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Assets/LiberaLibraryAsset.cpp": {
+      "EditorFramework/AssetImportData.h": "saved",
+      "::GetAssetRegistryTags(": "called"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Assets/LiberaSpawnableAsset.cpp": {
+      "EditorFramework/AssetImportData.h": "saved",
+      "::PreEditChange(": "called",
+      "::GetAssetRegistryTags(": "called",
+      "NewObject<UAssetImportData>": "saved"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponent.cpp": {
+      "LocalDebuggerInvitation": "saved",
+      "::PostEditChangeProperty(": "called"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp": {
+      "::BakePointSetMeshes(": "button"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponent.cpp": {
+      "LocalDebuggerInvitation": "saved",
+      "OnPreRecreateScene": "event"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaSpawnableComponentPointSets.cpp": {
+      "::BakePointSetMeshes(": "button"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/LiberaEditorServices.cpp": {
+      "GLbEditorServices": "border"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderTargets.cpp": {
+      "::PostEditChangeProperty(": "called"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Sequencer/LiberaEffectTrack.cpp": {
+      "::GetDefaultDisplayName(": "called"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaEffectPackagePlayback.cpp": {
+      "PointSetMeshBakes = playback->PointSetMeshBakes": "saved"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaGlobalGameIo.cpp": {
+      "LiberaGlobalGameIoSettings": "old"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Animation/LiberaEffectNotifies.h": {
+      "ValidateAssociatedAssets(": "called"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Assets/LiberaLibraryAsset.h": {
+      "GetAssetRegistryTags(": "called",
+      "AssetImportData": "saved"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Assets/LiberaMadeTexture.h": {
+      "FString Written": "saved"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Assets/LiberaProjectAsset.h": {
+      "AssetImportData": "saved"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Assets/LiberaSpawnableAsset.h": {
+      "PreEditChange(": "called",
+      "AssetImportData": "saved"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaEffectComponent.h": {
+      "BakePointSetMeshes(": "button",
+      "LocalDebuggerInvitation": "saved",
+      "PostEditChangeProperty(": "called"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Components/LiberaSpawnableComponent.h": {
+      "BakePointSetMeshes(": "button",
+      "LocalDebuggerInvitation": "saved"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaEditorServices.h": {
+      "Set(ILiberaEditorServices*": "border"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Render/LiberaRenderTargets.h": {
+      "PostEditChangeProperty(": "called",
+      "ReloadLiberaRenderTargetSlots(": "called"
+    },
+    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/Sequencer/LiberaEffectTrack.h": {
+      "GetDefaultDisplayName(": "called"
+    }
+  }
 }

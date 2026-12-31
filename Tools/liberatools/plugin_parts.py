@@ -9,15 +9,14 @@ import tarfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import paths
+from . import json_readers, paths
 
 FOLDER = paths.REPOSITORY / 'Tools/plugin-parts'
 ENGINES = ('Unreal', 'Unity', 'Godot')
 PARTS = ('runtime', 'development', 'editor', 'tests')
 CODE = ('.cpp', '.h', '.cs', '.gd')
 NOT_WRITTEN = re.compile(r'generated|/Examples/|[Ss]amples|Shaders?/Libera\w+\.cpp$')   # made by a tool, or a sample
-_COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/', re.DOTALL)
-_SCRIPT_COMMENT = re.compile(r'(?m)(^|\s)#[^\n]*')
+_IF, _ELSE, _END = (re.compile(rf'\s*#\s*(?:{word})') for word in ('if', 'else|elif', 'endif'))
 
 
 @dataclass
@@ -28,7 +27,8 @@ class Plugin:
     blocks: dict[str, str]          # a symbol of #if -> the part its lines belong to
     leave_out: list[re.Pattern]
     rules: list[dict]
-    allowed: list[dict]
+    reasons: dict[str, str]
+    allowed: dict[str, dict]        # file -> text -> its reason, or a list with one for each block
     files: dict[str, str] = field(default_factory=dict)   # path below root -> text
 
     def part(self, path: str) -> str:
@@ -42,7 +42,7 @@ class Plugin:
 def load(engine: str, folder: Path = FOLDER) -> Plugin:
     data = json.loads((folder / f'{engine.lower()}.json').read_text('utf-8'))
     return Plugin(engine, data['root'], {name: [re.compile(text) for text in texts] for name, texts in data['parts'].items()}, data['blocks'],
-                  [re.compile(text) for text in data['leaveOut']], data['rules'], data['allowed'])
+                  [re.compile(text) for text in data['leaveOut']], data['rules'], data['reasons'], data['allowed'])
 
 
 def _git(repository: Path, *arguments: str) -> bytes:
@@ -105,27 +105,87 @@ def count(plugin: Plugin) -> dict[str, collections.Counter]:
 # --- Borders ---------------------------------------------------------------------------------------------------------------
 def code(path: str, text: str) -> str:
     """The text without comments; the lines keep their numbers."""
-    pattern = _SCRIPT_COMMENT if path.endswith('.gd') else _COMMENT
-    return pattern.sub(lambda found: re.sub(r'[^\n]', ' ', found[0]), text)
+    pattern = json_readers.GD_COMMENT if path.endswith('.gd') else json_readers.C_COMMENT
+    return pattern.sub(lambda found: found[0] if found[0][0] in '"\'' else re.sub(r'[^\n]', ' ', found[0]), text)
+
+
+def blocks(text: str, opens: str) -> list[tuple[int, str]]:
+    """The places that a name opens, each with its first line's number: an #if with what it encloses (up to its #else), else the line alone.
+    A place inside another one is part of that one."""
+    lines, found, at = text.split('\n'), [], 0
+    while at < len(lines):
+        if not re.search(opens, lines[at]):
+            at += 1
+            continue
+        first, depth = at, 0
+        if _IF.match(lines[at]) or _ELSE.match(lines[at]):
+            while at + 1 < len(lines):
+                at += 1
+                if _IF.match(lines[at]):
+                    depth += 1
+                elif depth and _END.match(lines[at]):
+                    depth -= 1
+                elif not depth and (_END.match(lines[at]) or _ELSE.match(lines[at])):
+                    break
+        found.append((first + 1, '\n'.join(lines[first:at + 1])))
+        # An #elif that ends a place may begin the next one.
+        at += 0 if at > first and _ELSE.match(lines[at]) and re.search(opens, lines[at]) else 1
+    return found
+
+
+def applies(plugin: Plugin, rule: dict, path: str) -> bool:
+    return plugin.part(path) in rule.get('parts', PARTS) and re.search(rule['files'], path) is not None
+
+
+def _file_faults(plugin: Plugin, path: str, text: str, rules: list[dict]) -> list[str]:
+    listed = {holds: [why] if isinstance(why, str) else list(why) for holds, why in plugin.allowed.get(path, {}).items()}
+    left, used, out, text = dict(listed), set(), [], code(path, text)
+    out += [f'{plugin.engine.lower()}.json: {path} names the reason "{why}", which is not there' for all_ in listed.values() for why in all_ if why not in plugin.reasons]
+    for rule in rules:
+        if rule.get('place') == 'block':
+            for number, block in blocks(text, rule['names']):
+                holds = next((name for name in left if name in block), None)
+                if holds is None:
+                    out.append(f'{plugin.root}/{path}:{number}: {block.split(chr(10))[0].strip()}. {rule["why"]}')
+                    continue
+                used.add(holds)
+                left[holds] = left[holds][1:]
+                if not left[holds]:
+                    del left[holds]
+            continue
+        for number, line in enumerate(text.split('\n'), 1):
+            for found in re.finditer(rule['names'], line):
+                holds = next((name for name in listed if name in found[0]), None)
+                if holds is None:
+                    out.append(f'{plugin.root}/{path}:{number}: {found[0].strip()}. {rule["why"]}')
+                else:
+                    used.add(holds)
+                    left.pop(holds, None)
+    return out + [f'{plugin.engine.lower()}.json: {path} may use "{name}", but does not{" as often" if name in used else ""}: take the entry away' for name in left]
 
 
 def faults(plugin: Plugin) -> list[str]:
-    """Every name that stands where it may not, and every permission that nothing needs."""
-    out, used = [], set()
+    """Every name that stands where it may not, every permission that nothing needs, and every rule that no file falls under."""
+    out, reached = [], set()
     for path, text in sorted(plugin.files.items()):
-        rules = [rule for rule in plugin.rules if plugin.part(path) in rule['parts'] and re.search(rule['files'], path)]
-        if not rules:
-            continue
-        for number, line in enumerate(code(path, text).splitlines(), 1):
-            for rule in rules:
-                for found in re.finditer(rule['names'], line):
-                    permission = next((index for index, item in enumerate(plugin.allowed) if item['file'] == path and re.search(item['names'], found[0])), None)
-                    if permission is None:
-                        out.append(f'{plugin.root}/{path}:{number}: {found[0].strip()}. {rule["why"]}')
-                    used.add(permission)
-    for index, item in enumerate(plugin.allowed):
-        if not item.get('why'):
-            out.append(f'{plugin.engine.lower()}.json: {item["file"]} may use {item["names"]}, but no reason stands there')
-        if index not in used:
-            out.append(f'{plugin.engine.lower()}.json: {item["file"]} may use {item["names"]}, but does not: take the entry away')
+        numbers = [number for number, rule in enumerate(plugin.rules) if applies(plugin, rule, path)]
+        reached.update(numbers)
+        out += _file_faults(plugin, path, text, [plugin.rules[number] for number in numbers])
+    name = f'{plugin.engine.lower()}.json'
+    out += [f'{name}: {path} is gone: take it out' for path in plugin.allowed if path not in plugin.files]
+    return out + [f'{name}: no file falls under the rule for {rule["files"]}' for number, rule in enumerate(plugin.rules) if number not in reached]
+
+
+def planted(plugin: Plugin) -> list[str]:
+    """Tries every rule: each of its lines "finds", planted at the end of a real file, is one more fault, and each of "passes" is none."""
+    out = []
+    for rule in plugin.rules:
+        path = next(name for name in sorted(plugin.files) if applies(plugin, rule, name) and name.endswith(CODE) and name not in plugin.allowed)
+        rules = [other for other in plugin.rules if applies(plugin, other, path)]
+        before = len(_file_faults(plugin, path, plugin.files[path], rules))
+        for wanted, lines in ((True, rule['finds']), (False, rule.get('passes', []))):
+            for line in lines:
+                found = _file_faults(plugin, path, f'{plugin.files[path]}\n{line}\n', rules)
+                if (len(found) > before and any(rule['why'] in fault for fault in found)) != wanted:
+                    out.append(f'{plugin.engine.lower()}.json: the rule "{rule["why"]}" {"does not find" if wanted else "finds"} {line!r} in {path}')
     return out

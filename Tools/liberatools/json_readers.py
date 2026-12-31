@@ -12,8 +12,8 @@ TESTS = {'tests', 'test', 'benchmarks'}
 CPP, CSHARP, GDSCRIPT = ('.h', '.hpp', '.inl', '.cpp', '.cc', '.c', '.mm'), ('.cs',), ('.gd',)
 
 # A string or a comment, whichever begins first: a // within a string begins no comment, and a quote within a comment no string.
-_C_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*|/\*.*?\*/', re.S)
-_GD_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|#[^\n]*', re.S)
+C_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|//[^\n]*|/\*.*?\*/', re.S)
+GD_COMMENT = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|#[^\n]*', re.S)
 
 # What turns text into values; each match counts. A short name for Core's reader counts too, because the calls behind it cannot be seen.
 _READS = {
@@ -42,7 +42,7 @@ def count(path: str, text: str) -> int | None:
     """How often a file turns JSON into values; 0 when it only takes values that another file has read; None when it does neither."""
     if (kind := language(path)) is None:
         return None
-    comment = _GD_COMMENT if kind is GDSCRIPT else _C_COMMENT
+    comment = GD_COMMENT if kind is GDSCRIPT else C_COMMENT
     text = comment.sub(lambda match: match[0] if match[0][0] in '"\'' else ' ', text)
     reads = len(_READS[kind].findall(text))
     return reads if reads or _WALKS[kind].search(text) else None

@@ -169,8 +169,7 @@
         { "run": ["{python}", "Tools/Test-UnityGuids.py"] },
         { "run": ["{python}", "Tools/Test-Solution.py"] },
         { "run": ["{python}", "Tools/Test-JsonReaders.py"] },
-        { "run": ["{python}", "Tools/Test-PluginParts.py"] },
-        { "run": ["{python}", "Tools/Test-RuntimeOnly.py"] }
+        { "run": ["{python}", "Tools/Test-PluginParts.py"] }
       ]
     },
     "docs-pages": {
@@ -750,8 +749,7 @@
     {
       "name": "What a finished game is made of, where no new place reads JSON (#589; Core selects every suite) and the runtime names nothing of the editor (#574)",
       "globs": ["Plugins/Unreal/LiberaRuntimeForUnreal/Source/**", "Plugins/Unreal/**/*.uplugin", "Plugins/Unity/**", "Plugins/Godot/**",
-        "Tools/Test-JsonReaders.py", "Tools/json-readers.json", "Tools/liberatools/json_readers.py", "Tools/Test-PluginParts.py", "Tools/Count-PluginLines.py", "Tools/plugin-parts/**", "Tools/liberatools/plugin_parts.py",
-        "Tools/Test-RuntimeOnly.py", "Tools/runtime-only.json", "Tools/liberatools/runtime_only.py"],
+        "Tools/Test-JsonReaders.py", "Tools/json-readers.json", "Tools/liberatools/json_readers.py", "Tools/Test-PluginParts.py", "Tools/Count-PluginLines.py", "Tools/plugin-parts/**", "Tools/liberatools/plugin_parts.py"],
       "exclude": ["**/*.txt", "**/*.md"],
       "suites": ["docs-links"]
     },

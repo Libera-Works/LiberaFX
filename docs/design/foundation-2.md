@@ -1,6 +1,6 @@
 # Foundation version 2
 
-**Status:** design, agreed with the user on 2026-12-31. Built so far: the border in Unity and Godot (E2, section 2.6). Issues: #574 (shared code), #611 (one interface for drawing), #609 (asset adapters), #572 (package), and the review of
+**Status:** design, agreed with the user on 2026-12-31. Built so far: the border in all three engines (E1, E2 and G5, section 2.6). Issues: #574 (shared code), #611 (one interface for drawing), #609 (asset adapters), #572 (package), and the review of
 Carina, Pyxis and Vela (comment on #574 of the same day). It starts from [shared-plugin-code-left.md](shared-plugin-code-left.md), whose row numbers are used here.
 
 Aim: **the engine tells Core what only it knows, Core answers with finished lists, and the engine carries them out.** The converter does the same on its side: one instruction
@@ -132,10 +132,10 @@ Four kinds of code, each with its place:
 | Tests | `LiberaTests`, `LiberaEditorTests` | no |
 
 - **Direction:** editor → runtime, never back. Where the runtime needs something of the editor (a material that is still missing while the author works), it has a small interface that the editor module fills. A finished game leaves it empty.
-  In Unreal (built) this is `ILiberaEditorServices`, filled by `LiberaUncooked`; the list is `Tools/runtime-only.json`, its check `Tools/Test-RuntimeOnly.py`, and Unity and Godot get their rules there.
+  In Unreal (built) this is `ILiberaEditorServices`, filled by `LiberaUncooked`; Unity and Godot are described below.
 - What may stay under `WITH_EDITOR` in the runtime: data that Unreal saves only for the editor, and the functions that the engine calls on a class of the runtime. Each place is on a list with its reason.
 - A class that changes its module keeps its saved assets, with a redirect.
-- **Check in the CI:** a runtime module that names an editor module, or a place that is not on the list, is red. Unity and Godot have the same list. A Shipping game is built and started, as before a release today.
+- **Check in the CI:** a runtime module that names an editor module, or a place that is not on the list, is red. All three engines are checked by one tool, `Tools/Test-PluginParts.py`, with a data file each (`Tools/plugin-parts/unreal.json`, `unity.json`, `godot.json`): the parts, the names that a part never uses, and the places that stay, each with its reason. The tool plants a fault for every rule and must find it. A Shipping game is built and started, as before a release today.
 - **The runtime alone is tried, not only searched** (user, 2026-12-31). A copy of the plugin without its editor, development and test parts is built and plays effects that were imported before:
 
   | Engine | Taken away | What must work |
@@ -155,14 +155,15 @@ Four kinds of code, each with its place:
   | Editor | 7,573 | 4,917 | 3,685 |
   | Tests | 31,364 | 28,094 | 22,678 |
 
-  Sorted by folder, file name and editor-only blocks, so a few files may stand in the wrong row until E1 and E2 are in. `python Tools/Count-PluginLines.py [--modules] [--than <commit>]` counts, by module, and each step gives the runtime row before and after.
+  With the border (E1, E2 and G5): runtime 41,636 / 34,470 / 43,016, development 2,220 / 2,715 / 3,512, editor 7,969 / 3,689 / 2,162, tests 31,677 / 28,222 / 23,649.
+  `python Tools/Count-PluginLines.py [--modules] [--than <commit>]` counts by module, sorted by folder, file name and editor-only blocks, and each step gives the runtime row before and after.
   It gives the numbers above for 518a7166de, but for 59 lines of Unity (the debugger's calls, the inspection of draws) and 22 of Godot (a read-back for tests), which it names development and tests; the live preview of the two is development there, not editor.
   Code that only moves from the runtime to another row is named apart: it makes the runtime clearer, but it is not code that went away.
   What the steps take away is in sections 2.5 and 2.7.
 - **Built for Unity and Godot (E2):**
   - Unity: the runtime names no `UnityEditor`. It asks `ILiberaFxEditor` (`Runtime/Host/LiberaFxEditor.cs`), which `Editor/LiberaFxEditorServices.cs` fills before any effect wakes; in a player nobody does. The live game is the assembly `LiberaFx.Unity.Live`, which only the editor and Development Builds have; it fills `LiberaFxDevelopment`. The tests are the assembly `LiberaFx.Unity.Editor.Tests`.
   - Godot: `src/Live` is what the library for release exports leaves out (debug player, live game, asset overrides, live preview); `LiberaFxGodotNoDevelopment.cpp` stands in its place, with a `LiberaLiveGameEndpoint` that starts nothing, so a scene with that node still loads. The runtime asks `inEditor()`. Test hooks are in `*TestHooks.cpp` files, which only a build for tests compiles.
-  - The rules and the places that may break them, each with its reason: `Tools/plugin-parts/unity.json` and `godot.json`, checked by `Tools/Test-PluginParts.py` in the CI. The trial of the runtime alone: `Tools/Test-UnityFinishedGame.py --runtime-only` and `Tools/Test-GodotFinishedGame.py --runtime-only`.
+  - The trial of the runtime alone: `Tools/Test-UnityFinishedGame.py --runtime-only` and `Tools/Test-GodotFinishedGame.py --runtime-only`.
     Both store the imported effects as the engine's own resources first (`.asset`, `.res`): neither engine reads what an importer made when the importer is gone.
   - Result of the trial: Unity (Built-in with Mono, URP with IL2CPP; D3D11 and D3D12) and Godot (three renderers and headless) build, start and answer all six questions.
     Godot's pictures are those of the editor with the full plugin, value for value; Unity's differ from them as much as with the full plugin.
