@@ -14,6 +14,8 @@ extern const char* const kLbPostModulesDrawVignetteVertex;
 extern const char* const kLbPostModulesDrawVignetteFragment;
 extern const char* const kLbPostModulesDrawFlashVertex;
 extern const char* const kLbPostModulesDrawFlashFragment;
+extern const char* const kLbPostModulesDrawGatherVertex;
+extern const char* const kLbPostModulesDrawGatherFragment;
 extern const char* const kLbPostModulesDrawCopyVertex;
 extern const char* const kLbPostModulesDrawCopyFragment;
 }

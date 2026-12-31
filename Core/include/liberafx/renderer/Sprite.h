@@ -40,7 +40,8 @@ enum {
     LIBERA_DRAW_SPRITE = 0, LIBERA_DRAW_MODEL = 1, LIBERA_DRAW_METABALL = 2, LIBERA_DRAW_RIBBON = 3,
     LIBERA_DRAW_DEBUG_TEXT = 4, LIBERA_DRAW_DEBUG_MODEL = 5, LIBERA_DRAW_DECAL = 6,
     LIBERA_DRAW_PROJECT = 7, /* #302 a renderer of the project (liberafx/renderer/Project.h) */
-    LIBERA_DRAW_LIGHT = 8 /* #150 particles that light the scene (liberafx/renderer/Light.h) */
+    LIBERA_DRAW_LIGHT = 8, /* #150 particles that light the scene (liberafx/renderer/Light.h) */
+    LIBERA_DRAW_RADIAL_BLUR = 9 /* #556 nothing to draw: libera_spawnable_host_radial_blur_points gives its places */
 };
 
 /* particleLayout & this: how many rows of 16 bytes a packed particle has (gpu/LbGpuLayout.generated.h). */

@@ -1,7 +1,7 @@
 # Post process: effects give values, materials change the screen (#526)
 
 Status: design of 2026-12-25, after a trial in all three engines (§7). The recommendations of §6 are decided (by recommendation, 2026-12-25). It replaces the design of 2026-12-10 (#112).
-Built in the six requests of §8.
+Built in the six requests of §8. More values and many points for the radial blur (#556): §10.
 
 Decided by the user:
 
@@ -552,3 +552,243 @@ Where this record speaks of a composite or a consumer, §5 replaces it.
   its pins). Samples cannot carry project slots, so the trail needs the user to set the Distortion slot to InUse
   (documented in render-targets.md §Samples); both compile against the default slot list, so the past-asset run
   checks them. Checked by `--particle-samples` and frozen in `Tests/PastAssets`.
+
+## 10. Radial blur: points, and a buffer that says where to blur (#556)
+
+Status: decided on 2026-12-26 after a trial outside the engines (§10.9). Built: Core, the C ABI, the Output Properties and the
+renderer card, in Godot, Unity and Unreal. Not built yet: free shapes. What the engine showed: the grain of the moved taps is seen at a length of 0.55 when one looks for it, and
+temporal antialiasing weakens it without removing it.
+
+Wanted by the user: as many places and strengths as one likes; each blast with its own look, also a small one beside a big one; no blur from
+a blast behind the camera; nothing blurred that stands in front of the blast; and more to set than strength and centre.
+
+```
+Output Properties (one point) ─┐
+Radial Blur Renderer (many) ───┼─► Core: points of this camera ─► quads ─┐
+                               │                                         ├─► buffer Radial Blur ─► one pass along the vector ─► picture
+sprite, ribbon, mesh with a material of its own ─────────────────────────┘    (a quarter of the size)
+```
+
+A point draws the vector along which the picture is smeared. The pass over the screen knows no points: its cost does not grow with their number.
+
+### 10.1 The values of a point
+
+As Output Properties they are `PostProcess.RadialBlur.<name>`; on the renderer card they are outputs of its Render Graph.
+
+| Name | Type | Range | Without it | Meaning |
+| --- | --- | --- | --- | --- |
+| Strength | Float | 0 to 1 | 0 | scales length and spin; 0 is off. As today |
+| Center | World Position | | the effect (card: the particle) | as today |
+| Reach | Float, metres | 0 and more | 0 = the whole screen | the blur ends at this distance from the centre |
+| Falloff | Float | 0.25 to 8 | 1 | how it weakens towards the reach: `a / (a + falloff × (1 − a))` with `a = 1 − (r / reach)²`. Large = close around the centre. Nothing without a reach |
+| Length | Float | −1 to 1 | 0.25 | how far it smears, as a part of the way to the centre. Negative: inwards |
+| Spin | Float, degrees | −45 to 45 | 0 | smears around the centre; the sign is the direction |
+| InnerRadius | Float | 0 to 1 | 0 | stays sharp around the centre: a part of the reach; without a reach, of the screen's height |
+| Softness | Float | 0.05 to 1 | 0.5 | how much of the inner radius is the soft edge |
+| DepthTest | Bool | | true | what stands in front stays sharp (§10.5). Only with a reach |
+| DepthMargin | Float, metres | 0 and more | 0 | how far in front of the centre the blur still reaches (§10.5) |
+| AtScreenCenter | Bool | | false | the centre is the middle of the screen, wherever the camera looks (§10.4). Output Property only |
+| Opacity | Float | 0 to 1 | 1 | mixes with the sharp picture. One for the screen: the average, weighted by strength |
+
+- **World or screen.** The reach is in metres, because it is the size of a thing: a far blast covers less of the screen. The length is a part of the way
+  to the centre, so it shrinks with it. Only a point without a reach is measured on the screen.
+- All distances are measured in the screen's height, so a round area is round on every aspect ratio.
+
+**Changed while building, against the design agreed on 2026-12-26:**
+
+- Falloff is a quotient and not a power, with the range 0.25 to 8: the portable shader source has no power function that every engine compiles.
+- Softness begins at 0.05, so no edge is hard.
+- Reach and all depths are metres in every engine; the plugins convert.
+- DepthMargin was added for solid debris.
+- The taps count less and less along the way (§10.6).
+
+Left out, with the reason:
+
+| Not taken | Why |
+| --- | --- |
+| Direction as a choice | the sign of Length says it. "Both ways" looks like half the length twice |
+| Spin above 45° | taps go along a straight line. Up to 30° nobody sees it; at 60° the circles become spirals |
+| Number of taps | a cost, not a look: it belongs to the game (§10.6) |
+| Tint | Flash and the game's colour grading do it; it cannot be kept for each point in this buffer, and in the trial its edge showed on a plain sky. Can be added later |
+
+### 10.2 How an author gives them
+
+- **One point**: Output Properties, as today.
+- **Many**: a card **Radial Blur Renderer** in a CPU Particle, **Direct Radial Blur Renderer** in a Direct Draw. It is built like the Light Renderer: every
+  live particle is a point, and no material is needed. For the points of a Point Set, spawn one particle on each. The GPU Particle's card can follow; the
+  buffer needs no list on the CPU.
+  *Built:* the card is evaluated in Core for each camera, among the points of `libera_spawnable_host_radial_blur_points`, so the engines draw nothing for it. It
+  is draw kind 9. `libera_spawnable_host_has_radial_blur_cards` tells an engine to ask an effect that has no Output Property of the blur. The effect's weight,
+  falloffs, priority and mode count for its cards too. A new card has a reach of 5 m, not the whole screen, because it is there for many points.
+- **Free shapes** (not built): + Add Target offers the built-in buffer **Radial Blur** for Sprite, Ribbon, Model and Metaball. The material writes RG = the vector as a
+  part of the view (right, down; as Distortion) and A = how much it counts. A blur along a blade's trail or in a ring is made this way.
+- A point with Length 0 keeps its surroundings sharp inside the blur of another one, for example a face.
+
+### 10.3 Several at one pixel
+
+The buffer adds up, so the order does not matter: RG = Σ w · vector, B = Σ w · depth, A = Σ w. The pass divides by A.
+
+For a point `w = strength × fall² × e / (q² + e) × 0.1 / reach`, with q = distance / reach and e = 0.1. **The nearest centre counts most, measured by its own reach, and a
+small blast more than a large one.** For
+free shapes, w is the material's A, and the vector is weakened by it too, so a fade of A fades the blur.
+
+| Tried | Result |
+| --- | --- |
+| Today: one averaged centre | both blasts smear towards an empty place |
+| Sum of the vectors | without a reach it is **the same as the averaged centre**, only longer. With a reach the small blast is dragged along by the big one; ten blasts become one cloud |
+| Longest vector wins | hard edges where the winner changes; the small blast vanishes |
+| **Mix by nearness** | each blast keeps its own star, also a small one inside the reach of a big one |
+| One blur for each point, mixed | the best picture, but taps × points: 5.0 ms for eight points |
+
+**The vector must change smoothly** from pixel to pixel and in time (the user saw the round edges of "longest wins" at once). `liberafx_radial_blur_tests` runs the
+shader's text and allows a change of 5 for each height of the view. The largest now is 2.9; "longest wins" reaches 64, and nearness measured on the screen, which
+tore streaks at the edge of a small blast, 22. The smallest limits of Falloff and Softness keep every edge soft. A second pass would not mend torn streaks: they come from the
+vector, and both passes would read the same one.
+
+Between two blasts the vectors still cancel at one place, and long streaks bend towards it. The result is never longer than the longest vector, so nothing piles
+up. A vector from a free shape is cut at one screen height.
+
+Priority and Override choose among the points as in §3.1: an Override takes away the points of lower priority. The Controller's weight multiplies every strength.
+
+### 10.4 Where the point is
+
+Core works it out for each camera, so split screen, orthographic views and several cameras each have their own points and their own buffer.
+
+- **Beside the view** the true place counts, never one moved to the edge. A distance above the screen's diagonal counts as the diagonal, so the
+  length does not run away when the place nears the plane of the camera. For a centre inside the view this changes nothing.
+- **Behind the camera: nothing.** On the way there the strength fades: `smoothstep(0, 1, z / √(d² + n²) / c)`, with z the depth, d the distance,
+  c the cosine to a corner of the view and n = the larger of 0.5 m and a quarter of the reach. It is full while the centre is in the view and
+  0 at 90°; n makes it smooth when the camera flies through the centre. An orthographic view has no angle and fades over n in front of its plane.
+- **The camera inside the reach**: the quad is made on the screen and not in the world, so the near plane cannot cut it.
+- **Meant for the whole screen** (a hit on the player, a speed rush): `AtScreenCenter`.
+
+This changes an existing effect in one case: today a centre behind the camera jumps to the middle of the screen and blurs with full strength. That is a
+fault, and its repair goes into the release notes with `AtScreenCenter` as the way to keep the old picture. HitFlash has `FadeOffScreen` and does not change.
+
+### 10.5 What stands in front
+
+One function decides: `seen = smoothstep(depth of the blast − s, depth of the blast, depth of the scene)`, with s = 0.3 m + 12 % of the blast's depth.
+
+1. **Writing.** Each point counts only where it is seen. Because the pass divides by A, a covered place next to an open one does not thin the vector there.
+2. **The pixel.** The pass asks again for its own pixel, in full size, with the depth from the buffer. Without this the small buffer leaves steps at edges.
+3. **Each tap.** A tap on something in front of the blast does not count. It is compared with the depth of the **blast**, not of the pixel: otherwise the street in front
+   of a house would be left out too. If no tap is left, the pixel stays as it is.
+
+- **Solid pieces of the blast itself**, such as debris models, fly in front of its centre and stay sharp. `DepthMargin` moves the tested depth that many metres
+  towards the camera. The price: a person who stands within that distance blurs too, so the default is 0.
+- Points without a reach and `AtScreenCenter` test nothing and pay nothing for it.
+- Translucent things have no depth. They go with what is behind them.
+- **#525** can use the same function when the buffer Distortion also keeps its depth. That needs a wider format than its RG and is not part of this.
+
+### 10.6 Taps and bands
+
+Today's 12 taps show as steps at strength 1. Moving the taps by a pattern that is fixed to the screen's pixels turns the steps into fine grain. The
+pattern does not change with time: one that does flickers 1.6 to 3.8 times as much without temporal antialiasing.
+
+Difference to a blur with 250 taps (0 to 255, root mean square), and how much of it changes when the camera moves by 12 mm:
+
+| Taps | Length 0.25 | changes | Length 0.55 | changes |
+| --- | --- | --- | --- | --- |
+| 12, not moved (today) | 8.2 | 3.5 | 13.2 | 6.9 |
+| 12 | 7.6 | 3.3 | 12.7 | 7.1 |
+| 16 | 5.7 | 2.8 | 9.8 | 6.1 |
+| **24** | 3.2 | 2.1 | 7.0 | 5.1 |
+| 32 | 2.3 | 1.7 | 5.3 | 4.3 |
+| 48 | 1.3 | 1.2 | 3.4 | 3.2 |
+| 12 + 12 in two passes, not moved | 1.5 | 0.9 | 4.4 | 2.0 |
+
+**24 moved taps, and a number that the game sets on the Controller** (8 to 48). Two passes are better in these numbers, but then a module is no longer one material that a
+game places where it likes; they stay possible later.
+
+**The taps count less and less** from the pixel to the end of the way (`1 − t`). With equal taps straight lines bent like behind a lens at the edge of a reach, seen in the
+first Godot pictures: the taps lie on one side, so the middle of the picture moves by half the length, and the length changes there.
+
+| Tried | Result |
+| --- | --- |
+| Equal taps on one side | streaks outwards, but kerbs and house edges bend |
+| Equal taps on both sides | lines bend much less, but the streaks reach half as far, the core of the blast shrinks, and the sign of Length means nothing |
+| **One side, counting less and less** | lines stay near their place, direction and streaks stay; the middle moves by a third of the length, not by half |
+
+It is so for every point, also over the whole screen, so the default picture is a little softer than before #556; a larger Length brings the strength back. Two centres that mix still
+curve the streaks between them (§10.3).
+
+### 10.7 The buffer
+
+- A quarter of the view in each direction, RGBA16F. Against vectors worked out in full size, 0.03 to 0.06 % of the pixels differ by more than 8 of 255; half the size is no better.
+- **It takes none of the project's 8 slots.** It belongs to the plugin, is not in the slot list, and its name is reserved. The 8 is a limit of
+  the settings; the inner tables get one more place. Godot uses one visibility layer for each slot from bit 20 on, so bits 28 to 31 are left.
+- Nobody writes: no buffer, no pass.
+- **One way only.** Today's Strength and Center become one point in the buffer. That costs 0.01 ms for drawing it and about 0.07 ms in the pass (loaded PC, §10.9). With today's 12 equal taps the picture differed from today's by at most
+  16 of 255, and by 1 or less in 99 % of the pixels; the taps that count less and less (§10.6) came later and make it softer.
+- **#555** then needs a buffer only for the amounts (Negative first), with the blend Max: another built-in buffer of the same kind. The blur by the amount written is already this one.
+
+### 10.8 Core and C ABI
+
+Only additions; the size and meaning of `LiberaPostProcessModule` and both functions of §3.2 stay.
+
+```c
+typedef struct LiberaRadialBlurPoint {      /* 64 bytes */
+    float u, v, reach, strength;            /* reach in screen heights, 0 = the whole screen; strength after all fades */
+    float length, falloff, inner, softness;
+    float spin, opacity, depth;             /* radians; depth in metres, 0 = no test */
+    int32_t priority; uint32_t mode; uint32_t reserved[3];
+} LiberaRadialBlurPoint;
+
+libera_spawnable_host_radial_blur_points(host, cameraToWorld, projection, points, capacity, &count);
+libera_spawnable_host_has_radial_blur_cards(host, &present);
+libera_radial_blur_merge_points(points, count, weight, merged, capacity, &mergedCount, summary); /* opacity, largest strength, average centre */
+libera_radial_blur_rows(points, count, rows); /* the 12 numbers of each place that the shader RadialBlur reads */
+```
+
+- **Every card keeps its own program.** Each Radial Blur Renderer is a draw of its own with its own Render Graph and gives its own points; no instruction of one
+  card is joined with that of another. What comes together is the picture: the points add up in one buffer, and one pass reads it (§10.3, and the cost of the other way in §10.9).
+- The host reads its cards from the effect's one reading of the render configuration (`EffectPlan::render`) at the renderer's Feature Level, and again when the renderer changes, so a card
+  that is off at a level gives no points there.
+- There is no limit to the number. Points that cannot be seen (strength 0, reach outside the view) are not handed out.
+- An own engine that calls only the old functions still gets module 2 with one strength and one centre, and plays as before. The points of the new card are missing there.
+- The names `LiberaRadialBlurStrength` and `…Center` stay filled for materials of a game. New: the buffer `LiberaRadialBlur`.
+- `Modules.json` gets a default for each value and a mark for the values that belong to a point. Existing packages have none of the new names and get the defaults.
+
+### 10.9 The trial and the cost
+
+A small Direct3D 11 program: a street in HDR at 1920 × 1080, blurred before tone mapping. No engine took part, so "same picture in three engines" is still to be shown.
+
+GPU time in milliseconds, Radeon RX 6700 XT. **The PC was loaded by other work**; each number is the lowest typical value of two or three runs and good for comparing, not for
+a promise.
+
+| One point over the whole screen, strength 1 | Length 0.25 | Length 0.55 |
+| --- | --- | --- |
+| 12 taps, not moved (today) | 0.12 | 0.11 |
+| 8 taps | 0.20 | 0.33 |
+| 12 | 0.25 | 0.37 |
+| 16 | 0.27 | 0.39 |
+| **24** | 0.36 | 0.47 |
+| 32 | 0.45 | 0.55 |
+| 48 | 0.62 | 0.71 |
+
+Moving the taps costs more than their number: neighbouring pixels no longer read neighbouring places.
+
+| Points (24 taps, length 0.4) | Buffer: drawing + pass | The same mix in a loop, no buffer | A blur for each point |
+| --- | --- | --- | --- |
+| 1, whole screen | 0.01 + 0.55 | 0.48 | 0.48 |
+| 8, whole screen | 0.03 + 0.32 | 0.37 | 5.0 |
+| 64, whole screen | 0.14 + 0.30 | 2.2 | |
+| 8, reach a quarter of the height | 0.01 + 0.16 | 0.33 | 0.23 |
+| 64, the same | 0.03 + 0.28 | 2.2 | |
+| 512, the same | 0.13 + 0.27 | | |
+| 4096, the same | 1.0 + 0.27 | | |
+
+The loop wins by a little up to two points over the whole screen. From eight on the buffer is faster, and only the buffer takes free shapes and points from the GPU.
+
+Depth, one point with a reach of 0.6 heights: writing and the pixel 0.19 with 24 taps; **testing each tap makes it 0.34** (12 taps: 0.12 and 0.21).
+
+### 10.10 The other modules
+
+Only a proposal, not part of #556.
+
+| Module | What is missing |
+| --- | --- |
+| Vignette | a colour (only black today), where it begins and how soft it is; it is an ellipse, not a circle |
+| Flash | it can only add light. A cover from 0 to 1 that replaces the picture gives a black or a plain white frame |
+| Chromatic Aberration | a centre and an inner radius that stays clean |
+| Negative | nothing for the whole screen; the amount for each place is #555 |

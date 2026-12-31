@@ -6,6 +6,7 @@
 #include "LbSpawnableHostCursors.h"
 #include "../Fields/LbWorldField.h"
 #include "../Particles/LbBirthSpread.h"
+#include "liberafx/engine/Renderer/LbRadialBlurCards.h"
 #include "liberafx/engine/Host/LbBuiltinSignals.h"
 #include "liberafx/engine/Host/LbEffectLifecycle.h"
 #include "liberafx/engine/Host/LbEffectPlan.h"
@@ -324,6 +325,8 @@ struct SpawnableHost::Impl final {
     birth_spread::GpuRows rows{};
   };
   std::vector<GpuBirthSystem> rootGpuBirths;
+  std::unique_ptr<draw::RadialBlurCards> rootBlurs; // #556: null without a Radial Blur Renderer at the Feature Level
+  bool radialBlurs = false; // some scope has one
   std::vector<birth_spread::Track> rootGpuBirthTracks;
   std::vector<GpuBirthRows> gpuBirthRows;
   bool spreadsGpuBirths = false; // some scope has such a system
@@ -419,6 +422,7 @@ struct SpawnableHost::Impl final {
     std::vector<std::uint8_t> startsGroups; // groupStarters(program), empty without a group
     bool draws = false;         // it has a renderer (see lifetimeless)
     std::vector<GpuBirthSystem> gpuBirths; // #437
+    std::unique_ptr<draw::RadialBlurCards> blurs; // #556
     // #369: the live inputs whose source is the value of a Signal, and their values for the delivery that runs.
     std::vector<SpawnablePackageCapture> signalValueInputs;
     std::vector<GeneratorCapture> signalValues;
@@ -494,6 +498,7 @@ struct SpawnableHost::Impl final {
   // #394: what the host reads from the package's render configurations, once for each EffectPlan (LbEffectPlan.cpp).
   struct ScopeFacts final {
     bool draws = false; // the scope has a renderer
+    bool radialBlurs = false; // #556: it has a Radial Blur Renderer, at whatever Feature Level
     std::vector<GpuBirthSystem> births;
     std::vector<std::array<std::uint8_t, 16>> gpuInputs; // the nodes that a GPU program reads for each step (fixedStepValue)
   };
@@ -511,6 +516,7 @@ struct SpawnableHost::Impl final {
   static auto readFacts(const SpawnablePackage &package, const std::function<const blocks::Block *(std::size_t)> &opened)
       -> std::shared_ptr<const RenderFacts>;
   auto useFacts(const RenderFacts &facts) -> Result;
+  void readRadialBlurs(); // rootBlurs and each template's blurs, for the Feature Level of now
   void resetGameState() noexcept;
   struct SignalInputContext final {
     std::array<std::uint8_t, 16> typeId{};

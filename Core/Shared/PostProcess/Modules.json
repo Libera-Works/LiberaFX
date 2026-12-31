@@ -3,13 +3,24 @@
   // "number" is part of the C interface and of games: never change one and never give one again. A new module or parameter goes at the end.
   // "type" is the Property Value Type of the Output Property "PostProcess.<module>.<parameter>"; a Color gives RGB times A, a World Position the place on
   // the screen of the camera (0 to 1, V down). "combine": how several effects give one value; "average" is weighted by the module's first value.
-  // 0 is always "no change". Run python Tools/Write-PostProcessModules.py after an edit.
+  // 0 is always "no change". "point": true (#556): a value of each place of the module and not of its entry; Core hands the places out as a list
+  // (LbRadialBlur.h), with "default" where the effect does not give the value. Run python Tools/Write-PostProcessModules.py after an edit.
   "schemaVersion": 1,
   "modules": [
     { "number": 1, "name": "Distortion", "buffer": "Distortion", "parameters": [] },
     { "number": 2, "name": "RadialBlur", "parameters": [
       { "name": "Strength", "type": "Float", "combine": "max", "range": [0, 1] },
-      { "name": "Center", "type": "WorldPosition", "combine": "average", "range": [0, 1] } ] },
+      { "name": "Center", "type": "WorldPosition", "combine": "average", "range": [0, 1] },
+      { "name": "Reach", "type": "Float", "point": true, "default": 0, "range": [0, 1000000] },
+      { "name": "Falloff", "type": "Float", "point": true, "default": 1, "range": [0.25, 8] },
+      { "name": "Length", "type": "Float", "point": true, "default": 0.25, "range": [-1, 1] },
+      { "name": "Spin", "type": "Float", "point": true, "default": 0, "range": [-45, 45] },
+      { "name": "InnerRadius", "type": "Float", "point": true, "default": 0, "range": [0, 1] },
+      { "name": "Softness", "type": "Float", "point": true, "default": 0.5, "range": [0.05, 1] },
+      { "name": "Opacity", "type": "Float", "point": true, "default": 1, "range": [0, 1] },
+      { "name": "DepthTest", "type": "Bool", "point": true, "default": 1, "range": [0, 1] },
+      { "name": "DepthMargin", "type": "Float", "point": true, "default": 0, "range": [0, 1000000] },
+      { "name": "AtScreenCenter", "type": "Bool", "point": true, "default": 0, "range": [0, 1] } ] },
     { "number": 3, "name": "ChromaticAberration", "parameters": [
       { "name": "Strength", "type": "Float", "combine": "max", "range": [0, 0.05] } ] },
     { "number": 4, "name": "Negative", "parameters": [

@@ -11,17 +11,33 @@ float4 LiberaPostDistortion(float2 uv, float2 offset)
     return LIBERA_SAMPLE_LEVEL(Screen, clamp(uv - offset, float2(0.0, 0.0), float2(1.0, 1.0)), 0);
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-float4 LiberaPostRadialBlur(float2 uv, float strength, float2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+float4 LiberaPostRadialBlurAlong(float2 uv, float2 pixel, float4 sum, float opacity, float taps, float3 read)
 {
-    float4 colour = LIBERA_SAMPLE_LEVEL(Screen, uv, 0);
-    float alpha = colour.a;
-    LIBERA_LOOP for (int tap = 1; tap < 12; ++tap)
+    float4 sharp = LIBERA_SAMPLE_LEVEL(Screen, uv, 0);
+    float3 found = LiberaRadialBlurRead(sum);
+    float2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(LIBERA_SAMPLE_LEVEL(SceneDepth, uv, 0).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    float3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    LIBERA_LOOP for (int tap = 0; tap < count; ++tap)
     {
-        float2 at = lerp(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += LIBERA_SAMPLE_LEVEL(Screen, clamp(at, float2(0.0, 0.0), float2(1.0, 1.0)), 0);
+        float part = (float(tap) + grain) / float(count);
+        float2 at = clamp(uv + way * part, float2(0.0, 0.0), float2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(LIBERA_SAMPLE_LEVEL(SceneDepth, at, 0).x, read), blast);
+        total += LIBERA_SAMPLE_LEVEL(Screen, at, 0).rgb * seen;
+        weight += seen;
     }
-    return float4(colour.rgb / 12.0, alpha);
+    return float4(lerp(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.

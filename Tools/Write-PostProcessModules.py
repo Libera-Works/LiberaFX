@@ -34,6 +34,8 @@ def unity() -> str:
     for module in modules:
         first = 0
         for parameter in module["parameters"]:
+            if parameter.get("point"):
+                continue
             count = WIDTHS[parameter["type"]][0]
             rows.append(f"            new Value(LiberaFxPostProcessModule.{module['name']}, \"_Libera{module['name']}{parameter['name']}\", {first}, {count}),")
             first += count
@@ -98,10 +100,17 @@ def render() -> str:
         "};",
         "",
     ]
-    rows = []
+    rows, points = [], []
     for module in modules:
         first = 0
         for index, parameter in enumerate(module["parameters"]):
+            if parameter.get("point"):
+                if parameter["type"] not in ("Float", "Bool"):
+                    raise SystemExit(f"Modules.json: {module['name']}.{parameter['name']}: a point's value is a number or a truth value.")
+                low, high = parameter["range"]
+                points.append((parameter["name"], f"    {{\"{PREFIX}{module['name']}.{parameter['name']}\", PropertyType::{parameter['type']}, "
+                                                  f"{number(low)}, {number(high)}, {number(parameter['default'])}}},"))
+                continue
             count, width = WIDTHS[parameter["type"]]
             combine = parameter["combine"].capitalize()
             if (combine == "Average") != (parameter["type"] == "WorldPosition") or (combine == "Average" and index == 0):
@@ -114,6 +123,11 @@ def render() -> str:
             raise SystemExit(f"Modules.json: {module['name']} has more than {VALUES} values.")
     lines += [f"inline constexpr std::size_t kLbModuleProperties = {len(rows)};",
               "inline constexpr ModuleProperty kLbModulePropertyTable[kLbModuleProperties] = {", *rows, "};", "",
+              "// The values of each place of the radial blur (LbRadialBlur.h). They are not in the module's entry.",
+              "enum class PointValue : std::uint8_t { " + ", ".join(name for name, _ in points) + " };",
+              "struct PointProperty final { const char *name; PropertyType type; float low, high, without; };",
+              f"inline constexpr std::size_t kLbPointValues = {len(points)};",
+              "inline constexpr PointProperty kLbPointPropertyTable[kLbPointValues] = {", *(row for _, row in points), "};", "",
               "// The values about the whole effect.",
               "enum class EffectValue : std::uint8_t { " + ", ".join(item["name"] for item in effect) + " };",
               "struct EffectProperty final { const char *name; PropertyType type; double without; };",

@@ -5,17 +5,20 @@
   "version": 1,
   "prefix": "LiberaPostModulesDraw",
   "source": "PostModulesDraw.lsl",
-  "imports": [ "../PostModules/PostModules.lsl" ],
+  "imports": [ "../RadialBlur/RadialBlurMath.lsl", "../PostModules/PostModules.lsl" ],
   "resources": [
     { "name": "Screen", "kind": "texture2D", "sampler": "LinearClamp" },
     { "name": "Buffer", "kind": "texture2D", "sampler": "LinearClamp" },
+    { "name": "SceneDepth", "kind": "texture2D", "sampler": "LinearClamp" },
     { "name": "LinearClamp", "kind": "sampler" }
   ],
   "constants": [
     // x, y = 1 / the size of the view in texels; z = the light that a 1 in the scene colour stands for.
     { "name": "View", "type": "float4" },
-    // The module's values, in the order of PostProcess/Modules.json.
-    { "name": "Values", "type": "float4" }
+    // The module's values, in the order of PostProcess/Modules.json; for RadialBlur the opacity and the number of taps.
+    { "name": "Values", "type": "float4" },
+    // LiberaRadialBlurDistance.
+    { "name": "DepthRead", "type": "float4" }
   ],
   "passes": [
     {
@@ -45,6 +48,12 @@
     },
     {
       "name": "Flash",
+      "varyings": [ { "name": "unused", "type": "float" } ],
+      "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
+    },
+    {
+      // #556, for a material after tone mapping, which has no depth: xy the vector of the radial blur, z the depth of the blast, w that of the scene.
+      "name": "Gather",
       "varyings": [ { "name": "unused", "type": "float" } ],
       "state": { "blend": "opaque", "cull": "off", "depthWrite": false, "depthTest": "always" }
     },

@@ -105,6 +105,8 @@ add_library(liberafx_runtime STATIC
     Source/Renderer/LbPostProcessModules.cpp
     Source/Renderer/LbRenderTargetSlots.cpp
     Source/Renderer/LbTargetSlotBlock.cpp
+    Source/Renderer/LbRadialBlur.cpp
+    Source/Renderer/LbRadialBlurCards.cpp
     Source/Host/LbSpawnableHostPostProcess.cpp
     Source/PointSets/LbPointSetFreeze.cpp
     Source/PointSets/LbGpuPointSetSource.cpp

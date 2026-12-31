@@ -100,7 +100,7 @@ void readDraw(LiberaRenderDescriptionHandle handle, uint32_t index)
 {
     auto info = LiberaDrawInfo{};
     info.structSize = sizeof(info);
-    require(libera_render_description_draw(handle, index, &info) == LIBERA_OK && info.kind <= LIBERA_DRAW_LIGHT);
+    require(libera_render_description_draw(handle, index, &info) == LIBERA_OK && info.kind <= LIBERA_DRAW_RADIAL_BLUR);
     require((info.kind == LIBERA_DRAW_LIGHT) == (info.maxLights != 0));
     for (auto which = 0u; which <= LIBERA_DRAW_STRING_RENDERER; ++which) text(libera_render_description_draw_string, handle, index, which);
     auto graph = std::uint64_t{};

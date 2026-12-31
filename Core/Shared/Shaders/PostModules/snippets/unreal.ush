@@ -11,3 +11,18 @@ float4 LiberaScreen(float2 uv)
     return SceneTextureLookup(at, PPI_PostProcessInput0, true);
 #endif
 }
+// The distance of the scene in centimetres (#556), in a material that has a Scene Texture node for Scene Depth and defines LIBERA_SCENE_DEPTH 1.
+float4 LiberaSceneDepth(float2 uv)
+{
+#if LIBERA_SCENE_DEPTH
+    float2 at = ClampSceneTextureUV(ViewportUVToSceneTextureUV(uv, PPI_SceneDepth), PPI_SceneDepth);
+#if SHADING_PATH_MOBILE
+    FMaterialPixelParameters parameters = MakeInitializedMaterialPixelParameters();
+    return MobileSceneTextureLookup(parameters, PPI_SceneDepth, at);
+#else
+    return SceneTextureLookup(at, PPI_SceneDepth, false);
+#endif
+#else
+    return float4(0.0, 0.0, 0.0, 0.0);
+#endif
+}

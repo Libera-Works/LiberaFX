@@ -25,6 +25,21 @@ namespace LiberaFx.Unity
                 return LiberaNative.libera_spawnable_host_post_process_modules(Host, cameraToWorldAt, projectionAt, entriesAt, capacity, out count);
         }
 
+        internal NativeResult RadialBlurPoints(double[] cameraToWorld, double[] projection, NativeRadialBlurPoint[] points, uint capacity, out uint count)
+        {
+            count = default;
+            if (cameraToWorld != null && cameraToWorld.Length != 16 || projection != null && projection.Length != 4) return NativeResult.InvalidArgument;
+            fixed (double* cameraToWorldAt = cameraToWorld)
+            fixed (double* projectionAt = projection)
+            fixed (NativeRadialBlurPoint* pointsAt = points)
+                return LiberaNative.libera_spawnable_host_radial_blur_points(Host, cameraToWorldAt, projectionAt, pointsAt, capacity, out count);
+        }
+
+        internal NativeResult HasRadialBlurCards(out uint present)
+        {
+            return LiberaNative.libera_spawnable_host_has_radial_blur_cards(Host, out present);
+        }
+
         internal NativeResult GpuSystemStopped(byte[] containerId, byte[] systemId, out byte stopped)
         {
             stopped = default;

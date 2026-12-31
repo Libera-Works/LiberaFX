@@ -27,6 +27,7 @@ auto needsOf(const draw::RenderDescription& description) -> std::uint32_t
     {
         needs |= needsOf(draw.target);
         if (draw.kind == draw::Kind::Decal) needs |= kLbNeedsDecals;
+        if (draw.kind == draw::Kind::RadialBlur) needs |= kLbNeedsPostProcess;
         if (draw.soft.distance > 0) needs |= kLbNeedsDepthFade;
     }
     for (const auto& resource : description.procedural)

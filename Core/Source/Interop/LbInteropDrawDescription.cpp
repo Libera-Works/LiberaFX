@@ -15,7 +15,8 @@ namespace interop_draw_description_detail {
 using namespace liberafx::draw;
 
 static_assert(LIBERA_DRAW_METABALL == static_cast<int>(Kind::Metaball) && LIBERA_DRAW_DEBUG_MODEL == static_cast<int>(Kind::DebugModel) &&
-    LIBERA_DRAW_DECAL == static_cast<int>(Kind::Decal) && LIBERA_DRAW_PROJECT == static_cast<int>(Kind::Project) && LIBERA_DRAW_LIGHT == static_cast<int>(Kind::Light), "C draw kinds follow Core's");
+    LIBERA_DRAW_DECAL == static_cast<int>(Kind::Decal) && LIBERA_DRAW_PROJECT == static_cast<int>(Kind::Project) && LIBERA_DRAW_LIGHT == static_cast<int>(Kind::Light) &&
+    LIBERA_DRAW_RADIAL_BLUR == static_cast<int>(Kind::RadialBlur), "C draw kinds follow Core's");
 
 template <typename T>
 auto copyOut(const T& full, T* out) -> LiberaResult

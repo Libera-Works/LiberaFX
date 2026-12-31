@@ -2978,6 +2978,13 @@
       ]
     },
     {
+      "module": "radial-blur",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Runtime/Resources/LiberaRadialBlurBuffer.shader",
+      "bindings": []
+    },
+    {
       "module": "render-target-depth",
       "moduleVersion": 1,
       "profile": "raster",

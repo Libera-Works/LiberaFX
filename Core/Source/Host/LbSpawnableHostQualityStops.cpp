@@ -151,6 +151,7 @@ auto SpawnableHost::setRenderer(std::string_view id) -> Result
   const auto level = levelIn(host.rendererLevels, id);
   if (level == host.featureLevel) return Result::Ok;
   host.featureLevel = level;
+  host.readRadialBlurs();
   return host.configureStops();
 }
 

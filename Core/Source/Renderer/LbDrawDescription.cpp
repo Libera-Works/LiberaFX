@@ -65,8 +65,9 @@ auto Reader::renderGraph(std::string_view where, Kind kind, Draw& draw) -> bool
     static const Slot decal[] = {{"position", 3}, {"xAxis", 3}, {"yAxis", 3}, {"zAxis", 3}, {"size", 3}, {"color", 4}};
     static const Slot project[] = {{"position", 3}};
     static const Slot light[] = {{"position", 3}, {"color", 4}, {"brightness", 1}, {"radius", 1}};
-    const Slot* slots = kind == Kind::Project ? project : kind == Kind::Light ? light : kind == Kind::Model ? model : kind == Kind::Metaball ? metaball : kind == Kind::Decal ? decal : sprite;
-    const auto count = kind == Kind::Project ? 1u : kind == Kind::Model || kind == Kind::Decal ? 6u : kind == Kind::Metaball || kind == Kind::Light ? 4u : 5u;
+    static const Slot blur[] = {{"position", 3}, {"strength", 1}, {"reach", 1}, {"length", 1}};
+    const Slot* slots = kind == Kind::Project ? project : kind == Kind::RadialBlur ? blur : kind == Kind::Light ? light : kind == Kind::Model ? model : kind == Kind::Metaball ? metaball : kind == Kind::Decal ? decal : sprite;
+    const auto count = kind == Kind::Project ? 1u : kind == Kind::Model || kind == Kind::Decal ? 6u : kind == Kind::Metaball || kind == Kind::Light || kind == Kind::RadialBlur ? 4u : 5u;
     for (auto slot = 0u; slot < count; ++slot)
     {
         const auto found = draw.renderGraph->find(slots[slot].id);
@@ -80,6 +81,8 @@ auto Reader::renderGraph(std::string_view where, Kind kind, Draw& draw) -> bool
         // The list of lights is in host units: a place and a length convert, a brightness does not.
         if (kind == Kind::Light && output->space != (slot == 0 ? RenderGraphSpace::Position : slot == 3 ? RenderGraphSpace::Length : RenderGraphSpace::None))
             return fail(path, std::string("the output ") + slots[slot].id + " of a light has the wrong space");
+        if (kind == Kind::RadialBlur && output->space != (slot == 0 ? RenderGraphSpace::Position : slot == 2 ? RenderGraphSpace::Length : RenderGraphSpace::None))
+            return fail(path, std::string("the output ") + slots[slot].id + " of a radial blur has the wrong space");
         draw.renderSlots[slot] = static_cast<std::int32_t>(output->offset);
     }
     return true;
@@ -367,6 +370,18 @@ auto light(const BlockReader& in, const Record& item, const std::string& path, D
     return in.reader.renderGraph(path, Kind::Light, draw);
 }
 
+auto radialBlur(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
+{
+    draw.kind = Kind::RadialBlur;
+    if (!common(in, item, path, draw)) return false;
+    // It blurs the picture of the camera, and it has no surface of its own.
+    if (draw.target.kind != TargetKind::Framebuffer) return in.fail(path, "a radial blur works on the framebuffer only");
+    if (draw.proceduralMaterial || draw.proceduralModel || draw.proceduralTexture || item.materials.count != 0)
+        return in.fail(path, "a radial blur takes no material");
+    draw.radialBlur.depthTest = item.depthTest != 0;
+    return in.reader.renderGraph(path, Kind::RadialBlur, draw);
+}
+
 auto project(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool
 {
     draw.kind = Kind::Project;
@@ -477,6 +492,7 @@ auto renderer(const BlockReader& in, const Record& item, const std::string& path
     case blocks::DrawKind::Ribbon: return detail::ribbon(in, item, path, draw);
     case blocks::DrawKind::Decal: return decal(in, item, path, draw);
     case blocks::DrawKind::Light: return light(in, item, path, draw);
+    case blocks::DrawKind::RadialBlur: return radialBlur(in, item, path, draw);
     case blocks::DrawKind::Project: return project(in, item, path, draw);
     }
     return in.fail(path, "unknown renderer kind");

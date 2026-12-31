@@ -735,7 +735,7 @@ void batchRules()
     require(with([&](RenderDescription& it) { it.draws[0] = card(Kind::Model); }));
     require(!mayShareBatch(RenderDescription{}, 0, false)); // no such draw
     // The draw itself.
-    for (const auto kind : {Kind::Ribbon, Kind::Metaball, Kind::Decal, Kind::Light})
+    for (const auto kind : {Kind::Ribbon, Kind::Metaball, Kind::Decal, Kind::Light, Kind::RadialBlur})
         require(!with([&](RenderDescription& it) { it.draws[0] = card(kind); }));
     require(!with([](RenderDescription& it) { it.draws[0].target.kind = TargetKind::RenderTexture; }));
     require(!with([](RenderDescription& it) { it.draws[0].target.levels = 0; }));
@@ -750,7 +750,7 @@ void batchRules()
     require(!with([](RenderDescription&) {}, true)); // GPU particles
     require(!beside(card(Kind::Ribbon)));
     for (const auto kind : {Kind::Sprite, Kind::Model, Kind::Metaball, Kind::Decal}) require(!beside(card(kind)));
-    require(beside(card(Kind::Light))); // is in no stack
+    for (const auto kind : {Kind::Light, Kind::RadialBlur}) require(beside(card(kind))); // are in no stack
     auto other = card();
     other.target.group += 1;
     require(beside(other)); // another Sort Group
@@ -786,6 +786,27 @@ void lightRules()
     failsWith(light(type + maximum), "Render Graph"); // valid settings reach the Render Graph check
     failsWith(light(",\"lightType\":\"engine\",\"maxLights\":4096"), "Render Graph");
     std::puts("light rules: ok");
+}
+
+// #556 what a Radial Blur Renderer may have, checked before its Render Graph (its places: RadialBlurCardTests.cpp).
+void radialBlurRules()
+{
+    const auto failsWith = [](const std::string& extra, const char* text) {
+        auto description = RenderDescription{};
+        auto error = DescribeError{};
+        require(describe(std::string("{\"type\":\"render_config\",\"cpuParticles\":[{\"kind\":\"radialBlur\",") +
+            "\"nodeId\":\"" + id1 + "\",\"renderGraph\":\"\"" + extra + "}]}", description, &error) != Result::Ok);
+        if (error.message.find(text) == std::string::npos)
+        {
+            std::fprintf(stderr, "expected '%s', got '%s'\n", text, error.message.c_str());
+            std::abort();
+        }
+    };
+    const std::string depth = ",\"depthTest\":true";
+    failsWith(depth + ",\"materials\":[{\"slot\":0,\"path\":\"/Game/M_Glow\"}]", "no material");
+    failsWith(depth + ",\"target\":{\"kind\":\"renderTexture\",\"slot\":\"Distortion\"}", "framebuffer only");
+    failsWith(depth, "Render Graph");
+    std::puts("radial blur rules: ok");
 }
 
 // #219 a sprite's softParticles: the built-in default material only, metres in range; checked before its Render Graph.
@@ -835,7 +856,7 @@ auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
 void corpus(const std::filesystem::path& directory)
 {
     auto packages = 0, configs = 0, draws = 0, procedural = 0;
-    auto kinds = std::array<int, 9>{};
+    auto kinds = std::array<int, 10>{};
     for (const auto& entry : std::filesystem::recursive_directory_iterator(directory))
     {
         if (!entry.is_regular_file() || entry.path().extension() != ".lfxp") continue;
@@ -861,8 +882,8 @@ void corpus(const std::filesystem::path& directory)
         for (const auto& item : package.templates) check(item.renderConfiguration, "template");
     }
     std::printf("%d packages, %d render configurations, %d draws "
-        "(sprite %d, model %d, metaball %d, ribbon %d, debug %d, decal %d, project %d, light %d), %d procedural resources\n", packages, configs,
-        draws, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5], kinds[6], kinds[7], kinds[8], procedural);
+        "(sprite %d, model %d, metaball %d, ribbon %d, debug %d, decal %d, project %d, light %d, radial blur %d), %d procedural resources\n", packages, configs,
+        draws, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4] + kinds[5], kinds[6], kinds[7], kinds[8], kinds[9], procedural);
     require(packages > 0 && draws > 0);
 }
 } // namespace
@@ -955,6 +976,7 @@ int main(int argc, char** argv)
     projectRules();
     batchRules();
     lightRules();
+    radialBlurRules();
     softParticleRules();
     viewDependenceRules();
     if (argc >= 2) corpus(argv[1]);

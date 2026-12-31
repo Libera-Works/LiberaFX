@@ -10,6 +10,7 @@
 #include "liberafx/engine/Host/LbStateSignals.h"
 #include "liberafx/engine/Renderer/LbPostProcess.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
+#include "liberafx/engine/Renderer/LbRadialBlur.h"
 #include <array>
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/PointSets/LbBonePoints.h"
@@ -311,6 +312,12 @@ public:
     // post_process::mergeModules. The weight already includes the falloffs.
     Result postProcessModules(const double hostCameraToWorld[16], const double hostProjection[4],
         std::array<post_process::ModuleEntry, post_process::kLbModules>& out, std::size_t& count) const;
+    // #556: adds the places that its radial blur goes out from, for post_process::mergeRadialBlur: that of its Output Properties and those
+    // of its Radial Blur Renderers. The camera as above. Owner thread, between advances.
+    Result radialBlurPoints(const double hostCameraToWorld[16], const double hostProjection[4],
+        std::vector<post_process::RadialBlurPoint>& out);
+    // Whether it has a Radial Blur Renderer, which gives places without any Output Property.
+    bool hasRadialBlurCards() const noexcept;
     // EffectWorld use only: owner thread, before any host of the frame runs.
     // keepCollected (#290): a host that may read this one's GPU sources is held and does not bind this frame, so what
     // it took last time stays reported.

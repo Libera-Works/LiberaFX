@@ -24,7 +24,7 @@ public static class PackageBlocks
     private static readonly string[] GpuLightDetail = ["Fine", "Coarse"];
     private static readonly string[] GpuForceKind = ["Acceleration", "Noise", "CurlNoise", "CellPosition", "Time", "Density", "Temperature", "Add", "Multiply", "Sine", "Smoothstep"];
     private static readonly string[] GpuProducerKind = ["Fluid2D", "Fluid3D"];
-    private static readonly string[] DrawKind = ["", "model", "metaball", "ribbon", "decal", "light", "project"];
+    private static readonly string[] DrawKind = ["", "model", "metaball", "ribbon", "decal", "light", "project", "radialBlur"];
     private static readonly string[] DrawNodeKind = ["debugText", "debugModel"];
     private static readonly string[] DrawValueType = ["float", "int", "bool", "string"];
     private static readonly string[] DrawCpuInput = ["seed", "id", "normalizedAge", "orientation", "custom"];
@@ -628,7 +628,7 @@ public static class PackageBlocks
             new("textures", PackageFieldType.Rows, 44) { Optional = true, Limit = 19 },
             new("inputs", PackageFieldType.Rows, 52) { Optional = true, Limit = 20, Max = 256 },
         ]) { Constants = [("previewOnly", "true"), ("debugVersion", "1")] },
-        new("DrawRenderer", 424,
+        new("DrawRenderer", 432,
         [
             new("drawScale", PackageFieldType.F64, 0) { Absent = "1" },
             new("isoLevel", PackageFieldType.F64, 8) { Absent = "0.5" },
@@ -667,9 +667,10 @@ public static class PackageBlocks
             new("maxGridResolution", PackageFieldType.U32, 384) { Absent = "48" },
             new("lightType", PackageFieldType.Enum, 388) { Absent = "\"fake\"", Choices = GpuLightType },
             new("maxLights", PackageFieldType.U32, 392) { Absent = "0" },
-            new("renderer", PackageFieldType.Name, 396) { Absent = "\"\"", Limit = 256 },
-            new("typeId", PackageFieldType.Id, 400) { Optional = true },
-            new("values", PackageFieldType.Rows, 416) { Optional = true, Limit = 14, Max = 64 },
+            new("depthTest", PackageFieldType.Bool, 396) { Absent = "true" },
+            new("renderer", PackageFieldType.Name, 400) { Absent = "\"\"", Limit = 256 },
+            new("typeId", PackageFieldType.Id, 404) { Optional = true },
+            new("values", PackageFieldType.Rows, 420) { Optional = true, Limit = 14, Max = 64 },
         ]) { Unread = ["generatedTextures"] },
         new("DrawGpuRenderGraph", 72,
         [

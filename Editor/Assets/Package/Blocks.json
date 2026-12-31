@@ -27,7 +27,7 @@
     "GpuLightDetail": ["Fine", "Coarse"],
     "GpuForceKind": ["Acceleration", "Noise", "CurlNoise", "CellPosition", "Time", "Density", "Temperature", "Add", "Multiply", "Sine", "Smoothstep"],
     "GpuProducerKind": ["Fluid2D", "Fluid3D"],
-    "DrawKind": ["", "model", "metaball", "ribbon", "decal", "light", "project"],
+    "DrawKind": ["", "model", "metaball", "ribbon", "decal", "light", "project", "radialBlur"],
     "DrawNodeKind": ["debugText", "debugModel"],
     "DrawValueType": ["float", "int", "bool", "string"],
     "DrawCpuInput": ["seed", "id", "normalizedAge", "orientation", "custom"],
@@ -677,6 +677,7 @@
             {"name": "maxGridResolution", "type": "u32", "absent": 48},
             {"name": "lightType", "type": "enum:GpuLightType", "absent": "fake"},
             {"name": "maxLights", "type": "u32", "absent": 0},
+            {"name": "depthTest", "type": "bool", "absent": true},
             {"name": "renderer", "type": "name", "absent": "", "max": 256},
             {"name": "typeId", "type": "id", "optional": true},
             {"name": "values", "type": "rows:DrawValue", "optional": true, "max": 64}

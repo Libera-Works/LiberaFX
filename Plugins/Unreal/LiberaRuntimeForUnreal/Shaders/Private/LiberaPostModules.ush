@@ -19,6 +19,97 @@ float4 LiberaScreen(float2 uv)
     return SceneTextureLookup(at, PPI_PostProcessInput0, true);
 #endif
 }
+// The distance of the scene in centimetres (#556), in a material that has a Scene Texture node for Scene Depth and defines LIBERA_SCENE_DEPTH 1.
+float4 LiberaSceneDepth(float2 uv)
+{
+#if LIBERA_SCENE_DEPTH
+    float2 at = ClampSceneTextureUV(ViewportUVToSceneTextureUV(uv, PPI_SceneDepth), PPI_SceneDepth);
+#if SHADING_PATH_MOBILE
+    FMaterialPixelParameters parameters = MakeInitializedMaterialPixelParameters();
+    return MobileSceneTextureLookup(parameters, PPI_SceneDepth, at);
+#else
+    return SceneTextureLookup(at, PPI_SceneDepth, false);
+#endif
+#else
+    return float4(0.0, 0.0, 0.0, 0.0);
+#endif
+}
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+float4 LiberaRadialBlurPlace(float2 uv, float4 place, float4 look, float3 more, float aspect, float seen)
+{
+    float2 way = float2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    float2 smear = float2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return float4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+float3 LiberaRadialBlurRead(float4 sum)
+{
+    if (sum.w <= 0.0000001) return float3(0.0, 0.0, 0.0);
+    return float3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(float2 pixel)
+{
+    float mixed = dot(pixel, float2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, float3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 
 // offset is what the buffer Distortion holds at uv.
 float4 LiberaPostDistortion(float2 uv, float2 offset)
@@ -26,17 +117,33 @@ float4 LiberaPostDistortion(float2 uv, float2 offset)
     return LiberaScreen(clamp(uv - offset, float2(0.0, 0.0), float2(1.0, 1.0)));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-float4 LiberaPostRadialBlur(float2 uv, float strength, float2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+float4 LiberaPostRadialBlurAlong(float2 uv, float2 pixel, float4 sum, float opacity, float taps, float3 read)
 {
-    float4 colour = LiberaScreen(uv);
-    float alpha = colour.a;
-    [loop] for (int tap = 1; tap < 12; ++tap)
+    float4 sharp = LiberaScreen(uv);
+    float3 found = LiberaRadialBlurRead(sum);
+    float2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(LiberaSceneDepth(uv).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    float3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    [loop] for (int tap = 0; tap < count; ++tap)
     {
-        float2 at = lerp(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += LiberaScreen(clamp(at, float2(0.0, 0.0), float2(1.0, 1.0)));
+        float part = (float(tap) + grain) / float(count);
+        float2 at = clamp(uv + way * part, float2(0.0, 0.0), float2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(LiberaSceneDepth(at).x, read), blast);
+        total += LiberaScreen(at).rgb * seen;
+        weight += seen;
     }
-    return float4(colour.rgb / 12.0, alpha);
+    return float4(lerp(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.

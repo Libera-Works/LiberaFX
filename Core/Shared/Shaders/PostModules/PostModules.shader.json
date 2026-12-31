@@ -6,16 +6,18 @@
   "version": 1,
   "prefix": "LiberaPostModules",
   "source": "PostModules.lsl",
+  "imports": [ "../RadialBlur/RadialBlurMath.lsl" ],
   "resources": [
     { "name": "Screen", "kind": "texture2D", "sampler": "LinearClamp" },
+    { "name": "SceneDepth", "kind": "texture2D", "sampler": "LinearClamp" },
     { "name": "LinearClamp", "kind": "sampler" }
   ],
   "profiles": {
     "material": {
       "backends": {
-        "unreal": { "declareResources": false, "before": "snippets/unreal.ush", "samples": { "Screen": "LiberaScreen({0})" } },
-        "unity": { "declareResources": false, "before": "snippets/unity.hlsl", "samples": { "Screen": "LiberaScreen({0})" } },
-        "godot": { "declareResources": false, "before": "snippets/godot.gdshaderinc", "samples": { "Screen": "textureLod(libera_screen,{0},0.0)" } }
+        "unreal": { "declareResources": false, "before": "snippets/unreal.ush", "samples": { "Screen": "LiberaScreen({0})", "SceneDepth": "LiberaSceneDepth({0})" } },
+        "unity": { "declareResources": false, "before": "snippets/unity.hlsl", "samples": { "Screen": "LiberaScreen({0})", "SceneDepth": "LiberaSceneDepth({0})" } },
+        "godot": { "declareResources": false, "before": "snippets/godot.gdshaderinc", "samples": { "Screen": "textureLod(libera_screen,{0},0.0)", "SceneDepth": "vec4(textureLod(libera_radial_blur,{0},0.0).a)" } }
       },
       "outputs": {
         "unreal": { "path": "Shaders/Private/LiberaPostModules.ush", "guard": "LIBERA_POST_MODULES_INCLUDED" },

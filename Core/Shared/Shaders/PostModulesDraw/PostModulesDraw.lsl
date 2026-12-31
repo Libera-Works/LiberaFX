@@ -39,7 +39,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 float4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     float2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, LIBERA_CONST(Values).x, LIBERA_CONST(Values).yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, LIBERA_SAMPLE_LEVEL(Buffer, uv, 0), LIBERA_CONST(Values).x, LIBERA_CONST(Values).y,
+        LIBERA_CONST(DepthRead).xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -96,6 +97,21 @@ float4 FlashPixelMain(FlashVaryings varyings)
 {
     float2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, LIBERA_CONST(Values).xyz, LIBERA_CONST(View).z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+float4 GatherPixelMain(GatherVaryings varyings)
+{
+    float2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(LIBERA_SAMPLE_LEVEL(SceneDepth, uv, 0).x, LIBERA_CONST(DepthRead).xyz);
+    return float4(LiberaRadialBlurRead(LIBERA_SAMPLE_LEVEL(Buffer, uv, 0)), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)

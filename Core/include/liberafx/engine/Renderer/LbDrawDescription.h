@@ -54,6 +54,7 @@ enum class Kind : std::uint32_t {
     Decal = 6,      // #171 Decal Renderer (CPU / Direct): engine decals placed by the Render Graph
     Project = 7,    // #302 a renderer of the project (CPU / Direct): its own engine code draws it (LbRendererFrame.h)
     Light = 8,      // #150 Light Renderer (CPU / Direct): particles that light the scene (LbLights.h)
+    RadialBlur = 9, // #556 Radial Blur Renderer (CPU / Direct)
 };
 
 enum class TargetKind : std::uint32_t { Framebuffer = 0, RenderTexture = 1 };
@@ -217,6 +218,12 @@ struct LightSettings final {
     std::uint32_t maximum = kLbDefaultLights;
 };
 
+// #556 a Radial Blur Renderer (docs/design/post-process.md §10.2): each particle is a place that the radial blur goes out from.
+// SpawnableHost::radialBlurPoints works it out, so an adapter leaves this draw alone.
+struct RadialBlurSettings final {
+    bool depthTest = true; // what stands in front of a place stays sharp
+};
+
 // #302 a project's own renderer (docs/design/project-renderers.md): the name and typeId its engine code registers with, and
 // the card's own parameters, constant for the draw. What changes per particle is an output of its Render Graph.
 inline constexpr std::size_t kLbMaxRendererNameBytes = 256, kLbMaxRendererValues = 64, kLbMaxRendererValueIdBytes = 64,
@@ -325,6 +332,7 @@ struct Draw final {
     //   Decal:    position 3, xAxis 3, yAxis 3, zAxis 3, size 3, color 4 (the box projects along -yAxis; size in
     //             metres is width X, projection depth Y, length Z)
     //   Light:    position 3, color 4, brightness 1, radius 1
+    //   RadialBlur: position 3, strength 1, reach 1, length 1; the others are found by name (LbRadialBlurCards.h)
     //   Project:  position 3; its other outputs are found by name
     // Ribbon graphs are checked by ribbon_adapter::loadRenderGraph (ribbon->renderGraph).
     std::array<std::int32_t, 6> renderSlots{-1, -1, -1, -1, -1, -1};
@@ -350,6 +358,7 @@ struct Draw final {
     Metaball metaball;           // Metaball
     Decal decal;                 // Decal: materials / textures / inputs hold its Engine Material
     LightSettings light;         // Light
+    RadialBlurSettings radialBlur; // RadialBlur
     SoftParticles soft;          // Sprite with a built-in default material (#219)
     std::optional<Model> model;  // Model
     std::optional<ribbon_adapter::Definition> ribbon; // Ribbon

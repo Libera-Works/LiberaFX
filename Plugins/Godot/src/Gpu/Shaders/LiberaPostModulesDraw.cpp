@@ -68,10 +68,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -103,11 +105,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -117,17 +200,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -191,7 +290,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -199,7 +299,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -256,6 +357,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -347,10 +463,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -382,11 +500,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -396,17 +595,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -470,7 +685,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -478,7 +694,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -535,6 +752,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -628,10 +860,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -663,11 +897,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -677,17 +992,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -751,7 +1082,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -759,7 +1091,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -816,6 +1149,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -907,10 +1255,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -942,11 +1292,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -956,17 +1387,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -1030,7 +1477,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -1038,7 +1486,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -1095,6 +1544,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -1188,10 +1652,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -1223,11 +1689,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -1237,17 +1784,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -1311,7 +1874,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -1319,7 +1883,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -1376,6 +1941,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -1467,10 +2047,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -1502,11 +2084,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -1516,17 +2179,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -1590,7 +2269,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -1598,7 +2278,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -1655,6 +2336,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -1748,10 +2444,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -1783,11 +2481,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -1797,17 +2576,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -1871,7 +2666,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -1879,7 +2675,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -1936,6 +2733,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -2027,10 +2839,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -2062,11 +2876,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -2076,17 +2971,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -2150,7 +3061,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -2158,7 +3070,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -2215,6 +3128,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -2308,10 +3236,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -2343,11 +3273,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -2357,17 +3368,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -2431,7 +3458,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -2439,7 +3467,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -2496,6 +3525,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -2587,10 +3631,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -2622,11 +3668,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -2636,17 +3763,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -2710,7 +3853,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -2718,7 +3862,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -2775,6 +3920,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -2868,10 +4028,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -2903,11 +4065,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -2917,17 +4160,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -2991,7 +4250,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -2999,7 +4259,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -3056,6 +4317,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -3147,10 +4423,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -3182,11 +4460,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -3196,17 +4555,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -3270,7 +4645,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -3278,7 +4654,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -3337,6 +4714,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
 }
 
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
+}
+
 CopyVaryings CopyVertexMain(uint vertexId)
 {
     CopyVaryings o;
@@ -3358,6 +4750,798 @@ void main()
     i.position=gl_FragCoord;
     i.unused=libera_unused;
     libera_target=FlashPixelMain(i);
+}
+)LFX"
+;
+const char* const kLbPostModulesDrawGatherVertex =
+R"LFX(
+#version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
+#ifndef LIBERA_IMPORT_POSTMODULES_TYPES
+#define LIBERA_IMPORT_POSTMODULES_TYPES
+// What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
+// a material of the engine's own post process. uv is 0 to 1 across the view with V down the screen, in every engine; the engine's part
+// (snippets) reads the picture there. `light` is what a 1 in that picture stands for in the light that the player's eye is set to: it is
+// not 1 where the engine applies its exposure later, or keeps half the light in a small format.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// The modules that change the screen as full-screen triangles, for Godot's Compositor (docs/design/post-process.md, #526): each draws
+// into a copy, Copy draws the copy back. One way for the renderers that can compute into the scene colour and those that cannot.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0) uniform sampler2D _Screen;
+layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 View;
+    vec4 Values;
+    vec4 DepthRead;
+} pc;
+struct DistortionVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct RadialBlurVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct ChromaticAberrationVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct NegativeVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct VignetteVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct FlashVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct CopyVaryings
+{
+    vec4 position;
+    float unused;
+};
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
+#ifndef LIBERA_IMPORT_POSTMODULES
+#define LIBERA_IMPORT_POSTMODULES
+
+// offset is what the buffer Distortion holds at uv.
+vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+{
+    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+}
+
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
+{
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
+    {
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
+    }
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
+}
+
+// Red and blue move apart, by the strength (a part of the screen's width) in the corners.
+vec4 LiberaPostChromaticAberration(vec2 uv, float strength)
+{
+    vec2 apart = (uv - vec2(0.5, 0.5)) * strength * 1.41421356;
+    vec4 colour = textureLod(_Screen,uv,float(0));
+    colour.r = textureLod(_Screen,clamp(uv + apart, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0)).r;
+    colour.b = textureLod(_Screen,clamp(uv - apart, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0)).b;
+    return colour;
+}
+
+vec4 LiberaPostNegative(vec2 uv, float strength, float light)
+{
+    vec4 colour = textureLod(_Screen,uv,float(0));
+    vec3 negative = max(vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0) - colour.rgb * light) / light;
+    return vec4(mix(colour.rgb, negative, strength), colour.a);
+}
+
+// Dark from the edge inwards: nothing up to 0.35 of the way to a corner, the whole strength in the corner.
+vec4 LiberaPostVignette(vec2 uv, float strength)
+{
+    vec4 colour = textureLod(_Screen,uv,float(0));
+    float edge = length(uv - vec2(0.5, 0.5)) * 1.41421356;
+    return vec4(colour.rgb * (1.0 - strength * smoothstep(0.35, 1.0, edge)), colour.a);
+}
+
+vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
+{
+    vec4 colour = textureLod(_Screen,uv,float(0));
+    return vec4(colour.rgb + flash / light, colour.a);
+}
+#endif
+
+
+// (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
+vec4 LiberaPostCorner(uint vertexId)
+{
+    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
+
+vec2 LiberaPostUv(vec2 pixel)
+{
+    return pixel * pc.View.xy;
+}
+
+DistortionVaryings DistortionVertexMain(uint vertexId)
+{
+    DistortionVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 DistortionPixelMain(DistortionVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+}
+
+RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
+{
+    RadialBlurVaryings o;
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
+}
+
+ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
+{
+    ChromaticAberrationVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 ChromaticAberrationPixelMain(ChromaticAberrationVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostChromaticAberration(uv, pc.Values.x);
+}
+
+NegativeVaryings NegativeVertexMain(uint vertexId)
+{
+    NegativeVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 NegativePixelMain(NegativeVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostNegative(uv, pc.Values.x, pc.View.z);
+}
+
+VignetteVaryings VignetteVertexMain(uint vertexId)
+{
+    VignetteVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 VignettePixelMain(VignetteVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostVignette(uv, pc.Values.x);
+}
+
+FlashVaryings FlashVertexMain(uint vertexId)
+{
+    FlashVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 FlashPixelMain(FlashVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
+}
+
+CopyVaryings CopyVertexMain(uint vertexId)
+{
+    CopyVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 CopyPixelMain(CopyVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return textureLod(_Screen,uv,float(0));
+}
+layout(location=0) out float libera_unused;
+void main()
+{
+    GatherVaryings o=GatherVertexMain(uint(gl_VertexIndex));
+    gl_Position=o.position;
+    libera_unused=o.unused;
+}
+)LFX"
+;
+const char* const kLbPostModulesDrawGatherFragment =
+R"LFX(
+#version 450
+#ifndef LIBERA_SDK_PRELUDE
+#define LIBERA_SDK_PRELUDE
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, vec2(0.0), vec2(1.0)); }
+vec3 saturate(vec3 x) { return clamp(x, vec3(0.0), vec3(1.0)); }
+vec4 saturate(vec4 x) { return clamp(x, vec4(0.0), vec4(1.0)); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+uint asuint(float x) { return floatBitsToUint(x); }
+uvec2 asuint(vec2 x) { return floatBitsToUint(x); }
+uvec3 asuint(vec3 x) { return floatBitsToUint(x); }
+uvec4 asuint(vec4 x) { return floatBitsToUint(x); }
+uint asuint(int x) { return uint(x); }
+uvec2 asuint(ivec2 x) { return uvec2(x); }
+uvec3 asuint(ivec3 x) { return uvec3(x); }
+uvec4 asuint(ivec4 x) { return uvec4(x); }
+uint asuint(uint x) { return x; }
+uvec2 asuint(uvec2 x) { return x; }
+uvec3 asuint(uvec3 x) { return x; }
+uvec4 asuint(uvec4 x) { return x; }
+int asint(float x) { return floatBitsToInt(x); }
+ivec2 asint(vec2 x) { return floatBitsToInt(x); }
+ivec3 asint(vec3 x) { return floatBitsToInt(x); }
+ivec4 asint(vec4 x) { return floatBitsToInt(x); }
+int asint(uint x) { return int(x); }
+ivec2 asint(uvec2 x) { return ivec2(x); }
+ivec3 asint(uvec3 x) { return ivec3(x); }
+ivec4 asint(uvec4 x) { return ivec4(x); }
+int asint(int x) { return x; }
+ivec2 asint(ivec2 x) { return x; }
+ivec3 asint(ivec3 x) { return x; }
+ivec4 asint(ivec4 x) { return x; }
+float asfloat(uint x) { return uintBitsToFloat(x); }
+vec2 asfloat(uvec2 x) { return uintBitsToFloat(x); }
+vec3 asfloat(uvec3 x) { return uintBitsToFloat(x); }
+vec4 asfloat(uvec4 x) { return uintBitsToFloat(x); }
+float asfloat(int x) { return intBitsToFloat(x); }
+vec2 asfloat(ivec2 x) { return intBitsToFloat(x); }
+vec3 asfloat(ivec3 x) { return intBitsToFloat(x); }
+vec4 asfloat(ivec4 x) { return intBitsToFloat(x); }
+float asfloat(float x) { return x; }
+vec2 asfloat(vec2 x) { return x; }
+vec3 asfloat(vec3 x) { return x; }
+vec4 asfloat(vec4 x) { return x; }
+bool isfinite(float x) { return abs(x) <= 3.402823466e38; }
+bvec2 isfinite(vec2 x) { return lessThanEqual(abs(x), vec2(3.402823466e38)); }
+bvec3 isfinite(vec3 x) { return lessThanEqual(abs(x), vec3(3.402823466e38)); }
+bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
+#endif
+#ifndef LIBERA_IMPORT_POSTMODULES_TYPES
+#define LIBERA_IMPORT_POSTMODULES_TYPES
+// What an effect can do to the screen (docs/design/post-process.md, #526): one function for each module of PostProcess/Modules.json, for
+// a material of the engine's own post process. uv is 0 to 1 across the view with V down the screen, in every engine; the engine's part
+// (snippets) reads the picture there. `light` is what a 1 in that picture stands for in the light that the player's eye is set to: it is
+// not 1 where the engine applies its exposure later, or keeps half the light in a small format.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+#endif
+// The modules that change the screen as full-screen triangles, for Godot's Compositor (docs/design/post-process.md, #526): each draws
+// into a copy, Copy draws the copy back. One way for the renderers that can compute into the scene colour and those that cannot.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+layout(set=0,binding=0) uniform sampler2D _Screen;
+layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
+layout(push_constant,std430) uniform Parameters
+{
+    vec4 View;
+    vec4 Values;
+    vec4 DepthRead;
+} pc;
+struct DistortionVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct RadialBlurVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct ChromaticAberrationVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct NegativeVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct VignetteVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct FlashVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
+struct CopyVaryings
+{
+    vec4 position;
+    float unused;
+};
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
+#ifndef LIBERA_IMPORT_POSTMODULES
+#define LIBERA_IMPORT_POSTMODULES
+
+// offset is what the buffer Distortion holds at uv.
+vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
+{
+    return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+}
+
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
+{
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
+    {
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
+    }
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
+}
+
+// Red and blue move apart, by the strength (a part of the screen's width) in the corners.
+vec4 LiberaPostChromaticAberration(vec2 uv, float strength)
+{
+    vec2 apart = (uv - vec2(0.5, 0.5)) * strength * 1.41421356;
+    vec4 colour = textureLod(_Screen,uv,float(0));
+    colour.r = textureLod(_Screen,clamp(uv + apart, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0)).r;
+    colour.b = textureLod(_Screen,clamp(uv - apart, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0)).b;
+    return colour;
+}
+
+vec4 LiberaPostNegative(vec2 uv, float strength, float light)
+{
+    vec4 colour = textureLod(_Screen,uv,float(0));
+    vec3 negative = max(vec3(0.0, 0.0, 0.0), vec3(1.0, 1.0, 1.0) - colour.rgb * light) / light;
+    return vec4(mix(colour.rgb, negative, strength), colour.a);
+}
+
+// Dark from the edge inwards: nothing up to 0.35 of the way to a corner, the whole strength in the corner.
+vec4 LiberaPostVignette(vec2 uv, float strength)
+{
+    vec4 colour = textureLod(_Screen,uv,float(0));
+    float edge = length(uv - vec2(0.5, 0.5)) * 1.41421356;
+    return vec4(colour.rgb * (1.0 - strength * smoothstep(0.35, 1.0, edge)), colour.a);
+}
+
+vec4 LiberaPostFlash(vec2 uv, vec3 flash, float light)
+{
+    vec4 colour = textureLod(_Screen,uv,float(0));
+    return vec4(colour.rgb + flash / light, colour.a);
+}
+#endif
+
+
+// (-1, -1), (3, -1), (-1, 3) in clip space cover the whole target.
+vec4 LiberaPostCorner(uint vertexId)
+{
+    return vec4(vertexId == 1u ? 3.0 : -1.0, vertexId == 2u ? 3.0 : -1.0, 0.5, 1.0);
+}
+
+vec2 LiberaPostUv(vec2 pixel)
+{
+    return pixel * pc.View.xy;
+}
+
+DistortionVaryings DistortionVertexMain(uint vertexId)
+{
+    DistortionVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 DistortionPixelMain(DistortionVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostDistortion(uv, textureLod(_Buffer,uv,float(0)).rg * pc.Values.x);
+}
+
+RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
+{
+    RadialBlurVaryings o;
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
+}
+
+ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
+{
+    ChromaticAberrationVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 ChromaticAberrationPixelMain(ChromaticAberrationVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostChromaticAberration(uv, pc.Values.x);
+}
+
+NegativeVaryings NegativeVertexMain(uint vertexId)
+{
+    NegativeVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 NegativePixelMain(NegativeVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostNegative(uv, pc.Values.x, pc.View.z);
+}
+
+VignetteVaryings VignetteVertexMain(uint vertexId)
+{
+    VignetteVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 VignettePixelMain(VignetteVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostVignette(uv, pc.Values.x);
+}
+
+FlashVaryings FlashVertexMain(uint vertexId)
+{
+    FlashVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 FlashPixelMain(FlashVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
+}
+
+CopyVaryings CopyVertexMain(uint vertexId)
+{
+    CopyVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 CopyPixelMain(CopyVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    return textureLod(_Screen,uv,float(0));
+}
+layout(location=0) in float libera_unused;
+layout(location=0) out vec4 libera_target;
+void main()
+{
+    GatherVaryings i;
+    i.position=gl_FragCoord;
+    i.unused=libera_unused;
+    libera_target=GatherPixelMain(i);
 }
 )LFX"
 ;
@@ -3428,10 +5612,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -3463,11 +5649,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -3477,17 +5744,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -3551,7 +5834,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -3559,7 +5843,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -3616,6 +5901,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)
@@ -3707,10 +6007,12 @@ bvec4 isfinite(vec4 x) { return lessThanEqual(abs(x), vec4(3.402823466e38)); }
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0) uniform sampler2D _Screen;
 layout(set=0,binding=1) uniform sampler2D _Buffer;
+layout(set=0,binding=2) uniform sampler2D _SceneDepth;
 layout(push_constant,std430) uniform Parameters
 {
     vec4 View;
     vec4 Values;
+    vec4 DepthRead;
 } pc;
 struct DistortionVaryings
 {
@@ -3742,11 +6044,92 @@ struct FlashVaryings
     vec4 position;
     float unused;
 };
+struct GatherVaryings
+{
+    vec4 position;
+    float unused;
+};
 struct CopyVaryings
 {
     vec4 position;
     float unused;
 };
+#ifndef LIBERA_IMPORT_RADIALBLURMATH
+#define LIBERA_IMPORT_RADIALBLURMATH
+// The numbers of the radial blur (#556, docs/design/post-process.md §10): what one place writes into the buffer Radial Blur, and how the
+// picture is read along what stands there. Compiled as C++ by liberafx_radial_blur_tests.
+// Portable Libera shader source: see docs/design/shader-sdk.md.
+// Distances are in heights of the view, so a round area is round in every view; aspect = width / height.
+
+// 0 where the blast covers what stands there, 1 behind it: what is nearer than the blast stays sharp, softly. Both in metres; blast 0 = no test.
+float LiberaRadialBlurSeen(float scene, float blast)
+{
+    if (blast <= 0.0) return 1.0;
+    float edge = 0.3 + 0.12 * blast;
+    return smoothstep(blast - edge, blast, scene);
+}
+
+// How much of the blur is left at the distance r: the falloff towards the reach, and the sharp middle.
+float LiberaRadialBlurFall(float r, float reach, float falloff, float inner, float softness)
+{
+    float left = 1.0;
+    float unit = 1.0;
+    if (reach > 0.0)
+    {
+        float part = r / reach;
+        if (part >= 1.0) return 0.0;
+        left = 1.0 - part * part;
+        left = left / (left + falloff * (1.0 - left)); // no power: this also runs in materials of the engines
+        unit = reach;
+    }
+    float sharp = inner * unit;
+    if (sharp > 0.0) left = left * smoothstep(sharp * (1.0 - softness), sharp, r);
+    return left;
+}
+
+// What a place adds up in the buffer at uv: xy = the vector along which the picture is smeared (part of the view), z = the depth of the
+// blast, all times w = how much the place counts here. place: u, v, reach, strength. look: length, falloff, inner, softness.
+// more: depth in metres, the sine of the turn, 1 - its cosine (radialBlurRow). The place counts most near its own centre, measured by its own reach, and a small one more than a large one: so each
+// blast keeps its own star, and the sum over w changes smoothly wherever two of them meet.
+vec4 LiberaRadialBlurPlace(vec2 uv, vec4 place, vec4 look, vec3 more, float aspect, float seen)
+{
+    vec2 way = vec2((place.x - uv.x) * aspect, place.y - uv.y);
+    float r = length(way);
+    float left = LiberaRadialBlurFall(r, place.z, look.y, look.z, look.w);
+    float diagonal = sqrt(1.0 + aspect * aspect);
+    float size = place.z > 0.0 ? clamp(place.z, 0.02, diagonal) : diagonal;
+    float part = r / size;
+    float counts = place.w * left * left * seen * 0.1 / (part * part + 0.1) * 0.1 / size;
+    // A centre far outside the view counts as one at the far corner.
+    way = way * min(1.0, diagonal / max(r, 0.000001));
+    float along = place.w * look.x;
+    vec2 smear = vec2(way.x * along + way.x * more.z - way.y * more.y, way.y * along + way.y * more.z + way.x * more.y) * left;
+    return vec4(smear.x / aspect * counts, smear.y * counts, more.x * counts, counts);
+}
+
+// The vector (xy) and the depth of the blast (z) at a pixel, from the buffer.
+vec3 LiberaRadialBlurRead(vec4 sum)
+{
+    if (sum.w <= 0.0000001) return vec3(0.0, 0.0, 0.0);
+    return vec3(sum.x / sum.w, sum.y / sum.w, sum.z / sum.w);
+}
+
+// 0 to 1, another one for each pixel and the same in every frame: it turns the steps between the taps into fine grain that stands still.
+float LiberaRadialBlurGrain(vec2 pixel)
+{
+    float mixed = dot(pixel, vec2(0.06711056, 0.00583715));
+    mixed = 52.9829189 * (mixed - floor(mixed));
+    return mixed - floor(mixed);
+}
+
+// Metres from what a depth buffer holds: read.x / (depth + read.y), or (depth + read.y) * read.x where read.z is 1 (an orthographic view;
+// an engine that gives metres already passes 1, 0, 1).
+float LiberaRadialBlurDistance(float depth, vec3 read)
+{
+    return read.z > 0.5 ? (depth + read.y) * read.x : read.x / max(depth + read.y, 0.0000001);
+}
+#endif
+
 #ifndef LIBERA_IMPORT_POSTMODULES
 #define LIBERA_IMPORT_POSTMODULES
 
@@ -3756,17 +6139,33 @@ vec4 LiberaPostDistortion(vec2 uv, vec2 offset)
     return textureLod(_Screen,clamp(uv - offset, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
 }
 
-// 12 steps from the pixel towards the centre, up to a quarter of the way at strength 1.
-vec4 LiberaPostRadialBlur(vec2 uv, float strength, vec2 centre)
+// #556: along the vector that the places of the blur left in the buffer Radial Blur (sum, read at uv). pixel: where on the screen, in pixels.
+// taps: 8 to 48, moved by a grain that stands still. They count less and less along the way, so a thing stays where it is and trails off:
+// with equal taps the picture moved by half the length, and straight lines bent where the length changes. read: LiberaRadialBlurDistance.
+// What stands in front of the blast stays sharp, and none of its light gets into the blur of what is behind it.
+vec4 LiberaPostRadialBlurAlong(vec2 uv, vec2 pixel, vec4 sum, float opacity, float taps, vec3 read)
 {
-    vec4 colour = textureLod(_Screen,uv,float(0));
-    float alpha = colour.a;
-    for (int tap = 1; tap < 12; ++tap)
+    vec4 sharp = textureLod(_Screen,uv,float(0));
+    vec3 found = LiberaRadialBlurRead(sum);
+    vec2 way = found.xy;
+    float blast = found.z;
+    bool tested = blast > 0.01;
+    if (tested) way = way * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, read), blast);
+    if (dot(way, way) <= 0.0000000001) return sharp;
+    int count = int(clamp(taps, 8.0, 48.0));
+    float grain = LiberaRadialBlurGrain(floor(pixel));
+    vec3 total = sharp.rgb * 0.01;
+    float weight = 0.01;
+    for (int tap = 0; tap < count; ++tap)
     {
-        vec2 at = mix(uv, centre, strength * 0.25 * float(tap) / 12.0);
-        colour += textureLod(_Screen,clamp(at, vec2(0.0, 0.0), vec2(1.0, 1.0)),float(0));
+        float part = (float(tap) + grain) / float(count);
+        vec2 at = clamp(uv + way * part, vec2(0.0, 0.0), vec2(1.0, 1.0));
+        float seen = 1.0 - part;
+        if (tested) seen = seen * LiberaRadialBlurSeen(LiberaRadialBlurDistance(textureLod(_SceneDepth,at,float(0)).x, read), blast);
+        total += textureLod(_Screen,at,float(0)).rgb * seen;
+        weight += seen;
     }
-    return vec4(colour.rgb / 12.0, alpha);
+    return vec4(mix(sharp.rgb, total / weight, opacity), sharp.a);
 }
 
 // Red and blue move apart, by the strength (a part of the screen's width) in the corners.
@@ -3830,7 +6229,8 @@ vec4 DistortionPixelMain(DistortionVaryings varyings)
 RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 {
     RadialBlurVaryings o;
-    o.position = LiberaPostCorner(vertexId);
+)LFX"
+R"LFX(    o.position = LiberaPostCorner(vertexId);
     o.unused = 0.0;
     return o;
 }
@@ -3838,7 +6238,8 @@ RadialBlurVaryings RadialBlurVertexMain(uint vertexId)
 vec4 RadialBlurPixelMain(RadialBlurVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
-    return LiberaPostRadialBlur(uv, pc.Values.x, pc.Values.yz);
+    return LiberaPostRadialBlurAlong(uv, varyings.position.xy, textureLod(_Buffer,uv,float(0)), pc.Values.x, pc.Values.y,
+        pc.DepthRead.xyz);
 }
 
 ChromaticAberrationVaryings ChromaticAberrationVertexMain(uint vertexId)
@@ -3895,6 +6296,21 @@ vec4 FlashPixelMain(FlashVaryings varyings)
 {
     vec2 uv = LiberaPostUv(varyings.position.xy);
     return LiberaPostFlash(uv, pc.Values.xyz, pc.View.z);
+}
+
+GatherVaryings GatherVertexMain(uint vertexId)
+{
+    GatherVaryings o;
+    o.position = LiberaPostCorner(vertexId);
+    o.unused = 0.0;
+    return o;
+}
+
+vec4 GatherPixelMain(GatherVaryings varyings)
+{
+    vec2 uv = LiberaPostUv(varyings.position.xy);
+    float far = LiberaRadialBlurDistance(textureLod(_SceneDepth,uv,float(0)).x, pc.DepthRead.xyz);
+    return vec4(LiberaRadialBlurRead(textureLod(_Buffer,uv,float(0))), min(far, 60000.0));
 }
 
 CopyVaryings CopyVertexMain(uint vertexId)

@@ -776,6 +776,7 @@ auto SpawnableHost::create(std::shared_ptr<const host::EffectPlan> plan,
     impl->frameInputPorts = host::FrameInputPorts::of(impl->packageData);
     impl->findPointSetCurveSlots();
     result = impl->useFacts(*facts);
+    if (result == Result::Ok) impl->readRadialBlurs(); // #556
     if (result != Result::Ok) return result;
     out.reset(new SpawnableHost(std::move(impl)));
     return Result::Ok;

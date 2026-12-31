@@ -85,6 +85,8 @@ int propertyIndex(const char *name) noexcept
         if (std::strcmp(name, kLbModulePropertyTable[index].name) == 0) return static_cast<int>(index);
     for (auto index = std::size_t{}; index < kLbEffectProperties; ++index)
         if (std::strcmp(name, kLbEffectPropertyTable[index].name) == 0) return static_cast<int>(kLbModuleProperties + index);
+    for (auto index = std::size_t{}; index < kLbPointValues; ++index)
+        if (std::strcmp(name, kLbPointPropertyTable[index].name) == 0) return static_cast<int>(kLbModuleProperties + kLbEffectProperties + index);
     return -1;
 }
 

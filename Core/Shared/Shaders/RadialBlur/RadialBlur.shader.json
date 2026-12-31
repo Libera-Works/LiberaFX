@@ -1,0 +1,46 @@
+{
+  // The buffer Radial Blur (#556, docs/design/post-process.md §10): a quarter of the view in each direction, RGBA16F, cleared to 0. Each place is
+  // a rectangle of 6 vertices, added to it; the module Radial Blur reads the sum (post-modules, LiberaPostRadialBlurAlong).
+  //   Points: 3 float4 for each place: u, v, reach, strength; length, falloff, inner, softness; depth, sine and 1 - cosine of the turn, 0 (radialBlurRow).
+  "schemaVersion": 1,
+  "id": "radial-blur",
+  "version": 1,
+  "prefix": "LiberaRadialBlur",
+  "source": "RadialBlur.lsl",
+  "imports": [ "RadialBlurMath.lsl" ],
+  "resources": [
+    { "name": "Points", "kind": "buffer", "type": "float4" },
+    { "name": "SceneDepth", "kind": "texture2D", "sampler": "PointClamp" },
+    { "name": "PointClamp", "kind": "sampler" }
+  ],
+  "constants": [
+    // x, y = 1 / the size of the buffer in texels; z = width / height of the view; w -1 = clip y points up while uv y points down, 1 = both down.
+    { "name": "View", "type": "float4" },
+    // LiberaRadialBlurDistance.
+    { "name": "DepthRead", "type": "float4" },
+    // Where the view lies in the depth texture: uv * xy + zw.
+    { "name": "DepthMap", "type": "float4" }
+  ],
+  "passes": [
+    { "name": "Place", "varyings": [ { "name": "which", "type": "uint" } ],
+      "state": { "blend": "dynamic", "cull": "off", "depthWrite": false, "depthTest": "always" } }
+  ],
+  "profiles": {
+    "raster": {
+      "backends": {
+        // An array of 64 places for each draw: a structured buffer in the vertex stage is not there on every device.
+        "unity": {
+          "declareResources": false,
+          "before": "snippets/unity-buffer.hlsl",
+          "loads": { "Points": "_LiberaRadialBlurPoints[{0}]" },
+          "samples": { "SceneDepth": "_CameraDepthTexture.SampleLevel(sampler_PointClamp,{0},{1})" }
+        }
+      },
+      "outputs": {
+        "unreal": { "path": "Shaders/Private/LiberaRadialBlur.usf" },
+        "unity": { "path": "Runtime/Resources/LiberaRadialBlurBuffer.shader", "shaderName": "Hidden/LiberaFx/RadialBlurBuffer" },
+        "godot": { "path": "src/Gpu/Shaders/LiberaRadialBlur.h", "cppNamespace": "liberafx::gpu::shaders", "cppSymbol": "radialBlur" }
+      }
+    }
+  }
+}

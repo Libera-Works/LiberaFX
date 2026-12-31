@@ -17,7 +17,7 @@ Shader "Libera/Post Process/Radial Blur"
             {
                 LIBERA_POST_EYE(input);
                 float2 uv = LiberaScreenUv(input);
-                return LiberaPostRadialBlur(uv, _LiberaRadialBlurStrength, _LiberaRadialBlurCenter.xy);
+                return LiberaRadialBlur(uv);
             }
             ENDHLSL
         }
@@ -34,7 +34,7 @@ Shader "Libera/Post Process/Radial Blur"
             {
                 LIBERA_POST_EYE(input);
                 float2 uv = LiberaScreenUv(input);
-                return LiberaPostRadialBlur(uv, _LiberaRadialBlurStrength, _LiberaRadialBlurCenter.xy);
+                return LiberaRadialBlur(uv);
             }
             ENDHLSL
         }

@@ -31,7 +31,7 @@ struct ModuleEntry final
 };
 
 // The place of an Output Property's name: 0 to kLbModuleProperties - 1 in kLbModulePropertyTable, then the values about the whole
-// effect in kLbEffectPropertyTable; -1 for any other name.
+// effect in kLbEffectPropertyTable, then those of kLbPointPropertyTable; -1 for any other name.
 LIBERA_RUNTIME_CORE_API int propertyIndex(const char *name) noexcept;
 // How many numbers the Output Property at that place has.
 LIBERA_RUNTIME_CORE_API std::size_t propertyWidth(int index) noexcept;

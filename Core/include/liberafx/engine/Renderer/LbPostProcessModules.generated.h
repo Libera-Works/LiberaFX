@@ -43,6 +43,23 @@ inline constexpr ModuleProperty kLbModulePropertyTable[kLbModuleProperties] = {
     {"PostProcess.Flash.Color", Module::Flash, PropertyType::Color, Combine::Sum, 0, 3, 4, 0.0f, 64.0f},
 };
 
+// The values of each place of the radial blur (LbRadialBlur.h). They are not in the module's entry.
+enum class PointValue : std::uint8_t { Reach, Falloff, Length, Spin, InnerRadius, Softness, Opacity, DepthTest, DepthMargin, AtScreenCenter };
+struct PointProperty final { const char *name; PropertyType type; float low, high, without; };
+inline constexpr std::size_t kLbPointValues = 10;
+inline constexpr PointProperty kLbPointPropertyTable[kLbPointValues] = {
+    {"PostProcess.RadialBlur.Reach", PropertyType::Float, 0.0f, 1000000.0f, 0.0f},
+    {"PostProcess.RadialBlur.Falloff", PropertyType::Float, 0.25f, 8.0f, 1.0f},
+    {"PostProcess.RadialBlur.Length", PropertyType::Float, -1.0f, 1.0f, 0.25f},
+    {"PostProcess.RadialBlur.Spin", PropertyType::Float, -45.0f, 45.0f, 0.0f},
+    {"PostProcess.RadialBlur.InnerRadius", PropertyType::Float, 0.0f, 1.0f, 0.0f},
+    {"PostProcess.RadialBlur.Softness", PropertyType::Float, 0.05f, 1.0f, 0.5f},
+    {"PostProcess.RadialBlur.Opacity", PropertyType::Float, 0.0f, 1.0f, 1.0f},
+    {"PostProcess.RadialBlur.DepthTest", PropertyType::Bool, 0.0f, 1.0f, 1.0f},
+    {"PostProcess.RadialBlur.DepthMargin", PropertyType::Float, 0.0f, 1000000.0f, 0.0f},
+    {"PostProcess.RadialBlur.AtScreenCenter", PropertyType::Bool, 0.0f, 1.0f, 0.0f},
+};
+
 // The values about the whole effect.
 enum class EffectValue : std::uint8_t { Weight, FalloffStart, FalloffEnd, FadeOffScreen, Priority, Override };
 struct EffectProperty final { const char *name; PropertyType type; double without; };

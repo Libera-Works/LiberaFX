@@ -209,6 +209,15 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeRadialBlurPoint
+    {
+        internal float u, v, reach, strength, length, falloff, inner, softness, spin, opacity, depth;
+        internal int priority;
+        internal uint mode;
+        internal fixed uint reserved[3];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeRenderTargetSlot
     {
         internal uint structSize, blend, inUse, depthTest, usedChannels, format;
@@ -2933,6 +2942,7 @@ namespace LiberaFx
         internal const int LIBERA_DRAW_DECAL = 6;
         internal const int LIBERA_DRAW_PROJECT = 7;
         internal const int LIBERA_DRAW_LIGHT = 8;
+        internal const int LIBERA_DRAW_RADIAL_BLUR = 9;
         internal const int LIBERA_CPU_SPRITE_GPU_INPUT_SEED = 0;
         internal const int LIBERA_CPU_SPRITE_GPU_INPUT_ID = 1;
         internal const int LIBERA_CPU_SPRITE_GPU_INPUT_NORMALIZED_AGE = 2;
@@ -3229,6 +3239,14 @@ namespace LiberaFx
         internal static extern NativeResult libera_spawnable_host_post_process_modules(ulong host, double* cameraToWorld, double* projection, NativePostProcessModule* entries, uint capacity, out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_post_process_merge_modules(NativePostProcessModule* entries, uint count, float* weights, uint weightCount, NativePostProcessModule* merged, uint capacity, out uint outMergedCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_radial_blur_points(ulong host, double* cameraToWorld, double* projection, NativeRadialBlurPoint* points, uint capacity, out uint outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_spawnable_host_has_radial_blur_cards(ulong host, out uint outPresent);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_radial_blur_merge_points(NativeRadialBlurPoint* points, uint count, float weight, NativeRadialBlurPoint* merged, uint capacity, out uint outMergedCount, float* summary);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_radial_blur_rows(NativeRadialBlurPoint* points, uint count, float* rows);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_render_target_slots_convert(byte* json, ulong byteCount, byte* block, uint capacity, out uint outSize, byte* message, ulong messageCapacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

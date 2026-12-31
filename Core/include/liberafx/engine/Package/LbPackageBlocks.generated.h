@@ -30,7 +30,7 @@ enum class GpuLightSource : std::uint32_t { None, Scene, Own };
 enum class GpuLightDetail : std::uint32_t { Fine, Coarse };
 enum class GpuForceKind : std::uint32_t { Acceleration, Noise, CurlNoise, CellPosition, Time, Density, Temperature, Add, Multiply, Sine, Smoothstep };
 enum class GpuProducerKind : std::uint32_t { Fluid2D, Fluid3D };
-enum class DrawKind : std::uint32_t { None, Model, Metaball, Ribbon, Decal, Light, Project };
+enum class DrawKind : std::uint32_t { None, Model, Metaball, Ribbon, Decal, Light, Project, RadialBlur };
 enum class DrawNodeKind : std::uint32_t { DebugText, DebugModel };
 enum class DrawValueType : std::uint32_t { Float, Int, Bool, String };
 enum class DrawCpuInput : std::uint32_t { Seed, Id, NormalizedAge, Orientation, Custom };
@@ -1983,11 +1983,13 @@ struct DrawRendererRecord final
     std::uint32_t maxGridResolution;
     GpuLightType lightType;
     std::uint32_t maxLights;
+    std::uint32_t depthTest;
     Name renderer;
     Id typeId; // or none
     Rows<DrawValueRecord> values;
+    std::uint32_t zero;
 };
-static_assert(sizeof(DrawRendererRecord) == 424 && alignof(DrawRendererRecord) == 8 && std::is_trivially_copyable_v<DrawRendererRecord>);
+static_assert(sizeof(DrawRendererRecord) == 432 && alignof(DrawRendererRecord) == 8 && std::is_trivially_copyable_v<DrawRendererRecord>);
 static_assert(offsetof(DrawRendererRecord, drawScale) == 0);
 static_assert(offsetof(DrawRendererRecord, isoLevel) == 8);
 static_assert(offsetof(DrawRendererRecord, voxelSize) == 16);
@@ -2025,9 +2027,10 @@ static_assert(offsetof(DrawRendererRecord, ribbon) == 376);
 static_assert(offsetof(DrawRendererRecord, maxGridResolution) == 384);
 static_assert(offsetof(DrawRendererRecord, lightType) == 388);
 static_assert(offsetof(DrawRendererRecord, maxLights) == 392);
-static_assert(offsetof(DrawRendererRecord, renderer) == 396);
-static_assert(offsetof(DrawRendererRecord, typeId) == 400);
-static_assert(offsetof(DrawRendererRecord, values) == 416);
+static_assert(offsetof(DrawRendererRecord, depthTest) == 396);
+static_assert(offsetof(DrawRendererRecord, renderer) == 400);
+static_assert(offsetof(DrawRendererRecord, typeId) == 404);
+static_assert(offsetof(DrawRendererRecord, values) == 420);
 inline constexpr FieldInfo kLbDrawRendererFields[] = {
     {"drawScale", FieldType::F64, false, 1u, 0u, 0u, 0u},
     {"isoLevel", FieldType::F64, false, 1u, 8u, 0u, 0u},
@@ -2035,7 +2038,7 @@ inline constexpr FieldInfo kLbDrawRendererFields[] = {
     {"maxAngle", FieldType::F64, false, 1u, 24u, 0u, 0u},
     {"nodeId", FieldType::Id, false, 1u, 32u, 0u, 0u},
     {"systemNodeId", FieldType::Id, true, 1u, 48u, 0u, 0u},
-    {"kind", FieldType::Enum, false, 1u, 64u, 7u, 0u},
+    {"kind", FieldType::Enum, false, 1u, 64u, 8u, 0u},
     {"material", FieldType::Name, false, 1u, 68u, 1024u, 0u},
     {"assetPath", FieldType::Name, false, 1u, 72u, 1024u, 0u},
     {"target", FieldType::Row, true, 1u, 76u, 22u, 1u},
@@ -2066,9 +2069,10 @@ inline constexpr FieldInfo kLbDrawRendererFields[] = {
     {"maxGridResolution", FieldType::U32, false, 1u, 384u, 0u, 0u},
     {"lightType", FieldType::Enum, false, 1u, 388u, 2u, 0u},
     {"maxLights", FieldType::U32, false, 1u, 392u, 0u, 0u},
-    {"renderer", FieldType::Name, false, 1u, 396u, 256u, 256u},
-    {"typeId", FieldType::Id, true, 1u, 400u, 0u, 0u},
-    {"values", FieldType::Rows, true, 1u, 416u, 14u, 64u},
+    {"depthTest", FieldType::Bool, false, 1u, 396u, 0u, 0u},
+    {"renderer", FieldType::Name, false, 1u, 400u, 256u, 256u},
+    {"typeId", FieldType::Id, true, 1u, 404u, 0u, 0u},
+    {"values", FieldType::Rows, true, 1u, 420u, 14u, 64u},
 };
 
 // The Render Graph of a CPU sprite or model for the GPU: its packet, the places of its outputs and the CPU's values that it reads.
@@ -2969,7 +2973,7 @@ inline constexpr RecordInfo kLbDrawBlockRecords[] = {
     {"DrawScope", 144u, 0u, 19u, kLbDrawScopeFields},
     {"DrawSortGroup", 4u, 0u, 1u, kLbDrawSortGroupFields},
     {"DrawNode", 64u, 4u, 8u, kLbDrawNodeFields},
-    {"DrawRenderer", 424u, 0u, 40u, kLbDrawRendererFields},
+    {"DrawRenderer", 432u, 4u, 41u, kLbDrawRendererFields},
     {"DrawGpuRenderGraph", 72u, 0u, 10u, kLbDrawGpuRenderGraphFields},
     {"DrawRenderOutput", 12u, 0u, 3u, kLbDrawRenderOutputFields},
     {"DrawOperator", 8u, 0u, 2u, kLbDrawOperatorFields},

@@ -158,6 +158,7 @@ auto SpawnableHost::Impl::readScopeFacts(const blocks::Block &draws, RenderFacts
   const auto &root = draws.table<blocks::DrawScopeRecord>()[0];
   scope.draws = root.renderers.count != 0;
   loadGpuBirths(draws, scope.births);
+  for (const auto &renderer : draws.rows(root.renderers)) scope.radialBlurs = scope.radialBlurs || renderer.kind == blocks::DrawKind::RadialBlur;
   const auto input = [&scope](const auto &node) {
     if (std::find(scope.gpuInputs.begin(), scope.gpuInputs.end(), node) == scope.gpuInputs.end()) scope.gpuInputs.push_back(node);
   };

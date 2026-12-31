@@ -2941,6 +2941,44 @@
       "bindings": []
     },
     {
+      "module": "radial-blur",
+      "moduleVersion": 1,
+      "profile": "raster",
+      "path": "Shaders/Private/LiberaRadialBlur.usf",
+      "bindings": [
+        {
+          "name": "Points",
+          "engineName": "LiberaRadialBlurPoints",
+          "slot": -1
+        },
+        {
+          "name": "SceneDepth",
+          "engineName": "LiberaRadialBlurSceneDepth",
+          "slot": -1
+        },
+        {
+          "name": "PointClamp",
+          "engineName": "LiberaRadialBlurPointClamp",
+          "slot": -1
+        },
+        {
+          "name": "View",
+          "engineName": "LiberaRadialBlurView",
+          "slot": -1
+        },
+        {
+          "name": "DepthRead",
+          "engineName": "LiberaRadialBlurDepthRead",
+          "slot": -1
+        },
+        {
+          "name": "DepthMap",
+          "engineName": "LiberaRadialBlurDepthMap",
+          "slot": -1
+        }
+      ]
+    },
+    {
       "module": "render-target-sprite",
       "moduleVersion": 2,
       "profile": "raster",

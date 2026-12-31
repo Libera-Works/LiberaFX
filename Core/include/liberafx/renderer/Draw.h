@@ -43,6 +43,37 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_post_process_merge_mo
     const LiberaPostProcessModule* entries, uint32_t count, const float* weights, uint32_t weightCount,
     LiberaPostProcessModule merged[], uint32_t capacity, uint32_t* outMergedCount);
 
+/* #556 One place that the radial blur goes out from, as one drawing camera sees it (docs/design/post-process.md §10). The two functions above
+   still give the blur as one strength and one centre, for a host that knows no places. */
+typedef struct LiberaRadialBlurPoint {
+    float u, v;        /* 0 to 1 over the view, v down; outside of it too */
+    float reach;       /* where the blur ends, in heights of the view; 0 = the whole screen */
+    float strength;    /* 0 to 1, after every fade */
+    float length;      /* part of the way to the centre; negative = inwards */
+    float falloff;
+    float inner;       /* sharp around the centre: part of the reach, or of the view's height without one */
+    float softness;    /* part of inner that is its soft edge */
+    float spin;        /* radians */
+    float opacity;
+    float depth;       /* metres along the camera's Forward: what is nearer stays sharp; 0 = no test */
+    int32_t priority;
+    uint32_t mode;     /* 0 Blend, 1 Override */
+    uint32_t reserved[3];
+} LiberaRadialBlurPoint;
+/* The places of one effect; the camera and *outCount as above. There is no upper limit to their number. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_radial_blur_points(
+    LiberaSpawnableHostHandle host, const double cameraToWorld[16], const double projection[4],
+    LiberaRadialBlurPoint points[], uint32_t capacity, uint32_t* outCount);
+/* *outPresent 1: the effect has a Radial Blur Renderer, so it gives places without any Output Property of the radial blur. It does not change. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_has_radial_blur_cards(LiberaSpawnableHostHandle host, uint32_t* outPresent);
+/* The places of every effect in view, without those that an Override replaces, times the game's weight for the module. summary: how
+   much of the blurred picture covers the sharp one; the largest strength; the average centre u and v. merged may be points; room for count is enough. *outMergedCount 0: nothing to draw. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_radial_blur_merge_points(
+    const LiberaRadialBlurPoint* points, uint32_t count, float weight,
+    LiberaRadialBlurPoint merged[], uint32_t capacity, uint32_t* outMergedCount, float summary[4]);
+/* What the shader Core/Shared/Shaders/RadialBlur reads: 12 numbers for each place. Set the ninth to 0 where the depth of the scene is not known. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_radial_blur_rows(const LiberaRadialBlurPoint* points, uint32_t count, float rows[]);
+
 typedef struct LiberaRenderDescription* LiberaRenderDescriptionHandle;
 enum { LIBERA_DRAW_TARGET_FRAMEBUFFER = 0, LIBERA_DRAW_TARGET_RENDER_TEXTURE = 1 };
 enum { LIBERA_DRAW_SLOT_BLEND_SLOT = 0, LIBERA_DRAW_SLOT_BLEND_ADD = 1, LIBERA_DRAW_SLOT_BLEND_MAX = 2,
