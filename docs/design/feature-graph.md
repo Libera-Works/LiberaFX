@@ -612,7 +612,7 @@ Scalar, vector, integer, quaternion and random nodes with their native implement
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--quaternion-random` (smoke), `--noise-nodes`, `--math-precision`, `--ease-speeds` |
+| Logic | .NET | `--quaternion-random` (smoke), `--noise-nodes`, `--math-precision`, `--operation-differences`, `--ease-speeds` |
 | Native | ctest | `liberafx_builtin_math_tests` (smoke), `liberafx_vector_math_tests`, `liberafx_quaternion_random_tests`, `liberafx_noise_node_tests` |
 
 Also asks: `gpu_arithmetic`
@@ -797,7 +797,7 @@ Finish and Finish(seconds) in Core, the C ABI and the engines, the longest lifet
 
 - Depends on: `runtime-host`, `cpu-particles`
 - Used by: `instance-groups`
-- Files: `Core/include/liberafx/engine/Host/LbThreads.h`, `Core/Source/Host/LbThreads.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealThreads.cpp`, `Core/Source/Interop/LbInteropThreads.cpp`, `Core/Source/Interop/LbInteropThreads.h`, `Core/tests/Host/ThreadProviderTests.cpp`, `Core/tests/TestThreads.h`, `Core/tests/cmake/thread-provider.cmake`, `Core/tests/Host/NoCoreThreads.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaThreadProviderTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaEarlyAdvanceTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaBigEffectTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaHandoffTimings.*`, `Plugins/Godot/src/Host/LiberaFxGodotThreads.*`, `Plugins/Godot/Tests/thread_provider_smoke.gd`, `Plugins/Unity/Runtime/Interop/LiberaFxWorkerThreads.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaThreadProviderVerification.cs`, `Converter/Cpu/PackageCostWeight.cs`, `Tests/PackageCostWeightTests.cs`
+- Files: `Core/include/liberafx/engine/Host/LbThreads.h`, `Core/Source/Host/LbThreads.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Host/LbUnrealThreads.cpp`, `Core/Source/Interop/LbInteropThreads.cpp`, `Core/Source/Interop/LbInteropThreads.h`, `Core/tests/Host/ThreadProviderTests.cpp`, `Core/tests/TestThreads.h`, `Core/tests/cmake/thread-provider.cmake`, `Core/tests/Host/NoCoreThreads.cmake`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaThreadProviderTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaEarlyAdvanceTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaBigEffectTests.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaHandoffTimings.*`, `Plugins/Godot/src/Host/LiberaFxGodotThreads.*`, `Plugins/Godot/Tests/thread_provider_smoke.gd`, `Plugins/Unity/Runtime/Interop/LiberaFxWorkerThreads.cs`, `Plugins/Unity/Editor/Tests/Host/LiberaThreadProviderVerification.cs`, `Converter/Cpu/MaterialCostReport.cs`, `Converter/Cpu/PackageCostWeight.cs`, `Tests/PackageCostWeightTests.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |

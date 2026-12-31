@@ -93,6 +93,7 @@ A node can say otherwise: open its **Advanced** settings and set **Precision**. 
 - Nobody sees a difference of 1e-6 in motion, wobble or a shape. Set a node to Exact when its value adds up over many frames, or when your game compares it with a number of its own.
 - Both formulas give the same bits on every CPU (x64 and ARM64) and in every graph.
 - Fast angles go up to 65,536 radians. Beyond that they are less accurate, but still the same everywhere.
+- With **Fast**, the CPU and the GPU calculate the same number to the last digit. With **Exact**, their last digits can differ, most for Pow. Sin and Cos of angles beyond about 65,536 radians (some 10,000 turns) are less accurate on the GPU, and wrong for extremely large angles.
 - On the GPU, ATan2 is always Fast.
 - **ATan2** takes Y first, then X.
 - **Sqrt** needs no such choice: it is exact and fast.

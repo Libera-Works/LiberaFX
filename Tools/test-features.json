@@ -2141,6 +2141,7 @@
         "Plugins/Godot/Tests/thread_provider_smoke.gd",
         "Plugins/Unity/Runtime/Interop/LiberaFxWorkerThreads.cs",
         "Plugins/Unity/Editor/Tests/Host/LiberaThreadProviderVerification.cs",
+        "Converter/Cpu/MaterialCostReport.cs",
         "Converter/Cpu/PackageCostWeight.cs",
         "Tests/PackageCostWeightTests.cs"
       ],
