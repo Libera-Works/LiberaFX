@@ -58,6 +58,20 @@ Hands-on tutorial: tune emission, velocity, gravity, size, and lifetime in minut
 
 The editor comes with more than 100 effects. Open one that is close to what you want, and change it. **[See a picture of every sample](samples.md)**
 
+## LIBERA FX Carina {#carina}
+
+Carina means the keel of a ship. Every LIBERA FX effect stands on it. From here, a free voyage begins.
+
+Carina is the language behind the graph: one line is one node, and a name in a line is a wire. You never have to write it, but you can read an effect as text and review its changes in Git.
+
+```text
+fadeSpeed = timeSinceTheHit01 * -12
+hitPulse10 = exp(fadeSpeed)
+flashRed = hitPulse10 * 3
+```
+
+These lines of the sample `HitFlash` make a flash that fades away. **[Read your first lines of Carina](carina.md)**
+
 ## Domains
 
 You build an effect by connecting these seven parts.
