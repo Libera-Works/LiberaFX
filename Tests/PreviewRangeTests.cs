@@ -161,6 +161,11 @@ internal static class PreviewRangeTests
             "A file with an invalid range does not load.");
     }
 
+    // The notes about values are a list, which a record compares by its place in memory.
+    private static bool Same(EffectLength left, EffectLength right) =>
+        left with { Values = null } == right with { Values = null } && Notes(left).SequenceEqual(Notes(right));
+    private static IEnumerable<string> Notes(EffectLength length) => (length.Values ?? []).Select(value => $"{value.Note}: {string.Join(", ", value.Nodes)}");
+
     private static void Measurement()
     {
         var library = Library();
@@ -169,7 +174,7 @@ internal static class PreviewRangeTests
         var first = EffectLengthMeasurement.Measure(ends, library, 60);
         var second = EffectLengthMeasurement.Measure(ends, library, 60);
         Require(first.Kind == EffectLengthKind.Ends && first.Seconds > 0 && first.Seconds < EffectLengthMeasurement.MaximumSeconds &&
-                first == second, $"{EndingSample} ends at the same time every run ({first}).");
+                Same(first, second), $"{EndingSample} ends at the same time every run ({first}).");
         Require(Math.Abs(first.Seconds * 60 - Math.Round(first.Seconds * 60)) < 1e-6, "The length is a whole frame.");
         var at30 = EffectLengthMeasurement.Measure(ends, library, 30);
         Require(at30.Kind == EffectLengthKind.Ends && Math.Abs(at30.Seconds - first.Seconds) <= 1 / 30.0 + 1e-9,
@@ -182,9 +187,9 @@ internal static class PreviewRangeTests
 
         // AutoDestroyWhenIdle decides whether the engine destroys the instance, not whether the effect visibly ends.
         var kept = EffectLengthMeasurement.Measure(ends with { AutoDestroyWhenIdle = false }, library, 60);
-        Require(kept == first, $"AutoDestroyWhenIdle off gives the same length ({kept}).");
+        Require(Same(kept, first), $"AutoDestroyWhenIdle off gives the same length ({kept}).");
         var reference = EffectLengthMeasurement.Measure(ParticleSamples.Create("ReferenceExplosion"), library, 60);
-        Require(reference == new EffectLength(EffectLengthKind.Ends, 4), $"ReferenceExplosion (AutoDestroyWhenIdle off) ends at 4 s ({reference}).");
+        Require(Same(reference, new(EffectLengthKind.Ends, 4)), $"ReferenceExplosion (AutoDestroyWhenIdle off) ends at 4 s ({reference}).");
         var continuous = EffectLengthMeasurement.Measure(ParticleSamples.Create(ContinuousSample), library, 60, 3);
         Require(continuous.Kind == EffectLengthKind.NeverEnds && continuous.Reason!.Contains("3 s"),
             $"A continuous emitter does not end within the limit ({continuous}).");
@@ -204,7 +209,7 @@ internal static class PreviewRangeTests
 
         // GPU particles: last spawn + longest lifetime; a rate forever or a fluid has no end.
         var debris = EffectLengthMeasurement.Measure(LiberaFx.Tests.CollideFixtures.Debris(), library, 60);
-        Require(debris == new EffectLength(EffectLengthKind.Ends, 3), $"A GPU burst with Lifetime 3 ends at 3 s ({debris}).");
+        Require(Same(debris, new(EffectLengthKind.Ends, 3)), $"A GPU burst with Lifetime 3 ends at 3 s ({debris}).");
         var morph = EffectLengthMeasurement.Measure(ParticleSamples.Place(LiberaFx.Tests.MorphFixtures.GpuLogoMorph(), "GpuLogoMorph"), library, 60);
         Require(morph.Kind == EffectLengthKind.Ends && morph.Seconds >= 6, $"The GPU logo morph ends after its 6 s lifetime ({morph}).");
         var rate = EffectLengthMeasurement.Measure(ParticleSamples.Create(GpuSample), library, 60);

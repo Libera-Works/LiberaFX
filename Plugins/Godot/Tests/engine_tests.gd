@@ -42,7 +42,7 @@ func run() -> void:
 	camera.position = Vector3(0, 0, 20)
 	camera.make_current()
 	for scene in scenes:
-		if not scene.get("only", "") in ["", "godot"] or (RenderingServer.get_current_rendering_method() == "gl_compatibility" and not "godot.gl_compatibility" in scene["also"]):
+		if not scene.get("only", "") in ["", "godot"] or (RenderingServer.get_current_rendering_method() == "gl_compatibility" and not "godot.gl_compatibility" in scene.get("also", [])):
 			continue
 		await process_frame   # a scene starts before the nodes of a frame are processed, also after one that ended with a picture
 		var record := {"error": "", "reads": {}, "frames": {}, "answers": {}}

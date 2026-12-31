@@ -38,7 +38,7 @@ internal static class EaseSpeedsTests
         // Two movements, the first half as long and twice as far as the second: metres a second at the join.
         var (first, second) = (Curve(0, 1.5f), Curve(1.5f * (2 / .5f) / (1 / 1f), 0));
         Require(Math.Abs((first[^1] - first[^2]) * 2 / .5 - (second[1] - second[0]) * 1 / 1) < 1e-3, "they join without a jerk");
-        Require(CoreEase.Curve(EaseSchema.Speeds, float.NaN, 0, 3) is null && CoreEase.Curve(9, 0, 0, 3) is [0, .5f, 1], "no number, no curve; the other shapes are as they were");
+        Require(CoreEase.Curve(EaseSchema.Speeds, float.NaN, 0, 3) is [0, 0, 0] && CoreEase.Curve(9, 0, 0, 3) is [0, .5f, 1], "a speed that is no number gives 0, as in an effect (#581); the other shapes are as they were");
         Require(CoreEase.Curve(30, 0, 0, 3)![2] == 1, "InOutBounce ends at 1");
     }
 

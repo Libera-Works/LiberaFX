@@ -9,7 +9,7 @@ public static class CoreEase
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int EvaluateFunction(byte[] typeId, float[] inputs, uint inputWords, [Out] float[] outputs, uint outputWords);
 
-    /// <summary>The values at 0 to 1 in equal steps, or null where Core has none (a speed that is not a number).</summary>
+    /// <summary>The values at 0 to 1 in equal steps, or null where Core cannot calculate them. A speed that is not a number gives 0 (#581).</summary>
     public static float[]? Curve(int type, float startSpeed, float endSpeed, int points)
     {
         var evaluate = CoreLibrary.Function<EvaluateFunction>("libera_builtin_node_evaluate");
