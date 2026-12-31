@@ -277,7 +277,10 @@ What stands in the way:
 | Against the goal | **1,100 above** | 2,400 below |
 
 **Unity does not reach 26,200 with the planned steps.** The larger steps of section 2.8 without H2 take about 880 more, which gives about 26,500. F2 to F5, F7, G1, G2 and G4 (5,170 lines away in Unity) were estimated by the same kind of reading and may shrink too, and so may Godot's
-F1 and F6 (2,350). So count one file before each of these steps starts.
+F1 and F6 (2,350).
+
+**Rule for all three engines: before a step starts, try it on one file and count.** The trial is the smallest honest version, it compiles, and it is not landed. The count replaces the estimate of the reading in this document. Beside the lines it says
+what else the step gives: one place for a new feature, fewer faults, speed. A step may be worth it without many lines, or not worth it with them.
 
 ## 3. Pyxis, one language
 
