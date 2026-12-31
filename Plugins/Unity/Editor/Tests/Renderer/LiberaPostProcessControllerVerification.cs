@@ -13,6 +13,7 @@ namespace LiberaFx.Unity.Editor
     /// look at a wall of small squares. modules.lfxp gives all values.
     /// Checks: without a Controller nothing changes and the log says once what to place; with only one module on, the picture is the plain one
     /// with the module's formula worked out here on the CPU; Distortion moves the picture; each view has the centre of the blur in its own place;
+    /// a radial blur ends at its reach, spares what stands in front of it and is nothing behind the camera (#556);
     /// the order of two materials changes the picture; weights and the switch of the Controller work; the materials are added once.
     /// Fixtures: --post-process-fixtures DIR and --render-target-fixtures DIR2; LIBERAFX_POST_PROCESS_FIXTURE_DIR, LIBERAFX_RENDER_TARGET_FIXTURE_DIR.
     /// </summary>
@@ -26,6 +27,8 @@ namespace LiberaFx.Unity.Editor
         static readonly LiberaFxPostProcessModule[] compared = { LiberaFxPostProcessModule.RadialBlur, LiberaFxPostProcessModule.ChromaticAberration,
             LiberaFxPostProcessModule.Negative, LiberaFxPostProcessModule.Vignette, LiberaFxPostProcessModule.Flash };
         static LiberaFxEffect modules, ring;
+        static LiberaFxEffect cards, edgePlace;
+        static LiberaFxEffect[] all, places; // places (#556): in front of the wall, behind it and behind the camera
         static LiberaFxPostProcessController controller;
         static RenderPipelineAsset previousPipeline;
         static readonly RenderTexture[] targets = new RenderTexture[2]; // URP: the same one twice
@@ -95,8 +98,27 @@ namespace LiberaFx.Unity.Editor
                 wall.transform.localScale = new Vector3(30, 30, 1);
                 wall.GetComponent<Renderer>().material = new Material(Shader.Find(Urp ? "Universal Render Pipeline/Unlit" : "Unlit/Texture")) { mainTexture = squares };
 
+                if (!Urp)
+                {
+                    // The depth texture of the built-in pipeline holds only what casts shadows, and Unlit/Texture does not: a lit wall right behind.
+                    var solid = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    solid.transform.position = new Vector3(0, 0, 7.01f);
+                    solid.transform.localScale = wall.transform.localScale;
+                }
+
                 modules = Play(Fixture("LIBERAFX_POST_PROCESS_FIXTURE_DIR", "modules.lfxp"));
                 ring = Play(Fixture("LIBERAFX_RENDER_TARGET_FIXTURE_DIR", "direct-distortion.lfxp"), new Vector3(-1, -2, 0));
+                places = new[] { 5f, 9f, -5f }.Select(ahead =>
+                {
+                    var place = Play(Fixture("LIBERAFX_POST_PROCESS_FIXTURE_DIR", "radial-blur.lfxp"), new Vector3(0, 0, ahead));
+                    foreach (var (name, value) in new[] { ("Strength", 1f), ("Length", .5f), ("Reach", 1.5f) }) Require(place.SetProperty(name, value) == NativeResult.Ok, name);
+                    return place;
+                }).ToArray();
+                cards = Play(Fixture("LIBERAFX_POST_PROCESS_FIXTURE_DIR", "radial-blur-cards.lfxp"), new Vector3(1, 0, 5));
+                // Over the left edge of the first view.
+                edgePlace = Play(Fixture("LIBERAFX_POST_PROCESS_FIXTURE_DIR", "radial-blur.lfxp"), new Vector3(-5, 0, 5));
+                foreach (var (name, value) in new[] { ("Strength", 1f), ("Length", .5f), ("Reach", 1.5f) }) Require(edgePlace.SetProperty(name, value) == NativeResult.Ok, name);
+                all = places.Append(modules).Append(ring).Append(cards).Append(edgePlace).ToArray();
                 startFrame = Time.frameCount;
                 EditorApplication.update += Check;
             }
@@ -131,7 +153,7 @@ namespace LiberaFx.Unity.Editor
         // One effect is seen, the others lie on a layer that no camera draws: all of them stay at the same time.
         static void Show(LiberaFxEffect only)
         {
-            foreach (var effect in new[] { modules, ring })
+            foreach (var effect in all)
                 foreach (var part in effect.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = effect == only ? 0 : 31;
             foreach (var camera in cameras) camera.cullingMask = ~(1 << 31);
         }
@@ -142,7 +164,7 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.update -= Check;
             try
             {
-                foreach (var effect in new[] { modules, ring }) Require(string.IsNullOrEmpty(effect.LastError), effect.name + ": " + effect.LastError);
+                foreach (var effect in all) Require(string.IsNullOrEmpty(effect.LastError), effect.name + ": " + effect.LastError);
                 Show(null);
                 Render("warm");
                 var plain = Render("plain");
@@ -181,6 +203,44 @@ namespace LiberaFx.Unity.Editor
                 }
                 Require(!controller.TryGetModuleValues(cameras[0], LiberaFxPostProcessModule.Flash, new float[3]), "A module that the game has turned off is off.");
 
+                // #556: the blur ends at its reach (1.5 m, 5 m away: .15 of the height), and what stands in front of the centre stays sharp.
+                Show(places[0]);
+                var near = Render("reach");
+                int inside = 0, outside = 0;
+                for (var y = 0; y < High; ++y)
+                    for (var x = 0; x < Wide / 2; ++x)
+                    {
+                        var at = y * Wide + x;
+                        if (Mathf.Max(Mathf.Abs(near[at].r - plain[at].r), Mathf.Abs(near[at].g - plain[at].g), Mathf.Abs(near[at].b - plain[at].b)) <= 5) continue;
+                        if (new Vector2(x + .5f - Wide / 4, y + .5f - High / 2).magnitude < High * .15f + 5) ++inside; else ++outside;
+                    }
+                report += "a reach (and one texel of its buffer, 4 pixels, more): " + inside + " pixels change inside it, " + outside + " outside\n";
+                Require(inside > 100 && outside == 0, report);
+                Show(places[1]);
+                var hidden = Different(plain, Render("behind-the-wall"));
+                Require(hidden == 0, "The wall in front of the centre stays sharp (" + hidden + ").");
+                Show(places[2]);
+                Require(Different(plain, Render("behind-the-camera")) == 0, "A centre behind the camera blurs nothing.");
+                Require(!controller.TryGetModuleValues(cameras[0], LiberaFxPostProcessModule.RadialBlur, new float[3]), "It has no values either.");
+
+                Show(edgePlace);
+                Edge(plain, Render("edge-RadialBlur"), "RadialBlur");
+
+                // Three particles with a Radial Blur Renderer, 1 m apart, each with a reach of 2 m (.2 of the height).
+                Show(cards);
+                var carded = Render("cards");
+                int sideways = 0, beyond = 0;
+                for (var y = 0; y < High; ++y)
+                    for (var x = 0; x < Wide / 2; ++x)
+                    {
+                        var at = y * Wide + x;
+                        if (Mathf.Max(Mathf.Abs(carded[at].r - plain[at].r), Mathf.Abs(carded[at].g - plain[at].g), Mathf.Abs(carded[at].b - plain[at].b)) <= 5) continue;
+                        float across = Mathf.Max(0, Mathf.Abs(x + .5f - Wide / 4) - High * .1f), up = y + .5f - High / 2;
+                        if (Mathf.Sqrt(across * across + up * up) >= High * .2f + 5) ++beyond; else if (across > 0) ++sideways;
+                    }
+                report += "cards: " + sideways + " pixels change around the outer ones, " + beyond + " beyond their reach\n";
+                Require(sideways > 100 && beyond == 0, report);
+
                 // The buffer, and what the game does with it.
                 Show(ring);
                 Only(LiberaFxPostProcessModule.Distortion);
@@ -191,11 +251,20 @@ namespace LiberaFx.Unity.Editor
                 var half = Different(newRing, Render("half-Distortion"));
                 Require(half > 20, "Half the weight is half the distortion (" + half + ").");
 
+                controller.SetModuleWeight(LiberaFxPostProcessModule.Distortion, 1);
+                // The ring stands 3 m ahead, 1 m to the right and 2 m up, wherever its effect is: the cameras move.
+                foreach (var camera in cameras) camera.transform.position += new Vector3(4, 2, 0);
+                Show(null);
+                var beside = Render("edge-plain");
+                Show(ring);
+                Edge(beside, Render("edge-Distortion"), "Distortion");
+                foreach (var camera in cameras) camera.transform.position -= new Vector3(4, 2, 0);
+
                 // Everything, and the switches for everything.
                 Show(modules);
                 foreach (var item in LiberaFxPostProcessSetup.Modules) controller.SetModuleWeight(item, 1);
-                var all = Render("all");
-                Require(Different(plain, all) > 1000, "All modules together.");
+                var together = Render("all");
+                Require(Different(plain, together) > 1000, "All modules together.");
                 controller.Weight = 0;
                 Require(Different(plain, Render("weight-0")) == 0, "Weight 0 is off.");
                 controller.Weight = 1;
@@ -208,7 +277,7 @@ namespace LiberaFx.Unity.Editor
                         (own[0].module, own[5].module) = (own[5].module, own[0].module);
                         (own[0].material, own[5].material) = (own[5].material, own[0].material);
                     }
-                    var turned = Different(all, Render("other-order"));
+                    var turned = Different(together, Render("other-order"));
                     report += "another order changes " + turned + "\n";
                     Require(turned > 1000, report);
                 }
@@ -279,8 +348,16 @@ namespace LiberaFx.Unity.Editor
                         switch (module)
                         {
                             case LiberaFxPostProcessModule.RadialBlur:
-                                for (var tap = 1; tap < 12; ++tap) colour += At(Vector2.Lerp(uv, centre, .8f * .25f * tap / 12));
-                                colour /= 12;
+                                // 24 steps up to a quarter of the way, counting less and less, moved by a grain that stands still (#556).
+                                float mixed = x * .06711056f + (High - 1 - y) * .00583715f, grain = Mathf.Repeat(52.9829189f * Mathf.Repeat(mixed, 1), 1), weight = .01f;
+                                colour *= .01f;
+                                for (var tap = 0; tap < 24; ++tap)
+                                {
+                                    var part = (tap + grain) / 24;
+                                    colour += At(Vector2.Lerp(uv, centre, .8f * .25f * part)) * (1 - part);
+                                    weight += 1 - part;
+                                }
+                                colour /= weight;
                                 break;
                             case LiberaFxPostProcessModule.ChromaticAberration:
                                 var apart = middle * (.03f * Mathf.Sqrt(2));
@@ -302,6 +379,21 @@ namespace LiberaFx.Unity.Editor
                     }
             }
             return expected;
+        }
+
+        // At the right edge of the first view the buffer does not begin again.
+        static void Edge(Color32[] plain, Color32[] now, string module)
+        {
+            int left = 0, right = 0;
+            for (var y = 0; y < High; ++y)
+                for (var x = 0; x < Wide / 2; ++x)
+                {
+                    Color32 a = plain[y * Wide + x], b = now[y * Wide + x];
+                    if (Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b)) <= 5) continue;
+                    if (x < Wide / 4) ++left; else ++right;
+                }
+            report += module + " at the left edge: " + left + " pixels change on the left, " + right + " on the right\n";
+            Require(left > 20 && right == 0, report);
         }
 
         static int Different(Color32[] a, Color32[] b)

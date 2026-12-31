@@ -15,6 +15,22 @@ namespace LiberaFx.Unity
                 return cameraToWorld == null || projection == null || entries == null
                     ? NativeResult.InvalidArgument : Core.PostProcessModules(cameraToWorld, projection, entries, (uint)entries.Length, out count);
             }
+
+            // #556: whether it has a Radial Blur Renderer, which gives places without any Output Property.
+            internal NativeResult HasRadialBlurCards(out bool present)
+            {
+                var result = Core.HasRadialBlurCards(out var value);
+                present = value != 0;
+                return result;
+            }
+
+            // #556: the places of the radial blur; arguments as above. InsufficientWork: call again with room for count.
+            internal NativeResult RadialBlurPoints(double[] cameraToWorld, double[] projection, NativeRadialBlurPoint[] points, out uint count)
+            {
+                count = 0;
+                return cameraToWorld == null || projection == null || points == null
+                    ? NativeResult.InvalidArgument : Core.RadialBlurPoints(cameraToWorld, projection, points, (uint)points.Length, out count);
+            }
         }
     }
 }

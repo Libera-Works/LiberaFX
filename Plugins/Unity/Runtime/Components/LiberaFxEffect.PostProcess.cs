@@ -42,6 +42,28 @@ namespace LiberaFx.Unity
             }
         }
 
+        private static NativeRadialBlurPoint[] radialBlurPoints = new NativeRadialBlurPoint[16];
+
+        // #556: the places of the radial blur; arguments as above.
+        internal void CollectRadialBlur(double[] cameraToWorld, double[] projection, List<NativeRadialBlurPoint> into)
+        {
+            var current = host;
+            if (!screenValuesPresent || current == null || rootFinished || effectForced || !isActiveAndEnabled)
+            {
+                return;
+            }
+            var result = current.RadialBlurPoints(cameraToWorld, projection, radialBlurPoints, out var count);
+            if (result == NativeResult.InsufficientWork)
+            {
+                radialBlurPoints = new NativeRadialBlurPoint[Mathf.NextPowerOfTwo((int)count)];
+                result = current.RadialBlurPoints(cameraToWorld, projection, radialBlurPoints, out count);
+            }
+            for (var index = 0; result == NativeResult.Ok && index < count; ++index)
+            {
+                into.Add(radialBlurPoints[index]);
+            }
+        }
+
         // Once for the whole game, from the effect's second frame on: a Controller of the same scene has woken up by then.
         private void ReportMissingController()
         {

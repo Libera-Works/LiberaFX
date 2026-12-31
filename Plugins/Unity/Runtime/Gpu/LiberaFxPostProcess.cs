@@ -42,6 +42,16 @@ namespace LiberaFx.Unity
             return into.Count != 0;
         }
 
+        // #556: the places of the radial blur, for the camera of the CollectModules before.
+        internal static void CollectRadialBlur(List<NativeRadialBlurPoint> into)
+        {
+            into.Clear();
+            foreach (var effect in seen)
+            {
+                effect.CollectRadialBlur(cameraLanes, cameraProjection, into);
+            }
+        }
+
         // The camera in host convention, and the registered effects that it draws.
         static bool Look(Camera camera)
         {
@@ -113,6 +123,7 @@ namespace LiberaFx.Unity
                 LiberaFxPostProcessValues.Forget(camera);
                 if (slots?.Distortion && Application.isPlaying) LiberaFxPostProcessController.ReportMissing(null);
             }
+            var blur = controlled ? LiberaFxPostProcessValues.Blur(camera) : null;
             var active = slots != null || controlled;
             if (!builtinCommands.TryGetValue(camera, out var commands))
             {
@@ -136,6 +147,12 @@ namespace LiberaFx.Unity
             if (controlled)
             {
                 LiberaFxPostProcessValues.Record(commands, camera, slots?.Distortion);
+            }
+            if (blur != null)
+            {
+                if (blur.NeedsDepth) camera.depthTextureMode |= DepthTextureMode.Depth;
+                blur.Draw(commands, (camera.depthTextureMode & DepthTextureMode.Depth) != 0);
+                commands.SetRenderTarget(BuiltinRenderTextureType.CameraTarget);
             }
         }
 

@@ -27,6 +27,7 @@ namespace LiberaFx.Unity
             internal readonly bool[] on = new bool[Modules + 1];
             internal readonly float[,] values = new float[Modules + 1, 8];
             internal float distortionStrength;
+            internal readonly LiberaFxRadialBlur blur = new LiberaFxRadialBlur(); // #556
         }
 
         static readonly int DistortionId = Shader.PropertyToID("_LiberaDistortion");
@@ -50,12 +51,21 @@ namespace LiberaFx.Unity
             System.Array.Clear(view.values, 0, view.values.Length);
             view.distortionStrength = 0;
             var controller = LiberaFxPostProcessController.For(camera);
-            if (!controller) return;
+            if (!controller)
+            {
+                view.blur.Release();
+                return;
+            }
             for (var module = 1; module <= Modules; ++module)
                 weights[module - 1] = Mathf.Clamp01(controller.Weight) * controller.GetModuleWeight((LiberaFxPostProcessModule)module);
             view.distortionStrength = weights[(int)LiberaFxPostProcessModule.Distortion - 1];
             view.on[(int)LiberaFxPostProcessModule.Distortion] = distortion && view.distortionStrength > 0;
-            if (!LiberaFxPostProcess.CollectModules(camera, entries)) return;
+            var any = LiberaFxPostProcess.CollectModules(camera, entries);
+            const int radialBlur = (int)LiberaFxPostProcessModule.RadialBlur;
+            var blurs = view.blur.Prepare(camera, weights[radialBlur - 1], controller.RadialBlurTaps, out var blur);
+            view.on[radialBlur] = blurs;
+            for (var lane = 0; blurs && lane < 3; ++lane) view.values[radialBlur, lane] = blur[lane];
+            if (!any) return;
             if (buffer.Length < entries.Count) buffer = new NativePostProcessModule[Mathf.NextPowerOfTwo(entries.Count)];
             entries.CopyTo(buffer);
             uint count;
@@ -68,14 +78,21 @@ namespace LiberaFx.Unity
             for (var index = 0; index < count; ++index)
             {
                 var item = merged[index];
-                if (item.module == 0 || item.module > Modules) continue; // of a newer library
+                if (item.module == 0 || item.module > Modules || item.module == radialBlur) continue; // of a newer library; #556: from its places
                 view.on[item.module] = true;
                 for (var lane = 0; lane < 8; ++lane) view.values[item.module, lane] = item.values[lane];
             }
         }
 
         /// <summary>The camera's world has no Controller (any more): every module is off.</summary>
-        internal static void Forget(Camera camera) => views.Remove(camera);
+        internal static void Forget(Camera camera)
+        {
+            if (camera && views.TryGetValue(camera, out var view)) view.blur.Release();
+            views.Remove(camera);
+        }
+
+        /// <summary>#556: what draws the buffer of the radial blur of this camera, or null while nothing blurs.</summary>
+        internal static LiberaFxRadialBlur Blur(Camera camera) => views.TryGetValue(camera, out var view) && view.blur.IsOn ? view.blur : null;
 
         /// <summary>The module changes something for this camera, as of its last Prepare.</summary>
         internal static bool IsOn(Camera camera, LiberaFxPostProcessModule module) =>
@@ -107,6 +124,7 @@ namespace LiberaFx.Unity
             }
             commands.SetGlobalFloat(DistortionStrengthId, view.distortionStrength);
             RecordBuffer(commands, distortion);
+            view.blur.Record(commands);
         }
 
         internal static void RecordBuffer(CommandBuffer commands, RenderTexture distortion) =>
@@ -117,7 +135,11 @@ namespace LiberaFx.Unity
             dead.Clear();
             foreach (var camera in views.Keys)
                 if (!camera) dead.Add(camera);
-            foreach (var camera in dead) views.Remove(camera);
+            foreach (var camera in dead)
+            {
+                views[camera].blur.Release();
+                views.Remove(camera);
+            }
         }
     }
 }

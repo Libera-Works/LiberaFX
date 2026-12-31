@@ -172,6 +172,7 @@ namespace LiberaFx.Unity
                     case LiberaNative.LIBERA_DRAW_DEBUG_MODEL: nodes.Add(DebugNode(description, draw)); break;
                     // #302: nothing registers a project's renderer in Unity yet, so its draw is left out, counted and named.
                     case LiberaNative.LIBERA_DRAW_PROJECT: missing.Add(description.DrawString(index, LiberaNative.LIBERA_DRAW_STRING_RENDERER)); break;
+                    case LiberaNative.LIBERA_DRAW_RADIAL_BLUR: break; // #556: its places come from Core with those of the Output Properties
                     case LiberaNative.LIBERA_DRAW_LIGHT:
                         particles.Add(CpuLight(draw, description));
                         kept = true;

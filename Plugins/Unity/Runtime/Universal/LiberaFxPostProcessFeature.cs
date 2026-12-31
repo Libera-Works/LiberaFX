@@ -10,11 +10,13 @@ namespace LiberaFx.Unity.Universal
     {
         LiberaFxRenderTargetPass targets;
         LiberaFxPostProcessValuesPass values;
+        LiberaFxRadialBlurPass blur;
 
         public override void Create()
         {
             targets = new LiberaFxRenderTargetPass();
             values = new LiberaFxPostProcessValuesPass();
+            blur = new LiberaFxRadialBlurPass();
         }
 
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
@@ -36,6 +38,11 @@ namespace LiberaFx.Unity.Universal
                 LiberaFxPostProcessValues.Prepare(camera, slots?.Distortion);
                 values.Setup(camera);
                 renderer.EnqueuePass(values);
+                if (LiberaFxPostProcessValues.Blur(camera) is { } places)
+                {
+                    blur.Setup(places);
+                    renderer.EnqueuePass(blur);
+                }
                 return;
             }
             LiberaFxPostProcessValues.Forget(camera);

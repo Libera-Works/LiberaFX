@@ -193,7 +193,11 @@ namespace LiberaFx.Unity
             if (!ReferenceEquals(ownerPortHost, current))
             {
                 ownerPortPresent = false;
-                screenValuesPresent = false;
+                var cards = current.HasRadialBlurCards(out screenValuesPresent); // #556
+                if (cards != NativeResult.Ok)
+                {
+                    return cards;
+                }
                 for (var index = 0u; index < 256; index++)
                 {
                     var result = current.GetGameIoPortName(index, out var name);

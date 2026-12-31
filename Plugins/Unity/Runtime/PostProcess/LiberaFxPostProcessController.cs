@@ -26,6 +26,16 @@ namespace LiberaFx.Unity
         [SerializeField, HideInInspector]
         float[] moduleReductions = Array.Empty<float>();
 
+        [SerializeField, Range(LiberaFxRadialBlur.FewestTaps, LiberaFxRadialBlur.MostTaps), Tooltip("How often Radial Blur reads the picture for each pixel. More is smoother and costs more.")]
+        int radialBlurTaps = LiberaFxRadialBlur.DefaultTaps;
+
+        /// <summary>#556: how often Radial Blur reads the picture for each pixel, 8 to 48. More is smoother and costs more.</summary>
+        public int RadialBlurTaps
+        {
+            get => radialBlurTaps;
+            set => radialBlurTaps = Mathf.Clamp(value, LiberaFxRadialBlur.FewestTaps, LiberaFxRadialBlur.MostTaps);
+        }
+
         /// <summary>0 to 1, for every module.</summary>
         public float Weight
         {

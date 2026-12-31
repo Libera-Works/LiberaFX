@@ -290,6 +290,9 @@ GpuSystemStopped(Byte[] containerId, Byte[] system)
   'False' <- (containerId known, system known); containerId null; containerId[0]; containerId[15]; containerId[17]; containerId zero; containerId unknown; system null; system[0]; system[15]; system[17]; system zero; system unknown
   gone: disposed <- (containerId known, system known); containerId null; containerId zero; containerId unknown; system null; system zero; system unknown
   gone: 'False' <- containerId[0]; containerId[15]; containerId[17]; system[0]; system[15]; system[17]
+HasRadialBlurCards(out Boolean present)
+  Ok, present 'False' <- ()
+  gone: disposed, present null <- ()
 InstanceSeed(out UInt32 seed)
   Ok, seed 0 <- ()
   gone: disposed, seed null <- ()
@@ -335,6 +338,9 @@ PreviewReport(NativeResult error)
 QualityTier()
   -1 <- ()
   gone: disposed <- ()
+RadialBlurPoints(Double[] cameraToWorld, Double[] projection, NativeRadialBlurPoint[] points, out UInt32 count)
+  InvalidArgument, count 0 <- (cameraToWorld[1], projection[1], points[2]); cameraToWorld[0]; cameraToWorld[3]; cameraToWorld[12]; cameraToWorld[16]; cameraToWorld[17]; cameraToWorld null; projection[0]; projection[3]; projection[12]; projection[16]; projection[17]; projection null; points[0]; points[257]; points null
+  gone: InvalidArgument, count 0 <- (cameraToWorld[1], projection[1], points[2]); cameraToWorld[0]; cameraToWorld[3]; cameraToWorld[12]; cameraToWorld[16]; cameraToWorld[17]; cameraToWorld null; projection[0]; projection[3]; projection[12]; projection[16]; projection[17]; projection null; points[0]; points[257]; points null
 ReadChildValue(Byte[] containerId, UInt64 instance, Byte[] id, out NativeValue value)
   NodeNotFound, value NativeValue{0 0 0 0 0 0} <- (containerId known, instance 1, id known); id[15]; id[17]; id zero; id unknown
   InvalidArgument, value NativeValue{0 0 0 0 0 0} <- containerId null; containerId[0]; containerId[15]; containerId[17]; id null; id[0]
