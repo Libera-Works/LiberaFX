@@ -96,6 +96,8 @@ Lines away are the estimates of the survey, made by reading. They are the upper 
 
 | Step | Content (row of the survey) | Unreal | Unity | Godot | Danger |
 | --- | --- | ---: | ---: | ---: | --- |
+| E1 | Unreal: tests and editor code leave the runtime modules (section 2.6) | about 16,800 lines move, none go away | – | – | medium: saved assets, build of a Shipping game |
+| E2 | The same border in Unity and Godot, and the check in the CI | – | moves | moves | low |
 | F1 | Descriptions are read in place (9) | 200 | 150 | 340 | low |
 | F2 | Values of a step and of the emitter in Core (1, 2) | 1,900 | 1,070 | 1,300 | medium to high: threads, fixed steps |
 | F3 | Read-backs with a tag, field cells, constraints, topology settings (5, 6, 7) | 590 | 940 | 920 | low |
@@ -107,6 +109,33 @@ Lines away are the estimates of the survey, made by reading. They are the upper 
 
 **Stop rule of F5:** one engine first (Unreal: its CPU side is the most sensitive). If the sprites of the benchmark scenes get slower than what the measurement can tell apart, or the sprite code of the engine
 does not come under 500 lines, we stop and look at the design again. F6 starts only after that.
+
+### 2.6 What a game needs, and what the editor needs (user, 2026-12-31)
+
+The part that a finished game needs and the part for the engine's editor stand apart, in modules of their own, so that each can be read, built and moved alone.
+
+Counted on 2026-12-31 (518a7166de):
+
+| Engine | Apart already | Still mixed |
+| --- | --- | --- |
+| Unreal | `LiberaRuntimeForUnrealEditor`, `LiberaGpuEditor`; `LiberaLivePreview` is not in Shipping | `LiberaRuntimeForUnreal` uses `UnrealEd` in editor builds: about 2,300 lines under `WITH_EDITOR` in 46 files (making materials, import, the preview of clips). Tests: 13,275 lines in it, 1,187 in `LiberaGpuRuntime` |
+| Unity | `LiberaFx.Unity.Editor` and the tools are assemblies of their own | 29 files of the runtime name `UNITY_EDITOR` |
+| Godot | the editor part is scripts; the library for release exports has no live preview | 9 files of the library ask whether the editor runs |
+
+Four kinds of code, each with its place:
+
+| Kind | Unreal | In a finished game |
+| --- | --- | --- |
+| Runtime | `LiberaRuntimeCore`, `LiberaGpuRuntime`, `LiberaRuntimeForUnreal`: never `UnrealEd` | yes |
+| Development: live preview, debug drawing, statistics | `LiberaLivePreview`, for all but Shipping | only in development builds |
+| Editor: import, making materials, details, thumbnails | the two editor modules | no |
+| Tests | a module of their own | no |
+
+- **Direction:** editor → runtime, never back. Where the runtime needs something of the editor (a material that is still missing while the author works), it has a small interface that the editor module fills. A finished game leaves it empty.
+- What may stay under `WITH_EDITOR` in the runtime: data that Unreal saves only for the editor, and the functions that the engine calls on a class of the runtime. Each place is on a list with its reason.
+- A class that changes its module keeps its saved assets, with a redirect.
+- **Check in the CI:** a runtime module that names an editor module, or a place that is not on the list, is red. Unity and Godot have the same list. A Shipping game is built and started, as before a release today.
+- The example engine shows the same border: it has no editor part at all.
 
 ## 3. Pyxis, one language
 
@@ -179,11 +208,12 @@ Three lanes that seldom touch the same files:
 | Lane | Steps | Files |
 | --- | --- | --- |
 | Converter | P1 → P8 | `Converter/`, `Editor/Assets/Vm`, `Tools/Write-Vm*` |
-| Frame | F1 → F2 → F4 → F7 | `Core/Source/Host`, `Core/Source/Gpu`, the playback part of the plugins |
+| Frame | E1 → E2 → F1 → F2 → F4 → F7 | `Core/Source/Host`, `Core/Source/Gpu`, the playback part of the plugins |
 | Drawing | F3 → F5 → F6 | `Core/Source/Renderer`, the renderer part of the plugins |
 
 F8 grows with each step. #609 (asset adapters) fits beside them at any time.
 
+- E1 comes first and lands alone: it moves files that the frame and the drawing lanes change afterwards. Until it is in, only the converter lane and F3 in Core work.
 - P2 and F5 change the most and land alone.
 - Each step lands on the batch branch only with the same picture in three engines. After F2, F5 and P4 all shared questions run in the three engines.
 - One comparison of times with the start of the batch at the end, with the computer quiet. Between, a time is taken only for F5 and P7.
@@ -196,3 +226,4 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
 3. A value that nobody reads no longer warns on the CPU (P5). Nothing that is seen changes.
 4. Pyxis → Vela is built for a clean way from Carina to the shader, also where it is somewhat slower. Speed is measured but does not decide (this took the place of "trial only" on the same day).
    The content of node packs in Carina comes after it.
+5. What a game needs and what the editor needs stand in modules of their own (section 2.6). This comes first.
