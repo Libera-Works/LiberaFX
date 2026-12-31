@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Globalization;
+using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using LiberaFx.Converter.Gpu;
@@ -214,7 +216,7 @@ internal static partial class VelaValueTests
                         var place = $"{item.Name}, {kernel.Stage}, step {step}, particle {word / (item.Stride / 4)}, {types[word % (item.Stride / 4)].Name}";
                         if (types[word % (item.Stride / 4)].Type is GpuType.Int or GpuType.UInt or GpuType.Bool) { faults.Add($"{place}: {a}, not {b}"); continue; }
                         float x = BitConverter.UInt32BitsToSingle(a), y = BitConverter.UInt32BitsToSingle(b), far = Math.Abs(x - y) / Math.Max(1, Math.Abs(x));
-                        if (!(far <= Tolerance) && Math.Abs(x - y) <= Cancelled(item, word / (item.Stride / 4), types[word % (item.Stride / 4)].Name)) { cancelled.Add($"{place}: {x:R}, not {y:R}"); continue; }
+                        if (!(far <= Tolerance) && Math.Abs(x - y) <= Cancelled(item, word / (item.Stride / 4), word % (item.Stride / 4), vm)) { cancelled.Add($"{place}: {x:R}, not {y:R}"); continue; }
                         if (!(far <= worst)) (worst, worstPlace) = (far, place);
                         if (!(far <= Tolerance)) faults.Add($"{place}: {x:R}, not {y:R}");
                     }
@@ -246,16 +248,35 @@ internal static partial class VelaValueTests
 
     // The made-up inputs of the operations go up to 1000. Where two such numbers nearly cancel, the driver's choice which multiplication it joins with
     // the addition shows in the result: Lerp(380.006, -975.453, 0.2808846) is -0.7215177 or -0.7215299 in single precision. 0 for a sample.
-    private static float Cancelled(Case item, int particle, string name)
+    private static float Cancelled(Case item, int particle, int place, ReadOnlySpan<byte> now)
     {
-        // SparkPortal's Out is 4.6 times a noise that is read at the sine and the cosine of 6.28 times the place on the ring: one rounding of the place (1.2e-7) comes out up to a hundred times as large.
-        if (name == "Out" && item.Name.StartsWith("SparkPortal-", StringComparison.Ordinal)) return 2 * Tolerance;
+        if (item.Name.StartsWith("SparkPortal-", StringComparison.Ordinal)) return OutwardFromTheRing(item, particle, place, now);
         if (item.SpawnShader is not null || item.Spawn is not null) return 0;
         var largest = 0f;
         foreach (var (word, type) in item.Update!.Record.Named.Values)
             for (var lane = 0; type is not (GpuType.Int or GpuType.UInt or GpuType.Bool) && lane < ParticleAbi.FloatComponentCount(type); ++lane)
                 largest = Math.Max(largest, Math.Abs(BitConverter.ToSingle(item.First, particle * item.Stride + (word + lane) * 4)));
         return largest * 1e-7f;
+    }
+
+    /// <summary>
+    /// SparkPortal holds a new spark on its ring ("held on its line"), and its Velocity there is a speed times Normalize(place on the ring - middle of the ring). Both places come from the emitter's matrix, so each
+    /// has the rounding of a sum as large as itself: 0.9 * 1.75 + 1 is 2.5749998 when the product is rounded first and 2.575 when a driver joins the two. The made-up waves of the test make the ring as small as
+    /// 0.7 mm, and then one such rounding (2.4e-7) turns the direction by 3e-4. So: one rounding of each place, over their distance, times the speed. Only for a Velocity that points along that line.
+    /// </summary>
+    private static float OutwardFromTheRing(Case item, int particle, int word, ReadOnlySpan<byte> now)
+    {
+        const int velocity = 8; // Row 2 of the particle (Editor/Assets/Gpu/Layout.json), which this sample stores.
+        if (word is < velocity or >= velocity + 3 || item.Update?.Record.Named.TryGetValue("Line", out var line) != true) return 0;
+        var at = particle * item.Stride;
+        var row = MemoryMarshal.Cast<byte, float>(now.Slice(at, item.Stride));
+        // (0, 1.75, 0) of the sample with the emitter's matrix of the test (constants, below).
+        var middle = new Vector3(0.325f, 2.575f, -0.25f);
+        var (outward, speed) = ((new Vector3(row[0], row[1], row[2]) - middle) / row[line.Word], new Vector3(row[velocity], row[velocity + 1], row[velocity + 2]));
+        var (distance, length) = (outward.Length(), speed.Length());
+        if (!(distance > 0 && length > 0) || !(Math.Abs(Vector3.Dot(outward, speed)) > 0.999f * distance * length)) return 0;
+        var rounding = new Vector3(MathF.BitIncrement(middle.X) - middle.X, MathF.BitIncrement(middle.Y) - middle.Y, MathF.BitIncrement(-middle.Z) + middle.Z).Length();
+        return length * 2 * rounding / distance;
     }
 
     [GeneratedRegex("none$|^set0-place[2-4].*outread3$|^set1-place0, outread4$")]
