@@ -11,8 +11,8 @@ auto SpawnableHost::noGraphicsWarning() const -> std::string
 {
     auto particles = false, fluids = false, grids = false, points = false, depth = false;
     const auto world = [&](const CpuParticleWorld* cpu) {
-        depth = depth || cpu && cpu->usesSceneDepth();
-        points = points || cpu && cpu->readsGpuPointSets();
+        depth = depth || (cpu && cpu->usesSceneDepth());
+        points = points || (cpu && cpu->readsGpuPointSets());
     };
     const auto scope = [&](const std::vector<std::uint8_t>& gpu, const std::vector<std::uint8_t>& render) {
         if (gpu.empty()) return;

@@ -200,7 +200,6 @@ auto NamedIo::createInto(ImplPtr impl, const NamedIoPort* ports, std::size_t cou
         return Result::InvalidArgument;
     }
     {
-        auto& instance = impl->instance;
         impl->ports.reserve(count);
         impl->names.reserve(count);
         for (auto i = std::size_t{}; i < count; ++i)

@@ -5,6 +5,8 @@
 #include "LbCpuParticlesInternal.h"
 #include "LbCpuParticleParallel.h"
 
+#include <utility>
+
 namespace liberafx::cpu_particle_detail {
 auto System::reserveSlots(std::size_t needed) noexcept -> Result
 {

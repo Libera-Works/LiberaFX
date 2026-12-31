@@ -8,6 +8,8 @@
 #include "LbValueRules.h"
 #include "LbVmReference.h"
 
+#include <utility>
+
 namespace liberafx::vfx_evaluation_detail
 {
 using namespace vfx_runtime_detail;

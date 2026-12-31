@@ -397,7 +397,6 @@ auto System::evaluateBatch(BatchWork& work, const std::uint32_t* particles, std:
     const HostQualitySnapshot& quality, bool* commandsStarted, std::vector<std::uint32_t>* deaths,
     std::size_t* failedAt, BatchEvents* blockEvents) noexcept -> Result
 {
-    const auto& plan = *work.plan;
     if (failedAt) *failedAt = 0;
     if (work.uniformStatus != Result::Ok) return work.uniformStatus;
     auto valuesPhase = phase_timers::Scope{phase_timers::Phase::BatchValues};

@@ -1,5 +1,7 @@
 #include "LbGeneratorPoolInternal.h"
 
+#include <utility>
+
 namespace liberafx
 {
 

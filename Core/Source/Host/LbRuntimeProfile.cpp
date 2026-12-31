@@ -51,7 +51,7 @@ bool validName(std::string_view name) noexcept
 {
     if (name.empty() || name.size() > kLbMaxNameLength) return false;
     for (const auto c : name)
-        if (!(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-' || c == ' ' || c == '.'))
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == ' ' || c == '.'))
             return false;
     return true;
 }

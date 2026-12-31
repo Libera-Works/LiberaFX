@@ -3,6 +3,7 @@
 #include "liberafx/engine/Math/LbRandom.generated.h"
 #include "liberafx/engine/Renderer/LbRibbonAdapterDefinition.h"
 #include "liberafx/engine/Renderer/LbRibbonPointGroups.h"
+#include <utility>
 
 namespace liberafx::ribbon_adapter {
 
@@ -32,6 +33,7 @@ class Geometry final {
     LiberaResult created_ = LIBERA_OK;
     std::unique_ptr<RenderGraphEvaluator> evaluator_;
     HostQualitySnapshot quality_{};
+    ScopeClock clock_{};
     std::vector<RenderParticle> renderParticles_;
     PointGroups groups_;                         // #487: which of renderParticles_ are the same point
     bool grouped_ = false;                       // groups_ belongs to the topology as last built (a Point Set's only)
@@ -325,7 +327,7 @@ class Geometry final {
         }
         if (evaluator_->setContext(draw, 1.0) != Result::Ok || evaluator_->setView(view, camera.projection) != Result::Ok ||
             evaluator_->setQuality(quality_) != Result::Ok ||
-            (program.readsTime() && evaluator_->setTime(time) != Result::Ok)) // the scope's seconds, as history takes
+            (program.readsTime() && evaluator_->setClock(clock_) != Result::Ok))
             return LIBERA_INVALID_ARGUMENT;
         // #149: Age is the distance along the strip from its newest (last) point and Life the strip's length, so
         // Normalized Age runs 0 (newest) .. 1 (oldest); a strip without length uses the point's place (life 1).
@@ -743,6 +745,7 @@ public:
     // #109: the host quality the Render Graph's Scalability / Quality Tier nodes read from the next
     // update on (High until set, or when the tier is not Known).
     void setQuality(const HostQualitySnapshot& quality) noexcept { quality_ = quality; }
+    void setClock(const ScopeClock& clock) noexcept { clock_ = clock; } // #562: what its Render Graph reads
     // #254: false = the next updates keep Trail history and the topology running but build no mesh (counts are 0), for a
     // ribbon no view draws at its quality tier and LOD band. True again builds from the next update on.
     void setBuildMesh(bool build) noexcept { buildMesh_ = build; }

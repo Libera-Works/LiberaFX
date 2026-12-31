@@ -52,9 +52,9 @@ else()
     add_test(NAME liberafx_cpu_particle_batch_signal_tests COMMAND liberafx_cpu_particle_batch_tests)
     add_test(NAME liberafx_cpu_particle_batch_group_tests COMMAND liberafx_cpu_particle_batch_tests)
 endif()
-# Every fixture runs on 1, 2 and 8 lanes (#151): past the CI's 90 s default under ASan.
+# Every fixture runs on 1, 2 and 8 lanes (#151): more than 6 minutes under ASan on the CI.
 set_tests_properties(liberafx_cpu_particle_batch_tests liberafx_cpu_particle_batch_logic_tests liberafx_cpu_particle_batch_event_tests
-    liberafx_cpu_particle_batch_signal_tests liberafx_cpu_particle_batch_group_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 360)
+    liberafx_cpu_particle_batch_signal_tests liberafx_cpu_particle_batch_group_tests PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900)
 # #316: Current Phase and Phase Time in the particle stages are the owner's.
 add_executable(liberafx_cpu_particle_phase_tests tests/Particles/CpuParticlePhaseTests.cpp)
 target_link_libraries(liberafx_cpu_particle_phase_tests PRIVATE liberafx_runtime)

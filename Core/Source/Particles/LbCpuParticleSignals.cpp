@@ -3,6 +3,8 @@
 #include "LbCpuParticlesInternal.h"
 #include "../Vm/LbVfxProgramAccess.h"
 
+#include <utility>
+
 namespace liberafx {
 using namespace cpu_particle_detail;
 

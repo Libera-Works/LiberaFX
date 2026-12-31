@@ -140,6 +140,7 @@ auto resultName(Result result) -> std::string
     case Result::InstructionBudgetExceeded: return "InstructionBudgetExceeded";
     case Result::ArithmeticOverflow: return "ArithmeticOverflow";
     case Result::CounterOverflow: return "CounterOverflow";
+    case Result::ValueReplaced: return "ValueReplaced";
     }
     return "RuntimeError" + std::to_string(static_cast<int>(result));
 }

@@ -22,7 +22,7 @@ struct Rule final
     std::uint8_t needs, may, variants;
     bool table, material;
 };
-constexpr std::uint8_t kLbA = 1, kLbB = 2, kLbC = 4, kLbD = 8, kLbAB = 3, kLbABC = 7, kLbABCD = 15;
+constexpr std::uint8_t kLbA = 1, kLbB = 2, kLbD = 8, kLbAB = 3, kLbABC = 7, kLbABCD = 15;
 constexpr auto number(Op operation) -> std::uint32_t { return static_cast<std::uint32_t>(operation); }
 using Fused = procedural::FusedPixelOperation;
 constexpr auto number(Fused operation) -> std::uint32_t { return static_cast<std::uint32_t>(operation); }
