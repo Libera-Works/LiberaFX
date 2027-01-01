@@ -137,6 +137,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxRuntimeProfile.Clear();
                 Time.fixedDeltaTime = .02f;
                 packages.Clear();
+                LiberaFxSharedSimulation.ClearPreparedPools(); // each effect of a scene prepares one, and there is room for 64
                 if (scene.effects.Any(effect => effect.depth)) LiberaFxSceneDepth.Release();
                 Application.logMessageReceivedThreaded -= Hear;
                 if (seen)

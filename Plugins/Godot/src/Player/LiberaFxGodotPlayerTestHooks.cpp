@@ -14,6 +14,11 @@
 
 namespace liberafx::godot_adapter {
 
+void LiberaFxEffect::_test_clear_prepared_pools()
+{
+    if (is_inside_tree()) shared_world()->prepared.clear();
+}
+
 Dictionary LiberaFxEffect::_test_span_times()
 {
     auto& times = spanTimes();

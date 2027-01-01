@@ -72,6 +72,11 @@ namespace LiberaFx.Unity
                 return LiberaNative.libera_prepared_cache_prepare(owner.preparedCache, source, (ulong)bytes.Length,
                     options.capacity, options.preparationWorkers, &host);
         }
+        /// <summary>Forgets what was prepared; effects that play keep their hosts. For tests, which start from nothing.</summary>
+        internal static void ClearPreparedPools()
+        {
+            if (instance && instance.preparedCache != 0) LiberaNative.libera_prepared_cache_clear(instance.preparedCache);
+        }
         // NotReady when no prepared host is free for these bytes and options: play on a plain one then.
         internal static unsafe NativeResult Acquire(byte[] bytes, PreparedHostOptions options, out NativeSpawnableHost host)
         {

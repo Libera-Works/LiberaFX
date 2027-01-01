@@ -13,6 +13,7 @@ var places: Array[Transform3D] = []
 var sources := {}
 var receivers := {}   # name -> [node, places it is asked about]
 var camera: Camera3D
+var eyes: Array[Camera3D] = []   # the cameras that the steps of a scene add: without a view they stand beside ours, in the root
 var stage: Node   # what the scene plays in: the window, or a world of its own that is seen in pictures
 var beside: SubViewport   # what the second camera sees
 var folder: String
@@ -56,6 +57,7 @@ func run() -> void:
 		record["errors"] = errors
 		if players:
 			players[0]._test_lose_fluid_readbacks(0)
+			players[0]._test_clear_prepared_pools()   # they stay as long as the game, and there is room for 64
 		Engine.physics_ticks_per_second = 60
 		for node in holders + sources.values() + bodies.values() + receivers.values().map(func(item: Array) -> Node: return item[0]):
 			node.queue_free()
@@ -65,7 +67,11 @@ func run() -> void:
 			beside.queue_free()
 		if stage != root:
 			stage.queue_free()
+		for eye in eyes:
+			eye.queue_free()
+		eyes.clear()
 		see(true)
+		camera.make_current()
 		ClassDB.class_call_static("LiberaFxQuality", "set_tier", -1)
 		var file := FileAccess.open(output.path_join(scene["name"] + ".json"), FileAccess.WRITE)
 		file.store_string(JSON.stringify(record, "", true, true))
@@ -369,11 +375,13 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 			"effectCamera":
 				var own := Camera3D.new()
 				stage.add_child(own)
+				eyes.append(own)
 				aim(own, step["view"])
 				player.camera_path = player.get_path_to(own)
 			"otherCamera":
 				var next := Camera3D.new()
 				stage.add_child(next)
+				eyes.append(next)
 				aim(next, step["view"])
 				next.make_current()
 			"profile":

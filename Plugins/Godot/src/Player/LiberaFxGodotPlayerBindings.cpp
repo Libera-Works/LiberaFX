@@ -340,6 +340,7 @@ void LiberaFxEffect::_bind_methods()
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_cpu_particles", "system_id"),
         &LiberaFxEffect::_test_read_cpu_particles);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_span_times"), &LiberaFxEffect::_test_span_times);
+    godot::ClassDB::bind_method(godot::D_METHOD("_test_clear_prepared_pools"), &LiberaFxEffect::_test_clear_prepared_pools);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_configuration_warnings"), &LiberaFxEffect::_test_configuration_warnings);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_read_model_vertices"), &LiberaFxEffect::_test_read_model_vertices);
     godot::ClassDB::bind_method(godot::D_METHOD("_test_graphics_memory"), &LiberaFxEffect::_test_graphics_memory);

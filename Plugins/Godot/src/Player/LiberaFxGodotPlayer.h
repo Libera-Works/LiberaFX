@@ -391,6 +391,7 @@ public:
     // #257: the span times (SpanTimes, ms summed over the frames since the last call) as process, world, complete,
     // render and frames; reading resets them.
     Dictionary _test_span_times();
+    void _test_clear_prepared_pools(); // a test starts from nothing; effects that play keep their hosts
     godot::PackedStringArray _test_configuration_warnings() const { return _get_configuration_warnings(); }
     // #192: the vertices of each Procedural Model that plays, as they are drawn (PackedVector3Array, the mesh's space).
     godot::Array _test_read_model_vertices();
