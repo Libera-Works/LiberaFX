@@ -403,7 +403,7 @@ auto SpawnableHost::setTimeScale(double ratio) -> Result {
   if (impl_->operationActive) {
     return Result::Busy;
   }
-  if (!std::isfinite(ratio) || ratio < 0 || ratio > LIBERA_MAX_TIME_SCALE) return Result::InvalidArgument;
+  if (!std::isfinite(ratio) || ratio < 0 || ratio > int(LIBERA_MAX_TIME_SCALE)) return Result::InvalidArgument;
   impl_->timeScale = ratio;
   return Result::Ok;
 }

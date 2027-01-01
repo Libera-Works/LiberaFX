@@ -195,7 +195,7 @@ void LiberaRenderViewSetup::Apply(const UWorld* world, FSceneView& view)
             return;
         }
         view.HiddenPrimitives.Add(token);
-        if (!use.bReported && now - use.Seen > LIBERA_RENDER_VIEW_UNSEEN_MS / 1000.0)
+        if (!use.bReported && now - use.Seen > int32(LIBERA_RENDER_VIEW_UNSEEN_MS) / 1000.0)
         {
             use.bReported = true;
             UE_LOG(LogLiberaRenderViews, Warning,
