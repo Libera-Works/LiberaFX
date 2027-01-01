@@ -90,7 +90,6 @@ class LIBERAGPURUNTIME_API FLiberaGpuEffect
 {
 public:
     using FProgram = std::shared_ptr<const liberafx::gpu_payload::Program>;
-    static constexpr uint64 MaximumGpuBytes = 256ull * 1024 * 1024;
 
     // A texture's package identity to its UTexture2D; null when it is missing or not a Texture2D. builtin:white and
     // builtin:sceneDepth never reach it.

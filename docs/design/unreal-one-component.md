@@ -60,7 +60,6 @@ Each step lands alone when it is green. Full Unreal automation after 2, 4, 5 and
 **A fault.** `IgnoredEffects` of a Field Source (LiberaFieldComponents.h:119) takes the inner class. The documentation says it takes effects. In the editor nothing can be chosen, because the inner one exists only after Play. Unity (`LiberaFxEffect`) and Godot (the path of a player) take the effect. The repair has a test that chooses the public component before Play. The same class is in the event (`Source`, LiberaRuntimeTypes.h:270), beside `Effect`. Both become the public component in step 0.
 
 **Dead, to delete in step 0** (nobody calls them, tests included):
-- MaximumGpuBytes (LiberaGpuEffect.h:94)
 - LiberaIsOrthographic (LiberaCameraProjection.h:45)
 - IsModel (LiberaGpuCpuSprites.h:88)
 - LiberaSetFluidPoolIdleLimit (LiberaGpuFluidPool.h:26, .cpp:125)

@@ -282,7 +282,8 @@ bool FLiberaGpuInterpreterReadbackTest::RunTest(const FString& parameters)
     auto first = TestState(1);
     auto edited = TestState(3);
     FTestParticle result[4]{};
-    ENQUEUE_RENDER_COMMAND(LiberaGpuReadbackTest)([first, edited, &result](FRHICommandListImmediate& commandList)
+    bool revoked[2]{}, open[2]{};
+    ENQUEUE_RENDER_COMMAND(LiberaGpuReadbackTest)([first, edited, &result, &revoked, &open](FRHICommandListImmediate& commandList)
     {
         auto read = [&commandList](const TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe>& state, FTestParticle& output)
         {
@@ -301,16 +302,27 @@ bool FLiberaGpuInterpreterReadbackTest::RunTest(const FString& parameters)
                 readback.Unlock();
             }
         };
-        first->Dispatch(commandList, FTestStep(*first, 1, 0.5f).Get());
+        // Rate, bursts and the matrices of the emitter come with the step, so the step is what revokes: what was taken before it is no longer
+        // current, but a draw that is already recorded may go on.
+        const auto step = [&](int32 index, uint32 births, float delta)
+        {
+            const auto lease = FLiberaGpuParticleConsumerLease::Acquire(first->ParticleResources);
+            first->Dispatch(commandList, FTestStep(*first, births, delta).Get());
+            revoked[index] = lease && !lease->IsCurrent();
+            open[index] = lease && lease->CanSubmit();
+        };
+        step(0, 1, 0.5f);
         read(first, result[0]);
         edited->Dispatch(commandList, FTestStep(*edited, 1, 0.5f).Get());
         read(edited, result[1]);
-        first->Dispatch(commandList, FTestStep(*first, 0, 0.5f).Get()); // with the birth again it would be new: a step of 0, and no age
+        step(1, 0, 0.5f); // with the birth again it would be new: a step of 0, and no age
         read(first, result[2]);
         first->Dispatch(commandList, FTestStep(*first, 0, 2).Get()); // the Lifetime
         read(first, result[3]);
     });
     FlushRenderingCommands();
+    TestTrue(TEXT("A step with births revokes what was taken before it"), revoked[0] && open[0]);
+    TestTrue(TEXT("So does a step without births"), revoked[1] && open[1]);
     TestTrue(TEXT("Spawn and update produced a live particle"), result[0].SeedAlive.Y == 1);
     TestTrue(TEXT("GPU position changed"), FMath::IsNearlyEqual(result[0].PositionAge.X, 1.0f));
     TestEqual(TEXT("The first Update of a new particle has a step of 0 (#562)"), result[0].PositionAge.W, 0.0f);

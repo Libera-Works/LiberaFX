@@ -111,8 +111,8 @@ GPU Fluid2D smoke/ink
   {nodeId, settings, renderer} when fluid programs are present. Container
   snapshots stay GpuParticle with gpuState.fluid2D marking fluid mode. Mixed
   particle/fluid scopes and SpawnableGroup template scopes use the same package
-  host. Settings are validated transactionally, including IDs, scope limits and
-  the 256 MiB native-buffer/texture budget. Optional content is determined by
+  host. Settings are validated transactionally, including IDs and scope limits.
+  All that is live in one effect may hold 512 MiB (Core counts it). Optional content is determined by
   field presence and type, not a historical manifest-version branch.
   Unreal dispatches the shipped LiberaFluid2D global shader only; package shader
   source is never compiled or executed. Each fluid owns seven float4 grid
@@ -139,7 +139,7 @@ GPU Fluid3D smoke/fire/water (docs/design/fluid-3d.md)
   Fluid3D); a top-level gpuState marker is accepted only when it agrees.
   Unreal dispatches the shipped LiberaFluid3D kernels (Shader SDK output, never
   package source) over eight pooled float4 grids (144 bytes per cell, counted
-  in the 256 MiB scope budget) and draws the domain box by ray marching
+  in the 512 MiB of the effect) and draws the domain box by ray marching
   (LiberaFluid3DVolume, after tonemap, no depth test yet). The Draw Matrix (or
   the owner) places the box; pushing Fields read the effect's packed World Field
   data; a fieldSource runs Collect into the W6-3 readback ring. GPU particles
