@@ -1513,7 +1513,7 @@
       "group": "particles",
       "summary": "GPU particle compiler (LiberaFx.Converter.Gpu), GPU editor workspace, program delivery and the per-engine compute runtimes.",
       "paths": [
-        "Tests/GpuVariableTests.cs", "Tests/IrHeadTests.cs", "Tests/PyxisTextTests.cs", "Tests/VelaFields.cs", "Tests/VelaPrograms.cs", "Tests/VelaTests.cs", "Tests/VelaValueTests.cs", "Tests/Fixtures/Vela/**",
+        "Tests/GpuVariableTests.cs", "Tests/IrHeadTests.cs", "Tests/LoweredParticles.cs", "Tests/PyxisCount.cs", "Tests/PyxisTextTests.cs", "Tests/VelaFields.cs", "Tests/VelaPrograms.cs", "Tests/VelaTests.cs", "Tests/VelaValueTests.cs", "Tests/Fixtures/Vela/**",
         "Tests/GpuFastMathTests.cs",
         "Tests/IrOwnerTests.cs",
         "Core/include/liberafx/GpuFrame.h",
