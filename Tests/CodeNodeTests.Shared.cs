@@ -256,6 +256,15 @@ internal static partial class CodeNodeTests
                 }
                 Speak("en");
 
+                // An assistant that reads the graph is told the mistakes of the kind of place, also when no node of a picture is left.
+                Put(shown.Box, "output Picture = floor(2)");
+                Wait(shown.Window);
+                var whole = LiberaFxMcpTools.GetGraph(new ActiveGraphProvider(graph));
+                while (!whole.IsCompleted) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
+                Require(whole.GetAwaiter().GetResult().Contains("The graph of a picture has no node", StringComparison.Ordinal), $"{kind}: an assistant reads no mistake: {whole.Result}");
+                Put(shown.Box, text);
+                Wait(shown.Window);
+
                 graph.NavigateToGraph(1);
                 Wait(shown.Window);
                 card = graph.Nodes.Single(node => node.IsCode);

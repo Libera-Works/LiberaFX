@@ -66,9 +66,17 @@ public sealed partial class LiberaFxMcpTools
         if (withText) result["code"] = graph.Code;
         result["inputs"] = Pins(GroupBoundarySchema.IsInput, GroupBoundarySchema.InputPortId);
         result["outputs"] = Pins(GroupBoundarySchema.IsOutput, GroupBoundarySchema.OutputPortId);
-        if (graph.Nodes.Any(node => EffectReader.IsClosed(node.Kind)) && CodeText.Read(graph.Code!, Guid.Empty, graph) is { HasMistakes: true } read)
+        if (graph.Nodes.Any(node => EffectReader.IsClosed(node.Kind)) && ReadAgain(graph) is { HasMistakes: true } read)
             result["mistakes"] = new JsonArray([.. read.Problems.Where(problem => problem.Kind != EffectProblemKind.Note).Select(problem => (JsonNode)$"line {problem.Line}, column {problem.Column}: {problem.Message}")]);
         return result;
+    }
+
+    // An answer has the graph and not its place, and a text whose calls are all mistakes has no node that tells it. The reading that gives the nodes of the graph is the right one.
+    private static CodeRead ReadAgain(GraphSnapshot graph)
+    {
+        foreach (var place in new[] { NodePlace.CpuUpdate, NodePlace.ProceduralMaterial, NodePlace.ProceduralTexture })
+            if (CodeText.Read(graph.Code!, Guid.Empty, graph, place) is var read && read.Graph.Nodes.Select(node => node.Kind).SequenceEqual(graph.Nodes.Select(node => node.Kind))) return read;
+        return CodeText.Read(graph.Code!, Guid.Empty, graph);
     }
 
     /// <summary>The id of a pin that a plan names by what the text calls it.</summary>

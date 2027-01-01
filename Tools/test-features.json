@@ -529,7 +529,7 @@
       ],
       "dependsOn": ["graph-model", "vfx-program"],
       "tests": {
-        "dotnet": ["--effect-language", "--code-text", "--code-node", "--expression-nodes", "--formula-fields", "--formula-many", "--project-text", "--project-save"]
+        "dotnet": ["--effect-language", "--code-text", "--code-pictures", "--code-node", "--expression-nodes", "--formula-fields", "--formula-many", "--project-text", "--project-save"]
       },
       "smoke": {
         "dotnet": ["--effect-language", "--expression-nodes"]

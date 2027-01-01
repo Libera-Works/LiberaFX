@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LiberaFx.Converter.Cpu;
 
 namespace LiberaFx.Models.Graph;
 
@@ -36,9 +37,13 @@ public static class PictureGroups
     private static bool Takes(string source, string target) => (IsPictureValue(source) || source == "Bool" || GraphEnumBranchSchema.IsEnumPort(source)) && IsPictureValue(target) && PictureTypes.Takes(source, target);
     private static bool IsPictureValue(string type) => type is "Float" or "Int32" or "FloatX2" or "FloatX3" or "FloatX4" or "Color";
 
-    /// <summary>The graph without groups, or the same object when it has none. Not strict: a value of a use that cannot be put in is left out.</summary>
+    /// <summary>The graph without groups and reroutes, or the same object when it has none. Not strict: a value of a use that cannot be put in is left out.</summary>
     public static GraphSnapshot Flatten(GraphSnapshot graph, bool strict = true)
     {
+        // A reroute only hands a value on; so does a second name for a line of a text (`b = a`).
+        if (HasReroute(graph))
+            try { graph = RerouteLowering.Lower(graph); }
+            catch (InvalidDataException) when (!strict) { }
         if (!Has(graph)) return graph;
         try { graph = GroupExposedItems.Materialize(graph); }
         catch (InvalidDataException) when (!strict) { }
@@ -79,6 +84,8 @@ public static class PictureGroups
         }
         return graph with { Nodes = result, Connections = kept };
     }
+
+    private static bool HasReroute(GraphSnapshot graph) => graph.Nodes.Any(node => node.Kind.Value is "Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage" || node.Kind == GraphNodeKind.GraphGroup && node.ChildGraph is { } child && HasReroute(child));
 
     // The nodes of this level and of the groups in it. A wire at a group goes to the boundary node that its pin stands for.
     /// <param name="singles">Gets the wires to one number that come from one number: all four channels of it are the same, so no first one has to be taken out of it.</param>

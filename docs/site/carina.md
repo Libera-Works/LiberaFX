@@ -71,7 +71,7 @@ Once you know how values, names and pins are written, you can read any node line
 - **Multiple outputs** are read with a dot, such as `particleAttributes.velocity`. Without a dot, the name reads the node's first output.
 - **Names with spaces** stand in backticks, such as `` `Glow material` ``.
 - **A named reroute** is only a name: `` `Wind speed` = speed `` gives the value a second name, and other lines read `` `Wind speed` ``. The cards that you place to read it stand in `"layout"`, not in the code.
-- **A calculation of several steps** can be written in the editor as the text of a [Code node](code-node.md). Its graph has `"view": "code"` in its `"settings"`, its lines stand in the file as you typed them, with their comments, and only there can you write conditions such as `x > 1 ? a : b`.
+- **A calculation of several steps** can be written in the editor as the text of a [Code node](code-node.md). Its graph has `"view": "code"` in its `"settings"`, its lines stand in the file as you typed them, with their comments, and only there can you write conditions such as `x > 1 ? a : b`. A saved asset with such a text for a picture also has `"picture": true`.
 - **Arithmetic operators** `+`, `-`, `*` and `/` are one node each. Every other node is called by its name; you can see a node's call name in the saved project file.
 - **Nodes without a readable value** need no name and no `=`. When a graph has several of the same kind, they have names all the same, such as `outputProperty2 = outputProperty(...)`.
 
