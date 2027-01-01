@@ -118,9 +118,6 @@ internal static class TranslationWordTests
                 var entry = new NodeCatalogEntryViewModel(GraphNodeDefinition.All.Single(definition => definition.Kind.Value == kind));
                 Require(NodeCatalogViewModel.GroupEntries([entry], former).Count == 1 && !entry.Name.Contains(former, StringComparison.Ordinal), $"'{former}' finds {kind}, whose name is '{entry.Name}'");
             }
-            foreach (var (_, key) in LiberaFx.Converter.Gpu.GpuFinishUniforms.Ports)
-                Require(GpuNodeCards.UniformSearchTerms(key).Contains(text.GetEnglishOrDefault("Gpu.Uniform." + key, "?"), StringComparison.Ordinal),
-                    $"the kernel's search finds {key} by its English label");
         }
         finally
         {

@@ -2,8 +2,5 @@
   "Field.Published": "This fluid is a Field. GPU Particles in the same scope read it by its name with World Field:",
   "Field.Output.velocity": "Velocity (m/s)",
   "Field.Output.density": "Density / water depth",
-  "Field.Output.temperature": "Temperature",
-  "Field.WorldAddFirst": "Add a World Field in the World Field graph first, then add a World Field node.",
-  "Field.WorldField": "World Field",
-  "Field.WorldOutput": "Output"
+  "Field.Output.temperature": "Temperature"
 }

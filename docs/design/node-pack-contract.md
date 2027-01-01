@@ -303,9 +303,8 @@ the flow, constraints, the orientation default, and the rows of a Matrix value (
 
 World Field's input was registered as Float against its own type rule; corrected with #322.
 
-With each move, the operator's cases in `GpuCompiler` (validation) and `RegisterBytecode` go. `GpuDsl` (text form) and
-`GpuWorkspaceView.Graph.cs` (editor) also have cases per operator. Neither is part of this contract: until they read the table, a project
-operator has the plain call form and the plain node look.
+With each move, the operator's cases in `GpuCompiler` (validation) and `RegisterBytecode` go. `GpuDsl` (text form) also has
+cases per operator. It is not part of this contract: until it reads the table, a project operator has the plain call form.
 
 Whether a GPU Render Graph may use an operator is data: `renderGraph` in `operators.json`. No built-in operator is limited to Spawn or
 to Update, so there is no field for that.

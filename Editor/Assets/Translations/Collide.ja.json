@@ -31,11 +31,9 @@
   "Collide.Out.Position": "位置",
   "Collide.Out.Velocity": "速度",
   "Collide.Out.Hit": "Hit",
-  "Collide.Shape": "形状",
   "Collide.ShapeOption.0": "平面（地面）",
   "Collide.ShapeOption.1": "球",
   "Collide.ShapeOption.2": "箱",
   "Collide.ShapeOption.3": "球の中",
-  "Collide.ShapeOption.4": "箱の中",
-  "Collide.ShapeHelp": "Collide Shape は、Field を使わずにパーティクルを平面・球・箱で跳ね返します。動いたあとの position と velocity をつなぎます。settings は（半径, Bounce, Friction）、center は平面の点か形の中心、size は平面の法線、（球の半径, 0, 0）、箱の半分の大きさです。「[[Collide.RadiusFromSize]]」をオンにすると、settings の半径の代わりに、パーティクルの Size の小さいほうの辺の半分 × [[Collide.SizeFactor]] を使います。同じ衝突の出力には同じ倍率を入れます。出力（position、velocity、hit）ごとに 1 つのノードを使います。CPU の「[[Collide.Node.CollidePlane]]」「[[Collide.Node.CollideSphere]]」「[[Collide.Node.CollideBox]]」と同じ計算です。"
+  "Collide.ShapeOption.4": "箱の中"
 }

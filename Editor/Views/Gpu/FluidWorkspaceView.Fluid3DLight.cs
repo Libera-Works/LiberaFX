@@ -16,11 +16,11 @@ namespace LiberaFx.Views.Gpu;
 
 // The light on smoke and fire in the Fluid 3D inspector (docs/design/fluid-3d-light.md, 5): the choice of the light, the
 // colour and strength of the shadow; everything else is folded away, as its start values are meant to be left alone.
-public partial class GpuWorkspaceView
+public partial class FluidWorkspaceView
 {
     private bool _fluid3DLightMoreExpanded;
 
-    private void BuildFluid3DLight(GpuWorkspaceViewModel vm)
+    private void BuildFluid3DLight(FluidWorkspaceViewModel vm)
     {
         var text = LocalizationService.Shared;
         var settings = vm.State.Fluid3D!;

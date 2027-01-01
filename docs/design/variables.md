@@ -53,8 +53,7 @@ value per particle); its Set Variable has a condition where the others have a Si
   `condition ? value : the value so far`, and the flow's Spawn kernel writes an initial value other than 0. The engines get
   ordinary attributes and need nothing new. In kernel text: `variable "hits" = 0.0;`, `read("hits")` and
   `set "hits" = read("hits") + 1.0 when landed;` (without `when`: every step).
-- `Editor/Services/Gpu/GpuVariableEdits.cs`: name and type go to the Read and Set cards of the kernel in one undo step.
-- `Editor/Models/Graph/ParticleAttributeConversion.cs`, `Editor/Services/Gpu/GpuAttributeConversion.cs` and
+- `Editor/Models/Graph/ParticleAttributeConversion.cs` and
   `Editor/Services/Assets/ParticleAttributeReaders.cs`: the conversion, and what reads an attribute outside the stages.
 - `Converter/Gpu.Tests/VariableTests.cs`: the same cases as on the CPU, run on the lowered kernels.
 - `Tests/VariableTests.cs`: authoring, errors, memory, and every type before and after a Set over the C ABI. The fixture

@@ -546,7 +546,7 @@ internal static class NodePackCpuTests
     private static GraphNodeSnapshot Node(GraphNodeDefinition definition) =>
         new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory);
 
-    private static Guid Definition(string folder, string name, string type, int inputs, bool runtime = false, string? id = null)
+    internal static Guid Definition(string folder, string name, string type, int inputs, bool runtime = false, string? id = null, string gpu = "gpuRender")
     {
         var typeId = id is null ? Guid.NewGuid() : Guid.Parse(id);
         Directory.CreateDirectory(folder);
@@ -554,7 +554,7 @@ internal static class NodePackCpuTests
         var ports = new[] { "a", "b", "c" }.Take(inputs).ToArray();
         File.WriteAllText(Path.Combine(folder, name + ".json"), $$"""
             { "schemaVersion": 1, "typeId": "{{typeId:D}}", "namespace": "Studio", "kind": "{{name}}", "name": "{{name}} node", "group": "Studio", "portType": "{{type}}", "portCategory": "Parameter",
-              "places": { "default": "usable", "gpuRender": "usable" },{{(runtime ? " \"runtime\": { \"kind\": \"custom\", \"abiVersion\": 1, \"execution\": \"parameter\" }," : "")}}
+              "places": { "default": "usable", "{{gpu}}": "usable" },{{(runtime ? " \"runtime\": { \"kind\": \"custom\", \"abiVersion\": 1, \"execution\": \"parameter\" }," : "")}}
               "inputPorts": [{{string.Join(", ", ports.Select(port => $$"""{ "id": "{{port}}", "name": "{{port}}", "portType": "{{type}}", "category": "Parameter" }"""))}}],
               "outputPorts": [{ "id": "value", "name": "Value", "portType": "{{type}}", "category": "Parameter" }],
               "parameters": [{{string.Join(", ", ports.Select(port => $$"""{ "id": "{{port}}", "name": "{{port}}", "type": "{{(type == "Float" ? "float" : "vector3")}}", "defaultValue": {{zero}} }"""))}}] }

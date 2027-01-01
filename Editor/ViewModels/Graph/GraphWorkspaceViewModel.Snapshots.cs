@@ -318,24 +318,8 @@ public sealed partial class GraphWorkspaceViewModel
         {
             if (Nodes.FirstOrDefault(node => node.Id == specializedId) is { } specialized)
             {
-                var icon = specialized.IsGpuParticle ? Models.Appearance.EditorIcon.Settings : Models.Appearance.EditorIcon.Image;
-                if (specialized.IsGpuParticle)
-                {
-                    Breadcrumbs.Add(new GraphBreadcrumb(specialized.DisplayName, _graphPath.Count + 1, icon, IsSpecialized: true));
-                    if (_navigationKernel is { } kernel)
-                    {
-                        Breadcrumbs.Add(new GraphBreadcrumb(kernel.StartsWith("render:", StringComparison.Ordinal) ? "Render Graph" : kernel,
-                            _graphPath.Count + 2, Models.Appearance.EditorIcon.SignalRuntime, IsKernel: true));
-                    }
-                }
-                else
-                {
-                    Breadcrumbs.Add(new GraphBreadcrumb(specialized.DisplayName, _graphPath.Count + 1, icon, IsSpecialized: true));
-                    if (_navigationKernel is { } kernel)
-                    {
-                        Breadcrumbs.Add(new GraphBreadcrumb(kernel, _graphPath.Count + 2, Models.Appearance.EditorIcon.SignalRuntime, IsKernel: true));
-                    }
-                }
+                Breadcrumbs.Add(new GraphBreadcrumb(specialized.DisplayName, _graphPath.Count + 1,
+                    specialized.IsGpuParticle ? Models.Appearance.EditorIcon.Settings : Models.Appearance.EditorIcon.Image, IsSpecialized: true));
             }
         }
         RefreshContainingSpawnable();

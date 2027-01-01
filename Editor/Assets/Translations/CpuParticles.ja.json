@@ -143,7 +143,6 @@
   "Particle.TopologyInvalid": "幅の倍率には 0 以上 10000 以下の有限数を入力してください（例: 1）。",
   "Particle.TopologySelectionInvalid": "Trail または Chain と、Single または Cross を選んでください。",
   "Particle.TopologyEditUnavailable": "パーティクルを編集できません。ワークスペースとロック状態を確認してください。",
-  "Particle.TopologyCompileUnsupported": "この Trail / Chain の下書きはまだコンパイル・GPU ソース出力・再生できません。インスペクターまたは GPU Flow で削除できます。削除は元に戻せます。",
   "Particle.TopologyExportRoot": "出力できません。パーティクル「{0}」に Trail / Chain の下書きがあります。選択してインスペクターまたは GPU Flow の「Trail / Chain の下書きを削除」を押してください。削除は元に戻せます。他にも下書きが残っている場合があります。",
   "Particle.TopologyExportNested": "出力できません。「{1}」内のパーティクル「{0}」に Trail / Chain の下書きがあります。これらの Group を開いてパーティクルを選択し、インスペクターまたは GPU Flow の「Trail / Chain の下書きを削除」を押してください。削除は元に戻せます。他にも下書きが残っている場合があります。",
   "Particle.TopologyDraftWarning": "このパーティクルには実験的な Trail・Chain の下書きがあります。コンパイルと再生はできません。コンパイルするには下書きを削除してください。削除は元に戻せます。",

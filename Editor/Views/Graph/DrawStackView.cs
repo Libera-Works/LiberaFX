@@ -469,7 +469,7 @@ public sealed class DrawStackView : UserControl
         if (entry.Owner is { } owner && GpuParticleEditorService.IsGpu(owner.Kind) &&
             this.FindAncestorOfType<GraphEditorView>() is { } editor)
         {
-            editor.OpenGpuFlow(entry.OwnerPath, owner.Id);
+            editor.OpenFluid(entry.OwnerPath, owner.Id);
             return;
         }
         graph.RunAuthoringAction(() => graph.OpenDrawOrderEntry(entry));

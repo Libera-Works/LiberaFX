@@ -252,60 +252,14 @@ internal static class UnknownNodeTests
             new() { Action = "move", KernelId = "update", NodeId = "pulse", Position = new(300, 200) }]);
         Require(Compact(Saved(Reopened(), particle)) == original, "Editing other nodes and saving keeps every byte of the node and its wires: " + Compact(Saved(Reopened(), particle)));
 
-        var view = new GpuWorkspaceView();
-        var window = new Window { Content = view, Width = 1200, Height = 800, ShowActivated = false };
-        try
+        foreach (var text in new[] { "@Rotation = 1;", "@Rotation = 2;" })
         {
-            view.Open(workspace, particle);
-            window.Show();
-            Dispatcher.UIThread.RunJobs();
-            var vm = view.Workspace!;
-            vm.EnterKernel("update");
-            Dispatcher.UIThread.RunJobs();
-            var panels = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view).OfType<Border>().Where(item => item.Name == "MissingOperatorPanel").ToArray();
-            Require(panels.Length == 1 && panels[0].Child is TextBlock label && label.Text!.Contains(MissingOperator), "The GPU graph marks the node with its operator.");
-            Require(vm.Diagnostics.Any(item => item.Code == "MissingOperator" && item.NodeId == "pulse" && item.Message.Contains("needs node pack 'studio.nodes.fx', which is not installed")),
-                "The GPU Particle reports the pack.");
-            Require(!vm.TryCompile(out _) && vm.Status.Contains("studio.nodes.fx"), "It does not compile: " + vm.Status);
-            var texts = LocalizationService.Shared;
-            var language = texts.SelectedLanguage;
-            try
-            {
-                texts.SelectedLanguage = texts.Languages.Single(item => item.Id == "ja");
-                view.Open(workspace, particle);
-                view.Workspace!.EnterKernel("update");
-                Dispatcher.UIThread.RunJobs();
-                var lines = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view).OfType<TextBlock>().Select(item => item.Text ?? "").Where(line => line.Contains("studio.nodes.fx")).ToArray();
-                using var opened = new MemoryStream(WithPackNode());
-                var levels = new GraphWorkspaceViewModel(new UndoRedoManager());
-                levels.InitializeFromSnapshot(ProjectDocumentReader.LoadAsync(opened).GetAwaiter().GetResult().Graph);
-                foreach (var name in new[] { "Pulse (GPU)", "Update" }) Require(levels.EnterGraph(levels.Nodes.Single(node => node.Name == name)), "Open " + name);
-                lines = [.. lines, levels.Nodes.Single(node => node.IsUnknownNode).UnknownNodeText];
-                Require(lines[^1].Contains("入っていません"), "The card of a graph says it in Japanese too: " + lines[^1]);
-                Require(lines.Any(line => line.Contains("入っていません")) && !lines.Any(line => line.Contains("not installed")), "The Japanese editor names the missing pack in Japanese: " + string.Join(" | ", lines));
-            }
-            finally { texts.SelectedLanguage = language; }
-            view.Open(workspace, particle);
-            vm = view.Workspace!;
-            vm.EnterKernel("update");
-            Dispatcher.UIThread.RunJobs();
-            var pasted = vm.PasteNodes(vm.CopyNodes(["pulse", "limit"]), new(0, 400));
-            var copy = vm.Kernel!.Nodes.Single(node => pasted.Contains(node.Id) && GpuOperatorNames.IsMissing(node.Op));
-            Require(GpuOperatorNames.FullName(copy.Op) == MissingOperator && copy.Value.Count == 6 && copy.ComponentIndex == 9, "Copy and paste keep it.");
+            var state = GpuParticleEditorService.Apply(workspace, particle, [new() { Action = "text", KernelId = "update", Text = text }]);
+            Require(state.Drafts["update"].Diagnostics.Any(item => item.NodeId == "pulse" && item.Message.Contains("would delete")) &&
+                state.Drafts["update"].Text == text, "Applying a text keeps the node, and the text as a draft.");
             workspace.History.Undo();
-            vm.ArrangeNodes();
-            _ = vm.CompatibleInputs("slower");
-            foreach (var text in new[] { vm.Text, "@Rotation = 1;" })
-            {
-                var state = GpuParticleEditorService.Apply(workspace, particle, [new() { Action = "text", KernelId = "update", Text = text }]);
-                Require(state.Drafts["update"].Diagnostics.Any(item => item.NodeId == "pulse" && item.Message.Contains("would delete")) &&
-                    state.Drafts["update"].Text == text, "Applying a text keeps the node, and the text as a draft.");
-                workspace.History.Undo();
-            }
-            Dispatcher.UIThread.RunJobs();
-            Require(Compact(Saved(Reopened(), particle)) == original, "Undo and Arrange keep it.");
         }
-        finally { window.Close(); }
+        Require(Compact(Saved(Reopened(), particle)) == original, "Undo keeps it.");
 
         MissingNodeCard();
 

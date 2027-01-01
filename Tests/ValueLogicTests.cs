@@ -53,13 +53,8 @@ internal static class ValueLogicTests
             var node = GraphNodeDefinition.Find(new(name)) ?? throw new InvalidOperationException($"{name} is not defined.");
             var op = Enum.Parse<GpuOp>(name);
             Require(node.PortType == "Bool" && node.Group == "Logic" && node.DescriptionKey is not null, $"{name} is a Bool node of the group Logic.");
-            Require(GpuNodeCards.Node(op) == node && GpuNodeCards.Name(op) == name, $"{name} is one card on CPU and GPU.");
-            Require(GpuNodeCards.Description(op) is { Length: > 20 } text && text != node.DescriptionKey, $"{name} explains itself in a kernel.");
-            foreach (var word in node.Keywords.Append(name))
-                Require(GpuNodeCards.SearchTerms(op).Contains(word, StringComparison.OrdinalIgnoreCase), $"The kernel's search finds {name} by '{word}'.");
             var pins = DynamicPinSchema.Effective(node, null).InputPorts!.Select(port => port.Name).ToArray();
             Require(pins.SequenceEqual(name == "Not" ? ["A"] : ["A", "B"]), $"{name}: pins {string.Join(", ", pins)}");
-            Require(pins.Select((_, index) => GpuNodeCards.InputName(op, index)!).SequenceEqual(pins), $"{name} has the same pin names in a kernel.");
             var operation = GpuOperationRegistry.Operations[op];
             Require(operation.MinInputs == pins.Length && operation.MaxInputs == (name == "Not" ? 1 : 16) && operation.Grows == (name != "Not"),
                 $"{name} takes the same number of inputs in a kernel.");

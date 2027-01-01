@@ -1,45 +1,15 @@
-GPU Particle authoring workspace
-===============================
-Add GPU Particle from the CPU graph palette. Double-click its header/body to
-open the dedicated mode without replacing dock layouts, documents or history.
-The top-down ordered flow has Spawn, Update and RenderSprite steps. Open a
-kernel by double-clicking its flow card or clicking Open kernel.
+GPU programs in the editor
+==========================
+A particle that runs on the GPU is a Particle card with Runs on = GPU. Its Spawn and Update are ordinary graphs,
+edited where every other graph is edited (#562, cpu-gpu-parity.md section 4). The kernels are made of them when the
+effect is compiled; no screen shows or edits a kernel. Only the fluids have a screen of their own (Fluid 2D and
+Fluid 3D, FluidWorkspaceView): cards for the domain, sources, forces, outputs and the display, with their settings
+in the Inspector, the resource plan under Solver steps, Save IR / Export and the check of the program.
 
-Visual editing: choose an operation and result type in the GPU-only palette.
-Drag any noninteractive node body (including its title or blank space) to move.
-Inputs are on the left, outputs on the right: drag between pins, or click an
-output and then a target input. Pins have independent 24-DIP hit targets.
-The ordinary graph's grid, pan-button/zoom-modifier settings and anchored wheel
-zoom are reused. Free dragging supports negative coordinates; the grid is visual,
-not mandatory snapping. Right-click / Space opens GPU-only creation actions.
-Ctrl-click toggles selection; background drag selects a rectangle. The configured
-graph shortcuts select all, delete, copy/cut/paste, frame selection and zoom.
-Selected nodes drag together, with one undo step. A click or motion under 3 DIP
-does not move or create history. Escape cancels an active gesture first.
-Clipboard copies selected GPU value nodes and their internal connections, not
-attribute-write statements; pasted nodes receive fresh IDs in one undo step.
-Palette math/noise nodes use Core's typed default operands (editable Constant
-nodes); fixed-output operations such as Dot and Curl Noise infer the correct type.
-Select a node to edit constants/types/attribute reads/uniforms/components,
-disconnect inputs or delete. Attribute Writes selects the selected value node
-and its destination attribute. Type errors remain editable; red borders and
-Problems identify the container, kernel, node/pin and optional DSL span.
-
-Text editing uses LiberaFx.Converter.Gpu's original restricted typed DSL, NOT VEX/HLSL:
-let bindings, @Attribute assignments, param(), float2/3/4 and registered math.
-Apply Text compiles into the SAME typed kernel IR. Failed text retains the prior
-IR/wires and a separate persisted draft plus diagnostics. Graph-to-text emits
-only that grammar, not arbitrary source/layout round-tripping. Generated
-unchanged text reuses the Core source-span/ID maps. Manually rewritten DSL may
-create new operation IDs; existing matching IDs keep their saved positions.
-Graph-to-text explicitly discards a text draft. Moving nodes does not discard it.
-Back/Escape returns to flow/CPU; edits are already in CPU project history.
-
-(Since #562 a project holds a Particle card with Runs on, and the node below is made of it when the effect is
-compiled: cpu-gpu-parity.md section 4.)
+What the compiler makes, and what the services and MCP read:
 CPU node kind GpuParticle has stable built-in type GUID
 57980d8e-701f-443c-91f6-8db56a09d2fc, no numeric ports, KindDomain=GpuParticle.
-Its node parameter gpuState (type gpuState) stores:
+Its node parameter gpuState (type gpuState) holds:
   { program, positions:{"kernelId/nodeId":{x,y}}, drafts,
     resourceAssetPaths:{"resourceId":"engine asset object path"} }
 The program is portable LiberaFx.Converter.Gpu.GpuProgram. Asset paths are UI metadata,
@@ -49,7 +19,7 @@ edited by GUID, not a global editor registry. New nodes persist actual starter I
 Authoring state is bounded to 8 MiB; Core program/DSL limits also apply.
 Invalid semantic graphs can be saved, but compilation/export is blocked.
 
-Save IR / Export opens a user destination picker and atomically writes UTF-8
+Save IR / Export of a fluid opens a user destination picker and atomically writes UTF-8
 without BOM. json is validated canonical IR; packets are the LGPK register
 packets the shared engine interpreter runs; resources is the resource plan. This is SourceExport, RuntimeExecuted=false.
 These APIs alone do NOT execute GPU particles or prove engine/cooked gameplay.
@@ -73,7 +43,7 @@ GraphWorkspaceViewModel.GpuProgramChanged(sender,nodeGuid) fires only for change
 GPU containers after committed history changes (including undo/redo/deletion).
 Request a fresh ROOT snapshot and use its sequence; a missing GUID means removal.
 It is not an automatic network send or runtime-status claim.
-GraphWorkspaceViewModel.GpuEditorRequested opens the overlay by node GUID.
+GraphWorkspaceViewModel.GpuEditorRequested opens the screen of a fluid by node GUID.
 
 Live preview sends the GPU programs inside the compiled .lfxp package (see
 spawnable-group.md); there is no separate GPU scene message.
@@ -90,6 +60,6 @@ No tool publishes files or sends unrecognized engine commands.
 
 Validation:
   dotnet run --project Tests\CommentImageSmokeTests.csproj -- --gpu-editor
-Includes typed graph/text editing, snapshot persistence, stable IDs, failed drafts,
-undo/redo, isolated containers, atomic plans, node-specific Problems, CPU exclusion,
-offline export status and actual visual controls, plus compact Inspector checks.
+Includes the program of a GPU particle through its service (typed graph and text, snapshot persistence, stable IDs,
+failed drafts, undo/redo, atomic plans, Problems of a node, offline export), the screens of the fluids, the way
+between a graph and its special screens, and the gestures of a graph.

@@ -8,7 +8,7 @@ using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Views.Gpu;
 
-public partial class GpuWorkspaceView
+public partial class FluidWorkspaceView
 {
     private Expander BuildResourcePlanEditor()
     {

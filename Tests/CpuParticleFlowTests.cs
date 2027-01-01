@@ -50,11 +50,12 @@ internal static class CpuParticleFlowTests
     private static void CheckConnect()
     {
         var text = LocalizationService.Shared;
-        foreach (var kind in new[] { "CpuParticle", "GpuParticle" })
+        foreach (var (gpu, kind) in new[] { (false, "CPU"), (true, "GPU") })
         {
             var history = new UndoRedoManager();
             var graph = new GraphWorkspaceViewModel(history);
-            var particle = kind == "CpuParticle" ? graph.CreateNode(new GraphNodeKind(kind), 80, 80).Id : GpuParticleEditorService.Create(graph).Id;
+            var particle = graph.CreateNode(new GraphNodeKind("CpuParticle"), 80, 80).Id;
+            if (gpu) graph.SetParameter(graph.GetNode(particle), RunsOnSetting.ParameterId, System.Text.Json.JsonSerializer.SerializeToElement(RunsOnSetting.Gpu));
             var editor = new GraphEditorView { DataContext = graph };
             var window = new Window { Width = 1000, Height = 1600, Content = editor };
             window.Show();
@@ -63,8 +64,7 @@ internal static class CpuParticleFlowTests
                 Pump();
                 void Enter()
                 {
-                    if (kind == "CpuParticle") Require(graph.EnterGraph(graph.GetNode(particle)), "The particle opens.");
-                    else graph.OpenGpuEditor(graph.GetNode(particle));
+                    Require(graph.EnterGraph(graph.GetNode(particle)), "The particle opens.");
                     Pump();
                 }
                 Enter();
@@ -97,7 +97,7 @@ internal static class CpuParticleFlowTests
                 Require(Cards().Length == 0, $"A new {kind} joins nothing.");
                 Add(GraphLayers.ParticleTopologyKind);
                 Require(Order() == "T" && Cards().Length == 1, $"{kind}: + adds a Topology and the Flow shows it.");
-                Add(kind == "CpuParticle" ? GraphLayers.ParticleConstraintKind : GraphLayers.ParticleTopologyKind);
+                Add(gpu ? GraphLayers.ParticleTopologyKind : GraphLayers.ParticleConstraintKind);
                 Require(Cards().Length == 2, $"{kind}: + adds the second card below.");
                 var before = graph.ConnectCards(particle).Select(item => item.Card.Id).ToArray();
                 Drag(Cards()[1], 40);
@@ -107,7 +107,7 @@ internal static class CpuParticleFlowTests
                 Require(graph.ConnectCards(particle).Select(item => item.Card.Id).SequenceEqual(before) &&
                     View().GetVisualDescendants().OfType<Button>().Where(button => button.Name == "OpenConnectCard").Select(button => (Guid)button.Tag!).SequenceEqual(before),
                     $"{kind}: Undo puts the card back, also in the Flow.");
-                if (kind == "CpuParticle")
+                if (!gpu)
                 {
                     // The Topology of a new card has no ◆ yet: the Constraint says so, and its button adds a Topology that has one.
                     Require(graph.ConnectCards(particle)[1].Problem == ParticleConnect.Problem.NoTopology &&

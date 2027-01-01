@@ -2,8 +2,5 @@
   "Field.Published": "この流体は Field です。同じスコープの GPU Particle は、World Field で名前を指定して読みます:",
   "Field.Output.velocity": "速度 (m/s)",
   "Field.Output.density": "密度 / 水深",
-  "Field.Output.temperature": "温度",
-  "Field.WorldAddFirst": "先に World Field グラフ に World Field を追加してから、World Field ノードを追加してください。",
-  "Field.WorldField": "World Field",
-  "Field.WorldOutput": "出力"
+  "Field.Output.temperature": "温度"
 }

@@ -420,42 +420,27 @@ internal static class ParticleMaterialBindingTests
     private static void VerifyGpuUi(GraphSnapshot snapshot, Guid node, string flow, Guid parameter, ParticleMaterialBinding original)
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager()); graph.InitializeFromSnapshot(snapshot);
-        var workspace = new LiberaFx.Views.Gpu.GpuWorkspaceView(); workspace.Open(graph, node);
-        const System.Reflection.BindingFlags fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-        var inspector = (ScrollViewer)(typeof(LiberaFx.Views.Gpu.GpuWorkspaceView).GetField("GpuInspectorHost", fields)?.GetValue(workspace)
-            ?? typeof(LiberaFx.Views.Gpu.GpuWorkspaceView).GetProperty("GpuInspectorHost", fields)!.GetValue(workspace)!);
-        var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("*,420") };
-        layout.Children.Add(workspace); Grid.SetColumn(inspector, 1); layout.Children.Add(inspector);
-        var window = new Window { Content = layout, Width = 1100, Height = 700 };
-        ParticleMaterialBindingsView Panel() => inspector.GetVisualDescendants().OfType<ParticleMaterialBindingsView>().Single();
+        var card = GpuRenderGraph.Renderer(graph.CreateSnapshot().Nodes.Single(n => n.Id == node).ChildGraph!, flow)!.Id;
+        var panel = new ParticleMaterialBindingsView(graph.Document.WorkspaceAtPath([node]), card);
+        var window = new Window { Content = panel, Width = 680, Height = 560 };
         try
         {
             window.Show(); Dispatcher.UIThread.RunJobs();
-            Require(!workspace.GetVisualDescendants().OfType<ParticleMaterialBindingsView>().Any(),
-                "GPU flow cards must leave the parameter table in the inspector.");
-            var beforePreview = graph.CreateSnapshot();
-            workspace.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "OpenRenderGraph" && Equals(b.Tag, flow))
-                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
-            Require(
-                GraphSnapshot.ContentEquals(beforePreview, graph.CreateSnapshot()),
-                "Every GPU sprite step offers its renderer's Render Graph without modifying the graph.");
-            var source = Panel().GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ParticleMaterialSource" && Equals(c.Tag, parameter));
-            Require(source.SelectedItem?.ToString() == "Data19", "GPU cards must show the authored custom name.");
+            var source = panel.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ParticleMaterialSource" && Equals(c.Tag, parameter));
+            Require(source.SelectedItem?.ToString() == "Data19", "The renderer must show the authored custom name.");
             source.SelectedItem = source.Items.Cast<object>().Single(item => item.ToString() == "Data00");
             Dispatcher.UIThread.RunJobs();
             Require(GpuLinks(graph, node, flow).Single(b => b.ParameterId == parameter).Attribute != original.Attribute,
                 "Selecting a GPU custom field must save its stable identity.");
             graph.History.Undo(); Dispatcher.UIThread.RunJobs();
-            var editor = workspace.Workspace!;
-            editor.Edit(new() { Action = "attribute-rename", NodeId = "Data19", Text = "Brightness" });
+            GpuParticleEditorService.Apply(graph, node, [new() { Action = "attribute-rename", NodeId = "Data19", Text = "Brightness" }]);
             Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
-            source = Panel().GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ParticleMaterialSource" && Equals(c.Tag, parameter));
+            source = panel.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ParticleMaterialSource" && Equals(c.Tag, parameter));
             Require(source.SelectedItem?.ToString() == "Brightness" &&
                 GpuLinks(graph, node, flow).Single(b => b.ParameterId == parameter).Attribute == original.Attribute,
                 "GPU card links must survive attribute rename and storage reorder.");
         }
-        finally { workspace.CloseWorkspace(); window.Close(); }
+        finally { window.Close(); }
     }
 
     private static void VerifyUi(GraphSnapshot snapshot, Guid systemId, Guid drawId, Guid parameterId, string previousComponents = "XZ")

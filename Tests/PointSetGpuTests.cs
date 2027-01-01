@@ -60,21 +60,6 @@ internal static partial class PointSetGpuTests
             "A Point Set outside the table is rejected.");
         Expect(() => SpawnableGroupPackage.Compile(GraphLayers.StripLayers(graph)), "is not in the Attribute Graph");
 
-        // The GPU workspace adds Point Set nodes on the Attribute Graph's first Point Set.
-        var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
-        workspace.InitializeFromSnapshot(graph);
-        using (var vm = new LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel(workspace, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id))
-        {
-            vm.EnterKernel(vm.State.Program.Kernels.Single(k => k.Stage == KernelStage.Spawn).Id);
-            var added = vm.Add(GpuOp.PointSetSample, GpuType.Float4);
-            Require(added.Resource == ParticleSamples.MeshSurfacePointSet && added.ComponentIndex == 1 && added.Type == GpuType.Float4,
-                "Point Set Sample starts on the first Point Set, surface.");
-            var reader = vm.Add(GpuOp.PointSetRead, GpuType.Float3);
-            Require(reader.ComponentIndex == 0 && reader.Type == GpuType.Float3, "Read Point Attributes starts on Position.");
-            var info = vm.Add(GpuOp.PointSetCount, GpuType.Float);
-            Require(info.Resource == ParticleSamples.MeshSurfacePointSet && info.ComponentIndex == 1, "Point Set Info starts on the triangle count.");
-        }
-
         // The native world packs the Sphere after an identity World Field header.
         var bytes = SpawnableGroupPackageBinary.Serialize(package);
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());

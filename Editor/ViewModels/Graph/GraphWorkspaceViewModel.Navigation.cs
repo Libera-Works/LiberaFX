@@ -8,30 +8,28 @@ namespace LiberaFx.ViewModels.Graph;
 
 public sealed partial class GraphWorkspaceViewModel
 {
-    private sealed record NavigationEntry(Guid[] Path, Guid? SpecializedNode, string? Kernel, bool Overview = false, bool LocalField = false,
+    private sealed record NavigationEntry(Guid[] Path, Guid? SpecializedNode, bool Overview = false, bool LocalField = false,
         bool DrawOrder = false);
-    private readonly List<NavigationEntry> _navigationHistory = [new([], null, null)];
+    private readonly List<NavigationEntry> _navigationHistory = [new([], null)];
     private int _navigationIndex;
     private bool _restoringNavigation;
     private Guid? _navigationSpecializedNode;
-    private string? _navigationKernel;
     public bool CanNavigateBack => _navigationHistory.Take(_navigationIndex).Any(IsNavigationEntryValid);
     public bool CanNavigateForward => _navigationHistory.Skip(_navigationIndex + 1).Any(IsNavigationEntryValid);
-    public event EventHandler<(Guid? Node, string? Kernel)>? SpecializedNavigationRequested;
+    public event EventHandler<Guid?>? SpecializedNavigationRequested;
 
-    private void RecordNavigation(Guid? specializedNode = null, string? kernel = null)
+    private void RecordNavigation(Guid? specializedNode = null)
     {
         _navigationSpecializedNode = specializedNode;
-        _navigationKernel = kernel;
         RefreshBreadcrumbs();
         if (_restoringNavigation)
         {
             return;
         }
-        var entry = new NavigationEntry(_graphPath.ToArray(), specializedNode, kernel, IsRootOverview, IsLocalFieldOverview,
+        var entry = new NavigationEntry(_graphPath.ToArray(), specializedNode, IsRootOverview, IsLocalFieldOverview,
             IsDrawOrderOverview);
         var current = _navigationHistory[_navigationIndex];
-        if (current.Path.SequenceEqual(entry.Path) && current.SpecializedNode == entry.SpecializedNode && current.Kernel == entry.Kernel &&
+        if (current.Path.SequenceEqual(entry.Path) && current.SpecializedNode == entry.SpecializedNode &&
             current.Overview == entry.Overview && current.LocalField == entry.LocalField && current.DrawOrder == entry.DrawOrder)
         {
             return;
@@ -46,8 +44,7 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(CanNavigateForward));
     }
 
-    public void RecordSpecializedNavigation(Guid nodeId, string? kernel = null) =>
-        RecordNavigation(nodeId, kernel);
+    public void RecordSpecializedNavigation(Guid nodeId) => RecordNavigation(nodeId);
     public void RecordGraphNavigation() => RecordNavigation();
     public void NavigateBack() => NavigateHistory(-1);
     public void NavigateForward() => NavigateHistory(1);
@@ -100,9 +97,9 @@ public sealed partial class GraphWorkspaceViewModel
                     _rootOverview = entry.Overview;
                     _localFieldOverview = entry.LocalField;
                     _drawOrderOverview = entry.DrawOrder;
-                    RecordNavigation(entry.SpecializedNode, entry.Kernel);
+                    RecordNavigation(entry.SpecializedNode);
                     RaiseLayerChanged();
-                    SpecializedNavigationRequested?.Invoke(this, (entry.SpecializedNode, entry.Kernel));
+                    SpecializedNavigationRequested?.Invoke(this, entry.SpecializedNode);
                 }
                 finally
                 {
@@ -199,8 +196,7 @@ public sealed partial class GraphWorkspaceViewModel
             if (_navigationSpecializedNode is not null)
             {
                 _navigationSpecializedNode = null;
-                _navigationKernel = null;
-                SpecializedNavigationRequested?.Invoke(this, (null, null));
+                SpecializedNavigationRequested?.Invoke(this, null);
                 RefreshBreadcrumbs();
             }
             return;

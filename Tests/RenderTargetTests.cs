@@ -346,11 +346,6 @@ public static class RenderTargetTests
             if (context != RendererCardContext.DirectDraw)
                 Require(framebuffer.Any(def => def.TypeName.Contains("Metaball")), $"{context}: the Framebuffer offers a Metaball.");
         }
-        var gpu = GpuWorkspaceView.OfferedRenderers(RenderTargets.RenderTexture).Select(def => def.TypeName).ToArray();
-        Require(gpu.Contains("GpuParticleSpriteRenderer") && gpu.Contains("GpuParticleModelRenderer") && gpu.Contains(RibbonRendererSchema.GpuKindName) &&
-            gpu.Contains("GpuParticleMetaballRenderer") &&
-            GpuWorkspaceView.OfferedRenderers(RenderTargets.Framebuffer).Any(def => def.TypeName.Contains("Metaball")),
-            "GPU Target cards: Sprite / Model / Metaball / Ribbon under both targets: " + string.Join(", ", gpu));
 
         // Target card text and + Add Target.
         var text = LocalizationService.Shared;

@@ -2,10 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using Avalonia.Controls;
 using Avalonia.Threading;
-using Avalonia.Platform;
-using Avalonia.LogicalTree;
 using ModelContextProtocol;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Commands;
@@ -16,8 +13,6 @@ using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
-using LiberaFx.ViewModels.Panels;
-using LiberaFx.Views.Gpu;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Project;
 
@@ -97,10 +92,10 @@ internal static class GpuParticleEditorTests
     }
 
     /// <summary>GPU offers the same Sprite / Model renderers as CPU; a renderer switch keeps its node and graph.</summary>
-    private static void GpuSpriteAnimationRendererChecks(GraphWorkspaceViewModel graph, GpuWorkspaceViewModel vm, Guid container)
+    private static void GpuSpriteAnimationRendererChecks(GraphWorkspaceViewModel graph, GpuProgramUnderTest vm, Guid container)
     {
         var before = vm.State.Program.Flow.Count;
-        vm.AddFlow(FlowKind.RenderSprite, GpuSpriteRenderer.Sprite);
+        AddSprite(vm);
         var flow = vm.State.Program.Flow.Last();
         var gpu = graph.CreateSnapshot().Nodes.Single(n => n.Id == container);
         var renderer = GpuRenderGraph.Renderer(gpu.ChildGraph, flow.Id);
@@ -123,72 +118,13 @@ internal static class GpuParticleEditorTests
             "Removing the step removes its GPU Sprite renderer");
     }
 
-    private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
-    private static void VerifyFlowVisualization()
+    private static void AddSprite(GpuProgramUnderTest vm)
     {
-        // The bundled GPU samples show no unsupported-relationship warnings (sprites take their look from a material).
-        foreach (var sample in new[] { GpuSamples.CreateCurlTurbulence(), GpuSamples.CreateCurlCloud() })
-            Check(GpuFlowVisualization.Create(new() { Program = sample }).Steps.All(step => step.UnsupportedReasons.Count == 0),
-                "GPU samples have no unsupported relationships");
-        var program = GpuSamples.CreateEmitter();
-        var map = GpuFlowVisualization.Create(new() { Program = program });
-        Check(map.SourceCompiled && map.Steps.Count == program.Flow.Count &&
-            map.Steps.All(step => step.CompiledMetadata is not null),
-            "Flow map uses the compiled source metadata while preserving authored flow steps");
-        Check(map.Steps.Single(step => step.Flow.Id == "spawnStep").Inputs.Any(port =>
-                port.Name == "emitterPosition" && port.Detail.Contains("external host uniform")) &&
-            map.Transfers.Any(transfer => transfer.ProducerFlowId == "spawnStep" &&
-                transfer.ConsumerFlowId == "updateStep" && transfer.Attribute == "Position" &&
-                transfer.IsTypeCompatible && transfer.ProducerPrecedesConsumer),
-            "Flow map distinguishes host uniforms and projects real attribute producer/consumer ports");
-        Check(map.Transfers.All(transfer => transfer.ConsumerFlowId != "renderStep"),
-            "Billboard rendering is not assigned invented particle-attribute consumers");
-
-        var updateKernel = program.Kernels.Single(kernel => kernel.Id == "update");
-        var disconnectedRead = new GpuNode
-        {
-            Id = "unusedSizeRead",
-            Op = GpuOp.ReadAttribute,
-            Type = GpuType.Float2,
-            Attribute = "Size"
-        };
-        var withDisconnectedRead = program with
-        {
-            Kernels = program.Kernels.Select(kernel => kernel.Id == updateKernel.Id
-                ? kernel with { Nodes = [.. kernel.Nodes, disconnectedRead] }
-                : kernel).ToList()
-        };
-        var disconnectedMap = GpuFlowVisualization.Create(new() { Program = withDisconnectedRead });
-        Check(disconnectedMap.Steps.Single(step => step.Flow.Id == "updateStep").Inputs.Any(port =>
-                port.Name == "Size" && !port.IsReachableFromWrite) &&
-            disconnectedMap.Transfers.All(transfer => transfer.Attribute != "Size"),
-            "Unconnected reads are inspectable but do not fabricate cross-flow transfers");
-
-        var reversed = GpuFlowVisualization.Create(new()
-        {
-            Program = program with { Flow = [program.Flow[1], program.Flow[0], program.Flow[2]] }
-        });
-        Check(!reversed.SourceCompiled &&
-            reversed.Transfers.Any(transfer => transfer.Attribute == "Position" &&
-                transfer.ProducerFlowId == "spawnStep" && transfer.ConsumerFlowId == "updateStep" &&
-                !transfer.ProducerPrecedesConsumer),
-            "Invalid authored order retains the real dependency and flags its direction rather than inventing execution");
-
-        var unsupported = GpuFlowVisualization.Create(new()
-        {
-            Program = program with
-            {
-                Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }],
-                Flow = program.Flow.Select(flow => flow.Id == "renderStep"
-                    ? flow with { Kind = FlowKind.ComputePass, Resource = "billboardTexture" }
-                    : flow).ToList()
-            }
-        });
-        var unsupportedStep = unsupported.Steps.Single(step => step.Flow.Id == "renderStep");
-        Check(!unsupported.SourceCompiled && unsupportedStep.UnsupportedReasons.Count > 0 &&
-            unsupportedStep.Inputs.Any(port => port.Name == "billboardTexture"),
-            "Unsupported flow relationships and their authored resource bindings remain inspectable");
+        var step = new FlowStep { Id = "sprite_" + Guid.NewGuid().ToString("N"), Kind = FlowKind.RenderSprite };
+        vm.Edit(new GpuEdit { Action = "flow-add", Flow = step, SpriteRenderer = GpuSpriteRenderer.Sprite });
     }
+
+    private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
     private static void VerifyDefaultLayout(GraphNodeViewModel container)
     {
         var state = GpuParticleEditorService.ReadState(container);
@@ -211,37 +147,6 @@ internal static class GpuParticleEditorTests
                 }
             }
         }
-        var history = new UndoRedoManager();
-        var workspace = new GraphWorkspaceViewModel(history);
-        var saved = GpuParticleEditorService.Create(workspace);
-        using var vm = new GpuWorkspaceViewModel(workspace, saved.Id);
-        var update = vm.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update);
-        vm.EnterKernel(update.Id);
-        var first = update.Nodes[0];
-        var key = GpuParticleEditorService.Key(update.Id, first.Id);
-        workspace.SetParameter(saved, GpuParticleEditorService.ParameterId,
-            JsonSerializer.SerializeToElement(vm.State with { Positions = [] }, GpuParticleEditorService.Json));
-        Check(vm.GetPosition(first) == GpuGraphLayout.CreatePositions(update)[key],
-            "Legacy GPU state without saved coordinates uses dependency layout");
-        vm.Edit(new() { Action = "move", KernelId = update.Id, NodeId = first.Id, Position = new(987, 654) });
-        var before = JsonSerializer.Serialize(vm.State.Positions, GpuParticleEditorService.Json);
-        using (var reopened = new GpuWorkspaceViewModel(workspace, saved.Id))
-        {
-            reopened.EnterKernel(update.Id);
-            Check(reopened.GetPosition(first) == new GpuPosition(987, 654),
-                "Opening a GPU workspace preserves manually saved coordinates");
-        }
-        var program = GpuCompiler.Serialize(vm.State.Program);
-        vm.ArrangeNodes();
-        var arranged = GpuGraphLayout.CreatePositions(update);
-        Check(update.Nodes.Where(n => !GpuGraphLayout.IsStageInputNode(n)).All(n => vm.GetPosition(n) == arranged[GpuParticleEditorService.Key(update.Id, n.Id)]) &&
-            GpuCompiler.Serialize(vm.State.Program) == program, "Explicit arrangement changes layout only");
-        history.Undo();
-        Check(JsonSerializer.Serialize(vm.State.Positions, GpuParticleEditorService.Json) == before,
-            "One undo restores the entire prior GPU arrangement");
-        history.Redo();
-        Check(update.Nodes.Where(n => !GpuGraphLayout.IsStageInputNode(n)).All(n => vm.GetPosition(n) == arranged[GpuParticleEditorService.Key(update.Id, n.Id)]),
-            "Redo restores the arranged GPU graph");
         var draft = new KernelGraph { Id = "draft", Nodes =
         [
             new() { Id = "a", Op = GpuOp.Add, Inputs = ["b", "missing"] },
@@ -298,32 +203,6 @@ internal static class GpuParticleEditorTests
                 $"A GPU state of program version {version} (the removed experimental ribbon) is not read.");
     }
 
-    // #208: Collide Shape's Inspector turns Radius from Size on with a factor, and off again without a trace.
-    private static void VerifyCollideRadius()
-    {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var container = GpuParticleEditorService.Create(graph);
-        var view = new GpuWorkspaceView();
-        view.Open(graph, container.Id);
-        var workspace = view.Workspace!;
-        workspace.EnterKernel(workspace.State.Program.Kernels.Single(kernel => kernel.Stage == KernelStage.Update).Id);
-        var id = workspace.Add(GpuOp.CollideShape, GpuType.Float3).Id;
-        typeof(GpuWorkspaceView).GetMethod("SelectVisualNode", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(view, [id, false]);
-        GpuNode Node() => GpuParticleEditorService.ReadProgram(graph.GetNode(container.Id)).Kernels.SelectMany(kernel => kernel.Nodes).Single(node => node.Id == id);
-        IEnumerable<T> Controls<T>() where T : Avalonia.Controls.Control =>
-            view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<T>();
-        CheckBox Choice() => Controls<CheckBox>().Single(box => box.Name == "CollideRadiusFromSize");
-        Check(Choice().IsChecked == false && Node().RadiusFromSize is null && !Controls<NumericUpDown>().Any(box => box.Name == "CollideSizeFactor"),
-            "A new Collide Shape reads the radius of its settings.");
-        Choice().IsChecked = true;
-        Check(Node().RadiusFromSize == 1, "The choice starts with factor 1.");
-        Controls<NumericUpDown>().Single(box => box.Name == "CollideSizeFactor").Value = 1.5m;
-        Check(Node() is { RadiusFromSize: 1.5, Value: [0, 0] }, "The factor is kept and the shape stays.");
-        Choice().IsChecked = false;
-        Check(Node().RadiusFromSize is null, "Off removes the factor.");
-        view.CloseWorkspace();
-    }
-
     private static void VerifySpriteRendererNames()
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
@@ -331,18 +210,11 @@ internal static class GpuParticleEditorTests
         var original = GpuParticleEditorService.ReadState(node);
         var flow = original.Program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
         var before = graph.CreateSnapshot();
-        var view = new GpuWorkspaceView();
-        view.Open(graph, node.Id);
-        typeof(GpuWorkspaceView).GetMethod("InspectRenderFlow", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .Invoke(view, [flow.Id]);
-        var editor = view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<TextBox>()
-            .Single(box => box.Name == "GpuRendererNameEditor");
-        editor.Text = "Flame Sprite";
-        editor.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
+        GpuParticleEditorService.SetRendererName(graph, node.Id, flow.Id, "Flame Sprite");
         var renamed = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
         Check(renamed.RendererSettings[flow.Id].Name == "Flame Sprite" &&
             GpuCompiler.Serialize(renamed.Program) == GpuCompiler.Serialize(original.Program),
-            "Renaming through the inspector must preserve flow IDs, compute kernels and renderer bindings.");
+            "Renaming must preserve flow IDs, compute kernels and renderer bindings.");
         Check(graph.GetNode(node.Id).Definition.InputPorts!.Single(port => port.Id == GpuRenderGraph.RendererPin(graph.CreateSnapshot().Nodes.Single(n => n.Id == node.Id)).Pin)
                 .Name.Contains("Flame Sprite", StringComparison.Ordinal),
             "The renderer's outer Material pin must show the authored renderer name.");
@@ -352,14 +224,12 @@ internal static class GpuParticleEditorTests
         try { GpuParticleEditorService.SetRendererName(graph, node.Id, flow.Id, "bad\nname"); throw new Exception("Control characters accepted."); }
         catch (ArgumentException) { }
         Check(GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "An invalid rename must leave the graph intact.");
-        view.CloseWorkspace();
     }
 
     public static void Run()
     {
         ScalabilityNodeChecks();
         Fluid2DAuthoringTests.Run();
-        VerifyFlowVisualization();
         VerifyOldProgramVersionsRejected();
         VerifySpriteRendererNames();
         using (var cpuCapabilities = JsonDocument.Parse(LiberaFxMcpTools.ParticleCapabilities()))
@@ -396,8 +266,8 @@ internal static class GpuParticleEditorTests
         var notified = new HashSet<Guid>();
         graph.GpuProgramChanged += (_, id) => notified.Add(id);
         var otherBefore = JsonSerializer.Serialize(GpuParticleEditorService.ReadState(other), GpuParticleEditorService.Json);
-        using var vm = new GpuWorkspaceViewModel(graph, container.Id);
-        Check(vm.Kernel is null && vm.State.Program.Flow.Count == 3, "GPU flow starter");
+        var vm = new GpuProgramUnderTest(graph, container.Id);
+        Check(vm.State.Program.Flow.Count == 3, "GPU flow starter");
         var render = vm.State.Program.Flow.Single(f => f.Kind == FlowKind.RenderSprite);
         Check(render.Resource is null && vm.State.ResourceAssetPaths.Count == 0 &&
             vm.State.RendererSettings[render.Id] is { SizeScale: 1, Material: "builtin:default-sprite-alpha" },
@@ -469,15 +339,16 @@ internal static class GpuParticleEditorTests
             "GPU renderer configuration is undoable");
         Check(render.Resource is null && vm.State.Program.Resources.Count == 0, "A GPU sprite step has no texture of its own (textures come through the material)");
         vm.Edit(new() { Action = "flow-remove", NodeId = render.Id });
-        vm.AddFlow(FlowKind.RenderSprite);
+        AddSprite(vm);
         Check(vm.TryCompile(out _), "Removed billboard can be re-added with valid texture binding");
         GpuSpriteAnimationRendererChecks(graph, vm, container.Id);
         var kernel = vm.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update);
-        vm.EnterKernel(kernel.Id);
-        var value = vm.Add(GpuOp.Constant, GpuType.Float);
-        var math = vm.Add(GpuOp.Add, GpuType.Float);
+        KernelGraph Update() => vm.Kernel(KernelStage.Update);
+        var value = new GpuNode { Id = "n_value", Op = GpuOp.Constant, Type = GpuType.Float, Value = [17] };
+        var math = new GpuNode { Id = "n_sum", Op = GpuOp.Add, Type = GpuType.Float, Inputs = ["", ""] };
         vm.Edit(
-            new() { Action = "update", KernelId = kernel.Id, Node = value with { Value = [17] } },
+            new() { Action = "add", KernelId = kernel.Id, Node = value },
+            new() { Action = "add", KernelId = kernel.Id, Node = math },
             new() { Action = "connect", KernelId = kernel.Id, NodeId = math.Id, Input = 0, SourceId = value.Id },
             new() { Action = "connect", KernelId = kernel.Id, NodeId = math.Id, Input = 1, SourceId = value.Id },
             new() { Action = "move", KernelId = kernel.Id, NodeId = math.Id, Position = new(450, 330) },
@@ -491,10 +362,10 @@ internal static class GpuParticleEditorTests
             delivery.RegisterKernels.Count == 2 &&
             delivery.RegisterKernels.Select(k => k.Base64).SequenceEqual(compiled.RegisterKernels.Select(k => Convert.ToBase64String(k.SerializeLittleEndian()))),
             "Backend delivery matches edited packets, IR/hash and sequence");
-        Check(vm.Palette.All(p => Enum.IsDefined(p.Op)) && !GpuParticleMcpTools.Describe().Contains("\"Signal\""), "GPU-only palette");
-        var emitted = GpuDsl.Emit(vm.Kernel!);
+        Check(!GpuParticleMcpTools.Describe().Contains("\"Signal\""), "GPU-only palette");
+        var emitted = GpuDsl.Emit(Update());
         vm.Edit(new() { Action = "text", KernelId = kernel.Id, Text = emitted.Text });
-        Check(vm.Kernel!.Nodes.Any(n => n.Id == math.Id), "Generated text preserves mapped IR IDs");
+        Check(Update().Nodes.Any(n => n.Id == math.Id), "Generated text preserves mapped IR IDs");
         var beforeBad = GpuCompiler.Serialize(vm.State.Program);
         vm.Edit(new() { Action = "text", KernelId = kernel.Id, Text = "@Position = float3(;" });
         Check(GpuCompiler.Serialize(vm.State.Program) == beforeBad && vm.State.Drafts.ContainsKey(kernel.Id), "Invalid text retains original IR");
@@ -536,8 +407,8 @@ internal static class GpuParticleEditorTests
         Check(GraphSnapshot.ContentEquals(atomicBefore, graph.CreateSnapshot()), "Capacity limit rollback");
         vm.Edit(new() { Action = "discard-draft", KernelId = kernel.Id });
         vm.Edit(new() { Action = "text", KernelId = kernel.Id, Text = "@Age = param(\"time\") + 3;" });
-        Check(vm.TryCompile(out _) && vm.Kernel!.Writes.Single().Attribute == "Age", "Text lowers to same typed IR");
-        var invalid = vm.Kernel!.Nodes.First(n => n.Op == GpuOp.Add);
+        Check(vm.TryCompile(out _) && Update().Writes.Single().Attribute == "Age", "Text lowers to same typed IR");
+        var invalid = Update().Nodes.First(n => n.Op == GpuOp.Add);
         vm.Edit(new() { Action = "update", KernelId = kernel.Id, Node = invalid with { Type = GpuType.Bool } });
         Check(graph.TypeProblems.Any(p => p.Node.Id == container.Id && p.Message.Contains(invalid.Id)), "Node-specific GPU diagnostics in Problems");
         Check(otherBefore == JsonSerializer.Serialize(GpuParticleEditorService.ReadState(graph.GetNode(other.Id)), GpuParticleEditorService.Json), "Container isolation");
@@ -552,81 +423,9 @@ internal static class GpuParticleEditorTests
         graph.GpuEditorRequested += (_, id) => request = id;
         graph.OpenGpuEditor(graph.GetNode(container.Id));
         Check(request == container.Id, "GPU entry routing");
-        var view = new GpuWorkspaceView();
-        view.Open(graph, other.Id);
-        Check(view.Workspace!.Kernel is null && view.IsVisible, "Actual flow view opens");
-        var flowLabels = view.FindControl<StackPanel>("FlowPanel")!.GetLogicalDescendants()
-            .OfType<TextBlock>().Select(block => block.Text ?? "").ToArray();
-        typeof(GpuWorkspaceView).GetMethod("InspectRenderFlow",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .Invoke(view, [view.Workspace.State.Program.Flow.Single(flow => flow.Kind == FlowKind.Spawn).Id]);
-        var emitterShapePicker = view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants()
-            .OfType<ComboBox>().Single(combo =>
-                Avalonia.Automation.AutomationProperties.GetName(combo) ==
-                LocalizationService.Shared.Get("PointSet.EmitShape"));
-        Check(new[] { "Spawn", "Update", "GPU Sprite Renderer" }.All(kind =>
-                flowLabels.Any(text => text.Contains(kind, StringComparison.Ordinal))),
-            "The actual flow view presents every authored stage");
-        Check(emitterShapePicker.SelectedItem as string == LocalizationService.Shared.Get("Gpu.EmitterShape.Point") &&
-            emitterShapePicker.Items.Count == 4,
-            "The Spawn card offers one point and three new shapes (#192), separately from RenderSprite");
-        Check(!flowLabels.Contains(GpuFlowVisualization.Create(view.Workspace.State).Summary) &&
-              !flowLabels.Contains(LocalizationService.Shared.Get("Gpu.ResourcesTargets")),
-            "The GPU particle flow has no low-level resource list or source-validation summary");
-        view.Workspace.EnterKernel(view.Workspace.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update).Id);
-        Check(view.FindControl<Avalonia.Controls.Canvas>("NodeCanvas")!.Children.Count > 0, "Actual visual graph nodes");
-        var nodeLabels = view.FindControl<Avalonia.Controls.Canvas>("NodeCanvas")!.GetLogicalDescendants()
-            .OfType<TextBlock>().Select(block => block.Text ?? "").ToArray();
-        Check(nodeLabels.Any(text => text.Contains("Position", StringComparison.Ordinal)) &&
-            nodeLabels.Any(text => text.Contains("Color", StringComparison.Ordinal)) &&
-            nodeLabels.Any(text => text.Contains("Delta Time", StringComparison.Ordinal)) &&
-            nodeLabels.All(text => !text.Contains("in0", StringComparison.Ordinal)),
-            "GPU graph labels expose particle attributes, uniforms and semantic math inputs");
-        // #182: Emitter Matrix and Delta Matrix are Matrix pins with the CPU Emitter Input's names; no row pins.
-        Check(new[] { "emitterMatrix", "emitterDeltaMatrix", "discontinuityDeltaMatrix" }.All(key => nodeLabels.Any(label =>
-                label.Contains(LocalizationService.Shared.Get("Gpu.Uniform." + key) + " (Matrix)", StringComparison.Ordinal))) &&
-              nodeLabels.All(label => !label.Contains("Row 0", StringComparison.Ordinal)),
-            "The Emitter State Input card shows Emitter Matrix, Delta Matrix and the Discontinuity Delta Matrix as Matrix pins, without rows.");
-        foreach (var (language, expected) in new[] { ("en", "Kernel Graph"), ("ja", "カーネルグラフ") })
-        {
-            using var strings = AssetLoader.Open(new Uri($"avares://LiberaFx/Assets/Translations/Gpu.{language}.json"));
-            var labels = JsonSerializer.Deserialize<Dictionary<string, string>>(strings)!;
-            Check(labels["Gpu.Visual"] == expected, "Kernel Graph mode name: " + language);
-            Check(labels.ContainsKey("Gpu.EmitterShape") && labels.ContainsKey("Gpu.EmitterShape.Point") &&
-                labels.ContainsKey("Gpu.EmitterShapeHelp") && labels.ContainsKey("Gpu.EmitterShapeOld"),
-                "GPU Spawn shape controls have complete " + language + " translations");
-        }
-        view.CloseWorkspace();
-        Check(!view.IsVisible && graph.Nodes.Any(n => n.Id == other.Id), "Closing mode keeps CPU document");
-        var shapeUiGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var shapeUiContainer = GpuParticleEditorService.Create(shapeUiGraph);
-        var shapeUiView = new GpuWorkspaceView();
-        // A program from before #192 has a shape of its own; it can only be replaced.
-        var oldShapeStep = GpuParticleEditorService.ReadProgram(shapeUiGraph.GetNode(shapeUiContainer.Id)).Flow.Single(flow => flow.Kind == FlowKind.Spawn);
-        GpuParticleEditorService.Apply(shapeUiGraph, shapeUiContainer.Id, [new() { Action = "flow-update",
-            Flow = oldShapeStep with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Box } } }]);
-        shapeUiView.Open(shapeUiGraph, shapeUiContainer.Id);
-        var spawnFlowId = GpuParticleEditorService.ReadProgram(shapeUiGraph.GetNode(shapeUiContainer.Id)).Flow
-            .Single(flow => flow.Kind == FlowKind.Spawn).Id;
-        typeof(GpuWorkspaceView).GetMethod("InspectRenderFlow",
-            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .Invoke(shapeUiView, [spawnFlowId]);
-        ComboBox ShapePicker() => shapeUiView.FindControl<StackPanel>("NodeInspector")!
-            .GetLogicalDescendants().OfType<ComboBox>().Single(combo =>
-                Avalonia.Automation.AutomationProperties.GetName(combo) ==
-                LocalizationService.Shared.Get("PointSet.EmitShape"));
-        bool SaysOld() => shapeUiView.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<TextBlock>()
-            .Any(block => block.Text == LocalizationService.Shared.Get("Gpu.EmitterShapeOld"));
-        Check(SaysOld() && ShapePicker().SelectedItem as string != LocalizationService.Shared.Get("Gpu.EmitterShape.Point"), "The Spawn card says that the old shape no longer works");
-        ShapePicker().SelectedItem = LocalizationService.Shared.Get("Gpu.EmitterShape.Point");
-        Check(GpuParticleEditorService.ReadProgram(shapeUiGraph.GetNode(shapeUiContainer.Id)).Flow
-                .Single(flow => flow.Kind == FlowKind.Spawn).SpawnShape is { Kind: GpuSpawnShapeKind.Point, PointSet: null },
-            "Point replaces it");
-        shapeUiView.CloseWorkspace();
-        VerifyCollideRadius();
         WorkspaceNavigationTests.Run();
         VerifyMcp();
-        GpuParticleDragTests.Run();
+        GraphGestureTests.Run();
         var exportDirectory = Path.Combine(Environment.CurrentDirectory, "build", "gpu-export-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(exportDirectory);
         try
@@ -639,7 +438,7 @@ internal static class GpuParticleEditorTests
         }
         finally { Directory.Delete(exportDirectory, recursive: true); }
         GraphTypeDiagnosticsTests.Run();
-        Console.WriteLine("GPU workspace graph/text, persistence, undo, atomic plans, diagnostics and source-export checks passed.");
+        Console.WriteLine("GPU program graph/text, persistence, undo, atomic plans, diagnostics and source-export checks passed.");
     }
     private static void VerifyMcp()
     {
@@ -691,7 +490,7 @@ internal static class GpuParticleEditorTests
 
         var extGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var extNode = GpuParticleEditorService.Create(extGraph);
-        using var extVm = new GpuWorkspaceViewModel(extGraph, extNode.Id);
+        var extVm = new GpuProgramUnderTest(extGraph, extNode.Id);
         extVm.Edit(
             new() { Action = "attribute-add", Attribute = new("Heat", GpuType.Float) },
             new() { Action = "attribute-add", Attribute = new("TargetPos", GpuType.Float3) },
@@ -721,8 +520,7 @@ internal static class GpuParticleEditorTests
             new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "read_prev_exists", Op = GpuOp.ReadParticleFound, Type = GpuType.Bool, Inputs = ["prev_id"] } },
             new() { Action = "write", KernelId = updateKernel.Id, Write = new(updateKernel.Writes.FirstOrDefault(w => w.Attribute == "Position")?.Id ?? "w_pos", "Position", "read_prev_pos") },
             new() { Action = "write", KernelId = updateKernel.Id, Write = new(updateKernel.Writes.FirstOrDefault(w => w.Attribute == "Alive")?.Id ?? "w_alive", "Alive", "read_prev_exists") });
-        Check(extVm.TryCompile(out _), "A kernel reads another particle by its ID: " + extVm.Status);
-        Check(!GpuNodeCards.IsListed(GpuOp.ReadAttributeById) && !GpuNodeCards.IsListed(GpuOp.ReadParticleFound), "The node list does not offer it.");
+        Check(extVm.TryCompile(out _), "A kernel reads another particle by its ID.");
         extVm.Edit(new() { Action = "attribute-remove", NodeId = "TargetPos" });
         Check(!extVm.State.Program.Attributes.Any(a => a.Id == "TargetPos") &&
               extVm.State.Program.Kernels.First(k => k.Stage == KernelStage.Update).Writes.All(w => w.Attribute != "TargetPos"),

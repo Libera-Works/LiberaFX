@@ -13,7 +13,7 @@ namespace LiberaFx.Views.Gpu;
 
 // Fluid 3D workspace (docs/design/fluid-3d.md §8): the fixed pass flow and the settings inspector.
 // Every edit replaces the whole settings record through "fluid3d-settings".
-public partial class GpuWorkspaceView
+public partial class FluidWorkspaceView
 {
     private void BuildFluid3DSolverSteps(Panel target)
     {
@@ -68,7 +68,6 @@ public partial class GpuWorkspaceView
         var text = LocalizationService.Shared;
         SelectionLabel.Text = text.Get("Fluid.Settings");
         NodeInspector.Children.Clear();
-        WritesPanel.Children.Clear();
         BindingsPanel.Children.Clear();
         var model = new ComboBox
         {
@@ -171,7 +170,7 @@ public partial class GpuWorkspaceView
 
     private void Edit(Fluid3DSettings settings) => Workspace!.Edit(new() { Action = "fluid3d-settings", Fluid3D = settings });
 
-    private void BuildFluid3DForces(GpuWorkspaceViewModel vm)
+    private void BuildFluid3DForces(FluidWorkspaceViewModel vm)
     {
         var text = LocalizationService.Shared;
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.Forces"), FontWeight = FontWeight.SemiBold });

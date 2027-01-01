@@ -21,9 +21,8 @@ A Bool is a value that stays, like a number; a Signal is an event of one update.
 ## One card on CPU and GPU
 
 `Editor/Assets/Nodes/And.json` (and the other three) holds the name, the search words, the pins and the description. The
-operators of a GPU kernel (`Converter/Gpu.Nodes/operators.json`) have the same ids, and
-`Editor/Services/Gpu/GpuNodeCards.cs` gives their cards what the node files say. `growsTo` in operators.json gives an operator
-the "+" button and says up to how many inputs. `Tests/ValueLogicTests.cs` compares both cards, and both node lists: an
+operators of a GPU kernel (`Converter/Gpu.Nodes/operators.json`) have the same ids. `growsTo` in operators.json gives an operator
+the "+" button and says up to how many inputs. `Tests/ValueLogicTests.cs` compares both node lists: an
 operator with the function of a CPU node must have its name, or be written there as a known difference.
 
 ## Implementation

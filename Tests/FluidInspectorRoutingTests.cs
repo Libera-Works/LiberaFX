@@ -28,7 +28,7 @@ internal static class FluidInspectorRoutingTests
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var node = GpuParticleEditorService.CreateFluid3D(graph, 80, 80);
-        var view = new GpuWorkspaceView();
+        var view = new FluidWorkspaceView();
         view.Open(graph, node.Id);
         var window = WithInspector(view);
         window.Show();
@@ -51,9 +51,9 @@ internal static class FluidInspectorRoutingTests
     }
 
     // Hosts the workspace's Inspector beside it, as the editor's Inspector pane does.
-    private static Window WithInspector(GpuWorkspaceView view)
+    private static Window WithInspector(FluidWorkspaceView view)
     {
-        var inspectorPane = new ContentControl { Content = view.FindControl<ScrollViewer>("GpuInspectorHost") };
+        var inspectorPane = new ContentControl { Content = view.FindControl<ScrollViewer>("InspectorHost") };
         var layout = new Grid { ColumnDefinitions = new("*,360") };
         Grid.SetColumn(inspectorPane, 1);
         layout.Children.Add(view);
@@ -66,7 +66,7 @@ internal static class FluidInspectorRoutingTests
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var node = create(graph, 80, 80);
-        var view = new GpuWorkspaceView();
+        var view = new FluidWorkspaceView();
         view.Open(graph, node.Id);
         var window = WithInspector(view);
         window.Show();
@@ -98,7 +98,7 @@ internal static class FluidInspectorRoutingTests
             }
             foreach (var id in new[] { "Forces", "Display" })
             {
-                var host = (ScrollViewer)window.GetLogicalDescendants().OfType<ScrollViewer>().First(item => item.Name == "GpuInspectorHost");
+                var host = (ScrollViewer)window.GetLogicalDescendants().OfType<ScrollViewer>().First(item => item.Name == "InspectorHost");
                 foreach (var start in new[] { 0, host.ScrollBarMaximum.Y })
                 {
                     host.Offset = new(0, start);
@@ -119,7 +119,7 @@ internal static class FluidInspectorRoutingTests
         }
     }
 
-    private static Control FirstSetting(GpuWorkspaceView view, string card)
+    private static Control FirstSetting(FluidWorkspaceView view, string card)
     {
         if (card == "Display" && view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == "Fluid3DColorR") is { } color) return color;
         var text = LiberaFx.Services.Settings.LocalizationService.Shared;
@@ -128,7 +128,7 @@ internal static class FluidInspectorRoutingTests
             .OfType<TextBlock>().First(block => block.Text == name);
     }
 
-    private static bool HasSettings(GpuWorkspaceView view, string model, string width)
+    private static bool HasSettings(FluidWorkspaceView view, string model, string width)
     {
         var inspector = Find<StackPanel>(view, "NodeInspector");
         var names = inspector.GetLogicalDescendants().OfType<Control>().Select(control => control.Name).ToHashSet();
@@ -147,7 +147,7 @@ internal static class FluidInspectorRoutingTests
         return args.Handled;
     }
 
-    private static T Find<T>(GpuWorkspaceView view, string name) where T : Control =>
+    private static T Find<T>(FluidWorkspaceView view, string name) where T : Control =>
         view.FindControl<T>(name) ??
         view.GetLogicalDescendants().Concat(view.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants())
             .OfType<T>().FirstOrDefault(control => control.Name == name)

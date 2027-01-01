@@ -43,7 +43,7 @@ internal static class Fluid2DAuthoringTests
         }
         graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         node = GpuParticleEditorService.CreateFluid(graph, 420, 80);
-        var view = new GpuWorkspaceView();
+        var view = new FluidWorkspaceView();
         view.Open(graph, node.Id);
         var window = new Window { Width = 1440, Height = 840, Content = view };
         window.Show();
@@ -57,8 +57,8 @@ internal static class Fluid2DAuthoringTests
                 view.GetLogicalDescendants().OfType<Border>().Count(card => card.Tag is Fluid2DPass) == 11 &&
                 new[] { "Domain", "Source", "Forces", "Outputs", "Display" }.All(id => view.GetLogicalDescendants().OfType<Border>().Any(card => card.Name == "FluidCard" + id)),
                 "A Fluid node shows the five Fluid Flow cards and keeps the solver steps under Solver steps.");
-            Require(Find<TextBlock>("CapacityLabel").Text == LocalizationService.Shared.Get("Fluid.CellCount"),
-                "Fluid mode must label its disabled capacity as grid cells.");
+            Require(Find<TextBlock>("CellCountLabel").Text == LocalizationService.Shared.Get("Fluid.CellCount"),
+                "Fluid mode must name the number of its grid cells.");
             Find<TextBox>("FluidWidth").Text = "24";
             Invoke(Find<Button>("ApplyFluidWidth"));
             Pump(window);
@@ -157,7 +157,7 @@ internal static class Fluid2DAuthoringTests
             view.CloseWorkspace();
             window.Close();
         }
-        var reopened = new GpuWorkspaceView();
+        var reopened = new FluidWorkspaceView();
         reopened.Open(graph, node.Id);
         var reopenedWindow = new Window { Width = 1440, Height = 840, Content = reopened };
         var text = LocalizationService.Shared;
@@ -170,7 +170,7 @@ internal static class Fluid2DAuthoringTests
             {
                 text.SelectedLanguage = text.Languages.Single(item => item.Id == id);
                 Pump(reopenedWindow);
-                Require(reopened.FindControl<TextBlock>("CapacityLabel")!.Text == text.Get("Fluid.CellCount") &&
+                Require(reopened.FindControl<TextBlock>("CellCountLabel")!.Text == text.Get("Fluid.CellCount") &&
                     reopened.FindControl<StackPanel>("NodeInspector")!.GetLogicalDescendants().OfType<TextBox>().Single(input => input.Name == "FluidWidth").Text == "24" &&
                     graph.History.CurrentNodeId == reopenedHistory,
                     "Opening saved fluid mode and changing language must preserve its grid caption and authored settings.");
@@ -633,7 +633,7 @@ internal static class Fluid2DAuthoringTests
                     settings = Fluid2DCompiler.Parse(fixture.RootElement.GetProperty("fluidPrograms")[0].GetProperty("settings").GetRawText());
                 }
                 GpuParticleEditorService.Apply(graph, node.Id, [new() { Action = "fluid-settings", Fluid2D = settings }], requireValid: true);
-                var view = new GpuWorkspaceView();
+                var view = new FluidWorkspaceView();
                 view.Open(graph, node.Id);
                 var window = new Window { Width = 1440, Height = 1000, Content = view };
                 window.Show();
@@ -697,7 +697,7 @@ internal static class Fluid2DAuthoringTests
             graph.EnterLocalFieldGraph([]);
             var node = GpuParticleEditorService.CreateFluid(graph);
             DocumentationPicture.Ready(window);
-            window.GetVisualDescendants().OfType<LiberaFx.Views.Graph.GraphEditorView>().First(item => item.IsEffectivelyVisible).OpenGpuFlow([.. graph.CurrentGraphPath], node.Id);
+            window.GetVisualDescendants().OfType<LiberaFx.Views.Graph.GraphEditorView>().First(item => item.IsEffectivelyVisible).OpenFluid([.. graph.CurrentGraphPath], node.Id);
             DocumentationPicture.Ready(window);
             using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
             bitmap.Render(window);

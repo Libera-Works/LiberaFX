@@ -68,19 +68,10 @@ internal static class SceneDepthTests
         Expect(() => SpawnableGroupPackage.Compile(WithUpdate(graph, "@Position = collide(\"Other:position\", @Position, @Velocity, float3(0.1, 0, 0));")), "needs a Scene Depth Field");
         Expect(() => SpawnableGroupPackage.Compile(WithUpdate(graph, "@Color = float4(worldField(\"Scene:count\", @Position), 0, 0, 1);")), "a Scene Depth Field has");
 
-        // The GPU workspace adds Collide on the first Scene Depth Field.
         var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
         workspace.InitializeFromSnapshot(graph);
         Require(workspace.SceneDepthNames().SequenceEqual(["Scene"]) && workspace.WorldFieldNames().SequenceEqual(["Scene"]),
             "The workspace lists Scene Depth among the Fields.");
-        using (var vm = new LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel(workspace, graph.Nodes.Single(node => node.KindDomain == "GpuParticle").Id))
-        {
-            vm.EnterKernel(vm.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update).Id);
-            var added = vm.Add(GpuOp.SceneCollide, GpuType.Float3);
-            Require(added.Resource == "Scene" && added.ComponentIndex == 0 && added.Type == GpuType.Float3 && added.Inputs.Count == 3,
-                "Collide starts on the corrected position of the first Scene Depth Field.");
-            Require(vm.Palette.All(d => d.Op != GpuOp.SceneDepth), "Scene Depth reads are World Field nodes, not a palette entry.");
-        }
         SdfCollide();
         Console.WriteLine("Scene Depth tests passed.");
     }

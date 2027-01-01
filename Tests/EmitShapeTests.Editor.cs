@@ -18,7 +18,7 @@ using LiberaFx.Views.Graph;
 
 namespace LiberaFx.Tests;
 
-/// <summary>Emit from Shape in Spawn: a new shape in one click, its size, a copy, the picks and undo; the same at the GPU Spawn step.</summary>
+/// <summary>Emit from Shape in Spawn: a new shape in one click, its size, a copy, the picks and undo.</summary>
 internal static partial class EmitShapeTests
 {
     private static GraphWorkspaceViewModel Open(GraphNodeSnapshot emitter, params GraphNodeSnapshot[] shapes)
@@ -138,54 +138,9 @@ internal static partial class EmitShapeTests
         workspace.NavigateToGraph(0);
         Require(SpawnableGroupPackage.Compile(workspace.CreateCompileSnapshot()).CpuPrograms.SequenceEqual(SpawnableGroupPackage.Compile(workspace.CreateSnapshot()).CpuPrograms),
             "The graph on the canvas compiles with the shapes of the document.");
-
-        VerifyGpuEditor();
     }
 
-    private static void VerifyGpuEditor()
-    {
-        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var leaf = Shape("Leaf", "Leaf", ShapeCards.Recipe("Leaf"));
-        workspace.InitializeFromSnapshot(Shapes(leaf));
-        Measure(leaf);
-        var particle = GpuParticleEditorService.Create(workspace).Id;
-        GpuSpawnShapeSettings Current() => GpuParticleEditorService.ReadState(workspace.GetNode(particle)).Program.Flow.Single(step => step.Kind == FlowKind.Spawn).SpawnShape!;
-        var (window, view) = GpuInspector(workspace, particle);
-        try
-        {
-            var list = Find<ComboBox>(window, "EmitShape.Shape");
-            Require(list.Items.Count == 5 && !Has(window, "EmitShape.Pick.surface"), "One point, the named shape and three new ones; one point has no pick.");
-            Choose(window, LocalizationService.Shared.Get("PointSet.EmitNew", LayerFlowView.ShapeText("Disk")));
-            Require(Current() is { PointSet: "Circle", Pick: "edge" } && workspace.PointSetNames().SequenceEqual(["Leaf", "Circle"]), "A new Circle at the Spawn step, from its edge.");
-            Type(window, "EmitShape.Radius", "3");
-            Require(workspace.ShapeCardOf("Circle")!.Value.Recipe.Size[0] == 6, "Its size is changed at the Spawn step.");
-            workspace.History.Undo();
-            workspace.History.Undo();
-            Pump(window);
-            Require(Current().PointSet is null && workspace.PointSetNames().SequenceEqual(["Leaf"]), "Undo takes it back.");
-            Choose(window, "Leaf");
-            Require(Current() is { PointSet: "Leaf", Pick: "surface" } && !Find<RadioButton>(window, "EmitShape.Pick.inside").IsEnabled, "A named shape at the Spawn step, with its grey picks.");
-            Choose(window, LocalizationService.Shared.Get("Gpu.EmitterShape.Point"));
-            Require(Current() is { PointSet: null, Kind: GpuSpawnShapeKind.Point }, "Back to one point.");
-        }
-        finally { view.CloseWorkspace(); window.Close(); }
-    }
-
-    private static (Window Window, GpuWorkspaceView View) GpuInspector(GraphWorkspaceViewModel workspace, Guid particle)
-    {
-        var view = new GpuWorkspaceView();
-        view.Open(workspace, particle);
-        view.InspectRenderFlow(view.Workspace!.State.Program.Flow.Single(step => step.Kind == FlowKind.Spawn).Id);
-        var pane = new ContentControl { Content = view.FindControl<ScrollViewer>("GpuInspectorHost") };
-        var layout = new Grid { ColumnDefinitions = new("*,420"), Children = { view, pane } };
-        Grid.SetColumn(pane, 1);
-        var window = new Window { Width = 1440, Height = 840, Content = layout };
-        window.Show();
-        Pump(window);
-        return (window, view);
-    }
-
-    /// <summary>Emit from Shape in English and Japanese: a sphere from its inside, a leaf with its grey picks, and the GPU Spawn step.</summary>
+    /// <summary>Emit from Shape in English and Japanese: a sphere from its inside and a leaf with its grey picks.</summary>
     internal static void Capture(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -213,14 +168,6 @@ internal static partial class EmitShapeTests
                     try { Save(window, Path.Combine(directory, $"emit-from-shape-{name.ToLowerInvariant()}-{pick}-{id}.png")); }
                     finally { window.Close(); }
                 }
-                var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-                var leaf = Shape("Leaf", "Leaf", ShapeCards.Recipe("Leaf"));
-                graph.InitializeFromSnapshot(Shapes(leaf));
-                Measure(leaf);
-                var particle = GpuParticleEditorService.Create(graph).Id;
-                var (gpu, view) = GpuInspector(graph, particle);
-                try { Choose(gpu, "Leaf"); Save(gpu, Path.Combine(directory, $"emit-from-shape-gpu-{id}.png")); }
-                finally { view.CloseWorkspace(); gpu.Close(); }
                 // The wires of the Attribute Graph have the form of the mark: solid, surface, lines, points.
                 var sources = new[] { ShapeCards.Create("Sphere", ""), ShapeCards.Create("Leaf", ""), Node(PointSetTable.ProceduralSplineKind), Node(PointSetTable.ParticlesKind) };
                 var outputs = new[] { "Ball", "Leaf", "Rail", "Sparks" }.Select(name => Node(PointSetTable.OutputKind, ("name", "string", name))).ToArray();

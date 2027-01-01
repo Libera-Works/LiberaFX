@@ -60,7 +60,7 @@ internal static class ResourcePlanAuthoringTests
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var node = GpuParticleEditorService.CreateFluid(graph);
         var original = graph.CreateSnapshot();
-        var view = new GpuWorkspaceView();
+        var view = new FluidWorkspaceView();
         view.Open(graph, node.Id);
         var vm = view.Workspace!;
         var window = new Window { Width = 1440, Height = 1000, Content = view };

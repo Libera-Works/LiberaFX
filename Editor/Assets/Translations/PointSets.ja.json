@@ -36,7 +36,6 @@
   "PointSet.Viewer.Summary": "点 {0} 個 · 三角形 {1} 個 · 面積 {2:0.###} m²",
   "PointSet.Viewer.EngineMeshNeedsEngine": "この Engine Mesh をプレビューするには、エンジン接続で Unreal・Unity・Godot のどれかをつないでください。",
   "PointSet.Viewer.NoModel": "中身を見るには、Point Set Output に Procedural Model、Procedural Spline、Engine Mesh のいずれかをつないでください。",
-  "PointSet.AddFirst": "先に Attribute Graph に Point Set Output を追加してください。",
   "PointSet.Attribute": "属性",
   "PointSet.Node.Particles": "パーティクルの点",
   "PointSet.Points": "点",

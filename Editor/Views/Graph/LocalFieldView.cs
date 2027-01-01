@@ -223,7 +223,7 @@ public sealed class LocalFieldView : UserControl
             {
                 if (!e.GetCurrentPoint(card).Properties.IsLeftButtonPressed) return;
                 if (FlowMapFieldSchema.Is(entry.Node.Kind)) graph.OpenLocalFieldNode(entry.ParentPath, entry.Node.Id);
-                else this.FindAncestorOfType<GraphEditorView>()?.OpenGpuFlow(entry.ParentPath, entry.Node.Id);
+                else this.FindAncestorOfType<GraphEditorView>()?.OpenFluid(entry.ParentPath, entry.Node.Id);
                 e.Handled = true;
             };
             if (!flowMap)

@@ -267,21 +267,6 @@ internal static class EditorInterfaceTests
                 toolbar.GetVisualDescendants().OfType<IconButton>().Any(button => button.Icon == EditorIcon.Delete) ||
                 !graph.DeleteSelectedNodeCommand.CanExecute(null))
                 throw new InvalidOperationException("Graph controls must be below the viewport without removing selection deletion.");
-            var gpu = new GpuWorkspaceView();
-            window.Content = gpu;
-            var container = GpuParticleEditorService.Create(graph);
-            gpu.Open(graph, container.Id);
-            try
-            {
-                gpu.Workspace!.EnterKernel(gpu.Workspace.State.Program.Kernels[0].Id);
-                Dispatcher.UIThread.RunJobs();
-                window.UpdateLayout();
-                var gpuToolbar = gpu.FindControl<StackPanel>("KernelToolbar")!;
-                var gpuViewport = gpu.FindControl<ScrollViewer>("GpuGraphScrollViewer")!;
-                if (gpuToolbar.Bounds.Top < gpuViewport.Bounds.Bottom - 1)
-                    throw new InvalidOperationException("GPU graph controls must be below the viewport too.");
-            }
-            finally { gpu.CloseWorkspace(); }
         }
         finally { window.Close(); }
     }

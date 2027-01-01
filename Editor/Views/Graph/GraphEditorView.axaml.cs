@@ -207,7 +207,7 @@ public partial class GraphEditorView : UserControl
         if (source is not Visual visual) return true;
         foreach (var ancestor in visual.GetSelfAndVisualAncestors())
         {
-            if (ancestor is ProceduralWorkspaceView or GpuWorkspaceView) return false;
+            if (ancestor is ProceduralWorkspaceView or FluidWorkspaceView) return false;
             if (ancestor is GraphEditorView editor) return ReferenceEquals(editor, this);
         }
         return true;

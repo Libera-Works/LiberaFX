@@ -12,20 +12,11 @@ using LiberaFx.Views.Controls;
 
 namespace LiberaFx.Views.Gpu;
 
-public partial class GpuWorkspaceView
+public partial class FluidWorkspaceView
 {
     // A Fluid 2D node is its own node (#82); it publishes fields instead of switching modes.
-    private void AddSimulationModeControl(GpuWorkspaceViewModel vm)
-    {
-        if (!vm.State.IsFluid) return;
-        Palette.Children.Add(new TextBlock
-        {
-            Name = "FluidFieldsSummary",
-            Text = LocalizationService.Shared.Get("Field.Published") + "\n" + string.Join("\n",
-                GpuWorldFields.Fluid.Select(output => "· " + LocalizationService.Shared.Get("Field.Output." + output))),
-            TextWrapping = TextWrapping.Wrap
-        });
-    }
+    private void BuildPublishedFields() => FluidFieldsSummary.Text = LocalizationService.Shared.Get("Field.Published") + "\n" +
+        string.Join("\n", GpuWorldFields.Fluid.Select(output => "· " + LocalizationService.Shared.Get("Field.Output." + output)));
 
     private void BuildFluidSolverSteps(Panel target)
     {
@@ -109,7 +100,6 @@ public partial class GpuWorkspaceView
         var text = LocalizationService.Shared;
         SelectionLabel.Text = text.Get("Fluid.Settings");
         NodeInspector.Children.Clear();
-        WritesPanel.Children.Clear();
         BindingsPanel.Children.Clear();
         var model = new ComboBox
         {
@@ -215,7 +205,7 @@ public partial class GpuWorkspaceView
         }
     }
 
-    private void BuildFluidForces(GpuWorkspaceViewModel vm)
+    private void BuildFluidForces(FluidWorkspaceViewModel vm)
     {
         var text = LocalizationService.Shared;
         NodeInspector.Children.Add(new TextBlock { Text = text.Get("Fluid.Forces"), FontWeight = FontWeight.SemiBold }.Explained(text.Get("Fluid.ForcesHint")));
@@ -289,7 +279,7 @@ public partial class GpuWorkspaceView
         }
     }
 
-    private void BuildFluidDrawConsumers(GpuWorkspaceViewModel vm)
+    private void BuildFluidDrawConsumers(FluidWorkspaceViewModel vm)
     {
         var text = LocalizationService.Shared;
         BindingsPanel.Children.Add(new TextBlock { Text = text.Get("Fluid.DrawConsumers"), FontWeight = FontWeight.SemiBold }.Explained(text.Get("Fluid.DrawConsumersHint")));

@@ -301,7 +301,7 @@ public sealed partial class LayerFlowView : UserControl
     private void OpenFluid(GraphWorkspaceViewModel graph, GraphNodeViewModel node)
     {
         if (graph.CurrentLocalFieldScope is { Container: { } container } scope)
-            this.FindAncestorOfType<GraphEditorView>()?.OpenGpuFlow([.. scope.GraphPath, container.Id], node.Id);
+            this.FindAncestorOfType<GraphEditorView>()?.OpenFluid([.. scope.GraphPath, container.Id], node.Id);
     }
 
     private void UpdateCanvasSize()

@@ -36,7 +36,6 @@
   "PointSet.Viewer.Summary": "{0} points · {1} triangles · area {2:0.###} m²",
   "PointSet.Viewer.EngineMeshNeedsEngine": "Connect Unreal, Unity or Godot through the engine connection to preview this Engine Mesh.",
   "PointSet.Viewer.NoModel": "Connect a Procedural Model, a Procedural Spline or an Engine Mesh to the Point Set Output to inspect it.",
-  "PointSet.AddFirst": "Add a Point Set Output to the Attribute Graph first.",
   "PointSet.Attribute": "Attribute",
   "PointSet.Node.Particles": "Particle Points",
   "PointSet.Points": "Points",

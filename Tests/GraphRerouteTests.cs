@@ -26,7 +26,6 @@ internal static class GraphRerouteTests
         VerifyMcp("FloatX3", null, "AddVector3", "a", GraphPortCategory.Parameter);
         VerifyNamedReroutes();
         VerifyPointer();
-        VerifyGpuPointer();
         Console.WriteLine("Signal, typed, named and MCP multihop reroute tests passed.");
     }
 
@@ -98,70 +97,6 @@ internal static class GraphRerouteTests
             }
             finally { window.Close(); }
         }
-    }
-
-    // The GPU graph handles a reroute as the CPU graph does.
-    private static void VerifyGpuPointer()
-    {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var container = GpuParticleEditorService.Create(graph);
-        KernelGraph Kernel() => GpuParticleEditorService.ReadProgram(graph.GetNode(container.Id)).Kernels.Single(kernel => kernel.Stage == KernelStage.Update);
-        var id = Kernel().Id;
-        GpuParticleEditorService.Apply(graph, container.Id,
-        [
-            new() { Action = "add", KernelId = id, Position = new(40, 900), Node = new GpuNode { Id = "n_value", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] } },
-            new() { Action = "add", KernelId = id, Position = new(400, 930), Node = new GpuNode { Id = "n_reroute", Op = GpuOp.Reroute, Type = GpuType.Float, Inputs = ["n_value"] } },
-            new() { Action = "add", KernelId = id, Position = new(600, 900), Node = new GpuNode { Id = "n_sum", Op = GpuOp.Add, Type = GpuType.Float, Inputs = ["n_reroute", "n_value"] } }
-        ]);
-        var view = new GpuWorkspaceView();
-        var window = new Window { Content = view, Width = 1500, Height = 900, ShowActivated = false };
-        try
-        {
-            view.Open(graph, container.Id);
-            window.Show();
-            void Pump() { Dispatcher.UIThread.RunJobs(); Thread.Sleep(15); window.UpdateLayout(); Dispatcher.UIThread.RunJobs(); }
-            Pump();
-            view.Workspace!.EnterKernel(id);
-            Pump();
-            var canvas = view.FindControl<Canvas>("NodeCanvas")!;
-            Border Card(string node) => canvas.Children.OfType<Border>().Single(card => card.Tag as string == node);
-            Button Pin(string node, string tag) => Card(node).GetVisualDescendants().OfType<Button>().Single(button => button.Tag as string == tag);
-            Point Middle(Control control) => control.TranslatePoint(new(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
-            var scroll = canvas.FindAncestorOfType<ScrollViewer>()!;
-            scroll.Offset += (Vector)(Middle(Card("n_reroute")) - new Point(window.Width / 2, window.Height / 2));
-            void Drag(Point from, Point to, KeyModifiers keys = KeyModifiers.None)
-            {
-                bool OnReroute() => window.InputHitTest(from) is Visual found && (found == Card("n_reroute") || Card("n_reroute").IsVisualAncestorOf(found));
-                var wait = System.Diagnostics.Stopwatch.StartNew();
-                while (!OnReroute() && wait.ElapsedMilliseconds < 3000) Pump();
-                Require(OnReroute(), $"The GPU reroute is not under the pointer at {from}: {window.InputHitTest(from)}.");
-                var hit = (Interactive)window.InputHitTest(from)!;
-                var pointer = new Avalonia.Input.Pointer(Avalonia.Input.Pointer.GetNextFreeId(), PointerType.Mouse, true);
-                hit.RaiseEvent(new PointerPressedEventArgs(hit, pointer, window, from, 0, new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), keys, 1));
-                var held = pointer.Captured as Interactive ?? hit;
-                if (to != from)
-                    held.RaiseEvent(new PointerEventArgs(InputElement.PointerMovedEvent, held, pointer, window, to, 1, new(RawInputModifiers.LeftMouseButton, PointerUpdateKind.Other), keys));
-                held.RaiseEvent(new PointerReleasedEventArgs(held, pointer, window, to, 2, new(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), keys, MouseButton.Left));
-                Pump();
-            }
-            Pump();
-            var place = Card("n_reroute").TranslatePoint(default, canvas)!.Value;
-            var start = graph.History.CurrentNodeId;
-            Drag(Middle(Pin("n_reroute", "gpu-output")), Middle(Pin("n_sum", "gpu-input-1")));
-            Require(Kernel().Nodes.Single(node => node.Id == "n_sum").Inputs.SequenceEqual(["n_reroute", "n_reroute"]), "Dragging the dot of a GPU reroute must add a second wire.");
-            Require(Card("n_reroute").TranslatePoint(default, canvas)!.Value == place, "Drawing a wire must not move the GPU reroute.");
-            foreach (var side in new[] { .08, .92 })
-            {
-                var before = Card("n_reroute").TranslatePoint(default, window)!.Value;
-                var from = Card("n_reroute").TranslatePoint(new(Card("n_reroute").Bounds.Width * side, Card("n_reroute").Bounds.Height / 2), window)!.Value;
-                Drag(from, from + new Vector(30, 40));
-                var moved = Card("n_reroute").TranslatePoint(default, window)!.Value - before;
-                Require(Math.Abs(moved.X - 30) < 2 && Math.Abs(moved.Y - 40) < 2, $"Dragging the side of a GPU reroute must move it; it moved {moved}.");
-            }
-            Require(Kernel().Nodes.Single(node => node.Id == "n_sum").Inputs.SequenceEqual(["n_reroute", "n_reroute"]), "Moving a GPU reroute must not change its wires.");
-            Require(graph.History.Undo() && graph.History.Undo() && graph.History.Undo() && graph.History.CurrentNodeId == start, "One wire and two moves must be three undo steps.");
-        }
-        finally { view.CloseWorkspace(); window.Close(); }
     }
 
     private static void VerifyNamedReroutes()

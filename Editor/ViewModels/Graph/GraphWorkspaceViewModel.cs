@@ -1019,7 +1019,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
 }
 
 public sealed record GraphBreadcrumb(string Name, int Depth, EditorIcon Icon = EditorIcon.Group,
-    bool IsSpecialized = false, bool IsKernel = false, bool IsOverview = false, bool IsLayer = false, Guid? GpuNode = null,
+    bool IsSpecialized = false, bool IsOverview = false, bool IsLayer = false, Guid? GpuNode = null,
     bool IsLocalField = false, bool IsDrawOrder = false)
 {
     public bool HasSeparator => !IsOverview;

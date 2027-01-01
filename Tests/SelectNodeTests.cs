@@ -30,7 +30,6 @@ internal static class SelectNodeTests
     {
         VerifyAuthoring();
         VerifyKernelAuthoring();
-        VerifyKernelInspector();
         VerifyValues();
         VerifyKernelText();
         VerifyWaitingInstructions();
@@ -70,9 +69,8 @@ internal static class SelectNodeTests
         Require(SavedGraph.Same(workspace.CreateSnapshot(), ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph), "A Select survives save and load.");
         var definition = GraphNodeDefinition.Find(new("Select"))!;
         foreach (var word in new[] { "select", "if", "switch" })
-            Require(definition.Keywords.Contains(word) && GpuNodeCards.SearchTerms(GpuOp.Choose).Contains(word), $"The search finds Select by '{word}'.");
-        Require(GpuNodeCards.Name(GpuOp.Choose) == "Select" && GpuNodeCards.InputName(GpuOp.Choose, 0) == "Choose" && GpuNodeCards.InputName(GpuOp.Choose, 1) == "0" &&
-            GpuNodeCards.InputName(GpuOp.Choose, 2, true) == "True" && GpuOperationRegistry.Operations[GpuOp.Choose].MaxInputs == 17, "A kernel has the same card.");
+            Require(definition.Keywords.Contains(word), $"The search finds Select by '{word}'.");
+        Require(GpuOperationRegistry.Operations[GpuOp.Choose].MaxInputs == 17, "A kernel takes as many inputs.");
     }
 
     private static GraphWorkspaceViewModel UpdateStage()
@@ -110,42 +108,6 @@ internal static class SelectNodeTests
         kernel.Nodes[0] = vector;
         Require(GpuSelect.TypeOf(kernel, vector, 1, null) == GpuType.Float && GpuSelect.TypeOf(kernel, vector, 2, GpuType.Float) == GpuType.Float3,
             "The last wire gone, it is a Float again; a second wire does not change the type.");
-    }
-
-    // The Inspector of a kernel changes Out of range at once.
-    private static void VerifyKernelInspector()
-    {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var particle = GpuParticleEditorService.Create(graph);
-        GpuParticleEditorService.Apply(graph, particle.Id, [new GpuEdit { Action = "add", KernelId = "update",
-            Node = new GpuNode { Id = "select", Op = GpuOp.Choose, Type = GpuType.Float, Inputs = ["", "", ""] } }]);
-        var view = new GpuWorkspaceView();
-        var inspector = view.FindControl<ScrollViewer>("GpuInspectorHost")!;
-        var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("*,420") };
-        layout.Children.Add(view);
-        Grid.SetColumn(inspector, 1);
-        layout.Children.Add(inspector);
-        var window = new Window { Width = 1200, Height = 900, Content = layout, ShowActivated = false };
-        window.Show();
-        try
-        {
-            view.Open(graph, particle.Id);
-            Dispatcher.UIThread.RunJobs();
-            view.Workspace!.EnterKernel("update");
-            Dispatcher.UIThread.RunJobs();
-            typeof(GpuWorkspaceView).GetMethod("SelectVisualNode", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(view, ["select", false]);
-            Dispatcher.UIThread.RunJobs();
-            inspector.GetLogicalDescendants().OfType<ComboBox>().Single(item => item.Name == "GpuSelectRange").SelectedIndex = 1;
-            Dispatcher.UIThread.RunJobs();
-            var select = GpuParticleEditorService.ReadProgram(graph.CreateSnapshot().Nodes.Single(item => item.Id == particle.Id)).Kernels
-                .Single(kernel => kernel.Id == "update").Nodes.Single(item => item.Id == "select");
-            Require(select.ComponentIndex == 1, "Wrap Around in the Inspector changes the node.");
-        }
-        finally
-        {
-            view.CloseWorkspace();
-            window.Close();
-        }
     }
 
     // What the author expects: the number rounded down, then stopped at the ends or wrapped.

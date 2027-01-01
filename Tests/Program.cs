@@ -2536,9 +2536,9 @@ internal static class Program
             if (args.Length == 2) SelectNodeTests.Capture(args[1]); else SelectNodeTests.Run();
             return;
         }
-        if (args.Length is 1 or 2 && args[0] == "--kernel-groups")
+        if (args.Length == 1 && args[0] == "--kernel-groups")
         {
-            if (args.Length == 2) GpuKernelGroupTests.Capture(args[1]); else GpuKernelGroupTests.Run();
+            GpuKernelGroupTests.Run();
             return;
         }
         if (args.Length is 2 or 3 && args[0] == "--stage-trial-fixtures")

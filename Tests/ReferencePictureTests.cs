@@ -32,7 +32,6 @@ internal static partial class ReferencePictureTests
         Work();
         Setting();
         Cards(output);
-        Kernels(output);
         Fields(output);
         WhilePlaying(output);
         if (output is not null) Sheet(output);

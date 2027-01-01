@@ -429,9 +429,9 @@ public partial class CpuParticleFlowView : UserControl
             graph.SelectNode(node);
     }
 
-    private void OnSpecializedNavigation(object? sender, (Guid? Node, string? Kernel) entry)
+    private void OnSpecializedNavigation(object? sender, Guid? specialized)
     {
-        if (_graph?.Nodes.FirstOrDefault(node => node.Id == entry.Node &&
+        if (_graph?.Nodes.FirstOrDefault(node => node.Id == specialized &&
                 RenderGraphSchema.IsRenderer(node.Definition.Kind)) is { } renderer)
             _graph.EnterInlineStage(renderer);
     }

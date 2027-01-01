@@ -56,8 +56,7 @@ internal static class RenderParticleCustomTests
         Require(custom.Definition.PortType == "Float" && workspace.Connections.Any(edge => edge.Source == custom), "Undo brings the wire back");
         workspace.History.Redo();
         workspace.EnterScopeGraph([]);
-        using (var program = new LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel(workspace, gpu.Id))
-            program.Edit(new GpuEdit { Action = "attribute-rename", NodeId = "Heat", Text = "Warmth" });
+        GpuParticleEditorService.Apply(workspace, gpu.Id, [new() { Action = "attribute-rename", NodeId = "Heat", Text = "Warmth" }]);
         Require(NameIn(workspace) == "Warmth", "the node follows a rename: " + NameIn(workspace));
         workspace.History.Undo();
         Require(NameIn(workspace) == "Heat", "one Undo takes the rename back in both");

@@ -39,9 +39,9 @@ internal static class LanguageSwitchTests
         var window = new MainWindow { DataContext = main, Width = 1440, Height = 900 };
         var factory = (DockFactory)main.Layout!.Factory!;
 
-        Window? gpuHost = null;
+        Window? fluidHost = null;
         Window? procHost = null;
-        GpuWorkspaceViewModel? gpuVm = null;
+        FluidWorkspaceView? fluidView = null;
 
         try
         {
@@ -50,7 +50,7 @@ internal static class LanguageSwitchTests
 
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
             graph.InitializeFromSnapshot(ParticleSamples.CreateAuthored("CpuFountain"));
-            var gpuNode = GpuParticleEditorService.Create(graph);
+            var fluidNode = GpuParticleEditorService.CreateFluid(graph);
             var doc = new GraphDocumentViewModel(graph) { Id = Guid.NewGuid().ToString("N") };
             main.Documents.Add(doc);
             factory.DocumentsDock.AddDocument(doc);
@@ -66,11 +66,11 @@ internal static class LanguageSwitchTests
             factory.ShowTool("NodeList");
             Dispatcher.UIThread.RunJobs();
 
-            graph.SelectNode(gpuNode);
-            gpuVm = new GpuWorkspaceViewModel(graph, gpuNode.Id);
-            var gpuView = new GpuWorkspaceView { DataContext = gpuVm };
-            gpuHost = new Window { Width = 1000, Height = 700, Content = gpuView };
-            gpuHost.Show();
+            graph.SelectNode(fluidNode);
+            fluidView = new FluidWorkspaceView();
+            fluidHost = new Window { Width = 1000, Height = 700, Content = fluidView };
+            fluidHost.Show();
+            fluidView.Open(graph, fluidNode.Id);
 
             var procView = new ProceduralWorkspaceView();
             procHost = new Window { Width = 1000, Height = 700, Content = procView };
@@ -82,14 +82,14 @@ internal static class LanguageSwitchTests
             var historyPane = factory.Tools.OfType<HistoryPaneViewModel>().First();
             var outlinerPane = factory.Tools.OfType<OutlinerViewModel>().First();
 
-            // Capture English baselines across MainWindow, DynamicResource, Inspector, Outliner, GPU, Procedural.
+            // Capture English baselines across MainWindow, DynamicResource, Inspector, Outliner, fluid, Procedural.
             var enMenuTitle = window.GetVisualDescendants().OfType<MenuItem>().First().Header?.ToString();
             var enHistoryHeader = historyPane.Title;
             var enOutlinerTitle = outlinerPane.Title;
-            // GPU Particle and Procedural Material have the same name in both languages (#460): the titles are read from a comment in each graph.
-            var gpuGraphNote = graph.Nodes.First(node => node.Definition.Kind == GraphNodeKind.Comment);
+            // Fluid 2D and Procedural Material have the same name in both languages (#460): the titles are read from a comment in each graph.
+            var fluidGraphNote = graph.CreateNode(GraphNodeKind.Comment);
             var procGraphNote = procGraph.CreateNode(GraphNodeKind.Comment);
-            var enGpuNodeTitle = gpuGraphNote.OriginalNodeName;
+            var enFluidNodeTitle = fluidGraphNote.OriginalNodeName;
             var enProcNodeTitle = procGraphNote.OriginalNodeName;
             var enSettingsResource = Application.Current!.Resources.TryGetResource("Text.Editor.SettingsTitle", null, out var resEn)
                 ? resEn?.ToString()
@@ -138,8 +138,8 @@ internal static class LanguageSwitchTests
             Console.WriteLine(
                 $"[NodeLangBench EN->JA] save={timingsNodeJa.SaveMs:F2}ms apply={timingsNodeJa.ApplyResourcesMs:F2}ms notify={timingsNodeJa.NotifyHandlersMs:F2}ms flush={totalNodeJaMs - afterNodeSetMs:F2}ms total={totalNodeJaMs:F2}ms | top: {localization.LastSlowHandlersSummary}");
 
-            Require(gpuGraphNote.OriginalNodeName != enGpuNodeTitle && procGraphNote.OriginalNodeName != enProcNodeTitle,
-                $"Node titles did not update to Japanese: gpu='{gpuGraphNote.OriginalNodeName}', proc='{procGraphNote.OriginalNodeName}'");
+            Require(fluidGraphNote.OriginalNodeName != enFluidNodeTitle && procGraphNote.OriginalNodeName != enProcNodeTitle,
+                $"Node titles did not update to Japanese: fluid='{fluidGraphNote.OriginalNodeName}', proc='{procGraphNote.OriginalNodeName}'");
             var jaNodeOutputSignal = localization.GetNodeLabel("Editor.Node.OutputSignal", "");
             var sentSignalsAfterNodeSwitch = localization.Get("SentSignals.None");
             var sentSignalsResAfterNodeSwitch = Application.Current!.Resources.TryGetResource("Text.SentSignals.None", null, out var resSigAfter)
@@ -152,8 +152,8 @@ internal static class LanguageSwitchTests
 
             localization.SelectedNodeLanguage = en;
             Dispatcher.UIThread.RunJobs();
-            Require(gpuGraphNote.OriginalNodeName == enGpuNodeTitle && procGraphNote.OriginalNodeName == enProcNodeTitle,
-                $"Node titles did not restore to English: gpu='{gpuGraphNote.OriginalNodeName}', proc='{procGraphNote.OriginalNodeName}'");
+            Require(fluidGraphNote.OriginalNodeName == enFluidNodeTitle && procGraphNote.OriginalNodeName == enProcNodeTitle,
+                $"Node titles did not restore to English: fluid='{fluidGraphNote.OriginalNodeName}', proc='{procGraphNote.OriginalNodeName}'");
             var sentSignalsRestored = Application.Current!.Resources.TryGetResource("Text.SentSignals.None", null, out var resSigRestored)
                 ? resSigRestored?.ToString()
                 : null;
@@ -186,8 +186,8 @@ internal static class LanguageSwitchTests
         finally
         {
             if (procHost?.IsVisible == true) procHost.Close();
-            if (gpuHost?.IsVisible == true) gpuHost.Close();
-            gpuVm?.Dispose();
+            if (fluidHost?.IsVisible == true) fluidHost.Close();
+            fluidView?.CloseWorkspace();
             if (window.IsVisible) window.Close();
             localization.SelectedLanguage = originalLanguage;
             localization.SelectedNodeLanguage = originalNodeLanguage;

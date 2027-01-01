@@ -243,39 +243,34 @@ internal static class RendererBoxTests
         throw new InvalidOperationException("Without a measured box nothing can be fitted.");
     }
 
-    // The cards of the GPU Particle, and the Inspector of a Ribbon Renderer.
+    // The Inspector of a Ribbon Renderer.
     private static void Views()
     {
         var graph = Ribbon();
         var root = Open(graph);
         var (particle, ribbon) = Find(graph, true);
-        var sprite = Find(graph, false).Renderer;
-        var workspace = new GpuWorkspaceView();
-        workspace.Open(root, particle.Id);
         using var pane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(root.Document.WorkspaceAtPath([particle.Id])));
         var inspector = new NodePropertiesView { DataContext = pane };
         var inside = root.Document.WorkspaceAtPath([particle.Id]);
         inside.SelectNode(inside.Nodes.Single(node => node.Id == ribbon.Id));
-        var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("*,420") };
-        layout.Children.Add(workspace);
-        Grid.SetColumn(inspector, 1);
-        layout.Children.Add(inspector);
-        var window = new Window { Content = layout, Width = 1100, Height = 900 };
+        var window = new Window { Content = inspector, Width = 420, Height = 900 };
         RendererBoxNote Note(Visual view, Guid renderer) => view.GetVisualDescendants().OfType<RendererBoxNote>().Single(note => note.Place?.Renderer == renderer);
         static string Text(RendererBoxNote note) => note.Children.OfType<TextBlock>().Single().Text ?? "";
         try
         {
             window.Show();
             Dispatcher.UIThread.RunJobs();
-            Require(!Note(workspace, sprite.Id).IsVisible && !Note(workspace, ribbon.Id).IsVisible && !Note(inspector, ribbon.Id).IsVisible, "Nothing drawn: the cards stay as they were.");
-            root.SetDrawnBoxes([Drawn(particle.Id, Key(sprite), [-1, -1, -1], [1, 1, 1]), Drawn(particle.Id, Key(ribbon), [-1, -1, -1], [1, 7, 1])]);
+            Require(!Note(inspector, ribbon.Id).IsVisible, "Nothing drawn: no note.");
+            root.SetDrawnBoxes([Drawn(particle.Id, Key(ribbon), [-1, -1, -1], [1, 1, 1])]);
             Dispatcher.UIThread.RunJobs();
-            Require(Note(workspace, sprite.Id).IsVisible && Text(Note(workspace, sprite.Id)).Length == 0, "Drawn inside: the button without a warning.");
+            Require(Note(inspector, ribbon.Id).IsVisible && Text(Note(inspector, ribbon.Id)).Length == 0, "Drawn inside: the button without a warning.");
+            root.SetDrawnBoxes([Drawn(particle.Id, Key(ribbon), [-1, -1, -1], [1, 7, 1])]);
+            Dispatcher.UIThread.RunJobs();
             var above = LocalizationService.Shared.Get("Bounds.Side.Up", "2");
-            Require(Text(Note(workspace, ribbon.Id)).Contains(above) && Text(Note(inspector, ribbon.Id)).Contains(above), "The card and the Inspector say how far, and where.");
+            Require(Text(Note(inspector, ribbon.Id)).Contains(above), "The Inspector says how far, and where.");
             Note(inspector, ribbon.Id).Children.OfType<Button>().Single().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
-            Require(Text(Note(workspace, ribbon.Id)).Length == 0 && Text(Note(inspector, ribbon.Id)).Length == 0 && Resolve(root, true).Center![1] == 3, "The button makes the box fit.");
+            Require(Text(Note(inspector, ribbon.Id)).Length == 0 && Resolve(root, true).Center![1] == 3, "The button makes the box fit.");
         }
         finally { window.Close(); }
     }

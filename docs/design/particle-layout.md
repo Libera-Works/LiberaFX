@@ -69,7 +69,6 @@ for each value), with numbered custom channels. They do not use the GPU record. 
 | `Editor/Services/Gpu/GpuRenderGraph.cs` (l. 578) | Render Particle Custom read only Custom0..2 on GPU (until stage 3b) | H |
 | `Editor/Services/Gpu/GpuRenderGraph.CpuSprite.cs`, `GpuPointSetSources.cs` (l. 214), `Editor/Services/Preview/GpuBatchReport.cs` (l. 18) | literal 80 or the fixed list | H |
 | `Editor/Models/Graph/ParticleMaterialBindings.cs`, `Editor/Views/Graph/ParticleMaterialBindingsView.cs` | material links to Custom0..2 and `GpuCustom:<key>` | H |
-| `Editor/Views/Gpu/GpuWorkspaceView.Inspector.cs`, `.StageNodes.cs`, `Editor/Assets/Translations/Gpu.*.json` | names and lists in the editor | H |
 | `Editor/Services/Mcp/GpuParticleMcpTools.cs` | gives out `ParticleAbi.Attributes` | uses `ParticleAbi` |
 
 ### 2.4 Shaders (`Core/Shared/Shaders`)

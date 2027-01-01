@@ -117,26 +117,34 @@ internal static class ParticleParityTests
     private static void VerifyModuleOnACard()
     {
         using var catalog = new GroupAssetCatalog(new TeamProfilesService(Path.Combine(Path.GetTempPath(), $"particle-parity-{Guid.NewGuid():N}.json")));
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
-        var workspace = new GpuWorkspaceViewModel(graph, GpuParticleEditorService.Create(graph).Id);
         var modules = catalog.CreatableAssets.Where(asset => asset.Origin == GroupAssetOrigin.Standard).ToArray();
-        var refused = 0;
-        foreach (var stage in new[] { "spawn", "update" })
+        var (refused, offered) = (0, 0);
+        foreach (var stage in new[] { "Spawn", "Update" })
         {
-            workspace.EnterKernel(stage);
-            var place = GpuKernelGroups.Place(workspace.Kernel!);
+            var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
+            graph.InitializeFromSnapshot(NodePackSampleTests.Load(UnknownNodeTests.WithPackNode()));
+            Require(graph.EnterGraph(graph.Nodes.Single(node => node.Name == "Pulse (GPU)")) && graph.EnterGraph(graph.Nodes.Single(node => node.Name == stage)), "The stage opens: " + stage);
+            var place = graph.CurrentPlace;
+            Require(place == (stage == "Spawn" ? NodePlace.GpuSpawn : NodePlace.GpuUpdate), $"{stage} is the place {place}");
+            var list = NodeCatalogViewModel.BuildEntries(graph, catalog, null).Where(entry => entry.CanCreate).Select(entry => entry.GroupAssetId).ToHashSet();
+            offered += modules.Count(module => list.Contains(module.Id));
             foreach (var module in modules.Where(module => !GroupPlaces.IsUsable(module.Graph, place)))
             {
-                if (workspace.LibraryGroups.Any(item => item.Id == module.Id)) throw new InvalidOperationException($"{place} offers {module.Name}, which does not work there.");
+                Require(!list.Contains(module.Id), $"{place} offers {module.Name}, which does not work there.");
                 var node = GroupPlaces.Problem(module.Graph, place)!.Node.Name;
                 string? message = null;
-                try { workspace.AddGroup(module.Id, new(0, 0)); }
+                try { graph.CreateGroupAssetNode(module.Id, 0, 0); }
                 catch (InvalidOperationException error) { message = error.Message; }
-                if (message?.Contains(node, StringComparison.Ordinal) != true) throw new InvalidOperationException($"{module.Name} in {place} must be refused because of {node}: {message ?? "it was added"}");
+                Require(message?.Contains(node, StringComparison.Ordinal) == true, $"{module.Name} in {place} must be refused because of {node}: {message ?? "it was added"}");
                 refused++;
             }
         }
-        if (refused == 0 || workspace.LibraryGroups.Count == 0) throw new InvalidOperationException("The check of the modules on a card saw none.");
+        Require(refused > 0 && offered > 0, "The check of the modules on a card saw none.");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
     }
 
     private static IReadOnlyList<Area> Areas() =>

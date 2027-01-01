@@ -312,22 +312,25 @@ internal static class QualityViewTests
                 Require(Cards(flow) is { Length: > 3 } stages && stages.All(card => card.Opacity == strength), "the stages of a particle that is off are not half transparent.");
             else Require(graph.Nodes.All(node => node.IsFaded), "the graph of a particle that is off is not half transparent.");
             graph.EnterScopeGraph([]);
-            // The table has the fluids too, and a new LOD distance is written into every row.
+            // A fluid that is off takes the cards of its own screen with it.
             var fluid = GpuParticleEditorService.CreateFluid(graph, 500, 440);
             Require(graph.SetQualityOn(fluid.Id, Low, false), "a fluid cannot be switched off.");
+            // A new LOD distance is written into every row, also into the one of the fluid.
             Require(graph.AddLodBand(Low), "a LOD distance cannot be added while a fluid is off.");
-            Require(graph.History.Undo() && graph.History.Undo() && graph.History.Undo(), "the LOD distance and the switch are one undo step each.");
-            var gpuView = new GpuWorkspaceView();
-            var gpuWindow = new Window { Content = gpuView, Width = 700, Height = 700 };
-            gpuWindow.Show();
-            gpuView.Open(graph, sparks.Id);
+            Require(graph.History.Undo(), "the LOD distance is one undo step.");
+            var fluidView = new FluidWorkspaceView();
+            var fluidWindow = new Window { Content = fluidView, Width = 700, Height = 700 };
+            fluidWindow.Show();
+            fluidView.Open(graph, fluid.Id);
             Pump();
-            Require(Cards(gpuView) is { Length: > 2 } cards && cards.All(card => card.Opacity == strength), "the cards of a GPU particle that is off are not half transparent.");
+            Border[] Parts() => [.. fluidView.FindControl<Panel>("FlowPanel")!.Children.OfType<Border>().Where(card => card.IsEffectivelyVisible)];
+            Require(Parts() is { Length: > 2 } cards && cards.All(card => card.Opacity == strength), "the cards of a fluid that is off are not half transparent.");
             model.QualityView.SetAll(true);
             Pump();
-            Require(Cards(gpuView).All(card => card.Opacity == 1), "the cards of a GPU particle do not come back.");
-            gpuView.CloseWorkspace();
-            gpuWindow.Close();
+            Require(Parts().All(card => card.Opacity == 1), "the cards of a fluid do not come back.");
+            fluidView.CloseWorkspace();
+            fluidWindow.Close();
+            graph.DeleteNode(graph.GetNode(fluid.Id));
             model.QualityView.ShowOnly(Low);
             graph.ShowDrawOrderOverview();
             Pump();

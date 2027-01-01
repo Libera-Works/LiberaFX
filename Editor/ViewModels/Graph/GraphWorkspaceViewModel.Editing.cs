@@ -676,19 +676,6 @@ public sealed partial class GraphWorkspaceViewModel
         ]);
     }
 
-    /// <summary>
-    /// The GPU Particle flow's + Ribbon: a GPU Ribbon Renderer card in this GPU particle graph. Like the other GPU
-    /// renderers it is not offered by Add Node (RenderGraphSchema.PlacementError); the flow card adds it.
-    /// </summary>
-    public GraphNodeViewModel CreateGpuRibbonRenderer(double x, double y)
-    {
-        if (_graphPath.Count == 0 || !Services.Gpu.GpuParticleEditorService.IsGpu(CurrentOwnerKind() ?? GraphNodeKind.Comment))
-            throw new InvalidOperationException("The GPU Ribbon Renderer belongs directly inside a GPU Particle.");
-        var ribbon = CreateNodeCore(RibbonRendererSchema.GpuKind, x, y, false, validatePlacement: false);
-        WireRendererInputs(ribbon);
-        return ribbon;
-    }
-
     /// <summary>#181: deletes a renderer card with the Material / Model inputs that fed only it.</summary>
     public void DeleteRendererCard(GraphNodeViewModel card)
     {

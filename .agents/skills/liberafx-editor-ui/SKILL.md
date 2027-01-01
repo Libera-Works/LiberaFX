@@ -50,7 +50,7 @@ Match `Editor/Views/EditorChrome.axaml` across both XAML and C# code-behind view
 
 - **Authoring via Context Menu, Editing via Inspector**:
   - Add items/stages/nodes via **right-click context menu** (on cards and flow background, inserting right below the currently selected item when applicable), and edit their properties in the **right-hand Inspector panel** (`NodePropertiesView`).
-  - Specialized workspaces (`GpuWorkspaceView`, `ProceduralWorkspaceView`) should route their inspector/preview UI into the real `Inspector` pane via `ActiveGraphProvider.ActiveGpuInspector` / `ActiveGpuContainerId` when hosted in `MainViewModel`, falling back to a local column only when hosted standalone (e.g. unit tests).
+  - Specialized workspaces (`FluidWorkspaceView`, `ProceduralWorkspaceView`) should route their inspector/preview UI into the real `Inspector` pane via `ActiveGraphProvider.ActiveGpuInspector` / `ActiveGpuContainerId` when hosted in `MainViewModel`, falling back to a local column only when hosted standalone (e.g. unit tests).
 - **Card Styling**:
   - Give flow/overview cards consistent padding (`12,10`–`16`), `SemiBold` title, `EffectMutedForegroundBrush` description/summary, optional state badges, hover/selected feedback (`EffectSelectionBorderBrush`), `↓` flow connectors between ordered stages, and right-click `Move Up` / `Move Down` / `Remove` (plus drag-to-reorder where ordered).
   - Avoid redundant inline delete/open buttons inside cards when selection → Inspector and right-click → Remove already cover them.
@@ -59,7 +59,7 @@ Match `Editor/Views/EditorChrome.axaml` across both XAML and C# code-behind view
 
 ## 5. Theme & Localization Compliance
 
-- **Never cache theme brushes in constructors** (`DrawStackView`, `LayerFlowView`, `LocalFieldView`, `GpuWorkspaceView`). Always resolve via `DynamicResource` / `GetResourceObservable(...)` or `ThemeBrush(...)` on render/refresh so Dark/Light/scheme switches update immediately.
+- **Never cache theme brushes in constructors** (`DrawStackView`, `LayerFlowView`, `LocalFieldView`, `FluidWorkspaceView`). Always resolve via `DynamicResource` / `GetResourceObservable(...)` or `ThemeBrush(...)` on render/refresh so Dark/Light/scheme switches update immediately.
 - Never hardcode error colors (`OrangeRed`) or magic font sizes (`11`); use theme resources (`EffectErrorBrush`, `EditorCaptionFontSize`, `EditorBodyFontSize`).
 - A text that code hands to the user comes from those files too: `LocalizationService.Shared.Get(key, args…)`, or `HostTexts.Get(key, english, args…)` in code that the command line shares. That includes the description of a step in the history. `Tools/Test-UntranslatedTexts.py` refuses an English sentence in such a place; its few exceptions carry a reason.
 - Keep `Editor/Assets/Translations/*.en.json` and `*.ja.json` in sync for every visible label, badge, tooltip, and stage description. A Japanese label is Japanese only, and one English text has one Japanese text (user, 2026-12-24, #426): the words are in `docs/design/terminology.md` §7. The seven domain names (Particle, Attribute, Field, Topology, Constraint, Procedural, Renderer) are English on the Japanese screen too (user, 2026-12-25, #460): this replaces "トポロジー" and "プロシージャルマテリアル" of #426. A renamed label keeps its old Japanese name in `Editor/Assets/Translations/former-words.json`, so that the search still finds it; `--translation-words` checks it, and `Tests/Fixtures/Translations/translation-words.json` lists the words with several meanings.

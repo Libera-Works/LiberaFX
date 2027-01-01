@@ -31,11 +31,9 @@
   "Collide.Out.Position": "Position",
   "Collide.Out.Velocity": "Velocity",
   "Collide.Out.Hit": "Hit",
-  "Collide.Shape": "Shape",
   "Collide.ShapeOption.0": "Plane (ground)",
   "Collide.ShapeOption.1": "Sphere",
   "Collide.ShapeOption.2": "Box",
   "Collide.ShapeOption.3": "Inside a sphere",
-  "Collide.ShapeOption.4": "Inside a box",
-  "Collide.ShapeHelp": "Collide Shape bounces particles off a plane, a sphere or a box without a Field: wire the moved position and the velocity; settings is (radius, bounce, friction); center is the plane point or the shape's centre; size is the plane normal, (sphere radius, 0, 0) or the box half size. [[Collide.RadiusFromSize]] takes the radius from half the smaller side of the particle's Size × [[Collide.SizeFactor]] instead of settings. Use one node per output (position, velocity, hit), with the same factor. The same as the CPU [[Collide.Node.CollidePlane]] / [[Collide.Node.CollideSphere]] / [[Collide.Node.CollideBox]] nodes."
+  "Collide.ShapeOption.4": "Inside a box"
 }

@@ -512,20 +512,13 @@ internal static partial class WorldFieldTests
             "A read of a Field outside the table is rejected.");
         Expect(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(WithGpuReader(GraphLayers.StripLayers(Crystal())))), "World Field graph is empty");
 
-        // The GPU workspace adds a World Field node on the first Field of the Field Graph.
+        // An edit of the GPU particle keeps the names of the Fields.
         var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
         workspace.InitializeFromSnapshot(graph);
         var gpuNode = graph.Nodes.Single(node => node.KindDomain == "GpuParticle");
-        using (var vm = new LiberaFx.ViewModels.Panels.GpuWorkspaceViewModel(workspace, gpuNode.Id))
-        {
-            vm.EnterKernel(vm.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update).Id);
-            var names = workspace.WorldFieldNames();
-            var added = vm.Add(GpuOp.WorldField, GpuType.Float);
-            Require(added.Resource == names[0] && added.ComponentIndex == 0 && added.Type == GpuType.Float,
-                "The GPU workspace adds World Field on the first Field's influence.");
-            Require(workspace.WorldFieldNames().SequenceEqual(names) && vm.Add(GpuOp.WorldField, GpuType.Float).Resource == names[0],
-                $"The Field list survives GPU edits (after: {string.Join(", ", workspace.WorldFieldNames())}).");
-        }
+        var names = workspace.WorldFieldNames();
+        GpuParticleEditorService.Apply(workspace, gpuNode.Id, [new() { Action = "capacity", Capacity = 77 }]);
+        Require(names.Count > 0 && workspace.WorldFieldNames().SequenceEqual(names), $"The Field list survives GPU edits (after: {string.Join(", ", workspace.WorldFieldNames())}).");
 
         // A GPU-only effect still gets a CPU world (no systems) that collects and packs the Field.
         var gpuOnly = graph with { Nodes = graph.Nodes.Where(node => !CpuParticleSchema.IsContainer(node.Kind)).ToArray() };

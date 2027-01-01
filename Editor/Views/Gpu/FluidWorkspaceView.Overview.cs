@@ -16,11 +16,11 @@ namespace LiberaFx.Views.Gpu;
 // The Fluid Flow screen of a Fluid 2D / Fluid 3D node: what an artist sets, in order
 // (grid → source → forces → outputs → display). The solver's compute passes stay
 // available under a collapsed "Solver steps" section; storage is unchanged.
-public partial class GpuWorkspaceView
+public partial class FluidWorkspaceView
 {
     private bool _fluidSolverStepsExpanded;
 
-    private void BuildFluidOverview(GpuWorkspaceViewModel vm)
+    private void BuildFluidOverview(FluidWorkspaceViewModel vm)
     {
         var text = LocalizationService.Shared;
         var volume = vm.State.Fluid3D;
@@ -120,8 +120,8 @@ public partial class GpuWorkspaceView
         if (control is null) return;
         control.BringIntoView();
         var row = control.GetSelfAndLogicalAncestors().OfType<Control>().First(item => item.Parent is null || item.Parent == NodeInspector || item.Parent == BindingsPanel);
-        if (GpuInspectorHost.Content is Visual settings && row.TranslatePoint(default, settings) is { } place)
-            GpuInspectorHost.Offset = GpuInspectorHost.Offset.WithY(place.Y);
+        if (InspectorHost.Content is Visual settings && row.TranslatePoint(default, settings) is { } place)
+            InspectorHost.Offset = InspectorHost.Offset.WithY(place.Y);
         if (control is TextBox or CheckBox) control.Focus();
     }
 

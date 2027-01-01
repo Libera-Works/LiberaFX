@@ -16,8 +16,8 @@ from pathlib import Path
 # (file, beginning of the text): why it stays English
 EXCEPTIONS = {
     ('Editor/ViewLocator.cs', 'Not Found: '): 'only a programmer who forgot a view sees it',
-    ('Editor/Views/Gpu/GpuWorkspaceView.Fluid2D.cs', 'Pressure ↔ PressureScratch'): 'names of the fields, as in the lines of the other passes',
-    ('Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs', 'Pressure ↔ PressureScratch'): 'names of the fields, as in the lines of the other passes',
+    ('Editor/Views/Gpu/FluidWorkspaceView.Fluid2D.cs', 'Pressure ↔ PressureScratch'): 'names of the fields, as in the lines of the other passes',
+    ('Editor/Views/Gpu/FluidWorkspaceView.Fluid3D.cs', 'Pressure ↔ PressureScratch'): 'names of the fields, as in the lines of the other passes',
 }
 # The samples name their nodes, and what the MCP server says is for a program.
 NOT_SEARCHED = ('/obj/', '/bin/', '/Services/Samples/', '/Mcp/')

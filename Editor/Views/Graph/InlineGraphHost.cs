@@ -19,7 +19,7 @@ public sealed class InlineGraphHost : ContentControl
     }
     private GraphNodeViewModel? _node;
     private GraphEditorView? _editor;
-    private GpuWorkspaceView? _gpu;
+    private FluidWorkspaceView? _fluid;
     private ProceduralWorkspaceView? _procedural;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -40,11 +40,11 @@ public sealed class InlineGraphHost : ContentControl
         Content = null;
         if (_editor is not null) _editor.DataContext = null;
         _editor = null;
-        if (_gpu is not null)
+        if (_fluid is not null)
         {
-            _gpu.PropertyChanged -= OnEmbeddedWorkspacePropertyChanged;
-            _gpu.CloseWorkspace();
-            _gpu = null;
+            _fluid.PropertyChanged -= OnEmbeddedWorkspacePropertyChanged;
+            _fluid.CloseWorkspace();
+            _fluid = null;
         }
         if (_procedural is not null)
         {
@@ -91,15 +91,15 @@ public sealed class InlineGraphHost : ContentControl
         }
         if (node.IsGpuParticle)
         {
-            if (_gpu is null)
+            if (_fluid is null)
             {
-                _gpu = new GpuWorkspaceView();
-                _gpu.PropertyChanged += OnEmbeddedWorkspacePropertyChanged;
+                _fluid = new FluidWorkspaceView();
+                _fluid.PropertyChanged += OnEmbeddedWorkspacePropertyChanged;
             }
-            if (!ReferenceEquals(Content, _gpu))
+            if (!ReferenceEquals(Content, _fluid))
             {
-                _gpu.Open(node.Workspace, node.Id);
-                Content = _gpu;
+                _fluid.Open(node.Workspace, node.Id);
+                Content = _fluid;
             }
             return;
         }
