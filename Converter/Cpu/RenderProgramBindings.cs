@@ -77,7 +77,7 @@ public static class RenderProgramBindings
         graph = GraphPolymorphism.LowerWithOutputs(GroupBoundaryLowering.Lower(graph), typedMatrices: true).Graph;
         var nodes = Flatten(graph).ToDictionary(node => node.Id);
         var connections = Connections(graph).ToLookup(connection => connection.TargetNodeId);
-        var proceduralResources = ProceduralProgramBindings.Resources(nodes, connections, instanceScopes);
+        var proceduralResources = ProceduralProgramBindings.Resources(nodes, connections, instanceScopes, resourceContext);
         if (!forPackage && !allowProceduralScene && proceduralResources.Length != 0)
         {
             throw new NotSupportedException("Procedural resources require whole-effect package playback with updated SDK adapters.");

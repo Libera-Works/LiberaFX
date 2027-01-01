@@ -18,13 +18,13 @@ BEGIN_SHADER_PARAMETER_STRUCT(FLiberaProceduralParameters, )
     SHADER_PARAMETER_TEXTURE(Texture2D, LiberaProceduralTexture_9)
     SHADER_PARAMETER_TEXTURE(Texture2D, LiberaProceduralTexture_10)
     SHADER_PARAMETER_TEXTURE(Texture2D, LiberaProceduralTexture_11)
-    SHADER_PARAMETER_SAMPLER(SamplerState, sampler_linear_repeat)
+    SHADER_PARAMETER_SAMPLER(SamplerState, sampler_trilinear_repeat)
     SHADER_PARAMETER(uint32, LiberaProceduralStepCount)
     SHADER_PARAMETER(int32, LiberaProceduralResultInput)
     SHADER_PARAMETER(uint32, LiberaProceduralResolution)
     SHADER_PARAMETER(float, LiberaProceduralLocalTime)
     SHADER_PARAMETER(uint32, LiberaProceduralFirstLine)
-    SHADER_PARAMETER(uint32, Le633eb95LayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
+    SHADER_PARAMETER(uint32, L739f09ecLayoutKey) // no shader reads it: UnrealShaderModule.LayoutKey
 END_SHADER_PARAMETER_STRUCT()
 
 LIBERA_GPU_STAGE_PASS(FLiberaProceduralStage, FLiberaProceduralParameters)
@@ -55,7 +55,7 @@ const FLiberaGpuModule& LiberaProceduralModule()
             {STRUCT_OFFSET(FParameters, LiberaProceduralTexture_9), false, TEXT("LiberaProcedural.Texture_9"), FLiberaGpuModule::EKind::Texture},
             {STRUCT_OFFSET(FParameters, LiberaProceduralTexture_10), false, TEXT("LiberaProcedural.Texture_10"), FLiberaGpuModule::EKind::Texture},
             {STRUCT_OFFSET(FParameters, LiberaProceduralTexture_11), false, TEXT("LiberaProcedural.Texture_11"), FLiberaGpuModule::EKind::Texture},
-            {STRUCT_OFFSET(FParameters, sampler_linear_repeat), false, TEXT("LiberaProcedural.LinearRepeat"), FLiberaGpuModule::EKind::SamplerRepeat},
+            {STRUCT_OFFSET(FParameters, sampler_trilinear_repeat), false, TEXT("LiberaProcedural.LinearRepeat"), FLiberaGpuModule::EKind::SamplerRepeat},
         };
         made.Copies = {
             {STRUCT_OFFSET(FParameters, LiberaProceduralStepCount), 0, 4},

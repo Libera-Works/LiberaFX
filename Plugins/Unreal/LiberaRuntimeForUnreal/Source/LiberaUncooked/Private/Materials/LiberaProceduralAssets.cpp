@@ -286,7 +286,7 @@ static UMaterial* makeMaster(const FString& name, liberafx::procedural_adapter::
         "particle.acrossX=ddx(Parameters.WorldPosition_CamRelative);particle.acrossY=ddy(Parameters.WorldPosition_CamRelative);\n#else\nparticle.acrossX=particle.acrossY=float3(0,0,0);\n#endif\n");
     evaluator->Code += solid ? TEXT("particle.view=float4(65504.0,CameraDistance*MetresPerUnit,0,0);")
         : TEXT("particle.view=float4(max(SceneDepth-PixelDepth,0.0)*MetresPerUnit,CameraDistance*MetresPerUnit,0,0);");
-    if (ribbon) evaluator->Code += TEXT("particle.color=StripColor;LiberaRibbonValues(particle,ParticleValues,(uint)(Segment.x+0.5),Segment.y,(uint)RibbonValueTexels);UV.x=LiberaRibbonRepeatU(UV.x,RibbonRepeat);");
+    if (ribbon) evaluator->Code += TEXT("particle.color=StripColor;LiberaRibbonValues(particle,ParticleValues,(uint)(Segment.x+0.5),Segment.y,(uint)RibbonValueTexels);particle.view.z=-RibbonRepeat;");
     evaluator->Code += TEXT("return Count>0?EvaluatePixel(UV,particle,context,Program LIBERA_PIXEL_TEXTURES(Texture),ExtraValues,Texture_0Sampler):float4(1,1,1,1);");
     expressions.AddExpression(evaluator);
     const auto multiply = [&](UMaterialExpression* a, int32 aOutput, UMaterialExpression* b, int32 bOutput)

@@ -205,6 +205,7 @@ public static class ProceduralResourceSchema
         "LastPicture",
         // 78: how large a pixel is in the UV that the picture is drawn with (#542).
         "PixelSize"];
+    public const uint SpriteFlipbookKind = 43;
     public const uint OutputChannelsKind = 46;
     public const uint DistortionRingKind = 47;
     public const uint DepthFadeKind = 48;
@@ -271,7 +272,7 @@ public static class ProceduralResourceSchema
     public const int MinimumRepeatCells = 4, MaximumRepeatCells = 256, MaximumRepeatSteps = 100000, MaximumRepeatPictures = 64, MaximumCellsBeside = 16;
     public static bool IsTextureOnly(uint kind) => kind is LinesKind or LastPictureKind;
     /// <summary>Pixel operations that sample one of the material's texture slots (values[0]).</summary>
-    public static bool SamplesTexture(uint kind) => kind is 30 or 43;
+    public static bool SamplesTexture(uint kind) => kind is 30 or SpriteFlipbookKind;
     /// <summary>The slots a material can name while it is edited. The export gives the textures it reads the first slots, and refuses more than <see cref="MaximumTextures"/>.</summary>
     public const int TextureSlots = 32;
     /// <summary>The slot of a material's texture pin, or null for another pin.</summary>
@@ -674,7 +675,7 @@ public static class ProceduralResourceSchema
             7 => ["FrequencyU", "FrequencyV", "Phase"], 8 => ["RepeatU", "RepeatV"],
             16 => ["Amplitude", "Center"], 22 => ["Blend"], 23 => ["Power"], 26 => ["Lower", "Upper"],
             27 => ["StartRed", "StartGreen", "StartBlue", "StartAlpha", "EndRed", "EndGreen", "EndBlue", "EndAlpha", "Lower", "Upper"],
-            28 => ["Channel"], 30 or 43 => ["TextureSlot"], 32 => ["Strength", "Step", "FlipY"],
+            28 => ["Channel"], 30 or (int)SpriteFlipbookKind => ["TextureSlot"], 32 => ["Strength", "Step", "FlipY"],
             44 => ["SpriteCell"], 45 => ["SpriteValue"], (int)DistortionRingKind => ["Radius", "Width", "Strength"],
             (int)DepthFadeKind => ["FadeDistance"], (int)CameraFadeKind => ["FadeStart", "FadeLength"],
             39 => ["Columns", "Rows", "Loop", "StartFrame"],

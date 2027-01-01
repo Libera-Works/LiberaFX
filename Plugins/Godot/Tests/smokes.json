@@ -2690,14 +2690,6 @@
           "to": "surface-direct-sprite-plainunder.lfxp"
         },
         {
-          "from": "material-parameters/surface-direct-sprite-plainadd.lfxp",
-          "to": "surface-direct-sprite-plainadd.lfxp"
-        },
-        {
-          "from": "material-parameters/surface-direct-sprite-plainaddover.lfxp",
-          "to": "surface-direct-sprite-plainaddover.lfxp"
-        },
-        {
           "from": "material-parameters/surface-direct-ribbon-plainunder.lfxp",
           "to": "surface-direct-ribbon-plainunder.lfxp"
         },

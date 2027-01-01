@@ -111,7 +111,7 @@ internal static class SpriteInsideTests
         var graph = Open(root, root.CreateNode(GraphNodeKind.SpawnableGroup), inline);
         var (before, nodes) = (graph.CreateSnapshot(), graph.Nodes.Count);
         var made = SpriteEditorAuthoring.Apply(graph, null, Sheet, new(2, 1, 8, 0, true), Sequence());
-        Require(graph.Nodes.Contains(made) && graph.Nodes.Count == nodes + 2 && ParticleSpriteAuthoring.Read(made).Path == Sheet.Path, "The Direct Draw and its material are in the group.");
+        Require(graph.Nodes.Contains(made) && graph.Nodes.Count == nodes + 3 && ParticleSpriteAuthoring.Read(made).Path == Sheet.Path, "The Direct Draw, its material and its texture are in the group.");
         Require(graph.CreateSnapshot().Nodes.Count == before.Nodes.Count, "Nothing is added to the Effect Graph.");
         Require(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "It is one step.");
     }
@@ -136,7 +136,7 @@ internal static class SpriteInsideTests
         finally { main.DisposeStorageFiles(); }
     }
 
-    // One step of the history: the open graph stays open, the rest of the document stays as it is, and the texture is in a material beside the node.
+    // One step of the history: the open graph stays open, the rest of the document stays as it is, and the texture is on a material beside the node.
     private static void OneStep(GraphWorkspaceViewModel graph, Guid target, bool texture, Action edit,
         Func<(SpriteAnimationData? Animation, SpriteCompositionData? Composition, string Path), bool> done)
     {
@@ -144,7 +144,7 @@ internal static class SpriteInsideTests
         edit();
         var read = ParticleSpriteAuthoring.Read(graph.GetNode(target));
         Require(done(read), "The renderer has the sprite.");
-        Require(!texture || read.Path == Sheet.Path && graph.Nodes.Count == nodes + 1, $"The texture is in a material beside the node: \"{read.Path}\".");
+        Require(!texture || read.Path == Sheet.Path && graph.Nodes.Count == nodes + 2, $"The texture is on a material beside the node: \"{read.Path}\".");
         Require(graph.CurrentGraphPath.SequenceEqual(path), "The same graph is open.");
         var after = graph.CreateSnapshot();
         Require(after.Nodes.Count == before.Nodes.Count && after.Connections.Count == before.Connections.Count, "Nothing is added to the Effect Graph.");

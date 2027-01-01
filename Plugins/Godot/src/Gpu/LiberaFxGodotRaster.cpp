@@ -93,6 +93,7 @@ auto sampler(Device& device, bool linear, bool repeat) -> RID
     const auto mode = repeat ? Device::SAMPLER_REPEAT_MODE_REPEAT : Device::SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE;
     state->set_min_filter(filter);
     state->set_mag_filter(filter);
+    state->set_mip_filter(filter);
     state->set_repeat_u(mode);
     state->set_repeat_v(mode);
     return device.sampler_create(state);

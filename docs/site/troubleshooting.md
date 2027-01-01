@@ -61,7 +61,7 @@ then connect the material to the renderer's **Material** pin. Also check the ren
 
 Select the Particle card (running on CPU or GPU) or Direct Draw and choose **Apply to selected node** in the
 **Sprite Animation** pane. The animation is stored on its Sprite renderer, and the material plays it:
-the built-in Sprite material does so by itself; your own material must read the flipbook values.
+the Sprite material that the Sprite editor makes does so by itself; your own material must read the flipbook values.
 FPS, range and loop come from that editor. The texture bound in the engine must have
 the same pixel size. See [Sprite Animation](sprite-animation.md).
 

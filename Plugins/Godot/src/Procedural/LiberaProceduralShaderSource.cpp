@@ -1471,6 +1471,7 @@ struct ParticleMaterialValues
     vec4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     vec4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -1521,6 +1522,8 @@ vec2 ParticleSpriteCellUv(vec2 uv, vec4 rect)
     vec4 r=ParticleSpriteRect(rect);
     return r.xy+saturate(uv)*r.zw;
 }
+// How the coordinate in the cell changes to the next pixel, of how the quad's uv does.
+vec4 ParticleSpriteCellSlope(vec4 slope, vec4 rect) { return slope*ParticleSpriteRect(rect).zwzw; }
 float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind)
 {
     if(channel<4u) return particle.standard[channel];
@@ -1528,7 +1531,7 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
-vec4 PixelTexture(uint slot, vec2 uv)
+vec4 PixelTexture(uint slot, vec2 uv, vec4 slope)
 {
     if(slot==0u) return textureLod(_Texture_0,uv,float(0));
     if(slot==1u) return textureLod(_Texture_1,uv,float(0));
@@ -1570,12 +1573,12 @@ vec3 PixelLengthOne(vec3 value)
     float size = dot(value, value);
     return size > 0.0 ? value / sqrt(size) : vec3(0.0, 0.0, 0.0);
 }
-// The normal of the material (#490): what its Normal slot says, in LIBERA's axes of the world. slope: how the UV changes to the next pixel, x and y
+)LFX"
+R"LFX(// The normal of the material (#490): what its Normal slot says, in LIBERA's axes of the world. slope: how the UV changes to the next pixel, x and y
 // in one direction of the screen, z and w in the other, as acrossX and acrossY do for the place. All turns between spaces are here.
 vec4 PixelBendNormal(ParticleMaterialValues particle, vec3 value, bool world, vec4 slope)
 {
-)LFX"
-R"LFX(    vec3 surface = PixelSeenNormal(particle);
+    vec3 surface = PixelSeenNormal(particle);
     vec3 bent = surface;
     if (world) bent = PixelLengthOne(PixelFromWorld(particle, value));
     else
@@ -1820,7 +1823,8 @@ uint PixelNoiseSeed(vec4 scale, vec4 shape)
 vec2 PixelNoiseScale(vec4 scale) { return clamp(floor(scale.xy + 0.5), vec2(1.0, 1.0), vec2(4096.0, 4096.0)); }
 vec4 PixelNoise(vec2 uv, uint kind, vec4 scale, vec4 shape, vec4 waves)
 {
-    return LiberaNoise(uv, kind, PixelNoiseScale(scale), PixelNoiseSeed(scale, shape), uint(clamp(shape.z, 0.0, 2.0)),
+)LFX"
+R"LFX(    return LiberaNoise(uv, kind, PixelNoiseScale(scale), PixelNoiseSeed(scale, shape), uint(clamp(shape.z, 0.0, 2.0)),
         uint(clamp(shape.x, 1.0, 16.0)), clamp(shape.y, 0.0, 1.0),
         vec3(waves.x * 0.0174532925199433, waves.y, waves.z * 0.0174532925199433));
 }
@@ -1828,8 +1832,7 @@ vec4 PixelNoise(vec2 uv, uint kind, vec4 scale, vec4 shape, vec4 waves)
 vec4 PixelCurl(vec2 uv, vec4 scale, vec4 shape)
 {
     vec2 period = PixelNoiseScale(scale);
-)LFX"
-R"LFX(    uint seed = PixelNoiseSeed(scale, shape);
+    uint seed = PixelNoiseSeed(scale, shape);
     vec4 around = vec4(0.0, 0.0, 0.0, 0.0);
     for (uint i = 0u; i < 4u; ++i)
     {
@@ -2072,13 +2075,13 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     case LIBERA_STEP_POLAR_UV:
     {
         // Variant 1 is on a sphere, 2 the place on it around the middle.
-        vec2 polar = variant == 0u ? LiberaPolar(a.xy, b.xy, c.y / 360.0, c.x) : LiberaSpherePolar(a.xy, b.xy, c.y / 360.0, c.x, variant == 2u);
+)LFX"
+R"LFX(        vec2 polar = variant == 0u ? LiberaPolar(a.xy, b.xy, c.y / 360.0, c.x) : LiberaSpherePolar(a.xy, b.xy, c.y / 360.0, c.x, variant == 2u);
         v = variant == 2u ? vec4(polar, 0.0, 1.0) : vec4(polar, a.z, a.w);
         break;
     }
     case LIBERA_STEP_EXPOSURE_COMPENSATION: v = vec4(LiberaExposureCompensation(a.xyz, LIBERA_EXPOSURE, b.x), a.w); break;
-)LFX"
-R"LFX(    case LIBERA_STEP_FRESNEL: v = vec4(PixelFresnel(dot(a.xyz, a.xyz) > 0.0 ? PixelFromWorld(particle, a.xyz) : particle.normal, particle.toward, b.x, variant == 1u)); break;
+    case LIBERA_STEP_FRESNEL: v = vec4(PixelFresnel(dot(a.xyz, a.xyz) > 0.0 ? PixelFromWorld(particle, a.xyz) : particle.normal, particle.toward, b.x, variant == 1u)); break;
     case LIBERA_STEP_SURFACE_NORMAL: v = PixelSurfaceNormal(particle, a.xyz, variant == 1u); break;
     case LIBERA_STEP_BEND_NORMAL: v = PixelBendNormal(particle, a.xyz, variant == 1u, slope); break;
 #ifdef LIBERA_PIXEL_BAKE
@@ -2089,8 +2092,9 @@ R"LFX(    case LIBERA_STEP_FRESNEL: v = vec4(PixelFresnel(dot(a.xyz, a.xyz) > 0.
     if (op == LIBERA_STEP_TEXTURE_SAMPLE || op == LIBERA_STEP_SPRITE_FLIPBOOK)
     {
         uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
-        v = PixelTexture(slot, place);
-        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace), blend);
+        // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
+        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope);
+        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext)), blend);
     }
     return v;
 }
@@ -2115,6 +2119,9 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
     vec4 slope = LIBERA_PIXEL_SLOPE(uv);
+    // After the slope: U jumps back at the end of a repeat, and a slope taken there would draw a line of the smallest mipmap.
+    // -1 asks for it: above 0 the place holds the time of a particle that has its own (the sprites of Godot).
+    uv = vec2(particle.view.z < -0.5 ? uv.x - floor(uv.x) : uv.x, uv.y);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = pc.StepCount;
@@ -2174,8 +2181,6 @@ float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
-// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
-float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
 
 // The procedural texture kernel: the pixel interpreter (PixelInterpreter.lsl, imported) evaluated once per texel.

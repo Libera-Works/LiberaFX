@@ -390,8 +390,6 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
-// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
-float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
 
 #ifndef LIBERA_IMPORT_GPURIBBONSPARE
@@ -472,8 +470,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-)LFX"
-R"LFX(uint LiberaInterpolateBuilt()
+uint LiberaInterpolateBuilt()
 {
     return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
@@ -483,7 +480,8 @@ vec3 LiberaInterpolatePosition(uint i)
     return _BuiltPoints[i * 3u].xyz;
 }
 
-// The strip a built point belongs to, or false for a point outside the built range.
+)LFX"
+R"LFX(// The strip a built point belongs to, or false for a point outside the built range.
 bool LiberaInterpolateStrip(uint i, out uint first, out uint last, out bool closed)
 {
     first = 0u;
@@ -1037,8 +1035,6 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
-// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
-float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
 
 #ifndef LIBERA_IMPORT_GPURIBBONSPARE
@@ -1119,8 +1115,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-)LFX"
-R"LFX(uint LiberaInterpolateBuilt()
+uint LiberaInterpolateBuilt()
 {
     return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
@@ -1130,7 +1125,8 @@ vec3 LiberaInterpolatePosition(uint i)
     return _BuiltPoints[i * 3u].xyz;
 }
 
-// The strip a built point belongs to, or false for a point outside the built range.
+)LFX"
+R"LFX(// The strip a built point belongs to, or false for a point outside the built range.
 bool LiberaInterpolateStrip(uint i, out uint first, out uint last, out bool closed)
 {
     first = 0u;
@@ -1684,8 +1680,6 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
-// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
-float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
 
 #ifndef LIBERA_IMPORT_GPURIBBONSPARE
@@ -1766,8 +1760,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-)LFX"
-R"LFX(uint LiberaInterpolateBuilt()
+uint LiberaInterpolateBuilt()
 {
     return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
@@ -1777,7 +1770,8 @@ vec3 LiberaInterpolatePosition(uint i)
     return _BuiltPoints[i * 3u].xyz;
 }
 
-// The strip a built point belongs to, or false for a point outside the built range.
+)LFX"
+R"LFX(// The strip a built point belongs to, or false for a point outside the built range.
 bool LiberaInterpolateStrip(uint i, out uint first, out uint last, out bool closed)
 {
     first = 0u;
@@ -2331,8 +2325,6 @@ vec3 LiberaTopologyStripSpare(uint bitsA, uint bitsB, float t)
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
-// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
-float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
 
 #ifndef LIBERA_IMPORT_GPURIBBONSPARE
@@ -2413,8 +2405,7 @@ void LiberaRibbonStoreSpares(uint first, uint last, bool closed, uint curvePiece
 #endif
 
 
-)LFX"
-R"LFX(uint LiberaInterpolateBuilt()
+uint LiberaInterpolateBuilt()
 {
     return min(_BuiltCounters[0u], pc.BuiltCapacity);
 }
@@ -2424,7 +2415,8 @@ vec3 LiberaInterpolatePosition(uint i)
     return _BuiltPoints[i * 3u].xyz;
 }
 
-// The strip a built point belongs to, or false for a point outside the built range.
+)LFX"
+R"LFX(// The strip a built point belongs to, or false for a point outside the built range.
 bool LiberaInterpolateStrip(uint i, out uint first, out uint last, out bool closed)
 {
     first = 0u;

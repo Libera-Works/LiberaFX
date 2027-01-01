@@ -50,6 +50,12 @@ This editor capture shows how to select a step and edit its settings. It shows t
    textures only through a material: a Procedural Texture never connects to a
    renderer directly.
 
+A texture pin also takes an **Engine Texture**, a picture that you made in another program and
+imported into your engine. Choose it once for each target engine
+([Engine resources per engine](production-workflow.md#engine-resources)). The engine loads it with its
+own import settings: colours marked as sRGB arrive as linear light, and mipmaps are used. At the edge the picture repeats.
+The preview of LIBERA FX has no picture of your engine, and shows white in its place.
+
 No imported engine mesh or image is required for these generated resources.
 Continuous numeric values can also be driven by graph connections. A node has a pin
 only for the values you expose: select the step (for a model, a modifier), and in the Inspector click the pin

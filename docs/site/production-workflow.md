@@ -62,7 +62,8 @@ Set mesh) holds one asset per target engine:
 - The editor stores each engine's own reference: an Unreal object path, a Unity GUID and local file ID, a Godot
   `res://` path. The engine project is registered on the first pick.
 - An **Engine Texture** node wired into a texture parameter pin of an **Engine Material** (or a renderer's
-  material) gives that parameter its texture, per engine.
+  material) gives that parameter its texture, per engine. Wired into a texture pin of a **Procedural Material**, it is the picture that
+  the material reads there.
 
 **File → Export VFX...** writes **one package per target engine**: choosing `Fire.lfxp` writes
 `Fire.unreal.lfxp`, `Fire.unity.lfxp` and `Fire.godot.lfxp` (only the target engines). The packages are the same
@@ -141,7 +142,7 @@ In LIBERA FX open **Window → Content → Connected engine assets**. Select the
 intended Unreal peer, search by name/type, and select a result to obtain its
 thumbnail and material details. **Add model** adds an Engine Model with a
 Direct Draw that draws it; **Add sprite** adds a Direct Draw that draws the
-texture through the built-in sprite material. To use the asset on an existing
+texture with an **Engine Texture** on a Procedural Material. To use the asset on an existing
 node, select that node, choose the **Assignment target**, then
 **Assign to selected target**. Wait for details before assigning; with multiple
 texture/material targets, choose the exact slot or resource.

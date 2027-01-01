@@ -1664,7 +1664,7 @@ FUNCTION(libera_procedural_pixel_draw_lines, LiberaResult, const LiberaProcedura
 FUNCTION(libera_procedural_pixel_draw_sized_lines, LiberaResult, const LiberaProceduralPixelProgram*, const float*, uint32_t, double, uint32_t, uint32_t, uint32_t, uint32_t, LiberaProceduralPixelSampleTexture, void*, const LiberaParticleMaterialValues*, float*);
 FUNCTION(libera_procedural_pixel_repeat_cells, uint32_t, uint32_t, uint32_t);
 FUNCTION(libera_procedural_pixel_repeat, LiberaResult, const LiberaProceduralPixelProgram*, const float*, uint32_t, const LiberaProceduralPixelProgram*, const float*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, float*, uint64_t, uint32_t*);
-static_assert(sizeof(LiberaProceduralResource) == 80, "LiberaProceduralResource");
+static_assert(sizeof(LiberaProceduralResource) == (sizeof(void*) == 8 ? 88 : 80), "LiberaProceduralResource");
 static_assert(offsetof(LiberaProceduralResource, structSize) == 0, "LiberaProceduralResource.structSize");
 static_assert(offsetof(LiberaProceduralResource, kind) == 4, "LiberaProceduralResource.kind");
 static_assert(offsetof(LiberaProceduralResource, nodeId) == 8, "LiberaProceduralResource.nodeId");
@@ -1679,6 +1679,7 @@ static_assert(offsetof(LiberaProceduralResource, constant) == (sizeof(void*) == 
 static_assert(offsetof(LiberaProceduralResource, cutoff) == (sizeof(void*) == 8 ? 60 : 56), "LiberaProceduralResource.cutoff");
 static_assert(offsetof(LiberaProceduralResource, retainedBytes) == 64, "LiberaProceduralResource.retainedBytes");
 static_assert(offsetof(LiberaProceduralResource, textureOutputs) == 72, "LiberaProceduralResource.textureOutputs");
+static_assert(offsetof(LiberaProceduralResource, path) == (sizeof(void*) == 8 ? 80 : 76), "LiberaProceduralResource.path");
 FUNCTION(libera_render_description_procedural_count, LiberaResult, LiberaRenderDescriptionHandle, uint32_t*);
 FUNCTION(libera_render_description_procedural, LiberaResult, LiberaRenderDescriptionHandle, uint32_t, LiberaProceduralResource*);
 FUNCTION(libera_render_description_procedural_identity, LiberaResult, LiberaRenderDescriptionHandle, uint32_t, uint8_t*, uint64_t, uint64_t*);

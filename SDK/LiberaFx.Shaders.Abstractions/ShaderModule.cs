@@ -14,7 +14,7 @@ public sealed record ShaderResource(string Name, ShaderResourceKind Kind, string
 {
     /// <summary>
     /// The resource stands for several: its name has a '#', which becomes 0, 1, 2 and so on. The value names how many, in
-    /// <see cref="ShaderModule.CountsFile"/>. Entries of "samples" and "loads" with the same name are repeated with it.
+    /// <see cref="ShaderModule.CountsFile"/>. Entries of "samples", "gradients" and "loads" with the same name are repeated with it.
     /// </summary>
     public string? Repeat { get; init; }
     /// <summary>
@@ -94,6 +94,7 @@ public sealed record ShaderProfileBackend
     public Dictionary<string, string> Inserts { get; init; } = [];
     public Dictionary<string, string> Loads { get; init; } = [];
     public Dictionary<string, string> Samples { get; init; } = [];
+    public Dictionary<string, string> Gradients { get; init; } = [];
     public Dictionary<string, string> Constants { get; init; } = [];
     /// <summary>Shared .lsl files spliced into the source for this backend only (as the module's "imports").</summary>
     public List<string> Imports { get; init; } = [];
@@ -224,7 +225,7 @@ public sealed record ShaderModule
                 {
                     ContextParams = backend.Value.ContextParams is { } parameters ? Each(parameters, repeated) : null,
                     ContextArgs = backend.Value.ContextArgs is { } arguments ? Each(arguments, repeated) : null,
-                    Samples = Entries(backend.Value.Samples), Loads = Entries(backend.Value.Loads)
+                    Samples = Entries(backend.Value.Samples), Gradients = Entries(backend.Value.Gradients), Loads = Entries(backend.Value.Loads)
                 })
             })
         };

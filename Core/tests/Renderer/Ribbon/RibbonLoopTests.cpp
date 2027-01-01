@@ -645,7 +645,7 @@ void gpuParticleValues()
     LIBERAFX_CHECK(same(c.Points[base + 6], float4(3.0 / 8, 3, 8, seed)) && near(c.Points[base + 7].x, 30));
     // What the pixel does with two rows: the older one's Random up to the next point.
     const auto mixed = LiberaRibbonStandard(float4(0, 0, 8, 0.2), float4(1, 8, 8, 0.9), 0.5f);
-    LIBERAFX_CHECK(same(mixed, float4(0.5, 4, 8, 0.2)) && LiberaRibbonRepeatU(2.25f, 1) == 0.25f && LiberaRibbonRepeatU(2.25f, 0) == 2.25f);
+    LIBERAFX_CHECK(same(mixed, float4(0.5, 4, 8, 0.2)));
 }
 
 }

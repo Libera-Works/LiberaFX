@@ -10,7 +10,7 @@ namespace LiberaFx.Unity
     {
         // The limit material-textures (LIBERA_PIXEL_MAX_TEXTURES); Tools/Write-LimitsHeader.py writes it.
         internal const int MaxMaterialTextures = 12;
-        internal const uint KindModel = 0, KindTexture = 1, KindMaterial = 2, KindVertexAnimation = 3;
+        internal const uint KindModel = 0, KindTexture = 1, KindMaterial = 2, KindVertexAnimation = 3, KindEngineTexture = 4;
 
         // PixelOperation of LbPixelProgram.h; the LOD Fade is a variant of Particle.
         internal const uint OperationParticle = 1046, ParticleLodFade = 2, OperationDepthFade = 1051, AnyVariant = uint.MaxValue;
@@ -37,7 +37,7 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxProceduralDefinition
     {
         internal uint index;
-        internal string nodeId, kind; // kind: "ProceduralModel", "ProceduralTexture", "ProceduralMaterial" or "VertexAnimation"
+        internal string nodeId, kind; // kind: "ProceduralModel", "ProceduralTexture", "ProceduralMaterial", "VertexAnimation" or "EngineTexture"
         internal int resolution;
         internal LiberaFxProceduralBlend blend;
         internal float cutoff;
@@ -54,8 +54,10 @@ namespace LiberaFx.Unity
         /// <summary>#351: the LiberaVertexAnimation (LiberaFxProceduralDescription.Open), which the description frees.</summary>
         internal IntPtr animation;
         internal bool IsModel => kind == "ProceduralModel" || kind == "VertexAnimation";
-        /// <summary>#357: the asset that shows a constant texture (LiberaFxEffectAsset.Textures), or null: it is baked.</summary>
-        internal Texture2D file;
+        /// <summary>#357: the asset that shows a constant texture (LiberaFxEffectAsset.Textures), or null: it is baked. Of an Engine Texture always.</summary>
+        internal Texture file;
+        /// <summary>#647: the texture in the project that an Engine Texture names.</summary>
+        internal string path;
         /// <summary>#357: a short text for the identity, as the assets made from a texture record it; null when it is not constant.</summary>
         internal string Content => identity == null ? null : content ??= Hash(Convert.FromBase64String(identity));
         private string content;
@@ -156,7 +158,9 @@ namespace LiberaFx.Unity
                         index = index, nodeId = NativeDescriptions.Guid(info.nodeId),
                         kind = info.kind == LiberaProceduralNative.KindModel ? "ProceduralModel"
                             : info.kind == LiberaProceduralNative.KindTexture ? "ProceduralTexture"
-                            : info.kind == LiberaProceduralNative.KindVertexAnimation ? "VertexAnimation" : "ProceduralMaterial",
+                            : info.kind == LiberaProceduralNative.KindVertexAnimation ? "VertexAnimation"
+                            : info.kind == LiberaProceduralNative.KindEngineTexture ? "EngineTexture" : "ProceduralMaterial",
+                        path = info.kind == LiberaProceduralNative.KindEngineTexture ? Marshal.PtrToStringUTF8((IntPtr)info.path) : null,
                         resolution = (int)info.resolution, blend = (LiberaFxProceduralBlend)info.blend, cutoff = info.cutoff, doubleSided = info.doubleSided != 0,
                         emission = info.emission, retainedBytes = info.retainedBytes
                     };

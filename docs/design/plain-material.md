@@ -119,7 +119,7 @@ So Godot is the example that runs, and only Unity and Unreal change. The mathema
 | Value | Where it comes from |
 | --- | --- |
 | UV; side of a cross ribbon | the corner, as in the mesh: U along, V across with the edge that a tight bend has cut (#412). The second plane is another quad with the same UV |
-| U in a repeat (Tile) | `view.z` of the particle's values; the evaluator takes the slope first (#647) |
+| U in a repeat (Tile) | `view.z` = -1 of the particle's values; the evaluator takes the slope first (#647) |
 | Colour | the point's, mixed along the segment. The engine multiplies the result by it, as for every Procedural Material |
 | Age, random, custom values | the segment's first point and the place along it; the pixel reads two rows and mixes them (`RibbonMaterialValues.lsl`). Unity and Godot read the rows of the topology's own buffer or image. Unreal reads the texture `GetTopologyValues`, which a master needs in any case |
 | Width | no operation asks for it. It is not added |

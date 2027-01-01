@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LiberaFx.Converter.Cpu;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
@@ -12,13 +13,11 @@ namespace LiberaFx.Services.Sprite;
 /// <summary>
 /// Sprite editor ↔ particle renderers (docs/design/sprite-materials.md). The sprite data (cells, frames,
 /// composition) is stored on the Sprite renderer; the texture belongs to the renderer's material: the
-/// first texture parameter of a wired Engine Material, or a new built-in sprite material
-/// (builtin:default-sprite-alpha, texture "Texture") when nothing is wired.
+/// first texture parameter of a wired Engine Material, the Engine Texture on a wired Procedural Material, or, when
+/// nothing is wired, a new Procedural Material that shows an Engine Texture with Sprite Flipbook (<see cref="Picture"/>).
 /// </summary>
 public static partial class ParticleSpriteAuthoring
 {
-    public const string BuiltinTextureParameter = "Texture";
-
     public static bool Supports(GraphNodeViewModel? node) => node is not null &&
         (HoldsRenderers(node.Definition.Kind) || CpuParticleSchema.IsRenderer(node.Definition.Kind) ||
          GpuParticleEditorService.IsGpu(node.Definition.Kind));
@@ -34,7 +33,7 @@ public static partial class ParticleSpriteAuthoring
             var gpuPort = render is null || GpuRenderGraph.Renderer(node.ChildGraph, render.Id) is not { } gpuRenderer ? null
                 : MaterialPort(node.ChildGraph!, gpuRenderer.Id);
             var material = gpuPort is null ? null : node.Workspace.Connections.FirstOrDefault(c => c.Target == node && c.TargetPortId == gpuPort)?.Source;
-            return (settings?.SpriteAnimation, settings?.SpriteComposition, MaterialTexture(material?.Parameters, material?.Definition.Kind));
+            return (settings?.SpriteAnimation, settings?.SpriteComposition, MaterialTexture(node.Workspace, material));
         }
         GraphNodeSnapshot? draw;
         string path = "";
@@ -43,7 +42,7 @@ public static partial class ParticleSpriteAuthoring
             draw = SpriteDraw(node.ChildGraph);
             if (draw is not null && MaterialPort(node.ChildGraph!, draw.Id) is { } port &&
                 node.Workspace.Connections.FirstOrDefault(c => c.Target == node && c.TargetPortId == port)?.Source is { } material)
-                path = MaterialTexture(material.Parameters, material.Definition.Kind);
+                path = MaterialTexture(node.Workspace, material);
         }
         else draw = new(node.Id, node.Definition.Kind, node.Name, 0, 0, node.Definition.PortType, node.Definition.PortCategory,
             Parameters: node.Parameters);
@@ -75,13 +74,15 @@ public static partial class ParticleSpriteAuthoring
     private static string? MaterialPort(GraphSnapshot child, Guid drawId) =>
         RendererInputs.OuterPin(child, drawId, RendererInputs.MaterialPort);
 
-    private static string MaterialTexture(IReadOnlyList<NodeParameterSnapshot>? parameters, GraphNodeKind? kind)
+    private static string MaterialTexture(GraphWorkspaceViewModel graph, GraphNodeViewModel? material)
     {
-        if (kind is not { } materialKind || GraphNodeDefinition.Find(materialKind) is not { TypeName: "EngineMaterial" } definition) return "";
-        var texture = RenderNodeSchema.Read(definition, parameters).FirstOrDefault(p => p.Kind == "texture");
-        if (texture is null) return "";
-        var value = parameters?.FirstOrDefault(p => p.Id == texture.Id)?.Value ?? texture.Value;
-        return value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+        if (material is null) return "";
+        if (graph.Connections.FirstOrDefault(edge => edge.Target == material && EngineTextureWiring.IsEngineTexture(edge.Source.Definition.Kind))?.Source is { } picture)
+            return Text(picture.Parameters?.FirstOrDefault(p => p.Id == EngineTextureWiring.Location)?.Value);
+        if (material.Definition.TypeName != "EngineMaterial" ||
+            RenderNodeSchema.Read(material.Definition, material.Parameters).FirstOrDefault(p => p.Kind == "texture") is not { } texture) return "";
+        return Text(material.Parameters?.FirstOrDefault(p => p.Id == texture.Id)?.Value ?? texture.Value);
+        static string Text(JsonElement? value) => value is { ValueKind: JsonValueKind.String } text ? text.GetString() ?? "" : "";
     }
 
     public static GraphNodeViewModel Apply(GraphWorkspaceViewModel graph, GraphNodeViewModel target, EngineAsset asset,
@@ -130,17 +131,21 @@ public static partial class ParticleSpriteAuthoring
         var source = edge is null ? null : nodes.FirstOrDefault(n => n.Id == edge.SourceNodeId);
         if (source is null)
         {
-            var material = CreateBuiltinMaterial(asset.Path, SpriteMaterial.DefaultAlpha, node.X - 320, node.Y + 40);
-            nodes.Add(material);
-            connections.Add(new(material.Id, node.Id, materialPort, "value"));
+            var picture = Picture(asset.Path, "alpha", node.X - 320, node.Y + 40);
+            nodes.AddRange(picture.Nodes);
+            connections.AddRange([picture.Wire, new(picture.Material.Id, node.Id, materialPort, "value")]);
         }
         else
         {
             var definition = GraphNodeDefinition.Find(source.Kind);
-            // A Procedural Material keeps its own textures and reads the flipbook with its Sprite Flipbook
-            // operations (sprite-materials.md): only the sprite data changes.
+            // A Procedural Material reads the flipbook with its Sprite Flipbook operations (sprite-materials.md). Its Engine Texture
+            // takes the picture; one that makes its picture itself keeps it, and only the sprite data changes.
             if (ProceduralResourceSchema.Name(source.Kind) == "ProceduralMaterial")
             {
+                var picture = connections.Where(c => c.TargetNodeId == source.Id).Select(c => nodes.FindIndex(n => n.Id == c.SourceNodeId && EngineTextureWiring.IsEngineTexture(n.Kind)))
+                    .FirstOrDefault(at => at >= 0, -1);
+                if (picture >= 0) nodes[picture] = nodes[picture] with { Parameters = Replace(nodes[picture].Parameters,
+                    new(EngineTextureWiring.Location, "string", JsonSerializer.SerializeToElement(asset.Path))) };
                 graph.ReplaceLevel(before, level with { Nodes = nodes, Connections = connections }, HostTexts.Get("History.ParticleSprite", "Edit particle sprite"));
                 return graph.GetNode(target.Id);
             }
@@ -156,16 +161,29 @@ public static partial class ParticleSpriteAuthoring
         return graph.GetNode(target.Id);
     }
 
-    /// <summary>An Engine Material node using Libera's built-in sprite material with the given texture.</summary>
-    public static GraphNodeSnapshot CreateBuiltinMaterial(string texturePath, string builtin, double x, double y)
+    /// <summary>The nodes that show a texture of the project on a sprite, and the wire between them.</summary>
+    public sealed record SpritePicture(GraphNodeSnapshot Texture, GraphNodeSnapshot Material, GraphConnectionSnapshot Wire)
     {
-        var definition = GraphNodeDefinition.All.Single(d => d.TypeName == "EngineMaterial");
-        var schema = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, builtin, "Libera Sprite",
-            [new EngineMaterialParameter(BuiltinTextureParameter, "texture", JsonSerializer.SerializeToElement(texturePath))])]);
-        var texture = RenderNodeSchema.Describe(schema).Single();
-        return new(Guid.NewGuid(), definition.Kind, "Sprite material", x, y, definition.PortType, definition.PortCategory,
-            Parameters: [new("materialSchema", "string", JsonSerializer.SerializeToElement(schema)),
-                new(texture.Id, "string", JsonSerializer.SerializeToElement(texturePath))]);
+        public GraphNodeSnapshot[] Nodes => [Texture, Material];
+    }
+
+    /// <summary>An Engine Texture on a Procedural Material that plays the sprite's cells of it, times the particle's colour.</summary>
+    public static SpritePicture Picture(string texturePath, string blend, double x, double y)
+    {
+        GraphNodeSnapshot Node(string type, string name, double left)
+        {
+            var definition = GraphNodeDefinition.All.Single(item => item.TypeName == type);
+            return new(Guid.NewGuid(), definition.Kind, name, left, y, definition.PortType, definition.PortCategory);
+        }
+        var texture = Node(EngineTextureWiring.Kind, "Sprite texture", x - 280) with
+        {
+            Parameters = [new(EngineTextureWiring.Location, "string", JsonSerializer.SerializeToElement(texturePath))]
+        };
+        var material = ProceduralGraph.WithRecipe(Node("ProceduralMaterial", "Sprite material", x), ProceduralResourceSchema.Default("ProceduralMaterial") with
+        {
+            Operations = [ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.SpriteFlipbookKind, 0)], OutputRegister = 1, OutputChannels = null, Blend = blend
+        });
+        return new(texture, material, new(texture.Id, material.Id, "texture0", "value"));
     }
 
     public static GraphNodeSnapshot WithSpriteData(GraphNodeSnapshot draw, SpriteAnimationData? animation, SpriteCompositionData? composition) =>

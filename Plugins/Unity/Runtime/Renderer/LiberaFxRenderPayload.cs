@@ -152,6 +152,8 @@ namespace LiberaFx.Unity
             var procedural = renderBytes == null || renderBytes.Length == 0 ? null
                 : LiberaFxProceduralDescription.Read(describe());
             LiberaFxTextureBinding.Apply(textureFiles, procedural);
+            foreach (var resource in procedural?.resources ?? Array.Empty<LiberaFxProceduralDefinition>())
+                if (resource.path != null) resource.file = ProjectTexture(resource.path, "Procedural Material");
             var info = payload.Info;
             if (info.fluid2DCount != 0) LiberaFluid2DInstance.ValidateAssets();
             if (info.fluid3DCount != 0) LiberaFluid3DInstance.ValidateAssets();
@@ -226,11 +228,11 @@ namespace LiberaFx.Unity
         }
 
         // The texture of a Flow Map; null for a fluid that flows.
-        private Texture FlowMapTexture(string identity)
+        private Texture ProjectTexture(string identity, string reader)
         {
             if (string.IsNullOrEmpty(identity)) return null;
             if (!renderAssets.TryGetValue(identity, out var binding) || !binding.texture)
-                throw new InvalidOperationException("No Unity Texture binding exists for the Flow Map texture '" + identity + "'.");
+                throw new InvalidOperationException("No Unity Texture binding exists for the texture '" + identity + "' of a " + reader + ".");
             return binding.texture;
         }
 
@@ -247,7 +249,7 @@ namespace LiberaFx.Unity
                     ? NativeDescriptions.Rows(info.drawMatrixRows, 4) : null,
                 payload = payload, index = index,
                 fluidField = FluidField(info),
-                texture = FlowMapTexture(payload.String(LiberaNative.LIBERA_GPU_STRING_FLUID2D_TEXTURE, index))
+                texture = ProjectTexture(payload.String(LiberaNative.LIBERA_GPU_STRING_FLUID2D_TEXTURE, index), "Flow Map")
             };
         }
 

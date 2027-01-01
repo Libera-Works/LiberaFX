@@ -316,7 +316,7 @@ internal static class ParticleSpriteAnimationTests
                 if (gpu)
                 {
                     var flow = GpuParticleEditorService.ReadState(graph.GetNode(id)).Program.Flow.Single(f => f.Kind == LiberaFx.Converter.Gpu.FlowKind.RenderSprite);
-                    // Sprite data stays on the GPU Sprite renderer; the texture went into the wired material.
+                    // Sprite data stays on the GPU Sprite renderer; the texture went to the wired material.
                     Require(GpuParticleEditorService.ReadState(graph.GetNode(id)).RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.Sprite &&
                         GpuRenderGraph.Renderer(graph.GetNode(id).ChildGraph, flow.Id)?.Kind == GpuRenderGraph.SpriteRendererKind,
                         "Applying a sprite animation keeps the GPU Sprite renderer.");
@@ -324,9 +324,11 @@ internal static class ParticleSpriteAnimationTests
                     using (var legacy = JsonDocument.Parse(legacyPackage.RootGpuPrograms))
                     {
                         var renderer = legacy.RootElement.GetProperty("programs")[0].GetProperty("delivery").GetProperty("rendererBindings")[0];
-                        Require(renderer.GetProperty("material").GetString() == "builtin:engine-material" &&
-                            renderer.GetProperty("textures")[0].GetProperty("path").GetString() == asset.Path,
-                            "The GPU sprite must draw with its material, which holds the sprite texture.");
+                        using var resources = JsonDocument.Parse(legacyPackage.RootRenderConfiguration);
+                        Require(renderer.GetProperty("material").GetString() == "builtin:procedural-material" &&
+                            resources.RootElement.GetProperty("proceduralResources").EnumerateArray().Single(item => item.GetProperty("kind").GetString() == "EngineTexture")
+                                .GetProperty("path").GetString() == asset.Path,
+                            "The GPU sprite must draw with its material, which reads the sprite texture.");
                     }
                     if (directory is not null && !layered)
                         File.WriteAllBytes(Path.Combine(directory, "gpu-disabled.lfxp"), SpawnableGroupPackageBinary.Serialize(legacyPackage));

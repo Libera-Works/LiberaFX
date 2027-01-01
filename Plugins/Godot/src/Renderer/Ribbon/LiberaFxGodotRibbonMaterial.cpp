@@ -54,7 +54,8 @@ vec4 LiberaRibbonProgram(vec2 uv, ParticleMaterialValues ribbon) {
     if (customs > 3) particle.custom3 = LiberaRibbonCustom(LiberaRibbonValue(first, custom + 3), LiberaRibbonValue(first + 1, custom + 3), place);
 #endif
     vec4 value = vec4(1.0);
-    if (pixel_count > 0) value = EvaluatePixel(vec2(LiberaRibbonRepeatU(uv.x, libera_ribbon_repeat), uv.y), particle) * vec4(vec3(pixel_emission), 1.0);
+    particle.view.z = -libera_ribbon_repeat;
+    if (pixel_count > 0) value = EvaluatePixel(uv, particle) * vec4(vec3(pixel_emission), 1.0);
     return value * ribbon.color;
 }
 )";

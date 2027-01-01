@@ -5,6 +5,15 @@ struct PixelProgramContext
     float time;
     uint extraCount, extraWidth;
 };
+// #647: a material reads its pictures with the sampler of the view, not with that of the texture that happens to be in the first slot:
+// a picture of the project can be clamped there, while a noise in another slot repeats.
+#ifndef LIBERA_PICTURE_SAMPLER
+#ifdef NUM_MATERIAL_TEXCOORDS
+#define LIBERA_PICTURE_SAMPLER View.MaterialTextureBilinearWrapedSampler
+#else
+#define LIBERA_PICTURE_SAMPLER linearSampler
+#endif
+#endif
 #if LIBERA_GPU_PARTICLE_CUSTOM
 StructuredBuffer<uint4> PixelParticles; // rows of 16 bytes
 uint PixelParticleRows; // of one particle

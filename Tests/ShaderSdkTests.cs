@@ -184,7 +184,7 @@ internal static partial class ShaderSdkTests
             Table("fluid-3d-light", "unreal").Contains("FLiberaGpuModule::EKind::Sampler}", StringComparison.Ordinal) &&
             Table("fluid-3d-light", "godot").Contains("GpuWorkSlot::Texture, GpuWorkSlot::Texture, GpuWorkSlot::Texture, GpuWorkSlot::Sampler, GpuWorkSlot::Image, GpuWorkSlot::Image", StringComparison.Ordinal),
             "The light grid's tables have its volumes.");
-        Require(Table("procedural", "unreal").Contains("SHADER_PARAMETER_SAMPLER(SamplerState, sampler_linear_repeat)", StringComparison.Ordinal) &&
+        Require(Table("procedural", "unreal").Contains("SHADER_PARAMETER_SAMPLER(SamplerState, sampler_trilinear_repeat)", StringComparison.Ordinal) &&
             Table("procedural", "unreal").Contains("FLiberaGpuModule::EKind::SamplerRepeat}", StringComparison.Ordinal) &&
             Table("procedural", "unity").Contains("\"_Texture_11\"", StringComparison.Ordinal) && Table("procedural", "godot").Contains(", 32, 20, slots}", StringComparison.Ordinal),
             "The procedural tables have the textures of every slot, a repeating sampler and the declared constants.");

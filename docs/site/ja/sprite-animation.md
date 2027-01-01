@@ -42,9 +42,9 @@ LIBERA FX が[テクスチャ](procedural-resources.md#write-pictures)や[Fluid]
 
 1. トラックを再生し、**フレームプレビュー** で確認します。コマを選ぶと切り出し範囲を確認できます。
 2. エンジンのテクスチャと画像寸法が一致していることを確認し、**選択ノードに適用** を押します。アニメーションはパーティクルの Sprite レンダラーに保存され、テクスチャはそのマテリアルに入ります。
-   * Material ピンに何もつないでいない：組み込みの **Sprite マテリアル** ノードを新しく作ってつなぎ、テクスチャを設定します（アルファ合成）。
+   * Material ピンに何もつないでいない：ノードを 2 つ作ってつなぎます。テクスチャの入った **Engine Texture** と、それでアニメーションを再生する Procedural Material（名前は **Sprite material**、アルファ合成）です。
    * Engine Material：最初のテクスチャパラメーターを置き換えます。
-   * Procedural Material：マテリアルはそのまま残り、アニメーションだけを保存します。マテリアルは自分のテクスチャを使います。アニメーションを再生するには、**スプライトのフリップブック** の処理でテクスチャを読みます（[Procedural Resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。
+   * Procedural Material：つながっている **Engine Texture** にテクスチャが入ります。Engine Texture がなければ、マテリアルは自分のテクスチャを使い続け、アニメーションだけを保存します。アニメーションを再生するには、**スプライトのフリップブック** の処理でテクスチャを読みます（[Procedural Resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。
 3. 接続したエンジンでエフェクトを再生します。先に生まれたパーティクルと後から生まれたパーティクルが、それぞれ生成時からアニメーションを始めることを確認します。
 
 **確認：** **選択ノードの設定を読み込む** で開き直し、セル・コマ順・長さ・再生範囲が戻ることを確かめます。
@@ -77,8 +77,8 @@ LIBERA FX が[テクスチャ](procedural-resources.md#write-pictures)や[Fluid]
 
 CPU・GPU パーティクルのどちらでも、Sprite エディターのアニメーションとパーツ合成は Sprite レンダラーのマテリアルで再生します。
 
-* 組み込みの **Sprite マテリアル** は、そのままアニメーションを再生します。
-* **Procedural Material** では **スプライトのフリップブック** の処理を使うと再生します（[Procedural Resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。
+* 「適用」が作る **Sprite material** は、そのままアニメーションを再生します。普通の Procedural Material なので、ダブルクリックして、ふちをぼかすなどの処理を足したり、ブレンドを変えたりできます。
+* 自作の **Procedural Material** では **スプライトのフリップブック** の処理を使うと再生します（[Procedural Resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)）。
 * 自作の **Engine Material** で再生するには、エンジン側のシェーダーでフリップブックの値を読む必要があります（シェーダーの仕様は [エンジンのマテリアル](engine-integration.md#engine-materials) を参照してください）。これらを使わないマテリアルは、テクスチャ全体を表示します。
 * Sprite レンダラーの **フレームブレンド** をオンにすると、コマ間をなめらかにつなぎます。スローモーションで効果があります。
 

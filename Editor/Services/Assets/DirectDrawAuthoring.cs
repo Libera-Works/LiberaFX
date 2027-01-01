@@ -11,9 +11,9 @@ namespace LiberaFx.Services.Assets;
 public static class DirectDrawAuthoring
 {
     /// <summary>The resource node, the Direct Draw and the wires between them; wire a Draw Matrix to "drawMatrix".</summary>
-    public sealed record Parts(GraphNodeSnapshot Source, GraphNodeSnapshot Draw, IReadOnlyList<GraphConnectionSnapshot> Connections)
+    public sealed record Parts(GraphNodeSnapshot Source, GraphNodeSnapshot Draw, IReadOnlyList<GraphConnectionSnapshot> Connections, GraphNodeSnapshot? Texture = null)
     {
-        public GraphNodeSnapshot[] Nodes => [Source, Draw];
+        public GraphNodeSnapshot[] Nodes => Texture is null ? [Source, Draw] : [Texture, Source, Draw];
     }
 
     public static GraphNodeSnapshot Node(string typeName, string name, double x, double y,
@@ -38,8 +38,8 @@ public static class DirectDrawAuthoring
         return new(model, draw, [new(model.Id, draw.Id, modelPin, "value")]);
     }
 
-    /// <summary>A sprite: one of Libera's built-in sprite materials (SpriteMaterial) with the texture, drawn by a Direct Draw's Sprite renderer.</summary>
-    public static Parts Sprite(string name, string texturePath, string builtin, SpriteAnimationData? animation, double x, double y,
+    /// <summary>A sprite: a Procedural Material that shows the texture (ParticleSpriteAuthoring.Picture), drawn by a Direct Draw's Sprite renderer.</summary>
+    public static Parts Sprite(string name, string texturePath, string blend, SpriteAnimationData? animation, double x, double y,
         SpriteCompositionData? composition = null)
     {
         var child = DirectDrawSchema.CreateChild();
@@ -49,8 +49,8 @@ public static class DirectDrawAuthoring
                 : ParticleSpriteAuthoring.WithSpriteData(node, animation, composition)).ToArray()
         };
         var draw = Node(DirectDrawSchema.KindName, name, x + 320, y, child: child);
-        var material = ParticleSpriteAuthoring.CreateBuiltinMaterial(texturePath, builtin, x, y);
-        return new(material, draw, [new(material.Id, draw.Id, DirectDrawSchema.SpriteMaterialPin(child)!, "value")]);
+        var (texture, material, wire) = ParticleSpriteAuthoring.Picture(texturePath, blend, x, y);
+        return new(material, draw, [wire, new(material.Id, draw.Id, DirectDrawSchema.SpriteMaterialPin(child)!, "value")], texture);
     }
 
     /// <summary>A sprite-sheet grid played left to right, top to bottom; fps 0 shows cell <paramref name="still"/>.</summary>

@@ -102,7 +102,7 @@ To write the candle as a sheet:
 3. Open the cost of the picture and press **Make this a texture**. Now a **Procedural Texture** makes the picture, and the material only reads it.
 4. **Give it alpha.** Open the texture. Put an **AlphaMask** last: **A** is the flame, and **B** is *Flickers* through a **Curve** that goes from 0 to 1 between 0 and 0.25. Without it the sheet has a black background.
 5. Right-click the texture and choose **Write pictures…** Set 96 × 160, 64 **Frames** and a **Length** of 6. Leave **Loop** off, because the noises close the loop already. [More about writing pictures](procedural-resources.md#write-pictures).
-6. Press **Open in the sprite editor** and apply the animation to the particle. The sprite now has the built-in **Sprite material** with the PNG. A PNG holds nothing brighter than 1, so multiply the particle's color in **Spawn** by the number that the window gives, here 2.68.
+6. Press **Open in the sprite editor** and apply the animation to the particle. The sprite now has a **Sprite material** with the PNG. A PNG holds nothing brighter than 1, so multiply the particle's color in **Spawn** by the number that the window gives, here 2.68.
 7. Turn on **Frame blending** on the Sprite renderer. The sheet has about 11 pictures a second, and without it the flame jerks.
 
 If you skip step 2, the flame jumps once in each round. **Loop** in the window hides the jump, but for a moment you see two flames, one through the other. It is the way out for a picture that has no whole turns.

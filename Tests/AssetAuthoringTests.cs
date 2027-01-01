@@ -483,9 +483,10 @@ internal static class AssetAuthoringTests
             data.Cells.Count != 8 || data.Frames.Count != 8 || data.Cells[1].X != 256 || data.Cells[4].Y != 256)
             throw new InvalidOperationException("Animated sprite atlas layout was not preserved.");
         var material = graph.Connections.Single(connection => connection.Target == animated).Source;
-        if (material.Definition.TypeName != "EngineMaterial" ||
-            !material.Parameters!.Any(p => p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() == atlas.Path))
-            throw new InvalidOperationException("The sprite's texture must be on its built-in material.");
+        var texture = graph.Connections.Single(connection => connection.Target == material).Source;
+        if (material.Definition.TypeName != "ProceduralMaterial" || texture.Definition.TypeName != "EngineTexture" ||
+            !texture.Parameters!.Any(p => p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() == atlas.Path))
+            throw new InvalidOperationException("The sprite's texture must be an Engine Texture on its Procedural Material.");
         var staticSprite = RenderNodeAuthoring.CreateSprite(graph, atlas, 2, 1, 0);
         var still = DrawJson.SpriteData(graph.CreateSnapshot().Nodes.Single(node => node.Id == staticSprite.Id));
         if (still is not { Frames.Count: 1 } || still.Cells.Count != 2)

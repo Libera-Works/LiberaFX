@@ -36,6 +36,15 @@ struct PixelProgramContext
     float time;
     uint extraCount, extraWidth;
 };
+// #647: a material reads its pictures with the sampler of the view, not with that of the texture that happens to be in the first slot:
+// a picture of the project can be clamped there, while a noise in another slot repeats.
+#ifndef LIBERA_PICTURE_SAMPLER
+#ifdef NUM_MATERIAL_TEXCOORDS
+#define LIBERA_PICTURE_SAMPLER View.MaterialTextureBilinearWrapedSampler
+#else
+#define LIBERA_PICTURE_SAMPLER linearSampler
+#endif
+#endif
 #if LIBERA_GPU_PARTICLE_CUSTOM
 StructuredBuffer<uint4> PixelParticles; // rows of 16 bytes
 uint PixelParticleRows; // of one particle
@@ -1416,6 +1425,7 @@ struct ParticleMaterialValues
     float4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     float4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -1500,6 +1510,8 @@ float2 ParticleSpriteCellUv(float2 uv, float4 rect)
     float4 r=ParticleSpriteRect(rect);
     return r.xy+saturate(uv)*r.zw;
 }
+// How the coordinate in the cell changes to the next pixel, of how the quad's uv does.
+float4 ParticleSpriteCellSlope(float4 slope, float4 rect) { return slope*ParticleSpriteRect(rect).zwzw; }
 float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, Texture2D texture4, Texture2D texture5, Texture2D texture6, Texture2D texture7, Texture2D texture8, Texture2D texture9, Texture2D texture10, Texture2D texture11, Texture2D extraTexture, SamplerState linearSampler)
 {
     if(channel<4u) return particle.standard[channel];
@@ -1507,20 +1519,20 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
-float4 PixelTexture(uint slot, float2 uv, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, Texture2D texture4, Texture2D texture5, Texture2D texture6, Texture2D texture7, Texture2D texture8, Texture2D texture9, Texture2D texture10, Texture2D texture11, Texture2D extraTexture, SamplerState linearSampler)
+float4 PixelTexture(uint slot, float2 uv, float4 slope, PixelProgramContext context, Texture2D program, Texture2D texture0, Texture2D texture1, Texture2D texture2, Texture2D texture3, Texture2D texture4, Texture2D texture5, Texture2D texture6, Texture2D texture7, Texture2D texture8, Texture2D texture9, Texture2D texture10, Texture2D texture11, Texture2D extraTexture, SamplerState linearSampler)
 {
-    if(slot==0u) return texture0.SampleLevel(linearSampler,uv,0);
-    if(slot==1u) return texture1.SampleLevel(linearSampler,uv,0);
-    if(slot==2u) return texture2.SampleLevel(linearSampler,uv,0);
-    if(slot==3u) return texture3.SampleLevel(linearSampler,uv,0);
-    if(slot==4u) return texture4.SampleLevel(linearSampler,uv,0);
-    if(slot==5u) return texture5.SampleLevel(linearSampler,uv,0);
-    if(slot==6u) return texture6.SampleLevel(linearSampler,uv,0);
-    if(slot==7u) return texture7.SampleLevel(linearSampler,uv,0);
-    if(slot==8u) return texture8.SampleLevel(linearSampler,uv,0);
-    if(slot==9u) return texture9.SampleLevel(linearSampler,uv,0);
-    if(slot==10u) return texture10.SampleLevel(linearSampler,uv,0);
-    if(slot==11u) return texture11.SampleLevel(linearSampler,uv,0);
+    if(slot==0u) return texture0.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
+    if(slot==1u) return texture1.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
+    if(slot==2u) return texture2.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
+    if(slot==3u) return texture3.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
+    if(slot==4u) return texture4.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
+    if(slot==5u) return texture5.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
+    if(slot==6u) return texture6.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
+    if(slot==7u) return texture7.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
+    if(slot==8u) return texture8.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
+    if(slot==9u) return texture9.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
+    if(slot==10u) return texture10.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
+    if(slot==11u) return texture11.SampleGrad(LIBERA_PICTURE_SAMPLER,uv,slope.xy,slope.zw);
     return ((float4)(1.0));
 }
 float4 ParticleMaterialStandard(float age, float life, float seed)
@@ -2065,8 +2077,9 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     if (op == LIBERA_STEP_TEXTURE_SAMPLE || op == LIBERA_STEP_SPRITE_FLIPBOOK)
     {
         uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
-        v = PixelTexture(slot, place,context,program,texture0,texture1,texture2,texture3,texture4,texture5,texture6,texture7,texture8,texture9,texture10,texture11,extraTexture,linearSampler);
-        if (blend > 0.0) v = lerp(v, PixelTexture(slot, nextPlace,context,program,texture0,texture1,texture2,texture3,texture4,texture5,texture6,texture7,texture8,texture9,texture10,texture11,extraTexture,linearSampler), blend);
+        // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
+        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope,context,program,texture0,texture1,texture2,texture3,texture4,texture5,texture6,texture7,texture8,texture9,texture10,texture11,extraTexture,linearSampler);
+        if (blend > 0.0) v = lerp(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext),context,program,texture0,texture1,texture2,texture3,texture4,texture5,texture6,texture7,texture8,texture9,texture10,texture11,extraTexture,linearSampler), blend);
     }
     return v;
 }
@@ -2091,6 +2104,9 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle, PixelProgramCon
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     float2 pixelSize = LIBERA_PIXEL_SIZE(uv);
     float4 slope = LIBERA_PIXEL_SLOPE(uv);
+    // After the slope: U jumps back at the end of a repeat, and a slope taken there would draw a line of the smallest mipmap.
+    // -1 asks for it: above 0 the place holds the time of a particle that has its own (the sprites of Godot).
+    uv = float2(particle.view.z < -0.5 ? uv.x - floor(uv.x) : uv.x, uv.y);
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = (context.count-1u);
@@ -2150,8 +2166,6 @@ float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 float4 LiberaRibbonStandard(float4 a, float4 b, float t) { return float4(lerp(a.xyz, b.xyz, t), a.w); }
 float4 LiberaRibbonCustom(float4 a, float4 b, float t) { return lerp(a, b, t); }
-// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
-float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
 float4 EvaluatePixel(float2 uv,ParticleMaterialValues particle,PixelProgramContext context,Texture2D program,Texture2D texture0,Texture2D texture1,Texture2D texture2,Texture2D texture3,Texture2D texture4,Texture2D texture5,Texture2D texture6,Texture2D texture7,Texture2D texture8,Texture2D texture9,Texture2D texture10,Texture2D texture11,SamplerState linearSampler)
 {

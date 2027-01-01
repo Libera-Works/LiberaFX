@@ -38,6 +38,7 @@ void Prepare(const liberafx::draw::RenderDescription& description, const liberaf
             continue;
         }
         auto item = FLiberaProceduralResourceDefinition{};
+        item.Path = UTF8_TO_TCHAR(resource.path.c_str());
         item.Native = resource.definition;
         item.Identity = resource.identity;
         item.Bytes = liberafx::draw::countedBytes(resource);
@@ -59,6 +60,19 @@ void UseAssets(const TSharedPtr<FLiberaProceduralDefinition>& definition, const 
         if (resource.Native.kind == LIBERA_PROCEDURAL_KIND_TEXTURE && !resource.Identity.empty())
             resource.File.Reset(effect.FindTextureAsset(id.Replace(TEXT("-"), TEXT("")),
                 ULiberaSpawnableAsset::TextureContent(resource.Identity.data(), resource.Identity.size())));
+}
+bool UseProjectTextures(const TSharedPtr<FLiberaProceduralDefinition>& definition, TFunctionRef<UTexture*(const FString&)> find, FString& missing)
+{
+    if (!definition) return true;
+    for (auto& [id, resource] : definition->Resources)
+    {
+        if (resource.Native.kind != LIBERA_PROCEDURAL_KIND_ENGINE_TEXTURE) continue;
+        resource.File.Reset(find(resource.Path));
+        if (resource.File.IsValid()) continue;
+        missing = resource.Path;
+        return false;
+    }
+    return true;
 }
 bool IsVertexAnimation(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& modelId)
 {

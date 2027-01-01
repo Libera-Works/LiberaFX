@@ -520,8 +520,6 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
-// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
-float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
 
 #ifndef LIBERA_IMPORT_RIBBONPARTICLEROWS
@@ -802,14 +800,14 @@ float LiberaFormulaEase(float t, float type)
     {
         // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
         float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
-)LFX"
-R"LFX(        float root = sqrt(rest * (2.0 - rest));
+        float root = sqrt(rest * (2.0 - rest));
         return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
     }
     if (k < 25)
     {
         float over = 1.70158;
-        float more = over * 1.525;
+)LFX"
+R"LFX(        float more = over * 1.525;
         float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
         if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
         if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
@@ -1029,10 +1027,10 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 
 bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
-)LFX"
-R"LFX(bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
+bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
-float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
+)LFX"
+R"LFX(float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 // A sum or product that is too large stays infinite: these run too often for a test of their result.
 vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
 vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
@@ -1219,15 +1217,15 @@ uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
         end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
 }
 // All bytes zero: no particle.
-)LFX"
-R"LFX(LiberaParticle LiberaParticleEmpty()
+LiberaParticle LiberaParticleEmpty()
 {
     LiberaParticle p;
     p.positionAge = vec4(0.0, 0.0, 0.0, 0.0);
     p.velocityLifetime = vec4(0.0, 0.0, 0.0, 0.0);
     p.color = vec4(0.0, 0.0, 0.0, 0.0);
     p.sizeRotation = vec4(0.0, 0.0, 0.0, 0.0);
-    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
+)LFX"
+R"LFX(    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
     return p;
 }
 // A fixed attribute by its slot in an LGPK packet, as the bits of its lanes (unused lanes zero).
@@ -1500,14 +1498,14 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     if (operand == 0xffffffffu) return v;
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
-)LFX"
-R"LFX(    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
+    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+)LFX"
+R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -1718,14 +1716,14 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
 // and stretches the body between them; a head and tail longer than the strip
 // together shrink proportionally. fallback is the U of a zero-length strip.
-)LFX"
-R"LFX(float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
+float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
-    float tail = mode == 3u ? uv.y * total : uv.y;
+)LFX"
+R"LFX(    float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
     if (ends > total)
     {
@@ -2481,8 +2479,6 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
-// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
-float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
 
 #ifndef LIBERA_IMPORT_RIBBONPARTICLEROWS
@@ -2763,14 +2759,14 @@ float LiberaFormulaEase(float t, float type)
     {
         // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
         float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
-)LFX"
-R"LFX(        float root = sqrt(rest * (2.0 - rest));
+        float root = sqrt(rest * (2.0 - rest));
         return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
     }
     if (k < 25)
     {
         float over = 1.70158;
-        float more = over * 1.525;
+)LFX"
+R"LFX(        float more = over * 1.525;
         float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
         if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
         if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
@@ -2990,10 +2986,10 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 
 bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
-)LFX"
-R"LFX(bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
+bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
-float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
+)LFX"
+R"LFX(float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 // A sum or product that is too large stays infinite: these run too often for a test of their result.
 vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
 vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
@@ -3180,15 +3176,15 @@ uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
         end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
 }
 // All bytes zero: no particle.
-)LFX"
-R"LFX(LiberaParticle LiberaParticleEmpty()
+LiberaParticle LiberaParticleEmpty()
 {
     LiberaParticle p;
     p.positionAge = vec4(0.0, 0.0, 0.0, 0.0);
     p.velocityLifetime = vec4(0.0, 0.0, 0.0, 0.0);
     p.color = vec4(0.0, 0.0, 0.0, 0.0);
     p.sizeRotation = vec4(0.0, 0.0, 0.0, 0.0);
-    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
+)LFX"
+R"LFX(    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
     return p;
 }
 // A fixed attribute by its slot in an LGPK packet, as the bits of its lanes (unused lanes zero).
@@ -3461,14 +3457,14 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     if (operand == 0xffffffffu) return v;
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
-)LFX"
-R"LFX(    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
+    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+)LFX"
+R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -3679,14 +3675,14 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
 // and stretches the body between them; a head and tail longer than the strip
 // together shrink proportionally. fallback is the U of a zero-length strip.
-)LFX"
-R"LFX(float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
+float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
-    float tail = mode == 3u ? uv.y * total : uv.y;
+)LFX"
+R"LFX(    float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
     if (ends > total)
     {
@@ -4442,8 +4438,6 @@ float LiberaParticleRandom(uint seed) { return LiberaRandomUnit(seed, 0xffffff03
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
-// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
-float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
 
 #ifndef LIBERA_IMPORT_RIBBONPARTICLEROWS
@@ -4724,14 +4718,14 @@ float LiberaFormulaEase(float t, float type)
     {
         // The square root of 1 - b * b, from the distance 1 - b: a float keeps all its digits near the end of the circle.
         float rest = k == 19 ? 1.0 - x : (k == 20 ? x : (first ? 1.0 - 2.0 * x : 2.0 * x - 1.0));
-)LFX"
-R"LFX(        float root = sqrt(rest * (2.0 - rest));
+        float root = sqrt(rest * (2.0 - rest));
         return k == 19 ? 1.0 - root : (k == 20 ? root : (first ? (1.0 - root) * 0.5 : (root + 1.0) * 0.5));
     }
     if (k < 25)
     {
         float over = 1.70158;
-        float more = over * 1.525;
+)LFX"
+R"LFX(        float more = over * 1.525;
         float base = k == 23 ? x - 1.0 : (first ? 2.0 * x : 2.0 * x - 2.0);
         if (k == 22) return (over + 1.0) * x * x * x - over * x * x;
         if (k == 23) return 1.0 + (over + 1.0) * (base * base * base) + over * (base * base);
@@ -4951,10 +4945,10 @@ vec3 LiberaGpuCurlNoise(vec3 p, uint seed, int octaves, float gain)
 
 bool LiberaGpuIsFinite(float a) { return (asuint(a) & 0x7f800000u) != 0x7f800000u; }
 bool LiberaGpuIsFinite(vec2 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y); }
-)LFX"
-R"LFX(bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
+bool LiberaGpuIsFinite(vec3 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z); }
 bool LiberaGpuIsFinite(vec4 a) { return LiberaGpuIsFinite(a.x) && LiberaGpuIsFinite(a.y) && LiberaGpuIsFinite(a.z) && LiberaGpuIsFinite(a.w); }
-float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
+)LFX"
+R"LFX(float LiberaGpuFiniteOrZero(float a) { return LiberaGpuIsFinite(a) ? a : 0.0; }
 // A sum or product that is too large stays infinite: these run too often for a test of their result.
 vec4 LiberaGpuAdd(vec4 a, vec4 b) { return vec4(LiberaFormulaAdd(a.x, b.x), LiberaFormulaAdd(a.y, b.y), LiberaFormulaAdd(a.z, b.z), LiberaFormulaAdd(a.w, b.w)); }
 vec4 LiberaGpuSub(vec4 a, vec4 b) { return vec4(LiberaFormulaSub(a.x, b.x), LiberaFormulaSub(a.y, b.y), LiberaFormulaSub(a.z, b.z), LiberaFormulaSub(a.w, b.w)); }
@@ -5141,15 +5135,15 @@ uvec4 LiberaParticleNamedSet(uvec4 row, uint lane, uint type, uvec4 bits)
         end > 3u ? (lane == 0u ? bits.w : lane == 1u ? bits.z : lane == 2u ? bits.y : x) : row.w);
 }
 // All bytes zero: no particle.
-)LFX"
-R"LFX(LiberaParticle LiberaParticleEmpty()
+LiberaParticle LiberaParticleEmpty()
 {
     LiberaParticle p;
     p.positionAge = vec4(0.0, 0.0, 0.0, 0.0);
     p.velocityLifetime = vec4(0.0, 0.0, 0.0, 0.0);
     p.color = vec4(0.0, 0.0, 0.0, 0.0);
     p.sizeRotation = vec4(0.0, 0.0, 0.0, 0.0);
-    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
+)LFX"
+R"LFX(    p.seedAlive = uvec4(0u, 0u, 0u, 0u);
     return p;
 }
 // A fixed attribute by its slot in an LGPK packet, as the bits of its lanes (unused lanes zero).
@@ -5422,14 +5416,14 @@ uvec4 LiberaGpuLoadOperand(uint operand, uint stride, uint particle)
     if (operand == 0xffffffffu) return v;
     uint lanes = LiberaGpuLanes(LiberaGpuOperandType(operand));
     v.x = LiberaGpuOperandWord(operand, 0u, stride, particle);
-)LFX"
-R"LFX(    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
+    if (lanes > 1u) v.y = LiberaGpuOperandWord(operand, 1u, stride, particle);
     if (lanes > 2u) v.z = LiberaGpuOperandWord(operand, 2u, stride, particle);
     if (lanes > 3u) v.w = LiberaGpuOperandWord(operand, 3u, stride, particle);
     return v;
 }
 
-// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
+)LFX"
+R"LFX(// Each thread reads only the words it wrote itself, so program order is enough (no barrier).
 void LiberaGpuStoreResult(uint destination, uint type, uint stride, uint particle, uvec4 v)
 {
     if (destination == 0xffffffffu) return;
@@ -5640,14 +5634,14 @@ bool LiberaGpuPureOperation(uint op, uint type, uvec4 first, uvec4 second,
 // the strip (Ratio). 3-Slice maps the head to U 0..headU, the tail to 1 - tailU..1
 // and stretches the body between them; a head and tail longer than the strip
 // together shrink proportionally. fallback is the U of a zero-length strip.
-)LFX"
-R"LFX(float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
+float LiberaRibbonU(uint mode, vec4 uv, float d, float total, float fallback)
 {
     if (mode == 1u || mode == 4u) return d / max(uv.x, 0.000001);
     if (!(total > 0.0)) return fallback;
     if (mode != 2u && mode != 3u) return d / total;
     float head = mode == 3u ? uv.x * total : uv.x;
-    float tail = mode == 3u ? uv.y * total : uv.y;
+)LFX"
+R"LFX(    float tail = mode == 3u ? uv.y * total : uv.y;
     float ends = head + tail;
     if (ends > total)
     {

@@ -42,7 +42,7 @@ Texture2D<float4> _Texture_8;
 Texture2D<float4> _Texture_9;
 Texture2D<float4> _Texture_10;
 Texture2D<float4> _Texture_11;
-SamplerState sampler_linear_repeat;
+SamplerState sampler_trilinear_repeat;
 uint _StepCount;
 int _ResultInput;
 uint _Resolution;
@@ -1408,6 +1408,7 @@ struct ParticleMaterialValues
     float4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     float4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -1458,6 +1459,8 @@ float2 ParticleSpriteCellUv(float2 uv, float4 rect)
     float4 r=ParticleSpriteRect(rect);
     return r.xy+saturate(uv)*r.zw;
 }
+// How the coordinate in the cell changes to the next pixel, of how the quad's uv does.
+float4 ParticleSpriteCellSlope(float4 slope, float4 rect) { return slope*ParticleSpriteRect(rect).zwzw; }
 float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind)
 {
     if(channel<4u) return particle.standard[channel];
@@ -1465,20 +1468,20 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
-float4 PixelTexture(uint slot, float2 uv)
+float4 PixelTexture(uint slot, float2 uv, float4 slope)
 {
-    if(slot==0u) return _Texture_0.SampleLevel(sampler_linear_repeat,uv,0);
-    if(slot==1u) return _Texture_1.SampleLevel(sampler_linear_repeat,uv,0);
-    if(slot==2u) return _Texture_2.SampleLevel(sampler_linear_repeat,uv,0);
-    if(slot==3u) return _Texture_3.SampleLevel(sampler_linear_repeat,uv,0);
-    if(slot==4u) return _Texture_4.SampleLevel(sampler_linear_repeat,uv,0);
-    if(slot==5u) return _Texture_5.SampleLevel(sampler_linear_repeat,uv,0);
-    if(slot==6u) return _Texture_6.SampleLevel(sampler_linear_repeat,uv,0);
-    if(slot==7u) return _Texture_7.SampleLevel(sampler_linear_repeat,uv,0);
-    if(slot==8u) return _Texture_8.SampleLevel(sampler_linear_repeat,uv,0);
-    if(slot==9u) return _Texture_9.SampleLevel(sampler_linear_repeat,uv,0);
-    if(slot==10u) return _Texture_10.SampleLevel(sampler_linear_repeat,uv,0);
-    if(slot==11u) return _Texture_11.SampleLevel(sampler_linear_repeat,uv,0);
+    if(slot==0u) return _Texture_0.SampleLevel(sampler_trilinear_repeat,uv,0);
+    if(slot==1u) return _Texture_1.SampleLevel(sampler_trilinear_repeat,uv,0);
+    if(slot==2u) return _Texture_2.SampleLevel(sampler_trilinear_repeat,uv,0);
+    if(slot==3u) return _Texture_3.SampleLevel(sampler_trilinear_repeat,uv,0);
+    if(slot==4u) return _Texture_4.SampleLevel(sampler_trilinear_repeat,uv,0);
+    if(slot==5u) return _Texture_5.SampleLevel(sampler_trilinear_repeat,uv,0);
+    if(slot==6u) return _Texture_6.SampleLevel(sampler_trilinear_repeat,uv,0);
+    if(slot==7u) return _Texture_7.SampleLevel(sampler_trilinear_repeat,uv,0);
+    if(slot==8u) return _Texture_8.SampleLevel(sampler_trilinear_repeat,uv,0);
+    if(slot==9u) return _Texture_9.SampleLevel(sampler_trilinear_repeat,uv,0);
+    if(slot==10u) return _Texture_10.SampleLevel(sampler_trilinear_repeat,uv,0);
+    if(slot==11u) return _Texture_11.SampleLevel(sampler_trilinear_repeat,uv,0);
     return ((float4)(1.0));
 }
 float4 ParticleMaterialStandard(float age, float life, float seed)
@@ -2023,8 +2026,9 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     if (op == LIBERA_STEP_TEXTURE_SAMPLE || op == LIBERA_STEP_SPRITE_FLIPBOOK)
     {
         uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
-        v = PixelTexture(slot, place);
-        if (blend > 0.0) v = lerp(v, PixelTexture(slot, nextPlace), blend);
+        // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
+        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope);
+        if (blend > 0.0) v = lerp(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext)), blend);
     }
     return v;
 }
@@ -2049,6 +2053,9 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle)
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     float2 pixelSize = LIBERA_PIXEL_SIZE(uv);
     float4 slope = LIBERA_PIXEL_SLOPE(uv);
+    // After the slope: U jumps back at the end of a repeat, and a slope taken there would draw a line of the smallest mipmap.
+    // -1 asks for it: above 0 the place holds the time of a particle that has its own (the sprites of Godot).
+    uv = float2(particle.view.z < -0.5 ? uv.x - floor(uv.x) : uv.x, uv.y);
     float4 zero = float4(0.0, 0.0, 0.0, 0.0);
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = _StepCount;
@@ -2108,8 +2115,6 @@ float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
 float4 LiberaRibbonStandard(float4 a, float4 b, float t) { return float4(lerp(a.xyz, b.xyz, t), a.w); }
 float4 LiberaRibbonCustom(float4 a, float4 b, float t) { return lerp(a, b, t); }
-// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
-float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
 
 // The procedural texture kernel: the pixel interpreter (PixelInterpreter.lsl, imported) evaluated once per texel.

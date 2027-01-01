@@ -12,7 +12,7 @@ namespace LiberaFx.Tests;
 //   light-direct-sprite-{additive,opaque,masked}.lfxp   the same with the other blends
 //   light-direct-sprite-bright.lfxp               four times that light
 //   light-direct-{sprite,ribbon,metaball}-default.lfxp  no material: the light is the Render Graph's Color. The metaball is lit
-//   light-direct-sprite-texture.lfxp              the built-in sprite material with the texture LightTexture, and half of white as Color
+//   light-direct-sprite-texture.lfxp              an Engine Texture on a Procedural Material (#647): LightTexture, and half of white as Color
 internal static partial class MaterialParameterFixtures
 {
     private static readonly float[] Light = [1, 0.36f, 0.03f];
@@ -29,9 +29,10 @@ internal static partial class MaterialParameterFixtures
         Save("direct-sprite-bright", Surface("direct-sprite", "opaque", [.. Light.Select(value => value * 4), 1]));
         foreach (var renderer in new[] { "direct-sprite", "direct-ribbon", "direct-metaball" })
             Save(renderer + "-default", Colored(Surface(renderer, ""), Light, material: null));
-        Save("direct-sprite-texture", Colored(Surface("direct-sprite", ""), [0.5f, 0.5f, 0.5f], Node("EngineMaterial", Parameter("materialSchema", "string",
-            RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "builtin:default-sprite-alpha", "Sprite",
-                [new EngineMaterialParameter("Texture", "texture", JsonSerializer.SerializeToElement(LightTexture))])])))));
+        var picture = LiberaFx.Services.Sprite.ParticleSpriteAuthoring.Picture(LightTexture, "alpha", 0, 0);
+        var textured = Colored(Surface("direct-sprite", ""), [0.5f, 0.5f, 0.5f], picture.Material);
+        var shown = textured.Nodes.Single(node => node.Kind == picture.Material.Kind);
+        Save("direct-sprite-texture", textured with { Nodes = [.. textured.Nodes, picture.Texture], Connections = [.. textured.Connections, picture.Wire with { TargetNodeId = shown.Id }] });
     }
 
     // The Direct Draw with this Color from its Render Graph, and with the material in place of its own; null: with none.

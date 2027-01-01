@@ -21,9 +21,12 @@ public static class GraphMatrixTypes
 
     public static bool IsConcrete(string? portType) => portType is Matrix3x3 or Matrix3x4 or Matrix4x4;
 
-    /// <summary>Equal types, or the family on one side and a matrix type on the other.</summary>
+    /// <summary>
+    /// Equal types, the family on one side and a matrix type on the other, or an Engine Texture on a texture pin of a Procedural Material
+    /// (#647): that pin takes any picture, but a material of the engine takes no Procedural Texture.
+    /// </summary>
     public static bool Compatible(string? source, string? target) =>
-        source == target || IsMatrix(source) && IsMatrix(target) && (source == Family || target == Family);
+        source == target || source == "Texture" && target == "ProceduralTexture" || IsMatrix(source) && IsMatrix(target) && (source == Family || target == Family);
 
     public static int Width(string portType) => portType switch
     {

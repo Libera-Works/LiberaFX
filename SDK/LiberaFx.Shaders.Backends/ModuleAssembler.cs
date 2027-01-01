@@ -14,6 +14,7 @@ internal abstract class ShaderDialect
     public abstract string Load(ShaderModule module, ShaderResource resource, string index);
     public abstract string Store(ShaderModule module, ShaderResource resource, string coord, string value);
     public abstract string SampleLevel(ShaderModule module, ShaderResource resource, string uv, string lod);
+    public abstract string SampleGrad(ShaderModule module, ShaderResource resource, string uv, string acrossX, string acrossY);
     public abstract string Splat4(string value);
     public abstract string Unroll { get; }
     public abstract string Loop { get; }
@@ -173,6 +174,14 @@ internal static class ModuleAssembler
             return !compute && options.Samples.TryGetValue(resource.Name, out var template)
                 ? PortableSource.Format(template, [arguments[1], arguments[2]])
                 : dialect.SampleLevel(module, resource, arguments[1], arguments[2]);
+        });
+        source = PortableSource.ExpandCalls(source, PortableSource.SampleGrad, arguments =>
+        {
+            Require(arguments.Count == 4, PortableSource.SampleGrad, module);
+            var resource = module.Resource(arguments[0]);
+            return !compute && options.Gradients.TryGetValue(resource.Name, out var template)
+                ? PortableSource.Format(template, [arguments[1], arguments[2], arguments[3]])
+                : dialect.SampleGrad(module, resource, arguments[1], arguments[2], arguments[3]);
         });
         source = PortableSource.ExpandCalls(source, PortableSource.Count, arguments =>
         {

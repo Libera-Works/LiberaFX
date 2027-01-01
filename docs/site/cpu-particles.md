@@ -358,11 +358,11 @@ Apply an animation made in the Sprite editor to a **Sprite Renderer**. It suppor
 
 1. In the particle's Flow, select the **Sprite Renderer** card.
 2. Open **Window → Sprite Animation**, select the texture, and edit its cells and timeline. For an evenly spaced sheet, enter the cell size in **Grid (px)** and choose **Fill track from grid**.
-3. Select the **Particle** card and click **Apply to selected node** in the Sprite editor. The animation is stored on the renderer. The texture goes into the renderer's material: the first texture of a wired Engine Material, or a new built-in **Sprite material** when nothing is wired.
+3. Select the **Particle** card and click **Apply to selected node** in the Sprite editor. The animation is stored on the renderer. The texture goes into the renderer's material: the first texture of a wired Engine Material, the **Engine Texture** of a wired Procedural Material, or a new Procedural Material with an Engine Texture when nothing is wired.
 4. Play the effect. Each new particle starts its own animation; pausing or slowing the effect also pauses or slows it. A clip that does not loop holds its last frame.
 5. To edit it again, select the renderer and choose **Load selected node settings**.
 
-See [Sprite Animation](sprite-animation.md) for the full steps. The built-in Sprite material plays the animation by itself. Your own material plays it when it uses the **Sprite Flipbook** operation in a Procedural Material (or reads the flipbook values in an engine shader; see [Engine materials](engine-integration.md#engine-materials)); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
+See [Sprite Animation](sprite-animation.md) for the full steps. The material that the Sprite editor makes plays the animation by itself. Your own material plays it when it uses the **Sprite Flipbook** operation in a Procedural Material (or reads the flipbook values in an engine shader; see [Engine materials](engine-integration.md#engine-materials)); a material that does not read them shows its whole texture. Turn on **Frame blending** to crossfade frames in slow motion.
 
 <a id="sort-particles"></a>
 

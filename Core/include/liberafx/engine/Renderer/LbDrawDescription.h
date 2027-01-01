@@ -380,13 +380,16 @@ struct RowBinding final {
 // the author's choice, 512 MiB for the largest, and the editor shows it.
 // #351 VertexAnimation: a model whose vertices move from a texture. A draw names it as its proceduralModel. It has no program and
 // no inputs: SpawnablePackage::vertexAnimations has its mesh and frames under `animation`.
-enum class ProceduralKind : std::uint32_t { Model = 0, Texture = 1, Material = 2, VertexAnimation = 3 };
+// #647 EngineTexture: a picture of the project (ProceduralResource::path) for a texture slot of a material. It has no program either:
+// the adapter loads it, and hands it over where it would hand over the pixels of a Procedural Texture.
+enum class ProceduralKind : std::uint32_t { Model = 0, Texture = 1, Material = 2, VertexAnimation = 3, EngineTexture = 4 };
+inline constexpr std::size_t kLbMaxTexturePathBytes = 1024;
 inline constexpr std::size_t kLbMaxProceduralResources = 64, kLbMaxProceduralInputs = 128, kLbMaxPixelInputs = 4096;
 inline constexpr std::size_t kLbMaxProceduralInputIdBytes = 128;
 inline constexpr std::size_t kLbMaxProceduralNameBytes = 1024;
 inline constexpr std::uint64_t kLbMaxProceduralBytes = 64ull * 1024 * 1024;
 
-// What feeds a texture slot of a material: a Procedural Texture of the same configuration, or an output of a Fluid 2D of the scope
+// What feeds a texture slot of a material: a Procedural Texture (or Engine Texture) of the same configuration, or an output of a Fluid 2D of the scope
 // (#488, docs/design/fluid-fields.md section 12), numbered as gpu_payload::GeneratedOutput. The adapter hands over the live picture,
 // the same as for an Engine Material (GeneratedDrawBinding), and a black, transparent one where the fluid has none or is off. The
 // program knows the order of its rows and its edge.
@@ -400,7 +403,7 @@ struct ProceduralResource final {
     // The decoded program with its inputs (a model: the connected ones and the step each writes; a texture or material:
     // 3 per pixel operation, in order) and, for a material, the mask of its texture slots.
     procedural_adapter::Definition definition;
-    std::vector<Id> textures; // material slots, at most LIBERA_PIXEL_MAX_TEXTURES: the Procedural Texture resource or the Fluid 2D feeding each, or an empty id
+    std::vector<Id> textures; // material slots, at most LIBERA_PIXEL_MAX_TEXTURES: the Procedural Texture or Engine Texture resource or the Fluid 2D feeding each, or an empty id
     std::vector<TextureOutput> textureOutputs; // for each of them, which of the two it is and the output of the fluid
     // Constant resources only (no connected input, no animation; a material's textures constant too): equal bytes
     // mean equal output, so adapters may share one result between effects. Empty otherwise.
@@ -409,6 +412,7 @@ struct ProceduralResource final {
     // is the most. A Vertex Animation: 0, since only the package knows its size.
     std::uint64_t retainedBytes = 0;
     std::array<std::uint8_t, 16> animation{}; // VertexAnimation: its key in the package
+    std::string path;                         // EngineTexture: the texture in the project
 };
 
 // The pixels of a Procedural Texture: RGBA16F, no mipmaps. 0 for the other kinds.

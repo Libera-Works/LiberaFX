@@ -16,7 +16,7 @@
     { "name": "Output", "kind": "rwTexture2D", "format": "rgba16f" },
     // The textures of a material's slots; a slot without one has a white texture. How many: the limit material-textures (#356).
     { "name": "Texture_#", "repeat": "material-textures", "kind": "texture2D", "sampler": "LinearRepeat" },
-    { "name": "LinearRepeat", "kind": "sampler", "bindingName": "sampler_linear_repeat" }
+    { "name": "LinearRepeat", "kind": "sampler", "bindingName": "sampler_trilinear_repeat" }
   ],
   // Order is the Godot push-constant layout.
   "constants": [
@@ -40,7 +40,7 @@
     },
     // The interpreter as a function library for engine particle/sprite materials.
     "material": {
-      "inserts": { "registers": "snippets/registers-material.lsl", "pixelTexture": "snippets/pixel-texture.lsl", "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
+      "inserts": { "registers": "snippets/registers-material.lsl", "pixelTexture": "snippets/material-texture.lsl", "customRead": "snippets/custom-read.lsl", "spriteCell": "snippets/sprite-cell.lsl" },
       "backends": {
         "unreal": {
           "declareResources": false,
@@ -50,15 +50,14 @@
           "after": "snippets/unreal-material-after.ush",
           "inserts": { "registers": "snippets/unreal-material-registers.ush", "customRead": "snippets/unreal-material-custom.ush" },
           "loads": { "Rows": "ReadPixelRow(program,{0})" },
-          "samples": {
-            "Texture_#": "texture#.SampleLevel(linearSampler,{0},{1})"
-          },
+          "gradients": { "Texture_#": "texture#.SampleGrad(LIBERA_PICTURE_SAMPLER,{0},{1},{2})" },
           "constants": { "StepCount": "(context.count-1u)", "ResultInput": "context.result", "LocalTime": "context.time" }
         },
         "godot": {
           "declareResources": false,
           "before": "snippets/godot-material-before.gdshader",
           "inserts": { "customRead": "snippets/godot-material-custom.gdshader" },
+          "gradients": { "Texture_#": "LiberaPictureLight(textureGrad(_Texture_#,{0},{1},{2}),#)" },
           "loads": { "Rows": "ReadPixelRow({0})" },
           "constants": { "StepCount": "uint(pixel_count-1)", "ResultInput": "pixel_output", "LocalTime": "LIBERA_PIXEL_TIME" }
         },

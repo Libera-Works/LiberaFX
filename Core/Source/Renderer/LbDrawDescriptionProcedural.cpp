@@ -135,6 +135,20 @@ auto vertexAnimation(const BlockReader& in, const blocks::DrawProceduralRecord& 
     return true;
 }
 
+// #647: a picture of the project on a texture pin of a material. Nothing of it is in the package but its path.
+auto engineTexture(const BlockReader& in, const blocks::DrawProceduralRecord& item, const std::string& where, ProceduralResource& out) -> bool
+{
+    static_assert(static_cast<int>(blocks::DrawProceduralKind::EngineTexture) == static_cast<int>(ProceduralKind::EngineTexture));
+    out.kind = ProceduralKind::EngineTexture;
+    out.definition.kind = static_cast<std::uint32_t>(out.kind);
+    out.definition.name = in.string(item.name);
+    out.path = in.string(item.path);
+    if (out.path.empty() || out.path.size() > kLbMaxTexturePathBytes)
+        return in.fail(where + ".path", "the Engine Texture '" + out.definition.name + "' needs the path of a texture, of at most 1024 bytes");
+    out.identity.assign(out.path.begin(), out.path.end());
+    return true;
+}
+
 auto resource(const BlockReader& in, const blocks::DrawProceduralRecord& item, const std::string& where, ProceduralResource& out) -> bool
 {
     static_assert(static_cast<int>(blocks::DrawProceduralKind::VertexAnimation) == static_cast<int>(ProceduralKind::VertexAnimation));
@@ -142,6 +156,7 @@ auto resource(const BlockReader& in, const blocks::DrawProceduralRecord& item, c
     if (name.size() > kLbMaxProceduralNameBytes) return in.fail(where + ".name", "needs a name of at most 1024 bytes");
     out.nodeId = item.nodeId;
     if (item.kind == blocks::DrawProceduralKind::VertexAnimation) return vertexAnimation(in, item, where, out);
+    if (item.kind == blocks::DrawProceduralKind::EngineTexture) return engineTexture(in, item, where, out);
     const auto bytes = in.block.data(item.definition);
     if (bytes.size() > procedural::kPixelMaximumPacketBytes) return in.fail(where + ".definition", "expected a program of at most 65536 rows");
     const auto decoded = procedural_adapter::decode(bytes.data(), bytes.size(), out.definition);
@@ -227,8 +242,9 @@ auto detail::procedural(const BlockReader& in, const blocks::DrawScopeRecord& sc
             const auto& texture = item.textures[slot];
             if (texture == Id{} || item.textureOutputs[slot] != TextureOutput::ProceduralTexture) continue;
             const auto found = byNode.find(texture);
-            if (found == byNode.end() || out.procedural[found->second].kind != ProceduralKind::Texture)
-                return reader.fail("proceduralResources", "a material texture slot names no Procedural Texture");
+            if (found == byNode.end() || (out.procedural[found->second].kind != ProceduralKind::Texture &&
+                out.procedural[found->second].kind != ProceduralKind::EngineTexture))
+                return reader.fail("proceduralResources", "a material texture slot names no Procedural Texture or Engine Texture");
             procedural_adapter::appendDependency(item.identity, out.procedural[found->second].identity);
         }
     return true;
@@ -249,7 +265,7 @@ auto assetName(const ProceduralResource& resource) -> std::string
         text = text.substr(0, size);
     }
     if (text.empty())
-        return resource.kind == ProceduralKind::Model || resource.kind == ProceduralKind::VertexAnimation ? "Model" : resource.kind == ProceduralKind::Texture ? "Texture" : "Material";
+        return resource.kind == ProceduralKind::Model || resource.kind == ProceduralKind::VertexAnimation ? "Model" : resource.kind == ProceduralKind::Material ? "Material" : "Texture";
     auto out = std::string(text);
     for (auto& letter : out)
         if (static_cast<unsigned char>(letter) < ' ' || letter == 0x7F || kLbRefused.find(letter) != std::string_view::npos) letter = '_';

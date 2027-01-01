@@ -271,7 +271,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_procedural_pixel_repe
 typedef struct LiberaProceduralAdapter* LiberaProceduralAdapterHandle;
 
 enum { LIBERA_PROCEDURAL_KIND_MODEL = 0, LIBERA_PROCEDURAL_KIND_TEXTURE = 1, LIBERA_PROCEDURAL_KIND_MATERIAL = 2,
-    LIBERA_PROCEDURAL_KIND_VERTEX_ANIMATION = 3 };
+    LIBERA_PROCEDURAL_KIND_VERTEX_ANIMATION = 3, LIBERA_PROCEDURAL_KIND_ENGINE_TEXTURE = 4 };
 /* Opaque and masked materials write depth and belong to the opaque scene; opaque ignores opacity. */
 enum { LIBERA_PROCEDURAL_BLEND_ALPHA = 0, LIBERA_PROCEDURAL_BLEND_ADDITIVE = 1, LIBERA_PROCEDURAL_BLEND_OPAQUE = 2,
     LIBERA_PROCEDURAL_BLEND_MASKED = 3 };
@@ -285,7 +285,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
     float emission;
     uint32_t textureCount;         /* material texture slots, at most LIBERA_PIXEL_MAX_TEXTURES */
     uint32_t inputCount;
-    const uint8_t (*textureProducers)[16]; /* textureCount node ids: the Procedural Texture resource, or the Fluid 2D, feeding each slot.
+    const uint8_t (*textureProducers)[16]; /* textureCount node ids: the Procedural Texture or Engine Texture resource, or the Fluid 2D, feeding each slot.
                                       All zero: the program reads no texture there. It holds as long as the description */
     uint32_t constant;             /* 1: its output never changes (no connected input, no animation, constant
                                       textures): it has an identity and needs one update only */
@@ -293,9 +293,11 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
     uint64_t retainedBytes;        /* what the evaluated model or the output texture keeps. A configuration's
                                       resources keep at most 64 MiB together, without the pixels of its
                                       textures (resolution x resolution x 8 bytes) */
-    const uint32_t* textureOutputs; /* textureCount numbers: 0 (LIBERA_GPU_OUTPUT_NONE) for a Procedural Texture, or which output of
+    const uint32_t* textureOutputs; /* textureCount numbers: 0 (LIBERA_GPU_OUTPUT_NONE) for a resource, or which output of
                                       the Fluid 2D the slot shows: LIBERA_GPU_OUTPUT_DYE or LIBERA_GPU_OUTPUT_FIELD. Bind its live
                                       picture, clamped or not, and a black, transparent one where the fluid is off */
+    const char* path; /* LIBERA_PROCEDURAL_KIND_ENGINE_TEXTURE: the texture in the project, UTF-8; empty for every other kind.
+                                      It has no program and no adapter: load it and bind it in the slots that name it */
 } LiberaProceduralResource;
 
 /* The procedural resources of a render configuration, in order (Core reads and checks them in libera_render_describe:

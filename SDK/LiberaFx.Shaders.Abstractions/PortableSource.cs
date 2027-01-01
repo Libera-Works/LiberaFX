@@ -16,6 +16,7 @@ public static partial class PortableSource
     public const string StoreRow = "LIBERA_STORE_ROW";      // LIBERA_STORE_ROW(Resource of rows, index, row, value)
     public const string Layout = "LIBERA_LAYOUT";           // LIBERA_LAYOUT(Resource of rows): its layout word
     public const string SampleLevel = "LIBERA_SAMPLE_LEVEL"; // LIBERA_SAMPLE_LEVEL(Resource, uv, lod)
+    public const string SampleGrad = "LIBERA_SAMPLE_GRAD";  // LIBERA_SAMPLE_GRAD(Resource, uv, uvAcrossX, uvAcrossY): the mipmap of a step to the next pixel
     public const string Const = "LIBERA_CONST";             // LIBERA_CONST(Constant)
     public const string Splat4 = "LIBERA_SPLAT4";           // LIBERA_SPLAT4(scalar) -> float4
     public const string Transform = "LIBERA_TRANSFORM";     // LIBERA_TRANSFORM(MatrixConstant, float4 v): the matrix applied to column vector v
@@ -38,7 +39,7 @@ public static partial class PortableSource
     private static readonly (Regex Pattern, string Message)[] Rules =
     [
         (new(@"\[\s*(unroll|loop)\s*\]"), "write LIBERA_UNROLL / LIBERA_LOOP instead of [unroll] / [loop]"),
-        (new(@"\.\s*(SampleLevel|Sample|Load|GetDimensions)\s*\("), "read textures with LIBERA_SAMPLE_LEVEL / LIBERA_LOAD"),
+        (new(@"\.\s*(SampleLevel|SampleGrad|Sample|Load|GetDimensions)\s*\("), "read textures with LIBERA_SAMPLE_LEVEL / LIBERA_SAMPLE_GRAD / LIBERA_LOAD"),
         (new(@"\bmul\s*\("), "mul() is not portable, as the order of a matrix differs; write LIBERA_TRANSFORM(matrix, vector)"),
         (new(@"\bstatic\s+const\b[^;=]*\["), "static const arrays are not portable; write a function with a switch, or put the numbers into a buffer"),
         (new(@"\b(SV_\w+)\b"), "system values belong to the backend's entry point; take the value as a parameter of the *Main function"),

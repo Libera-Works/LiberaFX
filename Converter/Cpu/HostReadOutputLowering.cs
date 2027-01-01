@@ -62,7 +62,7 @@ internal static class HostReadOutputLowering
         CpuParticleSchema.IsContainer(node.Kind) || GpuParticleEditorService.IsGpu(node.Kind) ||
         RibbonRendererCompiler.IsMetadata(node.Kind) || ProceduralResourceSchema.IsMetadata(node.Kind) ||
         RenderProgramBindings.IsRenderNode(node.Kind) ||
-        GraphNodeDefinition.Find(node.Kind)?.TypeName is "EngineMaterial" or "EngineModel";
+        GraphNodeDefinition.Find(node.Kind)?.TypeName is "EngineMaterial" or "EngineModel" or "EngineTexture";
 
     private static bool NeedsValueNode(GraphNodeSnapshot source, string? port)
     {

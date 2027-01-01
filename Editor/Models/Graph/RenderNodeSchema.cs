@@ -291,7 +291,10 @@ public static class RenderNodeSchema
 
     private static void ValidateMaterialPath(string? path)
     {
-        if (path is "builtin:unlit-color" or "builtin:default-sprite-alpha" or "builtin:default-sprite-additive") return;
+        if (path is "builtin:unlit-color") return;
+        // #647: a sprite shows a texture with an Engine Texture on a Procedural Material.
+        if (path is "builtin:default-sprite-alpha" or "builtin:default-sprite-additive")
+            throw new InvalidDataException("LIBERA FX has no built-in sprite material any more. Remove this Engine Material, select the particle or the Direct Draw, and choose Apply in the Sprite editor: it makes an Engine Texture on a Procedural Material.");
         ValidateOptionalAssetPath(path);
     }
 

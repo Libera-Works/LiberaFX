@@ -42,9 +42,9 @@ The large area edits cells, the right side previews a frame, and the bottom cont
 
 1. Play the track and check **Frame preview**. Select a frame to inspect its crop.
 2. Check that the engine texture and source dimensions match, then choose **Apply to selected node**. The animation is stored on the particle's Sprite renderer, and the texture goes into its material:
-   * nothing wired to the Material pin: a new built-in **Sprite material** node is created and wired, using the texture, blended as alpha;
+   * nothing wired to the Material pin: two new nodes are created and wired, an **Engine Texture** with the texture and a Procedural Material named **Sprite material** that plays the animation with it, blended as alpha;
    * an Engine Material: the texture replaces its first texture parameter;
-   * a Procedural Material: the material is kept as it is and only the animation is stored. The material uses its own textures; to play the animation, it reads them with the **Sprite Flipbook** operation ([Procedural resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)).
+   * a Procedural Material: an **Engine Texture** on it takes the texture. A material without one keeps its own textures, and only the animation is stored. To play the animation, the material reads its texture with the **Sprite Flipbook** operation ([Procedural resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)).
 3. Preview the effect in the connected engine. Check both the first particle and later particles: each should begin its own animation when born.
 
 **Check:** reopen the particle's settings with **Load selected node settings**. The cells, frame order, durations and playback range should be restored.
@@ -75,8 +75,8 @@ Each part is drawn as its own quad, so more parts mean more drawing work but no 
 
 Both CPU and GPU particles play Sprite editor animations and compositions through the Sprite renderer's material:
 
-* The built-in **Sprite material** plays the animation by itself.
-* A **Procedural Material** plays it when you use the **Sprite Flipbook** operation ([Procedural resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)).
+* The **Sprite material** that Apply makes plays the animation by itself. It is an ordinary Procedural Material: double-click it to add steps, such as a soft edge, or to choose another blend.
+* Your own **Procedural Material** plays it when you use the **Sprite Flipbook** operation ([Procedural resources](procedural-resources.md#play-a-sprites-flipbook-in-a-procedural-material)).
 * A custom **Engine Material** plays it when the engine shader reads the flipbook values (see [Engine materials](engine-integration.md#engine-materials) for the shader contract). A material that ignores them shows its whole texture.
 * Turn on **Frame blending** on the Sprite renderer to crossfade between frames, which helps in slow motion.
 

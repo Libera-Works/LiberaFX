@@ -84,14 +84,12 @@ auto scopeAssets(const std::vector<std::uint8_t>& render, const std::vector<std:
             return result;
         }
         for (const auto& item : description.draws) {
-            switch (item.kind) {
-            case draw::Kind::Ribbon: list.add(EngineAssetKind::Texture, item.material); break; // the ribbon texture
-            case draw::Kind::Sprite: list.add(EngineAssetKind::Material, item.material); break;
-            default: break;
-            }
+            if (item.kind == draw::Kind::Sprite) list.add(EngineAssetKind::Material, item.material);
             list.addMaterials(item.materials, item.textures);
             if (item.model) list.addModel(*item.model);
         }
+        for (const auto& item : description.procedural)
+            if (item.kind == draw::ProceduralKind::EngineTexture) list.add(EngineAssetKind::Texture, item.path);
     }
     if (gpu.empty()) return Result::Ok;
     auto payload = gpu_payload::ScopePayload{};

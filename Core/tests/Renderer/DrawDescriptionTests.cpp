@@ -542,6 +542,19 @@ void proceduralResources()
         auto why = DescribeError{};
         require(describe(shows(fluid("0", "ColorOutput")), read, &why) != Result::Ok && why.message.find("output") != std::string::npos);
     }
+    {
+        // #647: a slot can show a texture of the project. The package has its path and no pixels; the material's identity carries it.
+        const auto picture = [&](const std::string& path) {
+            return proceduralConfig("{\"nodeId\":\"" + texture + "\",\"kind\":\"EngineTexture\",\"name\":\"Spark\"" + path + "}," + pixelResource(material, 2, slot0),
+                "\"proceduralMaterial\":\"" + material + "\",");
+        };
+        auto read = RenderDescription{}, other = RenderDescription{};
+        require(describe(picture(R"(,"path":"/Game/Spark.Spark")"), read) == Result::Ok && read.procedural[0].kind == ProceduralKind::EngineTexture);
+        require(read.procedural[0].path == "/Game/Spark.Spark" && assetName(read.procedural[0]) == "Spark");
+        require(describe(picture(R"(,"path":"/Game/Smoke.Smoke")"), other) == Result::Ok && read.procedural[1].identity != other.procedural[1].identity);
+        auto why = DescribeError{};
+        require(describe(picture(""), other, &why) != Result::Ok && why.message.find("'Spark' needs the path of a texture") != std::string::npos);
+    }
     // A connected input makes the resource (and the material that reads it) non-constant.
     require(describe(proceduralConfig(pixelResource(texture, 1, "", id1) + "," + pixelResource(material, 2, slot0)),
         description) == Result::Ok);

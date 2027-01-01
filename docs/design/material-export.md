@@ -123,7 +123,7 @@ not compile) are needed here too. Different: #326 makes one shader for a project
 | Need | Today |
 | --- | --- |
 | A material library without an entry point | there: the `material` profile. `EvaluatePixel` comes out of it now |
-| Textures | `LIBERA_SAMPLE_LEVEL` only: always level 0, no mip levels. The same as the interpreter, so nothing is lost; a better picture far away would need a `LIBERA_SAMPLE` with derivatives, which exists only in pixel code |
+| Textures | `LIBERA_SAMPLE_GRAD` with the slope of the UV, as the interpreter has it in a material (#647) |
 | Derivatives | `ddx` / `ddy` are mapped for Godot, `fwidth` has the same name everywhere. Enough: `LIBERA_PIXEL_SIZE` is taken once |
 | The block of values | an array constant works in compute and in Unity. The Unreal and Godot material profiles do not declare resources (`declareResources: false`); each needs a snippet, as the program texture has now |
 | Output files | the paths are fixed in `.shader.json`, below the plugin. A generated material needs its path and its name given by the caller, as `Compose` of #326 does. The Godot backend writes C++ strings; a `.gdshader` needs the bare text |

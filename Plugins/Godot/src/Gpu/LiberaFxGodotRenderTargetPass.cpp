@@ -49,10 +49,12 @@ auto dataFormat(Format format) -> RenderingDevice::DataFormat
     }
 }
 
-// A RenderingServer texture as the RenderingDevice texture it draws with (render thread), else the fallback.
-auto resolve(const RID& texture, const RID& fallback) -> RID
+// A RenderingServer texture as the RenderingDevice texture it draws with (render thread), else the fallback. picture: its sRGB values
+// are read as linear light, where its format has them.
+auto resolve(const RID& texture, const RID& fallback, bool picture = false) -> RID
 {
     auto* server = RenderingServer::get_singleton();
+    if (const auto light = picture && texture.is_valid() && server ? server->texture_get_rd_texture(texture, true) : RID{}; light.is_valid()) return light;
     const auto rd = texture.is_valid() && server ? server->texture_get_rd_texture(texture) : RID{};
     return rd.is_valid() ? rd : fallback;
 }
@@ -375,7 +377,7 @@ auto RenderTargetPass::render(RenderingDevice& rd, RenderSceneBuffersRD& buffers
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 3, pointSampler_, program ? resolve(material.program, white_) : white_));
             for (auto texture = 0; texture < LIBERA_PIXEL_MAX_TEXTURES; ++texture)
                 bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 4 + texture, linearSampler_,
-                    resolve(material.textures[static_cast<std::size_t>(texture)], white_)));
+                    resolve(material.textures[static_cast<std::size_t>(texture)], white_, (material.pictures >> texture & 1u) != 0)));
             constexpr auto kLbAfterTextures = 4 + LIBERA_PIXEL_MAX_TEXTURES;
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, kLbAfterTextures, pointSampler_, extra.is_valid() ? extra : white_));
             bindings.append(uniform(RenderingDevice::UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, kLbAfterTextures + 1, pointSampler_, values.is_valid() ? values : white_));

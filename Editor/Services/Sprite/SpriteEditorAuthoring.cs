@@ -46,13 +46,13 @@ public static class SpriteEditorAuthoring
         return ParticleSpriteAuthoring.Apply(graph, target, asset, data, null);
     }
 
-    /// <summary>A new Direct Draw showing the texture through the built-in sprite material, playing the sprite data.</summary>
+    /// <summary>A new Direct Draw showing the texture through a Procedural Material, playing the sprite data.</summary>
     internal static GraphNodeViewModel AddDirectDraw(GraphWorkspaceViewModel graph, EngineAsset asset,
         SpriteAnimationData? animation, SpriteCompositionData? composition)
     {
         EngineAssetPath.Validate(asset.Path);
         var index = graph.Nodes.Count;
-        var parts = Assets.DirectDrawAuthoring.Sprite(asset.Name, asset.Path, SpriteMaterial.DefaultAlpha, animation,
+        var parts = Assets.DirectDrawAuthoring.Sprite(asset.Name, asset.Path, "alpha", animation,
             80 + index % 4 * 280, 80 + index / 4 * 160, composition);
         var node = Assets.RenderNodeAuthoring.AddToGraph(graph, parts.Nodes, parts.Connections)[parts.Draw.Id];
         graph.SelectNode(node);

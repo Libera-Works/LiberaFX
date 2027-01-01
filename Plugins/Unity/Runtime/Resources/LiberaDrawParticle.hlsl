@@ -55,6 +55,7 @@ ParticleMaterialValues LiberaDrawParticle(float2 segment, float4 color, float4 v
 // The colour of the Procedural Material on this draw.
 float4 LiberaDrawProgram(float2 uv, ParticleMaterialValues particle)
 {
-    return EvaluatePixel(float2(LiberaRibbonRepeatU(uv.x, _LiberaRibbonRepeat), uv.y), particle);
+    particle.view.z = -_LiberaRibbonRepeat;
+    return EvaluatePixel(uv, particle);
 }
 #endif

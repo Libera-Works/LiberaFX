@@ -817,9 +817,6 @@ func surfaces() -> void:
 		if renderer in ["direct-sprite", "direct-ribbon"]:
 			await surface(renderer, "procedural plain", "", "", above) # no material, Color with alpha 1.5
 			await surface(renderer, "procedural plainunder", "", "", below)
-		if renderer == "direct-sprite": # the built-in sprite material that adds
-			await surface(renderer, "procedural plainadd", "", "", Vector3(0.25, 0.25, 0.5))
-			await surface(renderer, "procedural plainaddover", "", "", Vector3(0.25, 0.5 if cut else 0.75, 0.5))
 		await surface(renderer, "procedural opaque", "", "", Vector3(0.0, 0.5, 0.0)) # #343
 		await surface(renderer, "procedural masked", "", "", Vector3(0.0, 0.5, 0.0))
 		if renderer.ends_with("sprite"):

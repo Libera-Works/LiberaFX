@@ -1063,8 +1063,6 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
         {TEXT("procedural tintunder"), TEXT("-tintunder"), {0.25, 0, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
         {TEXT("no material, alpha 1.5"), TEXT("-plain"), {0.25, 0.75, 0}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open}, // M_LiberaSprite_Alpha
         {TEXT("no material, alpha -0.5"), TEXT("-plainunder"), {0.25, 0, 0.5}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open},
-        {TEXT("no material, additive"), TEXT("-plainadd"), {0.25, 0.25, 0.5}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open}, // M_LiberaSprite_Additive, alpha 0.5
-        {TEXT("no material, additive, alpha 1.5"), TEXT("-plainaddover"), {0.25, 0.75, 0.5}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open},
         {TEXT("procedural opaque"), TEXT("-opaque"), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // #343
         {TEXT("procedural masked"), TEXT("-masked"), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
         {TEXT("procedural cut"), TEXT("-cut"), {0, 0.5, 0}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open}};
@@ -1081,7 +1079,7 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
             const auto package = FString(kind.Package);
             if ((package == TEXT("-overadd") || package == TEXT("-underadd") || package == TEXT("-bright")) && text != TEXT("cpu-sprite") && text != TEXT("cpu-model") && text != TEXT("gpu-model")) continue; // no fixture
             if (package.StartsWith(TEXT("-tint")) && text != TEXT("cpu-metaball") && text != TEXT("gpu-metaball")) continue;
-            if (package.StartsWith(TEXT("-plain")) && text != TEXT("direct-sprite") && (text != TEXT("direct-ribbon") || package.StartsWith(TEXT("-plainadd")))) continue;
+            if (package.StartsWith(TEXT("-plain")) && text != TEXT("direct-sprite") && text != TEXT("direct-ribbon")) continue;
             const auto width = text.StartsWith(TEXT("direct")) ? 100.0f : 40.0f; // a sprite's
             const auto name = text + TEXT(", ") + kind.Name;
             auto* material = (closed ? kind.Closed : kind.Open).Get();

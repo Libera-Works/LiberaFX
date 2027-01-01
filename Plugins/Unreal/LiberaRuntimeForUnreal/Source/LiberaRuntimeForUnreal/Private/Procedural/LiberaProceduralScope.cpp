@@ -42,7 +42,7 @@ struct FLiberaProceduralScope::FImpl
         // it): a draw that runs the program in its pixels never needs it (#300).
         TUniquePtr<FLiberaProceduralGpu> Gpu;
         bool bRunsGpuPrograms = true; // #391: else only a file can show a texture
-        TStrongObjectPtr<UTexture2D> File; // #357: the asset that shows the texture instead; then there is no Gpu
+        TStrongObjectPtr<UTexture> File; // #357: the asset that shows the texture instead; then there is no Gpu
         UTexture* Texture() const { return File.IsValid() ? File.Get() : Gpu ? Gpu->GetTexture() : nullptr; }
         bool bModel = false;
         bool bMoves = false; // #394: a model that can change while it plays
@@ -165,6 +165,14 @@ bool FLiberaProceduralScope::Create(FLiberaEffectPlay& owner,
         if (owner.Package) owner.Package->Keep(owner.EffectCoordinateBasis(), model);
         Impl->Animations.emplace(id, std::move(model));
     }
+    for (const auto& [id, data] : definition->Resources) // #647: the materials below bind them
+    {
+        if (data.Native.kind != LIBERA_PROCEDURAL_KIND_ENGINE_TEXTURE) continue;
+        auto picture = std::make_shared<FImpl::FResource>();
+        picture->File.Reset(data.File.Get());
+        picture->Revision = 1;
+        Impl->Resources.emplace(id, std::move(picture));
+    }
     for (auto phase = 0u; phase < 3; ++phase)
     {
         for (const auto& [id, data] : definition->Resources)
@@ -178,7 +186,7 @@ bool FLiberaProceduralScope::Create(FLiberaEffectPlay& owner,
             auto key = data.Identity;
             if (!key.empty()) key.push_back(static_cast<uint8>(owner.GetWorld()->GetFeatureLevel()));
             // #357: a texture that an asset shows, and a material that reads one, are shared only where the asset is the same.
-            const auto addFile = [&key](uint8 slot, const TStrongObjectPtr<UTexture2D>& file)
+            const auto addFile = [&key](uint8 slot, const TStrongObjectPtr<UTexture>& file)
             {
                 if (key.empty() || !file.IsValid()) return;
                 const auto unique = file->GetUniqueID();

@@ -72,7 +72,7 @@ This uses the same instance kernel, the same engine paths and the same material 
   - Every engine evaluates a sprite's procedural material at the quad UV (Unity no longer applies the flipbook outside the program). The quad UV has V = 0 at the top in every engine, as the cell rects have; Unity's sprite shaders flip their own V once, before the program.
   - Engine materials use the material functions above.
   - A material that reads nothing shows its whole texture.
-- **Sprite editor Apply:** the sprite data goes on the renderer. The texture goes into the material: the first texture parameter of a wired Engine Material, or, with nothing wired, a new Engine Material node using `builtin:default-sprite-alpha` with texture parameter `Texture`. A Procedural Material keeps its own texture.
+- **Sprite editor Apply:** the sprite data goes on the renderer. The texture goes into the material: the first texture parameter of a wired Engine Material, or, with nothing wired, a new Engine Texture on a new Procedural Material with Sprite Flipbook (#647). On a wired Procedural Material the Engine Texture takes it; one without keeps its own texture.
 
 ## Renderer definitions (authoring)
 
@@ -80,7 +80,7 @@ This uses the same instance kernel, the same engine paths and the same material 
   - Its `material` input takes EngineMaterial or ProceduralMaterial.
   - With no material, the built-in default sprite material is used (a plain square in the particle's colour, blended as alpha).
   - Only a material decides blending and sides (#342); no renderer card has a setting for it. For a glow: a Procedural
-    Material with blend `additive`; `opaque` and `masked` are in [opaque-masked.md](opaque-masked.md). An Engine Material can also name `builtin:default-sprite-additive`.
+    Material with blend `additive`; `opaque` and `masked` are in [opaque-masked.md](opaque-masked.md). An Engine Material that names `builtin:default-sprite-alpha` or `-additive` is refused since #647, with what to do in its place.
   - Decided by the user (2026-12-20): the glow of the additive cards moved into their materials, and an additive card without a
     material got a plain white additive Procedural Material. The bundled samples and, once, the frozen projects ([past-assets.md](past-assets.md)) were converted once.
   - The same holds for models, ribbons, metaballs and decals, on the CPU and the GPU and in every engine. LIBERA FX never

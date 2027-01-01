@@ -576,7 +576,7 @@ public static partial class CpuParticleCompilation
             var flatNodes = flat.Nodes.Where(n => n.Kind != GraphNodeKind.SpawnableGroup).ToDictionary(n => n.Id);
             var flatIncoming = flat.Connections.ToLookup(e => e.TargetNodeId);
             var compiledProc = ProceduralProgramBindings.Resources(flatNodes, flatIncoming,
-                new Dictionary<Guid, IReadOnlyList<Guid>>());
+                new Dictionary<Guid, IReadOnlyList<Guid>>(), resources);
             if (compiledProc.Length > 0)
             {
                 var procArray = root["proceduralResources"] as System.Text.Json.Nodes.JsonArray;

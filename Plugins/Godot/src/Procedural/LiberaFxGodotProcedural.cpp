@@ -33,12 +33,17 @@ struct ResourceDefinition
     std::vector<std::string> textures; // the Procedural Texture in each slot of the material, or an empty id
     struct Fluid final { std::size_t slot = 0; draw::Id producer{}; draw::TextureOutput output{}; };
     std::vector<Fluid> fluids; // #488: the slots that show a fluid
-    Ref<Texture2D> file; // #357: the asset that shows a constant texture, or null
+    Ref<Texture2D> file; // #357: the asset that shows a constant texture, or null; of an Engine Texture (#647) always there
     std::shared_ptr<const vertex_animation::Animation> animation; // #351
 };
 using Bindings = std::unordered_map<std::string, Ref<Texture2D>>;
 static auto findFile(const draw::ProceduralResource& resource, const Bindings& bindings) -> Ref<Texture2D>
 {
+    if (resource.kind == draw::ProceduralKind::EngineTexture)
+    {
+        const auto picture = bindings.find(resource.path);
+        return picture == bindings.end() ? Ref<Texture2D>{} : picture->second;
+    }
     if (resource.kind != draw::ProceduralKind::Texture || resource.identity.empty() || bindings.empty()) return {};
     const auto key = textureAssetKey(resource.nodeId);
     auto found = bindings.find(key);
@@ -67,6 +72,11 @@ static auto prepare(const host::EffectPlan& plan, std::size_t scope, std::uint32
         item.identity = resource.identity;
         item.bytes = draw::countedBytes(resource);
         item.file = findFile(resource, bindings);
+        if (resource.kind == draw::ProceduralKind::EngineTexture && item.file.is_null())
+        {
+            UtilityFunctions::push_error(String("LIBERA FX: the texture '") + String::utf8(resource.path.c_str()) + "' of a Procedural Material is not in this project.");
+            return Result::InvalidArgument;
+        }
         for (auto slot = std::size_t{}; slot < resource.textures.size(); ++slot)
         {
             const auto& producer = resource.textures[slot];
@@ -102,6 +112,7 @@ struct Resource
     // The evaluated texture. A material's is made on the first request (a texture that reads it): a draw that runs the program in its pixels never needs it (#300).
     std::unique_ptr<ProceduralGpu> gpu;
     Ref<Texture2D> file; // #357: the asset that shows the texture instead; then there is no gpu
+    bool enginePicture = false; // #647: an Engine Texture: file alone, with sRGB values
     auto texture() const -> Ref<Texture2D> { return file.is_valid() ? file : gpu ? Ref<Texture2D>(gpu->texture()) : Ref<Texture2D>{}; }
     std::uint64_t revision = 0;
     std::array<std::uint64_t, LIBERA_PIXEL_MAX_TEXTURES> dependencies{};
@@ -256,6 +267,15 @@ auto ProceduralPackageRenderer::Impl::create(const Definition& definition, const
     }
     auto scope = std::make_unique<Scope>(); scope->definition = &definition; scope->container = container;
     scope->instance = instance; scope->started = time;
+    for (const auto& [id, data] : definition.resources) // #647: the materials below bind them
+    {
+        if (data.native.kind != LIBERA_PROCEDURAL_KIND_ENGINE_TEXTURE) continue;
+        auto picture = std::make_shared<Resource>();
+        picture->file = data.file;
+        picture->enginePicture = true;
+        picture->revision = 1;
+        scope->resources.emplace(id, std::move(picture));
+    }
     for (auto phase = 0u; phase < 4; ++phase) // the values of draw::ProceduralKind
     {
         for (const auto& [id, data] : definition.resources)
@@ -542,6 +562,7 @@ struct PixelNames final
     godot::StringName pixelEmission{"pixel_emission"};
     godot::StringName pixelSurface{"pixel_surface"};
     godot::StringName liberaMetresPerUnit{"libera_metres_per_unit"};
+    godot::StringName pictureSlots{"libera_picture_slots"};
     std::deque<godot::StringName> textures; // a new one leaves the others where they are
 
     auto texture(std::size_t slot) -> const godot::StringName&
@@ -590,12 +611,15 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
         // #162: Depth / Camera Fade read host-unit depths; the shader turns them into metres with the effect's basis.
         material->set_shader_parameter(names.liberaMetresPerUnit,
             impl_->basis.unitsPerMetre > 0.0 ? 1.0 / impl_->basis.unitsPerMetre : 1.0);
+        auto pictures = 0;
         for (auto slot = 0u; slot < resource.retainedDependencies.size(); ++slot)
         {
+            if (resource.retainedDependencies[slot] && resource.retainedDependencies[slot]->enginePicture) pictures |= 1 << slot;
             const auto texture = resource.retainedDependencies[slot] ?
                 resource.retainedDependencies[slot]->texture() : godot::Ref<godot::Texture2D>(impl_->white);
             material->set_shader_parameter(names.texture(slot), texture);
         }
+        material->set_shader_parameter(names.pictureSlots, pictures);
         for (const auto& fluid : scope->definition->resources.at(resourceId).fluids)
         {
             auto picture = impl_->fluidPicture ? impl_->fluidPicture(fluid.producer, target, instance, fluid.output) : godot::Ref<godot::Texture2D>{};

@@ -23,8 +23,12 @@ uniform float pixel_surface=-2.0;
 #else
 #define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light); ALPHA=(opacity)*LIBERA_WATER;
 #endif
-LIBERA_EACH(Texture_#){uniform sampler2D _Texture_# : filter_linear, repeat_enable;
-}// The rows of the program lie in a texture 256 wide.
+LIBERA_EACH(Texture_#){uniform sampler2D _Texture_# : source_color, filter_linear_mipmap, repeat_enable;
+}// A Procedural Texture has linear light in every renderer: source_color does nothing to its format. A picture of the project has sRGB
+// values, which the Compatibility renderer gives as they are stored: a bit for each slot with one (#647).
+uniform int libera_picture_slots = 0;
+vec4 LiberaPictureLight(vec4 value, int slot) { return ((libera_picture_slots>>slot)&1)!=0 ? vec4(LiberaLinear(value.rgb),value.a) : value; }
+// The rows of the program lie in a texture 256 wide.
 vec4 ReadPixelRow(uint row) { return texelFetch(pixel_program,ivec2(int(row&255u),int(row>>8u)),0); }
 // Soft particles (soft-particles.md): how far the scene's depth lies behind a fragment along the view axis, and the
 // fragment's camera distance, in metres. Call from fragment() with SCREEN_UV, VERTEX and INV_PROJECTION_MATRIX.

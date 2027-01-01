@@ -462,6 +462,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_procedural(LiberaRend
     full.retainedBytes = resource->retainedBytes;
     static_assert(sizeof(liberafx::draw::TextureOutput) == sizeof(*full.textureOutputs));
     full.textureOutputs = reinterpret_cast<const uint32_t*>(resource->textureOutputs.data());
+    full.path = resource->path.c_str();
     // A host built against an older header gets what its structure holds.
     full.structSize = std::min<uint32_t>(out->structSize, sizeof(full));
     std::memcpy(out, &full, full.structSize);

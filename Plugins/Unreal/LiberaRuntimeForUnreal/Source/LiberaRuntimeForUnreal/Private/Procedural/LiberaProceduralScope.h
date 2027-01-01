@@ -22,6 +22,8 @@ void Prepare(const liberafx::draw::RenderDescription& description, const liberaf
 bool IsVertexAnimation(const TSharedPtr<FLiberaProceduralDefinition>& definition, const FString& modelId);
 // #357: the textures that an asset of the effect shows are not baked.
 void UseAssets(const TSharedPtr<FLiberaProceduralDefinition>& definition, const ULiberaSpawnableAsset& effect);
+// #647: gives each Engine Texture the texture that find has for its path. False with the path that find does not know.
+bool UseProjectTextures(const TSharedPtr<FLiberaProceduralDefinition>& definition, TFunctionRef<UTexture*(const FString&)> find, FString& missing);
 uint64 Bytes(const TSharedPtr<FLiberaProceduralDefinition>& definition);
 // #342: how a Procedural Material says it is drawn; what draws with it takes blend and sides from here
 // (docs/design/sprite-materials.md).

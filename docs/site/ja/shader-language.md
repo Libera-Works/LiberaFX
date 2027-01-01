@@ -120,6 +120,7 @@ Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](car
   - `before` / `after`：宣言／varying の直後（prelude の前）または本体末尾に差し込むスニペットファイルパス。
   - `inserts`：バックエンド固有の `LIBERA_INSERT(name)` 上書き（エンジン固有言語で書けるため、ポータブル検査の対象外）。
   - `loads` / `samples`：非 compute プロファイルで `LIBERA_LOAD` / `LIBERA_SAMPLE_LEVEL` を `{0}`（`samples` は `{1}` も使用）のテンプレートで上書きします。
+  - `gradients`：`LIBERA_SAMPLE_GRAD` の上書きです。`{1}` が UV、`{2}` と `{3}` がその差です。
   - `constants`：非 compute プロファイルで `LIBERA_CONST` と `LIBERA_TRANSFORM` の行列を置き換える式。
   - `imports`：特定バックエンドの出力にだけ差し込む `.lsl` ファイル。
 - `outputs.<id>`：
@@ -200,6 +201,7 @@ Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](car
 | `LIBERA_STORE_ROW(RwBuffer, index, row, value)` | `rows` の付いた `rwBuffer` に、要素の 1 行を書きます。 |
 | `LIBERA_LAYOUT(Buffer)` | `rows` の付いたバッファーのレイアウトの語（`uint`）です。 |
 | `LIBERA_SAMPLE_LEVEL(Resource, uv, lod)` | HLSL は `Resource.SampleLevel(Sampler, uv, lod)`、GLSL は `textureLod(Resource, uv, float(lod))`。 |
+| `LIBERA_SAMPLE_GRAD(Resource, uv, acrossX, acrossY)` | 隣のピクセルとの UV の差からミップマップを選んで読みます。HLSL は `Resource.SampleGrad(Sampler, uv, acrossX, acrossY)`、GLSL は `textureGrad(Resource, uv, acrossX, acrossY)`。 |
 | `LIBERA_CONST(Name)` | 各バックエンドの定数参照（Unreal は `<Prefix><Name>`、Unity は `_<Name>`、Godot は `pc.<Name>` または `_<Name>`）に展開します。 |
 | `LIBERA_COUNT(Buffer)` | バッファーの要素数（`uint`）。HLSL は `GetDimensions` 補助関数、GLSL は `uint(<buffer>.length())`。 |
 | `LIBERA_SPLAT4(scalar)` | スカラーを 4 成分へ拡張（HLSL は `((float4)(scalar))`、GLSL は `vec4(scalar)`）。 |
@@ -264,7 +266,7 @@ void SimulateMain(uint3 id)
 `.lsl` 本体、プロファイルレベルの `inserts`、およびバックエンドの `imports` は生成前に検証され、違反があると生成を中断します。
 
 1. **`[unroll]` / `[loop]` の直書き禁止**：`LIBERA_UNROLL` / `LIBERA_LOOP` を使います。
-2. **テクスチャメソッドの直書き禁止**（`.SampleLevel(`・`.Sample(`・`.Load(`・`.GetDimensions(`）：`LIBERA_SAMPLE_LEVEL`・`LIBERA_LOAD`・`LIBERA_COUNT` を使います。
+2. **テクスチャメソッドの直書き禁止**（`.SampleLevel(`・`.Sample(`・`.Load(`・`.GetDimensions(`）：`LIBERA_SAMPLE_LEVEL`・`LIBERA_SAMPLE_GRAD`・`LIBERA_LOAD`・`LIBERA_COUNT` を使います。
 3. **`mul(` の直書き禁止**：行列変換は `LIBERA_TRANSFORM` を使います。
 4. **`static const` 配列の禁止**：HLSL と GLSL 間で移植性がありません。
 5. **`SV_*` セマンティクスおよび `gl_*` 組み込み変数の禁止**：バックエンドのエントリーポイント側で扱います。

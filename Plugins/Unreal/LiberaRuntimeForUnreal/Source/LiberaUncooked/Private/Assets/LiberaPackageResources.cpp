@@ -43,7 +43,7 @@ static bool AddLiberaPackageResourceKey(TArray<FLiberaPackageResourceOverride>& 
 }
 
 // The engine resources of a scope's CPU draws, as Core describes them (liberafx::draw::describeRender): the models with the materials and
-// textures they are drawn with, the texture and the Engine Material of a ribbon, and the Engine Materials of the others.
+// textures they are drawn with, the Engine Materials of the others, and the textures that Procedural Materials read.
 static bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& renderConfiguration,
     TArray<FLiberaPackageResourceOverride>& keys, TArray<FLiberaInstancedUse>* uses = nullptr)
 {
@@ -53,6 +53,8 @@ static bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& r
     if (liberafx::draw::describeRender(renderConfiguration.data(), renderConfiguration.size(), description) != liberafx::Result::Ok) return false;
     const auto text = [](const std::string& identity) { return FString(UTF8_TO_TCHAR(identity.c_str())); };
     const auto outside = [](const FString& identity) { return !identity.IsEmpty() && !identity.StartsWith(TEXT("builtin:")); };
+    for (const auto& resource : description.procedural)
+        if (resource.kind == liberafx::draw::ProceduralKind::EngineTexture && !AddLiberaPackageResourceKey(keys, text(resource.path), EKind::Texture)) return false;
     for (const auto& draw : description.draws)
     {
         if (draw.model)
@@ -70,9 +72,6 @@ static bool ReadLiberaPackageResourceDrawKeys(const std::vector<std::uint8_t>& r
                 use.Slots.Add(int32(material.slot), text(material.path));
             continue;
         }
-        const auto ribbon = draw.kind == liberafx::draw::Kind::Ribbon; // #155
-        const auto own = text(draw.material);
-        if (ribbon && outside(own) && !AddLiberaPackageResourceKey(keys, own, EKind::Texture)) return false;
         // A sprite's built-in and procedural materials ship with the plugin.
         const auto sprite = draw.kind == liberafx::draw::Kind::Sprite;
         if (sprite && draw.material != "builtin:engine-material") continue;

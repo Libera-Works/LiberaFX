@@ -1502,6 +1502,7 @@ struct ParticleMaterialValues
     vec4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     vec4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -1560,6 +1561,8 @@ vec2 ParticleSpriteCellUv(vec2 uv, vec4 rect)
     vec4 r=ParticleSpriteRect(rect);
     return r.xy+saturate(uv)*r.zw;
 }
+// How the coordinate in the cell changes to the next pixel, of how the quad's uv does.
+vec4 ParticleSpriteCellSlope(vec4 slope, vec4 rect) { return slope*ParticleSpriteRect(rect).zwzw; }
 float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind)
 {
     if(channel<4u) return particle.standard[channel];
@@ -1567,21 +1570,21 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
-vec4 PixelTexture(uint slot, vec2 uv)
+vec4 PixelTexture(uint slot, vec2 uv, vec4 slope)
 {
-    if(slot==0u) return textureLod(_Texture_0,uv,float(0));
-    if(slot==1u) return textureLod(_Texture_1,uv,float(0));
-    if(slot==2u) return textureLod(_Texture_2,uv,float(0));
-    if(slot==3u) return textureLod(_Texture_3,uv,float(0));
-    if(slot==4u) return textureLod(_Texture_4,uv,float(0));
-    if(slot==5u) return textureLod(_Texture_5,uv,float(0));
+    if(slot==0u) return textureGrad(_Texture_0,uv,slope.xy,slope.zw);
 )LFX"
-R"LFX(    if(slot==6u) return textureLod(_Texture_6,uv,float(0));
-    if(slot==7u) return textureLod(_Texture_7,uv,float(0));
-    if(slot==8u) return textureLod(_Texture_8,uv,float(0));
-    if(slot==9u) return textureLod(_Texture_9,uv,float(0));
-    if(slot==10u) return textureLod(_Texture_10,uv,float(0));
-    if(slot==11u) return textureLod(_Texture_11,uv,float(0));
+R"LFX(    if(slot==1u) return textureGrad(_Texture_1,uv,slope.xy,slope.zw);
+    if(slot==2u) return textureGrad(_Texture_2,uv,slope.xy,slope.zw);
+    if(slot==3u) return textureGrad(_Texture_3,uv,slope.xy,slope.zw);
+    if(slot==4u) return textureGrad(_Texture_4,uv,slope.xy,slope.zw);
+    if(slot==5u) return textureGrad(_Texture_5,uv,slope.xy,slope.zw);
+    if(slot==6u) return textureGrad(_Texture_6,uv,slope.xy,slope.zw);
+    if(slot==7u) return textureGrad(_Texture_7,uv,slope.xy,slope.zw);
+    if(slot==8u) return textureGrad(_Texture_8,uv,slope.xy,slope.zw);
+    if(slot==9u) return textureGrad(_Texture_9,uv,slope.xy,slope.zw);
+    if(slot==10u) return textureGrad(_Texture_10,uv,slope.xy,slope.zw);
+    if(slot==11u) return textureGrad(_Texture_11,uv,slope.xy,slope.zw);
     return vec4(1.0);
 }
 vec4 ParticleMaterialStandard(float age, float life, float seed)
@@ -1814,7 +1817,8 @@ vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
     vec4 result = vec4(0.0, 0.0, 0.0, 0.0);
     float value = 0.0;
     float previous = 0.0;
-    for (uint lane = 0u; lane < 4u; ++lane)
+)LFX"
+R"LFX(    for (uint lane = 0u; lane < 4u; ++lane)
     {
         float position = PixelLane(a, lane);
         // A pattern has one number in all lanes: read its levels once.
@@ -1825,8 +1829,7 @@ vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
     return result;
 }
 
-)LFX"
-R"LFX(// t (block, first lane, width, how it is read: 0 a Custom block, 1 linked channels, 2 nothing), sources, kinds.
+// t (block, first lane, width, how it is read: 0 a Custom block, 1 linked channels, 2 nothing), sources, kinds.
 vec4 PixelParticleParam(ParticleMaterialValues particle, uint table)
 {
     vec4 how = PixelRow(table);
@@ -2077,7 +2080,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
             lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
-    case LIBERA_STEP_PARTICLE:
+)LFX"
+R"LFX(    case LIBERA_STEP_PARTICLE:
     {
         if (variant == 0u) v = particle.standard;
         else if (variant == 1u) v = particle.color;
@@ -2086,8 +2090,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     }
     case LIBERA_STEP_PARTICLE_PARAM: v = PixelParticleParam(particle, firstConstant + table); break;
     case LIBERA_STEP_SPRITE_FLIPBOOK:
-)LFX"
-R"LFX(    {
+    {
         place = ParticleSpriteCellUv(a.xy, particle.spriteCurrent);
         nextPlace = ParticleSpriteCellUv(a.xy, particle.spriteNext);
         blend = saturate(particle.spriteTime.x);
@@ -2128,8 +2131,9 @@ R"LFX(    {
     if (op == LIBERA_STEP_TEXTURE_SAMPLE || op == LIBERA_STEP_SPRITE_FLIPBOOK)
     {
         uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
-        v = PixelTexture(slot, place);
-        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace), blend);
+        // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
+        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope);
+        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext)), blend);
     }
     return v;
 }
@@ -2154,6 +2158,9 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
     vec4 slope = LIBERA_PIXEL_SLOPE(uv);
+    // After the slope: U jumps back at the end of a repeat, and a slope taken there would draw a line of the smallest mipmap.
+    // -1 asks for it: above 0 the place holds the time of a particle that has its own (the sprites of Godot).
+    uv = vec2(particle.view.z < -0.5 ? uv.x - floor(uv.x) : uv.x, uv.y);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = (pc.ProgramInfo.x-1u);
@@ -2280,7 +2287,8 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
     if (varyings.valid != 1u) ;
     if ((pc.Info.w & 1u) != 0u)
     {
-        // The slot sits in the world: a fragment behind the scene depth is discarded.
+)LFX"
+R"LFX(        // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) ;
@@ -2303,8 +2311,7 @@ void main()
 {
     SpriteVaryings o=SpriteVertexMain(uint(gl_VertexIndex));
     gl_Position=o.position;
-)LFX"
-R"LFX(    libera_uv=o.uv;
+    libera_uv=o.uv;
     libera_color=o.color;
     libera_current=o.current;
     libera_next=o.next;
@@ -3859,6 +3866,7 @@ struct ParticleMaterialValues
     vec4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     vec4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -3917,6 +3925,8 @@ vec2 ParticleSpriteCellUv(vec2 uv, vec4 rect)
     vec4 r=ParticleSpriteRect(rect);
     return r.xy+saturate(uv)*r.zw;
 }
+// How the coordinate in the cell changes to the next pixel, of how the quad's uv does.
+vec4 ParticleSpriteCellSlope(vec4 slope, vec4 rect) { return slope*ParticleSpriteRect(rect).zwzw; }
 float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind)
 {
     if(channel<4u) return particle.standard[channel];
@@ -3924,21 +3934,21 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
-vec4 PixelTexture(uint slot, vec2 uv)
+vec4 PixelTexture(uint slot, vec2 uv, vec4 slope)
 {
-    if(slot==0u) return textureLod(_Texture_0,uv,float(0));
-    if(slot==1u) return textureLod(_Texture_1,uv,float(0));
-    if(slot==2u) return textureLod(_Texture_2,uv,float(0));
-    if(slot==3u) return textureLod(_Texture_3,uv,float(0));
-    if(slot==4u) return textureLod(_Texture_4,uv,float(0));
-    if(slot==5u) return textureLod(_Texture_5,uv,float(0));
+    if(slot==0u) return textureGrad(_Texture_0,uv,slope.xy,slope.zw);
 )LFX"
-R"LFX(    if(slot==6u) return textureLod(_Texture_6,uv,float(0));
-    if(slot==7u) return textureLod(_Texture_7,uv,float(0));
-    if(slot==8u) return textureLod(_Texture_8,uv,float(0));
-    if(slot==9u) return textureLod(_Texture_9,uv,float(0));
-    if(slot==10u) return textureLod(_Texture_10,uv,float(0));
-    if(slot==11u) return textureLod(_Texture_11,uv,float(0));
+R"LFX(    if(slot==1u) return textureGrad(_Texture_1,uv,slope.xy,slope.zw);
+    if(slot==2u) return textureGrad(_Texture_2,uv,slope.xy,slope.zw);
+    if(slot==3u) return textureGrad(_Texture_3,uv,slope.xy,slope.zw);
+    if(slot==4u) return textureGrad(_Texture_4,uv,slope.xy,slope.zw);
+    if(slot==5u) return textureGrad(_Texture_5,uv,slope.xy,slope.zw);
+    if(slot==6u) return textureGrad(_Texture_6,uv,slope.xy,slope.zw);
+    if(slot==7u) return textureGrad(_Texture_7,uv,slope.xy,slope.zw);
+    if(slot==8u) return textureGrad(_Texture_8,uv,slope.xy,slope.zw);
+    if(slot==9u) return textureGrad(_Texture_9,uv,slope.xy,slope.zw);
+    if(slot==10u) return textureGrad(_Texture_10,uv,slope.xy,slope.zw);
+    if(slot==11u) return textureGrad(_Texture_11,uv,slope.xy,slope.zw);
     return vec4(1.0);
 }
 vec4 ParticleMaterialStandard(float age, float life, float seed)
@@ -4171,7 +4181,8 @@ vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
     vec4 result = vec4(0.0, 0.0, 0.0, 0.0);
     float value = 0.0;
     float previous = 0.0;
-    for (uint lane = 0u; lane < 4u; ++lane)
+)LFX"
+R"LFX(    for (uint lane = 0u; lane < 4u; ++lane)
     {
         float position = PixelLane(a, lane);
         // A pattern has one number in all lanes: read its levels once.
@@ -4182,8 +4193,7 @@ vec4 PixelCurve(vec4 a, uint table, uint firstConstant)
     return result;
 }
 
-)LFX"
-R"LFX(// t (block, first lane, width, how it is read: 0 a Custom block, 1 linked channels, 2 nothing), sources, kinds.
+// t (block, first lane, width, how it is read: 0 a Custom block, 1 linked channels, 2 nothing), sources, kinds.
 vec4 PixelParticleParam(ParticleMaterialValues particle, uint table)
 {
     vec4 how = PixelRow(table);
@@ -4434,7 +4444,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
             lanes.z < 0.0 ? v.z : PixelLane(c, uint(max(lanes.z, 0.0))), lanes.w < 0.0 ? v.w : PixelLane(d, uint(max(lanes.w, 0.0))));
         break;
     }
-    case LIBERA_STEP_PARTICLE:
+)LFX"
+R"LFX(    case LIBERA_STEP_PARTICLE:
     {
         if (variant == 0u) v = particle.standard;
         else if (variant == 1u) v = particle.color;
@@ -4443,8 +4454,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     }
     case LIBERA_STEP_PARTICLE_PARAM: v = PixelParticleParam(particle, firstConstant + table); break;
     case LIBERA_STEP_SPRITE_FLIPBOOK:
-)LFX"
-R"LFX(    {
+    {
         place = ParticleSpriteCellUv(a.xy, particle.spriteCurrent);
         nextPlace = ParticleSpriteCellUv(a.xy, particle.spriteNext);
         blend = saturate(particle.spriteTime.x);
@@ -4485,8 +4495,9 @@ R"LFX(    {
     if (op == LIBERA_STEP_TEXTURE_SAMPLE || op == LIBERA_STEP_SPRITE_FLIPBOOK)
     {
         uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
-        v = PixelTexture(slot, place);
-        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace), blend);
+        // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
+        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope);
+        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext)), blend);
     }
     return v;
 }
@@ -4511,6 +4522,9 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
     vec4 slope = LIBERA_PIXEL_SLOPE(uv);
+    // After the slope: U jumps back at the end of a repeat, and a slope taken there would draw a line of the smallest mipmap.
+    // -1 asks for it: above 0 the place holds the time of a particle that has its own (the sprites of Godot).
+    uv = vec2(particle.view.z < -0.5 ? uv.x - floor(uv.x) : uv.x, uv.y);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = (pc.ProgramInfo.x-1u);
@@ -4637,7 +4651,8 @@ vec4 SpritePixelMain(SpriteVaryings varyings)
     if (varyings.valid != 1u) discard;
     if ((pc.Info.w & 1u) != 0u)
     {
-        // The slot sits in the world: a fragment behind the scene depth is discarded.
+)LFX"
+R"LFX(        // The slot sits in the world: a fragment behind the scene depth is discarded.
         vec4 map = pc.DepthMap;
         float sceneDepth = textureLod(_SceneDepth,varyings.position.xy * map.xy + map.zw,float(0)).x;
         if ((varyings.position.z - sceneDepth) * pc.Options.z < 0.0) discard;
@@ -4660,8 +4675,7 @@ layout(location=0) out vec4 libera_target;
 void main()
 {
     SpriteVaryings i;
-)LFX"
-R"LFX(    i.position=gl_FragCoord;
+    i.position=gl_FragCoord;
     i.uv=libera_uv;
     i.color=libera_color;
     i.current=libera_current;

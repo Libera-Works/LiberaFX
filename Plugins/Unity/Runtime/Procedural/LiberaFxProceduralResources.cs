@@ -209,7 +209,7 @@ namespace LiberaFx.Unity
             {
                 var producer = definition.textures[slot];
                 if (producer == null || definition.fluidOutputs[slot] != 0) continue;
-                if (model || !resources.TryGetValue(producer, out var source) || source.definition.kind != "ProceduralTexture")
+                if (model || !resources.TryGetValue(producer, out var source) || source.model)
                     throw new InvalidOperationException("Invalid procedural texture reference.");
                 fragmentTextures[slot] = source.texture;
                 dependencies.Add(source); ++source.leases;

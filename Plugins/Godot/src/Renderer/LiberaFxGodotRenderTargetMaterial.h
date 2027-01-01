@@ -24,6 +24,8 @@ inline void readMaterialBinding(const godot::Ref<godot::ShaderMaterial>& materia
     out.emission = emission.get_type() == godot::Variant::NIL ? 1.0f : static_cast<float>(static_cast<double>(emission));
     const auto surface = material->get_shader_parameter("pixel_surface");
     if (surface.get_type() != godot::Variant::NIL) out.surface = static_cast<float>(static_cast<double>(surface));
+    const auto pictures = material->get_shader_parameter("libera_picture_slots");
+    if (pictures.get_type() != godot::Variant::NIL) out.pictures = static_cast<std::uint32_t>(static_cast<std::int64_t>(pictures));
     for (auto slot = 0; slot < LIBERA_PIXEL_MAX_TEXTURES; ++slot)
     {
         const godot::Ref<godot::Texture2D> texture = material->get_shader_parameter(godot::String("_Texture_") + godot::String::num_int64(slot));

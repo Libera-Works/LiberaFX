@@ -1285,6 +1285,7 @@ namespace LiberaFx
         internal float cutoff;
         internal ulong retainedBytes;
         internal uint* textureOutputs;
+        internal byte* path;
     }
 
     // liberafx/renderer/RenderGraph.h
@@ -3031,6 +3032,7 @@ namespace LiberaFx
         internal const int LIBERA_PROCEDURAL_KIND_TEXTURE = 1;
         internal const int LIBERA_PROCEDURAL_KIND_MATERIAL = 2;
         internal const int LIBERA_PROCEDURAL_KIND_VERTEX_ANIMATION = 3;
+        internal const int LIBERA_PROCEDURAL_KIND_ENGINE_TEXTURE = 4;
         internal const int LIBERA_PROCEDURAL_BLEND_ALPHA = 0;
         internal const int LIBERA_PROCEDURAL_BLEND_ADDITIVE = 1;
         internal const int LIBERA_PROCEDURAL_BLEND_OPAQUE = 2;

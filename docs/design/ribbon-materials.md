@@ -85,7 +85,6 @@ One mechanism for CPU, GPU and Direct ribbons in every engine:
 // Core/Shared/Shaders/GpuShared/RibbonMaterialValues.lsl, part of the procedural pixel program of every engine
 float4 LiberaRibbonStandard(float4 a, float4 b, float t);   // lerp, but w (Random) = a.w
 float4 LiberaRibbonCustom(float4 a, float4 b, float t);     // lerp
-float  LiberaRibbonRepeatU(float u, float repeat);          // §5
 ```
 
 `row` is constant over a segment, so vertices cannot be shared between segments. GPU strips already have six vertices of
@@ -163,10 +162,9 @@ camera (#285). There the material runs in the **strip shader's** pixels (`topolo
 
 - No texture: no filtering of a small image over a long strip, and no 8-bit clamp. Detail is sharper.
 - **Tile** and **Tile (World)** repeated the texture, so the material saw U from 0 to 1 in every repeat. It must still, or
-  every gradient would end after the first repeat: in these two modes the pixel takes `u - floor(u)`. The evaluator samples
-  its textures at mip level 0 (`PixelTexture`, `SampleLevel` / `textureLod`) in all three engines and no operation takes a
-  derivative, so the jump of U at the wrap shows no seam. An operation that samples mips later must take its gradients from
-  the U before the wrap. The other modes end at U = 1 exactly and are not
+  every gradient would end after the first repeat: in these two modes (`view.z` of the particle is -1) the evaluator takes `u - floor(u)`.
+  A material samples with mipmaps (#647, `PixelTexture`), and U jumps at the wrap. So the slope comes from the U before it: taken
+  after it, a thin line of the smallest mipmap would show there. The other modes end at U = 1 exactly and are not
   wrapped.
 - Blending of a GPU ribbon followed the card's **Additive**. A CPU ribbon's followed the material in Unity and Godot, and
   was the fixed ribbon material's in Unreal. All now follow the material (blend, double sided, emission). The card's

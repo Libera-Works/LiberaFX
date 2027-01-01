@@ -126,19 +126,19 @@ internal static class SpriteEditorTests
         catch (InvalidDataException) { }
     }
 
-    // A new texture goes to the sprite's material (the built-in sprite material made with it); Undo restores it.
+    // A new texture goes to the sprite's material (a Procedural Material with an Engine Texture, made for it); Undo restores it.
     private static void VerifyMaterialHistory(EngineAsset atlas)
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var sprite = SpriteEditorAuthoring.Apply(graph, null, atlas, new(1, 1, 0, 0, false));
-        string Texture() => graph.Connections.Single(connection => connection.Target.Id == sprite.Id).Source.Parameters!
+        string Texture() => graph.Connections.Single(connection => connection.Target == graph.Connections.Single(wire => wire.Target.Id == sprite.Id).Source).Source.Parameters!
             .Single(p => p.Value.ValueKind == JsonValueKind.String && p.Value.GetString()!.StartsWith("/Game/", StringComparison.Ordinal))
             .Value.GetString()!;
         if (Texture() != atlas.Path) throw new Exception("The sprite material did not get the texture.");
         var before = graph.CreateSnapshot();
         var replacement = atlas with { Path = "/Game/FX/T_Other.T_Other" };
         SpriteEditorAuthoring.Apply(graph, sprite, replacement, new(2, 2, 4, 1, false));
-        if (Texture() != replacement.Path || graph.Nodes.Count != 2)
+        if (Texture() != replacement.Path || graph.Nodes.Count != 3)
             throw new Exception("A new texture must replace the material's texture, not add a material.");
         graph.History.Undo();
         if (!GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()))
@@ -304,11 +304,11 @@ internal static class SpriteEditorTests
         model.TryBuildComposition(out var draft, false);
         draft.Validate();
         var before = graph.CreateSnapshot();
-        // With nothing applied to, the composition becomes a new Direct Draw (its Sprite renderer and material).
+        // With nothing applied to, the composition becomes a new Direct Draw (its Sprite renderer, material and texture).
         model.Apply(false);
         var created = graph.Nodes.Where(node => DirectDrawSchema.IsNode(node.Definition.Kind) &&
             before.Nodes.All(old => old.Id != node.Id)).ToArray();
-        if (graph.Nodes.Count != before.Nodes.Count + 2 || created.Length != 1 ||
+        if (graph.Nodes.Count != before.Nodes.Count + 3 || created.Length != 1 ||
             ParticleSpriteAuthoring.Read(created[0]).Composition is null)
             throw new Exception($"The editor could not create its authored composition: {model.Status}");
         graph.SelectNode(created[0]);
@@ -359,7 +359,8 @@ internal static class SpriteEditorTests
         var draw = graph.Nodes.Single(node => node.Id == drawId);
         var data = DrawJson.SpriteData(draw) ?? throw new Exception("The sprite renderer has no sprite data.");
         var material = graph.Nodes.Single(node => graph.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.TargetNodeId == drawId));
-        if (!material.Parameters!.Any(p => p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() == "/Game/FX/T_Atlas.T_Atlas"))
+        var texture = graph.Nodes.Single(node => graph.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.TargetNodeId == material.Id));
+        if (!texture.Parameters!.Any(p => p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() == "/Game/FX/T_Atlas.T_Atlas"))
             throw new Exception("Texture path did not reach the sprite material.");
         if (data.Cells.Count != columns * rows || data.Frames.Count != (playing ? columns * rows : 1) ||
             playing && data.Fps != fps || !playing && data.Frames[0].CellId != data.Cells[frame].Id)

@@ -90,7 +90,7 @@ const LFDR := {
 		"DrawInputParameter": [21, {"name": 0, "kind": 4, "slot": 8, "association": 12, "index": 16}],
 		"DrawTarget": [22, {"kind": 0, "slot": 4, "blend": 8, "group": 12, "order": 16, "levels": 20}],
 		"DrawBounds": [23, {"padding": 0, "center": 8, "extent": 32, "mode": 56}],
-		"DrawProcedural": [24, {"nodeId": 0, "kind": 16, "name": 20, "definition": 24, "inputs": 32, "pointSets": 40, "textures": 48, "animation": 56, "offAt": 72}],
+		"DrawProcedural": [24, {"nodeId": 0, "kind": 16, "name": 20, "definition": 24, "inputs": 32, "pointSets": 40, "textures": 48, "animation": 56, "path": 72, "offAt": 76}],
 		"DrawProceduralInput": [25, {"defaults": 0, "id": 32, "width": 36, "sourceNodeId": 40, "sourceComponent": 56, "step": 60, "block": 64, "row": 68, "lanes": 72}],
 		"DrawPointSet": [26, {"index": 0, "name": 4}],
 		"DrawProceduralTexture": [27, {"slot": 0, "producerNodeId": 4, "output": 20}],

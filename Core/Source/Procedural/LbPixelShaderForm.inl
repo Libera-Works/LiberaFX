@@ -54,10 +54,11 @@ inline auto samplePicture(PixelContext& context, uint slot, float2 uv) -> float4
     }
 // The caller has the textures, so there can be more of them than an engine binds: an editor shows such a material too.
 #define LIBERA_INSERT_pixelTexture                                                                                     \
-    inline float4 PixelTexture(uint slot, float2 uv, PixelContext& context) { return samplePicture(context, slot, uv); }
+    inline float4 PixelTexture(uint slot, float2 uv, float4, PixelContext& context) { return samplePicture(context, slot, uv); }
 // No sprite data here: a cell is the whole texture (sprite-materials.md).
 #define LIBERA_INSERT_spriteCell                                                                                       \
-    inline float2 ParticleSpriteCellUv(float2 uv, float4) { return {saturate(uv.x), saturate(uv.y)}; }
+    inline float2 ParticleSpriteCellUv(float2 uv, float4) { return {saturate(uv.x), saturate(uv.y)}; }                           \
+    inline float4 ParticleSpriteCellSlope(float4 slope, float4) { return slope; }
 #define LIBERA_PARTICLE_CUSTOM_READ(particle, channel, kind) ParticleCustomRead(particle, channel, kind, context)
 #include "LbPixelShader.generated.inl"
 #undef LIBERA_DECLARATIONS

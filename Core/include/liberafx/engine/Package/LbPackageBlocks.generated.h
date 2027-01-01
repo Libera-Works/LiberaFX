@@ -41,7 +41,7 @@ enum class DrawRibbonMode : std::uint32_t { Single, Cross };
 enum class DrawRibbonFacing : std::uint32_t { FixedUp, Camera };
 enum class DrawRibbonUv : std::uint32_t { Stretch, Tile, ThreeSliceLength, ThreeSliceRatio, TileWorld };
 enum class DrawTopologyRule : std::uint32_t { Chain, Trail, Radial, Spatial, ShortestPath, Propagation, Sequential, Custom, PointOrder, SurfaceEdges };
-enum class DrawProceduralKind : std::uint32_t { ProceduralModel, ProceduralTexture, ProceduralMaterial, VertexAnimation };
+enum class DrawProceduralKind : std::uint32_t { ProceduralModel, ProceduralTexture, ProceduralMaterial, VertexAnimation, EngineTexture };
 enum class DrawTextureOutput : std::uint32_t { None, DyeOutput, FieldOutput };
 enum class DrawStopKind : std::uint32_t { Spawnable, Cpu, Gpu };
 enum class DrawOverBudget : std::uint32_t { Hide, Stop, Never };
@@ -2626,7 +2626,7 @@ inline constexpr FieldInfo kLbDrawBoundsFields[] = {
     {"mode", FieldType::Enum, false, 1u, 56u, 3u, 0u},
 };
 
-// A Procedural Model, Texture or Material, or a Vertex Animation, which has only its frames in the library of the package.
+// A Procedural Model, Texture or Material; a Vertex Animation, which has only its frames in the library of the package; or an Engine Texture on a texture pin of a material, which has only its path.
 struct DrawProceduralRecord final
 {
     static constexpr std::uint32_t kLbTable = 24;
@@ -2638,9 +2638,10 @@ struct DrawProceduralRecord final
     Rows<DrawPointSetRecord> pointSets;
     Rows<DrawProceduralTextureRecord> textures;
     Id animation; // or none
+    Name path;
     std::uint32_t offAt;
 };
-static_assert(sizeof(DrawProceduralRecord) == 76 && alignof(DrawProceduralRecord) == 4 && std::is_trivially_copyable_v<DrawProceduralRecord>);
+static_assert(sizeof(DrawProceduralRecord) == 80 && alignof(DrawProceduralRecord) == 4 && std::is_trivially_copyable_v<DrawProceduralRecord>);
 static_assert(offsetof(DrawProceduralRecord, nodeId) == 0);
 static_assert(offsetof(DrawProceduralRecord, kind) == 16);
 static_assert(offsetof(DrawProceduralRecord, name) == 20);
@@ -2649,17 +2650,19 @@ static_assert(offsetof(DrawProceduralRecord, inputs) == 32);
 static_assert(offsetof(DrawProceduralRecord, pointSets) == 40);
 static_assert(offsetof(DrawProceduralRecord, textures) == 48);
 static_assert(offsetof(DrawProceduralRecord, animation) == 56);
-static_assert(offsetof(DrawProceduralRecord, offAt) == 72);
+static_assert(offsetof(DrawProceduralRecord, path) == 72);
+static_assert(offsetof(DrawProceduralRecord, offAt) == 76);
 inline constexpr FieldInfo kLbDrawProceduralFields[] = {
     {"nodeId", FieldType::Id, false, 1u, 0u, 0u, 0u},
-    {"kind", FieldType::Enum, false, 1u, 16u, 4u, 0u},
+    {"kind", FieldType::Enum, false, 1u, 16u, 5u, 0u},
     {"name", FieldType::Name, false, 1u, 20u, 1024u, 0u},
     {"definition", FieldType::Bytes, false, 1u, 24u, 0u, 0u},
     {"inputs", FieldType::Rows, true, 1u, 32u, 25u, 4096u},
     {"pointSets", FieldType::Rows, true, 1u, 40u, 26u, 8u},
     {"textures", FieldType::Rows, true, 1u, 48u, 27u, 4294967295u},
     {"animationFrames", FieldType::Id, true, 1u, 56u, 0u, 0u},
-    {"offAt", FieldType::U32, false, 1u, 72u, 0u, 0u},
+    {"path", FieldType::Name, false, 1u, 72u, 1024u, 0u},
+    {"offAt", FieldType::U32, false, 1u, 76u, 0u, 0u},
 };
 
 // A connected input: the step and block of a model, or the row and the lanes of a program, that it writes.
@@ -2713,7 +2716,7 @@ inline constexpr FieldInfo kLbDrawPointSetFields[] = {
     {"name", FieldType::Name, false, 1u, 4u, 1024u, 0u},
 };
 
-// What feeds a texture of a material: a Procedural Texture, or an output of a fluid.
+// What feeds a texture of a material: a Procedural Texture, an Engine Texture, or an output of a fluid.
 struct DrawProceduralTextureRecord final
 {
     static constexpr std::uint32_t kLbTable = 27;
@@ -3000,7 +3003,7 @@ inline constexpr RecordInfo kLbDrawBlockRecords[] = {
     {"DrawInputParameter", 20u, 0u, 5u, kLbDrawInputParameterFields},
     {"DrawTarget", 24u, 0u, 6u, kLbDrawTargetFields},
     {"DrawBounds", 64u, 4u, 4u, kLbDrawBoundsFields},
-    {"DrawProcedural", 76u, 0u, 9u, kLbDrawProceduralFields},
+    {"DrawProcedural", 80u, 0u, 10u, kLbDrawProceduralFields},
     {"DrawProceduralInput", 88u, 0u, 9u, kLbDrawProceduralInputFields},
     {"DrawPointSet", 8u, 0u, 2u, kLbDrawPointSetFields},
     {"DrawProceduralTexture", 24u, 0u, 3u, kLbDrawProceduralTextureFields},

@@ -2844,7 +2844,7 @@
         },
         {
           "name": "LinearRepeat",
-          "engineName": "sampler_linear_repeat",
+          "engineName": "sampler_trilinear_repeat",
           "slot": -1
         },
         {
@@ -2947,7 +2947,7 @@
         },
         {
           "name": "LinearRepeat",
-          "engineName": "sampler_linear_repeat",
+          "engineName": "sampler_trilinear_repeat",
           "slot": -1
         },
         {

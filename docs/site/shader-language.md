@@ -120,6 +120,7 @@ Each profile (`"compute"`, `"material"`, `"raster"`) can specify:
   - `before` / `after`: snippet file paths inserted right after declarations/varyings (before the prelude) or at the end of the body.
   - `inserts`: backend-specific `LIBERA_INSERT(name)` overrides (written in the backend's native language; not checked by the portable validator).
   - `loads` / `samples`: non-compute `{0}` (and `{1}` for samples) format templates overriding `LIBERA_LOAD` / `LIBERA_SAMPLE_LEVEL`.
+  - `gradients`: the same for `LIBERA_SAMPLE_GRAD`, with `{1}` the UV, `{2}` and `{3}` its changes.
   - `constants`: non-compute expression replacements for `LIBERA_CONST` and `LIBERA_TRANSFORM` matrices.
   - `imports`: backend-specific `.lsl` files spliced into the module.
 - `outputs.<id>`:
@@ -200,6 +201,7 @@ Write `.lsl` using the HLSL-style subset shared with GLSL and Godot shading lang
 | `LIBERA_STORE_ROW(RwBuffer, index, row, value)` | Writes one row of an element, in an `rwBuffer` with `rows`. |
 | `LIBERA_LAYOUT(Buffer)` | The layout word (`uint`) of a buffer with `rows`. |
 | `LIBERA_SAMPLE_LEVEL(Resource, uv, lod)` | `Resource.SampleLevel(Sampler, uv, lod)` in HLSL; `textureLod(Resource, uv, float(lod))` in GLSL. |
+| `LIBERA_SAMPLE_GRAD(Resource, uv, acrossX, acrossY)` | Samples with mipmaps, for how fast the UV changes from pixel to pixel: `Resource.SampleGrad(Sampler, uv, acrossX, acrossY)` in HLSL; `textureGrad(Resource, uv, acrossX, acrossY)` in GLSL. |
 | `LIBERA_CONST(Name)` | Expands to the backend constant expression (Unreal `<Prefix><Name>`, Unity `_<Name>`, Godot `pc.<Name>` or `_<Name>`). |
 | `LIBERA_COUNT(Buffer)` | Element count (`uint`) via `GetDimensions` helper in HLSL or `uint(<buffer>.length())` in GLSL. |
 | `LIBERA_SPLAT4(scalar)` | `((float4)(scalar))` in HLSL; `vec4(scalar)` in GLSL. |
@@ -264,7 +266,7 @@ void SimulateMain(uint3 id)
 Every `.lsl` source, profile-level `inserts` snippet, and backend `imports` file is validated before generation. Violations abort the build:
 
 1. **No raw `[unroll]` / `[loop]`**: use `LIBERA_UNROLL` / `LIBERA_LOOP`.
-2. **No texture methods** (`.SampleLevel(`, `.Sample(`, `.Load(`, `.GetDimensions(`): use `LIBERA_SAMPLE_LEVEL`, `LIBERA_LOAD`, or `LIBERA_COUNT`.
+2. **No texture methods** (`.SampleLevel(`, `.Sample(`, `.Load(`, `.GetDimensions(`): use `LIBERA_SAMPLE_LEVEL`, `LIBERA_SAMPLE_GRAD`, `LIBERA_LOAD`, or `LIBERA_COUNT`.
 3. **No raw `mul(`**: use `LIBERA_TRANSFORM` for matrix-vector transforms.
 4. **No `static const` arrays**: not portable across HLSL and GLSL.
 5. **No `SV_*` semantics or `gl_*` built-ins**: belong to backend entry points.

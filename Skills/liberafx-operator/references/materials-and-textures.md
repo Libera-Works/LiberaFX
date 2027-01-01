@@ -2,7 +2,7 @@
 
 ## Textures
 
-- Connect Procedural Texture outputs to Procedural Material `texture0`, `texture1` and so on (one pin for each Texture
+- Connect Procedural Texture or Engine Texture outputs to Procedural Material `texture0`, `texture1` and so on (one pin for each Texture
   Slot, 0 to 31, that its nodes read; an export takes at most 12 different textures, limit `material-textures`)
   (sampled inside the material), or use an engine material, and connect the material to the renderer's Material pin.
   Flipbook/sprite animation is read by the material from system channels; do not try to wire textures straight into a

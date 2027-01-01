@@ -205,6 +205,33 @@ public static class EngineResourceTests
         var use = wired.ResourceIdentities!.Uses.Single();
         Require(use.NodeId == target.Id && use.Location == "texture:baseTexture" && use.ResourceId == document.Uses[0].ResourceId,
             "The texture's per-engine assets did not move to texture:baseTexture.");
+        // #647: on a texture pin of a Procedural Material the node stays with its assets, and the package has the path of its engine.
+        var parts = DirectDrawAuthoring.Sprite("Spark", "/Game/Spark.Spark", "additive", DirectDrawAuthoring.Grid(64, 64, 2, 2, 8), 0, 0);
+        var assets = EngineResourceBindings.Record(null, parts.Texture!.Id, [], "assetPath", "texture", "Spark", UnrealProject, new OpaqueBinding("unreal.object-path", "/Game/Spark.Spark"));
+        assets = EngineResourceBindings.Record(assets, parts.Texture.Id, [], "assetPath", "texture", "Spark", GodotProject, new OpaqueBinding("godot.res-path.v1", "res://spark.png"));
+        var sprite = new GraphSnapshot(parts.Nodes, parts.Connections) { ResourceIdentities = assets, TargetEngines = ["Unreal", "Godot"] };
+        Require(EngineTextureWiring.Apply(sprite).Nodes.Count == 3, "An Engine Texture left the pin of a Procedural Material.");
+        var packages = EnginePackageExport.Compile(sprite, "Spark");
+        foreach (var (package, path) in new[] { (packages[0], "/Game/Spark.Spark"), (packages[1], "res://spark.png") })
+        {
+            using var json = JsonDocument.Parse(SpawnableGroupPackageBinary.Deserialize(package.Bytes).RootRenderConfiguration);
+            var resources = json.RootElement.GetProperty("proceduralResources").EnumerateArray().ToArray();
+            var picture = resources.Single(item => item.GetProperty("kind").GetString() == "EngineTexture");
+            Require(picture.GetProperty("path").GetString() == path && resources.Single(item => item.GetProperty("kind").GetString() == "ProceduralMaterial")
+                .GetProperty("textures")[0].GetProperty("producerNodeId").GetString() == picture.GetProperty("nodeId").GetString(), $"{package.FileName} has not its picture on the material.");
+        }
+        Refused(EngineTextureWiring.Apply(sprite with { ResourceIdentities = null, TargetEngines = null, Nodes = [parts.Texture with { Parameters = null }, parts.Source, parts.Draw] }),
+            "The Engine Texture 'Sprite texture' has no texture, and a Procedural Material reads it.");
+        var old = new EngineMaterial(0, "builtin:default-sprite-alpha", "Sprite", []);
+        try { RenderNodeSchema.EncodeMaterials([old]); throw new InvalidOperationException("The old built-in sprite material was accepted."); }
+        catch (InvalidDataException exception) when (exception.Message.Contains("choose Apply in the Sprite editor", StringComparison.Ordinal)) { }
+
+        static void Refused(GraphSnapshot graph, string text)
+        {
+            try { SpawnableGroupPackage.Compile(graph); }
+            catch (InvalidDataException exception) when (exception.Message.StartsWith(text, StringComparison.Ordinal)) { return; }
+            throw new InvalidOperationException("No error: " + text);
+        }
     }
 
     private static void PackagesPerEngine()

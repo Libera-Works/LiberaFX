@@ -21,7 +21,7 @@ public static class RenderNodeAuthoring
         return Add(graph, parts, parts.Source.Id);
     }
 
-    /// <summary>Adds a sprite: the built-in sprite material with the texture and a Direct Draw playing the atlas. Returns the Direct Draw.</summary>
+    /// <summary>Adds a sprite: a material with the texture and a Direct Draw playing the atlas. Returns the Direct Draw.</summary>
     public static GraphNodeViewModel CreateSprite(
         GraphWorkspaceViewModel graph,
         EngineAsset asset,
@@ -37,7 +37,7 @@ public static class RenderNodeAuthoring
             throw new ArgumentOutOfRangeException(nameof(columns), "Sprite atlas settings are invalid.");
         EngineAssetPath.Validate(asset.Path);
         var (px, py) = Place(graph, x, y);
-        var parts = DirectDrawAuthoring.Sprite(asset.Name, asset.Path, SpriteMaterial.DefaultAlpha,
+        var parts = DirectDrawAuthoring.Sprite(asset.Name, asset.Path, "alpha",
             DirectDrawAuthoring.Grid(asset.Width, asset.Height, columns, rows, fps), px, py);
         return Add(graph, parts, parts.Draw.Id);
     }

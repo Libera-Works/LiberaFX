@@ -6,3 +6,5 @@ float2 ParticleSpriteCellUv(float2 uv, float4 rect)
     float4 r=ParticleSpriteRect(rect);
     return r.xy+saturate(uv)*r.zw;
 }
+// How the coordinate in the cell changes to the next pixel, of how the quad's uv does.
+float4 ParticleSpriteCellSlope(float4 slope, float4 rect) { return slope*ParticleSpriteRect(rect).zwzw; }

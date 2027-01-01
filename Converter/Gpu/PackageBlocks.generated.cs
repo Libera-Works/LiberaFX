@@ -35,7 +35,7 @@ public static class PackageBlocks
     private static readonly string[] DrawRibbonFacing = ["fixedUp", "camera"];
     private static readonly string[] DrawRibbonUv = ["stretch", "tile", "threeSliceLength", "threeSliceRatio", "tileWorld"];
     private static readonly string[] DrawTopologyRule = ["chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom", "pointOrder", "surfaceEdges"];
-    private static readonly string[] DrawProceduralKind = ["ProceduralModel", "ProceduralTexture", "ProceduralMaterial", "VertexAnimation"];
+    private static readonly string[] DrawProceduralKind = ["ProceduralModel", "ProceduralTexture", "ProceduralMaterial", "VertexAnimation", "EngineTexture"];
     private static readonly string[] DrawTextureOutput = ["", "DyeOutput", "FieldOutput"];
     private static readonly string[] DrawStopKind = ["spawnable", "cpu", "gpu"];
     private static readonly string[] DrawOverBudget = ["hide", "stop", "never"];
@@ -855,7 +855,7 @@ public static class PackageBlocks
             new("extent", PackageFieldType.F64, 32) { Absent = "[0, 0, 0]", Lanes = 3 },
             new("mode", PackageFieldType.Enum, 56) { Choices = GpuBoundsMode },
         ]),
-        new("DrawProcedural", 76,
+        new("DrawProcedural", 80,
         [
             new("nodeId", PackageFieldType.Id, 0),
             new("kind", PackageFieldType.Enum, 16) { Choices = DrawProceduralKind },
@@ -865,7 +865,8 @@ public static class PackageBlocks
             new("pointSets", PackageFieldType.Rows, 40) { Optional = true, Limit = 26, Max = 8 },
             new("textures", PackageFieldType.Rows, 48) { Optional = true, Limit = 27 },
             new("animationFrames", PackageFieldType.Id, 56) { Optional = true },
-            new("offAt", PackageFieldType.U32, 72) { Absent = "0" },
+            new("path", PackageFieldType.Name, 72) { Absent = "\"\"", Limit = 1024 },
+            new("offAt", PackageFieldType.U32, 76) { Absent = "0" },
         ]),
         new("DrawProceduralInput", 88,
         [

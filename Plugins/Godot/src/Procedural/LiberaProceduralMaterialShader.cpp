@@ -107,18 +107,22 @@ uniform float pixel_surface=-2.0;
 #else
 #define LIBERA_SURFACE(light, opacity) ALBEDO=LiberaOutput(light); ALPHA=(opacity)*LIBERA_WATER;
 #endif
-uniform sampler2D _Texture_0 : filter_linear, repeat_enable;
-uniform sampler2D _Texture_1 : filter_linear, repeat_enable;
-uniform sampler2D _Texture_2 : filter_linear, repeat_enable;
-uniform sampler2D _Texture_3 : filter_linear, repeat_enable;
-uniform sampler2D _Texture_4 : filter_linear, repeat_enable;
-uniform sampler2D _Texture_5 : filter_linear, repeat_enable;
-uniform sampler2D _Texture_6 : filter_linear, repeat_enable;
-uniform sampler2D _Texture_7 : filter_linear, repeat_enable;
-uniform sampler2D _Texture_8 : filter_linear, repeat_enable;
-uniform sampler2D _Texture_9 : filter_linear, repeat_enable;
-uniform sampler2D _Texture_10 : filter_linear, repeat_enable;
-uniform sampler2D _Texture_11 : filter_linear, repeat_enable;
+uniform sampler2D _Texture_0 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D _Texture_1 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D _Texture_2 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D _Texture_3 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D _Texture_4 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D _Texture_5 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D _Texture_6 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D _Texture_7 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D _Texture_8 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D _Texture_9 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D _Texture_10 : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D _Texture_11 : source_color, filter_linear_mipmap, repeat_enable;
+// A Procedural Texture has linear light in every renderer: source_color does nothing to its format. A picture of the project has sRGB
+// values, which the Compatibility renderer gives as they are stored: a bit for each slot with one (#647).
+uniform int libera_picture_slots = 0;
+vec4 LiberaPictureLight(vec4 value, int slot) { return ((libera_picture_slots>>slot)&1)!=0 ? vec4(LiberaLinear(value.rgb),value.a) : value; }
 // The rows of the program lie in a texture 256 wide.
 vec4 ReadPixelRow(uint row) { return texelFetch(pixel_program,ivec2(int(row&255u),int(row>>8u)),0); }
 // Soft particles (soft-particles.md): how far the scene's depth lies behind a fragment along the view axis, and the
@@ -188,7 +192,8 @@ float LiberaMathScale(float value, int n)
 float LiberaMathWrapTwoPi(float x)
 {
     float y = x;
-    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
+)LFX"
+R"LFX(    for (int round = 0; abs(y) > 65536.0 && round < 24; round++)
     {
         float m = asfloat(asuint(floor(y * 0.159154943)) & 0xffff0000u);
         y = (y - m * 6.283203125) - m * -1.7817598e-05;
@@ -205,8 +210,7 @@ vec2 LiberaMathFReduce(float x)
     int k = LiberaMathFloorInt(y * 0.318309886 + 0.5);
     float n = float(k);
     float r = (y - n * 3.140625) - n * 9.67653589793e-4;
-)LFX"
-R"LFX(    return vec2(r, float(1 - ((k & 1) << 1)));
+    return vec2(r, float(1 - ((k & 1) << 1)));
 }
 // Minimax over |r| <= pi/2: sine odd degree 7, cosine even degree 8.
 float LiberaMathFKernelSin(float r)
@@ -494,7 +498,8 @@ float LiberaRandomUnit(uint seed, uint sampleIndex, uint stream)
 // first few are refused and the next stream is asked. At worst every other word is refused, so 64 are enough.
 int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int other)
 {
-    uint low = uint(one < other ? one : other);
+)LFX"
+R"LFX(    uint low = uint(one < other ? one : other);
     uint count = uint(one < other ? other : one) - low + 1u;
     uint word = LiberaRandomWord(seed, sampleIndex, stream);
     if (count == 0u) return int(word);
@@ -506,8 +511,7 @@ int LiberaRandomInteger(uint seed, uint sampleIndex, uint stream, int one, int o
 // An instance's system Seed: the program Seed mixed with the instance seed (EmitterSeed), as the CPU's
 // instanceSystemSeed.
 uint LiberaInstanceSystemSeed(uint systemSeed, uint instanceSeed) { return LiberaRandomWord(systemSeed, instanceSeed, 0x494e5354u); }
-)LFX"
-R"LFX(// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
+// A particle's Seed (24 bits) from the system Seed and its id, the 1-based order of its birth (high word 0).
 uint LiberaParticleSeed(uint systemSeed, uint id) { return LiberaRandomWord(systemSeed, id, 0x53454544u) >> 8u; }
 // #562: a particle's id as the Float of the Particle ID pin: the nearest one, a tie to the even one, as the CPU rounds (exact up to
 // 16,777,216). Both parts are exact, so only the sum rounds; a graphics card may round one large conversion another way.
@@ -800,7 +804,8 @@ float LiberaFormulaEase(float t, float type)
     float rise = 0.0;
     if (place >= 2.5 / 2.75) { place = place - 2.625 / 2.75; rise = 0.984375; }
     else if (place >= 2.0 / 2.75) { place = place - 2.25 / 2.75; rise = 0.9375; }
-    else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
+)LFX"
+R"LFX(    else if (place >= 1.0 / 2.75) { place = place - 1.5 / 2.75; rise = 0.75; }
     float value = 7.5625 * place * place + rise;
     return k == 28 ? 1.0 - value : (k == 29 ? value : (first ? (1.0 - value) * 0.5 : (1.0 + value) * 0.5));
 }
@@ -816,8 +821,7 @@ float LiberaGpuRemap(float x, vec2 lowToHigh, vec2 toLowToToHigh)
     float high = lowToHigh.y;
     float toLow = toLowToToHigh.x;
     float toHigh = toLowToToHigh.y;
-)LFX"
-R"LFX(    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
+    float value = LiberaFinite(x) && LiberaFinite(low) && LiberaFinite(high) && LiberaFinite(toLow) && LiberaFinite(toHigh) && low != high ? LiberaFormulaRemap(x, low, high, toLow, toHigh) : 0.0;
     return LiberaFinite(value) ? value : 0.0;
 }
 
@@ -1045,7 +1049,8 @@ vec4 LiberaNoiseCells(vec2 p, vec2 period, uint seed, uint metric, uint result)
             }
         }
     }
-    return vec4(away, LiberaNoiseUnit(LiberaNoiseHash(cell + nearestCell, period, seed ^ 0x68bc21ebu)), cell.x + (f.x + nearest.x), cell.y + (f.y + nearest.y));
+)LFX"
+R"LFX(    return vec4(away, LiberaNoiseUnit(LiberaNoiseHash(cell + nearestCell, period, seed ^ 0x68bc21ebu)), cell.x + (f.x + nearest.x), cell.y + (f.y + nearest.y));
 }
 
 // Four waves in each cell, each within one cell's width of its point. shape = (angle in radians, waves in a cell,
@@ -1061,8 +1066,7 @@ float LiberaNoiseGabor(vec2 p, vec2 period, uint seed, vec3 shape)
         vec2 place = vec2(float(column - (column / 3u) * 3u) - 1.0, float(column / 3u) - 1.0);
         uint salt = seed + (i - column * 4u) * 0x3c6ef372u;
         vec2 offset = f - place - LiberaNoisePair(LiberaNoiseHash(cell + place, period, salt));
-)LFX"
-R"LFX(        float inside = max(1.0 - dot(offset, offset), 0.0);
+        float inside = max(1.0 - dot(offset, offset), 0.0);
         if (inside > 0.0)
         {
             uint h = LiberaNoiseHash(cell + place, period, salt ^ 0x68bc21ebu);
@@ -1296,7 +1300,8 @@ float LiberaEdge(uint what, vec4 row, vec2 repeat, float width, float softness, 
     return saturate(result);
 }
 
-// (angle around the middle as a part of a whole turn, 0 up and clockwise; distance from the middle times scale).
+)LFX"
+R"LFX(// (angle around the middle as a part of a whole turn, 0 up and clockwise; distance from the middle times scale).
 vec2 LiberaPolar(vec2 uv, vec2 middle, float turn, float scale)
 {
     vec2 p = uv - middle;
@@ -1313,8 +1318,7 @@ float LiberaSphereArc(float weight)
     return LiberaMathAtan2(x, sqrt(max(1.0 - x * x, 0.0)));
 }
 // Hexagons on a sphere: the places nearest to the points of a triangle grid on an icosahedron, one of whose 12 corners is at
-)LFX"
-R"LFX(// each pole. The cells at the corners have five sides, as no sphere has hexagons alone. parts: how many cells an edge of the icosahedron
+// each pole. The cells at the corners have five sides, as no sphere has hexagons alone. parts: how many cells an edge of the icosahedron
 // has; there are 5 * parts cells around the middle and 10 * parts * parts + 2 in all. The result is as that of LiberaTiles, with the
 // middle in UV and near the place, also over the seam. The sphere is folded to a tenth: half of one of the five sectors, above the equator.
 vec4 LiberaSphereTiles(vec2 uv, float parts, uint seed)
@@ -1519,6 +1523,7 @@ struct ParticleMaterialValues
     vec4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     vec4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -1537,7 +1542,8 @@ struct ParticleMaterialValues
     vec3 acrossX; // how the position changes to the next pixel in the two directions of the screen (ddx, ddy), in the space of `normal`
     vec3 acrossY;
 #ifdef LIBERA_INSTANCE_WORDS
-    // Unreal's GPU sprites (#340): the instance's custom data holds the named rows of its particle. In groups of four floats, where
+)LFX"
+R"LFX(    // Unreal's GPU sprites (#340): the instance's custom data holds the named rows of its particle. In groups of four floats, where
     // word 0 of the particle would be, and the words up to the last one held. No words: the attributes come from custom0 to custom3
     // and the extra texture.
     uint wordOffset;
@@ -1560,8 +1566,7 @@ float ParticleMaterialBuiltinCustom(ParticleMaterialValues particle, uint channe
 }
 uniform sampler2D particle_extra_values : filter_nearest,repeat_disable;
 uniform int particle_extra_count=0;
-)LFX"
-R"LFX(uniform int particle_extra_width=1;
+uniform int particle_extra_width=1;
 float ParticleExtraRaw(float index, uint lane)
 {
     if(lane>=uint(particle_extra_count)) return 0.0;
@@ -1580,6 +1585,8 @@ vec2 ParticleSpriteCellUv(vec2 uv, vec4 rect)
     vec4 r=ParticleSpriteRect(rect);
     return r.xy+saturate(uv)*r.zw;
 }
+// How the coordinate in the cell changes to the next pixel, of how the quad's uv does.
+vec4 ParticleSpriteCellSlope(vec4 slope, vec4 rect) { return slope*ParticleSpriteRect(rect).zwzw; }
 float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint kind)
 {
     if(channel<4u) return particle.standard[channel];
@@ -1587,20 +1594,20 @@ float ParticleMaterialLane(ParticleMaterialValues particle, uint channel, uint k
     return LIBERA_PARTICLE_CUSTOM_READ(particle,channel-8u,kind);
 }
 // The texture of a material's slot (#356). One place calls it, so the shader holds each texture once.
-vec4 PixelTexture(uint slot, vec2 uv)
+vec4 PixelTexture(uint slot, vec2 uv, vec4 slope)
 {
-    if(slot==0u) return textureLod(_Texture_0,uv,float(0));
-    if(slot==1u) return textureLod(_Texture_1,uv,float(0));
-    if(slot==2u) return textureLod(_Texture_2,uv,float(0));
-    if(slot==3u) return textureLod(_Texture_3,uv,float(0));
-    if(slot==4u) return textureLod(_Texture_4,uv,float(0));
-    if(slot==5u) return textureLod(_Texture_5,uv,float(0));
-    if(slot==6u) return textureLod(_Texture_6,uv,float(0));
-    if(slot==7u) return textureLod(_Texture_7,uv,float(0));
-    if(slot==8u) return textureLod(_Texture_8,uv,float(0));
-    if(slot==9u) return textureLod(_Texture_9,uv,float(0));
-    if(slot==10u) return textureLod(_Texture_10,uv,float(0));
-    if(slot==11u) return textureLod(_Texture_11,uv,float(0));
+    if(slot==0u) return LiberaPictureLight(textureGrad(_Texture_0,uv,slope.xy,slope.zw),0);
+    if(slot==1u) return LiberaPictureLight(textureGrad(_Texture_1,uv,slope.xy,slope.zw),1);
+    if(slot==2u) return LiberaPictureLight(textureGrad(_Texture_2,uv,slope.xy,slope.zw),2);
+    if(slot==3u) return LiberaPictureLight(textureGrad(_Texture_3,uv,slope.xy,slope.zw),3);
+    if(slot==4u) return LiberaPictureLight(textureGrad(_Texture_4,uv,slope.xy,slope.zw),4);
+    if(slot==5u) return LiberaPictureLight(textureGrad(_Texture_5,uv,slope.xy,slope.zw),5);
+    if(slot==6u) return LiberaPictureLight(textureGrad(_Texture_6,uv,slope.xy,slope.zw),6);
+    if(slot==7u) return LiberaPictureLight(textureGrad(_Texture_7,uv,slope.xy,slope.zw),7);
+    if(slot==8u) return LiberaPictureLight(textureGrad(_Texture_8,uv,slope.xy,slope.zw),8);
+    if(slot==9u) return LiberaPictureLight(textureGrad(_Texture_9,uv,slope.xy,slope.zw),9);
+    if(slot==10u) return LiberaPictureLight(textureGrad(_Texture_10,uv,slope.xy,slope.zw),10);
+    if(slot==11u) return LiberaPictureLight(textureGrad(_Texture_11,uv,slope.xy,slope.zw),11);
     return vec4(1.0);
 }
 vec4 ParticleMaterialStandard(float age, float life, float seed)
@@ -1753,7 +1760,8 @@ vec4 PixelMaths(uint op, vec4 a, vec4 b, vec4 c, vec4 d)
 }
 
 // ---- Rows and tables
-vec4 PixelRow(uint row) { return ReadPixelRow(row); }
+)LFX"
+R"LFX(vec4 PixelRow(uint row) { return ReadPixelRow(row); }
 // The constant row that an input names; an input that is not there is 0.
 vec4 PixelConstant(int source, uint firstConstant)
 {
@@ -1799,8 +1807,7 @@ vec4 PixelColorRamp(float position, uint table, uint mode)
     if (passed == 0u || !ended || mode == 2u) return low;
     float t = (position - before) / (after - before);
     if (mode == 1u) t = t * t * (3.0 - 2.0 * t);
-)LFX"
-R"LFX(    return mix(low, PixelRow(colours + passed), t);
+    return mix(low, PixelRow(colours + passed), t);
 }
 
 // One number through a curve table of #270 (docs/design/vm-speed.md): whole-number interpolation of 16-bit levels.
@@ -2036,7 +2043,8 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     }
     case LIBERA_STEP_MOVE_UV:
     {
-        vec2 move = (b.xy - c.z) * (c.x * d.x);
+)LFX"
+R"LFX(        vec2 move = (b.xy - c.z) * (c.x * d.x);
         if (variant == 0u) move = PixelDirection(c.y) * move.x;
         v = vec4(a.xy + move, a.z, a.w);
         break;
@@ -2068,8 +2076,7 @@ vec4 PixelImage(uint op, uint variant, uint table, uint firstConstant, vec4 a, v
     {
         // The ring's offset in the quad's UV directions (v grows against Up) times strength.
         vec2 ring = LiberaDistortionRing(a.xy, b.x, b.y);
-)LFX"
-R"LFX(        v = vec4(ring.x * b.z, -ring.y * b.z, 0.0, 0.0);
+        v = vec4(ring.x * b.z, -ring.y * b.z, 0.0, 0.0);
         break;
     }
     case LIBERA_STEP_COLOR_RAMP: v = PixelColorRamp(a.x, firstConstant + table, variant); break;
@@ -2147,8 +2154,9 @@ R"LFX(        v = vec4(ring.x * b.z, -ring.y * b.z, 0.0, 0.0);
     if (op == LIBERA_STEP_TEXTURE_SAMPLE || op == LIBERA_STEP_SPRITE_FLIPBOOK)
     {
         uint slot = uint(max(b.x, 0.0)); // PixelTexture knows how many there are
-        v = PixelTexture(slot, place);
-        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace), blend);
+        // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
+        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope);
+        if (blend > 0.0) v = mix(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext)), blend);
     }
     return v;
 }
@@ -2173,6 +2181,9 @@ vec4 EvaluatePixel(vec2 uv, ParticleMaterialValues particle)
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     vec2 pixelSize = LIBERA_PIXEL_SIZE(uv);
     vec4 slope = LIBERA_PIXEL_SLOPE(uv);
+    // After the slope: U jumps back at the end of a repeat, and a slope taken there would draw a line of the smallest mipmap.
+    // -1 asks for it: above 0 the place holds the time of a particle that has its own (the sprites of Godot).
+    uv = vec2(particle.view.z < -0.5 ? uv.x - floor(uv.x) : uv.x, uv.y);
     vec4 zero = vec4(0.0, 0.0, 0.0, 0.0);
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = uint(pixel_count-1);
@@ -2230,10 +2241,9 @@ float LiberaSurfaceOpacity(float opacity, float surface) { return surface > -1.5
 // Portable Libera shader source: see docs/design/shader-sdk.md.
 
 // Random is the older particle's (the segment's first point) over the whole segment, as it is no quantity to mix.
-vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
+)LFX"
+R"LFX(vec4 LiberaRibbonStandard(vec4 a, vec4 b, float t) { return vec4(mix(a.xyz, b.xyz, t), a.w); }
 vec4 LiberaRibbonCustom(vec4 a, vec4 b, float t) { return mix(a, b, t); }
-// U in a repeat of Tile and Tile (World): the material sees 0 to 1 in each. repeatU 0: the other modes, as it is.
-float LiberaRibbonRepeatU(float u, float repeatU) { return repeatU > 0.5 ? u - floor(u) : u; }
 #endif
 )LFX"
 ;

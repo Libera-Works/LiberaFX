@@ -38,7 +38,7 @@
     "DrawRibbonFacing": ["fixedUp", "camera"],
     "DrawRibbonUv": ["stretch", "tile", "threeSliceLength", "threeSliceRatio", "tileWorld"],
     "DrawTopologyRule": ["chain", "trail", "radial", "spatial", "shortestPath", "propagation", "sequential", "custom", "pointOrder", "surfaceEdges"],
-    "DrawProceduralKind": ["ProceduralModel", "ProceduralTexture", "ProceduralMaterial", "VertexAnimation"],
+    "DrawProceduralKind": ["ProceduralModel", "ProceduralTexture", "ProceduralMaterial", "VertexAnimation", "EngineTexture"],
     "DrawTextureOutput": ["", "DyeOutput", "FieldOutput"],
     "DrawStopKind": ["spawnable", "cpu", "gpu"],
     "DrawOverBudget": ["hide", "stop", "never"],
@@ -865,7 +865,7 @@
             {"name": "extent", "type": "f64[3]", "absent": [0, 0, 0]},
             {"name": "mode", "type": "enum:GpuBoundsMode"}
           ]},
-        {"name": "DrawProcedural", "about": "A Procedural Model, Texture or Material, or a Vertex Animation, which has only its frames in the library of the package.",
+        {"name": "DrawProcedural", "about": "A Procedural Model, Texture or Material; a Vertex Animation, which has only its frames in the library of the package; or an Engine Texture on a texture pin of a material, which has only its path.",
           "fields": [
             {"name": "nodeId", "type": "id"},
             {"name": "kind", "type": "enum:DrawProceduralKind"},
@@ -875,6 +875,7 @@
             {"name": "pointSets", "type": "rows:DrawPointSet", "optional": true, "max": 8},
             {"name": "textures", "type": "rows:DrawProceduralTexture", "optional": true},
             {"name": "animation", "type": "id", "json": "animationFrames", "optional": true},
+            {"name": "path", "type": "name", "absent": ""},
             {"name": "offAt", "type": "u32", "absent": 0}
           ]},
         {"name": "DrawProceduralInput", "about": "A connected input: the step and block of a model, or the row and the lanes of a program, that it writes.",
@@ -894,7 +895,7 @@
             {"name": "index", "type": "u32"},
             {"name": "name", "type": "name"}
           ]},
-        {"name": "DrawProceduralTexture", "about": "What feeds a texture of a material: a Procedural Texture, or an output of a fluid.",
+        {"name": "DrawProceduralTexture", "about": "What feeds a texture of a material: a Procedural Texture, an Engine Texture, or an output of a fluid.",
           "fields": [
             {"name": "slot", "type": "u32"},
             {"name": "producerNodeId", "type": "id"},

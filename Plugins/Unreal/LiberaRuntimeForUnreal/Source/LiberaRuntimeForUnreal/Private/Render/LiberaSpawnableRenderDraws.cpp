@@ -78,6 +78,9 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
     LiberaProcedural::Prepare(description, package, definition.Procedural, missing);
     if (!missing.IsEmpty()) return Fail(missing);
     if (Owner.Package) LiberaProcedural::UseAssets(definition.Procedural, *Owner.Package);
+    if (!LiberaProcedural::UseProjectTextures(definition.Procedural,
+            [this](const FString& path) { return Resolve<UTexture>(path, ELiberaPackageResourceKind::Texture); }, missing))
+        return Fail(TEXT("Missing Texture binding: ") + missing);
     definition.SortGroups = TArray<int32>(description.sortGroups.data(), static_cast<int32>(description.sortGroups.size()));
     definition.RenderView = LiberaDrawPlacement::RenderView(Text(description.renderView));
     definition.RenderViewToken = LiberaRenderViews::Token(definition.RenderView);

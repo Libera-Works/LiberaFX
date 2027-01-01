@@ -47,6 +47,7 @@ struct SlotPass final {
 struct MaterialBinding final {
     godot::RID program;
     std::array<godot::RID, LIBERA_PIXEL_MAX_TEXTURES> textures;
+    std::uint32_t pictures = 0; // #647: a bit for each of them that is a picture of the project, which has sRGB values
     godot::RID extra, values;
     std::int32_t result = 0;
     std::uint32_t count = 0, extraCount = 0, extraWidth = 0;

@@ -15,7 +15,8 @@ struct FLiberaProceduralResourceDefinition
     FString Textures[LIBERA_PIXEL_MAX_TEXTURES]; // the Procedural Texture in each slot, or empty
     struct FFluid { int32 Slot = 0; FGuid Producer; liberafx::draw::TextureOutput Output{}; };
     TArray<FFluid> Fluids; // #488: the slots that show a fluid
-    TStrongObjectPtr<UTexture2D> File; // #357: the asset that shows a constant texture, or null
+    TStrongObjectPtr<UTexture> File; // #357: the asset that shows a constant texture, or null; of an Engine Texture always
+    FString Path; // #647: the asset that an Engine Texture names
 };
 struct FLiberaProceduralDefinition
 {

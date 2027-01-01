@@ -59,7 +59,7 @@ public static class AssetEffectAuthoring
             var fps = style switch { "sprite" => 0, "hitmark" => cells / duration, _ => metadata.FramesPerSecond };
             var animation = DirectDrawAuthoring.Grid(asset.Width, asset.Height, metadata.AtlasColumns, metadata.AtlasRows, fps);
             if (style == "hitmark") animation = animation with { Loop = false };
-            parts = DirectDrawAuthoring.Sprite($"Sample: {style}", asset.Path, style == "hitmark" ? SpriteMaterial.DefaultAdditive : SpriteMaterial.DefaultAlpha,
+            parts = DirectDrawAuthoring.Sprite($"Sample: {style}", asset.Path, style == "hitmark" ? "additive" : "alpha",
                 animation, x0, 30);
             if (style == "hitmark")
                 parts = parts with { Draw = DirectDrawAuthoring.WithFade(parts.Draw, duration, [2, 1.4, 0.6]) };

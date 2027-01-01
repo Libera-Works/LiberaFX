@@ -50,8 +50,14 @@ holds one `ProjectResourceBinding` per engine project; a `ResourceUse` ties a no
 - An Engine Material's texture parameters become input pins (port type `Texture`). Wiring an Engine Texture into
   one makes that texture parameter take the node's texture: before compiling, the parameter's value becomes the
   Engine Texture's value and the slot `texture:<parameter>` uses the Engine Texture's resource
-  (`EngineTextureWiring`). Unwired parameters keep their own value. Engine Texture nodes compile to nothing.
-- Runtimes need no change: they already receive texture parameters per slot.
+  (`EngineTextureWiring`). Unwired parameters keep their own value. Such a node compiles to nothing.
+- #647: on a texture pin of a Procedural Material the node stays, as a Procedural Texture does: the package has a procedural resource of
+  the kind `EngineTexture` with its path, and nothing of its pixels. Each adapter loads the asset as it loads the texture of an Engine
+  Material, and binds it where the pixels of a Procedural Texture would go. An asset that is missing stops the effect with its path.
+  - A material samples with mipmaps (`LIBERA_SAMPLE_GRAD`): the slope of the UV is taken once for the whole program, before a flipbook
+    chooses its cell, so a step to the next cell draws no line.
+  - sRGB is the asset's own setting. Godot has none on a texture, so its shader turns the slots of pictures into light (`libera_picture_slots`).
+  - A Point Texture takes no Engine Texture on its Procedural Texture pin: Core reads those pixels, and the package has none.
 
 ## Point Set meshes
 

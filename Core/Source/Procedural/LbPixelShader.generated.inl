@@ -1359,6 +1359,7 @@ struct ParticleMaterialValues
     float4 spriteTime;
     // The scene around the pixel (soft-particles.md), in metres: x how far the scene's depth lies behind the pixel
     // along the view axis, y the pixel's distance from the camera. 65504 (far) where unknown: nothing fades.
+    // z is 1 where the material sees U from 0 to 1 in every repeat: a ribbon with Tile or Tile (World).
     float4 view;
     // The draw's LOD transition in this view (quality-lod.md 8.2f.9), as engines store it: 1 - fade, 1 - progress,
     // direction. Zero (nothing set) reads fully shown.
@@ -1949,8 +1950,9 @@ float4 PixelImage(uint op, uint variant, uint table, uint firstConstant, float4 
     if (op == LIBERA_STEP_TEXTURE_SAMPLE || op == LIBERA_STEP_SPRITE_FLIPBOOK)
     {
         uint slot = uint(max(b.x, 0.0f)); // PixelTexture knows how many there are
-        v = PixelTexture(slot, place LIBERA_CONTEXT_ARGS);
-        if (blend > 0.0f) v = lerp(v, PixelTexture(slot, nextPlace LIBERA_CONTEXT_ARGS), blend);
+        // #647: a picture with mipmaps is read as fine as the pixels of the surface are. A cell covers a part of its picture.
+        v = PixelTexture(slot, place, op == LIBERA_STEP_SPRITE_FLIPBOOK ? ParticleSpriteCellSlope(slope, particle.spriteCurrent) : slope LIBERA_CONTEXT_ARGS);
+        if (blend > 0.0f) v = lerp(v, PixelTexture(slot, nextPlace, ParticleSpriteCellSlope(slope, particle.spriteNext) LIBERA_CONTEXT_ARGS), blend);
     }
     return v;
 }
@@ -1975,6 +1977,9 @@ float4 EvaluatePixel(float2 uv, ParticleMaterialValues particle LIBERA_CONTEXT_P
     // Taken once, outside the loop: a pixel shader may only ask for it here.
     float2 pixelSize = LIBERA_PIXEL_SIZE(uv);
     float4 slope = LIBERA_PIXEL_SLOPE(uv);
+    // After the slope: U jumps back at the end of a repeat, and a slope taken there would draw a line of the smallest mipmap.
+    // -1 asks for it: above 0 the place holds the time of a particle that has its own (the sprites of Godot).
+    uv = float2(particle.view.z < -0.5f ? uv.x - floor(uv.x) : uv.x, uv.y);
     float4 zero = float4(0.0f, 0.0f, 0.0f, 0.0f);
     LIBERA_PIXEL_REGISTERS(uv)
     uint steps = LIBERA_CONST(StepCount);

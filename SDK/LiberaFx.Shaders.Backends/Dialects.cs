@@ -31,6 +31,8 @@ internal sealed class HlslDialect(Func<ShaderModule, string, string> name, bool 
         resource.Rows ? RowsStore(ResourceName(module, resource), coord, value) : $"{ResourceName(module, resource)}[{coord}]={value}";
     public override string SampleLevel(ShaderModule module, ShaderResource resource, string uv, string lod) =>
         $"{ResourceName(module, resource)}.SampleLevel({ResourceName(module, module.Resource(resource.Sampler ?? throw new InvalidDataException($"'{resource.Name}' has no sampler.")))},{uv},{lod})";
+    public override string SampleGrad(ShaderModule module, ShaderResource resource, string uv, string acrossX, string acrossY) =>
+        $"{ResourceName(module, resource)}.SampleGrad({ResourceName(module, module.Resource(resource.Sampler ?? throw new InvalidDataException($"'{resource.Name}' has no sampler.")))},{uv},{acrossX},{acrossY})";
     public override string Splat4(string value) => $"((float4)({value}))";
     public override string Unroll => "[unroll]";
     public override string Loop => "[loop]";
@@ -144,6 +146,8 @@ internal sealed class GlslDialect(bool material, bool include = false) : ShaderD
     };
     public override string SampleLevel(ShaderModule module, ShaderResource resource, string uv, string lod) =>
         $"textureLod({ResourceName(module, resource)},{uv},float({lod}))";
+    public override string SampleGrad(ShaderModule module, ShaderResource resource, string uv, string acrossX, string acrossY) =>
+        $"textureGrad({ResourceName(module, resource)},{uv},{acrossX},{acrossY})";
     public override string Splat4(string value) => $"vec4({value})";
     public override string Transform(string matrix, string vector) => $"({matrix}*{vector})";
     public override string Count(ShaderModule module, ShaderResource resource) => $"uint({ResourceName(module, resource)}.length()){RowsDivisor(module, resource)}";

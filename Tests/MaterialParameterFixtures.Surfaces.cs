@@ -24,7 +24,6 @@ namespace LiberaFx.Tests;
 //   surface-{few}-bright.lfxp           Alpha with green 1.6 at opacity 0.5
 //   surface-{plain}-plain.lfxp          no material; the Render Graph's Color is green 0.5 with alpha 1.5, or -0.5 (-plainunder)
 //   surface-{plain}-plainbright.lfxp    the same with the Color (4, 2, 1) and alpha 0.1, #223: light above 1 is not cut
-//   surface-direct-sprite-plainadd.lfxp the built-in sprite material that adds, with alpha 0.5, or 1.5 (-plainaddover)
 //   surface-{cpu,gpu}-metaball-tint.lfxp the Alpha material is green 1, the Render Graph's Color green 0.5 with alpha 0.5: as -alpha
 //   surface-{cpu,gpu}-metaball-tintover.lfxp   #567: green 0.25 times a Color of 2 with alpha 1.5: as -over; -tintunder: alpha -0.5, as -under
 //   sides-{renderer}-{one,two}.lfxp    -alpha with Double sided off and on: a closed shape is one layer or two
@@ -56,10 +55,6 @@ internal static partial class MaterialParameterFixtures
             foreach (var (name, alpha) in new[] { ("plain", 1.5), ("plainunder", -0.5) })
                 File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}-{name}.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Colored(Surface(renderer, ""), [0, 0.5f, 0], material: null, alpha))));
-        foreach (var (name, alpha) in new[] { ("plainadd", 0.5), ("plainaddover", 1.5) })
-            File.WriteAllBytes(Path.Combine(directory, $"surface-direct-sprite-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
-                Colored(Surface("direct-sprite", ""), [0, 0.5f, 0], Node("EngineMaterial", Parameter("materialSchema", "string",
-                    RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, SpriteMaterial.DefaultAdditive, "", [])]))), alpha))));
         foreach (var renderer in new[] { "direct-sprite", "direct-ribbon" })
             File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}-plainbright.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(
                 Colored(Surface(renderer, ""), [4, 2, 1], material: null, 0.1))));

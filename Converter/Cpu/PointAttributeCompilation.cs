@@ -214,7 +214,7 @@ public static class PointAttributeCompilation
                 throw new InvalidDataException($"'{node.Name}' has both a Procedural Texture and an engine texture. Keep one.");
             var source = graph.Nodes.FirstOrDefault(item => item.Id == wires[0].SourceNodeId);
             if (source is null || ProceduralResourceSchema.Name(source.Kind) != "ProceduralTexture" || wires[0].SourcePortId is not (null or "value"))
-                throw new InvalidDataException($"'{node.Name}' takes a Procedural Texture in its Procedural Texture pin.");
+                throw new InvalidDataException($"'{node.Name}' takes a Procedural Texture in its Procedural Texture pin. Choose an engine texture on the node itself.");
             var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(source));
             if (recipe.Operations.Any(operation => ProceduralResourceSchema.SamplesTexture(operation.Kind)))
                 throw new InvalidDataException($"'{source.Name}' samples another texture; a Point Texture reads a Procedural Texture that stands alone.");

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Converter.Cpu;
@@ -22,7 +23,8 @@ internal static class ProceduralProgramBindings
             return null;
         }
         if (edges.Length != 1 || !nodes.TryGetValue(edges[0].SourceNodeId, out var source) ||
-            ProceduralResourceSchema.Name(source.Kind) != expected && !(expected == "ProceduralModel" && VertexAnimationPins.Is(source.Kind)) || edges[0].SourcePortId != "value" ||
+            ProceduralResourceSchema.Name(source.Kind) != expected && !(expected == "ProceduralModel" && VertexAnimationPins.Is(source.Kind)) &&
+            !(expected == "ProceduralTexture" && EngineTextureWiring.IsEngineTexture(source.Kind)) || edges[0].SourcePortId != "value" ||
             !(scopes.GetValueOrDefault(consumer.Id) ?? []).SequenceEqual(scopes.GetValueOrDefault(source.Id) ?? []))
         {
             throw new InvalidDataException($"Procedural input '{port}' requires one {expected} output in the same instance scope.");
@@ -31,7 +33,7 @@ internal static class ProceduralProgramBindings
     }
 
     internal static object[] Resources(IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes,
-        ILookup<Guid, GraphConnectionSnapshot> incoming, IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> scopes)
+        ILookup<Guid, GraphConnectionSnapshot> incoming, IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> scopes, IRenderResourceBindingContext? resources)
     {
         var result = new List<object>();
         ProceduralRecipe Recipe(GraphNodeSnapshot node)
@@ -89,12 +91,17 @@ internal static class ProceduralProgramBindings
                 result.Add(new { nodeId = node.Id, kind = VertexAnimationPins.NodeType, name = Short(node.Name), animationFrames = new { base64 = VertexAnimationPins.Frames(node) } });
                 continue;
             }
+            if (EngineTextureWiring.IsEngineTexture(node.Kind))
+            {
+                result.Add(new { nodeId = node.Id, kind = EngineTextureWiring.Kind, name = Short(node.Name), path = EngineTextureWiring.Path(node, scopes.GetValueOrDefault(node.Id) ?? [], resources) });
+                continue;
+            }
             var kind = ProceduralResourceSchema.Name(node.Kind)!;
             var recipe = Recipe(node);
             var effective = ProceduralResourceSchema.EffectiveBlocks(node);
             var read = kind == "ProceduralMaterial" ? Textures(node, recipe) : [];
             if (read.FirstOrDefault(texture => texture.Producer is null) is { } unwired)
-                throw new InvalidDataException($"Procedural Material '{node.Name}' ({node.Id}) samples texture {unwired.Slot}, but no Procedural Texture is wired to its pin texture{unwired.Slot}, and no Fluid 2D shows its picture there.");
+                throw new InvalidDataException($"Procedural Material '{node.Name}' ({node.Id}) samples texture {unwired.Slot}, but no Procedural Texture or Engine Texture is wired to its pin texture{unwired.Slot}, and no Fluid 2D shows its picture there.");
             if (read.Count > ProceduralResourceSchema.MaximumTextures)
             {
                 var extra = read[ProceduralResourceSchema.MaximumTextures];

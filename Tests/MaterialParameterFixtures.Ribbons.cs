@@ -12,6 +12,7 @@ namespace LiberaFx.Tests;
 //                                 values it was laid with; random value and Custom0 are the same along a trail
 //   color-{cpu,gpu}-trail.lfxp    its Particle Color: white, the strip's colour after the Render Graph (the particles are red)
 //   tile-{cpu,gpu}-chain.lfxp     its UV, (U, V, 0), with Tile every 0.25 m: U runs from 0 to 1 in every repeat
+//   tilepicture-{cpu,gpu}-chain.lfxp   the same with an Engine Texture in its first texture slot (#647)
 //   tile-direct-ribbon.lfxp       the same on a Point List of one metre
 //   normal-{cpu,gpu}-chain.lfxp   its Surface Normal / 2 + 0.5 in the axes of the world (#490); normalcamera-*: in those of the camera.
 //                                 The strips do not turn to the camera: they face (0.6, 0, -0.8), to the right and to the front
@@ -39,6 +40,7 @@ internal static partial class MaterialParameterFixtures
             Save($"values-{engine}-trail", Linked(RibbonGraph(engine, "TopologyTrail", values), values));
             Save($"color-{engine}-trail", RibbonGraph(engine, "TopologyTrail", Pixel(37)));
             Save($"tile-{engine}-chain", RibbonGraph(engine, "TopologyChain", Pixel(0), Tile));
+            Save($"tilepicture-{engine}-chain", WithPicture(RibbonGraph(engine, "TopologyChain", Pixel(30), Tile)));
             Save($"normal-{engine}-chain", RibbonGraph(engine, "TopologyChain", Normal(false), Turned));
             Save($"bump-{engine}-chain", RibbonGraph(engine, "TopologyChain", Bumped(false), Turned));
             Save($"bumpmirror-{engine}-chain", Mirrored(RibbonGraph(engine, "TopologyChain", Bumped(false), Turned)));
@@ -67,6 +69,13 @@ internal static partial class MaterialParameterFixtures
             ? Changed(node, RibbonRendererSchema.Is, card => Link(recipe, attribute.Contains(':') ? attribute : card.Kind == RibbonRendererSchema.GpuKind
                 ? GpuAttribute(new(attribute, LiberaFx.Converter.Gpu.GpuType.Float)) : ParticleAttributeFixtures.Pin(attribute), 0)(card)) : node)]
     };
+
+    private static GraphSnapshot WithPicture(GraphSnapshot graph)
+    {
+        var picture = Node(EngineTextureWiring.Kind, Parameter(EngineTextureWiring.Location, "string", "/Game/LiberaTests/T_Repeat.T_Repeat"));
+        var material = graph.Nodes.Single(node => ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial");
+        return graph with { Nodes = [.. graph.Nodes, picture], Connections = [.. graph.Connections, new(picture.Id, material.Id, "texture0", "value")] };
+    }
 
     // #494: the edges by the author's own direction.
     private static GraphSnapshot Given(GraphSnapshot graph, double sign = 1) => graph with
