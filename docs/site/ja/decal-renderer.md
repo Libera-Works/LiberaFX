@@ -44,7 +44,7 @@ Render Graph（[Decal の契約](render-graph.md#decal-contract)）が、パー�
 | Position | 位置 | パーティクルの位置 | 箱の中心。 |
 | X Axis・Y Axis・Z Axis | 方向 | X・Y・Z | 箱の軸。デカールは **−Y Axis** の向きに投影します。Y Axis が貼り付く面の法線なので、既定の箱は地面に寝ています。 |
 | Size | Vector3 | `[1, 0.5, 1]` | 幅（X）・投影の深さ（Y）・長さ（Z）。単位はメートル。 |
-| Color | 色 | パーティクルの色 | デカールの色を掛けます。アルファで薄くなります。Unity の Engine Material に色が届くのは、`_LiberaDecalColor` という名前の Color のプロパティを持つときだけです（[エンジンの違い](engine-differences.md#notes)）。 |
+| Color | 色 | パーティクルの色 | デカールの色を掛けます。マテリアルがないときは面の色なので、1 より大きい値は 1 として扱います。マテリアルには値がそのまま届くので、エミッシブのマテリアルは明るく光らせられます。アルファで薄くなります。Unity の Engine Material に色が届くのは、`_LiberaDecalColor` という名前の Color のプロパティを持つときだけです（[エンジンの違い](engine-differences.md#notes)）。 |
 
 マテリアルの絵の向きは、どのエンジンでも同じです。絵の**右は X Axis の向き**、**上は Z Axis の向き**です。軸が既定のままなら、真上から見て右が +X、上が +Z になります。向きを変えるには、X Axis と Z Axis をいっしょに回します。Direct Draw なら Draw Matrix でも回せます。つま先が絵の上にある足あとは、Z Axis の向きに歩きます。正方形でない箱では、絵の幅が Size の X に、高さが Size の Z に合います。
 

@@ -118,6 +118,8 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 				var texel := Color(texels[index * 4], texels[index * 4 + 1], texels[index * 4 + 2], texels[index * 4 + 3])
 				# Compatibility takes the numbers of every texture for sRGB, also of one with floats
 				image.set_pixel(index % width, index / width, texel.linear_to_srgb() if RenderingServer.get_current_rendering_method() == "gl_compatibility" else texel)
+			if texture["mips"]:
+				image.generate_mipmaps()
 			player.set_texture_binding(texture["identity"], ImageTexture.create_from_image(image))
 		if RenderingServer.get_rendering_device() == null:
 			# Compatibility shows a still Procedural Texture from the picture that an import makes (liberafx_texture_assets.gd)
@@ -158,6 +160,13 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 #include \"res://addons/liberafx/shaders/libera_color.gdshaderinc\"
 void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 			if player.set_material_binding(identity, plain) != 0:
+				return "Bind the material " + identity
+		for identity in effect["glowing"]:
+			var glow := StandardMaterial3D.new()
+			glow.albedo_texture = filled(Color.BLACK)
+			glow.emission_enabled = true
+			glow.emission_texture = filled(Color(.4, .4, .4))
+			if player.set_material_binding(identity, glow) != 0:
 				return "Bind the material " + identity
 		if effect["spline"]:
 			lay_spline(holder, effect["spline"], true)
@@ -619,6 +628,12 @@ func publish(step: Dictionary) -> void:
 				"Radius": values.append(n[0])
 				_: values.append(Vector4(n[0], 0, 0, 0))
 		source.set_point_attribute(attribute["name"], values)
+
+
+func filled(color: Color) -> ImageTexture:
+	var image := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	image.fill(color)
+	return ImageTexture.create_from_image(image)
 
 
 func turned(degrees: float, about: Array) -> Basis:

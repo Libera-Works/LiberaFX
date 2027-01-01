@@ -40,9 +40,9 @@ class Effect:
                  cpu: tuple | dict[str, str] = (), names: str = '', interpolate: bool | None = None, values: tuple = (),
                  nodes: dict[str, str] | None = None, turn: float = 0, about: tuple = (0, 1, 0), scale: tuple = (1, 1, 1),
                  plays: bool = True, published: tuple = (), instances: dict[str, tuple[str, tuple]] | None = None,
-                 textures: dict[str, tuple] | None = None, rows: str = 'top', spline: tuple = (), fluids: bool = False, topologies: tuple = (),
+                 textures: dict[str, tuple] | None = None, rows: str = 'top', mips: bool = False, spline: tuple = (), fluids: bool = False, topologies: tuple = (),
                  meshes: dict[str, str] | None = None, depth: bool = False, orthographic: bool = False, compute: bool | None = None,
-                 colored: tuple = ()):
+                 colored: tuple = (), glowing: tuple = ()):
         """effect: below the fixtures, with a .txt of '<role> <node id>' lines beside it (names of the systems; not needed for GPU systems
         alone). cpu: the roles of the CPU systems that are read, or role -> cell(). gpu: role -> capacity of the GPU systems that are read;
         with 0, or one that several have, they are taken in the order of the engine. manual_root: the root does not end by itself. names:
@@ -51,11 +51,12 @@ class Effect:
         about, scale: how the owner stands at first. plays: False: Scene.play starts it. published: the roles of the GPU systems whose published
         points every read has. instances: role -> (a file with the 16 bytes of a Spawnable Group, the Properties that every read has of its instances).
         textures: identity in the effect -> four colours (r, g, b, a) of a picture of 2 x 2 texels, or (texels in a row, all colours); the first row on top, or with rows='v0'
-        where V is 0 in the engine (docs/site/engine-differences.md, Point Texture). spline: the points of a
+        where V is 0 in the engine (docs/site/engine-differences.md, Point Texture). mips: they have smaller copies, as an imported picture does. spline: the points of a
         closed Bezier curve of the engine on the owner, each (point, the handle that leaves it); the other handle points the other way (Scene.spline). fluids:
         every read has the fluids that Fields read, and what else of the graphics card comes back to the CPU. meshes: identity in the effect -> 'cube',
         'cone' or 'plane', the shape of the engine, 1 m large, the cone with its tip up, the plane seen only from above. colored: the identities of Engine
-        Materials that get one of the engine without light, which shows its parameter Color. depth: the Scene Depth shows the plane z = 0, seen from z = 5 against z. orthographic: this view has no
+        Materials that get one of the engine without light, which shows its parameter Color. glowing: of those that get one for a decal, black and with a grey
+        light of its own. depth: the Scene Depth shows the plane z = 0, seen from z = 5 against z. orthographic: this view has no
         perspective and is 8 m wide, and a step .5 m high fills the quarter of it where x and y are above 2. compute: whether the
         topologies of the CPU particles are made on the graphics card, else as the engine has it. topologies: the roles of the GPU systems whose joined lines, and whose
         particles as they are drawn, every read has."""
@@ -65,8 +66,8 @@ class Effect:
         self.interpolate, self.values, self.nodes = interpolate, list(values), nodes or {}
         self.turn, self.about, self.scale = turn, list(about), list(scale)
         self.plays, self.published, self.instances = plays, list(published), instances or {}
-        self.textures, self.rows, self.spline, self.fluids, self.topologies = textures or {}, rows, spline, fluids, list(topologies)
-        self.colored = list(colored)
+        self.textures, self.rows, self.mips, self.spline, self.fluids, self.topologies = textures or {}, rows, mips, spline, fluids, list(topologies)
+        self.colored, self.glowing = list(colored), list(glowing)
         self.orthographic = orthographic
         self.meshes, self.depth, self.compute = meshes or {}, depth, '' if compute is None else 'on' if compute else 'off'
 
@@ -79,10 +80,10 @@ class Effect:
             raise ValueError(f'no effect {fixtures / self.effect}')
         return {'effect': self.effect, 'manualRoot': self.manual_root, 'position': self.position, 'values': self.values,
                 'plays': self.plays, 'published': self.published, 'fluids': self.fluids, 'topologies': self.topologies,
-                'textures': [{'identity': identity, 'rows': self.rows, 'width': width, 'texels': [value for texel in texels for value in texel]}
+                'textures': [{'identity': identity, 'rows': self.rows, 'mips': self.mips, 'width': width, 'texels': [value for texel in texels for value in texel]}
                              for identity, (width, texels) in ((identity, given if len(given) == 2 else (2, given)) for identity, given in self.textures.items())],
                 'depth': self.depth, 'orthographic': self.orthographic, 'compute': self.compute,
-                'colored': self.colored,
+                'colored': self.colored, 'glowing': self.glowing,
                 'meshes': [{'identity': identity, 'shape': shape} for identity, shape in self.meshes.items()],
                 'spline': _knots(self.spline),
                 'instances': [{'role': role, 'node': str(uuid.UUID(bytes=(fixtures / file).read_bytes())), 'values': list(names)}

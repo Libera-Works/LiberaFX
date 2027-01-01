@@ -65,7 +65,7 @@ void placeRows(Emitter& emitter, Node3D& root, GpuDecalState& state)
     for (auto row = std::size_t{}; stride > 0 && row + stride <= rows.size(); row += stride)
     {
         auto box = decal::Box{};
-        if (!decal::box(rows.data() + row, slots.data(), box)) continue; // a dead slot's zero row
+        if (!decal::box(rows.data() + row, slots.data(), box, !emitter.spriteMaterial.engine.is_valid())) continue; // a dead slot's zero row
         if (shown >= state.decals.size())
         {
             const auto decal = server->decal_create();

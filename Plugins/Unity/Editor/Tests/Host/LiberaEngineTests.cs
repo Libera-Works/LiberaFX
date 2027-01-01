@@ -30,7 +30,7 @@ namespace LiberaFx.Unity.Editor
         [Serializable] class Scene { public string name, wrong, only; public View view, beside; public string[] shared; public Effect[] effects; public Step[] steps; }
         [Serializable] class View { public float metres, fov; public float[] eye, at, up; public bool ground, white; public int size; public float[] sun; public string shows; }
         [Serializable] class Effect { public string effect, interpolate, compute; public bool manualRoot, plays, fluids, depth, orthographic; public string[] published, topologies, colored; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
-        [Serializable] class Picture { public string identity, rows; public int width; public float[] texels; }
+        [Serializable] class Picture { public string identity, rows; public bool mips; public int width; public float[] texels; }
         [Serializable] class Shape { public string identity, shape; }
         [Serializable] class Knot { public float[] point, before, after; }
         [Serializable] class Group { public string role, node; public string[] values; }
@@ -313,10 +313,10 @@ namespace LiberaFx.Unity.Editor
         // Rows of a Unity texture go from the bottom to the top.
         static LiberaFxUnityRenderAssetBinding Texture(Picture picture)
         {
-            var texture = new Texture2D(picture.width, picture.texels.Length / 4 / picture.width, TextureFormat.RGBAFloat, false, true);
+            var texture = new Texture2D(picture.width, picture.texels.Length / 4 / picture.width, TextureFormat.RGBAFloat, picture.mips, true);
             var texels = Enumerable.Range(0, picture.texels.Length / 4).Select(index => new Color(picture.texels[index * 4], picture.texels[index * 4 + 1], picture.texels[index * 4 + 2], picture.texels[index * 4 + 3])).ToArray();
             texture.SetPixels(picture.rows == "v0" ? texels : Enumerable.Range(0, texture.height).Reverse().SelectMany(row => texels.Skip(row * picture.width).Take(picture.width)).ToArray());
-            texture.Apply(false);
+            texture.Apply(picture.mips);
             return new LiberaFxUnityRenderAssetBinding { assetIdentity = picture.identity, texture = texture, defaultMaterials = new[] { new Material(Shader.Find("Hidden/LiberaFx/Verification/VertexColor")) } };
         }
 

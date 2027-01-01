@@ -25,7 +25,7 @@ namespace LiberaFx.Unity
         {
             internal Material material;
             internal Texture2D texture; // the default decal's 1 x 1 Base_Map
-            internal Color32 key;
+            internal Color32 key; // sRGB steps; the alpha doubles them that many times (#647: brighter than white)
             internal int users;
             internal bool idle; // in the idle list
         }
@@ -100,7 +100,7 @@ namespace LiberaFx.Unity
             }
         }
 
-        /// <summary>The copy of this linear colour (0..1); exact is false when the nearest one in use stands in for it.</summary>
+        /// <summary>The copy of this linear colour; exact is false when the nearest one in use stands in for it.</summary>
         internal Entry Acquire(Color linear, out bool exact)
         {
             var key = Key(linear);
@@ -162,7 +162,8 @@ namespace LiberaFx.Unity
             foreach (var entry in entries.Values)
             {
                 int r = entry.key.r - key.r, g = entry.key.g - key.g, b = entry.key.b - key.b;
-                var distance = r * r + g * g + b * b;
+                var brighter = (entry.key.a - key.a) * 255;
+                var distance = r * r + g * g + b * b + brighter * brighter;
                 if (distance >= least) continue;
                 least = distance;
                 nearest = entry;
@@ -175,7 +176,8 @@ namespace LiberaFx.Unity
             // #282: a LIBERA FX colour is linear already: SetVector (SetColor would convert it once more in a Linear
             // project) and a linear texture, of halves because 8 linear bits are coarse in the dark.
             var linear = new Color(Mathf.GammaToLinearSpace(entry.key.r / 255f), Mathf.GammaToLinearSpace(entry.key.g / 255f),
-                Mathf.GammaToLinearSpace(entry.key.b / 255f), 1);
+                Mathf.GammaToLinearSpace(entry.key.b / 255f), 1) * (1 << entry.key.a);
+            linear.a = 1;
             if (!baseMap)
             {
                 if (entry.material.HasProperty(DecalColorId)) entry.material.SetVector(DecalColorId, linear);
@@ -188,9 +190,15 @@ namespace LiberaFx.Unity
             entry.material.SetTexture(BaseMapId, entry.texture);
         }
 
-        internal static Color32 Key(Color linear) => new Color32(Channel(linear.r), Channel(linear.g), Channel(linear.b), 255);
+        internal static Color32 Key(Color linear)
+        {
+            var doubled = Mathf.Clamp(Mathf.CeilToInt(Mathf.Log(Mathf.Max(linear.maxColorComponent, 1), 2)), 0, 16);
+            var scale = 1f / (1 << doubled);
+            return new Color32(Channel(linear.r * scale), Channel(linear.g * scale), Channel(linear.b * scale), (byte)doubled);
+        }
+
         private static byte Channel(float linear) => (byte)Mathf.RoundToInt(Mathf.Clamp01(Mathf.LinearToGammaSpace(Mathf.Clamp01(linear))) * 255f);
-        private static int Pack(Color32 key) => key.r << 16 | key.g << 8 | key.b;
+        private static int Pack(Color32 key) => key.a << 24 | key.r << 16 | key.g << 8 | key.b;
 
         private static void Destroy(UnityEngine.Object value)
         {

@@ -2436,7 +2436,7 @@ namespace LiberaFx
     {
         internal uint structSize, count, stride;
         internal fixed int slots[6];
-        internal uint reserved;
+        internal uint plain;
         internal double* rows64;
         internal float* rows32;
     }

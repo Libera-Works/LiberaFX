@@ -3293,7 +3293,7 @@ static_assert(offsetof(LiberaDecalRows, structSize) == 0, "LiberaDecalRows.struc
 static_assert(offsetof(LiberaDecalRows, count) == 4, "LiberaDecalRows.count");
 static_assert(offsetof(LiberaDecalRows, stride) == 8, "LiberaDecalRows.stride");
 static_assert(offsetof(LiberaDecalRows, slots) == 12, "LiberaDecalRows.slots");
-static_assert(offsetof(LiberaDecalRows, reserved) == 36, "LiberaDecalRows.reserved");
+static_assert(offsetof(LiberaDecalRows, plain) == 36, "LiberaDecalRows.plain");
 static_assert(offsetof(LiberaDecalRows, rows64) == 40, "LiberaDecalRows.rows64");
 static_assert(offsetof(LiberaDecalRows, rows32) == (sizeof(void*) == 8 ? 48 : 44), "LiberaDecalRows.rows32");
 static_assert(sizeof(LiberaDecalBox) == 120, "LiberaDecalBox");

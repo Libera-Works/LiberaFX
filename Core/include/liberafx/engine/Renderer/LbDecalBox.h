@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -30,9 +31,10 @@ inline auto normalFade(double maxAngle) noexcept -> float
 // A smaller box draws nothing. Cubic metres.
 inline constexpr auto kLbSmallestVolume = 1e-12;
 
+// plain: no material is connected. Its colour is that of a surface, 0 to 1; a material gets the full value, for its glow (#647).
 // False: there is no decal. The box has no volume, as that of a dead slot's zero row, or a number is not finite.
 template <class Real, class Index>
-auto box(const Real* row, const Index* slots, Box& out) noexcept -> bool
+auto box(const Real* row, const Index* slots, Box& out, bool plain = false) noexcept -> bool
 {
     auto finite = true;
     const auto read = [&](std::size_t slot, std::size_t lane) {
@@ -48,6 +50,7 @@ auto box(const Real* row, const Index* slots, Box& out) noexcept -> bool
         m[lane * 4 + 3] = read(Position, lane);
     }
     for (auto lane = std::size_t{}; lane < 4; ++lane) made.color[lane] = static_cast<float>(read(Colour, lane));
+    if (plain) for (auto& value : made.color) value = std::clamp(value, 0.f, 1.f);
     const auto volume = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]);
     if (!finite || !std::isfinite(volume) || std::abs(volume) < kLbSmallestVolume) return false;
     out = made;

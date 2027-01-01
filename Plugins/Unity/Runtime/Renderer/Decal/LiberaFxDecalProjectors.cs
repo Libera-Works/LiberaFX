@@ -184,7 +184,7 @@ namespace LiberaFx.Unity
             if (count <= 0) return;
             LiberaFxReusedArrays.Grow(ref boxes, count);
             var input = new NativeDecalRows { structSize = (uint)sizeof(NativeDecalRows), count = (uint)count, stride = (uint)stride,
-                rows64 = rows64, rows32 = rows32 };
+                rows64 = rows64, rows32 = rows32, plain = material == null ? 1u : 0u };
             for (var slot = 0; slot < 6; ++slot) input.slots[slot] = slots[slot];
             uint made;
             NativeResult result;
@@ -204,7 +204,7 @@ namespace LiberaFx.Unity
 
         private void Tint(int index, Component projector, Color color)
         {
-            var rgb = new Color(Finite(color.r), Finite(color.g), Finite(color.b), 1);
+            var rgb = new Color(color.r, color.g, color.b, 1);
             if (tints[index] == rgb && !nearest[index]) return; // one in the nearest colour asks again each frame
             tints[index] = rgb;
             if (colors == null || materialProperty == null) return;
@@ -218,8 +218,6 @@ namespace LiberaFx.Unity
             if (tinted[index] == before || !projector) return;
             materialProperty.SetValue(projector, white ? SourceMaterial : tinted[index].material);
         }
-
-        private static float Finite(float value) => float.IsFinite(value) ? Mathf.Clamp01(value) : 1;
 
         internal static HideFlags ProjectorHideFlags(bool playing) =>
             playing ? HideFlags.DontSaveInBuild | HideFlags.NotEditable : HideFlags.DontSave | HideFlags.NotEditable;
@@ -250,14 +248,14 @@ namespace LiberaFx.Unity
                 nearest.Add(false);
             }
             return projectors[index];
+        }
+
         // #647: URP's decal shader takes 45 * (1 - cosine) squared for the angle in degrees between a surface and the decal
         // (ShaderPassDecal.hlsl), so a projector told 45 ends at 90. This is what to tell it for a true angle.
         private static float ProjectorAngle(float degrees)
         {
             var part = 1 - Mathf.Cos(degrees * Mathf.Deg2Rad);
             return 45 * part * part;
-        }
-
         }
 
         private static Action<T> Setter<T>(PropertyInfo property, Component projector) =>

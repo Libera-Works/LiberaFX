@@ -4981,7 +4981,9 @@
         },
         "decal_off": {},
         "decal_box": {},
-        "decal_angle": {}
+        "decal_angle": {},
+        "decal_bright": {},
+        "decal_glow": {}
       },
       "smoke": {
         "dotnet": ["--decal-renderer"],

@@ -194,7 +194,7 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
     {
         const auto* row = renderable.renderOutputs.data() + index * stride;
         auto box = decal::Box{};
-        if (!decal::box(row, slots.data(), box)) continue;
+        if (!decal::box(row, slots.data(), box, !draw.material.engine.is_valid())) continue;
         // effect world back in the draw space
         const auto placed = evalInverse * decal_box::transformOf(box);
         const auto color = decal_box::colorOf(box);

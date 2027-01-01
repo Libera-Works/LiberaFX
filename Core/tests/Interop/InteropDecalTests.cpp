@@ -41,6 +41,7 @@ void check()
     add(row);
     row = rowOf();
     row[9] = -2; // mirrored: it has a volume
+    row[12] = 2; // brighter than white (#647)
     add(row);
 
     auto input = LiberaDecalRows{};
@@ -53,7 +54,9 @@ void check()
     LiberaDecalBox out[6]{};
     auto count = 9u;
     LIBERAFX_CHECK(libera_decal_boxes(&input, out, &count) == LIBERA_OK && count == 2);
-    LIBERAFX_CHECK(out[0].row == 1 && out[1].row == 5 && out[1].box[4] == -2);
+    LIBERAFX_CHECK(out[0].row == 1 && out[1].row == 5 && out[1].box[4] == -2 && out[1].color[0] == 2);
+    input.plain = 1;
+    LIBERAFX_CHECK(libera_decal_boxes(&input, out, &count) == LIBERA_OK && count == 2 && out[1].color[0] == 1 && out[1].color[1] == .5f);
     // Columns: X times 2, Y times 3, Z times 4, the centre.
     const double expected[12] = {0, -3, 0, 10, 2, 0, 0, 20, 0, 0, 4, 30};
     for (auto index = 0; index < 12; ++index) LIBERAFX_CHECK(out[0].box[index] == expected[index]);

@@ -18,7 +18,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDecalRows {
     uint32_t count;
     uint32_t stride;         /* numbers in a row */
     int32_t slots[6];        /* of position, xAxis, yAxis, zAxis, size, color, as LiberaDrawDescription.renderSlots */
-    uint32_t reserved;
+    uint32_t plain;          /* 1: no material is connected, and the colour is that of a surface, 0 to 1 */
     const double* rows64;
     const float* rows32;
 } LiberaDecalRows;

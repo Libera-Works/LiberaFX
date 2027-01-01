@@ -44,7 +44,7 @@ The Render Graph ([Decal contract](render-graph.md#decal-contract)) places one b
 | Position | Position | the particle's position | Centre of the box. |
 | X Axis, Y Axis, Z Axis | Direction | X, Y, Z | The box's axes. The decal projects along **−Y Axis**: Y Axis is the normal of the surface it lands on, so the default box lies on the ground. |
 | Size | Vector3 | `[1, 0.5, 1]` | Width (X), projection depth (Y) and length (Z) in metres. |
-| Color | Color | the particle's color | Tints the decal. Its alpha fades it out. In Unity an Engine Material receives the tint only through a Color property named `_LiberaDecalColor` ([Engine differences](engine-differences.md#notes)). |
+| Color | Color | the particle's color | Tints the decal. Without a material it is the color of a surface, and a value above 1 counts as 1. A material gets the full value, so that an emissive one can glow. Its alpha fades it out. In Unity an Engine Material receives the tint only through a Color property named `_LiberaDecalColor` ([Engine differences](engine-differences.md#notes)). |
 
 The material's picture lies the same way in every engine: its **right side points along X Axis** and its **top along Z Axis**. With the default axes, seen from above, right is +X and top is +Z. To turn a mark, turn X Axis and Z Axis together; a Direct Draw can also turn it with its Draw Matrix. A footprint whose toes are at the top of the picture walks along Z Axis. On a box that is not square, the picture's width follows Size X and its height Size Z.
 

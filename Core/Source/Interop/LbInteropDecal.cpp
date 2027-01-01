@@ -16,7 +16,7 @@ auto boxes(const Real* values, const LiberaDecalRows& rows, LiberaDecalBox* out)
     for (auto row = 0u; row < rows.count; ++row)
     {
         auto made = decal::Box{};
-        if (!decal::box(values + std::size_t{row} * rows.stride, rows.slots, made)) continue;
+        if (!decal::box(values + std::size_t{row} * rows.stride, rows.slots, made, rows.plain != 0)) continue;
         auto& to = out[count++];
         std::copy(made.rows.begin(), made.rows.end(), to.box);
         std::copy(made.color.begin(), made.color.end(), to.color);
