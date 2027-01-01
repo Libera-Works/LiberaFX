@@ -2,6 +2,7 @@
 #include "LbCostTiming.h"
 #include "LbGlobalGameIoInternal.h"
 #include "../Fields/LbWorldField.h"
+#include "../Math/LbDeterministicMath.h"
 #include "../PointSets/LbSharedPointSetsInternal.h"
 #include "LbEffectWorldBudget.h"
 #include <algorithm>
@@ -781,8 +782,8 @@ void fieldPush(const FieldPhysicsEvent &event, const double body[3], double velo
     if (event.forceMode == 1) std::copy_n(axis, 3, way);
     if (event.forceMode == 2)
         for (auto i = 0; i < 3; ++i) way[i] = axis[(i + 1) % 3] * away[(i + 2) % 3] - axis[(i + 2) % 3] * away[(i + 1) % 3];
-    const auto length = event.forceMode == 1 ? 1.0 : std::hypot(way[0], way[1], way[2]);
-    const auto weight = event.radius > 0 ? std::max(0.0, 1 - std::hypot(away[0], away[1], away[2]) / event.radius) : 0.0;
+    const auto length = event.forceMode == 1 ? 1.0 : math::deterministic::hypot(way[0], way[1], way[2]);
+    const auto weight = event.radius > 0 ? std::max(0.0, 1 - math::deterministic::hypot(away[0], away[1], away[2]) / event.radius) : 0.0;
     for (auto i = 0; i < 3; ++i) velocity[i] = length > 0 ? way[i] / length * event.speed * weight : 0.0;
 }
 Result EffectWorld::claimOwnerThread() noexcept
