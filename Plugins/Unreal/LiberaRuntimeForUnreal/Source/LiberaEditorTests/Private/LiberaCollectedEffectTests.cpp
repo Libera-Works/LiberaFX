@@ -36,7 +36,6 @@ static TSet<FObjectKey> Objects()
 static TArray<FString> Left(FAutomationTestBase& test, const FString& file, EEnd end)
 {
     CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
-    const auto before = Objects();
     auto held = TStrongObjectPtr<UObject>{};
     auto made = TArray<TPair<FWeakObjectPtr, FString>>{};
     {
@@ -48,12 +47,17 @@ static TArray<FString> Left(FAutomationTestBase& test, const FString& file, EEnd
         auto scene = FGameScene{test};
         scene.World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &init);
         scene.World->SetGameInstance(instance);
+        // What the engine makes for each world is not looked for, as the engine keeps some of it (a pool of Niagara's). The world itself is.
+        const auto before = Objects();
+        made.Emplace(FWeakObjectPtr(scene.World), scene.World->GetFullName());
         if (auto* asset = scene.Read(file))
         {
             scene.Place(asset);
             if (end == EEnd::LevelClosed) scene.Actor->DispatchBeginPlay(); // so that it hears EndPlay
             if (scene.Play()) scene.Step(5);
-            test.TestTrue(TEXT("It draws something"), scene.Effect->GetRenderObjectCount() > 0);
+            const auto gpu = FPaths::GetBaseFilename(file).EndsWith(TEXT("-gpu"));
+            test.TestTrue(FString::Printf(TEXT("%s plays and draws"), *FPaths::GetBaseFilename(file)),
+                (gpu ? scene.Effect->GetGpuInstanceCount() : scene.Effect->GetRenderObjectCount()) > 0);
             for (TObjectIterator<UObject> it; it; ++it)
                 if (!before.Contains(FObjectKey(*it))) made.Emplace(FWeakObjectPtr(*it), it->GetFullName());
             test.TestTrue(TEXT("The component and its package are among what is looked for"),
