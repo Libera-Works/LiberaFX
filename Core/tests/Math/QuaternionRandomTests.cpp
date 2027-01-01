@@ -358,6 +358,75 @@ void runParticleIdTests()
     LIBERAFX_CHECK(math::random_rule::LiberaParticleSeed(7, 16'777'216) != math::random_rule::LiberaParticleSeed(7, 16'777'217));
 }
 
+// #652: a block of particles gets what each particle gets alone, bit for bit, and a block with a value that the node has to speak about is refused.
+void runColumnTests()
+{
+    constexpr auto particles = std::size_t{257};
+    const auto instanceSeed = std::uint32_t{0x1234abcdu};
+    for (const auto id : {0x21u, 0x22u, 0x23u, 0x24u, 0x25u})
+    {
+        const auto& node = descriptor(id);
+        LIBERAFX_CHECK(node.functionBatch != nullptr);
+        auto slots = std::vector<CustomValueSlot>(node.inputCount);
+        auto words = 0u;
+        for (auto input = 0u; input < node.inputCount; ++input)
+        {
+            slots[input] = {node.inputTypes[input], 0, node.inputTypes[input], input * 4};
+            words += node.inputTypes[input];
+        }
+        const auto outputSlot = CustomValueSlot{node.outputTypes[0], 0, node.outputTypes[0], 0};
+        const auto lanes = static_cast<unsigned>(node.outputTypes[0]);
+        for (auto round = 0u; round < 24; ++round)
+        {
+            auto columns = std::vector<std::vector<float>>(words, std::vector<float>(particles));
+            for (auto word = 0u; word < words; ++word)
+                for (auto p = std::size_t{}; p < particles; ++p)
+                {
+                    const auto number = math::randomWord(round, static_cast<std::uint32_t>(p), word);
+                    auto& value = columns[word][p];
+                    if (word < 2) value = static_cast<float>(number >> (number & 31u)); // whole, from 0 to 2^32
+                    else if (word + 1 == words) value = static_cast<float>((round % 3 == 2 ? (number >> 8) % 3 * math::kLbNodeSeedSourceUnit : 0u) + (round % 2 ? number & 0xffffu : round));
+                    else value = id == 0x22u ? static_cast<float>(static_cast<std::int32_t>(number) >> (number & 31u)) : static_cast<float>(static_cast<std::int32_t>(number)) * 1e-6f;
+                    if (word < 2 && value >= 4294967296.0f) value = 4294967040.0f;
+                    if (id == 0x22u && value >= 2147483648.0f && word > 1 && word + 1 != words) value = 2147483520.0f;
+                }
+            auto in = std::vector<const float*>{};
+            for (const auto& column : columns) in.push_back(column.data());
+            auto results = std::vector<std::vector<float>>(lanes, std::vector<float>(particles));
+            auto out = std::vector<float*>{};
+            for (auto& column : results) out.push_back(column.data());
+            auto call = CustomNodeInvocation{};
+            call.inputCount = node.inputCount;
+            call.inputSlots = slots.data();
+            call.outputCount = 1;
+            call.outputSlots = &outputSlot;
+            call.inputsFinite = round % 4 == 1;
+            if (round % 3 != 0) call.instanceSeed = &instanceSeed;
+            call.trulyRandomSeed = 99;
+            LIBERAFX_CHECK(node.functionBatch(call, particles, in.data(), out.data()) == Result::Ok && call.note == nullptr);
+            for (auto p = std::size_t{}; p < particles; ++p)
+            {
+                float inputs[20]{}, outputs[4]{};
+                for (auto input = 0u, word = 0u; input < node.inputCount; ++input)
+                    for (auto lane = 0u; lane < node.inputTypes[input]; ++lane) inputs[input * 4 + lane] = columns[word++][p];
+                auto alone = call;
+                alone.inputs = inputs;
+                alone.outputs = outputs;
+                LIBERAFX_CHECK(node.function(alone) == Result::Ok);
+                for (auto lane = 0u; lane < lanes; ++lane) LIBERAFX_CHECK(std::memcmp(&outputs[lane], &results[lane][p], sizeof(float)) == 0);
+            }
+            call.inputsFinite = false;
+            for (const auto wrong : {0.5f, -1.0f, 4294967296.0f, std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()})
+                for (const auto word : {0u, 1u, words - 1})
+                {
+                    const auto kept = std::exchange(columns[word][particles / 2], wrong);
+                    LIBERAFX_CHECK(node.functionBatch(call, particles, in.data(), out.data()) == Result::InvalidArgument);
+                    columns[word][particles / 2] = kept;
+                }
+        }
+    }
+}
+
 }
 
 int main(int argc, char** argv)
@@ -365,6 +434,7 @@ int main(int argc, char** argv)
     using namespace liberafx::quaternion_random_tests;
     runQuaternionTests();
     runRandomTests();
+    runColumnTests();
     runRegistryTests();
     runParticleIdTests();
     LIBERAFX_CHECK(argc == 1 && argv != nullptr);

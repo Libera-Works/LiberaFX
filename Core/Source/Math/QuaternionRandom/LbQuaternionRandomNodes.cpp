@@ -3,7 +3,7 @@
 namespace liberafx::quaternion_random_node_detail
 {
 auto makeDescriptor(unsigned id, std::initializer_list<unsigned> widths, unsigned outputWidth, NodeFunction function,
-    CustomNodeReads reads = CustomNodeReads::Inputs) noexcept
+    CustomNodeReads reads = CustomNodeReads::Inputs, CustomNodeBatchFunction columns = nullptr) noexcept
     -> CustomNodeDescriptor
 {
     auto descriptor = CustomNodeDescriptor{};
@@ -22,6 +22,7 @@ auto makeDescriptor(unsigned id, std::initializer_list<unsigned> widths, unsigne
     descriptor.outputCount = outputWidth != 0 ? 1 : 0;
     descriptor.outputTypes[0] = static_cast<std::uint8_t>(static_cast<std::uint8_t>(outputWidth));
     descriptor.function = function;
+    descriptor.functionBatch = columns;
     return descriptor;
 }
 
@@ -40,11 +41,11 @@ auto quaternionRandomNodeDescriptors() noexcept -> const QuaternionRandomNodeDes
         makeDescriptor(0x0a, {4, 4, 1}, 4, quaternionSlerp),
         makeDescriptor(0x0b, {4, 3}, 3, quaternionRotateVector),
         // The Random nodes also read the seeds of their instance (randomInputs).
-        makeDescriptor(0x21, {1, 1, 1, 1, 1}, 1, randomFloat, CustomNodeReads::Step),
-        makeDescriptor(0x22, {1, 1, 1, 1, 1}, 1, randomInt, CustomNodeReads::Step),
-        makeDescriptor(0x23, {1, 1, 3, 3, 1}, 3, randomVector3, CustomNodeReads::Step),
-        makeDescriptor(0x24, {1, 1, 1}, 3, randomUnitSphere, CustomNodeReads::Step),
-        makeDescriptor(0x25, {1, 1, 1}, 3, randomInSphere, CustomNodeReads::Step)};
+        makeDescriptor(0x21, {1, 1, 1, 1, 1}, 1, randomFloat, CustomNodeReads::Step, randomFloatColumns),
+        makeDescriptor(0x22, {1, 1, 1, 1, 1}, 1, randomInt, CustomNodeReads::Step, randomIntColumns),
+        makeDescriptor(0x23, {1, 1, 3, 3, 1}, 3, randomVector3, CustomNodeReads::Step, randomVector3Columns),
+        makeDescriptor(0x24, {1, 1, 1}, 3, randomUnitSphere, CustomNodeReads::Step, randomUnitSphereColumns),
+        makeDescriptor(0x25, {1, 1, 1}, 3, randomInSphere, CustomNodeReads::Step, randomInSphereColumns)};
     return descriptors;
 }
 }

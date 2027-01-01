@@ -134,4 +134,10 @@ auto randomInt(CustomNodeInvocation& call) noexcept -> Result;
 auto randomVector3(CustomNodeInvocation& call) noexcept -> Result;
 auto randomUnitSphere(CustomNodeInvocation& call) noexcept -> Result;
 auto randomInSphere(CustomNodeInvocation& call) noexcept -> Result;
+// The same for a block of particles (CustomNodeBatchFunction), bit for bit: LbRandomColumns.cpp.
+auto randomFloatColumns(CustomNodeInvocation& call, std::size_t size, const float* const* in, float* const* out) noexcept -> Result;
+auto randomIntColumns(CustomNodeInvocation& call, std::size_t size, const float* const* in, float* const* out) noexcept -> Result;
+auto randomVector3Columns(CustomNodeInvocation& call, std::size_t size, const float* const* in, float* const* out) noexcept -> Result;
+auto randomUnitSphereColumns(CustomNodeInvocation& call, std::size_t size, const float* const* in, float* const* out) noexcept -> Result;
+auto randomInSphereColumns(CustomNodeInvocation& call, std::size_t size, const float* const* in, float* const* out) noexcept -> Result;
 }

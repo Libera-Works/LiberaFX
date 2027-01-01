@@ -15,6 +15,7 @@ target_sources(liberafx_runtime PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/LbQuaternionSlerpNode.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbQuaternionRotateVectorNode.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbRandomFloatNode.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/LbRandomColumns.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbRandomIntNode.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbRandomVector3Node.cpp
     ${CMAKE_CURRENT_LIST_DIR}/LbRandomUnitSphereNode.cpp

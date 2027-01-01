@@ -910,6 +910,53 @@ void verifyFarEdges(const std::filesystem::path& folder)
     }
     require(outputs[0] == outputs[1], "A block with a wrong value leaves different outputs.");
 }
+// #652: a Random node takes a block only when its seeds are whole numbers in range. Any other seed has the block run one particle at a
+// time, with the same numbers.
+void verifyRandomSeeds(const std::filesystem::path& folder)
+{
+    const auto program = load(read(folder / "SpriteRandom.lfrg"));
+    struct Case final { const char* name; double seed, sample, nodeSeed; };
+    const Case cases[] = {
+        {"whole", 7, 11, 5}, {"a seed that is not whole", 7.25, 11, 5},
+        {"a seed just below the next number", 7.75, 11, 5}, {"a sample index that is not whole", 7, 11.5, 5},
+        {"a node seed that is not whole", 7, 11, 5.5}, {"a negative seed", -3, 11, 5},
+        {"a seed that is too large", 1e12, 11, 5}, {"a negative node seed", 7, 11, -1},
+        {"a node seed out of range", 7, 11, 1e7},
+    };
+    std::unique_ptr<RenderGraphEvaluator> blocks, single;
+    require(RenderGraphEvaluator::create(program, blocks) == Result::Ok && RenderGraphEvaluator::create(program, single) == Result::Ok,
+        "Evaluator creation failed.");
+    single->setBatching(false);
+    require(blocks->batchFallback() == RenderGraphBatchFallback::None, "The graph with Random nodes runs in blocks.");
+    for (const auto& entry : cases) {
+        auto particles = std::vector<RenderParticle>(77, particle());
+        for (auto index = 0u; index < particles.size(); ++index) {
+            particles[index].life = 100 + index * 31.0;
+            particles[index].rotation = index;
+            particles[index].age = index % 3;
+        }
+        particles[40].life = entry.seed;
+        particles[40].rotation = entry.sample;
+        particles[40].age = entry.nodeSeed;
+        std::vector<double> outputs[2];
+        Result status[2];
+        for (const auto way : {0, 1}) {
+            outputs[way].assign(program->stride() * particles.size(), -12345.0);
+            status[way] = (way == 0 ? blocks : single)->evaluate(particles.data(), particles.size(), nullptr, 0, outputs[way].data());
+        }
+        auto sum = 14695981039346656037ull;
+        for (const auto value : outputs[0]) {
+            auto bits = std::uint64_t{};
+            std::memcpy(&bits, &value, sizeof(bits));
+            sum = (sum ^ bits) * 1099511628211ull;
+        }
+        std::cout << "  Random, " << entry.name << ": result " << static_cast<int>(status[0]) << ", values " << std::hex << sum << std::dec << '\n';
+        require(status[0] == status[1], std::string{"Blocks give another result: "} + entry.name);
+        require(std::memcmp(outputs[0].data(), outputs[1].data(), outputs[0].size() * sizeof(double)) == 0,
+            std::string{"Blocks give other random numbers: "} + entry.name);
+        require(status[0] == Result::Ok, std::string{"A particle gets no random number: "} + entry.name);
+    }
+}
 // #151 fix 2a: blocks of 32 particles give the bits one particle at a time gives, for every fixture graph, and a
 // non-finite input fails with the same status after writing the same outputs.
 void verifyBatchMatchesInterpreter(const std::filesystem::path& folder)
@@ -1029,6 +1076,7 @@ auto main(int argc, char** argv) -> int
         verifyClock(folder);
         verifyRejects(folder);
         verifyFarEdges(folder);
+        verifyRandomSeeds(folder);
         verifyBatchMatchesInterpreter(folder);
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

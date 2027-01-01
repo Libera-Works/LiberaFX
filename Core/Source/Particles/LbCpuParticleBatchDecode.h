@@ -65,7 +65,7 @@ struct ColumnMap final {
         }
         return true;
     }
-    // Fresh columns for a result of `count` words written at program word `target`.
+    // Fresh columns for a result of `count` words written at program word `target`. A step therefore never writes what it reads.
     auto define(std::uint32_t target, std::uint32_t count, std::uint32_t& column) -> bool
     {
         if (target > words.size() || count > words.size() - target || !plan.allocate(count, column)) return false;

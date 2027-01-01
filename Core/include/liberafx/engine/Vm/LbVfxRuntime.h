@@ -66,6 +66,7 @@ struct ValueNoteText;
 // owner-thread dispatch. Callbacks may not traverse the graph or allocate during execution.
 using CustomNodeFunction = Result (*)(CustomNodeInvocation&) noexcept;
 // Optional SoA entry (stage 4 batch path): one column pointer per input and output word, count particles each.
+// No output column is the memory of an input column.
 using CustomNodeBatchFunction = Result (*)(CustomNodeInvocation&, std::size_t count,
     const float* const* inputColumns, float* const* outputColumns) noexcept;
 using CustomNodeInitialize = Result (*)(void* state, std::size_t stateBytes, void* context) noexcept;

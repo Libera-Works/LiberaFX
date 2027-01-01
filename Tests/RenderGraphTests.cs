@@ -320,6 +320,8 @@ internal static class RenderGraphTests
         File.WriteAllBytes(Path.Combine(directory, "RibbonTime.lfrg"), RenderGraphCompilation.Compile(TimeRenderer(RibbonRendererSchema.CpuKindName)).Binary);
         // #395: a long life puts the edges of a Smoothstep too far apart.
         File.WriteAllBytes(Path.Combine(directory, "SpriteFarEdges.lfrg"), RenderGraphCompilation.Compile(FarEdgesRenderer()).Binary);
+        // #652: the five Random nodes with computed seeds; the Core test gives seeds that are not whole, too large or out of range.
+        File.WriteAllBytes(Path.Combine(directory, "SpriteRandom.lfrg"), RenderGraphCompilation.Compile(RandomRenderer()).Binary);
         // #127: Facing Velocity and Axis sprites and the default model (Draw Matrix x Orientation).
         File.WriteAllBytes(Path.Combine(directory, "SpriteVelocityFacing.lfrg"),
             RenderGraphCompilation.Compile(FacingRenderer(RenderGraphOrientationLowering.Velocity)).Binary);
@@ -400,6 +402,32 @@ internal static class RenderGraphTests
                 Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId != "size"),
                     new(particle.Id, far.Id, "a", "life"), new(far.Id, high.Id, "a", null), new(particle.Id, step.Id, "a", "age"),
                     new(high.Id, step.Id, "c", null), new(step.Id, size.Id, "x", "value"), new(size.Id, output.Id, "size", "value")]
+            });
+    }
+
+    /// <summary>#652: Seed = Life, Sample Index = Rotation, Node Seed = Age; the size and the position are random numbers.</summary>
+    private static GraphNodeSnapshot RandomRenderer()
+    {
+        var renderer = Definition("CpuParticleSpriteDraw");
+        var graph = RenderGraphSchema.CreateDefault(renderer.Kind);
+        var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
+        var particle = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.ParticleKind);
+        var number = Node("RandomFloat", ("min", -2d), ("max", 3d));
+        var whole = Node("RandomInt", ("min", -5d), ("max", 90d));
+        var box = Node("RandomVector3", ("min", new double[] { -1, -2, -3 }), ("max", new double[] { 1, 2, 3 }));
+        GraphNodeSnapshot[] random = [number, whole, box, Node("RandomUnitSphere"), Node("RandomInSphere")];
+        GraphNodeSnapshot[] sums = [Node("AddVector3"), Node("AddVector3")];
+        var size = Node("ComposeVector2");
+        return new GraphNodeSnapshot(Guid.NewGuid(), renderer.Kind, renderer.Name, 0, 0, renderer.PortType, renderer.PortCategory,
+            ChildGraph: graph with
+            {
+                Nodes = [.. graph.Nodes, .. random, .. sums, size],
+                Connections = [.. graph.Connections.Where(edge => edge.TargetNodeId != output.Id || edge.TargetPortId is not ("size" or "position")),
+                    .. random.SelectMany(node => new GraphConnectionSnapshot[] { new(particle.Id, node.Id, "seed", "life"),
+                        new(particle.Id, node.Id, "sampleIndex", "rotation"), new(particle.Id, node.Id, "nodeSeed", "age") }),
+                    new(number.Id, size.Id, "x", "value"), new(whole.Id, size.Id, "y", "value"), new(size.Id, output.Id, "size", "value"),
+                    new(box.Id, sums[0].Id, "a", "value"), new(random[3].Id, sums[0].Id, "b", "value"),
+                    new(sums[0].Id, sums[1].Id, "a", null), new(random[4].Id, sums[1].Id, "b", "value"), new(sums[1].Id, output.Id, "position", null)]
             });
     }
 
