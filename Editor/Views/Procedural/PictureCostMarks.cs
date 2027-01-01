@@ -1,131 +1,177 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.ViewModels.Procedural;
 
 namespace LiberaFx.Views.Procedural;
 
-/// <summary>How the marks look and what they say.</summary>
-internal static class PictureCostLook
+/// <summary>What the cost of a picture says, in the language of the editor or, for an assistant, in English.</summary>
+internal static class PictureCostText
 {
-    // Filled marks with their own text colour, so they read the same on a light and on a dark theme.
-    private static readonly IBrush Yellow = new SolidColorBrush(Color.Parse("#F2C037")).ToImmutable();
-    private static readonly IBrush Red = new SolidColorBrush(Color.Parse("#C93A3A")).ToImmutable();
-    private static readonly IBrush OnYellow = new SolidColorBrush(Color.Parse("#201A06")).ToImmutable();
     private const int NamesShown = 4;
+    private static string Say(bool english, string key, params object?[] args) => english
+        ? string.Format(CultureInfo.InvariantCulture, LocalizationService.Shared.GetEnglishOrDefault("PictureNodes.Cost." + key, key), args) : PictureNodeText.Get("Cost." + key, args);
 
-    public static (IBrush Fill, IBrush Text)? Colors(PictureCostLevel level) => level switch
+    /// <summary>How many times a simple material it is, or that a texture is not calculated while the effect plays.</summary>
+    public static string Headline(PictureCost cost, bool english = false) => cost.Calculated switch
     {
-        PictureCostLevel.Heavy => (Yellow, OnYellow),
-        PictureCostLevel.VeryHeavy => (Red, Brushes.White),
-        _ => null
+        PictureCalculated.Once => Say(english, "Once"),
+        PictureCalculated.WhenAValueChanges => Say(english, "WhenChanged"),
+        _ => Times(cost, english)
     };
 
-    public static string? LevelName(PictureCostLevel level) =>
-        level == PictureCostLevel.Normal ? null : PictureNodeText.Get("Cost." + level);
-
-    public static string Total(PictureCost cost, PictureCostLevel level)
+    // Whole numbers: nobody chooses between 17.3 and 17.6 times.
+    private static string Times(PictureCost cost, bool english) => cost.TimesSimple switch
     {
-        string Count(string what, long number) => PictureNodeText.Get($"Cost.{what}{(number == 1 ? "One" : "")}", number);
-        var total = PictureNodeText.Get("Cost.Total", Count("Steps", cost.Steps), Count("Noises", cost.Noises));
-        if (LevelName(level) is { } name) total = $"{total} · {name}";
-        if (cost.Textures is { } textures) total = $"{total} · {PictureNodeText.Get("Cost.Textures", textures.Count, textures.Maximum)}";
-        return cost.ComputesMuchAgain ? $"{total} · {PictureNodeText.Get("Cost.Again", Percent(cost.ComputedAgain))}" : total;
+        < .75 => Say(english, "Fewer"),
+        < 1.5 => Say(english, "Same"),
+        var times => Say(english, "Times", Math.Round(times, MidpointRounding.AwayFromZero))
+    };
+
+    /// <summary>What is true of every such picture on every machine, and what would take calculations away.</summary>
+    public static IReadOnlyList<string> Facts(PictureCost cost, bool english = false)
+    {
+        var facts = new List<string>();
+        void Add(string key, params object?[] args) => facts.Add(Say(english, key, args));
+        switch (cost.Calculated)
+        {
+            case PictureCalculated.ForEachPixel: Add("FactMaterial"); break;
+            case PictureCalculated.EveryFrame: Add("FactMoving", cost.Resolution); break;
+            case PictureCalculated.Once: Add("FactOnce"); break;
+            default: Add("FactChanged"); break;
+        }
+        if (cost.GainsAsTexture) Add(cost.Moves ? "FactTextureMoving" : "FactTextureStill");
+        if (cost.NormalMap is { } normal) Add("NormalMapHelp", normal);
+        if (cost.ComputesMuchAgain)
+        {
+            Add("AgainHelp", Percent(cost.ComputedAgain));
+            if (cost.Texture is { } texture) Add("AgainHelpNode", texture.Node, Percent(texture.Saves));
+            else if (!cost.CanBecomeTexture) Add("AgainHelpParts");
+            else Add("AgainHelpWhole");
+        }
+        return facts;
     }
+
+    public static string? TooManyTextures(PictureCost cost, bool english = false) => cost.Textures is { TooMany.Count: > 0 } textures
+        ? Say(english, "TexturesTooMany", string.Join("; ", textures.TooMany.Select(extra => $"{extra.Place}: {extra.Nodes}"))) : null;
 
     public static int Percent(double part) => (int)Math.Round(part * 100);
 
-    public static string RunsHelp(CardCost cost, PictureCostLevel level)
+    public static string Runs(long runs) => PictureNodeText.Get("Cost.Runs", runs);
+
+    public static string RunsHelp(CardCost cost)
     {
         var names = string.Join(", ", cost.AskedBy.Take(NamesShown));
         if (cost.AskedBy.Count > NamesShown) names = PictureNodeText.Get("Cost.More", names, cost.AskedBy.Count - NamesShown);
-        var help = names.Length > 0 ? PictureNodeText.Get("Cost.RunsHelp", names) : PictureNodeText.Get("Cost.RunsHelpUnnamed");
-        return LevelName(level) is { } name ? $"{help} ({name})" : help;
+        return names.Length > 0 ? PictureNodeText.Get("Cost.RunsHelp", names) : PictureNodeText.Get("Cost.RunsHelpUnnamed");
     }
 }
 
 /// <summary>
-/// What the whole picture costs, on its owner, or that it does not fit. A click explains it and, for a heavy picture
-/// without particle values, offers to make it a texture. It only tells: nothing is stopped.
+/// What the whole picture costs (#356): how many times a simple material, what would make it less, and the nodes with the largest parts. No word says that it is much, and nothing is stopped.
 /// </summary>
-public sealed class PictureCostView : Button
+public sealed class PictureCostView : StackPanel
 {
     private readonly PictureCostViewModel _model;
-    private readonly TextBlock _help = new() { TextWrapping = TextWrapping.Wrap, MaxWidth = 300 };
-    private readonly Button _texture = new() { Name = "MakeTexture" };
+    private bool _detailsOpen;
 
     public PictureCostView(PictureCostViewModel model)
     {
         _model = model;
-        FontSize = 11;
-        Padding = new Thickness(7, 2);
-        MinHeight = 22;
-        CornerRadius = new CornerRadius(4);
-        HorizontalAlignment = HorizontalAlignment.Left;
-        var flyout = new Flyout { Content = Explanation, Placement = PlacementMode.BottomEdgeAlignedLeft };
-        Explanation.Children.AddRange([_help, _texture]);
-        Flyout = flyout;
-        _texture.Click += (_, _) => { flyout.Hide(); _model.RequestTexture(); };
+        Spacing = 4;
         PictureNodeText.Follow(this, Refresh);
         AttachedToVisualTree += (_, _) => _model.PropertyChanged += OnModelChanged;
         DetachedFromVisualTree += (_, _) => _model.PropertyChanged -= OnModelChanged;
     }
 
-    protected override Type StyleKeyOverride => typeof(Button);
-    internal StackPanel Explanation { get; } = new() { Spacing = 8 };
+    /// <summary>The first line.</summary>
+    internal string? Headline { get; private set; }
 
     private void OnModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => Refresh();
 
+    private TextBlock Line(string name, string text, string brush = "EffectMutedForegroundBrush")
+    {
+        var line = new TextBlock { Name = name, Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+        line.Bind(TextBlock.ForegroundProperty, line.GetResourceObservable(brush));
+        Children.Add(line);
+        return line;
+    }
+
     private void Refresh()
     {
+        Children.Clear();
         IsVisible = _model.Cost is not null || _model.Refusal is not null;
+        Headline = null;
         if (_model.Refusal is { } refusal)
-            Tell(PictureNodeText.Get(refusal.TooLarge ? "Cost.TooLarge" : "Cost.Broken"),
-                _model.OffersTexture ? refusal.Message + "\n" + PictureNodeText.Get("Cost.TooLargeHelpTexture") : refusal.Message, PictureCostLevel.VeryHeavy);
-        else if (_model.Cost is { } cost) Tell(PictureCostLook.Total(cost, _model.Level), Help(cost), _model.MarkLevel);
+        {
+            Headline = PictureNodeText.Get(refusal.TooLarge ? "Cost.TooLarge" : "Cost.Broken");
+            Line("CostHeadline", Headline, "EffectErrorBrush").FontWeight = FontWeight.SemiBold;
+            Line("CostRefusal", refusal.Message);
+            if (_model.OffersTexture) Line("CostFact", PictureNodeText.Get("Cost.TooLargeHelpTexture"));
+        }
+        else if (_model.Cost is { } cost) Show(cost);
+        AutomationProperties.SetName(this, Headline);
+        if (!_model.OffersTexture) return;
+        var texture = new Button { Name = "MakeTexture", Content = PictureNodeText.Get("Cost.MakeTexture"), FontSize = 12 };
+        texture.Click += (_, _) => _model.RequestTexture();
+        // Before the details, which are last.
+        Children.Insert(Children is [.., Expander] ? Children.Count - 1 : Children.Count, texture);
     }
 
-    private string Help(PictureCost cost)
+    private void Show(PictureCost cost)
     {
-        var help = PictureNodeText.Get("Cost.TotalHelp");
-        if (_model.Level != PictureCostLevel.Normal)
-        {
-            help += "\n" + PictureNodeText.Get(_model.OffersTexture ? "Cost.HeavyHelpTexture" : "Cost.HeavyHelp");
-            if (cost.NormalMap is { } normal) help += "\n" + PictureNodeText.Get("Cost.NormalMapHelp", normal);
-        }
-        if (cost.Textures is { } textures)
-        {
-            help += "\n" + PictureNodeText.Get("Cost.TexturesHelp", textures.Maximum);
-            if (textures.TooMany.Count > 0)
-                help += "\n" + PictureNodeText.Get("Cost.TexturesTooMany", string.Join("; ", textures.TooMany.Select(extra => $"{extra.Place}: {extra.Nodes}")));
-        }
-        if (cost.ComputesMuchAgain)
-        {
-            help += "\n" + PictureNodeText.Get("Cost.AgainHelp", PictureCostLook.Percent(cost.ComputedAgain));
-            if (cost.Texture is { } texture) help += " " + PictureNodeText.Get("Cost.AgainHelpNode", texture.Node, PictureCostLook.Percent(texture.Saves));
-            else if (!_model.OffersTexture) help += " " + PictureNodeText.Get("Cost.AgainHelpParts");
-            else if (_model.Level == PictureCostLevel.Normal) help += " " + PictureNodeText.Get("Cost.AgainHelpWhole");
-        }
-        return help;
-    }
+        Headline = PictureCostText.Headline(cost);
+        Line("CostHeadline", Headline, "EffectForegroundBrush").FontWeight = FontWeight.SemiBold;
+        if (PictureCostText.TooManyTextures(cost) is { } tooMany) Line("CostError", tooMany, "EffectErrorBrush");
+        foreach (var fact in PictureCostText.Facts(cost)) Line("CostFact", fact);
 
-    private void Tell(string text, string help, PictureCostLevel level)
-    {
-        Content = text;
-        _help.Text = help;
-        _texture.Content = PictureNodeText.Get("Cost.MakeTexture");
-        _texture.IsVisible = _model.OffersTexture;
-        PictureNodeText.Describe(this, text, help);
-        if (PictureCostLook.Colors(level) is var (fill, foreground)) (Background, Foreground, BorderBrush) = (fill, foreground, fill);
-        else
+        if (cost.Cards.Count > 1)
         {
-            ClearValue(BackgroundProperty);
-            ClearValue(ForegroundProperty);
-            ClearValue(BorderBrushProperty);
+            Line("CostSharesTitle", PictureNodeText.Get("Cost.Shares"), "EffectForegroundBrush").Margin = new Thickness(0, 4, 0, 0);
+            foreach (var share in cost.Shares)
+            {
+                var name = new TextBlock { Text = share.Name, TextTrimming = TextTrimming.CharacterEllipsis };
+                var part = new TextBlock { Text = PictureNodeText.Get("Cost.Percent", PictureCostText.Percent(share.Part)), HorizontalAlignment = HorizontalAlignment.Right };
+                var runs = new TextBlock { Text = share.Runs > 1 ? PictureCostText.Runs(share.Runs) : "" };
+                runs.Bind(TextBlock.ForegroundProperty, runs.GetResourceObservable("EffectMutedForegroundBrush"));
+                var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,48"), ColumnSpacing = 8, Children = { name, runs, part } };
+                Grid.SetColumn(runs, 1);
+                Grid.SetColumn(part, 2);
+                var button = new Button { Name = "CostShare", Content = row, FontSize = 12, Padding = new Thickness(8, 3), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+                PictureNodeText.Describe(button, $"{share.Name} {part.Text}", PictureNodeText.Get("Cost.ShareHelp"));
+                button.Click += (_, _) => _model.RequestNode(share.Node);
+                Children.Add(button);
+            }
         }
+
+        var numbers = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), RowSpacing = 2, ColumnSpacing = 8 };
+        void Number(string key, string value)
+        {
+            var (at, label, number) = (numbers.RowDefinitions.Count, new TextBlock { Text = PictureNodeText.Get("Cost." + key), FontSize = 12, TextWrapping = TextWrapping.Wrap }, new TextBlock { Name = "Cost" + key, Text = value, FontSize = 12 });
+            numbers.RowDefinitions.Add(new(GridLength.Auto));
+            label.Bind(TextBlock.ForegroundProperty, label.GetResourceObservable("EffectMutedForegroundBrush"));
+            Grid.SetRow(label, at);
+            Grid.SetRow(number, at);
+            Grid.SetColumn(number, 1);
+            numbers.Children.AddRange([label, number]);
+        }
+        static string Count(double number) => Math.Round(number).ToString("N0", CultureInfo.CurrentCulture);
+        Number("Calculations", Count(cost.Calculations));
+        Number("Simple", Count(SimpleMaterial.Calculations));
+        Number("Noises", Count(cost.Noises));
+        Number("TextureReads", Count(cost.TextureReads));
+        if (cost.Textures is { } textures) Number("Textures", $"{textures.Count} / {textures.Maximum}");
+        Number("Again", PictureNodeText.Get("Cost.Percent", PictureCostText.Percent(cost.ComputedAgain)));
+        var details = new Expander { Name = "CostDetails", Header = PictureNodeText.Get("Cost.Details"), Content = numbers, IsExpanded = _detailsOpen, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Stretch };
+        details.PropertyChanged += (_, e) => { if (e.Property == Expander.IsExpandedProperty) _detailsOpen = details.IsExpanded; };
+        ToolTip.SetTip(details, PictureNodeText.Get("Cost.DetailsHelp"));
+        Children.Add(details);
     }
 }
 
@@ -148,6 +194,7 @@ public sealed class CardRunsMark : Border
         VerticalAlignment = VerticalAlignment.Center;
         HorizontalAlignment = HorizontalAlignment.Left;
         Child = _text;
+        Bind(BorderBrushProperty, this.GetResourceObservable("EffectBorderBrush"));
         PictureNodeText.Follow(this, Refresh);
         AttachedToVisualTree += (_, _) => _model.PropertyChanged += OnModelChanged;
         DetachedFromVisualTree += (_, _) => _model.PropertyChanged -= OnModelChanged;
@@ -159,18 +206,11 @@ public sealed class CardRunsMark : Border
 
     private void Refresh()
     {
-        var most = _cards.Select(_model.CardMark).Where(mark => mark is not null).MaxBy(mark => mark!.Value.Cost.Runs);
+        var most = _cards.Select(_model.CardMark).Where(mark => mark is not null).MaxBy(mark => mark!.Runs);
         IsVisible = most is not null;
-        if (most is not var (cost, level)) return;
-        _text.Text = PictureNodeText.Get("Cost.Runs", cost.Runs);
-        PictureNodeText.Describe(this, _text.Text, PictureCostLook.RunsHelp(cost, level));
-        if (PictureCostLook.Colors(level) is var (fill, foreground)) (Background, BorderBrush, _text.Foreground) = (fill, fill, foreground);
-        else
-        {
-            ClearValue(BackgroundProperty);
-            _text.ClearValue(TextBlock.ForegroundProperty);
-            Bind(BorderBrushProperty, this.GetResourceObservable("EffectBorderBrush"));
-        }
+        if (most is null) return;
+        _text.Text = PictureCostText.Runs(most.Runs);
+        PictureNodeText.Describe(this, _text.Text, PictureCostText.RunsHelp(most));
     }
 }
 

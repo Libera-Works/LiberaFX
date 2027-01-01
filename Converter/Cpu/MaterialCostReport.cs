@@ -35,7 +35,7 @@ public static class MaterialCostReport
             if (PixelProgramCompiler.TextureFor(recipe, node, incoming, cost) is not var (id, weight)) return text + " Fewer branches that come together late, or several textures, help.";
             var best = recipe.Operations.FirstOrDefault(op => op.Id == id);
             var name = best is null ? "" : string.IsNullOrWhiteSpace(best.Name) ? ProceduralResourceSchema.PixelNames[best.Kind] : best.Name.Trim();
-            return text + $" It helps most to make '{name}' a texture: that saves about {Percent(1 - weight / cost.Weight)} % of the whole.";
+            return text + $" It helps most to make '{name}' a texture: that saves about {Percent(1 - weight / cost.Calculations)} % of the whole.";
         }
         // The conversion itself says what is wrong with such a picture.
         catch (Exception error) when (error is InvalidDataException or InvalidOperationException or ArgumentException) { return null; }

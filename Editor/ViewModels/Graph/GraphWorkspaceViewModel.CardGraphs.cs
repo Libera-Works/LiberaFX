@@ -101,6 +101,16 @@ public sealed partial class GraphWorkspaceViewModel
         _document.FrameSelectionRequested?.Invoke(_document, EventArgs.Empty);
     }
 
+    /// <summary>Selects a node of a picture, also one in a Graph Group there.</summary>
+    internal void ShowPictureNode(GraphNodeViewModel owner, Guid node)
+    {
+        static Guid[]? Find(GraphSnapshot graph, Guid id) => graph.Nodes.Any(item => item.Id == id) ? [] : graph.Nodes
+            .Select(item => item.ChildGraph is { } child && Find(child, id) is { } below ? (Guid[])[item.Id, .. below] : null).FirstOrDefault(found => found is not null);
+        if (owner.ChildGraph is not { } picture || Find(picture, node) is not { } groups) return;
+        if (groups.Length == 0) ShowCardGraph(owner, CardGraph.OpensAsNodes(owner.Parameters, picture), [node]);
+        else _document.NavigateToNode([.. _graphPath, owner.Id, .. groups], node);
+    }
+
     /// <summary>Whether this value of a node on the canvas can be a pin of the owner.</summary>
     public bool CanExposePin(GraphNodeViewModel node, string parameterId) => IsCardGraph && !IsReadOnly && !node.IsLocked && Nodes.Contains(node) &&
         ProceduralGraph.CanExpose(node.BaseDefinition.Kind, parameterId);

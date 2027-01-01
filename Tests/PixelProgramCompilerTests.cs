@@ -168,7 +168,11 @@ internal static class PixelProgramCompilerTests
         var cost = PixelProgramCompiler.Compile(normal, 10).Cost;
         Require(cost.CanBecomeTexture && cost.Nodes[normal[8].Id] is { Runs: 4 } ramp && ramp.AskedBy.SequenceEqual([normal[9].Id]), "The ramp runs 4 times for the Normal Map.");
         Require(cost.Nodes[normal[9].Id].Runs == 1 && cost.Nodes[normal[6].Id].AskedBy.SequenceEqual([normal[7].Id]), "The Displace asks for the cells.");
-        Require(Math.Abs(cost.Nodes.Values.Sum(node => node.Weight) - cost.Weight) < 1e-9, "The weights of the nodes make the whole.");
+        Require(Math.Abs(cost.Nodes.Values.Sum(node => node.Calculations) - cost.Calculations) < 1e-9, "The calculations of the nodes make the whole.");
+        // What an author reads is a ratio to this number, so it changes only on purpose.
+        var simple = SimpleMaterial.Recipe();
+        var shown = PixelProgramCompiler.Compile("ProceduralMaterial", simple, new(Guid.NewGuid(), new("ProceduralMaterial"), "Simple", 0, 0, "Material", GraphPortCategory.Parameter), Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)).Cost;
+        Require(shown.Calculations == SimpleMaterial.Calculations && shown.TimesSimple == 1 && shown.TextureReads == 1, $"The simple material has {shown.Calculations} calculations now, and the ratio of every picture stands on {SimpleMaterial.Calculations}. Decide which is right.");
         // The age does not depend on the place: it is one step pair for all four heights.
         PictureNode[] age = [Node(PictureKind.ParticleAge, []), Noise(2, 4, 4, 1), Node(PictureKind.Multiply, [1, 2]), Node(PictureKind.NormalMap, [3], 2, .005f)];
         var aged = PixelProgramCompiler.Compile(age, 4).Cost;
@@ -189,11 +193,11 @@ internal static class PixelProgramCompilerTests
                 new() { Operations = operations, OutputRegister = (uint)operations.Length }), []).Cost;
         }
         var moving = Of("ProceduralTexture", noise, normal);
-        Require(moving is { Noises: 4, CanBecomeTexture: false } && moving.Borders == PictureCostBorders.EveryPixel, "A texture that moves is drawn in every frame.");
+        Require(moving is { Noises: 4, CanBecomeTexture: false, Calculated: PictureCalculated.EveryFrame, Resolution: > 0 }, "A texture that moves is drawn in every frame.");
         var marks = moving!.Cards.Values.Single(card => card.Runs == 4);
         Require(marks.AskedBy.SequenceEqual(["Bumps"]), "The mark names the Normal Map.");
-        Require(Of("ProceduralTexture", still, normal)!.Borders == PictureCostBorders.BakedOnce && Of("ProceduralMaterial", still, normal) is { CanBecomeTexture: true } material &&
-            material.Borders == PictureCostBorders.EveryPixel, "A still texture is baked once; a material could be one.");
+        Require(Of("ProceduralTexture", still, normal) is { Calculated: PictureCalculated.Once } && Of("ProceduralMaterial", still, normal) is { CanBecomeTexture: true } material &&
+            material is { Calculated: PictureCalculated.ForEachPixel, Resolution: 0, Moves: false } && material.Shares[0].Part > .5 && material.Shares.Zip(material.Shares.Skip(1)).All(pair => pair.First.Part >= pair.Second.Part), "A still texture is baked once; a material could be one.");
         var driven = Of("ProceduralMaterial", still, Operation(37, 0), ProceduralResourceSchema.WithPixelInput(Operation(18, 1), 1, 2), Operation(32, 3, "Bumps"));
         Require(moving.NormalMap == "Bumps" && Of("ProceduralTexture", still)!.NormalMap is null && driven is { NormalMap: null }, "The cost names a Normal Map whose height can be a texture.");
         Require(Of("ProceduralMaterial", Operation(37, 0))!.CanBecomeTexture == false, "The particle's colour cannot be baked.");
@@ -303,14 +307,14 @@ internal static class PixelProgramCompilerTests
                 if (list[index].Kind == PictureKind.Multiply && index % 3 == 0) list[index] = list[index] with { Inputs = [list[index].Inputs[0], list.Count] };
             var cost = PixelProgramCompiler.Compile(list, output).Cost;
             var free = PixelProgramCompiler.Compile(list, output, 1024).Cost;
-            Require(cost.ComputedAgain >= 0 && cost.ComputedAgain < cost.Weight && free.ComputedAgain == 0, "Without a limit nothing is computed again.");
+            Require(cost.ComputedAgain >= 0 && cost.ComputedAgain < cost.Calculations && free.ComputedAgain == 0, "Without a limit nothing is computed again.");
             var found = PixelProgramCompiler.TextureFor(list, output, cost);
             Require(found == PixelProgramCompiler.TextureFor(list, output, cost), "The same picture names the same node.");
             if (found is not var (id, weight)) continue;
             ++named;
             var at = list.FindIndex(node => node.Id == id);
             list[at] = Node(PictureKind.TextureSample, [0]) with { Id = id };
-            Require(Math.Abs(PixelProgramCompiler.Compile(list, output).Cost.Weight - weight) < 1e-9 && weight <= cost.Weight * .8 + 1e-9, "The named node saves what is said.");
+            Require(Math.Abs(PixelProgramCompiler.Compile(list, output).Cost.Calculations - weight) < 1e-9 && weight <= cost.Calculations * .8 + 1e-9, "The named node saves what is said.");
         }
         Require(named > 0, "Some pictures must name a node to prove something.");
     }
@@ -476,8 +480,8 @@ internal static class PixelProgramCompilerTests
                         var program = PixelProgramCompiler.Compile(kind, recipe, node, incoming);
                         Rules(program);
                         // A texture has 128 registers. A material has 8 and pays in every pixel for a value that it computes again (#163); the limit is where the editor warns.
-                        Require(kind == "ProceduralTexture" ? program.Registers <= PixelProgram.BakeRegisters : program.Registers <= PixelProgram.MaximumRegisters && program.Cost.ComputedAgain <= program.Cost.Weight * PixelProgramCost.ClearPart,
-                            $"{path}, {node.Name}: {program.Registers} registers, {program.Cost.ComputedAgain:0.##} of its weight of {program.Cost.Weight:0.##} computed again.");
+                        Require(kind == "ProceduralTexture" ? program.Registers <= PixelProgram.BakeRegisters : program.Registers <= PixelProgram.MaximumRegisters && program.Cost.ComputedAgain <= program.Cost.Calculations * PixelProgramCost.ClearPart,
+                            $"{path}, {node.Name}: {program.Registers} registers, {program.Cost.ComputedAgain:0.##} of its {program.Cost.Calculations:0.##} computed again.");
                         foreach (var port in incoming[node.Id].Select(edge => edge.TargetPortId).OfType<string>().Where(port => Reached(recipe).Contains(port)))
                             Require(program.Bindings.Any(binding => binding.Port == port), $"{path}: the wire to {port} writes no row.");
                         assets.Add(new(Path.GetRelativePath(repository, path).Replace('\\', '/'), node.Id,

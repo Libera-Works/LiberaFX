@@ -12,6 +12,9 @@ public sealed class CompiledPictureCosts : IPictureCostSource
     private readonly LatestWork<(GraphNodeSnapshot? Picture, IReadOnlyList<GraphConnectionSnapshot> Around, Func<GraphNodeSnapshot, GraphNodeSnapshot>? Lines), (PictureCost?, PictureRefusal?)> _work;
     private Guid? _shown;
 
+    /// <summary>How many nodes are named with their part.</summary>
+    public const int SharesShown = 3;
+
     public CompiledPictureCosts() => _work = new(asked => Of(asked.Picture, asked.Around, asked.Lines), (asked, found) =>
     {
         if (asked.Picture?.Id == _shown) Set(found);
@@ -51,14 +54,20 @@ public sealed class CompiledPictureCosts : IPictureCostSource
             // Only a material samples textures. Finding the node takes as long as compiling, so only when it is shown.
             var texture = again >= PixelProgramCost.ClearPart && kind == "ProceduralMaterial" ? PixelProgramCompiler.TextureFor(recipe, picture, incoming, cost) : null;
             var names = recipe.Operations.ToDictionary(op => op.Id, op => string.IsNullOrWhiteSpace(op.Name) ? ProceduralResourceSchema.PixelNames[op.Kind] : op.Name.Trim());
-            return (new(cost.Steps, cost.Noises, cost.Weight,
-                kind == "ProceduralTexture" && !cost.UsesTime ? PictureCostBorders.BakedOnce : PictureCostBorders.EveryPixel,
+            // The parts of the nodes, largest first; the same part keeps the order of the graph.
+            var order = recipe.Operations.Select((op, index) => (op.Id, index)).ToDictionary(item => item.Id, item => item.index);
+            var shares = cost.Nodes.Where(node => node.Value.Calculations > 0 && names.ContainsKey(node.Key)).OrderByDescending(node => node.Value.Calculations).ThenBy(node => order[node.Key])
+                .Take(SharesShown).Select(node => new PictureShare(node.Key, names[node.Key], node.Value.Calculations / cost.Calculations, node.Value.Runs)).ToArray();
+            var calculated = kind == "ProceduralMaterial" ? PictureCalculated.ForEachPixel : cost.UsesTime ? PictureCalculated.EveryFrame
+                : incoming[picture.Id].Any() ? PictureCalculated.WhenAValueChanges : PictureCalculated.Once;
+            return (new(cost.Calculations, cost.TimesSimple, cost.Noises, cost.TextureReads, calculated,
                 cost.CanBecomeTexture && PictureTexture.Of(picture, Guid.NewGuid()) is not null,
-                cost.Nodes.ToDictionary(node => node.Key, node => new CardCost(node.Value.Runs, node.Value.Weight,
+                cost.Nodes.ToDictionary(node => node.Key, node => new CardCost(node.Value.Runs, node.Value.Calculations,
                     [.. node.Value.AskedBy.Select(asker => names.GetValueOrDefault(asker, ""))])),
-                DearHeight(recipe, cost) is { } normal ? names[normal] : null,
-                again, texture is { } hint && names.TryGetValue(hint.Node, out var name) ? new(name, 1 - hint.Weight / cost.Weight) : null,
-                kind == "ProceduralMaterial" ? TexturesOf(recipe, picture, incoming, names) : null), null);
+                shares, DearHeight(recipe, cost) is { } normal ? names[normal] : null,
+                again, texture is { } hint && names.TryGetValue(hint.Node, out var name) ? new(name, 1 - hint.Calculations / cost.Calculations) : null,
+                kind == "ProceduralMaterial" ? TexturesOf(recipe, picture, incoming, names) : null,
+                kind == "ProceduralTexture" ? recipe.Resolution : 0, cost.UsesTime), null);
         }
         catch (InvalidDataException error)
         {
@@ -82,7 +91,7 @@ public sealed class CompiledPictureCosts : IPictureCostSource
     {
         foreach (var normal in recipe.Operations.Where(op => op.Kind == (uint)PictureKind.NormalMap))
         {
-            if (cost.Nodes.Values.Where(node => node.AskedBy.Contains(normal.Id)).Sum(node => node.Weight) <= cost.Weight / 2) continue;
+            if (cost.Nodes.Values.Where(node => node.AskedBy.Contains(normal.Id)).Sum(node => node.Calculations) <= cost.Calculations / 2) continue;
             var open = new Stack<ProceduralPixelOperation>([normal]);
             var seen = new HashSet<Guid>();
             var fixedHeight = true;

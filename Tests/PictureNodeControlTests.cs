@@ -394,75 +394,102 @@ internal static class PictureNodeControlTests
     }
 
     private static readonly Guid Card = Guid.NewGuid(), Once = Guid.NewGuid();
-    private static PictureCost Cost(double weight, long runs = 4, bool texture = true, double cardWeight = 4) => new(9, 2, weight, new(12, 40), texture,
-        new Dictionary<Guid, CardCost> { [Card] = new(runs, cardWeight, ["Displace", "Normal Map"]), [Once] = new(1, 1, []) });
+    private static PictureCost Cost(double times, long runs = 4, bool texture = true, PictureCalculated calculated = PictureCalculated.ForEachPixel) => new(times * 3, times, 2, 1, calculated, texture,
+        new Dictionary<Guid, CardCost> { [Card] = new(runs, 4, ["Displace", "Normal Map"]), [Once] = new(1, 1, []) }, [new(Card, "Clouds", .8, runs), new(Once, "Colour", .2, 1)]);
 
     private static void Costs()
     {
-        Require(new PictureCostBorders(12, 40) is var borders && borders.Of(11.9) == PictureCostLevel.Normal && borders.Of(12) == PictureCostLevel.Heavy &&
-            borders.Of(40) == PictureCostLevel.VeryHeavy, "the borders");
-        Require(PictureCostBorders.BakedOnce.Heavy > PictureCostBorders.EveryPixel.Heavy, "a texture baked once may cost more");
         var source = new FakeCosts();
         var model = new PictureCostViewModel(source);
-        var asked = 0;
+        var (asked, jumped) = (0, Guid.Empty);
         model.TextureRequested += () => asked++;
+        model.NodeRequested += node => jumped = node;
         var total = new PictureCostView(model);
         var mark = new CardRunsMark(model, Card);
         var once = new CardRunsMark(model, Once);
         With(new StackPanel { Children = { total, mark, once } }, window =>
         {
+            T[] Shown<T>(string name) where T : Control => [.. total.Children.OfType<T>().Where(item => item.Name == name)];
+            string Facts() => string.Join("\n", Shown<TextBlock>("CostFact").Select(line => line.Text));
+            bool Offers() => Shown<Button>("MakeTexture").Length == 1;
+            string Number(string name) { Shown<Expander>("CostDetails").Single().IsExpanded = true; return ((Grid)Shown<Expander>("CostDetails").Single().Content!).Children.OfType<TextBlock>().Single(item => item.Name == "Cost" + name).Text!; }
             Require(!total.IsVisible && mark.Text is null, "without a program there is no mark");
             source.Cost = Cost(5);
             Pump(window);
-            Require(total.IsVisible && (string)total.Content! == "9 steps, 2 noises", "the total: " + total.Content);
+            Require(total.IsVisible && total.Headline == "About 5 times the calculations of a material that only shows a texture", "the ratio: " + total.Headline);
             Require(mark.Text == "runs 4 times" && once.Text is null, "only a card that runs more than once has a mark: " + mark.Text);
             Require(((string)ToolTip.GetTip(mark)!).Contains("Displace, Normal Map"), "the tooltip names who asks");
-            var normal = total.Background;
-            var offer = total.Explanation.Children.OfType<Button>().Single();
-            Require(!offer.IsVisible, "a light picture offers nothing");
-            source.Cost = Cost(12, cardWeight: 50);
-            Require((string)total.Content! == "9 steps, 2 noises · heavy" && !Equals(total.Background, normal) && offer.IsVisible, "heavy is told in words and colour");
-            Require(AutomationProperties.GetHelpText(mark)!.Contains(T("Cost.VeryHeavy")), "a card can be very heavy by itself");
-            Require(total.IsEnabled, "nothing is blocked");
-            offer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Require(Offers() && Facts().Contains(T("Cost.FactTextureStill")), "a picture without particle values can be a texture: " + Facts());
+            var shares = Shown<Button>("CostShare");
+            Require(shares.Length == 2 && AutomationProperties.GetName(shares[0]) == "Clouds 80 %", "the largest parts: " + string.Join(", ", shares.Select(AutomationProperties.GetName)));
+            shares[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Require(jumped == Once, "a click asks for the node");
+            Shown<Button>("MakeTexture").Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Require(asked == 1, "Make this a texture is asked for");
-            source.Cost = Cost(500, texture: false);
-            Require(!offer.IsVisible && ((string)total.Content!).EndsWith(T("Cost.VeryHeavy"), StringComparison.Ordinal), "particle values: no offer");
+            Require(!Shown<Expander>("CostDetails").Single().IsExpanded && Number("Calculations") == "15" && Number("Simple") == "3" && Number("Noises") == "2" && Number("TextureReads") == "1", "the numbers are under Details");
+
+            // No cost has a colour or a word of its own, however large it is: fast hardware of one year is slow in another.
+            (string?, string?)[] Look() => [.. total.GetVisualDescendants().OfType<TextBlock>().Select(line => (line.Name, line.Foreground?.ToString())), ("mark", mark.Background?.ToString())];
+            source.Cost = Cost(5, texture: false);
+            Pump(window);
+            var look = Look();
+            source.Cost = Cost(5000, texture: false);
+            Pump(window);
+            Require(total.Headline == "About 5,000 times the calculations of a material that only shows a texture" && Look().SequenceEqual(look) && total.IsEnabled, "a large cost looks like a small one: " + total.Headline);
+            foreach (var language in new[] { "en", "ja" })
+                foreach (var (key, text) in Words(language))
+                    Require(!System.Text.RegularExpressions.Regex.IsMatch(text, @"\b(heavy|slow|expensive|fast)\b|重い|重く|遅い|遅く|速い", System.Text.RegularExpressions.RegexOptions.IgnoreCase), $"{language} {key} says how fast a machine is: {text}");
+            Require(!Offers(), "particle values: no offer");
             model.RequestTexture();
             Require(asked == 1, "nor by code");
-            source.Cost = new(1, 1, 1, new(12, 40), true, new Dictionary<Guid, CardCost>());
-            Require((string)total.Content! == "1 step, 1 noise" && mark.Text is null && Equals(total.Background, normal), "one is not plural, and the colour goes");
-            source.Cost = Cost(1e12, runs: 1L << 40);
-            Require(mark.Text!.Contains("1,099,511,627,776"), "a very large count is shown: " + mark.Text);
 
-            string Help() => AutomationProperties.GetHelpText(total)!;
+            foreach (var (times, said) in new[] { (1 / 3d, "Cost.Fewer"), (1, "Cost.Same"), (1.49, "Cost.Same") })
+            {
+                source.Cost = Cost(times);
+                Require(total.Headline == T(said), $"{times}: {total.Headline}");
+            }
+            source.Cost = Cost(1);
+            Require(!Offers(), "a material that is as simple as the texture that it would show has no offer");
+            source.Cost = Cost(5, texture: false, calculated: PictureCalculated.Once);
+            Require(total.Headline == T("Cost.Once") && Facts() == T("Cost.FactOnce"), "a texture that stands still: " + total.Headline);
+            source.Cost = Cost(5, texture: false, calculated: PictureCalculated.WhenAValueChanges);
+            Require(total.Headline == T("Cost.WhenChanged") && Facts() == T("Cost.FactChanged"), "a texture with a wired value: " + total.Headline);
+            source.Cost = Cost(5, texture: false, calculated: PictureCalculated.EveryFrame) with { Resolution = 512, Moves = true };
+            Require(total.Headline!.StartsWith("About 5 times") && Facts().Contains("512 × 512") && Facts().Contains("a quarter"), "a texture that moves: " + Facts());
+            source.Cost = Cost(5) with { Moves = true };
+            Require(Facts().Contains(T("Cost.FactTextureMoving")), "a material that moves: " + Facts());
+
+            source.Cost = Cost(5, runs: 1L << 40);
+            Require(mark.Text!.Contains("1,099,511,627,776"), "a very large count is shown: " + mark.Text);
             source.Cost = Cost(5, texture: false) with { ComputedAgain = .24 };
-            Require((string)total.Content! == "9 steps, 2 noises" && !Help().Contains(" % "), "a small part is not told: " + total.Content);
+            Require(!Facts().Contains(" % ") && Number("Again") == "24 %", "a small part is only a number: " + Facts());
             source.Cost = Cost(5, texture: false) with { ComputedAgain = .6, Texture = new("Clouds", .4) };
-            Require((string)total.Content! == "9 steps, 2 noises · 60 % computed again" && Help().Contains("\"Clouds\"") && Help().Contains("40 %") && !offer.IsVisible,
-                "a clear part is told with the node: " + total.Content + " / " + Help());
+            Require(Facts().Contains("60 % of this") && Facts().Contains("\"Clouds\"") && Facts().Contains("40 %") && !Offers(), "a clear part is told with the node: " + Facts());
             source.Cost = Cost(5, texture: false) with { ComputedAgain = .6 };
-            Require(Help().Contains(T("Cost.AgainHelpParts")), "without such a node it is told too");
+            Require(Facts().Contains(T("Cost.AgainHelpParts")), "without such a node it is told too");
             source.Cost = Cost(5) with { ComputedAgain = .6 };
-            Require(offer.IsVisible && Help().Contains(T("Cost.AgainHelpWhole")), "the whole picture can be a texture");
-            source.Cost = Cost(5) with { Textures = new(5, 12, []) };
-            Require((string)total.Content! == "9 steps, 2 noises · Textures 5 / 12" && Equals(total.Background, normal) && Help().Contains("12"), "the textures are counted: " + total.Content);
-            source.Cost = Cost(5) with { Textures = new(10, 12, []) };
-            var near = total.Background;
-            Require(!Equals(near, normal), "near the limit is yellow");
+            Require(Offers() && Facts().Contains(T("Cost.AgainHelpWhole")), "the whole picture can be a texture");
+            source.Cost = Cost(5) with { Textures = new(12, 12, []) };
+            Require(Number("Textures") == "12 / 12" && Shown<TextBlock>("CostError").Length == 0, "the textures are counted");
             source.Cost = Cost(5) with { Textures = new(13, 12, [(13, "Last Picture")]) };
-            Require((string)total.Content! == "9 steps, 2 noises · Textures 13 / 12" && !Equals(total.Background, near) && Help().Contains("13: Last Picture") && total.IsEnabled,
-                "above the limit is red, with the node, and nothing is blocked: " + Help());
+            Require(Number("Textures") == "13 / 12" && Shown<TextBlock>("CostError").Single().Text!.Contains("13: Last Picture") && total.IsEnabled, "above the limit the export stops, with the node, and nothing else is blocked");
             source.Refusal = new("Make 'Clouds' a texture.", true, Card, true);
-            Require(total.IsVisible && (string)total.Content! == "Does not fit" && Help().StartsWith("Make 'Clouds' a texture.", StringComparison.Ordinal) &&
-                !Equals(total.Background, normal) && offer.IsVisible && mark.Text is null, "a refused picture is told, with the words of the compiler: " + Help());
+            Require(total.IsVisible && total.Headline == "Does not fit" && Shown<TextBlock>("CostRefusal").Single().Text == "Make 'Clouds' a texture." && Offers() && mark.Text is null, "a refused picture is told, with the words of the compiler");
             source.Refusal = new("A Curve has no curve.", false, null, false);
-            Require(total.IsVisible && (string)total.Content! == T("Cost.Broken") && !offer.IsVisible && Help() == "A Curve has no curve.", "so is one with a fault");
+            Require(total.IsVisible && total.Headline == T("Cost.Broken") && !Offers(), "so is one with a fault");
             source.Refusal = null;
             Require(!total.IsVisible, "no picture shows nothing");
         });
         model.Dispose();
         Require(!source.Followed, "the closed marks leave the source");
+    }
+
+    // The texts about the cost in one language.
+    private static IEnumerable<(string Key, string Text)> Words(string language)
+    {
+        using var stream = Avalonia.Platform.AssetLoader.Open(new Uri($"avares://LiberaFx/Assets/Translations/PictureNodes.{language}.json"));
+        using var texts = System.Text.Json.JsonDocument.Parse(stream);
+        return [.. texts.RootElement.EnumerateObject().Where(item => item.Name.StartsWith("PictureNodes.Cost.", StringComparison.Ordinal)).Select(item => (item.Name, item.Value.GetString()!))];
     }
 
     private static void Capture(string directory, string language)
@@ -505,21 +532,7 @@ internal static class PictureNodeControlTests
             Save(window, "card-picture-tiles");
         }, 300, 260);
 
-        var marks = new StackPanel { Spacing = 10 };
-        var explanations = new List<PictureCostView>();
-        foreach (var weight in new[] { 5d, 20, 90 })
-        {
-            var model = new PictureCostViewModel(new FakeCosts { Cost = Cost(weight, cardWeight: weight) });
-            explanations.Add(new PictureCostView(model));
-            marks.Children.Add(new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10, Children = { explanations[^1], new CardRunsMark(model, Card) } });
-        }
-        With(marks, window =>
-        {
-            Save(window, "cost-marks");
-            explanations[1].Flyout!.ShowAt(explanations[1]);
-            Pump(window);
-            Save((Control)explanations[1].Explanation.GetVisualAncestors().OfType<FlyoutPresenter>().Single(), "cost-explanation");
-            explanations[1].Flyout!.Hide();
-        }, 360, 130);
+        var model = new PictureCostViewModel(new FakeCosts { Cost = Cost(18) });
+        With(new StackPanel { Spacing = 10, Children = { new PictureCostView(model), new CardRunsMark(model, Card) } }, window => Save(window, "cost"), 360, 330);
     }
 }

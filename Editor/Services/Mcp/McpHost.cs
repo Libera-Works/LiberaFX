@@ -76,6 +76,7 @@ public sealed class McpHost
             .WithTools<PreviewMotionMcpTools>()
             .WithTools<SprayMcpTools>()
             .WithTools<PreviewPicturesMcpTools>()
+            .WithTools<PictureCostMcpTools>()
             .WithTools<WritePicturesMcpTools>()
             .WithTools<EffectNodeMcpTools>()
             .WithTools<RenderGraphOrientationMcpTools>()

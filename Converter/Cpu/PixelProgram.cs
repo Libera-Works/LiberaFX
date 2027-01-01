@@ -27,20 +27,39 @@ internal sealed record PixelBinding(Guid Node, int Block, int Row, int X, int Y,
     public int[] Lanes => [X, Y, Z, W];
 }
 
-/// <summary>What one node costs: how often it runs, the weight of all its runs, and the nodes that ask for it at another place.</summary>
-internal sealed record PixelNodeCost(long Runs, double Weight, IReadOnlyList<Guid> AskedBy);
+/// <summary>What one node costs: how often it runs, the calculations of all its runs, and the nodes that ask for it at another place.</summary>
+internal sealed record PixelNodeCost(long Runs, double Calculations, IReadOnlyList<Guid> AskedBy);
 
 /// <summary>
-/// What a program costs. It counts what runs, not the nodes. The weight of one Perlin noise is 1.
+/// What a program costs for one pixel. It counts what runs, not the nodes: a step is one calculation, a noise some more (<see cref="PixelStepWeights.Count"/>).
+/// TextureReads: reads of a texture or of the last picture.
 /// CanBecomeTexture: nothing in it reads the particle or the scene. UsesTime: a texture of it is drawn again in every frame.
-/// ComputedAgain: the weight of the values that are computed again because the registers are full.
+/// ComputedAgain: the calculations of the values that are computed again because the registers are full.
 /// </summary>
-internal sealed record PixelProgramCost(long Steps, long Noises, double Weight, bool CanBecomeTexture, bool UsesTime,
+internal sealed record PixelProgramCost(long Steps, long Noises, long TextureReads, double Calculations, bool CanBecomeTexture, bool UsesTime,
     IReadOnlyDictionary<Guid, PixelNodeCost> Nodes, double ComputedAgain)
 {
-    /// <summary>The part of the weight that is computed again from which on the author is told. Below it is the normal work of the compiler.</summary>
+    /// <summary>The part of the calculations that is computed again from which on the author is told. Below it is the normal work of the compiler.</summary>
     public const double ClearPart = .25;
-    public double PartAgain => Weight > 0 ? ComputedAgain / Weight : 0;
+    public double PartAgain => Calculations > 0 ? ComputedAgain / Calculations : 0;
+    /// <summary>How many times the calculations of <see cref="SimpleMaterial"/> this is.</summary>
+    public double TimesSimple => Calculations / SimpleMaterial.Calculations;
+}
+
+/// <summary>
+/// What every cost is compared with (#356): a material that only shows a texture, in the colour of the particle. The number stands here and is not compiled, so a better compiler
+/// does not move what authors read; a test says when the two differ.
+/// </summary>
+internal static class SimpleMaterial
+{
+    public const double Calculations = 3;
+
+    /// <summary>The material that the number stands for.</summary>
+    public static ProceduralRecipe Recipe()
+    {
+        ProceduralPixelOperation[] operations = [ProceduralResourceSchema.CreatePixel((uint)PictureKind.TextureSample, 0), ProceduralResourceSchema.CreatePixel((uint)PictureKind.ParticleColor, 0), ProceduralResourceSchema.WithPixelInput(ProceduralResourceSchema.CreatePixel((uint)PictureKind.Multiply, 1), 1, 2)];
+        return new() { Operations = operations, OutputRegister = 3 };
+    }
 }
 
 /// <summary>A compiled picture: steps and constants in the row form of docs/design/procedural-textures-2.md section 4.</summary>

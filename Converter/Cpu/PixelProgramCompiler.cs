@@ -1044,17 +1044,17 @@ internal sealed class PixelProgramCompiler
     internal const double SavesEnough = .2;
 
     /// <inheritdoc cref="TextureFor(IReadOnlyList{PictureNode}, int, PixelProgramCost, int)"/>
-    public static (Guid Node, double Weight)? TextureFor(ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming, PixelProgramCost cost)
+    public static (Guid Node, double Calculations)? TextureFor(ProceduralRecipe recipe, GraphNodeSnapshot node, ILookup<Guid, GraphConnectionSnapshot> incoming, PixelProgramCost cost)
     {
         var lowered = ProceduralResourceSchema.WithOutputChannels(recipe);
         return TextureFor(Nodes(lowered, node, Wired(node, incoming)), (int)lowered.OutputRegister, cost);
     }
 
     /// <summary>
-    /// The node of a material that saves the most as a texture, and the weight of the picture then; null if none saves a fifth.
+    /// The node of a material that saves the most as a texture, and the calculations of the picture then; null if none saves a fifth.
     /// It is tried, not reckoned: a texture gives registers back, so other values need not be computed again.
     /// </summary>
-    public static (Guid Node, double Weight)? TextureFor(IReadOnlyList<PictureNode> nodes, int output, PixelProgramCost cost, int registers = PixelProgram.MaximumRegisters)
+    public static (Guid Node, double Calculations)? TextureFor(IReadOnlyList<PictureNode> nodes, int output, PixelProgramCost cost, int registers = PixelProgram.MaximumRegisters)
     {
         PixelProgramCost? With(int texture, bool search)
         {
@@ -1069,7 +1069,7 @@ internal sealed class PixelProgramCompiler
             var (weight, open, seen) = (0.0, new Stack<int>([node]), new HashSet<int> { node });
             while (open.TryPop(out var at))
             {
-                weight += cost.Nodes.GetValueOrDefault(nodes[at].Id)?.Weight ?? 0;
+                weight += cost.Nodes.GetValueOrDefault(nodes[at].Id)?.Calculations ?? 0;
                 foreach (var source in nodes[at].Inputs) if (source > 0 && (int)PixelSource.Row((uint)source) - 1 is var row && seen.Add(row)) open.Push(row);
             }
             return weight;
@@ -1077,10 +1077,10 @@ internal sealed class PixelProgramCompiler
         var textures = TextureNodes(nodes);
         var tried = Enumerable.Range(0, nodes.Count).Where(node => node != (int)PixelSource.Row((uint)output) - 1 && textures.Contains(nodes[node].Id) && cost.Nodes.ContainsKey(nodes[node].Id))
             .Select(node => (Node: node, Weight: Below(node))).OrderByDescending(node => node.Weight).ThenBy(node => node.Node).Take(TriedTextures)
-            .Select(node => (node.Node, Weight: With(node.Node, false)?.Weight ?? double.PositiveInfinity)).ToArray();
+            .Select(node => (node.Node, Weight: With(node.Node, false)?.Calculations ?? double.PositiveInfinity)).ToArray();
         if (tried.Length == 0) return null;
         var best = tried.MinBy(node => node.Weight).Node;
-        return With(best, true) is { } found && found.Weight <= cost.Weight * (1 - SavesEnough) ? (nodes[best].Id, found.Weight) : null;
+        return With(best, true) is { } found && found.Calculations <= cost.Calculations * (1 - SavesEnough) ? (nodes[best].Id, found.Calculations) : null;
     }
 
     private static bool CanBecomeTexture(PixelStepKind kind) => kind is < PixelStepKind.Particle or > PixelStepKind.CameraFade and not (PixelStepKind.PixelSize or PixelStepKind.TextureSample or PixelStepKind.ExposureCompensation or PixelStepKind.Fresnel or PixelStepKind.SurfaceNormal or PixelStepKind.BendNormal);
@@ -1092,27 +1092,28 @@ internal sealed class PixelProgramCompiler
     {
         var weights = new Dictionary<Guid, double>();
         var made = new HashSet<int>();
-        var (total, again, noises, texture, time) = (0.0, 0.0, 0L, true, false);
+        var (total, again, noises, reads, texture, time) = (0.0, 0.0, 0L, 0L, true, false);
         foreach (var placed in steps)
         {
             var step = form.Items[placed.Value];
-            var weight = form.Weight(placed.Value);
+            var weight = PixelStepWeights.Count(step, form.Tables);
             total += weight;
             weights[_ids[step.Node]] = weights.GetValueOrDefault(_ids[step.Node]) + weight;
             if (!made.Add(placed.Value)) again += weight;
             if (PixelStepWeights.IsNoise(step.Kind)) ++noises;
+            if (step.Kind is PixelStepKind.TextureSample or PixelStepKind.LastPicture) ++reads;
             texture &= CanBecomeTexture(step.Kind);
             time |= Moves(step.Call);
         }
-        return new(steps.Count, noises, total, texture, time,
+        return new(steps.Count, noises, reads, total, texture, time,
             _runs.Where(run => owners.Contains(run.Key)).ToDictionary(run => run.Key, run => new PixelNodeCost(run.Value.Runs, weights.GetValueOrDefault(run.Key), run.Value.AskedBy)),
             again);
     }
 }
 
 /// <summary>
-/// How heavy a step is; one Perlin noise is 1. Shader instructions (docs/design/procedural-textures-2.md section 3), not times:
-/// the measurement at the join of stages A and B corrects them.
+/// What a step is worth to the compiler when it chooses the values to compute again; one Perlin noise is 1. Shader instructions
+/// (docs/design/procedural-textures-2.md section 3). What the author reads is <see cref="Count"/>.
 /// </summary>
 internal static class PixelStepWeights
 {
@@ -1120,6 +1121,9 @@ internal static class PixelStepWeights
     private static readonly double[] Noises = [.3, .8, 1, 1, 2.2, 2.2, 2.2, 3, 11, 1, 1, 1];
 
     public static bool IsNoise(PixelStepKind kind) => kind is PixelStepKind.Noise or PixelStepKind.Curl;
+
+    /// <summary>The calculations of a step as the author is told them: one, and for a noise as many more as it is layers of Perlin noise.</summary>
+    public static double Count(IrInstruction step, PixelTables tables) => 1 + (IsNoise(step.Kind) ? Of(step, tables) : 0);
 
     public static double Of(IrInstruction step, PixelTables tables) => step.Kind switch
     {

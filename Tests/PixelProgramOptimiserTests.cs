@@ -187,7 +187,7 @@ internal static class PixelProgramOptimiserTests
     {
         Require(made.Cost.Nodes.Count == plain.Cost.Nodes.Count && made.Cost.Nodes.All(node => plain.Cost.Nodes.TryGetValue(node.Key, out var other) &&
             node.Value.Runs == other.Runs && node.Value.AskedBy.SequenceEqual(other.AskedBy)), $"{name}: a node is missing from the costs.");
-        Require(Math.Abs(made.Cost.Nodes.Values.Sum(node => node.Weight) - made.Cost.Weight) < 1e-6 * Math.Max(1, made.Cost.Weight), $"{name}: the weights of the nodes do not make the whole.");
+        Require(Math.Abs(made.Cost.Nodes.Values.Sum(node => node.Calculations) - made.Cost.Calculations) < 1e-6 * Math.Max(1, made.Cost.Calculations), $"{name}: the calculations of the nodes do not make the whole.");
         Require(made.Cost.CanBecomeTexture == plain.Cost.CanBecomeTexture && made.Cost.UsesTime == plain.Cost.UsesTime || made.Steps.Length < plain.Steps.Length, $"{name}: another kind of picture.");
         Require(made.Bindings.Select(binding => binding.Port).ToHashSet().IsSubsetOf(plain.Bindings.Select(binding => binding.Port)), $"{name}: an unknown wire.");
     }

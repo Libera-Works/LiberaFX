@@ -81,6 +81,7 @@ public sealed partial class ProceduralWorkspaceView
         titleRow.Children.Add(modeSwitch);
         _texturePreview.Children.Add(titleRow);
         _pictureCost.TextureRequested += () => _workspace.RunAuthoringAction(() => _workspace.MakePictureTexture(_node));
+        _pictureCost.NodeRequested += node => _workspace.ShowPictureNode(_node, node);
         _texturePreview.Children.Add(new PictureCostView(_pictureCost) { Name = "PictureCost" });
         _texturePreview.Children.Add(image);
         var controls = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), ColumnSpacing = 6 };

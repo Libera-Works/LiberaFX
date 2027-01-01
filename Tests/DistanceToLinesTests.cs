@@ -208,7 +208,7 @@ internal static partial class DistanceToLinesTests
             {
                 var strips = Tree(pieces, pieces);
                 PixelProgram Program(int cells) => new([new(PixelStepKind.Lines, 1, 0, PixelProgram.NoInput, PixelProgram.NoInput, PixelProgram.NoInput, 0, round ? 1 : 0)],
-                    PictureLineTable.Rows(strips, round, reach, cells), 1, 2, [], new(1, 0, 1, true, false, new Dictionary<Guid, PixelNodeCost>(), 0));
+                    PictureLineTable.Rows(strips, round, reach, cells), 1, 2, [], new(1, 0, 0, 1, true, false, new Dictionary<Guid, PixelNodeCost>(), 0));
                 var plain = Draw(Program(1));
                 foreach (var cells in new[] { 8, 16, 64 })
                 {

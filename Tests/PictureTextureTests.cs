@@ -26,6 +26,7 @@ internal static class PictureTextureTests
         Screen();
         TooLarge();
         Textures();
+        Said();
         Console.WriteLine("Picture costs passed: total and marks in Stack and Nodes, Make this a texture with the same picture, pins, undo.");
     }
 
@@ -93,7 +94,7 @@ internal static class PictureTextureTests
             var read = Read(ball);
             Require(read.Length == count && read.Select(item => item.GetProperty("slot").GetInt32()).SequenceEqual(Enumerable.Range(0, count)) &&
                 read.Select(item => item.GetProperty("producerNodeId").GetGuid()).Distinct().Count() == count, $"{name}: an engine gets {count} different textures, without gaps.");
-            Require(Counted(ball) is { TooMany.Count: 0 } textures && textures.Count == count && textures.Level == (count == 5 ? PictureCostLevel.Normal : PictureCostLevel.Heavy), name + ": the count on the card.");
+            Require(Counted(ball) is { TooMany.Count: 0 } textures && textures.Count == count, name + ": the count on the card.");
             // The Core draws it as the engines do: green only while each step reads its own texture.
             var pictures = new ProceduralTexturePreviewFrame?[32];
             foreach (var edge in ball.Connections.Where(edge => edge.TargetPortId?.StartsWith("texture", StringComparison.Ordinal) == true))
@@ -110,7 +111,7 @@ internal static class PictureTextureTests
             new(again.SourceNodeId, bend.Id, "in", "value"), new(bend.Id, again.TargetNodeId, "texture20", "out")] };
         Require(Counted(LiberaFx.Services.CardPictures.ReferencedResources.WithoutReroutes(bent)) is { Count: 5 } && Read(bent).Length == 5, "A Reroute makes no second texture.");
         var many = FresnelFixture.CreateTextures([.. Enumerable.Range(0, 13)]);
-        Require(Counted(many) is { Count: 13, Maximum: 12, Level: PictureCostLevel.VeryHeavy, TooMany: [{ Place: 13, Nodes.Length: > 0 }] }, "The card names the node that reads one too many.");
+        Require(Counted(many) is { Count: 13, Maximum: 12, TooMany: [{ Place: 13, Nodes.Length: > 0 }] }, "The card names the node that reads one too many.");
         var message = "";
         try { Read(many); }
         catch (InvalidDataException error) { message = error.Message; }
@@ -136,6 +137,62 @@ internal static class PictureTextureTests
             recipe.Operations[multiply] = recipe.Operations[multiply] with { InputA = weight, InputB = weight };
             return ProceduralGraph.WithRecipe(node with { ChildGraph = null }, recipe);
         }
+    }
+
+    /// <summary>#356: what the Inspector and an assistant say about the pictures of samples, and the jump to a node, also into a Graph Group of a picture.</summary>
+    private static void Said()
+    {
+        foreach (var (sample, times, calculated) in new[] { ("SnowCrystals", 50, "forEachPixel"), ("DarkFlame", 20, "everyFrame"), ("WeatherClouds", 0, "once") })
+        {
+            var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+            graph.InitializeFromSnapshot(LiberaFx.Services.Samples.ParticleSamples.Create(sample));
+            // The largest picture of this kind, wherever it is.
+            var (path, picture, cost) = All(graph.CreateSnapshot(), []).Where(item => item.Cost is { } cost && System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(cost.Calculated.ToString()) == calculated).MaxBy(item => item.Cost!.Calculations);
+            Require(picture is not null && cost!.TimesSimple >= times, $"{sample}: {cost?.TimesSimple} times.");
+            graph.NavigateToNode(path, picture!.Id, frameSelection: false);
+            var view = new GraphEditorView { DataContext = graph };
+            var window = new Window { Content = view, Width = 1300, Height = 1100 };
+            window.Show();
+            try
+            {
+                graph.OpenProceduralEditor(graph.GetNode(picture.Id));
+                PictureCostView? Total() => view.GetVisualDescendants().OfType<PictureCostView>().SingleOrDefault(total => total.IsVisible);
+                foreach (var language in new[] { "ja", "en" })
+                {
+                    LiberaFx.Services.Settings.LocalizationService.Shared.SelectedLanguage = LiberaFx.Services.Settings.LocalizationService.Shared.Languages.Single(item => item.Id == language);
+                    Pump(window, () => Total()?.Headline is not null);
+                    CardGraphTests.Proof(view, $"cost-{sample}-{language}.png");
+                }
+                var provider = new ActiveGraphProvider(graph);
+                var read = LiberaFx.Services.Mcp.PictureCostMcpTools.Read(provider, picture.Id.ToString());
+                Pump(window, () => read.IsCompleted);
+                var said = JsonDocument.Parse(read.GetAwaiter().GetResult()).RootElement;
+                var facts = Total()!.Children.OfType<TextBlock>().Where(line => line.Name == "CostFact").Select(line => line.Text).ToArray();
+                Require(said.GetProperty("says").GetString() == Total()!.Headline && said.GetProperty("calculated").GetString() == calculated && said.GetProperty("facts").EnumerateArray().Select(item => item.GetString()).SequenceEqual(facts),
+                    $"{sample}: an assistant is told something else: {said}");
+                var shares = Total()!.Children.OfType<Button>().Where(button => button.Name == "CostShare").ToArray();
+                Require(shares.Length == said.GetProperty("largest").GetArrayLength() && shares.Length > 1, $"{sample}: {shares.Length} nodes are named.");
+                Console.WriteLine($"{sample}, {picture.Name}: {Total()!.Headline}; {string.Join(", ", said.GetProperty("largest").EnumerateArray().Select(item => $"{item.GetProperty("name")} {item.GetProperty("percent")} %"))}");
+                // The node stands selected on the canvas after a click.
+                var first = said.GetProperty("largest")[0].GetProperty("nodeId").GetGuid();
+                graph.ShowPictureNode(graph.GetNode(picture.Id), first);
+                Pump(window, () => graph.SelectedNode?.Id == first || graph.IsCardStackOpen);
+                Require(graph.SelectedNode?.Id == first || graph.IsCardStackOpen, $"{sample}: a click does not show the node.");
+            }
+            finally { window.Close(); }
+        }
+
+        // A node that stands in a Graph Group of the picture.
+        var grouped = CodePictureTests.Picture("output y = image.noise() * 2").Picture;
+        var outer = new GraphWorkspaceViewModel(new UndoRedoManager());
+        outer.InitializeFromSnapshot(new([grouped], []));
+        var noise = grouped.ChildGraph!.Nodes.Single(node => node.Kind == GraphNodeKind.GraphGroup).ChildGraph!.Nodes.Single(node => node.Kind.Value == "ImageNoise");
+        outer.ShowPictureNode(outer.GetNode(grouped.Id), noise.Id);
+        Require(outer.GraphPath.Count == 2 && outer.Nodes.Any(node => node.Id == noise.Id), "A node in a group of the picture is not shown.");
+
+        static IEnumerable<(Guid[] Path, GraphNodeSnapshot Node, PictureCost? Cost)> All(GraphSnapshot graph, Guid[] path) => graph.Nodes.SelectMany(node =>
+            ProceduralResourceSchema.Name(node.Kind) is "ProceduralTexture" or "ProceduralMaterial" ? [(path, node, CompiledPictureCosts.Of(node, graph.Connections).Cost)]
+            : node.ChildGraph is { } child ? All(child, [.. path, node.Id]) : []);
     }
 
     private static void Refused()
@@ -201,7 +258,7 @@ internal static class PictureTextureTests
             Pump(window, () => Marks().Length >= 2);
             Require(Marks().Length >= 2, "The noise and what follows it run four times, in Stack.");
             var total = view.GetVisualDescendants().OfType<PictureCostView>().Single();
-            Require(total is { IsVisible: true, Content: string }, "The owner must show the total.");
+            Require(total is { IsVisible: true, Headline: not null }, "The owner must show the total.");
             CardGraphTests.Proof(view, "costs-stack.png");
             var stack = Marks().Order().First();
             graph.SwitchCardDisplay(true);
@@ -211,11 +268,12 @@ internal static class PictureTextureTests
             graph.SwitchCardDisplay(false);
             Pump(window, () => graph.IsCardStackOpen && Marks().Length >= 2);
             total = view.GetVisualDescendants().OfType<PictureCostView>().Single();
-            var offer = total.Explanation.Children.OfType<Button>().Single();
-            Require(offer.IsVisible, "A heavy picture without particle values can be made a texture.");
-            offer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Button? Offer() => total.Children.OfType<Button>().SingleOrDefault(button => button.Name == "MakeTexture");
+            Pump(window, () => Offer() is not null);
+            Require(Offer() is not null, "A heavy picture without particle values can be made a texture.");
+            Offer()!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Pump(window, () => graph.Nodes.Count == 2 && Marks().Length == 0);
-            Require(graph.Nodes.Count == 2 && graph.Connections.Count == 1 && Marks().Length == 0 && !offer.IsVisible, "The offer must make the texture, and the material is light then.");
+            Require(graph.Nodes.Count == 2 && graph.Connections.Count == 1 && Marks().Length == 0 && Offer() is null, "The offer must make the texture, and the material only reads it then.");
             Require(graph.History.Undo() && graph.Nodes.Count == 1 && graph.Connections.Count == 0, "It is one step of the history.");
             Pump(window, () => Marks().Length >= 2);
             Require(Marks().Length >= 2, "Undo must bring the marks back.");
@@ -245,7 +303,7 @@ internal static class PictureTextureTests
         try
         {
             bool Told() => graph.TypeProblems.Any(problem => problem.Message.Contains(message));
-            string? Total() => view.GetVisualDescendants().OfType<PictureCostView>().SingleOrDefault(total => total.IsVisible)?.Content as string;
+            string? Total() => view.GetVisualDescendants().OfType<PictureCostView>().SingleOrDefault(total => total.IsVisible)?.Headline;
             Pump(window, Told);
             Require(graph.TypeProblems.Count(problem => problem.Message.Contains(message)) == 1 && graph.TypeProblems[0].Node.Id == id, "The material has the problem.");
             graph.TypeProblems[0].SelectCommand.Execute(null);

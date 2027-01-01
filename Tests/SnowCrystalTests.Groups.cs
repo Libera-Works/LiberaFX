@@ -34,7 +34,7 @@ internal static partial class SnowCrystalTests
             foreach (var node in effect.Nodes.Where(node => node.Kind.Value == "ProceduralMaterial"))
             {
                 var program = PixelProgramCompiler.Compile("ProceduralMaterial", ProceduralResourceSchema.ReadEffective(node), node, wires);
-                Console.WriteLine($"  {name}, {node.Name}: {program.Steps.Length} steps a pixel, {program.Cost.PartAgain:P0} computed again, weight {program.Cost.Weight:0.00}");
+                Console.WriteLine($"  {name}, {node.Name}: {program.Steps.Length} steps a pixel, {program.Cost.PartAgain:P0} computed again, {program.Cost.TimesSimple:0} times the simple material");
             }
         }
         Console.WriteLine("Snow crystals passed: groups in pictures (defaults, wires, own values, nested, twice, circles, saved, in the editor), Pixel Size, the bundled groups, four kinds of crystals, and their look near and far.");
