@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization.Metadata;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -69,8 +70,16 @@ public static class GpuParticleEditorService
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Converters = { new JsonStringEnumConverter() },
         MaxDepth = 32,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { WithoutProgramOfFluid } }
     };
+
+    /// <summary>A fluid has no program of its own: nothing reads one, so none is saved.</summary>
+    private static void WithoutProgramOfFluid(JsonTypeInfo type)
+    {
+        if (type.Type != typeof(GpuEditorState)) return;
+        type.Properties.Single(property => property.Name == "program").ShouldSerialize = (state, _) => !((GpuEditorState)state).IsFluid;
+    }
 
     public static IReadOnlyList<NodeParameterSnapshot>? RemapReferences(GraphNodeSnapshot node,
         IReadOnlyDictionary<Guid, Guid> ids, bool cloneRendererIdentity = false)

@@ -1353,7 +1353,7 @@ Sort Points (order and strips of a Point Set), the Point Order topology rule wit
 
 - Depends on: `point-sets`, `direct-draw`, `topology`
 - Used by: nothing
-- Files: `Editor/Assets/Nodes/PointSetSort.json`, `Editor/Assets/Nodes/TopologyPointOrder.json`, `Core/Source/PointSets/LbPointSetSort.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealPointSetSort.cpp`, `Editor/Services/Samples/ParticleSamples.PointSetRings.cs`, `Editor/Assets/Samples/DirectPointSetRings.lfxproj`, `Editor/Views/Graph/EffectOverviewView.axaml`, `Editor/Views/Graph/EffectOverviewView.axaml.cs`, `Tests/PointSetSortTests.cs`, `Core/tests/cmake/point-set-ribbons.cmake`, `Core/tests/PointSets/PointSetSortTests.cpp`
+- Files: `Editor/Assets/Nodes/PointSetSort.json`, `Editor/Assets/Nodes/TopologyPointOrder.json`, `Core/Source/PointSets/LbPointSetSort.cpp`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/PointSets/LbUnrealPointSetSort.cpp`, `Editor/Services/Samples/ParticleSamples.PointSetRings.cs`, `Editor/Assets/Samples/DirectPointSetRings.lfxproj`, `Editor/Views/Graph/EffectOverviewView.axaml`, `Editor/Views/Graph/EffectOverviewView.axaml.cs`, `Editor/Views/Graph/GraphOverview.cs`, `Tests/PointSetSortTests.cs`, `Core/tests/cmake/point-set-ribbons.cmake`, `Core/tests/PointSets/PointSetSortTests.cpp`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
@@ -2833,6 +2833,7 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 | `Editor/Views/Graph/DrawStackView.cs` | `--draw-order` |  |
 | `Editor/Views/Graph/QualityLodView.cs`, `Editor/Views/Graph/QualityLodInspector.cs`, `Editor/Assets/Translations/QualityLod.*.json` | `--quality-lod` |  |
 | `Editor/Views/Graph/EffectOverviewView*`, `Editor/Views/Graph/GraphMiniature.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.EffectComment.cs` | `--effect-card`, `--draw-order`, `--graph-layers`, `--local-topology`, `--point-set-sort` |  |
+| `Editor/Views/Graph/GraphOverview.cs` | `--effect-card`, `--draw-order`, `--graph-layers`, `--local-field`, `--local-topology`, `--quality-lod`, `--shape-cards` |  |
 | `Editor/Views/Graph/GraphComparisonView.cs` | `--graph-revision-diff` |  |
 | `Editor/Views/Graph/GraphNodeView.Picture.cs` | `--procedural-graphs`, `--graph-ux` |  |
 | `Editor/Views/Graph/GraphNodeView.Folding.cs`, `Editor/ViewModels/Graph/GraphNodeViewModel.Folding.cs` | `--folded-inputs` |  |
