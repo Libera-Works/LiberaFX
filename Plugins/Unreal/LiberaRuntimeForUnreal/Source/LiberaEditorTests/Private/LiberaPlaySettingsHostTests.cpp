@@ -43,30 +43,28 @@ bool FLiberaPlayHostSettingsTest::RunTest(const FString&)
     // ---- Limits and budgets: every shot is an instance of one Spawnable Group ----
     AddExpectedMessage(TEXT("the Spawnable Group 'Shot' left out"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 0);
     constexpr auto kShots = 8;
-    const auto leftOut = [&](bool memory)
+    const auto leftOut = [&]
     {
         for (auto shot = 0; shot < kShots; ++shot) TestEqual(TEXT("Fire"), scene.Effect->SendSignal(TEXT("fire")), kLbOk);
         scene.Step();
         auto groups = TArray<FLiberaGroupLimit>{};
         scene.Effect->ReadGroupLimits(groups);
-        return groups.Num() == 1 && groups[0].bMemory == memory ? int32(groups[0].Rejected) : groups.IsEmpty() ? 0 : -1;
+        return groups.Num() == 1 && !groups[0].bMemory ? int32(groups[0].Rejected) : groups.IsEmpty() ? 0 : -1;
     };
     const auto restart = [&] { return TestEqual(*FString::Printf(TEXT("Restart %s"), *scene.Effect->LastError), scene.Effect->Restart(), kLbOk); };
 
     scene.Place(shots);
     if (!scene.Play()) return false;
     scene.Effect->MaxActivePerTemplate = 3;
-    TestEqual(TEXT("Max Active Per Template waits for the next Play"), leftOut(false), 0);
+    TestEqual(TEXT("Max Active Per Template waits for the next Play"), leftOut(), 0);
     if (!restart()) return false;
-    TestEqual(TEXT("Max Active Per Template counts"), leftOut(false), kShots - 3);
+    TestEqual(TEXT("Max Active Per Template counts"), leftOut(), kShots - 3);
 
     scene.Place(shots);
     if (!scene.Play()) return false;
-    scene.Effect->MemoryBudgetBytesPerTemplate = 1;
-    TestEqual(TEXT("Memory Budget Bytes Per Template waits for the next Play"), leftOut(true), 0);
-    if (!restart()) return false;
-    const auto refused = leftOut(true);
-    TestTrue(*FString::Printf(TEXT("Memory Budget Bytes Per Template counts (%d left out)"), refused), refused > 0);
+    scene.Effect->MemoryBudgetBytesPerTemplate = 1; // too little for a single shot, so a host is refused
+    TestEqual(TEXT("Memory Budget Bytes Per Template waits for the next Play"), leftOut(), 0);
+    TestEqual(TEXT("Memory Budget Bytes Per Template counts"), scene.Effect->Restart(), ELiberaRuntimeResult::InsufficientWork);
 
     // The host's own call: the component's reads the events at once, and nothing would wait.
     const auto advances = [&]
