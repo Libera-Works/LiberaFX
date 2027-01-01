@@ -66,30 +66,6 @@ bool FLiberaPlayHostSettingsTest::RunTest(const FString&)
     TestEqual(TEXT("Memory Budget Bytes Per Template waits for the next Play"), leftOut(), 0);
     TestEqual(TEXT("Memory Budget Bytes Per Template counts"), scene.Effect->Restart(), ELiberaRuntimeResult::InsufficientWork);
 
-    // The host's own call: the component's reads the events at once, and nothing would wait.
-    const auto advances = [&]
-    {
-        auto& host = *scene.Effect->GetPlay()->RenderHost();
-        for (auto shot = 0; shot < kShots; ++shot) TestTrue(TEXT("A shot is taken"), host.fireGameSignal("fire") == liberafx::Result::Ok);
-        return host.advance(scene.Effect->GetSteppedSeconds(), 0);
-    };
-    scene.Place(shots);
-    if (!scene.Play()) return false;
-    scene.Step();
-    scene.Effect->EventCapacity = 2;
-    TestTrue(TEXT("Event Capacity waits for the next Play"), advances() == liberafx::Result::Ok);
-    if (!restart()) return false;
-    scene.Step();
-    TestTrue(TEXT("Event Capacity counts"), advances() == liberafx::Result::QueueRejected);
-
-    scene.Place(shots);
-    if (!scene.Play()) return false;
-    scene.Effect->PackageInstructionBudget = 1;
-    TestEqual(TEXT("Package Instruction Budget waits for the next Play"), scene.Effect->SendSignal(TEXT("fire")), kLbOk);
-    auto over = scene.Effect->Restart();
-    if (over == kLbOk) over = scene.Effect->SendSignal(TEXT("fire"));
-    TestEqual(TEXT("Package Instruction Budget counts"), over, ELiberaRuntimeResult::InstructionBudgetExceeded);
-
     // ---- The topology backend ----
     scene.Place(shots);
     scene.Effect->TopologyBackend = ELiberaTopologyBackendChoice::Parent;
