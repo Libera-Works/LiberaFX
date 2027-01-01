@@ -42,11 +42,6 @@ static auto createSpawnableHostWith(const uint8_t *bytes, uint64_t byteCount,
         NativeSpawnableHost{std::this_thread::get_id(), std::move(host)};
     owner.plan = std::move(plan);
     owner.host->setGlobalSender(handle); // #290
-#if defined(_WIN32)
-    owner.packageIdentity =
-        liberafx::host::ExecutionDebugProtocol::programIdentity(
-            bytes, static_cast<std::size_t>(byteCount));
-#endif
     reserveSpawnableHostHandles();
     spawnableHosts.emplace(handle, std::move(owner));
     *outHost = handle;
@@ -157,7 +152,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_debug_attach(
     if (result != liberafx::Result::Ok)
       return toLiberaResult(result);
     auto debug = std::make_unique<NativeSpawnableDebug>(*owner.get(), target,
-                                                        owner.packageIdentity);
+        liberafx::host::processEffectPlans().programIdentity(*owner.get()->plan()));
     result = owner.get()->setDebugHooks(target, debug->client.hooks());
     if (result != liberafx::Result::Ok)
       return toLiberaResult(result);

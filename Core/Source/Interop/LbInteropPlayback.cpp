@@ -47,8 +47,7 @@ auto poolOptions(uint32_t capacity, uint32_t workers, const LiberaSpawnableHostO
     return LIBERA_OK;
 }
 
-auto adopt(host::PlaybackHost playback, const uint8_t* bytes, uint64_t byteCount, LiberaSpawnableHostHandle* outHost)
-    -> LiberaResult
+auto adopt(host::PlaybackHost playback, LiberaSpawnableHostHandle* outHost) -> LiberaResult
 {
     if (!nextHandle) return LIBERA_INSUFFICIENT_WORK;
     reserveSpawnableHostHandles();
@@ -56,13 +55,6 @@ auto adopt(host::PlaybackHost playback, const uint8_t* bytes, uint64_t byteCount
     owner.ownerThread = std::this_thread::get_id();
     owner.prepared = std::move(playback);
     owner.get()->setGlobalSender(nextHandle); // #290
-#if defined(_WIN32)
-    owner.packageIdentity =
-        host::ExecutionDebugProtocol::programIdentity(bytes, static_cast<std::size_t>(byteCount));
-#else
-    (void)bytes;
-    (void)byteCount;
-#endif
     const auto handle = nextHandle++;
     spawnableHosts.emplace(handle, std::move(owner));
     *outHost = handle;
@@ -159,7 +151,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire(LiberaPreparedCac
         auto playback = liberafx::host::PlaybackHost{};
         const auto acquired = owner->cache->acquire(bytes, static_cast<std::size_t>(byteCount), options, playback);
         if (acquired != liberafx::Result::Ok) return toLiberaResult(acquired);
-        return adopt(std::move(playback), bytes, byteCount, outHost);
+        return adopt(std::move(playback), outHost);
     });
 }
 
@@ -181,7 +173,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire_compatible(Libera
         const auto acquired = owner->cache->acquireCompatible(bytes, static_cast<std::size_t>(byteCount), options,
             playback, registry.descriptors, registry.count);
         if (acquired != liberafx::Result::Ok) return toLiberaResult(acquired);
-        return adopt(std::move(playback), bytes, byteCount, outHost);
+        return adopt(std::move(playback), outHost);
     });
 }
 

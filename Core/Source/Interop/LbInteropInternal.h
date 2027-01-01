@@ -150,7 +150,6 @@ struct NativeSpawnableHost final {
   std::shared_ptr<const liberafx::host::EffectPlan> plan; // #394: held, so that other plays of the effect find it
   // From libera_prepared_cache_*: releasing it returns the host to its prepared pool.
   liberafx::host::PlaybackHost prepared;
-  std::uint64_t packageIdentity = 0;
   liberafx::SpawnableHost* pooledHost = nullptr;
   std::shared_ptr<NativeSpawnableHostPool> poolOwner;
   liberafx::SpawnableHostLease lease{};

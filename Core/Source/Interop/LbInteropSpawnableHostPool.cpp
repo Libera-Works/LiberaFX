@@ -1,4 +1,5 @@
 #include "LbInteropInternal.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbProjectNodes.h"
 #include "LbInteropThreads.h"
 
@@ -9,7 +10,6 @@ struct NativeSpawnableHostPool final {
     std::unique_ptr<liberafx::SpawnableHostPool> pool;
     std::vector<HostMap::node_type> nodes;
     std::size_t reservedHandles=0; // #153: handle buckets reserved for the pool's maximum capacity
-    std::uint64_t packageIdentity=0;
 };
 // #153: one prepared handle node per pool slot; a pool that grew gets nodes for its new slots (allocates, like the
 // growth itself).
@@ -63,8 +63,8 @@ static auto createSpawnableHostPool(const uint8_t* bytes,uint64_t byteCount,
             {
                 return LIBERA_INVALID_ARGUMENT;
             }
-            auto package = liberafx::SpawnablePackage{};
-            auto result = liberafx::loadSpawnablePackage(bytes, static_cast<std::size_t>(byteCount), package);
+            auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
+            auto result = liberafx::host::processEffectPlans().get(bytes, static_cast<std::size_t>(byteCount), plan);
             if (result != liberafx::Result::Ok)
                 return toLiberaResult(result);
             auto options = liberafx::SpawnableHostPoolOptions{};
@@ -99,7 +99,7 @@ static auto createSpawnableHostPool(const uint8_t* bytes,uint64_t byteCount,
                 }
             }
             auto owner = std::make_shared<NativeSpawnableHostPool>();
-            result = liberafx::SpawnableHostPool::create(package, options, owner->pool);
+            result = liberafx::SpawnableHostPool::create(std::move(plan), options, owner->pool);
             if (result != liberafx::Result::Ok)
                 return toLiberaResult(result);
             if (!nextHandle)
@@ -110,10 +110,6 @@ static auto createSpawnableHostPool(const uint8_t* bytes,uint64_t byteCount,
             prepareHandleNodes(*owner, stats.capacity);
             owner->reservedHandles = stats.maximumCapacity;
             reserveSpawnableHostHandles(owner->reservedHandles);
-#if defined(_WIN32)
-            owner->packageIdentity =
-                liberafx::host::ExecutionDebugProtocol::programIdentity(bytes, static_cast<std::size_t>(byteCount));
-#endif
             const auto handle = nextHandle++;
             reservedPoolCapacity += owner->reservedHandles;
             hostPools.emplace(handle, std::move(owner));
@@ -157,7 +153,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_pool_acquire(LiberaSpawna
         node.key()=handle;
         auto& wrapper=node.mapped();
         wrapper.ownerThread=owner.owner; wrapper.pooledHost=host; wrapper.poolOwner=found->second;
-        wrapper.lease=lease; wrapper.packageIdentity=owner.packageIdentity;
+        wrapper.lease=lease;
         spawnableHosts.insert(std::move(node));
         *outHost=handle;
         return LIBERA_OK;
