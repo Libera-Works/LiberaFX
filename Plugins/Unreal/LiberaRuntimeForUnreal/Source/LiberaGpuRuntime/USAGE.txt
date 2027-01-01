@@ -1,4 +1,4 @@
-Libera GPU Unreal integration (experimental, requires UE 5.7 SM5).
+Libera GPU Unreal integration (experimental, requires SM5).
 
 GPU particles play from an `.lfxp` package, like everything else of an effect:
 assign it to **Package** on `ULiberaEffectComponent` (or its `ALiberaEffectActor`).
@@ -148,20 +148,3 @@ Copy math, noise and noiseguards (.kernels.json, .reference.json) from it to
 Plugins\Unreal\LiberaRuntimeForUnreal\Source\LiberaTests\Private\Gpu\Fixtures. Re-run UBT and GPU
 automation; source export, Unity execution and standalone DXC do not establish
 UE execution of these appended operations.
-
-UE 5.7.4 / D3D11 (SM5) on Radeon RX 6700 XT: the fixed interpreter
-passed the shared helper byte check, canonical math/noise and FlowMap
-readback, and authored emitter and draw Matrix framebuffer tests. The
-Matrix test observed 1024 identity, 640 translated, and 0 dead-particle
-pixels. This is Editor automation, not a packaged-game or console result.
-
-Packaged follow-up on UE 5.7.4 / Win64 Development / D3D11 (RX 6700 XT):
-BuildCookRun built, cooked, staged and archived the compiler-produced noise,
-root GPU and child GPU assets after native import. Three separate staged game
-runs loaded the cooked assets with the original .lfxp files unavailable.
-Each returned real GPU readback (30 live particles out of 32 sampled) and no
-active GPU instance after retirement, using natural end for the root and Stop
-for the child package. This complements the Editor
-canonical noise value comparisons; the packaged smoke checks particle
-liveness, not individual noise values. D3D12/SM6 shader compilation passed, but
-baseline and canonical math readbacks timed out. Console SDKs were not tested.

@@ -177,7 +177,8 @@ Engine version compatibility
   Use UE 5.9 for routine checks. Repeat the Clang compilation, MSVC linking and
   affected automation on every supported version at feature/release milestones,
   or earlier when a change touches a version-specific engine API.
-  UE 5.7 and earlier are not built or tested.
+  Older version guards stay as best effort with no guarantee; UE 5.7 and
+  earlier are not built or tested.
 
 Import and use
   Export compiled effects as `.lfxp` packages. The package importer validates
