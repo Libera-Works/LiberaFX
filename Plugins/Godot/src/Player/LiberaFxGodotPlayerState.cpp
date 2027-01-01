@@ -103,6 +103,7 @@ void LiberaFxEffect::_notification(int what)
     if (what == NOTIFICATION_POST_ENTER_TREE && std::exchange(clipWaits_, false) && active_) beginClip();
     // Freed: everything goes while this node and its render nodes still exist.
     if (what != NOTIFICATION_PREDELETE) return;
+    if (auto* globals = LiberaFxGlobals::get_singleton()) globals->profile.gone(static_cast<std::uint64_t>(get_instance_id()));
     ownerGone();
 }
 
@@ -386,11 +387,8 @@ int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int
     applyLimits(options.host);
     const auto played = playedPackage(bytes); // #141: warm what the next play will create
     auto& prepared = shared_world()->prepared;
-    if (runtimeProfile_) {
-        // #153: the profile caps how far pools grow (preparedHostPool) and what they hold (preparedPoolMemoryMiB).
-        prepared.applyProfile(*runtimeProfile_, effectiveQualityTier() >= 0 ? static_cast<liberafx::HostQualityTier>(effectiveQualityTier())
-            : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High));
-    }
+    // #153: the profile caps how far pools grow (preparedHostPool) and what they hold (preparedPoolMemoryMiB).
+    if (const auto* profile = LiberaFxGlobals::get_singleton()->profile.get()) prepared.applyProfile(*profile, limitTier());
     prepared.setThreads(godotThreads()); // #259: preparation, growth and freeing on the WorkerThreadPool
     const auto result = prepared.prepare(played.bytes, played.count, options);
     if ((result == Result::Ok || result == Result::UnsupportedBinary) && !withoutPicture()) // one that no pool can keep starts from the plan too

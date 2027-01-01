@@ -191,13 +191,10 @@ int LiberaFxEffect::startPlayback(const PackedByteArray& packageBytes)
         bindTransferredResources(*this, played);
         LiberaAssetOverrideMarker::ensure(*this);
     }
-    if (runtimeProfile_) {
-        // #123: the profile's fluidMemoryMiB caps the process-wide fluid grid pool (live + idle).
-        const auto tier = effectiveQualityTier() >= 0 ? static_cast<liberafx::HostQualityTier>(effectiveQualityTier())
-            : liberafx::HostQualityTier::High;
-        if (const auto mebibytes = runtimeProfile_->limit(liberafx::profile::Limit::FluidMemoryMiB, tier))
+    if (!runtimeProfileText_.empty()) offerRuntimeProfile(); // again: whoever had another one may be gone
+    if (const auto* profile = LiberaFxGlobals::get_singleton()->profile.get()) // #123: caps the process-wide fluid grid pool (live + idle)
+        if (const auto mebibytes = profile->limit(liberafx::profile::Limit::FluidMemoryMiB, limitTier()))
             fluid_pool::setCapacity(*mebibytes * 1024 * 1024);
-    }
     auto candidate = std::make_unique<Playback>();
     auto host = host::PlaybackHost{};
     candidate->assetOverride = played.assetOverride;
@@ -372,9 +369,13 @@ void LiberaFxEffect::applyLimits(SpawnableHostOptions& options) const
 {
     if (maxActivePerTemplate_) options.maxActivePerTemplate = static_cast<std::size_t>(maxActivePerTemplate_);
     if (memoryBudgetBytesPerTemplate_) options.memoryBudgetBytesPerTemplate = static_cast<std::size_t>(memoryBudgetBytesPerTemplate_);
-    if (!runtimeProfile_) return;
-    liberafx::profile::apply(*runtimeProfile_, effectiveQualityTier() >= 0 ? static_cast<liberafx::HostQualityTier>(effectiveQualityTier())
-        : runtimeProfile_->defaultTier.value_or(liberafx::HostQualityTier::High), options);
+    if (const auto* profile = LiberaFxGlobals::get_singleton()->profile.get()) liberafx::profile::apply(*profile, limitTier(), options);
+}
+
+liberafx::HostQualityTier LiberaFxEffect::limitTier() const
+{
+    const auto tier = effectiveQualityTier();
+    return LiberaFxGlobals::get_singleton()->profile.tier(tier >= 0 ? std::optional{static_cast<liberafx::HostQualityTier>(tier)} : std::nullopt);
 }
 
 void LiberaFxEffect::scopeChanged(const StageScopeChange& change)
@@ -575,7 +576,8 @@ int LiberaFxEffect::effectiveQualityTier() const noexcept
 {
     if (qualityTier_ >= 0) return qualityTier_;
     if (const auto game = qualityTier(); game >= 0) return game;
-    return profileDefaultTier_;
+    const auto* profile = LiberaFxGlobals::get_singleton()->profile.get();
+    return profile && profile->defaultTier ? static_cast<int>(*profile->defaultTier) : -1;
 }
 
 Result LiberaFxEffect::publishHostQuality(SpawnableHost& host) const
@@ -726,23 +728,29 @@ bool LiberaFxEffect::parse_node_id(const String& text, std::array<std::uint8_t, 
 void LiberaFxEffect::set_runtime_profile(const String& path)
 {
     runtimeProfilePath_ = path;
-    runtimeProfile_.reset();
-    ++runtimeProfileRevision_; // #233
-    if (path.is_empty()) return;
-    if (!godot::FileAccess::file_exists(path)) {
+    runtimeProfileText_.clear();
+    if (!path.is_empty() && !godot::FileAccess::file_exists(path)) {
         godot::UtilityFunctions::push_error("LIBERA FX profile not found: ", path);
         return;
     }
-    const auto text = godot::FileAccess::get_file_as_string(path).utf8();
-    liberafx::profile::RuntimeProfile parsed;
-    std::string error;
-    if (liberafx::profile::parse(std::string_view(text.get_data(), static_cast<std::size_t>(text.length())), parsed, error) != Result::Ok) {
-        godot::UtilityFunctions::push_error("LIBERA FX profile ", path, ": ", error.c_str());
-        return;
+    if (!path.is_empty()) {
+        const auto text = godot::FileAccess::get_file_as_string(path).utf8();
+        runtimeProfileText_.assign(text.get_data(), static_cast<std::size_t>(text.length()));
     }
-    for (const auto& warning : parsed.warnings) godot::UtilityFunctions::push_warning("LIBERA FX profile: ", warning.c_str());
-    profileDefaultTier_ = parsed.defaultTier ? static_cast<int>(*parsed.defaultTier) : -1;
-    runtimeProfile_ = std::move(parsed);
+    offerRuntimeProfile();
+}
+
+void LiberaFxEffect::offerRuntimeProfile()
+{
+    auto& game = LiberaFxGlobals::get_singleton()->profile;
+    const auto before = game.revision();
+    auto message = std::string{};
+    const auto result = game.offer(runtimeProfileText_, static_cast<std::uint64_t>(get_instance_id()), runtimeProfilePath_.utf8().get_data(), message);
+    if (!message.empty() && result == Result::Busy) godot::UtilityFunctions::push_warning(String::utf8(message.c_str()));
+    else if (!message.empty()) godot::UtilityFunctions::push_error(String::utf8(message.c_str()));
+    if (result == Result::InvalidArgument) runtimeProfileText_.clear(); // said
+    if (game.revision() != before && game.get())
+        for (const auto& warning : game.get()->warnings) godot::UtilityFunctions::push_warning("LIBERA FX profile: ", warning.c_str());
 }
 
 void LiberaFxEffect::set_camera_view(const String& view, const NodePath& camera)

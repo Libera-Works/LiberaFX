@@ -90,6 +90,16 @@ enum {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_parse(
     const char* text, uint32_t length, LiberaRuntimeProfileHandle* outProfile, char* error, uint32_t errorCapacity);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_release(LiberaRuntimeProfileHandle profile);
+/* #647 the one profile of the running game, whoever brings it. by: who brings it, a number of the engine (an effect); 0: the game
+   itself, which always gets what it says. source: its file or asset, for the message. The first that brings one is its owner;
+   another text is refused with LIBERA_BUSY while the owner lives, and message says so, once for each text. When the owner is gone its
+   profile stays, until somebody brings another one. An empty text takes the own one away. LIBERA_INVALID_ARGUMENT: message has the
+   line that is wrong, and nothing has changed. outProfile: the one in force now, or 0; it is not yours to release, and
+   another number after every change. One thread. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_profile_offer(
+    const char* text, uint32_t length, uint64_t by, const char* source, LiberaRuntimeProfileHandle* outProfile,
+    char* message, uint32_t messageCapacity);
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_profile_gone(uint64_t by);
 /* The limit for a tier (0 Low … 4 Cinematic): *outFound = 0 when the profile leaves it at the built-in default. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_limit(
     LiberaRuntimeProfileHandle profile, uint32_t limit, uint8_t tier, uint64_t* outValue, uint8_t* outFound);

@@ -29,6 +29,27 @@ std::unordered_map<LiberaRuntimeProfileHandle, liberafx::profile::RuntimeProfile
 
 LiberaRuntimeProfileHandle nextHandle = 0;
 
+// #647 the profile of the game, and its handle among the others.
+struct Game final
+{
+    liberafx::profile::GameProfile profile;
+    std::uint64_t revision = 0;
+    LiberaRuntimeProfileHandle handle = 0;
+};
+Game& game()
+{
+    static auto one = Game{};
+    return one;
+}
+
+void say(const std::string& text, char* buffer, uint32_t capacity)
+{
+    if (!buffer || capacity == 0) return;
+    const auto count = std::min<std::size_t>(text.size(), capacity - 1);
+    std::memcpy(buffer, text.data(), count);
+    buffer[count] = '\0';
+}
+
 LiberaResult copyText(const std::string& text, char* buffer, uint32_t capacity, uint32_t* bytes)
 {
     if (!bytes || text.size() >= UINT32_MAX) return LIBERA_INVALID_ARGUMENT;
@@ -65,12 +86,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_parse(
         std::string message;
         if (liberafx::profile::parse(std::string_view(text ? text : "", length), parsed, message) != liberafx::Result::Ok)
         {
-            if (error && errorCapacity)
-            {
-                const auto count = std::min<std::size_t>(message.size(), errorCapacity - 1);
-                std::memcpy(error, message.data(), count);
-                error[count] = '\0';
-            }
+            say(message, error, errorCapacity);
             return LIBERA_INVALID_ARGUMENT;
         }
         const std::lock_guard lock(profileMutex());
@@ -87,6 +103,38 @@ LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_release(LiberaRuntimePro
 {
     const std::lock_guard lock(profileMutex());
     return profiles().erase(profile) ? LIBERA_OK : LIBERA_INVALID_HANDLE;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_game_profile_offer(const char* text, uint32_t length, uint64_t by, const char* source,
+    LiberaRuntimeProfileHandle* outProfile, char* message, uint32_t messageCapacity)
+{
+    if (!outProfile || (!text && length != 0)) return LIBERA_INVALID_ARGUMENT;
+    if (message && messageCapacity) message[0] = '\0';
+    try
+    {
+        const std::lock_guard lock(profileMutex());
+        auto& one = game();
+        auto said = std::string{};
+        const auto result = one.profile.offer(std::string_view(text ? text : "", length), by, source ? source : "", said);
+        if (one.revision != one.profile.revision())
+        {
+            profiles().erase(one.handle);
+            one.handle = 0;
+            if (one.profile.get()) profiles().emplace(one.handle = ++nextHandle, *one.profile.get());
+            one.revision = one.profile.revision();
+        }
+        *outProfile = one.handle;
+        say(said, message, messageCapacity);
+        return liberafx::interop_detail::toLiberaResult(result);
+    }
+    catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_game_profile_gone(uint64_t by)
+{
+    const std::lock_guard lock(profileMutex());
+    game().profile.gone(by);
+    return LIBERA_OK;
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_runtime_profile_limit(

@@ -118,8 +118,8 @@ class LiberaSharedEffectWorld final : public Node {
     bool mixedBasisWarned_ = false; // #162: one world = one basis
     bool stepsFailed_ = false;      // a step batch of the GPU particles: said once, until one runs again
     bool steppedByCaller_ = false;  // #562: the last effects were stepped by advance_now, which has its own time
-    // #233 (LiberaFxGodotPlayerBudget.cpp): the profile the budget came from (player id, its revision) and the views.
-    uint64_t budgetPlayer_ = 0, budgetRevision_ = UINT64_MAX;
+    // #233 (LiberaFxGodotPlayerBudget.cpp): the state of the game's profile that the budget came from, and the views.
+    uint64_t budgetRevision_ = 0;
     bool budgeted_ = false; // that profile limits something
     // True: more than one viewport draws, so the frames need their scene (sceneOf).
     auto beforeBudget(LiberaFxEffect* first) -> bool;
@@ -586,7 +586,8 @@ public:
     godot::Array get_draw_boxes() const;
     // #135: one entry per renderer card: kind, node_id, state ("drawn", "unseen", "skipped (not visible)"), built, skipped.
     godot::Array get_draw_visibility() const;
-    // #109 platform profile (.lfxprofile path, e.g. res://LiberaFx.lfxprofile); limits apply to the next play.
+    // #109 platform profile (.lfxprofile path, e.g. res://LiberaFx.lfxprofile), for every effect of the game (Core's GameProfile);
+    // limits apply to the next play.
     void set_runtime_profile(const String& path);
     String get_runtime_profile() const { return runtimeProfilePath_; }
     // #376: the safety limits of a Spawnable Group: its most live instances (the runtime's own limit is the highest) and the bytes they may use, as Max
@@ -596,10 +597,8 @@ public:
     int64_t get_max_active_per_template() const { return maxActivePerTemplate_; }
     void set_memory_budget_bytes_per_template(int64_t bytes) { memoryBudgetBytesPerTemplate_ = bytes <= 0 ? 0 : std::max<int64_t>(bytes, 1024); }
     int64_t get_memory_budget_bytes_per_template() const { return memoryBudgetBytesPerTemplate_; }
-    // #233 (LiberaFxGodotPlayerBudget.cpp): the shared world's budget source and its Hidden state, applied to the
-    // player's own render roots (simulates, draws nothing).
-    const std::optional<liberafx::profile::RuntimeProfile>& runtime_profile() const { return runtimeProfile_; }
-    std::uint64_t runtime_profile_revision() const { return runtimeProfileRevision_; }
+    // #233 (LiberaFxGodotPlayerBudget.cpp): hidden by the budget or the game, applied to the player's own render roots
+    // (simulates, draws nothing).
     void apply_budget_visibility(bool hidden);
     // #125 (LiberaFxGodotViewPlace.h): a View Place's effect. Its scopes of the view Game draw in the place's view from the
     // next play on, and an Input Property PlaceSize (Vector2, metres) follows the place's size, from the first step on.
@@ -866,7 +865,6 @@ private:
     String gpuError_;
     mutable uint64_t hostQualitySerial_ = 0;
     int qualityTier_ = -1;
-    int profileDefaultTier_ = -1; // #146: the platform profile's defaultTier (-1 = none)
     int topologyBackend_ = -1;
     liberafx::TopologyBackend hostTopologyBackend() const; // the player's choice, else the project setting
     bool skipUnseenDraws_ = true;
@@ -878,11 +876,12 @@ private:
     static godot::String groupName(const liberafx::SpawnableHost& host, const liberafx::InstanceLimitReport& report);
     std::uint64_t reportedVisibilitySkips_ = 0, reportedSpawnDrops_ = 0;
     String runtimeProfilePath_;
-    std::optional<liberafx::profile::RuntimeProfile> runtimeProfile_;
+    std::string runtimeProfileText_;
+    void offerRuntimeProfile(); // to the game
+    liberafx::HostQualityTier limitTier() const; // whose limits hold
     int64_t maxActivePerTemplate_ = 0, memoryBudgetBytesPerTemplate_ = 0; // #376: 0 = the runtime's own limit
     // The player's limits, then the profile's: the same for a prepared and an ordinary host, or a play finds no prepared one.
     void applyLimits(liberafx::SpawnableHostOptions& options) const;
-    std::uint64_t runtimeProfileRevision_ = 0;
     bool budgetHidden_ = false;
     String placeView_; // #125: empty outside a View Place
     godot::Vector2 placeSize_;

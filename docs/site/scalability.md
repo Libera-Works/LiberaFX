@@ -92,7 +92,9 @@ maxCpuParticles = 8000
 |---|---|
 | Unreal | Put `LiberaFx.lfxprofile` in the project's `Config` folder, or call `SetLiberaRuntimeProfileText` at startup (for example per platform). |
 | Unity | Put the `.lfxprofile` file into the `Assets` folder (Unity imports it as a TextAsset) and assign it to **Runtime Profile** on `LiberaFxEffect` (it then counts for every effect of the game), or call `LiberaFxRuntimeProfile.SetText` at startup. |
-| Godot | Set **runtime_profile** on the effect player to the file path, for example `res://LiberaFx.lfxprofile`. An exported game contains every `.lfxprofile` file of the project, except those in folders with a `.gdignore`. |
+| Godot | Set **runtime_profile** on an effect player to the file path, for example `res://LiberaFx.lfxprofile` (it then counts for every effect of the game). An exported game contains every `.lfxprofile` file of the project, except those in folders with a `.gdignore`. |
+
+A game plays with one profile. If several effects bring one, give them all the same file: the first one counts as long as its effect exists, and another one is not used, which the log says. In Unity, `LiberaFxRuntimeProfile.SetText` goes before the profiles of effects.
 
 ### Limits of a Spawnable Group {#group-limits}
 

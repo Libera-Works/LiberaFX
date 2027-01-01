@@ -447,8 +447,14 @@ namespace LiberaFx.Unity
 
         private void UseRuntimeProfile()
         {
-            if (runtimeProfile != null && !LiberaFxRuntimeProfile.SetText(runtimeProfile.text, out var error))
-                Debug.LogError("LIBERA FX profile " + runtimeProfile.name + ": " + error, this);
+            if (runtimeProfile == null)
+            {
+                LiberaFxRuntimeProfile.Offer(null, (uint)GetHashCode(), "", out _); // what it brought before
+                return;
+            }
+            var result = LiberaFxRuntimeProfile.Offer(runtimeProfile.text, (uint)GetHashCode(), runtimeProfile.name, out var message); // the object identity
+            if (result == NativeResult.Busy && message != "") Debug.LogWarning(message, this);
+            else if (result != NativeResult.Ok && message != "") Debug.LogError(message, this);
         }
 
         // Call while loading, before actors start casting. Awake also prepares
@@ -844,7 +850,11 @@ namespace LiberaFx.Unity
             ReleasePlayer(); // a failed effect stays Failed
         }
 
-        private void OnDestroy() => ReleaseEverything();
+        private void OnDestroy()
+        {
+            LiberaFxRuntimeProfile.Gone((uint)GetHashCode());
+            ReleaseEverything();
+        }
 
         /// <summary>What OnDisable and OnDestroy do in a game, also for an object that is deleted already.</summary>
         internal void ReleaseInEditMode()

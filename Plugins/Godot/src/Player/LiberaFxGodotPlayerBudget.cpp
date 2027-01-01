@@ -1,10 +1,11 @@
 // #233 budget and significance (docs/design/quality-lod.md §8.3): the shared world ranks the players it advances
-// against the platform profile's budget. Before each advance it gets the budget (from the first player's profile, when
+// against the platform profile's budget. Before each advance it gets the budget (of the game's profile, when
 // that changed) and the camera positions of the drawing viewports with the World3D each shows (#386; Godot world space,
 // the hosts' coordinates), so an effect counts as near when any player of a split screen is near, and one that a View
 // Place shows (#125: a viewport of the same world) counts with the distance to the place's camera too;
 // after it, a Hidden player hides its own render roots (it keeps simulating and draws nothing).
 #include "LiberaFxGodotPlayer.h"
+#include "LiberaFxGodotGlobals.h"
 #include "../Renderer/LiberaFxGodotViewports.h"
 #include "../Renderer/LiberaFxGodotWorld.h"
 #include <algorithm>
@@ -13,21 +14,6 @@
 #include <array>
 
 namespace liberafx::godot_adapter {
-
-namespace {
-
-auto limits(const BudgetLimits& values) -> bool
-{
-    return std::any_of(values.begin(), values.end(), [](auto value) { return value != kLbBudgetUnlimited; });
-}
-
-auto limits(const BudgetTable& table) -> bool
-{
-    return limits(table.world) || std::any_of(table.groups.begin(), table.groups.end(),
-        [](const auto& group) { return limits(group.limits); });
-}
-
-} // namespace
 
 auto LiberaSharedEffectWorld::sceneOf(const Node& node) -> uint64_t
 {
@@ -38,20 +24,9 @@ auto LiberaSharedEffectWorld::sceneOf(const Node& node) -> uint64_t
 auto LiberaSharedEffectWorld::beforeBudget(LiberaFxEffect* first) -> bool
 {
     if (!world_) return false;
-    if (first) {
-        const auto id = static_cast<uint64_t>(first->get_instance_id());
-        if (id != budgetPlayer_ || first->runtime_profile_revision() != budgetRevision_) {
-            const auto& profile = first->runtime_profile();
-            auto tables = std::array<BudgetTable, profile::kLbTierCount>{};
-            if (profile)
-                for (auto tier = 0u; tier < tables.size(); ++tier)
-                    tables[tier] = profile::budget(*profile, static_cast<HostQualityTier>(tier));
-            if ((profile ? world_->setBudget(tables.data(), tables.size()) : world_->setBudget(nullptr, 0)) == Result::Ok) {
-                budgetPlayer_ = id;
-                budgetRevision_ = first->runtime_profile_revision();
-                budgeted_ = std::any_of(tables.begin(), tables.end(), [](const auto& table) { return limits(table); });
-            }
-        }
+    if (const auto& profile = LiberaFxGlobals::get_singleton()->profile; profile.revision() != budgetRevision_) {
+        budgetRevision_ = profile.revision();
+        budgeted_ = profile::setBudget(*world_, profile.get());
     }
     if (!budgeted_) return false; // nothing is ranked, so nobody asks for a distance
     auto positions = std::array<double, kLbMaxBudgetViews * 3>{};

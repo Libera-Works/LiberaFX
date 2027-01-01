@@ -2748,6 +2748,8 @@
         "ctest": ["liberafx_runtime_profile_tests", "liberafx_effect_world_fixture_tests"]
       },
       "questions": {
+        "one_profile": {},
+        "profile_tier": {},
         "budget": {
           "godot": ["budget_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaBudgetVerification.Run"],

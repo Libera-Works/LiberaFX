@@ -2,6 +2,7 @@
 // docs/design/game-api.md §9.2). An engine singleton, one for the process; the store itself is Core's GlobalGameIo.
 #pragma once
 #include "liberafx/engine/Host/LbGlobalGameIo.h"
+#include "liberafx/engine/Host/LbRuntimeProfile.h"
 #include "liberafx/engine/Host/LbStage.h"
 #include "liberafx/engine/Host/LbStateSignals.h"
 #include <godot_cpp/classes/object.hpp>
@@ -59,6 +60,7 @@ public:
     // For the plugin (#574). The playback of the whole game, in the editor of its previews: every effect has a player of it, and
     // every shared world makes its frames with it.
     const std::shared_ptr<Stage>& stage();
+    liberafx::profile::GameProfile profile; // #647 the one platform profile, whichever effect brings it
     void listen(); // before an advance: does somebody hear of states now?
     void applyScopes(liberafx::Player* only = nullptr); // the instances that began or ended, to what draws them; only: Stage::scopes
     void tellEvents(); // after the drawing: calls the handlers

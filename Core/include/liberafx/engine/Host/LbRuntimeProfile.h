@@ -21,6 +21,7 @@
 
 namespace liberafx {
 
+class EffectWorld;
 struct EffectWorldOptions;
 struct SpawnableHostOptions;
 
@@ -83,6 +84,32 @@ LIBERA_RUNTIME_CORE_API void apply(const RuntimeProfile& profile, HostQualityTie
 LIBERA_RUNTIME_CORE_API void apply(const RuntimeProfile& profile, HostQualityTier tier, EffectWorldOptions& options) noexcept;
 /// #233: the budget of a tier: world totals (budgetEffects, maxCpuParticles, maxGpuParticles) and the groups.
 LIBERA_RUNTIME_CORE_API BudgetTable budget(const RuntimeProfile& profile, HostQualityTier tier);
+
+// #647 the one profile of a running game, whoever brings it: the game itself, or an effect that has one in its settings. The first
+// that brings one is its owner. Another text is refused while the owner lives, so the limits do not depend on which effect plays
+// last. When the owner is gone its profile stays, until somebody brings another one. On the main thread.
+class LIBERA_RUNTIME_CORE_API GameProfile final {
+public:
+    // by: the owner, a number of the engine; 0: the game itself, which always gets what it says. source: for the message, its file or asset.
+    // An empty text takes the profile of this owner away. Ok: it is in force now. Busy: another one is; message says so, or is
+    // empty when it has said so before. InvalidArgument: message has the line that is wrong, and nothing has changed.
+    Result offer(std::string_view text, std::uint64_t by, std::string_view source, std::string& message);
+    void gone(std::uint64_t by) noexcept;
+    [[nodiscard]] const RuntimeProfile* get() const noexcept { return set_ ? &profile_ : nullptr; }
+    /// Another number whenever get() says something else.
+    [[nodiscard]] std::uint64_t revision() const noexcept { return revision_; }
+    /// known: the tier that the game or the effect has chosen; else the profile's default, else High.
+    [[nodiscard]] HostQualityTier tier(std::optional<HostQualityTier> known) const noexcept;
+
+private:
+    RuntimeProfile profile_;
+    std::string text_, source_;
+    std::vector<std::string> told_; // texts that were refused
+    std::uint64_t owner_ = 0, revision_ = 0;
+    bool set_ = false, orphan_ = false;
+};
+/// The budget of every tier of the profile for a world, or none. False: it limits nothing.
+LIBERA_RUNTIME_CORE_API bool setBudget(EffectWorld& world, const RuntimeProfile* profile) noexcept;
 
 } // namespace profile
 } // namespace liberafx

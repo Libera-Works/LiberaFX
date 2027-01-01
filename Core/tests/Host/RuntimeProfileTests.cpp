@@ -4,6 +4,7 @@
 #include "liberafx/engine/Vm/LbVfxRuntime.h"
 #include "../TestCheck.h"
 #include <cstring>
+#include <memory>
 #include <string>
 
 using namespace liberafx;
@@ -102,6 +103,33 @@ int main()
         LIBERAFX_CHECK(parse(item, failed, error) == Result::InvalidArgument && error.rfind("line ", 0) == 0 && failed.name.empty());
     }
     LIBERAFX_CHECK(parse("[limits]\nmaxEffects = many\n", profile, error) == Result::InvalidArgument && error.rfind("line 2:", 0) == 0);
+    // #647: one profile for the game, whoever brings it.
+    {
+        auto game = GameProfile{};
+        const auto one = std::string{"[limits]\nbudgetEffects = 1\n"}, two = std::string{"[profile]\ndefaultTier = Low\n[limits]\nbudgetEffects = 2\n"};
+        const auto effects = [&] { return game.get()->limit(Limit::BudgetEffects, HostQualityTier::High).value_or(0); };
+        LIBERAFX_CHECK(!game.get() && game.offer("", 7, "none", error) == Result::Ok && !game.get());
+        LIBERAFX_CHECK(game.offer(one, 7, "a", error) == Result::Ok && effects() == 1 && error.empty());
+        const auto first = game.revision();
+        LIBERAFX_CHECK(game.offer(one, 8, "b", error) == Result::Ok && game.revision() == first);
+        LIBERAFX_CHECK(game.offer(two, 8, "b", error) == Result::Busy && effects() == 1 && game.revision() == first);
+        LIBERAFX_CHECK(error.rfind("LIBERA FX: the platform profile b is not used", 0) == 0 && error.find("plays with a.") != std::string::npos);
+        LIBERAFX_CHECK(game.offer(two, 9, "c", error) == Result::Busy && error.empty()); // said once
+        LIBERAFX_CHECK(game.offer("", 8, "b", error) == Result::Ok && effects() == 1);   // not its profile
+        LIBERAFX_CHECK(game.offer("[limits", 7, "a", error) == Result::InvalidArgument && effects() == 1 && error.rfind("LIBERA FX profile a: line 1", 0) == 0);
+        LIBERAFX_CHECK(game.offer(two, 7, "a", error) == Result::Ok && effects() == 2 && game.revision() != first); // its owner changes it
+        LIBERAFX_CHECK(game.tier({}) == HostQualityTier::Low && game.tier(HostQualityTier::Ultra) == HostQualityTier::Ultra);
+        game.gone(8);
+        LIBERAFX_CHECK(game.offer(one, 8, "b", error) == Result::Busy);
+        game.gone(7); // it stays until somebody brings another
+        LIBERAFX_CHECK(effects() == 2 && game.offer(one, 8, "b", error) == Result::Ok && effects() == 1);
+        LIBERAFX_CHECK(game.offer(two, 0, "the game", error) == Result::Ok && effects() == 2 && game.offer(one, 8, "b", error) == Result::Busy);
+        LIBERAFX_CHECK(game.offer("", 0, "", error) == Result::Ok && !game.get() && game.tier({}) == HostQualityTier::High);
+        auto budgeted = std::unique_ptr<EffectWorld>{};
+        LIBERAFX_CHECK(EffectWorld::create({}, budgeted) == Result::Ok && !setBudget(*budgeted, nullptr));
+        LIBERAFX_CHECK(game.offer("[limits]\nbudgetEffects = unlimited\n", 0, "", error) == Result::Ok && !setBudget(*budgeted, game.get()));
+        LIBERAFX_CHECK(game.offer(one, 0, "", error) == Result::Ok && setBudget(*budgeted, game.get()));
+    }
     LIBERAFX_CHECK(limitKey(Limit::MaxGpuParticles) == "maxGpuParticles" && tierName(HostQualityTier::Cinematic) == "Cinematic");
 
     // #109 Scalability (…0x50) picks the value for the live tier; Quality Tier (…0x51) reports it. High when not provided.

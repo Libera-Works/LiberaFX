@@ -279,4 +279,78 @@ BudgetTable budget(const RuntimeProfile& profile, HostQualityTier tier)
     return table;
 }
 
+Result GameProfile::offer(std::string_view text, std::uint64_t by, std::string_view source, std::string& message)
+{
+    message.clear();
+    const auto mine = by == 0 || owner_ == by || orphan_ || !set_;
+    if (text.empty())
+    {
+        if (!set_ || (by != 0 && owner_ != by)) return Result::Ok;
+        profile_ = {};
+        text_.clear();
+        set_ = orphan_ = false;
+        ++revision_;
+        return Result::Ok;
+    }
+    if (set_ && text == text_)
+    {
+        if (orphan_ || by == 0)
+        {
+            owner_ = by;
+            orphan_ = false;
+        }
+        return Result::Ok;
+    }
+    if (!mine)
+    {
+        if (std::find(told_.begin(), told_.end(), text) != told_.end()) return Result::Busy;
+        told_.emplace_back(text);
+        message = "LIBERA FX: the platform profile " + std::string(source) + " is not used, because the game plays with " + source_ +
+            ". A game has one profile, for all effects: give them all the same one.";
+        return Result::Busy;
+    }
+    auto parsed = RuntimeProfile{};
+    if (const auto result = parse(text, parsed, message); result != Result::Ok)
+    {
+        message = "LIBERA FX profile " + std::string(source) + ": " + message;
+        return result;
+    }
+    profile_ = std::move(parsed);
+    text_ = text;
+    source_ = source;
+    owner_ = by;
+    set_ = true;
+    orphan_ = false;
+    told_.clear();
+    ++revision_;
+    return Result::Ok;
+}
+
+void GameProfile::gone(std::uint64_t by) noexcept { orphan_ = orphan_ || (set_ && by != 0 && owner_ == by); }
+
+HostQualityTier GameProfile::tier(std::optional<HostQualityTier> known) const noexcept
+{
+    return known ? *known : set_ ? profile_.defaultTier.value_or(HostQualityTier::High) : HostQualityTier::High;
+}
+
+bool setBudget(EffectWorld& world, const RuntimeProfile* profile) noexcept
+{
+    try
+    {
+        auto tables = std::array<BudgetTable, kLbTierCount>{};
+        auto limited = false;
+        for (auto tier = std::size_t{}; profile && tier < tables.size(); ++tier)
+        {
+            tables[tier] = budget(*profile, static_cast<HostQualityTier>(tier));
+            const auto limits = [](const BudgetLimits& values) {
+                return std::any_of(values.begin(), values.end(), [](auto value) { return value != kLbBudgetUnlimited; });
+            };
+            limited = limited || limits(tables[tier].world) ||
+                std::any_of(tables[tier].groups.begin(), tables[tier].groups.end(), [&](const auto& group) { return limits(group.limits); });
+        }
+        return world.setBudget(profile ? tables.data() : nullptr, profile ? tables.size() : 0) == Result::Ok && limited;
+    }
+    catch (...) { return false; }
+}
+
 } // namespace liberafx::profile

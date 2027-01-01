@@ -17,42 +17,25 @@ namespace LiberaFx.Unity
         private static ulong active;
         /// <summary>#233: the active profile's native handle (0 = none), for the shared world's budget.</summary>
         internal static ulong Handle => active;
-        private static string activeText;
 
-        /// <summary>Parses and activates a profile; null or empty clears it. Returns false with the error ("line N: …").</summary>
-        public static bool SetText(string text, out string error)
+        /// <summary>The game's own profile, which goes before one that an effect brings; null or empty clears it. Returns false with the error ("line N: …").</summary>
+        public static bool SetText(string text, out string error) => Offer(text, 0, "of the game", out error) == NativeResult.Ok;
+
+        /// <summary>#647 a game has one profile, whoever brings it, and Core says which. by: the effect; 0: the game itself.</summary>
+        internal static NativeResult Offer(string text, ulong by, string source, out string message)
         {
-            error = null;
-            if (string.Equals(text, activeText, StringComparison.Ordinal)) return true;
-            if (string.IsNullOrEmpty(text))
-            {
-                Clear();
-                return true;
-            }
-            var bytes = Encoding.UTF8.GetBytes(text);
-            var message = new byte[256];
-            ulong parsed;
+            byte[] bytes = Encoding.UTF8.GetBytes(text ?? ""), name = Encoding.UTF8.GetBytes(source + "\0"), said = new byte[512];
             NativeResult result;
-            fixed (byte* data = bytes)
-            fixed (byte* buffer = message)
-                result = LiberaNative.libera_runtime_profile_parse(data, (uint)bytes.Length, out parsed, buffer, (uint)message.Length);
-            if (result != NativeResult.Ok)
-            {
-                error = Encoding.UTF8.GetString(message).TrimEnd('\0');
-                return false;
-            }
-            Clear();
-            active = parsed;
-            activeText = text;
-            return true;
+            fixed (byte* data = bytes, from = name, buffer = said)
+                result = LiberaNative.libera_game_profile_offer(data, (uint)bytes.Length, by, from, out active, buffer, (uint)said.Length);
+            message = result == NativeResult.Ok ? null : Encoding.UTF8.GetString(said, 0, Array.IndexOf(said, (byte)0));
+            return result;
         }
 
-        public static void Clear()
-        {
-            if (active != 0) LiberaNative.libera_runtime_profile_release(active);
-            active = 0;
-            activeText = null;
-        }
+        internal static void Gone(ulong by) => LiberaNative.libera_game_profile_gone(by);
+
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void Clear() => SetText(null, out _);
 
         /// <summary>The tier limits are read for: the live tier when known, else the profile default, else High.</summary>
         public static HostQualityTier Tier(HostQualitySnapshot quality)

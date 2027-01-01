@@ -92,7 +92,9 @@ maxCpuParticles = 8000
 |---|---|
 | Unreal | プロジェクトの `Config` フォルダに `LiberaFx.lfxprofile` を置くか、起動時に `SetLiberaRuntimeProfileText` を呼びます（プラットフォームごとに切り替えるなど）。 |
 | Unity | `.lfxprofile` ファイルを `Assets` フォルダに置き（Unity が TextAsset として取り込みます）、`LiberaFxEffect` の **Runtime Profile** に割り当てるか（ゲームのすべてのエフェクトに効きます）、起動時に `LiberaFxRuntimeProfile.SetText` を呼びます。 |
-| Godot | エフェクトプレイヤーの **runtime_profile** にファイルのパス（例：`res://LiberaFx.lfxprofile`）を設定します。書き出したゲームには、プロジェクトの `.lfxprofile` ファイルがすべて入ります（`.gdignore` のあるフォルダのものを除く）。 |
+| Godot | エフェクトプレイヤーの **runtime_profile** にファイルのパス（例：`res://LiberaFx.lfxprofile`）を設定します（ゲームのすべてのエフェクトに効きます）。書き出したゲームには、プロジェクトの `.lfxprofile` ファイルがすべて入ります（`.gdignore` のあるフォルダのものを除く）。 |
+
+ゲームが使うプロファイルは 1 つです。複数のエフェクトに付けるときは、すべて同じファイルにしてください。最初のものが、そのエフェクトがある間は使われ、違うものは使われず、ログに出ます。Unity の `LiberaFxRuntimeProfile.SetText` は、エフェクトに付けたプロファイルより優先されます。
 
 ### Spawnable Group の上限 {#group-limits}
 

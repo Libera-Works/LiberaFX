@@ -697,6 +697,8 @@ FUNCTION(libera_package_engine_asset_count, LiberaResult, const uint8_t*, uint64
 FUNCTION(libera_package_engine_asset, LiberaResult, const uint8_t*, uint64_t, uint32_t, uint32_t*, uint8_t*, uint64_t, uint64_t*);
 FUNCTION(libera_runtime_profile_parse, LiberaResult, const char*, uint32_t, LiberaRuntimeProfileHandle*, char*, uint32_t);
 FUNCTION(libera_runtime_profile_release, LiberaResult, LiberaRuntimeProfileHandle);
+FUNCTION(libera_game_profile_offer, LiberaResult, const char*, uint32_t, uint64_t, const char*, LiberaRuntimeProfileHandle*, char*, uint32_t);
+FUNCTION(libera_game_profile_gone, LiberaResult, uint64_t);
 FUNCTION(libera_runtime_profile_limit, LiberaResult, LiberaRuntimeProfileHandle, uint32_t, uint8_t, uint64_t*, uint8_t*);
 FUNCTION(libera_runtime_profile_default_tier, LiberaResult, LiberaRuntimeProfileHandle, uint8_t*, uint8_t*);
 FUNCTION(libera_runtime_profile_name, LiberaResult, LiberaRuntimeProfileHandle, char*, uint32_t, uint32_t*);
