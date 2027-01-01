@@ -42,9 +42,9 @@ public static partial class ParticleSamples
         spawn.Set("size", g.Add("FloatX2", "Light", ("value", "vector2", new[] { .075, .075 })), null);
         spawn.Set("color", g.Add("Color", "Not seen yet", ("value", "color", dark)), null);
         var point = RevealPoint(g, g.Add("CpuParticleId", "Particle ID"), "value");
-        var lets = RevealLetsGoGroup().AddTo(g, "When it lets go");
-        lets.From("Letter", point.Read("Letter", "Float"), "value"); lets.From("Place in the letter", point.Read("LetterPlace", "Float2"), "value");
-        spawn.Set(ParticleAttributeSchema.PinId(RevealLetsGo), lets.Node, lets.Out(RevealLetsGo));
+        var lets = g.AddCode("When it lets go", RevealLetsGoText);
+        g.Wire(point.Read("Letter", "Float"), lets.Card, lets.In("Letter"), "value"); g.Wire(point.Read("LetterPlace", "Float2"), lets.Card, lets.In("Place in the letter"), "value");
+        spawn.Set(ParticleAttributeSchema.PinId(RevealLetsGo), lets.Card, lets.Out(RevealLetsGo));
         var way = RevealWayGroup().AddTo(g, "Its way with the flow");
         way.From("Place", point.Place, "Position");
         for (var number = 1; number <= 3; number++) spawn.Set(ParticleAttributeSchema.PinId(RevealWay + number), way.Node, way.Out(RevealWay + number));
@@ -141,27 +141,27 @@ public static partial class ParticleSamples
         public string Out(string name) => _outputs[name];
     }
 
-    private static RevealGroup RevealLetsGoGroup()
-    {
-        var group = new RevealGroup("When it lets go", "In seconds of the drift. The last letter goes first: 7 is X, the space is not counted. In a letter, the right upper edge goes first, the left lower one last, and a random number keeps the edge loose.\nWith a time between letters as long as the whole drift, only the last letter goes.\n流れ始めてからの秒数です。最後の文字から始まります。X は 7 番です（空白は数えません）。文字の中では右上の端から順に離れ、左下が最後です。乱数で端をばらけさせます。\n文字と文字の間を、流れる時間全体と同じ長さにすると、最後の文字だけが流れます。");
-        var g = group.G;
-        var letter = group.In("Float", "Letter", 0d);
-        var last = g.Add("Subtract", "The last letter first", ("a", "float", RevealLetters - 1d));
-        g.Wire(letter, last, "b");
-        var turn = g.Add("Multiply", "When its letter goes");
-        g.Wire(last, turn, "a"); g.Wire(group.In("Float", "Seconds between letters", DriftDelay), turn, "b");
-        var edge = g.Add("DotVector2", "Near the edge that goes first", ("b", "vector2", new[] { .65, .35 }));
-        g.Wire(group.In("Vector2", "Place in the letter", new double[] { 0, 0 }), edge, "a");
-        var far = g.Add("Subtract", "Far from that edge", ("a", "float", 1d));
-        g.Wire(edge, far, "b", "value");
-        var loose = g.Add("RandomFloat", "Not in a row", ("sampleIndex", "float", 41d), ("min", "float", 0d), ("max", "float", DriftRagged));
-        var inLetter = g.Add("Mad", "Seconds after its letter");
-        g.Wire(far, inLetter, "a"); g.Wire(group.In("Float", "Seconds within a letter", DriftWithin), inLetter, "b"); g.Wire(loose, inLetter, "c", "value");
-        var begins = g.Add("Add", "Both together");
-        g.Wire(turn, begins, "a"); g.Wire(inLetter, begins, "b", "value");
-        group.Gives("Float", RevealLetsGo, begins, null);
-        return group;
-    }
+    // #612: this one is a Code node, as its four numbers and its order read better in lines than on cards.
+    private static string RevealLetsGoText => FormattableString.Invariant($$"""
+        // In seconds of the drift. The last letter goes first: {{RevealLetters - 1}} is X, the space is not counted.
+        // With a time between letters as long as the whole drift, only the last letter goes.
+        // 流れ始めてからの秒数。最後の文字から離れる。X は {{RevealLetters - 1}} 番で、空白は数えない。
+        // 文字と文字の間を、流れる時間全体と同じ長さにすると、最後の文字だけが流れる。
+        Letter : input Scalar = 0
+        `Place in the letter` : input Vector2 = (0, 0)
+        `Seconds between letters` : input Scalar = {{DriftDelay}}
+        `Seconds within a letter` : input Scalar = {{DriftWithin}}
+
+        itsLetterGoes = ({{RevealLetters - 1}} - Letter) * `Seconds between letters`
+
+        // The right upper edge goes first, the left lower one last. / 右上の端から順に離れ、左下が最後。
+        farFromTheEdge = 1 - dotVector2(`Place in the letter`, (0.65, 0.35))
+        // No point waits for its row. / 乱数で端をばらけさせる。
+        loose = randomScalar(sampleIndex: 41, min: 0, max: {{DriftRagged}})
+
+        output `{{RevealLetsGo}}` = itsLetterGoes + farFromTheEdge * `Seconds within a letter` + loose
+
+        """).Replace("\r\n", "\n");
 
     private static RevealGroup RevealWayGroup()
     {

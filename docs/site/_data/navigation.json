@@ -290,6 +290,11 @@
           "ja": "Graph Group と Spawnable Group"
         },
         {
+          "path": "code-node.html",
+          "en": "Write a calculation as text (Code)",
+          "ja": "計算を文字で書く（コード）"
+        },
+        {
           "path": "one-by-one.html",
           "en": "One after the other",
           "ja": "ひとつずつ順番に動かす"

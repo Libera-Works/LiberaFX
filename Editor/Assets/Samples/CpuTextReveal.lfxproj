@@ -208,7 +208,7 @@
         "particleID": {"x":30,"y":1250,"title":"Particle ID"},
         "ownPoint": {"x":360,"y":1232,"title":"Own point"},
         "itsPlaceInTheWord": {"x":730,"y":1232,"title":"Its place in the word"},
-        "whenItLetsGo": {"x":1418,"y":1214,"title":"When it lets go"},
+        "whenItLetsGo": {"x":1418,"y":1178,"title":"When it lets go"},
         "letter": {"x":1088,"y":1169,"title":"Letter"},
         "letterPlace": {"x":1088,"y":1307,"title":"LetterPlace"},
         "itsWayWithTheFlow": {"x":1418,"y":998,"title":"Its way with the flow"},
@@ -253,62 +253,33 @@
     },
     "Letters/spawn/whenItLetsGo": {
       "code": [
+        "// In seconds of the drift. The last letter goes first: 7 is X, the space is not counted.",
+        "// With a time between letters as long as the whole drift, only the last letter goes.",
+        "// 流れ始めてからの秒数。最後の文字から離れる。X は 7 番で、空白は数えない。",
+        "// 文字と文字の間を、流れる時間全体と同じ長さにすると、最後の文字だけが流れる。",
         "Letter : input Scalar = 0",
-        "theLastLetterFirst = 7 - Letter",
-        "whenItsLetterGoes = theLastLetterFirst * `Seconds between letters`",
-        "`Seconds between letters` : input Scalar = 0.3",
-        "nearTheEdgeThatGoesFirst = dotVector2(`Place in the letter`, (0.65, 0.35))",
         "`Place in the letter` : input Vector2 = (0, 0)",
-        "farFromThatEdge = 1 - nearTheEdgeThatGoesFirst",
-        "notInARow = randomScalar(sampleIndex: 41, min: 0, max: 0.4)",
-        "secondsAfterItsLetter = mad(farFromThatEdge, `Seconds within a letter`, notInARow)",
+        "`Seconds between letters` : input Scalar = 0.3",
         "`Seconds within a letter` : input Scalar = 1.12",
-        "bothTogether = whenItsLetterGoes + secondsAfterItsLetter",
-        "output `Lets go` = bothTogether"
+        "",
+        "itsLetterGoes = (7 - Letter) * `Seconds between letters`",
+        "",
+        "// The right upper edge goes first, the left lower one last. / 右上の端から順に離れ、左下が最後。",
+        "farFromTheEdge = 1 - dotVector2(`Place in the letter`, (0.65, 0.35))",
+        "// No point waits for its row. / 乱数で端をばらけさせる。",
+        "loose = randomScalar(sampleIndex: 41, min: 0, max: 0.4)",
+        "",
+        "output `Lets go` = itsLetterGoes + farFromTheEdge * `Seconds within a letter` + loose",
+        ""
       ],
-      "layout": {
-        "Letter": {"x":407,"y":208},
-        "theLastLetterFirst": {"x":797,"y":160,"title":"The last letter first"},
-        "whenItsLetterGoes": {"x":1167,"y":377,"title":"When its letter goes"},
-        "Seconds between letters": {"x":797,"y":346},
-        "nearTheEdgeThatGoesFirst": {"x":407,"y":532,"title":"Near the edge that goes first"},
-        "Place in the letter": {"x":30,"y":532},
-        "farFromThatEdge": {"x":797,"y":484,"title":"Far from that edge"},
-        "notInARow": {"x":797,"y":808,"title":"Not in a row"},
-        "secondsAfterItsLetter": {"x":1167,"y":539,"title":"Seconds after its letter"},
-        "Seconds within a letter": {"x":797,"y":670},
-        "bothTogether": {"x":1537,"y":446,"title":"Both together"},
-        "Lets go": {"x":1907,"y":446}
+      "settings": {
+        "view": "code"
       },
-      "comments": [
-        {
-          "title": "When it lets go",
-          "x": 0,
-          "y": 0,
-          "values": {
-            "text": [
-              "In seconds of the drift. The last letter goes first: 7 is X, the space is not counted. In a letter, the right upper edge goes first, the left lower one last, and a random number keeps the edge loose.",
-              "With a time between letters as long as the whole drift, only the last letter goes.",
-              "流れ始めてからの秒数です。最後の文字から始まります。X は 7 番です（空白は数えません）。文字の中では右上の端から順に離れ、左下が最後です。乱数で端をばらけさせます。",
-              "文字と文字の間を、流れる時間全体と同じ長さにすると、最後の文字だけが流れます。"
-            ],
-            "width": 2177,
-            "height": 1162
-          }
-        }
-      ],
       "ids": {
         "Letter": "8514daeb-5f8d-488d-9879-13f5f944df41",
-        "theLastLetterFirst": "9b20fad7-ce78-42af-9689-01662b80f3ad",
-        "whenItsLetterGoes": "ae5c5380-e814-4f75-8187-f8671d0b12e5",
-        "Seconds between letters": "70600709-1a8e-4515-ace5-e7585e74a249",
-        "nearTheEdgeThatGoesFirst": "eaa3b208-5d68-406d-b3d9-08a8d47a700f",
         "Place in the letter": "81cd1782-5a23-4224-bb46-791dbbb62c96",
-        "farFromThatEdge": "22fb5f18-e094-4401-90b0-c4df7759f6ce",
-        "notInARow": "5b7a58fe-6bf6-4e29-b2b0-1dc5206ff148",
-        "secondsAfterItsLetter": "75335f65-f439-4d42-896c-b48143f0f464",
+        "Seconds between letters": "70600709-1a8e-4515-ace5-e7585e74a249",
         "Seconds within a letter": "be58cf78-5d3c-4a66-b342-5b81bcd77c80",
-        "bothTogether": "426724f5-2828-4504-80d4-64a27131dd5e",
         "Lets go": "791a39b9-2f50-4765-972f-bdbbec7d6ac2"
       }
     },

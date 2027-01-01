@@ -24,7 +24,7 @@ New to node graphs? Start with [nodes, pins, and Signals](glossary.md#graphs).
 **Signal** pins carry execution events, not numeric values. Connect compatible
 pins. When the types differ and there is one way to convert, the wire puts the
 conversion node in by itself: a Scalar to a Vector3, a Vector4 to a Color, an
-Int32 to a Scalar. The Node List and the node search leave these nodes out. To
+Int to a Scalar. The Node List and the node search leave these nodes out. To
 place one yourself, drop the wire on empty canvas and choose it from the
 candidates. When there are several ways, such as a Vector3 to a Scalar, choose a
 node such as **Break Vector3**. To fan out a Signal, insert **Sequence** and connect one destination
@@ -60,7 +60,7 @@ For one of X, Y, Z and W, type `=` first in its box, such as `=sin(time) * 3`. T
 
 A constant such as **Vector3** takes a formula too, and keeps its look and its wires.
 
-Each calculation in a formula is one ordinary node, so a formula costs the same as the cards would. To write the text of whole graphs, see [Carina](carina.md).
+Each calculation in a formula is one ordinary node, so a formula costs the same as the cards would. For a calculation of several steps, use a [Code node](code-node.md). To write the text of whole graphs, see [Carina](carina.md).
 
 ## Use time, curves, and lifetime
 

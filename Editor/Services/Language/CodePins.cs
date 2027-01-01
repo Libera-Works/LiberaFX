@@ -24,7 +24,7 @@ internal static partial class CodePins
     /// <summary>The types that an input can have, as the text says them.</summary>
     public static IReadOnlyList<string> Types { get; } = [.. new[] { "Float", "Int32", "Bool", "FloatX2", "FloatX3", "FloatX4", "Color", "Matrix" }.Select(TypeWord)];
 
-    /// <summary>A type as the text says it: Scalar, Vector3, Int32.</summary>
+    /// <summary>A type as the text says it: Scalar, Vector3, Int.</summary>
     public static string TypeWord(string portType) => GraphNodeDefinition.Find(new("GroupInput" + portType)) is { } input && EffectCalls.TypeWord(input, "GroupInput") is { } word ? word : GraphNodeDefinition.DisplayPortType(portType);
 
     public static IReadOnlyList<CodePin> Of(string text)

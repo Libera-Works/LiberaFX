@@ -1,6 +1,6 @@
 # Code node: a part of the graph as text (#612)
 
-**Status:** design, 2026-12-31. Built on 2027-01-01: piece 1 of section 8, the text and its nodes (section 11). No card shows it yet. The user saw a picture of the card and the open text on 2027-01-01 (section 1.1). It stands on [effect-ir.md](effect-ir.md) (the language Carina, Pyxis), [graph-group-inputs.md](graph-group-inputs.md) and the formulas in number fields (#621).
+**Status:** design, 2026-12-31. Built on 2027-01-01: pieces 1 to 5 of section 8 (section 11). Open: the owner on the GPU (6) and `repeat` (7). The user saw a picture of the card and the open text on 2027-01-01 (section 1.1). It stands on [effect-ir.md](effect-ir.md) (the language Carina, Pyxis), [graph-group-inputs.md](graph-group-inputs.md) and the formulas in number fields (#621).
 Marked: **decided** (the user, in an issue or a skill), **recommended** (this page), **tried** (run for this page).
 
 ## In short
@@ -145,10 +145,10 @@ The limits of the place count as for cards. A Code node of its own: 400 lines, 4
 | | Piece | Size | Needs |
 | --- | --- | --- | --- |
 | 1 | Language: a text of several lines with calculations inside, comments, ids, table of places; saving; converting on both sides (**built**) | M | – |
-| 2 | Card, text field, list of pins, mistakes, Undo (**first usable state built**, section 11) | L | #621 step 5 |
-| 3 | Compare, `and` `or` `not`, `? :` | S | 1 |
-| 4 | Turn into code, turn into nodes | M | 1, 2 |
-| 5 | AI tool, pages EN and JA, operator skill, a sample that reads well | S–M | 2 |
+| 2 | Card, text field, list of pins, mistakes, Undo (**built**, section 11) | L | #621 step 5 |
+| 3 | Compare, `and` `or` `not`, `? :` (**built**) | S | 1 |
+| 4 | Turn into code, turn into nodes (**built**) | M | 1, 2 |
+| 5 | AI tool, pages EN and JA, operator skill, a sample that reads well (**built**) | S–M | 2 |
 | 6 | Owner on the GPU in messages | S | P4 |
 | 7 | `repeat` | M | 3, two real effects |
 
@@ -199,20 +199,34 @@ Piece 1 of section 8, without anything to see. `Converter/Compiler/Language`:
 | `GraphSnapshot.Code` | the text beside the nodes that it gives |
 
 - **The text is the truth** (question 3 of section 9). Only `GraphSnapshot.Code` and its few lines in the reader and the printer say so; `CodeText` reads and writes a text and does not know what is saved.
-- **When nodes and text differ,** because something changed the nodes of a Code node without its text, the nodes are saved, as an ordinary Graph Group: they are what plays. The graph editor can do this until piece 2, as it still opens the group as cards.
+- **When nodes and text differ,** because something changed the nodes of a Code node without its text, the nodes are saved, as an ordinary Graph Group: they are what plays. The editor does not do this: the nodes of a Code node change only by its text.
 - **A name of a line has no `#`,** as the calculations inside a line are called by it. An input and an output cannot have one name, as both are lines: when a group with two such pins is written, one of them gets a number.
 - **A pin stays when only its value is wrong** (`Life : input Scalar = oops`), so the wires around the card stay too.
 - **Nothing is read as one:** `sin(a) + sin(a)` is two calculations, and `time * time` reads the time twice. Whoever wants one gives it a name.
 - **In the file the call is `group(…)`,** as the node is one; the view stands with the graph inside.
 - Tests: `--code-text`, and `--ir-owners` for the owners. Text and cards give the same bytes of a package on both sides, and so does another name of a line.
 
-### Piece 2, first usable state
+### Piece 2, the card and the page
 
 - **Pins while the text is wrong.** A pin whose line cannot be read stays with its id and its wires. The file keeps it in the settings of the graph as `"pins"`, a list of the lines they had; it is gone as soon as the text is right.
-- **One way in.** `GraphWorkspaceViewModel.SetCode` takes every new text, from the page, the Inspector and later the AI tool. It is one undo step; letters typed without a pause of a second are one step together. `CodePins` turns an edit of the Inspector into a change of the lines.
+- **One way in.** `GraphWorkspaceViewModel.SetCode` takes every new text, from the page, the Inspector and the AI tool. It is one undo step; letters typed without a pause of a second are one step together. `CodePins` turns an edit of the Inspector into a change of the lines.
 - **Wires.** One goes only when its pin goes or gets a type that does not fit; the status line says so. A line that is cut and put in again while typing has its wire back.
-- **Views.** `CodeView` (the page), `CodeInspectorView` (inputs and outputs), `CodeCardLines` (the card). Words, colours and messages are those of the number field (`CompletionPopup`, `FormulaCompletion`, `FormulaInk`, `FormulaMessages`).
+- **Views.** `CodeView` (the page), `CodeInspectorView` (inputs and outputs), `CodeCardLines` (the card). Words, colours and messages are those of the number field (`CompletionPopup`, `FormulaCompletion`, `FormulaInk`, `FormulaMessages`). `CodeInk` draws a long text line by line and makes only the changed lines again.
 - **The value beside a line** is calculated by Core with the values of the inputs in the text (`CodeValues`), at most for 100 lines.
 - **A text with a mistake is not converted**, so the engine keeps the last package.
+
+- **The page has the text and the values, nothing else** (the user, 2027-01-01). Lists, buttons and parameters, also later ones, go into the Inspector.
+- **The text that somebody typed is never written anew.** Only line ends become `\n`. An edit in the Inspector changes the lines of its pin and the names that read it, and leaves every other byte.
+- **One name for a type:** the one of the pins, so `Int`. The files of the graphs say `Int` too, and still read `Int32`.
+- **The input method:** while a word is being composed, no list takes Enter.
+
+### Pieces 3 to 5
+
+- **Signs** (`CodeSigns`): `<` … `!=` are the card Compare, `and` `or` `not` the cards And, Or, Not, `c ? a : b` the card Select with a Bool. Text and cards give the same package. Order: `? :`, `or`, `and`, `not`, comparisons, `+ -`, `* /`, minus in front. `a < b < c` is a mistake with the right form in its message.
+- **A number on a pin that takes only a wire** (`x > 1`) becomes a constant node, which belongs to its line.
+- **Nodes ↔ code** (`GraphWorkspaceViewModel.CodeCards`): a name that somebody gave a card becomes the name of a line; a card without one that is read once goes into the line that reads it. Cards that no text can hold are named, and nothing changes.
+- **Values beside conditions:** the editor's own calculation has no Compare, so `CodeValues` puts Steps in its place. Only for the numbers on the page; the effect has the Compare.
+- **AI:** `libera_graph_set_code` and `code` in a plan. Reading a graph gives the text, the pins and the mistakes of a Code node, not its nodes.
+- **Sample:** `CpuTextReveal`, Letters ▸ Spawn ▸ When it lets go.
 
 `--code-node` tests the way of somebody in real windows; `LIBERAFX_CODE_PICTURES=<folder>` writes its pictures.

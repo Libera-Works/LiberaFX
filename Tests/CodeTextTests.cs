@@ -37,8 +37,20 @@ internal static class CodeTextTests
         ChangedNodes();
         SameAsCards();
         DamagedTexts();
+        TextsOfThePages();
         CodeSignTests.Run();
         Console.WriteLine("PASS: the text of a Code node, its nodes, its mistakes, its file and what it converts to.");
+    }
+
+    // What the documentation shows can be typed as it stands there; a line that is only an idea is named by "…".
+    private static void TextsOfThePages()
+    {
+        foreach (var page in new[] { "code-node.md", "ja/code-node.md" })
+        {
+            var texts = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Docs", page)).ReplaceLineEndings("\n").Split("```text\n").Skip(1).Select(part => part[..part.IndexOf("```", StringComparison.Ordinal)]).ToArray();
+            Require(texts.Length == 2, $"{page} has {texts.Length} texts.");
+            foreach (var text in texts) Good(text);
+        }
     }
 
     // ---- The text and its nodes

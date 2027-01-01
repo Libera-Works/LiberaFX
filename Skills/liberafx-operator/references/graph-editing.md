@@ -22,6 +22,12 @@ rows).
   `=`, such as `"=sin(time * 2) * 3 + 5"` or `"=vector3(0, limits.max, 0)"`. Each calculation is one ordinary node, hidden
   behind the field (`expressionOwner` in `libera_graph_read`), so it costs what the same nodes cost. A number ends it.
   Use it for a short calculation of one value; use cards for what several pins read.
+- A calculation of several steps reads better as a **Code node** than as many cards: `libera_graph_set_code` with the
+  whole text (or `code` on a node of `libera_graph_apply_plan`, whose wires name the pins as the text does). Lines:
+  `Age : input Scalar = 0`, `fade = 1 - Age / 2`, `output Size = Age > 1 ? fade : 1`, `// why`. Signals, curves and
+  groups stay outside and come in by an input. Name each line for its value and say the why in a comment, in the user's
+  language. The nodes behind the text change only by it; `libera_graph_read` gives the text. A choice calculates both
+  sides. Rules: docs page `code-node`.
 - `libera_graph_apply_plan`: one wrong value and nothing changes; the answer names every wrong one. Use `layout:
   "flow"` and omit x/y for nodes that may be placed automatically. Existing nodes never move.
 - Group Input, Group Output, Spawn Input, Particle Input and Particle Output are one row each in

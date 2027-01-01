@@ -263,6 +263,15 @@ Reuse parts of a graph and spawn independent instances such as bursts.
 </div>
 <div class="doc-card" markdown="1">
 
+[Write a calculation as text (Code)](code-node.md)
+{: .doc-card-title}
+
+Lines in place of many small cards, with names, comments and conditions.
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [One after the other](one-by-one.md)
 {: .doc-card-title}
 

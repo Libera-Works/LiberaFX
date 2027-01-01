@@ -36,6 +36,8 @@ This page shows how to build both, how values and Signals cross their boundary, 
 | Contents | Edited here, or a linked library asset | Edited here | Another `.lfxproj`, referenced; edited in its own file, never copied here |
 | Typical use | A reusable "wobble", a colour ramp, a matrix chain | A burst per hit, a firework shell, an impact that can overlap the previous one | A finished splash, an explosion S/M/L or a muzzle flash reused in this effect |
 
+A [Code node](code-node.md) is a Graph Group that is written as text, for calculations.
+
 Do not use a Graph Group to make copies of an effect at run time; only a Spawnable Group (or an Effect node) creates instances.
 
 ## Graph Groups

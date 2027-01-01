@@ -263,6 +263,15 @@ Signal・タイムラインのキー・フェーズで、処理の開始・順�
 </div>
 <div class="doc-card" markdown="1">
 
+[計算を文字で書く（コード）](code-node.md)
+{: .doc-card-title}
+
+たくさんの小さなカードの代わりに、名前・コメント・条件のある数行で計算を書きます。
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 [ひとつずつ順番に動かす](one-by-one.md)
 {: .doc-card-title}
 

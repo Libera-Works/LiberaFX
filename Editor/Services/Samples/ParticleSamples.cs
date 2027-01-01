@@ -442,6 +442,12 @@ public static partial class ParticleSamples
         return Task.CompletedTask;
     }
 
+    internal sealed record SampleCode(Guid Card, GraphSnapshot Graph)
+    {
+        public string In(string name) => GroupBoundarySchema.InputPortId(Graph.Nodes.Single(node => GroupBoundarySchema.IsInput(node.Kind) && node.Name == name).Id);
+        public string Out(string name) => GroupBoundarySchema.OutputPortId(Graph.Nodes.Single(node => GroupBoundarySchema.IsOutput(node.Kind) && node.Name == name).Id);
+    }
+
     internal sealed class Builder
     {
         private readonly List<GraphNodeSnapshot> _nodes = [];
@@ -512,6 +518,15 @@ public static partial class ParticleSamples
             params (string Id, string Type, object Value)[] values)
         {
             var id = Add(kind, name, values); _nodes[^1] = _nodes[^1] with { ChildGraph = child }; return id;
+        }
+        /// <summary>A Code node (#612): its pins are named as in the text. A text with a mistake is a mistake of the sample.</summary>
+        public SampleCode AddCode(string name, string text)
+        {
+            var card = AddChild("GraphGroup", name, new GraphSnapshot([], []));
+            var read = Converter.Language.CodeText.Read(text, card);
+            if (read.HasMistakes) throw new InvalidOperationException($"{name}: " + string.Join("; ", read.Problems.Select(problem => $"line {problem.Line}: {problem.Message}")));
+            _nodes[^1] = _nodes[^1] with { ChildGraph = read.Graph };
+            return new(card, read.Graph);
         }
         public (Guid Node, GraphSnapshot Graph) AddGroup(LiberaFx.Services.Assets.GroupAsset asset)
         {

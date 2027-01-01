@@ -17,7 +17,7 @@ namespace LiberaFx.Services.Mcp;
 
 public sealed record LiberaFxMcpPlanNode(string Key, string Kind, string Name, double? X = null, double? Y = null,
     bool? IsPolymorphic = null, string? Block = null, IReadOnlyDictionary<string, JsonElement>? Parameters = null,
-    [property: Description("For kind GraphGroup: the text of a Code node, as libera_graph_set_code takes it. Connections name its pins by their names in the text.")] string? Code = null);
+    [property: Description("For kind GraphGroup: the text of a Code node (libera_graph_set_code). Connections name its pins as the text does.")] string? Code = null);
 public sealed record LiberaFxMcpPlanChange(string NodeId, IReadOnlyDictionary<string, JsonElement> Parameters);
 public sealed record LiberaFxMcpPlanBlock(string Key, string Title, string? Text = null);
 public sealed record LiberaFxMcpPlanConnection(

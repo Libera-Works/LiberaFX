@@ -36,7 +36,8 @@ internal static partial class McpToolContractTests
             await RightArguments(client);
             await RefusedEdits(client);
             await ConnectStage(client);
-        await WireLostOutside(client);
+            await WireLostOutside(client);
+            await CodeNodes(client);
             await GroupSettings(client);
         }
         finally
@@ -156,6 +157,37 @@ internal static partial class McpToolContractTests
         Require((await Cards(new { action = "remove", cardId = id })).Length == 1, "Without nodeId it is the particle of the open graph.");
         await client.CallAsync("libera_graph_up", new { }); // the open card is gone, so this is the particle's level
         await client.CallAsync("libera_graph_delete_node", new { nodeId = particle });
+    }
+
+    // #612: a Code node by its text: made, changed with the wires kept, refused with the line of each mistake, read, and as a part of a plan.
+    private static async Task CodeNodes(LocalPreviewMcpClient client)
+    {
+        async Task<JsonElement> Call(string tool, object arguments) { using var answer = JsonDocument.Parse(await client.CallAsync(tool, arguments)); return answer.RootElement.Clone(); }
+        string Id(JsonElement answer, string side, string name) => answer.GetProperty(side).EnumerateArray().Single(pin => pin.GetProperty("name").GetString() == name).GetProperty("id").GetString()!;
+        var made = await Call("libera_graph_set_code", new { name = "Fade", code = "// out at the end\nAge : input Scalar = 0\noutput Left = Age > 1 ? 0 : 1 - Age" });
+        var node = made.GetProperty("nodeId").GetString()!;
+        var age = (await Call("libera_graph_create_node", new { kind = "Float" })).GetProperty("id").GetString()!;
+        await client.CallAsync("libera_graph_connect_nodes", new { sourceId = age, targetId = node, targetPortId = Id(made, "inputs", "Age") });
+        await Refused(client, "libera_graph_set_code", new { nodeId = node, code = "Age : input Scalar = 0\na = clmp(Age)\noutput Left = a + b" },
+            "nothing was changed", "line 2, column 5", "clamp", "line 3, column 19");
+        await Refused(client, "libera_graph_set_code", new { nodeId = age, code = "output a = 1" }, "is no Code node");
+        var same = await Call("libera_graph_set_code", new { nodeId = node, code = "Age : input Scalar = 0\nLife : input Scalar = 2\noutput Left = 1 - Age / Life" });
+        Require(!same.TryGetProperty("lostWires", out _) && Id(same, "inputs", "Age") == Id(made, "inputs", "Age"), "A pin with the same name keeps its ID and its wire.");
+        var lost = await Call("libera_graph_set_code", new { nodeId = node, code = "output Left = 1" });
+        Require(lost.GetProperty("lostWires").GetArrayLength() == 1, "The wire whose pin is gone is named.");
+        await client.CallAsync("libera_graph_undo", new { });
+        var read = (await Call("libera_graph_read", new { })).GetProperty("nodes").EnumerateArray().Single(item => item.GetProperty("id").GetString() == node).GetProperty("childGraph");
+        Require(read.GetProperty("code").GetString()!.EndsWith("1 - Age / Life", StringComparison.Ordinal) && !read.TryGetProperty("nodes", out _), "Reading gives the text, not its nodes: " + read);
+        await client.CallAsync("libera_graph_apply_plan", new
+        {
+            nodes = new object[] { new { key = "t", kind = "Float", name = "Now" }, new { key = "c", name = "Wave", kind = "GraphGroup", code = "T : input Scalar\noutput Up = sin(T)" }, new { key = "s", kind = "Add", name = "Sum" } },
+            connections = new object[] { new { sourceKey = "t", targetKey = "c", targetPortId = "T" }, new { sourceKey = "c", sourcePortId = "Up", targetKey = "s", targetPortId = "a" } }, layout = "flow"
+        });
+        await Refused(client, "libera_graph_apply_plan", new
+        {
+            nodes = new object[] { new { key = "c", name = "Wave", kind = "GraphGroup", code = "output Up = sin(" } }, connections = Array.Empty<object>(), layout = "flow"
+        }, "line 1, column");
+        await client.CallAsync("libera_graph_undo", new { });
     }
 
     // Deleting the only sample of a texture inside a material removes the wire to it in the parent graph: the answer, the status and the compiler say so.
