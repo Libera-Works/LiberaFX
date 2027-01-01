@@ -220,7 +220,7 @@ auto Instance::callLogical(std::uint32_t index, const std::uint32_t* operands, s
         if (status != Result::Ok)
         {
             if (status != Result::ValueReplaced) return status;
-            program_->tellValue(index, invocation.note); // #581
+            program_->tellValue(valueNotes_, index, invocation.note); // #581
         }
         auto validBranches = descriptor->signalBranchCount == 0
                                  ? std::uint64_t{0}
@@ -230,7 +230,7 @@ auto Instance::callLogical(std::uint32_t index, const std::uint32_t* operands, s
     for (auto lane = 0u; lane < descriptor->outputWidth; ++lane)
     {
         auto value = static_cast<float>(outputs[lane]);
-        if (!std::isfinite(value)) program_->tellValue(index, &value_notes::kLbNotFinite); // #581
+        if (!std::isfinite(value)) program_->tellValue(valueNotes_, index, &value_notes::kLbNotFinite); // #581
         output[lane] = value_rules::leaving(value);
     }
     emitted = invocation.emittedBranches;

@@ -97,8 +97,8 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, world_field
     // largest source once and are reused; no per-world staging copy sized to the system's capacity.
     for (const auto& system : impl_->systems)
     {
-        if (system->tables->tags.empty()) continue;
-        auto& source = frame.beginSource(instance, reinterpret_cast<std::uintptr_t>(system.get()), system->tables->tags);
+        if (system->program->tags.empty()) continue;
+        auto& source = frame.beginSource(instance, reinterpret_cast<std::uintptr_t>(system.get()), system->program->tags);
         auto& points = source.points;
         auto& ids = source.ids;
         auto& colors = source.colors;
@@ -428,10 +428,8 @@ void CpuParticleWorld::tellsValuesTo(const SpawnablePackage& package, PointSetMe
     {
         auto& tables = *system->tables;
         if (tables.notePlace.package == &package) continue; // the worlds of a group share them
-        tables.noteSystem = system->id;
         if (group) std::copy_n(group, 16, tables.noteGroup.data());
-        tables.notePlace = {&package, messages, tables.noteSystem.data(), group ? tables.noteGroup.data() : nullptr};
-        for (auto& stage : tables.stages) stage.program.tellsValuesTo(&tables.notePlace);
+        tables.notePlace = {&package, messages, system->program->id.data(), group ? tables.noteGroup.data() : nullptr};
     }
 }
 
@@ -530,33 +528,81 @@ auto CpuParticleWorld::Impl::noPointSets() noexcept -> cpu_particle_detail::Poin
     return &empty;
 }
 
-auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
-    const CustomNodeDescriptor* registry, std::size_t registryCount,
-    std::unique_ptr<CpuParticleWorld>& out, bool enableBatching, const CpuParticleWorld* group) noexcept -> Result
+CpuParticleProgram::CpuParticleProgram(std::unique_ptr<const Impl> impl) noexcept : impl_(std::move(impl)) {}
+CpuParticleProgram::~CpuParticleProgram() = default;
+
+auto CpuParticleProgram::load(const std::uint8_t* payload, std::size_t bytes, const CustomNodeDescriptor* registry, std::size_t registryCount,
+    bool enableBatching, std::shared_ptr<const CpuParticleProgram>& out) noexcept -> Result
 {
-    if ((!payload && bytes != 0) || (!registry && registryCount != 0))
-    {
-        return Result::InvalidArgument;
-    }
+    if ((!payload && bytes != 0) || (!registry && registryCount != 0)) return Result::InvalidArgument;
     try
     {
         auto impl = std::make_unique<Impl>();
         if (bytes != 0)
         {
-            auto result = parse(payload, bytes, impl->systems, &impl->worldFields, &impl->pointSetTableBytes);
-            if (result != Result::Ok)
+            auto systems = std::vector<std::unique_ptr<cpu_particle_detail::SystemProgram>>{};
+            if (const auto result = parse(payload, bytes, systems, &impl->worldFields, &impl->pointSetTable); result != Result::Ok) return result;
+            impl->systems.reserve(systems.size());
+            for (auto& system : systems)
             {
-                return result;
+                if (const auto result = system->load(registry, registryCount, enableBatching); result != Result::Ok) return result;
+                impl->systems.push_back(std::move(system));
             }
         }
-        if (!impl->pointSetTableBytes.empty())
+        out.reset(new CpuParticleProgram(std::move(impl)));
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return Result::InsufficientWork;
+    }
+}
+
+auto CpuParticleProgram::bytes() const noexcept -> std::uint64_t
+{
+    auto total = std::uint64_t{sizeof(*this) + sizeof(Impl)} + impl_->pointSetTable.capacity() + impl_->worldFields.capacity() * sizeof(world_field::Definition);
+    for (const auto& system : impl_->systems) total += system->bytes();
+    return total;
+}
+
+auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes, const CustomNodeDescriptor* registry, std::size_t registryCount,
+    std::unique_ptr<CpuParticleWorld>& out, bool enableBatching) noexcept -> Result
+{
+    auto program = std::shared_ptr<const CpuParticleProgram>{};
+    const auto result = CpuParticleProgram::load(payload, bytes, registry, registryCount, enableBatching, program);
+    return result == Result::Ok ? create(std::move(program), out) : result;
+}
+
+auto CpuParticleWorld::create(std::shared_ptr<const CpuParticleProgram> program, std::unique_ptr<CpuParticleWorld>& out) noexcept -> Result
+{
+    return make(std::move(program), nullptr, out);
+}
+auto CpuParticleWorld::create(const CpuParticleWorld& group, std::unique_ptr<CpuParticleWorld>& out) noexcept -> Result
+{
+    return make(group.impl_->program, &group, out);
+}
+
+auto CpuParticleWorld::make(std::shared_ptr<const CpuParticleProgram> program, const CpuParticleWorld* group,
+    std::unique_ptr<CpuParticleWorld>& out) noexcept -> Result
+{
+    if (!program) return Result::InvalidArgument;
+    try
+    {
+        auto impl = std::make_unique<Impl>();
+        impl->program = std::move(program);
+        const auto& authored = *impl->program->impl_;
+        impl->worldFields = authored.worldFields;
+        impl->systems.reserve(authored.systems.size());
+        for (const auto& settings : authored.systems)
+        {
+            impl->systems.push_back(std::make_unique<System>());
+            static_cast<cpu_particle_detail::SystemSettings&>(*impl->systems.back()) = *settings;
+        }
+        if (!authored.pointSetTable.empty())
         {
             impl->ownPointSets = std::make_unique<cpu_particle_detail::PointSetLibrary>();
             impl->pointSets = impl->ownPointSets.get();
-            // #384: the sources may read the table later, so it stays; the instances of a group read their group's.
-            if (group) impl->pointSetTableBytes = {};
-            const auto& table = group ? group->impl_->pointSetTableBytes : impl->pointSetTableBytes;
-            if (const auto result = impl->pointSets->load(table); result != Result::Ok) return result;
+            if (const auto result = impl->pointSets->load(authored.pointSetTable); result != Result::Ok) return result;
             impl->hasPointSets = !impl->pointSets->sources.empty();
             // #153: the counts the root reads (Instance::setPointSetCounts keeps a pointer), sized once to the sources.
             const auto values = std::min<std::size_t>(impl->pointSets->sources.size() * 2, Instance::kMaxPointSetCounts);
@@ -585,37 +631,39 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
         for (auto& system : impl->systems)
         {
             if (impl->hasPointSets) system->pointSets = impl->pointSets;
-            else if (system->constraints) return Result::InvalidBinary; // its links are sets of the package
             const auto index = static_cast<std::size_t>(&system - impl->systems.data());
+            const auto& its = *authored.systems[index];
+            if (!impl->hasPointSets && !its.constraints.empty()) return Result::InvalidBinary; // its links are sets of the package
             const auto grouped = group && index < group->impl_->systems.size();
-            auto result = system->initialize(registry, registryCount, enableBatching,
-                grouped ? group->impl_->systems[index]->tables : nullptr);
+            // The program goes with the last world of it.
+            auto result = system->initialize({impl->program, &its}, grouped ? group->impl_->systems[index]->tables : nullptr);
             if (result != Result::Ok)
             {
                 return result;
             }
             // The host binds its programs to the Signals of the group's world.
             if (grouped) continue;
-            for (auto& callback : system->tables->callbacks)
+            for (const auto& callback : its.callbacks)
+                if (callback.operation == 0x36) impl->signalInputs.push_back({system.get(), &callback});
+        }
+        {
+            impl->signals.reserve(impl->signalInputs.size());
+            for (auto& input : impl->signalInputs)
             {
-                if (callback.operation != 0x36)
-                {
-                    continue;
-                }
                 auto descriptor = CustomNodeDescriptor{};
-                std::copy(callback.node.begin(), callback.node.end(), descriptor.typeId);
+                std::copy(input.input->node.begin(), input.input->node.end(), descriptor.typeId);
                 descriptor.abiVersion = 1;
                 descriptor.execution = CustomExecution::Signal;
                 descriptor.branchCount = 1;
-                descriptor.function = System::invoke;
-                descriptor.context = &callback;
+                descriptor.function = System::receive;
+                descriptor.context = &input;
                 impl->signals.push_back(descriptor);
             }
         }
         for (auto& system : impl->systems)
         {
             system->worldFields = &impl->worldFields;
-            impl->usesWorldFields |= system->usesWorldField || !system->tables->tags.empty();
+            impl->usesWorldFields |= system->usesWorldField || !system->program->tags.empty();
             impl->usesSceneDepth |= system->usesSceneDepth;
         }
         impl->usesWorldFields |= !impl->worldFields.empty() ||
@@ -623,7 +671,7 @@ auto CpuParticleWorld::create(const std::uint8_t* payload, std::size_t bytes,
         // #455: who reads each Field, so that a fluid is read back only for the CPU.
         auto cpuRows = std::vector<std::uint32_t>{};
         for (const auto& system : impl->systems)
-            cpuRows.insert(cpuRows.end(), system->tables->fieldRows.begin(), system->tables->fieldRows.end());
+            cpuRows.insert(cpuRows.end(), system->program->fieldRows.begin(), system->program->fieldRows.end());
         for (const auto& source : impl->pointSets->sources)
             if (source->constrained && source->constrained->field >= 0)
                 cpuRows.push_back(static_cast<std::uint32_t>(source->constrained->field));
@@ -678,7 +726,7 @@ auto CpuParticleWorld::failedNodes(Result error, std::uint8_t (*out)[16], std::s
             if (capacity > 1) std::copy_n(system->rateSource.data(), 16, out[count++]);
         }
         else if (system->failedNode != Instance::kLbNoFailedNode)
-            count = system->tables->stages[system->failedStage].program.nodesAround(system->failedNode, out, capacity - 1);
+            count = system->program->stages[system->failedStage].program.nodesAround(system->failedNode, out, capacity - 1);
         std::copy_n(system->id.data(), 16, out[count++]);
         return count;
     }
@@ -829,20 +877,14 @@ auto CpuParticleWorld::queueSignal(const std::uint8_t nodeId[16]) noexcept -> Re
     }
     for (auto& system : impl_->systems)
     {
-        for (const auto& callback : system->tables->callbacks)
+        for (const auto& callback : system->program->callbacks)
         {
             if (callback.operation != 0x36 ||
                 std::memcmp(callback.node.data(), nodeId, 16) != 0)
             {
                 continue;
             }
-            auto& incoming = system->queues->incoming;
-            if (system->incomingCount == incoming.size())
-            {
-                ++system->droppedSignals; // #109: a full signal queue drops and counts the signal.
-                continue;
-            }
-            incoming[system->incomingCount++] = {callback.node, callback.stage};
+            system->receive(callback);
         }
     }
     return Result::Ok;
@@ -1076,7 +1118,7 @@ auto CpuParticleWorld::holdsIdle(bool finishing) const noexcept -> bool
 {
     for (auto& system : impl_->systems)
     {
-        const auto waitsForTheEnd = finishing && system->tables->staysAt >= 0; // #465: the end is what lets them go
+        const auto waitsForTheEnd = finishing && system->program->staysAt >= 0; // #465: the end is what lets them go
         if (!system->persistent && system->live != 0 && !waitsForTheEnd) return true;
     }
     // #290 Event Points: readers see the events of this advance in the next one, where each can become particles.
@@ -1206,7 +1248,7 @@ bool CpuParticleWorld::usesDescriptor(const CustomNodeDescriptor &descriptor) co
 {
     for (const auto &system : impl_->systems)
     {
-        for (const auto &stage : system->tables->stages)
+        for (const auto &stage : system->program->stages)
         {
             for (const auto &binding : stage.bindings)
             {
@@ -1262,7 +1304,7 @@ Result CpuParticleWorld::resetForPoolReuse() noexcept
                 if (status!=Result::Ok) return status;
             }
         }
-        system.burst=system.initialBurst;
+        system.burst=system.program->burst;
         if (system.emitterMotion) *system.emitterMotion={};
         if (system.birthSpread) { auto rates=std::move(system.birthSpread->rates); const auto placed=system.birthSpread->placed; *system.birthSpread={}; system.birthSpread->rates=std::move(rates); system.birthSpread->placed=placed; }
         system.remainder=system.lastTotal=0; system.lastTime=-1; system.qualityStopped=false;

@@ -1,8 +1,8 @@
 #pragma once
-// What the instances of a CPU particle system have in common (#384, docs/design/limits-and-costs.md): the programs of its
-// two stages with their bindings and callbacks, the batch plans, and what a thread needs while it runs them. It is made
-// once for a group (its descriptor world, LbSpawnableHostInternal.h) and shared by the worlds of all instances; a System
-// holds only what differs between instances. Nothing here but `works` changes after System::buildTables.
+// What a CPU particle system does not hold for itself (#384, docs/design/limits-and-costs.md). SystemProgram: the programs of its
+// two stages with their bindings and callbacks and the batch plans, once for all effects of a package. SystemTables: what a
+// thread needs while it runs them, once for a group (its descriptor world, LbSpawnableHostInternal.h) and shared by the worlds
+// of all its instances. A System holds only what differs between instances.
 #include "../Fields/LbTagList.h"
 #include "LbCpuParticleBatchPlan.h"
 #include "liberafx/engine/Host/LbStatistics.h"
@@ -161,10 +161,8 @@ struct UpdateLane final {
 };
 struct System;
 // The context of a particle node. It is shared, so it does not name the instance that runs: that is the system of the
-// particle the thread evaluates (System::currentParticle). A Signal input or a burst has no particle: `owner` is the
-// system that made the tables (the host sends them through CpuParticleWorld::queueSignal instead).
+// particle the thread evaluates (System::currentParticle). One of operation 0x36 is a Signal input, which has no particle.
 struct Callback final {
-    System* owner = nullptr;
     Id node{};
     std::uint32_t operation = 0, stage = 0;
 };
@@ -201,7 +199,9 @@ struct StageVm final {
     Instance instance;
     SignalHandle entry{};
     // Starts the VM over. A run that failed may leave it waiting for its Signals (System::run).
-    auto start(const StageTables& stage) noexcept -> Result;
+    auto start(const StageTables& stage, const ValueNotePlace& notes) noexcept -> Result;
+    // May throw std::bad_alloc; null when it cannot start.
+    static auto make(const StageTables& stage, const ValueNotePlace& notes) -> std::unique_ptr<StageVm>;
 };
 // The working columns and VMs of one CPU particle system, shared by every world of its group: one set per simulation
 // thread that runs worlds of the group at the same time (cpu_particle_parallel::Lanes::worker), or per lane of one large
@@ -226,7 +226,7 @@ struct BatchWorks final {
     // The most slots a system has, and how many Emit Event points and published outputs a lane may keep for them
     // (System::reserveSlots).
     std::atomic<std::size_t> slots{}, points{}, published{};
-    std::uint32_t pins = 0; // SystemTables::pinCount
+    std::uint32_t pins = 0; // SystemProgram::pinCount
     // Room in a worker's lane for them. May throw std::bad_alloc.
     void reserveLane(Worker& worker)
     {
@@ -266,8 +266,29 @@ struct BatchWorks final {
 // last frame of a flipbook stays the last. GpuStayLowering.LongestStay is the same number for GPU particles.
 inline constexpr auto kLbLongestStay = 1.0f - 1.0f / (1u << 22);
 
-struct SystemTables final {
-    const System* owner = nullptr; // the system that counts these bytes
+// What the author set on a CPU particle system. A System has a copy, for it changes some of it as it runs.
+struct SystemSettings {
+    Id id{}, emissionSource{}, rateSource{};
+    bool emissionCanContinue = true;
+    // A Direct Draw item (package emission byte 2): it never holds its scope's end (drainCount, holdsIdle); a scope of
+    // Direct Draws only is lifetime-less instead (lifetimeless, #194).
+    bool persistent = false;
+    // The CPU Particle's Seed setting (System::seed: this instance's).
+    std::uint32_t authoredSeed = 0;
+    std::uint32_t capacity = 0, queueCapacity = 0, burst = 0, emissionComponent = 0, customCount = 0, rateComponent = 0;
+    double rate = 0;
+    // #127: the custom channels holding Rotation (1) and Orientation (4: x, y, z, w; w starts at 1),
+    // kNoRenderChannel when no stage reads or writes them. Render reads (copyRenderParticles) use them.
+    static constexpr std::uint32_t kNoRenderChannel = 0xffffffffu;
+    std::uint32_t rotationChannel = kNoRenderChannel, orientationChannel = kNoRenderChannel;
+};
+// What the package says about a CPU particle system, read once (CpuParticleProgram::load) and shared by all its effects:
+// its settings, the programs of its stages and their batch plans. Nothing of it changes after load, and nothing in it
+// knows a host: effects read it on several threads at a time.
+struct SystemProgram final : SystemSettings {
+    SystemProgram() = default;
+    SystemProgram(const SystemProgram&) = delete; // its bindings point into it
+    SystemProgram& operator=(const SystemProgram&) = delete;
     ProgramTraits traits;
     // World Field (#82 W2): effective tags (effect + system).
     world_field::TagList tags;
@@ -285,13 +306,24 @@ struct SystemTables final {
     std::uint32_t pinCount = 0;   // output Properties of both stages that the graph reads (Io::pin)
     std::vector<CustomNodeDescriptor> descriptors;
     std::vector<Callback> callbacks;
+    std::vector<std::uint8_t> constraints; // #469: the record of its stage Connect; empty without one
     std::array<StageTables, 2> stages; // 0 Spawn, 1 Update
-    // #581: where the notes of its nodes go. The host sets it before it plays (CpuParticleWorld::tellsValuesTo).
-    ValueNotePlace notePlace;
-    Id noteSystem{}, noteGroup{};
-    BatchWorks works; // last: its VMs borrow the programs and descriptors
-    // The VM of a stage with a plan for a thread. May throw std::bad_alloc; null when it cannot start.
-    auto makeVm(std::uint32_t stage, std::unique_ptr<StageVm>& place) const -> StageVm*;
+
+    // Loads the programs of the stages that were read (LbCpuParticlePackage.cpp) and makes their plans.
+    Result load(const CustomNodeDescriptor* registry, std::size_t registryCount, bool enableBatching);
+    Result buildTables(const CustomNodeDescriptor* registry, std::size_t registryCount);
+    // #153: after the stage programs are loaded, keeps only the descriptors and callbacks they use (buildTables).
+    void compactBindings();
+    void buildBatches();
+    void buildBatch(std::uint32_t stageIndex);
+    // Decodes the stage program into `plan`; the reason (and node index, or UINT32_MAX) when it needs the
+    // interpreter (LbCpuParticleBatch.cpp).
+    // phase: the branches run as in that phase of the owner (Current Phase), or kLbAnyPhase: then they may not depend on it.
+    static constexpr std::int32_t kLbAnyPhase = -1;
+    CpuBatchFallback decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std::uint32_t& node,
+        std::int32_t phase = kLbAnyPhase) const;
+    // One plan per phase when Current Phase chooses a stage's branches (LbCpuParticleBatchBuild.cpp).
+    CpuBatchFallback decodePhases(std::uint32_t stageIndex, std::vector<ParticleBatchPlan>& plans, std::uint32_t& node) const;
     // Emit Event points one batched Spawn block may record.
     auto spawnPoints() const noexcept -> std::size_t
     {
@@ -305,8 +337,21 @@ struct SystemTables final {
         events.keepAll = true;
         events.published.reserve(kLbBatchLanes * (stages[0].plans[0].extra().publishes + stages[1].plans[0].extra().publishes));
     }
+    const Io* signalOutput(const std::uint8_t nodeId[16]) const noexcept; // an output Signal of the system; else null
+    auto bytes() const noexcept -> std::uint64_t;
+};
+// What the worlds of a group (one template of one host) have together beside the program: the columns and VMs that run it.
+struct SystemTables final {
+    const System* owner = nullptr; // the system that counts these bytes
+    std::shared_ptr<const SystemProgram> program;
+    // #581: where the notes of its nodes go. The host sets it before it plays (CpuParticleWorld::tellsValuesTo).
+    ValueNotePlace notePlace;
+    Id noteGroup{};
+    BatchWorks works; // last: its VMs borrow the program and the place
+    // The VM of a stage with a plan for a thread. May throw std::bad_alloc; null when it cannot start.
+    auto makeVm(std::uint32_t stage, std::unique_ptr<StageVm>& place) const -> StageVm*;
     // works.prepare, and the VMs of `count` threads. May throw std::bad_alloc.
     void prepare(std::size_t count);
-    auto bytes() const noexcept -> std::uint64_t;
+    auto bytes() const noexcept -> std::uint64_t; // without those of the program
 };
 } // namespace liberafx::cpu_particle_detail

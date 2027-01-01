@@ -383,7 +383,7 @@ void Instance::tellWrong(std::uint32_t index, const ValueNoteText* note) noexcep
 {
     if (note == nullptr) return;
     if (forSelect_) selectNote_ = note;
-    else program_->tellValue(index, note);
+    else program_->tellValue(valueNotes_, index, note);
 }
 
 auto Instance::operandPointer(std::uint32_t operand) const noexcept -> const float*
@@ -559,7 +559,7 @@ auto Instance::evaluate(bool pureRefresh, const bool* dirty) noexcept -> Result
                     if (const auto* source = wrongSources.at(operands[first + input]); source != nullptr) from = source->node, note = source->note;
             if (note != nullptr && !node.forSelect)
             {
-                program_->tellValue(from, note);
+                program_->tellValue(valueNotes_, from, note);
                 note = nullptr;
             }
             const auto words = operation ? std::uint32_t{vm::kLbVmOperations[node.op].resultWords}

@@ -15,7 +15,7 @@
 // A start reads the package, its render configurations and its GPU programs. For a large effect that is most of the
 // time of a start, and each start read the same ones again. An EffectPlan is a loaded package with
 // what was read from it; nothing of it changes, and every host and every engine component of the effect shares it.
-namespace liberafx { class SpawnableHost; }
+namespace liberafx { class SpawnableHost; class CpuParticleProgram; struct CustomNodeDescriptor; }
 
 namespace liberafx::host
 {
@@ -49,6 +49,9 @@ public:
                   draw::DescribeError *error = nullptr, bool includePreview = true) const noexcept;
     Result gpu(std::size_t scope, std::uint32_t featureLevel, std::shared_ptr<const gpu_payload::ScopePayload> &out,
                draw::DescribeError *error = nullptr) const noexcept;
+    // The CPU particles of a scope (CpuParticleProgram::load) with the project's nodes; for another registry they are loaded anew.
+    Result particles(std::size_t scope, const CustomNodeDescriptor *registry, std::size_t registryCount, bool batching,
+                     std::shared_ptr<const CpuParticleProgram> &out) const noexcept;
     // Reads all of it for every scope now, while a game loads, so that the first start finds them. What cannot be read is left to the
     // start, which says why.
     void readAhead(std::uint32_t featureLevel, bool includePreview) const noexcept;

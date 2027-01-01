@@ -13,6 +13,13 @@
 namespace liberafx {
 using namespace spawnable_host_detail;
 
+auto SpawnableHost::Impl::createWorld(std::size_t scope, std::unique_ptr<CpuParticleWorld> &out) noexcept -> Result
+{
+    auto program = std::shared_ptr<const CpuParticleProgram>{};
+    const auto result = plan->particles(scope, projectDescriptors.data(), projectDescriptors.size(), options.cpuParticleBatching, program);
+    return result == Result::Ok ? CpuParticleWorld::create(std::move(program), out) : result;
+}
+
 auto SpawnableHost::Impl::initialize() -> Result {
   if (!options.maxActivePerTemplate || options.maxActivePerTemplate > kLbMaxInstancesPerGroup ||
       !options.memoryBudgetBytesPerTemplate || !options.eventCapacity ||
@@ -76,10 +83,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
   for (auto index = std::size_t{}; index < templates.size(); ++index) {
     auto &state = *templates[index];
     if (!state.data->cpuPrograms.empty()) {
-      result = CpuParticleWorld::create(
-          state.data->cpuPrograms.data(), state.data->cpuPrograms.size(),
-          projectDescriptors.data(), projectDescriptors.size(),
-          state.cpuDescriptorWorld, options.cpuParticleBatching);
+      result = createWorld(1 + index, state.cpuDescriptorWorld);
       if (result != Result::Ok) {
         return result;
       }
@@ -454,8 +458,7 @@ auto SpawnableHost::Impl::initialize() -> Result {
   }
   parentDescriptors.insert(parentDescriptors.end(), projectDescriptors.begin(),
                            projectDescriptors.end());
-  result = CpuParticleWorld::create(packageData.cpuPrograms.data(), packageData.cpuPrograms.size(),
-      projectDescriptors.data(), projectDescriptors.size(), cpuParticles, options.cpuParticleBatching);
+  result = createWorld(0, cpuParticles);
   if (result != Result::Ok)
   {
     return result;

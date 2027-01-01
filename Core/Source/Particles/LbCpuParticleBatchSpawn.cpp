@@ -14,7 +14,7 @@ void System::refreshBatchInputs(std::uint32_t stageIndex) noexcept
     work.uniformStatus = Result::Ok;
     if (plan.uniforms.empty()) return;
     // The same calls run() makes before every interpreted particle, once for the step.
-    for (const auto& io : tables->stages[stageIndex].io)
+    for (const auto& io : program->stages[stageIndex].io)
     {
         if (io.input == UINT32_MAX) continue;
         const auto& sampled = boundInputs[io.input];

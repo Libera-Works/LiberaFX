@@ -13,7 +13,7 @@ void captureGatherValues(const System& system, const std::vector<world_field::De
         const auto& field = fields[row];
         if (field.kind != world_field::Kind::Gather || field.gatherSource != world_field::GatherSource::Cpu ||
             field.gatherChannel == static_cast<std::uint8_t>(particle_field::Channel::Density) || field.queryTags.size() != 1 ||
-            !system.tables->tags.under(field.queryTags[0]))
+            !system.program->tags.under(field.queryTags[0]))
             continue;
         const auto velocity = field.gatherChannel == static_cast<std::uint8_t>(particle_field::Channel::Velocity);
         auto values = frame.gatherValues();

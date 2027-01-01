@@ -125,6 +125,14 @@ struct EffectPlan::Impl final
     std::vector<PackageGameIoPort> ports;
     std::vector<effect_plan_detail::Reading<draw::RenderDescription>> renders;
     std::vector<effect_plan_detail::Reading<gpu_payload::ScopePayload>> gpus;
+    struct Particles final
+    {
+        std::size_t scope = 0;
+        bool batching = true;
+        std::vector<CustomNodeDescriptor> registry;
+        std::shared_ptr<const CpuParticleProgram> value;
+    };
+    std::vector<Particles> particles; // one of a scope, with its last registry
 
     // The render configuration of each scope, which three readings need: checked once. Under the mutex.
     std::vector<std::unique_ptr<blocks::Block>> draws;
@@ -197,6 +205,37 @@ EffectPlan::EffectPlan(std::shared_ptr<const SpawnablePackage> package) : impl_(
     impl_->package = std::move(package);
 }
 EffectPlan::~EffectPlan() = default;
+
+Result EffectPlan::particles(std::size_t scope, const CustomNodeDescriptor *registry, std::size_t registryCount, bool batching,
+    std::shared_ptr<const CpuParticleProgram> &out) const noexcept
+{
+    out.reset();
+    if (scope >= scopes() || (!registry && registryCount != 0)) return Result::InvalidArgument;
+    try
+    {
+        const auto lock = std::lock_guard<std::mutex>(impl_->mutex);
+        const auto place = std::find_if(impl_->particles.begin(), impl_->particles.end(),
+            [&](const auto &item) { return item.scope == scope && item.batching == batching; });
+        if (place != impl_->particles.end() && std::equal(place->registry.begin(), place->registry.end(), registry, registry + registryCount, sameCustomNodeDescriptor))
+        {
+            out = place->value;
+            return Result::Ok;
+        }
+        const auto &bytes = scope ? impl_->package->templates[scope - 1].cpuPrograms : impl_->package->cpuPrograms;
+        auto made = Impl::Particles{scope, batching, {registry, registry + registryCount}, {}};
+        if (const auto result = CpuParticleProgram::load(bytes.data(), bytes.size(), registry, registryCount, batching, made.value); result != Result::Ok)
+            return result;
+        out = made.value;
+        if (place != impl_->particles.end()) *place = std::move(made);
+        else impl_->particles.push_back(std::move(made));
+        return Result::Ok;
+    }
+    catch (const std::bad_alloc &)
+    {
+        out.reset();
+        return Result::InsufficientWork;
+    }
+}
 const SpawnablePackage &EffectPlan::package() const noexcept { return *impl_->package; }
 const std::shared_ptr<const SpawnablePackage> &EffectPlan::sharedPackage() const noexcept { return impl_->package; }
 std::size_t EffectPlan::scopes() const noexcept { return 1 + impl_->package->templates.size(); }

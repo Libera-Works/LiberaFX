@@ -208,7 +208,7 @@ auto Instance::dispatchDeferredSignal(double time,
   }
   setDeferredCount(deferredCount_ - 1);
   if (drop) {
-    program_->tellValue(item.nodeIndex, &value_notes::kLbEndless);
+    program_->tellValue(valueNotes_, item.nodeIndex, &value_notes::kLbEndless);
     return Result::Ok;
   }
   auto entry = SignalHandle{program_, generation_, program_->generation_,
@@ -243,7 +243,7 @@ auto Instance::drainLogicalSignals(std::size_t maxInstructions,
   }
   // #581: Signals that start each other without end. What is left of them in this step is dropped, and the effect goes on.
   const auto node = failedNode(status);
-  program_->tellValue(node == kLbNoFailedNode ? firstLogicalNode() : node, &value_notes::kLbEndless);
+  program_->tellValue(valueNotes_, node == kLbNoFailedNode ? firstLogicalNode() : node, &value_notes::kLbEndless);
   failedNode_ = kLbNoFailedNode;
   failedResult_ = Result::Ok;
   logicalQueueCount_ = 0;
@@ -605,7 +605,7 @@ auto Instance::runLogicalSignals(std::size_t maxInstructions,
         // due on that boundary after any length of play.
         if (!std::isfinite(invocation.delaySeconds) || invocation.delaySeconds < 0) { // #581
           invocation.delaySeconds = 0;
-          program_->tellValue(event.nodeIndex, &value_notes::kLbDelay);
+          program_->tellValue(valueNotes_, event.nodeIndex, &value_notes::kLbDelay);
         }
         auto due = ticks::add(baseTime, ticks::snapDuration(invocation.delaySeconds));
         if (!std::isfinite(due)) {

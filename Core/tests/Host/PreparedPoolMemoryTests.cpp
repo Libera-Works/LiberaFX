@@ -180,24 +180,25 @@ void largePackage(const std::string &root)
     std::printf("Fireworks: %lld bytes for %zu default prepared hosts (estimate %llu)\n", static_cast<long long>(held),
                 stats.capacity, static_cast<unsigned long long>(stats.reservedBytes));
     // 2026-12-12 before #153: 256 hosts x 11 MB (2.8 GB); then 16 hosts x about 1.2 MB; 2026-12-13 (compact
-    // descriptor tables, shared bytecode, Read By ID / Nearby / Path indexes only when used) about 0.7 MB.
+    // descriptor tables, shared bytecode, Read By ID / Nearby / Path indexes only when used) about 0.7 MB; since the
+    // program is read once for all effects of a package (#384) about 0.11 MB.
     LIBERAFX_CHECK(held < 16 * kLbMiB);
-    LIBERAFX_CHECK(held / static_cast<std::int64_t>(stats.capacity) < kLbMiB);
+    LIBERAFX_CHECK(held / static_cast<std::int64_t>(stats.capacity) < kLbMiB / 4);
     LIBERAFX_CHECK(stats.reservedBytes * 2 > static_cast<std::uint64_t>(held) &&
                    stats.reservedBytes < 2 * static_cast<std::uint64_t>(held));
     pool.reset();
 
     // A cache budget (the profile's preparedPoolMemoryMiB) caps what is prepared.
     auto cache = host::PreparedPlaybackCache{};
-    cache.setLimits(0, 0, 2 * kLbMiB);
+    cache.setLimits(0, 0, kLbMiB / 2);
     const auto before = counting::liveBytes();
     LIBERAFX_CHECK(cache.prepare(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}) == Result::Ok);
     const auto capped = counting::liveBytes() - before;
     const auto cacheStats = cache.stats();
-    std::printf("Fireworks with a 2 MiB budget: %zu hosts, %lld bytes counted, %llu estimated\n", cacheStats.hosts,
+    std::printf("Fireworks with a budget of half a MiB: %zu hosts, %lld bytes counted, %llu estimated\n", cacheStats.hosts,
                 static_cast<long long>(capped), static_cast<unsigned long long>(cacheStats.reservedBytes));
     LIBERAFX_CHECK(cacheStats.pools == 1 && cacheStats.hosts >= 1 && cacheStats.hosts < kLbDefaultPreparedHosts);
-    LIBERAFX_CHECK(cacheStats.reservedBytes <= 2u * kLbMiB && cacheStats.memoryBudgetBytes == 2u * kLbMiB);
+    LIBERAFX_CHECK(cacheStats.reservedBytes <= kLbMiB / 2 && cacheStats.memoryBudgetBytes == kLbMiB / 2);
     // Counted bytes include the package copy and allocator rounding the estimate leaves out.
     LIBERAFX_CHECK(capped < 4 * kLbMiB);
     auto playbacks = std::vector<host::PlaybackHost>(cacheStats.hosts + 1);

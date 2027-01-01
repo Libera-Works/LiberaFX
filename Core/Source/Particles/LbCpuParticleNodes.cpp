@@ -951,24 +951,25 @@ auto System::particleOperation(std::uint32_t operation) noexcept -> ParticleOper
     return nullptr;
 }
 
+void System::receive(const Callback& input) noexcept
+{
+    auto& incoming = queues->incoming;
+    if (incomingCount == incoming.size()) ++droppedSignals; // #109: a full signal queue drops and counts the signal.
+    else incoming[incomingCount++] = {input.node, input.stage};
+}
+
+auto System::receive(CustomNodeInvocation& call) noexcept -> Result
+{
+    const auto& to = *static_cast<const SignalInput*>(call.context);
+    to.system->receive(*to.input);
+    call.selectedBranch = 0;
+    return Result::Ok;
+}
+
 auto System::invoke(CustomNodeInvocation& call) noexcept -> Result
 {
     const auto& context = *static_cast<const Callback*>(call.context);
-    if (context.operation == 0x36)
-    {
-        auto& system = *context.owner;
-        auto& incoming = system.queues->incoming;
-        if (system.incomingCount == incoming.size())
-        {
-            ++system.droppedSignals; // #109: a full signal queue drops and counts the signal.
-            call.selectedBranch = 0;
-            return Result::Ok;
-        }
-        incoming[system.incomingCount++] = {context.node, context.stage};
-        call.selectedBranch = 0;
-        return Result::Ok;
-    }
-    // The tables are shared by the instances of a group: this thread's particle tells which one runs.
+    // The program is shared by all its effects: this thread's particle tells which one runs.
     const auto [system, slot] = currentParticle;
     if (slot == UINT32_MAX)
     {
@@ -986,7 +987,7 @@ auto System::observe(void*, const std::uint8_t nodeId[16]) noexcept -> Result
     {
         return Result::NotReady;
     }
-    const auto* io = system->signalOutput(nodeId);
+    const auto* io = system->program->signalOutput(nodeId);
     if (io) system->sendToGraph(*io, nullptr, system->particleData.id[slot]);
     return Result::Ok;
 }

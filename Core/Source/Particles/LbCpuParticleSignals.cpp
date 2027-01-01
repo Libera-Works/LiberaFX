@@ -223,7 +223,7 @@ auto CpuParticleWorld::hasSentSignals() const noexcept -> bool
 void CpuParticleWorld::signalValueNodes(std::vector<std::array<std::uint8_t, 16>>& out) const
 {
     for (const auto& system : impl_->systems)
-        for (const auto& stage : system->tables->stages)
+        for (const auto& stage : system->program->stages)
             for (const auto& io : stage.io)
                 if (io.pin != UINT32_MAX) out.push_back(io.root);
 }

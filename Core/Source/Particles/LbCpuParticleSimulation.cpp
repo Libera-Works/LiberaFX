@@ -15,16 +15,16 @@ auto enqueueInline(void*, Job job, void* context) noexcept -> bool
     job(context);
     return true;
 }
-auto System::signalOutput(const std::uint8_t nodeId[16]) const noexcept -> const Io*
+auto SystemProgram::signalOutput(const std::uint8_t nodeId[16]) const noexcept -> const Io*
 {
-    for (const auto& stage : tables->stages)
+    for (const auto& stage : stages)
         for (const auto& io : stage.io)
             if (io.kind == 3 && std::memcmp(io.node.data(), nodeId, 16) == 0) return &io;
     return nullptr;
 }
 auto System::collect(Instance& instance, std::uint32_t stageIndex, double time) noexcept -> Result
 {
-    for (const auto& io : tables->stages[stageIndex].io)
+    for (const auto& io : program->stages[stageIndex].io)
     {
         if (io.kind != 1)
         {
@@ -49,7 +49,7 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
     const auto& plan = this->plan(stageIndex);
     auto* shared = plan.enabled ? vms[stageIndex] : nullptr;
     auto& instance = shared ? shared->instance : slotVm(slot, stageIndex);
-    const auto& stage = tables->stages[stageIndex];
+    const auto& stage = program->stages[stageIndex];
     auto result = instance.setHostQuality(quality);
     vfx_runtime_detail::InstanceAccess::setOwnerPhase(instance, &ownerPhase);
     // #257: Point Set Count in an interpreted particle stage reads the scope's published counts, as the batch does.
@@ -148,7 +148,7 @@ auto System::run(std::uint32_t slot, std::uint32_t stageIndex, double time, cons
         failedStage = static_cast<std::uint8_t>(stageIndex); // #445
         failedNode = instance.failedNode(result);
         // Another instance may use this VM next.
-        if (shared) (void)shared->start(tables->stages[stageIndex]);
+        if (shared) (void)shared->start(program->stages[stageIndex], tables->notePlace);
     }
     return result;
 }
@@ -199,7 +199,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, bool 
     } catch (const std::bad_alloc&) { return Result::InsufficientWork; }
     // #144 stage 5: the step is a tick difference, so equal frames give equal steps at any effect time.
     stepDelta = lastTime < 0 ? 0 : ticks::elapsedSeconds(time, lastTime);
-    holdsAge = tables->staysAt >= 0 && emitting; // #465: what stays is let go when its scope ends
+    holdsAge = program->staysAt >= 0 && emitting; // #465: what stays is let go when its scope ends
     lastTime = time;
     if (queues) queues->stepStart = queues->pending.list.size();
     ownerPhase = vfx_runtime_detail::InstanceAccess::phase(root);
@@ -213,7 +213,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, bool 
         {
             auto values = std::array<double, 4>{};
             auto width = std::uint8_t{};
-            valid = root.valueComponents(tables->drawRowIds[row].data(), 0, drawRows->sources[row], values.data(), width) == Result::Ok && width == 4;
+            valid = root.valueComponents(program->drawRowIds[row].data(), 0, drawRows->sources[row], values.data(), width) == Result::Ok && width == 4;
             for (auto col = 0u; valid && col < 4; ++col)
             {
                 valid = std::isfinite(values[col]);
@@ -230,7 +230,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, bool 
         {
             auto values = std::array<double, 4>{};
             auto width = std::uint8_t{};
-            if (root.valueComponents(tables->emitterRowIds[row].data(), values.data(), width) != Result::Ok || width != 4)
+            if (root.valueComponents(program->emitterRowIds[row].data(), values.data(), width) != Result::Ok || width != 4)
             {
                 hasEmitter = false;
                 break;
@@ -275,7 +275,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, bool 
             }
         }
     }
-    for (const auto& stage : tables->stages)
+    for (const auto& stage : program->stages)
     {
         for (const auto& io : stage.io)
         {
@@ -340,7 +340,7 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, bool 
     const auto stageFallback = [&](std::uint32_t stageIndex) {
         if (!stages[stageIndex].batched)
         {
-            const auto reason = tables->stages[stageIndex].planFallback;
+            const auto reason = program->stages[stageIndex].planFallback;
             return reason == CpuBatchFallback::None ? CpuBatchFallback::ValueError : reason;
         }
         return incomingCount != 0 ? CpuBatchFallback::Events : CpuBatchFallback::None;
@@ -478,11 +478,12 @@ auto System::tick(Instance& root, double time, bool emitting, bool jumped, bool 
         particleData.reset(slot, nextId++);
         for (auto stageIndex = 0u; stageIndex < 2; ++stageIndex)
         {
-            const auto& stage = tables->stages[stageIndex];
+            const auto& stage = program->stages[stageIndex];
             if (stage.plans[0].enabled) continue;
             auto& vm = slotVm(index, stageIndex);
             auto result = vm.initialize(stage.program, slotWork(stageIndex, index), stage.workStride / sizeof(double),
                 slotDefaults(stageIndex, index), stage.defaultStride);
+            vm.tellsValuesTo(&tables->notePlace);
             if (result == Result::Ok)
             {
                 result = vm.setSignalObserver(observe, this);

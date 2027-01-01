@@ -339,9 +339,7 @@ auto SpawnableHost::Impl::processPoolEvent(TemplateState &state,
         else
         {
             auto made = std::unique_ptr<CpuParticleWorld>{};
-            result = CpuParticleWorld::create(state.data->cpuPrograms.data(), state.data->cpuPrograms.size(),
-                                              projectDescriptors.data(), projectDescriptors.size(),
-                                              made, options.cpuParticleBatching, state.cpuDescriptorWorld.get());
+            result = CpuParticleWorld::create(*state.cpuDescriptorWorld, made);
             instance->cpuParticles = std::move(made);
             if (result == Result::Ok) attachWorld(*instance->cpuParticles, state.data->containerId.data());
             if (result == Result::Ok && options.recycleInstanceWorlds && ++state.madeCpuWorlds > state.idleCpuWorlds.capacity())

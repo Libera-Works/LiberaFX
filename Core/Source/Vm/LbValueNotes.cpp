@@ -78,13 +78,13 @@ void tellValue(const ValueNotePlace& place, const std::uint8_t (*nodes)[16], std
     }
 }
 
-void Program::tellValue(std::uint32_t nodeIndex, const ValueNoteText* note) const noexcept
+void Program::tellValue(const ValueNotePlace* place, std::uint32_t nodeIndex, const ValueNoteText* note) const noexcept
 {
-    if (!note || !valueNotes_ || !valueNotes_->package || nodeIndex >= nodeCount_) return;
+    if (!note || !place || !place->package || nodeIndex >= nodeCount_) return;
     // Asked for each wrong value: nothing more is done for a node that was told.
-    if (valueNotes_->package->valueNotes->known(bytes_ + nodeIdsOffset_ + std::size_t{nodeIndex} * 16)) return;
+    if (place->package->valueNotes->known(bytes_ + nodeIdsOffset_ + std::size_t{nodeIndex} * 16)) return;
     std::uint8_t nodes[32][16];
     const auto count = nodesAround(nodeIndex, nodes, 32);
-    liberafx::tellValue(*valueNotes_, nodes, count, *note);
+    liberafx::tellValue(*place, nodes, count, *note);
 }
 }

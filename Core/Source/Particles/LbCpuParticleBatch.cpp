@@ -266,11 +266,11 @@ namespace liberafx::cpu_particle_detail {
 using namespace vfx_runtime_detail;
 using namespace cpu_particle_batch_detail;
 
-auto System::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std::uint32_t& failNode,
-    std::int32_t phase) -> CpuBatchFallback
+auto SystemProgram::decodeBatch(std::uint32_t stageIndex, ParticleBatchPlan& plan, std::uint32_t& failNode,
+    std::int32_t phase) const -> CpuBatchFallback
 {
     using F = CpuBatchFallback;
-    const auto& stage = tables->stages[stageIndex];
+    const auto& stage = stages[stageIndex];
     plan.spawnStage = stageIndex == 0;
     failNode = UINT32_MAX;
     if (!nonzero(stage.entry)) return F::NotRun;

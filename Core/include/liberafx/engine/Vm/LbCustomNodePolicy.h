@@ -26,6 +26,6 @@ inline bool sameCustomNodeDescriptor(const CustomNodeDescriptor &a, const Custom
            a.branchCount == b.branchCount && a.stateBytes == b.stateBytes &&
            a.stateAlignment == b.stateAlignment && a.function == b.function && a.functionBatch == b.functionBatch &&
            a.initialize == b.initialize &&
-           a.cleanup == b.cleanup && a.context == b.context;
+           a.cleanup == b.cleanup && a.context == b.context && a.reads == b.reads;
 }
 } // namespace liberafx

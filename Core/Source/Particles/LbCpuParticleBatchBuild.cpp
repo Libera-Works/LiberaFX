@@ -10,18 +10,18 @@
 namespace liberafx::cpu_particle_detail {
 using vfx_runtime_detail::ProgramAccess;
 
-void System::buildBatches()
+void SystemProgram::buildBatches()
 {
     buildBatch(1);
     // Births can be reordered only when both stages have no external effects.
-    if (plan(1).enabled) buildBatch(0);
-    else if (nonzero(tables->stages[0].entry)) tables->stages[0].planFallback = CpuBatchFallback::SpawnNeedsUpdate;
+    if (stages[1].plans[0].enabled) buildBatch(0);
+    else if (nonzero(stages[0].entry)) stages[0].planFallback = CpuBatchFallback::SpawnNeedsUpdate;
 }
 
-void System::buildBatch(std::uint32_t stageIndex)
+void SystemProgram::buildBatch(std::uint32_t stageIndex)
 {
     auto plans = std::vector<ParticleBatchPlan>(1);
-    auto& stage = tables->stages[stageIndex];
+    auto& stage = stages[stageIndex];
     const auto noteFallback = [&](CpuBatchFallback reason, std::uint32_t node) {
         stage.planFallback = reason;
         stage.planNode = {};
@@ -63,10 +63,10 @@ void System::buildBatch(std::uint32_t stageIndex)
     // Eligible stages have no persistent state; their only mutable inputs are the per-step bound inputs. A single VM a
     // thread (StageVm) serves unbatched births and the ordered replay after a wrong value; with bound inputs it owns the
     // defaults they are written into, so refreshBatchInputs reads back exactly what the interpreter evaluates with.
-    // The first is made here: a stage whose VM cannot start has no plan.
+    // One is tried here: a stage whose VM cannot start has no plan.
     try
     {
-        if (tables->makeVm(stageIndex, tables->works.workers.front().vms[stageIndex]) == nullptr)
+        if (StageVm::make(stage, ValueNotePlace{}) == nullptr)
             return noteFallback(CpuBatchFallback::OutOfMemory, UINT32_MAX);
     }
     catch (const std::bad_alloc&)
@@ -78,7 +78,7 @@ void System::buildBatch(std::uint32_t stageIndex)
     stage.plans = std::move(plans);
 }
 
-auto System::decodePhases(std::uint32_t stageIndex, std::vector<ParticleBatchPlan>& plans, std::uint32_t& node) -> CpuBatchFallback
+auto SystemProgram::decodePhases(std::uint32_t stageIndex, std::vector<ParticleBatchPlan>& plans, std::uint32_t& node) const -> CpuBatchFallback
 {
     plans.assign(kLbPhaseCount, {});
     auto emits = std::uint32_t{};
@@ -108,6 +108,6 @@ void System::selectPhasePlans() noexcept
     const auto phase = ownerPhase.phase;
     if (phase < 0 || phase >= kLbPhaseCount) return;
     for (auto stage = 0u; stage < 2; ++stage)
-        if (tables->stages[stage].plans.size() > 1) planPhase[stage] = phase;
+        if (program->stages[stage].plans.size() > 1) planPhase[stage] = phase;
 }
 } // namespace liberafx::cpu_particle_detail

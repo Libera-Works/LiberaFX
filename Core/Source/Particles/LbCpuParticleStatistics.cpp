@@ -37,7 +37,7 @@ void CpuParticleWorld::collectStatistics(std::vector<SystemStatistics>& out, boo
         for (auto stage = 0u; stage < 2; ++stage)
         {
             const auto& path = system.stages[stage];
-            const auto& shared = system.tables->stages[stage];
+            const auto& shared = system.program->stages[stage];
             auto& stageOut = found->stages[stage];
             if (stageOut.fallback == CpuBatchFallback::NotRun && path.fallback != CpuBatchFallback::NotRun)
             {

@@ -12,7 +12,7 @@ void System::spreadStep(Instance& root, bool emitting, bool jumped, std::uint64_
     auto current = birth_spread::Matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto total = 0.0, whole = 0.0;
     auto known = emitting;
-    if (known && nonzero(emissionSource)) known = spread.rates.read(root, tables->rateNodes, total, whole);
+    if (known && nonzero(emissionSource)) known = spread.rates.read(root, program->rateNodes, total, whole);
     else
     {
         whole = spread.track.whole + plain;
@@ -22,7 +22,7 @@ void System::spreadStep(Instance& root, bool emitting, bool jumped, std::uint64_
     {
         auto values = std::array<double, 4>{};
         auto width = std::uint8_t{};
-        known = root.valueComponents(tables->emitterRowIds[row].data(), values.data(), width) == Result::Ok && width == 4;
+        known = root.valueComponents(program->emitterRowIds[row].data(), values.data(), width) == Result::Ok && width == 4;
         std::copy(values.begin(), values.end(), current.begin() + row * 4);
     }
     if (!known)
@@ -66,7 +66,7 @@ auto System::bear(std::uint32_t slot, double time, const HostQualitySnapshot& qu
     if (birthSpread && birthSpread->places())
     {
         const auto rows = birthSpread->way.at(birthSpread->part(particleData.id[slot]));
-        for (const auto& io : tables->stages[0].io)
+        for (const auto& io : program->stages[0].io)
             for (auto lane = 0u; io.emitterRow < 3 && lane < io.width; ++lane)
                 boundInputs[io.input][lane] = rows[io.emitterRow * 4 + io.component + lane];
     }

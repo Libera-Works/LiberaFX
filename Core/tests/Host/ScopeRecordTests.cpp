@@ -7,8 +7,10 @@
 #include "../Package/ScopeLifePackages.h"
 #include "../TestCheck.h"
 #include "../TestThreads.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbSpawnableHostPool.h"
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -17,6 +19,8 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -65,10 +69,15 @@ struct Live final { SpawnableScope scope{}; std::uint64_t seed = 0; double start
 
 auto systemsOf(const std::vector<std::uint8_t>& programs) -> std::vector<Id>
 {
+    static thread_local auto known = std::pair<std::vector<std::uint8_t>, std::vector<Id>>{};
+    if (programs == known.first) return known.second;
+    auto nodeCount = std::size_t{};
+    const auto* nodes = cpuEmitterNodes(nodeCount);
+    auto world = std::unique_ptr<CpuParticleWorld>{};
     auto out = std::vector<Id>{};
-    if (programs.size() < 24 || !(programs[4] | programs[5])) return out;
-    out.emplace_back();
-    std::copy_n(programs.data() + 8, 16, out.back().data()); // the first system stands for its world
+    if (CpuParticleWorld::create(programs.data(), programs.size(), nodes, nodeCount, world, false) == Result::Ok) out.resize(world->systemCount());
+    for (auto index = std::size_t{}; index < out.size(); ++index) LIBERAFX_CHECK(world->systemIdAt(index, out[index].data()) == Result::Ok);
+    known = {programs, out};
     return out;
 }
 
@@ -268,6 +277,26 @@ auto record(const SpawnablePackage& data, const Script& script, const Threads& t
     LIBERAFX_CHECK(SpawnableHost::create(data, options(threads), host) == Result::Ok);
     return play(*host, data, script);
 }
+// Two effects of one plan at the same time, on two threads: they read the same programs (EffectPlan::particles), and each is as it is alone.
+auto recordTogether(const SpawnablePackage& data, const Script& script, const CustomNodeDescriptor* nodes = nullptr, std::size_t nodeCount = 0)
+    -> std::array<std::string, 2>
+{
+    const auto plan = std::make_shared<const host::EffectPlan>(data);
+    auto hosts = std::array<std::unique_ptr<SpawnableHost>, 2>{};
+    for (auto& host : hosts) LIBERAFX_CHECK(SpawnableHost::create(plan, options({}), nodes, nodeCount, host) == Result::Ok);
+    auto texts = std::array<std::string, 2>{};
+    const auto second = [&] { texts[1] = play(*hosts[1], data, script); };
+    if (std::thread::hardware_concurrency() > 1) {
+        auto other = std::thread(second);
+        texts[0] = play(*hosts[0], data, script);
+        other.join();
+    }
+    else { // the web build has no threads
+        texts[0] = play(*hosts[0], data, script);
+        second();
+    }
+    return texts;
+}
 // The second life of a pooled host starts from nothing the first one left.
 auto recordAgain(const SpawnablePackage& data, const Script& script) -> std::string
 {
@@ -367,6 +396,7 @@ void compare(bool write)
                 same(text, record(data, script, two.threads()), title + " with 2 lanes");
                 same(text, record(data, script, eight.threads()), title + " with 8 lanes");
                 same(text, recordAgain(data, script), title + " on a pooled host's second life");
+                for (const auto& together : recordTogether(data, script)) same(text, together, title + " beside another effect of its plan");
                 all += "# " + title + '\n' + text;
             }
     if (write) {
@@ -404,6 +434,8 @@ void survey(const std::filesystem::path& folder, const std::filesystem::path& ou
                 if (created != Result::Ok) { output << "not created " << static_cast<unsigned>(created) << '\n'; continue; }
                 const auto text = play(*host, data, script);
                 output << std::hex << hash(text) << std::dec << ' ' << text.size() << '\n';
+                if (lanes == 1)
+                    for (const auto& together : recordTogether(data, script, nodes, nodeCount)) same(text, together, title + ' ' + script.name + " beside another effect of its plan");
             }
     }
 }

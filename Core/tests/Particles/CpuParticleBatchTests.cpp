@@ -1,6 +1,6 @@
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 #include "../../Source/Host/LbSpawnableHostInternal.h"
-#include "../../Source/Particles/LbCpuParticlesInternal.h"
+#include "SystemTestSupport.h"
 #include "../TestThreads.h"
 #include <algorithm>
 #include <cstring>
@@ -110,7 +110,7 @@ void requireStepForEachNode(const cpu_particle_detail::System& system, const cha
 {
     for (const auto stage : {0u, 1u}) {
         if (!system.stages[stage].batched) continue;
-        const auto& bytes = *system.tables->stages[stage].bytes;
+        const auto& bytes = *system.program->stages[stage].bytes;
         const auto word = [&](std::size_t at) { auto value = std::uint32_t{}; std::memcpy(&value, bytes.data() + at, 4); return value; };
         const auto count = word(8);
         // Header, NODE (16 bytes a node), SMAP (16 bytes a node: the place of its instruction, and its kind at byte 9).
@@ -162,30 +162,31 @@ void compare(const char* path, bool expectBatch, const char* expectedNote = null
         require(package.cpuPrograms.size()<=referencePackage.cpuPrograms.size(),
             "The passes of the converter made the CPU binary larger.");
     }
-    std::vector<std::unique_ptr<cpu_particle_detail::System>> systems;
-    check(cpu_particle_detail::parse(package.cpuPrograms.data(), package.cpuPrograms.size(),systems));
-    require(!systems.empty(), "No CPU systems in the fixture.");
+    std::vector<std::unique_ptr<cpu_particle_detail::SystemProgram>> programs;
+    check(cpu_particle_detail::parse(package.cpuPrograms.data(), package.cpuPrograms.size(),programs));
+    require(!programs.empty(), "No CPU systems in the fixture.");
+    std::vector<std::unique_ptr<cpu_particle_detail::System>> systems(programs.size());
     for (auto& system : systems) {
-        check(system->initialize(nullptr,0,true));
+        check(cpu_particle_detail::startSystem(std::move(programs[static_cast<std::size_t>(&system-systems.data())]),system,true));
         // A system without event outputs or signal inputs holds no queues: prepared hosts keep many idle worlds.
-        const auto publishes=std::any_of(system->tables->stages.begin(),system->tables->stages.end(),[](const auto& stage) {
+        const auto publishes=std::any_of(system->program->stages.begin(),system->program->stages.end(),[](const auto& stage) {
             return std::any_of(stage.io.begin(),stage.io.end(),[](const auto& io) { return io.kind==1 || io.kind==3; }); });
-        const auto receives=std::any_of(system->tables->callbacks.begin(),system->tables->callbacks.end(),
+        const auto receives=std::any_of(system->program->callbacks.begin(),system->program->callbacks.end(),
             [](const auto& callback) { return callback.operation==0x36; });
         const auto* queues=system->queues.get();
         require((queues!=nullptr)==(publishes || receives) && (!queues || (queues->pending.list.empty() &&
             queues->incoming.empty()!=receives)), "Event queues were allocated for a system that cannot use them.");
         // #151: the plan says why a stage needs the interpreter.
-        require((system->tables->stages[1].planFallback == CpuBatchFallback::None) == system->stages[1].batched &&
-            (system->tables->stages[0].planFallback == CpuBatchFallback::None) == system->stages[0].batched,
+        require((system->program->stages[1].planFallback == CpuBatchFallback::None) == system->stages[1].batched &&
+            (system->program->stages[0].planFallback == CpuBatchFallback::None) == system->stages[0].batched,
             "The batch plan's fallback reason does not match its selection.");
-        if (!system->stages[1].batched) require(system->tables->stages[1].planFallback != CpuBatchFallback::NotRun,
+        if (!system->stages[1].batched) require(system->program->stages[1].planFallback != CpuBatchFallback::NotRun,
             "An Update stage on the interpreter has no fallback reason.");
         if (anySelection) continue; // --any: compare whichever stages the planner selects
         if (system->stages[1].batched != expectBatch)
         {
             throw std::runtime_error(std::string(path) + ": unexpected update batch selection: " +
-                cpuBatchFallbackName(system->tables->stages[1].planFallback));
+                cpuBatchFallbackName(system->program->stages[1].planFallback));
         }
         require(system->stages[0].batched == (expectBatch && expectSpawn), "The intended birth execution path was not selected.");
         if (expectBatch && expectSpawn) require(!system->slotVms && system->plan(0).enabled && system->plan(1).enabled,
@@ -213,7 +214,7 @@ void compare(const char* path, bool expectBatch, const char* expectedNote = null
     check(SpawnableHost::create(referencePackage,options,reference));
     const auto stageIo=[&](auto&& wanted) {
         return std::any_of(systems.begin(),systems.end(),[&](const auto& system) {
-            return std::any_of(system->tables->stages.begin(),system->tables->stages.end(),[&](const auto& stage) {
+            return std::any_of(system->program->stages.begin(),system->program->stages.end(),[&](const auto& stage) {
                 return std::any_of(stage.io.begin(),stage.io.end(),[&](const auto& io) { return wanted(io); }); }); }); };
     const auto publishing=stageIo([](const auto& io) { return (io.kind==1 || io.kind==3) && cpu_particle_detail::nonzero(io.root); }),
         receiving=stageIo([](const auto& io) { return io.kind==2; });
@@ -500,12 +501,13 @@ int runAll(int argc, char** argv)
                 const auto bytes = std::vector<std::uint8_t>(std::istreambuf_iterator<char>(stream), {});
                 auto package = liberafx::SpawnablePackage{};
                 liberafx::cpu_particle_batch_tests::check(liberafx::loadSpawnablePackage(bytes.data(), bytes.size(), package));
-                std::vector<std::unique_ptr<liberafx::cpu_particle_detail::System>> systems;
+                std::vector<std::unique_ptr<liberafx::cpu_particle_detail::SystemProgram>> programs;
                 liberafx::cpu_particle_batch_tests::check(liberafx::cpu_particle_detail::parse(
-                    package.cpuPrograms.data(), package.cpuPrograms.size(), systems));
-                for (auto& system : systems) {
+                    package.cpuPrograms.data(), package.cpuPrograms.size(), programs));
+                for (auto& program : programs) {
+                    auto system = std::unique_ptr<liberafx::cpu_particle_detail::System>{};
+                    liberafx::cpu_particle_batch_tests::check(liberafx::cpu_particle_detail::startSystem(std::move(program), system, true));
                     liberafx::cpu_particle_batch_tests::require(system->capacity >= 1000000, "The large package is not 1,000,000 particles.");
-                    liberafx::cpu_particle_batch_tests::check(system->initialize(nullptr, 0, true));
                     liberafx::cpu_particle_batch_tests::require(!system->slotVms, "The large fountain should batch both stages.");
                 }
                 auto options = liberafx::SpawnableHostOptions{};

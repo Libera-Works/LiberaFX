@@ -358,10 +358,10 @@ public:
     // it, then what it reads. The converter makes nodes that the author never placed; the first id the author knows is the
     // place to look at. For an error, not for a frame. Returns how many were written.
     std::size_t nodesAround(std::uint32_t nodeIndex, std::uint8_t (*out)[16], std::size_t capacity) const noexcept;
-    // #581: where the notes of its nodes go; the place outlives the Program. Without one nobody is told.
+    // #581: where the notes of the instances that start after this go (Instance::tellsValuesTo).
     void tellsValuesTo(const ValueNotePlace* place) noexcept { valueNotes_ = place; }
-    // A node had a value that it does not take. Any thread; cheap when it was told before.
-    void tellValue(std::uint32_t nodeIndex, const ValueNoteText* note) const noexcept;
+    // A node had a value that it does not take. Any thread; cheap when it was told before. No place: nobody is told.
+    void tellValue(const ValueNotePlace* place, std::uint32_t nodeIndex, const ValueNoteText* note) const noexcept;
 
 private:
     // keepOthers: leaves out what only has a new value at the next evaluation, and what follows from that.
@@ -444,6 +444,9 @@ public:
     // Cleanup at an idle boundary without ending the Instance object's lifetime
     // or freeing caller-owned buffers. Existing handles are invalidated.
     Result deinitialize() noexcept;
+    // #581: where the notes of its nodes go; the place outlives the Instance. After initialize, for a Program that several
+    // hosts share and that therefore names no place.
+    void tellsValuesTo(const ValueNotePlace* place) noexcept { valueNotes_ = place; }
     Result bindValue(const std::uint8_t nodeId[16], ValueHandle& out) const noexcept;
     Result bindParameter(const std::uint8_t nodeId[16], std::uint8_t inputSlot,
                          std::uint8_t component, ParameterHandle& out) const noexcept;
@@ -627,6 +630,7 @@ private:
     void cleanupStates() noexcept;
 
     const Program* program_ = nullptr;
+    const ValueNotePlace* valueNotes_ = nullptr;
     double* work_ = nullptr;
     double* defaults_ = nullptr;
     // #384: what hardly any instance has, made when something sets it and kept until the instance goes. Each instance has its

@@ -60,18 +60,38 @@ struct PointSetCurveSlot final {
     NameId id; // the shared name of the slot (#593)
 };
 
+// The CPU particles of a scope as its package has them: what the author set, the programs of each system and their plans. Read
+// once; nothing of it changes, and the worlds of all effects of the package share it (host::EffectPlan::particles), on any threads.
+class LIBERA_RUNTIME_CORE_API CpuParticleProgram final {
+public:
+    // registry: the project's nodes. Their contexts must outlive the program; payload and registry need not.
+    static Result load(const std::uint8_t* payload, std::size_t bytes, const CustomNodeDescriptor* registry, std::size_t registryCount,
+        bool enableBatching, std::shared_ptr<const CpuParticleProgram>& out) noexcept;
+    ~CpuParticleProgram();
+    CpuParticleProgram(const CpuParticleProgram&) = delete;
+    CpuParticleProgram& operator=(const CpuParticleProgram&) = delete;
+    std::uint64_t bytes() const noexcept;
+private:
+    friend class CpuParticleWorld;
+    struct Impl;
+    explicit CpuParticleProgram(std::unique_ptr<const Impl> impl) noexcept;
+    std::unique_ptr<const Impl> impl_;
+};
+
 // Whole-effect owner creates this once. All particles use contiguous caller
 // (effect-host)-owned work/default slabs; no per-node/per-frame allocations.
-// Descriptors and payload must outlive the world. Calls are serialized by the
+// The contexts of the descriptors must outlive the world. Calls are serialized by the
 // owning host; EffectWorld may exclusively hand eligible hosts to joined workers.
 class LIBERA_RUNTIME_CORE_API CpuParticleWorld final {
 public:
-    // group (#384): a world of the same payload, registry and batching whose programs, plans, Point Set table and
-    // working columns this one uses too; it must live as long as this one. The worlds of a group may advance at the same
-    // time only on different workers (prepareWorkers).
+    static Result create(std::shared_ptr<const CpuParticleProgram> program, std::unique_ptr<CpuParticleWorld>& out) noexcept;
+    // #384: another world of the group's program that uses its working columns too; the group must live as long as this one.
+    // The worlds of a group may advance at the same time only on different workers (prepareWorkers).
+    static Result create(const CpuParticleWorld& group, std::unique_ptr<CpuParticleWorld>& out) noexcept;
+    // One with a program of its own.
     static Result create(const std::uint8_t* payload, std::size_t bytes,
         const CustomNodeDescriptor* registry, std::size_t registryCount,
-        std::unique_ptr<CpuParticleWorld>& out, bool enableBatching = true, const CpuParticleWorld* group = nullptr) noexcept;
+        std::unique_ptr<CpuParticleWorld>& out, bool enableBatching = true) noexcept;
     ~CpuParticleWorld();
     const CustomNodeDescriptor* signalDescriptors(std::size_t& count) const noexcept;
     // Serialized host boundary only. IDs are copied, not borrowed; system
@@ -282,6 +302,7 @@ public:
     // A system whose id is in `systems` receives another seed (math::receivedSeed, with the play's truly random number).
     void setInstanceSeed(std::uint32_t seed, const std::vector<SystemSeed>& systems = {}, std::uint32_t trulyRandom = 0) noexcept;
 private:
+    static Result make(std::shared_ptr<const CpuParticleProgram> program, const CpuParticleWorld* group, std::unique_ptr<CpuParticleWorld>& out) noexcept;
     friend struct SpawnableHostTestAccess;
     struct Impl;
     explicit CpuParticleWorld(std::unique_ptr<Impl> impl) noexcept;

@@ -60,6 +60,7 @@ auto Instance::initialize(const Program &program, double *work,
     extras_->curveOverrideCount = 0;
   }
   program_ = &program;
+  valueNotes_ = program.valueNotes_;
   work_ = work;
   defaults_ = defaults;
   if (work != nullptr && program.workBytes_ != 0) {

@@ -146,11 +146,13 @@ holds, by part, before #384 and now (bytes, 10 particles; in brackets 100 partic
 | Lists: active places, deaths, the chunk being formed | 1,208 (1,720) | 64 (512) | deaths and the chunk belong to the thread |
 | All | 30,248 (35,688) | 2,432 (11,504) | |
 
-What the instances of a group share is in one `SystemTables` for each system (`LbCpuParticleTables.h`), made with the group:
-about 19 KB for this system, once. An instance keeps its particles, the values of its connected inputs, its clock and
+What a system is, its programs, node bindings, callbacks and batch plans, is in one `SystemProgram`, read once for all effects of a
+package (`CpuParticleProgram`, which `EffectPlan::particles` keeps; three engines, one code). Nothing of it changes after it was read and
+nothing in it knows a host, so effects run it on several threads at a time. The instances of a group share one `SystemTables` for each
+system (both in `LbCpuParticleTables.h`), made with the group: what the threads need while they run the program. An instance keeps its particles, the values of its connected inputs, its clock and
 its emission state, and only when the system uses them: the Constraint Solver, the Fields' view, the Draw Matrix, the
 emitter's motion and the event queues. So a new member of `System` costs every instance; one that is the same in all of
-them goes into `SystemTables`, and one that few systems need goes behind a pointer.
+them goes into `SystemProgram`, or into `SystemTables` when a host gives it, and one that few systems need goes behind a pointer.
 
 The working columns, the stage VMs and the lists of a step hold nothing between two steps, so a group has one set for
 each thread that advances its instances at the same time (`BatchWorks`, at most 16), and one set of columns for each

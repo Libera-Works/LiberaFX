@@ -41,6 +41,33 @@ void readings()
     LIBERAFX_CHECK(plan.systemsOff("gpu", 3).size() == 1 && plan.systemsOff("gpu", 1).empty() && plan.systemsOff("cpu", 3).empty());
 }
 
+// The CPU particles of a scope are loaded once for all effects, and anew for another list of the project's nodes.
+void particles()
+{
+    const auto plan = host::EffectPlan(scope_life_packages::listening());
+    const auto &templates = plan.package().templates;
+    auto scope = std::size_t{};
+    while (scope < templates.size() && templates[scope].cpuPrograms.empty()) ++scope;
+    LIBERAFX_CHECK(scope++ < templates.size());
+    auto first = std::shared_ptr<const CpuParticleProgram>{}, second = first;
+    LIBERAFX_CHECK(plan.particles(scope, nullptr, 0, true, first) == Result::Ok && first);
+    LIBERAFX_CHECK(plan.particles(scope, nullptr, 0, true, second) == Result::Ok && second == first);
+    LIBERAFX_CHECK(plan.particles(scope, nullptr, 0, false, second) == Result::Ok && second && second != first);
+    auto node = CustomNodeDescriptor{};
+    node.typeId[0] = 200;
+    node.abiVersion = 1;
+    node.outputCount = 1;
+    node.outputTypes[0] = 1;
+    node.function = [](CustomNodeInvocation &) noexcept { return Result::Ok; };
+    LIBERAFX_CHECK(plan.particles(scope, &node, 1, true, second) == Result::Ok && second && second != first);
+    auto again = second;
+    LIBERAFX_CHECK(plan.particles(scope, &node, 1, true, again) == Result::Ok && again == second);
+    node.context = &node; // what a node gets is a part of it
+    LIBERAFX_CHECK(plan.particles(scope, &node, 1, true, again) == Result::Ok && again && again != second);
+    LIBERAFX_CHECK(plan.particles(plan.scopes(), nullptr, 0, true, again) == Result::InvalidArgument && !again);
+    LIBERAFX_CHECK(plan.particles(scope, nullptr, 1, true, again) == Result::InvalidArgument && !again);
+}
+
 void failures()
 {
     const auto plan = std::make_shared<const host::EffectPlan>(package(R"("sortGroups":[{"globalOrder":999}],"budget":{"priority":2000000})"));
@@ -150,6 +177,7 @@ void places()
 int main()
 {
     effect_plan_tests::readings();
+    effect_plan_tests::particles();
     effect_plan_tests::failures();
     effect_plan_tests::hosts();
     effect_plan_tests::ahead();

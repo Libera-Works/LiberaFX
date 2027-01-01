@@ -1266,6 +1266,8 @@ struct SpawnableHost::Impl final {
   }
 
   auto initialize() -> Result;
+  // A world of a scope's CPU particles (EffectPlan::scopes), with the program that all effects of the package share.
+  auto createWorld(std::size_t scope, std::unique_ptr<CpuParticleWorld> &out) noexcept -> Result;
   void gatherSharedPointReads();
   static auto giveInputs(TemplateState &state) -> Result; // #384
   auto startRoot(double initialFrameDelta) -> Result;

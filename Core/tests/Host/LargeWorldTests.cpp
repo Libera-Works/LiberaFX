@@ -82,7 +82,7 @@ auto systemsOf(const std::vector<std::uint8_t>& bytes) -> std::vector<std::array
 {
     auto package = SpawnablePackage{};
     require(loadSpawnablePackage(bytes.data(), bytes.size(), package) == Result::Ok, "Invalid fixture package.");
-    auto systems = std::vector<std::unique_ptr<cpu_particle_detail::System>>{};
+    auto systems = std::vector<std::unique_ptr<cpu_particle_detail::SystemProgram>>{};
     require(cpu_particle_detail::parse(package.cpuPrograms.data(), package.cpuPrograms.size(), systems) == Result::Ok,
         "Invalid CPU program.");
     auto ids = std::vector<std::array<std::uint8_t, 16>>{};

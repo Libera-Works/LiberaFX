@@ -36,7 +36,7 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
                 auto block = std::make_unique<SlotBlock>();
                 for (auto stage = 0u; stage < 2; ++stage)
                 {
-                    const auto& shared = tables->stages[stage];
+                    const auto& shared = program->stages[stage];
                     if (shared.plans[0].enabled) continue;
                     block->work[stage].allocate(shared.workStride * added, shared.program.workAlignment());
                     block->defaults[stage].allocate(shared.defaultStride * sizeof(double) * added, shared.program.defaultsAlignment());
@@ -52,9 +52,9 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
                         if (!held.vms[stage]) continue;
                         chunk.vms[stage] = held.vms[stage].get() + slot;
                         if (held.work[stage].data)
-                            chunk.work[stage] = static_cast<std::uint8_t*>(held.work[stage].data) + slot * tables->stages[stage].workStride;
+                            chunk.work[stage] = static_cast<std::uint8_t*>(held.work[stage].data) + slot * program->stages[stage].workStride;
                         if (held.defaults[stage].data)
-                            chunk.defaults[stage] = static_cast<double*>(held.defaults[stage].data) + slot * tables->stages[stage].defaultStride;
+                            chunk.defaults[stage] = static_cast<double*>(held.defaults[stage].data) + slot * program->stages[stage].defaultStride;
                     }
                     if (slot == 0) chunk.block = std::move(block);
                     slotChunks.push_back(std::move(chunk));
@@ -67,7 +67,7 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
         {
             // A particle that sends each of its Signals once has room (#402), up to the authored length.
             auto signals = std::size_t{};
-            for (const auto& stage : tables->stages)
+            for (const auto& stage : program->stages)
                 signals += static_cast<std::size_t>(std::count_if(stage.io.begin(), stage.io.end(),
                     [](const Io& io) { return io.kind == 3 && nonzero(io.root); }));
             queues->reserve(std::min<std::size_t>(queueCapacity, target * signals));
@@ -102,7 +102,7 @@ auto System::reserveSlots(std::size_t needed) noexcept -> Result
 
 void System::widenUpdateBatch(std::size_t particles) noexcept
 {
-    const auto& plans = tables->stages[1].plans;
+    const auto& plans = program->stages[1].plans;
     auto widest = std::uint32_t{};
     for (const auto& phase : plans) widest = std::max(widest, phase.maxWidth);
     if (!stages[1].batched || updateWidth >= widest || particles <= updateWidth) return;
@@ -116,22 +116,18 @@ void System::widenUpdateBatch(std::size_t particles) noexcept
     updateWidth = lanes;
 }
 
-void System::makeTables()
-{
-    joinTables(std::make_shared<SystemTables>());
-    tables->owner = this;
-}
-
 void System::joinTables(std::shared_ptr<SystemTables> shared) noexcept
 {
     leaveTables();
     tables = std::move(shared);
+    program = tables->program.get();
     tables->works.users[updateWidthIndex].fetch_add(1, std::memory_order_relaxed);
 }
 
 void System::leaveTables() noexcept
 {
     if (tables) tables->works.users[updateWidthIndex].fetch_sub(1, std::memory_order_relaxed);
+    program = nullptr;
     tables.reset();
     spawnWork = updateWork = nullptr;
     vms = {};
@@ -145,7 +141,7 @@ auto System::makeWork(std::uint32_t stage, std::uint32_t worker) noexcept -> Res
         if (worker >= works.workers.size()) return Result::InsufficientWork; // CpuParticleWorld::prepareWorkers makes them
         auto& mine = works.workers[worker];
         // Those of every phase at once: a phase that changes in a steady effect allocates nothing.
-        const auto& plans = tables->stages[stage].plans;
+        const auto& plans = program->stages[stage].plans;
         for (auto phase = std::size_t{}; phase < plans.size(); ++phase)
         {
             const auto& plan = plans[phase];
@@ -157,7 +153,7 @@ auto System::makeWork(std::uint32_t stage, std::uint32_t worker) noexcept -> Res
             if (phase == static_cast<std::size_t>(planPhase[stage]))
                 (stage == 1 ? updateWork : spawnWork) = (stage == 1 ? place.update[stepWidthIndexOf(plan)] : place.spawn).get();
         }
-        if (stage == 0) tables->reserveSpawnEvents(mine.spawnEvents);
+        if (stage == 0) program->reserveSpawnEvents(mine.spawnEvents);
         return Result::Ok;
     }
     catch (const std::bad_alloc&)
@@ -180,34 +176,41 @@ auto System::makeVm(std::uint32_t stage, std::uint32_t worker) noexcept -> Resul
     }
 }
 
-auto StageVm::start(const StageTables& stage) noexcept -> Result
+auto StageVm::start(const StageTables& stage, const ValueNotePlace& notes) noexcept -> Result
 {
     auto status = instance.initialize(stage.program, static_cast<double*>(work.data), stage.workStride / sizeof(double),
         static_cast<double*>(defaults.data), stage.defaultStride);
+    instance.tellsValuesTo(&notes);
     if (status == Result::Ok) status = instance.bindSignal(stage.entry.data(), entry);
     // An output Signal of a replayed particle is published by the system that runs it (System::observe).
     return status == Result::Ok ? instance.setSignalObserver(System::observe, this) : status;
 }
 
+auto StageVm::make(const StageTables& stage, const ValueNotePlace& notes) -> std::unique_ptr<StageVm>
+{
+    auto made = std::make_unique<StageVm>();
+    made->work.allocate(stage.workStride, stage.program.workAlignment());
+    made->defaults.allocate(stage.defaultStride * sizeof(double), stage.program.defaultsAlignment());
+    return made->start(stage, notes) == Result::Ok ? std::move(made) : nullptr;
+}
+
 auto SystemTables::makeVm(std::uint32_t stage, std::unique_ptr<StageVm>& place) const -> StageVm*
 {
-    const auto& tables = stages[stage];
-    auto made = std::make_unique<StageVm>();
-    made->work.allocate(tables.workStride, tables.program.workAlignment());
-    made->defaults.allocate(tables.defaultStride * sizeof(double), tables.program.defaultsAlignment());
-    if (made->start(tables) != Result::Ok) return nullptr;
+    auto made = StageVm::make(program->stages[stage], notePlace);
+    if (!made) return nullptr;
     place = std::move(made);
     return place.get();
 }
 
 void SystemTables::prepare(std::size_t count)
 {
+    const auto& stages = program->stages;
     if (!stages[1].plans[0].enabled) return;
     works.prepare(count, stages[0].plans, stages[1].plans);
     for (auto worker = std::size_t{}; worker < count; ++worker)
     {
         works.reserveLane(works.workers[worker]);
-        if (stages[0].plans[0].enabled) reserveSpawnEvents(works.workers[worker].spawnEvents);
+        if (stages[0].plans[0].enabled) program->reserveSpawnEvents(works.workers[worker].spawnEvents);
         for (auto stage = 0u; stage < 2; ++stage)
             if (auto& place = works.workers[worker].vms[stage]; stages[stage].plans[0].enabled && !place) (void)makeVm(stage, place);
     }
@@ -215,11 +218,19 @@ void SystemTables::prepare(std::size_t count)
 
 auto SystemTables::bytes() const noexcept -> std::uint64_t
 {
-    auto total = std::uint64_t{sizeof(*this) - sizeof(works)} + works.bytes() +
-        descriptors.capacity() * sizeof(CustomNodeDescriptor) + callbacks.capacity() * sizeof(Callback);
+    auto total = std::uint64_t{sizeof(*this) - sizeof(works)} + works.bytes();
     for (auto stage = 0u; stage < 2; ++stage)
+        for (const auto& worker : works.workers)
+            if (worker.vms[stage]) total += sizeof(StageVm) + program->stages[stage].workStride + program->stages[stage].defaultStride * sizeof(double);
+    return total;
+}
+
+auto SystemProgram::bytes() const noexcept -> std::uint64_t
+{
+    auto total = std::uint64_t{sizeof(*this)} + descriptors.capacity() * sizeof(CustomNodeDescriptor) + callbacks.capacity() * sizeof(Callback) +
+        constraints.capacity() + (fieldRows.capacity() * sizeof(std::uint32_t)) + rateNodes.capacity() * sizeof(Id);
+    for (const auto& shared : stages)
     {
-        const auto& shared = stages[stage];
         // The parsed program: about as much as its bytecode (the bytecode itself is shared by every package).
         total += (shared.bytes ? shared.bytes->size() : 0) + shared.io.capacity() * sizeof(Io) +
             shared.bindings.capacity() * sizeof(CustomNodeBinding) + shared.plans.capacity() * sizeof(ParticleBatchPlan);
@@ -227,9 +238,6 @@ auto SystemTables::bytes() const noexcept -> std::uint64_t
             total += plan.initial.capacity() * sizeof(float) + plan.uniforms.capacity() * sizeof(BatchUniform) +
                 plan.values.capacity() * sizeof(BatchStep) + plan.commands.capacity() * sizeof(BatchCommand) +
                 plan.inputs.capacity() * 4 + plan.inputTypes.capacity() + plan.callConstants.capacity() * sizeof(float);
-        for (const auto& worker : works.workers)
-            if (worker.vms[stage])
-                total += sizeof(StageVm) + shared.workStride + shared.defaultStride * sizeof(double);
     }
     return total;
 }
@@ -278,8 +286,8 @@ auto System::memoryBytes() const noexcept -> std::uint64_t
         for (auto stage = 0u; stage < 2; ++stage)
         {
             if (chunk.vms[stage]) bytes += sizeof(Instance) * kLbSlotChunk;
-            if (chunk.work[stage]) bytes += tables->stages[stage].workStride * kLbSlotChunk;
-            if (chunk.defaults[stage]) bytes += tables->stages[stage].defaultStride * sizeof(double) * kLbSlotChunk;
+            if (chunk.work[stage]) bytes += program->stages[stage].workStride * kLbSlotChunk;
+            if (chunk.defaults[stage]) bytes += program->stages[stage].defaultStride * sizeof(double) * kLbSlotChunk;
         }
     }
     if (tables && tables->owner == this) bytes += tables->bytes();

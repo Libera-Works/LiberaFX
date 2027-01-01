@@ -1411,6 +1411,7 @@
         "Core/Source/Particles/LbCpuParticleSimulation.cpp",
         "Core/Source/Particles/LbCpuParticlesInternal.h",
         "Core/include/liberafx/engine/Particles/LbCpuParticles.h",
+        "Core/tests/Particles/SystemTestSupport.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleBatch.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleBatchKernels.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Particles/LbUnrealCpuParticleBatchBuild.cpp",

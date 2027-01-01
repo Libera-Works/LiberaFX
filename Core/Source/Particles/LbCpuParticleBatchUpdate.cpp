@@ -122,7 +122,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
     auto job = LaneJob{this, time, &quality, &works, cpu_particle_parallel::currentLanes().worker};
     try
     {
-        if (laneCount > 1) works.prepare(laneCount, tables->stages[0].plans, tables->stages[1].plans);
+        if (laneCount > 1) works.prepare(laneCount, program->stages[0].plans, program->stages[1].plans);
         for (auto index = 0u; index < laneCount; ++index)
         {
             auto& lane = job.lane(index);
@@ -133,7 +133,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
             lane.events.clear();
             lane.events.points.reserve(emitted(lane.end - lane.begin));
             lane.events.published.reserve(publishRoom(lane.end - lane.begin));
-            lane.events.newest.resize(tables->pinCount);
+            lane.events.newest.resize(program->pinCount);
         }
     }
     catch (const std::bad_alloc&)
@@ -144,7 +144,7 @@ auto System::updateBatches(double time, const HostQualitySnapshot& quality) noex
         lane.end = slots;
         lane.events.clear();
         if (lane.events.points.capacity() < emitted(slots)) return Result::InsufficientWork;
-        if (lane.events.published.capacity() < publishRoom(slots) || lane.events.newest.size() < tables->pinCount)
+        if (lane.events.published.capacity() < publishRoom(slots) || lane.events.newest.size() < program->pinCount)
             return Result::InsufficientWork;
         lane.deaths.clear();
         if (lane.deaths.capacity() < slots) return Result::InsufficientWork;
