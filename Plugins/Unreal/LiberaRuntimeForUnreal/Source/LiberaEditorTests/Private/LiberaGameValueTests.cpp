@@ -88,7 +88,7 @@ static void Refuses(FGameScene& scene, ULiberaSpawnableAsset* asset)
     scene.Check(effect->SetPropertyFloat(TEXT("rate"), 1) == ELiberaRuntimeResult::NodeNotFound && effect->SetPropertyFloat(TEXT("Heard"), 1) == ELiberaRuntimeResult::NodeNotFound &&
             effect->ClearProperty(TEXT("rate")) == ELiberaRuntimeResult::NodeNotFound, TEXT("Before Play too, a wrong name is refused"));
     scene.Check(effect->SetPropertyLocation(TEXT("Rate"), FVector::OneVector) == ELiberaRuntimeResult::InvalidValueType, TEXT("And a wrong type"));
-    scene.Test.TestEqual(TEXT("With the types"), effect->LastError, TEXT("The Input Property Rate is a Float, and the value is a Vector3."));
+    scene.Check(effect->LastError.IsEmpty() && scene.Listener->Errors.IsEmpty(), TEXT("The log says it, and it is no error of the effect"));
     const auto where = FVector(300, -400, 500);
     scene.Check(effect->SetPropertyLocation(TEXT("Target"), where) == kLbOk, TEXT("A place in the world before Play"));
     if (!scene.Play()) return;
@@ -101,8 +101,8 @@ static void Refuses(FGameScene& scene, ULiberaSpawnableAsset* asset)
     effect = scene.Effect;
     scene.Check(effect->SetPropertyFloat(TEXT("Rate"), 2) == kLbOk && effect->SetPropertyFloat(TEXT("Size"), 1) == kLbOk && effect->SetPropertyFloat(TEXT("Nobody"), 1) == kLbOk,
         TEXT("Taken without a package"));
-    scene.Test.AddExpectedMessage(TEXT("Input Property Size is a Vector2, and the value is a Float"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
-    scene.Test.AddExpectedMessage(TEXT("no Input Property Nobody"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+    scene.Test.AddExpectedMessage(TEXT("Input Property 'Size' takes a Vector2, and the value is a Float"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
+    scene.Test.AddExpectedMessage(TEXT("no Input Property 'Nobody'"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 1);
     effect->Package = asset;
     if (!scene.Play()) return;
     scene.Step();

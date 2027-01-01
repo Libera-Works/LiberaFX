@@ -56,8 +56,9 @@ void TakesNames(FGameScene& scene, ULiberaSpawnableAsset* asset)
         auto location = FVector::ZeroVector;
         scene.Check(effect->GetPropertyLocation(place, location) == kLbOk && location.Equals(expected, 1e-3), what);
     };
+    scene.Test.AddExpectedMessage(TEXT("Set Property: The effect has no Input Property 'no such'"), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains, 0);
     scene.Check(effect->SetPropertyLocation(place, FVector(100, 200, 300)) == kLbOk && effect->SetPropertyFloat(unknown, 1) == kLbNotFound, TEXT("Before Play"));
-    scene.Test.TestEqual(TEXT("The message has the text"), effect->LastError, TEXT("The effect has no Input Property no such."));
+    scene.Check(effect->LastError.IsEmpty(), TEXT("A wrong call is no error of the effect"));
     scene.Check(effect->SetPropertyFloat(none, 1) == effect->SetPropertyFloat(TEXT(""), 1), TEXT("No name before Play is an empty text"));
     if (!scene.Play()) return;
     scene.Step();

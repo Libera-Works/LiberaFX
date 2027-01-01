@@ -25,7 +25,7 @@ signals = Scene('gameio/InstanceGameIo.lfxp').step()
 for turn in '12':
     signals = signals.signal('Spawn', answer=f'name {turn}').signal('spawn', 1, answer=f'value {turn}').step()
 SCENES = {'properties': properties, 'signals': signals.read('end'),
-          'nothing': Scene(Effect('gameio/InitialValues.lfxp', plays=False)).lose_package().play(answer='start').step(2).read('end')}
+          'nothing': Scene(Effect('gameio/InitialValues.lfxp', plays=False)).lose_package().play(answer='start').step(2, rendered=True).read('end')}
 # How often the log says what, and what the error event says
 WANTED = {'properties': ({NAME: 3, VALUE: 3}, []), 'signals': ({SIGNAL: 1, FULL: 1}, []), 'nothing': ({EMPTY: 1}, [EMPTY])}
 

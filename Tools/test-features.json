@@ -2814,6 +2814,8 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaStage.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaStage.cpp",
         "Core/include/liberafx/Player.h",
+        "Core/include/liberafx/engine/Host/LbGameCall.h",
+        "Core/Source/Host/LbGameCall.cpp",
         "Core/include/liberafx/engine/Host/LbPlayer.h",
         "Core/include/liberafx/engine/Host/LbStage.h",
         "Core/Source/Host/LbPlayer.cpp",

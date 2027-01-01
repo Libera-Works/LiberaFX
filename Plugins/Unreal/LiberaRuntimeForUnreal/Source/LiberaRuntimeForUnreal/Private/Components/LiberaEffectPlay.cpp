@@ -470,6 +470,12 @@ bool FLiberaEffectPlay::EnsurePlayer()
     return true;
 }
 
+bool FLiberaEffectPlay::FirstMistake(liberafx::GameCallKind call, liberafx::NameId name, liberafx::Result why)
+{
+    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
+    return !EnsurePlayer() || Player->firstMistake(call, name, why);
+}
+
 void FLiberaEffectPlay::LeaveStage()
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -550,8 +556,8 @@ void FLiberaEffectPlay::Hear(const liberafx::StageEvent& event, int64 delivery)
     else if (event.kind == liberafx::StageEventKind::Error)
     {
         const auto result = ToLiberaResult(event.result);
-        auto message = FString(UTF8_TO_TCHAR(event.message));
-        if (message.Equals(UTF8_TO_TCHAR(liberafx::host::resultName(event.result).c_str()))) message = ErrorText(result);
+        const auto message = ErrorText(result, event.message);
+        UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s: %s"), *effect->ShownName(), *message);
         if (event.play == GetPlayNumber())
         {
             Effect().LastResult = result;
@@ -666,8 +672,9 @@ ELiberaRuntimeResult FLiberaEffectPlay::Prewarm(ULiberaSpawnableAsset& package)
     return ToLiberaResult(LiberaSharedEffects::Prepare(GetWorld(),bytes.GetData(),bytes.Num(),options));
 }
 
-FString FLiberaEffectPlay::ErrorText(ELiberaRuntimeResult result) const
+FString FLiberaEffectPlay::ErrorText(ELiberaRuntimeResult result, const char* fromCore) const
 {
+    if (const auto text = FString(UTF8_TO_TCHAR(fromCore)); !text.Equals(UTF8_TO_TCHAR(liberafx::host::resultName(ToNativeResult(result)).c_str()))) return text;
     return FString::Printf(TEXT("%s: %s."), Package ? *Package->GetName() : TEXT("Libera Effect"),
         *StaticEnum<ELiberaRuntimeResult>()->GetNameStringByValue(static_cast<int64>(result)));
 }
@@ -675,26 +682,19 @@ FString FLiberaEffectPlay::ErrorText(ELiberaRuntimeResult result) const
 // The answer of a call: On Error does not come for it. An error of the play itself comes with the frame (Refuse, Fail).
 auto FLiberaEffectPlay::Report(ELiberaRuntimeResult result) -> ELiberaRuntimeResult
 {
-    Effect().LastResult = result;
-    if (result == ELiberaRuntimeResult::Ok) return result;
-    // The message of an earlier error does not explain this one.
-    if (Effect().LastError.IsEmpty() || Effect().LastError == ReportedError) Effect().LastError = ErrorText(result);
-    ReportedError = Effect().LastError;
-    return result;
-}
-
-static liberafx::Result ToCoreResult(ELiberaRuntimeResult result)
-{
-    return result == ELiberaRuntimeResult::ArithmeticOverflow ? liberafx::Result::ArithmeticOverflow : static_cast<liberafx::Result>(result);
+    return Effect().LastResult = result;
 }
 
 ELiberaRuntimeResult FLiberaEffectPlay::Refuse(ELiberaRuntimeResult result)
 {
-    if (Effect().LastError.IsEmpty() || Effect().LastError == ReportedError) Effect().LastError = ErrorText(result);
-    ReportedError = Effect().LastError;
-    Effect().LastResult = result;
+    // The message of an earlier error does not explain this one.
+    const auto explained = !Effect().LastError.IsEmpty() && Effect().LastError != ReportedError;
+    const auto why = ToNativeResult(result);
+    const auto text = explained ? std::string(TCHAR_TO_UTF8(*Effect().LastError)) : Effect().Package ? liberafx::host::resultName(why) : std::string();
     StartingHost = nullptr;
-    (void)Player->fail(ToCoreResult(result), TCHAR_TO_UTF8(*Effect().LastError));
+    (void)Player->fail(why, text.c_str()); // without a text Core says that there is no package
+    Effect().LastError = ReportedError = ErrorText(result, Player->lastMessage().c_str());
+    Effect().LastResult = result;
     Follow();
     return result;
 }
@@ -710,7 +710,7 @@ void FLiberaEffectPlay::KeepReport(const liberafx::SpawnableHost* host, ELiberaR
 {
     if (!host || !Effect().bKeepsPreviewReport) return; // #445
     auto text = std::string{};
-    if (host->previewReport(ToCoreResult(error), text) == liberafx::Result::Ok) KeptReport = UTF8_TO_TCHAR(text.c_str());
+    if (host->previewReport(ToNativeResult(error), text) == liberafx::Result::Ok) KeptReport = UTF8_TO_TCHAR(text.c_str());
 }
 
 bool FLiberaEffectPlay::RefreshRendering()

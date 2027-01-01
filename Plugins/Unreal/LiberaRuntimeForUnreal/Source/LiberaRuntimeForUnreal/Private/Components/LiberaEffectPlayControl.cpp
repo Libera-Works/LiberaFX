@@ -29,7 +29,6 @@ auto FLiberaEffectPlay::SendSignal(FLiberaAnyName name) -> ELiberaRuntimeResult
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost()) return Report(ELiberaRuntimeResult::NotReady);
-    if (name.IsEmpty()) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (DebugState)
     {
         auto request = ILiberaStepDebugger::FRequest{};
@@ -48,7 +47,6 @@ auto FLiberaEffectPlay::SetPropertyValues(FLiberaAnyName name, TConstArrayView<d
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost()) return Report(ELiberaRuntimeResult::NotReady);
-    if (name.IsEmpty() || values.IsEmpty()) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
     return Report(ToLiberaResult(NativeHost()->setGameProperty(liberafx::NameId::of(name.Id), values.GetData(), values.Num())));
 }
@@ -59,11 +57,9 @@ auto FLiberaEffectPlay::SetPropertySpatial(FLiberaAnyName name, ELiberaSpatialVa
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost()) return Report(ELiberaRuntimeResult::NotReady);
-    const auto width = values.Num();
-    if (name.IsEmpty() || !liberafx::validSpatialWidth(static_cast<liberafx::SpatialValueKind>(kind), static_cast<std::size_t>(width))) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
     return Report(ToLiberaResult(NativeHost()->setGameSpatialProperty(liberafx::NameId::of(name.Id),
-        static_cast<liberafx::SpatialValueKind>(kind), values.GetData(), static_cast<std::size_t>(width))));
+        static_cast<liberafx::SpatialValueKind>(kind), values.GetData(), static_cast<std::size_t>(values.Num()))));
 }
 
 auto FLiberaEffectPlay::TransformValues(const FTransform& transform) -> TArray<double>
@@ -295,7 +291,6 @@ auto FLiberaEffectPlay::SendValuedSignal(FLiberaAnyName name, TConstArrayView<do
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
     if (!NativeHost()) return Report(ELiberaRuntimeResult::NotReady);
-    if (name.IsEmpty() || values.IsEmpty() || values.Num() > 16) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (DebugState) return ELiberaRuntimeResult::Busy;
     const auto width = static_cast<std::size_t>(values.Num());
     auto result = kind < 0 ? NativeHost()->fireGameSignal(liberafx::NameId::of(name.Id), values.GetData(), width)

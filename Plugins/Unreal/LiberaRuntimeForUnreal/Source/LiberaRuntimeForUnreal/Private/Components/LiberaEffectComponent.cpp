@@ -204,24 +204,16 @@ auto ULiberaEffectComponent::Restart() -> ELiberaRuntimeResult
 auto ULiberaEffectComponent::StartChosen() -> ELiberaRuntimeResult
 {
     bStartFailed = false;
-    if (Package) return StartPackage();
-    LastError = TEXT("Assign a compiled .lfxp package before playback.");
-    return RefuseStart(ELiberaRuntimeResult::NotReady);
+    return Package ? StartPackage() : RefuseStart();
 }
 
-auto ULiberaEffectComponent::RefuseStart(ELiberaRuntimeResult result) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::RefuseStart() -> ELiberaRuntimeResult
 {
-    const auto message = LastError;
     bStartFailed = true;
     auto* playback = EnsurePackagePlayback();
     if (!playback) bPlayOpen = false;
-    else if (playback->PlayWithoutPackage() == ELiberaRuntimeResult::Ok)
-    {
-        LastError = message;
-        (void)playback->Fail(result);
-    }
-    LastError = message;
-    return LastResult = result;
+    else if (playback->PlayWithoutPackage() == ELiberaRuntimeResult::Ok) (void)playback->Fail(ELiberaRuntimeResult::NotReady);
+    return LastResult = ELiberaRuntimeResult::NotReady;
 }
 
 auto ULiberaEffectComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult

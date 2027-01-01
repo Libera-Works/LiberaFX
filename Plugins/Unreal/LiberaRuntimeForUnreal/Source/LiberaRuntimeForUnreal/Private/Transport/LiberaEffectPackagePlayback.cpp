@@ -3,6 +3,7 @@
 #include "Components/LiberaGameThread.h"
 
 #include "LiberaSpawnableAsset.h"
+#include "liberafx/engine/Host/LbGameCall.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "GameFramework/Actor.h"
 #include "Engine/World.h"
@@ -146,39 +147,53 @@ auto ULiberaEffectComponent::DispatchNodeSignal(FGuid nodeId) -> ELiberaRuntimeR
     LIBERA_ASK_PLAY(DispatchSignal(nodeId));
 }
 
+auto ULiberaEffectComponent::Send(FLiberaNameRef Name, TConstArrayView<double> Values, const TOptional<ELiberaSpatialValueKind>& Kind) -> ELiberaRuntimeResult
+{
+    const auto result = !Package || !PackagePlayback ? ELiberaRuntimeResult::NotReady
+        : Values.IsEmpty() && !Kind ? PackagePlayback->SendSignal(Name) : PackagePlayback->SendValuedSignal(Name, Values, Kind ? static_cast<int32>(*Kind) : -1);
+    return AnswerCall(liberafx::GameCallKind::SendSignal, Name, Values, Kind, result);
+}
+
 auto ULiberaEffectComponent::SendSignal(FLiberaNameRef name) -> ELiberaRuntimeResult
 {
-    LIBERA_ASK_PLAY(SendSignal(name));
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
+    return Send(name, {}, {});
 }
 
 auto ULiberaEffectComponent::SendSignalValues(FLiberaNameRef name, TConstArrayView<double> values) -> ELiberaRuntimeResult
 {
-    LIBERA_ASK_PLAY(SendValuedSignal(name, values, -1));
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
+    return Send(name, values, {});
 }
 
 auto ULiberaEffectComponent::SendSignalFloat(FLiberaNameRef name, double value) -> ELiberaRuntimeResult
 {
-    LIBERA_ASK_PLAY(SendValuedSignal(name, {value}, -1));
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
+    return Send(name, {value}, {});
 }
 
 auto ULiberaEffectComponent::SendSignalColor(FLiberaNameRef name, FLinearColor color) -> ELiberaRuntimeResult
 {
-    LIBERA_ASK_PLAY(SendValuedSignal(name, {color.R, color.G, color.B, color.A}, -1));
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
+    return Send(name, {color.R, color.G, color.B, color.A}, {});
 }
 
 auto ULiberaEffectComponent::SendSignalLocation(FLiberaNameRef name, FVector location) -> ELiberaRuntimeResult
 {
-    LIBERA_ASK_PLAY(SendValuedSignal(name, {location.X, location.Y, location.Z}, static_cast<int32>(ELiberaSpatialValueKind::Position)));
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
+    return Send(name, {location.X, location.Y, location.Z}, ELiberaSpatialValueKind::Position);
 }
 
 auto ULiberaEffectComponent::SendSignalTransform(FLiberaNameRef name, const FTransform& transform) -> ELiberaRuntimeResult
 {
-    LIBERA_ASK_PLAY(SendValuedSignal(name, FLiberaEffectPlay::TransformValues(transform), static_cast<int32>(ELiberaSpatialValueKind::Transform)));
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
+    return Send(name, FLiberaEffectPlay::TransformValues(transform), ELiberaSpatialValueKind::Transform);
 }
 
 auto ULiberaEffectComponent::SendSignalSpatial(FLiberaNameRef name, ELiberaSpatialValueKind kind, TConstArrayView<double> values) -> ELiberaRuntimeResult
 {
-    LIBERA_ASK_PLAY(SendValuedSignal(name, values, static_cast<int32>(kind)));
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
+    return Send(name, values, kind);
 }
 
 auto ULiberaEffectComponent::FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId, FLiberaNameRef name) -> ELiberaRuntimeResult

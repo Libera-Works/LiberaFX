@@ -7,10 +7,11 @@
 #include "LiberaTopologySettings.h"
 #include "Templates/PimplPtr.h"
 #include <cstddef>
+#include <cstdint>
 
 #include "LiberaEffectComponent.generated.h"
 
-namespace liberafx { class SpawnableHost; }
+namespace liberafx { class SpawnableHost; enum class GameCallKind : std::uint8_t; }
 namespace liberafx::host { struct ParameterDeltaUpdate; }
 class FLiberaEffectPlay;
 struct FLiberaGpuDrawBoxLog;
@@ -647,16 +648,19 @@ private:
     TPimplPtr<FLiberaEffectPlay> PackagePlayback;
     // LiberaEffectGameValues.cpp
     bool TakesProperties() const;
-    ELiberaRuntimeResult CheckGameValue(FLiberaNameRef Name, TConstArrayView<double> Values, const TOptional<ELiberaSpatialValueKind>& Kind,
-        FString& Problem) const;
+    ELiberaRuntimeResult CheckCall(liberafx::GameCallKind What, FLiberaNameRef Name, TConstArrayView<double> Values,
+        const TOptional<ELiberaSpatialValueKind>& Kind) const;
+    ELiberaRuntimeResult AnswerCall(liberafx::GameCallKind What, FLiberaNameRef Name, TConstArrayView<double> Values,
+        const TOptional<ELiberaSpatialValueKind>& Kind, ELiberaRuntimeResult Result);
+    ELiberaRuntimeResult Send(FLiberaNameRef Name, TConstArrayView<double> Values, const TOptional<ELiberaSpatialValueKind>& Kind);
+    FString ShownName() const; // for the log: the actor and its effect
     ELiberaRuntimeResult KeepGameValue(FLiberaNameRef Name, TConstArrayView<double> Values, TOptional<ELiberaSpatialValueKind> Kind);
-    ELiberaRuntimeResult RefuseProperty(ELiberaRuntimeResult Result, const FString& Problem);
     TArray<FLiberaGameValue> GameValues;
 
     // LiberaEffectFinished.cpp
     ELiberaRuntimeResult StartChosen();
     // A play that cannot start for want of a package goes through the same player, so its error and its end are told in the same way.
-    ELiberaRuntimeResult RefuseStart(ELiberaRuntimeResult result);
+    ELiberaRuntimeResult RefuseStart();
     bool bPlayOpen = false; // Play was called in the game, and its end is not told yet
     bool bHiddenByEnd = false;
     bool bStopping = false;

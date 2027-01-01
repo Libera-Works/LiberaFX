@@ -59,7 +59,7 @@ namespace LiberaFx.Unity.Editor
             effect.SignalReceived += item => { if (item.Name == "Pong") order += "."; };
             Play();
             Require(Ok(effect.BindSignal("Pong", First)) && Ok(effect.BindSignal("Pong", Second)) && Ok(effect.BindSignal("Pong", First)), "Two handlers, one of them bound twice.");
-            Require(effect.BindSignal("pong", First) == NativeResult.NodeNotFound && effect.LastError.Contains("Pong"), "A name that the effect does not have: " + effect.LastError);
+            Require(effect.BindSignal("pong", First) == NativeResult.NodeNotFound && string.IsNullOrEmpty(effect.LastError), "A name that the effect does not have is a mistake of the caller, and no error of the effect: " + effect.LastError);
             Require(Ok(effect.SendSignal("Ping")) && order == "", "No handler inside the game's call.");
             yield return null;
             Require(order == "ab.", "In the order of binding, then SignalReceived; each once: " + order);

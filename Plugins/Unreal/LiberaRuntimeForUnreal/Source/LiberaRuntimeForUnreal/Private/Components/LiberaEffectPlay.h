@@ -15,7 +15,7 @@
 #include "liberafx/engine/Math/LbNameId.h"
 
 namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; struct RadialBlurPoint; } }
-namespace liberafx { struct ScopeClock; enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct GpuStep; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
+namespace liberafx { enum class GameCallKind : std::uint8_t; struct ScopeClock; enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct GpuStep; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
 namespace LiberaSharedEffects { struct FState; }
 class FLiberaStage;
 // #593: a name for the calls of a play: a text or a FLiberaName. (Those of ULiberaEffectComponent have the text as an overload,
@@ -399,7 +399,7 @@ private:
     // The asset's Soft Libraries that a Loading effect waits for: another set is tried at once.
     TArray<TSoftObjectPtr<ULiberaLibraryAsset>> AwaitedLibraries;
     FString ReportedError; // LastError as last reported
-    FString ErrorText(ELiberaRuntimeResult result) const;
+    FString ErrorText(ELiberaRuntimeResult result, const char* fromCore) const; // the words of Core, or the effect and the result
     ELiberaRuntimeResult NotifyEndRequestScope(FGuid containerId, int64 instanceId,
         FGuid userSignalNodeId, bool wholeEffect);
     ELiberaRuntimeResult Report(ELiberaRuntimeResult result);
@@ -411,6 +411,8 @@ private:
     TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;
     // #574 (docs/design/playback-object.md): Core has the play, its host and its events; this draws it.
     bool EnsurePlayer(); // false: the game is over
+    // #647: this play has not had the mistake in the same call with the name (liberafx::Player::firstMistake).
+    bool FirstMistake(liberafx::GameCallKind call, liberafx::NameId name, liberafx::Result why);
     void LeaveStage(); // the object goes: nothing more is told of it
     void Follow(); // the properties that mirror the player, the picture of a host that is gone, the ticking
     void FollowTick(); // the component ticks while there is something to do or to draw
