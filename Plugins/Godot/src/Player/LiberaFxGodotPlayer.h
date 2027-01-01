@@ -102,6 +102,12 @@ void registerPointSourceNodes();
 void reportPackageDependencies(const SpawnablePackage& package, const std::uint8_t* bytes, std::size_t count);
 // #217: the unresolved hard dependencies of a package's table, one line each (empty when all are there).
 godot::PackedStringArray checkPackageDependencies(const SpawnablePackage& package);
+class LiberaSharedEffectWorld;
+// A Field Source of the engine: it gives its shapes to the world each time before effects step, in a frame and by hand.
+struct FieldShapes {
+    virtual ~FieldShapes() = default;
+    virtual void publish(LiberaSharedEffectWorld& shared) = 0;
+};
 class LiberaSharedEffectWorld final : public Node {
     GDCLASS(LiberaSharedEffectWorld, Node)
     std::unique_ptr<EffectWorld> world_;
@@ -125,6 +131,7 @@ class LiberaSharedEffectWorld final : public Node {
     // True: more than one viewport draws, so the frames need their scene (sceneOf).
     auto beforeBudget(LiberaFxEffect* first) -> bool;
     static auto sceneOf(const Node& node) -> uint64_t; // its World3D, as the budget's views name it
+    std::vector<FieldShapes*> shapes_; // of the Field Sources in the tree
     std::vector<FieldPhysicsEvent> physics_;
     void applyPhysicsEvents(const StageItem* items, std::size_t count);
     // #175: hands the newest scene depth to the effect world while one of the frames' effects collides with it.
@@ -150,6 +157,8 @@ public:
     // The tags, names and attributes here are shared names (sharedName, #593).
     bool set_external_shape(uint64_t id, SharedNames tags, const ExternalFieldShape& shape);
     void remove_external_shape(uint64_t id);
+    void takeShapes(FieldShapes& source);
+    void forgetShapes(FieldShapes& source);
     bool query_fields(SharedNames tags, int mode, int combine, const godot::Vector3& position, FieldQueryResult& out) const;
     const std::vector<FieldPhysicsEvent>& last_physics_events() const { return physics_; }
     // Tests (#175): from the next advance on, this image instead of the readback (width 0 ends it).

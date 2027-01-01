@@ -200,6 +200,7 @@ int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFra
 #endif
     const auto* scene = get_tree()->get_current_scene();
     world_->setScene(scene ? scene->get_instance_id() : 0);
+    for (auto* source : shapes_) source->publish(*this);
     const auto status = stage->advance();
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     worldSpan.reset();

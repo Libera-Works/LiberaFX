@@ -14,6 +14,7 @@
 #include <godot_cpp/variant/typed_array.hpp>
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <unordered_set>
 
 namespace liberafx::godot_adapter {
@@ -44,6 +45,13 @@ bool LiberaSharedEffectWorld::set_external_shape(uint64_t id, SharedNames tags, 
 {
     return world_ && world_->setExternalShape(id, tags, shape, basis_) == Result::Ok;
 }
+
+void LiberaSharedEffectWorld::takeShapes(FieldShapes& source)
+{
+    if (std::find(shapes_.begin(), shapes_.end(), &source) == shapes_.end()) shapes_.push_back(&source);
+}
+
+void LiberaSharedEffectWorld::forgetShapes(FieldShapes& source) { shapes_.erase(std::remove(shapes_.begin(), shapes_.end(), &source), shapes_.end()); }
 
 void LiberaSharedEffectWorld::remove_external_shape(uint64_t id)
 {
@@ -96,10 +104,10 @@ void LiberaSharedEffectWorld::applyPhysicsEvents(const StageItem* items, std::si
     }
 }
 
-// Registers its shape with the shared world every frame (before the shared world advances). Actor Field
+// Gives the shared world its shape each time before the effects step. Actor Field
 // (#100, docs/design/actor-field.md): one shape per listed bone of a Skeleton3D, a strength multiplier,
 // four Channels effects read, effects that ignore it, and enabled (off removes its shapes).
-class LiberaFieldSource final : public godot::Node3D {
+class LiberaFieldSource final : public godot::Node3D, public FieldShapes {
     GDCLASS(LiberaFieldSource, godot::Node3D)
     PackedStringArray tags_;
     std::vector<NameId> tagNames_;
@@ -112,7 +120,7 @@ class LiberaFieldSource final : public godot::Node3D {
     PackedStringArray bones_;
     godot::NodePath skeleton_;
     godot::TypedArray<godot::NodePath> ignored_;
-    std::vector<Vector3> last_;
+    std::vector<Vector3> last_, velocities_;
     std::vector<bool> hasLast_;
     int registered_ = 0;
     // Entry i: a stable id from this node and i.
@@ -127,6 +135,16 @@ class LiberaFieldSource final : public godot::Node3D {
         registered_ = std::min(registered_, keep);
         last_.resize(std::min<std::size_t>(last_.size(), static_cast<std::size_t>(keep)));
         hasLast_.resize(last_.size());
+        velocities_.resize(last_.size());
+    }
+    int entries() const { return std::max<int>(1, static_cast<int>(bones_.size())); }
+    // Where entry i stands. Nowhere with a missing skeleton or bone.
+    std::optional<godot::Transform3D> place(int entry, godot::Skeleton3D* bones) const
+    {
+        if (bones_.is_empty()) return get_global_transform();
+        const auto bone = bones ? bones->find_bone(bones_[entry]) : -1;
+        if (bone < 0) return {};
+        return bones->get_global_transform() * bones->get_bone_global_pose(bone);
     }
     // The Skeleton3D of bones: the given path, else the nearest ancestor.
     godot::Skeleton3D* skeleton() const
@@ -185,7 +203,11 @@ protected:
     {
         if (what == NOTIFICATION_READY) set_process_internal(true); // #508: a script may have a _process of its own
         if (what == NOTIFICATION_INTERNAL_PROCESS) process(get_process_delta_time());
-        if (what == NOTIFICATION_EXIT_TREE) removeShapes(LiberaSharedEffectWorld::of(*this), 0);
+        if (what == NOTIFICATION_EXIT_TREE) {
+            auto* shared = LiberaSharedEffectWorld::existing(*this);
+            removeShapes(shared, 0);
+            if (shared) shared->forgetShapes(*this);
+        }
     }
 
 public:
@@ -212,15 +234,31 @@ public:
     void set_ignored_effects(const godot::TypedArray<godot::NodePath>& value) { ignored_ = value; }
     godot::TypedArray<godot::NodePath> get_ignored_effects() const { return ignored_; }
 
+    // How fast the shapes move. The world asks for the shapes when the effects step.
     void process(double delta)
     {
-        auto* shared = LiberaSharedEffectWorld::of(*this);
-        if (!shared) return;
+        if (auto* shared = LiberaSharedEffectWorld::of(*this)) shared->takeShapes(*this);
+        if (!enabled_) return;
+        auto* bones = bones_.is_empty() ? nullptr : skeleton();
+        const auto count = static_cast<std::size_t>(entries());
+        last_.resize(count);
+        hasLast_.resize(count);
+        velocities_.resize(count);
+        for (auto entry = std::size_t{}; entry < count; ++entry) {
+            const auto at = place(static_cast<int>(entry), bones);
+            velocities_[entry] = at && hasLast_[entry] && delta > 0 ? (at->origin - last_[entry]) / static_cast<float>(delta) : Vector3();
+            hasLast_[entry] = at.has_value();
+            if (at) last_[entry] = at->origin;
+        }
+    }
+
+    void publish(LiberaSharedEffectWorld& shared) override
+    {
         if (!enabled_) {
-            removeShapes(shared, 0);
+            removeShapes(&shared, 0);
             return;
         }
-        // Effects this source ignores, resolved to their current native instance every frame (a replayed effect is new).
+        // Resolved at each step: an effect that the game has just started, also again, is ignored from its first step on.
         std::vector<const SpawnableHost*> ignored;
         for (auto i = int64_t{}; i < ignored_.size() && ignored.size() < kLbMaxIgnoredEffects; ++i) {
             auto* player = godot::Object::cast_to<LiberaFxEffect>(get_node_or_null(ignored_[i]));
@@ -228,25 +266,16 @@ public:
             if (host && std::find(ignored.begin(), ignored.end(), host) == ignored.end()) ignored.push_back(host);
         }
         auto* bones = bones_.is_empty() ? nullptr : skeleton();
-        const auto entries = std::max<int>(1, static_cast<int>(bones_.size()));
-        last_.resize(static_cast<std::size_t>(entries));
-        hasLast_.resize(last_.size());
-        for (auto entry = 0; entry < entries; ++entry) {
-            auto transform = get_global_transform();
-            if (!bones_.is_empty()) {
-                // A missing skeleton or bone registers nothing and removes its earlier shape.
-                const auto bone = bones ? bones->find_bone(bones_[entry]) : -1;
-                if (bone < 0) {
-                    shared->remove_external_shape(id(entry));
-                    hasLast_[entry] = false;
-                    continue;
-                }
-                transform = bones->get_global_transform() * bones->get_bone_global_pose(bone);
+        const auto count = entries();
+        for (auto entry = 0; entry < count; ++entry) {
+            const auto at = place(entry, bones);
+            if (!at) {
+                shared.remove_external_shape(id(entry));
+                continue;
             }
+            const auto& transform = *at;
             const auto position = transform.origin;
-            const auto velocity = hasLast_[entry] && delta > 0 ? (position - last_[entry]) / static_cast<float>(delta) : Vector3();
-            last_[entry] = position;
-            hasLast_[entry] = true;
+            const auto velocity = static_cast<std::size_t>(entry) < velocities_.size() ? velocities_[entry] : Vector3();
             const auto scale = transform.basis.get_scale().abs();
             auto native = ExternalFieldShape{};
             const Vector3 x = transform.basis.get_column(0).normalized(), y = transform.basis.get_column(1).normalized(),
@@ -276,10 +305,10 @@ public:
             for (auto k = 0; k < 4; ++k) native.channels[k] = channels_[k];
             native.ignoredEffects = ignored.data();
             native.ignoredEffectCount = ignored.size();
-            shared->set_external_shape(id(entry), {tagNames_.data(), tagNames_.size()}, native);
+            shared.set_external_shape(id(entry), {tagNames_.data(), tagNames_.size()}, native);
         }
-        removeShapes(shared, entries);
-        registered_ = entries;
+        removeShapes(&shared, count);
+        registered_ = count;
     }
 };
 
