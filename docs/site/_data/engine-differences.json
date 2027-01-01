@@ -6,7 +6,7 @@
       "ja": "Metaball Renderer の組み込みの面：ライティングと影",
       "Unreal": {"is": "limited", "check": "shared:metaball"},
       "Unity": {"is": "limited", "check": "unity:LiberaFx.Unity.Editor.LiberaMetaballVerification.Run"},
-      "Godot": {"is": "yes", "check": "godot:metaball_smoke"}
+      "Godot": {"is": "limited", "check": "godot:metaball_smoke"}
     },
     {
       "en": "[The model's own space](material-parameters.md#model-space) in an Engine Material: CPU particles and Direct Draw",

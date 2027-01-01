@@ -14,7 +14,7 @@ project uses. What depends on the renderer is in
 <!-- engine-table:begin -->
 | Feature | Unreal | Unity | Godot |
 | --- | :---: | :---: | :---: |
-| Metaball Renderer built-in surface: lighting and shadows | △ | △ | ✓ |
+| Metaball Renderer built-in surface: lighting and shadows | △ | △ | △ |
 | [The model's own space](material-parameters.md#model-space) in an Engine Material: CPU particles and Direct Draw | ✓\* | △ | ✓\* |
 | [GPU particle Constraints](gpu-particles.md#gpu-constraints) | ✓ | △ | △ |
 | [A node with a shader function](node-packs.md#own-shader-nodes) of the project | ✗\* | ✓ | ✓ |
@@ -277,7 +277,7 @@ table, look there.
   vertex colour, and its metaball surfaces never cast shadows. Unity's
   `Libera/Metaball` is lit (the main directional light and an ambient term in
   URP and the built-in pipeline, a headlight in HDRP) but has no shadow caster
-  or depth-only pass. Godot's is lit vertex colour. Connect an Engine Material
+  or depth-only pass. Godot's is lit vertex colour and casts no shadow. Connect an Engine Material
   for your own lighting.
 * **Metaball surface space:** Unreal and Unity write the surface in world
   space with an identity object transform, so an Engine Material that reads
@@ -436,8 +436,9 @@ reads the depth:
 A Procedural Material with **Opaque** or **Masked** [blending](procedural-resources.md#blending) draws the same shape in every engine,
 with its masked edge at the same place. Differences:
 
-* **Shadows:** a Procedural Material casts none, in any engine. The one model that casts shadows is a Unity Model Renderer on GPU particles with
-  an Engine Material: its material decides, as before.
+* **Shadows:** a Procedural Material casts none, in any engine. Unity's Model Renderer (CPU and GPU particles), models of
+  Direct Draw and Metaball Renderer cast shadows when they have an Engine Material with a shadow pass. Unreal Engine and Godot cast none
+  from an effect, whatever the material.
 * **Unity, built-in pipeline:** they do not appear in the camera's depth texture, so a soft particle in front of them does not fade on them.
 
 ## Units {#units}
