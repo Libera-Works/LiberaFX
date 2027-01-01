@@ -170,6 +170,7 @@ What the engines tell about their light differs:
 
 * **Unreal**: the light from all around (sky light) cannot be read, so the smoke uses its own **light from all around**, brighter when the main light is brighter.
 * **Unity**: works with the built-in pipeline and URP. With another render pipeline the smoke uses its own light.
+* **Godot**: the light of a sky cannot be read, so the smoke uses its own **light from all around**; an ambient color is read. With physical light units the smoke uses its own light.
 
 **What it costs.** One whole frame of a scene with only the sample, in Godot (Forward+, 1280 × 720, Radeon RX 6700 XT). The fluid stood still for this, so its simulation is not in the times. The shadow is made again in each frame while the smoke moves or the light turns; that is the last column.
 

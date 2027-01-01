@@ -405,6 +405,14 @@ table, look there.
   Curve Amount** (Film) at 0 and a fixed exposure, both have the look of Unity
   and Godot. Most games keep the tone curve; judge the colours with your own
   post process settings.
+* **The light of the scene on a Fluid 3D:** every engine gives the smoke its main directional light. The light from all around
+  differs: Unity gives the smoke the ambient light of the scene, also that of a sky. Unreal has no way to read its sky light, and
+  Godot none to read the light of a sky (an ambient color it can read), so the smoke uses the **light from all around** of its card
+  there. In Unity the scene's light needs the built-in pipeline or URP. In Godot a project with physical light units
+  does not tell its light. In both cases the smoke takes its own light, and the log says so once.
+* **Filter and repeat of a texture:** in Unity and Unreal they are settings of the texture, and your own material follows them. A
+  texture of Godot has no such settings: there the shader says how it is read, so set them in your shader or in the
+  StandardMaterial3D.
 
 ## Soft particles {#soft-particles}
 
