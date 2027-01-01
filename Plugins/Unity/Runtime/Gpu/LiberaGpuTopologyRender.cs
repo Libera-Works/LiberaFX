@@ -39,8 +39,6 @@ namespace LiberaFx.Unity
             in LiberaScopeShaderValues scope, Camera camera, Matrix4x4 effectToWorld)
         {
             if (points == null || counters == null || pointCapacity == 0) return;
-            if ((ulong)pointCapacity * registerCount * 4 > 512UL * 1024 * 1024)
-                throw new NotSupportedException("GPU ribbon Render Graph register budget exceeded.");
             if (program == null)
             {
                 program = new GraphicsBuffer(GraphicsBuffer.Target.Structured, words.Length / 4, 16);

@@ -184,8 +184,6 @@ namespace LiberaFx.Unity
                 nextRegisters = lent != null ? null : Buffer(checked(capacity * Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]))), 4);
                 if (next.HasRenderGraph)
                 {
-                    if ((ulong)capacity * (ulong)next.renderRegisters * 4 > 512UL * 1024 * 1024)
-                        throw new NotSupportedException("GPU Render Graph register budget exceeded.");
                     nextRenderInstructions = Buffer(next.renderWords.Length / 4, 16);
                     nextRenderInstructions.SetData(next.renderWords);
                 }

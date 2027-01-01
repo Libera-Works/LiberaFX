@@ -206,8 +206,7 @@ namespace LiberaFx.Unity
         {
             if (count <= capacity) return;
             var next = Mathf.NextPowerOfTwo(Math.Max(64, count));
-            if ((ulong)next * (ulong)Math.Max(1, program.registers) * 4 > 512UL * 1024 * 1024)
-                throw new NotSupportedException("GPU Render Graph register budget exceeded.");
+            LiberaEffectMemoryShares.RequireRoom((ulong)count * (ulong)program.registers * 4);
             ReleaseFrameBuffers();
             ++generation;
             capacity = next;

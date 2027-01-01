@@ -41,7 +41,6 @@ auto recordInstances(RenderingDevice& device, const GpuWorkPrograms& programs, g
 auto reserveGraph(RenderingDevice& device, GpuKeptBuffers& kept, std::uint32_t count, std::uint32_t registers) -> bool
 {
     const auto words = std::uint64_t{count} * registers;
-    if (words > 256ull * 1024 * 1024) return false; // as addRenderGraph
     const auto buffer = kept.get(device, gpu_work::Module::RenderGraph, GpuRenderSlot::Registers, 4, static_cast<std::uint32_t>(words));
     kept.lend(gpu_work::Module::RenderGraphBatch, GpuRenderBatchSlot::Registers, words * 4, buffer);
     return buffer.is_valid();

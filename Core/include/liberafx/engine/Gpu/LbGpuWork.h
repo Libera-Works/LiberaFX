@@ -169,7 +169,9 @@ struct RenderGraphBuffers {
 };
 
 // Adds the pass. Returns the resource with outputStride floats for each particle, or kLbUnbound when the program is not one, there are no
-// particles or the registers need more than 1 GiB.
+// particles or the registers need more than one effect may hold (LbEffectMemory.h). A GPU system counted them at its start; for CPU particles,
+// whose buffers grow as they play, the engine asks renderGraphBytes first and says effectMemoryRefusal.
+LIBERA_RUNTIME_CORE_API auto renderGraphBytes(const RenderGraphInput& input) noexcept -> std::uint64_t; // the registers; 0: not a program
 LIBERA_RUNTIME_CORE_API auto addRenderGraph(Builder& builder, const RenderGraphInput& input, const RenderGraphBuffers& buffers) -> std::uint32_t;
 
 // ---- The instances of a sprite or model renderer (GpuSpriteInstances.lsl, GpuModelInstances.lsl) ----

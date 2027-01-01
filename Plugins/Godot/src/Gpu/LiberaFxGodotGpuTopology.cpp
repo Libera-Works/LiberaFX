@@ -65,7 +65,6 @@ void putFloats(std::uint8_t* bytes, std::initializer_list<float> values)
 // The buffers that a topology's list names, in the order of `given`.
 enum Given : std::uint32_t { Particles, Drawn, PointRows, History, Meta, Points, Segments, Counters, DrawnPoints, DrawnSegments, DrawnCounters, Starts, Ranks,
     Outputs, CustomProgram, GivenCount };
-constexpr auto kLbMostRegisterBytes = std::uint64_t{512} * 1024 * 1024;
 
 // Built once per process; released when the extension unloads.
 std::array<Ref<Shader>, 2> whiteTopologyShaders; // the second one for a slot that adds
@@ -165,8 +164,7 @@ auto setupTopologies(RenderingDevice& device, const GpuTopologyPipelines& pipeli
         topology.particleLayout = particleLayout;
         const auto& shown = draw.publishOnly ? particles : drawn; // #277: published points are the last step's
         const auto interpolate = draw.subdivisions > 1u; // #409
-        if (draw.custom() && (draw.customRegisters == 0 || std::uint64_t{capacity} * draw.customRegisters * 4u > kLbMostRegisterBytes)) // #225: register words
-            return fail(error, "GPU Custom Topology register budget exceeded", Result::InsufficientWork);
+        if (draw.custom() && draw.customRegisters == 0) return fail(error, "The program of a Custom Topology has no registers", Result::InvalidBinary); // #225: words
         const auto sizes = gpu_work::topologySizes(topologyInput(draw, topology, capacity, 0.0f, TopologyStage::All));
         topology.pointCapacity = draw.pointCapacity(capacity);
         topology.curvePieces = draw.curvePieces();

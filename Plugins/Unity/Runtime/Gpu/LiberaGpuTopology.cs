@@ -247,8 +247,7 @@ namespace LiberaFx.Unity
         void Allocate(in NativeGpuWorkTopology settings)
         {
             var sizes = LiberaGpuWork.TopologySizes(settings);
-            if (draw.Custom && (sizes.outputs == 0 || (ulong)settings.capacity * draw.custom.Registers * 4 > 512UL * 1024 * 1024))
-                throw new NotSupportedException("GPU Custom Topology register budget exceeded.");
+            if (draw.Custom && sizes.outputs == 0) throw new NotSupportedException("The Custom Topology has no output row.");
             history = Structured((int)sizes.history, 16);
             meta = Structured((int)sizes.meta, 16);
             meta.SetData(new uint[meta.count * 4]);

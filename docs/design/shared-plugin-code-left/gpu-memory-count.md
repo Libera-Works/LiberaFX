@@ -31,8 +31,13 @@ An effect near the limit can be refused now that was not before, by what the con
 
 ## 3. Counted by nobody
 
-The copies of particles drawn between two fixed steps, sorting, the instances and output rows of renderers, the registers of a sprite's Render Graph, the grids of metaballs, and the copies for further cameras. They depend on the engine,
+The copies of particles drawn between two fixed steps, sorting, the instances of renderers, the grids of metaballs, and the copies for further cameras. They depend on the engine,
 the settings and the number of cameras, not only on the effect. The 512 MiB are therefore the memory of the simulation, not all of it.
+
+The registers and output rows of a renderer's Render Graph count since 2027-01-01 (#647), for each renderer of a GPU system. CPU particles that are drawn on the card
+have such buffers too, which grow as they play and may be one batch of several effects. They are not in the sum; one draw may need no more than one effect may hold, and the
+refusal is the same text of Core. No engine is asked for that refusal: the question would need a huge draw. Core's tests cover it: the pass is not added when the
+registers need too much (`GpuWorkTests.cpp`), and the text (`InteropFluidTests.cpp`).
 
 ## 4. The message about Interpolate
 

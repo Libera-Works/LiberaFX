@@ -62,10 +62,7 @@ auto topologyRenderFrame(const Emitter& emitter) -> GpuTopologyRenderFrame
 
 auto setupTopologyRender(RenderingDevice& device, const GpuTopologyDraw& draw, GpuTopologyResources& topology, String& error) -> Result
 {
-    constexpr auto most = std::uint64_t{512} * 1024 * 1024;
-    if (draw.renderRegisters == 0 || std::uint64_t{topology.pointCapacity} * draw.renderRegisters * 4u > most || // #225: register words
-        std::uint64_t{topology.pointCapacity} * draw.renderStride * 4u > most)
-        return fail(error, "GPU ribbon Render Graph register budget exceeded", Result::InsufficientWork);
+    if (draw.renderRegisters == 0) return fail(error, "The Render Graph of a GPU ribbon has no registers", Result::InvalidBinary); // #225: words
     topology.renderRegisters = draw.renderRegisters;
     topology.renderStride = draw.renderStride;
     topology.renderProgram = device.storage_buffer_create(static_cast<std::uint32_t>(draw.renderPacket.size()), draw.renderPacket);

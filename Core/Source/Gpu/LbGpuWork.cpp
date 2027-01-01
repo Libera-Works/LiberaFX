@@ -1,6 +1,7 @@
 #include "LbGpuWorkBuild.h"
 
 #include "liberafx/engine/Gpu/LbInstanceLayout.generated.h"
+#include "liberafx/engine/Host/LbEffectMemory.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
 #include <algorithm>
@@ -260,18 +261,22 @@ auto addInstanceParameters(Builder& builder, const draw::MaterialParameterPass& 
     return channels;
 }
 
+auto renderGraphBytes(const RenderGraphInput& input) noexcept -> std::uint64_t
+{
+    auto registers = input.registers;
+    if (registers == 0 && input.packet && input.packetSize >= 64)
+        for (auto byte = 0u; byte < 4; ++byte) registers |= static_cast<std::uint32_t>(input.packet[16 + byte]) << byte * 8;
+    return std::uint64_t{input.count} * registers * 4;
+}
+
 auto addRenderGraph(Builder& builder, const RenderGraphInput& input, const RenderGraphBuffers& buffers) -> std::uint32_t
 {
-    if (input.outputStride == 0 || input.count == 0) return kLbUnbound;
-    auto registerCount = input.registers;
-    if (registerCount == 0 && (!input.packet || input.packetSize < 64)) return kLbUnbound;
-    if (registerCount == 0)
-        for (auto byte = 0u; byte < 4; ++byte) registerCount |= static_cast<std::uint32_t>(input.packet[16 + byte]) << byte * 8;
-    if (registerCount == 0 || static_cast<std::uint64_t>(input.count) * registerCount > 256ull * 1024 * 1024) return kLbUnbound;
+    const auto registerBytes = renderGraphBytes(input);
+    if (input.outputStride == 0 || registerBytes == 0 || registerBytes > kLbEffectMemoryBytes) return kLbUnbound;
     const auto module = buffers.segments != kLbUnbound ? Module::RenderGraphBatch : Module::RenderGraph;
     const auto particles = given(builder, buffers.particles, module, 0);
     const auto program = given(builder, buffers.program, module, 1);
-    const auto registers = made(builder, 4, input.count * registerCount, module, 2); // #225: words
+    const auto registers = made(builder, 4, static_cast<std::uint32_t>(registerBytes / 4), module, 2); // #225: words
     // Not cleared, and no reader can meet an old row, whether it looks at Alive or not (the parameters, the reach of a World Offset): the kernel
     // writes the row of every particle below count, zeros for a dead one (GpuRenderGraphEval.lsl, also in a batch) and every float for a living
     // one (gpu::payload refuses a program that leaves one out).

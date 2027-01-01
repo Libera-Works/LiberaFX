@@ -101,6 +101,8 @@ auto CpuSpriteGpu::reserve(std::uint32_t count, String& error) -> Result
 {
     if (!state_->config.program || !state_->config.program->program) return fail(error, "No CPU sprite GPU program", Result::InvalidBinary);
     if (count <= state_->capacity && state_->capacity != 0) return Result::Ok;
+    if (const auto wanted = std::uint64_t{count} * state_->config.program->program->registers * 4; !fitsEffectMemory(0, wanted))
+        return fail(error, String::utf8(effectMemoryRefusal({}, 0, wanted).c_str()), Result::InsufficientWork);
     // The material's textures let go of the old images first (Texture2DRD updates on the render thread, in order).
     state_->channelTexture->set_texture_rd_rid(RID{});
     state_->slotTexture->set_texture_rd_rid(RID{});

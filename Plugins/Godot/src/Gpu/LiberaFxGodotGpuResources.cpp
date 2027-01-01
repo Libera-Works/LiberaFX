@@ -302,10 +302,6 @@ auto setupEmitter(RenderingDevice& device, const RID& publishShader, const RID& 
             return fail(error, "Could not allocate the GPU particles drawn between steps", Result::InsufficientWork);
     }
     const auto registerBytes = std::uint64_t{emitter.capacity} * resourceOwner.registerCount * 4; // #225: register words
-    if (registerBytes > 512ull * 1024 * 1024)
-    {
-        return fail(error, "GPU particle register budget exceeded", Result::InsufficientWork);
-    }
     resourceOwner.registers = device.storage_buffer_create(static_cast<std::uint32_t>(registerBytes));
     if (!resourceOwner.registers.is_valid())
     {
@@ -359,11 +355,6 @@ static auto setupPresentation(RenderingDevice& device, const RID& publishShader,
     const auto renderBytes = std::uint64_t{emitter.capacity} * std::max(1u, emitter.renderStride) * 4;
     if (renderRegisterCount != 0)
     {
-        const auto renderRegisterBytes = std::uint64_t{emitter.capacity} * renderRegisterCount * 4;
-        if (renderRegisterBytes > 512ull * 1024 * 1024)
-        {
-            return fail(error, "GPU Render Graph register budget exceeded", Result::InsufficientWork);
-        }
         resourceOwner.renderStorage = device.storage_buffer_create(static_cast<std::uint32_t>(emitter.renderPacket.size()),
             emitter.renderPacket);
         if (!resourceOwner.renderStorage.is_valid() ||

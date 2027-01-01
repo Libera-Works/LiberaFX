@@ -3,6 +3,7 @@
 #include "LiberaGpuState.h"
 #include "LiberaGpuStages.h"
 #include "LiberaGpuWork.h"
+#include "liberafx/engine/Host/LbEffectMemory.h"
 
 
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
@@ -77,7 +78,16 @@ static FRDGBufferRef AddRenderGraphWork(FRDGBuilder& graph, FRDGBufferSRVRef par
     constexpr auto none = liberafx::gpu_work::kLbUnbound;
     const auto outputs = liberafx::gpu_work::addRenderGraph(builder, input,
         {0, 1, segments ? 2u : none, segments ? 3u : none});
-    if (outputs == none) return nullptr;
+    if (outputs == none)
+    {
+        static auto told = false; // CPU particles: a GPU system was refused at its start
+        if (const auto wanted = liberafx::gpu_work::renderGraphBytes(input); !told && !liberafx::fitsEffectMemory(0, wanted))
+        {
+            told = true;
+            UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), UTF8_TO_TCHAR(liberafx::effectMemoryRefusal({}, 0, wanted).c_str()));
+        }
+        return nullptr;
+    }
     const auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.RenderGraphProgram"), 16,
         step->RenderPacket.Num() / 16, step->RenderPacket.GetData(), step->RenderPacket.Num());
     const auto bufferOf = [](FRDGBufferSRVRef view) { return FLiberaGpuWorkInput{view ? view->GetParent() : nullptr, view}; };

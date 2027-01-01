@@ -42,6 +42,14 @@ namespace LiberaFx.Unity
             shares.RemoveAt(shares.Count - 1);
         }
 
+        /// <summary>For CPU particles, whose buffers on the card grow as they play: no more than one effect may hold.</summary>
+        internal static void RequireRoom(ulong bytes)
+        {
+            var message = stackalloc byte[1024];
+            NativeDescriptions.Require(LiberaNative.libera_effect_memory_refusal(null, 0, 0, bytes, message, 1024, out var length), "libera_effect_memory_refusal");
+            if (length != 0) throw new InvalidOperationException(NativeDescriptions.Message(message));
+        }
+
         void Keep(NativeResult result, IntPtr share, byte* message)
         {
             if (result == NativeResult.Ok) { shares.Add(share); return; }

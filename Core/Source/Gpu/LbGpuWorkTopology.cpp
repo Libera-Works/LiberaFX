@@ -2,6 +2,7 @@
 #include "LbGpuWorkBuild.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
+#include "liberafx/engine/Host/LbEffectMemory.h"
 #include "liberafx/renderer/Ribbon.h"
 
 namespace liberafx::gpu_work {
@@ -65,9 +66,7 @@ auto packedRule(const TopologyInput& input, std::uint32_t pass) noexcept -> std:
         (input.links ? 1u : 0u) << 15 | (input.passes & 255u) << 16 | (pass & 255u) << 24;
 }
 
-constexpr auto kLbMostRegisterBytes = std::uint64_t{1024} * 1024 * 1024;
-
-// The registers of a program for so many threads; 0: there is no program, or it needs too much memory.
+// The registers of a program for so many threads; 0: there is no program, or it needs more than an effect may hold.
 template <typename Program>
 auto registersOf(const Program& input, std::uint32_t threads) noexcept -> std::uint32_t
 {
@@ -77,7 +76,7 @@ auto registersOf(const Program& input, std::uint32_t threads) noexcept -> std::u
         if (input.packetSize < 64) return 0;
         std::memcpy(&registers, input.packet + 16, sizeof registers);
     }
-    return std::uint64_t{threads} * registers * 4 > kLbMostRegisterBytes ? 0 : registers;
+    return std::uint64_t{threads} * registers * 4 > kLbEffectMemoryBytes ? 0 : registers;
 }
 
 template <typename Program>
