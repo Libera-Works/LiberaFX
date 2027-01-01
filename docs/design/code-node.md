@@ -85,12 +85,71 @@ Carina as it is, with these additions. All but the first two are for the text of
 
 ### 2.2 Loops
 
+**A design, nothing of it is built.** It waits for the user, who sees it with this picture.
+
+![A line with repeat in an open Code node, the four turns that the converter writes, and what 8 and 64 turns cost](../images/code-node-repeat.png)
+
 ```text
 waves = repeat 4 from 0 { waves + sin(Age * (index + 1)) / (index + 1) }
 ```
 
-Inside the brackets the name of the line is the value of the turn before, and `index` counts from 0. So it needs no line that changes a name.
-The number of turns is a plain number, at most 64. The converter writes the turns out; each has its own instructions, and their owner is the line and the turn. The VMs get no loop. **Recommended**, and to be tried with two real effects before the form is fixed.
+Inside the brackets the name of the line is the value of the turn before; the first turn has the value behind `from`. `index` is 0 in the first turn. What stands between the brackets may go over several lines; it is one calculation. So no line changes a name that has a value.
+
+**What becomes of it.** The converter writes the turns out. The line above is exactly this, and the VMs and the written shaders get no loop:
+
+```text
+waves_1 = 0       + sin(Age * (0 + 1)) / (0 + 1)
+waves_2 = waves_1 + sin(Age * (1 + 1)) / (1 + 1)
+waves_3 = waves_2 + sin(Age * (2 + 1)) / (2 + 1)
+waves   = waves_3 + sin(Age * (3 + 1)) / (3 + 1)
+```
+
+**One node keeps its own instructions.** Each calculation of each turn is a node of its own, with its own instructions, and its owner is the line, the calculation in it and the turn. No pass merges the instructions of several nodes, of several turns neither.
+Only a value that two nodes calculate exactly alike is calculated once, as everywhere ([effect-ir.md](effect-ir.md), section 2.2): `index + 1` above stands twice in the line and runs once in each turn.
+
+**What it costs.** Measured on 2027-01-01 with the line above written out by hand as 0 to 64 lines, in the Update of the sample CPU Fountain, once on the CPU and once with Runs On: GPU:
+
+| | Without | 8 turns | 64 turns | Each turn |
+| --- | --- | --- | --- | --- |
+| VM of the CPU: instructions of the Update | 30 | 76 | 412 | 6 |
+| VM of the GPU: instructions of the Update | 17 | 57 | 337 | 5 (a constant is none) |
+| VM of the GPU: register words of a particle (at most 512) | 15 | 24 | 136 | 2 |
+| VM of the GPU: bytes of the kernel | 1,680 | 2,992 | 12,176 | 164 |
+| Written shader: statements | 23 | 69 | 405 | 6 |
+| Written shader: instructions of FXC | 701 | 1,061 | 3,569 | 45 |
+| Written shader: time of FXC, one run beside other work | 0.3 s | 0.5 s | 2.1 s | 0.03 s |
+
+- The cost grows evenly: 64 turns cost 64 times one turn. Nothing is saved against the same lines written by hand, and nothing is lost.
+- **Time in play is not measured.** It needs a quiet machine, and is part of the work when this is built.
+- What stands in the brackets decides, not the number: a Curl Noise in each of 16 turns took FXC 8 s ([foundation-2.md](foundation-2.md), P7). A read of a World Field is worse, as each read gets a copy of its function.
+
+**Limits**
+
+| | | Why |
+| --- | --- | --- |
+| Turns | a plain number from 1 to 64, no name and no calculation | the converter has to know it |
+| Calculations | 1,024 in a Code node, after writing out. 64 turns have room for 16 each | as without `repeat` |
+| World Fields | at most 4 reads in all turns together | the time of FXC above: 105 s with 5 |
+| In each other | no `repeat` inside another | two meanings of `index`. A second line with a `repeat` can read the first |
+| Ending early | no. Whoever wants it chooses inside: `done ? waves : waves + …`. Both sides are calculated (section 2.1) | a particle that stops early saves nothing in a block of 32 on the CPU |
+| Types | the value behind `from` gives the type, and the brackets must give the same one | the next turn reads it |
+
+**What somebody sees**
+
+- The value beside the line is that of the last turn. The card shows the line as it is written, with the number of calculations: `4 turns, 24 calculations`.
+- A mistake names the line once, not once for each turn. Only when a single turn has it, the message names the turn: `Line 5, turn 3: …`.
+- `random()` gives the same number in every turn, as it hangs on its Sample Index and not on the node. For another one in each turn: `random(sampleIndex: index)`. The page for users says so.
+- Changing 4 to 5 adds the nodes of one turn; those of the others keep their ids.
+- **Turn into cards** writes the turns out as cards. The way back gives lines, no `repeat`.
+
+**Other ways**
+
+| | For | Against |
+| --- | --- | --- |
+| `repeat N from V { … }`, written out (**recommended**) | one rule for all: sums, products, octaves of noise, folding a position | long programs with many turns |
+| Only `sum(4, sin(Age * (index + 1)) / (index + 1))` | shorter to read | sums only; folding a position does not go |
+| A real loop in the VMs | a short kernel; the number of turns could be a value | both VMs, their checks and the written shader need jumps, and the instructions that run are the same number. An owner would no longer say which turn |
+| `for`, with lines that change a name | known from other languages | order would mean something, as nowhere else in Carina |
 
 ## 3. Text, cards and files
 
@@ -119,13 +178,14 @@ Cards that text cannot hold are named, and nothing changes. **Turn into nodes** 
 | --- | --- |
 | Reading | line and column |
 | Types, places, cycles | the line and the call in it |
+| Running on the GPU (**built**, section 11) | the line, in the text, the Inspector, the card and the message of the export |
 | Converting (a limit, a texture that is missing) | the node's id → its line and column. A table from id to place is made when the text is read |
-| A value that is wrong in play (division by 0, #581) | the same table. Needs the owner on the GPU (section 5) |
+| A value that is wrong in play (division by 0, #581) | the same table, when #581 is built |
 
 ## 5. What it needs of the foundation
 
 - **P4 is not needed to begin.** The note on this issue feared that the lowering would be written twice. It is not written at all: a Code node is gone before lowering, as groups are.
-- **P4 gives the owner on the GPU.** Today a kernel makes its own ids (`update00022`), so a mistake or a cost cannot be led back to a line there. P4 gives GPU stages the program of Carina with its names. Until then the message names the Code node.
+- **The owner on the GPU is there without P4.** P3 gave each operation of a kernel the node that it comes from, and that id stays through the lowering of groups. So a mistake leads back to its line. Only the listings of a kernel still show names of their own (`update00022`) until P4.
 - **P7 and P8** write one statement for each instruction with the name of its node beside it. A Code node then reads almost like its text in the shader. Nothing to do for it.
 - **#621 step 5** (completion) comes first. It has to be made for a text with several lines, and say so in its interface.
 
@@ -149,8 +209,8 @@ The limits of the place count as for cards. A Code node of its own: 400 lines, 4
 | 3 | Compare, `and` `or` `not`, `? :` (**built**) | S | 1 |
 | 4 | Turn into code, turn into nodes (**built**) | M | 1, 2 |
 | 5 | AI tool, pages EN and JA, operator skill, a sample that reads well (**built**) | S–M | 2 |
-| 6 | Owner on the GPU in messages | S | P4 |
-| 7 | `repeat` | M | 3, two real effects |
+| 6 | Owner on the GPU in messages (**built**, section 11) | S | – |
+| 7 | `repeat` (designed in section 2.2) | M | the user's answer, 3, two real effects |
 
 1 to 5 are the first version. Files: `Converter/Compiler/Language` (a new `CodeText.cs`, `LineParser.Expression.cs`), `Editor/Models/Graph` (`GraphSnapshot`, `EffectForm` in the compiler), `Editor/ViewModels/Graph` (`GraphWorkspaceViewModel.Code.cs`), a new view in `Editor/Views/Graph`,
 `Editor/Services/Mcp`, `docs/site/carina.md`, a page `code-node.md`. No file of Core or of a plugin.
@@ -228,5 +288,16 @@ Piece 1 of section 8, without anything to see. `Converter/Compiler/Language`:
 - **Values beside conditions:** the editor's own calculation has no Compare, so `CodeValues` puts Steps in its place. Only for the numbers on the page; the effect has the Compare.
 - **AI:** `libera_graph_set_code` and `code` in a plan. Reading a graph gives the text, the pins and the mistakes of a Code node, not its nodes.
 - **Sample:** `CpuTextReveal`, Letters ▸ Spawn ▸ When it lets go.
+
+### Piece 6, a mistake that only the GPU has
+
+- `GpuRenderGraph` marks the exception with the node that it cannot translate (`NodeAvailability.Mark`). `CodeText.Find` looks for that node below the card and gives its line; `CodeText.Where` writes it into the message: `'embers', line 8: …`. A node that stands in no text changes nothing.
+- It is asked on every edit, as for cards (`RunsOnProblems`), so the line has its wave, the page and the Inspector say it, and the card outside names the Code node and the line. The export and `libera_graph_set_parameter` name it too (`line`).
+- The text stays right: it has no mistake of its own, so it can be turned into nodes and plays on the CPU.
+- The first mistake of a card on the GPU is the only one known, as the translation ends there. The next one comes when it is repaired.
+
+### As a shared asset
+
+A Code node is saved, placed again, updated, locked and detached like every Graph Group; its text goes into the library and comes back to the letter. The commands work on the card of the open text as well (`GroupInHand`), so the Inspector has the same blocks in both. An update finds the lines of the other version by their names.
 
 `--code-node` tests the way of somebody in real windows; `LIBERAFX_CODE_PICTURES=<folder>` writes its pictures.

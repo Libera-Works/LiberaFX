@@ -200,6 +200,9 @@
   - `CodeText` reads and writes a text and does not know what is saved; only `GraphSnapshot.Code` and its lines in the reader and the printer do.
   - Ids follow from the card and the name of the line (`flicker#2` for a calculation inside), so another name of the card or another line changes none. When the nodes were changed without the text, the nodes are saved as an ordinary group.
   - Each call is a node of its own, also when two are the same. Signals, variables, curves and nodes with a graph stay outside.
+  - **A Code node is a shared asset like every Graph Group** (by recommendation, 2027-01-01): save, lock, detach and the places stand in the Inspector of the selected card and of the open text alike. *Why:* it works to the letter, and what the Inspector has must not depend on whether the text is open.
+  - **A line that only the GPU refuses** has its mark in the text and its line in every message (by recommendation, 2027-01-01).
+  - `repeat` is only designed (section 2.2) and waits for the user. What holds already: one node keeps its own instructions, and no pass merges the instructions of several nodes.
 - By recommendation, 2026-12-31:
   - `time` needs no brackets in a field; a card called `time` goes first, and then the time of the effect is `time()`.
   - Typing in one visit of a field is one undo step.
