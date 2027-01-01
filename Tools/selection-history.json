@@ -1,6 +1,7 @@
 {
   "expected": {
-    "2027-01-01 tX5/pr2/net --code-pictures": "The switch did not exist in that build: the run named it by mistake."
+    "2027-01-01 tX5/pr2/net --code-pictures": "The switch did not exist in that build: the run named it by mistake.",
+    "2027-01-01 tSa/resb --bundled-samples": "A generator had changed and its sample file had not. The file is the only source of a sample now, so this fault cannot come again; a changed sample file selects the suite."
   },
   "runs": [
     { "run": "2026-12-31 t624/final/results", "red": ["--particle-samples"], "files": {
