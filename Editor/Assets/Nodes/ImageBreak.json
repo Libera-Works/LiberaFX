@@ -18,10 +18,10 @@
     {"id": "a", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "portType": "FloatX4", "singleValue": "always"},
-    {"id": "y", "portType": "FloatX4", "singleValue": "always"},
-    {"id": "z", "portType": "FloatX4", "singleValue": "always"},
-    {"id": "w", "portType": "FloatX4", "singleValue": "always"}
+    {"id": "value", "portType": "Float", "singleValue": "always"},
+    {"id": "y", "portType": "Float", "singleValue": "always"},
+    {"id": "z", "portType": "Float", "singleValue": "always"},
+    {"id": "w", "portType": "Float", "singleValue": "always"}
   ],
   "parameters": []
 }

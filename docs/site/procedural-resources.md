@@ -325,10 +325,15 @@ Three steps of a Procedural Texture or Material turn a plain noise into fire, sm
   [velocity of a fluid](fluid.md#bend-a-picture). A **Mask** weakens
   the move where it is dark. Without a picture, the step gives the moved UV for another step.
 
-For everything else there are the maths nodes that the other graphs have: Divide, Clamp, Abs, Step, Fraction, Sin, Cos,
+For everything else there are the maths nodes that the other graphs have: Divide, Clamp, Remap, Abs, Step, Fraction, Sin, Cos,
 Dot product, CrossVector3, Length, Normalize, Mask Vector4 and Break Vector4. They calculate all four channels of a picture at once.
 
-* **Remap** moves a range of numbers to another one, for example 0 to 1 to -1 to 1.
+Point at a pin to see its type: **Scalar** is one number, **Vector2** a UV or an offset, **Vector3** a direction, **Color** a colour
+and **Vector4** any four numbers. A maths node gives the widest type that goes into it: a UV times a number is a UV.
+You can join different types. One number goes into every channel, and a pin that needs one number takes the first channel.
+Only **Normal** refuses one number and a Vector2, because a direction has three numbers: make it with **Normal Map** or **Compose Vector3**.
+
+* **Remap** moves a range of numbers to another one, for example 0 to 1 to -1 to 1. It is the [Remap of the other graphs](scalar-math-nodes.md#remap).
 * **Length** and **Normalize** use as many channels as **Channels used** says: 2 for a UV, 3 for a direction.
   A vector of length 0 stays 0.
 * **Mask Vector4** puts the channels in another order. **Break Vector4** gives each channel as a pin of its own.

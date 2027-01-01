@@ -159,6 +159,7 @@ internal static class PackageParameterDelta
     {
         if (SelectSchema.IsNode(node.Kind) || VariableSchema.Is(node.Kind) || // #359
             HostPointSetLowering.IsAuthored(node) || // #534
+            LiberaFx.Converter.Cpu.RemapLowering.IsNode(node.Kind) || // #464: four nodes, and the last has its id
             node.Kind.Value == QuaternionConstantLowering.Kind) return true; // #156: a compile normalizes it
         try { return PackNodes.Link(node.Kind) is { IsFormulaOnCpu: true }; } // #328
         catch (InvalidDataException) { return true; }

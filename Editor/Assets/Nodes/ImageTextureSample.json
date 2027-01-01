@@ -13,10 +13,10 @@
   "places": { "proceduralMaterial": "usable" },
   "pixelOperator": "libera.nodes.image/TextureSample",
   "inputPorts": [
-    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX2"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "Color", "singleValue": "never"}
   ],
   "parameters": [
     {"id": "textureSlot", "name": "Texture Slot", "displayNameKey": "Procedural.Parameter.TextureSlot", "type": "int", "defaultValue": 0}

@@ -25,6 +25,8 @@ public sealed partial class GraphNodeViewModel
             if (ports.Any(port => port.DisplayNameKey is not null))
                 ports = ports.Select(port => port with
                     { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name), Hint = LocalizationService.Shared.GetNodeHint(port.DisplayNameKey, port.Hint) }).ToArray();
+            if (Definition.PixelOperator is not null || BaseDefinition.Kind.Value == "ImageResult")
+                return ports.Select(port => port with { Hint = WithType(port.Hint, port.PortType) }).ToArray();
             if (CpuParticleSchema.IsContainer(BaseDefinition.Kind) && ChildGraph is { } child)
             {
                 ports = ports.Select(port =>
@@ -87,6 +89,9 @@ public sealed partial class GraphNodeViewModel
             }).ToArray();
         }
     }
+    /// <summary>#464: what a pin of a picture's node takes or gives stands in its tooltip.</summary>
+    private static string? WithType(string? hint, string? type) => type is null ? hint :
+        string.IsNullOrEmpty(hint) ? GraphNodeDefinition.DisplayPortType(type) : $"{GraphNodeDefinition.DisplayPortType(type)}, {hint}";
     private bool HasOwnValue(GraphSnapshot group, Guid input) => GroupOverrides?.Any(value =>
         group.ExposedItems?.FirstOrDefault(item => item.Id == value.ItemId)?.Targets.Any(target => target.NodeId == input) == true) == true;
     public bool HasLegacyOutput => HasPorts && Definition.OutputPorts is null;
@@ -102,10 +107,11 @@ public sealed partial class GraphNodeViewModel
                 return ports.Select(port => port with { Name = LocalizationService.Shared.Get(
                     port.Id == "real" ? "Editor.Time.Real" : "Editor.Time.Scaled") }).ToArray();
 
-            return ports.Any(port => port.DisplayNameKey is not null)
+            ports = ports.Any(port => port.DisplayNameKey is not null)
                 ? ports.Select(port => port with
                     { Name = LocalizationService.Shared.GetNodeLabel(port.DisplayNameKey, port.Name), Hint = LocalizationService.Shared.GetNodeHint(port.DisplayNameKey, port.Hint) }).ToArray()
                 : ports;
+            return Definition.PixelOperator is null ? ports : ports.Select(port => port with { Hint = WithType(port.Hint, port.PortType) }).ToArray();
         }
     }
     private static string CpuRendererLabel(GraphSnapshot child, GraphNodeSnapshot draw)

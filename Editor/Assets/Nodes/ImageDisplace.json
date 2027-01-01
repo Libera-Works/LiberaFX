@@ -15,7 +15,7 @@
   "inputPorts": [
     {"id": "picture", "name": "Picture", "displayNameKey": "Procedural.Picture", "portType": "FloatX4"},
     {"id": "map", "name": "Map", "displayNameKey": "Procedural.Map", "portType": "FloatX4"},
-    {"id": "mask", "name": "Mask", "displayNameKey": "Procedural.Mask", "portType": "FloatX4"}
+    {"id": "mask", "name": "Mask", "displayNameKey": "Procedural.Mask", "portType": "Float"}
   ],
   "outputPorts": [
     {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": ["picture"]}

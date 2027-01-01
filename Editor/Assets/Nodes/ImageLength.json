@@ -18,7 +18,7 @@
     {"id": "a", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "portType": "FloatX4", "singleValue": "always"}
+    {"id": "value", "portType": "Float", "singleValue": "always"}
   ],
   "parameters": [
     {"id": "components", "name": "Channels used", "displayNameKey": "Procedural.Parameter.Components", "type": "string", "defaultValue": "2", "editor": {"kind": "choices", "choices": [{"value": "2", "name": "2 (X, Y)"}, {"value": "3", "name": "3 (X, Y, Z)"}, {"value": "4", "name": "4 (X, Y, Z, W)"}]}}

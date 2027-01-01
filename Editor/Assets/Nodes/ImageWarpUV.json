@@ -13,11 +13,11 @@
   "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
   "pixelOperator": "libera.nodes.image/WarpUV",
   "inputPorts": [
-    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"},
-    {"id": "offset", "name": "Offset", "displayNameKey": "Procedural.Parameter.ImageOffset", "portType": "FloatX4"}
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX2"},
+    {"id": "offset", "name": "Offset", "displayNameKey": "Procedural.Parameter.ImageOffset", "portType": "FloatX2"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX2", "singleValue": "never"}
   ],
   "parameters": [
     {"id": "amplitude", "name": "Amplitude", "displayNameKey": "Procedural.Parameter.Amplitude", "type": "float", "defaultValue": 0.1},

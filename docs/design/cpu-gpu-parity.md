@@ -94,7 +94,8 @@ Since #581 (user, 2026-12-26) no value stops a CPU particle's effect, and both t
 | Node | What is wrong | CPU and GPU |
 | --- | --- | --- |
 | Quaternion Axis Angle, Normalize, To Euler, Rotate Vector, Slerp, Inverse | an axis or a quaternion of 0 | no rotation |
-| Divide, Mod, Floor with a step, Inverse Lerp, Remap, Int Divide | a divisor, a step or a range of 0 | 0 |
+| Divide, Mod, Floor with a step, Inverse Lerp, Int Divide; `remap` in kernel text | a divisor, a step or a range of 0 | 0 |
+| Remap (the node, #464) | a first range without width | To: lower, because it is made of Subtract, Divide, Multiply and Add |
 | Smoothstep | both edges the same | 0 |
 | Square Root; Log, Log10 | a number below 0; 0 or below | 0 |
 | Every other node of numbers, the fast ones too | a result that is not finite | 0; after `+`, `-` and `*` only where the value is stored |
@@ -245,7 +246,7 @@ The coordinator took all 16 as recommended on 2026-12-26; whether steps d to f c
 | --- | --- | --- |
 | 7 | A or B | **A**, in the steps below. |
 | 8 | Signal pins of nodes that run on both (Set Attribute, Attributes Output, Spring, collision) | **No pin on a GPU card; the node runs in every step.** A Bool pin "Condition" on both sides says when. Without this, "no Signal nodes" would also take away every node that writes. |
-| 9 | Kernels written as text | **To read only for particles.** Of the operators only Remap, Distance and Scene Depth have no node of the same meaning; they get one. |
+| 9 | Kernels written as text | **To read only for particles.** Of the operators only Distance and Scene Depth have no node of the same meaning; they get one. Remap has its node since #464. |
 | 10 | Which card is new | **CPU.** It runs everywhere and can do everything. |
 | 11 | A group that belongs to one card and is not shared | **Offers by its parent**, as today: it has one. "Every node is offered" is for shared modules. |
 | 12 | Capacity | **One value that stays in a switch.** A new card has 1024. The card of a CPU particle shows the cost of a large number and refuses nothing. |
@@ -292,9 +293,9 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 173 | 1 | 6 | 10 | 12 |
-| Operators of a kernel | 56 | 26 | 1 | 0 | 0 |
-| Nodes in a Render Graph | 148 | 0 | 0 | 0 | 4 |
+| Nodes in Spawn and Update | 174 | 1 | 6 | 10 | 12 |
+| Operators of a kernel | 57 | 25 | 1 | 0 | 0 |
+| Nodes in a Render Graph | 149 | 0 | 0 | 0 | 4 |
 | Render Particle of a sprite | 12 | 0 | 0 | 0 | 0 |
 | Attributes of a particle | 8 | 11 | 1 | 0 | 0 |
 | Values of the emitter and the step | 5 | 14 | 1 | 0 | 1 |
@@ -303,7 +304,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | Settings, pins and Render Outputs of the cards that both have | 138 | 5 | 0 | 0 | 6 |
 | Settings and pins of the particle card | 12 | 11 | 0 | 1 | 3 |
 | Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 633 | 68 | 13 | 11 | 28 |
+| **Together** | 636 | 67 | 13 | 11 | 28 |
 
 ### Item 4: What a kernel has, in modules too
 
@@ -349,7 +350,6 @@ worth having, and the project format would have to change after the RC. So d sho
 | kernel | `ReadAttributeById` | GPU | Read Particle By ID. |
 | kernel | `ReadParticleFound` | GPU | Read Particle By ID, pin Found. |
 | kernel | `ReadUniform` | GPU | Emitter State Input, Delta Time, Time. |
-| kernel | `Remap` | GPU | Inverse Lerp and Lerp. |
 | kernel | `SceneCollide` | GPU | Collide Scene Depth. |
 | kernel | `Spring` | GPU | The node Spring. |
 | kernel | `WorldField` | GPU | The node World Field. |

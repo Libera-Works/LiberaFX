@@ -35,7 +35,6 @@
   {"id": "kernel:ReadAttributeById", "has": "GPU", "verdict": "named", "why": "Read Particle By ID."},
   {"id": "kernel:ReadParticleFound", "has": "GPU", "verdict": "named", "why": "Read Particle By ID, pin Found."},
   {"id": "kernel:ReadUniform", "has": "GPU", "verdict": "named", "why": "Emitter State Input, Delta Time, Time."},
-  {"id": "kernel:Remap", "has": "GPU", "verdict": "named", "why": "Inverse Lerp and Lerp."},
   {"id": "kernel:SceneCollide", "has": "GPU", "verdict": "named", "why": "Collide Scene Depth."},
   {"id": "kernel:Spring", "has": "GPU", "verdict": "named", "why": "The node Spring."},
   {"id": "kernel:WorldField", "has": "GPU", "verdict": "named", "why": "The node World Field."},

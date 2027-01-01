@@ -13,10 +13,10 @@
   "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
   "pixelOperator": "libera.nodes.image/Output",
   "inputPorts": [
-    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
+    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "Color"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "Color", "singleValue": "never"}
   ],
   "parameters": []
 }

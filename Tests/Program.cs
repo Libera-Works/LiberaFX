@@ -2486,6 +2486,16 @@ internal static class Program
             Console.WriteLine("Actual Matrix pin click, undo/redo and localized inspector UI checks passed.");
             return;
         }
+        if (args.Length == 1 && args[0] == "--picture-types")
+        {
+            PictureTypesTests.Run();
+            return;
+        }
+        if (args.Length == 1 && args[0] == "--remap")
+        {
+            RemapTests.Run();
+            return;
+        }
         if (args.Length == 1 && args[0] == "--value-logic")
         {
             ValueLogicTests.Run();

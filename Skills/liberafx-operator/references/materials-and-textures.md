@@ -7,6 +7,10 @@
   (sampled inside the material), or use an engine material, and connect the material to the renderer's Material pin.
   Flipbook/sprite animation is read by the material from system channels; do not try to wire textures straight into a
   renderer.
+- **Types of the values in a picture** (#464), inside the graph of a Procedural Texture or Material: a pin is a `Float`
+  (a grey, a mask), a `FloatX2` (UV, an offset), a `FloatX3` (a direction) or a `FloatX4` / `Color`. All have four channels
+  while the picture is computed, so most inputs take every width; only an input for a direction refuses a number and a UV.
+  The output of a maths node has the widest type of its inputs. `libera_graph_describe_node_ports` shows the types.
 - **Size of a Procedural Texture**: its parameter `resolution` is a power of two from 16 to 8192 (default 256) and
   costs 8 bytes a pixel: 1024 is 8 MiB, 4096 is 128 MiB, 8192 is 512 MiB, once per playing effect when it moves or has
   a wired pin. Choose the smallest that looks right. The number of image nodes is not limited; the compile error

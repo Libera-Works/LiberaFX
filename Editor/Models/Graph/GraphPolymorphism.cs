@@ -274,6 +274,10 @@ public static class GraphPolymorphism
                     OutputPorts = variant.OutputPorts
                 };
             }
+            // #464: a picture's value has the type of what it is made of.
+            if (result[node.Id].PixelOperator is not null)
+                result[node.Id] = PictureTypes.Resolve(result[node.Id], node, port => incoming[node.Id].Where(edge => edge.TargetPortId == port)
+                    .Select(edge => result[edge.SourceNodeId].GetOutputPortType(edge.SourcePortId)).FirstOrDefault(type => type is not null));
             if (SelectSchema.IsNode(node.Kind))
             {
                 string? Wired(Func<string?, bool> port) => incoming[node.Id].Where(edge => port(edge.TargetPortId))
@@ -302,6 +306,7 @@ public static class GraphPolymorphism
         // #205 / #206: Compose Vector2/3 and Transform Between Points become ordinary vector and matrix nodes first.
         graph = LiberaFx.Converter.Cpu.TwoPointTransformLowering.Lower(graph);
         graph = LiberaFx.Converter.Cpu.ValueLogicLowering.Lower(graph); // #359: And, Or, Xor, Not
+        graph = LiberaFx.Converter.Cpu.RemapLowering.Lower(graph); // #464, before the types of the wires are read below
         graph = ParticleRandomLowering.LowerSampleIndices(QuaternionConstantLowering.Lower(TemporalValueSchema.Lower(graph)));
         var ids = new HashSet<Guid>();
         void Collect(GraphSnapshot current)

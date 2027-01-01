@@ -80,7 +80,7 @@ Two facts limit growth:
 | "Which node is usable where" (`places` in node JSON) | Menus, search, red frames, compile errors, MCP and docs all follow it |
 | Cards drawn from an ordinary graph (`Editor/Views/Graph/LayerFlowView.cs`) | Used by Field, Topology and Attribute. Good pattern; the procedural cards need their previews |
 | MCP graph tools | Work on child graphs |
-| Maths nodes | Most exist (Add to Normalize, vector forms, Break, Compose). Remap does not, and Step, Cross and Dot need checks against the table |
+| Maths nodes | Most exist (Add to Normalize, vector forms, Break, Compose). Remap did not (built with #464), and Step, Cross and Dot need checks against the table |
 | GPU instruction body (`GpuInterpreterCore.lsl`) | Takes values that are already loaded, so another loop can call it |
 
 ## 2. Proposal for #114
@@ -125,12 +125,14 @@ cache key. The code is written for "an owner with a card graph", not for texture
   the node keeps its name and the search finds both words. Missing ones (Remap as a node) are added for **every** graph.
   **Built so far in the graph of a picture:** Constant, Add, Subtract, Multiply, Lerp, Saturate, Power, Min, Max, Smoothstep, Invert,
   Channel, Compose for 2, 3 and 4 values, Divide, Clamp, Remap, Abs, Step, Fraction, Sin, Cos, Dot, Cross, Length, Normalize,
-  Mask and Break, and Graph Groups (2027-01-01, #542: `PictureGroups` puts their nodes in their place before anything else reads the picture). Not yet: Remap as a node of the other graphs. The node file of the later ones names the
+  Mask and Break, and Graph Groups (2027-01-01, #542: `PictureGroups` puts their nodes in their place before anything else reads the picture). Remap is a node of every graph (#464): `RemapLowering` makes Subtract, Divide, Multiply and Add of it before anything compiles, so there is no instruction for it. The node file of the later ones names the
   node that it is in the other graphs (`"sharedNode"`): the name, the pins' names, the values and their defaults come from there.
   They are made of the operations that a pixel program had, none was added: a Length of 4 channels is 5 steps, a Dot of 4
   is 5, a Cross 7 and a Normalize 6 or 7. A step has no limit inside, so Length needs no scaling for large vectors.
-- **Types:** Float, Vector 2, 3, 4 and Color, with the rules that other graphs use. Today every value is four numbers;
-  with types, wrong wires are refused and the preview knows what to draw. Any value joined to Result is shown as
+- **Types:** Float, Vector 2, 3, 4 and Color, with the rules that other graphs use. Built 2027-01-01 (#464, `PictureTypes`):
+  the node files name the type of each pin, and the output of a maths node has the widest type of its inputs. A value still has four channels while
+  the picture is computed, so a type changes no pixel. All pictures of the samples and groups were looked at before a wire was refused: 69 wires join one number to a UV and 37 a
+  colour or four numbers to a UV, on purpose. So only a direction (Normal) refuses, and only one number or two. The picture on a card does not use the types yet. Any value joined to Result is shown as
   it is today: one number fills RGB.
 - **Edge rules** (divide by zero, negative power) become those of the shared table. A few old pixels may change. The
   stage that does this lists them.

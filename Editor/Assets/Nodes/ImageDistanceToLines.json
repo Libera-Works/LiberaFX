@@ -13,13 +13,13 @@
   "places": {"proceduralTexture": "usable"},
   "pixelOperator": "libera.nodes.image/DistanceToLines",
   "inputPorts": [
-    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX2"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Distance", "displayNameKey": "PictureNodes.Output.Distance", "portType": "FloatX4", "singleValue": "always"},
-    {"id": "distance1", "name": "Distance of set 1", "displayNameKey": "PictureNodes.Output.Distance1", "portType": "FloatX4", "singleValue": "always"},
-    {"id": "distance2", "name": "Distance of set 2", "displayNameKey": "PictureNodes.Output.Distance2", "portType": "FloatX4", "singleValue": "always"},
-    {"id": "distance3", "name": "Distance of set 3", "displayNameKey": "PictureNodes.Output.Distance3", "portType": "FloatX4", "singleValue": "always"},
+    {"id": "value", "name": "Distance", "displayNameKey": "PictureNodes.Output.Distance", "portType": "Float", "singleValue": "always"},
+    {"id": "distance1", "name": "Distance of set 1", "displayNameKey": "PictureNodes.Output.Distance1", "portType": "Float", "singleValue": "always"},
+    {"id": "distance2", "name": "Distance of set 2", "displayNameKey": "PictureNodes.Output.Distance2", "portType": "Float", "singleValue": "always"},
+    {"id": "distance3", "name": "Distance of set 3", "displayNameKey": "PictureNodes.Output.Distance3", "portType": "Float", "singleValue": "always"},
     {"id": "all", "name": "All four", "displayNameKey": "PictureNodes.Output.AllDistances", "portType": "FloatX4", "singleValue": "never"}
   ],
   "parameters": [

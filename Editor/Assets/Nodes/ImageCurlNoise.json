@@ -13,11 +13,11 @@
   "places": {"proceduralTexture": "usable", "proceduralMaterial": "usable"},
   "pixelOperator": "libera.nodes.image/CurlNoise",
   "inputPorts": [
-    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"},
-    {"id": "extraSeed", "name": "Seed", "displayNameKey": "Procedural.Seed", "portType": "FloatX4"}
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX2"},
+    {"id": "extraSeed", "name": "Seed", "displayNameKey": "Procedural.Seed", "portType": "Float"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX2", "singleValue": "never"}
   ],
   "parameters": [
     {"id": "scaleU", "name": "Scale", "displayNameKey": "PictureNodes.Scale", "type": "int", "defaultValue": 4},

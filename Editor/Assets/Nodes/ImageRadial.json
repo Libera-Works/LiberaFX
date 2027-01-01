@@ -13,10 +13,10 @@
   "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
   "pixelOperator": "libera.nodes.image/Radial",
   "inputPorts": [
-    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"}
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX2"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "always"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "Float", "singleValue": "always"}
   ],
   "parameters": [
     {"id": "centerU", "name": "Center U", "displayNameKey": "Procedural.Parameter.CenterU", "type": "float", "defaultValue": 0.5},

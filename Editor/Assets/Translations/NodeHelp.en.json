@@ -92,5 +92,6 @@
   "Ribbon.ListDescription.Short": "A list of positions for a ribbon",
   "Scalability.Help.Short": "A value for each quality tier",
   "ScalarMath.Help.Ease.Short": "Gives a movement from 0 to 1 an easing",
-  "ScalarMath.Help.InverseLerp.Short": "Where a value lies from Start to End"
+  "ScalarMath.Help.InverseLerp.Short": "Where a value lies from Start to End",
+  "ScalarMath.Help.Remap.Short": "Moves a range of numbers to another one"
 }

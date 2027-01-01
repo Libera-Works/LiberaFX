@@ -14,9 +14,9 @@
   "pixelOperator": "libera.nodes.image/PixelSize",
   "inputPorts": [],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"},
-    {"id": "x", "name": "X", "portType": "FloatX4", "singleValue": "always"},
-    {"id": "y", "name": "Y", "portType": "FloatX4", "singleValue": "always"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX2", "singleValue": "never"},
+    {"id": "x", "name": "X", "portType": "Float", "singleValue": "always"},
+    {"id": "y", "name": "Y", "portType": "Float", "singleValue": "always"}
   ],
   "parameters": []
 }

@@ -13,10 +13,10 @@
   "places": { "proceduralMaterial": "usable" },
   "pixelOperator": "libera.nodes.image/ExposureCompensation",
   "inputPorts": [
-    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"}
+    {"id": "a", "name": "Input A", "displayNameKey": "Procedural.InputA", "portType": "Color"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "Color", "singleValue": "never"}
   ],
   "parameters": [
     {"id": "exposureCompensation", "name": "Exposure Compensation", "displayNameKey": "Procedural.Parameter.ExposureCompensation", "type": "float", "defaultValue": 0}

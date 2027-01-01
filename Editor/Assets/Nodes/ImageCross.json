@@ -17,7 +17,7 @@
     {"id": "b", "portType": "FloatX4"}
   ],
   "outputPorts": [
-    {"id": "value", "portType": "FloatX4", "singleValue": "never"}
+    {"id": "value", "portType": "FloatX3", "singleValue": "never"}
   ],
   "parameters": []
 }

@@ -13,15 +13,15 @@
   "places": {"proceduralTexture": "usable", "proceduralMaterial": "usable"},
   "pixelOperator": "libera.nodes.image/Tiles",
   "inputPorts": [
-    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX4"},
-    {"id": "extraSeed", "name": "Seed", "displayNameKey": "Procedural.Seed", "portType": "FloatX4"}
+    {"id": "uv", "name": "UV", "displayNameKey": "Procedural.Pixel.UV", "portType": "FloatX2"},
+    {"id": "extraSeed", "name": "Seed", "displayNameKey": "Procedural.Seed", "portType": "Float"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Line", "displayNameKey": "PictureNodes.Output.Line", "portType": "FloatX4", "singleValue": "always"},
-    {"id": "distance", "name": "Distance", "displayNameKey": "PictureNodes.Output.Distance", "portType": "FloatX4", "singleValue": "always"},
-    {"id": "cellValue", "name": "Cell value", "displayNameKey": "PictureNodes.Output.CellValue", "portType": "FloatX4", "singleValue": "always"},
-    {"id": "center", "name": "Center", "displayNameKey": "PictureNodes.Output.Center", "portType": "FloatX4", "singleValue": "never"},
-    {"id": "cellUv", "name": "Cell UV", "displayNameKey": "PictureNodes.Output.CellUv", "portType": "FloatX4", "singleValue": "never"}
+    {"id": "value", "name": "Line", "displayNameKey": "PictureNodes.Output.Line", "portType": "Float", "singleValue": "always"},
+    {"id": "distance", "name": "Distance", "displayNameKey": "PictureNodes.Output.Distance", "portType": "Float", "singleValue": "always"},
+    {"id": "cellValue", "name": "Cell value", "displayNameKey": "PictureNodes.Output.CellValue", "portType": "Float", "singleValue": "always"},
+    {"id": "center", "name": "Center", "displayNameKey": "PictureNodes.Output.Center", "portType": "FloatX2", "singleValue": "never"},
+    {"id": "cellUv", "name": "Cell UV", "displayNameKey": "PictureNodes.Output.CellUv", "portType": "FloatX2", "singleValue": "never"}
   ],
   "parameters": [
     {"id": "tiles", "name": "Tiles", "displayNameKey": "PictureNodes.TilesKind", "type": "string", "defaultValue": "hexagons", "editor": {"kind": "pictures", "choices": [{"value": "hexagons", "name": "Hexagons", "displayNameKey": "PictureNodes.Tiles.Hexagons"}, {"value": "bricks", "name": "Bricks", "displayNameKey": "PictureNodes.Tiles.Bricks"}, {"value": "triangles", "name": "Triangles", "displayNameKey": "PictureNodes.Tiles.Triangles"}, {"value": "rhombuses", "name": "Rhombuses", "displayNameKey": "PictureNodes.Tiles.Rhombuses"}, {"value": "sphere", "name": "Hexagons on a sphere", "displayNameKey": "PictureNodes.Tiles.Sphere"}]}},

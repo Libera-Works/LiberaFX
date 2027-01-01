@@ -19,6 +19,7 @@ All of the nodes below work in Effect Graphs, Spawn and Update graphs (CPU and G
 | Exponential / Power of Two (Exp / Exp2) | Slow start followed by rapid acceleration | `e^Value` / `2^Value`. |
 | Smoothstep | Smooth S-curve with zero slope at both ends | With `t = clamp((Value - Low) / (High - Low), 0, 1)`, produces `t*t*(3-2*t)`; With Low above High, the curve falls from 1 to 0. Low and High must differ. |
 | Inverse Lerp | Straight line passing through `0` at Start and `1` at End (unclamped) | `(Value - Start) / (End - Start)`. Equal endpoints fail; reversed endpoints are allowed. |
+| Remap | Straight line through **To: lower** at **From: lower** and **To: upper** at **From: upper** (unclamped) | `To lower + (Value - From lower) / (From upper - From lower) * (To upper - To lower)`. Takes a vector too. |
 | Saturate | Diagonal `y = x` clamped flat at `0` and `1` | Value clamped to `[0, 1]`. |
 | Step | Instant hard switch from `0` to `1` at `Edge` | `0` below Edge, otherwise `1`, including at Edge. |
 | Ease | 32 animation curves over `[0, 1]` | Applies one of 31 easing curves (Linear, plus In/Out/InOut for Sine, Quad, Cubic, Quart, Quint, Expo, Circ, Back, Elastic and Bounce), or a curve with [speeds of your own](#ease-speeds), to **Time (0..1)** clamped to `[0, 1]`. |
@@ -100,9 +101,17 @@ A node can say otherwise: open its **Advanced** settings and set **Precision**. 
 
 A node inside a [Graph Group](groups.md) follows the project too. The command line converter reads the choice with [`--project`](batch-conversion.md); without it, it uses Fast.
 
-## Range remapping & error rules
+## Range remapping & error rules {#remap}
 
-Use **Inverse Lerp** followed by **Lerp** to map an input range to an output range; add **Saturate** between them for a clamped remap. A calculation without a result does not end the effect. It gives 0, on the CPU and the GPU: a division by 0, also in Modulo and Inverse Lerp, equal edges in Smoothstep, the square root of a number below 0, and a result that is too large. A [message names the card](troubleshooting.md#value-replaced).
+**Remap** moves a value from one range to another. For example, with From 0 to 2 and To 10 to 20, an age of 1 second gives 15.
+
+- The four ends are numbers on the card, or wires.
+- **Value** takes a number or a vector. A vector is moved number by number, with the same ranges.
+- A value outside the first range goes outside the second. Add a **Clamp** to stop it.
+- An end may be the larger one: To 1 to 0 turns the value around.
+- A first range without width gives **To: lower**.
+
+A calculation without a result does not end the effect. It gives 0, on the CPU and the GPU: a division by 0, also in Modulo and Inverse Lerp, equal edges in Smoothstep, the square root of a number below 0, and a result that is too large. A [message names the card](troubleshooting.md#value-replaced).
 
 ## Next steps
 

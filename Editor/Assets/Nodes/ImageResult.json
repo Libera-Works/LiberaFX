@@ -12,12 +12,12 @@
   "portCategory": "Parameter",
   "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
   "inputPorts": [
-    {"id": "color", "name": "Color", "displayNameKey": "Procedural.Output", "portType": "FloatX4"},
+    {"id": "color", "name": "Color", "displayNameKey": "Procedural.Output", "portType": "Color"},
     {"id": "r", "name": "R", "portType": "FloatX4"},
     {"id": "g", "name": "G", "portType": "FloatX4"},
     {"id": "b", "name": "B", "portType": "FloatX4"},
     {"id": "a", "name": "A", "portType": "FloatX4"},
-    {"id": "normal", "name": "Normal", "displayNameKey": "PictureNodes.Normal", "portType": "FloatX4"},
+    {"id": "normal", "name": "Normal", "displayNameKey": "PictureNodes.Normal", "portType": "FloatX3"},
     {"id": "start", "name": "Start", "displayNameKey": "PictureNodes.Repeat.Start", "portType": "FloatX4", "enabledWhen": {"parameter": "repeat", "equals": true}},
     {"id": "next", "name": "Next", "displayNameKey": "PictureNodes.Repeat.Next", "portType": "FloatX4", "enabledWhen": {"parameter": "repeat", "equals": true}}
   ],

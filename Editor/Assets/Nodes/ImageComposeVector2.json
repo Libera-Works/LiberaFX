@@ -14,11 +14,11 @@
   "pixelOperator": "libera.nodes.image/ComposeVector2",
   "calculation": true,
   "inputPorts": [
-    {"id": "x", "name": "X", "displayNameKey": "Procedural.ComponentX", "portType": "FloatX4"},
-    {"id": "y", "name": "Y", "displayNameKey": "Procedural.ComponentY", "portType": "FloatX4"}
+    {"id": "x", "name": "X", "displayNameKey": "Procedural.ComponentX", "portType": "Float"},
+    {"id": "y", "name": "Y", "displayNameKey": "Procedural.ComponentY", "portType": "Float"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX2", "singleValue": "never"}
   ],
   "parameters": []
 }

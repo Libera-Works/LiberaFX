@@ -118,6 +118,11 @@ rows).
   and 1 wraps, output `value`. The first wire on an input sets the type: Float, Vector 2 to 4, Color, Bool, Matrix.
   Unwired inputs are the numbers of the parameters `in0`, …. In kernel text: `choose(["wrap",] index, a, b, …)`, no
   Matrix.
+- Take a value from one range to another with **Remap** (`Remap`, in every graph, CPU and GPU; `ImageRemap` in a
+  picture): `a` is the value, `inLower` and `inUpper` the range it comes from, `outLower` and `outUpper` the range it goes
+  to; each of the four is a number on the card and an input for one number. Output `value` has the type of `a` (Float,
+  Vector 2 to 4). It does not stop at the ends: put a Clamp after it. When `inLower` = `inUpper` it gives `outLower`.
+  Use it in place of Subtract, Divide, Multiply and Add.
 - In the Update stage of a CPU particle, keep a value for that graph only with a **Variable** (`Variable`: `name`,
   `type` Float, FloatX2 to FloatX4, Color or Bool, `initial`), **Set Variable** (`SetVariable`: `signal`, `value`,
   `then`) and **Read Variable** (`ReadVariable`: output `value`). Read and Set need the variable's `name` and the same

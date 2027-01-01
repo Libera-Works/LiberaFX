@@ -92,5 +92,6 @@
   "Ribbon.ListDescription.Short": "リボンが通る位置のリストです",
   "Scalability.Help.Short": "品質ティアごとに値を変えます",
   "ScalarMath.Help.Ease.Short": "0〜1 の進み方に緩急をつけます",
-  "ScalarMath.Help.InverseLerp.Short": "開始値〜終了値のどこにあるかを返します"
+  "ScalarMath.Help.InverseLerp.Short": "開始値〜終了値のどこにあるかを返します",
+  "ScalarMath.Help.Remap.Short": "数の範囲を、別の範囲へ移します"
 }

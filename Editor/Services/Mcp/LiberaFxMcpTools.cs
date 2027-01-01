@@ -444,7 +444,7 @@ public sealed partial class LiberaFxMcpTools
     }
 
     [McpServerTool(Name = "libera_graph_connect_nodes", Destructive = false, OpenWorld = false)]
-    [Description("Connect two pins: sourceId, sourcePortId, targetId, targetPortId. An input takes one wire (Signal inputs take several): remove the old wire first with libera_graph_disconnect_nodes. A Group Input or another input or output card without a wire takes the type of this one. A refusal names the ports that exist.")]
+    [Description("Connect two pins: sourceId, sourcePortId, targetId, targetPortId. An input takes one wire (Signal inputs take several): remove the old wire first with libera_graph_disconnect_nodes. A Group Input or another input or output card without a wire takes the type of this one. In a Procedural Texture or Material an input for a direction (FloatX3) refuses a number and a UV; the others take every width. A refusal names the ports that exist.")]
     public static async Task<string> ConnectNodes(
         ActiveGraphProvider activeGraph,
         [Description("Source node ID.")] string sourceId,

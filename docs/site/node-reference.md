@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 488 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 492 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -29,13 +29,13 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
   - [Emission (5)](#family-group-emission)
 - [Values and math](#category-values)
   - [Parameter nodes (7)](#family-13)
-  - [Math (47)](#family-9)
-    - [Scalar operations (29)](#family-9-scalars)
+  - [Math (48)](#family-9)
+    - [Scalar operations (30)](#family-9-scalars)
     - [Angles and trigonometry (11)](#family-9-angles)
     - [Integers and conversions (6)](#family-9-integers)
     - [Time (1)](#family-9-time)
-  - [Vectors (54)](#family-18)
-    - [Vector arithmetic (24)](#family-18-arithmetic)
+  - [Vectors (57)](#family-18)
+    - [Vector arithmetic (27)](#family-18-arithmetic)
     - [Components and conversions (20)](#family-18-components)
     - [Geometry (10)](#family-18-geometry)
   - [Matrices / Transforms (14)](#family-10)
@@ -1049,6 +1049,22 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
   - B `b` (`float`): `1.0`
   - Precision `precision` (`string`): `""`
 
+<span id="node-remap"></span>
+##### Remap
+
+`Remap` — Moves Value from one range to another: From: lower becomes To: lower, From: upper becomes To: upper, and the rest lies in between. Values outside the first range go outside the second; add Clamp to stop them. A vector is moved number by number.
+
+- **Inputs:** Value `a`: `Float`, From: lower `inLower`: `Float`, From: upper `inUpper`: `Float`, To: lower `outLower`: `Float`, To: upper `outUpper`: `Float`
+- **Outputs:** Value `value`: `Float`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Also found by:** `Map Range`
+- **Settings and defaults:**
+  - Value `a` (`float`): `0.0`
+  - From: lower `inLower` (`float`): `0.0`
+  - From: upper `inUpper` (`float`): `1.0`
+  - To: lower `outLower` (`float`): `0.0`
+  - To: upper `outUpper` (`float`): `1.0`
+
 <span id="node-round"></span>
 ##### Round
 
@@ -1603,6 +1619,54 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - A `a` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
   - B `b` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
+
+<span id="node-remapvector2"></span>
+##### Remap Vector2
+
+`RemapVector2` — Moves Value from one range to another: From: lower becomes To: lower, From: upper becomes To: upper, and the rest lies in between. Values outside the first range go outside the second; add Clamp to stop them. A vector is moved number by number.
+
+- **Inputs:** Value `a`: `FloatX2`, From: lower `inLower`: `Float`, From: upper `inUpper`: `Float`, To: lower `outLower`: `Float`, To: upper `outUpper`: `Float`
+- **Outputs:** Value `value`: `FloatX2`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Also found by:** `Map Range`
+- **Settings and defaults:**
+  - Value `a` (`vector2`): `[0.0, 0.0]`
+  - From: lower `inLower` (`float`): `0.0`
+  - From: upper `inUpper` (`float`): `1.0`
+  - To: lower `outLower` (`float`): `0.0`
+  - To: upper `outUpper` (`float`): `1.0`
+
+<span id="node-remapvector3"></span>
+##### Remap Vector3
+
+`RemapVector3` — Moves Value from one range to another: From: lower becomes To: lower, From: upper becomes To: upper, and the rest lies in between. Values outside the first range go outside the second; add Clamp to stop them. A vector is moved number by number.
+
+- **Inputs:** Value `a`: `FloatX3`, From: lower `inLower`: `Float`, From: upper `inUpper`: `Float`, To: lower `outLower`: `Float`, To: upper `outUpper`: `Float`
+- **Outputs:** Value `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Also found by:** `Map Range`
+- **Settings and defaults:**
+  - Value `a` (`vector3`): `[0.0, 0.0, 0.0]`
+  - From: lower `inLower` (`float`): `0.0`
+  - From: upper `inUpper` (`float`): `1.0`
+  - To: lower `outLower` (`float`): `0.0`
+  - To: upper `outUpper` (`float`): `1.0`
+
+<span id="node-remapvector4"></span>
+##### Remap Vector4
+
+`RemapVector4` — Moves Value from one range to another: From: lower becomes To: lower, From: upper becomes To: upper, and the rest lies in between. Values outside the first range go outside the second; add Clamp to stop them. A vector is moved number by number.
+
+- **Inputs:** Value `a`: `FloatX4`, From: lower `inLower`: `Float`, From: upper `inUpper`: `Float`, To: lower `outLower`: `Float`, To: upper `outUpper`: `Float`
+- **Outputs:** Value `value`: `FloatX4`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Also found by:** `Map Range`
+- **Settings and defaults:**
+  - Value `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+  - From: lower `inLower` (`float`): `0.0`
+  - From: upper `inUpper` (`float`): `1.0`
+  - To: lower `outLower` (`float`): `0.0`
+  - To: upper `outUpper` (`float`): `1.0`
 
 <span id="node-subtractvector2"></span>
 ##### Subtract Vector2
@@ -5008,8 +5072,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageAlphaMask` — Combines RGB color with a separate alpha mask.
 
-- **Inputs:** Input A `color`: `FloatX4`, Input B `mask`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** Input A `color`: `Color`, Input B `mask`: `Float`
+- **Outputs:** Value `value`: `Color`
 - **Usable in:** Procedural Texture, Procedural Material
 
 <span id="node-imagebreak"></span>
@@ -5018,7 +5082,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageBreak` — Gives each channel as a pin of its own, in all colours.
 
 - **Inputs:** Value `a`: `FloatX4`
-- **Outputs:** X `value`: `FloatX4`, Y `y`: `FloatX4`, Z `z`: `FloatX4`, W `w`: `FloatX4`
+- **Outputs:** X `value`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Also found by:** `Split`
 
@@ -5027,8 +5091,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageCameraFade` — 0 closer to the camera than the fade start, rising to 1 over the fade length. Multiply alpha by it so particles vanish before they touch the camera.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Fade start (m) `fadeStart` (`float`): `0.2`
@@ -5040,7 +5104,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageChannel` — Extracts a single R/G/B/A component.
 
 - **Inputs:** Input A `a`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Component `channel` (`int`): `0`
@@ -5050,8 +5114,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageChecker` — Generates a checkerboard pattern.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Repeat U `repeatU` (`float`): `8`
@@ -5074,8 +5138,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageColorRamp` — Maps grayscale values to a color gradient.
 
-- **Inputs:** Input A `a`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** Input A `a`: `Float`
+- **Outputs:** Value `value`: `Color`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Keys `keys` (`colorKeys`): `[]`
@@ -5095,8 +5159,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageComposeVector2` — Packs two scalars into a Vector2.
 
-- **Inputs:** X (U) `x`: `FloatX4`, Y (V) `y`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** X (U) `x`: `Float`, Y (V) `y`: `Float`
+- **Outputs:** Value `value`: `FloatX2`
 - **Usable in:** Procedural Texture, Procedural Material
 
 <span id="node-imagecomposevector3"></span>
@@ -5104,8 +5168,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageComposeVector3` — Packs three scalars into a Vector3.
 
-- **Inputs:** X (U) `x`: `FloatX4`, Y (V) `y`: `FloatX4`, Z (B) `z`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** X (U) `x`: `Float`, Y (V) `y`: `Float`, Z (B) `z`: `Float`
+- **Outputs:** Value `value`: `FloatX3`
 - **Usable in:** Procedural Texture, Procedural Material
 
 <span id="node-imagecomposevector4"></span>
@@ -5113,7 +5177,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageComposeVector4` — Packs four scalars into a Vector4.
 
-- **Inputs:** X (U) `x`: `FloatX4`, Y (V) `y`: `FloatX4`, Z (B) `z`: `FloatX4`, W (A) `w`: `FloatX4`
+- **Inputs:** X (U) `x`: `Float`, Y (V) `y`: `Float`, Z (B) `z`: `Float`, W (A) `w`: `Float`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 
@@ -5146,7 +5210,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageCross` — The direction at a right angle to two others, from X, Y and Z. W is 1. Products above 65,504 are limited.
 
 - **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX3`
 - **Usable in:** Procedural Texture, Procedural Material
 
 <span id="node-imagecurlnoise"></span>
@@ -5154,8 +5218,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageCurlNoise` — A swirling flow that never piles up, as red (across) and green (up). 0.5 stands still. Use it as the map of Displace with Read map as: Vector. It tiles.
 
-- **Inputs:** UV `uv`: `FloatX4`, Seed `extraSeed`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`, Seed `extraSeed`: `Float`
+- **Outputs:** Value `value`: `FloatX2`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Scale `scaleU` (`int`): `4`
@@ -5185,8 +5249,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageDepthFade` — 0 where the scene is right behind the pixel, rising to 1 at the fade distance. Multiply alpha by it to soften where smoke meets the ground. 1 where the engine has no scene depth.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Material
 - **Needs from the engine:** Soft particles (Depth Fade) ([what each renderer can draw](engine-differences.md#renderers))
 - **Settings and defaults:**
@@ -5197,7 +5261,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageDisplace` — Moves a picture by another picture, the map. 0.5 in the map does not move it. Without a picture it gives the moved UV.
 
-- **Inputs:** Picture `picture`: `FloatX4`, Map `map`: `FloatX4`, Mask `mask`: `FloatX4`
+- **Inputs:** Picture `picture`: `FloatX4`, Map `map`: `FloatX4`, Mask `mask`: `Float`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
@@ -5210,8 +5274,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageDistanceToLines` — How far a pixel is from the edge of a drawn line: 0 on the edge, positive inside, negative outside, in widths of the picture. A core, a rim, an ink line and the light around it are bands of this one number, for example with a Color Ramp. Strips are runs of points, each with its place, its width and its light fall (how much faster the distance grows outside). Up to four sets have a distance each. It runs only when the texture is computed, and drawing costs one texture read. Keep this texture still: without time and wired values it is computed once and shared by all effects that play. Move, colour or fade it in the material that reads it.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Distance `value`: `FloatX4`, Distance of set 1 `distance1`: `FloatX4`, Distance of set 2 `distance2`: `FloatX4`, Distance of set 3 `distance3`: `FloatX4`, All four distances `all`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Distance `value`: `Float`, Distance of set 1 `distance1`: `Float`, Distance of set 2 `distance2`: `Float`, Distance of set 3 `distance3`: `Float`, All four distances `all`: `FloatX4`
 - **Usable in:** Procedural Texture
 - **Settings and defaults:**
   - Lines from `linesFrom` (`string`): `"drawn"`
@@ -5228,8 +5292,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageDistortionRing` — Generates shockwave ring distortion offsets.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `FloatX2`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Radius `radius` (`float`): `0.65`
@@ -5253,7 +5317,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageDot` — Multiplies the channels in pairs and adds the products. For two directions of length 1 it is 1 where they agree, 0 at a right angle and -1 where they are opposite. Products above 65,504 are limited.
 
 - **Inputs:** A `a`: `FloatX4`, B `b`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Channels used `components` (`string`): `"2"`
@@ -5263,8 +5327,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageExposureCompensation` — Takes the camera's exposure out of a colour; the opacity stays. 0: it follows the exposure, as a campfire does. 1: it looks the same at every exposure, as magic fire may. Put it last, before the output. Unreal: the view's exposure. Unity: Post Exposure of Color Adjustments (URP). Godot: no change, because the camera's exposure does not reach these materials.
 
-- **Inputs:** Input A `a`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** Input A `a`: `Color`
+- **Outputs:** Value `value`: `Color`
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Exposure compensation (0-1) `exposureCompensation` (`float`): `0`
@@ -5274,8 +5338,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageFlipbookUV` — Computes flipbook cell UV coordinates.
 
-- **Inputs:** UV `uv`: `FloatX4`, Phase (frame) `phase`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`, Phase (frame) `phase`: `Float`
+- **Outputs:** Value `value`: `FloatX2`
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Columns `columns` (`int`): `1`
@@ -5299,7 +5363,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageFresnel` — A glow at the rim of a surface, for shields, bubbles, ghosts and glass. 0 where the surface faces the camera, 1 where it is seen from the side; Exponent makes the rim thinner, and Glow Middle turns it round. Both sides of a surface give the same. It needs a round surface: a sprite that faces the camera or a flat ribbon is 0 nearly everywhere. The picture shows a ball. Colour it with a Color Ramp, or multiply the opacity by it.
 
 - **Inputs:** None
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Glow `glow` (`string`): `"rim"`
@@ -5320,8 +5384,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageLastPicture` — The picture of the step before, in a texture that has Repeat turned on at its Result. In Next it reads one whole cell: this one, or the one so many Cells right and Cells up. With the six-fold mirror the second direction is 60 degrees from the first. In the rest of the graph it reads the finished picture at the UV. Value has all four channels, X to W have one each. Number tells which of several pictures is being made, for example as the Seed of a noise in Start; the input Picture number chooses one of them when they are finished.
 
-- **Inputs:** UV `uv`: `FloatX4`, Picture number `picture`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`, X `x`: `FloatX4`, Y `y`: `FloatX4`, Z `z`: `FloatX4`, W `w`: `FloatX4`, Number `number`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`, Picture number `picture`: `Float`
+- **Outputs:** Value `value`: `FloatX4`, X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`, Number `number`: `Float`
 - **Usable in:** Procedural Texture
 - **Settings and defaults:**
   - Cells right `cellsRight` (`int`): `0`
@@ -5334,7 +5398,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageLength` — The length of a vector. For X and Y it is the distance from 0, 0. The result is limited to 65,504.
 
 - **Inputs:** A `a`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Channels used `components` (`string`): `"2"`
@@ -5355,8 +5419,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageLinear` — Generates a directional linear gradient.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Direction U `directionU` (`float`): `1`
@@ -5416,8 +5480,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageNoise` — A noise that always tiles, 0 to 1. Choose its kind from the list of pictures: Perlin, Simplex, Worley, Voronoi, fBm, Turbulence, Ridged, Gabor, blue noise and more. Voronoi borders and Worley F1 are dark at the border or the point and bright away from it; for bright lines, invert the picture. Scale is the number of cells across, a whole number.
 
-- **Inputs:** UV `uv`: `FloatX4`, Seed `extraSeed`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`, Cell value `cellValue`: `FloatX4`, Center `center`: `FloatX4`, Cell UV `cellUv`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`, Seed `extraSeed`: `Float`
+- **Outputs:** Value `value`: `Float`, Cell value `cellValue`: `Float`, Center `center`: `FloatX2`, Cell UV `cellUv`: `FloatX2`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Noise kind `noise` (`string`): `"perlin"` — Options: White `white` / Value `value` / Perlin `perlin` / Simplex `simplex` / Worley F1 `worleyF1` / Worley F2 `worleyF2` / Worley F2 − F1 `worleyF2MinusF1` / Voronoi cells `voronoiCells` / Voronoi borders `voronoiBorders` / fBm `fbm` / Turbulence `turbulence` / Ridged `ridged` / Gabor `gabor` / Blue `blue`
@@ -5451,8 +5515,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageNormalMap` — Derives a tangent-space normal map from height.
 
-- **Inputs:** Input A `height`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** Input A `height`: `Float`
+- **Outputs:** Value `value`: `FloatX3`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Strength `strength` (`float`): `2`
@@ -5464,8 +5528,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageOutput` — Combines final color and alpha for output.
 
-- **Inputs:** Input A `a`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** Input A `a`: `Color`
+- **Outputs:** Value `value`: `Color`
 - **Usable in:** Procedural Texture, Procedural Material
 
 <span id="node-imageparticleage"></span>
@@ -5474,7 +5538,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageParticleAge` — Reads particle age in seconds.
 
 - **Inputs:** None
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Material
 
 <span id="node-imageparticlecolor"></span>
@@ -5483,7 +5547,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageParticleColor` — The colour this draw has after its Render Graph: the particle's own colour, unless the Render Graph changes it.
 
 - **Inputs:** None
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `Color`
 - **Usable in:** Procedural Material
 
 <span id="node-imageparticlelife"></span>
@@ -5492,7 +5556,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageParticleLife` — Reads particle lifetime in seconds.
 
 - **Inputs:** None
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Material
 
 <span id="node-imageparticlenormalizedage"></span>
@@ -5501,7 +5565,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageParticleNormalizedAge` — Reads particle normalized age (0-1).
 
 - **Inputs:** None
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Material
 
 <span id="node-imageparticleparam"></span>
@@ -5522,7 +5586,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageParticleSeed` — Reads per-particle random seed.
 
 - **Inputs:** None
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Material
 
 <span id="node-imagepixelsize"></span>
@@ -5531,7 +5595,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImagePixelSize` — How large a pixel is in the UV, X across and Y up: 0.01 when the picture is 100 pixels wide on the screen. It gets larger the farther away the picture is. For detail that goes away at small sizes. In a texture: 1 divided by its resolution.
 
 - **Inputs:** None
-- **Outputs:** Value `value`: `FloatX4`, X `x`: `FloatX4`, Y `y`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX2`, X `x`: `Float`, Y `y`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 
 <span id="node-imagepolaruv"></span>
@@ -5539,8 +5603,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImagePolarUV` — The angle around a center (0 to 1 for a whole turn, clockwise from above) and the distance from it, as a UV. Patterns after it become rays, rings and swirls. Whole numbers across meet at the seam.
 
-- **Inputs:** UV `uv`: `FloatX4`, Center `center`: `FloatX4`
-- **Outputs:** Polar UV `value`: `FloatX4`, Angle `angle`: `FloatX4`, Distance `distance`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`, Center `center`: `FloatX2`
+- **Outputs:** Polar UV `value`: `FloatX2`, Angle `angle`: `Float`, Distance `distance`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Surface `surface` (`string`): `"flat"`
@@ -5565,8 +5629,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageRadial` — Generates a radial falloff gradient from center.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Center U `centerU` (`float`): `0.5`
@@ -5578,22 +5642,22 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageRemap` — Moves a range of numbers to another one. The lower end of the first becomes the lower end of the second, and so on. Numbers outside are not limited; put a Clamp after it for that. A first range without width gives the lower end of the second.
 
-- **Inputs:** Input A `a`: `FloatX4`
+- **Inputs:** Value `a`: `FloatX4`
 - **Outputs:** Value `value`: `FloatX4`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Also found by:** `Map Range`
 - **Settings and defaults:**
-  - From: lower `inLower` (`float`): `0`
-  - From: upper `inUpper` (`float`): `1`
-  - To: lower `outLower` (`float`): `0`
-  - To: upper `outUpper` (`float`): `1`
+  - From: lower `inLower` (`float`): `0.0`
+  - From: upper `inUpper` (`float`): `1.0`
+  - To: lower `outLower` (`float`): `0.0`
+  - To: upper `outUpper` (`float`): `1.0`
 
 <span id="node-imageresult"></span>
 #### Result
 
 `ImageResult` — The result of the image graph: wire a colour to Color, or turn on separate channels and wire or set R, G, B and A. Normal, in a material, is where its surface seems to face: Fresnel and Surface Normal see it. It changes the look only; particles that leave the model follow the model's own normals. Repeat, in a texture, runs the graph again and again over its own picture: Start is the picture before the first step, and Next is one step.
 
-- **Inputs:** Output `color`: `FloatX4`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`, Normal `normal`: `FloatX4`, Start `start`: `FloatX4`, Next `next`: `FloatX4`
+- **Inputs:** Output `color`: `Color`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`, Normal `normal`: `FloatX3`, Start `start`: `FloatX4`, Next `next`: `FloatX4`
 - **Outputs:** None
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
@@ -5619,8 +5683,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageRing` — Generates a ring mask with configurable radius and thickness.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Center U `centerU` (`float`): `0.5`
@@ -5643,8 +5707,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageScrollUV` — Moves the UV by whole turns in a number of seconds, so a picture that tiles ends as it began. Put it before a picture; Noise has its own Scroll.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `FloatX2`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Turns across `turnsU` (`int`): `0`
@@ -5656,8 +5720,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageShape` — One polygon or star, filled or as an outline. Distance is 0 at the edge and 1 in the middle, as with Tiles, and negative outside. A polygon stands on a flat side; a star has a tip above.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Shape `value`: `FloatX4`, Outline `outline`: `FloatX4`, Distance `distance`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Shape `value`: `Float`, Outline `outline`: `Float`, Distance `distance`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Shape `shape` (`string`): `"polygon"` — Options: Polygon `polygon` / Star `star`
@@ -5697,8 +5761,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageSpriteFlipbook` — Samples and crossfades sprite flipbook cells.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `Color`
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Texture slot (0–31) `textureSlot` (`int`): `0`
@@ -5708,8 +5772,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageSpriteFlipbookUV` — Reads current or next sprite cell UV.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `FloatX2`
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Cell `spriteCell` (`int`): `0`
@@ -5720,7 +5784,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageSpriteTime` — Reads sprite playback phase, frame, or blend.
 
 - **Inputs:** None
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Value `spriteValue` (`int`): `0`
@@ -5741,8 +5805,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageStripes` — Generates repeating stripe bands.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Frequency U `frequencyU` (`float`): `8`
@@ -5764,7 +5828,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageSurfaceNormal` — The direction in which the surface faces, each axis -1 to 1. Space World: X right, Y up, Z forward in the world. Space Camera: X right and Y up in the picture, Z towards the viewer. For light that you paint yourself: a Dot with a direction is bright on that side. Turned to the side that one sees. 0 where there is no surface.
 
 - **Inputs:** None
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX3`
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Space `space` (`string`): `"world"`
@@ -5775,8 +5839,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageTextureSample` — Samples an engine or connected texture slot.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `Color`
 - **Usable in:** Procedural Material
 - **Settings and defaults:**
   - Texture slot (0–31) `textureSlot` (`int`): `0`
@@ -5786,8 +5850,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageTiles` — Hexagons, bricks, triangles or rhombuses that always tile. Line draws their edges. Distance is 0 at the edge and 1 in the middle of a tile. Cell value is a random number for each tile, Center is the UV of its middle, and Cell UV goes from 0 to 1 inside it.
 
-- **Inputs:** UV `uv`: `FloatX4`, Seed `extraSeed`: `FloatX4`
-- **Outputs:** Line `value`: `FloatX4`, Distance `distance`: `FloatX4`, Cell value `cellValue`: `FloatX4`, Center `center`: `FloatX4`, Cell UV `cellUv`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`, Seed `extraSeed`: `Float`
+- **Outputs:** Line `value`: `Float`, Distance `distance`: `Float`, Cell value `cellValue`: `Float`, Center `center`: `FloatX2`, Cell UV `cellUv`: `FloatX2`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Tiles `tiles` (`string`): `"hexagons"` — Options: Hexagons `hexagons` / Bricks `bricks` / Triangles `triangles` / Rhombuses `rhombuses` / Hexagons on a sphere `sphere`
@@ -5806,7 +5870,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageTime` — Outputs elapsed effect time in seconds.
 
 - **Inputs:** None
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `Float`
 - **Usable in:** Procedural Texture, Procedural Material
 
 <span id="node-imagetransformuv"></span>
@@ -5814,8 +5878,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageTransformUV` — Offsets, rotates, and scales UV coordinates.
 
-- **Inputs:** UV `uv`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`
+- **Outputs:** Value `value`: `FloatX2`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Scale U `scaleU` (`float`): `1`
@@ -5832,7 +5896,7 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 `ImageUV` — Generates normalized 0-1 texture coordinates.
 
 - **Inputs:** None
-- **Outputs:** Value `value`: `FloatX4`
+- **Outputs:** Value `value`: `FloatX2`
 - **Usable in:** Procedural Texture, Procedural Material
 
 <span id="node-imagewarpuv"></span>
@@ -5840,8 +5904,8 @@ This reference covers 488 built-in authoring definitions. Some typed variants ar
 
 `ImageWarpUV` — Distorts UV coordinates using an input offset.
 
-- **Inputs:** UV `uv`: `FloatX4`, Offset `offset`: `FloatX4`
-- **Outputs:** Value `value`: `FloatX4`
+- **Inputs:** UV `uv`: `FloatX2`, Offset `offset`: `FloatX2`
+- **Outputs:** Value `value`: `FloatX2`
 - **Usable in:** Procedural Texture, Procedural Material
 - **Settings and defaults:**
   - Amplitude `amplitude` (`float`): `0.1`

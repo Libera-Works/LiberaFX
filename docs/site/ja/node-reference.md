@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 488 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 492 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -29,13 +29,13 @@ title: 標準ノード図鑑
   - [Emission (5)](#family-group-emission)
 - [値と演算](#category-values)
   - [パラメーターノード (7)](#family-13)
-  - [算術 (47)](#family-9)
-    - [スカラー演算 (29)](#family-9-scalars)
+  - [算術 (48)](#family-9)
+    - [スカラー演算 (30)](#family-9-scalars)
     - [角度と三角関数 (11)](#family-9-angles)
     - [整数と型変換 (6)](#family-9-integers)
     - [時間 (1)](#family-9-time)
-  - [ベクトル (54)](#family-18)
-    - [ベクトル演算 (24)](#family-18-arithmetic)
+  - [ベクトル (57)](#family-18)
+    - [ベクトル演算 (27)](#family-18-arithmetic)
     - [成分と型変換 (20)](#family-18-components)
     - [幾何演算 (10)](#family-18-geometry)
   - [行列 / Transform (14)](#family-10)
@@ -1049,6 +1049,22 @@ title: 標準ノード図鑑
   - B `b` (`float`): `1.0`
   - 精度 `precision` (`string`): `""`
 
+<span id="node-remap"></span>
+##### 範囲の変換
+
+`Remap` — 値を、ある範囲から別の範囲へ移します。「元の下端」は「先の下端」に、「元の上端」は「先の上端」になり、ほかの値はその間に入ります。元の範囲の外の値は、先の範囲の外へ出ます。止めるには Clamp を足します。ベクトルは数ごとに移します。
+
+- **入力:** 値 `a`: `Float`, 元の下端 `inLower`: `Float`, 元の上端 `inUpper`: `Float`, 先の下端 `outLower`: `Float`, 先の上端 `outUpper`: `Float`
+- **出力:** 値 `value`: `Float`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **検索でも見つかる語:** `Map Range`
+- **設定と既定値:**
+  - 値 `a` (`float`): `0.0`
+  - 元の下端 `inLower` (`float`): `0.0`
+  - 元の上端 `inUpper` (`float`): `1.0`
+  - 先の下端 `outLower` (`float`): `0.0`
+  - 先の上端 `outUpper` (`float`): `1.0`
+
 <span id="node-round"></span>
 ##### Round
 
@@ -1603,6 +1619,54 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - A `a` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
   - B `b` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
+
+<span id="node-remapvector2"></span>
+##### Remap Vector2
+
+`RemapVector2` — 値を、ある範囲から別の範囲へ移します。「元の下端」は「先の下端」に、「元の上端」は「先の上端」になり、ほかの値はその間に入ります。元の範囲の外の値は、先の範囲の外へ出ます。止めるには Clamp を足します。ベクトルは数ごとに移します。
+
+- **入力:** 値 `a`: `FloatX2`, 元の下端 `inLower`: `Float`, 元の上端 `inUpper`: `Float`, 先の下端 `outLower`: `Float`, 先の上端 `outUpper`: `Float`
+- **出力:** 値 `value`: `FloatX2`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **検索でも見つかる語:** `Map Range`
+- **設定と既定値:**
+  - 値 `a` (`vector2`): `[0.0, 0.0]`
+  - 元の下端 `inLower` (`float`): `0.0`
+  - 元の上端 `inUpper` (`float`): `1.0`
+  - 先の下端 `outLower` (`float`): `0.0`
+  - 先の上端 `outUpper` (`float`): `1.0`
+
+<span id="node-remapvector3"></span>
+##### Remap Vector3
+
+`RemapVector3` — 値を、ある範囲から別の範囲へ移します。「元の下端」は「先の下端」に、「元の上端」は「先の上端」になり、ほかの値はその間に入ります。元の範囲の外の値は、先の範囲の外へ出ます。止めるには Clamp を足します。ベクトルは数ごとに移します。
+
+- **入力:** 値 `a`: `FloatX3`, 元の下端 `inLower`: `Float`, 元の上端 `inUpper`: `Float`, 先の下端 `outLower`: `Float`, 先の上端 `outUpper`: `Float`
+- **出力:** 値 `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **検索でも見つかる語:** `Map Range`
+- **設定と既定値:**
+  - 値 `a` (`vector3`): `[0.0, 0.0, 0.0]`
+  - 元の下端 `inLower` (`float`): `0.0`
+  - 元の上端 `inUpper` (`float`): `1.0`
+  - 先の下端 `outLower` (`float`): `0.0`
+  - 先の上端 `outUpper` (`float`): `1.0`
+
+<span id="node-remapvector4"></span>
+##### Remap Vector4
+
+`RemapVector4` — 値を、ある範囲から別の範囲へ移します。「元の下端」は「先の下端」に、「元の上端」は「先の上端」になり、ほかの値はその間に入ります。元の範囲の外の値は、先の範囲の外へ出ます。止めるには Clamp を足します。ベクトルは数ごとに移します。
+
+- **入力:** 値 `a`: `FloatX4`, 元の下端 `inLower`: `Float`, 元の上端 `inUpper`: `Float`, 先の下端 `outLower`: `Float`, 先の上端 `outUpper`: `Float`
+- **出力:** 値 `value`: `FloatX4`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **検索でも見つかる語:** `Map Range`
+- **設定と既定値:**
+  - 値 `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+  - 元の下端 `inLower` (`float`): `0.0`
+  - 元の上端 `inUpper` (`float`): `1.0`
+  - 先の下端 `outLower` (`float`): `0.0`
+  - 先の上端 `outUpper` (`float`): `1.0`
 
 <span id="node-subtractvector2"></span>
 ##### Vector2 減算
@@ -5008,8 +5072,8 @@ title: 標準ノード図鑑
 
 `ImageAlphaMask` — RGB の色に別のアルファマスクを適用します。
 
-- **入力:** 入力 A `color`: `FloatX4`, 入力 B `mask`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** 入力 A `color`: `Color`, 入力 B `mask`: `Float`
+- **出力:** 値 `value`: `Color`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagebreak"></span>
@@ -5018,7 +5082,7 @@ title: 標準ノード図鑑
 `ImageBreak` — チャンネルを 1 つずつ、別のピンに出します。どの色にも同じ値が入ります。
 
 - **入力:** Value `a`: `FloatX4`
-- **出力:** X `value`: `FloatX4`, Y `y`: `FloatX4`, Z `z`: `FloatX4`, W `w`: `FloatX4`
+- **出力:** X `value`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 - **検索でも見つかる語:** `Split`
 
@@ -5027,8 +5091,8 @@ title: 標準ノード図鑑
 
 `ImageCameraFade` — カメラからフェードの開始より近いと 0、フェードの長さをかけて 1 になります。アルファに掛けると、カメラにぶつかる前に粒が消えます。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - フェードの開始 (m) `fadeStart` (`float`): `0.2`
@@ -5040,7 +5104,7 @@ title: 標準ノード図鑑
 `ImageChannel` — RGBA から指定チャンネル（R/G/B/A）を取り出します。
 
 - **入力:** 入力 A `a`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 取り出す成分 `channel` (`int`): `0`
@@ -5050,8 +5114,8 @@ title: 標準ノード図鑑
 
 `ImageChecker` — 格子状（市松模様）のパターンを生成します。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 繰り返し U `repeatU` (`float`): `8`
@@ -5074,8 +5138,8 @@ title: 標準ノード図鑑
 
 `ImageColorRamp` — グレースケール値に色のグラデーションを割り当てます。
 
-- **入力:** 入力 A `a`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** 入力 A `a`: `Float`
+- **出力:** 値 `value`: `Color`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - キー `keys` (`colorKeys`): `[]`
@@ -5095,8 +5159,8 @@ title: 標準ノード図鑑
 
 `ImageComposeVector2` — 2 つの数値から Vector2 を組み立てます。
 
-- **入力:** X（U） `x`: `FloatX4`, Y（V） `y`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** X（U） `x`: `Float`, Y（V） `y`: `Float`
+- **出力:** 値 `value`: `FloatX2`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagecomposevector3"></span>
@@ -5104,8 +5168,8 @@ title: 標準ノード図鑑
 
 `ImageComposeVector3` — 3 つの数値から Vector3 を組み立てます。
 
-- **入力:** X（U） `x`: `FloatX4`, Y（V） `y`: `FloatX4`, Z（B） `z`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** X（U） `x`: `Float`, Y（V） `y`: `Float`, Z（B） `z`: `Float`
+- **出力:** 値 `value`: `FloatX3`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagecomposevector4"></span>
@@ -5113,7 +5177,7 @@ title: 標準ノード図鑑
 
 `ImageComposeVector4` — 4 つの数値から Vector4 を組み立てます。
 
-- **入力:** X（U） `x`: `FloatX4`, Y（V） `y`: `FloatX4`, Z（B） `z`: `FloatX4`, W（A） `w`: `FloatX4`
+- **入力:** X（U） `x`: `Float`, Y（V） `y`: `Float`, Z（B） `z`: `Float`, W（A） `w`: `Float`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 
@@ -5146,7 +5210,7 @@ title: 標準ノード図鑑
 `ImageCross` — 2 つの向きの両方に直角な向きを、X、Y、Z から求めます。W は 1 です。65,504 を超える積は制限されます。
 
 - **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** Value `value`: `FloatX3`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagecurlnoise"></span>
@@ -5154,8 +5218,8 @@ title: 標準ノード図鑑
 
 `ImageCurlNoise` — たまらずに渦を巻く流れを、赤（横）と緑（縦）で返します。0.5 では動きません。ディスプレイスのマップにつなぎ、「マップの読み方」を「ベクトル」にします。つなぎ目なく並びます。
 
-- **入力:** UV `uv`: `FloatX4`, シード `extraSeed`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`, シード `extraSeed`: `Float`
+- **出力:** 値 `value`: `FloatX2`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - スケール `scaleU` (`int`): `4`
@@ -5185,8 +5249,8 @@ title: 標準ノード図鑑
 
 `ImageDepthFade` — ピクセルのすぐ後ろにシーンがある所で 0、フェードの距離で 1 になります。アルファに掛けると、煙が地面と交わる線がぼけます。シーンの深度を読めないエンジンでは 1 です。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Material
 - **エンジンに必要な機能:** ソフトパーティクル（Depth Fade）（[レンダラーごとの表](engine-differences.md#renderers)）
 - **設定と既定値:**
@@ -5197,7 +5261,7 @@ title: 標準ノード図鑑
 
 `ImageDisplace` — 画像を、別の画像（マップ）でずらします。マップの 0.5 の場所は動きません。画像をつながないと、ずらした UV を返します。
 
-- **入力:** 画像 `picture`: `FloatX4`, マップ `map`: `FloatX4`, マスク `mask`: `FloatX4`
+- **入力:** 画像 `picture`: `FloatX4`, マップ `map`: `FloatX4`, マスク `mask`: `Float`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
@@ -5210,8 +5274,8 @@ title: 標準ノード図鑑
 
 `ImageDistanceToLines` — 線の縁までの距離を出します。縁で 0、内側がプラス、外側がマイナスで、単位は絵の幅です。芯、縁取り、インクの線、まわりの光は、どれもこの 1 つの数の帯です（Color Ramp などで色にします）。ストリップは点の並びで、点ごとに位置、幅、光の落ち方（外側で距離がどれだけ速く増えるか）があります。4 つの組まで、それぞれの距離が出ます。計算はテクスチャを作るときだけで、描くときはテクスチャの読み出し 1 回です。このテクスチャは変わらないままにしてください。時間やつないだ値がなければ、計算は 1 回だけで、再生中の全エフェクトが共有します。動き、色、フェードは、それを読むマテリアルで付けます。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 距離 `value`: `FloatX4`, 組 1 の距離 `distance1`: `FloatX4`, 組 2 の距離 `distance2`: `FloatX4`, 組 3 の距離 `distance3`: `FloatX4`, 4 つの距離 `all`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 距離 `value`: `Float`, 組 1 の距離 `distance1`: `Float`, 組 2 の距離 `distance2`: `Float`, 組 3 の距離 `distance3`: `Float`, 4 つの距離 `all`: `FloatX4`
 - **使える場所:** Procedural Texture
 - **設定と既定値:**
   - 線の元 `linesFrom` (`string`): `"drawn"`
@@ -5228,8 +5292,8 @@ title: 標準ノード図鑑
 
 `ImageDistortionRing` — 衝撃波リングの屈折オフセットを生成します。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `FloatX2`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 半径 `radius` (`float`): `0.65`
@@ -5253,7 +5317,7 @@ title: 標準ノード図鑑
 `ImageDot` — チャンネルどうしを掛けて足します。長さ 1 の 2 つの向きでは、同じ向きで 1、直角で 0、反対向きで -1 です。65,504 を超える積は制限されます。
 
 - **入力:** A `a`: `FloatX4`, B `b`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** Value `value`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 使うチャンネル `components` (`string`): `"2"`
@@ -5263,8 +5327,8 @@ title: 標準ノード図鑑
 
 `ImageExposureCompensation` — 色から、カメラの露出を打ち消します。不透明度は変わりません。0：焚き火のように、露出に従います。1：魔法の炎のように、どの露出でも同じ見え方になります。最後に、出力の前につなぎます。Unreal：ビューの露出。Unity：Color Adjustments の Post Exposure（URP）。Godot：カメラの露出がこのマテリアルにかからないので、何も変わりません。
 
-- **入力:** 入力 A `a`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** 入力 A `a`: `Color`
+- **出力:** 値 `value`: `Color`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - 露出の打ち消し（0〜1） `exposureCompensation` (`float`): `0`
@@ -5274,8 +5338,8 @@ title: 標準ノード図鑑
 
 `ImageFlipbookUV` — 連番スプライトシート用のセル UV を計算します。
 
-- **入力:** UV `uv`: `FloatX4`, 位相（フレーム） `phase`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`, 位相（フレーム） `phase`: `Float`
+- **出力:** 値 `value`: `FloatX2`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - 列数 `columns` (`int`): `1`
@@ -5299,7 +5363,7 @@ title: 標準ノード図鑑
 `ImageFresnel` — 面のふちを光らせます。シールド、泡、幽霊、ガラスなどに使います。面がカメラを向いている所は 0、横から見える所は 1 です。指数を大きくすると、ふちが細くなります。光る場所を「中央」にすると、逆になります。面の表と裏は同じ値です。丸みのある面で使います。カメラを向くスプライトや平らなリボンでは、ほぼ全体が 0 です。絵には球を表示します。Color Ramp で色を付けるか、不透明度に掛けてください。
 
 - **入力:** なし
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - 光る場所 `glow` (`string`): `"rim"`
@@ -5320,8 +5384,8 @@ title: 標準ノード図鑑
 
 `ImageLastPicture` — 1 つ前の回の絵を読みます。結果ノードの「繰り返す」がオンのテクスチャで使います。「次の絵」の計算では、マスを 1 つ読みます。同じ場所のマスか、「右へのマス数」「上へのマス数」だけ離れたマスです。ミラーが「六方向」なら、2 つめの向きは 1 つめから 60 度です。それ以外の場所では、できあがった絵を UV の位置で読みます。「値」は 4 チャンネル全部、X から W は 1 つずつです。「番号」は、何枚か作るときの今の絵の番号で、「最初の絵」のノイズのシードなどに使えます。できあがった絵は「絵の番号」の入力で選びます。
 
-- **入力:** UV `uv`: `FloatX4`, 絵の番号 `picture`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`, X `x`: `FloatX4`, Y `y`: `FloatX4`, Z `z`: `FloatX4`, W `w`: `FloatX4`, 番号 `number`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`, 絵の番号 `picture`: `Float`
+- **出力:** 値 `value`: `FloatX4`, X `x`: `Float`, Y `y`: `Float`, Z `z`: `Float`, W `w`: `Float`, 番号 `number`: `Float`
 - **使える場所:** Procedural Texture
 - **設定と既定値:**
   - 右へのマス数 `cellsRight` (`int`): `0`
@@ -5334,7 +5398,7 @@ title: 標準ノード図鑑
 `ImageLength` — ベクトルの長さです。X と Y だけなら、0, 0 からの距離です。結果は 65,504 までです。
 
 - **入力:** A `a`: `FloatX4`
-- **出力:** Value `value`: `FloatX4`
+- **出力:** Value `value`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 使うチャンネル `components` (`string`): `"2"`
@@ -5355,8 +5419,8 @@ title: 標準ノード図鑑
 
 `ImageLinear` — 一方向の線形グラデーションを生成します。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 方向 U `directionU` (`float`): `1`
@@ -5416,8 +5480,8 @@ title: 標準ノード図鑑
 
 `ImageNoise` — 必ずつなぎ目なく並ぶ、0 から 1 のノイズです。種類は絵の一覧から選びます（パーリン、シンプレックス、ウォーリー、ボロノイ、fBm、タービュランス、リッジ、ガボール、ブルーノイズなど）。ボロノイの境界は境界が、ウォーリー F1 は点が暗く、離れるほど明るくなります。明るい線にするには、絵を反転します。スケールは横に並ぶセルの数で、整数です。
 
-- **入力:** UV `uv`: `FloatX4`, シード `extraSeed`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`, セルの値 `cellValue`: `FloatX4`, セルの中心 `center`: `FloatX4`, セルの UV `cellUv`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`, シード `extraSeed`: `Float`
+- **出力:** 値 `value`: `Float`, セルの値 `cellValue`: `Float`, セルの中心 `center`: `FloatX2`, セルの UV `cellUv`: `FloatX2`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - ノイズの種類 `noise` (`string`): `"perlin"` — 選択肢: ホワイト `white` / バリュー `value` / パーリン `perlin` / シンプレックス `simplex` / ウォーリー F1 `worleyF1` / ウォーリー F2 `worleyF2` / ウォーリー F2 − F1 `worleyF2MinusF1` / ボロノイ セル `voronoiCells` / ボロノイ 境界 `voronoiBorders` / fBm `fbm` / タービュランス `turbulence` / リッジ `ridged` / ガボール `gabor` / ブルー `blue`
@@ -5451,8 +5515,8 @@ title: 標準ノード図鑑
 
 `ImageNormalMap` — 高さ情報から法線マップ（ノーマルマップ）を生成します。
 
-- **入力:** 入力 A `height`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** 入力 A `height`: `Float`
+- **出力:** 値 `value`: `FloatX3`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 強さ `strength` (`float`): `2`
@@ -5464,8 +5528,8 @@ title: 標準ノード図鑑
 
 `ImageOutput` — 最終出力としてカラーとアルファをまとめます。
 
-- **入力:** 入力 A `a`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** 入力 A `a`: `Color`
+- **出力:** 値 `value`: `Color`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imageparticleage"></span>
@@ -5474,7 +5538,7 @@ title: 標準ノード図鑑
 `ImageParticleAge` — パーティクルの経過時間（秒）を取得します。
 
 - **入力:** なし
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Material
 
 <span id="node-imageparticlecolor"></span>
@@ -5483,7 +5547,7 @@ title: 標準ノード図鑑
 `ImageParticleColor` — この描画が Render Graph を通ったあとの色です。Render Graph で変えなければ、パーティクル自身の色になります。
 
 - **入力:** なし
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `Color`
 - **使える場所:** Procedural Material
 
 <span id="node-imageparticlelife"></span>
@@ -5492,7 +5556,7 @@ title: 標準ノード図鑑
 `ImageParticleLife` — パーティクルの寿命（秒）を取得します。
 
 - **入力:** なし
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Material
 
 <span id="node-imageparticlenormalizedage"></span>
@@ -5501,7 +5565,7 @@ title: 標準ノード図鑑
 `ImageParticleNormalizedAge` — パーティクルの正規化寿命（0〜1）を取得します。
 
 - **入力:** なし
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Material
 
 <span id="node-imageparticleparam"></span>
@@ -5522,7 +5586,7 @@ title: 標準ノード図鑑
 `ImageParticleSeed` — パーティクルごとの固有ランダムシードを取得します。
 
 - **入力:** なし
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Material
 
 <span id="node-imagepixelsize"></span>
@@ -5531,7 +5595,7 @@ title: 標準ノード図鑑
 `ImagePixelSize` — 1 ピクセルが UV でどれだけの大きさかを返します。X は横、Y は縦です。画面で幅 100 ピクセルの絵なら 0.01 で、遠くなるほど大きくなります。小さく見えるときに細かい部分を消すのに使います。テクスチャーの中では、1 を解像度で割った値です。
 
 - **入力:** なし
-- **出力:** 値 `value`: `FloatX4`, X `x`: `FloatX4`, Y `y`: `FloatX4`
+- **出力:** 値 `value`: `FloatX2`, X `x`: `Float`, Y `y`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagepolaruv"></span>
@@ -5539,8 +5603,8 @@ title: 標準ノード図鑑
 
 `ImagePolarUV` — 中心のまわりの角度（真上から時計回りに、1 周で 0 から 1）と、中心からの距離を UV として出します。後ろの模様が、放射状の筋、輪、渦になります。横のくり返しを整数にすると、つなぎ目が合います。
 
-- **入力:** UV `uv`: `FloatX4`, 中心 `center`: `FloatX4`
-- **出力:** 極座標 UV `value`: `FloatX4`, 角度 `angle`: `FloatX4`, 距離 `distance`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`, 中心 `center`: `FloatX2`
+- **出力:** 極座標 UV `value`: `FloatX2`, 角度 `angle`: `Float`, 距離 `distance`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 面 `surface` (`string`): `"flat"`
@@ -5565,8 +5629,8 @@ title: 標準ノード図鑑
 
 `ImageRadial` — 中心から外側へ広がる放射グラデーションを生成します。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 中心 U `centerU` (`float`): `0.5`
@@ -5578,22 +5642,22 @@ title: 標準ノード図鑑
 
 `ImageRemap` — 数の範囲を、別の範囲へ移します。元の下端が先の下端に、元の上端が先の上端になります。範囲の外の数は制限しません。制限するには、後ろに Clamp をつなぎます。元の範囲に幅がないときは、先の下端になります。
 
-- **入力:** 入力 A `a`: `FloatX4`
+- **入力:** 値 `a`: `FloatX4`
 - **出力:** 値 `value`: `FloatX4`
 - **使える場所:** Procedural Texture、Procedural Material
 - **検索でも見つかる語:** `Map Range`
 - **設定と既定値:**
-  - 元の下端 `inLower` (`float`): `0`
-  - 元の上端 `inUpper` (`float`): `1`
-  - 先の下端 `outLower` (`float`): `0`
-  - 先の上端 `outUpper` (`float`): `1`
+  - 元の下端 `inLower` (`float`): `0.0`
+  - 元の上端 `inUpper` (`float`): `1.0`
+  - 先の下端 `outLower` (`float`): `0.0`
+  - 先の上端 `outUpper` (`float`): `1.0`
 
 <span id="node-imageresult"></span>
 #### 結果
 
 `ImageResult` — 画像グラフの結果です。色を Color につなぐか、チャンネル別の出力をオンにして R、G、B、A をつなぐか数値で指定します。マテリアルの Normal は、面が向いて見える方向です。フレネルとサーフェス法線が読みます。変わるのは見た目だけで、モデルから出るパーティクルは、モデル自身の法線に従います。テクスチャの「繰り返す」は、グラフを自分の絵の上で何度も動かします。「最初の絵」は 1 回目の前の絵、「次の絵」は 1 回分の計算です。
 
-- **入力:** 出力 `color`: `FloatX4`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`, Normal `normal`: `FloatX4`, 最初の絵 `start`: `FloatX4`, 次の絵 `next`: `FloatX4`
+- **入力:** 出力 `color`: `Color`, R `r`: `FloatX4`, G `g`: `FloatX4`, B `b`: `FloatX4`, A `a`: `FloatX4`, Normal `normal`: `FloatX3`, 最初の絵 `start`: `FloatX4`, 次の絵 `next`: `FloatX4`
 - **出力:** なし
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
@@ -5619,8 +5683,8 @@ title: 標準ノード図鑑
 
 `ImageRing` — 中心と半径・太さを指定したリングマスクを生成します。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 中心 U `centerU` (`float`): `0.5`
@@ -5643,8 +5707,8 @@ title: 標準ノード図鑑
 
 `ImageScrollUV` — UV を決めた秒数で整数回だけ動かすので、つなぎ目のない画像なら終わりと始まりがつながります。画像の前に置きます。ノイズには自分のスクロールがあります。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `FloatX2`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 横に流れる回数 `turnsU` (`int`): `0`
@@ -5656,8 +5720,8 @@ title: 標準ノード図鑑
 
 `ImageShape` — 多角形か星を 1 つ、塗りつぶしか輪郭で描きます。「距離」はタイルと同じく縁で 0、真ん中で 1 で、外側は負の数です。多角形は平らな辺で立ち、星は先端が上を向きます。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 形状 `value`: `FloatX4`, 輪郭 `outline`: `FloatX4`, 距離 `distance`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 形状 `value`: `Float`, 輪郭 `outline`: `Float`, 距離 `distance`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 図形の種類 `shape` (`string`): `"polygon"` — 選択肢: 多角形 `polygon` / 星 `star`
@@ -5697,8 +5761,8 @@ title: 標準ノード図鑑
 
 `ImageSpriteFlipbook` — スプライトの現在セルと次セルをブレンドして取得します。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `Color`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - テクスチャスロット（0～31） `textureSlot` (`int`): `0`
@@ -5708,8 +5772,8 @@ title: 標準ノード図鑑
 
 `ImageSpriteFlipbookUV` — スプライトのセル UV を取得します。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `FloatX2`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - セル `spriteCell` (`int`): `0`
@@ -5720,7 +5784,7 @@ title: 標準ノード図鑑
 `ImageSpriteTime` — スプライトの再生位相やブレンド値を取得します。
 
 - **入力:** なし
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - 値 `spriteValue` (`int`): `0`
@@ -5741,8 +5805,8 @@ title: 標準ノード図鑑
 
 `ImageStripes` — 一定間隔の縞模様パターンを生成します。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 周波数 U `frequencyU` (`float`): `8`
@@ -5764,7 +5828,7 @@ title: 標準ノード図鑑
 `ImageSurfaceNormal` — 面が向いている方向を返します。どの軸も -1 から 1 です。座標系が「ワールド」なら、X は右、Y は上、Z は前です。「カメラ」なら、X は画面の右、Y は画面の上、Z は見ている人のほうです。自分で描く光に使います。向きとの内積をとると、その側が明るくなります。いつも、見えている側を向きます。面がない所では 0 です。
 
 - **入力:** なし
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX3`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - 座標系 `space` (`string`): `"world"`
@@ -5775,8 +5839,8 @@ title: 標準ノード図鑑
 
 `ImageTextureSample` — 外部または接続されたテクスチャスロットを参照します。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `Color`
 - **使える場所:** Procedural Material
 - **設定と既定値:**
   - テクスチャスロット（0～31） `textureSlot` (`int`): `0`
@@ -5786,8 +5850,8 @@ title: 標準ノード図鑑
 
 `ImageTiles` — 必ずつなぎ目なく並ぶ、六角形、れんが、三角形、ひし形です。「線」は縁を描きます。「距離」は縁で 0、タイルの真ん中で 1 です。「セルの値」はタイルごとのランダムな数、「セルの中心」は真ん中の UV、「セルの UV」はタイルの中で 0 から 1 になります。
 
-- **入力:** UV `uv`: `FloatX4`, シード `extraSeed`: `FloatX4`
-- **出力:** 線 `value`: `FloatX4`, 距離 `distance`: `FloatX4`, セルの値 `cellValue`: `FloatX4`, セルの中心 `center`: `FloatX4`, セルの UV `cellUv`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`, シード `extraSeed`: `Float`
+- **出力:** 線 `value`: `Float`, 距離 `distance`: `Float`, セルの値 `cellValue`: `Float`, セルの中心 `center`: `FloatX2`, セルの UV `cellUv`: `FloatX2`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - タイルの種類 `tiles` (`string`): `"hexagons"` — 選択肢: 六角形 `hexagons` / れんが `bricks` / 三角形 `triangles` / ひし形 `rhombuses` / 球に貼る六角形 `sphere`
@@ -5806,7 +5870,7 @@ title: 標準ノード図鑑
 `ImageTime` — エフェクトの経過時間（秒）を出力します。
 
 - **入力:** なし
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `Float`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagetransformuv"></span>
@@ -5814,8 +5878,8 @@ title: 標準ノード図鑑
 
 `ImageTransformUV` — UV 座標を移動・回転・拡大縮小します。
 
-- **入力:** UV `uv`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`
+- **出力:** 値 `value`: `FloatX2`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - U 倍率 `scaleU` (`float`): `1`
@@ -5832,7 +5896,7 @@ title: 標準ノード図鑑
 `ImageUV` — 0〜1 のテクスチャ座標（UV）を生成します。
 
 - **入力:** なし
-- **出力:** 値 `value`: `FloatX4`
+- **出力:** 値 `value`: `FloatX2`
 - **使える場所:** Procedural Texture、Procedural Material
 
 <span id="node-imagewarpuv"></span>
@@ -5840,8 +5904,8 @@ title: 標準ノード図鑑
 
 `ImageWarpUV` — 別の入力値で UV 座標をゆがませます（ディストーション）。
 
-- **入力:** UV `uv`: `FloatX4`, オフセット `offset`: `FloatX4`
-- **出力:** 値 `value`: `FloatX4`
+- **入力:** UV `uv`: `FloatX2`, オフセット `offset`: `FloatX2`
+- **出力:** 値 `value`: `FloatX2`
 - **使える場所:** Procedural Texture、Procedural Material
 - **設定と既定値:**
   - 振幅 `amplitude` (`float`): `0.1`

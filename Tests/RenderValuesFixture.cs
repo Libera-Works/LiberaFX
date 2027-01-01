@@ -16,7 +16,13 @@ internal static class RenderValuesFixture
     public const int Particles = 8;
 
     /// <summary>A node, its output, and how its number becomes one from 0 to 1: times, plus.</summary>
-    private sealed record Row(string Node, string? Port, double Times, double Plus = 0, params NodeParameterSnapshot[] Parameters);
+    private sealed record Row(string Node, string? Port, double Times, double Plus = 0, params NodeParameterSnapshot[] Parameters)
+    {
+        /// <summary>What render-values.txt calls the row.</summary>
+        public string Name { get; init; } = Node;
+        /// <summary>The inputs that the Particle ID goes to.</summary>
+        public string[] Ids { get; init; } = [];
+    }
 
     private static readonly NodeParameterSnapshot Three = Parameter("sampleIndex", "int", 3);
     private static readonly Row[] Rows =
@@ -25,8 +31,14 @@ internal static class RenderValuesFixture
         new("RandomFloat", "value", 1, 0, Three), new("RandomInt", "value", .1, 0, Three), new("RandomVector3", "value", 1, 0, Three), new("RandomUnitSphere", "value", .5, .5), new("RandomInSphere", "value", .5, .5),
         new("GradientNoise", "value", .5, .5), new("Fbm", "value", .5, .5), new("Turbulence", "value", .5), new("CurlNoise", "value", .5, .5),
         new("EffectAge", "value", .5), new("EffectAge", "real", .5), new("InstanceAge", "value", .5), new("InstanceAge", "real", .5),
-        new("DeltaTime", "value", 30), new("InstanceNormalizedAge", null, 1)
+        new("DeltaTime", "value", 30), new("InstanceNormalizedAge", null, 1),
+        // #464: 1 to 8 become 0.9 to 0.2; and a first range whose ends are both the Particle ID gives the lower end of the second.
+        new("Remap", "value", 1, 0, Range(1, 8, .9, .2)) { Ids = ["a"] },
+        new("Remap", "value", 1, 0, Range(0, 1, .4, .8)) { Name = "RemapWithoutWidth", Ids = ["a", "inLower", "inUpper"] }
     ];
+
+    private static NodeParameterSnapshot[] Range(params double[] numbers) =>
+        [.. new[] { "inLower", "inUpper", "outLower", "outUpper" }.Zip(numbers, (id, number) => Parameter(id, "float", number))];
 
     public static void Write(string directory)
     {
@@ -37,7 +49,7 @@ internal static class RenderValuesFixture
             GraphValidator.ValidateDocument(made);
             System.IO.File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(made)));
         }
-        System.IO.File.WriteAllText(Path.Combine(directory, Names), string.Concat(Rows.Select(row => $"{row.Node}.{row.Port ?? "value"} {row.Times:R} {row.Plus:R}\n")));
+        System.IO.File.WriteAllText(Path.Combine(directory, Names), string.Concat(Rows.Select(row => $"{row.Name}.{row.Port ?? "value"} {row.Times:R} {row.Plus:R}\n")));
     }
 
     private static GraphSnapshot Graph(out Guid card)
@@ -73,6 +85,7 @@ internal static class RenderValuesFixture
         Wire(Add(Node("FloatX2", Parameter("value", "vector2", new[] { .9, .9 }))), null, output, "size");
 
         var source = row.Node == "RenderParticle" ? particle : Add(Node(row.Node, row.Parameters));
+        foreach (var pin in row.Ids) Wire(particle, "id", source, pin);
         if (GraphNodeDefinition.Find(source.Kind)!.InputPorts?.Any(port => port.Id == "octaves" || row.Node == "GradientNoise") == true)
         {
             var at = Add(Node("ComposeVector3", Parameter("y", "float", .3), Parameter("z", "float", -.7)));

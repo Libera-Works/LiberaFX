@@ -27,13 +27,13 @@ public static class PictureGroups
 
     /// <summary>
     /// Whether a wire may join these types in this place although they differ: every value of a picture has four channels, so a group's pin of
-    /// another width takes it too. One number, also of a choice, is in all four, and from four the first counts.
+    /// another width takes it too. One number, also of a choice, is in all four, and from four the first counts. A direction takes no number and no pair (#464).
     /// </summary>
     public static bool Takes(NodePlace place, string source, string target) =>
         place is NodePlace.ProceduralTexture or NodePlace.ProceduralMaterial && Takes(source, target);
     /// <summary>The same where only the nodes say that this is the graph of a picture: the text form reads a group by itself.</summary>
     public static bool Takes(IEnumerable<GraphNodeSnapshot> level, string source, string target) => Takes(source, target) && level.Any(node => ImageNodeCatalog.Has(node.Kind));
-    private static bool Takes(string source, string target) => (IsPictureValue(source) || source == "Bool" || GraphEnumBranchSchema.IsEnumPort(source)) && IsPictureValue(target);
+    private static bool Takes(string source, string target) => (IsPictureValue(source) || source == "Bool" || GraphEnumBranchSchema.IsEnumPort(source)) && IsPictureValue(target) && PictureTypes.Takes(source, target);
     private static bool IsPictureValue(string type) => type is "Float" or "Int32" or "FloatX2" or "FloatX3" or "FloatX4" or "Color";
 
     /// <summary>The graph without groups, or the same object when it has none. Not strict: a value of a use that cannot be put in is left out.</summary>

@@ -13,11 +13,11 @@
   "places": { "proceduralTexture": "usable", "proceduralMaterial": "usable" },
   "pixelOperator": "libera.nodes.image/AlphaMask",
   "inputPorts": [
-    {"id": "color", "name": "Color", "displayNameKey": "Procedural.InputA", "portType": "FloatX4"},
-    {"id": "mask", "name": "Mask", "displayNameKey": "Procedural.InputB", "portType": "FloatX4"}
+    {"id": "color", "name": "Color", "displayNameKey": "Procedural.InputA", "portType": "Color"},
+    {"id": "mask", "name": "Mask", "displayNameKey": "Procedural.InputB", "portType": "Float"}
   ],
   "outputPorts": [
-    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "FloatX4", "singleValue": "never"}
+    {"id": "value", "name": "Value", "displayNameKey": "Procedural.Value", "portType": "Color", "singleValue": "never"}
   ],
   "parameters": []
 }

@@ -355,7 +355,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_describe_node_ports", ReadOnly = true, OpenWorld = false)]
-    [Description("Read all effective input/output pins and non-hidden parameter definitions, including advanced items, regardless of UI expansion. Connect using port IDs, not display names; labels can differ from the editor language. An empty array means no pins; a null id denotes the default pin.")]
+    [Description("Read all effective input/output pins and non-hidden parameter definitions, including advanced items, regardless of UI expansion. Connect using port IDs, not display names; labels can differ from the editor language. An empty array means no pins; a null id denotes the default pin. In a Procedural Texture or Material the type of a pin says which of the four channels of its value count.")]
     public static Task<string> DescribeNodePorts(ActiveGraphProvider activeGraph,
         [Description("GUID of the node in the current graph.")] string nodeId) =>
         ChatMcpExecution.InvokeAsync(() =>
