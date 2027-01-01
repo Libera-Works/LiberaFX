@@ -277,7 +277,7 @@ not drawn at the checked quality levels. The new look:
 - Only cards whose state changed are told.
 - Check: the largest bundled sample, and a made graph with 2,000 nodes in 5 levels. Measured is the time of one refresh with and without
   checked renderers. Goal: at most 5 % more, and nothing measurable when nothing is checked. The numbers are taken in a quiet window
-  (`--not-drawn-cost`; not measured yet). `--not-drawn` counts the walked graphs instead of the time.
+  (`--not-drawn-timings`; not measured yet). `--not-drawn` counts the walked graphs instead of the time.
 
 ## 9. Everywhere else
 

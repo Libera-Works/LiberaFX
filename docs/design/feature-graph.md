@@ -2975,8 +2975,6 @@ A view marked *no UI test* is not constructed by any test; the listed tests are 
 
 | Kind | Name | Why |
 | --- | --- | --- |
-| dotnet | `--preview-range-lengths` | diagnostic listing of every sample's measured length |
-| dotnet | `--not-drawn-cost` | measurement (prints what the check of the renderers costs); run by a full .NET pass only |
 | dotnet | `--pyxis-count` | measurement (counts what a further pass over Pyxis would take out of the samples) |
 | dotnet | `--engine-comparison-fixtures` | fixture writer (Tools/Benchmarks engine comparisons) |
 | dotnet | `--project-shader-timing-fixtures` | fixture writer (Tools/Benchmarks/Measure-ProjectShader.py) |

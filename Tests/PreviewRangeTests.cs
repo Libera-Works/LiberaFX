@@ -14,25 +14,26 @@ internal static class PreviewRangeTests
         Playback();
         Persistence();
         Measurement();
+        EverySampleHasALength();
         Console.WriteLine("Preview range (Auto until the effect ends, saved custom range) passed.");
     }
 
-    // Lists every sample's measured length (diagnostics for choosing fixtures; not a check).
-    public static void ListSampleLengths()
+    /// <summary>The Auto range needs a length of every effect: each bundled one can be measured, without an error of the runtime. A limit
+    /// of a second is enough, since an effect that goes on has the answer "never ends" (#649).</summary>
+    private static void EverySampleHasALength()
     {
         var library = Library();
+        var wrong = new List<string>();
         foreach (var name in ParticleSamples.Names)
-        {
             try
             {
-                var length = EffectLengthMeasurement.Measure(ParticleSamples.Create(name), library, 60, 20);
-                var package = LiberaFx.Converter.Cpu.SpawnableGroupPackage.Compile(
-                    ParticleSamples.Create(name) with { AutoDestroyWhenIdle = true }, includePreviewSignalKeys: true);
-                Console.WriteLine($"{name}: {length.Kind} {length.Seconds:0.###} {length.Reason}" +
-                    (package.DynamicEmissionKeepAlive || package.Templates.Any(t => t.DynamicEmissionKeepAlive) ? " [emission keep-alive]" : ""));
+                var length = EffectLengthMeasurement.Measure(ParticleSamples.Create(name), library, 60, 1);
+                if (length.Failure is not null || (length.Kind == EffectLengthKind.Ends ? length.Seconds <= 0 : string.IsNullOrEmpty(length.Reason)))
+                    wrong.Add($"{name}: {length}");
             }
-            catch (Exception ex) { Console.WriteLine($"{name}: {ex.GetType().Name} {ex.Message}"); }
-        }
+            catch (Exception exception) { wrong.Add($"{name}: {exception.GetType().Name} {exception.Message}"); }
+        Require(wrong.Count == 0, "Every bundled effect has a length for the Auto range:\n" + string.Join("\n", wrong));
+        Console.WriteLine($"Lengths: {ParticleSamples.Names.Count} bundled effects measured.");
     }
 
     private static void Playback()

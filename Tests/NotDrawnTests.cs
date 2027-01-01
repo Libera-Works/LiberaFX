@@ -235,7 +235,7 @@ internal static class NotDrawnTests
         Require(judge.Paths(root, [], RendererNeedsScope.Empty).Count() == 200, "the way to a node is missing.");
     }
 
-    /// <summary>--not-drawn-cost: the time of a refresh with and without checked renderers (docs/design/target-renderers.md §8). Only on a quiet machine.</summary>
+    /// <summary>--not-drawn-timings: the time of a refresh with and without checked renderers (docs/design/target-renderers.md §8). Only on a quiet machine.</summary>
     public static void Cost()
     {
         var sample = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples"), "*.lfxproj").OrderByDescending(path => new FileInfo(path).Length).First();

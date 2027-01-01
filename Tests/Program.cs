@@ -1923,11 +1923,6 @@ internal static class Program
             PreviewMotionTests.Run();
             return;
         }
-        if (args is ["--preview-range-lengths"])
-        {
-            PreviewRangeTests.ListSampleLengths();
-            return;
-        }
         if (args is ["--effect-node-fixtures", var effectNodeDirectory])
         {
             InitializeIsolatedUi();
@@ -2194,7 +2189,7 @@ internal static class Program
             LiberaFx.Tests.NumberDragTests.Run();
             return;
         }
-        if (args is ["--not-drawn-cost"])
+        if (args is ["--not-drawn-timings"])
         {
             InitializeIsolatedUi();
             LiberaFx.Tests.NotDrawnTests.Cost();
