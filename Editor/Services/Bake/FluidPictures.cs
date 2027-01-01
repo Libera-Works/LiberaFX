@@ -53,14 +53,14 @@ public static class FluidPictures
 
     /// <summary>
     /// The effect with everything still running and only the fluid drawn, without its Draw Matrix: its box stands where
-    /// <see cref="Box"/> looks. Renderers of CPU particles are left to <see cref="HiddenDraws"/>. A Spawnable Group around the
+    /// <see cref="Box"/> looks. Particles on the GPU run without their renderers; those of CPU particles are left to <see cref="HiddenDraws"/>. A Spawnable Group around the
     /// fluid plays once, from the start of the effect and at its origin, whatever spawns it in the effect.
     /// </summary>
     public static GraphSnapshot Isolate(GraphSnapshot root, Guid fluid)
     {
-        GraphSnapshot Alone(GraphSnapshot graph)
+        GraphSnapshot Alone(GraphSnapshot graph, bool onGpu = false)
         {
-            var gone = graph.Nodes.Where(node => RibbonRendererSchema.Is(node.Kind)).Select(node => node.Id).ToHashSet();
+            var gone = graph.Nodes.Where(node => RibbonRendererSchema.Is(node.Kind) || onGpu && CpuParticleSchema.IsRenderer(node.Kind)).Select(node => node.Id).ToHashSet();
             gone.UnionWith(MatrixNodes(graph, fluid, "drawMatrix"));
             if (graph.Nodes.FirstOrDefault(node => node.Kind == GraphNodeKind.SpawnableGroup && Holds(node.ChildGraph, fluid)) is { } group)
             {
@@ -70,7 +70,7 @@ public static class FluidPictures
             return graph with
             {
                 Nodes = graph.Nodes.Where(node => !gone.Contains(node.Id)).Select(node => Shown(node.ChildGraph is { } child
-                    ? node with { ChildGraph = Alone(child) } : node, node.Id == fluid)).ToArray(),
+                    ? node with { ChildGraph = Alone(child, RunsOnSetting.OnGpu(node)) } : node, node.Id == fluid)).ToArray(),
                 Connections = graph.Connections.Where(edge => !gone.Contains(edge.SourceNodeId) && !gone.Contains(edge.TargetNodeId) &&
                     !(edge.TargetNodeId == fluid && edge.TargetPortId == "drawMatrix")).ToArray()
             };
@@ -117,14 +117,11 @@ public static class FluidPictures
         if (shown) return node;
         if (state.Fluid3D is { } volume)
             return GpuParticleEditorService.WithState(node, state with { Fluid3D = volume with { Absorption = 0, Emission = 0, ColorA = 0, Foam = 0 } });
-        return GpuParticleEditorService.WithState(node, state with
-        {
-            Program = state.Program with { Flow = state.Program.Flow.Where(flow => flow.Kind != FlowKind.RenderSprite).ToList() }
-        });
+        return node;
     }
 
     /// <summary>The draws that the compiler leaves out: everything but GPU nodes, which <see cref="Isolate"/> has seen to.</summary>
-    private static HashSet<Guid> HiddenDraws(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
+    internal static HashSet<Guid> HiddenDraws(GraphSnapshot graph) => graph.Nodes.SelectMany(node =>
         (node.ChildGraph is { } child ? HiddenDraws(child) : []).Concat(
             PreviewVisibilityFilter.IsToggleable(node.Kind) && !GpuParticleEditorService.IsGpu(node.Kind) ? [node.Id] : Array.Empty<Guid>())).ToHashSet();
 

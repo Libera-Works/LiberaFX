@@ -57,6 +57,7 @@ internal static class FluidPicturesTests
         var fluid = Fluid(graph);
         var alone = FluidPictures.Isolate(graph, fluid.Id);
         var particles = All(alone).Single(node => node.Kind.Value == "CpuParticle");
+        Require(Drawers(graph) == 1 && Drawers(alone) == 0, "The particles run without a renderer.");
         Require(JsonSerializer.Serialize(GpuParticleEditorService.ReadState(Fluid(alone)).Fluid3D) ==
             JsonSerializer.Serialize(GpuParticleEditorService.ReadState(fluid).Fluid3D), "The fluid is as it was.");
         SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(alone));
@@ -67,6 +68,11 @@ internal static class FluidPicturesTests
         Require(hidden is { Absorption: 0, Emission: 0, ColorA: 0, Foam: 0 }, "The other fluid takes no light and gives none.");
 
         VerifyGroups();
+        static int Drawers(GraphSnapshot graph)
+        {
+            using var gpu = JsonDocument.Parse(SpawnableGroupPackage.Compile(graph).RootGpuPrograms);
+            return gpu.RootElement.GetProperty("programs").EnumerateArray().Single().GetProperty("delivery").GetProperty("rendererBindings").GetArrayLength();
+        }
         Refused(() => FluidPictures.Find(graph, particles.Id), "Fluid 2D or a Fluid 3D");
         Refused(() => FluidPictures.Find(graph, Guid.NewGuid()), "no such fluid");
     }
