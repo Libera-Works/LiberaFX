@@ -2,6 +2,7 @@
 #include "Transport/LiberaTaskScheduler.h"
 #include "Transport/LiberaQualityContext.h"
 #include "Transport/LiberaNativeState.h"
+#include "liberafx/Numbers.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
@@ -511,8 +512,7 @@ void PrepareRender(FState& state, std::size_t count)
 // second is a dangling read: warned once (again after it was published and dangles anew). Checked twice a second.
 void ReportDanglingReads(UWorld *world, FState &state)
 {
-    constexpr int64 Patience = 60, Every = 30;
-    if (++state.Advances % Every != 0) return;
+    if (++state.Advances % LIBERA_SHARED_POINTS_ASK_FRAMES != 0) return;
     auto count = std::size_t{};
     if (state.Executor->danglingSharedReads(count) != liberafx::Result::Ok) return;
     TSet<FString> now;
@@ -524,7 +524,7 @@ void ReportDanglingReads(UWorld *world, FState &state)
         const auto name = FString(UTF8_TO_TCHAR(text));
         now.Add(name);
         const auto since = state.DanglingSince.FindOrAdd(name, state.Advances);
-        if (state.Advances - since >= Patience && !state.DanglingWarned.Contains(name))
+        if (state.Advances - since >= LIBERA_SHARED_POINTS_WAIT_FRAMES && !state.DanglingWarned.Contains(name))
         {
             state.DanglingWarned.Add(name);
             UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: effects in %s read the shared Point Set name '%s', but nothing publishes it. "
