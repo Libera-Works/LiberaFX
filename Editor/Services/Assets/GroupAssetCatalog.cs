@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Services.Assets;
@@ -7,9 +6,7 @@ public sealed class GroupAssetCatalog : IDisposable
 {
     private readonly TeamProfilesService _profiles;
     private readonly StandardGroupAssetLibrary _standard;
-    private FileSystemWatcher? _watcher;
-    private string? _watchedDirectory;
-    private int _refreshScheduled;
+    private readonly FolderWatch _watch;
     private bool _disposed;
     private string? _catalogDirectory;
 
@@ -23,6 +20,7 @@ public sealed class GroupAssetCatalog : IDisposable
     public GroupAssetCatalog(TeamProfilesService profiles, string? standardDirectory = null)
     {
         _profiles = profiles;
+        _watch = new("*" + GroupAssetLibrary.FileExtension, Refresh);
         _standard = new StandardGroupAssetLibrary(standardDirectory);
         profiles.Changed += OnProfilesChanged;
         Refresh();
@@ -91,7 +89,7 @@ public sealed class GroupAssetCatalog : IDisposable
             warnings.AddRange(conflicts.Select(asset =>
                 $"{asset.Id:N}: A project asset conflicts with a standard group; the standard version remains active."));
         Assets = standardAssets.Concat(projectAssets.Where(asset => !standardIds.Contains(asset.Id))).ToArray();
-        try { UpdateWatcher(); }
+        try { _watch.Watch(_profiles.Active.GroupDirectory); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             warnings.Add(LocalizationService.Shared.Get("Editor.LoadGroupLibraryFailed", ex.Message));
@@ -106,43 +104,10 @@ public sealed class GroupAssetCatalog : IDisposable
 
     private void OnProfilesChanged(object? sender, EventArgs e) => Refresh();
 
-    private void UpdateWatcher()
-    {
-        var directory = _profiles.Active.GroupDirectory;
-        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) directory = null;
-        if (string.Equals(directory, _watchedDirectory, StringComparison.OrdinalIgnoreCase)) return;
-        _watcher?.Dispose();
-        _watcher = null;
-        _watchedDirectory = null;
-        if (directory is null) return;
-        var watcher = new FileSystemWatcher(directory, "*" + GroupAssetLibrary.FileExtension)
-        {
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
-        };
-        watcher.Changed += OnFilesChanged;
-        watcher.Created += OnFilesChanged;
-        watcher.Deleted += OnFilesChanged;
-        watcher.Renamed += OnFilesChanged;
-        watcher.EnableRaisingEvents = true;
-        _watcher = watcher;
-        _watchedDirectory = directory;
-    }
-
-    private void OnFilesChanged(object sender, FileSystemEventArgs e)
-    {
-        if (Interlocked.Exchange(ref _refreshScheduled, 1) != 0) return;
-        Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(() =>
-        {
-            Interlocked.Exchange(ref _refreshScheduled, 0);
-            Refresh();
-        }, TimeSpan.FromMilliseconds(300)));
-    }
-
     public void Dispose()
     {
         _disposed = true;
         _profiles.Changed -= OnProfilesChanged;
-        _watcher?.Dispose();
-        _watcher = null;
+        _watch.Dispose();
     }
 }

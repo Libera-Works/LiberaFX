@@ -1303,6 +1303,7 @@ internal static class Program
             return;
         }
         if (args is ["--whole-file"]) { LiberaFx.Tests.WholeFileTests.Run(); return; }
+        if (args is ["--folder-watch"]) { InitializeIsolatedUi(); LiberaFx.Tests.FolderWatchTests.Run(); return; }
         if (args is ["--project-text"])
         {
             InitializeIsolatedUi();

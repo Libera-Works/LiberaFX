@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Extensions;
@@ -9,9 +8,7 @@ namespace LiberaFx.Services.Assets;
 public sealed class NodeDefinitionCatalog : IDisposable
 {
     private readonly TeamProfilesService _profiles;
-    private FileSystemWatcher? _watcher;
-    private string? _watchedDirectory;
-    private int _refreshScheduled;
+    private readonly FolderWatch _watch;
     private bool _disposed;
 
     public IReadOnlyList<GraphNodeDefinition> AvailableDefinitions { get; private set; } = GraphNodeDefinition.AuthoringCore;
@@ -28,6 +25,7 @@ public sealed class NodeDefinitionCatalog : IDisposable
     {
         Trust = trust ?? new();
         _profiles = profiles;
+        _watch = new("*", Refresh, withFolders: true, Concerns); // with the packs' folders
         _profiles.Changed += OnProfilesChanged;
         Refresh();
     }
@@ -56,7 +54,7 @@ public sealed class NodeDefinitionCatalog : IDisposable
         var made = PackNodes.Load(active, out var packWarnings);
         warnings.AddRange(packWarnings);
         AvailableDefinitions = Array.AsReadOnly<GraphNodeDefinition>([.. GraphNodeDefinition.AuthoringCore, .. active, .. made]);
-        try { UpdateWatcher(); }
+        try { _watch.Watch(_profiles.Active.NodeDirectory); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             warnings.Add(ex.Message);
@@ -68,60 +66,19 @@ public sealed class NodeDefinitionCatalog : IDisposable
 
     private void OnProfilesChanged(object? sender, EventArgs e) => Refresh();
 
-    private void UpdateWatcher()
+    // A node definition, a pack's file, or a whole pack folder that was moved in, renamed or deleted.
+    private static bool Concerns(FileSystemEventArgs e)
     {
-        var directory = _profiles.Active.NodeDirectory;
-        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) directory = null;
-        if (string.Equals(directory, _watchedDirectory, StringComparison.OrdinalIgnoreCase)) return;
-        _watcher?.Dispose();
-        _watcher = null;
-        _watchedDirectory = null;
-        if (directory is null) return;
-        var watcher = new FileSystemWatcher(directory)
-        {
-            IncludeSubdirectories = true, // the packs' folders
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size
-        };
-        watcher.Changed += OnFilesChanged;
-        watcher.Created += OnFilesChanged;
-        watcher.Deleted += OnFilesChanged;
-        watcher.Renamed += OnFilesChanged;
-        watcher.Error += (_, _) => ScheduleRefresh(); // too many changes at once: some were not reported
-        try { watcher.EnableRaisingEvents = true; }
-        catch
-        {
-            watcher.Dispose();
-            throw;
-        }
-        _watcher = watcher;
-        _watchedDirectory = directory;
-    }
-
-    private void OnFilesChanged(object sender, FileSystemEventArgs e)
-    {
-        // A node definition, a pack's file, or a whole pack folder that was moved in, renamed or deleted.
         var direct = Path.GetDirectoryName(e.Name) is null or "";
-        if (!(direct && (e.ChangeType != WatcherChangeTypes.Changed || Path.GetExtension(e.Name) is { } extension && extension.Equals(".json", StringComparison.OrdinalIgnoreCase))) &&
-            !string.Equals(Path.GetFileName(e.Name), NodePackFile.FileName, StringComparison.OrdinalIgnoreCase) &&
-            Path.GetExtension(e.Name)?.ToLowerInvariant() is not (".lsl" or ".dll")) return;
-        ScheduleRefresh();
-    }
-
-    private void ScheduleRefresh()
-    {
-        if (Interlocked.Exchange(ref _refreshScheduled, 1) != 0) return;
-        Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(() =>
-        {
-            Interlocked.Exchange(ref _refreshScheduled, 0);
-            Refresh();
-        }, TimeSpan.FromMilliseconds(300)));
+        return direct && (e.ChangeType != WatcherChangeTypes.Changed || string.Equals(Path.GetExtension(e.Name), ".json", StringComparison.OrdinalIgnoreCase)) ||
+            string.Equals(Path.GetFileName(e.Name), NodePackFile.FileName, StringComparison.OrdinalIgnoreCase) ||
+            Path.GetExtension(e.Name)?.ToLowerInvariant() is ".lsl" or ".dll";
     }
 
     public void Dispose()
     {
         _disposed = true;
         _profiles.Changed -= OnProfilesChanged;
-        _watcher?.Dispose();
-        _watcher = null;
+        _watch.Dispose();
     }
 }

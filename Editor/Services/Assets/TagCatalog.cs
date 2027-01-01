@@ -1,4 +1,3 @@
-using Avalonia.Threading;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Settings;
 
@@ -12,9 +11,7 @@ public sealed class TagCatalog : IDisposable
     public const string ProjectFileName = "Project.tags.json";
     private static LiberaTagRegistry _current = LoadCore(out _) is { } core ? LiberaTagRegistry.Merge([core]) : LiberaTagRegistry.Empty;
     private readonly TeamProfilesService _profiles;
-    private FileSystemWatcher? _watcher;
-    private string? _watchedDirectory;
-    private int _refreshScheduled;
+    private readonly FolderWatch _watch;
     private bool _disposed;
 
     // The editor's catalog (set by the first catalog created); pickers add tags through it.
@@ -30,6 +27,7 @@ public sealed class TagCatalog : IDisposable
     public TagCatalog(TeamProfilesService profiles)
     {
         _profiles = profiles;
+        _watch = new(ProjectFileName, Refresh);
         _profiles.Changed += OnProfilesChanged;
         Shared ??= this;
         Refresh();
@@ -64,7 +62,7 @@ public sealed class TagCatalog : IDisposable
         if (extra.Count > 0) registry = LiberaTagRegistry.Merge([.. lists, new LiberaTagList(ProjectFileName, [], [], extra)]);
         Registry = registry;
         Volatile.Write(ref _current, registry);
-        try { UpdateWatcher(); }
+        try { _watch.Watch(_profiles.Active.GroupDirectory); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         { System.Diagnostics.Trace.TraceWarning("Project tags will not reload on change: {0}", ex.Message); }
         Changed?.Invoke(this, EventArgs.Empty);
@@ -87,44 +85,11 @@ public sealed class TagCatalog : IDisposable
 
     private void OnProfilesChanged(object? sender, EventArgs e) => Refresh();
 
-    private void UpdateWatcher()
-    {
-        var directory = _profiles.Active.GroupDirectory;
-        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) directory = null;
-        if (string.Equals(directory, _watchedDirectory, StringComparison.OrdinalIgnoreCase)) return;
-        _watcher?.Dispose();
-        _watcher = null;
-        _watchedDirectory = null;
-        if (directory is null) return;
-        var watcher = new FileSystemWatcher(directory, ProjectFileName)
-        {
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
-        };
-        watcher.Changed += OnFileChanged;
-        watcher.Created += OnFileChanged;
-        watcher.Deleted += OnFileChanged;
-        watcher.Renamed += OnFileChanged;
-        watcher.EnableRaisingEvents = true;
-        _watcher = watcher;
-        _watchedDirectory = directory;
-    }
-
-    private void OnFileChanged(object sender, FileSystemEventArgs e)
-    {
-        if (Interlocked.Exchange(ref _refreshScheduled, 1) != 0) return;
-        Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(() =>
-        {
-            Interlocked.Exchange(ref _refreshScheduled, 0);
-            Refresh();
-        }, TimeSpan.FromMilliseconds(300)));
-    }
-
     public void Dispose()
     {
         _disposed = true;
         if (ReferenceEquals(Shared, this)) Shared = null;
         _profiles.Changed -= OnProfilesChanged;
-        _watcher?.Dispose();
-        _watcher = null;
+        _watch.Dispose();
     }
 }
