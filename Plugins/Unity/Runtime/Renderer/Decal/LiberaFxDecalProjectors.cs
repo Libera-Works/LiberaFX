@@ -199,9 +199,6 @@ namespace LiberaFx.Unity
         private static unsafe Vector3 Column(double* box, int column) =>
             new Vector3((float)box[column], (float)box[4 + column], (float)box[8 + column]);
 
-        // Tests: the material the decal at index draws with.
-        internal Material DecalMaterial(int index) => materialProperty?.GetValue(projectors[index]) as Material;
-
         private Material SourceMaterial => valued ? valued : material != null ? material.material : defaultMaterial;
 
         private void Tint(int index, Component projector, Color color)

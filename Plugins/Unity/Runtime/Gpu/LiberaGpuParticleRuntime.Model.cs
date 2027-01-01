@@ -114,12 +114,6 @@ namespace LiberaFx.Unity
 
         internal LiberaFxRenderInputPayload DrivenModelInput(int index) => modelInputs[index];
 
-        // Diagnostics: a material slot's current vector property, as the model draw passes it.
-        internal Vector4 ReadModelVectorForDiagnostics(int slot, string property) =>
-            modelProperties != null && slot >= 0 && slot < modelProperties.Length
-                ? modelProperties[slot].GetVector(property)
-                : throw new InvalidOperationException("No GPU model material slot " + slot + ".");
-
         // One driven input's value for this frame: written into its slot's property block.
         internal void SetDrivenModelInput(int index, Vector4 value)
         {
@@ -276,21 +270,6 @@ namespace LiberaFx.Unity
             LiberaGpuWork.Run();
             FinishModel();
             return true;
-        }
-
-        // Explicit diagnostics only: the instance rows (capacity * 16 floats) for camera.
-        public float[] ReadModelInstancesForDiagnostics(Camera camera)
-        {
-            if (!IsConfigured || !gpuProgram.IsModel || modelInstances == null)
-                throw new InvalidOperationException("No GPU model is configured.");
-            using (var consumer = resources.AcquireConsumer())
-            {
-                if (!gpuProgram.HasRenderGraph) throw new InvalidOperationException("No Render Graph is configured.");
-                DrawModel(consumer.Owner, camera, Vector3.zero);
-            }
-            var values = new float[program.capacity * LiberaGpuLayout.InstanceRows * 4];
-            modelInstances.GetData(values);
-            return values;
         }
 
         void ReleaseModel()

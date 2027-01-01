@@ -71,7 +71,6 @@ namespace LiberaFx.Unity
         }
 
         internal long Capacity => capacity;
-        internal long IdleLimit => idleLimit;
 
         internal LiberaFxFluidPoolStatistics Statistics
         {

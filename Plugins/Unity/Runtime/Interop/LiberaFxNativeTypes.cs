@@ -150,9 +150,6 @@ namespace LiberaFx.Unity
             for (var i = 0; i < 16; ++i)
                 Id[i] = byte.Parse(hex.Substring(i * 2, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         }
-
-        // Scoped CPU topology calls use canonical UUID order, not Guid.ToByteArray().
-        public byte[] ToCanonicalBytes() => (byte[])Id.Clone();
     }
 }
 

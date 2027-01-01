@@ -683,9 +683,6 @@ namespace LiberaFx.Unity
                             out *(LiberaFx.NativeValue*)target);
                 }
 
-                /// <summary>#394: false when neither PopEvent nor PopGameIoEvent would give anything or do anything.</summary>
-                public bool HasDeliveries => Core.Deliveries(out var marks) != NativeResult.Ok || marks != 0;
-
                 public NativeResult PopEvent(out SpawnableHostEvent value)
                 {
                     var result = Core.NextEvent(out var item, out var has);

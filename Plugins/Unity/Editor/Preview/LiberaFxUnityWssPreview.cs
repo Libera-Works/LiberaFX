@@ -48,7 +48,6 @@ namespace LiberaFx.Unity
         private LiberaGpuDrawBoxes drawBoxes; // #413: of this program, over all its replays
         private string failedStart; // #445: the report of an effect that stopped in its first step
         internal bool IsSeeking => effect && effect.State != LiberaFxEffectState.Finished && effect.SteppedSeconds + 1e-6 < targetTime;
-        internal double TargetTime => targetTime;
         internal int QualityTier => qualityTier;
 
         internal Transform Root => root ? root.transform : null;

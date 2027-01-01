@@ -25,7 +25,6 @@ namespace LiberaFx.Unity
             if (!definition.engineLights) set = LiberaFxFakeLights.Add(parent, definition.sort, unitsPerMetre);
         }
 
-        internal int ActiveLights => (set?.count ?? 0) + engine.Count;
         internal LiberaFxEngineLights Engine => engine;
 
         internal void Update(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)

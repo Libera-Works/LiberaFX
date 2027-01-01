@@ -58,7 +58,6 @@ namespace LiberaFx.Unity
         public ComputeBuffer Published => fields?[LiberaNative.LIBERA_FLUID_FIELD_PUBLISHED];
         internal LiberaFluid3DSettings Settings => settings;
         internal LiberaFluid3DSurfaceEvents[] SurfaceEvents => surfaceEvents;
-        internal Matrix4x4 DomainToWorld => domainToWorld;
 
         /// <summary>Loads the shaders here, not in the first step.</summary>
         internal static void ValidateAssets()

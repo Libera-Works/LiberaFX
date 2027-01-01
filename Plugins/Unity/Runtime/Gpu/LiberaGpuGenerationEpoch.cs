@@ -35,7 +35,6 @@ namespace LiberaFx.Unity
             }
             internal bool IsCurrent => origin != null && revision != 0 &&
                 Interlocked.Read(ref origin.value) == revision;
-            internal bool BelongsTo(LiberaGpuGenerationEpoch epoch) => object.ReferenceEquals(origin, epoch);
             internal ulong Revision => (ulong)revision;
         }
     }

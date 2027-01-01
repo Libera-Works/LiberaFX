@@ -12,8 +12,6 @@ namespace LiberaFx.Unity
     {
         LiberaGpuConstraintPasses constraintPasses;
 
-        internal bool HasConstraints => constraintPasses != null;
-
         // Configure: the kernels and scratch of a program with constraints (null without); the caller adopts or
         // disposes the result.
         static LiberaGpuConstraintPasses CreateConstraintPasses(LiberaGpuProgram program) =>

@@ -56,10 +56,9 @@ The copies of descriptions are F1 and are ten times what the plan expects. The p
 | The ribbon that waits for the GPU | Yes, the same: `GetData` in the frame | 169 | `FxTopologyCompute.cs` 131, 138 |
 | Copied descriptions | **Yes, and longer than in Unreal**: Core's struct → a `Payload` class → a `Prepared` class. Ids become text and then bytes again. Fluid settings are copied both ways | 2,136 | `FxRenderDescriptionRead.cs`, `FxGpuProgramResolution.cs`, `FxRenderPayload*.cs`, `GpuMetadata.cs`, `Fluid2DSettings.cs`, `Fluid3DSettings.cs` |
 | Read-backs written by hand | Yes: ten files ask the GPU for data, each with its own pending state. Unreal has five rings | 1,598 | `GpuFieldReadback.cs`, `FluidFieldReadback.cs`, `GpuPointSetPublish.cs`, `GpuParticleFieldGather.cs`, `FxCpuSpriteGpu.cs` 386-480 and others |
-| Dead code | Almost none: `LeavePool`, `SetFieldOrigin`, `GetFieldOrigin`, `FromAsset`, `LiberaFxGpuMetaballSettings` | 51 | `GpuParticleRuntime.Pool.cs` 52-67, `FxSharedSimulation.cs` 325-344, `Fluid3DVolumeSource.cs` 49-56, `FxMetaballMaterial.cs` 26-32 |
 | Development code | Yes: live game, statistics, debugger and preview in the component, debug drawing | 1,947 | `Live/` 729, `FxEffect.cs` 265, `FxEffect.Statistics.cs` 226 |
 
-"Used by nobody" was checked with a search for the name in all of `Plugins/Unity` at this commit. The world Field origin has a comment that calls it a feature (#144), so ask before it goes. Part of the statistics is public and must keep its names.
+"Used by nobody" was checked with a search for the name in all of `Plugins/Unity` at this commit. Part of the statistics is public and must keep its names.
 
 ## 4. The ten largest pieces
 

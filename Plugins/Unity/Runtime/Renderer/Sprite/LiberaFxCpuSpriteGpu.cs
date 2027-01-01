@@ -50,7 +50,7 @@ namespace LiberaFx.Unity
     // the drawn instances reach past it (one number measured on the GPU and read back later, at most two in flight).
     internal sealed unsafe class LiberaFxCpuSpriteGpu : IDisposable
     {
-        static readonly int OutputsId = Shader.PropertyToID("_Outputs"), OutputStrideId = Shader.PropertyToID("_OutputStride"),
+        static readonly int OutputStrideId = Shader.PropertyToID("_OutputStride"),
             InstancesId = Shader.PropertyToID("_Instances");
         // #265: a member's segment in a batch (gpu-render-graph-batch Segments, as every engine): 0-3 view rows, 4-7 draw
         // rows, 8 (origin offset, Draw scale), 9 (quality tier + 1 as float bits). One binding, so per-view batch constants (#285) can replace the view rows later.

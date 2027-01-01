@@ -16,7 +16,7 @@ namespace LiberaFx.Unity
         ComputeBuffer blendPrevious, blendDrawn;
         bool blendPreviousValid;
         readonly LiberaGpuKeptBuffers blendWork = new LiberaGpuKeptBuffers(); // the list makes none for it
-        static readonly int ParticleBaseId = Shader.PropertyToID("_ParticleBase"), DrawParticleBaseId = Shader.PropertyToID("_LiberaParticleBase"), DrawParticleRowsId = Shader.PropertyToID("_LiberaParticleRows"),
+        static readonly int DrawParticleBaseId = Shader.PropertyToID("_LiberaParticleBase"), DrawParticleRowsId = Shader.PropertyToID("_LiberaParticleRows"),
             DrawParticleLayoutId = Shader.PropertyToID("_LiberaParticleLayout");
 
         // What the draws read: the drawn particles of a fixed-step effect, else the particles.

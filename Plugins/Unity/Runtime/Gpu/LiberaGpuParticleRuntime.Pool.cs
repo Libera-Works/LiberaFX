@@ -45,20 +45,5 @@ namespace LiberaFx.Unity
             previous.Retire();
             properties = CreateProperties(resources);
         }
-
-        /// <summary>#278 tests: the shared GPU pools now and the simulation dispatches so far.</summary>
-        internal static void ReadGpuPoolTotals(out long pools, out long chunks, out long slots, out long usedSlots,
-            out long bytes, out long usedBytes, out long allocations, out long dispatches)
-        {
-            var totals = LiberaGpuPool.Read();
-            pools = totals.pools;
-            chunks = totals.chunks;
-            slots = totals.slots;
-            usedSlots = totals.usedSlots;
-            bytes = totals.bytes;
-            usedBytes = totals.usedBytes;
-            allocations = totals.allocations;
-            dispatches = LiberaGpuPool.SimulationDispatches;
-        }
     }
 }

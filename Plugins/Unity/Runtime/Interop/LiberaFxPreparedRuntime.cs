@@ -21,24 +21,16 @@ namespace LiberaFx.Unity
         public uint maxActivePerTemplate; // #376: 0 = Core's own limit
         public ulong memoryBudgetBytesPerTemplate; // 0 = Core's own limit
     }
-    // #290: LiberaEffectFrame.flags, for an effect the game advances by hand.
-    internal static class LiberaFxFrameFlags
-    {
-        public const uint AllSteps = 1, Hold = 2;
-        public const double MaximumSeconds = 10; // LIBERA_ADVANCE_BY_MAXIMUM_SECONDS
-    }
     // Explicit loading-time preparation. Dispose hosts on their creating thread
     // before disposing the pool; Busy does not silently discard its handle.
     public sealed unsafe class NativePreparedHostPool : IDisposable
     {
         private ulong handle;
         private int active;
-        private bool retiring;
         private Action returned;
         private readonly int owner = System.Threading.Thread.CurrentThread.ManagedThreadId;
         private NativePreparedHostPool(ulong value) { handle = value; returned = OnReturn; }
-        private void OnReturn() { --active; if (retiring && active == 0) Release(); }
-        internal void CloseWhenIdle() { retiring = true; if (active == 0) Release(); }
+        private void OnReturn() { --active; }
         public static NativeResult Create(byte[] bytes, PreparedHostOptions options, out NativePreparedHostPool pool)
         {
             pool = null;
@@ -68,7 +60,6 @@ namespace LiberaFx.Unity
             host = null;
             if (owner != System.Threading.Thread.CurrentThread.ManagedThreadId) return NativeResult.Busy;
             if (handle == 0) return NativeResult.InvalidHandle;
-            if (retiring) return NativeResult.NotReady;
             var result = LiberaNative.libera_spawnable_host_pool_acquire(handle, out var value);
             if (result == NativeResult.Ok) { ++active; host = new NativeSpawnableHost(value, returned); }
             return result;

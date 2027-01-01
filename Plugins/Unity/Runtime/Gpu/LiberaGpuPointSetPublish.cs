@@ -18,7 +18,6 @@ namespace LiberaFx.Unity
 
         // Core gpu_point_set::kLbPublishKinds, kLbEventLinks, kLbEventCopies, kLbLinkEventCopies, publishCopies.
         internal uint EventKinds => events & 255;
-        internal bool StoresValues => events >> 16 != 0;
         internal const uint EventLinks = 4;
         internal const int EventCopies = 2, LinkEventCopies = 10;
         internal int Copies => EventKinds == EventLinks ? LinkEventCopies : EventKinds != 0 ? EventCopies : 1;

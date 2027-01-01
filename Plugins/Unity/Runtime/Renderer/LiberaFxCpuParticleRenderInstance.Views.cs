@@ -21,7 +21,6 @@ namespace LiberaFx.Unity
         private NativeInstance.NativeSpawnableHostBase postponedHost;
         private byte[] postponedContainer;
         private ulong postponedInstance;
-        internal bool Postponed => postponedHost != null;
 
         internal void Postpone(NativeInstance.NativeSpawnableHostBase host, byte[] containerId, ulong instanceId)
         {

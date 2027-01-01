@@ -42,19 +42,8 @@ namespace LiberaFx.Unity
         // effect-space draw Matrix the Render Graph applies (its draw rows).
         Matrix4x4 effectToWorld = Matrix4x4.identity;
         Matrix4x4 drawRows = Matrix4x4.identity;
-        Matrix4x4 emitterTransform = Matrix4x4.identity;
         Matrix4x4 renderView; // of the last Render Graph asked for
         readonly double[] renderProjection = new double[4];
-        public void SetEmitterTransform(Matrix4x4 matrix)
-        {
-            for (var row = 0; row < 4; row++)
-                for (var column = 0; column < 4; column++)
-                    if (float.IsNaN(matrix[row, column]) || float.IsInfinity(matrix[row, column]))
-                        throw new ArgumentException("Emitter Matrix must be finite.");
-            if (matrix.GetRow(3) != new Vector4(0, 0, 0, 1)) throw new ArgumentException("Emitter Matrix must be affine.");
-            resources?.InvalidateScope();
-            emitterTransform = matrix;
-        }
         bool drawTransformConnected;
         LiberaGpuProgram gpuProgram;
         LiberaGpuMetadata program;
@@ -86,8 +75,7 @@ namespace LiberaFx.Unity
         public int DrawCount { get; private set; }
         public int Capacity => program == null ? 0 : program.capacity;
         public static int PendingRetirements => LiberaGpuRetirement.PendingCount;
-        static readonly int FinishTimeId = Shader.PropertyToID("_FinishTime"), FinishProgressId = Shader.PropertyToID("_FinishProgress"),
-            TextureId = Shader.PropertyToID("_MainTex"),
+        static readonly int TextureId = Shader.PropertyToID("_MainTex"),
             EffectToWorldId = Shader.PropertyToID("_LiberaEffectToWorld");
 
         static void ValidateMaterial(Material material, LiberaGpuProgram next)
@@ -508,7 +496,7 @@ namespace LiberaFx.Unity
                 remembers = program.remembers
             };
             NativeGpuWork.Set(values.emitterPosition, emitterPosition);
-            NativeGpuWork.Matrix(values.emitterRows, emitterTransform);
+            NativeGpuWork.Matrix(values.emitterRows, Matrix4x4.identity);
             return values;
         }
 

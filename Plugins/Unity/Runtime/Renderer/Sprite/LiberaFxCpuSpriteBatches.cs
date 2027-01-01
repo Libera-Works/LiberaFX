@@ -57,7 +57,7 @@ namespace LiberaFx.Unity
             internal ulong id; // Core's number of the draw
             internal Vector3 offset; // out (flush): its origin from the batch's, in effect space
             internal long serial;
-            internal bool registered, shown = true;
+            internal bool registered;
             // In: it drew itself this frame (enrolled only: a flush counts it but no batch draws it).
             internal bool drew;
             // Out (flush): its key had no other member at the last build (or it is new): it draws itself next frame (a
@@ -219,15 +219,7 @@ namespace LiberaFx.Unity
             dirty = true;
         }
 
-        internal static void SetShown(Member member, bool shown)
-        {
-            if (member == null || member.shown == shown) return;
-            member.shown = shown;
-            member.serial = ++serial;
-            dirty = true;
-        }
-
-        static bool Draws(Member member) => member.shown && member.count != 0 && member.owner &&
+        static bool Draws(Member member) => member.count != 0 && member.owner &&
             member.owner.gameObject.activeInHierarchy && !LiberaFxSharedSimulation.HiddenByBudget(member.owner); // #233
 
         static void DropAll()

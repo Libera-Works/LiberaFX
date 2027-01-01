@@ -23,13 +23,6 @@ namespace LiberaFx.Unity
         internal LiberaFxGeneratedRenderTexturePayload[] generatedTextures = Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
     }
 
-    // Marching Cubes settings of a Metaball Renderer, as clamped by every engine.
-    [Serializable] internal sealed class LiberaFxGpuMetaballSettings
-    {
-        public double isoLevel, voxelSize;
-        public int maxGridResolution;
-    }
-
     // The material of one metaball surface: the engine material itself or a shared one (#300).
     internal sealed class LiberaFxMetaballMaterialInstance : IDisposable
     {

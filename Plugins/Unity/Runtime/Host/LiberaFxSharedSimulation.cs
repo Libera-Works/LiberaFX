@@ -133,8 +133,6 @@ namespace LiberaFx.Unity
             owner.basis = effectBasis;
             owner.hasBasis = true;
         }
-        /// <summary>The basis the shared world converts Fields, queries and physics events with (tests).</summary>
-        internal static CoordinateBasis WorldBasis => instance ? instance.basis : CoordinateBasis.Unity;
         /// <summary>The effect advances with this frame by delta seconds of its own time.</summary>
         internal static NativeResult Add(LiberaFxEffect component, LiberaFxStage stage, double delta, double timeScale)
         {
@@ -321,27 +319,6 @@ namespace LiberaFx.Unity
             fixed (CoordinateBasis* place = &owner.basis)
                 return LiberaNative.libera_effect_world_query_fields_by_id(owner.world, data, (uint)tags.Count, mode, combine, p, (NativeCoordinateBasis*)place,
                     out result) == NativeResult.Ok;
-        }
-        // #144 stage 5: the World Field origin F (Unity world, double). Effects exchange Field data relative to F; unset,
-        // it is the first effect's origin at the first advance. Moving it clears the lingering wind.
-        internal static bool SetFieldOrigin(double x, double y, double z)
-        {
-            var owner = Ensure();
-            if (owner.world == 0) return false;
-            double* p = stackalloc double[3];
-            p[0] = x; p[1] = y; p[2] = z;
-            fixed (CoordinateBasis* place = &owner.basis)
-                return LiberaNative.libera_effect_world_set_field_origin(owner.world, p, (NativeCoordinateBasis*)place) == NativeResult.Ok;
-        }
-        internal static bool GetFieldOrigin(out Vector3 position)
-        {
-            position = default;
-            if (!instance || instance.world == 0) return false;
-            double* p = stackalloc double[3];
-            fixed (CoordinateBasis* place = &instance.basis)
-                if (LiberaNative.libera_effect_world_get_field_origin(instance.world, (NativeCoordinateBasis*)place, p) != NativeResult.Ok) return false;
-            position = new Vector3((float)p[0], (float)p[1], (float)p[2]);
-            return true;
         }
         private void OnDestroy()
         {

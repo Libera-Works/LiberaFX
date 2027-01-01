@@ -212,23 +212,6 @@ namespace LiberaFx.Unity
             return true;
         }
 
-        // Explicit diagnostics only: the sprite instances for camera, four rows (rows 0-2, colour) and four
-        // channel vectors (4-19) per instance, part-minor (instance = slot * parts + part).
-        public void ReadSpriteInstancesForDiagnostics(Camera camera, out Vector4[] rows, out Vector4[] channels)
-        {
-            if (!IsConfigured || gpuProgram.IsModel || spriteInstances == null)
-                throw new InvalidOperationException("No GPU sprite is configured.");
-            using (var consumer = resources.AcquireConsumer())
-            {
-                if (!DispatchSprites(consumer.Owner, consumer.Draw, camera))
-                    throw new InvalidOperationException("No Render Graph is configured.");
-            }
-            rows = new Vector4[SpriteInstanceCount * LiberaGpuLayout.InstanceRows];
-            channels = new Vector4[SpriteInstanceCount * LiberaGpuLayout.SpriteChannelsRows];
-            spriteInstances.GetData(rows);
-            work.Channels.GetData(channels);
-        }
-
         void ReleaseSpriteInstances()
         {
             spriteInstances?.Release();
