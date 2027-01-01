@@ -16,8 +16,9 @@ internal static class ProceduralPictureFile
         var bitmap = new WriteableBitmap(new PixelSize(frame.Width, frame.Height), new Vector(96, 96),
             PixelFormat.Bgra8888, AlphaFormat.Premul);
         using var buffer = bitmap.Lock();
+        var pixels = frame.Screen ?? frame.Pixels;
         for (var row = 0; row < frame.Height; row++)
-            Marshal.Copy(frame.Pixels, row * frame.Width * 4, buffer.Address + row * buffer.RowBytes, frame.Width * 4);
+            Marshal.Copy(pixels, row * frame.Width * 4, buffer.Address + row * buffer.RowBytes, frame.Width * 4);
         return bitmap;
     }
 
@@ -32,12 +33,13 @@ internal static class ProceduralPictureFile
         for (var row = 0; row < frame.Height * count; row++)
             for (var column = 0; column < count; column++)
                 Buffer.BlockCopy(frame.Pixels, row % frame.Height * stride, pixels, (row * count + column) * stride, stride);
-        return frame with { Width = frame.Width * count, Height = frame.Height * count, Pixels = pixels };
+        return frame with { Width = frame.Width * count, Height = frame.Height * count, Pixels = pixels, Screen = null };
     }
 
+    /// <summary>A file has the numbers: an engine or a card reads them again.</summary>
     public static byte[] ToPng(ProceduralTexturePreviewFrame frame)
     {
-        using var bitmap = ToBitmap(frame);
+        using var bitmap = ToBitmap(frame with { Screen = null });
         using var png = new MemoryStream();
         bitmap.Save(png, PngBitmapEncoderOptions.Default);
         return png.ToArray();

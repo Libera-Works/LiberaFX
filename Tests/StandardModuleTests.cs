@@ -194,6 +194,15 @@ internal static class StandardModuleTests
                 new FCurveSnapshot([new FCurveKey(Guid.NewGuid(), 0, lane + 0.25, 0, 0, CurveInterpolation.Linear)])))
                 .ToArray();
             workspace.SetGroupInstanceValue(group, new(item.Id, components));
+            if (portType == "Color")
+            {
+                // #346: the color of four curves keeps its numbers, above 1 and finer than 8 bits.
+                var exact = new RgbaColor(.123456789, 2.5, 0, .5);
+                editor.SetColorKeyAtTime(1, exact);
+                var read = editor.EvaluateColorAtTime(1); // a curve has 24 bits
+                if (read.Components.Zip(exact.Components).Any(pair => Math.Abs(pair.First - pair.Second) > 1e-6)) throw new InvalidOperationException($"A color key of {exact} is read as {read}.");
+                workspace.SetGroupInstanceValue(group, new(item.Id, components));
+            }
             var snapshot = workspace.CreateSnapshot();
             var materialized = GroupExposedItems.Materialize(snapshot).Nodes.Single().ChildGraph!;
             var program = VfxProgram.Compile(snapshot);

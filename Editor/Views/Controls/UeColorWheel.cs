@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
 using Avalonia.Platform;
+using LiberaFx.Models.Graph;
 
 namespace LiberaFx.Views.Controls;
 
@@ -72,6 +73,7 @@ public sealed class UeColorWheel : Control
                 if (angleDeg < 0) angleDeg += 360.0;
                 var (r, g, b) = HsvToRgb(angleDeg, sat, 1.0);
                 var aByte = (byte)Math.Round(alpha * 255);
+                (r, g, b) = (RgbaColor.ToScreen(r), RgbaColor.ToScreen(g), RgbaColor.ToScreen(b));
                 pixels[offset] = (byte)Math.Round(b * 255 * alpha);
                 pixels[offset + 1] = (byte)Math.Round(g * 255 * alpha);
                 pixels[offset + 2] = (byte)Math.Round(r * 255 * alpha);

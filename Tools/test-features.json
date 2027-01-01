@@ -5077,7 +5077,7 @@
         "Plugins/Unity/Runtime/Resources/LiberaSurface.hlsl",
         "Plugins/Unity/Runtime/Resources/LiberaModelParticle.hlsl",
         "Tests/ModelInPlanTests.cs", "Tests/ProceduralResourceTests.cs",
-        "Tests/ProceduralTexturePreviewTests.cs",
+        "Tests/ColorDisplayTests.cs", "Tests/ProceduralTexturePreviewTests.cs",
         "Tests/ProceduralProgramBytesTests.cs", "Tests/PixelProgramCompilerTests.cs", "Tests/PixelProgramOptimiserTests.cs",
         "Converter/Cpu/PixelProgram*.cs", "Converter/Cpu/PixelIr*.cs", "Converter/Cpu/PictureLine*.cs", "Converter/Cpu/PictureCurveLines.cs", "Converter/Cpu/PictureRepeats.cs",
         "Tests/ProceduralGraphTests.cs",

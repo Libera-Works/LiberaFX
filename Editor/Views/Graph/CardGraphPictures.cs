@@ -124,6 +124,8 @@ internal sealed class CardGraphPictures
             }
             if (token.IsCancellationRequested) return;
             if (drawing.Key == known) continue;
+            // A single value is a number, not a colour: its grey is the value itself.
+            if (single && drawing.Frame is { } value) drawing = drawing with { Frame = value with { Screen = null } };
             var frame = drawing.Frame;
             var picture = ResultPicture.ToBitmap(drawing);
             // A picture of values around 0 is opaque already.
@@ -144,7 +146,7 @@ internal sealed class CardGraphPictures
             pixels[at] = pixels[at + 1] = pixels[at + 2] = frame.Pixels[at + 3];
             pixels[at + 3] = 255;
         }
-        return frame with { Pixels = pixels };
+        return frame with { Pixels = pixels, Screen = null };
     }
 
     // #351: the middle frame of each Vertex Animation. It depends on nothing but the card's own frames.

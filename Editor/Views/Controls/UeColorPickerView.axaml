@@ -30,8 +30,6 @@
                         <viewsControls:ColorSwatch x:Name="NewSwatch" />
                     </Border>
                 </StackPanel>
-                <CheckBox x:Name="SrgbCheckBox" Content="sRGB" IsChecked="True"
-                          IsCheckedChanged="OnSrgbChanged" />
             </StackPanel>
         </Grid>
 

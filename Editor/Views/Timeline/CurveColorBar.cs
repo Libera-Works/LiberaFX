@@ -64,9 +64,9 @@ public sealed class CurveColorBar : Control
                 var seconds = TimeSeconds(displayTime);
                 var color = _model.EvaluateColorAtTime(seconds);
                 var w = Math.Min(step + 0.5, Bounds.Width - x);
-                context.DrawRectangle(new ImmutableSolidColorBrush(Color.FromRgb(color.R, color.G, color.B)), null,
+                context.DrawRectangle(new ImmutableSolidColorBrush((color with { A = 1 }).Preview), null,
                     new Rect(x, 0, w, rgbHeight));
-                context.DrawRectangle(new ImmutableSolidColorBrush(Color.FromRgb(color.A, color.A, color.A)), null,
+                context.DrawRectangle(new ImmutableSolidColorBrush(Color.FromRgb(color.Preview.A, color.Preview.A, color.Preview.A)), null,
                     new Rect(x, alphaTop, w, alphaHeight));
             }
             context.DrawLine(borderPen, new Point(0, rgbHeight), new Point(Bounds.Width, rgbHeight));
@@ -95,7 +95,7 @@ public sealed class CurveColorBar : Control
                 var seconds = TimeSeconds(displayTime);
                 var color = _model.EvaluateColorAtTime(seconds);
                 var w = Math.Min(step + 0.5, Bounds.Width - x);
-                context.DrawRectangle(new ImmutableSolidColorBrush(color), null, new Rect(x, 0, w, Bounds.Height));
+                context.DrawRectangle(new ImmutableSolidColorBrush(color.Preview), null, new Rect(x, 0, w, Bounds.Height));
             }
         }
 
@@ -134,7 +134,7 @@ public sealed class CurveColorBar : Control
         var current = _model.EvaluateColorAtTime(seconds);
 
         var picker = new LiberaFx.Views.Controls.UeColorPickerView { Width = 430 };
-        picker.SetInitialColor(LiberaFx.Models.Graph.RgbaColor.FromColor(current));
+        picker.SetInitialColor(current);
 
         var applyButton = new Button
         {
@@ -176,7 +176,7 @@ public sealed class CurveColorBar : Control
         };
         applyButton.Click += (_, _) =>
         {
-            _model.SetColorKeyAtTime(seconds, picker.SelectedColor.Preview);
+            _model.SetColorKeyAtTime(seconds, picker.SelectedColor);
             flyout.Hide();
         };
         cancelButton.Click += (_, _) => flyout.Hide();

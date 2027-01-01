@@ -65,7 +65,7 @@ public sealed class ColorPaletteService
         {
             RgbaColor? parsed = null;
             if (value.ValueKind == JsonValueKind.String && Color.TryParse(value.GetString(), out var color))
-                parsed = RgbaColor.FromColor(color);
+                parsed = new(color.R / 255d, color.G / 255d, color.B / 255d, color.A / 255d); // an old palette: its bytes are the numbers
             else if (value.ValueKind == JsonValueKind.Array && value.GetArrayLength() == 4 &&
                      value.EnumerateArray().All(item => item.ValueKind == JsonValueKind.Number &&
                          item.TryGetDouble(out var number) && double.IsFinite(number)))

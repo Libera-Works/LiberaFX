@@ -54,7 +54,7 @@ internal static class NoiseKindPictures
     {
         var definition = GraphNodeDefinition.Find(new("ProceduralTexture"))!;
         var node = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory);
-        return ProceduralTexturePreview.Render(ProceduralGraph.WithRecipe(node, Opaque(recipe)), time, default, size);
+        return ProceduralTexturePreview.Render(ProceduralGraph.WithRecipe(node, Opaque(recipe)), time, default, size) with { Screen = null }; // values, not colours
     }
 
     /// <summary>The recipe with alpha 1: a noise has its number in alpha too, and its picture is about the number.</summary>

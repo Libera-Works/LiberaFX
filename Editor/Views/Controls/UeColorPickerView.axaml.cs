@@ -28,12 +28,6 @@ public partial class UeColorPickerView : UserControl
         }
     }
 
-    public Color SelectedPreviewColor
-    {
-        get => _color.Preview;
-        set => SelectedColor = RgbaColor.FromColor(value);
-    }
-
     public event EventHandler<RgbaColor>? ColorChanged;
 
     public UeColorPickerView()
@@ -147,8 +141,6 @@ public partial class UeColorPickerView : UserControl
         e.Handled = true;
     }
 
-    private void OnSrgbChanged(object? sender, RoutedEventArgs e) => RefreshUi();
-
     private void OnRgbBoxEdited(object? sender, RoutedEventArgs e)
     {
         if (_updating) return;
@@ -185,6 +177,8 @@ public partial class UeColorPickerView : UserControl
     private void OnHexBoxEdited(object? sender, RoutedEventArgs e)
     {
         if (_updating) return;
+        // The code has 8 bits for each part: a colour whose code nobody changed keeps its numbers.
+        if (HexBox.Text == Hex(_color)) return;
         var text = (HexBox.Text ?? string.Empty).Trim().TrimStart('#');
         if (text.Length == 6) text += "FF";
         if (text.Length != 8 || !uint.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgba))
@@ -192,11 +186,7 @@ public partial class UeColorPickerView : UserControl
             RefreshUi();
             return;
         }
-        var r = ((rgba >> 24) & 0xFF) / 255.0;
-        var g = ((rgba >> 16) & 0xFF) / 255.0;
-        var b = ((rgba >> 8) & 0xFF) / 255.0;
-        var a = (rgba & 0xFF) / 255.0;
-        _color = new RgbaColor(r, g, b, a);
+        _color = RgbaColor.FromScreen(Color.FromArgb((byte)rgba, (byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8)));
         SyncHsvFromColor();
         RefreshUi();
         ColorChanged?.Invoke(this, _color);
@@ -227,27 +217,7 @@ public partial class UeColorPickerView : UserControl
         _value = v;
     }
 
-    private Color ToDisplayColor(double r, double g, double b, double a)
-    {
-        var intensity = Math.Max(1.0, Math.Max(r, Math.Max(g, b)));
-        var nr = Math.Clamp(r / intensity, 0, 1);
-        var ng = Math.Clamp(g / intensity, 0, 1);
-        var nb = Math.Clamp(b / intensity, 0, 1);
-        if (SrgbCheckBox?.IsChecked == false)
-        {
-            nr = LinearToSrgb(nr);
-            ng = LinearToSrgb(ng);
-            nb = LinearToSrgb(nb);
-        }
-        return Color.FromArgb(
-            (byte)Math.Round(Math.Clamp(a, 0, 1) * 255),
-            (byte)Math.Round(nr * 255),
-            (byte)Math.Round(ng * 255),
-            (byte)Math.Round(nb * 255));
-    }
-
-    private static double LinearToSrgb(double c) =>
-        c <= 0.0031308 ? 12.92 * c : 1.055 * Math.Pow(c, 1.0 / 2.4) - 0.055;
+    private static Color ToDisplayColor(double r, double g, double b, double a) => new RgbaColor(r, g, b, a).Preview;
 
     private static bool TryParse(string? text, out double value) =>
         double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value) && double.IsFinite(value);
@@ -291,10 +261,11 @@ public partial class UeColorPickerView : UserControl
         SatBox.Text = Format(_saturation);
         ValBox.Text = Format(_value);
 
-        var p = _color.Preview;
-        HexBox.Text = $"{p.R:X2}{p.G:X2}{p.B:X2}{p.A:X2}";
+        HexBox.Text = Hex(_color);
         _updating = false;
     }
+
+    private static string Hex(RgbaColor color) => color.Preview is var p ? $"{p.R:X2}{p.G:X2}{p.B:X2}{p.A:X2}" : "";
 
     private static string Format(double value) =>
         NumberText.Show(value, 4, CultureInfo.CurrentCulture);

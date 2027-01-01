@@ -38,8 +38,6 @@ public partial class ColorEditorWindow : Window
         CurrentSwatch.Color = _color.Preview;
     }
 
-    public ColorEditorWindow(Color color) : this(RgbaColor.FromColor(color)) { }
-
     private void OnAccept(object? sender, RoutedEventArgs e)
     {
         _color = Picker.SelectedColor;

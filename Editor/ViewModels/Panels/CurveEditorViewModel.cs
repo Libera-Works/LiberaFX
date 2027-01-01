@@ -61,41 +61,21 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
     }
     public bool IsColorBarVisible => IsColorCurve && _colorBarMode != ColorBarDisplayMode.Hidden;
     public double ColorBarHeight => _colorBarMode == ColorBarDisplayMode.SplitRgbAlpha ? 30 : 22;
-    public IBrush? ColorCurvePreview
-    {
-        get
-        {
-            if (_node is null || !_groupChannels.TryGetValue(_node.Id, out var channel) ||
-                channel.Item.Editor != "colorCurve")
-            {
-                return null;
-            }
-            var rgba = channel.Item.Targets.Select(target =>
-            {
-                var node = _groupNodes.FirstOrDefault(candidate => candidate.Id == target.NodeId);
-                var curve = ReferenceEquals(node, _node) ? Curve : node?.Curve;
-                var value = curve is null ? 0 : RuntimeCurve(node!, curve)(Playback?.TimeSeconds ?? 0);
-                return (byte)Math.Round(Math.Clamp(value, 0, 1) * 255);
-            }).ToArray();
-            return rgba.Length == 4
-                ? new SolidColorBrush(Color.FromArgb(rgba[3], rgba[0], rgba[1], rgba[2]))
-                : null;
-        }
-    }
+    public IBrush? ColorCurvePreview => ColorAt(Playback?.TimeSeconds ?? 0) is { } color ? new SolidColorBrush(color.Preview) : null;
 
-    public Color EvaluateColorAtTime(double seconds)
+    public RgbaColor EvaluateColorAtTime(double seconds) => ColorAt(seconds) ?? new(1, 1, 1, 1);
+
+    /// <summary>The numbers of the four curves as a colour; null when the curve is not one of a colour.</summary>
+    private RgbaColor? ColorAt(double seconds)
     {
-        if (_node is null || !_groupChannels.TryGetValue(_node.Id, out var channel) ||
-            channel.Item.Editor != "colorCurve")
-            return Colors.White;
-        var rgba = channel.Item.Targets.Select(target =>
+        if (_node is null || !_groupChannels.TryGetValue(_node.Id, out var channel) || channel.Item.Editor != "colorCurve" || channel.Item.Targets.Count != 4) return null;
+        var values = channel.Item.Targets.Select(target =>
         {
             var node = _groupNodes.FirstOrDefault(candidate => candidate.Id == target.NodeId);
             var curve = ReferenceEquals(node, _node) ? Curve : node?.Curve;
-            var value = curve is null ? 0 : RuntimeCurve(node!, curve)(seconds);
-            return (byte)Math.Round(Math.Clamp(value, 0, 1) * 255);
+            return curve is null ? 0 : Math.Max(0, RuntimeCurve(node!, curve)(seconds));
         }).ToArray();
-        return rgba.Length == 4 ? Color.FromArgb(rgba[3], rgba[0], rgba[1], rgba[2]) : Colors.White;
+        return new(values[0], values[1], values[2], Math.Min(1, values[3]));
     }
 
     public IReadOnlyList<double> ColorKeyTimes()
@@ -115,12 +95,12 @@ public sealed class CurveEditorViewModel : Tool, IDisposable
             .ToArray();
     }
 
-    public void SetColorKeyAtTime(double seconds, Color color)
+    public void SetColorKeyAtTime(double seconds, RgbaColor color)
     {
         if (_node is null || _group is null || !_groupChannels.TryGetValue(_node.Id, out var channel) ||
             channel.Item.Editor != "colorCurve" || channel.Item.Targets.Count != 4)
             return;
-        double[] values = [color.R / 255.0, color.G / 255.0, color.B / 255.0, color.A / 255.0];
+        var values = color.Components;
         var previous = _group.GroupOverrides?.FirstOrDefault(value => value.ItemId == channel.Item.Id);
         var components = channel.Item.Targets.Select((target, index) =>
         {

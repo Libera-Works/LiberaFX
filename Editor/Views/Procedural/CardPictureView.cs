@@ -59,7 +59,7 @@ public sealed class CardPictureView : StackPanel
     /// <summary>The picture now; null while there is none.</summary>
     internal void Show(ProceduralTexturePreviewFrame? frame)
     {
-        _frame = frame;
+        _frame = frame is null ? null : frame with { Screen = null }; // values, as in the file that it saves
         Draw();
     }
 

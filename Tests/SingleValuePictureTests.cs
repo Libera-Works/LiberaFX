@@ -117,7 +117,8 @@ internal static class SingleValuePictureTests
             var (one, uv, result) = (Node("ImageConstant"), Node("ImageUV"), Node("ImageResult"));
             var (step, x, y) = (graph.History.CurrentNodeId, one.X, one.Y);
             Require(Middle(one) == (128, 255), $"0.5 must be an opaque grey, not {Middle(one)}.");
-            Require(Middle(result) == (64, 128), $"The Result is a colour and stays transparent, not {Middle(result)}.");
+            // Half of the light is 188 of 255 on a screen; half of it is covered.
+            Require(Middle(result) == (94, 128), $"The Result is a colour and stays transparent, not {Middle(result)}.");
             Require(one.PictureTip is not null && result.PictureTip is null && uv.PictureTip is null, "Only a picture with two looks says that a click switches.");
             Press(one, default);
             Require(one.IsSelected && Middle(one) == (64, 128), $"A click must select the node and show it transparent, not {Middle(one)}.");

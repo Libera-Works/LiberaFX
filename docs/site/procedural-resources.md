@@ -107,6 +107,11 @@ alpha at all is data and not a colour, such as the offset of a distortion ring. 
 picture shows the values: grey is 0, lighter is more, darker is less. The line under
 the picture says how much white and black stand for.
 
+The numbers of a colour are linear light, as in the engines. The editor converts
+them for your screen in every place that shows a colour: the picture, the swatch,
+the ramp, the curve and the color window. So 0.5 looks lighter than the middle of
+black and white. A saved PNG and a picture of one number keep the plain numbers.
+
 A node whose result is one number, such as an age, a noise or a radial gradient, shows
 it as an opaque grey: 0 is black and 1 is white. Click the picture to see it with its
 transparency instead, and click again to go back. This lasts while the graph is open.

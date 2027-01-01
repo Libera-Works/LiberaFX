@@ -9,6 +9,8 @@ internal sealed record ProceduralTexturePreviewFrame(int Width, int Height, byte
 {
     /// <summary>Not null: the pixels show values around 0 (grey), this far to white and black; the alpha is 0 everywhere.</summary>
     public float? ValueRange { get; init; }
+    /// <summary>The same picture as a screen shows its light (<see cref="RgbaColor.ToScreen"/>): <see cref="Pixels"/> are the numbers. Null: the numbers are what is shown.</summary>
+    public byte[]? Screen { get; init; }
 }
 
 internal static class ProceduralTexturePreview
@@ -56,6 +58,7 @@ internal static class ProceduralTexturePreview
             var drawn = new float[size * band * 4];
             var pixels = new byte[size * size * 4];
             var values = new float[size * size * 3];
+            var screen = asInput ? null : new byte[pixels.Length];
             var (range, visible) = (0f, false);
             for (var y = 0; y < size; y++)
             {
@@ -78,6 +81,9 @@ internal static class ProceduralTexturePreview
                     pixels[offset + 1] = Channel(rgba[1] * by);
                     pixels[offset + 2] = Channel(rgba[0] * by);
                     pixels[offset + 3] = Channel(alpha);
+                    if (screen is null) continue;
+                    for (var c = 0; c < 3; c++) screen[offset + 2 - c] = Channel(OnScreen(rgba[c]) * alpha);
+                    screen[offset + 3] = pixels[offset + 3];
                 }
             }
             GC.KeepAlive(sampler);
@@ -89,7 +95,7 @@ internal static class ProceduralTexturePreview
                     for (var c = 0; c < 3; c++) pixels[i * 4 + 2 - c] = Channel(.5f + .5f * values[i * 3 + c] / range);
                     pixels[i * 4 + 3] = 255;
                 }
-            return new(size, size, pixels, program.UsesTime) { ValueRange = data ? range : null };
+            return new(size, size, pixels, program.UsesTime) { ValueRange = data ? range : null, Screen = data ? null : screen };
         }
     }
     // #488: the flow of a fluid is only there while the effect plays. Without it nothing moves; white would be a flow of 1 metre a second.
@@ -139,5 +145,8 @@ internal static class ProceduralTexturePreview
         program.Sample(u, v, time, rgba);
         return rgba;
     }
+    // A table: a picture for a file has millions of pixels.
+    private static readonly float[] ScreenValues = [.. Enumerable.Range(0, 4096).Select(step => (float)RgbaColor.ToScreen(step / 4095d))];
+    private static float OnScreen(float value) => ScreenValues[(int)MathF.Round(Math.Clamp(float.IsNaN(value) ? 0 : value, 0, 1) * 4095)];
     private static byte Channel(float value) => (byte)Math.Clamp((int)MathF.Round(Math.Clamp(value, 0, 1) * 255), 0, 255);
 }

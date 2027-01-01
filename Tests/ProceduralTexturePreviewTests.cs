@@ -14,6 +14,7 @@ internal static class ProceduralTexturePreviewTests
 {
     public static void Run()
     {
+        LiberaFx.Tests.ColorDisplayTests.Run();
         ParticleAttributes();
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var node = graph.CreateNode(new("ProceduralTexture"));
