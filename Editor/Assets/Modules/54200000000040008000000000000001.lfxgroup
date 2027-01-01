@@ -68,10 +68,10 @@
   "graphs": {
     "main": {
       "code": [
-        "Seed : input Int32 = 1",
+        "Seed : input Int = 1",
         "Kind : input SnowCrystalKind = .Mixed",
         "`Changes of weather` : input Scalar = 3",
-        "Crystals : input Int32 = 4",
+        "Crystals : input Int = 4",
         "Cells : input Scalar = 162",
         "thisCell = image.lastPicture(cellsRight: 0, cellsUp: 0, betweenCells: 'nearest')",
         "cellBeside1 = image.lastPicture(cellsRight: 1, cellsUp: 0, betweenCells: 'nearest')",

@@ -83,10 +83,10 @@
     },
     "Nine crystals/snowCrystal": {
       "code": [
-        "Seed : input Int32 = 1",
+        "Seed : input Int = 1",
         "Kind : input SnowCrystalKind = .Mixed",
         "`Changes of weather` : input Scalar = 3",
-        "Crystals : input Int32 = 4",
+        "Crystals : input Int = 4",
         "Cells : input Scalar = 162",
         "thisCell = image.lastPicture(cellsRight: 0, cellsUp: 0, betweenCells: 'nearest')",
         "cellBeside1 = image.lastPicture(cellsRight: 1, cellsUp: 0, betweenCells: 'nearest')",
@@ -1609,7 +1609,7 @@
         "`Light direction` : input Vector4 = (-0.6, 0.8, 0, 0)",
         "Colour : input Color = (0.93, 0.975, 1, 1)",
         "`Fresh ice` : input Scalar = 1",
-        "Crystals : input Int32 = 4",
+        "Crystals : input Int = 4",
         "`Soft dot below` : input Scalar = 32",
         "imageParticleSeed = image.particleSeed()",
         "imageConstant = image.constant(red: 7.13, green: 31.71, blue: 97.37, alpha: 211.93)",
