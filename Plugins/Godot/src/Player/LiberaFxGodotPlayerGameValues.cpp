@@ -108,16 +108,14 @@ int LiberaFxEffect::clear_properties()
 }
 
 // Before the first step, so what is born at time 0 has them.
-void LiberaFxEffect::applyGameValues(SpawnableHost& host, const std::uint8_t* package, std::size_t count)
+void LiberaFxEffect::applyGameValues(SpawnableHost& host)
 {
     if (gameValues_.empty()) return;
-    auto ports = std::vector<PackageGameIoPort>{};
-    static_cast<void>(readPackageGameIo(package, count, ports));
     const auto played = package_.is_valid() ? static_cast<std::uint64_t>(package_->get_instance_id()) : 1u;
     for (auto& item : gameValues_) {
         const auto result = give(host, item.name, item.value, item.kind);
         if (result == Result::Ok || std::exchange(item.toldOf, played) == played) continue;
-        godot::UtilityFunctions::push_warning("LIBERA FX ", shownName(), ": ", String::utf8(gameCallProblem(ports,
+        godot::UtilityFunctions::push_warning("LIBERA FX ", shownName(), ": ", String::utf8(gameCallProblem(host.plan()->gameIoPorts(),
             gameCall(GameCallKind::SetProperty, item.name, item.name.text.utf8(), &item.value, item.kind), result).c_str()),
             " The value waits for a package that takes it.");
     }

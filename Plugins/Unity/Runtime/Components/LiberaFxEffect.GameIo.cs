@@ -31,7 +31,7 @@ namespace LiberaFx.Unity
         /// <summary>The Signals and properties of the package, also when nothing plays.</summary>
         public IReadOnlyList<LiberaFxGameIoPort> GetGameIoPorts() =>
             WrongThread(nameof(GetGameIoPorts)) || !package || package.PackageBytes == null || package.PackageBytes.Length == 0
-                ? new List<LiberaFxGameIoPort>() : LiberaFxPackage.ReadGameIoPorts(LiberaFxDevelopment.PlayedPackage(package.PackageBytes));
+                ? new List<LiberaFxGameIoPort>() : LiberaFxPackage.ReadGameIoPorts(package.HoldPlayedPlan());
 
         // ---- Signals to the effect ----
 

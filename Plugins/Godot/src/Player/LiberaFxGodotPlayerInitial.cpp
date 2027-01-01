@@ -2,6 +2,7 @@
 // (#424). The Inspector shows them as "properties/<name>", with the package's Initial value as the value to go back to.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGameValue.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include <algorithm>
 #include <string>
 
@@ -46,7 +47,11 @@ const std::vector<PackageGameIoPort>& LiberaFxEffect::packagePorts() const
     if (bytes.ptr() == packagePortsOf_.ptr() && bytes.size() == packagePortsOf_.size()) return packagePorts_;
     packagePortsOf_ = bytes;
     packagePorts_.clear();
-    if (!bytes.is_empty()) static_cast<void>(readPackageGameIo(bytes.ptr(), static_cast<std::size_t>(bytes.size()), packagePorts_));
+    auto plan = std::shared_ptr<const host::EffectPlan>{};
+    if (!bytes.is_empty() && host::processEffectPlans().get(bytes.ptr(), static_cast<std::size_t>(bytes.size()), plan) == Result::Ok) {
+        packagePorts_ = plan->gameIoPorts();
+        if (!playing()) holdPlan(plan); // the play that comes finds it
+    }
     return packagePorts_;
 }
 

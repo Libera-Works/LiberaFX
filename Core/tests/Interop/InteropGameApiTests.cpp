@@ -1007,6 +1007,49 @@ void initialValues(const Bytes &bytes)
     check(libera_spawnable_host_pool_release(pool), "release the pool");
 }
 
+// While an asset holds the plan of its package, nothing reads the package again: no start, no value of the game, no question about a port.
+void readOnce(const Bytes &bytes, const std::string &name)
+{
+    const auto before = libera_package_readings();
+    auto plan = LiberaEffectPlanHandle{};
+    check(libera_effect_plan_hold(bytes.data(), bytes.size(), &plan), "hold the plan");
+    for (auto round = 0; round < 3; ++round)
+    {
+        auto info = LiberaPackageInfo{};
+        info.structSize = sizeof(info);
+        check(libera_package_read_info(bytes.data(), bytes.size(), &info), "info");
+        require(info.gameIoPortCount != 0, "The fixture must have ports.");
+        for (auto index = 0u; index < info.gameIoPortCount; ++index)
+        {
+            auto port = LiberaPackageGameIoPort{};
+            port.structSize = sizeof(port);
+            check(libera_package_read_game_io_port(bytes.data(), bytes.size(), index, &port), "port");
+        }
+        auto needs = std::uint32_t{};
+        check(libera_package_read_needs(bytes.data(), bytes.size(), nullptr, &needs), "needs");
+        const double value = 0.5;
+        auto call = LiberaGameCall{};
+        call.structSize = sizeof(call);
+        call.kind = LIBERA_GAME_CALL_SET_PROPERTY;
+        call.name = libera_name_id("No such property", 16);
+        call.values = &value;
+        call.width = 1;
+        call.space = -1;
+        call.package = bytes.data();
+        call.packageBytes = bytes.size();
+        require(libera_game_call_check(&call) != LIBERA_OK, "A property that the package lacks is a mistake.");
+        call.name = libera_name_id(name.c_str(), name.size());
+        check(libera_game_call_check(&call), "check a property of the package");
+        const auto host = Host(bytes);
+        check(libera_spawnable_host_set_game_property(host.value, name.c_str(), &value, 1), "set the property");
+        auto pool = LiberaSpawnableHostPoolHandle{};
+        (void)libera_spawnable_host_pool_create(bytes.data(), bytes.size(), nullptr, &pool); // an effect that no pool can keep is refused without a reading
+        if (pool) check(libera_spawnable_host_pool_release(pool), "release the pool");
+    }
+    require(libera_package_readings() == before + 1, "An effect must be read once, not " + std::to_string(libera_package_readings() - before) + " times.");
+    libera_effect_plan_release(plan);
+}
+
 void run(const std::filesystem::path &root)
 {
     const auto listener = read(root / "batch" / "CpuPool-gameio.lfxp"), fountain = read(root / "batch" / "CpuFountain-aot-100.lfxp");
@@ -1014,6 +1057,7 @@ void run(const std::filesystem::path &root)
     states(read(root / "finish" / "finish.lfxp"));
     properties(read(root / "gameio" / "WorldPosition.lfxp"));
     initialValues(read(root / "gameio" / "InitialValues.lfxp"));
+    readOnce(read(root / "gameio" / "InitialValues.lfxp"), "Rate");
     signalBeforeStart(listener);
     byNumber(read(root / "gameio" / "WorldPosition.lfxp"), listener);
     noGraphicsWarning(root);

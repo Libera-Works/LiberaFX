@@ -116,6 +116,14 @@ namespace LiberaFx.Unity
             planBytes[place] = bytes;
         }
 
+        /// <summary>The package that the next Play plays, without its soft libraries; what Core reads of it stays with this asset.</summary>
+        internal byte[] HoldPlayedPlan()
+        {
+            var played = LiberaFxDevelopment.PlayedPackage(packageBytes);
+            if (played != null && played.Length != 0) HoldPlan(played, false);
+            return played;
+        }
+
         /// <summary>#394: what a start asks Core for, read while the game loads. Once for a held plan.</summary>
         internal void ReadPlanAhead(bool bound)
         {

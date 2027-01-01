@@ -26,7 +26,7 @@ struct GameCall final {
     std::optional<SpatialValueKind> space; // the kind of a spatial value
 };
 
-// The result that a playing effect would give, for a call that comes before. ports: of readPackageGameIo; without one the effect is not
+// The result that a playing effect would give, for a call that comes before. ports: EffectPlan::gameIoPorts; without one the effect is not
 // known yet and only the value is looked at.
 LIBERA_RUNTIME_CORE_API auto checkGameCall(const std::vector<PackageGameIoPort>& ports, const GameCall& call) noexcept -> Result;
 // Is it a mistake in the call? Else nothing plays, a limit is reached or it is the wrong moment: the result alone says that.

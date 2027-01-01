@@ -723,6 +723,7 @@ static_assert(offsetof(LiberaPackageDependency, reserved) == 7, "LiberaPackageDe
 static_assert(offsetof(LiberaPackageDependency, id) == 8, "LiberaPackageDependency.id");
 static_assert(offsetof(LiberaPackageDependency, nameLength) == 24, "LiberaPackageDependency.nameLength");
 static_assert(offsetof(LiberaPackageDependency, name) == 28, "LiberaPackageDependency.name");
+FUNCTION(libera_package_readings, uint64_t);
 FUNCTION(libera_package_read_info, LiberaResult, const uint8_t*, uint64_t, LiberaPackageInfo*);
 FUNCTION(libera_package_may_be_imported, LiberaResult, const uint8_t*, uint64_t, const char*, char*, uint32_t, uint32_t*);
 FUNCTION(libera_package_no_longest_lifetime, const char*);

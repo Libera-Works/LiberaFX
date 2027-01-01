@@ -1,11 +1,11 @@
 // Fluid grid preallocation from a package (#123, docs/design/fluid-prealloc.md).
 #include "LiberaFluidPool.h"
 #include "LiberaSpawnableAsset.h"
-#include "LiberaAssetOverride.h"
 #include "LiberaGpuFluidPool.h"
 #include "LiberaQualityContext.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
 #include "liberafx/engine/Fields/LbFluidGridPool.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbRuntimeProfile.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 
@@ -41,11 +41,9 @@ int32 ULiberaFluidPoolLibrary::PrewarmFluids(ULiberaSpawnableAsset* Package, int
 {
     check(IsInGameThread());
     if (!Package || Copies < 1) return -1;
-    const auto played = LiberaPlayedPackage(*Package); // #141: the package the next effect will play
-    const auto bytes = played.Bytes;
-    auto package = liberafx::SpawnablePackage{};
-    if (bytes.IsEmpty() || liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package) != liberafx::Result::Ok)
-        return -1;
+    const auto plan = Package->PlayedPlan(); // #141: of the package the next effect will play
+    if (!plan) return -1;
+    const auto& package = plan->package();
     const auto copies = uint32(FMath::Min(Copies, 64));
     auto requests = TArray<FLiberaFluidGridRequest>{};
     if (!ReadFluidKeys(package.rootGpuBlock, package.rootRenderConfiguration, copies, requests)) return -1;

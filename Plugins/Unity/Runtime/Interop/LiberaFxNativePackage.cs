@@ -108,27 +108,35 @@ namespace LiberaFx.Unity
             if (bytes == null || bytes.Length == 0) return ports;
             fixed (byte* data = bytes)
             {
-                for (var index = 0u; ; ++index)
+                if (LiberaNative.libera_effect_plan_hold(data, (ulong)bytes.LongLength, out var plan) != NativeResult.Ok) return ports; // read once for all ports
+                try { ReadPorts(data, bytes, ports); }
+                finally { LiberaNative.libera_effect_plan_release(plan); }
+            }
+            return ports;
+        }
+
+        private static unsafe void ReadPorts(byte* data, byte[] bytes, List<LiberaFxGameIoPort> ports)
+        {
+            for (var index = 0u; ; ++index)
+            {
+                var entry = new NativePackageGameIoPort { structSize = (uint)sizeof(NativePackageGameIoPort) };
+                if (LiberaNative.libera_package_read_game_io_port(data, (ulong)bytes.LongLength, index, ref entry) != NativeResult.Ok) return;
+                var name = Encoding.UTF8.GetString(entry.name, (int)Math.Min(entry.nameLength, 131u));
+                // The value or the position of the Signal of this name, not a property of the game.
+                if (ports.Count != 0 && ports[ports.Count - 1] is var last && last.Name == name && last.IsSignal)
                 {
-                    var entry = new NativePackageGameIoPort { structSize = (uint)sizeof(NativePackageGameIoPort) };
-                    if (LiberaNative.libera_package_read_game_io_port(data, (ulong)bytes.LongLength, index, ref entry) != NativeResult.Ok) return ports;
-                    var name = Encoding.UTF8.GetString(entry.name, (int)Math.Min(entry.nameLength, 131u));
-                    // The value or the position of the Signal of this name, not a property of the game.
-                    if (ports.Count != 0 && ports[ports.Count - 1] is var last && last.Name == name && last.IsSignal)
-                    {
-                        if (last.Width == 0 && (entry.flags & NativePackageGameIoPort.SignalValue) != 0)
-                            ports[ports.Count - 1] = new LiberaFxGameIoPort(name, last.Kind, entry.width, (entry.flags & NativePackageGameIoPort.Color) != 0, false, null);
-                        continue;
-                    }
-                    double[] initial = null;
-                    if ((entry.flags & NativePackageGameIoPort.Settable) != 0)
-                    {
-                        initial = new double[entry.width];
-                        for (var lane = 0; lane < initial.Length; ++lane) initial[lane] = entry.initial[lane];
-                    }
-                    ports.Add(new LiberaFxGameIoPort(name, (LiberaFxGameIoPortKind)entry.kind, entry.width, (entry.flags & NativePackageGameIoPort.Color) != 0,
-                        (entry.flags & NativePackageGameIoPort.Bool) != 0, initial));
+                    if (last.Width == 0 && (entry.flags & NativePackageGameIoPort.SignalValue) != 0)
+                        ports[ports.Count - 1] = new LiberaFxGameIoPort(name, last.Kind, entry.width, (entry.flags & NativePackageGameIoPort.Color) != 0, false, null);
+                    continue;
                 }
+                double[] initial = null;
+                if ((entry.flags & NativePackageGameIoPort.Settable) != 0)
+                {
+                    initial = new double[entry.width];
+                    for (var lane = 0; lane < initial.Length; ++lane) initial[lane] = entry.initial[lane];
+                }
+                ports.Add(new LiberaFxGameIoPort(name, (LiberaFxGameIoPortKind)entry.kind, entry.width, (entry.flags & NativePackageGameIoPort.Color) != 0,
+                    (entry.flags & NativePackageGameIoPort.Bool) != 0, initial));
             }
         }
 

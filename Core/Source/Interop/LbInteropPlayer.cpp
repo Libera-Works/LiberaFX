@@ -1,6 +1,7 @@
 // #574: the C interface of the playback of a running game (liberafx/Player.h).
 #include "LbInteropInternal.h"
 #include "liberafx/Player.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbGameCall.h"
 #include "liberafx/engine/Host/LbStage.h"
@@ -354,7 +355,9 @@ static auto readGameCall(const LiberaGameCall* from, liberafx::GameCall& call, s
     call.values = from->values;
     call.width = from->width;
     if (from->space >= 0) call.space = static_cast<liberafx::SpatialValueKind>(from->space);
-    if (from->package) (void)liberafx::readPackageGameIo(from->package, static_cast<std::size_t>(from->packageBytes), ports); // broken: Play says so
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{}; // that the asset holds
+    if (from->package && liberafx::host::processEffectPlans().get(from->package, static_cast<std::size_t>(from->packageBytes), plan) == liberafx::Result::Ok)
+        ports = plan->gameIoPorts(); // broken: Play says so
     return true;
 }
 

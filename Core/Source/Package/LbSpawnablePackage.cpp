@@ -4,6 +4,7 @@
 #include "liberafx/engine/Particles/LbCpuParticles.h"
 #include "LbPackageLibraries.h"
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
@@ -313,9 +314,13 @@ bool readPackageSeedSource(const std::uint8_t* bytes, std::size_t byteCount, Pac
     return true;
 }
 
+static std::atomic<std::uint64_t> readings{0};
+auto packageReadings() noexcept -> std::uint64_t { return readings.load(std::memory_order_relaxed); }
+
 auto loadSpawnablePackage(const std::uint8_t* bytes, std::size_t byteCount,
     SpawnablePackage& out) noexcept -> Result
 {
+    readings.fetch_add(1, std::memory_order_relaxed);
     if (!bytes) return Result::InvalidArgument;
     if (byteCount < headerSize || byteCount > maximumPackageBytes)
         return Result::InvalidBinary;

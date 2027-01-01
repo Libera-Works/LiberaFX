@@ -297,7 +297,7 @@ Result LiberaFxEffect::packageBytes(PackedByteArray& out)
     return Result::InvalidArgument;
 }
 
-void LiberaFxEffect::holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan)
+void LiberaFxEffect::holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan) const
 {
     if (!package_.is_valid()) return;
     const auto before = Ref<LiberaFxHeldPlan>(package_->get("plan"));

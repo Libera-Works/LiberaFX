@@ -301,7 +301,7 @@ C ABI では `libera_spawnable_host_create(bytes, size, maxActivePerTemplate, me
 
 - **作成オプション**：`LiberaInstanceOptions`（`size = sizeof`、ゲームタグ、およびシード・タイムスケール・予算優先度・非表示開始・凍結開始の `flags`）を埋め、`libera_spawnable_host_pool_acquire_with_options` を呼びます。
 - **プロパティ**：`libera_spawnable_host_set_game_property` は初回 advance の前でも効くため時刻 0 のバーストから見えます。`libera_spawnable_host_get_game_property` は Input Property なら現在値、Output Property なら直前の完了ステップの値を返します。`libera_spawnable_host_clear_game_property` で始まりの値へ戻します。
-- **始まりの値**：再生前に `libera_package_read_game_io_port` でポートの名前・種類・幅・初期値を読めます（インスペクター向け）。`LIBERA_GAME_IO_PORT_SETTABLE` のポートは初回 advance の前に `libera_spawnable_host_set_start_game_property` で個体別の初期値を設定できます。実行時にゲームが設定した値が両方に優先します。
+- **始まりの値**：再生前に `libera_package_read_game_io_port` でポートの名前・種類・幅・初期値を読めます（インスペクター向け）。アセットがパッケージの plan を持つようにしてください（`libera_effect_plan_hold`）。再生の開始でも、こうした問い合わせでも、パッケージを読み直さなくなります。`LIBERA_GAME_IO_PORT_SETTABLE` のポートは初回 advance の前に `libera_spawnable_host_set_start_game_property` で個体別の初期値を設定できます。実行時にゲームが設定した値が両方に優先します。
 - **名前を数値で扱う**：毎フレーム呼ぶ場合は `libera_name_id` で一度だけ番号を取り、`_by_id` 版（プロパティ設定・取得・クリア、Signal 送信、Signal による停止、およびインスタンス版）を使います。ホスト不要で全エフェクト共通ですが、ファイルへ保存しないでください（`0` は名前なし）。
   ```c
   uint64_t speed = libera_name_id("Speed", 5);                                        /* 一度だけ */

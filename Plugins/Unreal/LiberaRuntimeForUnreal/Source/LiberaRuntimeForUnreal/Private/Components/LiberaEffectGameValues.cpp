@@ -9,6 +9,7 @@
 #include "LiberaEffectPlay.h"
 #include "LiberaEffectPlayPrivate.h"
 #include "Transport/LiberaNativeState.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbGameCall.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Math/LbNameId.h"
@@ -20,11 +21,8 @@ namespace LiberaGameValuesDetail
 {
 static std::vector<liberafx::PackageGameIoPort> Ports(const ULiberaSpawnableAsset* package)
 {
-    auto ports = std::vector<liberafx::PackageGameIoPort>{};
-    if (!package) return ports;
-    const auto played = LiberaPlayedPackage(*package);
-    if (liberafx::readPackageGameIo(played.Bytes.GetData(), played.Bytes.Num(), ports) != liberafx::Result::Ok) ports.clear();
-    return ports;
+    const auto plan = package ? package->PlayedPlan() : nullptr;
+    return plan ? plan->gameIoPorts() : std::vector<liberafx::PackageGameIoPort>{};
 }
 
 static liberafx::GameCall Call(liberafx::GameCallKind what, const FLiberaNameRef& name, const FTCHARToUTF8& text, TConstArrayView<double> values,

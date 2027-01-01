@@ -52,7 +52,7 @@ TArray<FString> Problems(TConstArrayView<uint8> bytes, const FSettings& settings
     const auto count = static_cast<std::size_t>(bytes.Num());
     if (liberafx::loadSpawnablePackage(bytes.GetData(), count, package) != liberafx::Result::Ok) return problems;
     auto needs = std::uint32_t{};
-    liberafx::readPackageNeeds(bytes.GetData(), count, settings.Forward ? "forward" : "deferred", needs);
+    liberafx::readPackageNeeds(package, settings.Forward ? "forward" : "deferred", needs);
     if (settings.Forward && !settings.DBuffer && (needs & liberafx::kLbNeedsDecals) != 0)
         problems.Add(TEXT("Decals: with Forward Shading, Unreal draws decals only while DBuffer Decals is on (Project Settings > Rendering)."));
 

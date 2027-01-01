@@ -7,6 +7,7 @@
 #include "Assets/LiberaAssetOverride.h"
 #include "LiberaSpawnableAsset.h"
 #include "liberafx/Numbers.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 
@@ -117,10 +118,9 @@ auto ULiberaEffectComponent::GetGameIoPorts() const -> TArray<FLiberaGameIoPort>
 {
     auto ports = TArray<FLiberaGameIoPort>{};
     if (!Package) return ports;
-    const auto played = LiberaPlayedPackage(*Package);
-    auto found = std::vector<liberafx::PackageGameIoPort>{};
-    if (liberafx::readPackageGameIo(played.Bytes.GetData(), played.Bytes.Num(), found) != liberafx::Result::Ok) return ports;
-    for (const auto& port : found)
+    const auto plan = Package->PlayedPlan();
+    if (!plan) return ports;
+    for (const auto& port : plan->gameIoPorts())
     {
         const auto kind = static_cast<ELiberaGameIoEventKind>(port.kind);
         const auto name = FString(UTF8_TO_TCHAR(port.name.c_str()));

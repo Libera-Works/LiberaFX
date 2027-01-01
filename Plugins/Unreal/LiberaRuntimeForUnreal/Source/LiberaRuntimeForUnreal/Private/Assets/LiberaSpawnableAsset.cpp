@@ -1,4 +1,5 @@
 #include "LiberaSpawnableAsset.h"
+#include "LiberaAssetOverride.h"
 #include "LiberaPackageDependencies.h"
 #include "LiberaEditorServices.h"
 #include "LiberaLibraryAsset.h"
@@ -16,6 +17,7 @@
 #include "UObject/AssetRegistryTagsContext.h"
 #endif
 #include "liberafx/engine/Host/LbAssetOverrides.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
 
@@ -38,6 +40,17 @@ void ULiberaSpawnableAsset::HoldPlans(std::shared_ptr<const liberafx::host::Effe
     check(IsInGameThread());
     OwnPlan = std::move(own);
     BoundPlan = std::move(bound);
+}
+
+std::shared_ptr<const liberafx::host::EffectPlan> ULiberaSpawnableAsset::PlayedPlan() const
+{
+    check(IsInGameThread());
+    const auto played = LiberaPlayedPackage(*this);
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
+    if (played.Bytes.IsEmpty() || liberafx::host::processEffectPlans().get(played.Bytes.GetData(), played.Bytes.Num(), plan) != liberafx::Result::Ok)
+        return nullptr;
+    OwnPlan = plan;
+    return plan;
 }
 
 auto ULiberaSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELiberaRuntimeResult

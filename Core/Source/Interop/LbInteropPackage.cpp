@@ -1,6 +1,7 @@
 // Package metadata through the C ABI (#139; Package.h).
 #include "liberafx/LiberaFX.h"
 #include "liberafx/engine/Host/LbAssetOverrides.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "../Package/LbPackageLibraries.h"
 
@@ -12,6 +13,13 @@
 #include <new>
 #include <string>
 #include <vector>
+
+// A question about a package finds what was read for it, while an asset or a play holds its plan.
+using Plan = std::shared_ptr<const liberafx::host::EffectPlan>;
+static auto planOf(const uint8_t* bytes, uint64_t byteCount, Plan& out) noexcept -> liberafx::Result
+{
+    return liberafx::host::processEffectPlans().get(bytes, static_cast<std::size_t>(byteCount), out);
+}
 
 LiberaResult LIBERA_INTEROP_CALL libera_package_seed_source(
     const uint8_t* bytes, uint64_t byteCount, uint32_t* source, uint8_t* takesShared, uint8_t* takesTrulyRandom)
@@ -42,15 +50,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_may_be_imported(
     catch (const std::bad_alloc&) { return LIBERA_INSUFFICIENT_WORK; }
 }
 
+uint64_t LIBERA_INTEROP_CALL libera_package_readings(void) { return liberafx::packageReadings(); }
+
 const char* LIBERA_INTEROP_CALL libera_package_no_longest_lifetime(void) { return liberafx::kLbNoLongestLifetime; }
 
 LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(
     const uint8_t* bytes, uint64_t byteCount, LiberaPackageInfo* info)
 {
     if (!bytes || !info || info->structSize < sizeof(uint32_t) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
-    liberafx::SpawnablePackage package;
-    const auto result = liberafx::loadSpawnablePackage(bytes, static_cast<std::size_t>(byteCount), package);
+    auto plan = Plan{};
+    const auto result = planOf(bytes, byteCount, plan);
     if (result != liberafx::Result::Ok) return static_cast<LiberaResult>(result);
+    const auto& package = plan->package();
 
     LiberaPackageInfo full{};
     full.structSize = std::min<std::uint32_t>(info->structSize, sizeof(LiberaPackageInfo));
@@ -80,9 +91,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_read_dependency(
 {
     if (!bytes || !dependency || dependency->structSize < sizeof(uint32_t) || byteCount > SIZE_MAX)
         return LIBERA_INVALID_ARGUMENT;
-    liberafx::SpawnablePackage package;
-    const auto result = liberafx::loadSpawnablePackage(bytes, static_cast<std::size_t>(byteCount), package);
+    auto plan = Plan{};
+    const auto result = planOf(bytes, byteCount, plan);
     if (result != liberafx::Result::Ok) return static_cast<LiberaResult>(result);
+    const auto& package = plan->package();
     if (index >= package.dependencies.size()) return LIBERA_INVALID_ARGUMENT;
     const auto& item = package.dependencies[index];
     LiberaPackageDependency full{};
@@ -103,9 +115,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_read_game_io_port(
     const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaPackageGameIoPort* port)
 {
     if (!bytes || !port || port->structSize < sizeof(uint32_t) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
-    auto ports = std::vector<liberafx::PackageGameIoPort>{};
-    const auto result = liberafx::readPackageGameIo(bytes, static_cast<std::size_t>(byteCount), ports);
+    auto plan = Plan{};
+    const auto result = planOf(bytes, byteCount, plan);
     if (result != liberafx::Result::Ok) return static_cast<LiberaResult>(result);
+    const auto& ports = plan->gameIoPorts();
     if (index >= ports.size()) return LIBERA_INVALID_ARGUMENT;
     const auto& item = ports[index];
     LiberaPackageGameIoPort full{};
@@ -133,7 +146,9 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_read_needs(
     const uint8_t* bytes, uint64_t byteCount, const char* renderer, uint32_t* needs)
 {
     if (!bytes || !needs || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
-    return static_cast<LiberaResult>(liberafx::readPackageNeeds(bytes, static_cast<std::size_t>(byteCount), renderer ? renderer : "", *needs));
+    auto plan = Plan{};
+    const auto result = planOf(bytes, byteCount, plan);
+    return static_cast<LiberaResult>(result != liberafx::Result::Ok ? result : liberafx::readPackageNeeds(plan->package(), renderer ? renderer : "", *needs));
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_library_read_info(const uint8_t* bytes, uint64_t byteCount, LiberaLibraryInfo* info)
@@ -161,9 +176,10 @@ LiberaResult LIBERA_INTEROP_CALL libera_package_read_library_slot(
     const uint8_t* bytes, uint64_t byteCount, uint32_t index, LiberaLibrarySlot* slot)
 {
     if (!bytes || !slot || slot->structSize < sizeof(uint32_t) || byteCount > SIZE_MAX) return LIBERA_INVALID_ARGUMENT;
-    liberafx::SpawnablePackage package;
-    const auto result = liberafx::loadSpawnablePackage(bytes, static_cast<std::size_t>(byteCount), package);
+    auto plan = Plan{};
+    const auto result = planOf(bytes, byteCount, plan);
     if (result != liberafx::Result::Ok) return static_cast<LiberaResult>(result);
+    const auto& package = plan->package();
     if (index >= package.softLibraries.size()) return LIBERA_INVALID_ARGUMENT;
     const auto& item = package.softLibraries[index];
     LiberaLibrarySlot full{};

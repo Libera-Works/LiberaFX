@@ -824,7 +824,7 @@ private:
     // Decided by the play() that starts the effect and kept while it loads; empty: the effect's own number.
     void chooseSeed(const PackedByteArray& packageBytes, bool inGame);
     int startBytes(const PackedByteArray& packageBytes);
-    void holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan);
+    void holdPlan(const std::shared_ptr<const liberafx::host::EffectPlan>& plan) const;
     std::optional<std::uint32_t> playSeed_;
     std::optional<std::uint32_t> playTrulyRandom_; // the number of the truly random source, when the effect or a system asks for it
     std::string failureReport_; // #445: of the error that ended this play
@@ -931,7 +931,7 @@ private:
     // #647: returns why, and the log says what the call of the game got wrong, each mistake once per play.
     int refused(GameCallKind kind, const GameName& name, const GameValue* value, int space, Result why);
     bool giveScriptResult(const String& name, const godot::Variant& result);
-    void applyGameValues(SpawnableHost& host, const std::uint8_t* package, std::size_t count);
+    void applyGameValues(SpawnableHost& host);
 
     Dictionary initialProperties_;
     void applyInitialProperties(SpawnableHost& host) const;

@@ -157,9 +157,12 @@ public:
     // #394: the asset holds what its last play read from the package, so that the next one does not read it again; bound: the package
     // with its soft Point Set libraries, null without them. Game thread.
     void HoldPlans(std::shared_ptr<const liberafx::host::EffectPlan> own, std::shared_ptr<const liberafx::host::EffectPlan> bound);
+    // What Core has read of the package that the next Play plays, without its soft libraries: read and held now when no play did. Null: it is broken.
+    std::shared_ptr<const liberafx::host::EffectPlan> PlayedPlan() const;
 
 private:
-    std::shared_ptr<const liberafx::host::EffectPlan> OwnPlan, BoundPlan;
+    mutable std::shared_ptr<const liberafx::host::EffectPlan> OwnPlan; // PlayedPlan
+    std::shared_ptr<const liberafx::host::EffectPlan> BoundPlan;
     // Transient invalidation token for an already-playing LFSA16 owner.
     uint64 PackageRevision = 1;
     TSet<FString> Told;

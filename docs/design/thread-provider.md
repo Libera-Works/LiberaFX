@@ -248,7 +248,8 @@ engine component of the effect shares it.
   played with, until its bytes change or it goes: the asset in Unreal and Unity (`libera_effect_plan_hold`), the package resource in
   Godot (`plan`).
 - **All that an engine reads from a package at a start comes from it**: the draws, the GPU programs and the procedural resources of a
-  scope. Unity asks with the host and the scope (`libera_spawnable_host_render_description`, `libera_spawnable_host_gpu_payload`).
+  scope, and the Signals and properties (`EffectPlan::gameIoPorts`). The questions of the C interface about the bytes of a package find
+  the held plan, too; `packageReadings` counts the readings for the tests. The identity for the step debugger is made when one connects. Unity asks with the host and the scope (`libera_spawnable_host_render_description`, `libera_spawnable_host_gpu_payload`).
 - **`Prewarm` reads it all.** `EffectPlan::readAhead` (`libera_effect_plan_read_ahead`, any thread) reads what a start will ask for,
   and the asset holds it. Until 2026-12-27 `Prewarm` made the hosts only, so the first start after it read every text on the game thread.
 - **A render configuration is parsed once** for its three readings (host, draws, GPU programs); the parsed tree goes when all three

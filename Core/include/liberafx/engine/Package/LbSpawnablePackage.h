@@ -122,8 +122,9 @@ struct PackageGameIoPort final {
     bool settable = false;
     std::array<double, 16> initial{}; // of an Input Property, as the package has it (a World Position: from the effect's place)
 };
-LIBERA_RUNTIME_CORE_API auto readPackageGameIo(const std::uint8_t* bytes, std::size_t count, std::vector<PackageGameIoPort>& out)
-    -> Result;
+// Of a package that plays or may play, ask its plan: EffectPlan::gameIoPorts reads them once.
+struct SpawnablePackage;
+LIBERA_RUNTIME_CORE_API auto readPackageGameIo(const SpawnablePackage& package, std::vector<PackageGameIoPort>& out) -> Result;
 
 // #391 (docs/design/target-renderers.md, section 6): what a package needs of an engine's renderer, read without a host. An importer
 // compares it with the project's settings. The names are those of Editor/Assets/Engines/EngineFeatures.json.
@@ -139,8 +140,7 @@ enum PackageNeeds : std::uint32_t {
 };
 // renderer: its id as the engine reports it (SpawnableHost::setRenderer; "urp"). What is off at the Feature Level the package gives it is not needed there. Empty:
 // everything counts.
-LIBERA_RUNTIME_CORE_API auto readPackageNeeds(const std::uint8_t* bytes, std::size_t count, std::string_view renderer, std::uint32_t& out)
-    -> Result;
+LIBERA_RUNTIME_CORE_API auto readPackageNeeds(const SpawnablePackage& package, std::string_view renderer, std::uint32_t& out) -> Result;
 
 struct SpawnablePackageDestroyRoute final {
     std::array<std::uint8_t, 16> sourceContainerId{};
@@ -418,5 +418,8 @@ LIBERA_RUNTIME_CORE_API auto spawnableGroupName(const SpawnablePackage& package,
 // changes only on success.
 LIBERA_RUNTIME_CORE_API auto loadSpawnablePackage(
     const std::uint8_t* bytes, std::size_t byteCount, SpawnablePackage& out) noexcept -> Result;
+
+// How many packages this process has read so far, for a test: an effect is read once, however often it starts or is asked.
+LIBERA_RUNTIME_CORE_API auto packageReadings() noexcept -> std::uint64_t;
 
 }

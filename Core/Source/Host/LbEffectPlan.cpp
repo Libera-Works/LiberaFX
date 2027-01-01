@@ -121,6 +121,8 @@ struct EffectPlan::Impl final
     std::shared_ptr<const SpawnablePackage> package;
     mutable std::mutex mutex;
     std::shared_ptr<const void> hostFacts;
+    std::once_flag portsRead;
+    std::vector<PackageGameIoPort> ports;
     std::vector<effect_plan_detail::Reading<draw::RenderDescription>> renders;
     std::vector<effect_plan_detail::Reading<gpu_payload::ScopePayload>> gpus;
 
@@ -163,6 +165,18 @@ std::shared_ptr<const void> EffectPlan::hostFacts() const
     if (!impl_->hostFacts) impl_->hostFacts = SpawnableHost::Impl::readFacts(*impl_->package,
         [this](std::size_t scope) { return impl_->opened(scope); });
     return impl_->hostFacts;
+}
+
+const std::vector<PackageGameIoPort> &EffectPlan::gameIoPorts() const noexcept
+{
+    try
+    {
+        std::call_once(impl_->portsRead, [this] {
+            if (readPackageGameIo(*impl_->package, impl_->ports) != Result::Ok) impl_->ports.clear();
+        });
+    }
+    catch (...) {} // no memory: the next call tries again
+    return impl_->ports;
 }
 
 std::uint8_t EffectPlan::featureLevel(std::string_view renderer) const

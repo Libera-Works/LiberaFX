@@ -33,14 +33,12 @@ auto readInitial(const Program& program, const ProgramGameIoPort& port, double* 
 
 namespace liberafx
 {
-auto readPackageGameIo(const std::uint8_t* bytes, std::size_t count, std::vector<PackageGameIoPort>& out) -> Result
+auto readPackageGameIo(const SpawnablePackage& package, std::vector<PackageGameIoPort>& out) -> Result
 {
     out.clear();
-    auto package = SpawnablePackage{};
-    auto result = loadSpawnablePackage(bytes, count, package);
-    if (result != Result::Ok || package.gameIoPorts.empty()) return result;
+    if (package.gameIoPorts.empty()) return Result::Ok;
     auto program = Program{};
-    result = Program::readGameIo(package.parentBytecode.data(), package.parentBytecode.size(), program);
+    const auto result = Program::readGameIo(package.parentBytecode.data(), package.parentBytecode.size(), program);
     if (result != Result::Ok) return result;
     if (program.gameIoPortCount() != package.gameIoPorts.size()) return Result::InvalidBinary;
     auto ports = std::vector<PackageGameIoPort>{};

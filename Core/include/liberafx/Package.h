@@ -180,6 +180,10 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaPackageDependency {
     char name[516];    /* UTF-8, NUL-terminated: a channel's tag, a reference's display name (at most 512 bytes) */
 } LiberaPackageDependency;
 
+/* The questions about a package below find what Core has read already while somebody holds its plan (libera_effect_plan_hold) or plays it. Without,
+   each call reads the whole package. How many packages this process has read so far, for a test of that: */
+LIBERA_INTEROP_API uint64_t LIBERA_INTEROP_CALL libera_package_readings(void);
+
 /* Reads an LFXP package's metadata. LIBERA_INVALID_BINARY / LIBERA_UNSUPPORTED_BINARY when the package does not load;
    LIBERA_INVALID_ARGUMENT for null pointers or a structSize smaller than the first field. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_package_read_info(

@@ -101,12 +101,10 @@ auto asksForScreen(const SpawnablePackage& package) -> bool
 
 namespace liberafx
 {
-auto readPackageNeeds(const std::uint8_t* bytes, std::size_t count, std::string_view renderer, std::uint32_t& out) -> Result
+auto readPackageNeeds(const SpawnablePackage& package, std::string_view renderer, std::uint32_t& out) -> Result
 {
     using namespace package_needs_detail;
     out = 0;
-    auto package = SpawnablePackage{};
-    if (const auto result = loadSpawnablePackage(bytes, count, package); result != Result::Ok) return result;
     const auto level = featureLevelOf(package, renderer);
     const auto off = systemsOffAt(package, "gpu", level), cpuOff = systemsOffAt(package, "cpu", level);
     auto needs = std::uint32_t{};

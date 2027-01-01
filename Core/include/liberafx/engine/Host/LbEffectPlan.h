@@ -40,6 +40,8 @@ public:
     // featureLevelOf and systemsOffAt of the package.
     std::uint8_t featureLevel(std::string_view renderer) const;
     std::vector<std::array<std::uint8_t, 16>> systemsOff(std::string_view kind, std::uint8_t featureLevel) const;
+    // readPackageGameIo of the package, read at the first call; empty when it cannot be read: a start says why.
+    const std::vector<PackageGameIoPort> &gameIoPorts() const noexcept;
     // describeRender of a scope's render configuration (with or without its preview draws) and readGpuPayload of a scope at a Feature
     // Level. Read at the first call, the same object after it; any thread. A scope without the block gives an empty
     // description. A failure is not kept: out is null and error (when given) says why.

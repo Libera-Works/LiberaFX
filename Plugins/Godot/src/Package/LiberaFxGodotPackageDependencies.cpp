@@ -134,8 +134,8 @@ godot::Dictionary LiberaFxEffect::parts_for_rendering_device(const godot::Packed
     };
     auto package = SpawnablePackage{};
     const auto size = static_cast<std::size_t>(bytes.size());
-    if (size != 0 && liberafx::readPackageNeeds(bytes.ptr(), size, kLbRenderer, needs) == Result::Ok &&
-        liberafx::loadSpawnablePackage(bytes.ptr(), size, package) == Result::Ok)
+    if (size != 0 && liberafx::loadSpawnablePackage(bytes.ptr(), size, package) == Result::Ok &&
+        liberafx::readPackageNeeds(package, kLbRenderer, needs) == Result::Ok)
     {
         level = liberafx::featureLevelOf(package, kLbRenderer);
         read(package.rootRenderConfiguration);

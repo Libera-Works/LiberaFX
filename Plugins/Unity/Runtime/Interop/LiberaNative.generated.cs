@@ -3608,6 +3608,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_runtime_profile_warnings(ulong profile, byte* buffer, uint capacity, out uint outBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern ulong libera_package_readings();
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_package_read_info(byte* bytes, ulong byteCount, ref NativePackageInfo outInfo);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_package_may_be_imported(byte* bytes, ulong byteCount, byte* engine, byte* text, uint capacity, out uint outBytes);

@@ -7,6 +7,7 @@
 #include "LiberaFxGodotGpuInternal.h"
 #include "LiberaFxGodotAssetOverride.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
+#include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include <godot_cpp/classes/rendering_device.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -170,9 +171,10 @@ int LiberaFxFluidPool::prewarm(const PackedByteArray& packageBytes, int copies)
 {
     if (!Thread::is_main_thread() || copies < 1 || copies > 64) return -1;
     const auto played = playedPackage(packageBytes); // #141: the package the next effect will play
-    auto package = SpawnablePackage{};
-    if (liberafx::loadSpawnablePackage(played.bytes, played.count, package) != Result::Ok)
+    auto plan = std::shared_ptr<const liberafx::host::EffectPlan>{};
+    if (liberafx::host::processEffectPlans().get(played.bytes, played.count, plan) != Result::Ok)
         return -1;
+    const auto& package = plan->package();
     auto keys = std::vector<FluidGridKey>{};
     readKeys(package.rootGpuBlock, package.rootRenderConfiguration, keys);
     for (const auto& entry : package.templates) readKeys(entry.gpuBlock, entry.renderConfiguration, keys);

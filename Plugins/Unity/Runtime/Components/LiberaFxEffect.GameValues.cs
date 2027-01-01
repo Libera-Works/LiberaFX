@@ -35,7 +35,7 @@ namespace LiberaFx.Unity
         }
 
         private string ShownName => package && package.name.Length != 0 ? name + " (" + package.name + ")" : name;
-        private byte[] PlayedBytes => package ? LiberaFxDevelopment.PlayedPackage(package.PackageBytes) : null;
+        private byte[] PlayedBytes => package ? package.HoldPlayedPlan() : null;
 
         // Often called in every frame: the same property keeps its array.
         private void KeepGameValue(LiberaFxName name, double[] values, SpatialValueKind? kind)
