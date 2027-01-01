@@ -427,7 +427,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_updat
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_mark_off(
     LiberaDrawVisibilityHandle tracker, uint64_t draw);
 /* Before the draws of a frame. frame counts up by one from frame to frame (or from step to step, when the draws are asked about once
-   a step); the same number again is the same frame. A draw that was not asked about in the frame before starts again as a new one.
+   a step); the same number again is the same frame. A draw that was not asked about in the round before starts again as a new one; so
+   does every draw after a break more than twice as long as the one before. An effect may ask in every third frame only.
    enabled: the debug switch, 0 = always build (nothing is skipped), 1 = skip unseen draws. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_draw_visibility_begin_frame(
     LiberaDrawVisibilityHandle tracker, uint64_t frame, uint8_t enabled);

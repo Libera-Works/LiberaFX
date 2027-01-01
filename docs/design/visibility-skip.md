@@ -40,8 +40,10 @@ per-frame render data of cards that were not. The simulation never stops; whethe
 
 `liberafx/engine/Renderer/LbDrawVisibility.h` (`DrawVisibilityTracker`, `Core/Source/Renderer/LbDrawVisibility.cpp`): `update(drawKey, seenLastFrame)`
 returns whether to build, and counts built and skipped frames per card and in total. `beginFrame(frame, enabled)` comes before the cards of
-a frame. **An answer counts for the next frame only:** a card that was not asked about in the frame before (its effect was hidden, paused or
-culled) starts again as a new one, so an old answer never skips it. A card that is gone (an instance of a Spawnable Group that ended) is
+a frame. **An answer counts for the next round of asking only:** a card that was not asked about in the round before starts again as a new one,
+so an old answer never skips it. A round is a frame in which the effect is updated, and not every frame is one: a component of Unreal can tick
+less often (Tick Interval), and such effects are mostly the far ones, which should skip. After a break more than twice as long as the one
+before (the effect was paused or not updated), every card starts as a new one. The tracker sees this from the numbers alone, for the three engines. A card that is gone (an instance of a Spawnable Group that ended) is
 forgotten by the same rule; the totals keep its frames. Until 2027-01-02 nothing was ever forgotten: an effect that played for long grew, and
 Unreal went over all cards of the past in each frame. Unreal, and the CPU cards of Unity and Godot, give the engine's frame number. Their GPU
 cards are asked about once a simulation step and give the number of the step; they test the view of now, or every view since the last step. C ABI

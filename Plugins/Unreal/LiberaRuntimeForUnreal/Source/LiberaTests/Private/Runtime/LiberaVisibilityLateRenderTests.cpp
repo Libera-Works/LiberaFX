@@ -239,7 +239,7 @@ bool FLiberaVisibilityLateRenderTest::RunTest(const FString&)
     TestEqual(TEXT("The view is back: nothing skips"), scene.Counts().Skipping, 0);
 
     // An effect that was not updated for a while starts again as a new one: what was known before about its cards is no answer about now.
-    for (const auto rest : {1, 5, 40})
+    for (const auto rest : {5, 40})
     {
         const auto name = FString::Printf(TEXT("After %d frames without an update: "), rest);
         capture->SetActorRotation(away);
@@ -254,6 +254,16 @@ bool FLiberaVisibilityLateRenderTest::RunTest(const FString&)
         TestEqual(*(name + TEXT("out of view, the skip sets in again")), scene.Counts().Skipping, 2);
     }
     capture->SetActorRotation(at);
+    scene.Frames(4, 0);
+
+    // A component that ticks in every third frame: out of view its cards are skipped, and in view they are built.
+    capture->SetActorRotation(away);
+    const auto thirds = [&](int32 count) { for (auto index = 0; index < count; ++index) { scene.Rest(2); scene.Frames(1, 0); } };
+    thirds(8);
+    TestEqual(TEXT("Every third frame, out of view: both cards are skipped"), scene.Counts().Skipping, 2);
+    capture->SetActorRotation(at);
+    thirds(4);
+    TestEqual(TEXT("Every third frame, back in view: nothing skips"), scene.Counts().Skipping, 0);
     scene.Frames(4, 0);
 
     // Two views in one frame, one of them sees the effect.

@@ -66,6 +66,8 @@ public:
 
     // Before the draws of a frame. `frame` counts up by one from frame to frame, as the engine counts them; an adapter that asks once
     // in each simulation step counts its steps. The same number again is the same frame. enabled: the debug switch, false = always build.
+    // An effect may ask in every third frame only (a component that ticks less often): a round of asking is what counts. After a break
+    // more than twice as long as the one before (a pause), every draw starts as a new one.
     void beginFrame(std::uint64_t frame, bool enabled) noexcept;
     bool enabled() const noexcept { return enabled_; }
 
@@ -80,15 +82,16 @@ public:
 private:
     struct Draw final {
         DrawCounters counters;
-        std::uint64_t asked = 0; // the last frame it was asked about in
+        std::uint64_t asked = 0; // the last round it was asked about in
     };
-    auto isGone(const Draw& draw) const noexcept -> bool { return draw.asked != frame_ && draw.asked + 1 != frame_; }
+    auto isGone(const Draw& draw) const noexcept -> bool { return draw.asked != round_ && draw.asked + 1 != round_; }
     Draw& ask(std::uint64_t draw);
     void setState(Draw& draw, DrawState state) noexcept;
 
     std::unordered_map<std::uint64_t, Draw> draws_;
     DrawCounters totals_;
-    std::uint64_t frame_ = 0;
+    std::uint64_t frame_ = 0, interval_ = 1; // of the last round, and how long after the one before it came
+    std::uint64_t round_ = 0;
     std::size_t forgetAt_ = 16; // so many draws are known when those that are gone are looked for
     std::uint32_t skipping_ = 0;
     bool enabled_ = true;

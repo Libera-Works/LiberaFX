@@ -8,6 +8,10 @@ void DrawVisibilityTracker::beginFrame(std::uint64_t frame, bool enabled) noexce
 {
     enabled_ = enabled;
     if (frame == frame_) return;
+    const auto interval = frame - frame_;
+    const auto rested = round_ != 0 && interval / 2 > interval_;
+    round_ += rested ? 2 : 1; // two: what was asked in the last round is gone too
+    interval_ = round_ == 1 ? 1 : interval;
     frame_ = frame;
     skipping_ = 0;
 }
@@ -34,8 +38,8 @@ DrawVisibilityTracker::Draw& DrawVisibilityTracker::ask(std::uint64_t draw)
     }
     else if (isGone(found->second)) found->second = {};
     auto& entry = found->second;
-    if (entry.asked == frame_ && entry.counters.state == DrawState::Skipped) --skipping_; // asked again in this frame
-    entry.asked = frame_;
+    if (entry.asked == round_ && entry.counters.state == DrawState::Skipped) --skipping_; // asked again in this frame
+    entry.asked = round_;
     return entry;
 }
 

@@ -2,6 +2,7 @@
 #include "liberafx/engine/Renderer/LbDrawVisibility.h"
 #include "../TestCheck.h"
 #include <algorithm>
+#include <array>
 
 using liberafx::visibility::DrawState;
 using liberafx::visibility::DrawVisibilityTracker;
@@ -17,6 +18,7 @@ void gapTest()
             constexpr auto kLbBack = 1ull, kLbOther = 2ull; // the other draw goes on meanwhile, or the whole effect rests
             for (const auto othersGoOn : {false, true})
             {
+                if (!othersGoOn && gap < 7) continue; // as an effect that asks less often: slowTest
                 auto tracker = DrawVisibilityTracker{};
                 auto frame = std::uint64_t{100};
                 for (auto i = 0; i < 6; ++i)
@@ -45,6 +47,29 @@ void gapTest()
                 }
             }
         }
+}
+
+// An effect that is not updated in every frame (a component that ticks less often, by a time that is no whole number of frames): what nobody
+// sees is skipped as in an effect that asks in every frame.
+void slowTest()
+{
+    for (const auto& steps : {std::array<std::uint64_t, 3>{2, 2, 2}, {3, 3, 3}, {6, 7, 6}, {1, 2, 1}, {60, 60, 60}})
+    {
+        auto slow = DrawVisibilityTracker{}, each = DrawVisibilityTracker{};
+        auto frame = std::uint64_t{1000};
+        slow.beginFrame(frame, true); // plays in every frame first, then it is far away
+        for (auto i = 0; i < 3; ++i) { slow.beginFrame(++frame, true); (void)slow.update(1, true); }
+        // The first long step may count as a rest, as nobody knows yet that it stays so.
+        for (auto i = 0u; i < 2; ++i) { slow.beginFrame(frame += steps[i], true); (void)slow.update(1, true); }
+        for (auto i = 0u; i < 40; ++i)
+        {
+            slow.beginFrame(frame += steps[i % 3], true);
+            each.beginFrame(i, true);
+            const auto seen = i == 0 || (i > 20 && i < 24);
+            LIBERAFX_CHECK(slow.update(1, seen) == each.update(1, seen));
+        }
+        LIBERAFX_CHECK(each.counters(1).skipped > 20);
+    }
 }
 
 // An effect that plays for long: 40 draws stay, and in each frame a new instance draws for three frames and is gone. What is gone is
@@ -143,6 +168,7 @@ int main()
     LIBERAFX_CHECK(tracker.totals().built == 0 && tracker.skippingDraws() == 0);
 
     gapTest();
+    slowTest();
     longPlayTest();
     return 0;
 }
