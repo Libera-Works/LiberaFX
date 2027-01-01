@@ -120,6 +120,8 @@ public:
         relevance.bRenderInMainPass = ShouldRenderInMainPass();
         relevance.bShadowRelevance = false;
         MaterialRelevance.SetPrimitiveViewRelevance(relevance);
+        // #647: with a velocity pass before the base pass, an opaque primitive that can move writes its depth there only.
+        relevance.bVelocityRelevance = DrawsVelocity() && relevance.bOpaque && relevance.bRenderInMainPass;
         return relevance;
     }
 

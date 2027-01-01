@@ -5468,6 +5468,7 @@
           "unreal": ["Libera.Render.MaterialParameters.Pixels", "Libera.Render.MaterialParameters.Names", "Libera.Render.MaterialParameters.DrawCalls", "Libera.Render.MaterialParameters.InstanceOrigin", "Libera.Render.MaterialParameters.WorldPorts", "Libera.Render.MaterialParameters.Uv", "Libera.Render.MaterialParameters.ParticleColor", "Libera.Render.MaterialParameters.ParticleValues", "Libera.Render.MaterialParameters.Ribbons", "Libera.Render.MaterialParameters.Surfaces"],
           "byHand": "the materials of the project are written in the language of each engine"
         },
+        "opaque_hides": {},
         "procedural_material": {},
         "model_vertex_color": {},
         "material_on_model": {

@@ -24,7 +24,7 @@ To add a feature, add it to `Tools/test-features.json` with its files, dependenc
 run `python Tools/Write-FeatureGraph.py`.
 
 What the engines are asked is a table in each feature: a question is written once and every engine plays it, or it says why not
-([engine-tests.md](engine-tests.md)). 256 questions to the engines about 86 features: 133 written once for all, 123 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
+([engine-tests.md](engine-tests.md)). 257 questions to the engines about 86 features: 134 written once for all, 123 by hand with a reason, 0 still to be shared; 44 time(s) an engine is not asked yet.
 
 ```mermaid
 flowchart LR
@@ -2339,6 +2339,7 @@ Also asks: `compiling_materials`
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
 | `material_parameters` (smoke) | `material_parameter_smoke` | `LiberaMaterialParameterVerification.Run` | `Libera.Render.MaterialParameters.Pixels`, `Libera.Render.MaterialParameters.Names`, `Libera.Render.MaterialParameters.DrawCalls`, `Libera.Render.MaterialParameters.InstanceOrigin`, `Libera.Render.MaterialParameters.WorldPorts`, `Libera.Render.MaterialParameters.Uv`, `Libera.Render.MaterialParameters.ParticleColor`, `Libera.Render.MaterialParameters.ParticleValues`, `Libera.Render.MaterialParameters.Ribbons`, `Libera.Render.MaterialParameters.Surfaces` | by hand: the materials of the project are written in the language of each engine |
+| `opaque_hides` | the same test | the same test | the same test | [Tests/Engines/opaque_hides.py](../../Tests/Engines/opaque_hides.py) |
 | `procedural_material` | the same test | the same test | the same test | [Tests/Engines/procedural_material.py](../../Tests/Engines/procedural_material.py) |
 | `model_vertex_color` | the same test | the same test | the same test | [Tests/Engines/model_vertex_color.py](../../Tests/Engines/model_vertex_color.py) |
 | `material_on_model` | `engine_model_smoke` | `LiberaMaterialParameterVerification.Run` | `Libera.Render.MaterialParameters.EngineModels`, `Libera.Render.MaterialParameters.LiveShapes`, `Libera.Render.MaterialParameters.OneSidedModels`, `Libera.Render.MaterialParameters.ModelShapes` | by hand: the materials of the project are written in the language of each engine |
