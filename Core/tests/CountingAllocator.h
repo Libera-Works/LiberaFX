@@ -27,6 +27,7 @@ namespace liberafx::counting_allocator
 {
 inline std::atomic<std::int64_t> gLiveBytes{0};
 inline std::atomic<std::uint64_t> gAllocations{0};
+inline thread_local int gFailIn = 0;      // n: the n-th allocation of this thread from now on throws bad_alloc, once. 0: none
 inline std::size_t gTraceBytesAtLeast = 0; // 0 = no trace; owner-thread setting, read without locking
 inline std::size_t gLiveSitesAtLeast = 0;  // 0 = off; blocks of at least this size are remembered until freed
 
@@ -183,6 +184,7 @@ inline void release(void *pointer) noexcept
 }
 inline void *allocateOrThrow(std::size_t size, std::size_t alignment)
 {
+    if (gFailIn > 0 && --gFailIn == 0) throw std::bad_alloc{};
     if (auto *pointer = allocate(size ? size : 1, alignment)) return pointer;
     throw std::bad_alloc{};
 }

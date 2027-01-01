@@ -35,6 +35,7 @@
       "Core/tests/cmake/shared.cmake",
       "Core/tests/cmake/README.txt",
       "Core/Source/UnityCheck.cmake",
+      "Core/Source/HeadersWithoutExceptions.cmake",
       "Core/Source/Package/LbJson.cpp",
       "Core/include/liberafx/engine/Package/LbJson.h",
       "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealJson.cpp",

@@ -380,6 +380,7 @@ if(LIBERAFX_BUILD_TESTS)
             endif()
         endforeach()
     endfunction()
+    include(Source/HeadersWithoutExceptions.cmake)
     # #238: each feature registers its native tests in Core/tests/cmake/<feature>.cmake, so a new or changed
     # test selects only that feature (Tools/test-features.json) instead of every suite.
     file(GLOB LIBERAFX_TEST_REGISTRATIONS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/*.cmake")

@@ -90,6 +90,37 @@ void closed()
     hub->close();
 }
 
+// No memory for the tag: ask throws, and everything is as before. Each allocation that ask makes fails once.
+void noMemory()
+{
+    auto failed = 0;
+    for (auto nth = 1;; ++nth)
+    {
+        const auto hub = std::make_shared<gpu::Readbacks>();
+        const auto readback = gpu::Readback::create(hub, 4);
+        const auto before = readback->ask(true, stamp(1));
+        auto thrown = false;
+        liberafx::counting_allocator::gFailIn = nth;
+        try { (void)readback->ask(true, stamp(2)); }
+        catch (const std::bad_alloc&) { thrown = true; }
+        liberafx::counting_allocator::gFailIn = 0;
+        if (!thrown) break;
+        ++failed;
+        LIBERAFX_CHECK(readback->counts().pending == 1 && hub->pending() == 1 && !readback->takeLost());
+        // Both free slots can still be used, and all three requests come back.
+        const auto second = readback->ask(true, stamp(3)), third = readback->ask(true, stamp(4));
+        LIBERAFX_CHECK(before && second && third && readback->ask(true) == 0 && hub->pending() == 3);
+        auto value = std::uint32_t{1};
+        for (const auto tag : {before, second, third})
+        {
+            LIBERAFX_CHECK(hub->give(tag, &value, 4) && number(*readback) == value);
+            value = value == 1 ? 3 : 4;
+        }
+        LIBERAFX_CHECK(readback->counts().pending == 0 && hub->pending() == 0);
+    }
+    LIBERAFX_CHECK(failed >= 2); // the list of free places and the list of entries
+}
+
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__) // the build for the web cannot start a thread
 // The engine's thread gives while the others ask and consume.
 void threads()
@@ -251,6 +282,7 @@ int main()
     using namespace liberafx_readback_tests;
     tags();
     closed();
+    noMemory();
     threads();
     cells();
     lists();
