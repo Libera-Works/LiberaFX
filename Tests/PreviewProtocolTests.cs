@@ -437,25 +437,49 @@ internal static partial class PreviewProtocolTests
                 }
             }
 
+            static CompiledPreviewKind Kind(byte[] frame) => (CompiledPreviewKind)frame[6];
+            static long Sequence(byte[] frame) => System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(frame.AsSpan(8));
+            static double Time(byte[] frame) => System.Buffers.Binary.BinaryPrimitives.ReadDoubleLittleEndian(frame.AsSpan(24));
+            // #640: the editor measures the effect's length beside everything else and sends the new range as Playback whenever it is ready. So a Playback
+            // may stand between any two frames; only what it says of the effect counts: nothing.
+            async Task<byte[]> NextChangeAsync(byte[] last)
+            {
+                while (true)
+                {
+                    var frame = await ReceiveBinaryFrameAsync(socket, token);
+                    if (Kind(frame) != CompiledPreviewKind.Playback) return frame;
+                    if (System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(frame.AsSpan(16)) != Sequence(last) || Sequence(frame) <= Sequence(last))
+                        throw new InvalidOperationException($"Playback {Sequence(frame)} does not build on the frame before it ({Sequence(last)}).");
+                    last = frame;
+                }
+            }
+            // On a busy machine the measurement ends at such a moment by itself.
+            var length = 2.0;
+            async Task LengthIsMeasuredAsync() => await Dispatcher.UIThread.InvokeAsync(() => model.Playback.SetAutoLength(new(EffectLengthKind.Ends, length += 1)));
+
             var first = await ReceiveBinaryFrameAsync(socket, token);
-            if ((CompiledPreviewKind)first[6] != CompiledPreviewKind.Program)
+            if (Kind(first) != CompiledPreviewKind.Program)
                 throw new InvalidOperationException("Initial unrealPackagePreview frame was not Program.");
 
+            await LengthIsMeasuredAsync();
             await Dispatcher.UIThread.InvokeAsync(() => model.Playback.Frame = 5);
-            var second = await ReceiveBinaryFrameAsync(socket, token);
-            if ((CompiledPreviewKind)second[6] != CompiledPreviewKind.Playback)
+            var wanted = model.Playback.Snapshot is var state ? state.Frame / state.FramesPerSecond : 0;
+            byte[] second;
+            do
             {
-                var seq1 = System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(first.AsSpan(8));
-                var seq2 = System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(second.AsSpan(8));
-                throw new InvalidOperationException($"Playback update resent {(CompiledPreviewKind)second[6]} (seq1={seq1}, seq2={seq2}) instead of Playback for unrealPackagePreview.");
-            }
+                second = await ReceiveBinaryFrameAsync(socket, token);
+                if (Kind(second) != CompiledPreviewKind.Playback)
+                    throw new InvalidOperationException($"Playback update resent {Kind(second)} (seq1={Sequence(first)}, seq2={Sequence(second)}) instead of Playback for unrealPackagePreview.");
+            } while (Time(second) != wanted);
 
+            await LengthIsMeasuredAsync();
             var scalarId = await Dispatcher.UIThread.InvokeAsync(() => model.RequireGraph().CreateNode(GraphNodeKind.Float).Id);
-            var added = await ReceiveBinaryFrameAsync(socket, token);
-            if ((CompiledPreviewKind)added[6] != CompiledPreviewKind.Program)
+            var added = await NextChangeAsync(second);
+            if (Kind(added) != CompiledPreviewKind.Program)
             {
-                throw new InvalidOperationException("A structural edit must replace the package.");
+                throw new InvalidOperationException($"A structural edit must replace the package, and {Kind(added)} came (sequence {Sequence(added)} after {Sequence(second)}).");
             }
+            await LengthIsMeasuredAsync();
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 for (var value = 1; value <= 40; value++)
@@ -463,16 +487,15 @@ internal static partial class PreviewProtocolTests
                     model.RequireGraph().SetParameter(model.RequireGraph().GetNode(scalarId), "value", JsonSerializer.SerializeToElement((double)value));
                 }
             });
-            var lastSequence = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(added.AsSpan(8));
+            var last = added;
             while (true)
             {
-                var frame = await ReceiveBinaryFrameAsync(socket, token);
-                var sequence = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(frame.AsSpan(8));
-                if (sequence <= lastSequence || (CompiledPreviewKind)frame[6] != CompiledPreviewKind.Scene)
+                var frame = await NextChangeAsync(last);
+                if (Sequence(frame) <= Sequence(last) || Kind(frame) != CompiledPreviewKind.Scene)
                 {
-                    throw new InvalidOperationException("A coalesced parameter delta lost its monotonic baseline.");
+                    throw new InvalidOperationException($"A coalesced parameter delta lost its monotonic baseline: {Kind(frame)} {Sequence(frame)} after {Sequence(last)}.");
                 }
-                lastSequence = sequence;
+                last = frame;
                 using var command = JsonDocument.Parse(frame.AsMemory(CompiledPreviewProtocol.HeaderSize));
                 if (command.RootElement.GetProperty("updates").EnumerateArray().Any(update =>
                     update.GetProperty("nodeId").GetGuid() == scalarId && update.GetProperty("floatValue").GetDouble() == 40))
@@ -480,9 +503,10 @@ internal static partial class PreviewProtocolTests
                     break;
                 }
             }
+            await LengthIsMeasuredAsync();
             await socket.SendAsync(Encoding.UTF8.GetBytes("{\"type\":\"resync\"}"), WebSocketMessageType.Text, true, token);
-            var resync = await ReceiveBinaryFrameAsync(socket, token);
-            if ((CompiledPreviewKind)resync[6] != CompiledPreviewKind.Program ||
+            var resync = await NextChangeAsync(last);
+            if (Kind(resync) != CompiledPreviewKind.Program ||
                 !resync.AsSpan(CompiledPreviewProtocol.HeaderSize, 4).SequenceEqual("LFXP"u8))
             {
                 throw new InvalidOperationException("Resync must send a complete package.");
