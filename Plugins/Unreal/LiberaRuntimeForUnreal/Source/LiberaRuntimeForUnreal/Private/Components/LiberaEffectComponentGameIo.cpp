@@ -230,7 +230,9 @@ auto ULiberaEffectComponent::ClearSeed() -> ELiberaRuntimeResult
 auto ULiberaEffectComponent::SetRenderInterpolation(bool bOn) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    return LastResult = Package && PackagePlayback ? PackagePlayback->SetRenderInterpolation(bOn) : ELiberaRuntimeResult::NotReady;
+    RenderInterpolation = bOn; // an effect that does not play yet starts with it
+    const auto result = Package && PackagePlayback ? PackagePlayback->SetRenderInterpolation(bOn) : ELiberaRuntimeResult::NotReady;
+    return LastResult = result == ELiberaRuntimeResult::NotReady ? ELiberaRuntimeResult::Ok : result;
 }
 
 int64 ULiberaEffectComponent::GetInstanceSeed() const

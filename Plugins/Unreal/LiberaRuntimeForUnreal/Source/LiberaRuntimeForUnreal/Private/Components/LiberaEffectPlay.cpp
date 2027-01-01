@@ -207,6 +207,7 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     if (result == liberafx::Result::Ok) result = host->setCoordinateBasis(coordinates);
     if (result == liberafx::Result::Ok) result = LiberaReportRenderer(*host, GetWorld(), *Package); // #391
     if (result == liberafx::Result::Ok) result = host->setTimeScale(Effect().TimeScale);
+    if (result == liberafx::Result::Ok && Effect().RenderInterpolation) result = host->setRenderInterpolation(*Effect().RenderInterpolation); // #250
     if (result == liberafx::Result::Ok && PlaySeed) result = host->setSeed(*PlaySeed); // #213: before the first advance
     if (result == liberafx::Result::Ok && PlayTrulyRandom) result = host->setTrulyRandomSeed(*PlayTrulyRandom);
     if (result == liberafx::Result::Ok) result = ApplyInstanceOptions(*host); // #289

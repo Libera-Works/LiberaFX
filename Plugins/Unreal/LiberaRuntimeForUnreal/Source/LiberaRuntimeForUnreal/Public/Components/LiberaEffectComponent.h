@@ -509,7 +509,7 @@ public:
         FLiberaNameRef name, ELiberaSpatialValueKind kind, TConstArrayView<double> values);
     ELiberaRuntimeResult Stop(FLiberaNameRef SignalName);
 
-    // #250, C++ only: draws a playing fixed-step effect between its steps (the default) or at its last step.
+    // #250, C++ only: draws a fixed-step effect between its steps (the default) or at its last step, in this play and the next ones.
     ELiberaRuntimeResult SetRenderInterpolation(bool bOn);
 
     // C++ only: an Output Property that came with a Signal of this effect, while its handlers run.
@@ -656,6 +656,7 @@ private:
     FString ShownName() const; // for the log: the actor and its effect
     ELiberaRuntimeResult KeepGameValue(FLiberaNameRef Name, TConstArrayView<double> Values, TOptional<ELiberaSpatialValueKind> Kind);
     TArray<FLiberaGameValue> GameValues;
+    TOptional<bool> RenderInterpolation; // what the game has said
 
     // LiberaEffectFinished.cpp
     ELiberaRuntimeResult StartChosen();

@@ -15,6 +15,7 @@ def second(fps: int, interpolate: bool = False) -> Scene:
 
 
 SCENES = {'30': second(30), '60': second(60), '144': second(144), 'between': second(144, True),
+          'off before it plays': Scene('fixed-step/fixed-step.lfxp', manual_root=True, plays=False).interpolate(False).play().step(144, seconds=1 / 144).read('end'),
           'pause': Scene('fixed-step/pause-burst.lfxp', manual_root=True, cpu=('cpu',), gpu={'gpu': 0})
           .step(seconds=0).read('0').step().read('1').signal('Go').step(seconds=0).read('2').step(seconds=0).read('3')
           .signal('Go').step(seconds=0).read('4').step().read('5').step().read('6')}
@@ -29,6 +30,7 @@ def check(records: dict[str, Record]) -> None:
         for side in ('cpu', 'gpu'):
             must(getattr(read, side) == getattr(want, side), f'{name}: the particles of the {side} are not those of 60 fps, bit for bit')
     must(records['144']['end'].effects[0].blend == 1, f'without interpolation the last step is drawn: {records["144"]["end"].effects[0].blend}')
+    must(records['off before it plays']['end'].effects[0].blend == 1, 'interpolation that the game switches off before the effect plays is not off')
     blend = records['between']['drawn'].effects[0].blend
     must(0 < blend < 1, f'with interpolation a frame lies between two steps: {blend}')
     counts = [(len(records['pause'][str(frame)].cpu['cpu']), len(records['pause'][str(frame)].gpu['gpu'])) for frame in range(7)]
