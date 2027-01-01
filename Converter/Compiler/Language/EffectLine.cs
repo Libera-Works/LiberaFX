@@ -40,7 +40,11 @@ internal sealed record LiteralOperand(LiteralKind Kind, string Json, int Count, 
 internal sealed record LineArgument(string? Pin, Operand Value, int Column);
 
 /// <summary>A line that was read. <see cref="Word"/> is the call, the operator or the type.</summary>
-internal sealed record EffectLine(LineForm Form, string? Name, string Word, int WordColumn, IReadOnlyList<LineArgument> Arguments);
+internal sealed record EffectLine(LineForm Form, string? Name, string Word, int WordColumn, IReadOnlyList<LineArgument> Arguments)
+{
+    /// <summary>Written as <c>c ? a : b</c> (<see cref="CodeSigns"/>): the condition has to be true or false.</summary>
+    public bool IsChoice { get; init; }
+}
 
 /// <summary>A line that is not in the language, with the column (from 1) where that shows.</summary>
 internal sealed class LineSyntaxException(int column, string message) : Exception(message)
@@ -54,7 +58,7 @@ internal static partial class Words
     /// <summary>Types that can stand before a value, when it is not the one that the pin takes: <c>mode: int 1</c>.</summary>
     public static readonly IReadOnlySet<string> Types = new HashSet<string>(StringComparer.Ordinal)
         { "float", "int", "bool", "string", "vector2", "vector3", "vector4", "color" };
-    private static readonly HashSet<string> Kept = new(Types, StringComparer.Ordinal) { "on", "input", "output", "capture", "signal", "true", "false" };
+    private static readonly HashSet<string> Kept = new(Types, StringComparer.Ordinal) { "on", "input", "output", "capture", "signal", "true", "false", "and", "or", "not" };
 
     [GeneratedRegex(@"^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?\z", RegexOptions.CultureInvariant)]
     public static partial Regex Number();
@@ -114,7 +118,7 @@ internal sealed partial class LineParser
     private enum Kind { Word, Name, Text, Number, Sign, End }
     private readonly record struct Token(Kind Kind, string Text, int Column)
     {
-        public bool Is(char sign) => Kind == Kind.Sign && Text[0] == sign;
+        public bool Is(char sign) => Kind == Kind.Sign && Text.Length == 1 && Text[0] == sign;
         public bool IsName => Kind is Kind.Word or Kind.Name;
         public override string ToString() => Kind == Kind.End ? "the end of the line" : $"'{(Text.Length <= 40 ? Text : Text[..40] + "…")}'";
     }
@@ -384,7 +388,14 @@ internal sealed partial class LineParser
                 var text = Quoted(line, ref at, c);
                 _tokens.Add(new(c == '`' ? Kind.Name : Kind.Text, text, start + 1));
             }
-            else if ("=:,.(){}+-*/@#".Contains(c))
+            else if (_isCode && at + 1 < line.Length && line[at..(at + 2)] is "<=" or ">=" or "==" or "!=")
+            {
+                _tokens.Add(new(Kind.Sign, line[at..(at + 2)], start + 1));
+                at += 2;
+            }
+            else if (_isCode && c is '&' or '|' or '!')
+                throw Error(start + 1, $"'{(at + 1 < line.Length && line[at + 1] == c ? $"{c}{c}" : c)}' is written '{(c == '&' ? "and" : c == '|' ? "or" : "not")}' here.");
+            else if ("=:,.(){}+-*/@#".Contains(c) || _isCode && c is '<' or '>' or '?')
             {
                 _tokens.Add(new(Kind.Sign, c.ToString(), start + 1));
                 at++;

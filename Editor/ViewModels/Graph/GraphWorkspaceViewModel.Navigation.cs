@@ -326,6 +326,11 @@ public sealed partial class GraphWorkspaceViewModel
             reason = LocalizationService.Shared.Get("Inline.Locked");
             return false;
         }
+        if (IsCodeGraph)
+        {
+            reason = LocalizationService.Shared.Get("Code.OnlyByText");
+            return false;
+        }
         if ((kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup ||
              CpuParticleSchema.HasChild(kind)) && _graphPath.Count >= MaxGraphDepth)
         {

@@ -88,7 +88,7 @@ internal static partial class CodePins
         }
         else
         {
-            while (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
+            // Behind everything, with an empty line between. Nothing that stands there goes.
             if (lines.Count > 0) lines.Add("");
             at = lines.Count;
         }
@@ -112,6 +112,19 @@ internal static partial class CodePins
         var lines = Lines(text);
         (lines[pin.Line], lines[pins[at].Line]) = (lines[pins[at].Line], lines[pin.Line]);
         return string.Join('\n', lines);
+    }
+
+    /// <summary>What the comments say; one behind a line with the name of the line.</summary>
+    public static IReadOnlyList<string> Comments(string text)
+    {
+        var said = new List<string>();
+        foreach (var line in Lines(text))
+        {
+            var at = CommentAt(line);
+            if (at >= line.Length || line[(at + 2)..].Trim() is not { Length: > 0 } words) continue;
+            said.Add(line[..at].Trim().Length > 0 && EffectReader.Guess(line) is { } name ? $"{name}: {words}" : words);
+        }
+        return said;
     }
 
     /// <summary>The names that the lines of a text have.</summary>

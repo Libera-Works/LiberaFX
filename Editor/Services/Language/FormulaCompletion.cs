@@ -16,13 +16,14 @@ internal sealed class FormulaCompletion : ICompletionSource
     private const int Most = 60;
     private readonly GraphWorkspaceViewModel _graph;
     private readonly string? _wanted;
+    private readonly Func<GraphNodeKind, bool> _can;
     private readonly IReadOnlyList<(string Name, GraphNodeSnapshot Node, GraphNodeDefinition Definition, NodePins Pins)> _names;
     private readonly IReadOnlyList<(string Call, GraphNodeDefinition Definition)> _calls;
 
     /// <param name="wanted">The type of the field, or of the one number that the formula is for.</param>
     public FormulaCompletion(GraphWorkspaceViewModel graph, GraphNodeViewModel node, string wanted)
     {
-        (_graph, _wanted) = (graph, wanted);
+        (_graph, _wanted, _can) = (graph, wanted, kind => graph.CanCreateNode(kind, out _));
         _names = graph.FormulaNames(node);
         _calls = [.. GraphConversionRegistry.Offered(graph.AvailableNodeDefinitions)
             .Where(definition => IsFunction(definition) && graph.CanCreateNode(definition.Kind, out _))
@@ -32,9 +33,10 @@ internal sealed class FormulaCompletion : ICompletionSource
     /// <summary>For the text of a Code node: the names are those of its lines.</summary>
     internal FormulaCompletion(GraphWorkspaceViewModel graph, IReadOnlyList<(string Name, GraphNodeSnapshot Node, GraphNodeDefinition Definition, NodePins Pins)> names, string? wanted)
     {
-        (_graph, _wanted, _names) = (graph, wanted, names);
+        // The text says and, or, not, a > b and c ? a : b with signs of its own.
+        (_graph, _wanted, _names, _can) = (graph, wanted, names, kind => GraphNodeDefinition.TryFind(kind.Value, out var found, graph.AvailableNodeDefinitions) && NodeAvailability.IsUsable(found!, graph.CurrentPlace));
         _calls = [.. GraphConversionRegistry.Offered(graph.AvailableNodeDefinitions)
-            .Where(definition => IsFunction(definition) && CodeText.Refusal(definition) is null && graph.CanCreateNode(definition.Kind, out _))
+            .Where(definition => IsFunction(definition) && CodeText.Refusal(definition) is null && definition.TypeName is not ("And" or "Or" or "Not") && _can(definition.Kind))
             .Select(definition => (EffectCalls.Name(definition.Kind), definition)).Where(item => item.Item1 is not null).Select(item => (item.Item1!, item.definition))];
     }
 
@@ -113,7 +115,7 @@ internal sealed class FormulaCompletion : ICompletionSource
     private IEnumerable<CompletionEntry> Attributes(string? wanted)
     {
         CompletionEntry? Read(string kind, string parameter, string name, string type, string about) =>
-            _graph.CanCreateNode(new(kind), out _) && EffectCalls.Name(new(kind)) is { } call
+            _can(new(kind)) && EffectCalls.Name(new(kind)) is { } call
                 ? new(name, $"{call}({parameter}: {Words.Text(name)}{(type == "Float" ? "" : ", type: " + Words.Text(type))})", Type(type), about, LocalizationService.Shared.Get("Formula.Completion.Attribute", name), Fits(type, wanted, false)) : null;
         foreach (var attribute in _graph.ParticleAttributes())
             if (Read(ParticleAttributeSchema.ReadKind, ParticleAttributeSchema.Attribute, attribute.Name, attribute.Type, LocalizationService.Shared.Get("Formula.Completion.AttributeOf")) is { } entry) yield return entry;

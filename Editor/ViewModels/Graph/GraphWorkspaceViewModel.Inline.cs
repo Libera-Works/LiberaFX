@@ -120,6 +120,8 @@ public sealed partial class GraphWorkspaceViewModel
                         FixedStepMaxSteps = before.FixedStepMaxSteps, Seed = before.Seed, GameTags = before.GameTags, CurveLut = before.CurveLut, PreviewRange = before.PreviewRange,
                         PreviewMotion = before.PreviewMotion };
                 }
+                if (_graphPath.Count > 0 && IsBesideItsText(GraphAt(before, _graphPath), GraphAt(after, _graphPath)))
+                    throw new InvalidOperationException(LocalizationService.Shared.Get("Code.OnlyByText"));
                 after = Converter.Language.ExpressionNodes.DropInvalidMarks(after);
                 if (command is not ReplaceGraphSnapshotCommand &&
                     GraphAt(after, _graphPath) is { } normalizedLevel)

@@ -74,7 +74,16 @@ internal static class FormulaMessages
         ("Code.Mistake.OnlyArranges", Of(@"This card only arranges a graph\..*")),
         ("Code.Mistake.Outside", Of(@"This node belongs to the graph around the Code node\..*")),
         ("Code.Mistake.SignalNode", Of(@"This node works with a Signal, which a Code node does not have\..*")),
-        ("Code.Mistake.GivesNothing", Of(@"This node gives no value\."))
+        ("Code.Mistake.GivesNothing", Of(@"This node gives no value\.")),
+        ("Code.Mistake.Condition", Of(@"The condition before '\?' is true or false, .*")),
+        ("Code.Mistake.TwoComparisons", Of(@"Two comparisons are joined by 'and': .*")),
+        ("Code.Mistake.ChoiceColon", Of(@"':' is missing between the two values of a choice; .*")),
+        ("Code.Mistake.WordSign", Of(@"'(.+)' is written '(.+)' here\.")),
+        ("Code.Refused.Closed", Of(@"This line could not be read\.")),
+        ("Code.Refused.NoDefinition", Of(@"The definition of this node is missing\.")),
+        ("Code.Refused.Data", Of(@"This node has a value that no text can say, .*")),
+        ("Code.Refused.Input", Of(@"This input has more to it than .*")),
+        ("Code.Refused.Output", Of(@"An output of a Code node needs a value\."))
     ];
     private static readonly Regex Near = new(@"^(.+) Did you mean (.+)\?$", RegexOptions.CultureInvariant);
 

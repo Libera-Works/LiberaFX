@@ -20,8 +20,8 @@ public sealed partial class GraphWorkspaceViewModel
 
     public GraphNodeViewModel CreateCodeNode(double? x = null, double? y = null) => CreateCodeNode(NewCode, x, y);
 
-    internal GraphNodeViewModel CreateCodeNode(string text, double? x = null, double? y = null) =>
-        CreateNodeCore(GraphNodeKind.GraphGroup, x, y, false, makeChild: card => CodeText.Read(text, card).Graph, name: LocalizationService.Shared.Get("Code.Name"));
+    internal GraphNodeViewModel CreateCodeNode(string text, double? x = null, double? y = null, string? name = null) =>
+        CreateNodeCore(GraphNodeKind.GraphGroup, x, y, false, makeChild: card => CodeText.Read(text, card).Graph, name: string.IsNullOrWhiteSpace(name) ? LocalizationService.Shared.Get("Code.Name") : name.Trim());
 
     /// <summary>The graph of a Code node from the document down; null when the card is none.</summary>
     internal Guid[]? CodePath(GraphNodeViewModel node) => node.ChildGraph?.Code is null ? null
@@ -52,7 +52,7 @@ public sealed partial class GraphWorkspaceViewModel
             node.Kind != NamedValues.Declaration && node.ReadsParameter is null), Runs(NodePlace.CpuUpdate), Runs(NodePlace.GpuUpdate));
     }
 
-    private NodePlace CodePlaceOf(IReadOnlyList<Guid> path) => NodeAvailability.PlaceOf(_document._rootSnapshot, path);
+    internal NodePlace CodePlaceOf(IReadOnlyList<Guid> path) => NodeAvailability.PlaceOf(_document._rootSnapshot, path);
 
     internal bool IsCodeLocked(IReadOnlyList<Guid> path)
     {
@@ -82,12 +82,25 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>Puts a text into a Code node. One with a mistake is taken too, as it has to be saved: the lines that can be read are nodes, and no pin goes.</summary>
     /// <param name="typing">Somebody types, so it belongs to the step before until <see cref="EndCodeTyping"/>.</param>
     /// <param name="removed">A pin that somebody took away, so that it goes also when the text has a mistake without it.</param>
-    internal void SetCode(IReadOnlyList<Guid> path, string text, bool typing = false, string? removed = null)
+    internal void SetCode(IReadOnlyList<Guid> path, string text, bool typing = false, string? removed = null) => SetCode(path, text, typing, removed, null);
+
+    /// <summary>The text that an assistant wrote, with another name for the card when it gives one. Answers the wires that went.</summary>
+    internal IReadOnlyList<string> SetWholeCode(IReadOnlyList<Guid> path, string text, string? name)
+    {
+        EndCodeTyping(leaves: true);
+        return SetCode(path, text, false, null, string.IsNullOrWhiteSpace(name) ? null : name.Trim());
+    }
+
+    private IReadOnlyList<string> SetCode(IReadOnlyList<Guid> path, string text, bool typing, string? removed, string? name)
     {
         text = string.Join('\n', CodeText.Lines(text));
         var before = _document.CreateSnapshot();
         if (GraphAt(before, path) is not { Code: { } old } graph) throw new InvalidOperationException("This is no Code node.");
-        if (text == old) return;
+        if (text == old)
+        {
+            if (name is not null) RenameCodeCard(path, name);
+            return [];
+        }
         if (IsCodeLocked(path)) throw new InvalidOperationException(LocalizationService.Shared.Get("Messages.GroupLocked"));
         var known = removed is null ? graph : graph with { Nodes = [.. graph.Nodes.Where(node => node.Name != removed)] };
         var read = CodeText.Read(text, path[^1], known, CodePlaceOf(path));
@@ -96,16 +109,24 @@ public sealed partial class GraphWorkspaceViewModel
         var around = GraphAt(before, parent)!;
         var after = ReplaceGraph(before, path, 0, level);
         var wires = Wires(GraphAt(after, parent)!, around, graph, level, path[^1], typing);
-        after = ReplaceGraph(after, parent, 0, GraphAt(after, parent)! with { Connections = wires });
+        after = ReplaceGraph(after, parent, 0, GraphAt(after, parent)! with
+        {
+            Connections = wires,
+            Nodes = name is null ? GraphAt(after, parent)!.Nodes : [.. GraphAt(after, parent)!.Nodes.Select(node => node.Id == path[^1] ? node with { Name = name } : node)]
+        });
         var selected = Nodes.FirstOrDefault(node => node.Id == path[^1]);
         void Edit() => ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("Code.History.Edit")) { Canvas = [.. _graphPath] });
         if (typing) TypeFormula(Edit);
         else Edit();
         _codeRead = (GraphAt(_document._rootSnapshot, path)!, read);
         if (selected is not null && Nodes.FirstOrDefault(node => node.Id == selected.Id) is { } card) KeepSelected(card);
-        var lost = around.Connections.Count(wire => (wire.SourceNodeId == path[^1] || wire.TargetNodeId == path[^1]) && !wires.Contains(wire));
-        if (lost > 0) SetConnectionStatus("Code.WiresGone", lost);
+        string Called(Guid id) => around.Nodes.FirstOrDefault(node => node.Id == id)?.Name ?? "";
+        string Pin(string? port) => graph.Nodes.FirstOrDefault(node => port == GroupBoundarySchema.InputPortId(node.Id) || port == GroupBoundarySchema.OutputPortId(node.Id))?.Name ?? "";
+        string[] lost = [.. around.Connections.Where(wire => (wire.SourceNodeId == path[^1] || wire.TargetNodeId == path[^1]) && !wires.Contains(wire))
+            .Select(wire => wire.TargetNodeId == path[^1] ? $"{Called(wire.SourceNodeId)} -> {Pin(wire.TargetPortId)}" : $"{Pin(wire.SourcePortId)} -> {Called(wire.TargetNodeId)}")];
+        if (lost.Length > 0) SetConnectionStatus("Code.WiresGone", lost.Length);
         CodeChanged?.Invoke();
+        return lost;
     }
 
     /// <summary>The text of a Code node is another one.</summary>

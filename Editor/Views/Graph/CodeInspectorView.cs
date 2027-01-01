@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -28,6 +29,7 @@ public sealed class CodeInspectorView : UserControl
     private readonly PinList _inputs, _outputs;
     private readonly TextBlock _mistake = new() { Name = "CodePinsMistake", TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _note = new() { Name = "CodePinsNote", TextWrapping = TextWrapping.Wrap };
+    private readonly Button _toCards = new() { Name = "CodeToCards", HorizontalAlignment = HorizontalAlignment.Left };
     private CodeValues? _seen;
     private GraphSnapshot? _followed;
     private bool _queued;
@@ -39,7 +41,8 @@ public sealed class CodeInspectorView : UserControl
         _mistake.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("FormulaMistakeBrush"));
         _note.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("EffectMutedForegroundBrush"));
         _note.Bind(TextBlock.FontSizeProperty, new DynamicResourceExtension("EditorSmallFontSize"));
-        Content = new StackPanel { Spacing = 6, Children = { _inputs, _outputs, _mistake, _note } };
+        Content = new StackPanel { Spacing = 6, Children = { _inputs, _outputs, _mistake, _note, _toCards } };
+        _toCards.Click += (_, _) => _graph.RunAuthoringAction(() => _graph.TurnIntoCards(_path));
         Refresh();
     }
 
@@ -82,6 +85,9 @@ public sealed class CodeInspectorView : UserControl
         _mistake.Text = read is null ? null : GraphWorkspaceViewModel.CodeProblem(read);
         _mistake.IsVisible = _mistake.Text is not null;
         _note.Text = LocalizationService.Shared.Get("Code.ValuesHelp");
+        _toCards.Content = LocalizationService.Shared.Get("Code.ToCards");
+        ToolTip.SetTip(_toCards, LocalizationService.Shared.Get("Code.ToCardsHelp"));
+        _toCards.IsEnabled = !locked && read is not { HasMistakes: true };
         if (_seen is { } seen && !ReferenceEquals(_followed, code))
         {
             _followed = code;
@@ -202,8 +208,14 @@ public sealed class CodeInspectorView : UserControl
             {
                 if (!_showing && _type.SelectedItem is string chosen && chosen != _pin.Type) _owner.Edit(text => CodePins.WithType(text, _pin, chosen));
             };
-            _more.Click += (_, _) => Menu().ShowAt(_more);
-            ContextRequested += (_, e) => { Menu().ShowAt(_more); e.Handled = true; };
+            _more.Click += (_, _) => ShowMenu();
+            ContextRequested += (_, e) => { ShowMenu(); e.Handled = true; };
+        }
+
+        private void ShowMenu()
+        {
+            FlyoutBase.SetAttachedFlyout(_more, Menu());
+            FlyoutBase.ShowAttachedFlyout(_more);
         }
 
         // Enter and the keyboard going elsewhere take what was typed; Esc gives the old text back.

@@ -16,7 +16,8 @@ using ModelContextProtocol.Server;
 namespace LiberaFx.Services.Mcp;
 
 public sealed record LiberaFxMcpPlanNode(string Key, string Kind, string Name, double? X = null, double? Y = null,
-    bool? IsPolymorphic = null, string? Block = null, IReadOnlyDictionary<string, JsonElement>? Parameters = null);
+    bool? IsPolymorphic = null, string? Block = null, IReadOnlyDictionary<string, JsonElement>? Parameters = null,
+    [property: Description("For kind GraphGroup: the text of a Code node, as libera_graph_set_code takes it. Connections name its pins by their names in the text.")] string? Code = null);
 public sealed record LiberaFxMcpPlanChange(string NodeId, IReadOnlyDictionary<string, JsonElement> Parameters);
 public sealed record LiberaFxMcpPlanBlock(string Key, string Title, string? Text = null);
 public sealed record LiberaFxMcpPlanConnection(
@@ -782,6 +783,13 @@ public sealed partial class LiberaFxMcpTools
             GraphLayoutMode mode;
             try { mode = GraphFlowLayout.ParseMode(layout); }
             catch (ArgumentException ex) { throw new McpException(ex.Message); }
+            var codes = new Dictionary<string, GraphSnapshot>(StringComparer.Ordinal);
+            for (var index = 0; index < nodes.Count; index++)
+            {
+                if (nodes[index].Code is not { } code) continue;
+                if (ParseKind(nodes[index].Kind, activeGraph.Graph) != GraphNodeKind.GraphGroup) throw new McpException($"'{nodes[index].Key}' has code, so its kind has to be GraphGroup.");
+                codes[nodes[index].Key] = RequireCode(code, ids[index], null, activeGraph.Graph.CurrentPlace, $"'{nodes[index].Key}': ").Graph;
+            }
             var plan = new LiberaGraphEditPlan(
                 nodes.Select((node, index) =>
                 {
@@ -791,10 +799,11 @@ public sealed partial class LiberaFxMcpTools
                         throw new McpException("Provide both x/y, or omit both with layout='flow' or 'compact'.");
                     return new LiberaGraphNodeSpec(node.Key, kind, node.Name, node.X ?? 0, node.Y ?? 0,
                         IsPolymorphic: node.IsPolymorphic ?? GraphPolymorphism.TryFamily(kind, out _),
-                        IsPositionFixed: node.X is not null, Block: node.Block, Id: ids[index]) { Values = node.Parameters };
+                        IsPositionFixed: node.X is not null, Block: node.Block, Id: ids[index], ChildGraph: codes.GetValueOrDefault(node.Key)) { Values = node.Parameters };
                 }).ToArray(),
                 connections.Select(connection => new LiberaGraphConnectionSpec(
-                    connection.SourceKey, connection.TargetKey, connection.TargetPortId, connection.SourcePortId)).ToArray(), divided ? GraphLayoutMode.Manual : mode,
+                    connection.SourceKey, connection.TargetKey, CodePort(codes.GetValueOrDefault(connection.TargetKey ?? ""), connection.TargetPortId, true),
+                    CodePort(codes.GetValueOrDefault(connection.SourceKey ?? ""), connection.SourcePortId, false))).ToArray(), divided ? GraphLayoutMode.Manual : mode,
                 blocks?.Select(block => block is null ? throw new McpException("Plan arrays must not contain null entries.")
                     : new LiberaGraphBlockSpec(block.Key, block.Title, block.Text)).ToArray(),
                 changes?.Select(change => new LiberaGraphNodeValues(FindNode(activeGraph.Graph, change.NodeId).Id,

@@ -149,6 +149,16 @@ public partial class GraphEditorView : UserControl
             graph.RunAuthoringAction(() => graph.SelectNode(graph.CreateCodeNode(_pastePosition.X, _pastePosition.Y)));
     }
 
+    private void OnTurnIntoCodeClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is GraphWorkspaceViewModel graph) graph.RunAuthoringAction(() => graph.TurnIntoCode());
+    }
+
+    private void OnTurnIntoCardsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is GraphWorkspaceViewModel { SelectedNode: { } node } graph) graph.RunAuthoringAction(() => graph.TurnIntoCards(node));
+    }
+
     private void OnAddSpawnableGroupClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not GraphWorkspaceViewModel graph) return;

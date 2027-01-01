@@ -32,6 +32,86 @@ internal sealed partial class LineParser
         return left;
     }
 
+    // The whole of a calculation. Only the text of a Code node has more than sums (CodeSigns).
+    private Operand Whole()
+    {
+        if (!_isCode) return Sum();
+        if (_depth >= EffectExpression.MaxDepth) throw Wrong("There are too many brackets inside each other.");
+        _depth++;
+        try
+        {
+            var condition = Joined("or", () => Joined("and", Negated));
+            if (!Now.Is('?')) return condition;
+            var sign = Take();
+            if (condition is LiteralOperand { Kind: not LiteralKind.Bool }) throw Error(condition.Column, "The condition before '?' is true or false, such as 'x > 1'.");
+            var yes = Whole();
+            Need(':', "between the two values of a choice");
+            var no = Whole();
+            return Sign(sign, condition.Column, Fixed(condition), Fixed(yes), Fixed(no));
+        }
+        finally { _depth--; }
+    }
+
+    private Operand Joined(string word, Func<Operand> part)
+    {
+        var left = part();
+        while (Now.Kind == Kind.Word && Now.Text == word)
+        {
+            var sign = Take();
+            var right = part();
+            left = Sign(sign, left.Column, Fixed(left), Fixed(right));
+        }
+        return left;
+    }
+
+    private Operand Negated()
+    {
+        var signs = new Stack<Token>();
+        // not(in0: a) is the call of the node.
+        while (Now.Kind == Kind.Word && Now.Text == "not" && !(Next.Is('(') && _tokens[_at + 2].IsName && _tokens[_at + 3].Is(':')))
+        {
+            if (signs.Count >= EffectExpression.MaxDepth) throw Wrong("There are too many brackets inside each other.");
+            signs.Push(Take());
+        }
+        var value = Compared();
+        while (signs.TryPop(out var sign)) value = Sign(sign, sign.Column, Fixed(value));
+        return value;
+    }
+
+    private Operand Compared()
+    {
+        var left = Sum();
+        if (Now.Kind != Kind.Sign || !CodeSigns.IsComparison(Now.Text)) return left;
+        var sign = Take();
+        var right = Sum();
+        if (Now.Kind == Kind.Sign && CodeSigns.IsComparison(Now.Text)) throw Wrong("Two comparisons are joined by 'and': 'a < b and b < c'.");
+        return Sign(sign, left.Column, left, right);
+    }
+
+    private WireOperand Sign(Token sign, int start, params Operand[] values)
+    {
+        var (word, arguments) = CodeSigns.Call(sign.Text, sign.Column, values);
+        FixWired(word, arguments);
+        var wire = Add(LineForm.Call, word, sign.Column, arguments, start);
+        if (sign.Text == "?") _lines[^1] = _lines[^1] with { IsChoice = true };
+        return wire;
+    }
+
+    // A vector, true and false are constants of their own there: the pins take their type from a wire.
+    private Operand Fixed(Operand value) => value is LiteralOperand { Kind: LiteralKind.Tuple or LiteralKind.Bool } literal
+        ? Add(LineForm.Value, "", literal.Column, [new(null, literal, literal.Column)], literal.Column) : value;
+
+    // So is a number for a pin that only takes a wire, such as the 2 of "a > 2".
+    private void FixWired(string word, List<LineArgument> arguments)
+    {
+        if (!arguments.Any(item => item.Value is LiteralOperand) || EffectCalls.Find(word) is not { } definition) return;
+        var pins = NodePins.Of(definition, null, static _ => null);
+        for (var index = 0; index < arguments.Count; index++)
+            if (arguments[index].Value is LiteralOperand { Type: null, Kind: LiteralKind.Number or LiteralKind.Tuple or LiteralKind.Bool } literal && (arguments[index].Pin ?? pins.Positional(index)) is { } pin &&
+                pins.Input(pin) is not null && pins.Value(pin) is null && pins.Item(pin) is null)
+                arguments[index] = arguments[index] with { Value = Add(LineForm.Value, "", literal.Column, [new(null, literal, literal.Column)], literal.Column) };
+    }
+
     private WireOperand Add(LineForm form, string word, int column, List<LineArgument> arguments, int start)
     {
         var name = _nameOf(_lines.Count);
@@ -60,7 +140,7 @@ internal sealed partial class LineParser
         if (first.Is('(') && !IsTuple())
         {
             _at++;
-            var value = Sum();
+            var value = Whole();
             Need(')', "after the calculation in brackets");
             return value;
         }
@@ -98,11 +178,12 @@ internal sealed partial class LineParser
                 else (pin, _at) = (null, before);
             }
             if (pin is null && arguments.Any(item => item.Pin is not null)) throw Error(at, "A value without a name of its pin stands before those that have one.");
-            arguments.Add(new(pin, Sum(), at));
+            arguments.Add(new(pin, Whole(), at));
             if (Now.Is(',')) _at++;
             else if (!Now.Is(')')) throw Wrong($"',' or ')' is missing; here is {Now}.");
         }
         _at++;
+        if (_isCode) FixWired(word, arguments);
         var call = Add(LineForm.Call, word, start, arguments, start);
         if (!Now.Is('.')) return call;
         _at++;

@@ -175,6 +175,12 @@
                         <MenuItem Header="{DynamicResource Text.Editor.Paste}" Click="OnPasteClick">
                             <MenuItem.Icon><viewsControls:EditorIconView Icon="Paste" /></MenuItem.Icon>
                         </MenuItem>
+                        <MenuItem x:Name="TurnIntoCodeMenu" Header="{DynamicResource Text.Code.FromCards}" ToolTip.Tip="{DynamicResource Text.Code.FromCardsHelp}" Click="OnTurnIntoCodeClick">
+                            <MenuItem.Icon><viewsControls:EditorIconView Icon="Edit" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="TurnIntoCardsMenu" Header="{DynamicResource Text.Code.ToCards}" ToolTip.Tip="{DynamicResource Text.Code.ToCardsHelp}" Click="OnTurnIntoCardsClick">
+                            <MenuItem.Icon><viewsControls:EditorIconView Icon="Group" /></MenuItem.Icon>
+                        </MenuItem>
                         <MenuItem x:Name="ConvertVariableMenu" IsVisible="False" Click="OnConvertVariableClick">
                             <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
                         </MenuItem>

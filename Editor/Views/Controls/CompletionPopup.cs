@@ -175,6 +175,8 @@ internal sealed class CompletionPopup : Popup
 
     private void OnKey(object? sender, KeyEventArgs e)
     {
+        // A word that the input method is still putting together is its own: Enter takes that word, not one of the list.
+        if (FormulaInk.IsComposing(_box)) return;
         if (e.Key == Key.Space && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             _closed = false;

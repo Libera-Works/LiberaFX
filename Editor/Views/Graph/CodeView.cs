@@ -32,7 +32,7 @@ public sealed class CodeView : UserControl
         Name = "CodeBox", AcceptsReturn = true, NewLine = "\n", IsUndoEnabled = false, TextWrapping = TextWrapping.NoWrap, LineHeight = LineHeight, FontSize = LetterSize, FontFamily = FormulaInk.Code,
         Padding = new Thickness(4, 8), VerticalContentAlignment = VerticalAlignment.Top, MinWidth = 0
     };
-    private readonly FormulaInk _ink;
+    private readonly CodeInk _ink;
     private readonly TextBlock _numbers = Column("CodeNumbers", "EffectMutedForegroundBrush");
     private readonly TextBlock _values = Column("CodeValues", "FormulaFunctionBrush");
     private readonly Border _line = new() { Name = "CodeCurrentLine", Height = LineHeight, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
@@ -52,7 +52,7 @@ public sealed class CodeView : UserControl
     public CodeView()
     {
         _box.Classes.Add("code");
-        _ink = new FormulaInk(_box, static _ => true, LineHeight) { FontSize = LetterSize };
+        _ink = new CodeInk(_box, LineHeight, LetterSize);
         (_values.TextAlignment, _values.MinWidth, _values.MaxWidth, _numbers.TextAlignment, _numbers.MinWidth) = (TextAlignment.Right, 90, 260, TextAlignment.Right, 30);
         _line.Bind(Border.BackgroundProperty, new DynamicResourceExtension("FormulaFieldBrush"));
         Completion = new CompletionPopup(_box, () => _graph is { } graph && _path is { } path ? new CodeCompletion(graph, () => graph.CodeAt(path)) : null);

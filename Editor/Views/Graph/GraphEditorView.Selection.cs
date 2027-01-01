@@ -230,6 +230,9 @@ public partial class GraphEditorView : UserControl
         {
             graph.SelectNode(node);
         }
+        // #612: after the selection, because both are about what is selected.
+        TurnIntoCodeMenu.IsVisible = hitNode is not null && graph.CanTurnIntoCode;
+        TurnIntoCardsMenu.IsVisible = hitNode is not null && graph.SelectedNode is { IsCode: true } code && graph.CanTurnIntoCards(code);
     }
 
     private void OnWritePicturesClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

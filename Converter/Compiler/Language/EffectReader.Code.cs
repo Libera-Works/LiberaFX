@@ -162,6 +162,15 @@ public static partial class EffectReader
             }
         }
 
+        /// <summary>A Select takes a number too, but <c>age ? a : b</c> says something else than its author means.</summary>
+        private void Conditions(GraphSnapshot graph)
+        {
+            var choices = _rows.Where(row => row.Closed is null && row.Line is { IsChoice: true }).ToDictionary(row => row.Id);
+            if (choices.Count == 0) return;
+            foreach (var id in CodeSigns.WithoutCondition(graph, choices.Keys.ToHashSet()))
+                Close(choices[id], choices[id].Line!.Arguments[0].Column, "The condition before '?' is true or false, such as 'x > 1'.");
+        }
+
         private ExpressionOwner? OwnerInCode(Row row)
         {
             if (row.Closed is not null || row.Part is not var (name, argument) || !_byName.TryGetValue(name, out var owner) || owner.Closed is not null) return null;
@@ -176,7 +185,7 @@ public static partial class EffectReader
             var message = problem.Message;
             foreach (var row in _rows.Where(row => row.Part is not null && row.Number == problem.Line))
             {
-                var words = EffectExpression.Write(new WireOperand(row.Name, null, 1), wire => _byName.GetValueOrDefault(wire.Name) is { Part: not null } inner ? inner.Line : null);
+                var words = EffectExpression.Write(new WireOperand(row.Name, null, 1), wire => _byName.GetValueOrDefault(wire.Name) is { Part: not null, Line: { } line } ? CodeSigns.Written(line) : null);
                 message = message.Replace($"'{row.Name}'", $"'{(words.Length <= 60 ? words : words[..60] + "…")}'", StringComparison.Ordinal).Replace($"'{row.Name}.", $"'{(words.Length <= 60 ? words : words[..60] + "…")}.", StringComparison.Ordinal);
             }
             return problem with { Message = message };

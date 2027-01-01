@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Language;
 using LiberaFx.Services.Project;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
@@ -243,7 +244,11 @@ public partial class GraphEditorView : UserControl
             ? workspace?.GroupAssets?.Assets
                 .Select(asset => new NodeCatalogEntryViewModel(asset, workspace?.GroupAssets) { NotDrawn = workspace?.NotDrawnGroup(asset.Graph) })
             : null;
-        return [.. definitionEntries, .. (groups ?? [])];
+        // #612: a Code node is a preset and no definition of its own. A new one takes a number.
+        var code = workspace is { CanCreateCode: true } && (_pendingSearchConnection is not { } wire || (wire.Source.Definition.GetOutputPortCategory(wire.SourcePortId) == GraphPortCategory.Parameter &&
+                CodePins.Types.Contains(CodePins.TypeWord(wire.Source.Definition.GetOutputPortType(wire.SourcePortId) ?? wire.Source.PortType))))
+            ? NodeCatalogViewModel.BuildEntries(workspace, null, null).Where(entry => entry.Preset?.Kind == NamedNodePreset.Code) : [];
+        return [.. definitionEntries, .. code, .. (groups ?? [])];
     }
 
     private static bool CanConnectToDefinition(
@@ -344,7 +349,8 @@ public partial class GraphEditorView : UserControl
         if (!entry.CanCreate) { graph.ReportStatus(entry.ToolTipText); return; }
         var pending = _pendingSearchConnection;
         _pendingSearchConnection = null;
-        var created = AddCatalogEntryAt(graph, entry, _nodeSearchPosition);
+        var created = entry.Preset?.Kind == NamedNodePreset.Code && pending is { } from
+            ? AddCodeFor(graph, from.Source, from.SourcePortId) : AddCatalogEntryAt(graph, entry, _nodeSearchPosition);
         NodeSearchPopup.IsOpen = false;
         if (created is not null && pending is { } connection)
         {
@@ -360,6 +366,16 @@ public partial class GraphEditorView : UserControl
             }
             graph.CancelConnection();
         }
+    }
+
+    // The input of the new node has the type of the wire that waits.
+    private GraphNodeViewModel? AddCodeFor(GraphWorkspaceViewModel graph, GraphNodeViewModel source, string? port)
+    {
+        GraphNodeViewModel? created = null;
+        var type = CodePins.TypeWord(source.Definition.GetOutputPortType(port) ?? source.PortType);
+        graph.RunAuthoringAction(() => created = graph.CreateCodeNode(CodePins.WithType(GraphWorkspaceViewModel.NewCode, CodePins.Of(GraphWorkspaceViewModel.NewCode)[0], type), _nodeSearchPosition.X, _nodeSearchPosition.Y));
+        Focus();
+        return created;
     }
 
     private void OnToggleBreakpointClick(object? sender, RoutedEventArgs e)

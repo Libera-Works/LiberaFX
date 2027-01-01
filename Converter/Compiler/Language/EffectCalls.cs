@@ -40,7 +40,7 @@ public static partial class EffectCalls
 
     /// <summary>What <c>input</c> or <c>capture</c> calls the type of an input of the graph: the end of its kind, or of its call where that is an enum. Null for another node.</summary>
     internal static string? TypeWord(GraphNodeDefinition definition, string prefix) => !definition.TypeName.StartsWith(prefix, StringComparison.Ordinal) ? null
-        : definition.Call is { } call && call.StartsWith(Lower(prefix) + ".", StringComparison.Ordinal) ? call[(prefix.Length + 1)..] : Scalar(definition.TypeName[prefix.Length..]);
+        : definition.Call is { } call && call.StartsWith(Lower(prefix) + ".", StringComparison.Ordinal) ? call[(prefix.Length + 1)..] : Scalar(definition.TypeName[prefix.Length..]) is var word && word == "Int32" ? "Int" : word;
 
     // ---- Renderers
 

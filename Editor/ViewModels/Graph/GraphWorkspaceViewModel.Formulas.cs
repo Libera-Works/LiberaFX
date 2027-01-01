@@ -20,7 +20,8 @@ public sealed partial class GraphWorkspaceViewModel
     internal void RaiseFormulaNames()
     {
         _formulaNodes = null;
-        FormulaNamesChanged?.Invoke();
+        // No field is seen while the text of a Code node is open, and every calculation in it is a formula of its own.
+        if (!IsCodeGraph) FormulaNamesChanged?.Invoke();
     }
 
     // After an edit, an undo and a redo, in this graph and in another one: a name that a formula says can be one of further out.

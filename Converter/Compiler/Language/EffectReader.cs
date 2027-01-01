@@ -416,6 +416,8 @@ public static partial class EffectReader
         {
             Lines();
             foreach (var row in _rows.Where(row => !row.IsBlock)) Open(row);
+            GraphSnapshot nodes;
+        again:
             // A line that is closed changes what the others can do with it, so they are looked at again. Each turn closes at least one.
             do
             {
@@ -437,7 +439,12 @@ public static partial class EffectReader
                 }
             }
             while (_changed);
-            var nodes = Finish();
+            nodes = Finish();
+            if (code is not null)
+            {
+                Conditions(nodes);
+                if (_changed) goto again;
+            }
             foreach (var name in text.Data.Select(pair => pair.Key).Where(name => !_byName.TryGetValue(name, out var row) || row.IsBlock))
             {
                 all.Loose(path, name, text.Data[name]);

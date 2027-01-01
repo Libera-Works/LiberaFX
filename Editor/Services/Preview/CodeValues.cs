@@ -48,7 +48,7 @@ internal sealed class CodeValues : IDisposable
                 }
                 else if (graph.Connections.FirstOrDefault(wire => wire.SourceNodeId == node.Id) is { } read) port = read.SourcePortId;
                 else port = GraphNodeDefinition.Find(graph.Nodes.First(item => item.Id == node.Id).Kind)?.OutputPorts is { Count: > 0 } ports ? ports[0].Id : null;
-                if (FormulaSampler.Create(graph, source, port) is { } sampler) found[node.Name] = (sampler, TypeOf(graph, source, port) == "Bool");
+                if (FormulaSampler.Create(graph, source, port) is { } sampler) found[node.Name] = (sampler, TypeOf(level, node.Id, GroupBoundarySchema.IsOutput(node.Kind) ? null : port) == "Bool" || TypeOf(graph, source, port) == "Bool");
             }
             Dispatcher.UIThread.Post(() => Take(asked, found));
         }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
@@ -71,7 +71,56 @@ internal sealed class CodeValues : IDisposable
             var said = node.Parameters?.FirstOrDefault(item => item.Id == "value")?.Value ?? GraphNodeDefinition.Find(node.Kind)?.Parameters.FirstOrDefault(item => item.Id == "value")?.DefaultValue;
             return node with { Kind = constant.Kind, PortType = constant.PortType, PortCategory = constant.PortCategory, Parameters = [new(value.Id, value.Type, said is { } number ? number : value.DefaultValue)] };
         }).ToArray();
-        return level with { Code = null, Nodes = nodes, Connections = [.. level.Connections.Select(wire => inputs.TryGetValue(wire.SourceNodeId, out var port) ? wire with { SourcePortId = port } : wire)] };
+        return Comparisons(level with { Code = null, Nodes = nodes, Connections = [.. level.Connections.Select(wire => inputs.TryGetValue(wire.SourceNodeId, out var port) ? wire with { SourcePortId = port } : wire)] });
+    }
+
+    // A Compare can send a Signal, so the graph that calculates a formula does not take it. Its condition is the same as that of Steps, which are 1 from the edge on.
+    private static GraphSnapshot Comparisons(GraphSnapshot graph)
+    {
+        if (!graph.Nodes.Any(node => GraphLogicalSchema.IsCompare(node.Kind))) return graph;
+        var (nodes, wires) = (graph.Nodes.Where(node => !GraphLogicalSchema.IsCompare(node.Kind)).ToList(), graph.Connections.ToList());
+        foreach (var node in graph.Nodes.Where(node => GraphLogicalSchema.IsCompare(node.Kind)))
+        {
+            var into = wires.Where(wire => wire.TargetNodeId == node.Id).ToArray();
+            wires.RemoveAll(wire => wire.TargetNodeId == node.Id);
+            Guid Add(GraphNodeDefinition definition, Guid id, params NodeParameterSnapshot[] values)
+            {
+                nodes.Add(new(id, definition.Kind, node.Name, 0, 0, definition.PortType, definition.PortCategory, Parameters: values));
+                return id;
+            }
+            void Wire(Guid source, Guid target, string pin) =>
+                wires.Add(new(source, target, pin, GraphNodeDefinition.Find(nodes.First(item => item.Id == source).Kind)!.OutputPorts is { Count: > 0 } ports ? ports[0].Id : null));
+            Guid Number(string kind, params (string Pin, Guid Source)[] pins)
+            {
+                var id = Add(GraphNodeDefinition.Find(new(kind))!, Guid.NewGuid());
+                foreach (var (pin, source) in pins) Wire(source, id, pin);
+                return id;
+            }
+            // 1 when the first is as large as the second, or larger.
+            Guid Reaches(string first, string second)
+            {
+                var id = Number("Step");
+                foreach (var wire in into) if (wire.TargetPortId is { } pin) wires.Add(wire with { TargetNodeId = id, TargetPortId = pin == first ? "a" : "b" });
+                return id;
+            }
+            Guid Not(Guid value)
+            {
+                var one = Add(GraphNodeDefinition.Find(GraphNodeKind.Float)!, Guid.NewGuid(), new NodeParameterSnapshot("value", "float", System.Text.Json.JsonSerializer.SerializeToElement(1d)));
+                var id = Number("Subtract", ("b", value));
+                Wire(one, id, "a");
+                return id;
+            }
+            const string a = GraphLogicalSchema.InputA, b = GraphLogicalSchema.InputB;
+            var value = Converter.Language.CodeSigns.SignOf(node) switch
+            {
+                "<" => Not(Reaches(a, b)), "<=" => Reaches(b, a), ">=" => Reaches(a, b), ">" => Not(Reaches(b, a)), "==" => Number("Min", ("a", Reaches(a, b)), ("b", Reaches(b, a))),
+                _ => Not(Number("Min", ("a", Reaches(a, b)), ("b", Reaches(b, a))))
+            };
+            Add(GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == "LogicRuntimeBool"), node.Id);
+            Wire(value, node.Id, "a");
+            for (var index = 0; index < wires.Count; index++) if (wires[index].SourceNodeId == node.Id) wires[index] = wires[index] with { SourcePortId = null };
+        }
+        return graph with { Nodes = nodes, Connections = wires };
     }
 
     private void Take(int asked, Dictionary<string, (FormulaSampler Sampler, bool IsBool)> found)

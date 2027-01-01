@@ -19,7 +19,19 @@ internal sealed class CodeCompletion(GraphWorkspaceViewModel graph, Func<GraphSn
         var equals = head.IndexOf('=', StringComparison.Ordinal);
         if (equals < 0) return Head(start, line, head, asked);
         if (head[..equals].Contains(':')) return null; // the value of an input is no calculation
-        return Words(line).Offer(line[(equals + 1)..], at - equals - 1, asked) is { } offer ? offer with { Start = offer.Start + start + equals + 1 } : null;
+        var offer = Words(line).Offer(line[(equals + 1)..], at - equals - 1, asked);
+        offer = offer is null ? null : offer with { Start = offer.Start + start + equals + 1 };
+        // Behind a value "and" and "or" go on; before one stands "not".
+        var from = at;
+        while (from > equals + 1 && Converter.Language.Words.IsPart(line[from - 1])) from--;
+        if (from == at || from > 0 && line[from - 1] is '.' or '`') return offer;
+        var before = line[..from].TrimEnd();
+        var behindValue = before.Length > 0 && (Converter.Language.Words.IsPart(before[^1]) || before[^1] is ')' or '`') && !(before.EndsWith(" and", StringComparison.Ordinal) || before.EndsWith(" or", StringComparison.Ordinal) || before.EndsWith(" not", StringComparison.Ordinal));
+        var texts = LocalizationService.Shared;
+        var signs = (behindValue ? new[] { "and", "or" } : ["not"]).Where(word => word.StartsWith(line[from..at], StringComparison.Ordinal) && word.Length > at - from)
+            .Select(word => new CompletionEntry(word, word + " ", "", texts.Get("Code.Completion." + word), "")).ToArray();
+        if (behindValue) return signs.Length == 0 ? null : new(start + from, at - from, signs);
+        return signs.Length == 0 ? offer : offer is null ? new(start + from, at - from, signs) : offer with { Entries = [.. signs, .. offer.Entries] };
     }
 
     public CallHint? Hint(string text, int caret)

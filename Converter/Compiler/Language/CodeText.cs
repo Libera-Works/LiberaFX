@@ -15,7 +15,11 @@ public sealed record CodeRead(GraphSnapshot Graph, IReadOnlyList<EffectProblem> 
 }
 
 /// <summary>A graph as the text of a Code node. <see cref="Text"/> is null when it has cards that the text cannot hold; those are named.</summary>
-public sealed record CodeWritten(string? Text, IReadOnlyList<(Guid Node, string Reason)> Refused);
+public sealed record CodeWritten(string? Text, IReadOnlyList<(Guid Node, string Reason)> Refused)
+{
+    /// <summary>What each card is called in the text.</summary>
+    public IReadOnlyDictionary<Guid, string> Names { get; init; } = new Dictionary<Guid, string>();
+}
 
 /// <summary>
 /// #612 (docs/design/code-node.md): the text of a Code node and the nodes that it is. A Code node is a Graph Group: each calculation in the text is an ordinary node of its own, also one
@@ -267,6 +271,8 @@ public static class CodeText
         if (SpawnableGroupSchema.IsInput(kind) || SpawnableGroupSchema.IsOutput(kind) || VariableSchema.Is(kind) || EffectForm.IsLinked(kind)) return "This node belongs to the graph around the Code node. " + outside;
         var inputs = definition.InputPorts ?? [];
         var outputs = definition.OutputPorts;
+        // "a > b" is a Compare. It has a Signal beside its condition, which no line can read.
+        if (GraphLogicalSchema.IsCompare(definition)) return null;
         if (definition.PortCategory == GraphPortCategory.Signal || inputs.Any(port => port.Category == GraphPortCategory.Signal) || outputs?.Any(port => (port.Category ?? definition.PortCategory) == GraphPortCategory.Signal) == true)
             return "This node works with a Signal, which a Code node does not have. " + outside;
         return outputs is { Count: 0 } ? "This node gives no value." : null;
@@ -284,6 +290,9 @@ public static class CodeText
         var cards = EffectPrinter.CodeLines(graph, out var comments);
         var refused = cards.Where(card => card.Reason is not null).Select(card => (card.Node.Id, card.Reason!)).ToArray();
         if (refused.Length > 0) return new(null, refused);
+        var isCondition = CodeSigns.Conditions(graph);
+        var byName = cards.ToDictionary(card => card.Name, card => card.Node.Id, StringComparer.Ordinal);
+        cards = [.. cards.Select(card => card.Line is { } said ? card with { Line = CodeSigns.Written(said, wire => wire.Pin is null && byName.TryGetValue(wire.Name, out var node) && isCondition(node, null)) } : card)];
         var lines = cards.ToDictionary(card => card.Name, card => card, StringComparer.Ordinal);
         var readers = cards.SelectMany(card => card.Line!.Arguments).Select(item => item.Value).OfType<WireOperand>().CountBy(wire => wire.Name).ToDictionary(StringComparer.Ordinal);
         // name.value reads a line that has to have that name.
@@ -327,6 +336,6 @@ public static class CodeText
             }
             empty &= body.Length == before;
         }
-        return new(body.ToString().TrimEnd('\n'), []);
+        return new(body.ToString().TrimEnd('\n'), []) { Names = cards.ToDictionary(card => card.Node.Id, card => card.Name) };
     }
 }

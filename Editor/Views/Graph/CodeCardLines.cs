@@ -66,7 +66,7 @@ public sealed class CodeCardLines : Border
         {
             var text = Row("CodeCardLine", "EffectForegroundBrush");
             text.FontFamily = FormulaInk.Code;
-            FormulaInk.Write(text.Inlines ??= [], line);
+            FormulaInk.Write(text.Inlines ??= [], line, isCode: true);
             ToolTip.SetTip(text, line);
             _rows.Children.Add(text);
         }

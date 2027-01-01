@@ -51,7 +51,7 @@ internal sealed partial class LineParser
         _nameOf = index => part(name, index + 2);
         Need('=', "after the name of the output");
         var at = Now.Column;
-        var result = Sum();
+        var result = Whole();
         if (isOutput)
         {
             var value = result as WireOperand ?? Add(LineForm.Value, "", at, [new(null, result, at)], at);

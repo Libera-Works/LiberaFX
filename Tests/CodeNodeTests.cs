@@ -20,7 +20,7 @@ using static LiberaFx.Tests.FormulaFieldTests;
 namespace LiberaFx.Tests;
 
 /// <summary>#612: a Code node on the way that somebody goes: make it, see its pins in the Inspector, open it, type, make a mistake, undo, save and open, export. And how it looks.</summary>
-internal static class CodeNodeTests
+internal static partial class CodeNodeTests
 {
     private const string Ember = "// How bright one ember is\nAge : input Scalar = 0.6\nLife : input Scalar = 2\n\nt = clamp(Age / max(Life, 0.001))\nflicker = 0.8 + 0.2 * sin(Age * 40)\nfade = t * 8 * (1 - t)\n\noutput Brightness = clamp(fade * flicker)\n";
     private const string EmberJa = "// 火の粉ひとつの明るさ。すぐ光って、ちらつきながら消える\n年齢 : input Scalar = 0.6\n寿命 : input Scalar = 2\n\n// 0 で生まれて、1 で消える\n進み = clamp(年齢 / max(寿命, 0.001))\nちらつき = 0.8 + 0.2 * sin(年齢 * 40)\n消えかた = 進み * 8 * (1 - 進み)\n\noutput 明るさ = clamp(消えかた * ちらつき)\n";
@@ -32,13 +32,15 @@ internal static class CodeNodeTests
         try
         {
             var failed = new List<string>();
-            foreach (var part in new Action[] { Pins, Messages, MadeAndWired, InTheInspector, Typing, MistakeAndBack, SavedAndOpened, SameAsCards, NothingIsSentWithAMistake })
+            foreach (var part in new Action[] { Pins, Messages, MadeAndWired, InTheInspector, Typing, MistakeAndBack, SavedAndOpened, SameAsCards, NothingIsSentWithAMistake,
+                         TypedTextStays, MenuOfAPin, NamesInUse, InputMethod, ManyLines, Conditions, FromTheSearch, IntoCode, IntoCodeRefused, OnlyByItsText, ByAnAssistant, FloatingInspector })
             {
                 Speak("en");
                 try { part(); }
                 catch (Exception error) when (error is InvalidOperationException or NullReferenceException or ArgumentException) { failed.Add($"{part.Method.Name}: {error.Message}{Environment.NewLine}{error.StackTrace}"); }
             }
             Pictures();
+            WholeWindow();
             if (failed.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, failed));
         }
         finally { LocalizationService.Shared.SelectedLanguage = language; }
@@ -63,7 +65,7 @@ internal static class CodeNodeTests
         Same(CodePins.WithType("c : input Vector3 = (1, 2, 3)", Pin("c : input Vector3 = (1, 2, 3)", "c"), "Color"), "c : input Color = (1, 2, 3, 1)", "A color");
         Same(CodePins.Add(text, true), text.Replace("seconds\n", "seconds\ninput1 : input Scalar = 0\n"), "Add an input");
         Same(CodePins.Add("// only words\na = 1", true), "// only words\ninput1 : input Scalar = 0\n\na = 1", "The first input");
-        Same(CodePins.Add("a = 1\n", false), "a = 1\n\noutput output1 = 0", "The first output");
+        Same(CodePins.Add("a = 1\n", false), "a = 1\n\n\noutput output1 = 0", "The first output");
         Same(CodePins.Add("", true), "input1 : input Scalar = 0", "Into nothing");
         const string two = "a : input Scalar = 1\n// b is more\nb : input Scalar = 2\noutput o = a";
         Same(CodePins.Move(two, Pin(two, "b"), -1), "b : input Scalar = 2\n// b is more\na : input Scalar = 1\noutput o = a", "Move");
@@ -86,7 +88,7 @@ internal static class CodeNodeTests
         foreach (var text in new[]
                  {
                      "let a = 1", "on x {", "a = ", "a = (1", "a = 1 2", "a = b", "a = clmp(1)", "a = a", "a = b\nb = a", "a : input Scal = 1", "a : input Scalar = b", "a : capture Scalar", "1 = 2", "a = 1\na = 2", "a#1 = 2",
-                     "a = curve()", "a = @x", "a = group()", "a = clamp(1, nothing: 2)", "t = time\na = t.nothing", "a = 'text'", "a = §", "a = `b", "output o =", "` ` = 1"
+                     "a = curve()", "a = @x", "a = group()", "a = clamp(1, nothing: 2)", "t = time\na = t.nothing", "a = 'text'", "a = §", "a = `b", "output o =", "` ` = 1", "a = 1 ? 2 : 3", "a = time > 1 ? 2", "a = 1 < 2 < 3", "a = true && false", "a = true | false", "a = !true"
                  })
         {
             var read = CodeText.Read(text, Guid.NewGuid(), null, NodePlace.CpuUpdate);
@@ -214,9 +216,9 @@ internal static class CodeNodeTests
             Enter(Part<TextBox>(shown.Rows("CodeInputs")[1], "CodePinValue"), "3");
             Require(Code(shown).Contains("Life : input Scalar = 3"), "A value does not change its line.");
             Undone("A value");
-            Part<ComboBox>(shown.Rows("CodeInputs")[1], "CodePinType").SelectedItem = "Int32";
+            Part<ComboBox>(shown.Rows("CodeInputs")[1], "CodePinType").SelectedItem = "Int";
             Wait(shown.Window);
-            Require(Code(shown).Contains("Life : input Int32 = 2"), "A type does not change its line: " + Code(shown));
+            Require(Code(shown).Contains("Life : input Int = 2"), "A type does not change its line: " + Code(shown));
             Undone("A type");
             Part<IconButton>(shown.Pins!, "AddCodeInput").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Wait(shown.Window);

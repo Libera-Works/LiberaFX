@@ -37,6 +37,7 @@ internal static class CodeTextTests
         ChangedNodes();
         SameAsCards();
         DamagedTexts();
+        CodeSignTests.Run();
         Console.WriteLine("PASS: the text of a Code node, its nodes, its mistakes, its file and what it converts to.");
     }
 
@@ -174,7 +175,7 @@ internal static class CodeTextTests
         Wrong("a = clamp(time)\nb = a.value + sin(a.a)", (2, 19, "has no number"));
         Wrong("`a#1` = 3", (1, 1, "has no #"));
         Wrong("a = 'text", (1, 5, "closing"));
-        Wrong("a = 3 > 2", (1, 7, "does not belong"));
+        Wrong("a = 3 ^ 2", (1, 7, "does not belong"));
         Wrong("a = clamp(1, @)", (1, 14, "A curve or a table"));
         Require(Other.Count == 0, string.Join('\n', Other));
         // The pins stay when only a value is wrong, so the wires around the card do too.

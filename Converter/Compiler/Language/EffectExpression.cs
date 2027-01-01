@@ -17,38 +17,42 @@ internal sealed record EffectExpression(IReadOnlyList<EffectLine> Lines, Operand
     public static EffectExpression Read(string text, Func<int, string> nameOf) => LineParser.ParseExpression(text, nameOf);
 
     /// <summary>The text of a value that <paramref name="lineOf"/> gives the lines for: null for a name that stays a name.</summary>
+    /// <remarks>A line whose word is a sign of a Code text (<see cref="CodeSigns.Written(EffectLine)"/>) is written with that sign.</remarks>
     public static string Write(Operand result, Func<WireOperand, EffectLine?> lineOf) => Value(result, lineOf, 0, false, 0);
-
-    private static int Rank(string sign) => sign is "+" or "-" ? 1 : 2;
 
     // rank: of the calculation around it, 0 for none. right: it stands on the right side there, where a - (b - c) needs its brackets.
     private static string Value(Operand operand, Func<WireOperand, EffectLine?> lineOf, int rank, bool right, int depth)
     {
         // A pair of brackets can hold a sum of products of calls.
         if (depth > MaxDepth * 4) throw new InvalidOperationException("The lines of an expression read each other.");
-        if (operand is not WireOperand wire) return Operand(operand, rank > 0);
+        if (operand is not WireOperand wire) return Operand(operand, rank > CodeSigns.Rank("<"));
         if (lineOf(wire) is not { } line) return Operand(operand, false);
         string Part(int index, int around, bool side) => Value(line.Arguments[index].Value, lineOf, around, side, depth + 1);
         switch (line.Form)
         {
+            case LineForm.Infix when line.Word == "not":
+                return Inside($"not {Part(0, CodeSigns.Rank("not"), false)}", CodeSigns.Rank("not"));
+            case LineForm.Infix when line.Word == "?":
+                // A choice as condition or as the first value is easier to read in brackets.
+                return Inside($"{Part(0, CodeSigns.Rank("?"), true)} ? {Part(1, CodeSigns.Rank("?"), true)} : {Part(2, CodeSigns.Rank("?"), false)}", CodeSigns.Rank("?"));
             case LineForm.Infix:
             {
-                var own = Rank(line.Word);
+                var own = CodeSigns.Rank(line.Word);
                 // a + b + c + … is as deep as it is long, so its left side is followed without going into it.
                 var parts = new List<string>();
                 var left = line;
                 while (true)
                 {
-                    parts.Add($" {left.Word} {Value(left.Arguments[1].Value, lineOf, Rank(left.Word), true, depth + 1)}");
+                    parts.Add($" {left.Word} {Value(left.Arguments[1].Value, lineOf, CodeSigns.Rank(left.Word), true, depth + 1)}");
                     if (parts.Count > 100_000) throw new InvalidOperationException("The lines of an expression read each other.");
-                    if (left.Arguments[0].Value is not WireOperand next || lineOf(next) is not { Form: LineForm.Infix } further || Rank(further.Word) < Rank(left.Word)) break;
+                    if (left.Arguments[0].Value is not WireOperand next || lineOf(next) is not { Form: LineForm.Infix, Arguments.Count: 2 } further || CodeSigns.Rank(further.Word) < CodeSigns.Rank(left.Word)) break;
                     left = further;
                 }
-                parts.Add(Value(left.Arguments[0].Value, lineOf, Rank(left.Word), false, depth + 1));
+                parts.Add(Value(left.Arguments[0].Value, lineOf, CodeSigns.Rank(left.Word), false, depth + 1));
                 parts.Reverse();
                 var text = string.Concat(parts);
                 // Always for the right side: a + (b + c) is another calculation than a + b + c, and its last bits can differ.
-                return rank > own || right && rank == own ? $"({text})" : text;
+                return Inside(text, own);
             }
             case LineForm.Call:
                 var arguments = line.Arguments.Select((argument, index) => (argument.Pin is null ? "" : argument.Pin + ": ") + Part(index, 0, false));
@@ -57,6 +61,7 @@ internal sealed record EffectExpression(IReadOnlyList<EffectLine> Lines, Operand
                 return Value(line.Arguments[0].Value, lineOf, rank, right, depth + 1);
             default: throw new InvalidOperationException($"A line '{line.Form}' has no place in an expression.");
         }
+        string Inside(string text, int own) => rank > own || right && rank == own ? $"({text})" : text;
     }
 
     /// <summary>One line as the text of an effect has it.</summary>

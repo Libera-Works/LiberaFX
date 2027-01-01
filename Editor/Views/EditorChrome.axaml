@@ -256,6 +256,10 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
     </Style>
+    <!-- While the input method puts a word together the box shows its own letters, as only it has them. -->
+    <Style Selector="TextBox.code.composing, TextBox.formula.composing, .editor-inspector TextBox.formula.composing">
+        <Setter Property="Foreground" Value="{DynamicResource EffectForegroundBrush}" />
+    </Style>
     <!-- Always seen, but quietly, so that nobody has to look for it; clear in the row with the pointer or the keyboard. -->
     <Style Selector="Button.fx">
         <Setter Property="Background" Value="Transparent" />

@@ -498,6 +498,7 @@ public sealed partial class LiberaFxMcpTools
     // #466: a value that is not set is left out, and a child graph is only named: most answers are read for the graph that is open.
     private static JsonObject EncodeGraph(GraphSnapshot snapshot, bool childGraphs = false)
     {
+        if (snapshot.Code is not null) return EncodeCode(snapshot);
         var graph = JsonSerializer.SerializeToNode(childGraphs ? snapshot : snapshot with { Nodes = [.. snapshot.Nodes.Select(WithoutChild)] }, GraphOptions)!.AsObject();
         AddTypes(snapshot, graph["nodes"]!.AsArray(), childGraphs);
         return graph;
@@ -535,6 +536,7 @@ public sealed partial class LiberaFxMcpTools
 
     private static JsonObject ShortGraph(GraphSnapshot graph, bool isOutermost = true)
     {
+        if (graph.Code is not null) return EncodeCode(graph);
         var nodes = new JsonArray();
         foreach (var node in graph.Nodes)
         {
@@ -582,7 +584,8 @@ public sealed partial class LiberaFxMcpTools
                 node["parameters"]![index]!["value"] = $"({baked.Value.GetRawText().Length} characters of baked data, not shown)";
         if (snapshot.ChildGraph is { } child)
         {
-            if (childGraphs) AddTypes(child, node["childGraph"]!["nodes"]!.AsArray(), childGraphs);
+            if (child.Code is not null) node["childGraph"] = EncodeCode(child);
+            else if (childGraphs) AddTypes(child, node["childGraph"]!["nodes"]!.AsArray(), childGraphs);
             else node["childGraph"] = ShortGraph(child);
         }
     }
