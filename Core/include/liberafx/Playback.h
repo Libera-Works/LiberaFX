@@ -235,9 +235,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_stop(
    Force runs at the completed job boundary, purges pending target work and
    publishes kind 5. Zero container/instance on that event means release ALL
    root/child render/GPU scopes. Otherwise release only the exact identity.
-   Duplicate force succeeds without a second event. QueueRejected is atomic:
-   drain unrelated notices, retry force BEFORE another advance. Already delivered
-   side effects are not undone; order force before EndRequest/advance per tick. */
+   Duplicate force succeeds without a second event. A full event queue rejects nothing:
+   the event waits behind it. Already delivered side effects are not undone; order force before EndRequest/advance per tick. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_force_terminate(
     LiberaSpawnableHostHandle host, uint32_t scopeKind, const uint8_t containerId[16],
     LiberaGeneratorInstance instance);

@@ -44,11 +44,6 @@ namespace LiberaFx.Unity
             if (ownerThreadId != System.Threading.Thread.CurrentThread.ManagedThreadId) return NativeResult.Busy;
             var wholeEffect = containerId == null;
             var result = wholeEffect ? current.ForceTerminate() : current.ForceTerminateChild(containerId, instanceId);
-            if (result == NativeResult.QueueRejected)
-            {
-                stage.ApplyScopes(player); // takes the waiting events out
-                result = wholeEffect ? current.ForceTerminate() : current.ForceTerminateChild(containerId, instanceId);
-            }
             if (host != current) return NativeResult.Ok;
             if (result == NativeResult.Ok && wholeEffect)
             {
