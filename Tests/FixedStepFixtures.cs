@@ -4,6 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Preview;
+using LiberaFx.Services.Samples;
 using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Tests;
@@ -87,6 +88,7 @@ internal static class FixedStepFixtures
             try { OwnerFollowGroups(named, SpawnableGroupPackage.Compile(named)); }
             catch (Exception error) { throw new InvalidOperationException($"With {what} through a Named Reroute: {error.Message}", error); }
         }
+        EveryDrawOnOneMatrixFollows();
         TopologyLayerTests.FixedStepRibbonDraws(SpawnableGroupPackage.Compile(TopologyLayerTests.FixedStepRibbons())); // #277
         Console.WriteLine("PASS owner-attached Draw Matrices are listed in ownerDrawRows (#283)");
     }
@@ -158,6 +160,31 @@ internal static class FixedStepFixtures
         File.WriteAllLines(Path.Combine(directory, file + ".txt"),
             groups.Select(group => "draw " + string.Join(" ", group.Select(id => id.ToString("D")))).Append("offset 0 2 0")
                 .Concat(new[] { "cpu", "world", "gpu" }.Select(name => $"{name} {graph.Nodes.Single(node => node.Name == name).Id:D}")));
+    }
+
+    // #648: a Ribbon card of a Direct Draw is drawn by itself, with rows under its own id. CpuScanDome draws a ribbon (Lines) and particles
+    // (Joints) at one matrix of the owner: with only one of them listed, the lines lag behind the joints between two steps.
+    private static void EveryDrawOnOneMatrixFollows()
+    {
+        foreach (var (sample, draws) in new[] { ("CpuScanDome", 2), ("DirectRubberBand", 1) })
+        {
+            var render = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(ParticleSamples.Create(sample)).RootRenderConfiguration)!;
+            string[] Rows(System.Text.Json.Nodes.JsonNode? rows) => [.. rows!.AsArray().Select(row => row!.GetValue<string>())];
+            var drawn = render["cpuParticles"]!.AsArray().Where(draw => draw!["drawMatrixRowNodeIds"] is not null).Select(draw => Rows(draw!["drawMatrixRowNodeIds"])).ToList();
+            var following = (render["ownerDrawRows"] as System.Text.Json.Nodes.JsonArray ?? []).Select(Rows).ToList();
+            Require(drawn.Count == draws && following.Count == draws && drawn.All(rows => following.Any(rows.SequenceEqual)),
+                $"{sample}: all {draws} draws follow the owner between two steps ({drawn.Count} drawn with a matrix, {following.Count} follow).");
+        }
+        // The same for a card that draws a ribbon of GPU particles: its rows are in the GPU program.
+        var (graph, direct) = TopologyLayerTests.RibbonAtTheOwner();
+        var package = SpawnableGroupPackage.Compile(graph);
+        using var programs = JsonDocument.Parse(package.RootGpuPrograms);
+        var ribbon = programs.RootElement.GetProperty("programs").EnumerateArray().Select(program => program.GetProperty("delivery"))
+            .SelectMany(delivery => delivery.TryGetProperty("topologyDraws", out var list) ? list.EnumerateArray().ToArray() : [])
+            .Single(draw => draw.GetProperty("nodeId").GetGuid() == direct).GetProperty("drawMatrixRowNodeIds").EnumerateArray().Select(row => row.GetString()).ToArray();
+        var listed = (System.Text.Json.Nodes.JsonNode.Parse(package.RootRenderConfiguration)!["ownerDrawRows"] as System.Text.Json.Nodes.JsonArray ?? [])
+            .Select(group => group!.AsArray().Select(row => row!.GetValue<string>()).ToArray()).ToList();
+        Require(listed.Count == 1 && listed[0].SequenceEqual(ribbon), $"A ribbon of GPU particles in a Direct Draw at the owner follows it, and nothing else does ({listed.Count} follow).");
     }
 
     // The package's ownerDrawRows: exactly the cpu and the gpu Draw Matrices (cpu first), never the world one.

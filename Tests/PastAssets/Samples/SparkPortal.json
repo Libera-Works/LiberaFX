@@ -60,6 +60,7 @@
       "gpuBurstTriggers": 3,
       "gpuDiscontinuity": 3,
       "gpuEmitterTransforms": 3,
+      "ownerDrawRows": 2,
       "proceduralResources": 7,
       "sortGroups": 1
     }

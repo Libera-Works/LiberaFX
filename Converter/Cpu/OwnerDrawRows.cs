@@ -57,7 +57,13 @@ internal static class OwnerDrawRows
         }
 
         foreach (var edge in graph.Connections.Where(edge => edge.TargetPortId == "drawMatrix"))
-            if (Relative(edge.SourceNodeId)) targets.Add(edge.TargetNodeId);
+        {
+            if (!Relative(edge.SourceNodeId)) continue;
+            targets.Add(edge.TargetNodeId);
+            // #648: the Ribbon cards of a Direct Draw are drawn by themselves later, with its matrix in rows under their own ids (RibbonRendererSchema.Lift).
+            if (nodes.TryGetValue(edge.TargetNodeId, out var drawer) && DirectDrawSchema.IsNode(drawer.Kind) && drawer.ChildGraph is { } cards)
+                targets.UnionWith(cards.Nodes.Where(card => RibbonRendererSchema.Is(card.Kind)).Select(card => card.Id));
+        }
 
         foreach (var node in graph.Nodes)
         {
@@ -75,8 +81,9 @@ internal static class OwnerDrawRows
     }
 
     /// <summary>Adds "ownerDrawRows" (each a Draw Matrix's four row node ids) to a scope's render configuration: the
-    /// CPU, Direct and Ribbon draws whose rows belong to a target, and the GPU draw transforms of a target.</summary>
-    public static byte[] AddTo(byte[] renderConfiguration, IReadOnlySet<Guid> targets)
+    /// CPU, Direct and Ribbon draws whose rows belong to a target, the GPU draw transforms of a target, and the ribbons of GPU
+    /// particles among them, whose rows are in the scope's GPU program.</summary>
+    public static byte[] AddTo(byte[] renderConfiguration, IReadOnlySet<Guid> targets, GraphSnapshot scope)
     {
         if (targets.Count == 0 || renderConfiguration.Length == 0) return renderConfiguration;
         var firstRows = targets.Select(target => CpuEmitterMatrixLowering.RowIds(target, "draw")[0]).ToHashSet();
@@ -114,6 +121,8 @@ internal static class OwnerDrawRows
             foreach (var entry in gpu)
                 if (Guid.TryParse(entry?["nodeId"]?.GetValue<string>(), out var id) && targets.Contains(id))
                     Add(entry!["rowNodeIds"]);
+        foreach (var card in GroupBoundaryLowering.Lower(scope).Nodes.Where(node => targets.Contains(node.Id) && RibbonRendererCompiler.IsGpuTopology(node)))
+            groups.Add(CpuEmitterMatrixLowering.RowIds(card.Id, "draw"));
         if (groups.Count == 0) return renderConfiguration;
         document[Property] = new JsonArray(groups.Select(group =>
             (JsonNode)new JsonArray(group.Select(id => (JsonNode)JsonValue.Create(id.ToString("D"))!).ToArray())).ToArray());

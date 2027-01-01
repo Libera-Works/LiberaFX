@@ -83,6 +83,15 @@ public static partial class TopologyLayerTests
         }, GpuParticleEditorService.Json);
     }
 
+    /// <summary>#648: the same effect with one more ribbon of the Chain, in a Direct Draw at the owner; and the id of its card.</summary>
+    internal static (GraphSnapshot Graph, Guid Card) RibbonAtTheOwner()
+    {
+        var graph = FixedStepRibbons();
+        var card = Node(RibbonRendererCompiler.CpuTypeId, Text(TopologyLayer.DrawParameter, "Chain"), Text(RendererBounds.ModeParameterId, RendererBounds.Fixed));
+        var owner = Node(new GraphNodeKind("OwnerMatrix"));
+        return (RibbonTestGraphs.Direct(graph with { Nodes = [.. graph.Nodes, card, owner], Connections = [.. graph.Connections, new(owner.Id, card.Id, "drawMatrix", "value")] }), card.Id);
+    }
+
     /// <summary>
     /// fixed-step-ribbon.lfxp and fixed-step-ribbon.txt: "ribbons ID", "reader ID" and one "draw RULE" per topology draw of
     /// the ribbons' program, in its order ("draw published" for the one that is only the Point Set).

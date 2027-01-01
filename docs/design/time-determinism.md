@@ -88,7 +88,8 @@ Built 2026-12-14.
     the owner (Owner Matrix itself, or through Reroute, Matrix Multiply's Parent and Transform's Parent, the other
     inputs not reading the owner; found by data flow in `OwnerDrawRows.Targets`, before Owner Matrix nodes are routed
     into scopes) follows the owner: the compiler lists its four Draw Matrix row ids in the scope's render configuration
-    (`"ownerDrawRows"`, CPU, Direct and Ribbon draws and `gpuDrawTransforms`). Core keeps the owner the last step read
+    (`"ownerDrawRows"`, CPU, Direct and Ribbon draws and `gpuDrawTransforms`; the Ribbon cards of a Direct Draw under their
+    own ids, also those of GPU particles, since #648). Core keeps the owner the last step read
     (`stepOwnerMatrix`) and, while interpolation is on, the clock has started and the present owner differs, the
     correction C = R(now) x R(last step)^-1 (R = the owner relative to the origin O). Value reads of those rows outside
     a step (`rootValue` / `childValue`, which every engine renderer uses) return C x the row's matrix, so the draw sits

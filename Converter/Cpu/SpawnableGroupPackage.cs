@@ -479,7 +479,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             render = RenderTargetCompilation.AddSlots(render, cpuSource, sortGroups.For(ownerContainerId));
             render = DrawLevelsLowering.AddTo(render, drawLevels.For(ownerContainerId));
             render = RenderViews.AddTo(render, renderViews.GetValueOrDefault(ownerContainerId ?? Guid.Empty)); // #127: "renderView", Game unless the scope names another.
-            render = OwnerDrawRows.AddTo(render, ownerDrawTargets); // #283: "ownerDrawRows"
+            render = OwnerDrawRows.AddTo(render, ownerDrawTargets, cpuSource); // #283: "ownerDrawRows"
             if (ownerContainerId is null) render = DrawLevelsLowering.AddDefaultTier(render, QualityLevels.CurrentDefaultTier);
 
             var nodes = flat.Nodes.ToDictionary(node => node.Id);

@@ -15,6 +15,7 @@
     "warmupTime": 0,
     "render": {
       "cpuParticles": 1,
+      "ownerDrawRows": 1,
       "sortGroups": 1
     }
   },
