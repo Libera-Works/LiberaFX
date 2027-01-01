@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "typeId": "05060aba-da93-4f4b-8ccf-000000000348",
+  "namespace": "LiberaFx",
+  "kind": "ColorRamp",
+  "name": "Color Ramp",
+  "displayNameKey": "Vectors.Node.ColorRamp",
+  "descriptionKey": "Vectors.Help.ColorRamp",
+  "keywords": ["gradient", "グラデーション"],
+  "groupNameKey": "Vectors.Group",
+  "group": "Vectors",
+  "portType": "Color",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "inputPorts": [
+    { "id": "position", "name": "Position", "displayNameKey": "PictureNodes.Ramp.Position", "portType": "Float", "category": "Parameter" },
+    { "id": "start", "name": "First Color", "displayNameKey": "Vectors.ColorRamp.Start", "portType": "Color", "category": "Parameter" },
+    { "id": "end", "name": "Last Color", "displayNameKey": "Vectors.ColorRamp.End", "portType": "Color", "category": "Parameter" }
+  ],
+  "outputPorts": [
+    { "id": "value", "name": "Color", "displayNameKey": "Vectors.ColorRamp.Color", "portType": "Color", "category": "Parameter" }
+  ],
+  "parameters": [
+    { "id": "position", "name": "Position", "displayNameKey": "PictureNodes.Ramp.Position", "type": "float", "defaultValue": 0.0 },
+    { "id": "start", "name": "First Color", "displayNameKey": "Vectors.ColorRamp.Start", "type": "color", "defaultValue": [0, 0, 0, 1] },
+    { "id": "end", "name": "Last Color", "displayNameKey": "Vectors.ColorRamp.End", "type": "color", "defaultValue": [1, 1, 1, 1] },
+    { "id": "keys", "name": "Keys", "displayNameKey": "Procedural.RampKeys", "type": "colorKeys", "defaultValue": [] },
+    { "id": "between", "name": "Between keys", "displayNameKey": "PictureNodes.Ramp.Between", "type": "string", "defaultValue": "linear",
+      "editor": { "kind": "choices", "choices": [
+        { "value": "linear", "name": "Linear", "displayNameKey": "PictureNodes.Ramp.Linear" },
+        { "value": "smooth", "name": "Smooth", "displayNameKey": "PictureNodes.Ramp.Smooth" },
+        { "value": "step", "name": "Step", "displayNameKey": "PictureNodes.Ramp.Step" }] } }
+  ]
+}

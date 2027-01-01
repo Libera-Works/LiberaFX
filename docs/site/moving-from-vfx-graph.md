@@ -78,7 +78,7 @@ Three habits change when you come to LIBERA FX:
 | Turbulence | ✓ Same idea | **Noise Force** standard module (flowing curl noise), or **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** in Update (CPU and GPU). |
 | Vector Field Force | ✗ Missing | Not in the Effect Graph alone; a Flow Map or other [World Field](fields.md) drives particles (see Beyond). |
 | Conform to Sphere / Attractor | ✓ Same idea | **Point Attraction Force** standard module (Strength, Radius falloff), or **Spring / Arrive** ([Goals](particle-goals.md)), on CPU and GPU. |
-| Set Color over Life (gradient) | ✓ Same idea | **Color over Life** (Start → End Color, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
+| Set Color over Life (gradient) | ✓ Same idea | **Color over Life** (Start → End Color with Color Keys between, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
 | Set Size over Life | ✓ Same idea | **Size over Life** standard module (Start / End Scale and a Scale Curve); **Size by Speed** for speed. |
 | Set Size / Color by Speed | ✓ Same idea | **Size by Speed** / **Color by Speed** standard modules in Update. |
 | Angular velocity / Orient | ✓ Same idea | **Rotation Rate** (degrees per second, ± random) or **Rotation over Life** standard modules for the roll; write **Orientation** (quaternion) for meshes. |

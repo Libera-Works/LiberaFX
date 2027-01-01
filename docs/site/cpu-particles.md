@@ -194,7 +194,7 @@ Most layers need the same few steps. They are standard modules (locked Graph Gro
 | Spawn | **Add Velocity from Point** | Away from Point with a random speed (a negative speed points toward it) |
 | Spawn | **Inherit Velocity** | Adds the emitter's velocity × Amount (from the Delta Matrix over Delta Time) |
 | Update | **Size over Life** | Size × the same variation as Initialize Particle × Lerp(Start Scale, End Scale) × Scale Curve, recomputed each step |
-| Update | **Color over Life** | Start Color → End Color, alpha with Fade In / Fade Out (fractions of life) and an Alpha Curve |
+| Update | **Color over Life** | Start Color → End Color, through up to 14 **Color Keys** between them ([Color Ramp](scalar-math-nodes.md#color-ramp)), alpha with Fade In / Fade Out (fractions of life) and an Alpha Curve |
 | Update | **Alpha over Life** | Keeps the RGB, alpha = Opacity × fade × Alpha Curve |
 | Update | **Velocity over Life** | Moves Position by an extra velocity (Start → End) that is not kept in Velocity |
 | Update | **Rotation over Life** / **Rotation Rate** | Rotation from Start to End (degrees), or turning at Rate ± Rate Random degrees per second |

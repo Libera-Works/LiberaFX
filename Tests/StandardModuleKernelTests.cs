@@ -45,6 +45,12 @@ internal static class StandardModuleKernelTests
         var settings = new List<(string, object)>();
         foreach (var item in changed ? asset.Graph.ExposedItems!.Where(item => item.Targets[0].ParameterId is not null) : [])
         {
+            if (item.Id == CpuParticleModuleLibrary.ColorKeysItemId || item.Id == CpuParticleModuleLibrary.ColorBetweenItemId)
+            {
+                // The particle is at 0 to 0.0007 of its life here, between the two keys from the second step on.
+                settings.Add((item.Name, item.Id == CpuParticleModuleLibrary.ColorBetweenItemId ? "smooth" : new[] { new { position = .0001, color = new[] { 2, .5, 0, 1 } }, new { position = .001, color = new[] { 0, 1, 3, .5 } } }));
+                continue;
+            }
             var value = asset.Graph.Nodes.Single(node => node.Id == item.Targets[0].NodeId).Parameters!.Single(parameter => parameter.Id == "value").Value;
             settings.Add((item.Name, value.ValueKind == System.Text.Json.JsonValueKind.Array ? value.EnumerateArray().Select(number => number.GetDouble() + (item.Name.Contains("Color", StringComparison.Ordinal) && number.GetDouble() > 0.5 ? -0.3 : 0.3)).ToArray() : value.GetDouble() + (item.Name is "Octaves" or "Seed" ? 1 : 0.3)));
         }

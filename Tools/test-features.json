@@ -643,6 +643,7 @@
         "Editor/Assets/Nodes/InverseLerp.json",
         "Editor/Assets/Nodes/Remap.json", "Editor/Assets/Nodes/RemapVector2.json", "Editor/Assets/Nodes/RemapVector3.json", "Editor/Assets/Nodes/RemapVector4.json",
         "Converter/Cpu/RemapLowering.cs", "Tests/RemapTests.cs",
+        "Converter/Cpu/ColorRampLowering.cs", "Editor/Assets/Nodes/ColorRamp.json", "Editor/ViewModels/Graph/NodeParameterEditorViewModel.ColorKeys.cs", "Tests/ColorRampTests.cs",
         "Converter/Cpu/EvenDirectionsLowering.cs", "Editor/Assets/Nodes/EvenDirections.json", "Tests/PointSetCompilationTests.EvenDirections.cs",
         "Editor/Assets/Nodes/Log.json",
         "Editor/Assets/Nodes/Log10.json",
@@ -679,7 +680,7 @@
       ],
       "dependsOn": ["vfx-program"],
       "tests": {
-        "dotnet": ["--quaternion-random", "--noise-nodes", "--math-precision", "--operation-differences", "--ease-speeds", "--remap", "--even-directions"]
+        "dotnet": ["--quaternion-random", "--noise-nodes", "--math-precision", "--operation-differences", "--ease-speeds", "--remap", "--even-directions", "--color-ramp"]
       },
       "alsoAsks": ["gpu_arithmetic", "render_values"],
       "smoke": {

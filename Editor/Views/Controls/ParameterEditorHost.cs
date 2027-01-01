@@ -355,6 +355,14 @@ public sealed class ParameterEditorHost : ContentControl
             };
             return ramp;
         }
+        if (parameter.IsColorRamp) // #347
+        {
+            var model = new ViewModels.Procedural.ColorRampViewModel(parameter.ColorRamp, minimumKeys: 2);
+            void Show() { if (parameter.IsColorRamp) model.Value = parameter.ColorRamp; }
+            model.Committed += edited => { parameter.EditColorRamp(edited); Show(); };
+            parameter.PropertyChanged += (_, _) => { if (!model.IsDragging) Show(); };
+            return new Procedural.ColorRampView(model);
+        }
         if (parameter.Type == CurveParameter.Type)
         {
             var curve = new CurveKeysEditor(CurveParameter.Parse(parameter.InspectorValue));

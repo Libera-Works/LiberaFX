@@ -72,7 +72,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Damping | ✓ あり | 標準モジュール **ドラッグ (Drag)**。 |
 | Velocity Limit | ✓ あり | **速度の制限**（Limit Velocity）標準モジュール（Max Speed、Dampen）。 |
 | Scale, Scale Curve, Scale over Velocity | ✓ あり | **寿命でサイズ**（Size over Life）標準モジュール（Start / End Scale と Scale Curve）。速さでは **速さでサイズ**（Size by Speed）。 |
-| Color, Color Ramp, Initial Ramp | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life）標準モジュール。 |
+| Color, Color Ramp, Initial Ramp | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、間の色のキー、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life）標準モジュール。 |
 | Hue Variation | ↔ 別のやり方 | 色相のばらつき：Spawn で **スカラー乱数** を色の **LerpVector4** へ。 |
 | Animation (Anim Speed, Offset) | ✓ あり | スプライトのレンダラーに [Sprite Animation](sprite-animation.md)（自由なセル配置・フレームごとの時間・**フレームブレンド**）。 |
 | Turbulence | ✓ あり | 標準モジュール **ノイズフォース (Noise Force)**（流れるカールノイズ）、または Update の **カールノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード（CPU・GPU 共通）。 |

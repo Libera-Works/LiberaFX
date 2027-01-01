@@ -293,9 +293,9 @@ worth having, and the project format would have to change after the RC. So d sho
 
 | What | Same | Another name | Gap | Signals | Other reason |
 | --- | --- | --- | --- | --- | --- |
-| Nodes in Spawn and Update | 176 | 1 | 6 | 10 | 12 |
+| Nodes in Spawn and Update | 177 | 1 | 6 | 10 | 12 |
 | Operators of a kernel | 57 | 25 | 1 | 0 | 0 |
-| Nodes in a Render Graph | 150 | 0 | 0 | 0 | 4 |
+| Nodes in a Render Graph | 151 | 0 | 0 | 0 | 4 |
 | Render Particle of a sprite | 12 | 0 | 0 | 0 | 0 |
 | Attributes of a particle | 8 | 11 | 1 | 0 | 0 |
 | Values of the emitter and the step | 5 | 14 | 1 | 0 | 1 |
@@ -304,7 +304,7 @@ worth having, and the project format would have to change after the RC. So d sho
 | Settings, pins and Render Outputs of the cards that both have | 138 | 5 | 0 | 0 | 6 |
 | Settings and pins of the particle card | 11 | 11 | 0 | 1 | 3 |
 | Standard modules | 78 | 0 | 0 | 0 | 1 |
-| **Together** | 646 | 67 | 13 | 11 | 28 |
+| **Together** | 648 | 67 | 13 | 11 | 28 |
 
 ### Item 4: What a kernel has, in modules too
 

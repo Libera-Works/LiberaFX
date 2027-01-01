@@ -37,7 +37,7 @@ public static class GroupExposedItems
         parameter.EnabledWhen is null &&
         !(parameter.Id == "materialSchema" && RenderNodeSchema.IsRenderNode(definition)) &&
         !(RenderNodeSchema.IsRenderNode(definition) && RenderNodeSchema.TryGetMaterialSlot(parameter.Id, out _)) &&
-        (parameter.Type is "float" or "int" or "bool" or "string" or "vector2" or "vector3" or "vector4" or "color" ||
+        (parameter.Type is "float" or "int" or "bool" or "string" or "vector2" or "vector3" or "vector4" or "color" or ColorKeysParameter.Type && !definition.Kind.Value.StartsWith("Image", StringComparison.Ordinal) ||
          GraphEnumDefinition.TryGetTypeId(parameter.Type, out _));
 
     public static void ValidateOverrides(IReadOnlyList<GroupInstanceValue>? values)

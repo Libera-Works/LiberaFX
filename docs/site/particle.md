@@ -134,9 +134,12 @@ Changes size and colour between birth and death.
 | --- | --- | --- |
 | **Life Min**, **Life Max** | Gone in a moment, like sparks | They stay and get far |
 | **End Scale** (Size over Life) | At 0 they shrink to nothing | Above 1 they swell on their way |
+| **Color Keys** (Color over Life) | A key near 0 is a short flash at birth | A key near 1 colors only the end |
 | **Fade Out** (Color over Life) | At 0 they vanish at once | They begin to fade early and slowly |
 
 **Tip:** let smoke grow while it fades, and sparks shrink while they get darker.
+
+For fire, go through several colors: click the strip of **Color Keys** to add a key, and give it white, yellow, orange and dark red on the way.
 
 More: [Standard modules](cpu-particles.md#standard-modules)
 

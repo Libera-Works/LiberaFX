@@ -78,7 +78,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Turbulence | ✓ あり | 標準モジュール **ノイズフォース (Noise Force)**（流れるカールノイズ）、または Update の **カールノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード（CPU・GPU 共通）。 |
 | Vector Field Force | ✗ なし | Effect Graph だけではできない。Flow Map などの [World Field](fields.md) でパーティクルを動かす（「その先」参照）。 |
 | Conform to Sphere / Attractor | ✓ あり | **点への引力**（Point Attraction Force）標準モジュール（Strength、Radius で減衰）、または **Spring / Arrive**（[Goal](particle-goals.md)）。CPU でも GPU でも使えます。 |
-| Set Color over Life (gradient) | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life）標準モジュール。 |
+| Set Color over Life (gradient) | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、間の色のキー、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life）標準モジュール。 |
 | Set Size over Life | ✓ あり | **寿命でサイズ**（Size over Life）標準モジュール（Start / End Scale と Scale Curve）。速さでは **速さでサイズ**（Size by Speed）。 |
 | Set Size / Color by Speed | ✓ あり | Update の **速さでサイズ** / **速さで色**（Color by Speed）標準モジュール。 |
 | Angular velocity / Orient | ✓ あり | ロールは **回転の速さ**（Rotation Rate）（毎秒の度、± 乱数）か **寿命で回転**（Rotation over Life）標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |

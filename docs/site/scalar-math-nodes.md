@@ -113,6 +113,22 @@ A node inside a [Graph Group](groups.md) follows the project too. The command li
 
 A calculation without a result does not end the effect. It gives 0, on the CPU and the GPU: a division by 0, also in Modulo and Inverse Lerp, equal edges in Smoothstep, the square root of a number below 0, and a result that is too large. A [message names the card](troubleshooting.md#value-replaced).
 
+## Color ramp {#color-ramp}
+
+**Color Ramp** gives the color at **Position** in a row of colors. Use it for fire that goes from white over orange to dark red, or for a color that follows a speed or a distance.
+
+| Setting | What it does |
+| --- | --- |
+| **First Color**, **Last Color** | The colors at 0 and at 1. Both can come over a wire. |
+| **Keys** | The strip shows all colors. Click it to add a key between the two ends, and drag a key to move it. |
+| **Between keys** | **Linear** changes evenly, **Smooth** slowly near each key, **Step** keeps a color until the next key. |
+
+- Up to 14 keys go between the two ends. First Color and Last Color always stay at 0 and 1.
+- Before 0 and after 1 the color of that end holds.
+- Two keys at one position make a hard edge.
+- Each key costs a few steps of calculation for each particle. For many keys on very many particles, a Texture with a gradient can be cheaper.
+- The module [Color over Life](cpu-particles.md#standard-modules) has the same strip for the life of a particle.
+
 ## Even directions {#even-directions}
 
 **Even Directions** gives direction **Number** of **Count**, with a length of 1. All of them together are spread evenly. Use it for a round burst without gaps: multiply the direction by a speed and wire it into **Velocity**.

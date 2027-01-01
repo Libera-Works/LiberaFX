@@ -119,6 +119,9 @@ rows).
   and 1 wraps, output `value`. The first wire on an input sets the type: Float, Vector 2 to 4, Color, Bool, Matrix.
   Unwired inputs are the numbers of the parameters `in0`, …. In kernel text: `choose(["wrap",] index, a, b, …)`, no
   Matrix.
+- Go through several colours with **Color Ramp** (`ColorRamp`, in every graph, CPU and GPU): `position`, `start` (at 0), `end` (at 1),
+  `keys` = the keys between, [{position, color: [r, g, b, a]}], at most 14, and `between` linear|smooth|step. Start and End can be
+  wires. For the life of a particle do not build it: the module Color over Life has the settings Color Keys and Between Keys.
 - Spread a burst evenly with **Even Directions** (`EvenDirections`, in every graph, CPU and GPU): `number` from 0 (`place` of Event
   of Particle, or Spawn Index), `count` (the particles of the burst), `shape` sphere|half|circle; length 1, up is +Y. Do not build
   the golden angle by hand. Turn it with Transform Direction and the Owner Matrix.

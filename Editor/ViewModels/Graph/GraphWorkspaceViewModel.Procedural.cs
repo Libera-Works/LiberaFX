@@ -84,6 +84,15 @@ public sealed partial class GraphWorkspaceViewModel
         ExecuteEdit(new SetNodeParametersCommand(node, node.Parameters, ProceduralPixelGraph.WithOperation(Producer(node), op), LocalizationService.Shared.Get("Procedural.Edit")));
     }
 
+    /// <summary>Sets several values of a Color Ramp card, in one undo step.</summary>
+    internal void SetColorRamp(GraphNodeViewModel node, IReadOnlyList<(string Id, System.Text.Json.JsonElement Value)> values)
+    {
+        if (!Nodes.Contains(node) || IsReadOnly || node.IsLocked) throw new InvalidOperationException("The node is not in this graph, or it is locked.");
+        NodeParameterSnapshot[] parameters = [.. (node.Parameters ?? []).Where(parameter => values.All(value => value.Id != parameter.Id)),
+            .. values.Select(value => new NodeParameterSnapshot(value.Id, node.BaseDefinition.Parameters.Single(parameter => parameter.Id == value.Id).Type, value.Value))];
+        ExecuteEdit(new SetNodeParametersCommand(node, node.Parameters, parameters, LocalizationService.Shared.Get("Vectors.ColorRamp.Edit")));
+    }
+
     private static GraphNodeSnapshot Producer(GraphNodeViewModel node) => new(node.Id, node.BaseDefinition.Kind, node.Name, node.X, node.Y,
         node.PortType, node.BaseDefinition.PortCategory, ChildGraph: node.ChildGraph, Parameters: node.Parameters);
 

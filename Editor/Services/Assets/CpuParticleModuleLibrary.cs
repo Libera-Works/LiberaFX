@@ -603,6 +603,10 @@ public static partial class CpuParticleModuleLibrary
             _exposed.Add(new GroupExposedItem(item, name, "", "Settings", _exposed.Count, "parameter", [new GroupExposedTarget(node, "value")]));
         }
 
+        /// <summary>A parameter of a node inside the module as a setting of the module.</summary>
+        public void Exposed(Guid itemId, Guid node, string parameter, string name, string description) =>
+            _exposed.Add(new GroupExposedItem(itemId, name, description, "Settings", _exposed.Count, "parameter", [new GroupExposedTarget(node, parameter)]));
+
         // A Scalar F-Curve exposed on the module as a curve parameter (#170): editable on the group instance.
         public Guid ExposedCurve(Guid itemId, string name, string description, params (double Time, double Value)[] keys)
         {

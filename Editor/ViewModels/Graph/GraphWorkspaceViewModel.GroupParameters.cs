@@ -195,24 +195,33 @@ public sealed partial class GraphWorkspaceViewModel
     public void SetGroupInstanceValue(GraphNodeViewModel node, GroupInstanceValue value)
     {
         ArgumentNullException.ThrowIfNull(value);
+        SetGroupInstanceValues(node, [value]);
+    }
+
+    /// <summary>Sets several values of a group in one undo step.</summary>
+    public void SetGroupInstanceValues(GraphNodeViewModel node, IReadOnlyList<GroupInstanceValue> changes)
+    {
         if ((!Nodes.Contains(node) && !ReferenceEquals(ContainingSpawnable, node)) || node.ChildGraph is null)
         {
             throw new InvalidOperationException("Select a group in this graph.");
         }
 
-        GroupExposedItems.ValidateOverrides([value]);
+        GroupExposedItems.ValidateOverrides(changes);
         var values = node.GroupOverrides?.ToList() ?? [];
-        var item = new GroupInstanceValue(value.ItemId, value.Components.Select(component =>
-            new GroupInstanceComponent(component.Value?.Clone(),
-                component.Curve is { } curve ? new FCurveSnapshot(curve.Keys.ToArray()) : null)).ToArray());
-        var index = values.FindIndex(existing => existing.ItemId == item.ItemId);
-        if (index < 0)
+        foreach (var value in changes)
         {
-            values.Add(item);
-        }
-        else
-        {
-            values[index] = item;
+            var item = new GroupInstanceValue(value.ItemId, value.Components.Select(component =>
+                new GroupInstanceComponent(component.Value?.Clone(),
+                    component.Curve is { } curve ? new FCurveSnapshot(curve.Keys.ToArray()) : null)).ToArray());
+            var index = values.FindIndex(existing => existing.ItemId == item.ItemId);
+            if (index < 0)
+            {
+                values.Add(item);
+            }
+            else
+            {
+                values[index] = item;
+            }
         }
 
         var result = values.AsReadOnly();

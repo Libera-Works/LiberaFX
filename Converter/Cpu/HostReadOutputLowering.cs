@@ -8,7 +8,7 @@ namespace LiberaFx.Converter.Cpu;
 /// <summary>
 /// #317: what leaves the VM (a particle's inputs and rate, a Spawnable's inputs, material and model parameters, debug
 /// and Ribbon values) is recorded as a source node id, and the host reads that node's first output. A wire from any
-/// other output, or from a node that lowers into nodes with other ids (Compose Vector2/3, Transform Between Points, Even Directions),
+/// other output, or from a node that lowers into nodes with other ids (Compose Vector2/3, Transform Between Points, Even Directions, Color Ramp),
 /// gets an ordinary value node between: it has one output and keeps its id. Every other wire stays as it is, so the
 /// programs of graphs without such a wire do not change. The added ids derive from the source output, so a compile is
 /// deterministic and a second pass changes nothing.
@@ -39,7 +39,7 @@ internal static class HostReadOutputLowering
             var id = ValueNodeId(source.Id, edge.SourcePortId);
             if (!byId.ContainsKey(id))
             {
-                var definition = GraphNodeDefinition.Find(new(type)) ??
+                var definition = GraphNodeDefinition.Find(new(type)) ?? GraphNodeDefinition.All.FirstOrDefault(item => item.Namespace == "LiberaFx" && item.TypeName == type) ??
                     throw new InvalidOperationException($"Missing value node definition {type}.");
                 var value = new GraphNodeSnapshot(id, definition.Kind, source.Name, source.X, source.Y,
                     definition.PortType, definition.PortCategory);
@@ -68,7 +68,7 @@ internal static class HostReadOutputLowering
     {
         // A Spawnable's outputs and an Input Signal's value have bindings of their own (captures, #257).
         if (source.Kind == GraphNodeKind.SpawnableGroup || GameIoSchema.IsSignalValueSource(source, port)) return false;
-        return TwoPointTransformLowering.IsNode(source.Kind) || EvenDirectionsLowering.IsNode(source.Kind) || port is not null &&
+        return TwoPointTransformLowering.IsNode(source.Kind) || EvenDirectionsLowering.IsNode(source.Kind) || ColorRampLowering.IsNode(source.Kind) || port is not null &&
             GraphNodeDefinition.Find(source.Kind)?.OutputPorts is { Count: > 1 } ports && ports[0].Id != port;
     }
 }

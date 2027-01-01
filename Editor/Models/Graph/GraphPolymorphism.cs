@@ -303,6 +303,7 @@ public static class GraphPolymorphism
     public static MatrixLoweringResult LowerWithOutputs(GraphSnapshot graph, bool typedMatrices = false)
     {
         graph = LiberaFx.Converter.Cpu.SelectLowering.Lower(graph); // #359, first: it reads the types of the authored wires
+        graph = LiberaFx.Converter.Cpu.ColorRampLowering.Lower(graph); // #347
         graph = LiberaFx.Converter.Cpu.EvenDirectionsLowering.Lower(graph); // #347, which makes a Compose Vector3
         // #205 / #206: Compose Vector2/3 and Transform Between Points become ordinary vector and matrix nodes first.
         graph = LiberaFx.Converter.Cpu.TwoPointTransformLowering.Lower(graph);

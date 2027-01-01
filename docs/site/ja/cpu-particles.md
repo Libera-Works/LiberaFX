@@ -195,7 +195,7 @@ Warmup はエフェクト全体の設定です。パーティクルごとの設�
 | Spawn | **点から速度を足す**（Add Velocity from Point） | Point から離れる向きにランダムな速さ（負の速さで Point に向かいます） |
 | Spawn | **速度の継承**（Inherit Velocity） | エミッターの速度 × Amount を足します（Delta Matrix と Delta Time から求めます） |
 | Update | **寿命でサイズ**（Size over Life） | Size × Initialize Particle と同じばらつき × Lerp(Start Scale, End Scale) × Scale Curve。毎ステップ計算し直します |
-| Update | **寿命で色**（Color over Life） | Start Color から End Color へ。アルファは Fade In / Fade Out（寿命の割合）と Alpha Curve |
+| Update | **寿命で色**（Color over Life） | Start Color から End Color へ。間に 14 個まで **色のキー** を置けます（[色のグラデーション](scalar-math-nodes.md#color-ramp)）。アルファは Fade In / Fade Out（寿命の割合）と Alpha Curve |
 | Update | **寿命でアルファ**（Alpha over Life） | RGB はそのまま、アルファ = Opacity × フェード × Alpha Curve |
 | Update | **寿命で速度**（Velocity over Life） | Velocity には残らない追加の速度（Start → End）で Position を動かします |
 | Update | **寿命で回転**（Rotation over Life） / **回転の速さ**（Rotation Rate） | Rotation を Start から End（度）へ、または毎秒 Rate ± Rate Random 度で回します |

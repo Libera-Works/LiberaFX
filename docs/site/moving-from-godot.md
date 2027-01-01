@@ -72,7 +72,7 @@ Three habits change when you come to LIBERA FX:
 | Damping | ✓ Same idea | **Drag** standard module. |
 | Velocity Limit | ✓ Same idea | **Limit Velocity** standard module (Max Speed, Dampen). |
 | Scale, Scale Curve, Scale over Velocity | ✓ Same idea | **Size over Life** standard module (Start / End Scale and a Scale Curve); **Size by Speed** for speed. |
-| Color, Color Ramp, Initial Ramp | ✓ Same idea | **Color over Life** (Start → End Color, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
+| Color, Color Ramp, Initial Ramp | ✓ Same idea | **Color over Life** (Start → End Color with Color Keys between, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
 | Hue Variation | ↔ Different way | Random hue: **Random Scalar** into a colour **LerpVector4** in Spawn. |
 | Animation (Anim Speed, Offset) | ✓ Same idea | [Sprite Animation](sprite-animation.md) on the sprite renderer (any cell layout, frame times, **Frame blending**). |
 | Turbulence | ✓ Same idea | **Noise Force** standard module (flowing curl noise), or **Curl Noise**, **Turbulence**, **Fbm** and **Gradient Noise** in Update (CPU and GPU). |

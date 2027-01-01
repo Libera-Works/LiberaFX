@@ -117,10 +117,10 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
                 if (index >= 0 && GraphSnapshot.EquivalentIgnoringIds(asShipped, asSaved)) source = asShipped.Nodes[index];
             }
             if (source is null || !IsBoundary(source))
-                throw new InvalidDataException($"Linked group boundary '{input.Name}' cannot be matched to its saved revision.");
+                throw Outdated(original, input.Name);
             var derived = DeriveId(original.Id, source.Id);
             if (!resolved.ChildGraph!.Nodes.Any(node => node.Id == derived && IsBoundary(node)))
-                throw new InvalidDataException($"Linked group boundary '{input.Name}' no longer exists.");
+                throw Outdated(original, input.Name);
             return Port(derived);
         }
         var connections = graph.Connections.Select(connection => connection with
@@ -130,6 +130,11 @@ public sealed class GroupCompilationResolver(IReadOnlyList<GroupAssetLibrary> li
         }).ToArray();
         return graph with { Nodes = nodes.AsReadOnly(), Connections = connections };
     }
+
+    /// <summary>The copy in the project is not the group of today, and a wire ends at a pin that only the copy has.</summary>
+    private InvalidDataException Outdated(GraphNodeSnapshot card, string pin) => new(LiberaFx.Services.Settings.HostTexts.Get("Messages.Error.LinkedGroupOutdated",
+        "The card '{0}' was saved with an older form of the group '{1}', and its pin '{2}' cannot be matched. Delete the card, place '{1}' again, wire it and save the project.",
+        card.Name, Load(card.GroupAsset!.Id).Name, pin));
 
     private GroupAsset Load(Guid id)
     {

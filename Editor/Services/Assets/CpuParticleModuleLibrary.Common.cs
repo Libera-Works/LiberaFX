@@ -40,6 +40,7 @@ public static partial class CpuParticleModuleLibrary
     /// <summary>Exposed curve items: Size over Life's scale curve and the alpha curves of Color / Alpha over Life.</summary>
     public static readonly Guid SizeCurveItemId = Guid.Parse("291bffff-0000-4000-8000-000000000001");
     public static readonly Guid ColorAlphaCurveItemId = Guid.Parse("291cffff-0000-4000-8000-000000000001");
+    public static readonly Guid ColorKeysItemId = Guid.Parse("291cffff-0000-4000-8000-000000000002"), ColorBetweenItemId = Guid.Parse("291cffff-0000-4000-8000-000000000003");
     public static readonly Guid AlphaCurveItemId = Guid.Parse("291dffff-0000-4000-8000-000000000001");
 
     /// <summary>The Random Sample Index Initialize Particle uses for the size variation (Size over Life repeats it).</summary>
@@ -317,7 +318,7 @@ public static partial class CpuParticleModuleLibrary
         var b = new Builder("ColorOverLife");
         const string Age = "How old the particle is", Colour = "Colour from start to end", Fade = "Fade in, fade out";
         b.Block(Age, "Age divided by Life: 0 at birth, 1 at death.\n年齢 ÷ 寿命。生まれたとき 0、消えるとき 1 です。");
-        b.Block(Colour, "From Start Color to End Color with the age.\n年齢に合わせて Start Color から End Color へ変わります。");
+        b.Block(Colour, "From Start Color over the Color Keys to End Color with the age.\n年齢に合わせて Start Color から Color Keys を通って End Color へ変わります。");
         var start = b.InputColor("Start Color", [1, 1, 1, 1], setting: true);
         var end = b.InputColor("End Color", [1, 1, 1, 1], setting: true);
         b.Block(Fade, "A part of the life for each; 0 turns it off. The Alpha Curve multiplies the result.\n寿命に対する割合です。0 なら使いません。結果に Alpha Curve を掛けます。");
@@ -327,10 +328,13 @@ public static partial class CpuParticleModuleLibrary
         var attrs = b.Node("CpuParticleAttributesInput", "Particle Attributes");
         var age = NormalizedAge(b, attrs);
         b.Block(Colour);
-        var colour = b.Node("LerpVector4", "Start → End");
-        b.Connect(b.Unary("ColorToVector4", start, "Start RGBA"), colour, "a");
-        b.Connect(b.Unary("ColorToVector4", end, "End RGBA"), colour, "b");
-        b.Connect(age, colour, "c");
+        var ramp = b.Node("ColorRamp", "Start → End");
+        b.Connect(start, ramp, "start");
+        b.Connect(end, ramp, "end");
+        b.Connect(age, ramp, "position");
+        b.Exposed(ColorKeysItemId, ramp, "keys", "Color Keys", "The colors between Start Color and End Color, with their places from 0 (birth) to 1 (death).");
+        b.Exposed(ColorBetweenItemId, ramp, "between", "Between Keys", "How the color changes between two keys: evenly (Linear), slowly near each key (Smooth), or not until the next key (Step).");
+        var colour = b.Unary("ColorToVector4", ramp, "RGBA");
         b.Block(Fade);
         var curve = b.ExposedCurve(ColorAlphaCurveItemId, "Alpha Curve", "Multiplies the alpha over normalized age (0 = birth, 1 = death).", (0, 1), (1, 1));
         b.Connect(age, curve, "time");

@@ -75,7 +75,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Acceleration Force / Linear Force | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
 | Point Attraction Force | ✓ あり | **点への引力**（Point Attraction Force）標準モジュール（Strength、Radius で減衰）、または **Spring / Arrive**（[Goal](particle-goals.md)）。CPU でも GPU でも使えます。 |
 | Curl Noise Force | ✓ あり | 標準モジュール **ノイズフォース (Noise Force)**（流れるカールノイズ）、または Update の **カールノイズ**・**タービュランス**・**FBM**・**グラディエント ノイズ** ノード（CPU・GPU 共通）。 |
-| Scale Color / Color from curve | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life）標準モジュール。 |
+| Scale Color / Color from curve | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、間の色のキー、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life）標準モジュール。 |
 | Scale Sprite Size / Scale Mesh Size | ✓ あり | **寿命でサイズ**（Size over Life）標準モジュール（Start / End Scale と Scale Curve）。速さでは **速さでサイズ**（Size by Speed）。 |
 | Sprite Rotation Rate / Mesh Rotation | ✓ あり | ロールは **回転の速さ**（Rotation Rate）（毎秒の度、± 乱数）か **寿命で回転**（Rotation over Life）標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |
 | Limit velocity | ✓ あり | **速度の制限**（Limit Velocity）標準モジュール（Max Speed、Dampen）。 |

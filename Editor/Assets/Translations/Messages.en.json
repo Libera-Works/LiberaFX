@@ -164,6 +164,7 @@
   "Messages.TimelineUnavailable": "Timeline editing is not implemented yet. Timeline data will be represented by the underlying graph.",
   "Messages.Error.NodesNotInGraph": "Both nodes must belong to this graph.",
   "Messages.Error.SelfConnection": "A node cannot connect to itself.",
+  "Messages.Error.LinkedGroupOutdated": "The card '{0}' was saved with an older form of the group '{1}', and its pin '{2}' cannot be matched. Delete the card, place '{1}' again, wire it and save the project.",
   "Messages.Error.GroupPortsUnavailable": "Group boundary ports are not implemented yet.",
   "Messages.Error.CommentPorts": "Comment nodes do not have ports.",
   "Messages.Error.InputPortMissing": "The target input port does not exist.",

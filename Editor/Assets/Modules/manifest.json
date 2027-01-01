@@ -532,6 +532,8 @@
     "backendKey": "Modules.Backend.GenericPortable",
     "keywords": ["color", "gradient", "life", "fade", "alpha", "色", "グラデーション", "寿命", "フェード"],
     "parameters": [
+      { "itemId": "291cffff-0000-4000-8000-000000000002", "nameKey": "Modules.Parameter.ColorKeys", "descriptionKey": "Modules.Parameter.ColorKeysDescription" },
+      { "itemId": "291cffff-0000-4000-8000-000000000003", "nameKey": "Modules.Parameter.BetweenKeys", "descriptionKey": "PictureNodes.Ramp.BetweenHelp" },
       { "itemId": "291cffff-0000-4000-8000-000000000001", "nameKey": "Modules.Parameter.AlphaCurve", "descriptionKey": "Modules.Parameter.AlphaCurveDescription" }
     ]
   },

@@ -72,7 +72,7 @@ One layer (one flame layer, say) sets its start values once in Spawn, moves each
 | Limit Velocity over Lifetime (speed limit) | ✓ Same idea | **Limit Velocity** standard module (Max Speed, Dampen). |
 | Inherit Velocity | ✓ Same idea | **Inherit Velocity** standard module in Spawn (Amount); **Follow Emitter** in Update to keep following. |
 | Force over Lifetime | ✓ Same idea | Add any acceleration vector into **Integrate Motion**'s Acceleration. |
-| Color over Lifetime | ✓ Same idea | **Color over Life** (Start → End Color, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
+| Color over Lifetime | ✓ Same idea | **Color over Life** (Start → End Color with Color Keys between, Fade In / Out, Alpha Curve) or **Alpha over Life** standard modules in Update. |
 | Color by Speed / Size by Speed | ✓ Same idea | **Size by Speed** / **Color by Speed** standard modules in Update. |
 | Size over Lifetime | ✓ Same idea | **Size over Life** standard module (Start / End Scale and a Scale Curve); **Size by Speed** for speed. |
 | Rotation over Lifetime / by Speed | ✓ Same idea | **Rotation Rate** (degrees per second, ± random) or **Rotation over Life** standard modules for the roll; write **Orientation** (quaternion) for meshes. |

@@ -244,6 +244,12 @@ internal static class Program
             PointSetCompilationTests.RunEventPoints();
             return;
         }
+        if (args is ["--color-ramp"]) // #347
+        {
+            InitializeIsolatedUi();
+            ColorRampTests.Run();
+            return;
+        }
         if (args is ["--even-directions"]) // #347
         {
             PointSetCompilationTests.RunEvenDirections();

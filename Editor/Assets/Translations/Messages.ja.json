@@ -164,6 +164,7 @@
   "Messages.TimelineUnavailable": "タイムライン編集は、まだ実装されていません。タイムラインのデータは基盤となるグラフで表現されます。",
   "Messages.Error.NodesNotInGraph": "両方のノードがこのグラフに属している必要があります。",
   "Messages.Error.SelfConnection": "ノードを自分自身に接続することはできません。",
+  "Messages.Error.LinkedGroupOutdated": "カード「{0}」は、グループ「{1}」の古い形で保存されていて、ピン「{2}」が今の形に合いません。カードを消して「{1}」を置き直し、つなぎ直してからプロジェクトを保存してください。",
   "Messages.Error.GroupPortsUnavailable": "Group の公開ポートは、まだ実装されていません。",
   "Messages.Error.CommentPorts": "コメントノードにはピンがありません。",
   "Messages.Error.InputPortMissing": "接続先の入力ピンが存在しません。",

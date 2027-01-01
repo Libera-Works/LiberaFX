@@ -72,7 +72,7 @@ title: Unity の Particle System（Shuriken）から移る
 | Limit Velocity over Lifetime (speed limit) | ✓ あり | **速度の制限**（Limit Velocity）標準モジュール（Max Speed、Dampen）。 |
 | Inherit Velocity | ✓ あり | Spawn の **速度の継承**（Inherit Velocity）標準モジュール（Amount）。追いかけ続けるには Update の **Emitter 追従 (Follow Emitter)**。 |
 | Force over Lifetime | ✓ あり | 好きな加速度を **移動積分** の Acceleration に足す。 |
-| Color over Lifetime | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life）標準モジュール。 |
+| Color over Lifetime | ✓ あり | Update の **寿命で色**（Color over Life）（Start → End Color、間の色のキー、Fade In / Out、Alpha Curve）または **寿命でアルファ**（Alpha over Life）標準モジュール。 |
 | Color by Speed / Size by Speed | ✓ あり | Update の **速さでサイズ**（Size by Speed） / **速さで色**（Color by Speed）標準モジュール。 |
 | Size over Lifetime | ✓ あり | **寿命でサイズ**（Size over Life）標準モジュール（Start / End Scale と Scale Curve）。速さでは **速さでサイズ**。 |
 | Rotation over Lifetime / by Speed | ✓ あり | ロールは **回転の速さ**（Rotation Rate）（毎秒の度、± 乱数）か **寿命で回転**（Rotation over Life）標準モジュール。メッシュは **Orientation**（クォータニオン）を書く。 |

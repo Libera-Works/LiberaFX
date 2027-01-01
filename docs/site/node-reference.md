@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 495 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 496 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -34,8 +34,8 @@ This reference covers 495 built-in authoring definitions. Some typed variants ar
     - [Angles and trigonometry (11)](#family-9-angles)
     - [Integers and conversions (6)](#family-9-integers)
     - [Time (1)](#family-9-time)
-  - [Vectors (58)](#family-18)
-    - [Vector arithmetic (28)](#family-18-arithmetic)
+  - [Vectors (59)](#family-18)
+    - [Vector arithmetic (29)](#family-18-arithmetic)
     - [Components and conversions (20)](#family-18-components)
     - [Geometry (10)](#family-18-geometry)
   - [Matrices / Transforms (14)](#family-10)
@@ -1452,6 +1452,22 @@ This reference covers 495 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - A `a` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
   - B `b` (`vector4`): `[0.0, 0.0, 0.0, 0.0]`
+
+<span id="node-colorramp"></span>
+##### Color Ramp
+
+`ColorRamp` — The color at Position in a row of colors: First Color at 0, Last Color at 1, and up to 14 keys between them. Before 0 and after 1 the end colors hold. Two keys at one position make a hard edge.
+
+- **Inputs:** Position `position`: `Float`, First Color `start`: `Color`, Last Color `end`: `Color`
+- **Outputs:** Color `value`: `Color`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Also found by:** `gradient`, `グラデーション`
+- **Settings and defaults:**
+  - Position `position` (`float`): `0.0`
+  - First Color `start` (`color`): `[0, 0, 0, 1]`
+  - Last Color `end` (`color`): `[1, 1, 1, 1]`
+  - Keys `keys` (`colorKeys`): `[]`
+  - Between keys `between` (`string`): `"linear"`
 
 <span id="node-dividevector2"></span>
 ##### Divide Vector2
@@ -6651,14 +6667,16 @@ Sets Size from the start size over the particle's life: Size × the same random 
 
 ### Color over Life
 
-Blends Start Color to End Color over the particle's life, fades alpha in over the first Fade In and out over the last Fade Out (fractions of life, 0 = off) and multiplies alpha by Alpha Curve.
+Goes from Start Color to End Color over the particle's life, through the Color Keys between them if there are any, fades alpha in over the first Fade In and out over the last Fade Out (fractions of life, 0 = off) and multiplies alpha by Alpha Curve.
 
-- **Inputs:** Start Color, End Color, Fade In, Fade Out (fractions of life); Alpha Curve (exposed).
+- **Inputs:** Start Color, End Color, Fade In, Fade Out (fractions of life); Color Keys, Between Keys, Alpha Curve (exposed).
 - **Outputs:** Color.
 - **Phase:** Update step (caller invoked)
 - **Units:** Normalized age 0 (birth) to 1 (death) from the particle's Age / Life; fades are fractions of life.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+- **Color Keys:** The colors from birth (0) to death (1). The first key is Start Color, the last one End Color, and up to 14 more go between them.
+- **Between keys:** How the color changes between two keys: evenly (Linear), slowly near each key (Smooth), or not until the next key (Step).
 - **Alpha Curve:** Multiplies the alpha over normalized age (0 = birth, 1 = death).
 
 ### Alpha over Life
