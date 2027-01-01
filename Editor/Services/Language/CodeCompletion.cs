@@ -21,6 +21,7 @@ internal sealed class CodeCompletion(GraphWorkspaceViewModel graph, Func<GraphSn
         if (head[..equals].Contains(':')) return null; // the value of an input is no calculation
         var offer = Words(line).Offer(line[(equals + 1)..], at - equals - 1, asked);
         offer = offer is null ? null : offer with { Start = offer.Start + start + equals + 1 };
+        if (graph.IsPictureGraph) return offer; // it has no conditions
         // Behind a value "and" and "or" go on; before one stands "not".
         var from = at;
         while (from > equals + 1 && Converter.Language.Words.IsPart(line[from - 1])) from--;

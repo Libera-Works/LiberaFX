@@ -33,6 +33,9 @@ public static partial class CodeText
     /// <summary>In the settings of a graph in the file: that it is shown as text.</summary>
     internal const string ViewKey = "view", View = "code";
 
+    /// <summary>In the settings of a module: its texts stand in the graph of a picture (<see cref="CodePictures"/>). In an effect the cards around them say so.</summary>
+    internal const string PictureKey = "picture";
+
     /// <summary>In the same settings, while the text has a mistake: the pins that no line says any more, each as its line with the number of its place in front. The wires around the card end at them until the text is right.</summary>
     internal const string PinsKey = "pins";
 
@@ -64,7 +67,8 @@ public static partial class CodeText
     {
         ArgumentNullException.ThrowIfNull(text);
         var ids = (before?.Nodes ?? []).Where(node => node.Kind != GraphNodeKind.Comment).DistinctBy(node => node.Name).ToDictionary(node => node.Name, node => node.Id, StringComparer.Ordinal);
-        var read = EffectReader.ReadCode(text, card, ids, place);
+        var picture = CodePictures.Is(place, before);
+        var read = EffectReader.ReadCode(text, card, ids, place, picture);
         if (before is null) return read;
         var renamed = false;
         foreach (var isPin in new Func<GraphNodeKind, bool>[] { GroupBoundarySchema.IsInput, GroupBoundarySchema.IsOutput })
@@ -76,10 +80,10 @@ public static partial class CodeText
             ids[came.Name] = gone.Id;
             renamed = true;
         }
-        if (renamed) read = EffectReader.ReadCode(text, card, ids, place);
+        if (renamed) read = EffectReader.ReadCode(text, card, ids, place, picture);
         // With a mistake nobody knows yet which pins the text will have, so none goes.
         return read.HasMistakes && Gone(before with { Nodes = [.. before.Nodes.Where(node => !IsPin(node) || ids.GetValueOrDefault(node.Name) == node.Id)] }, read.Graph) is { Count: > 0 } gones
-            ? EffectReader.ReadCode(text, card, ids, place, gones) : read;
+            ? EffectReader.ReadCode(text, card, ids, place, picture, gones) : read;
     }
 
     // No name has two #, so no line can read a pin that none has any more.
@@ -108,7 +112,7 @@ public static partial class CodeText
         var lines = Parts(graph.Code!);
         // Only a pin that no line names is one of these, or one whose line cannot be read.
         if (graph.Nodes.All(node => !IsPin(node) || lines.ContainsKey(node.Name)) && graph.Nodes.All(node => !EffectReader.IsClosed(node.Kind))) return [];
-        var read = EffectReader.ReadCode(graph.Code!, Guid.Empty, new Dictionary<string, Guid>(), null);
+        var read = EffectReader.ReadCode(graph.Code!, Guid.Empty, new Dictionary<string, Guid>(), null, CodePictures.Is(null, graph));
         return read.HasMistakes ? Gone(graph, read.Graph) : [];
     }
 
@@ -150,21 +154,22 @@ public static partial class CodeText
 
     /// <summary>Takes the text apart. Every mistake is a row of its own.</summary>
     /// <param name="closed">Why a line cannot stay although it can be read, or null.</param>
-    internal static IReadOnlyList<Row> Rows(IReadOnlyList<string> text, Func<int, (int Column, string Message)?> closed, IReadOnlyList<string>? pins = null)
+    /// <param name="picture">The text stands in the graph of a picture.</param>
+    internal static IReadOnlyList<Row> Rows(IReadOnlyList<string> text, Func<int, (int Column, string Message)?> closed, IReadOnlyList<string>? pins = null, bool picture = false)
     {
         // First only what the lines are called and what they are: a name can be read above the line that has it.
         var lines = new Dictionary<string, EffectLine>(StringComparer.Ordinal);
         var names = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var index = 0; index < Math.Min(text.Count, MaxLines); index++)
-            if (Parse(text[index], null, out _) is [.., var line] && names.TryAdd(line.Name!, index + 1)) lines.Add(line.Name!, line);
+            if (Parse(text[index], null, picture, out _) is [.., var line] && names.TryAdd(line.Name!, index + 1)) lines.Add(line.Name!, line);
         // A line that is wrong has its name too, so that the ones that read it are not wrong as well.
         for (var index = 0; index < Math.Min(text.Count, MaxLines); index++)
-            if (Parse(text[index], null, out var wrong) is null && EffectReader.Guess(text[index]) is { } name && !name.Contains('#') && !text[index].TrimStart().StartsWith("//", StringComparison.Ordinal)) names.TryAdd(name, index + 1);
+            if (Parse(text[index], null, picture, out var wrong) is null && EffectReader.Guess(text[index]) is { } name && !name.Contains('#') && !text[index].TrimStart().StartsWith("//", StringComparison.Ordinal)) names.TryAdd(name, index + 1);
 
         var kept = new Dictionary<string, (int Line, IReadOnlyList<EffectLine> Parts)>(StringComparer.Ordinal);
         foreach (var pin in pins ?? [])
             if (pin.IndexOf(' ') is > 0 and var at && int.TryParse(pin.AsSpan(0, at), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var place) &&
-                Parse(pin[(at + 1)..], null, out _) is [.., { Form: LineForm.Input or LineForm.Output } said] parts && !lines.ContainsKey(said.Name!)) kept.TryAdd(said.Name!, (Math.Max(1, place), parts));
+                Parse(pin[(at + 1)..], null, picture, out _) is [.., { Form: LineForm.Input or LineForm.Output } said] parts && !lines.ContainsKey(said.Name!)) kept.TryAdd(said.Name!, (Math.Max(1, place), parts));
 
         var rows = new List<Row>();
         var calculations = 0;
@@ -176,7 +181,7 @@ public static partial class CodeText
                 rows.Add(new(number, "", $"#{number}", null, (1, $"A Code node has at most {MaxLines} lines.")));
                 break;
             }
-            var parts = Parse(raw, (parser, wire) => Read(parser, wire, lines, names), out var wrong);
+            var parts = Parse(raw, (parser, wire) => picture ? ReadInPicture(parser, wire, lines, names) : Read(parser, wire, lines, names), picture, out var wrong);
             if (parts is { Count: 0 }) continue;
             if (parts is not null)
             {
@@ -196,7 +201,7 @@ public static partial class CodeText
             }
             // A pin stays when only its value is wrong, so its wires do too.
             var own = EffectReader.Guess(raw);
-            var stays = Pin(raw, wrong.Value.Column) is { } pin && names.GetValueOrDefault(pin.Name!) == number ? pin : null;
+            var stays = Pin(raw, wrong.Value.Column, picture) is { } pin && names.GetValueOrDefault(pin.Name!) == number ? pin : null;
             // Or when the card had it before, and the rest of the line cannot be read now.
             if (stays is null && own is not null && names.GetValueOrDefault(own) == number && kept.TryGetValue(own, out var old)) stays = old.Parts[^1];
             if (stays is not null) kept.Remove(stays.Name!);
@@ -222,7 +227,7 @@ public static partial class CodeText
 
     private static bool IsCalculation(EffectLine line) => line.Form is not (LineForm.Input or LineForm.Output);
 
-    private static IReadOnlyList<EffectLine>? Parse(string raw, Func<LineParser, WireOperand, Operand>? found, out (int Column, string Message)? wrong)
+    private static IReadOnlyList<EffectLine>? Parse(string raw, Func<LineParser, WireOperand, Operand>? found, bool picture, out (int Column, string Message)? wrong)
     {
         wrong = null;
         if (raw.Length > MaxLetters)
@@ -232,7 +237,7 @@ public static partial class CodeText
         }
         try
         {
-            var lines = LineParser.ParseCode(raw, Part, found);
+            var lines = LineParser.ParseCode(raw, Part, found, picture);
             // An input is known here already, with its type and its value: when something is wrong with them, its pin stays.
             if (lines is [{ Form: LineForm.Input } input]) EffectReader.CheckInput(input);
             return lines;
@@ -257,6 +262,28 @@ public static partial class CodeText
         return parser.Extra(LineForm.Named, "", wire.Column, new LineArgument(null, wire, wire.Column));
     }
 
+    // The same in a picture, where a value has parts, and a number of another line is a constant of its own.
+    private static Operand ReadInPicture(LineParser parser, WireOperand wire, Dictionary<string, EffectLine> lines, Dictionary<string, int> names)
+    {
+        var source = lines.GetValueOrDefault(wire.Name);
+        var definition = source is { Form: LineForm.Call } ? EffectCalls.Find(source.Word) : null;
+        if (!names.ContainsKey(wire.Name))
+        {
+            // time and image.uv need no brackets either, also not in image.uv.x.
+            var dot = wire.Pin?.IndexOf('.') ?? -1;
+            var word = wire.Pin is null ? CodePictures.Resolve(wire.Name) : $"{wire.Name}.{(dot < 0 ? wire.Pin : wire.Pin[..dot])}";
+            if (CodePictures.Alone(word) is not { } alone) return wire;
+            var call = parser.Extra(LineForm.Call, word, wire.Column);
+            if (dot < 0) return call;
+            (wire, definition) = (call with { Pin = wire.Pin![(dot + 1)..] }, alone);
+        }
+        if (wire.Pin is null || source is null && definition is null) return wire;
+        if (CodePictures.Part(wire, definition) is var (channel, of)) return parser.Extra(LineForm.Call, channel, wire.Column, of);
+        if (definition is null || NodePins.Of(definition, null, static _ => null) is var pins && pins.Output(wire.Pin) is not null) return wire;
+        return source is not null && CodePictures.Number(wire, source, pins) is { } number ? parser.Constant(number)
+            : throw LineParser.Error(wire.Column, $"'{wire.Name}.{wire.Pin}' has no number: a calculation gives its value.");
+    }
+
     private static void Add(List<Row> rows, int number, string raw, IReadOnlyList<EffectLine> parts)
     {
         var line = parts[^1];
@@ -273,14 +300,14 @@ public static partial class CodeText
     }
 
     /// <summary>The pin of a line whose value cannot be read; null for a line that says none.</summary>
-    private static EffectLine? Pin(string raw, int column)
+    private static EffectLine? Pin(string raw, int column, bool picture)
     {
         for (var at = raw.IndexOf('=', StringComparison.Ordinal); at > 0 && at <= MaxLetters; at = raw.IndexOf('=', at + 1))
         {
             // The name and the type stand before the mistake.
             if (at >= column && raw[..at].TrimStart().Length > 0 && column <= raw[..at].TrimEnd().Length) return null;
-            if (Parse(raw[..at], null, out _) is [{ Form: LineForm.Input } input]) return input;
-            if (Parse(raw[..at] + "= 0", null, out _) is [.., { Form: LineForm.Output } output]) return output;
+            if (Parse(raw[..at], null, picture, out _) is [{ Form: LineForm.Input } input]) return input;
+            if (Parse(raw[..at] + "= 0", null, picture, out _) is [.., { Form: LineForm.Output } output]) return output;
         }
         return null;
     }
@@ -307,6 +334,23 @@ public static partial class CodeText
 
     // ---- Nodes to text
 
+    /// <param name="small">Gets the names of the numbers and the channels, which stand inside the line that reads them like a calculation does.</param>
+    private static IReadOnlyList<EffectPrinter.CodeLine> InPicture(IReadOnlyList<EffectPrinter.CodeLine> cards, HashSet<string> small)
+    {
+        var byName = cards.ToDictionary(card => card.Name, StringComparer.Ordinal);
+        var readers = cards.SelectMany(card => card.Line!.Arguments).Select(item => item.Value).OfType<WireOperand>().CountBy(wire => wire.Name).ToDictionary(StringComparer.Ordinal);
+        var written = new List<EffectPrinter.CodeLine>(cards.Count);
+        foreach (var card in cards)
+        {
+            var line = CodePictures.Written(card.Line!, wire => !byName.TryGetValue(wire.Name, out var source) ? null
+                : (source.Line!, GraphNodeDefinition.Find(source.Node.Kind)?.OutputPorts?.FirstOrDefault()?.PortType ?? source.Node.PortType,
+                    source.Line!.Form == LineForm.Input || readers[wire.Name] > 1 || source.Node.ExpressionOwner is null && source.Node.Name != GraphNodeDefinition.Find(source.Node.Kind)?.Name));
+            if (line.Form is LineForm.Value or LineForm.Named && card.Line!.Form == LineForm.Call) small.Add(card.Name);
+            written.Add(card with { Line = line });
+        }
+        return written;
+    }
+
     // A line that is longer is hard to read, so what has no name of its own gets one instead.
     private const int LongLine = 120, DeepLine = 16;
 
@@ -314,9 +358,12 @@ public static partial class CodeText
     public static CodeWritten Write(GraphSnapshot graph)
     {
         ArgumentNullException.ThrowIfNull(graph);
-        var cards = EffectPrinter.CodeLines(graph, out var comments);
+        var picture = CodePictures.Is(null, graph);
+        var cards = EffectPrinter.CodeLines(graph, picture, out var comments);
         var refused = cards.Where(card => card.Reason is not null).Select(card => (card.Node.Id, card.Reason!)).ToArray();
         if (refused.Length > 0) return new(null, refused);
+        var small = new HashSet<string>(StringComparer.Ordinal);
+        if (picture) cards = InPicture(cards, small);
         var isCondition = CodeSigns.Conditions(graph);
         var byName = cards.ToDictionary(card => card.Name, card => card.Node.Id, StringComparer.Ordinal);
         cards = [.. cards.Select(card => card.Line is { } said ? card with { Line = CodeSigns.Written(said, wire => wire.Pin is null && byName.TryGetValue(wire.Name, out var node) && isCondition(node, null)) } : card)];
@@ -337,7 +384,7 @@ public static partial class CodeText
             var text = line.Form == LineForm.Input ? "" : EffectExpression.Write(line.Form is LineForm.Infix or LineForm.Call ? new WireOperand(name, null, 1) : line.Arguments[0].Value,
                 wire => wire.Name == name ? line : lines.TryGetValue(wire.Name, out var other) && texts[wire.Name].Inside ? other.Line : null);
             var isPart = node.ExpressionOwner is not null && readers.GetValueOrDefault(name) == 1;
-            var isLoose = readers.GetValueOrDefault(name) == 1 && !kept.Contains(name) && line.Form is LineForm.Infix or LineForm.Call && node.Name == GraphNodeDefinition.Find(node.Kind)?.Name &&
+            var isLoose = readers.GetValueOrDefault(name) == 1 && !kept.Contains(name) && (line.Form is LineForm.Infix or LineForm.Call || small.Contains(name)) && node.Name == GraphNodeDefinition.Find(node.Kind)?.Name &&
                 text.Length <= LongLine && depth <= DeepLine;
             return texts[name] = (isPart || isLoose, depth, text);
         }

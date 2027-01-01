@@ -484,6 +484,7 @@
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Expressions.cs",
         "Tests/EffectLanguageTests.cs",
         "Tests/EffectExpressionTests.cs",
+        "Tests/CodePictureTests.cs",
         "Tests/CodeTextTests.cs",
         "Tests/ExpressionNodesTests.cs",
         "Editor/Services/Language/Completion.cs",

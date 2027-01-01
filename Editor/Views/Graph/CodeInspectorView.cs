@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using LiberaFx.Models.Appearance;
 using LiberaFx.Models.Graph;
+using LiberaFx.Converter.Language;
 using LiberaFx.Services.Language;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Settings;
@@ -84,7 +85,7 @@ public sealed class CodeInspectorView : UserControl
         var read = _graph.ReadCode(_path);
         _mistake.Text = read is null ? null : GraphWorkspaceViewModel.CodeProblem([.. read.Problems, .. _graph.CodeProblemsOnGpu(_path)]);
         _mistake.IsVisible = _mistake.Text is not null;
-        _note.Text = LocalizationService.Shared.Get("Code.ValuesHelp");
+        _note.Text = LocalizationService.Shared.Get(CodePictures.IsPlace(_graph.CodePlaceOf(_path)) ? "Code.ValuesHelp.Picture" : "Code.ValuesHelp");
         _toCards.Content = LocalizationService.Shared.Get("Code.ToCards");
         ToolTip.SetTip(_toCards, LocalizationService.Shared.Get("Code.ToCardsHelp"));
         _toCards.IsEnabled = !locked && read is not { HasMistakes: true };

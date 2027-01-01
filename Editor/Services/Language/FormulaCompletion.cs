@@ -19,6 +19,7 @@ internal sealed class FormulaCompletion : ICompletionSource
     private readonly Func<GraphNodeKind, bool> _can;
     private readonly IReadOnlyList<(string Name, GraphNodeSnapshot Node, GraphNodeDefinition Definition, NodePins Pins)> _names;
     private readonly IReadOnlyList<(string Call, GraphNodeDefinition Definition)> _calls;
+    private readonly bool _picture; // the text of a Code node in the graph of a picture, which has words of its own (CodePictures)
 
     /// <param name="wanted">The type of the field, or of the one number that the formula is for.</param>
     public FormulaCompletion(GraphWorkspaceViewModel graph, GraphNodeViewModel node, string wanted)
@@ -33,12 +34,16 @@ internal sealed class FormulaCompletion : ICompletionSource
     /// <summary>For the text of a Code node: the names are those of its lines.</summary>
     internal FormulaCompletion(GraphWorkspaceViewModel graph, IReadOnlyList<(string Name, GraphNodeSnapshot Node, GraphNodeDefinition Definition, NodePins Pins)> names, string? wanted)
     {
+        _picture = CodePictures.IsPlace(graph.CurrentPlace);
         // The text says and, or, not, a > b and c ? a : b with signs of its own.
         (_graph, _wanted, _names, _can) = (graph, wanted, names, kind => GraphNodeDefinition.TryFind(kind.Value, out var found, graph.AvailableNodeDefinitions) && NodeAvailability.IsUsable(found!, graph.CurrentPlace));
         _calls = [.. GraphConversionRegistry.Offered(graph.AvailableNodeDefinitions)
-            .Where(definition => IsFunction(definition) && CodeText.Refusal(definition) is null && definition.TypeName is not ("And" or "Or" or "Not") && _can(definition.Kind))
-            .Select(definition => (EffectCalls.Name(definition.Kind), definition)).Where(item => item.Item1 is not null).Select(item => (item.Item1!, item.definition))];
+            .Where(definition => IsFunction(definition) && CodeText.Refusal(definition) is null && definition.TypeName is not ("And" or "Or" or "Not") && _can(definition.Kind) && (!_picture || ImageNodeCatalog.Has(definition.Kind)))
+            .Select(definition => (Said(definition), definition)).Where(item => item.Item1 is not null).Select(item => (item.Item1!, item.definition))];
     }
+
+    private string? Said(GraphNodeDefinition definition) => EffectCalls.Name(definition.Kind) is { } call ? _picture ? CodePictures.Short(call) : call : null;
+    private GraphNodeDefinition? Called(string call) => EffectCalls.Find(_picture ? CodePictures.Resolve(call) : call);
 
     private static bool IsFunction(GraphNodeDefinition definition) => !UnknownNodes.IsUnknown(definition) && definition.Kind != GraphNodeKind.Comment &&
         !EffectReader.NeedsGraph(definition.Kind) && !EffectReader.IsClosed(definition.Kind) && definition.Kind.Value is not ("Reroute" or "NamedRerouteDeclaration" or "NamedRerouteUsage") &&
@@ -100,7 +105,10 @@ internal sealed class FormulaCompletion : ICompletionSource
         foreach (var port in found.Definition.OutputPorts ?? [])
             if ((port.Category ?? found.Definition.PortCategory) != GraphPortCategory.Signal)
                 entries.Add(new(found.Pins.OutputText(port.Id), found.Pins.OutputText(port.Id), Type(port.PortType ?? found.Definition.PortType), port.Name, port.ToolTip, Fits(port.PortType ?? found.Definition.PortType, _wanted, false)));
-        foreach (var parameter in found.Definition.Parameters.Where(CanBeRead))
+        if (_picture)
+            foreach (var (part, name) in CodePictures.PartsOf(Output(found.Definition)))
+                if (entries.All(entry => entry.Label != part)) entries.Add(new(part, part, Type("Float"), LocalizationService.Shared.Get("Code.Completion.Part", name), LocalizationService.Shared.Get("Code.Completion.Part", name), Fits("Float", _wanted, false)));
+        foreach (var parameter in found.Definition.Parameters.Where(item => CanBeRead(item) && (!_picture || item.Type is "float" or "int")))
         {
             var name = found.Pins.ReadText(parameter.Id);
             if (entries.Any(entry => entry.Label == name)) continue;
@@ -125,7 +133,7 @@ internal sealed class FormulaCompletion : ICompletionSource
 
     private IEnumerable<CompletionEntry> Calls(string? wanted) => _calls.Select(item =>
     {
-        var alone = ExpressionNodes.Alone(item.Call) is not null;
+        var alone = (_picture ? CodePictures.Alone(CodePictures.Resolve(item.Call)) : ExpressionNodes.Alone(item.Call)) is not null;
         return new CompletionEntry(item.Call, alone ? item.Call : item.Call + "()", IsAnyType(item.Definition) ? "" : Type(Output(item.Definition)), Short(item.Definition), Help(item.Definition),
             Fits(Output(item.Definition), wanted, IsAnyType(item.Definition)), alone ? 0 : 1);
     });
@@ -144,7 +152,7 @@ internal sealed class FormulaCompletion : ICompletionSource
         var arguments = ArgumentsOf(call);
         if (arguments.Count == 0) return null;
         var current = place.ArgumentName is { } name ? arguments.ToList().FindIndex(item => item.Name == NodePins.Of(call, null, static _ => null).Today(name)) : place.Argument;
-        return new(EffectCalls.Name(call.Kind) ?? call.Name, Help(call), arguments, current < arguments.Count ? current : -1);
+        return new(Said(call) ?? call.Name, Help(call), arguments, current < arguments.Count ? current : -1);
     }
 
     private static IReadOnlyList<CallArgument> ArgumentsOf(GraphNodeDefinition definition)
@@ -290,7 +298,7 @@ internal sealed class FormulaCompletion : ICompletionSource
             else if (_calls.Any(item => item.Call.StartsWith(word, StringComparison.Ordinal))) start -= word.Length;
             else return null;
         }
-        var definition = call.Length > 0 ? EffectCalls.Find(call) : null;
+        var definition = call.Length > 0 ? Called(call) : null;
         return new(start, quoted, owner, definition, argument, name, name is not null, definition is null ? open.Count > 0 && call.Length == 0 || open.Count == 0 ? _wanted : null : Wanted(definition, argument, name), inNumber);
     }
 

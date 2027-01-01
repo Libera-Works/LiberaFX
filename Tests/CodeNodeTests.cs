@@ -34,7 +34,7 @@ internal static partial class CodeNodeTests
         {
             var failed = new List<string>();
             foreach (var part in new Action[] { Pins, Messages, MadeAndWired, InTheInspector, Typing, MistakeAndBack, SavedAndOpened, SameAsCards, NothingIsSentWithAMistake,
-                         TypedTextStays, MenuOfAPin, NamesInUse, InputMethod, ManyLines, Conditions, FromTheSearch, IntoCode, IntoCodeRefused, OnlyByItsText, ByAnAssistant, FloatingInspector, SharedAsset, OnlyOnTheGpu, NotInPictures, LineInARenderGraph })
+                         TypedTextStays, MenuOfAPin, NamesInUse, InputMethod, ManyLines, Conditions, FromTheSearch, IntoCode, IntoCodeRefused, OnlyByItsText, ByAnAssistant, FloatingInspector, SharedAsset, OnlyOnTheGpu, InPictures, LineInARenderGraph })
             {
                 Speak("en");
                 try { part(); }

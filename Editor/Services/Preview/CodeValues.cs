@@ -8,12 +8,12 @@ using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Services.Preview;
 
-/// <summary>#612: the value of each line of a Code node at the time of the timeline, calculated by Core with the values of the inputs that stand in the text (<see cref="FormulaSampler"/>). What only a running effect has gives no value.</summary>
+/// <summary>#612: the value of each line of a Code node at the time of the timeline, calculated by Core with the values of the inputs that stand in the text (<see cref="FormulaSampler"/>). What only a running effect has gives no value, and what differs from pixel to pixel is a "–" (<see cref="PictureValue"/>).</summary>
 internal sealed class CodeValues : IDisposable
 {
     private const int Most = 100; // lines that are looked at; each one is a small program
     private readonly Action _changed;
-    private Dictionary<string, (FormulaSampler Sampler, bool IsBool)> _samplers = new(StringComparer.Ordinal);
+    private Dictionary<string, (ILineValue? Sampler, bool IsBool)> _samplers = new(StringComparer.Ordinal);
     private Task _work = Task.CompletedTask;
     private int _asked;
     private bool _disposed;
@@ -35,8 +35,9 @@ internal sealed class CodeValues : IDisposable
         _work = _work.ContinueWith(_ =>
         {
             if (_disposed || asked != _asked) return;
-            var found = new Dictionary<string, (FormulaSampler, bool)>(StringComparer.Ordinal);
-            var graph = WithConstants(level);
+            var found = new Dictionary<string, (ILineValue?, bool)>(StringComparer.Ordinal);
+            var picture = PictureTypes.IsPicture(level.Nodes);
+            var graph = picture ? level : WithConstants(level);
             foreach (var node in level.Nodes.Where(node => !node.Name.Contains('#') && !EffectReader.IsClosed(node.Kind)).Take(Most))
             {
                 if (asked != _asked) break;
@@ -48,7 +49,9 @@ internal sealed class CodeValues : IDisposable
                 }
                 else if (graph.Connections.FirstOrDefault(wire => wire.SourceNodeId == node.Id) is { } read) port = read.SourcePortId;
                 else port = GraphNodeDefinition.Find(graph.Nodes.First(item => item.Id == node.Id).Kind)?.OutputPorts is { Count: > 0 } ports ? ports[0].Id : null;
-                if (FormulaSampler.Create(graph, source, port) is { } sampler) found[node.Name] = (sampler, TypeOf(level, node.Id, GroupBoundarySchema.IsOutput(node.Kind) ? null : port) == "Bool" || TypeOf(graph, source, port) == "Bool");
+                // In a picture a line without a number is one that each pixel has its own of.
+                if (picture) found[node.Name] = (PictureValue.Create(graph, source, port), false);
+                else if (FormulaSampler.Create(graph, source, port) is { } sampler) found[node.Name] = (sampler, TypeOf(level, node.Id, GroupBoundarySchema.IsOutput(node.Kind) ? null : port) == "Bool" || TypeOf(graph, source, port) == "Bool");
             }
             Dispatcher.UIThread.Post(() => Take(asked, found));
         }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
@@ -126,18 +129,20 @@ internal sealed class CodeValues : IDisposable
         return graph with { Nodes = nodes, Connections = wires };
     }
 
-    private void Take(int asked, Dictionary<string, (FormulaSampler Sampler, bool IsBool)> found)
+    private void Take(int asked, Dictionary<string, (ILineValue? Sampler, bool IsBool)> found)
     {
         var old = found;
         if (!_disposed && asked == _asked) (old, _samplers, IsReady) = (_samplers, found, true);
-        foreach (var (sampler, _) in old.Values) sampler.Dispose();
+        foreach (var (sampler, _) in old.Values) sampler?.Dispose();
         if (ReferenceEquals(_samplers, found)) _changed();
     }
 
     /// <summary>The value of a line now, as it is shown; null when there is none.</summary>
     public string? Now(string line)
     {
-        if (!_samplers.TryGetValue(line, out var found) || found.Sampler.At(FormulaClock.Seconds) is not { } now) return null;
+        if (!_samplers.TryGetValue(line, out var found)) return null;
+        if (found.Sampler is not { } sampler) return "–";
+        if (sampler.At(FormulaClock.Seconds) is not { } now) return null;
         return found.IsBool ? now[0] != 0 ? "true" : "false" : string.Join("  ", now.Select(number => NumberText.Brief(number, CultureInfo.CurrentCulture)));
     }
 
@@ -146,7 +151,7 @@ internal sealed class CodeValues : IDisposable
         if (_disposed) return;
         _disposed = true;
         FormulaClock.TimeChanged -= _changed;
-        foreach (var (sampler, _) in _samplers.Values) sampler.Dispose();
+        foreach (var (sampler, _) in _samplers.Values) sampler?.Dispose();
         _samplers = [];
     }
 }

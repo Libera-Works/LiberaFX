@@ -1285,6 +1285,12 @@ internal static class Program
             LiberaFx.Tests.ExpressionNodesTests.RunLanguage();
             return;
         }
+        if (args is ["--code-pictures"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.CodePictureTests.Run();
+            return;
+        }
         if (args is ["--code-text"])
         {
             LiberaFx.Tests.CodeTextTests.Run();

@@ -39,6 +39,7 @@ public static class EffectPrinter
                 root.Collect(lines);
                 var file = new EffectFile { AssetId = graph.AssetId, Settings = Changed(graph) };
                 // A module is the graph inside a card, so it can be a text itself.
+                if (HoldsPictureText(graph)) file.Settings[CodeText.PictureKey] = true;
                 if (root.IsCode)
                 {
                     file.Settings[CodeText.ViewKey] = CodeText.View;
@@ -89,7 +90,11 @@ public static class EffectPrinter
     /// <summary>One node of a graph that <see cref="CodeText.Write"/> puts into words. <see cref="Reason"/> is why it cannot.</summary>
     internal sealed record CodeLine(GraphNodeSnapshot Node, string Name, EffectLine? Line, string? Reason) { public string Raw { get; init; } = ""; }
 
-    internal static IReadOnlyList<CodeLine> CodeLines(GraphSnapshot graph, out IReadOnlyList<string> comments)
+    /// <summary>A module of a picture with a text in it: its file has no card around it that says where it stands.</summary>
+    private static bool HoldsPictureText(GraphSnapshot graph) => graph.Code is not null && PictureTypes.IsPicture(graph.Nodes) ||
+        graph.Nodes.Any(node => node.Kind == GraphNodeKind.GraphGroup && node.ChildGraph is { } child && HoldsPictureText(child));
+
+    internal static IReadOnlyList<CodeLine> CodeLines(GraphSnapshot graph, bool picture, out IReadOnlyList<string> comments)
     {
         graph = ExpressionNodes.DropInvalidMarks(EffectForm.Of(graph with { Code = null }));
         comments = [.. graph.Nodes.Where(node => node.Kind == GraphNodeKind.Comment).Select(node => string.Join('\n', new[] { node.Name == GraphNodeDefinition.Find(node.Kind)!.Name ? "" : node.Name, LineNames.Parameter(node, "text") ?? "" }
@@ -97,7 +102,7 @@ public static class EffectPrinter
         // A name that can stand in a text stays as it is, so the pins of the card keep theirs.
         var known = graph.Nodes.Where(node => node.Kind != GraphNodeKind.Comment && node.Name != GraphNodeDefinition.Find(node.Kind)?.Name && (Words.IsPlain(node.Name) && !Words.IsKept(node.Name) || LineNames.Own(node) is not null || node.ExpressionOwner is not null))
             .ToDictionary(node => node.Id, node => node.ExpressionOwner is not null ? node.Name : (LineNames.Own(node) ?? node.Name).Replace('#', ' '));
-        var scope = new Scope(graph, GraphNodeKind.GraphGroup, known, 1);
+        var scope = new Scope(graph, picture ? CodePictures.Owner : GraphNodeKind.GraphGroup, known, 1);
         var names = new Dictionary<Guid, string>();
         scope.Collect(names);
         return scope.CodeLines(names);

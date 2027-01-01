@@ -44,7 +44,8 @@ public static class PictureGroups
         catch (InvalidDataException) when (!strict) { }
         var nodes = new List<GraphNodeSnapshot>();
         var wires = new List<GraphConnectionSnapshot>();
-        Collect(graph, top: true, nodes, wires);
+        var singles = new HashSet<GraphConnectionSnapshot>(ReferenceEqualityComparer.Instance);
+        Collect(graph, top: true, nodes, wires, singles);
 
         var byId = new Dictionary<Guid, GraphNodeSnapshot>();
         foreach (var node in nodes) byId.TryAdd(node.Id, node);
@@ -58,7 +59,7 @@ public static class PictureGroups
             for (var steps = 0; steps <= byId.Count; steps++)
             {
                 if (!byId.TryGetValue(node, out var at) || !IsBoundary(at) || !into.TryGetValue(node, out var wire)) return (node, byId.GetValueOrDefault(node) is { } end && IsBoundary(end) ? Value : port);
-                if (IsSingle(at)) return (node, Value);
+                if (IsSingle(at) && !singles.Contains(wire)) return (node, Value);
                 (node, port) = (wire.SourceNodeId, wire.SourcePortId);
             }
             return strict ? throw new InvalidDataException($"'{byId[node].Name}' reads its own value: the groups are wired in a circle.") : (Guid.Empty, null);
@@ -67,12 +68,12 @@ public static class PictureGroups
         foreach (var node in nodes)
             if (!IsBoundary(node)) result.Add(node);
             else if (!into.ContainsKey(node.Id)) result.Add(Constant(node));
-            else if (IsSingle(node)) result.Add(Image(node, "ImageChannel"));
+            else if (IsSingle(node) && !singles.Contains(into[node.Id])) result.Add(Image(node, "ImageChannel"));
         var kept = new List<GraphConnectionSnapshot>();
         foreach (var wire in wires)
         {
             var boundary = byId.TryGetValue(wire.TargetNodeId, out var target) && IsBoundary(target);
-            if (boundary && (!IsSingle(target!) || into[wire.TargetNodeId] != wire)) continue;
+            if (boundary && (!IsSingle(target!) || into[wire.TargetNodeId] != wire || singles.Contains(wire))) continue;
             var (source, port) = Source(wire.SourceNodeId, wire.SourcePortId);
             kept.Add(new(source, wire.TargetNodeId, boundary ? ChannelInput : wire.TargetPortId, port));
         }
@@ -80,13 +81,22 @@ public static class PictureGroups
     }
 
     // The nodes of this level and of the groups in it. A wire at a group goes to the boundary node that its pin stands for.
-    private static void Collect(GraphSnapshot graph, bool top, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> wires)
+    /// <param name="singles">Gets the wires to one number that come from one number: all four channels of it are the same, so no first one has to be taken out of it.</param>
+    private static void Collect(GraphSnapshot graph, bool top, List<GraphNodeSnapshot> nodes, List<GraphConnectionSnapshot> wires, HashSet<GraphConnectionSnapshot> singles)
     {
+        IReadOnlyDictionary<Guid, GraphNodeDefinition>? types = null;
+        bool IsOne(GraphConnectionSnapshot wire)
+        {
+            try { return (types ??= GraphPolymorphism.Resolve(graph)).GetValueOrDefault(wire.SourceNodeId)?.GetOutputPortType(wire.SourcePortId) is "Float" or "Int32" or "Bool"; }
+            // What is wrong with the graph is said where it is read.
+            catch (Exception error) when (error is InvalidDataException or InvalidOperationException or KeyNotFoundException or ArgumentException) { types = new Dictionary<Guid, GraphNodeDefinition>(); return false; }
+        }
+        var byId = graph.Nodes.ToLookup(node => node.Id);
         var groups = new Dictionary<Guid, GraphSnapshot>();
         foreach (var node in graph.Nodes)
             if (node.Kind == GraphNodeKind.GraphGroup && node.ChildGraph is { } child)
             {
-                if (groups.TryAdd(node.Id, child)) Collect(child, false, nodes, wires);
+                if (groups.TryAdd(node.Id, child)) Collect(child, false, nodes, wires, singles);
             }
             else if (top || node.Kind != GraphNodeKind.Comment) nodes.Add(node);
         Guid? Boundary(Guid group, string? port, bool input) => groups[group].Nodes.FirstOrDefault(node => input
@@ -103,6 +113,9 @@ public static class PictureGroups
                 (target, targetPort) = (input, Value);
             }
             wires.Add(new(source, target, targetPort, sourcePort));
+            // The pin that it ends at: of a group in this graph, or of this graph.
+            var pin = target == wire.TargetNodeId ? byId[target].FirstOrDefault() : groups[wire.TargetNodeId].Nodes.First(node => node.Id == target);
+            if (pin is not null && IsBoundary(pin) && IsSingle(pin) && IsOne(wire)) singles.Add(wires[^1]);
         }
     }
 

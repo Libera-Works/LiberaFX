@@ -16,7 +16,6 @@ public sealed partial class GraphWorkspaceViewModel
     public static string AvailabilityMessage(NodeAvailabilityProblem problem) => problem.PortType is { } type
         ? LocalizationService.Shared.Get("NodeAvailability.UnusableType", problem.Node.Name,
             GraphNodeDefinition.DisplayPortType(type), PlaceLabel(problem.Place))
-        : GroupPlaces.IsCodeInPicture(problem.Node.ChildGraph, problem.Place) ? LocalizationService.Shared.Get("Code.NotInPicture", problem.Node.Name)
         : problem.Node is { ChildGraph: { GroupPlaces: not null } limited } && problem.Node.Kind == GraphNodeKind.GraphGroup && !GroupPlaces.Allows(limited, problem.Place)
             ? LocalizationService.Shared.Get("NodeAvailability.GroupLimit", problem.Node.Name, PlaceLabel(problem.Place))
         : LocalizationService.Shared.Get("NodeAvailability.Unusable", problem.Node.Name, PlaceLabel(problem.Place));

@@ -1,3 +1,5 @@
+using LiberaFx.Models.Graph;
+
 namespace LiberaFx.Converter.Language;
 
 /// <summary>The expression of a number field (<see cref="EffectExpression"/>): calculations and calls inside others.</summary>
@@ -27,9 +29,16 @@ internal sealed partial class LineParser
         {
             var sign = Take();
             var right = part();
-            left = Add(LineForm.Infix, sign.Text, sign.Column, [new(null, left, left.Column), new(null, right, right.Column)], left.Column);
+            left = Infix(sign.Text, sign.Column, left, right, left.Column);
         }
         return left;
+    }
+
+    private WireOperand Infix(string sign, int column, Operand left, Operand right, int start)
+    {
+        List<LineArgument> arguments = [new(null, left, left.Column), new(null, right, right.Column)];
+        if (_isPicture) FixWired(EffectReader.InfixDefinition(sign, CodePictures.Owner), arguments);
+        return Add(LineForm.Infix, sign, column, arguments, start);
     }
 
     // The whole of a calculation. Only the text of a Code node has more than sums (CodeSigns).
@@ -90,26 +99,27 @@ internal sealed partial class LineParser
 
     private WireOperand Sign(Token sign, int start, params Operand[] values)
     {
+        if (_isPicture) throw CodePictures.NoCondition(sign.Column);
         var (word, arguments) = CodeSigns.Call(sign.Text, sign.Column, values);
-        FixWired(word, arguments);
+        FixWired(EffectCalls.Find(word), arguments);
         var wire = Add(LineForm.Call, word, sign.Column, arguments, start);
         if (sign.Text == "?") _lines[^1] = _lines[^1] with { IsChoice = true };
         return wire;
     }
 
     // A vector, true and false are constants of their own there: the pins take their type from a wire.
-    private Operand Fixed(Operand value) => value is LiteralOperand { Kind: LiteralKind.Tuple or LiteralKind.Bool } literal
-        ? Add(LineForm.Value, "", literal.Column, [new(null, literal, literal.Column)], literal.Column) : value;
+    private Operand Fixed(Operand value) => value is LiteralOperand { Kind: LiteralKind.Tuple or LiteralKind.Bool } literal && !_isPicture
+        ? Constant(literal) : value;
 
     // So is a number for a pin that only takes a wire, such as the 2 of "a > 2".
-    private void FixWired(string word, List<LineArgument> arguments)
+    private void FixWired(GraphNodeDefinition? definition, List<LineArgument> arguments)
     {
-        if (!arguments.Any(item => item.Value is LiteralOperand) || EffectCalls.Find(word) is not { } definition) return;
+        if (!arguments.Any(item => item.Value is LiteralOperand) || definition is null) return;
         var pins = NodePins.Of(definition, null, static _ => null);
         for (var index = 0; index < arguments.Count; index++)
             if (arguments[index].Value is LiteralOperand { Type: null, Kind: LiteralKind.Number or LiteralKind.Tuple or LiteralKind.Bool } literal && (arguments[index].Pin ?? pins.Positional(index)) is { } pin &&
-                pins.Input(pin) is not null && pins.Value(pin) is null && pins.Item(pin) is null)
-                arguments[index] = arguments[index] with { Value = Add(LineForm.Value, "", literal.Column, [new(null, literal, literal.Column)], literal.Column) };
+                pins.Input(pin) is not null && pins.Item(pin) is null && (pins.Value(pin) is not { } own || _isPicture && EffectReader.TypeOf(literal, own.Type) is null))
+                arguments[index] = arguments[index] with { Value = Constant(literal) };
     }
 
     private WireOperand Add(LineForm form, string word, int column, List<LineArgument> arguments, int start)
@@ -135,7 +145,7 @@ internal sealed partial class LineParser
         {
             _at++;
             var value = Factor();
-            return Add(LineForm.Infix, "*", first.Column, [new(null, value, value.Column), new(null, new LiteralOperand(LiteralKind.Number, "-1", 1, null, first.Column), first.Column)], first.Column);
+            return Infix("*", first.Column, value, new LiteralOperand(LiteralKind.Number, "-1", 1, null, first.Column), first.Column);
         }
         if (first.Is('(') && !IsTuple())
         {
@@ -183,10 +193,15 @@ internal sealed partial class LineParser
             else if (!Now.Is(')')) throw Wrong($"',' or ')' is missing; here is {Now}.");
         }
         _at++;
-        if (_isCode) FixWired(word, arguments);
+        var written = word;
+        if (_isPicture) word = CodePictures.Resolve(word);
+        var definition = EffectCalls.Find(word);
+        if (_isPicture && definition is not null && ImageNodeCatalog.Has(definition.Kind)) CodePictures.Name(written, definition, arguments);
+        if (_isCode) FixWired(definition, arguments);
         var call = Add(LineForm.Call, word, start, arguments, start);
         if (!Now.Is('.')) return call;
         _at++;
-        return call with { Pin = Path() };
+        call = call with { Pin = Path() };
+        return _isPicture && definition is not null && CodePictures.Part(call, definition) is var (channel, of) ? Extra(LineForm.Call, channel, start, of) : call;
     }
 }

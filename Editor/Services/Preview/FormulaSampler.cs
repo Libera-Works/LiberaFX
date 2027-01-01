@@ -21,7 +21,7 @@ public sealed record FormulaSamples(int Width, double Start, double End, double[
 /// calculated (<see cref="PreviewMotionPlayer"/>), so it is the number of the effect and no second way to calculate. A formula that reads what only a running effect has (a particle,
 /// a Signal, the game) has no value here.
 /// </summary>
-internal sealed class FormulaSampler : IDisposable
+internal sealed class FormulaSampler : ILineValue
 {
     private const int ParticleDoubles = 24, MaximumNodes = 512;
     private readonly IntPtr _program;

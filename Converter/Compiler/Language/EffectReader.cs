@@ -57,9 +57,11 @@ public static partial class EffectReader
 
     /// <summary>The text of a Code node (<see cref="CodeText.Read"/>).</summary>
     /// <param name="pins">What the settings of the graph say of pins that no line has any more (<see cref="CodeText.PinsKey"/>).</param>
-    internal static CodeRead ReadCode(string text, Guid card, IReadOnlyDictionary<string, Guid> ids, NodePlace? place, IReadOnlyList<string>? pins = null)
+    /// <param name="picture">The text stands in the graph of a picture.</param>
+    internal static CodeRead ReadCode(string text, Guid card, IReadOnlyDictionary<string, Guid> ids, NodePlace? place, bool picture, IReadOnlyList<string>? pins = null)
     {
         var file = new EffectFile();
+        if (picture) file.Settings[CodeText.PictureKey] = true;
         if (pins is not null) file.Settings[CodeText.PinsKey] = new JsonArray([.. pins.Select(pin => (JsonNode)pin)]);
         file.Graphs.Add(EffectFile.Main, new() { Code = [.. CodeText.Lines(text)], Ids = new(ids, StringComparer.Ordinal) });
         return new Reading(file, new Dictionary<(string, int), (int, string)>(), false).RunCode(card, place);
@@ -267,6 +269,7 @@ public static partial class EffectReader
             var json = (JsonObject)settings.DeepClone();
             json.Remove(CodeText.ViewKey);
             json.Remove(CodeText.PinsKey);
+            json.Remove(CodeText.PictureKey);
             foreach (var name in new[] { "Nodes", "Connections", "Code" })
                 if (json.ContainsKey(name)) throw new InvalidDataException($"{where} has {name}; those stand in the code.");
             (json["Nodes"], json["Connections"]) = (new JsonArray(), new JsonArray());
@@ -310,6 +313,7 @@ public static partial class EffectReader
         {
             var inner = EffectFile.Path(path, line);
             _owners.TryAdd(inner, (path, number));
+            if (IsPicture(owner) || owner == GraphNodeKind.GraphGroup && IsInPicture(path)) _pictures.Add(inner);
             return inner == EffectFile.Main || !file.Graphs.ContainsKey(inner) || _read.Contains(inner) ? null : Build(inner, owner, depth + 1, card);
         }
 

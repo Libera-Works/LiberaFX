@@ -190,47 +190,93 @@ internal static partial class CodeNodeTests
         CodeTextTests.Compile(CodeTextTests.InARenderGraph(text.Replace("1 + Turn", "3")));
     }
 
-    /// <summary>In the graph of a picture a Code node is refused, whichever way it comes there, and as cards it is taken again.</summary>
-    private static void NotInPictures()
+    /// <summary>In the graph of a picture the text speaks the nodes of pictures, whichever way it comes there.</summary>
+    private static void InPictures()
     {
-        GraphNodeSnapshot Node(string kind, GraphSnapshot? child = null) => GraphNodeDefinition.Find(new(kind)) is { } own
-            ? new(Guid.NewGuid(), own.Kind, own.Name, 0, 0, own.PortType, own.PortCategory, ChildGraph: child) : throw new InvalidOperationException(kind);
         foreach (var kind in new[] { "ProceduralTexture", "ProceduralMaterial" })
         {
-            var result = Node(ProceduralPixelGraph.ResultKind);
-            var card = Node("GraphGroup") with { Name = "Pattern" };
-            card = card with { ChildGraph = CodeText.Read("output y = image.radial()", card.Id).Graph };
-            var pin = GroupBoundarySchema.OutputPortId(card.ChildGraph!.Nodes.Single(node => GroupBoundarySchema.IsOutput(node.Kind)).Id);
-            var picture = Node(kind, new([result, card], [new(card.Id, result.Id, "color", pin)]));
-            var graph = new GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
-            graph.InitializeFromSnapshot(new([picture], []));
-            Require(graph.CanCreateCode, "The effect graph offers no Code node.");
-            graph.NavigateToNode([picture.Id], Guid.Empty, frameSelection: false);
+            var result = CodePictureTests.Node(ProceduralPixelGraph.ResultKind);
+            var picture = CodePictureTests.Node(kind, new([result], []));
+            With(shown =>
+            {
+                var graph = shown.Graph;
+                graph.EnterGraph(graph.Nodes.Single(node => node.Id == picture.Id));
+                Wait(shown.Window);
+                Require(graph.CanCreateCode && graph.NamedNodePresets().Any(preset => preset.Kind == NamedNodePreset.Code), $"{kind}: the editor offers no Code node in a picture.");
+                const string text = "// Soft waves\nSpeed : input Scalar = 2\n\nr = image.radial(scale: 1.4)\nwave = 0.5 + 0.5 * sin(r * 20 - time * Speed)\nglow = r.x * wave\ncalm = Speed * 0.25\n\noutput Picture = glow * (1, 0.7, 0.3, 1)";
+                string Ask(string code, string? node = null)
+                {
+                    var asked = LiberaFxMcpTools.SetCode(new ActiveGraphProvider(graph), code, node);
+                    while (!asked.IsCompleted) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
+                    return asked.IsFaulted ? asked.Exception!.GetBaseException().Message : asked.GetAwaiter().GetResult();
+                }
+                Require(Ask("output y = time > 1 ? 1 : 0").Contains("line 1, column 17: The graph of a picture has no conditions.", StringComparison.Ordinal) && graph.Nodes.Count == 1, "An assistant is not told what is wrong: " + Ask("output y = time > 1 ? 1 : 0"));
+                Require(Ask(text).Contains("Picture", StringComparison.Ordinal), $"{kind}: an assistant cannot make a Code node: {Ask(text)}");
+                Wait(shown.Window);
+                var card = graph.Nodes.Single(node => node.IsCode);
+                Require(graph.TryConnectNodes(card, graph.GetNode(result.Id), out var why, targetPortId: "color", sourcePortId: card.Definition.OutputPorts![0].Id), $"{kind}: the picture of a text cannot be wired: {why}");
+                string? Refused()
+                {
+                    try { NodeAvailability.RequireUsable(graph.CreateSnapshot()); return null; }
+                    catch (InvalidDataException error) { return error.Message; }
+                }
+                Require(Refused() is null && !graph.AvailabilityProblems(graph.CreateCurrentSnapshot()).Any() && graph.TypeProblems.Count == 0, $"{kind}: the text is refused: {Refused()} {string.Join("; ", graph.TypeProblems.Select(problem => problem.Message))}");
+                var program = CodePictureTests.Program(graph.CreateSnapshot().Nodes[0]);
+                Require(program.Length > 200, "The text gives no picture.");
 
-            graph.SelectNode(graph.GetNode(result.Id));
-            Require(!graph.CanCreateCode && !graph.CanTurnIntoCode && graph.NamedNodePresets().All(preset => preset.Kind != NamedNodePreset.Code), $"{kind}: the editor offers a Code node in a picture.");
-            var asked = LiberaFxMcpTools.SetCode(new ActiveGraphProvider(graph), "output y = 1");
-            while (!asked.IsCompleted) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
-            Require(asked.Exception?.GetBaseException().Message.Contains(GroupPlaces.NoCodeInPicture, StringComparison.Ordinal) == true, $"{kind}: an assistant is told '{asked.Exception?.GetBaseException().Message}'.");
-            foreach (var language in new[] { "en", "ja" })
-            {
-                Speak(language);
-                var said = LocalizationService.Shared.Get("Code.NotInPicture", "Pattern");
-                Require(graph.AvailabilityProblems(graph.CreateCurrentSnapshot()).Any(problem => problem.NodeId == card.Id && problem.Message == said), $"{kind}: a pasted Code node has no red frame that says why.");
-                Require(!graph.CanCreateGroup(card.ChildGraph, "Pattern", out var why) && why == said, $"{kind}: one of the library is refused with '{why}'.");
-            }
-            Speak("en");
-            string? Refused()
-            {
-                try { NodeAvailability.RequireUsable(graph.CreateSnapshot()); return null; }
-                catch (InvalidDataException error) { return error.Message; }
-            }
-            Require(Refused()?.Contains("image nodes", StringComparison.Ordinal) == true, $"{kind}: the export says '{Refused()}'.");
-            Require(!GroupPlaces.Shown(card.ChildGraph!).Any(place => place.ToString() == kind), $"{kind}: the Inspector offers it as a place.");
-            graph.TurnIntoCards(graph.GetNode(card.Id));
-            Require(Refused() is null && !graph.AvailabilityProblems(graph.CreateCurrentSnapshot()).Any(), $"{kind}: as cards it is refused too: {Refused()}");
+                shown.Open(card);
+                string Values()
+                {
+                    for (var turn = 0; turn < 400 && !(Part<TextBlock>(shown.Code, "CodeValues").Text ?? "").Contains('–'); turn++) { Thread.Sleep(5); Wait(shown.Window); }
+                    return Part<TextBlock>(shown.Code, "CodeValues").Text!;
+                }
+                var values = Values().Split('\n');
+                Require(values[1] == NumberOf(2) && values[3] == "–" && values[4] == "–" && values[5] == "–" && values[6] == NumberOf(.5) && values[8] == "–", "The values beside the lines are: " + string.Join(" | ", values));
+                Require(Part<TextBlock>(shown.Code, "CodeSides").Text == LocalizationService.Shared.Get("Code.Runs.Picture"), "The foot of the page says: " + Part<TextBlock>(shown.Code, "CodeSides").Text);
+                if (kind == "ProceduralMaterial")
+                    foreach (var language in new[] { "ja", "en" }) { Speak(language); Wait(shown.Window); Values(); Picture(shown, "in-a-picture-" + language); }
+
+                // The words that are offered are those of a picture.
+                string[] Offered(string line, string typed) => [.. (new LiberaFx.Services.Language.CodeCompletion(graph, () => graph.CodeAt(graph.GraphPath)).Offer(line + typed, line.Length + typed.Length, true)?.Entries ?? []).Select(entry => entry.Insert)];
+                Require(Offered("z = ", "si").Contains("sin()") && Offered("z = ", "image.u").Contains("image.uv") && Offered("z = ", "image.t").Contains("image.textureSample()") == (kind == "ProceduralMaterial"), $"{kind} offers {string.Join(", ", Offered("z = ", "image.t"))}.");
+                Require(Offered("z = ", "par").All(word => !word.StartsWith("particle", StringComparison.Ordinal)) && !Offered("z = ", "no").Contains("not "), "What a picture does not have is offered.");
+                Require(Offered("z = r.", "").Contains("scale") && Offered("z = glow.", "").All(word => word is not "q"), $"Behind a dot stands {string.Join(", ", Offered("z = r.", ""))}.");
+
+                foreach (var (language, said) in new[] { ("en", "Line 6: A picture has no conditions."), ("ja", "6 行目：画像では条件を使えません。") })
+                {
+                    Speak(language);
+                    Put(shown.Box, text.Replace("r.x * wave", "wave > 1", StringComparison.Ordinal));
+                    Wait(shown.Window);
+                    Require(shown.Code.GetVisualDescendants().OfType<TextBlock>().Any(row => row.Name == "CodeMistake" && row.Text!.StartsWith(said, StringComparison.Ordinal)), $"The mistake is not said as '{said}': " + string.Join("; ", shown.Code.GetVisualDescendants().OfType<TextBlock>().Where(row => row.Name == "CodeMistake").Select(row => row.Text)));
+                    if (kind == "ProceduralMaterial") Picture(shown, "in-a-picture-mistake-" + language);
+                    Put(shown.Box, text);
+                    Wait(shown.Window);
+                }
+                Speak("en");
+
+                graph.NavigateToGraph(1);
+                Wait(shown.Window);
+                card = graph.Nodes.Single(node => node.IsCode);
+                graph.TurnIntoCards(card);
+                Wait(shown.Window);
+                Require(Refused() is null && CodePictureTests.Program(graph.CreateSnapshot().Nodes[0]).AsSpan().SequenceEqual(program), $"{kind}: as cards it is another picture.");
+                graph.History.Undo();
+
+                // A text of a particle, pasted here, speaks the nodes of pictures; the other way round too.
+                var ordinary = CodePictureTests.Node("GraphGroup") with { Name = "Pasted" };
+                ordinary = ordinary with { ChildGraph = CodeText.Read("x : input Scalar = 1\n\noutput y = clamp(sin(x * 2), 0, 1)", ordinary.Id, null, NodePlace.CpuUpdate).Graph };
+                graph.PasteSnapshot(new([ordinary], []), 500, 400);
+                var pasted = graph.Nodes.Single(node => node.Name == "Pasted");
+                Require(pasted.IsCode && PictureTypes.IsPicture(pasted.ChildGraph!.Nodes) && Refused() is null && !graph.ReadCode(graph.CodePath(pasted)!)!.HasMistakes, $"{kind}: a pasted text keeps the nodes of a particle: {Refused()}");
+                var taken = graph.CreateSnapshot().Nodes[0].ChildGraph!.Nodes.Single(node => node.Name == "Pasted");
+                graph.NavigateToGraph(0);
+                graph.PasteSnapshot(new([taken], []), 500, 400);
+                Require(graph.Nodes.Single(node => node.Name == "Pasted") is { IsCode: true } back && !PictureTypes.IsPicture(back.ChildGraph!.Nodes) && Refused() is null, "Pasted into the effect it keeps the nodes of a picture: " + Refused());
+            }, new([picture], []));
         }
     }
+
+    private static string NumberOf(double value) => NumberText.Brief(value, System.Globalization.CultureInfo.CurrentCulture);
 
     private static void Picture(Shown shown, string name)
     {

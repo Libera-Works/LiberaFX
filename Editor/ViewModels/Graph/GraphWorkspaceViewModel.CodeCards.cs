@@ -19,13 +19,18 @@ public sealed partial class GraphWorkspaceViewModel
         if (_selectedNodes.FirstOrDefault(node => node.IsLocked) is { } locked) throw new InvalidOperationException(LocalizationService.Shared.Get("Code.CardLocked", locked.Name));
         var level = CreateCurrentSnapshot();
         var isGroup = _selectedNodes is [{ IsGraphGroup: true, IsEffectNode: false, ChildGraph: not null }];
-        var (card, inside, pins) = isGroup ? Group(level, level.Nodes.First(node => node.Id == _selectedNodes[0].Id)) : Gathered(level, ExpandWithOwnedExpressions(_selectedNodes.Select(node => node.Id)));
+        var chosen = ExpandWithOwnedExpressions(_selectedNodes.Select(node => node.Id));
+        // The new card would need its own value, by way of this one.
+        if (!isGroup && Between(level, chosen) is { } between) throw new InvalidOperationException(LocalizationService.Shared.Get("Code.CardBetween", between.Name));
+        var (card, inside, pins) = isGroup ? Group(level, level.Nodes.First(node => node.Id == _selectedNodes[0].Id)) : Gathered(level, chosen);
 
         var written = CodeText.Write(inside);
         if (written.Text is not { } text)
             throw new InvalidOperationException(LocalizationService.Shared.Get("Code.CannotHold", string.Join("\n", written.Refused.Take(5)
                 .Select(item => $"{inside.Nodes.First(node => node.Id == item.Node).Name}: {FormulaMessages.InCode(item.Reason)}"))));
-        var read = CodeText.Read(text, card.Id, null, CodePlaceOf([.. _graphPath, card.Id]) is var place && isGroup ? place : CurrentPlace);
+        // A value that is a pin of the picture's card is known there by the id of its node.
+        GraphNodeSnapshot[] outside = [.. inside.Nodes.Where(node => ProceduralGraph.HasExposed(node.Parameters) && written.Names.ContainsKey(node.Id)).Select(node => node with { Name = written.Names[node.Id] })];
+        var read = CodeText.Read(text, card.Id, outside.Length == 0 ? null : new(outside, []), CodePlaceOf([.. _graphPath, card.Id]) is var place && isGroup ? place : CurrentPlace);
         if (read.HasMistakes) throw new InvalidOperationException(CodeProblem(read));
 
         // The wires outside end at the pins of the same names.
@@ -48,6 +53,23 @@ public sealed partial class GraphWorkspaceViewModel
             Connections = [.. wires.Distinct()]
         }, "Code.History.FromCards", card.Id);
         return Nodes.First(node => node.Id == card.Id);
+    }
+
+    // A card that is not chosen, reads a chosen one and is read by a chosen one, also by way of others.
+    private static GraphNodeSnapshot? Between(GraphSnapshot level, HashSet<Guid> chosen)
+    {
+        HashSet<Guid> Reach(ILookup<Guid, Guid> next)
+        {
+            var found = new HashSet<Guid>();
+            var open = new Stack<Guid>(chosen);
+            while (open.TryPop(out var id))
+                foreach (var other in next[id])
+                    if (!chosen.Contains(other) && found.Add(other)) open.Push(other);
+            return found;
+        }
+        var behind = Reach(level.Connections.ToLookup(wire => wire.SourceNodeId, wire => wire.TargetNodeId));
+        behind.IntersectWith(Reach(level.Connections.ToLookup(wire => wire.TargetNodeId, wire => wire.SourceNodeId)));
+        return level.Nodes.FirstOrDefault(node => behind.Contains(node.Id));
     }
 
     private static string In(GraphConnectionSnapshot wire) => $"in {wire.SourceNodeId} {wire.SourcePortId}";
@@ -81,13 +103,13 @@ public sealed partial class GraphWorkspaceViewModel
         }
         // The name that the author gave; a card that has only the name of its type says less than the pin.
         string Called(GraphNodeSnapshot node, string pin) => node.Name == GraphNodeDefinition.Find(node.Kind)?.Name ? pin : node.Name;
-        Guid PinOf(string key, string prefix, GraphConnectionSnapshot wire, string name)
+        Guid PinOf(string key, bool isInput, GraphConnectionSnapshot wire, string name)
         {
             if (pins.TryGetValue(key, out var known)) return known;
             var source = byId[wire.SourceNodeId];
             var type = types[source.Id].GetOutputPortType(wire.SourcePortId) ?? source.PortType;
             if (types[source.Id].GetOutputPortCategory(wire.SourcePortId) == GraphPortCategory.Signal) throw new InvalidOperationException(LocalizationService.Shared.Get("Code.SignalWire", source.Name));
-            if (GraphNodeDefinition.Find(new(prefix + type)) is not { } pin) throw new InvalidOperationException(LocalizationService.Shared.Get("Code.NoSuchPin", source.Name, GraphNodeDefinition.DisplayPortType(type)));
+            if (GraphNodeDefinition.Core.FirstOrDefault(item => item.PortType == type && (isInput ? GroupBoundarySchema.IsInput(item.Kind) : GroupBoundarySchema.IsOutput(item.Kind))) is not { } pin) throw new InvalidOperationException(LocalizationService.Shared.Get("Code.NoSuchPin", source.Name, GraphNodeDefinition.DisplayPortType(type)));
             var node = new GraphNodeSnapshot(Guid.NewGuid(), pin.Kind, Free(name), 0, 0, pin.PortType, pin.PortCategory);
             nodes.Add(node);
             pins.Add(key, node.Id);
@@ -101,7 +123,7 @@ public sealed partial class GraphWorkspaceViewModel
             {
                 var target = types[wire.TargetNodeId];
                 var label = target.InputPorts?.FirstOrDefault(port => port.Id == wire.TargetPortId)?.Name ?? "value";
-                wires.Add(wire with { SourceNodeId = PinOf(In(wire), "GroupInput", wire, Called(byId[wire.SourceNodeId], label)), SourcePortId = null });
+                wires.Add(wire with { SourceNodeId = PinOf(In(wire), true, wire, Called(byId[wire.SourceNodeId], label)), SourcePortId = null });
             }
             else if (from)
             {
@@ -114,7 +136,7 @@ public sealed partial class GraphWorkspaceViewModel
                     nodes[nodes.FindIndex(node => node.Id == source.Id)] = source with { Name = GraphNodeDefinition.Find(source.Kind)!.Name };
                     taken.Remove(called);
                 }
-                var output = PinOf(Out(wire), "GroupOutput", wire, called);
+                var output = PinOf(Out(wire), false, wire, called);
                 if (isNew) wires.Add(new(wire.SourceNodeId, output, null, wire.SourcePortId));
             }
         }

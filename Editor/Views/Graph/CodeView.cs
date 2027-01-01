@@ -246,7 +246,7 @@ public sealed class CodeView : UserControl
         gpu &= onGpu.Count == 0;
         _count.Text = LocalizationService.Shared.Get("Code.Calculations", calculations);
         // What only the GPU refuses is said above, and "on the CPU only" beside "on the GPU" reads as the opposite.
-        _sides.Text = onGpu.Count > 0 ? "" : LocalizationService.Shared.Get(cpu && gpu ? "Code.Runs.Both" : cpu ? "Code.Runs.Cpu" : gpu ? "Code.Runs.Gpu" : "Code.Runs.Here");
+        _sides.Text = onGpu.Count > 0 ? "" : LocalizationService.Shared.Get(graph.IsPictureGraph ? "Code.Runs.Picture" : cpu && gpu ? "Code.Runs.Both" : cpu ? "Code.Runs.Cpu" : gpu ? "Code.Runs.Gpu" : "Code.Runs.Here");
         _seen?.Follow(code);
         Here();
     }
@@ -315,7 +315,7 @@ public sealed class CodeView : UserControl
         if (!Dispatcher.UIThread.CheckAccess()) { Dispatcher.UIThread.Post(ShowValues); return; }
         if (_seen is not { } seen || _graph is not { } graph || _path is not { } path || graph.CodeAt(path) is not { Code: { } text }) return;
         _values.Text = string.Join('\n', CodeText.Lines(text).Select(line => line.TrimStart().StartsWith("//", StringComparison.Ordinal) || EffectReader.Guess(line) is not { } name ? "" : seen.Now(name) ?? ""));
-        ToolTip.SetTip(_values, LocalizationService.Shared.Get("Code.ValuesHelp"));
+        ToolTip.SetTip(_values, LocalizationService.Shared.Get(graph.IsPictureGraph ? "Code.ValuesHelp.Picture" : "Code.ValuesHelp"));
     }
 
     private void Here() => _line.Margin = new Thickness(0, 8 + LineHeight * (_box.Text ?? "").AsSpan(0, Math.Min(_box.CaretIndex, (_box.Text ?? "").Length)).Count('\n'), 0, 0);

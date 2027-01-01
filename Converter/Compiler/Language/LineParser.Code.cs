@@ -3,15 +3,16 @@ namespace LiberaFx.Converter.Language;
 /// <summary>One line of the text of a Code node (<see cref="CodeText"/>): an input, an output or a name, with calculations inside others and a comment behind.</summary>
 internal sealed partial class LineParser
 {
-    private bool _isCode;
+    private bool _isCode, _isPicture;
     private Func<LineParser, WireOperand, Operand>? _found;
 
     /// <param name="part">The name of a calculation inside the line, by the name of the line and its number.</param>
     /// <param name="found">Asked for each name that is read. It can add a line for it (<see cref="Extra"/>) and give that one.</param>
+    /// <param name="picture">The text stands in the graph of a picture (<see cref="CodePictures"/>).</param>
     /// <returns>The lines that this one is, in the order in which they are calculated; the last one has the name. None for a line with nothing but a comment.</returns>
-    internal static IReadOnlyList<EffectLine> ParseCode(string text, Func<string, int, string> part, Func<LineParser, WireOperand, Operand>? found)
+    internal static IReadOnlyList<EffectLine> ParseCode(string text, Func<string, int, string> part, Func<LineParser, WireOperand, Operand>? found, bool picture = false)
     {
-        var parser = new LineParser(text, code: true) { _found = found };
+        var parser = new LineParser(text, code: true) { _found = found, _isPicture = picture };
         if (parser.Now.Kind == Kind.End) return [];
         parser.Code(part);
         if (parser.Now.Kind != Kind.End) throw parser.Wrong($"{parser.Now} is too much here.");
@@ -26,6 +27,14 @@ internal sealed partial class LineParser
 
     /// <summary>A line of its own for something that is read inside another one.</summary>
     internal WireOperand Extra(LineForm form, string word, int column, params List<LineArgument> arguments) => Add(form, word, column, arguments, column);
+
+    /// <summary>A number or a vector that is a line of its own.</summary>
+    internal WireOperand Constant(LiteralOperand value)
+    {
+        if (!_isPicture) return Add(LineForm.Value, "", value.Column, [new(null, value, value.Column)], value.Column);
+        var (word, arguments) = CodePictures.Value(value);
+        return Add(LineForm.Call, word, value.Column, arguments, value.Column);
+    }
 
     private void Code(Func<string, int, string> part)
     {
@@ -52,9 +61,10 @@ internal sealed partial class LineParser
         Need('=', "after the name of the output");
         var at = Now.Column;
         var result = Whole();
+        if (_isPicture && result is LiteralOperand number) result = Constant(number);
         if (isOutput)
         {
-            var value = result as WireOperand ?? Add(LineForm.Value, "", at, [new(null, result, at)], at);
+            var value = result as WireOperand ?? (result is LiteralOperand own ? Constant(own) : throw Error(at, "A value is missing."));
             _lines.Add(new(LineForm.Output, name, "output", first.Column, [new(null, value, at)]));
         }
         else if (result is WireOperand { Pin: null } wire && _lines.Count > 0 && wire.Name == _lines[^1].Name) _lines[^1] = _lines[^1] with { Name = name };

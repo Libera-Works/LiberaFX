@@ -34,6 +34,8 @@ public static class PictureTypes
         JsonElement? Value(string id) => (node.Parameters?.FirstOrDefault(item => item.Id == id)?.Value ?? definition.Parameters.FirstOrDefault(item => item.Id == id)?.DefaultValue) is
             { ValueKind: JsonValueKind.Number } value ? value : null;
         if (Value("parameterWidth") is { } width) return width.TryGetInt32(out var count) && count is >= 1 and <= 4 ? Widths[count - 1] : null;
+        // A channel that is a pin of the card gets a number of its own while the effect plays.
+        if (definition.Kind.Value == "ImageConstant" && ProceduralGraph.HasExposed(node.Parameters)) return "FloatX4";
         var channels = ((string[])["red", "green", "blue", "alpha"]).Select(id => Value(id)?.GetDouble()).ToArray();
         return channels.Distinct().Count() == 1 && channels[0] is not null ? "Float" : "FloatX4"; // as often an offset or a size as a colour
     }

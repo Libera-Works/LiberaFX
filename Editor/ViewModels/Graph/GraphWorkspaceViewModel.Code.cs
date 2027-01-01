@@ -16,15 +16,15 @@ public sealed partial class GraphWorkspaceViewModel
     public bool IsCodeGraph => _graphPath.Count > 0 && _inlinePathExists && GraphAt(_rootSnapshot, _graphPath)?.Code is not null;
     public bool IsCanvasShown => !IsCpuParticleOverview && !IsCodeGraph;
 
-    public bool CanCreateCode => _graphPath.Count < MaxGraphDepth && !IsCodeGraph && !IsPictureGraph && CanCreateNode(GraphNodeKind.GraphGroup, out _);
+    public bool CanCreateCode => _graphPath.Count < MaxGraphDepth && !IsCodeGraph && CanCreateNode(GraphNodeKind.GraphGroup, out _);
 
-    /// <summary>A Code node cannot stand here yet (<see cref="GroupPlaces.IsCodeInPicture"/>).</summary>
-    internal bool IsPictureGraph => CurrentPlace is NodePlace.ProceduralTexture or NodePlace.ProceduralMaterial;
+    /// <summary>Each value is a picture here: a text speaks the nodes of pictures (<see cref="CodePictures"/>).</summary>
+    internal bool IsPictureGraph => CodePictures.IsPlace(CurrentPlace);
 
     public GraphNodeViewModel CreateCodeNode(double? x = null, double? y = null) => CreateCodeNode(NewCode, x, y);
 
     internal GraphNodeViewModel CreateCodeNode(string text, double? x = null, double? y = null, string? name = null) =>
-        CreateNodeCore(GraphNodeKind.GraphGroup, x, y, false, makeChild: card => CodeText.Read(text, card).Graph, name: string.IsNullOrWhiteSpace(name) ? LocalizationService.Shared.Get("Code.Name") : name.Trim());
+        CreateNodeCore(GraphNodeKind.GraphGroup, x, y, false, makeChild: card => CodeText.Read(text, card, null, CurrentPlace).Graph, name: string.IsNullOrWhiteSpace(name) ? LocalizationService.Shared.Get("Code.Name") : name.Trim());
 
     /// <summary>The graph of a Code node from the document down; null when the card is none.</summary>
     internal Guid[]? CodePath(GraphNodeViewModel node) => node.ChildGraph?.Code is null ? null
@@ -52,9 +52,10 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>How many calculations the text has, and whether both sides can do them.</summary>
     internal static (int Calculations, bool Cpu, bool Gpu) CodeCost(GraphSnapshot code)
     {
+        // A number beside a sign is a node of its own in a picture, and nobody calls it a calculation.
         bool Runs(NodePlace place) => NodeAvailability.Problems(code, place, []).All(problem => problem.Plays);
         return (code.Nodes.Count(node => !GroupBoundarySchema.IsInput(node.Kind) && !GroupBoundarySchema.IsOutput(node.Kind) && !EffectReader.IsClosed(node.Kind) &&
-            node.Kind != NamedValues.Declaration && node.ReadsParameter is null), Runs(NodePlace.CpuUpdate), Runs(NodePlace.GpuUpdate));
+            node.Kind != NamedValues.Declaration && node.Kind.Value != "ImageConstant" && node.ReadsParameter is null), Runs(NodePlace.CpuUpdate), Runs(NodePlace.GpuUpdate));
     }
 
     internal NodePlace CodePlaceOf(IReadOnlyList<Guid> path) => NodeAvailability.PlaceOf(_document._rootSnapshot, path);
@@ -119,6 +120,8 @@ public sealed partial class GraphWorkspaceViewModel
             Connections = wires,
             Nodes = name is null ? GraphAt(after, parent)!.Nodes : [.. GraphAt(after, parent)!.Nodes.Select(node => node.Id == path[^1] ? node with { Name = name } : node)]
         });
+        // A value of an image node can be a pin of the picture's card.
+        if (CodePictures.IsPlace(CodePlaceOf(path))) after = DropLostPins(after);
         var selected = Nodes.FirstOrDefault(node => node.Id == path[^1]);
         void Edit() => ExecuteEdit(new ReplaceGraphSnapshotCommand(this, before, after, LocalizationService.Shared.Get("Code.History.Edit")) { Canvas = [.. _graphPath] });
         if (typing) TypeFormula(Edit);
@@ -132,6 +135,34 @@ public sealed partial class GraphWorkspaceViewModel
         if (lost.Length > 0) SetConnectionStatus("Code.WiresGone", lost.Length);
         CodeChanged?.Invoke();
         return lost;
+    }
+
+    /// <summary>Pasted nodes with the texts read again that come from the other kind of graph: <c>a * 2</c> is another node in a picture. What a line cannot say here is a mistake of the text.</summary>
+    private GraphSnapshot WithCodeForHere(GraphSnapshot pasted)
+    {
+        var place = CurrentPlace;
+        var changed = new HashSet<Guid>();
+        GraphSnapshot Of(GraphSnapshot graph) => graph.Nodes.All(node => node.Kind != GraphNodeKind.GraphGroup || node.ChildGraph is null) ? graph : graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node =>
+            {
+                if (node.Kind != GraphNodeKind.GraphGroup || node.ChildGraph is not { } child) return node;
+                if (child.Code is not { } text) return node with { ChildGraph = Of(child) };
+                if (child.Nodes.All(item => GroupBoundarySchema.IsInput(item.Kind) || GroupBoundarySchema.IsOutput(item.Kind)) || PictureTypes.IsPicture(child.Nodes) == CodePictures.IsPlace(place)) return node;
+                changed.Add(node.Id);
+                var read = CodeText.Read(text, node.Id, child, place).Graph;
+                return node with { ChildGraph = child with { Nodes = read.Nodes, Connections = read.Connections } };
+            })]
+        };
+        var here = Of(pasted);
+        if (changed.Count == 0) return pasted;
+        // An output can have another type now, which its wire does not take.
+        bool Fits(GraphConnectionSnapshot wire)
+        {
+            try { GraphValidator.Validate(here with { Connections = [wire] }); return true; }
+            catch (Exception error) when (error is InvalidDataException or InvalidOperationException or ArgumentException or KeyNotFoundException) { return false; }
+        }
+        return here with { Connections = [.. here.Connections.Where(wire => !changed.Contains(wire.SourceNodeId) && !changed.Contains(wire.TargetNodeId) || Fits(wire))] };
     }
 
     /// <summary>The text of a Code node is another one.</summary>

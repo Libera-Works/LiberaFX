@@ -11,6 +11,9 @@ public static partial class EffectReader
         /// <summary>The card of each graph that is a text; empty for a module, which has none.</summary>
         private readonly Dictionary<string, Guid> _cards = new(StringComparer.Ordinal);
 
+        private readonly HashSet<string> _pictures = new(StringComparer.Ordinal);
+        private bool IsInPicture(string path) => path == EffectFile.Main ? file.Settings[CodeText.PictureKey] is JsonValue value && value.TryGetValue(out bool picture) && picture : _pictures.Contains(path);
+
         private bool IsCode(string path, GraphNodeKind? owner, EffectGraphText text)
         {
             var settings = path == EffectFile.Main ? file.Settings : text.Settings;
@@ -31,9 +34,9 @@ public static partial class EffectReader
             }
             var pins = ((path == EffectFile.Main ? file.Settings : text.Settings)[CodeText.PinsKey] as JsonArray)?.Select(Text).OfType<string>().ToArray() ?? [];
             // Somebody who repaired the text in the file has done with them.
-            if (pins.Length > 0 && !ReadCode(string.Join('\n', text.Code), _cards[path], new Dictionary<string, Guid>(), null).HasMistakes) pins = [];
-            var rows = CodeText.Rows(text.Code, line => Closed(path, line), pins);
-            var graph = new GraphReading(this, path, new() { Code = text.Code, Ids = text.Ids, Rest = text.Rest }, GraphNodeKind.GraphGroup, 0, rows).Run(places);
+            if (pins.Length > 0 && !ReadCode(string.Join('\n', text.Code), _cards[path], new Dictionary<string, Guid>(), null, IsInPicture(path)).HasMistakes) pins = [];
+            var rows = CodeText.Rows(text.Code, line => Closed(path, line), pins, IsInPicture(path));
+            var graph = new GraphReading(this, path, new() { Code = text.Code, Ids = text.Ids, Rest = text.Rest }, IsInPicture(path) ? CodePictures.Owner : GraphNodeKind.GraphGroup, 0, rows).Run(places);
             return graph with { Code = string.Join('\n', text.Code) };
         }
 
@@ -105,11 +108,13 @@ public static partial class EffectReader
             }
         }
 
-        private static (GraphNodeDefinition? Definition, GraphNodeKind Kind) IdentifyCode(EffectLine line)
+        private (GraphNodeDefinition? Definition, GraphNodeKind Kind) IdentifyCode(EffectLine line)
         {
+            if (IsPicture(owner) && line.Form == LineForm.Call && EffectCalls.Find(line.Word) is var called && (called is null || !ImageNodeCatalog.Has(called.Kind) && CodeText.Refusal(called) is null))
+                throw LineParser.Error(line.WordColumn, CodePictures.NoCall(line.Word));
             if (line.Form == LineForm.Call && line.Word == EffectCalls.Unknown) throw LineParser.Error(line.WordColumn, $"There is no call '{line.Word}'.");
             (GraphNodeDefinition? Definition, GraphNodeKind Kind) found;
-            try { found = IdentifyLine(line, GraphNodeKind.GraphGroup, allowUnknown: false); }
+            try { found = IdentifyLine(line, owner, allowUnknown: false); }
             catch (LineSyntaxException error) when (line.Form == LineForm.Call && error.Message == $"There is no call '{line.Word}'.")
             {
                 throw LineParser.Error(error.Column, error.Message + NearNames.Hint(line.Word, EffectCalls.All.Where(call => !call.StartsWith("LiberaFx.", StringComparison.Ordinal) && CodeText.Refusal(EffectCalls.Find(call)!) is null)));

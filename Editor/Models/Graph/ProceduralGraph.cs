@@ -113,6 +113,9 @@ public static class ProceduralGraph
 
     public static bool CanExpose(GraphNodeKind kind, string parameterId) => Exposable(kind).Any(value => value.Id == parameterId);
 
+    /// <summary>Whether a value of the node is a pin of the card that has the graph.</summary>
+    public static bool HasExposed(IReadOnlyList<NodeParameterSnapshot>? parameters) => Exposed(parameters).Any(id => id.Length > 0);
+
     public static bool IsExposed(IReadOnlyList<NodeParameterSnapshot>? parameters, string parameterId) => Exposed(parameters).Contains(parameterId);
 
     /// <summary>The value of <see cref="ExposedParameter"/> with one value exposed or not.</summary>

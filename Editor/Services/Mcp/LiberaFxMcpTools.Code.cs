@@ -14,7 +14,7 @@ public sealed partial class LiberaFxMcpTools
 {
     [McpServerTool(Name = "libera_graph_set_code", Destructive = false, OpenWorld = false)]
     [Description("Write the whole text of a Code node, as one undoable edit: a calculation as lines instead of many cards. Without nodeId a new one is made, or the one whose text is open takes it. A text with a mistake changes nothing; the answer names every mistake with its line and column. Returns the node ID and its pins with the IDs for libera_graph_connect_nodes.")]
-    [McpToolHelp("One line for each value. 'name : input Type = value' is an input (Scalar, Int, Bool, Vector2, Vector3, Vector4, Color, Matrix), 'output name = value' an output, 'name = value' a value that other lines read by its name; the order of the lines does not matter. // begins a comment. Calculations: + - * /, brackets, calls of nodes such as clamp(x, 0, 1) or noise3d(position, frequency: 2), vectors (x, y, z), parts such as velocity.x. Conditions: < <= == != >= >, and, or, not, and 'condition ? a : b', which calculates both sides. No Signals, no curves and no nodes with a graph inside: put their cards outside and bring the value in by an input. A pin keeps its ID and its wires while its name stays; a wire whose pin is gone is removed and returned in lostWires. libera_graph_read shows the text of a Code node as childGraph.code.")]
+    [McpToolHelp("One line for each value. 'name : input Type = value' is an input (Scalar, Int, Bool, Vector2, Vector3, Vector4, Color, Matrix), 'output name = value' an output, 'name = value' a value that other lines read by its name; the order of the lines does not matter. // begins a comment. Calculations: + - * /, brackets, calls of nodes such as clamp(x, 0, 1) or noise3d(position, frequency: 2), vectors (x, y, z), parts such as velocity.x. Conditions: < <= == != >= >, and, or, not, and 'condition ? a : b', which calculates both sides. In the graph of a Procedural Texture or Material every value is a picture: the same calls mean the image nodes (sin(x), max(a, b), vector2(x, y)), what only a picture has begins with image. (image.uv, image.textureSample(uv: …), image.noise(…)), s.alpha or s.x is one channel, and there are no conditions: step(x, edge) gives 1 from the edge on. No Signals, no curves and no nodes with a graph inside: put their cards outside and bring the value in by an input. A pin keeps its ID and its wires while its name stays; a wire whose pin is gone is removed and returned in lostWires. libera_graph_read shows the text of a Code node as childGraph.code.")]
     public static Task<string> SetCode(ActiveGraphProvider activeGraph,
         [Description("The complete text, with \\n between the lines.")] string code,
         [Description("GUID of a Code node in the current graph. Omit it to make a new one.")] string? nodeId = null,
@@ -29,7 +29,7 @@ public sealed partial class LiberaFxMcpTools
             IReadOnlyList<string> lost = [];
             if (nodeId is null && !graph.IsCodeGraph)
             {
-                if (!graph.CanCreateCode) throw new McpException(graph.IsPictureGraph ? "This is the graph of a picture, and " + GroupPlaces.NoCodeInPicture : "A Code node cannot be made in the open graph.");
+                if (!graph.CanCreateCode) throw new McpException("A Code node cannot be made in the open graph.");
                 RequireCode(code, Guid.NewGuid(), null, graph.CurrentPlace);
                 var made = graph.CreateCodeNode(code, x, y, name);
                 path = [.. graph.GraphPath, made.Id];
@@ -66,7 +66,7 @@ public sealed partial class LiberaFxMcpTools
         if (withText) result["code"] = graph.Code;
         result["inputs"] = Pins(GroupBoundarySchema.IsInput, GroupBoundarySchema.InputPortId);
         result["outputs"] = Pins(GroupBoundarySchema.IsOutput, GroupBoundarySchema.OutputPortId);
-        if (graph.Nodes.Any(node => EffectReader.IsClosed(node.Kind)) && CodeText.Read(graph.Code!, Guid.Empty) is { HasMistakes: true } read)
+        if (graph.Nodes.Any(node => EffectReader.IsClosed(node.Kind)) && CodeText.Read(graph.Code!, Guid.Empty, graph) is { HasMistakes: true } read)
             result["mistakes"] = new JsonArray([.. read.Problems.Where(problem => problem.Kind != EffectProblemKind.Note).Select(problem => (JsonNode)$"line {problem.Line}, column {problem.Column}: {problem.Message}")]);
         return result;
     }
