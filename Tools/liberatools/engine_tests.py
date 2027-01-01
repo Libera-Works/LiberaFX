@@ -242,10 +242,11 @@ class Scene:
         """An object of the engine that feels the published Fields. Read.felt[name] has what it feels at each of these places."""
         return self._add('receiver', source=name, tags=list(tags), points=[{'numbers': list(point)} for point in asks])
 
-    def body(self, name: str, position: tuple) -> 'Scene':
+    def body(self, name: str, position: tuple, middle: tuple = (0, 0, 0), feels: tuple = ()) -> 'Scene':
         """A rigid body of the engine: a ball of 0.25 m and 5 kg that nothing slows down or pulls. Read.bodies[name] is its speed. Only steps that are
-        rendered move it."""
-        return self._add('body', source=name, position=list(position))
+        rendered move it. middle: its centre of mass, from its position. feels: the tags of a Field Receiver on it, which pushes nothing;
+        Read.felt[name] has the one thing that it felt last."""
+        return self._add('body', source=name, position=list(position), scale=list(middle), tags=list(feels))
 
     def box(self, middle: tuple, size: tuple) -> 'Scene':
         """A solid box of the engine, which a camera sees."""
@@ -303,8 +304,8 @@ class Scene:
     def stop(self, of: int = 0) -> 'Scene':
         return self._add('stop', of=of)
 
-    def restart(self, of: int = 0) -> 'Scene':
-        return self._add('restart', of=of)
+    def restart(self, of: int = 0, answer: str = '') -> 'Scene':
+        return self._add('restart', of=of, answer=answer)
 
     def pause(self, on: bool = True, of: int = 0) -> 'Scene':
         return self._add('pause', on=on, of=of)
@@ -324,9 +325,18 @@ class Scene:
         """The component or node brings this platform profile from the next start on, or none."""
         return self._add('profile', source=text, of=of)
 
+    def take_out(self, out: bool = True, of: int = 0) -> 'Scene':
+        """The game takes the component or node out of the scene, or puts it back: an object that is switched off, a component that is not
+        registered, a node outside the tree."""
+        return self._add('takeOut', on=out, of=of)
+
     def prepare(self, hosts: int, of: int = 0) -> 'Scene':
         """The game prepares so many playbacks of the effect, as while it loads."""
         return self._add('prepare', frames=hosts, of=of)
+
+    def lose_package(self, of: int = 0) -> 'Scene':
+        """The component or node has no package from here on."""
+        return self._add('losePackage', of=of)
 
     def lose(self, count: int) -> 'Scene':
         """The graphics card loses the next so many grids of fluids that the CPU has asked for."""
@@ -626,7 +636,8 @@ class Record:
         self.pictures: dict[str, Picture] = {}
         self.beside: dict[str, Picture] = {}   # of the second camera
         self.water: dict[str, Water] = {}
-        self.told: list[str] = raw.get('told', [])   # the warnings of the plugin in the log of the engine
+        self.told: list[str] = raw.get('told', [])   # the warnings and errors of the plugin in the log of the engine
+        self.errors: list[str] = raw.get('errors', [])   # what the error event of the effects has said
         self.error: str = raw.get('error', '')
         self.reads = {name: Read(read) for name, read in raw.get('reads', {}).items()}
         self.frames: dict[str, int] = raw.get('frames', {})

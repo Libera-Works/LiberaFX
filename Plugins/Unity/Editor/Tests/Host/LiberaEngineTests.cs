@@ -53,8 +53,8 @@ namespace LiberaFx.Unity.Editor
         static StringBuilder reads, counts, answers;
         static readonly List<string> heard = new List<string>(), signals = new List<string>();
         static readonly Dictionary<string, LiberaFxEffectAsset> packages = new Dictionary<string, LiberaFxEffectAsset>();
-        static readonly List<string> told = new List<string>();
-        static void Hear(string text, string stack, LogType type) { if (type == LogType.Warning && text.Contains("LIBERA FX")) lock (told) told.Add(text); }
+        static readonly List<string> told = new List<string>(), errors = new List<string>(); // the log, and the Error events
+        static void Hear(string text, string stack, LogType type) { if ((type == LogType.Warning || type == LogType.Error) && (text.Contains("LIBERA FX") || text.Contains("LiberaFx"))) lock (told) told.Add(text); }
         static string Fixtures => Environment.GetEnvironmentVariable("LIBERAFX_ENGINE_TESTS_FIXTURES");
 
         const string NextScene = "Assets/LiberaEngineTestsNext.unity";
@@ -114,6 +114,7 @@ namespace LiberaFx.Unity.Editor
                 counts = new StringBuilder();
                 answers = new StringBuilder();
                 lock (told) told.Clear();
+                errors.Clear();
                 Application.logMessageReceivedThreaded += Hear;
                 var wrong = "";
                 var late = LiberaGpuWork.LateLoads;
@@ -151,7 +152,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxQuality.Tier = -1;
                 LiberaGpuCopies.LoseNext = 0;
                 File.WriteAllText(Path.Combine(output, scene.name + ".json"),
-                    $"{{\"error\":{Quoted(wrong)},\"reads\":{{{reads}}},\"frames\":{{{counts}}},\"answers\":{{{answers}}},\"told\":[{string.Join(",", told.Select(Quoted))}]}}");
+                    $"{{\"error\":{Quoted(wrong)},\"reads\":{{{reads}}},\"frames\":{{{counts}}},\"answers\":{{{answers}}},\"told\":[{string.Join(",", told.Select(Quoted))}],\"errors\":[{string.Join(",", errors.Select(Quoted))}]}}");
                 yield return null;
             }
         }
@@ -238,6 +239,7 @@ namespace LiberaFx.Unity.Editor
             if (wanted.profile != "") BringProfile(effect, wanted.profile);
             if (wanted.whenFinished != "") effect.WhenFinished = LiberaFxWhenFinished.Disable;
             if (wanted.interpolate != "") effect.RenderInterpolation = wanted.interpolate == "on";
+            effect.Error += (_, message) => errors.Add(message);
             if (effects.Count == 1)
                 effect.SignalReceived += item =>
                 {
@@ -253,7 +255,7 @@ namespace LiberaFx.Unity.Editor
         static LiberaFxUnityRenderAssetBinding Bound(Shape wanted) => new LiberaFxUnityRenderAssetBinding
         {
             assetIdentity = wanted.identity, defaultMaterials = new[] { new Material(Shader.Find("Libera/GPU Model Unlit")) },
-            mesh = wanted.shape == "cube" ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : wanted.shape == "plane" ? Plane() : Cone(),
+            mesh = wanted.shape.EndsWith("cube") ? UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx")) : wanted.shape == "plane" ? Plane() : Cone(),
         };
 
         // The model is white without a light, as its default material here.
@@ -444,6 +446,12 @@ namespace LiberaFx.Unity.Editor
                         body.gameObject.AddComponent<SphereCollider>().radius = .25f;
                         body.transform.position = Vector(step.position);
                         (body.mass, body.useGravity, body.linearDamping, body.sleepThreshold) = (5, false, 0, 0);
+                        body.centerOfMass = Vector(step.scale);
+                        if (step.tags.Length == 0) break;
+                        var feels = body.gameObject.AddComponent<LiberaFxFieldReceiver>();
+                        feels.tags.AddRange(step.tags);
+                        feels.forceScale = 0;
+                        receivers[step.source] = (feels, Array.Empty<Numbers>());
                         break;
                     case "physicsRate": Time.fixedDeltaTime = 1f / step.frames; break;
                     case "water": KeepWater(effect, scene.name + "." + step.name); break;
@@ -458,7 +466,7 @@ namespace LiberaFx.Unity.Editor
                     case "finish": Require(effect, effect.Finish(step.seconds), "Finish"); break;
                     case "stop": Require(effect, effect.Stop(), "Stop"); break;
                     case "restart":
-                        Require(effect, effect.Restart(), "Restart");
+                        result = effect.Restart();
                         if (effect == first) played = 0;
                         break;
                     case "pause":
@@ -498,6 +506,10 @@ namespace LiberaFx.Unity.Editor
                         shown = next;
                         break;
                     case "profile": BringProfile(effect, step.source); break;
+                    case "takeOut": effect.gameObject.SetActive(!step.on); break;
+                    case "losePackage":
+                        typeof(LiberaFxEffect).GetField("package", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(effect, null);
+                        break;
                     case "prepare":
                         typeof(LiberaFxEffect).GetField("preparedHostCapacity", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(effect, step.frames);
                         result = effect.Prewarm();
@@ -548,9 +560,11 @@ namespace LiberaFx.Unity.Editor
             var topologies = new List<string>();
             var blended = new List<string>();
             for (var index = 0; index < effects.Count; ++index) Read(effects[index], scene.effects[index], step.onlyIds, states, systems, births, gpuSystems, published, instances, topologies, blended);
-            var felt = receivers.Select(item => Quoted(item.Key) + ":[" + string.Join(",", item.Value.asks.Select(ask =>
+            // One without places feels now what it feels in a step of the physics.
+            foreach (var item in receivers.Values.Where(item => !item.asks.Any())) item.receiver.SendMessage("FixedUpdate");
+            var felt = receivers.Select(item => Quoted(item.Key) + ":[" + string.Join(",", item.Value.asks.Select(ask => item.Value.receiver.QueryAt(Vector(ask.numbers)))
+                .DefaultIfEmpty(item.Value.receiver.LastSample).Select(sample =>
             {
-                var sample = item.Value.receiver.QueryAt(Vector(ask.numbers));
                 return Row(sample.count, sample.influence, sample.force.x, sample.force.y, sample.force.z);
             })) + "]");
             reads.Append(reads.Length > 0 ? "," : "")

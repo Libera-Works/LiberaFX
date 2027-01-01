@@ -20,6 +20,7 @@ var bodies := {}   # name -> RigidBody3D
 var probe: Variant   # asks the world about shared names
 var heard: Array[String] = []
 var signals: Array = []
+var errors: Array = []   # what the signal failed said
 
 
 func _initialize() -> void:
@@ -52,6 +53,7 @@ func run() -> void:
 		record["error"] = await play(scene, fixtures, record)
 		OS.remove_logger(warnings)
 		record["told"] = warnings.told
+		record["errors"] = errors
 		if players:
 			players[0]._test_lose_fluid_readbacks(0)
 		Engine.physics_ticks_per_second = 60
@@ -83,6 +85,7 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 	probe = null
 	heard = []
 	signals = []
+	errors = []
 	var packages := {}
 	stage = root
 	if not current_scene: # as in a game, which changeScene replaces
@@ -117,6 +120,7 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 					heard.append(event.name)
 					signals.append([event.name] + Array(event.values)))
 		players.append(player)
+		player.failed.connect(func(_code: int, message: String) -> void: errors.append(message))
 		if effect["interpolate"] != "" and player.set_render_interpolation(effect["interpolate"] == "on") != 0:
 			return "Render Interpolation: " + player.get_gpu_error()
 		for texture in effect["textures"]:
@@ -283,6 +287,14 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 				ball.shape = SphereShape3D.new()
 				ball.shape.radius = 0.25
 				body.add_child(ball)
+				body.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+				body.center_of_mass = vector(step["scale"])
+				if step["tags"]:
+					var feels: Node3D = ClassDB.instantiate("LiberaFieldReceiver")
+					feels.tags = PackedStringArray(step["tags"])
+					feels.force_scale = 0
+					body.add_child(feels)
+					receivers[step["source"]] = [feels, []]
 				stage.add_child(body)
 				await physics_frame
 				await physics_frame   # now others can find it
@@ -322,8 +334,7 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 			"stop":
 				player.stop()
 			"restart":
-				if player.restart() != 0:
-					return "Restart: " + player.get_gpu_error()
+				result = player.restart()
 				player.set_process_internal(false)
 			"pause":
 				player.set_paused(step["on"])
@@ -362,6 +373,13 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 				next.make_current()
 			"profile":
 				bring_profile(player, step["source"])
+			"takeOut":
+				if step["on"]:
+					holders[int(step["of"])].remove_child(player)
+				else:
+					holders[int(step["of"])].add_child(player)
+			"losePackage":
+				player.package = null
 			"prepare":
 				result = player.prewarm(int(step["frames"]), 1)
 			"play":
@@ -401,8 +419,10 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 				for name in receivers:
 					var receiver: Node3D = receivers[name][0]
 					found["pushes"] = receiver.get_last_physics_event_count()
-					found["felt"][name] = receivers[name][1].map(func(at: Vector3) -> Array:
-						var sample: Dictionary = receiver.query_at(at)
+					if not receivers[name][1]:   # it feels now what it feels in a step of the physics
+						receiver.notification(Node.NOTIFICATION_INTERNAL_PHYSICS_PROCESS)
+					var samples: Array = receivers[name][1].map(func(at: Vector3) -> Dictionary: return receiver.query_at(at))
+					found["felt"][name] = (samples if samples else [receiver.get_last_sample()]).map(func(sample: Dictionary) -> Array:
 						var force: Vector3 = sample["force"]
 						return [sample["count"], sample["influence"], force.x, force.y, -force.z])
 				for name in bodies:
@@ -458,7 +478,7 @@ func read(player: Variant, effect: Dictionary, only_ids: bool, found: Dictionary
 			if field.has("grids"):
 				gathers.append(int(field["grids"]))
 		simulated = player._test_fluid_times()
-	found["effects"].append({"drawn": int(stats.get("ribbon_vertices", 0)), "fluids": fluids, "points": points, "gathers": gathers, "simulated": simulated, "ribbons": Marshalls.raw_to_base64(topology["vertices"].to_byte_array()) if topology.get("vertices") else "",
+	found["effects"].append({"drawn": int(stats.get("ribbon_vertices", 0)) + stats.get("cpu_metaballs", []).reduce(func(sum: int, ball: Dictionary) -> int: return sum + int(ball["vertices"]), 0), "fluids": fluids, "points": points, "gathers": gathers, "simulated": simulated, "ribbons": Marshalls.raw_to_base64(topology["vertices"].to_byte_array()) if topology.get("vertices") else "",
 		"joined": [int(topology.get("compute_updates", 0)), int(topology.get("cpu_updates", 0))], "particles": int(player.get_statistics().get("cpu_particles", 0)), "unborn": int(player.get_statistics().get("counters", {}).get("gpuEventSpawns", {}).get("value", 0)), "playing": player.is_playing(), "error": player.get_gpu_error(), "time": player.get_effect_time(), "blend": player.get_render_blend(),
 		"together": int(stats.get("simulation_shared_frame_effects", 0)), "values": values, "nodes": nodes})
 	for group in effect["instances"]:
