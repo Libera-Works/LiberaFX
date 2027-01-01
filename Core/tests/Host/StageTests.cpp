@@ -94,7 +94,7 @@ struct Game final {
         {
             ++scopeChanges;
             const auto& change = changes[index];
-            const auto place = change.slot + 1000 * static_cast<std::uint32_t>(change.user);
+            const auto place = change.slot + 1000000 * static_cast<std::uint32_t>(change.user);
             if (change.began) LIBERAFX_CHECK(drawn.emplace(place, Drawn{change.user, change.event.instanceId, change.play}).second);
             else
             {
@@ -575,7 +575,7 @@ void scopes()
     same(game.frame(), "a1.spawn", "the first stage");
     LIBERAFX_CHECK(game.drawn.size() == 1);
     for (auto index = 0; index < 7; ++index) (void)game.frame();
-    LIBERAFX_CHECK(game.drawn.size() == 1 && game.drawn.count(0 + 1000 * 'a') + game.drawn.count(1 + 1000 * 'a') == 1);
+    LIBERAFX_CHECK(game.drawn.size() == 1 && game.drawn.count(0 + 1000000 * 'a') + game.drawn.count(1 + 1000000 * 'a') == 1);
     // A Force by the game: with the player, its scope goes at once.
     auto forced = SpawnableScope{};
     LIBERAFX_CHECK(game[0].stop() == Result::Ok);
