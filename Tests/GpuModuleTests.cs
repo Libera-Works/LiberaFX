@@ -30,11 +30,6 @@ internal static class GpuModuleTests
         GraphValidator.ValidateDocument(graph);
         Require(Services.Gpu.GpuRootLifetime.Of(graph) is { Unbounded.Count: 0, Seconds: > 2.9 and < 3.1 }, "The edited graph knows the longest life of the GPU row, which a group in its kernel sets.");
         VerifyLifeInEditor(graph);
-        // The bundled file is what this code makes today; if not: --regenerate-samples Editor/Assets/Samples GpuStandardModules.
-        var bundled = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", ParticleSamples.GpuStandardModules + ".lfxproj"));
-        Require(GraphSnapshot.SameModule(Load(SampleRegeneration.Bytes(graph)), Load(bundled)),
-            "The bundled GpuStandardModules sample is as its generator makes it.");
-        static GraphSnapshot Load(byte[] file) => new ProjectFileService().LoadAsync(new MemoryStream(file)).GetAwaiter().GetResult().Graph;
         var package = SpawnableGroupPackage.Compile(graph);
         Require(package.CpuPrograms.Length > 0 && package.RootGpuPrograms.Length > 0, "The sample compiles its CPU and GPU rows.");
         var row = ParticleSamples.GpuModulesProgram();

@@ -277,17 +277,21 @@ public static partial class ParticleSamples
     // Height = noise - distance from the middle. Drawn where height + the Left value reaches the Cutoff. The second tone: the
     // same height read again a little toward the light (up and left); where it is higher there, the pixel lies in its shade.
     private static readonly ProceduralPixelOperation PuffNoise = Clouds(0, 2, 2, 3, .5f, 3, 5, 320), StreakNoise = Clouds(0, 3, 1, 3, .6f, 0, 1, 9.6f);
-    private static readonly ProceduralRecipe PuffMaterial = ToonSmoke(PuffNoise, [-.09f, -.13f],
+    private static readonly ProceduralRecipe PuffMaterial = ToonSmoke("puff", PuffNoise, [-.09f, -.13f],
         [.50f, .58f, .77f, 1, .95f, .97f, 1, 1], .9f, .015f, 1.1f);
-    private static readonly ProceduralRecipe StreakMaterial = ToonSmoke(StreakNoise, [-.1f, 0],
+    private static readonly ProceduralRecipe StreakMaterial = ToonSmoke("streak", StreakNoise, [-.1f, 0],
         [.40f, .48f, .70f, 1, .56f, .64f, .83f, 1], .98f, -.9f, .9f);
 
     // Tones are written as seen on the screen; a material's colours are linear.
     private static float Linear(float value) => MathF.Pow(value, 2.2f);
 
-    private static ProceduralPixelOperation Param(string name) => Pixel(38, 0, 0, [0, 0, 1, 0]) with { ParameterName = name };
+    // Its id names the link of the renderer, so it is the same each time the sample is made.
+    private static ProceduralPixelOperation Param(string material, string name) => Pixel(38, 0, 0, [0, 0, 1, 0]) with
+    {
+        Id = new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"LiberaFx.sample:FieldSmokeSwirl:{material}:{name}")).AsSpan(0, 16)), ParameterName = name
+    };
 
-    private static ProceduralRecipe ToonSmoke(ProceduralPixelOperation noise, float[] light, float[] tones, float cutoff, float threshold, float darken) =>
+    private static ProceduralRecipe ToonSmoke(string material, ProceduralPixelOperation noise, float[] light, float[] tones, float cutoff, float threshold, float darken) =>
         ProceduralResourceSchema.Default("ProceduralMaterial") with
         {
             Operations =
@@ -295,9 +299,9 @@ public static partial class ParticleSamples
                 Pixel(36, 0, 0, []), Pixel(17, 0, 1, []), Scrolled(2, noise), Pixel(30, 3, 0, [0]), Pixel(5, 0, 0, [.5f, .5f, 2]), Pixel(19, 4, 5, []), // 6: height
                 Pixel(3, 0, 0, [1, 1, light[0], light[1]]), Pixel(3, 3, 0, [1, 1, light[0], light[1]]), Pixel(30, 8, 0, [0]), Pixel(5, 7, 0, [.5f, .5f, 2]),
                 Pixel(19, 9, 10, []), Pixel(19, 6, 11, []),                                                                          // 12: lit side
-                Param("Light"), Pixel(28, 13, 0, [0]), Pixel(1, 0, 0, [1, 1, 1, 1]), Pixel(19, 14, 15, []),                       // 16: -1 at the hole
+                Param(material, "Light"), Pixel(28, 13, 0, [0]), Pixel(1, 0, 0, [1, 1, 1, 1]), Pixel(19, 14, 15, []),                       // 16: -1 at the hole
                 Pixel(1, 0, 0, [darken, darken, darken, darken]), Pixel(18, 16, 17, []), Pixel(17, 12, 18, []),                      // 19
-                Pixel(27, 19, 0, [.. tones.Select(Linear), threshold, threshold + .005f]), Param("Left"), Pixel(17, 6, 21, []), Pixel(29, 20, 22, [])
+                Pixel(27, 19, 0, [.. tones.Select(Linear), threshold, threshold + .005f]), Param(material, "Left"), Pixel(17, 6, 21, []), Pixel(29, 20, 22, [])
             ],
             OutputRegister = 23, Blend = "masked", Cutoff = cutoff, DoubleSided = true
         };

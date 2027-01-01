@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "assetId": "d435b639-c26a-47d3-94a5-278cfc308449",
   "settings": {
     "AutoDestroyWhenIdle": false,
     "Seed": {
@@ -24,7 +25,7 @@
             },
             "animationInfo": {
               "type": "string",
-              "value": "{\"hash\":\"F577A055BAB24DFBCBF53CCB975F7DB9D445BDF1B67644DA76225E972D993CDF\",\"clip\":\"Fly\",\"clips\":[\"Fly\"],\"pieces\":true,\"vertices\":108,\"triangles\":142,\"pieceCount\":6,\"frames\":487,\"frameRate\":120.03522,\"loop\":true,\"seconds\":4.0571427,\"textureBytes\":46848,\"size\":[0.31169295,0.28071564,0.2786817]}"
+              "value": "{\"hash\":\"F577A055BAB24DFBCBF53CCB975F7DB9D445BDF1B67644DA76225E972D993CDF\",\"clip\":\"Fly\",\"clips\":[\"Fly\"],\"pieces\":true,\"vertices\":108,\"triangles\":142,\"pieceCount\":6,\"frames\":487,\"frameRate\":120.03522,\"loop\":true,\"seconds\":4.0571427,\"textureBytes\":46848,\"size\":[0.31169295,0.28071564,0.2786817],\"layout\":null,\"unsure\":false,\"scaled\":false,\"eitherWay\":false}"
             }
           }
         },
@@ -1239,15 +1240,23 @@
       }
     }
   },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
   "history": {
-    "RootId": "8145431f-3fc7-471c-95e2-f327e46c4840",
-    "CurrentNodeId": "8145431f-3fc7-471c-95e2-f327e46c4840",
-    "TimelineRevisionId": "e121fdf0-d7f4-41d5-bcd2-90710b2bcc95",
+    "RootId": "b27b4cef-8b83-434a-aca7-18f20c457275",
+    "CurrentNodeId": "b27b4cef-8b83-434a-aca7-18f20c457275",
+    "TimelineRevisionId": "8db7b5b2-9674-4016-bdfe-a0126b10e942",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "8145431f-3fc7-471c-95e2-f327e46c4840",
-        "Description": "CpuButterflies",
+        "Id": "b27b4cef-8b83-434a-aca7-18f20c457275",
+        "Description": "Start",
         "BranchName": "Main"
       }
     ],

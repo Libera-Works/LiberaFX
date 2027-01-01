@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "assetId": "61868eba-1042-4d1c-a694-9f069402b1c2",
   "settings": {
     "AutoDestroyWhenIdle": false
   },
@@ -42,9 +43,9 @@
         "`Particle Input Material` : input Material"
       ],
       "layout": {
-        "emission": {"x":0,"y":-148,"title":"Emission"},
-        "spawn": {"x":0,"y":0,"title":"Spawn"},
-        "update": {"x":0,"y":276,"title":"Update"},
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
         "cpuSpriteRenderer": {"x":330,"y":120,"title":"CPU Sprite Renderer"},
         "Particle Input Material": {"x":0,"y":138}
       },
@@ -67,11 +68,11 @@
         "output `Spawn requests` = add"
       ],
       "layout": {
-        "emissionStart": {"x":40,"y":320,"title":"Emission Start"},
-        "initialBurst": {"x":520,"y":300,"title":"Initial Burst"},
-        "emitterRate": {"x":520,"y":40,"title":"Emitter Rate"},
-        "add": {"x":1100,"y":100,"title":"Add"},
-        "Spawn requests": {"x":1600,"y":100}
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
       },
       "ids": {
         "emissionStart": "60f50395-4fa5-2175-28f6-2cc59660f263",
@@ -139,10 +140,10 @@
     },
     "Shock wave/cpuSpriteRenderer": {
       "code": [
-        "renderView = render.view()",
-        "matrixAxes = matrixAxes(matrix: renderView)",
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
         "renderParticle = render.particle()",
-        "render.output(position: renderParticle, right: matrixAxes, up: matrixAxes.yAxis, size: quadSize, color: ringColour)",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: quadSize, color: ringColour)",
         "grow6MOverTheLife = renderParticle.normalizedAge * 6",
         "startAt05M = grow6MOverTheLife + 0.5",
         "quadSize = scalarToVector2(startAt05M)",
@@ -151,20 +152,20 @@
         "ringColour = vector4ToColor(whiteFadingAlpha)"
       ],
       "layout": {
-        "renderView": {"x":700,"y":0,"title":"Render View"},
-        "matrixAxes": {"x":1070,"y":0,"title":"Matrix Axes"},
-        "renderParticle": {"x":0,"y":104,"title":"Render Particle"},
-        "output": {"x":1417,"y":122,"title":"Render Output"},
-        "grow6MOverTheLife": {"x":330,"y":186,"title":"Grow 6 m over the life"},
-        "startAt05M": {"x":700,"y":186,"title":"Start at 0.5 m"},
-        "quadSize": {"x":1070,"y":210,"title":"Quad size"},
-        "fade10": {"x":330,"y":516,"title":"Fade 1 → 0"},
-        "whiteFadingAlpha": {"x":700,"y":372,"title":"White, fading alpha"},
-        "ringColour": {"x":1070,"y":348,"title":"Ring colour"}
+        "facing": {"x":700,"y":0,"title":"Facing"},
+        "rollAxes": {"x":1160,"y":64,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":124,"title":"Render Particle"},
+        "output": {"x":1600,"y":170,"title":"Render Output"},
+        "grow6MOverTheLife": {"x":330,"y":258,"title":"Grow 6 m over the life"},
+        "startAt05M": {"x":700,"y":258,"title":"Start at 0.5 m"},
+        "quadSize": {"x":1160,"y":250,"title":"Quad size"},
+        "fade10": {"x":330,"y":588,"title":"Fade 1 → 0"},
+        "whiteFadingAlpha": {"x":700,"y":444,"title":"White, fading alpha"},
+        "ringColour": {"x":1160,"y":388,"title":"Ring colour"}
       },
       "ids": {
-        "renderView": "0ef4afd0-f3de-4486-b16d-4b8ebdbe64a5",
-        "matrixAxes": "05e1b04b-b3db-4fc5-a2fc-caf464667e3f",
+        "facing": "42767ef1-ac00-4519-bf2c-f9a2a49a0753",
+        "rollAxes": "f02d5aec-1cd7-4d07-b274-e6706f7f6f08",
         "renderParticle": "f34bfdbd-5da5-4ea0-b4f0-a95eb5f14eab",
         "output": "685c4388-c558-446b-94de-24c4ea93d15b",
         "grow6MOverTheLife": "b3fdec22-44cb-4edb-ba46-d0ac70883d79",
@@ -202,15 +203,23 @@
       }
     }
   },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
   "history": {
-    "RootId": "97fc652e-60d2-42d8-bb94-4fcf6127cef5",
-    "CurrentNodeId": "97fc652e-60d2-42d8-bb94-4fcf6127cef5",
-    "TimelineRevisionId": "eaaefdc0-7177-4fbf-bc1b-a3c6e59a2c85",
+    "RootId": "19f861b1-52ec-4972-931e-ea1835cc8d54",
+    "CurrentNodeId": "19f861b1-52ec-4972-931e-ea1835cc8d54",
+    "TimelineRevisionId": "5f32d897-008f-43fb-8a3a-fe3956c4ab5b",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "97fc652e-60d2-42d8-bb94-4fcf6127cef5",
-        "Description": "DistortionShockwave",
+        "Id": "19f861b1-52ec-4972-931e-ea1835cc8d54",
+        "Description": "Start",
         "BranchName": "Main"
       }
     ],

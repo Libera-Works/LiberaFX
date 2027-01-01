@@ -1,25 +1,26 @@
 {
   "format": 1,
+  "assetId": "462d2b51-e923-4b66-8f71-215914f50daa",
   "graphs": {
     "main": {
       "code": [
         "`Logo morph` = particles(emitterMatrix: ownerMatrix, Material: `Glow material`, capacity: 4096)",
         "`Glow texture` = texture()",
         "`Glow material` = material(texture0: `Glow texture`, blend: 'additive')",
-        "attributeGraph = attributeLayer()",
-        "ownerMatrix = ownerMatrix()"
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
       ],
       "layout": {
-        "Logo morph": {"x":679,"y":45},
+        "Logo morph": {"x":719,"y":45},
         "Glow texture": {"x":0,"y":138},
-        "Glow material": {"x":349,"y":138},
-        "attributeGraph": {"x":0,"y":386,"title":"Attribute Graph"},
-        "ownerMatrix": {"x":349,"y":0,"title":"Owner Matrix"}
+        "Glow material": {"x":356,"y":138},
+        "ownerMatrix": {"x":356,"y":0,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":386,"title":"Attribute Graph"}
       },
       "comments": [
         {
           "title": "Sample guide",
-          "x": 1272,
+          "x": 1312,
           "y": 0,
           "values": {
             "text": [
@@ -36,8 +37,8 @@
         "Logo morph": "b640bfd8-1709-43ea-9509-1d02fa447f69",
         "Glow texture": "6917f153-8956-475e-80b0-bfe1bbe54002",
         "Glow material": "87967969-bca6-48f2-b9bf-b35fabf11b8d",
-        "attributeGraph": "34fa145d-dc99-4b0d-95ff-63a374a17e35",
-        "ownerMatrix": "28b193f8-f1f0-8b80-f3fd-35dbf3abecf6"
+        "ownerMatrix": "28b193f8-f1f0-8b80-f3fd-35dbf3abecf6",
+        "attributeGraph": "34fa145d-dc99-4b0d-95ff-63a374a17e35"
       }
     },
     "Logo morph": {
@@ -178,10 +179,10 @@
         "image.result(color: imageSaturate)"
       ],
       "layout": {
-        "imageRadial": {"x":80,"y":80,"title":"Image Radial"},
-        "imageInvert": {"x":380,"y":80,"title":"Image Invert"},
-        "imageSaturate": {"x":680,"y":80,"title":"Image Saturate"},
-        "result": {"x":980,"y":80,"title":"Image Result"}
+        "imageRadial": {"x":0,"y":0,"title":"Image Radial"},
+        "imageInvert": {"x":330,"y":0,"title":"Image Invert"},
+        "imageSaturate": {"x":660,"y":0,"title":"Image Saturate"},
+        "result": {"x":990,"y":0,"title":"Image Result"}
       },
       "ids": {
         "imageRadial": "9a455fda-dbd2-5fa8-0975-fa0976982fc1",
@@ -196,8 +197,8 @@
         "image.result(color: imageTextureSample)"
       ],
       "layout": {
-        "imageTextureSample": {"x":80,"y":80,"title":"Image Texture Sample"},
-        "result": {"x":380,"y":80,"title":"Image Result"}
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
       },
       "ids": {
         "imageTextureSample": "08f0add4-85cd-85ef-aeb1-4d17b58626b0",
@@ -345,15 +346,23 @@
       }
     }
   },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
   "history": {
-    "RootId": "3a63380a-f1ec-4f70-8b9a-4d2fcfa5f02b",
-    "CurrentNodeId": "3a63380a-f1ec-4f70-8b9a-4d2fcfa5f02b",
-    "TimelineRevisionId": "c92d9a9a-8bba-4f0c-aea9-0e43b79093b3",
+    "RootId": "b0bb6e8b-56a7-4206-a5e9-2bbfe3b0a8cf",
+    "CurrentNodeId": "b0bb6e8b-56a7-4206-a5e9-2bbfe3b0a8cf",
+    "TimelineRevisionId": "665a2c4f-4f92-4bcc-b45a-3a8838841b77",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "3a63380a-f1ec-4f70-8b9a-4d2fcfa5f02b",
-        "Description": "CpuLogoMorph",
+        "Id": "b0bb6e8b-56a7-4206-a5e9-2bbfe3b0a8cf",
+        "Description": "Start",
         "BranchName": "Main"
       }
     ],

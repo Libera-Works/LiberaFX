@@ -6731,10 +6731,10 @@
       "paths": ["Editor/Services/Samples/**"],
       "dependsOn": ["samples"],
       "tests": {
-        "dotnet": ["--particle-samples"]
+        "dotnet": ["--particle-samples", "--bundled-samples"]
       },
       "smoke": {
-        "dotnet": ["--particle-samples"]
+        "dotnet": ["--particle-samples", "--bundled-samples"]
       }
     },
     {

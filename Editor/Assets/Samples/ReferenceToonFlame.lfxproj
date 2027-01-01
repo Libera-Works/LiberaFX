@@ -100,7 +100,7 @@
         "velocitySpread = randomVector3(sampleIndex: 3, min: (-0.12, -0.25, -0.12), max: (0.12, 0.25, 0.12))",
         "startVelocity = addVector3(velocitySpread, (0, 1.3, 0))",
         "turnWithTheEmitter = transformDirection(matrix: emitterInput, direction: startVelocity)",
-        "initializeParticle = group(`Life Min`: 0.7, `Life Max`: 1.1, Size: (1.1, 1.1), `Size Random`: 0.25, Color: (1, 1, 1, 1))"
+        "initializeParticle = group(`Life Min`: 0.7, `Life Max`: 1.1, Size: (1.1, 1.1), `Size Random`: 0.25, Color: (1, 1, 1, 1), `Rotation Min (deg)`: 0, `Rotation Max (deg)`: 0)"
       ],
       "data": {
         "initializeParticle": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000018","Revision":1,"Locked":true}}
@@ -942,13 +942,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "b7d770ea-11e0-4226-af78-eee8f6e03640",
-    "CurrentNodeId": "b7d770ea-11e0-4226-af78-eee8f6e03640",
-    "TimelineRevisionId": "80e94f54-b00a-403d-8112-b2248bcfd296",
+    "RootId": "86828aa3-057a-446d-b7a1-1cc6a437b1db",
+    "CurrentNodeId": "86828aa3-057a-446d-b7a1-1cc6a437b1db",
+    "TimelineRevisionId": "2e7bb636-e29d-462d-a137-e2ca68e12c48",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "b7d770ea-11e0-4226-af78-eee8f6e03640",
+        "Id": "86828aa3-057a-446d-b7a1-1cc6a437b1db",
         "Description": "Start",
         "BranchName": "Main"
       }

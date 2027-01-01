@@ -260,6 +260,12 @@ internal static class Program
             ParticleSamplesTests.WriteFixtures(sampleFixtures);
             return;
         }
+        if (args is ["--bundled-samples"])
+        {
+            InitializeIsolatedUi();
+            SampleRegeneration.Compare();
+            return;
+        }
         if (args is ["--particle-samples"])
         {
             InitializeIsolatedUi();

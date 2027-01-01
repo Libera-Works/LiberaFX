@@ -111,7 +111,7 @@
         "startVelocity = addVector3(velocitySpread, (0, 0.7, 0))",
         "radialSpeed = group(Position: emitFromTheCircle, Velocity: startVelocity, Point: (0, 0.15, 0), `Speed Min`: 2, `Speed Max`: 3.5)",
         "turnWithTheEmitter = transformDirection(matrix: emitterInput, direction: radialSpeed)",
-        "initializeParticle = group(`Life Min`: 0.8, `Life Max`: 1.4, Size: (0.45, 0.45), `Size Random`: 0.3, Color: (0.45, 0.38, 0.3, 1))"
+        "initializeParticle = group(`Life Min`: 0.8, `Life Max`: 1.4, Size: (0.45, 0.45), `Size Random`: 0.3, Color: (0.45, 0.38, 0.3, 1), `Rotation Min (deg)`: 0, `Rotation Max (deg)`: 0)"
       ],
       "data": {
         "radialSpeed": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000001a","Revision":1,"Locked":true}},
@@ -932,7 +932,7 @@
         "startVelocity = addVector3(velocitySpread, (0, 2.5, 0))",
         "radialSpeed = group(Position: emitFromTheCircle, Velocity: startVelocity, Point: (0, 0.05, 0), `Speed Min`: 1, `Speed Max`: 2.5)",
         "turnWithTheEmitter = transformDirection(matrix: emitterInput, direction: radialSpeed)",
-        "initializeParticle = group(`Life Min`: 0.8, `Life Max`: 1.2, Size: (0.04, 0.04), `Size Random`: 0.4, Color: (0.25, 0.2, 0.16, 1))"
+        "initializeParticle = group(`Life Min`: 0.8, `Life Max`: 1.2, Size: (0.04, 0.04), `Size Random`: 0.4, Color: (0.25, 0.2, 0.16, 1), `Rotation Min (deg)`: 0, `Rotation Max (deg)`: 0)"
       ],
       "data": {
         "radialSpeed": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000001a","Revision":1,"Locked":true}},
@@ -1744,13 +1744,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "7c936981-84e1-4729-857e-d558a9fd50b5",
-    "CurrentNodeId": "7c936981-84e1-4729-857e-d558a9fd50b5",
-    "TimelineRevisionId": "85e0f8b6-6ee3-4ee3-b378-b999767cbd80",
+    "RootId": "d5ef04d4-694e-4f38-8f6e-76f9ce4b4b71",
+    "CurrentNodeId": "d5ef04d4-694e-4f38-8f6e-76f9ce4b4b71",
+    "TimelineRevisionId": "25f86222-eff3-4505-9177-b50f8836b37b",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "7c936981-84e1-4729-857e-d558a9fd50b5",
+        "Id": "d5ef04d4-694e-4f38-8f6e-76f9ce4b4b71",
         "Description": "Start",
         "BranchName": "Main"
       }

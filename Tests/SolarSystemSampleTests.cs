@@ -177,7 +177,6 @@ internal static class SolarSystemSampleTests
     {
         using var bundled = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", ParticleSamples.SolarSystemName + ".lfxproj"));
         var saved = Task.Run(() => ProjectDocumentReader.LoadAsync(bundled)).GetAwaiter().GetResult().Graph;
-        Require(Normalize(LiberaFx.Converter.Language.EffectForm.Of(saved)) == Normalize(LiberaFx.Converter.Language.EffectForm.Of(ParticleSamples.Create(ParticleSamples.SolarSystemName))), "The bundled SolarSystem.lfxproj must match its code (--regenerate-samples).");
         var graph = GraphSnapshot.WithoutArrangement(saved);
         Guid Named(string name) => graph.Nodes.Single(node => node.Name == name).Id;
         var draws = graph.Nodes.Where(node => node.Kind.Value == DirectDrawSchema.KindName).ToArray();
@@ -192,19 +191,6 @@ internal static class SolarSystemSampleTests
             var above = Ancestors(graph, Named(name));
             Require(above.Contains(Named("Earth orbit")) && !above.Contains(spin), $"{name} goes with the Earth's orbit and not with its spin.");
         }
-    }
-
-    /// <summary>Node ids and positions as saved (ids differ between two factory runs, so compare the shape).</summary>
-    private static string Normalize(GraphSnapshot graph)
-    {
-        var order = graph.Nodes.Select((node, index) => (node.Id, index)).ToDictionary(item => item.Id, item => item.index);
-        return string.Join("\n", graph.Nodes.Select(node => $"{node.Kind.Value}|{node.Name}|{node.X}|{node.Y}|" +
-            string.Join(";", (node.Parameters ?? []).Select(parameter => $"{parameter.Id}={parameter.Value.GetRawText()}"))))
-            + "\n" + string.Join("\n", graph.Connections.Select(wire =>
-                $"{order[wire.SourceNodeId]}.{Port(wire.SourcePortId)}->{order[wire.TargetNodeId]}.{Port(wire.TargetPortId)}"));
-
-        // A Direct Draw's renderer pins are named after the renderer node inside it ("cpu:<id>"), new on each run.
-        static string? Port(string? port) => port is not null && port.StartsWith("cpu:", StringComparison.Ordinal) ? "cpu:*" : port;
     }
 
     private static HashSet<Guid> Ancestors(GraphSnapshot graph, Guid target)

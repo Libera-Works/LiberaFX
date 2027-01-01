@@ -118,7 +118,7 @@
         "velocitySpread = randomVector3(sampleIndex: 3, min: (-0, -0, -0), max: (0, 0, 0))",
         "startVelocity = addVector3(velocitySpread, (0, 0, 0))",
         "turnWithTheEmitter = transformDirection(matrix: emitterInput, direction: startVelocity)",
-        "initializeParticle = group(`Life Min`: 0.06, `Life Max`: 0.06, Size: (0.5, 0.5), `Size Random`: 0, Color: (6, 4.5, 2, 1))"
+        "initializeParticle = group(`Life Min`: 0.06, `Life Max`: 0.06, Size: (0.5, 0.5), `Size Random`: 0, Color: (6, 4.5, 2, 1), `Rotation Min (deg)`: 0, `Rotation Max (deg)`: 0)"
       ],
       "data": {
         "initializeParticle": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000018","Revision":1,"Locked":true}}
@@ -826,7 +826,7 @@
         "velocitySpread = randomVector3(sampleIndex: 3, min: (-1.2, -1.2, -3), max: (1.2, 1.2, 3))",
         "startVelocity = addVector3(velocitySpread, (0, 0, 9))",
         "turnWithTheEmitter = transformDirection(matrix: emitterInput, direction: startVelocity)",
-        "initializeParticle = group(`Life Min`: 0.05, `Life Max`: 0.09, Size: (0.12, 0.5), `Size Random`: 0, Color: (6, 3.5, 1.2, 1))"
+        "initializeParticle = group(`Life Min`: 0.05, `Life Max`: 0.09, Size: (0.12, 0.5), `Size Random`: 0, Color: (6, 3.5, 1.2, 1), `Rotation Min (deg)`: 0, `Rotation Max (deg)`: 0)"
       ],
       "data": {
         "initializeParticle": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000018","Revision":1,"Locked":true}}
@@ -1552,7 +1552,7 @@
         "velocitySpread = randomVector3(sampleIndex: 3, min: (-0.3, -0.3, -0.8), max: (0.3, 0.3, 0.8))",
         "startVelocity = addVector3(velocitySpread, (0, 0.3, 2.5))",
         "turnWithTheEmitter = transformDirection(matrix: emitterInput, direction: startVelocity)",
-        "initializeParticle = group(`Life Min`: 0.8, `Life Max`: 1.4, Size: (0.25, 0.25), `Size Random`: 0, Color: (0.6, 0.58, 0.55, 1))"
+        "initializeParticle = group(`Life Min`: 0.8, `Life Max`: 1.4, Size: (0.25, 0.25), `Size Random`: 0, Color: (0.6, 0.58, 0.55, 1), `Rotation Min (deg)`: 0, `Rotation Max (deg)`: 0)"
       ],
       "data": {
         "initializeParticle": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000018","Revision":1,"Locked":true}}
@@ -2315,13 +2315,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "de408e67-873e-47b3-9389-a0e13327a1dd",
-    "CurrentNodeId": "de408e67-873e-47b3-9389-a0e13327a1dd",
-    "TimelineRevisionId": "89e72629-d33c-45be-9de4-febdb64fe929",
+    "RootId": "458cba2f-6a5f-44e6-8dae-028d4354dab8",
+    "CurrentNodeId": "458cba2f-6a5f-44e6-8dae-028d4354dab8",
+    "TimelineRevisionId": "852f86f6-25bf-41b8-88bb-5a573781f683",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "de408e67-873e-47b3-9389-a0e13327a1dd",
+        "Id": "458cba2f-6a5f-44e6-8dae-028d4354dab8",
         "Description": "Start",
         "BranchName": "Main"
       }

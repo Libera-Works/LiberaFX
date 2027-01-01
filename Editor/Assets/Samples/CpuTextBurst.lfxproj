@@ -1,5 +1,6 @@
 {
   "format": 1,
+  "assetId": "47e3b34f-2e39-4d01-9c0a-d0c9eb8663d7",
   "settings": {
     "AutoDestroyWhenIdle": false
   },
@@ -8,14 +9,14 @@
       "code": [
         "`Glint material` = material(resolution: 256, blend: 'additive', emission: 1, doubleSided: true)",
         "Letters = particles(emitterMatrix: ownerMatrix, Material: `Glint material`, capacity: 4096)",
-        "attributeGraph = attributeLayer()",
-        "ownerMatrix = ownerMatrix()"
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
       ],
       "layout": {
         "Glint material": {"x":0,"y":138},
         "Letters": {"x":371,"y":45},
-        "attributeGraph": {"x":0,"y":400,"title":"Attribute Graph"},
-        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":400,"title":"Attribute Graph"}
       },
       "comments": [
         {
@@ -38,8 +39,8 @@
       "ids": {
         "Glint material": "f11a7473-99e9-44e6-aa22-45ebdf97d667",
         "Letters": "bbcf03b5-522c-449e-ad9f-0bb20330d8e8",
-        "attributeGraph": "226245c0-ede7-4801-acb1-285bc5919e7b",
-        "ownerMatrix": "7b8fedfe-1745-4f53-0d14-a5dd901f7e55"
+        "ownerMatrix": "7b8fedfe-1745-4f53-0d14-a5dd901f7e55",
+        "attributeGraph": "226245c0-ede7-4801-acb1-285bc5919e7b"
       }
     },
     "Glint material": {
@@ -429,15 +430,23 @@
       }
     }
   },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
   "history": {
-    "RootId": "558e3e11-d6ee-4318-a9a5-d6421da566f1",
-    "CurrentNodeId": "558e3e11-d6ee-4318-a9a5-d6421da566f1",
-    "TimelineRevisionId": "58b83198-38bd-460c-9328-fa52f4db075d",
+    "RootId": "fbe88dd6-6879-4017-a2dd-078e2c9a47dc",
+    "CurrentNodeId": "fbe88dd6-6879-4017-a2dd-078e2c9a47dc",
+    "TimelineRevisionId": "3c0b936f-f5d6-41a1-8a45-9a50afac74a5",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "558e3e11-d6ee-4318-a9a5-d6421da566f1",
-        "Description": "CpuTextBurst",
+        "Id": "fbe88dd6-6879-4017-a2dd-078e2c9a47dc",
+        "Description": "Start",
         "BranchName": "Main"
       }
     ],

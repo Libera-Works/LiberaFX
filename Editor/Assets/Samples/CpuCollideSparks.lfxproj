@@ -345,7 +345,7 @@
         "particleAttributes = particle.read()",
         "integrateMotion = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, -9.81, 0), delta: particleAttributes.stepDelta)",
         "ground = collidePlane(position: integrateMotion, velocity: integrateMotion.velocity, radius: 0.01, bounce: 0.5, friction: 0.15, normal: (0, 1, 0))",
-        "crate = collideBox(position: ground, velocity: ground.velocity, radius: 0.01, bounce: 0.5, friction: 0.15, center: (0.8, 0.3, 0), halfSize: (0.3, 0.3, 0.3))",
+        "crate = collideBox(position: ground, velocity: ground.velocity, radius: 0.01, bounce: 0.5, friction: 0.15, center: (0.8, 0, 0), halfSize: (0.3, 0.6, 0.3))",
         "whatTheCameraSees = collideSceneDepth(position: crate, velocity: crate.velocity, radius: 0.01, bounce: 0.5, friction: 0.15, thickness: 0.5)",
         "ageLife = particleAttributes.age / particleAttributes.life",
         "heat = 1 - ageLife",
@@ -627,13 +627,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "e4572ac1-ac32-41ea-aa95-3bc5cf1bb601",
-    "CurrentNodeId": "e4572ac1-ac32-41ea-aa95-3bc5cf1bb601",
-    "TimelineRevisionId": "abd08a31-e4c4-4c7a-b042-12f389e09785",
+    "RootId": "39432002-b42c-402c-96b8-544675d15faf",
+    "CurrentNodeId": "39432002-b42c-402c-96b8-544675d15faf",
+    "TimelineRevisionId": "8965a572-f500-4df3-9706-9ae705d8e272",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "e4572ac1-ac32-41ea-aa95-3bc5cf1bb601",
+        "Id": "39432002-b42c-402c-96b8-544675d15faf",
         "Description": "Start",
         "BranchName": "Main"
       }

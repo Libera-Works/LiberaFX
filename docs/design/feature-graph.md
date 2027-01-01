@@ -1099,7 +1099,7 @@ Every sample written in code compiles, can be pasted and keeps what it shows. Th
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--particle-samples` (smoke) |
+| Logic | .NET | `--particle-samples` (smoke), `--bundled-samples` (smoke) |
 
 #### Hit Marks (`hit-marks`)
 
