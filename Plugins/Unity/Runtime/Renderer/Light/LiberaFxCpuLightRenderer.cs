@@ -39,7 +39,7 @@ namespace LiberaFx.Unity
             if (visible && definition.viewDependent != 0)
             {
                 LiberaFxLodViews.WarnDecalCameras(definition.viewDependent, definition.sort, parent); // #285: one camera, as a decal
-                var from = LiberaFxRenderViewFilter.CameraFor(definition.sort.renderView, Camera.main);
+                var from = LiberaFxRenderViewFilter.EffectCamera(definition.sort.renderView, parent, definition.viewDependent, once: true);
                 seen = from && LiberaGpuParticleRuntime.HostProjection(from, projection);
                 if (seen)
                 {

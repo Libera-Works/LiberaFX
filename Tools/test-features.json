@@ -5714,6 +5714,8 @@
         },
         "per_view": {},
         "per_view_far": {},
+        "effect_camera": {},
+        "effect_camera_decal": {},
         "per_view_saves_work": {
           "unity": ["LiberaFx.Unity.Editor.LiberaPerViewVerification.Run"],
           "unreal": ["Libera.Runtime.PerView"],

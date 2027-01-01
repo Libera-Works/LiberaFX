@@ -14,7 +14,6 @@
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
-#include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
@@ -122,11 +121,10 @@ auto PackageRenderRenderer::updateCpuDecals(SpawnableHost& host, const Spawnable
     }
     if (count > 0)
     {
-        // The Render View: the current camera in the draw space, columns Right, Up, Forward and Position.
+        // The Render View: the effect's camera in the draw space, columns Right, Up, Forward and Position.
         auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         auto projection = defaultHostProjection();
-        auto* viewport = node.get_viewport();
-        if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr))
+        if (auto* camera = render_views::cameraFor(draw.sort.view, &node, render_views::effectCamera(&node)))
         {
             const auto local = placeDraw * (godot::Transform3D(godot::Basis(), -placement.shift) *
                 (placement.instance.affine_inverse() * camera->get_global_transform()));

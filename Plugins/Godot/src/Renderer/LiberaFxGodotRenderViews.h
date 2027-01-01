@@ -72,6 +72,9 @@ void map(const godot::String& view, godot::Camera3D* camera);
 // found gets the view's bit in its cull mask. A view no camera drew for 5 seconds is logged once.
 auto cameraFor(const godot::String& view, const godot::Node* context, godot::Camera3D* fallback) -> godot::Camera3D*;
 
+// The camera of the effect that node belongs to (LiberaFxEffect::gameCamera), for what is made once for every camera: a light, a decal.
+auto effectCamera(const godot::Node* node) -> godot::Camera3D*;
+
 // The position Camera bounds follow for view (cameraFor's camera; without context the camera found last), else fallback.
 auto viewPosition(const godot::String& view, const godot::Node* context, const godot::Vector3& fallback) -> godot::Vector3;
 

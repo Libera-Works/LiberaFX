@@ -8,6 +8,7 @@
 // liberafx/engine/Host/LbFrameInputs.h); this file samples Godot.
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotHostInputs.h"
+#include "LiberaFxGodotRenderViews.h"
 
 namespace liberafx::godot_adapter {
 
@@ -24,6 +25,14 @@ Camera3D* LiberaFxEffect::gameCamera() const
         if (auto* viewport = get_viewport()) camera = viewport->get_camera_3d();
     }
     return camera;
+}
+
+godot::Camera3D* render_views::effectCamera(const Node* node)
+{
+    for (auto* at = const_cast<Node*>(node); at; at = at->get_parent())
+        if (const auto* effect = godot::Object::cast_to<LiberaFxEffect>(at)) return effect->gameCamera();
+    auto* viewport = node ? node->get_viewport() : nullptr;
+    return viewport ? viewport->get_camera_3d() : nullptr;
 }
 
 std::uint64_t LiberaFxEffect::ownerParentIdentity() const

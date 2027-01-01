@@ -7,7 +7,6 @@
 #include "LiberaFxGodotCameraProjection.h"
 #include "LiberaFxGodotLodViews.h"
 #include <godot_cpp/classes/camera3d.hpp>
-#include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <utility>
 
@@ -47,8 +46,7 @@ auto PackageRenderRenderer::updateCpuLights(SpawnableHost& host, const Spawnable
     auto view = std::array<double, 16>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     auto projection = defaultHostProjection();
     auto seen = draw::RendererFrameView{};
-    auto* viewport = node.get_viewport();
-    if (auto* camera = render_views::cameraFor(draw.sort.view, &node, viewport ? viewport->get_camera_3d() : nullptr); camera && draw.viewDependent != 0)
+    if (auto* camera = render_views::cameraFor(draw.sort.view, &node, render_views::effectCamera(&node)); camera && draw.viewDependent != 0)
     {
         lod_views::warnDecalCameras(node, draw.viewDependent, renderable.lightKey, draw.sort.viewLayer); // #285: one camera, as a decal
         const auto global = camera->get_global_transform();

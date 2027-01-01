@@ -51,7 +51,7 @@ namespace LiberaFx.Unity
         bool EvaluateLights(LiberaGpuParticleResources state, Camera camera)
         {
             LiberaFxLodViews.WarnDecalCameras(gpuProgram.LightViewDependent, drawSort, transform); // #285: one camera, as a decal
-            var view = LiberaFxRenderViewFilter.CameraFor(drawSort.renderView, camera ? camera : Camera.main);
+            var view = LiberaFxRenderViewFilter.EffectCamera(drawSort.renderView, transform, gpuProgram.LightViewDependent, camera, once: true);
             if (!EvaluateRenderGraph(state, view)) return false;
             state.MarkSubmitted();
             ++LightEvaluations;

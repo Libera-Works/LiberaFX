@@ -361,6 +361,11 @@ public static partial class DrawOrderTests
         WritePerViewModelFixtures(directory);
         WritePerViewFixture(directory, PerViewDecalFixture, CameraDecal(out _), "cpu");
         WritePerViewFixture(directory, PerViewGpuDecalFixture, CameraGpuDecal(out _), "gpu");
+        // #647 a light whose radius is the camera scale: of a Direct Draw, and of GPU particles
+        WritePerViewFixture(directory, "per-view-light.lfxp", LightRendererTests.Direct(out _, camera: true), "cpu");
+        var lights = LightsFixture.GpuGraph(LightRenderer.Engine, out var lamps);
+        WritePerViewFixture(directory, "per-view-gpu-light.lfxp", lights with { Nodes = [.. lights.Nodes.Select(node => node.Id != lamps ? node : node with { ChildGraph = node.ChildGraph! with
+            { Nodes = [.. node.ChildGraph.Nodes.Select(item => LightRenderer.Is(item.Kind) ? CameraScaleRenderer(item, "radius") : item)] } })] }, "gpu");
         var surface = LiberaFx.Services.Samples.ParticleSamples.Create("DirectMetaball");
         surface = surface with
         {

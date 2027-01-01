@@ -306,6 +306,8 @@ public:
     // tree's shared world, so they meet in World Fields like game players; one that does not play is left out.
     int advance_together(const godot::Array& others, double delta);
     static LiberaFxEffect* of(std::uint64_t instanceId); // null: it is gone
+    // The camera of the Game view, and of what is made once for every camera: camera_path, else the viewport's current Camera3D.
+    Camera3D* gameCamera() const;
     // #187: the previews call it when they start over (LiberaSharedEffectWorld::clear_lingering_wind).
     int clear_lingering_wind();
 
@@ -762,8 +764,8 @@ private:
     godot::Transform3D ownerHostTransform() const;
     // What the owner hangs from, for reattach detection (#128): the parent node's instance id.
     std::uint64_t ownerParentIdentity() const;
-    // The camera the Game view and the renderers use: camera_path, else the viewport's current Camera3D.
-    Camera3D* gameCamera() const;
+    void findAttachment();
+    std::uint64_t attachedTo_ = 0;
     // #139: camera views, the Owner Matrix and owner discontinuities are decided by Core (liberafx/engine/Host/LbFrameInputs.h)
     // from what updateCurrentCamera samples. One frame per step of the shared world, or per advance().
     mutable host::FrameInputs frameInputs_;

@@ -92,7 +92,7 @@ public static class LightRendererTests
         }
     }
 
-    private static GraphSnapshot Direct(out Guid card, bool camera = false)
+    internal static GraphSnapshot Direct(out Guid card, bool camera = false)
     {
         var owner = FinishFixtures.Node("OwnerMatrix");
         var child = DirectDrawSchema.CreateLightChild(out var light);

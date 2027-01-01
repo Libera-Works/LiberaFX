@@ -160,7 +160,8 @@ void updateRenderView(Emitter& emitter, SpawnableHost& host, const Node3D* root)
     else
     {
         auto* viewport = root ? root->get_viewport() : nullptr;
-        auto* camera = render_views::cameraFor(emitter.sort.view, root, viewport ? viewport->get_camera_3d() : nullptr); // #128
+        auto* shown = viewport ? viewport->get_camera_3d() : nullptr;
+        auto* camera = render_views::cameraFor(emitter.sort.view, root, emitter.decal || emitter.light ? render_views::effectCamera(root) : shown); // #128
         if (camera)
             cameraView(host, *camera, view);
     }
