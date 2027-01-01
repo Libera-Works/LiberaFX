@@ -69,3 +69,15 @@ Each step lands alone when it is green. Full Unreal automation after 2, 4, 5 and
 **Not called, but public C++:** SubmitReplace, SubmitFinish, GetSessionId of FLiberaLiveGameSession (LiberaLiveGameSession.h:35, 38, 44). Not to be deleted without a decision.
 
 Not found: custom versions, deprecated properties, settings that nobody reads. The two PostLoad functions are no bridges. The search was by name, so a function that is called but has no effect can still be there.
+
+## Step 7: the plan for `ULiberaGpuEffectRuntime`
+
+It is made for each GPU system and each fluid of an instance, with the actor as outer, and held strongly by the render state. Nothing of the engine asks for it as an object. Lane F5 changes nothing in it (asked 2027-01-01).
+
+1. **The class** becomes `FLiberaGpuEffectRuntime`, plain C++, in a `TUniquePtr` of the render state. What `BeginDestroy` does goes to the destructor, so the graphics memory goes with the picture and never waits for a garbage collection.
+2. **Its textures** (the output of a fluid, the values of a topology) are held by `TStrongObjectPtr` and made in the transient package. Today their outer is the runtime, and its outer is the actor: with a strong pointer that chain would keep the actor (risk 1, second chain). `Libera.Runtime.EffectIsCollected` gets an effect with a Fluid 2D first, while the class is still an object.
+3. **The name for the profiler** is `GetPathName()` today. It becomes the path of the actor, with the node of the system.
+4. **Tests**: 11 files look for runtimes among the objects of an actor. One helper in the test support asks the play of each effect component of the actor; the two tests that count every runtime of a world walk over the components. The helper lands first, alone, and must give the same runtimes as the search does.
+5. **The old shape of a component** goes: `Pause` (only one test calls it), and `Initialize`, `SetEffect` and `Play` stay as they are, because their order has a meaning.
+
+Order: 2's test and 4's helper, then the class. Chosen tests after each (GPU particles, fluids, ribbons, metaballs, feature level, pool scope, collection), and the full run with Shipping at the end. It saves few lines, about 60; the gain is one owner for the graphics memory.
