@@ -134,12 +134,13 @@ public static class GpuDsl
         private bool Take(string text)
         { if (Current.String || Current.Text != text) return false; index++; return true; }
         private Token Require(string text)
-        { var t = Current; if (!Take(text)) throw Error($"Expected '{text}'.", t.Span); return t; }
+        { var t = Current; if (!Take(text)) throw Error($"Expected '{text}'; here is {Here(t)}.", t.Span); return t; }
+        private static string Here(Token token) => token.String ? $"the text \"{token.Text}\"" : token.Text.Length == 0 ? "the end" : $"'{token.Text}'";
         private string Name()
         {
             var t = Current;
             if (t.String || t.Text.Length == 0 || !(char.IsAsciiLetter(t.Text[0]) || t.Text[0] == '_'))
-                throw Error("Expected identifier.", t.Span);
+                throw Error($"A name is missing; here is {Here(t)}. A name has letters, digits and _, and begins with no digit.", t.Span);
             index++; return t.Text;
         }
         private static TextSpan Through(int start, Token end) => new(start, end.Start + end.Length - start);
@@ -164,10 +165,11 @@ public static class GpuDsl
                 }
                 else
                 {
-                    Require("@"); var attribute = Name(); string? components = null;
+                    if (!Take("@")) throw Error($"This is no statement: {Here(Current)}. A statement is 'let name = …;', '@Attribute = …;', 'variable \"name\" = …;' or 'set \"name\" = …;'.", Current.Span);
+                    var attribute = Name(); string? components = null;
                     if (Take(".")) components = Name();
                     var op = Current.Text;
-                    if (op is not ("=" or "+=" or "-=" or "*=" or "/=")) throw Error("Expected attribute assignment.", Current.Span);
+                    if (op is not ("=" or "+=" or "-=" or "*=" or "/=")) throw Error($"After an attribute stands =, +=, -=, *= or /=; here is {Here(Current)}.", Current.Span);
                     index++; var value = Expression();
                     statements.Add(new DslAssign(attribute, components, op, value, Through(start, Require(";"))));
                 }

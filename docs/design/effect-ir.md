@@ -48,7 +48,7 @@ A project stays one JSON file. Each graph has its text and its look:
 | Part | Holds | Rule |
 | --- | --- | --- |
 | `code` | everything that counts for the result of the graph | a list of lines, so that a change of one node is one line in Git |
-| `layout` | places and an optional `title`, found by the name of the line | look only. A line without a place is arranged by itself; a place without a line is dropped |
+| `layout` | places and an optional `title`, found by the name of the line | look only, but for the names of assets (section 1.5). A line without a place is arranged by itself; a place without a line is dropped |
 | JSON beside it | curves, references, settings, GPU attributes, spawn shape, renderer settings, comment cards | what is no calculation |
 
 - Child graphs are not nested. They stand in `graphs` under the path of line names, not of display names, so that renaming a card changes
@@ -78,7 +78,7 @@ A project stays one JSON file. Each graph has its text and its look:
 - Nested expressions are allowed in GPU kernels and code nodes. Each operation in them is a node all the same, with the line as its place.
 - **What cannot be read stays as it is.** An unknown call or a broken line keeps its text, is a closed card, and stops only the export. The other
   lines of the graph open.
-- **A code node** is `fade = code('Fade', age: particle.age)`. Its text is in `graphs`, in the same language. Its operations are
+- **A code node** is a group, `fade = group('Fade', age: particle.age)`. Its text is in `graphs`, in the same language, and its settings say `"view": "code"`. Its operations are
   instructions of their own; the node is not one large instruction.
 - **Not shut out:** a program that runs for each cell of a grid, reads its neighbours, writes a second copy and runs several times a frame.
   It needs a new kind of graph with calls for reading and writing cells. No rule above speaks of particles, except `particle.*`.
@@ -221,14 +221,14 @@ named calls. A pass does not look into them; an equal call to a pure one is made
 
 | Pass | CPU particles | Root, child, Render Graph on the CPU | GPU | Pixel |
 | --- | --- | --- | --- | --- |
-| Fold constants (new) | through Core, for its exact bits | no | yes; only 0.5 % more go (counted) | yes |
+| Fold constants (new) | not yet | no | not yet | yes |
 | Calculate an equal value once | yes | no | yes (new) | yes |
 | Remove unread values | all | no | all | all |
 | Read a lane directly | registers are lanes already | – | yes | yes |
 | Give out registers | yes | yes | yes, at most 512 words | yes, at most 8 |
 
-- The GPU does not fold constants yet. The pass is there (`IrPasses.FoldConstants`) and takes the calculation from the target; the converter has no exact one for GPU
-  operations, and folding changes the packets.
+- Only pictures fold constants today. The pass is there for all (`IrPasses.FoldConstants`) and takes the calculation from the target; the converter has no exact one for the
+  operations of the GPU and of Core, and folding changes the packets.
 - The second column stays without passes because games set parameters there by node.
 - No calculation can stop an effect (#581), on no target, so none stays only for an error. What does more than give a value stays: a call of a custom node, a Signal, a curve that is a table of the host.
 - Multiply-add is an operation that the author places. On the CPU it rounds twice (`a * b`, then `+ c`), on the GPU it is held to a tolerance.

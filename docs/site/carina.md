@@ -131,7 +131,7 @@ Each graph entry can hold these fields:
 | Field | What it holds |
 | --- | --- |
 | `"code"` | The Carina lines of the graph. |
-| `"layout"` | Places and titles of the cards on screen. Look only; moving cards never changes behaviour. A line without a place is arranged by itself. |
+| `"layout"` | Places and titles of the cards on screen. Moving cards never changes behaviour. A title is look only as well, except on a material, texture, model, vertex animation, particle system, fluid or Spawnable Group: there it is the name that engines and games use. A line without a place is arranged by itself. |
 | `"data"` | Curves and tables that do not fit into a line. The line refers to them with `x: @`. |
 | `"comments"` | Comments in the graph. |
 | `"ids"` | Keeps the identity of nodes that games refer to. Do not edit it. |
@@ -156,7 +156,7 @@ Diffs stay small and readable, and you can separate visual tidy-ups from logic c
 - **One node, one line:** changing one node changes one line in a Git diff.
 - **Layout is separate:** moving a card changes only `"layout"`, leaving `"code"` untouched.
 - **Editing by hand:** you can edit the lines in a text editor while the project is closed in LIBERA FX, then open the project again.
-- **Renaming nodes:** renaming a card in the editor keeps its entry in `"ids"`, so it is safe for a game that refers to it by its ID. Materials, textures, models, particle systems, fluids and Spawnable Groups are different: engines and games find them by name, so a new name counts there. Renaming a line in a text editor creates a new node instead, so always rename nodes in the editor.
+- **Renaming nodes:** renaming a card in the editor keeps its entry in `"ids"`, so it is safe for a game that refers to it by its ID. Materials, textures, models, vertex animations, particle systems, fluids and Spawnable Groups are different: engines and games find them by name, so a new name counts there. Renaming a line in a text editor creates a new node instead, so always rename nodes in the editor.
 
 ## When a line cannot be read {#closed-lines}
 

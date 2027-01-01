@@ -13,8 +13,22 @@ internal static class EffectLanguageTests
 {
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() }, MaxDepth = 256 };
 
+    /// <summary>A line that is none names every form that a line can have (#648, finding 14).</summary>
+    private static void LinesAreNamed()
+    {
+        try { LiberaFx.Converter.Language.LineParser.Parse("fade + 1"); }
+        catch (LiberaFx.Converter.Language.LineSyntaxException error)
+        {
+            foreach (var form in new[] { "name = ", "call(", ": input ", ": capture ", "output name", "signal name", "on name {" })
+                if (!error.Message.Contains(form, StringComparison.Ordinal)) throw new InvalidOperationException($"The message does not name '{form}': {error.Message}");
+            return;
+        }
+        throw new InvalidOperationException("'fade + 1' was read as a line.");
+    }
+
     public static void Run()
     {
+        LinesAreNamed();
         Calls();
         EveryNode();
         WrittenByHand();

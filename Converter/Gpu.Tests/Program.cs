@@ -248,6 +248,10 @@ internal static partial class Program
                     "@Age = 1e400;", "@Seed = -1u;", "@Alive = 1;", "let dt = 1;", "let a = 1; let a = 2;",
                     "@Age = unknown;", "@Age = 1 // missing semicolon"
                 }) DslReject(text);
+                // A message says what stands there and what can stand there.
+                foreach (var (text, said) in new[] { ("Age = 1;", "no statement: 'Age'"), ("Age = 1;", "'let name = …;'"), ("let 3 = 1;", "here is '3'"), ("@Age 1;", "+="), ("@Age = (1;", "Expected ')'; here is ';'") })
+                    try { GpuDsl.Parse(text); Check(false, $"'{text}' was read."); }
+                    catch (GpuValidationException error) { Check(error.Diagnostics.Any(item => item.Message.Contains(said, StringComparison.Ordinal)), $"'{text}': {error.Message}"); }
                 DslReject("@Age = " + new string('(', 70) + "1" + new string(')', 70) + ";");
                 var k = GpuDsl.Compile("@Seed = 2147483647u; @Age = -1;", "k", KernelStage.Update);
                 Check(k.Nodes.Any(n => n.Op == GpuOp.Constant && n.Value.Contains(-1)), "Signed literal");

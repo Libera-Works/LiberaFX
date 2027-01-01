@@ -213,8 +213,10 @@ internal sealed partial class LineParser
             _at += 2;
             return Expression(first.Text);
         }
-        return IsCall() ? Call(null) : throw Error(first.Column, first.Kind == Kind.End ? "The line is empty." : "This is no line of the language: 'name = …' or 'call(…)' is expected.");
+        return IsCall() ? Call(null) : throw Error(first.Column, first.Kind == Kind.End ? "The line is empty." : NoLine);
     }
+
+    private const string NoLine = "This is no line of the language. A line is 'name = …', 'call(…)', 'name : input Type', 'name : capture Type', 'output name = …', 'signal name', 'on name {' or '}'.";
 
     private EffectLine Expression(string name)
     {
