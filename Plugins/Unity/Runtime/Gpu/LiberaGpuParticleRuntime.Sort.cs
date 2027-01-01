@@ -5,7 +5,7 @@ namespace LiberaFx.Unity
     // #168 per-particle sort of a GPU Sprite / Model renderer (docs/design/particle-sort.md): after the Render Graph, Core's list (#574,
     // LiberaGpuWork) sorts one (key, slot) per entry of a power-of-two table; the instance kernels then draw slot Order[rank].y at rank.
     // Without a Sort Mode they draw slot = rank.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         static readonly int MaterialSlotsId = Shader.PropertyToID("_LiberaSpriteSlots"), MaterialSortedId = Shader.PropertyToID("_LiberaSpriteSorted");
         readonly LiberaGpuKeptBuffers work = new LiberaGpuKeptBuffers(); // of the Render Graph, the sort, the instances and the material parameters

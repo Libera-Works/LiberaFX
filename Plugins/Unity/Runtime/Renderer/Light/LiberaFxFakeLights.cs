@@ -153,7 +153,7 @@ namespace LiberaFx.Unity
             }
             foreach (var rows in gpuSets)
             {
-                if (!rows.runtime || !rows.runtime.isActiveAndEnabled || !Sees(camera, rows.runtime.gameObject, rows.sort) || !rows.runtime.LightsReach(camera)) continue;
+                if (!rows.runtime.Shown || !Sees(camera, rows.runtime.Owner, rows.sort) || !rows.runtime.LightsReach(camera)) continue;
                 view ??= views[camera] = new View();
                 view.gpu.Add(rows);
             }

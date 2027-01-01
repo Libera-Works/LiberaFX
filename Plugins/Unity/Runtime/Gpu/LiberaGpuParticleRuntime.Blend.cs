@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
     // drawn buffer is a copy of the last step. The simulation, Fields and Point Sets read the particles;
     // ribbons take what joins what from the particles and show the drawn ones (#277, LiberaGpuTopologyStage).
     // Effects without a fixed step never allocate it and draw the particles.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         ComputeBuffer blendPrevious, blendDrawn;
         bool blendPreviousValid;
@@ -21,7 +21,7 @@ namespace LiberaFx.Unity
 
         // What the draws read: the drawn particles of a fixed-step effect, else the particles.
         ComputeBuffer DrawParticles(LiberaGpuParticleResources state) => DrawnCopy ?? state.particles;
-        ComputeBuffer DrawnCopy => lender ? lender.blendDrawn : blendDrawn;
+        ComputeBuffer DrawnCopy => lender != null ? lender.blendDrawn : blendDrawn;
         // #278: where the drawn particles start (a pool slot's base, 0 for the drawn copy).
         int DrawBase(LiberaGpuParticleResources state) => DrawnCopy != null ? 0 : state.ParticleBase;
 
@@ -40,7 +40,7 @@ namespace LiberaFx.Unity
         // Before the advance's last step: the particles become the previous step.
         public void CaptureRenderPrevious()
         {
-            if (!running || resources == null || lender) return;
+            if (!running || resources == null || Borrows) return;
             EnsureBlend();
             if (PutsOff(resources)) LiberaGpuPool.AddCopy(this, resources.poolSlot, blendPrevious);
             else
@@ -54,7 +54,7 @@ namespace LiberaFx.Unity
         // After the advance: drawn = the mix by blend (0 to < 1, with a previous step), else a copy of the last step.
         public void BlendRender(double blend)
         {
-            if (!running || resources == null || lender) return;
+            if (!running || resources == null || Borrows) return;
             EnsureBlend();
             if (!(blend >= 0 && blend < 1) || !blendPreviousValid) blend = 1;
             if (PutsOff(resources))

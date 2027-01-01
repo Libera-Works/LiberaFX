@@ -131,7 +131,7 @@ namespace LiberaFx.Unity.Editor
                     return;
                 }
                 var engine = name.EndsWith("engine", StringComparison.Ordinal);
-                var topologies = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>()
+                var topologies = effect.GpuParticles()
                     .SelectMany(gpu => Enumerable.Range(0, gpu.TopologyCount).Select(gpu.Topology)).ToArray();
                 Require(topologies.Length == 1 && topologies[0].Surface != null,
                     name + $" draws its ribbon as a surface with its material ({topologies.Length} GPU topologies).");

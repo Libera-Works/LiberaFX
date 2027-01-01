@@ -9,7 +9,7 @@ namespace LiberaFx.Unity
     // runs on the GPU (dead slots write zero rows), the whole output buffer is read back asynchronously (LiberaGpuRowsReadback:
     // while three are on their way a frame is left out), and each finished readback places one URP decal per row with a box
     // (LiberaFxDecalProjectors, shared with the CPU Decal Renderer). Decals follow the particles 2-3 frames late.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         LiberaFxDecalProjectors decalProjectors;
         LiberaGpuRowsReadback decalReadback;
@@ -26,7 +26,7 @@ namespace LiberaFx.Unity
                 throw new InvalidOperationException("Configure a GPU decal program first.");
             var material = prepared?.engineMaterial ? new LiberaFxMetaballMaterialInstance(prepared, proceduralResources, resolveGenerated) : null;
             ReleaseDecal();
-            decalProjectors = new LiberaFxDecalProjectors(transform, gameObject.name, material, gpuProgram.DecalMaxAngle);
+            decalProjectors = new LiberaFxDecalProjectors(transform, nodeId, material, gpuProgram.DecalMaxAngle);
             decalReadback = new LiberaGpuRowsReadback(program.capacity * gpuProgram.renderStride);
         }
 

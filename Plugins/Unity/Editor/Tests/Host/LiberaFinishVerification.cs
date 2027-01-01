@@ -282,11 +282,11 @@ namespace LiberaFx.Unity.Editor
             UnityEngine.Object.DestroyImmediate(effect.gameObject);
         }
 
-        static uint SparkBirths() => effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().Single(gpu => gpu.HasEventSpawn).ReadSpawnStateForTest()[3];
+        static uint SparkBirths() => effect.GpuParticles().Single(gpu => gpu.HasEventSpawn).ReadSpawnStateForTest()[3];
 
         static Vector3[] GpuParticles()
         {
-            var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+            var gpu = effect.GpuParticles();
             Require(gpu.Length == 1, "The effect runs one GPU system.");
             var particles = new LiberaGpuParticle[gpu[0].Capacity];
             gpu[0].ReadbackForDiagnostics(particles);

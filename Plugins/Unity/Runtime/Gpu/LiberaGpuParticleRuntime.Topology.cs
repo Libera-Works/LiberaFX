@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 namespace LiberaFx.Unity
 {
     // W6-2 / W8-4: Ribbon renderers of this program's particles, built on the GPU after each step (a fixed-step effect: LiberaGpuTopologyStage).
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         readonly List<LiberaGpuTopology> topologies = new List<LiberaGpuTopology>();
         // Ribbon renderers under a Render Texture target and their slot draws.
@@ -106,9 +106,8 @@ namespace LiberaFx.Unity
                 if (!topology.PublishOnly) // listed with the other cards: "off (quality/LOD)" while skipped
                 {
                     var key = 2ul + (ulong)topologies.IndexOf(topology);
-                    var label = drawVisibility.Labeled(key) ? null : name; // Object.name makes a new string on every read
-                    if (topology.DrawSkipped) drawVisibility.MarkOff(key, "gpuRibbon", label);
-                    else drawVisibility.Build(key, true, SkipUnseenDraws, "gpuRibbon", label);
+                    if (topology.DrawSkipped) drawVisibility.MarkOff(key, "gpuRibbon", nodeId);
+                    else drawVisibility.Build(key, true, SkipUnseenDraws, "gpuRibbon", nodeId);
                 }
                 topology.Build(state.particles, state.particleLayout, program.capacity, time, ownView, effectToWorld, qualityTier, scope,
                     stage, stage == LiberaGpuTopologyStage.Frame ? DrawParticles(state) : null);

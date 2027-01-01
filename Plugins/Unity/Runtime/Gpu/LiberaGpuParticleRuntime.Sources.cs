@@ -5,7 +5,7 @@ namespace LiberaFx.Unity
 {
     // W6-3 / W8-5, #120 (field-kinds.md §10.6): this program's particles as a World Field source and in the Particle Fields they feed. After each
     // step they are read back while a Field takes them; Core says when, and hands them over (LiberaGpuSource).
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         readonly List<LiberaGpuSource> sources = new List<LiberaGpuSource>();
 

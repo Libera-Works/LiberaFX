@@ -201,8 +201,7 @@ table, look there.
   (with fluid grids), ribbon vertices, CPU instances, fluid drops and skipped
   builds; of these only the skipped builds are checked. Unreal reports GPU particle
   slots, CPU instances, render bytes and skipped builds; fluid drops are only
-  logged. Unity reports skipped builds; GPU slots are on each
-  `LiberaGpuParticleRuntime` (`Capacity`, also in the Statistics window) and
+  logged. Unity reports GPU particle slots (`GpuCapacity`) and skipped builds;
   fluid drops are only logged. No engine measures GPU time per effect.
 * **Orientation for each camera (all engines):** sprites, models,
   ribbons and metaballs whose Render Graph reads the camera, sprites and models

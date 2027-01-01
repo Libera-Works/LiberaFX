@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -8,8 +9,8 @@ namespace LiberaFx.Unity
     {
         // Limits and costs (#128, docs/design/limits-and-costs.md). The advance of all effects of a frame runs under the "LiberaFX.Advance"
         // profiler marker. After it the component reports the render data builds skipped as not visible, warns once per
-        // counter with the limit behind it, and Statistics returns the host's numbers. GPU programs run on
-        // their LiberaGpuParticleRuntime (Capacity there); GPU time is not measured per effect (limit gpu-time-per-effect).
+        // counter with the limit behind it, and Statistics returns the host's numbers. GPU
+        // particles are counted in slots; GPU time is not measured per effect (limit gpu-time-per-effect).
         internal static readonly ProfilerMarker AdvanceMarker = new ProfilerMarker("LiberaFX.Advance");
         private ushort reportedDrops;
         private ulong reportedVisibilitySkips;
@@ -34,7 +35,7 @@ namespace LiberaFx.Unity
 
         private unsafe void ReportStatistics(NativeSpawnableHost current)
         {
-            GetDrawVisibility(out _, out var skipped, out _);
+            drawVisibility.Totals(out _, out var skipped, out _);
             if (skipped < reportedVisibilitySkips) reportedVisibilitySkips = 0;
             current.AddEngineCount(StatisticsInterop.VisibilitySkips, skipped - reportedVisibilitySkips);
             reportedVisibilitySkips = skipped;
@@ -211,6 +212,7 @@ namespace LiberaFx.Unity
                     CpuParticles = statistics.cpuParticles,
                     CpuCapacity = statistics.cpuCapacity,
                     CpuBytes = statistics.cpuBytes,
+                    GpuCapacity = GpuParticles().Where(gpu => !gpu.Borrows).Aggregate(0ul, (slots, gpu) => slots + (ulong)gpu.Capacity),
                     Instances = statistics.instances,
                     RenderBytes = statistics.renderBytes,
                     Unmerged = apart,

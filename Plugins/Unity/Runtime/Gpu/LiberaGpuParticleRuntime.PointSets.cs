@@ -5,7 +5,7 @@ namespace LiberaFx.Unity
 {
     // #140 (docs/design/gpu-point-set-sources.md): the Point Sets this program publishes (its particles or a
     // publish-only topology of them) and the install of published regions into its own World Field data.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         LiberaGpuPointSetPublish[] pointSetPublishes = Array.Empty<LiberaGpuPointSetPublish>();
         // #175 GPU Event Points: 2 x capacity copies the steps record (Emit Event, then deaths) when a publish has events;

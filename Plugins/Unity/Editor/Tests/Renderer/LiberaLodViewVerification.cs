@@ -305,10 +305,7 @@ namespace LiberaFx.Unity.Editor
             }
             (string state, ulong built) Entry()
             {
-                var entries = new List<LiberaFxDrawVisibility.Entry>(copy.InspectDrawVisibility());
-                foreach (var runtime in copy.GetComponentsInChildren<LiberaGpuParticleRuntime>(true))
-                    entries.AddRange(runtime.InspectDrawVisibility());
-                foreach (var entry in entries)
+                foreach (var entry in copy.InspectDrawVisibility())
                     if (entry.kind == kind) return (entry.state.ToString(), entry.built);
                 return ("missing", ulong.MaxValue);
             }
@@ -363,7 +360,7 @@ namespace LiberaFx.Unity.Editor
             int Alive()
             {
                 var count = 0;
-                foreach (var runtime in copy.GetComponentsInChildren<LiberaGpuParticleRuntime>(true))
+                foreach (var runtime in copy.GpuParticles())
                 {
                     var particles = new LiberaGpuParticle[runtime.Capacity];
                     runtime.ReadbackForDiagnostics(particles);
@@ -376,7 +373,7 @@ namespace LiberaFx.Unity.Editor
                 for (var frame = 0; frame < frames; ++frame)
                     Require(copy.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + copy.LastError);
             }
-            Require(copy.GetComponentsInChildren<LiberaGpuParticleRuntime>(true).Length == 1, "The GPU Stop fixture runs one GPU system.");
+            Require(copy.GpuParticles().Length == 1, "The GPU Stop fixture runs one GPU system.");
             Advance(60);
             var high = Alive();
             LiberaFxQuality.Tier = 0;

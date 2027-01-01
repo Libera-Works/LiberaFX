@@ -21,10 +21,23 @@ namespace LiberaFx.Unity
     /// evaluates the sprite's Render Graph for the camera, and the sprite instance kernel
     /// (Resources/LiberaGpuSpriteInstances.compute) turns it into quad instances drawn with the sprite's
     /// material (LiberaGpuParticleRuntime.Sprite.cs). There is no per-effect shader.
+    /// No component: the scope of the effect that plays it (LiberaFxRenderScope) makes it, steps it and disposes it.
     /// </summary>
-    [DisallowMultipleComponent]
-    public sealed partial class LiberaGpuParticleRuntime : MonoBehaviour, IDisposable, ILiberaGpuStagedDraw
+    internal sealed partial class LiberaGpuParticleRuntime : IDisposable, ILiberaGpuStagedDraw
     {
+        // The object of the scope: its layer, whether it is shown, and the place that sorting, LOD and bounds take. Decals and engine lights hang on it.
+        readonly Transform transform;
+        readonly string nodeId; // in messages and lists
+        internal LiberaGpuParticleRuntime(Transform transform, string nodeId)
+        {
+            this.transform = transform;
+            this.nodeId = nodeId;
+        }
+        GameObject gameObject => transform.gameObject;
+        /// <summary>False when the user or a scene took the object away: nothing is stepped or drawn until the scope disposes this.</summary>
+        internal bool Exists => transform;
+        internal bool Shown => transform && gameObject.activeInHierarchy;
+        internal GameObject Owner => gameObject;
         float spawnRate, billboardSizeScale = 1;
         uint emitterSeed = 1;
         Vector3 boundsSize = new Vector3(1000, 1000, 1000);
@@ -32,7 +45,7 @@ namespace LiberaFx.Unity
         // #562: a program has any number of renderers. The runtime of the first one simulates; each further renderer has a runtime that
         // borrows its particles and only draws them.
         LiberaGpuParticleRuntime lender;
-        internal bool Borrows => lender;
+        internal bool Borrows => lender != null;
         /// <summary>Of a system that an effect plays; one that borrows its particles has that of the other.</summary>
         internal LiberaGpuSystem FrameSystem;
         ParticleSpriteAnimation spriteAnimation;
@@ -145,9 +158,9 @@ namespace LiberaFx.Unity
                 if (next.SortMode != 0) LiberaGpuModules.ParticleSort.Load();
                 // #278: a batchable program lives in a slot of the shared pool of its content, else in buffers of its own.
                 var registerCount = Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]));
-                poolSlot = lent ? null : LiberaGpuPool.Allocate(next, registerCount, nextSimulate);
+                poolSlot = lent != null ? null : LiberaGpuPool.Allocate(next, registerCount, nextSimulate);
                 ComputeBuffer particles;
-                if (lent) particles = lent.resources.particles;
+                if (lent != null) particles = lent.resources.particles;
                 else if (poolSlot != null)
                 {
                     particles = poolSlot.chunk.particles;
@@ -161,14 +174,14 @@ namespace LiberaFx.Unity
                 var args = Buffer(1, 5 * sizeof(uint), ComputeBufferType.IndirectArguments);
                 args.SetData(new uint[] { nextQuad.GetIndexCount(0), (uint)capacity, nextQuad.GetIndexStart(0), nextQuad.GetBaseVertex(0), 0 });
                 nextInstructions = new ComputeBuffer[2];
-                for (var stage = 0; stage < 2 && !lent; ++stage)
+                for (var stage = 0; stage < 2 && lent == null; ++stage)
                 {
                     var words = next.kernelWords[stage];
                     nextInstructions[stage] = Buffer(words.Length / 4, 16);
                     nextInstructions[stage].SetData(words);
                 }
                 // #225: register words, word-major (Registers[word * capacity + particle]).
-                nextRegisters = lent ? null : Buffer(checked(capacity * Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]))), 4);
+                nextRegisters = lent != null ? null : Buffer(checked(capacity * Math.Max(1, Math.Max(next.registerCounts[0], next.registerCounts[1]))), 4);
                 if (next.HasRenderGraph)
                 {
                     if ((ulong)capacity * (ulong)next.renderRegisters * 4 > 512UL * 1024 * 1024)
@@ -180,12 +193,12 @@ namespace LiberaFx.Unity
                 nextMappings.SetData(NewFieldMappings());
                 nextRows = Buffer(1, 16);
                 nextRows.SetData(new uint[4]);
-                nextConstraints = lent ? null : CreateConstraintPasses(next);
+                nextConstraints = lent != null ? null : CreateConstraintPasses(next);
                 created.Remove(particles); created.Remove(args);
                 nextResources = new LiberaGpuParticleResources(particles, metadata.particleLayout, null, args, nextQuad,
-                    poolSlot: lent ? lent.resources.poolSlot : poolSlot, borrowed: lent);
+                    poolSlot: lent != null ? lent.resources.poolSlot : poolSlot, borrowed: lent != null);
                 nextQuad = null;
-                if (poolSlot == null && !lent) created.Add(particles);
+                if (poolSlot == null && lent == null) created.Add(particles);
                 created.Add(args);
             }
             catch
@@ -250,7 +263,7 @@ namespace LiberaFx.Unity
                 throw new ArgumentOutOfRangeException(nameof(rate), "Spawn rate must be finite and nonnegative.");
             if (float.IsNaN(sizeScale) || float.IsInfinity(sizeScale) || sizeScale <= 0 || sizeScale > 10000)
                 throw new ArgumentOutOfRangeException(nameof(sizeScale), "Sprite size scale must be finite and positive.");
-            if (particlesOf && (!particlesOf.IsConfigured || particlesOf.lender || particlesOf.Capacity != next.Metadata.capacity))
+            if (particlesOf != null && (!particlesOf.IsConfigured || particlesOf.Borrows || particlesOf.Capacity != next.Metadata.capacity))
                 throw new ArgumentException("These particles cannot be borrowed.", nameof(particlesOf));
             Configure(next, material, bindings, particlesOf);
             spawnableStepMode = true;
@@ -290,7 +303,7 @@ namespace LiberaFx.Unity
             BlendsRender = renderBlend >= 0 || blendDrawn != null;
             QualityStopped = (system->flags & LiberaNative.LIBERA_GPU_FRAME_STOPPED) != 0;
             if (QualityStopped) elapsed = system->time;
-            if ((system->flags & LiberaNative.LIBERA_GPU_FRAME_CLEAR) == 0 || lender) return;
+            if ((system->flags & LiberaNative.LIBERA_GPU_FRAME_CLEAR) == 0 || Borrows) return;
             SnapshotPointSets(stopped: true);
             resources.BeginMutation();
             ClearParticles(resources);
@@ -393,7 +406,7 @@ namespace LiberaFx.Unity
         /// <summary>One step of Core's frame. A runtime that borrows its particles draws what the step of the other one left.</summary>
         internal unsafe void Step(NativeGpuFrame* frame, in NativeGpuFrameStep step)
         {
-            if (lender)
+            if (Borrows)
             {
                 Follow(step.values.time, Vector3.zero, null);
                 return;
@@ -408,7 +421,7 @@ namespace LiberaFx.Unity
         }
 
         // Advances one isolated Spawnable GPU scope. Fractional births and circular
-        // buffer position belong to this component instance and reset on configure.
+        // buffer position belong to this system and reset on configure.
         // emissionDelta (<= effectLocalDelta) limits continuous births to the part of
         // the step before the scope's emission end; null keeps the whole step.
         public void StepSpawnable(float effectLocalDelta, Vector3 emitterPosition, Camera camera = null, uint extraBurst = 0,
@@ -424,7 +437,7 @@ namespace LiberaFx.Unity
             if (float.IsNaN(emitting) || float.IsInfinity(emitting) || emitting < 0)
                 throw new ArgumentOutOfRangeException(nameof(emissionDelta), "Emission delta must be finite and nonnegative.");
             emitting = Math.Min(emitting, effectLocalDelta);
-            if (lender)
+            if (Borrows)
             {
                 Follow(elapsed + effectLocalDelta, emitterPosition, camera);
                 return;
@@ -702,7 +715,7 @@ namespace LiberaFx.Unity
         {
             if (told == error.Message) return;
             told = error.Message;
-            Debug.LogException(error, this);
+            Debug.LogException(error, transform);
         }
 
         /// <summary>#231: stopped by its quality tier: it has no steps and shows nothing. It begins empty, at the effect's age, when it runs again.</summary>
@@ -741,8 +754,6 @@ namespace LiberaFx.Unity
             work.Rows.GetData(values, 0, 0, values.Length);
             return values;
         }
-        void OnDisable() => Release();
-        void OnDestroy() => Release();
         public void Dispose() => Release();
         void Release()
         {
@@ -783,6 +794,6 @@ namespace LiberaFx.Unity
             spawnableStepMode = false;
             DrawCount = 0;
         }
-        static void DestroyOwnedObject(UnityEngine.Object o) { if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
+        static void DestroyOwnedObject(UnityEngine.Object o) { if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
     }
 }

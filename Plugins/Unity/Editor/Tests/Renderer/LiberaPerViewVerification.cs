@@ -89,7 +89,7 @@ namespace LiberaFx.Unity.Editor
                             Require(component.AdvancePreview(time += 1 / 60d) == NativeResult.Ok, "Advance failed: " + component.LastError);
                             Object.DestroyImmediate(Capture(left));
                             if (right.enabled) Object.DestroyImmediate(Capture(right));
-                            foreach (var gpu in component.GetComponentsInChildren<LiberaGpuParticleRuntime>()) gpu.FlushDecalsForVerification();
+                            foreach (var gpu in component.GpuParticles()) gpu.FlushDecalsForVerification();
                         }
                         foreach (var item in component.GetComponentsInChildren<Transform>())
                             if (item.name.StartsWith("Libera FX decal", StringComparison.Ordinal)) ++shown[turn];

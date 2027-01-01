@@ -118,7 +118,7 @@ namespace LiberaFx.Unity.Editor
         static string Verify(LiberaFxEffect effect, bool weighted, float scale = 1)
         {
             {
-                var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+                var gpu = effect.GpuParticles();
                 Require(gpu.Length == 1, "The effect runs one GPU Particle.");
                 var particles = new LiberaGpuParticle[gpu[0].Capacity];
                 gpu[0].ReadbackForDiagnostics(particles);
@@ -148,7 +148,7 @@ namespace LiberaFx.Unity.Editor
 
         static string VerifyCurve(LiberaFxEffect effect)
         {
-            var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+            var gpu = effect.GpuParticles();
             Require(gpu.Length == 1, "The curve effect runs one GPU Particle.");
             var particles = new LiberaGpuParticle[gpu[0].Capacity];
             gpu[0].ReadbackForDiagnostics(particles);
@@ -188,7 +188,7 @@ namespace LiberaFx.Unity.Editor
 
         static string VerifyAttributes(LiberaFxEffect effect)
         {
-            var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+            var gpu = effect.GpuParticles();
             Require(gpu.Length == 1, "The Point Attributes effect runs one GPU Particle.");
             var particles = new LiberaGpuParticle[gpu[0].Capacity];
             gpu[0].ReadbackForDiagnostics(particles);

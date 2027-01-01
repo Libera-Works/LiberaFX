@@ -36,7 +36,6 @@ namespace LiberaFx.Unity.Editor
         internal static void Destroy(GameObject owner)
         {
             foreach (var effect in owner.GetComponentsInChildren<LiberaFxEffect>(true)) effect.ReleaseInEditMode();
-            foreach (var runtime in owner.GetComponentsInChildren<LiberaGpuParticleRuntime>(true)) runtime.Dispose(); // one without an effect
             Object.DestroyImmediate(owner);
         }
     }

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace LiberaFx.Unity
 {
     // #336: the sprite's or model's work before its draw, in stages with the other systems of a camera (LiberaGpuDrawStages).
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         // Whether this camera draws the particles at all: LOD per view (#146/#185), and in view or built anyway (#135).
         bool DrawsParticles(Camera camera, Vector3 emitterPosition) =>

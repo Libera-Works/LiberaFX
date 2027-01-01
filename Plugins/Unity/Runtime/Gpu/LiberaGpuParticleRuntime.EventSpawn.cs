@@ -21,7 +21,7 @@ namespace LiberaFx.Unity
     // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): K children per event of a GPU Event Points set, on the
     // GPU. SpawnState (16 words, LbGpuEventSpawn.h) keeps the ring; PrepareSpawn (1 thread) decides each step's range
     // from the installed set's count and the host's own count, and Simulate reads it (SpawnCount 0xffffffff).
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         internal const int EventSpawnStateWords = 16;
         ComputeBuffer spawnState;

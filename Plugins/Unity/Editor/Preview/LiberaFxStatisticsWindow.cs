@@ -48,6 +48,7 @@ namespace LiberaFx.Unity
                 if (stats == null) continue;
                 builder.AppendLine($"{component.name}: CPU {stats.CpuMsLast:0.000} ms (max {stats.CpuMsMax:0.000}), " +
                     $"particles {stats.CpuParticles}/{stats.CpuCapacity}, {stats.CpuBytes / 1024.0:0.0} KiB, {stats.Systems} systems");
+                if (stats.GpuCapacity != 0) builder.AppendLine($"    GPU particle slots {stats.GpuCapacity}");
                 foreach (var reason in stats.Unmerged) builder.AppendLine("    not merged: " + reason);
                 foreach (var counter in stats.Counters)
                 {
@@ -56,8 +57,6 @@ namespace LiberaFx.Unity
                     builder.AppendLine($"    {counter.Id} {counter.Value}{cite}");
                 }
             }
-            foreach (var gpu in Object.FindObjectsByType<LiberaGpuParticleRuntime>(FindObjectsSortMode.None))
-                builder.AppendLine($"{gpu.name}: GPU particle slots {gpu.Capacity}");
             return builder.Length == 0 ? "No LIBERA FX effect is playing." : builder.ToString();
         }
     }

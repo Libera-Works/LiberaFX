@@ -131,29 +131,20 @@ yet and refuse constraint programs. Test: Tests/Engines/gpu_constraints.py
 --gpu-constraint-fixtures command; rope, cloth and break, read back after
 fixed 1/60 s steps; writes gpu-constraint-verification.txt beside Assets).
 
-LiberaFxEffect makes a LiberaGpuParticleRuntime for each GPU Particle of a scope
-and steps it; the component is not added by hand. Every texture that a program
-declares needs its Texture2D in the package's binding asset; a missing one is an
-error and never becomes white.
+LiberaFxEffect makes, steps and ends the GPU Particles of its scopes. Nothing is
+added by hand. A program of a
+package reads no texture of its own: textures come through materials.
 Flow maps decode RG from [0,1] to [-1,1] into the grid of the Field, once. Any Texture2D
 can be assigned; disable sRGB for vector data when possible.
 
-Code can call Configure(program, material, bindings), StartSimulation,
-StopSimulation, ResetSimulation, Step(deltaTime, start, count, position, camera)
-or StepCircular for a wrapping spawn range, as the low-level checks do. Scopes use
-ConfigureForSpawnable. Nothing steps by itself.
-Reconfigure creates and clears new storage and stops the simulation; call StartSimulation explicitly to
-resume. A failed configuration leaves the prior program intact. Reset is the
-only in-place clear. Dispose/OnDisable release ownership. Previously submitted
+They are objects of the plugin and no components: a game reads what it wants to know
+from the effect (Statistics, InspectDrawVisibility, GetDrawVisibility). Their buffers
+end with the scope. Previously submitted
 draws retain their buffers through the next frame; on platforms supporting
 pollable async GPU fences retirement also waits for the fence. Otherwise Unity
-owns native GPU command/resource lifetime after frame submission. A pending
-retirement count is exposed for diagnostics.
+owns native GPU command/resource lifetime after frame submission.
 
-Particles are simulated on the GPU only. ReadbackForDiagnostics is explicit,
-synchronous and must not be used in a normal frame loop. The status
-RuntimeExecuted and dispatch/draw counts describe this runtime, not source
-export. Capacity is fixed by the export; all particles are Update candidates,
+Particles are simulated on the GPU only. Capacity is fixed by the export; all particles are Update candidates,
 and generated kernels skip dead particles. Flow compute dispatch order is
 preserved. Unity's queued billboard draws must be terminal: metadata placing a
 compute step after a render step is rejected. RenderStartTexture, ComputePass,

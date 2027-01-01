@@ -113,7 +113,7 @@ namespace LiberaFx.Unity.Editor
             {
                 if (Time.frameCount < startFrame + Turn) return;
                 // A GPU decal is placed from a readback, some frames late.
-                foreach (var gpu in effects[1].GetComponentsInChildren<LiberaGpuParticleRuntime>()) gpu.FlushDecalsForVerification();
+                foreach (var gpu in effects[1].GpuParticles()) gpu.FlushDecalsForVerification();
                 for (var index = 0; index < files.Length; ++index)
                 {
                     var shown = Shown(index);

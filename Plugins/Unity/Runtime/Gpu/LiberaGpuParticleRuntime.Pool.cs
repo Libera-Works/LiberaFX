@@ -6,10 +6,10 @@ namespace LiberaFx.Unity
     // #278 (docs/design/gpu-children.md §8): a pooled system (LiberaGpuPool.cs) does not step at once inside a world scope. Its
     // step, and with a fixed step the copy before and the mix after it, are put off with their own values, and run at the end of
     // the scope or before anything reads or writes its particles.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         // Decals evaluate their Render Graph right after the step.
-        bool PutsOff(LiberaGpuParticleResources state) => state.poolSlot != null && LiberaGpuPool.InScope && decalProjectors == null && !lender;
+        bool PutsOff(LiberaGpuParticleResources state) => state.poolSlot != null && LiberaGpuPool.InScope && decalProjectors == null && !Borrows;
 
         bool PutOffStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values)
         {
@@ -23,7 +23,7 @@ namespace LiberaFx.Unity
         // Every particle dead (the slot's range of a pooled system).
         void ClearParticles(LiberaGpuParticleResources state)
         {
-            if (lender) return; // its own runtime clears them
+            if (Borrows) return; // its own runtime clears them
             FlushPooledStep(state);
             var rows = LiberaGpuLayout.Rows(program.particleLayout);
             state.particles.SetData(new Vector4[program.capacity * rows], 0, state.ParticleBase * rows, program.capacity * rows);

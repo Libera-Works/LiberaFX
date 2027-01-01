@@ -108,7 +108,7 @@ namespace LiberaFx.Unity.Editor
         {
             emitter = new GameObject("GPU PlayMode emitter");
             emitter.layer = 8;
-            runtime = emitter.AddComponent<LiberaGpuParticleRuntime>();
+            runtime = new LiberaGpuParticleRuntime(emitter.transform, "test");
             Configure(program);
             Require(!runtime.RuntimeExecuted, "Source export is not runtime execution");
             runtime.StartSimulation();
@@ -122,7 +122,7 @@ namespace LiberaFx.Unity.Editor
             {
                 Require(EditorApplication.timeSinceStartup < deadline, "PlayMode verification timed out in phase " + phase);
                 // The effect steps its particles once in a frame.
-                if (runtime && runtime.IsRunning && Time.frameCount != steppedFrame)
+                if (runtime != null && runtime.IsRunning && Time.frameCount != steppedFrame)
                 {
                     steppedFrame = Time.frameCount;
                     runtime.StepSpawnable(Time.deltaTime, Vector3.zero);
@@ -166,31 +166,30 @@ namespace LiberaFx.Unity.Editor
                     case 1:
                         Require(runtime.RuntimeExecuted && LiberaGpuParticleRuntime.PendingRetirements == 0, "Reconfigured buffers did not retire");
                         Capture(false, "playmode-orange.png");
-                        runtime.enabled = false;
-                        Require(!runtime.IsConfigured && !runtime.IsRunning && LiberaGpuParticleRuntime.PendingRetirements > 0, "OnDisable did not retire buffers");
+                        runtime.Dispose();
+                        Require(!runtime.IsConfigured && !runtime.IsRunning && LiberaGpuParticleRuntime.PendingRetirements > 0, "Dispose did not retire buffers");
                         phase = 2; afterFrame = Time.frameCount + 5;
                         break;
                     case 2:
-                        Require(LiberaGpuParticleRuntime.PendingRetirements == 0, "Disabled component retirement did not complete");
-                        runtime.enabled = true;
-                        Require(!runtime.IsConfigured && !runtime.IsRunning, "Only the effect configures its particles again");
+                        Require(LiberaGpuParticleRuntime.PendingRetirements == 0, "Retirement after Dispose did not complete");
                         Configure(orangeProgram);
                         runtime.StartSimulation();
-                        Require(runtime.IsConfigured && runtime.IsRunning && !runtime.RuntimeExecuted, "A component that was disabled did not start again");
+                        Require(runtime.IsConfigured && runtime.IsRunning && !runtime.RuntimeExecuted, "A system that was disposed did not start again");
                         phase = 3; afterFrame = Time.frameCount + 6;
                         break;
                     case 3:
-                        Require(runtime.RuntimeExecuted, "Reenabled component did not step");
+                        Require(runtime.RuntimeExecuted, "The system that started again did not step");
+                        runtime.Dispose();
                         UnityEngine.Object.Destroy(emitter);
                         phase = 4; afterFrame = Time.frameCount + 5;
                         break;
                     case 4:
-                        Require(emitter == null && LiberaGpuParticleRuntime.PendingRetirements == 0, "Destroyed component retirement did not complete");
+                        Require(emitter == null && LiberaGpuParticleRuntime.PendingRetirements == 0, "Retirement with the object destroyed did not complete");
                         NewEmitter(blueProgram);
                         phase = 5; afterFrame = Time.frameCount + 6;
                         break;
                     case 5:
-                        Require(runtime.RuntimeExecuted, "Replacement component did not step");
+                        Require(runtime.RuntimeExecuted, "Replacement did not step");
                         runtime.Dispose();
                         Require(!runtime.IsConfigured && !runtime.IsRunning && LiberaGpuParticleRuntime.PendingRetirements > 0, "Dispose did not retire GPU buffers");
                         runtime.Dispose();

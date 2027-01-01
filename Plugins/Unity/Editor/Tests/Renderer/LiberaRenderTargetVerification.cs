@@ -251,7 +251,7 @@ namespace LiberaFx.Unity.Editor
                     }
             var drawnIntoScene = Differences(background, off);
             var bent = Differences(off, on);
-            var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+            var gpu = effect.GpuParticles();
             var line = label + ": slot texels " + written + ", scene pixels changed without the Controller " + drawnIntoScene +
                 ", pixels bent by the module " + bent + ", GPU runtimes " + gpu.Length;
             Debug.Log(line);

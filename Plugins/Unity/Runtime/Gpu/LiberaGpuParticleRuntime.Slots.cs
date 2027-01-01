@@ -9,7 +9,7 @@ namespace LiberaFx.Unity
     // through LiberaFxRenderTargetMeshDraw: the slot pass asks for this camera's Render Graph and instances (or surface)
     // when it prepares the slot, then records the indirect draw into the slot texture. Ribbon renderers under a slot have
     // their own slot draws (LiberaGpuParticleRuntime.Topology.cs).
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         LiberaFxRenderTargetMeshDraw slotRenderer;
         // What PrepareSlotRenderer left for an Engine Material sprite's record: the quad and its indirect arguments.

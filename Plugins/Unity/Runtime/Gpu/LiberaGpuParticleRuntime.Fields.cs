@@ -5,7 +5,7 @@ namespace LiberaFx.Unity
 {
     // The rows of _FieldMappings (Resources/LiberaGpuParticle.compute): the scene depth of the texture slots, which only the engine has, then the
     // Owner Discontinuity (#128), the Emitter Delta (#182) and how the births are spread (#437), as Core's frame gives them for each step.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         // Texture slots of one program, _FlowMap0-3 (liberafx::gpu::kGpuMaxFlowResources; limit gpu-texture-slots).
         internal const int MaxTextureSlots = 4;

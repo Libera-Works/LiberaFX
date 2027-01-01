@@ -34,7 +34,7 @@ namespace LiberaFx.Unity
             foreach (var volume in volumePrograms)
                 foreach (var events in volume.SurfaceEvents)
                     foreach (var reader in gpuPrograms)
-                        if (reader) reader.InstallPointSet(events.Publish);
+                        if (reader.Exists) reader.InstallPointSet(events.Publish);
         }
 
         // #391: a fluid whose row is off at the quality tier or Feature Level is stopped, as a GPU particle that is set to Stop.

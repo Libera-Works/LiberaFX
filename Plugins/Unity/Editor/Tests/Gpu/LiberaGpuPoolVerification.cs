@@ -263,7 +263,7 @@ namespace LiberaFx.Unity.Editor
                 totals = LiberaGpuPool.Read();
                 var systems = new List<byte[]>();
                 foreach (var effect in effects)
-                    foreach (var gpu in effect.GetComponentsInChildren<LiberaGpuParticleRuntime>(true))
+                    foreach (var gpu in effect.GpuParticles())
                     {
                         var particles = new LiberaGpuParticle[gpu.Capacity];
                         gpu.ReadbackForDiagnostics(particles);
@@ -303,8 +303,8 @@ namespace LiberaFx.Unity.Editor
                 view.targetTexture = target;
                 view.transform.position = new Vector3(8, 10, -20);
                 view.transform.LookAt(new Vector3(8, 0, 0));
-                static long Draws() => Object.FindObjectsByType<LiberaGpuParticleRuntime>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-                    .Sum(gpu => (long)gpu.DrawCount);
+                static long Draws() => Object.FindObjectsByType<LiberaFxEffect>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                    .SelectMany(effect => effect.GpuParticles()).Sum(gpu => (long)gpu.DrawCount);
                 TimeCase(1, children, true, frame =>
                 {
                     var name = Path.GetFileNameWithoutExtension(item.Substring(0, split));

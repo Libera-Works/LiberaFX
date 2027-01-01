@@ -277,7 +277,7 @@ namespace LiberaFx.Unity.Editor
 
         static LiberaGpuParticle[] Alive(LiberaFxEffect effect)
         {
-            var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+            var gpu = effect.GpuParticles();
             Require(gpu.Length == 1, "The effect runs one GPU Particle.");
             var particles = new LiberaGpuParticle[gpu[0].Capacity];
             gpu[0].ReadbackForDiagnostics(particles);

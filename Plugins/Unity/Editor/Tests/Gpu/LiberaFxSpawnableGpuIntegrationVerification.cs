@@ -243,7 +243,7 @@ namespace LiberaFx.Unity.Editor
 
         private static void VerifyGpuReadback(LiberaGpuParticleRuntime runtime)
         {
-            Require(runtime && runtime.IsConfigured && runtime.IsRunning &&
+            Require(runtime != null && runtime.IsConfigured && runtime.IsRunning &&
                 runtime.SourceContentHash != null && runtime.Program != null,
                 "GPU runtime did not retain the imported executable program.");
             var particles = new LiberaGpuParticle[runtime.Capacity];
@@ -311,8 +311,8 @@ namespace LiberaFx.Unity.Editor
         }
 
         private static LiberaGpuParticleRuntime[] ActiveGpuRuntimes() =>
-            target ? target.GetComponentsInChildren<LiberaGpuParticleRuntime>()
-                .Where(runtime => runtime && runtime.isActiveAndEnabled && runtime.IsConfigured)
+            target ? target.GetComponent<LiberaFxEffect>().GpuParticles()
+                .Where(runtime => runtime.Shown && runtime.IsConfigured)
                 .ToArray() : Array.Empty<LiberaGpuParticleRuntime>();
 
         private static void SetEffect(string path)

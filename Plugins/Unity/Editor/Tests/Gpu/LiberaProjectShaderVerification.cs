@@ -102,7 +102,7 @@ namespace LiberaFx.Unity.Editor
             Play("own.lfxp", effect =>
             {
                 Require(effect.Play() == NativeResult.Ok, "own.lfxp plays: " + effect.LastError);
-                var program = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().Single().Program;
+                var program = effect.GpuParticles().Single().Program;
                 AssetDatabase.ImportAsset(List, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
                 LiberaFxProjectShaders.Require(program);
                 Require(program.interpreter != null && LiberaFxProjectShaders.Simulation() == LiberaFxProjectShaders.Simulation(), "The project's shader is kept.");
@@ -224,7 +224,7 @@ namespace LiberaFx.Unity.Editor
                 for (var frame = 1; frame <= 40; ++frame)
                     Require(effect.AdvancePreview(frame / 60.0) == NativeResult.Ok, file + " advances: " + effect.LastError);
                 used = effect.Statistics.NodePacks;
-                var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().Single();
+                var gpu = effect.GpuParticles().Single();
                 particles = new LiberaGpuParticle[gpu.Capacity];
                 gpu.ReadbackForDiagnostics(particles);
             });

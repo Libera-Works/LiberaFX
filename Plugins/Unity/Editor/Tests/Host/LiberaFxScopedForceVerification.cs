@@ -109,7 +109,7 @@ namespace LiberaFx.Unity.Editor
                 Require(component.HasRenderScope(0) && component.HasRenderScope(first.InstanceId) &&
                     component.HasRenderScope(sibling.InstanceId), "Expected root and child render scopes.");
                 var firstScope = FindGpuScope(owner, first);
-                var gpu = firstScope ? firstScope.GetComponentsInChildren<LiberaGpuParticleRuntime>(true)
+                var gpu = firstScope ? component.GpuParticles().Where(item => item.Owner.transform == firstScope).ToArray()
                     : Array.Empty<LiberaGpuParticleRuntime>();
                 if (requireGpu) Require(gpu.Length > 0 && gpu.All(item => item.IsRunning),
                     "GPU fixture must own running GPU work in each child.");
@@ -121,7 +121,7 @@ namespace LiberaFx.Unity.Editor
                     !component.HasRenderScope(first.InstanceId) && (!firstScope || !firstScope.gameObject.activeInHierarchy) &&
                     component.HasRenderScope(sibling.InstanceId) && component.HasRenderScope(0),
                     "Force did not retire exactly the affected scope.");
-                Require(gpu.All(item => !item || (!item.IsRunning && !item.IsConfigured)),
+                Require(gpu.All(item => !item.IsRunning && !item.IsConfigured),
                     "Forced GPU work remained running/configured.");
                 Require(LiberaEffectFrames.Now(component) == NativeResult.Ok && events.Count == 1 &&
                     events[0].EventKind == SpawnableHostEventKind.ForceTerminated && events[0].InstanceId == first.InstanceId &&

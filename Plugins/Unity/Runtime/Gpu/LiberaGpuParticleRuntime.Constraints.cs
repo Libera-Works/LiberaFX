@@ -8,7 +8,7 @@ namespace LiberaFx.Unity
     // (DispatchSimulation), on the same particle buffer, so Topology, Field readback and every renderer see
     // constrained positions: Spawn -> Begin -> links of the first Constraint -> Update -> its Solve x passes -> Finish, then for each further
     // Constraint its links, Solve and Finish. Links: the link topologies of its group are built where the particles are now.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         LiberaGpuConstraintPasses constraintPasses;
 

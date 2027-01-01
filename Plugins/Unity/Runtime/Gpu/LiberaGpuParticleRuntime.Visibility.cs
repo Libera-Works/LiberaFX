@@ -7,7 +7,7 @@ namespace LiberaFx.Unity
     // camera hook tests the box Unity culls the draw with against its frustum; once per step the Core tracker decides
     // whether the Render Graph and instance kernels run. A skipped card is still evaluated for a camera that sees it
     // (Unity evaluates per camera), so it never shows stale instances; the simulation always runs.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         internal bool SkipUnseenDraws { get; set; } = true;
         readonly LiberaFxDrawVisibility drawVisibility = new LiberaFxDrawVisibility();
@@ -24,19 +24,17 @@ namespace LiberaFx.Unity
             var kind = gpuProgram?.IsModel == true ? "gpuModel" : gpuProgram?.IsMetaball == true ? "gpuMetaball" : "gpuSprite";
             // Slot draws are drawn by Libera's own pass: always build.
             var seen = seenSinceStep || slotSprites != null || slotRenderer != null;
-            // The name is read once (Object.name makes a new string on every read).
-            var label = drawVisibility.Labeled(1) ? null : name;
             // #236: nothing is built while no camera draws the card at its quality tier and LOD band.
             // Decals and lights are scene objects that follow LOD themselves (LiberaFxLodViews.DrawnAnywhere).
             MarkLodFade();
             if (gpuProgram?.LandsOnScene != true && !LiberaFxLodViews.Builds(drawSort, transform))
             {
-                drawVisibility.MarkOff(1, kind, label);
+                drawVisibility.MarkOff(1, kind, nodeId);
                 buildRender = false;
                 seenSinceStep = false;
                 return;
             }
-            buildRender = drawVisibility.Build(1, seen, SkipUnseenDraws, kind, label);
+            buildRender = drawVisibility.Build(1, seen, SkipUnseenDraws, kind, nodeId);
             seenSinceStep = false;
         }
 

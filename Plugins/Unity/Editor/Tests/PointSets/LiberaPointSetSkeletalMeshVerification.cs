@@ -111,7 +111,7 @@ namespace LiberaFx.Unity.Editor
             EditorApplication.update -= Check;
             try
             {
-                var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+                var gpu = effect.GpuParticles();
                 Require(gpu.Length == 1, "The effect runs one GPU Particle.");
                 var particles = new LiberaGpuParticle[gpu[0].Capacity];
                 gpu[0].ReadbackForDiagnostics(particles);
@@ -126,7 +126,7 @@ namespace LiberaFx.Unity.Editor
                 Require(alive.Length == 64, "Every particle is alive: " + report);
                 Require(raised == 64, "Every particle spawns on the posed (raised) cube: " + report);
                 // The -x face is all "Root": weight 0, never picked; the +x face is all "Hand_L".
-                var bonesGpu = bonesEffect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+                var bonesGpu = bonesEffect.GpuParticles();
                 Require(bonesGpu.Length == 1, "The bone group effect runs one GPU Particle.");
                 var bonesParticles = new LiberaGpuParticle[bonesGpu[0].Capacity];
                 bonesGpu[0].ReadbackForDiagnostics(bonesParticles);

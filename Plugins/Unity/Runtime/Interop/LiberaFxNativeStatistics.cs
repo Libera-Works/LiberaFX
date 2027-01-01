@@ -62,6 +62,8 @@ namespace LiberaFx.Unity
         public ulong CpuParticles { get; internal set; }
         public ulong CpuCapacity { get; internal set; }
         public ulong CpuBytes { get; internal set; }
+        /// <summary>GPU particle slots (the live GPU count is not read back: limit gpu-particle-counts).</summary>
+        public ulong GpuCapacity { get; internal set; }
         /// <summary>Sprite and model instances submitted in the last frame.</summary>
         public ulong Instances { get; internal set; }
         public ulong RenderBytes { get; internal set; }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -332,7 +333,7 @@ namespace LiberaFx.Unity.Editor
             Play("lights-gpu-fake.lfxp");
             for (var frame = 0; frame < 6; ++frame) yield return Wait();
             Require(effect.Statistics.MissingRenderers.Count == 0, "GPU lights are not missing.");
-            var runtime = effect.GetComponentInChildren<LiberaGpuParticleRuntime>();
+            var runtime = effect.GpuParticles().FirstOrDefault();
             var seen = Look("gpu", 1, 2 * PassesPerCamera);
             for (var index = 0; index < 2; ++index) Lit(seen[index], dark[index], cameras[index], "GPU particles, camera " + index);
 
@@ -378,7 +379,7 @@ namespace LiberaFx.Unity.Editor
                 LiberaFxFakeLights.Refused = standIn;
                 Play(standIn ? "lights-gpu-fake.lfxp" : "lights-gpu.lfxp");
                 for (var frame = 0; frame < 6; ++frame) yield return Wait();
-                runtime = effect.GetComponentInChildren<LiberaGpuParticleRuntime>();
+                runtime = effect.GpuParticles().FirstOrDefault();
                 runtime.FlushLightsForVerification();
                 Require(runtime.EngineLightObjects.Count == 3, name + ": " + runtime.EngineLightObjects.Count + " lights, expected 3.");
                 seen = Look(name.Replace(' ', '-'), 1, 0);

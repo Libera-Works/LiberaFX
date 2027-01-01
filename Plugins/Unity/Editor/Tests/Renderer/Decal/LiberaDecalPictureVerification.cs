@@ -115,7 +115,7 @@ namespace LiberaFx.Unity.Editor
                 if (Time.frameCount - startFrame < 10) return;
                 if (index == 1)
                 {
-                    var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().Single();
+                    var gpu = effect.GpuParticles().Single();
                     if (gpu.ActiveDecals == 0) // the row is read back some frames late
                     {
                         Require(EditorApplication.timeSinceStartup - startTime < 60, "The GPU decal's row is read back within 60 s.");

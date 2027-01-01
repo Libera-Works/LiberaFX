@@ -22,6 +22,7 @@ namespace LiberaFx.Unity.Editor
             GameObject secondObject = null;
             GameObject thirdObject = null;
             Material material = null;
+            LiberaGpuParticleRuntime first = null, second = null, third = null;
             var code = 1;
             try
             {
@@ -36,8 +37,8 @@ namespace LiberaFx.Unity.Editor
 
                 firstObject = new GameObject("LiberaFX Spawnable GPU scope A");
                 secondObject = new GameObject("LiberaFX Spawnable GPU scope B");
-                var first = firstObject.AddComponent<LiberaGpuParticleRuntime>();
-                var second = secondObject.AddComponent<LiberaGpuParticleRuntime>();
+                first = new LiberaGpuParticleRuntime(firstObject.transform, "test");
+                second = new LiberaGpuParticleRuntime(secondObject.transform, "test");
                 var rejected = false;
                 try
                 {
@@ -88,7 +89,7 @@ namespace LiberaFx.Unity.Editor
                 Require(firstParticles[0].Seed != secondParticles[0].Seed,
                     "Separate Spawn events did not seed their GPU scopes independently.");
                 thirdObject = new GameObject("LiberaFX Spawnable GPU scope C");
-                var third = thirdObject.AddComponent<LiberaGpuParticleRuntime>();
+                third = new LiberaGpuParticleRuntime(thirdObject.transform, "test");
                 third.ConfigureForSpawnable(program, material, bindings, 0x12345678, 10);
                 third.StartSimulation();
                 third.StepSpawnable(.05f, Vector3.zero);
@@ -116,9 +117,9 @@ namespace LiberaFx.Unity.Editor
             }
             finally
             {
-                if (firstObject != null) LiberaFxEditModeEffects.Destroy(firstObject); // edit mode calls no OnDestroy
-                if (secondObject != null) LiberaFxEditModeEffects.Destroy(secondObject);
-                if (thirdObject != null) LiberaFxEditModeEffects.Destroy(thirdObject);
+                foreach (var system in new[] { first, second, third }) system?.Dispose();
+                foreach (var item in new[] { firstObject, secondObject, thirdObject })
+                    if (item != null) UnityEngine.Object.DestroyImmediate(item);
                 if (material != null) UnityEngine.Object.DestroyImmediate(material);
             }
             LiberaVerification.End(code);

@@ -117,7 +117,7 @@ namespace LiberaFx.Unity
         }
     }
 
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         // #413: null unless an editor's preview measures.
         LiberaGpuDrawBoxes drawBoxes;

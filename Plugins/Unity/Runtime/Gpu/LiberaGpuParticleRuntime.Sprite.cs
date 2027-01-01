@@ -12,7 +12,7 @@ namespace LiberaFx.Unity
     // procedural instancing with the sprite's material: the built-in default sprite material, a Procedural
     // Material (Resources/LiberaSprite.shader) or an Engine Material whose shader includes LiberaSprite.hlsl.
     // Dead slots write zero rows, so their triangles collapse. No readback.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         static readonly int SpritePartsId = Shader.PropertyToID("_LiberaSpriteParts");
         LiberaFxSpriteMaterialInstance spriteMaterial;
@@ -49,7 +49,7 @@ namespace LiberaFx.Unity
         // #300: only a draw with parameters writes and binds their rows.
         void ConfigureParameters(Material[] materials)
         {
-            LiberaFxMaterialParameters.WarnUnread(gpuProgram.materialParameters, materials, "GPU Particle " + name);
+            LiberaFxMaterialParameters.WarnUnread(gpuProgram.materialParameters, materials, "GPU Particle " + nodeId);
             parameterRows?.Dispose();
             parameterRows = gpuProgram.materialParameters != null ? new LiberaFxParameterRows(gpuProgram.materialParameters, -1, work) : null;
         }

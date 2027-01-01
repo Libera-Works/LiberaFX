@@ -8,7 +8,7 @@ namespace LiberaFx.Unity
     // view the card's box reaches has the Render Graph evaluated once a step, and LiberaFxFakeLights makes lights of the rows.
     // Engine lights are objects of the scene: the rows are read back as for a GPU Decal Renderer,
     // Core chooses among them, and the lights follow the particles 2-3 frames late.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         LiberaGpuRowsReadback lightReadback;
         LiberaFxFakeLights.Rows fakeLights;

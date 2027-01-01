@@ -6,7 +6,7 @@ namespace LiberaFx.Unity
 {
     // GPU Metaball Renderer ("builtin:metaball"): after EvaluateRenderGraph the program's particles become one
     // Marching Cubes surface (LiberaGpuMetaballSurface), drawn with the card's material instead of sprites.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         LiberaGpuMetaballSurface metaballSurface;
 

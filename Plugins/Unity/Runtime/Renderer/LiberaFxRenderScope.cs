@@ -71,6 +71,9 @@ namespace LiberaFx.Unity
         internal IEnumerable<LiberaFxProceduralResource> ProceduralResourcesForDiagnostics => proceduralResources.Values;
         private readonly List<LiberaFxProceduralResource> proceduralOrder = new List<LiberaFxProceduralResource>();
         private readonly List<LiberaGpuParticleRuntime> gpuPrograms = new List<LiberaGpuParticleRuntime>();
+        internal IReadOnlyList<LiberaGpuParticleRuntime> GpuForDiagnostics => gpuPrograms;
+        /// <summary>The place of its object among those of the effect: the order in which the scopes were made.</summary>
+        internal int OrderForDiagnostics => scopeObject ? scopeObject.transform.GetSiblingIndex() : -1;
         private readonly List<LiberaGpuSystem> gpuSystems = new List<LiberaGpuSystem>();
         private readonly List<LiberaFluid2DInstance> fluidPrograms = new List<LiberaFluid2DInstance>();
         internal IReadOnlyList<LiberaFluid2DInstance> FluidsForDiagnostics => fluidPrograms;
@@ -219,10 +222,8 @@ namespace LiberaFx.Unity
                         textures.Add(new LiberaGpuTextureBinding { resourceId = reference.resourceId, texture = texture,
                             premultipliedAlpha = reference.output == LiberaNative.LIBERA_GPU_OUTPUT_DYE });
                     }
-                    var gpuObject = new GameObject("Libera FX GPU " + gpu.nodeId);
-                    gpuObject.layer = scope.scopeObject.layer;
-                    gpuObject.transform.SetParent(scope.scopeObject.transform, false);
-                    var runtime = gpuObject.AddComponent<LiberaGpuParticleRuntime>();
+                    var runtime = new LiberaGpuParticleRuntime(scope.scopeObject.transform, gpu.nodeId);
+                    scope.gpuPrograms.Add(runtime); // now: what follows may throw, and the scope gives back what it holds
                     runtime.ConfigureForSpawnable(gpu.program, null, textures.ToArray(), 0, 0, gpu.sizeScale, gpu.borrows ? simulated : null);
                     runtime.FrameSystem = system;
                     if (!gpu.borrows) simulated = runtime;
@@ -248,7 +249,6 @@ namespace LiberaFx.Unity
                     runtime.ConfigureRenderTarget(gpu.sort);
                     runtime.ConfigureSources(gpu.fieldSource, gpu.particleFields, sources);
                     if (drawBoxes != null) runtime.MeasureDrawBoxes(drawBoxes, gpu.nodeId, gpu.rendererId); // #413
-                    scope.gpuPrograms.Add(runtime);
                 }
                 return scope;
 
@@ -322,14 +322,14 @@ namespace LiberaFx.Unity
             }
             previousLocalTime = localTime;
             foreach (var gpu in gpuPrograms)
-                if (gpu && gpu.IsRunning && gpu.BlendsRender) gpu.BlendRender();
+                if (gpu.Exists && gpu.IsRunning && gpu.BlendsRender) gpu.BlendRender();
         }
 
         // What all do for the same time: the Point Sets of the last round, then the fluids, then the particles. fluidDelta 0: no fluid steps.
         private unsafe void RunRound(NativeInstance.NativeSpawnableHostBase host, NativeGpuFrame* frame, uint round, int fieldStep, double fluidDelta)
         {
             foreach (var gpu in gpuPrograms)
-                if (gpu && !gpu.Borrows && gpu.FrameSystem.Step(frame, round) is var step && step != null) gpu.TakeWorldFields(frame, *step);
+                if (gpu.Exists && !gpu.Borrows && gpu.FrameSystem.Step(frame, round) is var step && step != null) gpu.TakeWorldFields(frame, *step);
             PublishGpuPointSets(frame, round);
             if (fluidDelta > 0)
             {
@@ -337,7 +337,7 @@ namespace LiberaFx.Unity
                 StepFluids(host, fluidDelta);
             }
             foreach (var gpu in gpuPrograms)
-                if (gpu && gpu.IsRunning && gpu.FrameSystem.Step(frame, round) is var step && step != null) gpu.Step(frame, *step);
+                if (gpu.Exists && gpu.IsRunning && gpu.FrameSystem.Step(frame, round) is var step && step != null) gpu.Step(frame, *step);
         }
 
         private void Apply(NativeInstance.NativeSpawnableHostBase host, double localTime)
@@ -345,7 +345,6 @@ namespace LiberaFx.Unity
             if (scopeObject)
             {
                 scopeObject.layer = owner.gameObject.layer;
-                foreach (var gpu in gpuPrograms) gpu.gameObject.layer = scopeObject.layer; // it draws on its own one
                 // #262 (instance-matrix.md): a Spawnable instance's scope object stands at its Instance Matrix
                 // position (the effect's world origin when the pin is unconnected), never at the owner: its renderers
                 // measure LOD, sort and centre their bounds there. Its transform places no geometry.
@@ -549,8 +548,8 @@ namespace LiberaFx.Unity
             if (scopeObject) scopeObject.SetActive(false);
             foreach (var gpu in gpuPrograms)
             {
-                if (gpu) gpu.StopSimulation();
-                gpu?.Dispose(); // also one whose object is gone: in edit mode Unity did not tell it
+                gpu.StopSimulation();
+                gpu.Dispose();
             }
             foreach (var producer in proceduralResources.Values) producer.Dispose();
             proceduralResources.Clear();

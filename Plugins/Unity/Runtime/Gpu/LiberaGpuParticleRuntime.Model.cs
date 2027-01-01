@@ -11,7 +11,7 @@ namespace LiberaFx.Unity
     // with no readback. A material's shader reads the instances through LiberaGpuModel.hlsl
     // (instancing_options procedural:LiberaGpuModelSetup); the color is its custom data
     // (LiberaGpuModelCustomData(), the GPU form of _LiberaCustomData). Dead slots are all-zero rows.
-    public sealed partial class LiberaGpuParticleRuntime
+    internal sealed partial class LiberaGpuParticleRuntime
     {
         static readonly int ModelDrawInstancesId = Shader.PropertyToID("_LiberaGpuModelInstances"),
             EngineModelId = Shader.PropertyToID("_LiberaEngineModel");

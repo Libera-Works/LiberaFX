@@ -500,7 +500,7 @@ namespace LiberaFx.Unity.Editor
         // How often particles and cells came back for World Fields and Particle Fields, and the seconds that each fluid has simulated.
         static string Received(LiberaFxEffect effect, bool asked)
         {
-            var particles = asked ? effect.GetComponentsInChildren<LiberaGpuParticleRuntime>(true) : Array.Empty<LiberaGpuParticleRuntime>();
+            var particles = asked ? effect.GpuParticles() : Array.Empty<LiberaGpuParticleRuntime>();
             var flat = asked ? effect.RootFluidsForDiagnostics.Concat(effect.GroupFluidsForDiagnostics()).ToArray() : null;
             var volumes = asked ? effect.RootVolumesForDiagnostics.Concat(effect.GroupVolumesForDiagnostics()).ToArray() : null;
             IEnumerable<uint> Deliveries(uint kind) => particles.Select(gpu => Enumerable.Range(0, gpu.SourceCount).Select(gpu.Source).FirstOrDefault(source => source.kind == kind))
@@ -551,7 +551,7 @@ namespace LiberaFx.Unity.Editor
                 }
                 systems.Add($"{Quoted(system.role)}:[{string.Join(",", rows)}]");
             }
-            var left = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>().ToList();
+            var left = effect.GpuParticles().ToList();
             foreach (var system in wanted.gpu)
             {
                 if (!alive) { gpuSystems.Add(Quoted(system.role) + ":[]"); continue; }

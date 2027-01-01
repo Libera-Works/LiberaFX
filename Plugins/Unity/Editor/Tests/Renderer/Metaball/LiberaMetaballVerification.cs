@@ -131,7 +131,7 @@ namespace LiberaFx.Unity.Editor
                     Start(Path.Combine(directory, "gpu-metaball.lfxp"));
                     return;
                 }
-                var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
+                var gpu = effect.GpuParticles();
                 Require(gpu.Length == 1, "One GPU runtime.");
                 Require(gpu[0].MetaballMaterial != null && gpu[0].MetaballMaterial.shader == Shader.Find("Libera/Metaball"),
                     "The GPU metaball draws with the default Libera/Metaball material.");

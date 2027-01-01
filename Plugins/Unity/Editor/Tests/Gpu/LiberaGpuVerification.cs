@@ -65,6 +65,7 @@ namespace LiberaFx.Unity.Editor
         {
             string output = Output("verificationresult.txt");
             GameObject emitter = null, cameraObject = null;
+            LiberaGpuParticleRuntime runtime = null;
             Material material = null;
             RenderTexture rt = null;
             Texture2D image = null;
@@ -87,7 +88,7 @@ namespace LiberaFx.Unity.Editor
                     "'libera.nodes.gpu' does not match this engine's shaders");
                 material = new Material(shader) { enableInstancing = true };
                 emitter = new GameObject("GPU verification emitter");
-                var runtime = emitter.AddComponent<LiberaGpuParticleRuntime>();
+                runtime = new LiberaGpuParticleRuntime(emitter.transform, "test");
                 var bindings = Array.Empty<LiberaGpuTextureBinding>();
                 runtime.Configure(program, material, bindings);
                 Require(!runtime.RuntimeExecuted && runtime.Capacity == 128, "Source export is not runtime execution");
@@ -233,6 +234,7 @@ namespace LiberaFx.Unity.Editor
             finally
             {
                 RenderTexture.active = null;
+                runtime?.Dispose();
                 if (emitter != null) UnityEngine.Object.DestroyImmediate(emitter);
                 if (cameraObject != null) UnityEngine.Object.DestroyImmediate(cameraObject);
                 if (material != null) UnityEngine.Object.DestroyImmediate(material);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace LiberaFx.Unity
@@ -302,11 +303,33 @@ namespace LiberaFx.Unity
         }
         public LiberaFxRenderStatistics RenderStatistics => renderStatistics.value;
         // #135 visibility skip: the switch, and per renderer card whether its render data was built or skipped
-        // ("skipped (not visible)"); CPU particle cards here, GPU programs on their LiberaGpuParticleRuntime.
+        // ("skipped (not visible)"), of CPU and GPU particles.
         public bool SkipUnseenDraws { get => skipUnseenDraws; set => skipUnseenDraws = value; }
-        public IReadOnlyList<LiberaFxDrawVisibility.Entry> InspectDrawVisibility() => drawVisibility.Inspect();
-        public void GetDrawVisibility(out ulong builtFrames, out ulong skippedFrames, out uint skippingDraws) =>
+        public IReadOnlyList<LiberaFxDrawVisibility.Entry> InspectDrawVisibility()
+        {
+            var entries = new List<LiberaFxDrawVisibility.Entry>(drawVisibility.Inspect());
+            foreach (var gpu in GpuParticles()) entries.AddRange(gpu.InspectDrawVisibility());
+            return entries;
+        }
+        public void GetDrawVisibility(out ulong builtFrames, out ulong skippedFrames, out uint skippingDraws)
+        {
             drawVisibility.Totals(out builtFrames, out skippedFrames, out skippingDraws);
+            foreach (var gpu in GpuParticles())
+            {
+                gpu.GetDrawVisibility(out var built, out var skipped, out var skipping);
+                builtFrames += built;
+                skippedFrames += skipped;
+                skippingDraws += skipping;
+            }
+        }
+        /// <summary>The GPU particles that play, in the order in which their scopes were made (statistics, tests).</summary>
+        internal LiberaGpuParticleRuntime[] GpuParticles()
+        {
+            var scopes = new List<LiberaFxRenderScope>();
+            if (rootRenderScope != null) scopes.Add(rootRenderScope);
+            foreach (var scope in instanceScopes) if (scope != null) scopes.Add(scope);
+            return scopes.OrderBy(scope => scope.OrderForDiagnostics).SelectMany(scope => scope.GpuForDiagnostics).ToArray();
+        }
         private readonly LiberaFxDrawVisibility drawVisibility = new LiberaFxDrawVisibility();
         // Whether the root (instance 0) or a child instance currently has a render scope. Scopes own no
         // scene object unless they run GPU work, so this is the way to observe one.

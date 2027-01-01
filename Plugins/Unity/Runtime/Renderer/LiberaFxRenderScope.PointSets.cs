@@ -13,7 +13,7 @@ namespace LiberaFx.Unity
         {
             foreach (var gpu in gpuPrograms)
             {
-                if (!gpu) continue;
+                if (!gpu.Exists) continue;
                 for (var index = 0; index < gpu.TopologyCount; ++index)
                 {
                     var topology = gpu.Topology(index);
@@ -33,7 +33,7 @@ namespace LiberaFx.Unity
             var any = false;
             foreach (var gpu in gpuPrograms)
             {
-                if (!gpu || gpu.PointSetPublishCount == 0) continue;
+                if (!gpu.Exists || gpu.PointSetPublishCount == 0) continue;
                 any = true;
                 var step = gpu.FrameSystem.Step(frame, round);
                 if (step != null && (step->flags & LiberaNative.LIBERA_GPU_FRAME_SNAPSHOT) != 0)
@@ -42,10 +42,10 @@ namespace LiberaFx.Unity
             if (!any) return;
             foreach (var source in gpuPrograms)
             {
-                if (!source) continue;
+                if (!source.Exists) continue;
                 for (var index = 0; index < source.PointSetPublishCount; ++index)
                     foreach (var reader in gpuPrograms)
-                        if (reader) reader.InstallPointSet(source.PointSetPublish(index));
+                        if (reader.Exists) reader.InstallPointSet(source.PointSetPublish(index));
             }
         }
     }
