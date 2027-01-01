@@ -4,7 +4,7 @@
 
 **In one sentence.** The nodes that give a number are written in the Field graph; the converter moves them into the graph of the effect, as it does for the Matrix of a Constraint Shape (#461); Core reads their results once at each capture and writes them over the numbers of the Field. Everything after that (CPU particles, the words for the GPU, physics, Linger, other effects) already reads those numbers.
 
-Nothing of this is built. What is marked *to check* was not settled by reading.
+Built (2027-01-01): Core, converter, editor, the sample **FieldNoiseSphere**, and the shared engine questions `field_numbers.py` and the delayed burst in `field_push.py`. The same Game Input on a node and on a Field stands once in the Effect Graph and reaches the Field by name.
 
 ## 1. The numbers
 
