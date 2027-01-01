@@ -3,7 +3,9 @@
 #include "LiberaFxGodotFluid3DBridge.h"
 #include "LiberaFxGodotFluid3DVolume.h"
 #include "LiberaFxGodotCoordinates.h"
+#include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotSceneLight.h"
+#include "LiberaFxGodotWorld.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/thread.hpp>
@@ -152,6 +154,15 @@ struct PackageFluid3DRenderer::Impl {
         liberafx::gpu::updateFluid3DLight(state.program.settings, scene, box, state.light);
     }
 
+    // As the nodes of the scope's other draws: the layer of its Render View, or Godot's first one in the Game view.
+    auto sight(const Fluid3DProgram& program) const -> fluid3d::VolumeSight
+    {
+        const auto* node = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(owner)));
+        const auto world = node ? worldOf(*node) : Ref<World3D>{};
+        const auto layer = render_views::layerBit(String::utf8(program.payload->renderView.c_str()));
+        return {world.is_valid() ? static_cast<std::uint64_t>(world->get_scenario().get_id()) : 0, layer != 0 ? layer : 1u};
+    }
+
     void makeLight(VolumeState& state)
     {
         bridge->dispatchLight(state.resources, state.light);
@@ -236,7 +247,6 @@ auto PackageFluid3DRenderer::attach(Node& owner, String& detail) -> Result
     detail = String{};
     if (!Thread::is_main_thread() || !owner.is_inside_tree()) return fail(detail, "Godot Fluid 3D requires an active scene owner");
     impl_->owner = owner.get_instance_id();
-    fluid3d::ensureVolumeDrawing(owner.get_viewport());
     return Result::Ok;
 }
 
@@ -351,7 +361,7 @@ auto PackageFluid3DRenderer::advance(SpawnableHost& host, double elapsed, double
         impl_->updateLight(*state, domainToWorld);
         const auto stopped = host.gpuSystemStopped(state->program.instanceId == 0 ? nullptr : state->program.containerId.data(),
             state->program.nodeId.data());
-        state->draw->update(domainToWorld, visible && !stopped, state->light.draw);
+        state->draw->update(domainToWorld, visible && !stopped, impl_->sight(state->program), state->light.draw);
         if (stopped)
         {
             if (!state->stopped) impl_->bridge->stop(state->resources, state->program.settings);

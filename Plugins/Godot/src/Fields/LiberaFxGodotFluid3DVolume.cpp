@@ -5,6 +5,11 @@
 #include "LiberaFluid3DVolumeLitShader.h"
 #include "LiberaFluid3DVolumeShader.h"
 #include "LiberaFxGodotWaterExtent.h"
+#include "../Gpu/LiberaFxGodotPostProcess.h"
+#include "../Gpu/LiberaFxGodotScreenEffect.h"
+#include "../Host/LiberaFxGodotEditor.h"
+#include "LiberaFxGodotViewports.h"
+#include "LiberaFxGodotWorld.h"
 #include "liberafx/engine/Fields/LbFluid3DDraw.h"
 #include <godot_cpp/classes/rd_texture_format.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
@@ -17,10 +22,12 @@
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <godot_cpp/variant/projection.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <algorithm>
 #include <cstring>
+#include <map>
 #include <vector>
 
 namespace liberafx::godot_adapter::fluid3d {
@@ -40,6 +47,13 @@ std::vector<std::weak_ptr<VolumeDraw>>& registry()
     static std::vector<std::weak_ptr<VolumeDraw>> volumes;
     return volumes;
 }
+
+// A picture that is drawn this frame, by its render target: what its camera sees. Guarded by registryMutex.
+struct Picture final {
+    std::uint64_t target = 0, scenario = 0;
+    std::uint32_t cullMask = 0;
+};
+std::vector<Picture> pictures;
 
 using raster::device;
 using raster::uniform;
@@ -152,11 +166,111 @@ void updateWater()
 }
 } // namespace
 
-auto drawsVolumes() -> bool
+namespace {
+// Main thread.
+std::map<std::uint64_t, std::uint64_t> prepared; // a camera and the compositor of its own that it was prepared with (0: none)
+std::map<std::uint64_t, std::uint64_t> targets;  // a viewport and its render target
+std::vector<std::uint64_t> compositors;          // that got the effects
+bool following = false;
+
+void prepare(Camera3D& camera)
 {
-    std::lock_guard<std::mutex> lock(registryMutex);
-    return !registry().empty();
+    const auto own = [&] { const auto compositor = camera.get_compositor(); return compositor.is_valid() ? std::uint64_t{compositor->get_instance_id()} : 0; };
+    const auto id = std::uint64_t{camera.get_instance_id()};
+    if (const auto known = prepared.find(id); known != prepared.end() && known->second == own()) return;
+    auto shared = false;
+    const auto compositor = drawingCompositor(&camera, shared);
+    prepared[id] = own();
+    auto effects = compositor->get_compositor_effects();
+    auto place = effects.size(); // before what changes the finished picture
+    for (auto index = effects.size() - 1; index >= 0; --index)
+    {
+        auto* effect = effects[index].operator Object*();
+        if (Object::cast_to<LiberaFluid3DVolumeEffect>(effect)) return;
+        if (Object::cast_to<LiberaPostProcessEffect>(effect) || Object::cast_to<LiberaScreenEffect>(effect)) place = index;
+    }
+    for (const auto water : {false, true})
+    {
+        auto effect = Ref<LiberaFluid3DVolumeEffect>{};
+        effect.instantiate();
+        if (water)
+        {
+            effect->drawWater();
+            effect->set_enabled(hasWater);
+            waterEffects.push_back(effect->get_instance_id());
+        }
+        effects.insert(place, effect);
+    }
+    compositor->set_compositor_effects(effects);
+    compositors.push_back(compositor->get_instance_id());
 }
+
+// The scene that is open in the editor is saved with its Compositor.
+void takeAway()
+{
+    for (const auto id : compositors)
+    {
+        auto* compositor = Object::cast_to<Compositor>(ObjectDB::get_instance(ObjectID(id)));
+        if (!compositor) continue;
+        auto effects = compositor->get_compositor_effects();
+        for (auto index = effects.size() - 1; index >= 0; --index)
+            if (Object::cast_to<LiberaFluid3DVolumeEffect>(effects[index].operator Object*())) effects.remove_at(index);
+        compositor->set_compositor_effects(effects);
+    }
+    compositors.clear();
+    prepared.clear();
+}
+
+// frame_pre_draw, while there is a volume: every camera that draws one has the effects, whenever it came.
+void look()
+{
+    auto volumes = std::vector<std::shared_ptr<VolumeDraw>>{};
+    {
+        std::lock_guard<std::mutex> lock(registryMutex);
+        for (const auto& item : registry()) if (auto volume = item.lock()) volumes.push_back(std::move(volume));
+    }
+    auto seen = std::vector<Picture>{};
+    auto known = std::map<std::uint64_t, std::uint64_t>{};
+    for (const auto id : viewports::drawing())
+    {
+        auto* viewport = Object::cast_to<Viewport>(ObjectDB::get_instance(ObjectID(id)));
+        auto* camera = viewport ? viewport->get_camera_3d() : nullptr;
+        if (!camera || !camera->is_inside_tree()) continue;
+        const auto world = worldOf(*viewport);
+        if (world.is_null()) continue;
+        auto picture = Picture{0, static_cast<std::uint64_t>(world->get_scenario().get_id()), camera->get_cull_mask()};
+        if (std::none_of(volumes.begin(), volumes.end(), [&](const auto& volume) { return volume->seenBy(picture.scenario, picture.cullMask); })) continue;
+        const auto target = targets.find(id);
+        picture.target = target != targets.end() ? target->second
+            : static_cast<std::uint64_t>(RenderingServer::get_singleton()->viewport_get_render_target(viewport->get_viewport_rid()).get_id());
+        known[id] = picture.target;
+        prepare(*camera);
+        seen.push_back(picture);
+    }
+    targets = std::move(known);
+    std::lock_guard<std::mutex> lock(registryMutex);
+    pictures = std::move(seen);
+}
+
+void follow(bool on)
+{
+    auto* server = RenderingServer::get_singleton();
+    if (!server || on == following) return;
+    const auto call = callable_mp_static(&look);
+    if (on)
+    {
+        following = server->connect("frame_pre_draw", call) == OK;
+        return;
+    }
+    server->disconnect("frame_pre_draw", call);
+    following = false;
+    {
+        std::lock_guard<std::mutex> lock(registryMutex);
+        pictures.clear();
+    }
+    if (inEditor()) takeAway();
+}
+} // namespace
 
 void registerVolume(const std::shared_ptr<VolumeDraw>& volume)
 {
@@ -167,10 +281,12 @@ void registerVolume(const std::shared_ptr<VolumeDraw>& volume)
         volumes.push_back(volume);
     }
     updateWater();
+    follow(true);
 }
 
 void unregisterVolume(const std::shared_ptr<VolumeDraw>& volume)
 {
+    auto any = false;
     {
         std::lock_guard<std::mutex> lock(registryMutex);
         auto& volumes = registry();
@@ -178,36 +294,10 @@ void unregisterVolume(const std::shared_ptr<VolumeDraw>& volume)
             const auto locked = item.lock();
             return !locked || locked == volume;
         }), volumes.end());
+        any = !volumes.empty();
     }
     updateWater();
-}
-
-void ensureVolumeDrawing(Viewport* viewport)
-{
-    auto* camera = viewport ? viewport->get_camera_3d() : nullptr;
-    if (!camera) return;
-    auto compositor = camera->get_compositor();
-    if (compositor.is_null())
-    {
-        compositor.instantiate();
-        camera->set_compositor(compositor);
-    }
-    auto effects = compositor->get_compositor_effects();
-    for (auto index = std::int64_t{}; index < effects.size(); ++index)
-        if (Object::cast_to<LiberaFluid3DVolumeEffect>(effects[index].operator Object*())) return;
-    for (const auto water : {true, false})
-    {
-        auto effect = Ref<LiberaFluid3DVolumeEffect>{};
-        effect.instantiate();
-        if (water)
-        {
-            effect->drawWater();
-            effect->set_enabled(hasWater);
-            waterEffects.push_back(effect->get_instance_id());
-        }
-        effects.append(effect);
-    }
-    compositor->set_compositor_effects(effects);
+    if (!any) follow(false);
 }
 
 void registerVolumeClasses()
@@ -261,7 +351,10 @@ void LiberaFluid3DVolumeEffect::_render_callback(int32_t type, RenderData* data)
     auto volumes = std::vector<std::shared_ptr<VolumeDraw>>{};
     {
         std::lock_guard<std::mutex> lock(registryMutex);
-        for (const auto& item : registry()) if (auto locked = item.lock(); locked && early == (locked->settings.model == 2 && !waterLast)) volumes.push_back(locked);
+        const auto target = static_cast<std::uint64_t>(buffers->get_render_target().get_id());
+        const auto picture = std::find_if(pictures.begin(), pictures.end(), [&](const auto& item) { return item.target == target; });
+        if (picture == pictures.end()) return;
+        for (const auto& item : registry()) if (auto locked = item.lock(); locked && locked->seenBy(picture->scenario, picture->cullMask) && early == (locked->settings.model == 2 && !waterLast)) volumes.push_back(locked);
     }
     if (volumes.empty()) return;
     const auto direct = early && manySamples; // the transparent things go on in the multisampled picture

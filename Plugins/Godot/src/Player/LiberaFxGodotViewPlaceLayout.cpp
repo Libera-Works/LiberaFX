@@ -1,7 +1,6 @@
 // LiberaFxViewPlace (#125): the picture. How large it is, what its camera sees, and how the canvas shows it so that light
 // and smoke look as they do in the 3D scene (docs/design/ui-effects.md §5.2, §5.5).
 #include "LiberaFxGodotViewPlace.h"
-#include "../Fields/LiberaFxGodotFluid3DVolume.h"
 #include "../Renderer/LiberaFxGodotLodViews.h"
 #include "../Renderer/LiberaFxGodotRenderViews.h"
 
@@ -247,8 +246,6 @@ void LiberaFxViewPlace::show(const Layout& layout)
         shownTexels_ = layout.texels;
         shownWay_ = static_cast<int>(way);
     }
-    // A volume draws in every camera that has its effect: also one of the game's effects that stands on this stage.
-    if (fluid3d::drawsVolumes()) fluid3d::ensureVolumeDrawing(picture_);
     // Each place copies its own rectangle: Godot makes one copy by itself for all items that read the screen, at the first of
     // them, so a later place would show an old picture of what was drawn since (the button it lies on, for example).
     const auto copy = readsScreen(way) ? layout.copy : Rect2i{};

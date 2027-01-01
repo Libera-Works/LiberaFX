@@ -32,17 +32,29 @@ struct VolumeSource final {
     std::uint32_t width = 0, height = 0, depth = 0;
 };
 
+// The world and the visibility layers that a volume is in. Only a camera of this world whose cull mask has one of the layers draws it.
+struct VolumeSight final {
+    std::uint64_t scenario = 0; // RID id; 0: in no world
+    std::uint32_t layers = 0;
+};
+
 // One volume as the effect draws it. The main thread updates the placement; the render thread reads.
 struct VolumeDraw final {
     VolumeSource source;
     liberafx::gpu::Fluid3DSettings settings{};
     using Lit = std::array<std::array<float, 4>, 5>; // Fluid3DLightPlan::draw
-    void update(const godot::Transform3D& domainToWorld, bool visible, const Lit& light = {})
+    void update(const godot::Transform3D& domainToWorld, bool visible, const VolumeSight& where, const Lit& light = {})
     {
         std::lock_guard<std::mutex> lock(mutex);
         lit = light;
         placement = domainToWorld;
         shown = visible;
+        sight = where;
+    }
+    auto seenBy(std::uint64_t scenario, std::uint32_t cullMask) -> bool
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        return shown && scenario != 0 && sight.scenario == scenario && (sight.layers & cullMask) != 0;
     }
     auto read(godot::Transform3D& domainToWorld, Lit& light) -> bool
     {
@@ -56,15 +68,12 @@ private:
     std::mutex mutex;
     godot::Transform3D placement;
     Lit lit{};
+    VolumeSight sight;
     bool shown = false;
 };
 
 void registerVolume(const std::shared_ptr<VolumeDraw>& volume);
 void unregisterVolume(const std::shared_ptr<VolumeDraw>& volume);
-// Adds a LiberaFluid3DVolumeEffect to the viewport's current camera once.
-void ensureVolumeDrawing(godot::Viewport* viewport);
-// Whether any volume is registered.
-auto drawsVolumes() -> bool;
 void registerVolumeClasses();
 
 class LiberaFluid3DVolumeEffect final : public godot::CompositorEffect {

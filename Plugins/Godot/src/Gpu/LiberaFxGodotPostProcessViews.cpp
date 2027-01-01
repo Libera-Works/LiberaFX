@@ -8,6 +8,7 @@
 #include "LiberaFxGodotScreenEffect.h"
 #include "LiberaFxGodotScreenRect.h"
 #include "LiberaFxGodotScreenValues.h"
+#include "LiberaFxGodotWorld.h"
 #include <godot_cpp/classes/world3d.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
@@ -79,7 +80,7 @@ void moduleEntries(std::uint64_t camera, std::vector<post_process::ModuleEntry>&
 
 namespace {
 
-// The WorldEnvironment's compositor in the camera's scene, read as a property (WorldEnvironment is not generated in
+// The compositor of the WorldEnvironment of the camera's world, read as a property (WorldEnvironment is not generated in
 // every godot-cpp build).
 Ref<Compositor> worldEnvironmentCompositor(Camera3D* camera)
 {
@@ -90,7 +91,7 @@ Ref<Compositor> worldEnvironmentCompositor(Camera3D* camera)
     const auto environments = tree->get_root()->find_children("*", "WorldEnvironment", true, false);
     for (auto index = int64_t{}; index < environments.size(); ++index) {
         auto* node = Object::cast_to<Node>(environments[index]);
-        if (!node) {
+        if (!node || worldOf(*node) != worldOf(*camera)) {
             continue;
         }
         Ref<Compositor> compositor = node->get("compositor");

@@ -3390,6 +3390,12 @@
       },
       "questions": {
         "fluid_3d_drawn": {},
+        "fluid_3d_views": {},
+        "fluid_3d_compositor": {
+          "godot": ["fluid_3d_compositor_smoke"],
+          "without": {"unity": "a Compositor is a resource of Godot", "unreal": "a Compositor is a resource of Godot"},
+          "byHand": "the Compositor is a resource of Godot"
+        },
         "fluid_cameras": {},
         "fluid_3d_light": {},
         "soft_sprites": {},

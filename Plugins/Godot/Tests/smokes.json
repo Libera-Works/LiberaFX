@@ -3198,6 +3198,18 @@
       "args": [],
       "timeoutSeconds": 180
     },
+    "fluid_3d_compositor_smoke": {
+      "files": [
+        {
+          "from": "samples/Fluid3DSmoke.lfxp",
+          "to": "Fluid3DSmoke.lfxp"
+        }
+      ],
+      "window": true,
+      "env": {},
+      "args": [],
+      "timeoutSeconds": 180
+    },
     "fluid_pictures_smoke": {
       "engineErrors": [
         {"text": "Condition \"err != 1\" is true", "reason": "The smoke sends a picture whose packed bytes are broken."}
