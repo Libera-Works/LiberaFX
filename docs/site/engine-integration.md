@@ -770,6 +770,9 @@ to the renderer. Each particle gives its model one colour from the Render Graph
 - **Godot:** models are MultiMesh instances, and the four values are
   `INSTANCE_CUSTOM`. Any material works.
 
+Give every slot of a model a material. With an empty slot the effect does not play in Unity and Unreal, and the log says
+so; Godot draws the slot in its own plain grey, as it does for every mesh without a material.
+
 A material that ignores these values draws without that colour. The vertex
 colour is never written: it often carries packed data of your own. Statistics
 and the renderer's inspection show the route each draw took.
