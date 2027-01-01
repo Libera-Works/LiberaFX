@@ -40,19 +40,10 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeDecalMaterial(
     auto error = FString{};
     auto* base = system.Material.IsValid() ? system.Material.Get() : LiberaSpriteMaterials::DefaultDecal(error);
     if (!base) base = UMaterial::GetDefaultMaterial(MD_DeferredDecal);
-    auto* material = base ? UMaterialInstanceDynamic::Create(base, GetTransientPackage()) : nullptr;
-    if (!material) return nullptr;
-    if (!system.Material.IsValid()) material->SetTextureParameterValue(TEXT("Texture"), MakeWhiteTexture());
-    for (const auto& input : system.SpriteMaterial.Inputs)
-    {
-        if (!input.bMaterial) continue;
-        if (input.Kind == TEXT("scalar")) material->SetScalarParameterValueByInfo(input.Parameter, input.Defaults.X);
-        else material->SetVectorParameterValueByInfo(input.Parameter,
-            FLinearColor(input.Defaults.X, input.Defaults.Y, input.Defaults.Z, input.Defaults.W));
-    }
-    for (const auto& texture : system.SpriteMaterial.Textures)
-        material->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
-    return LiberaSharedMaterials::Share(material); // #300: nothing sets it later; the colour is the component's
+    auto values = LiberaSharedMaterials::FValues{base};
+    if (!system.Material.IsValid()) values.Texture(TEXT("Texture"), MakeWhiteTexture());
+    AddMaterialValues(system.SpriteMaterial, 0, values);
+    return LiberaSharedMaterials::Share(values); // #300: nothing sets it later; the colour is the component's
 }
 
 bool FLiberaSpawnableRenderState::FImpl::PlaceDecal(FLiberaDecalPool& pool, int32 index, const liberafx::decal::Box& box,

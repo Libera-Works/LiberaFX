@@ -158,18 +158,10 @@ bool FLiberaSpawnableRenderState::FImpl::MakeModelMaterials(const FDraw& draw,
             // #300: one instance for every effect, unless an input is wired (UpdateModelMaterialInputs sets it each frame).
             const auto constant = !draw.Inputs.ContainsByPredicate(
                 [&](const auto& input) { return input.bMaterial && input.Slot == slot && input.Source.IsValid(); });
-            auto* instance = UMaterialInstanceDynamic::Create(material, GetTransientPackage());
-            if (!instance) return Fail(TEXT("Could not create a CPU model material."));
-            for (const auto& input : draw.Inputs)
-            {
-                if (!input.bMaterial || input.Slot != slot) continue;
-                if (input.Kind == TEXT("scalar")) instance->SetScalarParameterValueByInfo(input.Parameter, input.Defaults.X);
-                else instance->SetVectorParameterValueByInfo(input.Parameter,
-                    FLinearColor(input.Defaults.X, input.Defaults.Y, input.Defaults.Z, input.Defaults.W));
-            }
-            for (const auto& texture : draw.Textures)
-                if (texture.Slot == slot) instance->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
-            material = constant ? LiberaSharedMaterials::Share(instance) : instance;
+            auto values = LiberaSharedMaterials::FValues{material};
+            AddMaterialValues(draw, slot, values);
+            material = constant ? LiberaSharedMaterials::Share(values) : LiberaSharedMaterials::Make(values);
+            if (!material) return Fail(TEXT("Could not create a CPU model material."));
         }
         // The material is never changed (#285): no usage flag is set; the route follows the flags it has.
         materials.Emplace(material);

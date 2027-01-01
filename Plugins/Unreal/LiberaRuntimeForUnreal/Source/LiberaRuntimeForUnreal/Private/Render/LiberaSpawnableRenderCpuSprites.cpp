@@ -156,33 +156,39 @@ bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterialChoice(const FString&
     return true;
 }
 
-UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeSpriteMaterial(const FCpuParticleDraw& system)
+// The constant inputs and the textures of one slot of an Engine Material; a wired input gets its source's value later.
+void FLiberaSpawnableRenderState::FImpl::AddMaterialValues(const FDraw& draw, int32 slot, LiberaSharedMaterials::FValues& values)
 {
-    const auto constant = HasConstantMaterial(system);
-    auto* material = UMaterialInstanceDynamic::Create(system.Material.Get(), GetTransientPackage());
-    if (!material) return nullptr;
+    for (const auto& input : draw.Inputs)
+    {
+        if (!input.bMaterial || input.Slot != slot) continue;
+        if (input.Kind == TEXT("scalar")) values.Scalar(input.Parameter, input.Defaults.X);
+        else values.Vector(input.Parameter, FLinearColor(input.Defaults.X, input.Defaults.Y, input.Defaults.Z, input.Defaults.W));
+    }
+    for (const auto& texture : draw.Textures)
+        if (texture.Slot == slot) values.Texture(texture.Parameter, texture.Texture.Get());
+}
+
+UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeSpriteMaterial(const FCpuParticleDraw& system, TOptional<float> particleValues,
+    bool isChangedLater)
+{
+    auto values = LiberaSharedMaterials::FValues{system.Material.Get()};
     // #282: the built-in sprite is an untextured quad in the particle colour, as in every engine; a round look comes only
     // from what the effect wires (a Procedural Texture, a material).
-    if (system.bDefaultSprite) material->SetTextureParameterValue(TEXT("Texture"), MakeWhiteTexture());
+    if (system.bDefaultSprite) values.Texture(TEXT("Texture"), MakeWhiteTexture());
     if (system.bDefaultSprite && system.Soft.enabled())
     {
         // #219 (soft-particles.md): metres on the shipped M_LiberaSprite_* masters; a host binding of the built-in
         // identity without these parameters ignores them.
         const auto units = Owner.EffectCoordinateBasis().unitsPerMetre;
-        material->SetScalarParameterValue(TEXT("MetresPerUnit"), units > 0 ? static_cast<float>(1.0 / units) : 0.01f);
-        material->SetScalarParameterValue(TEXT("SoftDistance"), static_cast<float>(system.Soft.distance));
-        material->SetScalarParameterValue(TEXT("CameraFadeStart"), static_cast<float>(system.Soft.fadeStart));
-        material->SetScalarParameterValue(TEXT("CameraFadeLength"), static_cast<float>(system.Soft.fadeLength));
+        values.Scalar(TEXT("MetresPerUnit"), units > 0 ? static_cast<float>(1.0 / units) : 0.01f);
+        values.Scalar(TEXT("SoftDistance"), static_cast<float>(system.Soft.distance));
+        values.Scalar(TEXT("CameraFadeStart"), static_cast<float>(system.Soft.fadeStart));
+        values.Scalar(TEXT("CameraFadeLength"), static_cast<float>(system.Soft.fadeLength));
     }
-    for (const auto& texture : system.SpriteMaterial.Textures)
-        material->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
-    for (const auto& input : system.SpriteMaterial.Inputs)
-    {
-        if (input.Kind == TEXT("scalar")) material->SetScalarParameterValueByInfo(input.Parameter, input.Defaults.X);
-        else material->SetVectorParameterValueByInfo(input.Parameter,
-            FLinearColor(input.Defaults.X, input.Defaults.Y, input.Defaults.Z, input.Defaults.W));
-    }
-    return constant ? LiberaSharedMaterials::Share(material) : material;
+    AddMaterialValues(system.SpriteMaterial, 0, values);
+    if (particleValues) values.Scalar(TEXT("ParticleValuesEnabled"), *particleValues);
+    return !isChangedLater && HasConstantMaterial(system) ? LiberaSharedMaterials::Share(values) : LiberaSharedMaterials::Make(values);
 }
 
 bool FLiberaSpawnableRenderState::FImpl::SpawnCpuSprite(const FCpuParticleDraw& system, LiberaCpuParticleRendering::FBatch& batch)

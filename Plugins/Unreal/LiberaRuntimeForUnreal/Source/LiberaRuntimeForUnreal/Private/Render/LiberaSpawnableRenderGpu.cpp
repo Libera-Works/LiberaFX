@@ -609,9 +609,8 @@ bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)
         if (model.bSprite)
         {
             // The sprite quad: colour plus the system channels 4-19 per instance.
-            auto* material = MakeSpriteMaterial(model.Sprite);
+            auto* material = MakeSpriteMaterial(model.Sprite, model.WordVectors > 0 ? TOptional<float>(float(model.WordZeroChannel())) : TOptional<float>{}); // #340
             if (!material) return Fail(TEXT("Could not create a GPU sprite material."));
-            if (model.WordVectors > 0) material->SetScalarParameterValue(TEXT("ParticleValuesEnabled"), float(model.WordZeroChannel())); // #340
             auto overrides = TArray<TObjectPtr<UMaterialInterface>>{material};
             auto primitive = MakeUnique<FLiberaNativeInstancedMeshPrimitive>();
             primitive->Placement = InstancePlacement(model.Placement, instance);

@@ -67,6 +67,12 @@ freed with the last user. Only constant values may be set, and only when the ent
 shared material later is a bug. If the source asset is edited, entries follow it as the engine's own instances do
 (Unreal: by parent; Unity and Godot: re-copied when a draw next takes the entry).
 
+An engine looks with the values and makes a material only when it finds no equal one, so the start of a further effect makes none.
+A draw that sets a value later (a wired input, a pixel program, the model of a Procedural Model) asks for its own material at the
+start. Unreal's cache does not hold its entries: only the draws do, so the garbage collector takes a material and its textures
+after the last draw. The test `Libera.Render.SharedMaterialsOfEffects` plays effects twice and fails when one of them has changed a
+shared material.
+
 ### 3.2 Procedural Materials
 
 The pixel program, its textures and its time are per effect today.

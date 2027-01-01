@@ -58,29 +58,17 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeMetaballMateri
             return nullptr;
         }
     }
-    const auto constant = HasConstantMaterial(system);
-    auto* material = UMaterialInstanceDynamic::Create(base, GetTransientPackage());
-    if (!material)
-    {
-        Fail(TEXT("Could not create a metaball material."));
-        return nullptr;
-    }
+    auto values = LiberaSharedMaterials::FValues{base};
     if (!system.bCustomMaterial)
     {
         // Built-in surface and procedural master: white with full emission until a procedural texture is bound.
-        material->SetTextureParameterValue(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
-        material->SetScalarParameterValue(TEXT("Emission"), 1.0f);
+        values.Texture(TEXT("Texture"), LiberaProceduralMaterial::WhiteTexture());
+        values.Scalar(TEXT("Emission"), 1.0f);
     }
-    for (const auto& input : system.SpriteMaterial.Inputs)
-    {
-        if (!input.bMaterial) continue;
-        if (input.Kind == TEXT("scalar")) material->SetScalarParameterValueByInfo(input.Parameter, input.Defaults.X);
-        else material->SetVectorParameterValueByInfo(input.Parameter,
-            FLinearColor(input.Defaults.X, input.Defaults.Y, input.Defaults.Z, input.Defaults.W));
-    }
-    for (const auto& texture : system.SpriteMaterial.Textures)
-        material->SetTextureParameterValueByInfo(texture.Parameter, texture.Texture.Get());
-    return constant ? LiberaSharedMaterials::Share(material) : material;
+    AddMaterialValues(system.SpriteMaterial, 0, values);
+    auto* material = HasConstantMaterial(system) ? LiberaSharedMaterials::Share(values) : LiberaSharedMaterials::Make(values);
+    if (!material) Fail(TEXT("Could not create a metaball material."));
+    return material;
 }
 
 // #342: the procedural master of the metaball's Procedural Material, with its blend and sides (CPU and GPU metaballs).

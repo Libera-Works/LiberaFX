@@ -2109,7 +2109,7 @@ CPU particle model draw and the GPU mesh renderer: per-instance custom data, mat
 | --- | --- | --- | --- | --- |
 | `gpu_model` | the same test | the same test | the same test | [Tests/Engines/gpu_model.py](../../Tests/Engines/gpu_model.py) |
 | `gpu_model_mirrored` | the same test | the same test | the same test | [Tests/Engines/gpu_model_mirrored.py](../../Tests/Engines/gpu_model_mirrored.py) |
-| `shared_materials` | `shared_material_smoke` | **not asked yet**: as many copies of a material as templates | `Libera.Render.SharedMaterials` | by hand: what each engine allocates and frees |
+| `shared_materials` | `shared_material_smoke` | **not asked yet**: as many copies of a material as templates | `Libera.Render.SharedMaterials`, `Libera.Render.SharedMaterialsOfEffects` | by hand: what each engine allocates and frees |
 | `missing_assets` | the same test | the same test | the same test | [Tests/Engines/missing_assets.py](../../Tests/Engines/missing_assets.py) |
 | `models_drawn` (smoke) | the same test | the same test | the same test | [Tests/Engines/models_drawn.py](../../Tests/Engines/models_drawn.py) |
 | `material_names` | the same test | the same test | the same test | [Tests/Engines/material_names.py](../../Tests/Engines/material_names.py) |

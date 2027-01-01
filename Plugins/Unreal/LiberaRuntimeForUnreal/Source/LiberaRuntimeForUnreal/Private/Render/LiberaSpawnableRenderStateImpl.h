@@ -21,6 +21,7 @@
 #include "LiberaDrawPlacement.h"
 #include "LiberaInstanceParameters.h"
 #include "LiberaSpriteMaterials.h"
+#include "LiberaSharedMaterials.h"
 #include "LiberaEditorServices.h"
 #include "LiberaLodViews.h"
 #include "LiberaDrawViews.h"
@@ -729,7 +730,9 @@ struct FLiberaSpawnableRenderState::FImpl
         const std::vector<liberafx::draw::MaterialSlot>& materials, const std::vector<liberafx::draw::Texture>& textures,
         const std::vector<liberafx::draw::Input>& inputs, const liberafx::draw::SoftParticles& soft,
         const FDefinition& definition, FCpuParticleDraw& draw);
-    UMaterialInstanceDynamic* MakeSpriteMaterial(const FCpuParticleDraw& system);
+    // particleValues: what ParticleValuesEnabled is from the start. isChangedLater: the caller sets more on it, so no other draw may have it.
+    UMaterialInstanceDynamic* MakeSpriteMaterial(const FCpuParticleDraw& system, TOptional<float> particleValues = {}, bool isChangedLater = false);
+    static void AddMaterialValues(const FDraw& draw, int32 slot, LiberaSharedMaterials::FValues& values);
     // #300: nothing sets this renderer's material after it is made (no pixel program, no animated parameter), so every
     // effect of the template draws with one instance (LiberaSharedMaterials).
     static bool HasConstantMaterial(const FCpuParticleDraw& system)

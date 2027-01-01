@@ -4602,7 +4602,7 @@
         "gpu_model_mirrored": {},
         "shared_materials": {
           "godot": ["shared_material_smoke"],
-          "unreal": ["Libera.Render.SharedMaterials"],
+          "unreal": ["Libera.Render.SharedMaterials", "Libera.Render.SharedMaterialsOfEffects"],
           "byHand": "what each engine allocates and frees",
           "open": {"unity": "as many copies of a material as templates"}
         },
