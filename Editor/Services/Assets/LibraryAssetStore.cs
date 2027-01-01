@@ -13,11 +13,15 @@ public interface ILibraryAsset
     bool Locked { get; }
 }
 
+/// <summary>How a kind writes its assets when it is not plain JSON.</summary>
+/// <param name="Noun">What the messages call it.</param>
+public sealed record LibraryAssetForm<TAsset>(string Noun, Func<TAsset, byte[]> Serialize, Func<Stream, TAsset> Read);
+
 /// <summary>
-/// #215/#227: the kind-independent library store, the same file rules as Graph Group libraries: one JSON file per asset
+/// #215/#227: the library store of every kind, Graph Groups too: one file per asset
 /// named <c>&lt;id:N&gt;&lt;extension&gt;</c> in the library folder, saves checked against the expected revision, the
-/// previous revision archived under <c>.versions/&lt;id&gt;/</c>, writes through a temporary file under a lock file, and a
-/// locked asset is read-only.
+/// previous revision archived under <c>.versions/&lt;id&gt;/</c> and never replaced by another one, whole files only
+/// (<see cref="WholeFile"/>) under a lock file, and a locked asset is read-only.
 /// </summary>
 public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsset
 {
@@ -26,6 +30,8 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
     private readonly string _extension;
     private readonly Action<TAsset> _validate;
     private readonly Func<TAsset, long, bool, TAsset> _withRevision;
+    private readonly LibraryAssetForm<TAsset>? _form;
+    private readonly string _noun;
     internal static readonly JsonSerializerOptions Options = new()
     {
         Converters = { new JsonStringEnumConverter() },
@@ -33,7 +39,9 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
     };
 
     /// <param name="withRevision">A copy of the asset with the given revision and lock state.</param>
-    public LibraryAssetStore(string directory, string extension, Action<TAsset> validate, Func<TAsset, long, bool, TAsset> withRevision)
+    /// <param name="form">Null: the asset as JSON.</param>
+    public LibraryAssetStore(string directory, string extension, Action<TAsset> validate, Func<TAsset, long, bool, TAsset> withRevision,
+        LibraryAssetForm<TAsset>? form = null)
     {
         if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathFullyQualified(directory))
             throw new ArgumentException("An absolute library directory is required.", nameof(directory));
@@ -41,6 +49,8 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
         _extension = extension;
         _validate = validate;
         _withRevision = withRevision;
+        _form = form;
+        _noun = form?.Noun ?? "library";
     }
 
     public string LibraryDirectory => _directory;
@@ -77,7 +87,7 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
     public TAsset Load(Guid id)
     {
         var asset = Read(PathFor(id));
-        if (asset.Id != id) throw new InvalidDataException("Library asset ID does not match the filename.");
+        if (asset.Id != id) throw new InvalidDataException($"The ID of the {_noun} asset does not match the filename.");
         return asset;
     }
 
@@ -88,7 +98,7 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
         if (current.Revision == revision) return current;
         var archived = Read(Path.Combine(_directory, ".versions", id.ToString("N"), $"{revision}{_extension}"));
         if (archived.Id != id || archived.Revision != revision)
-            throw new InvalidDataException("Archived library revision does not match the requested ID.");
+            throw new InvalidDataException($"The archived {_noun} revision does not match the requested ID.");
         return archived;
     }
 
@@ -104,13 +114,15 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
     }
 
     /// <summary>Saves <paramref name="updated"/> (its revision is ignored) over the current asset as the next revision.</summary>
-    public TAsset Save(TAsset updated, long expectedRevision)
+    /// <param name="keep">What the next revision takes over from the current one.</param>
+    public TAsset Save(TAsset updated, long expectedRevision, Func<TAsset, TAsset, TAsset>? keep = null)
     {
         using var guard = Lock(updated.Id);
         var current = Load(updated.Id);
-        if (current.Locked) throw new InvalidOperationException("The library asset is locked.");
-        if (current.Revision != expectedRevision) throw new InvalidOperationException("The library asset changed; reload it first.");
+        if (current.Locked) throw new InvalidOperationException($"The {_noun} asset is locked.");
+        if (current.Revision != expectedRevision) throw new InvalidOperationException($"The {_noun} asset changed; reload it first.");
         var next = _withRevision(updated, checked(current.Revision + 1), false);
+        if (keep is not null) next = keep(current, next);
         _validate(next);
         Archive(current);
         Write(next, true);
@@ -129,6 +141,7 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
 
     public byte[] Serialize(TAsset asset)
     {
+        if (_form is not null) return _form.Serialize(asset);
         _validate(asset);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(asset, Options);
         if (bytes.LongLength > MaxFileBytes) throw new InvalidDataException("Library asset is too large.");
@@ -138,6 +151,7 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
     private TAsset Read(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (_form is not null) return _form.Read(stream);
         if (stream.Length > MaxFileBytes) throw new InvalidDataException("Library asset is too large.");
         TAsset asset;
         try
@@ -159,7 +173,14 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
     private void Archive(TAsset asset)
     {
         var path = Path.Combine(_directory, ".versions", asset.Id.ToString("N"), $"{asset.Revision}{_extension}");
-        if (File.Exists(path)) return; // archived by an earlier save of the same revision
+        if (File.Exists(path))
+        {
+            // Archived by an earlier save that then failed. Another content with this number comes from another history: it must not get lost.
+            // Compared as they are saved: in memory some ids, those of curve keys, are new after each reading.
+            if (!Serialize(Read(path)).AsSpan().SequenceEqual(Serialize(asset)))
+                throw new InvalidDataException($"The saved {_noun} revision conflicts with the current asset.");
+            return;
+        }
         WholeFile.Write(path, Serialize(asset), false, safe: true);
     }
 
@@ -167,7 +188,7 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
     {
         if (id == Guid.Empty) throw new ArgumentException("A library asset ID is required.", nameof(id));
         Directory.CreateDirectory(_directory);
-        return new FileStream(Path.Combine(_directory, $".{id:N}{_extension}.lock"), FileMode.OpenOrCreate,
+        return new FileStream(Path.Combine(_directory, $".{id:N}.lock"), FileMode.OpenOrCreate,
             FileAccess.ReadWrite, FileShare.None);
     }
 

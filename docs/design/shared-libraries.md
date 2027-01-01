@@ -25,15 +25,15 @@ form:
   `TeamProfile.GroupDirectory`, shown as the library folder). The extension tells the kinds apart. No new setting.
 - **One file per asset**, named `<id:N>.<ext>`, JSON:
   `{ formatVersion: 1, id, name, revision, locked, <payload> }`. Saving checks the expected revision, archives the
-  previous one under `.versions/<id>/<revision>.<ext>` and writes through a temporary file under a lock file, like
-  Groups. A locked asset is read-only.
+  previous one under `.versions/<id>/<revision>.<ext>` and writes whole files only, under a lock file. An archived
+  revision is never replaced: a save that finds another content there is refused. A locked asset is read-only.
 - **Standard assets** shipped with the tool (read-only, `Assets/Library/`) are cloned into the project library before
   they can be edited, like standard Groups.
 - **Identity is the GUID.** The name is for display and for the asset-rooted names of Point Sets; renaming an asset
   keeps every reference.
 - Code: `Editor/Services/Assets/LibraryAssetStore.cs` is the kind-independent store (validate, read, save with revision,
-  archive, lock, list). Each kind adds a small record with its payload and validation. `GroupAssetLibrary` stays as it
-  is; the store copies its file rules, and Groups can move onto it later without a format change.
+  archive, lock, list). Each kind adds a small record with its payload and validation. Groups use it
+  too, with their own text form (`GroupAssetLibrary`).
 
 ### 1.2 References
 

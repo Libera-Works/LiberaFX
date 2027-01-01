@@ -14,7 +14,7 @@ public enum GroupAssetOrigin
     Standard
 }
 
-public sealed record GroupAsset(int FormatVersion, Guid Id, string Name, long Revision, bool Locked, GraphSnapshot Graph)
+public sealed record GroupAsset(int FormatVersion, Guid Id, string Name, long Revision, bool Locked, GraphSnapshot Graph) : ILibraryAsset
 {
     [JsonIgnore]
     public GroupAssetOrigin Origin { get; init; } = GroupAssetOrigin.Project;
@@ -26,61 +26,20 @@ public sealed class GroupAssetLibrary
     public const int CurrentFormatVersion = FormatVersions.GroupAsset;
     private const long MaxFileBytes = 16 * 1024 * 1024;
     private static readonly ConcurrentDictionary<Guid, byte> StandardAssetIds = new();
-    private readonly string _directory;
-    public GroupAssetLibrary(string directory)
-    {
-        if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathFullyQualified(directory))
-            throw new ArgumentException("An absolute group library directory is required.", nameof(directory));
-        _directory = Path.GetFullPath(directory);
-    }
+    private static readonly LibraryAssetForm<GroupAsset> Form = new("group", SerializeAsset, ReadAsset);
+    private readonly LibraryAssetStore<GroupAsset> _store;
+
+    public GroupAssetLibrary(string directory) => _store = new(directory, FileExtension, Validate, (asset, revision, locked) =>
+        asset with { FormatVersion = CurrentFormatVersion, Revision = revision, Locked = locked }, Form);
 
     /// <summary>The library folder (#227: Sprite Animation and Point Set library assets live here too).</summary>
-    public string LibraryDirectory => _directory;
+    public string LibraryDirectory => _store.LibraryDirectory;
 
-    public IReadOnlyList<GroupAsset> LoadAll(out IReadOnlyList<string> warnings)
-    {
-        var assets = new List<GroupAsset>();
-        var errors = new List<string>();
-        if (Directory.Exists(_directory))
-        {
-            foreach (var path in Directory.EnumerateFiles(_directory, "*" + FileExtension,
-                         new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint })
-                     .OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
-            {
-                try
-                {
-                    var asset = Read(path);
-                    if (!Path.GetFileName(path).Equals(asset.Id.ToString("N") + FileExtension, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException("Filename does not match the group ID.");
-                    assets.Add(asset);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException)
-                {
-                    errors.Add($"{Path.GetFileName(path)}: {ex.Message}");
-                }
-            }
-        }
-        warnings = errors.AsReadOnly();
-        return assets.AsReadOnly();
-    }
+    public IReadOnlyList<GroupAsset> LoadAll(out IReadOnlyList<string> warnings) => _store.LoadAll(out warnings);
 
-    public GroupAsset Load(Guid id)
-    {
-        var asset = Read(PathFor(id));
-        if (asset.Id != id) throw new InvalidDataException("Group ID does not match the filename.");
-        return asset;
-    }
+    public GroupAsset Load(Guid id) => _store.Load(id);
 
-    public GroupAsset LoadRevision(Guid id, long revision)
-    {
-        if (revision < 1) throw new ArgumentOutOfRangeException(nameof(revision));
-        var current = Load(id);
-        if (current.Revision == revision) return current;
-        var archived = Read(Path.Combine(_directory, ".versions", id.ToString("N"), $"{revision}.lfxgroup"));
-        if (archived.Id != id || archived.Revision != revision)
-            throw new InvalidDataException("Archived group revision does not match the requested ID.");
-        return archived;
-    }
+    public GroupAsset LoadRevision(Guid id, long revision) => _store.LoadRevision(id, revision);
 
     public GroupAsset Create(string name, GraphSnapshot graph)
     {
@@ -88,10 +47,7 @@ public sealed class GroupAssetLibrary
         ArgumentNullException.ThrowIfNull(graph);
         var id = Guid.NewGuid();
         EnsureProjectOwnedId(id);
-        var asset = new GroupAsset(CurrentFormatVersion, id, name.Trim(), 1, false, graph);
-        Validate(asset);
-        Write(asset, false);
-        return asset;
+        return _store.Create(new(CurrentFormatVersion, id, name.Trim(), 1, false, graph));
     }
 
     public static byte[] SerializeAsset(GroupAsset asset)
@@ -108,33 +64,14 @@ public sealed class GroupAssetLibrary
         EnsureProjectOwnedId(id);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(graph);
-        using var guard = Lock(id);
-        var current = Load(id);
-        if (current.Locked) throw new InvalidOperationException("The group asset is locked.");
-        if (current.Revision != expectedRevision) throw new InvalidOperationException("The group asset changed; reload it first.");
-        var updated = current with { FormatVersion = CurrentFormatVersion, Name = name.Trim(), Revision = checked(current.Revision + 1),
-            Graph = graph with { Lines = graph.Lines ?? current.Graph.Lines } };
-        Validate(updated);
-        Archive(current);
-        Write(updated, true);
-        return updated;
+        return _store.Save(new(CurrentFormatVersion, id, name.Trim(), expectedRevision, false, graph), expectedRevision,
+            (current, next) => next with { Graph = graph with { Lines = graph.Lines ?? current.Graph.Lines } });
     }
 
     public GroupAsset SetLocked(Guid id, bool locked)
     {
         EnsureProjectOwnedId(id);
-        using var guard = Lock(id);
-        var current = Load(id);
-        if (current.Locked == locked) return current;
-        var updated = current with { FormatVersion = CurrentFormatVersion, Locked = locked };
-        Write(updated, true);
-        return updated;
-    }
-
-    private GroupAsset Read(string path)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        return ReadAsset(stream);
+        return _store.SetLocked(id, locked);
     }
 
     internal static GroupAsset ReadAsset(Stream stream) => ReadAsset(stream, out _);
@@ -178,37 +115,7 @@ public sealed class GroupAssetLibrary
         catch (ArgumentNullException ex) { throw new InvalidDataException("Incomplete group graph.", ex); }
     }
 
-    private void Write(GroupAsset asset, bool overwrite) =>
-        WholeFile.Write(PathFor(asset.Id), SerializeAsset(asset), overwrite, safe: true);
-
-    private FileStream Lock(Guid id)
-    {
-        if (id == Guid.Empty) throw new ArgumentException("A group ID is required.", nameof(id));
-        Directory.CreateDirectory(_directory);
-        return new FileStream(Path.Combine(_directory, $".{id:N}.lock"), FileMode.OpenOrCreate,
-            FileAccess.ReadWrite, FileShare.None);
-    }
-
-    private void Archive(GroupAsset asset)
-    {
-        var directory = Path.Combine(_directory, ".versions", asset.Id.ToString("N"));
-        var path = Path.Combine(directory, $"{asset.Revision}.lfxgroup");
-        if (File.Exists(path))
-        {
-            var existing = Read(path);
-            if (existing.Id != asset.Id || existing.Revision != asset.Revision ||
-                existing.Name != asset.Name || !GraphSnapshot.ContentEquals(existing.Graph, asset.Graph))
-                throw new InvalidDataException("The saved group revision conflicts with the current asset.");
-            return;
-        }
-        WholeFile.Write(path, SerializeAsset(asset), false, safe: true);
-    }
-
-    internal string PathFor(Guid id)
-    {
-        if (id == Guid.Empty) throw new ArgumentException("A group ID is required.", nameof(id));
-        return Path.Combine(_directory, id.ToString("N") + FileExtension);
-    }
+    internal string PathFor(Guid id) => _store.PathFor(id);
 
     private static void EnsureProjectOwnedId(Guid id)
     {

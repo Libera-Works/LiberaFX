@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services;
 using LiberaFx.Services.Assets;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Services.Sprite;
@@ -42,6 +43,7 @@ internal static class SharedLibraryTests
             ? Path.Combine(Path.GetFullPath(data), "shared-libraries-" + Guid.NewGuid().ToString("N"))
             : throw new ArgumentException("Set an isolated LIBERAFX_DATA_ROOT.");
         Store(root);
+        foreach (var point in new[] { 1, 2 }) SaveThatFails(root, point);
         Resolution(root);
         PackageBlock();
         Console.WriteLine("Shared library checks passed.");
@@ -64,6 +66,44 @@ internal static class SharedLibraryTests
             "An asset holds a sequence or a composition, not both.");
         var assets = store.LoadAll(out var warnings);
         Require(assets.Count == 1 && warnings.Count == 0, "LoadAll lists the asset (archives and locks are not assets).");
+    }
+
+    // Groups and the other kinds keep the same promises: the first file of a save is the archive, the second one the asset.
+    private static void SaveThatFails(string root, int failing)
+    {
+        root = Path.Combine(root, "failing-" + failing);
+        var sprites = SpriteAnimationLibrary.Store(root);
+        var sprite = sprites.Create(SpriteAnimationLibrary.New("Flap", Sequence(4, 12), null));
+        Check(sprites.PathFor(sprite.Id), () => sprites.Save(sprite with { Animation = Sequence(6, 24) }, 1).Revision, () => sprites.LoadRevision(sprite.Id, 1).Animation!.Frames.Count == 4);
+        // With a curve, whose keys have new ids after each reading.
+        var groups = new GroupAssetLibrary(root);
+        var graph = new GraphSnapshot([new GraphNodeSnapshot(Guid.NewGuid(), GraphNodeKind.FloatFCurve, "Curve", 0, 0, "Float", GraphPortCategory.Parameter)
+            { Curve = FCurve.CreateDefault() }], []);
+        var group = groups.Create("Curve", graph);
+        Check(groups.PathFor(group.Id), () => groups.Save(group.Id, 1, "Curve", graph).Revision, () => groups.LoadRevision(group.Id, 1).Graph.Nodes.Count == 1);
+
+        void Check(string path, Func<long> save, Func<bool> archived)
+        {
+            var old = File.ReadAllBytes(path);
+            var archive = Path.Combine(root, ".versions", Path.GetFileNameWithoutExtension(path), "1" + Path.GetExtension(path));
+            var writes = 0;
+            WholeFile.Writing = (stream, bytes) =>
+            {
+                stream.Write(bytes.AsSpan(0, ++writes == failing ? bytes.Length / 2 : bytes.Length));
+                if (writes == failing) throw new IOException("full");
+            };
+            try { Throws<IOException>(() => save(), "The error of the write is told."); }
+            finally { WholeFile.Writing = null; }
+            Require(File.ReadAllBytes(path).AsSpan().SequenceEqual(old) && File.Exists(archive) == (failing == 2), "The asset is whole after a save that failed.");
+            Require(!Directory.EnumerateFiles(root, "*.tmp", SearchOption.AllDirectories).Any(), "Nothing is left of it.");
+            Require(save() == 2 && archived(), "The next save succeeds.");
+
+            // The asset came back from another history: its revision 1 is not the archived one, which must stay.
+            var kept = File.ReadAllBytes(archive);
+            File.WriteAllText(path, System.Text.Encoding.UTF8.GetString(old).Replace("\"Curve\"", "\"Other\"").Replace("\"Flap\"", "\"Other\""));
+            Throws<InvalidDataException>(() => save(), "A revision that is archived with another content is refused.");
+            Require(File.ReadAllBytes(archive).AsSpan().SequenceEqual(kept), "The archived revision stays.");
+        }
     }
 
     private static void Resolution(string root)
