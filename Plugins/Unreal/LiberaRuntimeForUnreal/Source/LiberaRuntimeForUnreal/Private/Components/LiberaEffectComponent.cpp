@@ -27,10 +27,7 @@ auto ULiberaEffectComponent::AttachExecutionDebugger(const FString& invitation) 
 void ULiberaEffectComponent::DetachExecutionDebugger()
 {
     LIBERA_GAME_THREAD_OR();
-    if (Package && PackagePlayback)
-    {
-        PackagePlayback->DetachExecutionDebugger();
-    }
+    if (Package && PackagePlayback) PackagePlayback->DetachExecutionDebugger();
 }
 
 void ULiberaEffectComponent::AttachLocalDebugger()
@@ -182,15 +179,13 @@ auto ULiberaEffectComponent::RefuseStart(ELiberaRuntimeResult result) -> ELibera
 {
     const auto message = LastError;
     bStartFailed = true;
-    if (auto* playback = EnsurePackagePlayback())
+    auto* playback = EnsurePackagePlayback();
+    if (!playback) bPlayOpen = false;
+    else if (playback->PlayWithoutPackage() == ELiberaRuntimeResult::Ok)
     {
-        if (playback->PlayWithoutPackage() == ELiberaRuntimeResult::Ok)
-        {
-            LastError = message;
-            (void)playback->Fail(result);
-        }
+        LastError = message;
+        (void)playback->Fail(result);
     }
-    else bPlayOpen = false;
     LastError = message;
     return LastResult = result;
 }
@@ -198,11 +193,7 @@ auto ULiberaEffectComponent::RefuseStart(ELiberaRuntimeResult result) -> ELibera
 auto ULiberaEffectComponent::SetPaused(bool bPause) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (Package && PackagePlayback)
-    {
-        return LastResult = PackagePlayback->SetPaused(bPause);
-    }
-    return LastResult = ELiberaRuntimeResult::Ok;
+    return LastResult = Package && PackagePlayback ? PackagePlayback->SetPaused(bPause) : ELiberaRuntimeResult::Ok;
 }
 
 auto ULiberaEffectComponent::Stop(FLiberaNameRef SignalName) -> ELiberaRuntimeResult

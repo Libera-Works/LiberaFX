@@ -54,6 +54,6 @@ would follow the rule, as for bones. What is needed:
 
 | Plugin | Where | What |
 | --- | --- | --- |
-| Unreal | `SupplyPointSetMeshes`, `SupplySkeletalPointSet` and `SupplyPointSetTextures` (`LiberaSpawnableComponentPointSets.cpp`) | log the reason and go on with the next mesh or texture, instead of returning false, which makes the start of the effect fail |
+| Unreal | `SupplyPointSetMeshes`, `SupplySkeletalPointSet` and `SupplyPointSetTextures` (`LiberaEffectPlayPointSets.cpp`) | log the reason and go on with the next mesh or texture, instead of returning false, which makes the start of the effect fail |
 | Unity | `SupplyPointSetMeshes` and `SupplyPointSetTextures` (`LiberaFxEffect.PointSets.cs`) | `Debug.LogWarning` and go on with the next one, instead of `InvalidOperationException` |
 | Godot | the loop over `pointSetMeshIdentities` and `supplyPointSetTextures` (`LiberaFxGodotPlayerPointSets.cpp`) | `push_warning` and go on with the next one, instead of `Result::NodeNotFound` |

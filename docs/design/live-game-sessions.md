@@ -16,7 +16,7 @@ engine only implements host::LiveGameEngine (create a playback from bytes, show
 it on commit) and host::LiveGamePlayback (natural end, finished, render count,
 clear debug draw):
   - Unity LiberaFxLiveGameSession (C ABI) owns real LiberaFxEffect GameObjects.
-  - Unreal FLiberaLiveGameSession owns real ULiberaSpawnableComponents on dedicated game
+  - Unreal FLiberaLiveGameSession owns real ULiberaEffectComponents on dedicated game
     actors, attached to the supplied game owner when it has a scene root.
   - Godot LiberaLiveGameEndpoint owns LiberaFxEffect nodes under hidden Node3D holders.
 Gameplay must opt in and route instances through this service to expose them.
@@ -224,7 +224,7 @@ Engine glue (development builds only; shipping builds skip it):
      everything).
   3. Show an "override active" marker while size() != 0; revision() changes
      with every transfer or revoke.
-  - Unreal: LiberaPlayedPackage() in ULiberaSpawnableComponent::CreateHost,
+  - Unreal: LiberaPlayedPackage() in FLiberaEffectPlay::CreateHost,
     Prewarm and PrewarmFluids; FLiberaLiveGameSession::FImpl::hasAsset
     (bindings, loaded assets' resource overrides, then the path); an on-screen
     line plus a log line on each change (LiberaAssetOverride.cpp).

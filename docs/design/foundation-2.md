@@ -378,7 +378,7 @@ Counted with `Tools/Count-PluginLines.py` on the branch, each step before and af
 | G5, made larger | 1,500 move | **595**, of which about 570 moved to development | The live game endpoint and the debugger's public functions stay as small classes, because Blueprints hold them. The asset override itself stays: the runtime plays it |
 | H2 | 1,150 | **491** | The guard was only two to five lines in each wrapper. The draws still need their own small reads (`LiberaSpawnableRenderRead.cpp`), and the functions that a game calls stay |
 
-H2 is at 43 % of its estimate, under the half where rule 3 says to look. It is worth it for its rule, not for its lines: `ULiberaSpawnableComponent::AccessHost` is the one place that knows when nobody may touch the host.
+H2 is at 43 % of its estimate, under the half where rule 3 says to look. It is worth it for its rule, not for its lines: `FLiberaEffectPlay::AccessHost` is the one place that knows when nobody may touch the host.
 While the step debugger's worker has it, every reader is refused (`Busy`). The post process and the places of the radial blur then keep their last answer, so a halt does not change the picture.
 
 **Distance.** The runtime of Unreal has 40,303 lines; the first goal is 35,300, so 5,003 are left. **All numbers below are estimates by reading, of 2027-01-01**, none was tried on a file:

@@ -18,7 +18,7 @@ namespace liberafx { namespace post_process { struct Entry; struct ModuleEntry; 
 namespace liberafx { struct ScopeClock; enum class Result : std::uint8_t; enum class FieldSourceKind : std::uint8_t; class SpawnableHost; struct SpawnableHostOptions; enum class StatisticsCounter : std::uint32_t; struct SpawnableScope; class Player; struct StageItem; struct StageEvent; struct StageScopeChange; struct CpuParticleSnapshot; struct CpuParticleTiming; struct CoordinateBasis; struct EffectFinishState; struct GpuStep; struct SpawnablePackage; struct PackageGameIoPort; struct RenderParticle; namespace point_set { class PointSet; struct SurfaceEdges; } namespace host { struct ParameterDeltaUpdate; class FrameInputs; } namespace ribbon_adapter { struct Definition; } }
 namespace LiberaSharedEffects { struct FState; }
 class FLiberaStage;
-// #593: a name for this component's calls: a text or a FLiberaName. (Those of ULiberaEffectComponent have the text as an overload,
+// #593: a name for the calls of a play: a text or a FLiberaName. (Those of ULiberaEffectComponent have the text as an overload,
 // for Blueprint.)
 struct FLiberaAnyName : FLiberaNameRef
 {
@@ -173,7 +173,7 @@ public:
     void CollectSharedRender(const liberafx::StageItem& item, FLiberaPrepareDraws& draws);
     void ScopeChanged(const liberafx::StageScopeChange& change);
     void DrawFrame(const liberafx::StageItem& item, int32 batchSize);
-    void Hear(const liberafx::StageEvent& event, int64 delivery); // a handler may destroy this component
+    void Hear(const liberafx::StageEvent& event, int64 delivery); // a handler may destroy the component, and this with it
     /** #256: the host the render state reads (game thread, or the shared preparation). */
     liberafx::SpawnableHost* RenderHost() const;
     /** #128: whether View draws the effect root's Render View (its post process takes part in that view). */
@@ -214,7 +214,7 @@ public:
     void PublishOwnerState() const; // for the State Signal, before each comparison
     bool IsPaused() const { return bPaused; }
     uint32 GetPlayNumber() const;
-    // A play of the public component that has no package: Loading until Refuse or Stop.
+    // A play that has no package: Loading until Refuse or Stop.
     ELiberaRuntimeResult PlayWithoutPackage();
     // The play cannot go on, or could not start: the state is Failed, and On Error comes with the frame.
     ELiberaRuntimeResult Fail(ELiberaRuntimeResult result);
@@ -245,53 +245,27 @@ public:
 
     ELiberaRuntimeResult SendSignal(FLiberaAnyName name);
 
-    /** #196 fires an Input Signal that carries a value: 1, 2, 3, 4 or 16 values as they are (effect space, colours,
-        numbers). Two firings in one frame each keep their own value. */
-    ELiberaRuntimeResult SendSignalValues(FLiberaAnyName name, TConstArrayView<double> values);
-
-    /** #196 fires a Float signal. */
-    ELiberaRuntimeResult SendSignalFloat(FLiberaAnyName name, double value);
-
-    /** #196 fires a Color signal. */
-    ELiberaRuntimeResult SendSignalColor(FLiberaAnyName name, FLinearColor color);
-
-    /** #196 fires a Vector3 or World Position signal with a world location (cm): the effect reads metres, Y up. */
-    ELiberaRuntimeResult SendSignalLocation(FLiberaAnyName name, FVector location);
-
-    /** #196 fires a Matrix signal with a transform, converted like the Owner Matrix. */
-    ELiberaRuntimeResult SendSignalTransform(FLiberaAnyName name, const FTransform& transform);
-
-    /** #196 fires a signal with a value in Unreal coordinates (cm, Z up), converted like SetPropertySpatial:
-        3 values for Position, Vector and Direction; 16 (row-major) for Transform; 4 for Rotation; 1 to 4 for Length. */
-    ELiberaRuntimeResult SendSignalSpatial(FLiberaAnyName name, ELiberaSpatialValueKind kind,
-        TConstArrayView<double> values);
+    // #196: an Input Signal that carries a value. Kind -1 passes the values as they are (effect space, colours, numbers); otherwise it is an
+    // ELiberaSpatialValueKind, and the values are converted like those of SetPropertySpatial. Two firings in one frame each keep their value.
+    ELiberaRuntimeResult SendValuedSignal(FLiberaAnyName name, TConstArrayView<double> values, int32 kind);
+    ELiberaRuntimeResult FireInstanceSignalValue(int64 generation, FGuid containerId, int64 instanceId,
+        FLiberaAnyName name, TConstArrayView<double> values, int32 kind);
 
     ELiberaRuntimeResult SetPropertyValues(FLiberaAnyName name, TConstArrayView<double> values);
 
-    ELiberaRuntimeResult SetPropertyBool(FLiberaAnyName name, bool value);
-
     /** #162 a Game I/O value in Unreal space (cm, Z up), converted into the effect's space (metres, Y up) with this
-        component's coordinate basis, like the Owner Matrix. SetPropertyValues passes values unchanged. Values: 3 for
+        effect's coordinate basis, like the Owner Matrix. SetPropertyValues passes values unchanged. Values: 3 for
         Position, Vector and Direction; 16 (row-major) for Transform; 4 for Rotation; 1 to 4 for Length. */
     ELiberaRuntimeResult SetPropertySpatial(FLiberaAnyName name, ELiberaSpatialValueKind kind,
         TConstArrayView<double> values);
 
-    /** #162 a world location (cm) as a Position (World Position, Spawn Input positions): converted to metres, Y up. */
-    ELiberaRuntimeResult SetPropertyLocation(FLiberaAnyName name, FVector location);
-
-    /** #162 a transform (location, rotation, scale) as a Transform (Spawn Input matrices): converted like Owner Matrix. */
-    ELiberaRuntimeResult SetPropertyTransform(FLiberaAnyName name, const FTransform& transform);
-
     /** #162 the other way: a value the effect hands out (an Output Property's values, ReadRootValue) is in effect space
         (metres, Y up, relative to the effect's origin). This gives it in Unreal world coordinates (cm, Z up) with this
-        component's basis: Position and Transform also get the origin back; Vector and Direction only turn (Vector
+        effect's basis: Position and Transform also get the origin back; Vector and Direction only turn (Vector
         scales), Rotation turns, Length scales. 3 values (16 row-major for Transform, 4 for Rotation, 1 to 4 for Length).
         Numbers that are not in space need nothing. */
     ELiberaRuntimeResult ConvertEffectToWorld(ELiberaSpatialValueKind kind, const TArray<double>& effectValues,
         TArray<double>& worldValues) const;
-
-    /** #162 an effect-space position (metres, Y up, relative to the effect's origin) as an Unreal world location (cm). */
-    FVector EffectLocationToWorld(FVector effectLocation) const;
 
     ELiberaRuntimeResult GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation);
 
@@ -302,14 +276,6 @@ public:
         FLiberaAnyName name, TArray<double>& values);
 
     ELiberaRuntimeResult FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId, FLiberaAnyName name);
-
-    /** #196 an Instance Input Signal with a value, as it is (effect space, colours, numbers). */
-    ELiberaRuntimeResult FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
-        FLiberaAnyName name, TConstArrayView<double> values);
-
-    /** #196 an Instance Input Signal with a value in Unreal coordinates, converted like SendSignalSpatial. */
-    ELiberaRuntimeResult FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
-        FLiberaAnyName name, ELiberaSpatialValueKind kind, TConstArrayView<double> values);
 
     ELiberaRuntimeResult SetOwnerMatrix(const TArray<double>& values);
 
@@ -357,7 +323,7 @@ public:
 
     int32 GetRenderObjectCount() const;
 
-    // #141: true while this component plays a package the editor transferred for its asset (development builds).
+    // #141: true while this plays a package the editor transferred for its asset (development builds).
     bool IsPlayingAssetOverride() const { return bPlayingAssetOverride; }
 
     // #100: the native effect instance a Libera Field Source names in Ignored Effects (null when not playing).
@@ -389,9 +355,6 @@ public:
     /** #445, #352: what the editor's preview shows of this effect, as JSON (docs/design/preview-report.md); empty when nothing
         played. An effect of the preview sets bKeepsPreviewReport: it keeps what it had to tell when it ends. */
     FString GetPreviewReport() const;
-    /** #153 the prepared playback pools of this component's world: hosts, idle hosts, growth and estimated bytes.
-        False outside a game world. Also in "stat LiberaFX". */
-    bool GetPreparedPoolStatistics(FLiberaPreparedPoolStatistics& Statistics) const;
 
     int64 GetDebuggerGeneration() const;
 
@@ -413,10 +376,6 @@ private:
     friend class ULiberaEffectComponent;
     ULiberaEffectComponent& Component;
     TArray<FString> GivenProperties; // the Initial Properties that the host has
-    // #196: kind -1 passes the values as they are; otherwise a liberafx::SpatialValueKind.
-    ELiberaRuntimeResult SendValuedSignal(FLiberaAnyName name, TConstArrayView<double> values, int32 kind);
-    ELiberaRuntimeResult FireInstanceSignalValue(int64 generation, FGuid containerId, int64 instanceId,
-        FLiberaAnyName name, TConstArrayView<double> values, int32 kind);
     // #144 stage 5: SetEffectOrigin, applied when a host is created (before the owner can fix O).
     bool bHasEffectOriginOverride = false;
     FVector EffectOriginOverride = FVector::ZeroVector;
@@ -437,7 +396,6 @@ private:
     void BeforeNewScene(UWorld* world);
     // The asset's Soft Libraries that a Loading effect waits for: another set is tried at once.
     TArray<TSoftObjectPtr<ULiberaLibraryAsset>> AwaitedLibraries;
-    TWeakObjectPtr<const ULiberaSpawnableAsset> AwaitedPackage; // the asset that they and the chosen seed belong to
     FString ReportedError; // LastError as last reported
     FString ErrorText(ELiberaRuntimeResult result) const;
     ELiberaRuntimeResult NotifyEndRequestScope(FGuid containerId, int64 instanceId,
@@ -449,7 +407,7 @@ private:
     TSharedPtr<FStreamableHandle> SoftLibraryLoad;
     bool bWithoutMissingLibraries = false; // #581: that load is over; what it did not find cannot be loaded
     TArray<TObjectPtr<ULiberaLibraryAsset>> LoadedLibraries;
-    // #574 (docs/design/playback-object.md): Core has the play, its host and its events; this component draws it.
+    // #574 (docs/design/playback-object.md): Core has the play, its host and its events; this draws it.
     bool EnsurePlayer(); // false: the game is over
     void LeaveStage(); // the object goes: nothing more is told of it
     void Follow(); // the properties that mirror the player, the picture of a host that is gone, the ticking
@@ -465,7 +423,7 @@ private:
     TSharedPtr<FLiberaStage> Stage;
     TUniquePtr<liberafx::Player> Player;
     liberafx::SpawnableHost* StartingHost = nullptr;
-    TSharedPtr<LiberaSharedEffects::FState> AloneWorld; // where this component steps by itself
+    TSharedPtr<LiberaSharedEffects::FState> AloneWorld; // where this effect steps by itself
     bool bPaused = false; // mirrors the player's
     bool bPreparedStorage = false;
     FString KeptReport;
@@ -485,7 +443,7 @@ private:
     liberafx::Result PublishPointSetCurves(liberafx::SpawnableHost& host) const;
     mutable TArray<FLiberaSentSplines> SentSplineKnots;
     mutable TArray<FLiberaPointSetPointsSlot> PointSetPoints;
-    // #165: the poses of the bone slots. The component that ticks waits for the meshes they read (BonePrerequisites).
+    // #165: the poses of the bone slots. The component waits for the meshes they read (BonePrerequisites).
     liberafx::Result PublishBoneSlots(liberafx::SpawnableHost& host) const;
     void FollowBonePose(class USkinnedMeshComponent& mesh) const;
     void ReleaseBoneSlots() const;
@@ -506,7 +464,7 @@ private:
     uint64 DebugPackageIdentity = 0;
     uint64 HostGeneration = 0;
     bool bPlayingAssetOverride = false;
-    uint16 ReportedDrops = 0; // #109/#128: counters (LbStatistics.h) already warned about for this component
+    uint16 ReportedDrops = 0; // #109/#128: counters (LbStatistics.h) already warned about
     uint64 ReportedVisibilitySkips = 0, ReportedSpawnDrops = 0;
     double CompilingChecked = 0; // #493: when ReportStatistics last looked for materials that compile
     // #128 (LiberaEffectPlayStatistics.cpp): engine report to the host, once-per-counter warnings, stat group.

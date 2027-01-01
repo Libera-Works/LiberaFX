@@ -152,12 +152,10 @@ ELiberaRuntimeResult FLiberaEffectPlay::BindSoftLibraries(TConstArrayView<uint8>
         Effect().LastError = error;
         bLoading = result == ELiberaRuntimeResult::NotReady;
         AwaitedLibraries = Package->SoftLibraries;
-        AwaitedPackage = Package.Get();
         return result;
     }
     bLoading = true;
     AwaitedLibraries = Package->SoftLibraries;
-    AwaitedPackage = Package.Get();
     Effect().LastError = TEXT("Loading the effect's soft Point Set libraries; it plays once they are loaded.");
     SoftLibraryLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(paths, FStreamableDelegate::CreateWeakLambda(&Effect(), [this]()
     {
@@ -183,7 +181,6 @@ ELiberaRuntimeResult FLiberaEffectPlay::BindSoftLibraries(TConstArrayView<uint8>
 void FLiberaEffectPlay::FinishLoading()
 {
     SoftLibraryLoad.Reset();
-    if (Package != AwaitedPackage.Get()) ChooseSeed(); // the seed it waited with is the other effect's
     (void)StartHost(); // a pause since then holds: the player has it
     bWithoutMissingLibraries = false;
 }

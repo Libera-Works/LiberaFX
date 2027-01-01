@@ -129,7 +129,7 @@ The adapter keeps the last reason and counts updates per backend (`libera_ribbon
   renderer has none and reports `NO_COMPUTE`; Unity (`LiberaFxTopologyCompute`) dispatches `LiberaGpuTopology.compute`
   and reads back with `ComputeBuffer.GetData`.
 - **Diagnostics.** Unreal and Godot log a warning, Unity a `Debug.LogWarning`, once each time a Ribbon renderer's
-  fallback reason changes. Unreal `ULiberaSpawnableComponent::GetTopologyBackendInUse` / `GetTopologyRibbons`, Godot
+  fallback reason changes. Unreal `FLiberaEffectPlay::GetTopologyBackendInUse` / `GetTopologyRibbons`, Godot
   `LiberaFxEffect.get_topology_ribbons()` and Unity `LiberaFxEffect.TopologyBackendInUse` report
   what is used.
 

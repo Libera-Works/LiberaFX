@@ -69,7 +69,7 @@ Taking away light on purpose is possible today with an opacity below 0 (#548), w
 | --- | --- |
 | `LbProceduralAdapter.h`, `LbDrawDescription`, `Surface.lsl` | enum, checks, the formula |
 | `ProceduralResourceSchema.cs`, `PixelProgram.cs`, inspector | the name, the number, Emission hidden |
-| Unreal: `LiberaProceduralMaterial.cpp`, `unreal-material-after.ush`, `LiberaSpawnableComponent.cpp` | masters with `BLEND_Modulate` for mesh, sprite, moving sprite and ribbon, single and double sided: 8 more assets, saved by the oldest version we support. The table there has 32 places and an index of 8 for each kind: both grow. No part "above 1 into the colour" |
+| Unreal: `LiberaProceduralMaterial.cpp`, `unreal-material-after.ush`, `LiberaShippedMasterList.cpp` | masters with `BLEND_Modulate` for mesh, sprite, moving sprite and ribbon, single and double sided: 8 more assets, saved by the oldest version we support. The table there has 32 places and an index of 8 for each kind: both grow. No part "above 1 into the colour" |
 | Unity: `LiberaFxSharedMaterials.cs`, the Procedural, GPU model and sprite shaders | state `DstColor, Zero`, alpha `Zero, One`; shaders without properties for the blend of alpha get them |
 | Godot: `LiberaFxGodotSurface.h` | `blend_mul, fog_disabled`, alpha 1, the factor 2 on Mobile |
 | Docs | Blending table, Engine differences (fog, 8 bit, Mobile), `opaque-masked.md`, AI help |

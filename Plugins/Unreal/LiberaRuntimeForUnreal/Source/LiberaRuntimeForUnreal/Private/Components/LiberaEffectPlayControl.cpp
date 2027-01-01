@@ -66,19 +66,6 @@ auto FLiberaEffectPlay::SetPropertySpatial(FLiberaAnyName name, ELiberaSpatialVa
         static_cast<liberafx::SpatialValueKind>(kind), values.GetData(), static_cast<std::size_t>(width))));
 }
 
-auto FLiberaEffectPlay::SetPropertyLocation(FLiberaAnyName name, FVector location) -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return SetPropertySpatial(name, ELiberaSpatialValueKind::Position, {location.X, location.Y, location.Z});
-}
-
-auto FLiberaEffectPlay::SetPropertyTransform(FLiberaAnyName name, const FTransform& transform)
-    -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return SetPropertySpatial(name, ELiberaSpatialValueKind::Transform, TransformValues(transform));
-}
-
 auto FLiberaEffectPlay::TransformValues(const FTransform& transform) -> TArray<double>
 {
     // FMatrix composes row vectors; Core stores row-major for column vectors (translation in the last column).
@@ -106,13 +93,6 @@ auto FLiberaEffectPlay::ConvertEffectToWorld(ELiberaSpatialValueKind kind, const
         return ELiberaRuntimeResult::InvalidArgument;
     }
     return ELiberaRuntimeResult::Ok;
-}
-
-FVector FLiberaEffectPlay::EffectLocationToWorld(FVector effectLocation) const
-{
-    auto world = TArray<double>{};
-    return ConvertEffectToWorld(ELiberaSpatialValueKind::Position, {effectLocation.X, effectLocation.Y, effectLocation.Z},
-        world) == ELiberaRuntimeResult::Ok ? FVector(world[0], world[1], world[2]) : FVector(NAN, NAN, NAN);
 }
 
 liberafx::CoordinateBasis FLiberaEffectPlay::EffectCoordinateBasis() const
@@ -153,12 +133,6 @@ FVector FLiberaEffectPlay::EffectOrigin() const
     double effect[3]{};
     if (!NativeHost() || NativeHost()->origin(effect) != liberafx::Result::Ok) return FVector::ZeroVector;
     return FVector(effect[0], effect[1], effect[2]);
-}
-
-auto FLiberaEffectPlay::SetPropertyBool(FLiberaAnyName name, bool value) -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return SetPropertyValues(name, TArray<double>{value ? 1.0 : 0.0});
 }
 
 auto FLiberaEffectPlay::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
@@ -249,6 +223,16 @@ auto FLiberaEffectPlay::SetNodeParameters(
     return Report(ELiberaRuntimeResult::Ok);
 }
 
+static liberafx::SpawnableDebugTarget LiberaInstanceTarget(int64 generation, const FGuid& containerId, int64 instanceId)
+{
+    auto target = liberafx::SpawnableDebugTarget{};
+    target.hostGeneration = static_cast<uint64>(generation);
+    target.scope.kind = liberafx::SpawnableScopeKind::Instance;
+    LiberaNodeIdBytes(containerId, target.scope.containerId);
+    target.scope.instanceId = static_cast<uint64>(instanceId);
+    return target;
+}
+
 auto FLiberaEffectPlay::GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
@@ -256,12 +240,8 @@ auto FLiberaEffectPlay::GetInstanceTarget(FGuid containerId, int64 instanceId, i
     generation = 0;
     if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-    auto scope = liberafx::SpawnableScope{};
-    scope.kind = liberafx::SpawnableScopeKind::Instance;
-    LiberaNodeIdBytes(containerId, scope.containerId);
-    scope.instanceId = static_cast<uint64>(instanceId);
     auto target = liberafx::SpawnableDebugTarget{};
-    auto result = NativeHost()->debugTarget(scope, target);
+    auto result = NativeHost()->debugTarget(LiberaInstanceTarget(0, containerId, instanceId).scope, target);
     if (result == liberafx::Result::Ok) generation = static_cast<int64>(target.hostGeneration);
     return ToLiberaResult(result);
 }
@@ -274,11 +254,7 @@ auto FLiberaEffectPlay::SetInstanceProperty(int64 generation, FGuid containerId,
     if (!name.bWhole) return ELiberaRuntimeResult::InvalidArgument;
     if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-    auto target = liberafx::SpawnableDebugTarget{};
-    target.hostGeneration = static_cast<uint64>(generation);
-    target.scope.kind = liberafx::SpawnableScopeKind::Instance;
-    LiberaNodeIdBytes(containerId, target.scope.containerId);
-    target.scope.instanceId = static_cast<uint64>(instanceId);
+    const auto target = LiberaInstanceTarget(generation, containerId, instanceId);
     return ToLiberaResult(NativeHost()->setInstanceProperty(target, liberafx::NameId::of(name.Id), values.GetData(), values.Num()));
 }
 
@@ -291,11 +267,7 @@ auto FLiberaEffectPlay::GetInstanceProperty(int64 generation, FGuid containerId,
     if (!name.bWhole) return ELiberaRuntimeResult::InvalidArgument;
     if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
     if (DebugJobPending()) return ELiberaRuntimeResult::Busy;
-    auto target = liberafx::SpawnableDebugTarget{};
-    target.hostGeneration = static_cast<uint64>(generation);
-    target.scope.kind = liberafx::SpawnableScopeKind::Instance;
-    LiberaNodeIdBytes(containerId, target.scope.containerId);
-    target.scope.instanceId = static_cast<uint64>(instanceId);
+    const auto target = LiberaInstanceTarget(generation, containerId, instanceId);
     auto lanes = std::array<double, 16>{};
     auto width = uint8{};
     auto result = NativeHost()->instanceProperty(target, liberafx::NameId::of(name.Id), lanes.data(), width);
@@ -311,11 +283,7 @@ auto FLiberaEffectPlay::FireInstanceSignal(int64 generation, FGuid containerId, 
     if (!name.bWhole) return ELiberaRuntimeResult::InvalidArgument;
     if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
     if (DebugState) return ELiberaRuntimeResult::Busy;
-    auto target = liberafx::SpawnableDebugTarget{};
-    target.hostGeneration = static_cast<uint64>(generation);
-    target.scope.kind = liberafx::SpawnableScopeKind::Instance;
-    LiberaNodeIdBytes(containerId, target.scope.containerId);
-    target.scope.instanceId = static_cast<uint64>(instanceId);
+    const auto target = LiberaInstanceTarget(generation, containerId, instanceId);
     auto result = NativeHost()->fireInstanceSignal(target, liberafx::NameId::of(name.Id));
     return Settle(static_cast<uint8>(result));
 }
@@ -336,46 +304,6 @@ auto FLiberaEffectPlay::SendValuedSignal(FLiberaAnyName name, TConstArrayView<do
     return Settle(static_cast<uint8>(result));
 }
 
-auto FLiberaEffectPlay::SendSignalValues(FLiberaAnyName name, TConstArrayView<double> values)
-    -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return SendValuedSignal(name, values, -1);
-}
-
-auto FLiberaEffectPlay::SendSignalFloat(FLiberaAnyName name, double value) -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return SendValuedSignal(name, {value}, -1);
-}
-
-auto FLiberaEffectPlay::SendSignalColor(FLiberaAnyName name, FLinearColor color) -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return SendValuedSignal(name, {color.R, color.G, color.B, color.A}, -1);
-}
-
-auto FLiberaEffectPlay::SendSignalLocation(FLiberaAnyName name, FVector location) -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return SendValuedSignal(name, {location.X, location.Y, location.Z},
-        static_cast<int32>(ELiberaSpatialValueKind::Position));
-}
-
-auto FLiberaEffectPlay::SendSignalTransform(FLiberaAnyName name, const FTransform& transform)
-    -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return SendValuedSignal(name, TransformValues(transform), static_cast<int32>(ELiberaSpatialValueKind::Transform));
-}
-
-auto FLiberaEffectPlay::SendSignalSpatial(FLiberaAnyName name, ELiberaSpatialValueKind kind,
-    TConstArrayView<double> values) -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return SendValuedSignal(name, values, static_cast<int32>(kind));
-}
-
 auto FLiberaEffectPlay::FireInstanceSignalValue(int64 generation, FGuid containerId, int64 instanceId,
     FLiberaAnyName name, TConstArrayView<double> values, int32 kind) -> ELiberaRuntimeResult
 {
@@ -385,26 +313,8 @@ auto FLiberaEffectPlay::FireInstanceSignalValue(int64 generation, FGuid containe
         return ELiberaRuntimeResult::InvalidArgument;
     if (!NativeHost()) return ELiberaRuntimeResult::NotReady;
     if (DebugState) return ELiberaRuntimeResult::Busy;
-    auto target = liberafx::SpawnableDebugTarget{};
-    target.hostGeneration = static_cast<uint64>(generation);
-    target.scope.kind = liberafx::SpawnableScopeKind::Instance;
-    LiberaNodeIdBytes(containerId, target.scope.containerId);
-    target.scope.instanceId = static_cast<uint64>(instanceId);
+    const auto target = LiberaInstanceTarget(generation, containerId, instanceId);
     auto result = NativeHost()->fireInstanceSignal(target, liberafx::NameId::of(name.Id), values.GetData(),
         static_cast<std::size_t>(values.Num()), kind);
     return Settle(static_cast<uint8>(result));
-}
-
-auto FLiberaEffectPlay::FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
-    FLiberaAnyName name, TConstArrayView<double> values) -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return FireInstanceSignalValue(generation, containerId, instanceId, name, values, -1);
-}
-
-auto FLiberaEffectPlay::FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
-    FLiberaAnyName name, ELiberaSpatialValueKind kind, TConstArrayView<double> values) -> ELiberaRuntimeResult
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    return FireInstanceSignalValue(generation, containerId, instanceId, name, values, static_cast<int32>(kind));
 }

@@ -160,27 +160,6 @@ void FLiberaEffectPlay::ReportStatistics(liberafx::SpawnableHost& host)
 #endif
 }
 
-bool FLiberaEffectPlay::GetPreparedPoolStatistics(FLiberaPreparedPoolStatistics& Out) const
-{
-    LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    Out = FLiberaPreparedPoolStatistics{};
-    auto* world = GetWorld();
-    if (!world || !world->IsGameWorld()) return false;
-    const auto prepared = LiberaSharedEffects::PreparedStats(world);
-    Out.Pools = int32(prepared.pools);
-    Out.Hosts = int64(prepared.hosts);
-    Out.Active = int64(prepared.active);
-    Out.Idle = int64(prepared.available);
-    Out.Growths = int64(prepared.growths);
-    Out.Exhausted = int64(prepared.exhausted);
-    Out.ReservedBytes = int64(prepared.reservedBytes);
-    Out.MemoryBudgetBytes = int64(FMath::Min<uint64>(prepared.memoryBudgetBytes, uint64(MAX_int64)));
-    Out.Trimmed = int64(prepared.trimmed);
-    Out.PeakHosts = int64(prepared.peakHosts);
-    Out.PeakActive = int64(prepared.peakActive);
-    return true;
-}
-
 bool FLiberaEffectPlay::ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done

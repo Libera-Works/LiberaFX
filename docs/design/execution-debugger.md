@@ -69,7 +69,7 @@ Package workflow
 ----------------
 Select “Match a compiled Spawnable package” before starting the editor session.
 Use the unchanged package compiled from the active graph, and attach to a
-playing Unity LiberaFxEffect or Unreal LiberaSpawnableComponent.
+playing Unity LiberaFxEffect or Unreal ULiberaEffectComponent.
 Choose the root by leaving the child fields unset, or copy the container UUID
 and instance ID from this playback's Spawn event. Unity callers pass
 GetDebuggerGeneration() to AttachExecutionDebugger; Blueprint/C++ users

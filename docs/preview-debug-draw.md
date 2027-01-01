@@ -230,7 +230,7 @@ Additional disconnect-only source ownership:
   `LiberaFxRenderScope.cs`, `LiberaFxLiveGameSession.cs`,
   `LiberaFxLiveGameEndpoint.cs`; both named Unity verification sources above.
 - UE Runtime: `LiberaPreviewDebugCleanup.cpp`, additive public declarations/fields
-  in `LiberaEffectComponent.h` and `LiberaSpawnableComponent.h`,
+  in `LiberaEffectComponent.h` and `LiberaEffectPlay.h`,
   one pre-Play hook in `LiberaEffectPackagePlayback.cpp`,
   `LiberaSpawnableRenderState.h/.cpp`, `LiberaLiveGameSession.h/.cpp`,
   `LiberaLiveGameEndpointComponent.h/.cpp`, and the two named UE test sources.

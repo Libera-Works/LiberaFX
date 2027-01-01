@@ -142,13 +142,6 @@
     "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectComponentGameIo.cpp": {
       "::BakePointSetMeshes(": "button"
     },
-    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectPlay.cpp": {
-      "LocalDebuggerInvitation": "saved",
-      "OnPreRecreateScene": "event"
-    },
-    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectPlayPointSets.cpp": {
-      "::BakePointSetMeshes(": "button"
-    },
     "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/LiberaEditorServices.cpp": {
       "GLbEditorServices": "border"
     },
@@ -159,7 +152,7 @@
       "::GetDefaultDisplayName(": "called"
     },
     "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaEffectPackagePlayback.cpp": {
-      "PointSetMeshBakes = playback->PointSetMeshBakes": "saved"
+      "OnPreRecreateScene": "event"
     },
     "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Transport/LiberaGlobalGameIo.cpp": {
       "LiberaGlobalGameIoSettings": "old"
@@ -185,10 +178,6 @@
       "BakePointSetMeshes(": "button",
       "LocalDebuggerInvitation": "saved",
       "PostEditChangeProperty(": "called"
-    },
-    "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Components/LiberaEffectPlay.h": {
-      "BakePointSetMeshes(": "button",
-      "LocalDebuggerInvitation": "saved"
     },
     "LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Public/LiberaEditorServices.h": {
       "Set(ILiberaEditorServices*": "border"

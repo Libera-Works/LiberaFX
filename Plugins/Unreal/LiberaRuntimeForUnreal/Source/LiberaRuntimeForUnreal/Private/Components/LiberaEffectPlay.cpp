@@ -394,7 +394,7 @@ void FLiberaEffectPlay::Tick(float deltaTime)
     if (bLoading)
     {
         // #290: one of the libraries was not bound; the game may have bound it since, or given another effect.
-        if (!SoftLibraryLoad && Package && (Package != AwaitedPackage.Get() || Package->SoftLibraries != AwaitedLibraries)) FinishLoading();
+        if (!SoftLibraryLoad && Package && Package->SoftLibraries != AwaitedLibraries) FinishLoading();
         return;
     }
     if (!bIsPlaying && !WaitsForItsEnd()) return;
@@ -529,7 +529,7 @@ ELiberaRuntimeResult FLiberaEffectPlay::Settle(uint8 status)
     return Report(ToLiberaResult(static_cast<liberafx::Result>(status)));
 }
 
-// The events of this component, one by one; every handler may destroy it.
+// The events of this play, one by one; every handler may destroy the component, and this with it.
 void FLiberaEffectPlay::Hear(const liberafx::StageEvent& event, int64 delivery)
 {
     Follow();

@@ -1,6 +1,6 @@
 # Unreal: one component for an effect
 
-Status: plan, accepted 2027-01-01, nothing built. Counted on 2027-01-01, before foundation 2 in Unreal landed; lines and files move with it.
+Status: accepted 2027-01-01; steps 0 to 6 are written, step 7 is open. The text below describes what there was before. Counted on 2027-01-01, before foundation 2 in Unreal landed; lines and files move with it.
 
 ## What is there
 - `ULiberaEffectComponent` (scene component, the game's) makes `ULiberaSpawnableComponent` (actor component) at the first Play, Prewarm, SetCameraView, SetEffectOrigin or SetPointSetPoints, and adds it to the actor's instance components, so it also shows in the actor's Details while it plays.

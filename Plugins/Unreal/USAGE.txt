@@ -187,9 +187,8 @@ Import and use
   Import the package in the Content Browser as `ULiberaSpawnableAsset`. Add
   `ULiberaEffectComponent` to an actor and assign the asset to **Package**, or
   place `ALiberaEffectActor` and assign the package to its effect component.
-  `ULiberaEffectComponent` is the author-facing entry point; it creates and
-  manages the internal `ULiberaSpawnableComponent`, which authors should not add
-  separately. Assign required project-local resource bindings as needed;
+  `ULiberaEffectComponent` is the one component of an effect: it has the
+  settings, the calls of the game and the events. Assign required project-local resource bindings as needed;
   `.lfxp` contains compiled effect data, not copies of engine assets.
   ULiberaFieldSourceComponent and ULiberaFieldReceiverComponent exchange World
   Field data with the game (docs/site/fields.md). Engine Mesh and Skeletal Mesh
@@ -227,9 +226,8 @@ Package asset inspector
   and Libera.Editor.ModelDraw.SavedScenePlay with the compiler fixture above.
 
 Effect package playback
-  `ULiberaEffectComponent` plays an assigned `ULiberaSpawnableAsset` package
-  through its internal `ULiberaSpawnableComponent`. The internal helper drives
-  the engine-neutral SpawnableHost on the game thread using scaled TimeSeconds and the unscaled
+  `ULiberaEffectComponent` plays an assigned `ULiberaSpawnableAsset` package. It
+  drives the engine-neutral SpawnableHost on the game thread using scaled TimeSeconds and the unscaled
   Unreal frame delta. OnSignal and OnPropertyChanged tell what the effect
   sends; SendSignal, SetProperty and GetProperty take a name. The Details list
   the Input Properties with the value each starts with (Libera Input Properties); a

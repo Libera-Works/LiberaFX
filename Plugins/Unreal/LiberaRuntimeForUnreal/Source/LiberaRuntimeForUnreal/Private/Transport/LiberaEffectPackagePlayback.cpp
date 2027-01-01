@@ -86,17 +86,6 @@ auto ULiberaEffectComponent::AttachPackageDebugger(int64 generation, FGuid conta
     return PackagePlayback->AttachExecutionDebugger(generation, containerId, instanceId, invitation);
 }
 
-auto ULiberaEffectComponent::SetNodeParameters(
-    const liberafx::host::ParameterDeltaUpdate* updates, std::size_t updateCount) -> ELiberaRuntimeResult
-{
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback)
-    {
-        return LastResult = ELiberaRuntimeResult::NotReady;
-    }
-    return LastResult = PackagePlayback->SetNodeParameters(updates, updateCount);
-}
-
 bool ULiberaEffectComponent::IsPlayingAssetOverride() const { return PackagePlayback && PackagePlayback->IsPlayingAssetOverride(); }
 
 void ULiberaEffectComponent::EndPlayback()
@@ -121,41 +110,94 @@ auto ULiberaEffectComponent::Finish(float seconds) -> ELiberaRuntimeResult
     return LastResult = PackagePlayback->Finish(seconds);
 }
 
+// What only the play can do: NotReady without one.
+#define LIBERA_ASK_PLAY(...) \
+    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy); \
+    return LastResult = Package && PackagePlayback ? PackagePlayback->__VA_ARGS__ : ELiberaRuntimeResult::NotReady
+
+auto ULiberaEffectComponent::SetNodeParameters(const liberafx::host::ParameterDeltaUpdate* updates, std::size_t updateCount) -> ELiberaRuntimeResult
+{
+    LIBERA_ASK_PLAY(SetNodeParameters(updates, updateCount));
+}
+
+auto ULiberaEffectComponent::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
+{
+    LIBERA_ASK_PLAY(SetOwnerMatrix(values));
+}
+
 auto ULiberaEffectComponent::ForceTerminateChild(FGuid containerId, int64 instanceId) -> ELiberaRuntimeResult
 {
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->ForceTerminateChild(containerId, instanceId);
+    LIBERA_ASK_PLAY(ForceTerminateChild(containerId, instanceId));
 }
 
 auto ULiberaEffectComponent::NotifyEndRequest(FGuid userSignalNodeId) -> ELiberaRuntimeResult
 {
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->NotifyEndRequest(userSignalNodeId);
+    LIBERA_ASK_PLAY(NotifyEndRequest(userSignalNodeId));
 }
 
-auto ULiberaEffectComponent::NotifyChildEndRequest(FGuid containerId, int64 instanceId,
-    FGuid userSignalNodeId) -> ELiberaRuntimeResult
+auto ULiberaEffectComponent::NotifyChildEndRequest(FGuid containerId, int64 instanceId, FGuid userSignalNodeId) -> ELiberaRuntimeResult
 {
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->NotifyChildEndRequest(containerId, instanceId, userSignalNodeId);
+    LIBERA_ASK_PLAY(NotifyChildEndRequest(containerId, instanceId, userSignalNodeId));
 }
 
 auto ULiberaEffectComponent::DispatchNodeSignal(FGuid nodeId) -> ELiberaRuntimeResult
 {
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->DispatchSignal(nodeId);
+    LIBERA_ASK_PLAY(DispatchSignal(nodeId));
 }
 
 auto ULiberaEffectComponent::SendSignal(FLiberaNameRef name) -> ELiberaRuntimeResult
 {
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->SendSignal(name);
+    LIBERA_ASK_PLAY(SendSignal(name));
 }
+
+auto ULiberaEffectComponent::SendSignalValues(FLiberaNameRef name, TConstArrayView<double> values) -> ELiberaRuntimeResult
+{
+    LIBERA_ASK_PLAY(SendValuedSignal(name, values, -1));
+}
+
+auto ULiberaEffectComponent::SendSignalFloat(FLiberaNameRef name, double value) -> ELiberaRuntimeResult
+{
+    LIBERA_ASK_PLAY(SendValuedSignal(name, {value}, -1));
+}
+
+auto ULiberaEffectComponent::SendSignalColor(FLiberaNameRef name, FLinearColor color) -> ELiberaRuntimeResult
+{
+    LIBERA_ASK_PLAY(SendValuedSignal(name, {color.R, color.G, color.B, color.A}, -1));
+}
+
+auto ULiberaEffectComponent::SendSignalLocation(FLiberaNameRef name, FVector location) -> ELiberaRuntimeResult
+{
+    LIBERA_ASK_PLAY(SendValuedSignal(name, {location.X, location.Y, location.Z}, static_cast<int32>(ELiberaSpatialValueKind::Position)));
+}
+
+auto ULiberaEffectComponent::SendSignalTransform(FLiberaNameRef name, const FTransform& transform) -> ELiberaRuntimeResult
+{
+    LIBERA_ASK_PLAY(SendValuedSignal(name, FLiberaEffectPlay::TransformValues(transform), static_cast<int32>(ELiberaSpatialValueKind::Transform)));
+}
+
+auto ULiberaEffectComponent::SendSignalSpatial(FLiberaNameRef name, ELiberaSpatialValueKind kind, TConstArrayView<double> values) -> ELiberaRuntimeResult
+{
+    LIBERA_ASK_PLAY(SendValuedSignal(name, values, static_cast<int32>(kind)));
+}
+
+auto ULiberaEffectComponent::FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId, FLiberaNameRef name) -> ELiberaRuntimeResult
+{
+    LIBERA_ASK_PLAY(FireInstanceSignal(generation, containerId, instanceId, name));
+}
+
+auto ULiberaEffectComponent::FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId, FLiberaNameRef name,
+    TConstArrayView<double> values) -> ELiberaRuntimeResult
+{
+    LIBERA_ASK_PLAY(FireInstanceSignalValue(generation, containerId, instanceId, name, values, -1));
+}
+
+auto ULiberaEffectComponent::FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId, FLiberaNameRef name,
+    ELiberaSpatialValueKind kind, TConstArrayView<double> values) -> ELiberaRuntimeResult
+{
+    LIBERA_ASK_PLAY(FireInstanceSignalValue(generation, containerId, instanceId, name, values, static_cast<int32>(kind)));
+}
+
+#undef LIBERA_ASK_PLAY
 
 auto ULiberaEffectComponent::GetInstanceTarget(FGuid containerId, int64 instanceId, int64& generation) -> ELiberaRuntimeResult
 {
@@ -180,14 +222,6 @@ auto ULiberaEffectComponent::GetInstanceProperty(int64 generation, FGuid contain
     values.Reset();
     return Package && PackagePlayback ? PackagePlayback->GetInstanceProperty(generation, containerId, instanceId, name, values)
         : ELiberaRuntimeResult::NotReady;
-}
-
-auto ULiberaEffectComponent::FireInstanceSignal(int64 generation, FGuid containerId, int64 instanceId,
-    FLiberaNameRef name) -> ELiberaRuntimeResult
-{
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->FireInstanceSignal(generation, containerId, instanceId, name);
 }
 
 bool ULiberaEffectComponent::ReadStatisticsCounters(TMap<FString, uint64>& Counters, uint32& SignalValuesPerFrame) const
@@ -236,38 +270,23 @@ void ULiberaEffectComponent::GetNativeRenderSubmissionStats(int32& logicalRender
     int32& nativePrimitives, int32& opaqueBatches, int32& cpuParticleBatches,
     int32& liveCpuParticles, int32& allocatedInstanceCapacity, uint64& submittedBytes) const
 {
-    logicalRenderObjects = 0;
-    nativePrimitives = 0;
-    opaqueBatches = 0;
-    cpuParticleBatches = 0;
-    liveCpuParticles = 0;
-    allocatedInstanceCapacity = 0;
+    logicalRenderObjects = nativePrimitives = opaqueBatches = cpuParticleBatches = liveCpuParticles = allocatedInstanceCapacity = 0;
     submittedBytes = 0;
     if (PackagePlayback)
-    {
-        PackagePlayback->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives,
-            opaqueBatches, cpuParticleBatches, liveCpuParticles, allocatedInstanceCapacity,
-            submittedBytes);
-    }
+        PackagePlayback->GetNativeRenderSubmissionStats(logicalRenderObjects, nativePrimitives, opaqueBatches, cpuParticleBatches,
+            liveCpuParticles, allocatedInstanceCapacity, submittedBytes);
 }
-
 
 void ULiberaEffectComponent::GetNativeDraws(TArray<FLiberaNativeDrawInfo>& draws) const
 {
     draws.Reset();
-    if (PackagePlayback)
-    {
-        PackagePlayback->GetNativeDraws(draws);
-    }
+    if (PackagePlayback) PackagePlayback->GetNativeDraws(draws);
 }
 
 void ULiberaEffectComponent::GetNativePrimitiveSortInfo(TArray<FLiberaNativePrimitiveSortInfo>& primitives) const
 {
     primitives.Reset();
-    if (PackagePlayback)
-    {
-        PackagePlayback->GetNativePrimitiveSortInfo(primitives);
-    }
+    if (PackagePlayback) PackagePlayback->GetNativePrimitiveSortInfo(primitives);
 }
 
 int32 ULiberaEffectComponent::GetGpuInstanceCount() const

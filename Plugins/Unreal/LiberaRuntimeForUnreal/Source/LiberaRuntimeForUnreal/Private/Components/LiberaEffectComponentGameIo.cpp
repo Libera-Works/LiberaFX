@@ -323,36 +323,3 @@ FVector ULiberaEffectComponent::EffectLocationToWorld(FVector effectLocation) co
     return ConvertEffectToWorld(ELiberaSpatialValueKind::Position, {effectLocation.X, effectLocation.Y, effectLocation.Z},
         world) == ELiberaRuntimeResult::Ok ? FVector(world[0], world[1], world[2]) : FVector(NAN, NAN, NAN);
 }
-
-auto ULiberaEffectComponent::SetOwnerMatrix(const TArray<double>& values) -> ELiberaRuntimeResult
-{
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady;
-    return LastResult = PackagePlayback->SetOwnerMatrix(values);
-}
-
-// #196: valued signals, forwarded to the package playback.
-#define LIBERA_FORWARD_SIGNAL(Call) \
-    LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy); \
-    if (!Package || !PackagePlayback) return LastResult = ELiberaRuntimeResult::NotReady; \
-    return LastResult = PackagePlayback->Call
-
-auto ULiberaEffectComponent::SendSignalValues(FLiberaNameRef name, TConstArrayView<double> values)
-    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalValues(name, values)); }
-auto ULiberaEffectComponent::SendSignalFloat(FLiberaNameRef name, double value)
-    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalFloat(name, value)); }
-auto ULiberaEffectComponent::SendSignalColor(FLiberaNameRef name, FLinearColor color)
-    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalColor(name, color)); }
-auto ULiberaEffectComponent::SendSignalLocation(FLiberaNameRef name, FVector location)
-    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalLocation(name, location)); }
-auto ULiberaEffectComponent::SendSignalTransform(FLiberaNameRef name, const FTransform& transform)
-    -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalTransform(name, transform)); }
-auto ULiberaEffectComponent::SendSignalSpatial(FLiberaNameRef name, ELiberaSpatialValueKind kind,
-    TConstArrayView<double> values) -> ELiberaRuntimeResult { LIBERA_FORWARD_SIGNAL(SendSignalSpatial(name, kind, values)); }
-auto ULiberaEffectComponent::FireInstanceSignalWithValues(int64 generation, FGuid containerId, int64 instanceId,
-    FLiberaNameRef name, TConstArrayView<double> values) -> ELiberaRuntimeResult
-{ LIBERA_FORWARD_SIGNAL(FireInstanceSignalWithValues(generation, containerId, instanceId, name, values)); }
-auto ULiberaEffectComponent::FireInstanceSpatialSignal(int64 generation, FGuid containerId, int64 instanceId,
-    FLiberaNameRef name, ELiberaSpatialValueKind kind, TConstArrayView<double> values) -> ELiberaRuntimeResult
-{ LIBERA_FORWARD_SIGNAL(FireInstanceSpatialSignal(generation, containerId, instanceId, name, kind, values)); }
-#undef LIBERA_FORWARD_SIGNAL
