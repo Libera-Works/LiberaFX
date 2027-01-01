@@ -1,6 +1,6 @@
 # Code node: a part of the graph as text (#612)
 
-**Status:** design, 2026-12-31. Built on 2027-01-01: pieces 1 to 5 of section 8 (section 11). Open: pictures (7) and turns with `sum`, `average`, `min`, `max` (8). The user saw a picture of the card and the open text on 2027-01-01 (section 1.1). It stands on [effect-ir.md](effect-ir.md) (the language Carina, Pyxis), [graph-group-inputs.md](graph-group-inputs.md) and the formulas in number fields (#621).
+**Status:** design, 2026-12-31. Built on 2027-01-01: pieces 1 to 7 of section 8 (section 11). Open: turns with `sum`, `average`, `min`, `max` (8). The user saw a picture of the card and the open text on 2027-01-01 (section 1.1). It stands on [effect-ir.md](effect-ir.md) (the language Carina, Pyxis), [graph-group-inputs.md](graph-group-inputs.md) and the formulas in number fields (#621).
 Marked: **decided** (the user, in an issue or a skill), **recommended** (this page), **tried** (run for this page).
 
 ## In short
@@ -12,7 +12,7 @@ What has to be built is the language for several calculations in a line, the fie
 
 ## 1. What the user sees
 
-- **Code** in the node list, everywhere a Graph Group of values can stand: Effect Graph, Spawnable Group, Spawn and Update on the CPU and the GPU, Render Graph. Not in pictures (Procedural Texture and Material) until the text speaks their nodes (section 2.3).
+- **Code** in the node list, everywhere a Graph Group of values can stand: Effect Graph, Spawnable Group, Spawn and Update on the CPU and the GPU, Render Graph, and the graph of a Procedural Texture or Material (section 2.3).
 - The card shows its name, its pins and the first lines. A double click opens the text where a group opens its graph.
 - **The Inspector has its inputs and outputs** (the user, 2027-01-01; section 1.1), also when the card is only selected.
 - Pins come from the lines `x : input Scalar = 0` and `output y = …`. An edit in the Inspector writes such a line. So the text is the only place that says what the pins are.
@@ -197,20 +197,24 @@ What stands in the brackets decides, not the number: a Curl Noise in each of 16 
 
 Reading a texture around a pixel, for a blur or an outline, is to be a main use of section 2.2. So a Code node has to work in the graph of a Procedural Texture or Material first.
 
-**Today** (tried on 2027-01-01, with 20 texts in both kinds): since groups can stand there (#542), a Code node could too, and it half worked. A text of `image.…` calls that read each other gave the right picture. Every sign (`+`, `-s`, `>`, `? :`), every plain number or vector and every call without `image.` was refused, each with its line. No text gave a wrong picture.
-**So it is closed until it is right:** the editor and the AI tool do not offer a Code node there. One that comes by paste or from a file has a red frame, and the export stops. The message says what to do: use the image nodes, or turn it into cards.
-
-**What is missing** (piece 7)
+**Built** on 2027-01-01 (piece 7). Before that a Code node was refused there, because every sign, plain number and call without `image.` was a node that a picture does not have.
 
 | | |
 | --- | --- |
-| Signs and numbers | become Image Add, Multiply …, and Image Constant. The file form does the first already, for a graph that knows it is a picture; the text of a Code node is read as that of any group |
-| Calls | `sin(x)`, `max(a, b)`, `vector2(x, y)` mean the image node of the same name there. `image.` may stand in front, and is needed for what only a picture has: `image.uv()`, `image.textureSample(uv: …)`, `image.lastPicture()` |
-| One part of a value | `s.red`, `s.alpha`: Image Channel |
+| Signs and numbers | become Image Add, Multiply …, and Image Constant. A number has all four channels; `(1, 0.5, 0)` has 0 in the fourth |
+| Calls | `sin(x)`, `max(a, b)`, `vector2(x, y)` mean the image node of the same name. `image.` may stand in front, and is needed for what only a picture has: `image.uv()`, `image.textureSample(uv: …)`, `image.lastPicture()`. A node without inputs needs no brackets |
+| Values by their place | as in an ordinary text: `clamp(x, 0, 1)`, `step(x, edge)`, `smoothstep(x, 0.1, 0.4)`. In a picture these are fixed numbers on the card, so a calculated one is a mistake that says so, and for `lerp` how to write it: `a + (b - a) * x` |
+| One part of a value | `s.red` … `s.alpha`, `s.x` … `s.w`: Image Channel. An output or a value of the node with that name goes first |
 | `a > b`, `c ? a : b` | there is no image node that chooses. Refused with a message that names `step` and `lerp` |
-| The value beside a line | a pixel has one, a picture has not. "–" for a line that reads the UV, a texture or the last picture; a number for all others |
-| Mistakes | with their line, as everywhere. The compiler of pictures names a node, and the node has its line already |
+| The value beside a line | Core calculates the line as a picture of its own. "–" when its program reads the UV, a texture, the last picture, the surface or a particle, as each pixel has its own then |
+| Mistakes | with their line, as everywhere |
 | Last Picture | only in a Procedural Texture that repeats, and it reads whole cells there: no blur with half a pixel |
+
+- **Which kind a text is,** says its place. A file has `"picture": true` for a shared asset, as nothing stands around it. A text that is pasted into the other kind is read again there; what it cannot say there is a mistake with its line, and a wire that no longer fits is gone.
+- **Pins of the picture's card** (a value of an image node that is an input of the Texture or Material) keep their wires when the node becomes text and back, as the node keeps its id.
+- **One number into a pin of one number** takes no Image Channel any more, so a picture as text has the program that it had as cards. `--code-pictures` turns each of the 144 different bundled pictures without groups into texts and back: the program is the same to the byte. Color Ramp with keys, Curve, Distance to Lines and Particle Parameter stay cards beside the text.
+- An Image Constant with a pin for one channel has four numbers in its type, also when they are equal at first.
+- **A card between the chosen ones** that is not chosen itself is refused when cards become text, in every graph: the text would need its own value.
 
 **Cost of the two examples.** Written out by hand with image nodes in a Procedural Material, compiled today:
 
@@ -287,7 +291,7 @@ The limits of the place count as for cards. A Code node of its own: 400 lines, 4
 | 4 | Turn into code, turn into nodes (**built**) | M | 1, 2 |
 | 5 | AI tool, pages EN and JA, operator skill, a sample that reads well (**built**) | S–M | 2 |
 | 6 | Owner on the GPU in messages (**built**, section 11) | S | – |
-| 7 | In the graph of a picture (section 2.3). Until then it is refused there with a message (**built**) | M | the old forms gone from the reader (#564) |
+| 7 | **Built.** In the graph of a picture (section 2.3) | M | the old forms gone from the reader (#564) |
 | 8 | `sum`, `average`, `min`, `max` (section 2.2, **decided**), with blur, outline, waves and nearest point as tests and on the page | M | 3, 7, #564 |
 
 1 to 5 are the first version. Files: `Converter/Compiler/Language` (a new `CodeText.cs`, `LineParser.Expression.cs`), `Editor/Models/Graph` (`GraphSnapshot`, `EffectForm` in the compiler), `Editor/ViewModels/Graph` (`GraphWorkspaceViewModel.Code.cs`), a new view in `Editor/Views/Graph`,

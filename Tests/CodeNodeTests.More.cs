@@ -370,6 +370,16 @@ internal static partial class CodeNodeTests
         Require(Says(() => graph.TurnIntoCards(card)).Contains("Line 1"), "A text with a mistake becomes nodes.");
         graph.SetSelection([card]);
         Require(!graph.CanTurnIntoCode, "A Code node can become code.");
+
+        // The cards before and behind a card that is not chosen: the text would need its own value.
+        var (first, between, last) = (graph.CreateNode(new("Clamp"), 0, 300), graph.CreateNode(new("Clamp"), 200, 300), graph.CreateNode(new("Clamp"), 400, 300));
+        between.Name = "In the middle";
+        string? why = null;
+        Require(graph.TryConnectNodes(first, between, out why) && graph.TryConnectNodes(between, last, out why), "Three cards in a row: " + why);
+        graph.SetSelection([first, last]);
+        before = graph.CreateSnapshot();
+        var said = Says(() => graph.TurnIntoCode());
+        Require(said.Contains("'In the middle' stands between", StringComparison.Ordinal) && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "Cards around another one become one text: " + said);
     });
 
     /// <summary>No other way changes the nodes behind a text.</summary>

@@ -101,10 +101,27 @@ Each is one step of Undo, and the effect looks the same before and after.
 
 In the Inspector, **Group asset** saves the Code node to the project library, and **Usable in** lists where it can be used. Both are there on the selected card and beside the open text. They work as for every [Graph Group](groups.md#reuse-it-in-other-effects): a locked asset shows its text for reading only.
 
+## In a picture {#picture}
+
+A Code node also works in the graph of a Procedural Texture or Material. There every line is calculated for each pixel.
+
+```text
+Speed : input Scalar = 2
+
+r = image.radial(scale: 1.4)
+wave = 0.5 + 0.5 * sin(r * 20 - time * Speed)
+
+output Picture = r * wave * (1, 0.7, 0.3, 1)
+```
+
+- What only a picture has begins with `image.`: `image.uv`, `image.noise()`, `image.textureSample(uv: …)`. The list shows them while you type.
+- `s.red`, `s.green`, `s.blue`, `s.alpha` (or `s.x` to `s.w`) take one channel out of a value.
+- There are no conditions. `step(x, 0.5)` is 1 from 0.5 on and 0 below, so `no + (yes - no) * step(x, 0.5)` chooses between two values.
+- The values of some nodes are fixed numbers, for example the limits of `clamp`. To mix by a calculated part, write `a + (b - a) * x` instead of `lerp`.
+- Beside a line stands "–" when each pixel has its own value.
+
 ## What stays outside {#outside}
 
 Signals, F-Curves, tables, pictures and nodes with a graph inside do not go into the text. Put their cards beside the Code node and bring the value in by an input. A text has at most 400 lines.
-
-A Code node cannot stand in the graph of a Procedural Texture or Material yet. One that you paste there has a red frame, and the effect is not exported. Use the image nodes, or turn it into nodes.
 
 The bundled sample `CpuTextReveal` has a Code node in **Letters ▸ Spawn**: **When it lets go** works out the second in which each point of a letter drifts away.

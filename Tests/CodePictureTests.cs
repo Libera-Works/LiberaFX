@@ -86,6 +86,9 @@ internal static class CodePictureTests
             Require(again == (written.Length == 0 ? text : written), $"'{text}' is written as '{again}'.");
             var other = Picture(again!);
             Require(Kinds(other.Read.Graph) == kinds && Program(other.Picture).AsSpan().SequenceEqual(Program(picture)), $"'{again}' gives another picture than '{text}'.");
+            // The pictures on the cards and the numbers of the cost compile the picture as it stands, with a second name for a line in it.
+            var bare = ProceduralPixelGraph.ToRecipe(picture.Kind, picture.ChildGraph!, picture.Parameters);
+            Require(bare.Operations.Length > 0 && bare.Operations.All(row => row.Kind < ProceduralResourceSchema.PixelNames.Length), $"'{text}' has no picture on its card.");
             NodeAvailability.RequireUsable(new([picture], []));
             // In a file the cards around the text say that it stands in a picture.
             var effect = new GraphSnapshot([picture], []) { AssetId = Guid.NewGuid() };

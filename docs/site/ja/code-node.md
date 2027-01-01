@@ -101,10 +101,27 @@ output 大きさ = 強い ? 2 : 1
 
 インスペクターの **Group 資産** で、コードノードをプロジェクトのライブラリに保存できます。**使える場所** には、使える場所の一覧があります。どちらも、カードを選んだ時にも、テキストを開いた時にも出ます。使い方はほかの [Graph Group](groups.md#reuse-it-in-other-effects) と同じです。ロック中の資産のテキストは、読むことだけができます。
 
+## 画像のグラフで使う {#picture}
+
+Procedural Texture と Procedural Material のグラフでも、コードノードを使えます。ここでは、どの行もピクセルごとに計算します。
+
+```text
+Speed : input Scalar = 2
+
+r = image.radial(scale: 1.4)
+wave = 0.5 + 0.5 * sin(r * 20 - time * Speed)
+
+output Picture = r * wave * (1, 0.7, 0.3, 1)
+```
+
+- 画像だけにあるものは、`image.` で始めます（`image.uv`、`image.noise()`、`image.textureSample(uv: …)`）。入力中の候補にも出ます。
+- `s.red`、`s.green`、`s.blue`、`s.alpha`（または `s.x` から `s.w`）で、値のチャンネルを 1 つ取り出します。
+- 条件は使えません。`step(x, 0.5)` は、x が 0.5 以上なら 1、それより小さければ 0 です。2 つの値から選ぶときは `no + (yes - no) * step(x, 0.5)` と書きます。
+- `clamp` の下限と上限のように、決まった数しか入れられない値があります。計算した割合で混ぜるときは、`lerp` の代わりに `a + (b - a) * x` と書きます。
+- ピクセルごとに値が違う行の横には「–」が出ます。
+
 ## 外に置くもの {#outside}
 
 Signal、F-Curve、表、画像、中にグラフを持つノードは、テキストに書けません。コードノードの横にカードを置き、値を入力で受け取ります。テキストは 400 行までです。
-
-Procedural Texture と Procedural Material のグラフには、まだコードノードを置けません。貼り付けると赤い枠が付き、エフェクトは書き出されません。画像のノードを使うか、「ノードに展開」してください。
 
 同梱サンプル `CpuTextReveal` の **Letters ▸ Spawn** に、コードノードがあります。**When it lets go** が、文字の粒それぞれの離れる時刻を計算しています。

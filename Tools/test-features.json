@@ -502,6 +502,7 @@
         "Editor/Services/Language/CodeCompletion.cs",
         "Editor/Services/Language/CodePins.cs",
         "Editor/Services/Preview/CodeValues.cs",
+        "Editor/Services/Preview/PictureValue.cs",
         "Editor/ViewModels/Graph/GraphNodeViewModel.Code.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Code.cs",
         "Editor/ViewModels/Graph/GraphWorkspaceViewModel.CodeCards.cs",

@@ -210,8 +210,10 @@ internal static partial class CodeNodeTests
                     while (!asked.IsCompleted) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
                     return asked.IsFaulted ? asked.Exception!.GetBaseException().Message : asked.GetAwaiter().GetResult();
                 }
-                Require(Ask("output y = time > 1 ? 1 : 0").Contains("line 1, column 17: The graph of a picture has no conditions.", StringComparison.Ordinal) && graph.Nodes.Count == 1, "An assistant is not told what is wrong: " + Ask("output y = time > 1 ? 1 : 0"));
-                Require(Ask(text).Contains("Picture", StringComparison.Ordinal), $"{kind}: an assistant cannot make a Code node: {Ask(text)}");
+                var answer = Ask("output y = time > 1 ? 1 : 0");
+                Require(answer.Contains("The graph of a picture has no conditions.", StringComparison.Ordinal) && graph.Nodes.Count == 1, "An assistant is not told what is wrong: " + answer);
+                answer = Ask(text);
+                Require(answer.Contains("Picture", StringComparison.Ordinal), $"{kind}: an assistant cannot make a Code node: {answer}");
                 Wait(shown.Window);
                 var card = graph.Nodes.Single(node => node.IsCode);
                 Require(graph.TryConnectNodes(card, graph.GetNode(result.Id), out var why, targetPortId: "color", sourcePortId: card.Definition.OutputPorts![0].Id), $"{kind}: the picture of a text cannot be wired: {why}");

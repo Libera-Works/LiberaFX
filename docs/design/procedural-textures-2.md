@@ -78,7 +78,10 @@ UVs. The last two rows are the bad case: it doubles with each level.
   random graph of 120 nodes (most 58) and 70 ms for 300 (most 180) in a debug build; the search for the node takes about as
   long again. The small pictures run only in the editor, so they get the 128 registers of a bake and need no search: 1 ms.
 
-### How heavy, in words (#356, agreed by the user 2027-01-01, not built)
+### How heavy, in words (#356, in question again since 2027-01-01, not built)
+
+**Do not build from this section.** The user agreed to it on 2027-01-01 and objected later on the same day: the tool is to be used for many years, and "heavy" is a word about the hardware of one year, so later it is simply wrong.
+Proposed instead, the answer is open: no levels, no colours, no mark on cards, no borders. A ratio to a fixed simple material (one read of a texture, times the colour of the particle): "about N times the calculations". The nodes with the largest share by name, with a jump. Facts as advice: half the resolution is a quarter of the calculations; a texture that stands still is calculated once. Numbers under Details.
 
 ![The Inspector says Medium, Very heavy, Heavy or Only once with one sentence; cards have a mark from Heavy on](../images/picture-weight.png)
 
