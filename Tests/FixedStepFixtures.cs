@@ -80,7 +80,7 @@ internal static class FixedStepFixtures
         var owned = OwnerFollowGraph();
         GraphValidator.ValidateDocument(owned);
         OwnerFollowGroups(owned, SpawnableGroupPackage.Compile(owned));
-        foreach (var (output, what) in new[] { ("offset", "the matrix of a draw"), ("height", "a part of the matrix"), ("owner", "the matrix of the owner") })
+        foreach (var (output, what) in new[] { ("offset", "the matrix of a draw"), ("height", "the position in the matrix"), ("size", "the size in the matrix"), ("owner", "the matrix of the owner") })
         {
             var named = ThroughNamedReroute(owned, output);
             GraphValidator.ValidateDocument(named);
@@ -98,6 +98,7 @@ internal static class FixedStepFixtures
     // ("draw <row0> <row1> <row2> <row3>", the cpu one first), the offset ("offset 0 2 0") and the cpu, world and gpu
     // systems for liberafx_fixed_step_tests.
     internal const int OwnerFollowRate = 30;
+    private const double NamedSize = .5; // owner-follow-size.lfxp: the size of the cpu draw, through a Named Reroute
 
     internal static GraphSnapshot OwnerFollowGraph()
     {
@@ -115,13 +116,14 @@ internal static class FixedStepFixtures
         ])) with { FixedStepRate = OwnerFollowRate };
     }
 
-    // The same effect with one value through a Named Reroute, which is only another way to draw its wire. "height" is the position of "offset" as a node of its own.
+    // The same effect with one value through a Named Reroute, which is only another way to draw its wire. "height" and "size" are the position and the scale of "offset" as a node of their own.
     private static GraphSnapshot ThroughNamedReroute(GraphSnapshot graph, string output)
     {
-        if (output == "height")
+        if (output is "height" or "size")
         {
-            var height = Plain("FloatX3", "height", new NodeParameterSnapshot("value", "vector3", JsonSerializer.SerializeToElement(new[] { 0d, 2d, 0d })));
-            graph = graph with { Nodes = [.. graph.Nodes, height], Connections = [.. graph.Connections, new(height.Id, graph.Nodes.Single(node => node.Name == "offset").Id, "position", GraphNodeDefinition.Find(height.Kind)!.OutputPorts?[0].Id)] };
+            var (pin, value) = output == "height" ? ("position", new[] { 0d, 2d, 0d }) : ("scale", new[] { NamedSize, NamedSize, NamedSize });
+            var own = Plain("FloatX3", output, new NodeParameterSnapshot("value", "vector3", JsonSerializer.SerializeToElement(value)));
+            graph = graph with { Nodes = [.. graph.Nodes, own], Connections = [.. graph.Connections, new(own.Id, graph.Nodes.Single(node => node.Name == "offset").Id, pin, GraphNodeDefinition.Find(own.Kind)!.OutputPorts?[0].Id)] };
         }
         var source = graph.Nodes.Single(node => node.Name == output).Id;
         var name = new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement("kept"));
@@ -143,12 +145,17 @@ internal static class FixedStepFixtures
 
     private static void WriteOwnerFollow(string directory)
     {
-        var graph = OwnerFollowGraph();
+        WriteOwnerFollow(directory, "owner-follow", OwnerFollowGraph());
+        WriteOwnerFollow(directory, "owner-follow-size", ThroughNamedReroute(OwnerFollowGraph(), "size"));
+    }
+
+    private static void WriteOwnerFollow(string directory, string file, GraphSnapshot graph)
+    {
         GraphValidator.ValidateDocument(graph);
         var package = SpawnableGroupPackage.Compile(graph);
         var groups = OwnerFollowGroups(graph, package);
-        File.WriteAllBytes(Path.Combine(directory, "owner-follow.lfxp"), SpawnableGroupPackageBinary.Serialize(package));
-        File.WriteAllLines(Path.Combine(directory, "owner-follow.txt"),
+        File.WriteAllBytes(Path.Combine(directory, file + ".lfxp"), SpawnableGroupPackageBinary.Serialize(package));
+        File.WriteAllLines(Path.Combine(directory, file + ".txt"),
             groups.Select(group => "draw " + string.Join(" ", group.Select(id => id.ToString("D")))).Append("offset 0 2 0")
                 .Concat(new[] { "cpu", "world", "gpu" }.Select(name => $"{name} {graph.Nodes.Single(node => node.Name == name).Id:D}")));
     }
