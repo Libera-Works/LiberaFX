@@ -114,7 +114,7 @@ LIBERA_INTEROP_API float LIBERA_INTEROP_CALL libera_render_target_slot_scale(dou
 enum {
     LIBERA_DRAW_HAS_DRAW_MATRIX = 1u << 0,
     LIBERA_DRAW_HAS_SPRITE_ANIMATION = 1u << 1,
-    LIBERA_DRAW_HAS_PROCEDURAL_TEXTURE = 1u << 2,
+    /* 1u << 2 is free */
     LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL = 1u << 3,
     LIBERA_DRAW_HAS_PROCEDURAL_MODEL = 1u << 4,
     LIBERA_DRAW_FRAME_BLEND = 1u << 5,
@@ -236,7 +236,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaDrawInfo {
     uint32_t metaballMaxGridResolution;
     uint32_t sortMode; /* #168 Sprite / Model: LiberaParticleSortMode (0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first) */
     uint8_t drawMatrixRows[4][16];
-    uint8_t proceduralTexture[16], proceduralMaterial[16], proceduralModel[16];
+    uint8_t proceduralMaterial[16], proceduralModel[16];
     double decalMaxAngle; /* #171 Decal: surfaces tilted further (degrees) from the box's Y Axis get no decal; 180 = all */
     /* #219 Sprite with the built-in default material: soft particle distance, camera fade start and length (metres;
        0 distance / length = that fade off). */

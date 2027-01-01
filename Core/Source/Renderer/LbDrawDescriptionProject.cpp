@@ -73,7 +73,7 @@ auto validRendererName(std::string_view name) noexcept -> bool
 auto detail::projectFields(const BlockReader& in, const blocks::DrawRendererRecord& item, const std::string& path, Draw& draw) -> bool
 {
     if (draw.target.kind != TargetKind::Framebuffer) return in.fail(path, "a project's renderer draws into the framebuffer only");
-    if (draw.proceduralMaterial || draw.proceduralModel || draw.proceduralTexture)
+    if (draw.proceduralMaterial || draw.proceduralModel)
         return in.fail(path, "a project's renderer takes an Engine Material, not a Procedural Material, Texture or Model");
     auto result = ProjectRenderer{};
     result.name = in.string(item.renderer);

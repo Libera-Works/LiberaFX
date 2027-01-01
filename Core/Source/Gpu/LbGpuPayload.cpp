@@ -168,23 +168,19 @@ auto generatedDrawBindings(const BlockReader& in, const blocks::GpuScopeRecord& 
         binding.slot = entry.slot;
         binding.association = 2;
         binding.index = -1;
-        binding.mainTexture = entry.mainTexture != 0;
         binding.name = in.string(entry.name);
         binding.output = detail::generatedOutput(entry.outputId);
-        if ((!binding.mainTexture && binding.name.empty()) || binding.name.size() > 256 ||
-            (binding.mainTexture && binding.output != GeneratedOutput::Color))
-            return reader.fail(at, "needs a name (unless mainTexture; a main texture reads ColorOutput)");
+        if (binding.name.empty() || binding.name.size() > 256) return reader.fail(at, "needs a name");
         if (std::none_of(scope.fluids2D.begin(), scope.fluids2D.end(), [&](const Fluid2D& fluid) { return fluid.nodeId == binding.producer; }))
             return reader.fail(at, "the producer is not a Fluid 2D of this scope");
-        // A Ribbon renderer's main texture, or the Engine Material of a Model, Metaball or Decal renderer.
+        // The Engine Material of a Model, Metaball or Decal renderer.
         const auto renderers = render.rows(root.renderers);
         const auto found = std::find_if(renderers.begin(), renderers.end(), [&](const blocks::DrawRendererRecord& draw) {
-            return draw.nodeId == binding.nodeId && (binding.mainTexture ? draw.kind == blocks::DrawKind::Ribbon
-                : draw.kind == blocks::DrawKind::Model || draw.kind == blocks::DrawKind::Metaball || draw.kind == blocks::DrawKind::Decal);
+            return draw.nodeId == binding.nodeId &&
+                (draw.kind == blocks::DrawKind::Model || draw.kind == blocks::DrawKind::Metaball || draw.kind == blocks::DrawKind::Decal);
         });
         const auto duplicate = std::any_of(scope.generatedDrawBindings.begin(), scope.generatedDrawBindings.end(), [&](const auto& other) {
-            return other.nodeId == binding.nodeId && (other.mainTexture || binding.mainTexture
-                ? other.mainTexture == binding.mainTexture : other.slot == binding.slot && other.name == binding.name);
+            return other.nodeId == binding.nodeId && other.slot == binding.slot && other.name == binding.name;
         });
         if (found == renderers.end() || duplicate) return reader.fail(at, "unknown or duplicate draw target");
         // #391: a draw that is off at the Feature Level is in no engine that could give it a texture.

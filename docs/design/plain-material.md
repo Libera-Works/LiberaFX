@@ -30,7 +30,7 @@
 | Ribbon: `builtin:procedural-texture`, and the field `proceduralTexture` of every draw | nobody: the sprite's is a constant null, and no other writer exists | `CpuParticleCompilation.Draws.cs` line 246 |
 | Decal, metaballs, GPU ribbon, text, Live Preview | no picture: they have a colour only, or an Engine Material of their own | `GpuProgramDelivery` lines 1055, 1082 |
 
-The two that nobody reaches are taken out of Core's reader, Unity and Godot with #647, before this design. Unreal follows after the one-component stack, and with it the field `proceduralTexture` in the package and the C interface.
+The two that nobody reaches are gone since #647: from Core's reader and the three plugins, and with them the field `proceduralTexture` of the package and the C interface.
 
 ## 3. What the compiler adds
 
@@ -88,7 +88,7 @@ Counted today; whole files and functions only. What comes is an estimate and sta
 
 One commit for each, and each can land alone: it changes one renderer in Core, Unity and Godot; Unreal follows after the one-component stack.
 
-1. **Ribbons of the CPU**; the fluid on a ribbon card goes. Built. Left of it: the fields `mainTexture` and `proceduralTexture` of the package, which nothing writes.
+1. **Ribbons of the CPU**; the fluid on a ribbon card goes. Built, and the fields `mainTexture` and `proceduralTexture` of the package are gone.
 2. **An Engine Texture on a Procedural Material**, and the Sprite editor's picture with it.
 3. **Sprites**, CPU, Direct and GPU; the soft edges leave the card, and the built-in sprite shaders go.
 4. **Metaballs**, after the pictures.

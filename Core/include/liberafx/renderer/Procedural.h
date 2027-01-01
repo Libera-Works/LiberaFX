@@ -301,7 +301,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaProceduralResource {
 } LiberaProceduralResource;
 
 /* The procedural resources of a render configuration, in order (Core reads and checks them in libera_render_describe:
-   docs/design/custom-engine-core.md). Draws name them by node id (LiberaDrawInfo proceduralModel / proceduralTexture /
+   docs/design/custom-engine-core.md). Draws name them by node id (LiberaDrawInfo proceduralModel /
    proceduralMaterial); compare nodeId to find one. A Vertex Animation (#351) is a draw's proceduralModel too, but has no adapter:
    its identity is the 16 byte key for libera_spawnable_host_vertex_animation, and the draw's materialParameters have the place
    in the animation (0 to 1) in the third number of channel 20. */

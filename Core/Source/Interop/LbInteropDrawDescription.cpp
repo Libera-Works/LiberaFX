@@ -167,7 +167,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
     std::memcpy(full.systemNodeId, draw->systemNodeId.data(), 16);
     full.flags = (draw->drawMatrix ? LIBERA_DRAW_HAS_DRAW_MATRIX : 0u) |
         (draw->spriteAnimation ? LIBERA_DRAW_HAS_SPRITE_ANIMATION : 0u) |
-        (draw->proceduralTexture ? LIBERA_DRAW_HAS_PROCEDURAL_TEXTURE : 0u) |
         (draw->proceduralMaterial ? LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL : 0u) |
         (draw->proceduralModel ? LIBERA_DRAW_HAS_PROCEDURAL_MODEL : 0u) |
         (draw->frameBlend ? LIBERA_DRAW_FRAME_BLEND : 0u) |
@@ -205,7 +204,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
     full.cameraFadeLength = draw->soft.fadeLength;
     if (draw->drawMatrix)
         for (auto row = 0u; row < 4; ++row) std::memcpy(full.drawMatrixRows[row], (*draw->drawMatrix)[row].data(), 16);
-    if (draw->proceduralTexture) std::memcpy(full.proceduralTexture, draw->proceduralTexture->data(), 16);
     if (draw->proceduralMaterial) std::memcpy(full.proceduralMaterial, draw->proceduralMaterial->data(), 16);
     if (draw->proceduralModel) std::memcpy(full.proceduralModel, draw->proceduralModel->data(), 16);
     if (draw->project) std::memcpy(full.rendererType, draw->project->typeId.data(), 16);

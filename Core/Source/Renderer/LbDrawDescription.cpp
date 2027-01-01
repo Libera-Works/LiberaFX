@@ -140,7 +140,6 @@ auto common(const BlockReader& in, const Record& item, const std::string& path, 
 {
     draw.nodeId = item.nodeId;
     if (!detail::matrixRows(in, item.drawMatrix, path + ".drawMatrixRowNodeIds", draw.drawMatrix)) return false;
-    draw.proceduralTexture = optionalId(item.proceduralTexture);
     draw.proceduralMaterial = optionalId(item.proceduralMaterial);
     draw.proceduralModel = optionalId(item.proceduralModel);
     draw.renderGraphBytes = in.bytes(item.renderGraph);
@@ -348,7 +347,7 @@ auto decal(const BlockReader& in, const Record& item, const std::string& path, D
     if (!common(in, item, path, draw)) return false;
     // Decals land on the scene the camera sees: no render-texture Target, no Procedural Material.
     if (draw.target.kind != TargetKind::Framebuffer) return in.fail(path, "a decal draws into the framebuffer only");
-    if (draw.proceduralMaterial || draw.proceduralModel || draw.proceduralTexture)
+    if (draw.proceduralMaterial || draw.proceduralModel)
         return in.fail(path, "a decal takes an Engine Material, not a Procedural Material");
     draw.decal = {};
     draw.decal.maxAngle = item.maxAngle;
@@ -362,7 +361,7 @@ auto light(const BlockReader& in, const Record& item, const std::string& path, D
     if (!common(in, item, path, draw)) return false;
     // Light falls on the scene the camera sees, and it has no surface of its own.
     if (draw.target.kind != TargetKind::Framebuffer) return in.fail(path, "a light draws into the framebuffer only");
-    if (draw.proceduralMaterial || draw.proceduralModel || draw.proceduralTexture || item.materials.count != 0)
+    if (draw.proceduralMaterial || draw.proceduralModel || item.materials.count != 0)
         return in.fail(path, "a light takes no material");
     draw.light = {};
     draw.light.type = static_cast<LightType>(item.lightType);
@@ -376,7 +375,7 @@ auto radialBlur(const BlockReader& in, const Record& item, const std::string& pa
     if (!common(in, item, path, draw)) return false;
     // It blurs the picture of the camera, and it has no surface of its own.
     if (draw.target.kind != TargetKind::Framebuffer) return in.fail(path, "a radial blur works on the framebuffer only");
-    if (draw.proceduralMaterial || draw.proceduralModel || draw.proceduralTexture || item.materials.count != 0)
+    if (draw.proceduralMaterial || draw.proceduralModel || item.materials.count != 0)
         return in.fail(path, "a radial blur takes no material");
     draw.radialBlur.depthTest = item.depthTest != 0;
     return in.reader.renderGraph(path, Kind::RadialBlur, draw);
@@ -454,7 +453,6 @@ auto proceduralReferences(detail::Reader& reader, RenderDescription& description
         if (moves != (draw.materialParameters.animation() >= 0))
             return reader.fail("draws[" + std::to_string(index) + "].animationOffset", "a Vertex Animation needs it, and nothing else has it");
         if ((!moves && !check(draw.proceduralModel, ProceduralKind::Model, "proceduralModel")) ||
-            !check(draw.proceduralTexture, ProceduralKind::Texture, "proceduralTexture") ||
             !check(draw.proceduralMaterial, ProceduralKind::Material, "proceduralMaterial"))
             return false;
         if (draw.ribbon && draw.proceduralMaterial)

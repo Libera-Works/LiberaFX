@@ -26,7 +26,6 @@ public sealed record GpuDecalSettings(double MaxAngle);
 public sealed record GpuLightSettings(string LightType, int MaxLights);
 public sealed record GpuRendererBinding(string FlowId, string Renderer, string Material, double SizeScale,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ParticleSpriteAnimation? SpriteAnimation = null,
-    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralTexture = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralMaterial = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Materials = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<object>? Textures = null,
@@ -298,11 +297,7 @@ public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutab
     public IReadOnlyList<Guid?>? ParentScopes { get; init; }
 }
 public sealed record GpuGeneratedRenderTexture(Guid NodeId, int Slot, string Name, int Association, int Index,
-    Guid ProducerNodeId, string OutputId)
-{
-    /// <summary>#647: a field of the package until the Unreal plugin reads no main texture any more.</summary>
-    public bool MainTexture => false;
-}
+    Guid ProducerNodeId, string OutputId);
 public sealed record GpuDrawTextureTarget(Guid NodeId, string NodeName, string ParameterId, string ParameterName);
 public sealed record GpuContainerDiagnostic(Guid NodeId, GpuDiagnostic Diagnostic);
 
@@ -1008,7 +1003,7 @@ public static class GpuProgramDeliveryService
                 var metaballMat = proceduralMaterial is not null ? SpriteMaterial.Procedural
                     : drawMaterials is not null ? SpriteMaterial.Engine : "builtin:default-metaball";
                 return new GpuRendererBinding(f.Id, "builtin:metaball", metaballMat, settings.SizeScale,
-                    null, null, proceduralMaterial,
+                    null, proceduralMaterial,
                     hasMaterials ? drawMaterials!.Materials : null,
                     drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,
                     drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null,
@@ -1034,7 +1029,7 @@ public static class GpuProgramDeliveryService
                 if (target.Kind != "framebuffer")
                     throw new InvalidDataException($"Decal renderer '{renderer.Name}' draws into the scene only (no render target).");
                 return new GpuRendererBinding(f.Id, "builtin:decal", drawMaterials is not null ? SpriteMaterial.Engine : "builtin:default-decal",
-                    1, null, null, null,
+                    1, null, null,
                     hasMaterials ? drawMaterials!.Materials : null,
                     drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,
                     drawMaterials?.Inputs.Length > 0 ? drawMaterials.Inputs : null,
@@ -1063,7 +1058,6 @@ public static class GpuProgramDeliveryService
                 : drawMaterials is not null ? SpriteMaterial.Engine : settings.Material;
             return new GpuRendererBinding(f.Id, "builtin:sprite", material, settings.SizeScale,
                 sprite,
-                null,
                 linkedMaterial,
                 hasMaterials ? drawMaterials!.Materials : null,
                 drawMaterials?.Textures.Length > 0 ? drawMaterials.Textures : null,

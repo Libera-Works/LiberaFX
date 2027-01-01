@@ -933,32 +933,37 @@ void fluidRules()
     }
     // Generated draw bindings need a Fluid 2D of the scope and a target in the render configuration.
     const auto generated = R"(,"generatedDrawBindings":[{"nodeId":")" + row1 + R"(","producerNodeId":")" + fluid1 +
-        R"(","slot":0,"association":2,"index":-1,"mainTexture":true,"name":"","outputId":"ColorOutput"}])";
+        R"(","slot":0,"association":2,"index":-1,"name":"FluidTexture","outputId":"ColorOutput"}])";
     auto binding = withPrograms(R"("automaticPlane":false}])", std::string(R"("automaticPlane":false}])") + generated);
     rejects(binding, "draw target");
-    binding.render = replace(binding.render, R"("renderView")", R"("cpuParticles":[{"kind":"ribbon","nodeId":")" + row1 + R"("}],"renderView")");
+    binding.render = replace(binding.render, R"("renderView")", R"("cpuParticles":[{"kind":"model","nodeId":")" + row1 + R"("}],"renderView")");
     auto payload = ScopePayload{};
     require(read(binding, payload) == Result::Ok && payload.generatedDrawBindings.size() == 1 &&
-        payload.generatedDrawBindings[0].output == GeneratedOutput::Color && payload.generatedDrawBindings[0].mainTexture);
-    binding.programs = replace(binding.programs, R"("outputId":"ColorOutput")", R"("outputId":"DyeOutput")");
-    rejects(binding, "main texture");
+        payload.generatedDrawBindings[0].output == GeneratedOutput::Color && payload.generatedDrawBindings[0].name == "FluidTexture");
+    {
+        auto unnamed = binding;
+        unnamed.programs = replace(unnamed.programs, R"("name":"FluidTexture")", R"("name":"")");
+        rejects(unnamed, "needs a name");
+    }
     {
         // #391: a draw that is off at the Feature Level needs no texture.
         auto off = binding;
-        off.programs = replace(off.programs, R"("outputId":"DyeOutput")", R"("outputId":"ColorOutput")");
         off.render = replace(off.render, R"("renderView")", R"("drawLevels":{"entries":[[true,true,true,true,true]],"offAt":[1]},"renderView")");
-        off.render = replace(off.render, R"({"kind":"ribbon",)", R"({"kind":"ribbon","target":{"levels":0},)");
+        off.render = replace(off.render, R"({"kind":"model",)", R"({"kind":"model","target":{"levels":0},)");
         for (auto level = 0u; level <= 3; ++level)
             require(read(off, payload, nullptr, level) == Result::Ok && payload.generatedDrawBindings.size() == (level == 1 ? 0u : 1u));
     }
     // A slot of an Engine Material: of a Model, Metaball or Decal renderer; no other kind reads one.
-    binding.programs = replace(binding.programs, R"("mainTexture":true,"name":"")", R"("mainTexture":false,"name":"FluidTexture")");
-    rejects(binding, "draw target");
+    {
+        auto ribbon = binding;
+        ribbon.render = replace(ribbon.render, R"("kind":"model")", R"("kind":"ribbon")");
+        rejects(ribbon, "draw target");
+    }
     for (const auto* kind : {"model", "metaball", "decal"})
     {
         auto material = binding;
-        material.render = replace(binding.render, R"("kind":"ribbon")", std::string(R"("kind":")") + kind + '"');
-        require(read(material, payload) == Result::Ok && payload.generatedDrawBindings.size() == 1 && !payload.generatedDrawBindings[0].mainTexture);
+        material.render = replace(binding.render, R"("kind":"model")", std::string(R"("kind":")") + kind + '"');
+        require(read(material, payload) == Result::Ok && payload.generatedDrawBindings.size() == 1);
     }
     // #488: a Procedural Material names a fluid of this scope.
     {

@@ -282,7 +282,6 @@ namespace LiberaFx
         internal float metaballIsoLevel, metaballVoxelSize;
         internal uint metaballMaxGridResolution, sortMode;
         internal fixed byte drawMatrixRows[64];
-        internal fixed byte proceduralTexture[16];
         internal fixed byte proceduralMaterial[16];
         internal fixed byte proceduralModel[16];
         internal double decalMaxAngle, softDistance, cameraFadeStart, cameraFadeLength;
@@ -415,7 +414,6 @@ namespace LiberaFx
         internal double metaballIsoLevel, metaballVoxelSize;
         internal uint spriteAnimationVersion, spriteAnimationPartCount;
         internal fixed byte proceduralMaterial[16];
-        internal fixed byte proceduralTexture[16];
         internal fixed byte proceduralModel[16];
         internal uint materialCount, textureCount, inputCount, modelMaterialCount, modelTextureCount, modelInputCount, sortMode, reserved;
         internal double decalMaxAngle, softDistance, cameraFadeStart, cameraFadeLength;
@@ -536,7 +534,7 @@ namespace LiberaFx
         internal fixed byte nodeId[16];
         internal fixed byte producer[16];
         internal int slot, association, index;
-        internal uint output, mainTexture;
+        internal uint output;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -2703,7 +2701,6 @@ namespace LiberaFx
         internal const int LIBERA_RENDER_TARGET_SLOT_BLOCK_BYTES = 808;
         internal const int LIBERA_DRAW_HAS_DRAW_MATRIX = 1;
         internal const int LIBERA_DRAW_HAS_SPRITE_ANIMATION = 2;
-        internal const int LIBERA_DRAW_HAS_PROCEDURAL_TEXTURE = 4;
         internal const int LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL = 8;
         internal const int LIBERA_DRAW_HAS_PROCEDURAL_MODEL = 16;
         internal const int LIBERA_DRAW_FRAME_BLEND = 32;
@@ -2806,7 +2803,6 @@ namespace LiberaFx
         internal const int LIBERA_GPU_RENDERER_FRAME_BLEND = 1;
         internal const int LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION = 2;
         internal const int LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MATERIAL = 4;
-        internal const int LIBERA_GPU_RENDERER_HAS_PROCEDURAL_TEXTURE = 8;
         internal const int LIBERA_GPU_RENDERER_HAS_MODEL = 16;
         internal const int LIBERA_GPU_RENDERER_HAS_BOUNDS = 64;
         internal const int LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MODEL = 128;

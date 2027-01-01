@@ -351,7 +351,7 @@ struct Draw final {
     std::string unmerged;
     std::optional<std::array<Id, 4>> drawMatrix;
     std::optional<SpriteAnimation> spriteAnimation;
-    std::optional<Id> proceduralTexture, proceduralMaterial, proceduralModel;
+    std::optional<Id> proceduralMaterial, proceduralModel;
     std::vector<MaterialSlot> materials;
     std::vector<Texture> textures;
     std::vector<Input> inputs;
@@ -396,7 +396,7 @@ inline constexpr std::uint64_t kLbMaxProceduralBytes = 64ull * 1024 * 1024;
 enum class TextureOutput : std::uint32_t { ProceduralTexture = 0, FluidDye = 1, FluidField = 3 };
 
 // A Procedural Model, Texture or Material node of the scope. Draws name it by nodeId (Draw::proceduralModel,
-// proceduralTexture, proceduralMaterial); adapters evaluate it with procedural_adapter::Resource(definition).
+// proceduralMaterial); adapters evaluate it with procedural_adapter::Resource(definition).
 struct ProceduralResource final {
     Id nodeId{};
     ProceduralKind kind = ProceduralKind::Model;

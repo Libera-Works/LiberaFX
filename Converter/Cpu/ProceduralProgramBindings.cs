@@ -51,7 +51,6 @@ internal static class ProceduralProgramBindings
             CpuParticleSchema.IsContainer(n.Kind) ||
             GpuParticleEditorService.IsGpu(n.Kind)))
         {
-            var directTexture = Source(draw, "proceduralTexture", "ProceduralTexture", nodes, incoming, scopes);
             var materials = new List<Guid>();
             // #181: a Ribbon card's own Material pin (lifted to its scope), or a particle's renderer input pins.
             if (RibbonRendererCompiler.IsNode(draw.Kind) &&
@@ -71,7 +70,6 @@ internal static class ProceduralProgramBindings
                         used.Add(inputModelId);
                 }
             }
-            if (directTexture is { } directTextureId) used.Add(directTextureId);
             foreach (var materialId in materials)
             {
                 used.Add(materialId);

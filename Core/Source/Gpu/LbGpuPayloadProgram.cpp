@@ -217,20 +217,19 @@ auto renderer(const BlockReader& in, const blocks::GpuRendererRecord& item, cons
     out.kind = static_cast<RendererKind>(item.kind);
     out.material = in.string(item.material);
     out.proceduralMaterial = optionalId(item.proceduralMaterial);
-    out.proceduralTexture = optionalId(item.proceduralTexture);
     if (!resources(in, item.materials, item.textures, item.inputs, where, out.materials, out.textures, out.inputs)) return false;
     // A sprite quad or a metaball surface draws with the built-in default, a procedural or an engine material; a model
     // draws with its own engine materials.
     if (out.kind == RendererKind::Decal)
     {
         // #175: a decal takes the engine's default decal or an Engine Material (a decal material), never a procedural one.
-        if (out.proceduralMaterial || out.proceduralTexture ||
+        if (out.proceduralMaterial ||
             !(out.material == "builtin:default-decal" || (out.material == "builtin:engine-material" && !out.materials.empty())))
             return reader.fail(where + ".material", "a decal renderer draws with builtin:default-decal or an engine material");
     }
     else if (out.kind == RendererKind::Light)
     {
-        if (out.proceduralMaterial || out.proceduralTexture || !out.materials.empty() || out.material != "builtin:light")
+        if (out.proceduralMaterial || !out.materials.empty() || out.material != "builtin:light")
             return reader.fail(where + ".material", "a light takes no material");
     }
     else if (out.kind != RendererKind::Model)

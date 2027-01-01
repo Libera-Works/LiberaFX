@@ -126,7 +126,7 @@ struct Renderer final {
     // "builtin:default-sprite-alpha", "builtin:default-metaball", "builtin:default-decal",
     // "builtin:procedural-material", "builtin:engine-material" (with materials); a model's own text is kept as is.
     std::string material;
-    std::optional<Id> proceduralMaterial, proceduralTexture;
+    std::optional<Id> proceduralMaterial;
     std::vector<draw::MaterialSlot> materials; // Engine Material slots
     std::vector<draw::Texture> textures;
     std::vector<draw::Input> inputs;
@@ -391,7 +391,6 @@ struct GeneratedDrawBinding final {
     std::int32_t slot = 0, association = 2, index = -1;
     std::string name;
     GeneratedOutput output = GeneratedOutput::Color;
-    bool mainTexture = false; // a Ribbon renderer's main texture (ColorOutput)
 };
 
 enum class ProducerKind : std::uint32_t { Fluid2D = 0, Fluid3D = 1 };

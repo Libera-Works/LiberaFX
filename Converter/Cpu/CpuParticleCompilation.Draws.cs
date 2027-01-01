@@ -242,7 +242,6 @@ public static partial class CpuParticleCompilation
 
             var (engineMaterialNode, proceduralMaterial, materials, textures, inputs) =
                 RendererMaterial(system, draw, flatNodes, flatIncoming, resources, item.Scope);
-            Guid? proceduralTexture = null;
 
             var scale = OptionalParam("drawScale") is { ValueKind: JsonValueKind.Number } ds ? ds.GetDouble() : 1.0;
             if (scale <= 0)
@@ -265,7 +264,6 @@ public static partial class CpuParticleCompilation
             return (object)new CpuParticleDrawDescriptor(
                 draw.Id, system.Id, path, scale, Convert.ToBase64String(renderGraph.Binary), rows,
                 spriteAnimation,
-                proceduralTexture,
                 proceduralMaterial,
                 materials.Length > 0 ? materials : null,
                 textures.Length > 0 ? textures : null,
@@ -503,7 +501,6 @@ public static partial class CpuParticleCompilation
         [property: JsonPropertyName("renderGraph")] string RenderGraph,
         [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
         [property: JsonPropertyName("spriteAnimation")] ParticleSpriteAnimation? SpriteAnimation,
-        [property: JsonPropertyName("proceduralTexture"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralTexture,
         [property: JsonPropertyName("proceduralMaterial"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? ProceduralMaterial,
         [property: JsonPropertyName("materials"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object[]? Materials,
         [property: JsonPropertyName("textures"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object[]? Textures,
@@ -569,7 +566,7 @@ public static partial class CpuParticleCompilation
         var root = System.Text.Json.Nodes.JsonNode.Parse(scene)!.AsObject();
         var descriptors = CollectDraws(graph, resources, options);
         var draws = JsonSerializer.SerializeToNode(descriptors);
-        if (draws!.AsArray().Any(d => d?["proceduralMaterial"] is not null || d?["proceduralTexture"] is not null ||
+        if (draws!.AsArray().Any(d => d?["proceduralMaterial"] is not null ||
                 d?["proceduralModel"] is not null))
         {
             var flat = GroupBoundaryLowering.Lower(ProceduralLowering.Lower(graph));

@@ -423,7 +423,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
     full.flags = (item->frameBlend ? LIBERA_GPU_RENDERER_FRAME_BLEND : 0u) |
         (item->spriteAnimation ? LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION : 0u) |
         (item->proceduralMaterial ? LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MATERIAL : 0u) |
-        (item->proceduralTexture ? LIBERA_GPU_RENDERER_HAS_PROCEDURAL_TEXTURE : 0u) | (item->model ? LIBERA_GPU_RENDERER_HAS_MODEL : 0u) |
+        (item->model ? LIBERA_GPU_RENDERER_HAS_MODEL : 0u) |
         (item->bounds ? LIBERA_GPU_RENDERER_HAS_BOUNDS : 0u) |
         (item->proceduralModel ? LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MODEL : 0u);
     full.sizeScale = item->sizeScale;
@@ -452,7 +452,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
         full.spriteAnimationPartCount = item->spriteAnimation->partCount;
     }
     if (item->proceduralMaterial) std::memcpy(full.proceduralMaterial, item->proceduralMaterial->data(), 16);
-    if (item->proceduralTexture) std::memcpy(full.proceduralTexture, item->proceduralTexture->data(), 16);
     if (item->proceduralModel) std::memcpy(full.proceduralModel, item->proceduralModel->data(), 16);
     full.materialCount = static_cast<std::uint32_t>(item->materials.size());
     full.textureCount = static_cast<std::uint32_t>(item->textures.size());
@@ -795,7 +794,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_generated_draw_binding(
     full.association = item->association;
     full.index = item->index;
     full.output = static_cast<std::uint32_t>(item->output);
-    full.mainTexture = item->mainTexture ? 1u : 0u;
     return copyOut(full, binding);
 }
 

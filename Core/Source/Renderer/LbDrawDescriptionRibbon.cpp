@@ -67,7 +67,6 @@ auto ribbon(const BlockReader& in, const blocks::DrawRendererRecord& item, const
 {
     draw.kind = Kind::Ribbon;
     draw.nodeId = item.nodeId;
-    draw.proceduralTexture = optionalId(item.proceduralTexture);
     draw.proceduralMaterial = optionalId(item.proceduralMaterial);
     auto bounds = std::optional<Bounds>{};
     if (!viewDependence(in, item, path, draw) || !target(in, item.target, path, draw.target) || !detail::bounds(in, item.bounds, path, bounds) ||

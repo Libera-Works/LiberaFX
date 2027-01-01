@@ -6,7 +6,7 @@ namespace LiberaFx.Converter.Cpu;
 /// <summary>#527: what the draws and the GPU programs of one scope name must be in its render configuration. An engine can only refuse to play it.</summary>
 internal static class PackageReferences
 {
-    private static readonly string[] Names = ["proceduralMaterial", "proceduralModel", "proceduralTexture"];
+    private static readonly string[] Names = ["proceduralMaterial", "proceduralModel"];
 
     /// <summary>Stops the build when a Procedural Material, Model or Texture is missing; the message names the node that draws it.</summary>
     internal static void Require(byte[] renderConfiguration, byte[] gpuPrograms, GraphSnapshot graph)

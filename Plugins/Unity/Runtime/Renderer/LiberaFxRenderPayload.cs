@@ -204,7 +204,7 @@ namespace LiberaFx.Unity
                 {
                     nodeId = NativeDescriptions.Guid(binding.nodeId), producerNodeId = NativeDescriptions.Guid(binding.producer),
                     output = binding.output, slot = binding.slot, association = binding.association,
-                    index = binding.index, mainTexture = binding.mainTexture != 0,
+                    index = binding.index,
                     name = payload.String(LiberaNative.LIBERA_GPU_STRING_GENERATED_DRAW_NAME, 0, index)
                 };
             }

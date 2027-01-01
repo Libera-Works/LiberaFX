@@ -163,7 +163,6 @@
             {"name": "renderer", "type": "enum:GpuRendererKind", "cpp": "kind"},
             {"name": "material", "type": "name"},
             {"name": "proceduralMaterial", "type": "id", "optional": true},
-            {"name": "proceduralTexture", "type": "id", "optional": true},
             {"name": "proceduralModel", "type": "id", "optional": true},
             {"name": "materials", "type": "rows:GpuMaterial", "optional": true},
             {"name": "textures", "type": "rows:GpuTexture", "optional": true},
@@ -582,8 +581,7 @@
             {"name": "producerNodeId", "type": "id"},
             {"name": "slot", "type": "i32"},
             {"name": "name", "type": "name", "max": 256},
-            {"name": "outputId", "type": "enum:GpuFluidOutput"},
-            {"name": "mainTexture", "type": "bool"}
+            {"name": "outputId", "type": "enum:GpuFluidOutput"}
           ]},
         {"name": "GpuAncestorProducer", "about": "A fluid of a scope above this one.",
           "fields": [
@@ -655,7 +653,6 @@
             {"name": "bounds", "type": "row:DrawBounds", "optional": true},
             {"name": "drawMatrix", "type": "id[4]", "json": "drawMatrixRowNodeIds", "optional": true},
             {"name": "sourceDrawMatrix", "type": "id[4]", "json": "sourceDrawMatrixRowNodeIds", "optional": true},
-            {"name": "proceduralTexture", "type": "id", "optional": true},
             {"name": "proceduralMaterial", "type": "id", "optional": true},
             {"name": "proceduralModel", "type": "id", "optional": true},
             {"name": "sortMode", "type": "enum:GpuSortMode", "absent": "none"},

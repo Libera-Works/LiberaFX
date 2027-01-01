@@ -135,7 +135,7 @@ public static partial class QualityLodTests
         Require(Masks(Scene(Draw(material, 1))).SequenceEqual([3, 3, null]), "A texture goes with its material; one that nothing names stays.");
         Require(Masks(Scene(Draw(material, 1), Draw(material, 0))).SequenceEqual([1, 1, null]), "Two draws: only where both are off.");
         Require(Masks(Scene(Draw(material, 1), Draw(material, 2))).SequenceEqual([null, null, null]), "One draw that is always on keeps both.");
-        Require(Masks(Scene(Draw(material, 1)), $$$"""{"programs":[{"renderers":[{"proceduralTexture":"{{{texture}}}","target":{"levels":0}}]}]}""").SequenceEqual([1, 3, null]), "A GPU draw counts.");
+        Require(Masks(Scene(Draw(material, 1)), $$$"""{"programs":[{"renderers":[{"proceduralMaterial":"{{{material}}}","target":{"levels":0}}]}]}""").SequenceEqual([1, 1, null]), "A GPU draw counts.");
         Require(Masks(Scene(Draw(material, 1)), $$"""{"programs":[{"resource":"{{texture}}"}]}""").SequenceEqual([null, 3, null]), "What is no draw keeps the texture.");
     }
 

@@ -644,10 +644,8 @@ void proceduralResources()
         rejects(proceduralConfig(named));
     }
     // Draw references name a resource of this configuration and of their kind.
-    rejects(proceduralConfig(both, "\"proceduralTexture\":\"" + material + "\","));
     rejects(proceduralConfig(both, "\"proceduralMaterial\":\"" + texture + "\","));
     rejects(proceduralConfig(both, "\"proceduralMaterial\":\"44444444-4444-4444-4444-444444444444\","));
-    require(describe(proceduralConfig(both, "\"proceduralTexture\":\"" + texture + "\","), description) == Result::Ok);
     // A Procedural Model draws through a Model renderer; a proceduralModel scene node is malformed.
     auto node = config("");
     node.insert(1, "\"nodes\":[{\"kind\":\"proceduralModel\",\"nodeId\":\"" + material + "\",\"text\":\"\",\"assetPath\":\"\",\"size\":1}],");
@@ -948,9 +946,7 @@ void vertexAnimations()
     rejects(proceduralConfig(frames("\"0011\"")));
     rejects(proceduralConfig(frames("null")));
     rejects(proceduralConfig(frames(named, "7")));
-    // It is no texture and no material.
-    for (const auto* field : {"proceduralTexture", "proceduralMaterial"})
-        rejects(proceduralConfig(frames(named), std::string("\"") + field + "\":\"" + node + "\","));
+    rejects(proceduralConfig(frames(named), "\"proceduralMaterial\":\"" + node + "\",")); // it is no material
 
     // The place: one lane of the row, in the third number of a block of its own.
     const auto read = [](const std::string& text, bool isSprite, MaterialParameters& out) { return readParameters(text, isSprite, out).empty(); };

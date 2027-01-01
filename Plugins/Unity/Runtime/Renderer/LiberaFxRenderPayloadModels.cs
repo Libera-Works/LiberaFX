@@ -35,7 +35,6 @@ namespace LiberaFx.Unity
         public string nodeId, producerNodeId, name;
         public uint output; // the fluid output, NativeDescriptions.Output* (Core's LIBERA_GPU_OUTPUT_*)
         public int slot, association, index;
-        public bool mainTexture;
     }
 
     // A GPU program resource slot fed by a fluid output (this scope's or an ancestor scope's).

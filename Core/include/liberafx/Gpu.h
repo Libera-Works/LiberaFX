@@ -105,7 +105,7 @@ enum {
     LIBERA_GPU_RENDERER_FRAME_BLEND = 1u << 0,
     LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION = 1u << 1,
     LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MATERIAL = 1u << 2,
-    LIBERA_GPU_RENDERER_HAS_PROCEDURAL_TEXTURE = 1u << 3,
+    /* 1u << 3 is free */
     LIBERA_GPU_RENDERER_HAS_MODEL = 1u << 4,
     /* 1u << 5 is free */
     LIBERA_GPU_RENDERER_HAS_BOUNDS = 1u << 6,
@@ -264,7 +264,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {
     uint32_t metaballMaxGridResolution;
     double metaballIsoLevel, metaballVoxelSize;
     uint32_t spriteAnimationVersion, spriteAnimationPartCount;
-    uint8_t proceduralMaterial[16], proceduralTexture[16], proceduralModel[16];
+    uint8_t proceduralMaterial[16], proceduralModel[16];
     /* List lengths (LIBERA_DRAW_LIST_MATERIALS .. MODEL_INPUTS) */
     uint32_t materialCount, textureCount, inputCount, modelMaterialCount, modelTextureCount, modelInputCount;
     uint32_t sortMode; /* #168 0 none, 1 view depth, 2 distance, 3 oldest first, 4 youngest first */
@@ -413,7 +413,6 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuGeneratedDrawBinding {
     uint8_t nodeId[16], producer[16];
     int32_t slot, association, index;
     uint32_t output; /* LIBERA_GPU_OUTPUT_* */
-    uint32_t mainTexture;
 } LiberaGpuGeneratedDrawBinding;
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuAncestorProducer {

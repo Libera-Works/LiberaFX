@@ -271,13 +271,13 @@ namespace LiberaFx.Unity
             {
                 if (reference == null || !TryCanonicalGuid(reference.nodeId, out var target) || target != nodeId ||
                     !TryCanonicalGuid(reference.producerNodeId, out _) || string.IsNullOrEmpty(reference.name) ||
-                    reference.mainTexture || reference.slot != 0)
+                    reference.slot != 0)
                     throw new InvalidOperationException(context + " has an invalid generated texture binding.");
                 ValidateUnityAssociation(reference.association, reference.index);
                 var name = ResolveMappedProperty(binding, binding.material, reference.name, 0, "texture");
                 ValidateMappedPropertyType(binding.material, name, reference.name, "texture");
                 mapped.Add(new LiberaFxGeneratedRenderTexturePayload { nodeId = reference.nodeId, producerNodeId = reference.producerNodeId,
-                    output = reference.output, mainTexture = false, slot = 0, name = name,
+                    output = reference.output, slot = 0, name = name,
                     association = reference.association, index = reference.index });
             }
             prepared.generatedTextures = mapped.ToArray();
