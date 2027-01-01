@@ -56,7 +56,8 @@ static TArray<FString> Left(FAutomationTestBase& test, const FString& file, EEnd
             scene.Place(asset);
             if (end == EEnd::LevelClosed) scene.Actor->DispatchBeginPlay(); // so that it hears EndPlay
             if (scene.Play()) scene.Step(5);
-            const auto gpu = FPaths::GetBaseFilename(file).EndsWith(TEXT("-gpu"));
+            const auto name = FPaths::GetBaseFilename(file);
+            const auto gpu = name.EndsWith(TEXT("-gpu")) || name.StartsWith(TEXT("values-gpu-")) || name.StartsWith(TEXT("generated-"));
             test.TestTrue(FString::Printf(TEXT("%s plays and draws"), *FPaths::GetBaseFilename(file)),
                 (gpu ? scene.Effect->GetGpuInstanceCount() : scene.Effect->GetRenderObjectCount()) > 0);
             for (TObjectIterator<UObject> it; it; ++it)
@@ -64,6 +65,10 @@ static TArray<FString> Left(FAutomationTestBase& test, const FString& file, EEnd
             test.TestTrue(TEXT("The component and its package are among what is looked for"),
                 made.ContainsByPredicate([&](const auto& item) { return item.Key == scene.Effect; }) &&
                 made.ContainsByPredicate([&](const auto& item) { return item.Key == asset; }));
+            // The textures that a GPU system makes for itself: the picture of a fluid, the values of a ribbon's particles.
+            const auto* texture = name.StartsWith(TEXT("generated-")) ? TEXT("LiberaFluidOutputTexture ") : name.StartsWith(TEXT("values-gpu-")) ? TEXT("TextureRenderTarget2D ") : nullptr;
+            if (texture) test.TestTrue(FString::Printf(TEXT("%s makes a %s"), *name, texture),
+                made.ContainsByPredicate([&](const auto& item) { return item.Value.StartsWith(texture); }));
             if (end == EEnd::Held) held.Reset(scene.Effect);
             if (end == EEnd::StoppedThenDestroyed)
             {
@@ -110,12 +115,16 @@ static TArray<FString> Left(FAutomationTestBase& test, const FString& file, EEnd
 bool FLiberaCollectedEffectTest::RunTest(const FString&)
 {
     using namespace LiberaCollectedEffectTest;
-    FString nodes, samples;
+    FString nodes, samples, fluids, materials;
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaEffectNodeFixtures="), nodes)) return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaEffectNodeFixtures"));
     if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaReferenceFixtures="), samples)) return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaReferenceFixtures"));
-    // Sprites and a model on the CPU and on the GPU; a sprite, a ribbon and a light.
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaFluidFixtures="), fluids)) return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaFluidFixtures"));
+    if (!FParse::Value(FCommandLine::Get(), TEXT("LiberaMaterialParameterFixtures="), materials)) return LiberaTestSkip::MissingArgument(*this, TEXT("LiberaMaterialParameterFixtures"));
+    // Sprites and a model on the CPU and on the GPU; a sprite, a ribbon and a light; the picture of a fluid on a ribbon; a GPU ribbon whose
+    // material reads the values of its particles from a texture.
     for (const auto& file : {FPaths::Combine(nodes, TEXT("many-renderers.lfxp")), FPaths::Combine(nodes, TEXT("many-renderers-gpu.lfxp")),
-             FPaths::Combine(samples, TEXT("CpuTrailLights.lfxp"))})
+             FPaths::Combine(samples, TEXT("CpuTrailLights.lfxp")), FPaths::Combine(fluids, TEXT("generated-ribbon.lfxp")),
+             FPaths::Combine(materials, TEXT("values-gpu-trail.lfxp"))})
         for (const auto end : {EEnd::StoppedThenDestroyed, EEnd::ActorDestroyed, EEnd::ComponentDestroyed, EEnd::LetGo, EEnd::LevelClosed, EEnd::WorldGoesWithoutEndPlay})
         {
             Left(*this, file, end);

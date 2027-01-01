@@ -15,6 +15,7 @@
 #include "LiberaFinishTestListener.h"
 #include "Gpu/LiberaGpuEffect.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaTestGpu.h"
 #include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
 #include "Components/LiberaEffectComponent.h"
@@ -756,14 +757,11 @@ struct FPlayer
     static TArray<TSharedPtr<FJsonValue>> Fluids(const AActor &actor)
     {
         TArray<TSharedPtr<FJsonValue>> found;
-        TArray<UObject *> objects;
-        GetObjectsWithOuter(&actor, objects, EGetObjectsFlags::None);
-        for (auto *object : objects)
+        for (auto *runtime : LiberaTestGpu::Runtimes(&actor))
         {
-            auto *runtime = Cast<ULiberaGpuEffectRuntime>(object);
             auto grids = 0, deliveries = 0;
             auto speed = 0.0f;
-            if (!runtime || !runtime->HasRuntimeState() || !FLiberaGpuVerification::ReadFluidFieldState(*runtime, grids, deliveries, speed)) continue;
+            if (!FLiberaGpuVerification::ReadFluidFieldState(*runtime, grids, deliveries, speed)) continue;
             auto fluid = MakeShared<FJsonObject>();
             fluid->SetStringField(TEXT("kind"), runtime->IsFluid3D() ? TEXT("Fluid 3D") : TEXT("Fluid 2D"));
             fluid->SetNumberField(TEXT("grids"), grids);
@@ -779,12 +777,9 @@ struct FPlayer
     // the second half of the published numbers.
     static FString KeepWater(AActor &actor, bool flat, const FString &path)
     {
-        TArray<UObject *> objects;
-        GetObjectsWithOuter(&actor, objects, EGetObjectsFlags::None);
-        for (auto *object : objects)
+        for (auto *runtime : LiberaTestGpu::Runtimes(&actor))
         {
-            auto *runtime = Cast<ULiberaGpuEffectRuntime>(object);
-            if (!runtime || !runtime->HasRuntimeState() || !(flat ? runtime->IsFluid2D() : runtime->IsFluid3D())) continue;
+            if (!(flat ? runtime->IsFluid2D() : runtime->IsFluid3D())) continue;
             TArray<FVector4f> motion, dye;
             FIntPoint plane;
             FIntVector grid;
@@ -813,24 +808,16 @@ struct FPlayer
         for (auto texel = 0; orthographic && texel < 16 * 16; ++texel) depth[texel / 16 * size + 48 + texel % 16] = 450;
         const auto projection = orthographic ? -1 / 400.0f : 1.0f;
         const FMatrix worldToView(FPlane(0, 1, 0, 0), FPlane(0, 0, 1, 0), FPlane(-1, 0, 0, 500), FPlane(0, 0, 0, 1));
-        TArray<UObject *> objects;
-        GetObjectsWithOuter(&actor, objects, EGetObjectsFlags::None);
-        for (auto *object : objects)
-            if (auto *runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())
-                return FLiberaGpuVerification::SetSceneDepth(*runtime, depth, size, size, worldToView, projection, projection);
-        return false;
+        const auto runtimes = LiberaTestGpu::Runtimes(&actor);
+        return !runtimes.IsEmpty() && FLiberaGpuVerification::SetSceneDepth(*runtimes[0], depth, size, size, worldToView, projection, projection);
     }
 
     // How often particles and cells came back for World Fields and Particle Fields, and the seconds that each fluid has simulated.
     static void Received(AActor &actor, bool asked, FJsonObject &state)
     {
         TArray<TSharedPtr<FJsonValue>> points, gathers, simulated;
-        TArray<UObject *> objects;
-        if (asked) GetObjectsWithOuter(&actor, objects, EGetObjectsFlags::None);
-        for (auto *object : objects)
+        for (auto *runtime : asked ? LiberaTestGpu::Runtimes(&actor) : TArray<ULiberaGpuEffectRuntime *>())
         {
-            auto *runtime = Cast<ULiberaGpuEffectRuntime>(object);
-            if (!runtime || !runtime->HasRuntimeState()) continue;
             if (const auto count = FLiberaGpuVerification::Deliveries(*runtime, liberafx::gpu::GpuSourceKind::Points)) points.Add(MakeShared<FJsonValueNumber>(*count));
             if (const auto count = FLiberaGpuVerification::Deliveries(*runtime, liberafx::gpu::GpuSourceKind::ParticleGrid)) gathers.Add(MakeShared<FJsonValueNumber>(*count));
             if (const auto seconds = FLiberaGpuVerification::ReadFluidTime(*runtime); seconds >= 0) simulated.Add(MakeShared<FJsonValueNumber>(seconds));
@@ -877,9 +864,8 @@ struct FPlayer
             publishing.Add(role->AsString());
             published.SetArrayField(role->AsString(), {});
         }
-        TArray<UObject *> objects;
-        GetObjectsWithOuter(item.actor, objects, EGetObjectsFlags::None);
-        TSet<UObject *> taken;
+        const auto runtimes = LiberaTestGpu::Runtimes(item.actor);
+        TSet<ULiberaGpuEffectRuntime *> taken;
         for (const auto &value : item.wanted.GetArrayField(TEXT("gpu")))
         {
             const auto &wanted = *value->AsObject();
@@ -890,16 +876,15 @@ struct FPlayer
                 gpu.SetArrayField(role, {});
                 continue;
             }
-            for (auto *object : objects)
+            for (auto *runtime : runtimes)
             {
-                auto *runtime = Cast<ULiberaGpuEffectRuntime>(object);
-                if (!runtime || !runtime->HasRuntimeState() || taken.Contains(object)) continue;
+                if (taken.Contains(runtime)) continue;
                 TArray<uint8> state;
                 FString report;
                 if (!FLiberaGpuVerification::ReadParticles(*runtime, 8192, state, report)) continue; // a fluid
                 const auto size = state.Num() / static_cast<int32>(liberafx::gpu::kLbGpuFullParticleBytes);
                 if (capacity != 0 && capacity != size) continue;
-                taken.Add(object);
+                taken.Add(runtime);
                 if (TArray<uint32> words; FLiberaGpuVerification::ReadSpawnState(*runtime, words, report))
                     births.SetArrayField(role, {MakeShared<FJsonValueNumber>(words[3]), MakeShared<FJsonValueNumber>(words[8]), MakeShared<FJsonValueNumber>(words[5])});
                 TArray<TSharedPtr<FJsonValue>> rows;

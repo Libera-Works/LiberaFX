@@ -343,6 +343,8 @@ public:
     void GetDrawVisibility(int64& builtFrames, int64& skippedFrames, int32& skippingDraws) const;
 
     int32 GetGpuInstanceCount() const;
+    /** Tests: adds the GPU systems and fluids of the live scopes, as they began. */
+    void GetGpuRuntimes(TArray<class ULiberaGpuEffectRuntime*>& runtimes) const;
 
     /** #128 limits and costs: CPU time, particles, memory and every counter with the limit behind it
         (docs/site/limits-and-costs.md). False when nothing plays. */

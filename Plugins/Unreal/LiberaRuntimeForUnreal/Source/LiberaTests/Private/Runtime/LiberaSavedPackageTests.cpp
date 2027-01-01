@@ -4,6 +4,7 @@
 #include "HAL/FileManager.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaTestGpu.h"
 #include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
@@ -27,15 +28,6 @@ bool ReadFixture(TArray<uint8>& bytes)
 {
     auto fixture = FString{};
     return FParse::Value(FCommandLine::Get(), TEXT("LiberaSpawnableRootGpuFixture="), fixture) && FFileHelper::LoadFileToArray(bytes, *fixture);
-}
-
-ULiberaGpuEffectRuntime* FindRuntime(AActor* actor)
-{
-    auto objects = TArray<UObject*>{};
-    GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
-    for (auto* object : objects)
-        if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState()) return runtime;
-    return nullptr;
 }
 }
 
@@ -94,7 +86,8 @@ bool FLiberaSavedPackagePlayTest::RunTest(const FString&)
     const auto lives = [&](const TCHAR* what)
     {
         auto report = FString{};
-        auto* runtime = LiberaSavedPackage::FindRuntime(actor);
+        const auto runtimes = LiberaTestGpu::Runtimes(actor);
+        auto* runtime = runtimes.IsEmpty() ? nullptr : runtimes[0];
         TestTrue(what, runtime && FLiberaGpuVerification::VerifyGpuSmoke(*runtime, report));
         AddInfo(report);
         return runtime;

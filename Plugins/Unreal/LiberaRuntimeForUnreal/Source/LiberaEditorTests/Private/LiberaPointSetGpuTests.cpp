@@ -2,6 +2,7 @@
 #include "Camera/CameraComponent.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestGpu.h"
 #include "LiberaTestWorld.h"
 #include "LiberaLibraryAsset.h"
 #include "Components/SceneComponent.h"
@@ -129,16 +130,8 @@ bool FLiberaPointSetGpuTest::RunTest(const FString &)
         }
         auto findGpu = [&]() -> ULiberaGpuEffectRuntime *
         {
-            TArray<UObject *> objects;
-            GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
-            for (auto *object : objects)
-            {
-                if (auto *runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())
-                {
-                    return runtime;
-                }
-            }
-            return nullptr;
+            const auto runtimes = LiberaTestGpu::Runtimes(actor);
+            return runtimes.IsEmpty() ? nullptr : runtimes[0];
         };
         for (auto step = 0; step < 10; ++step)
         {

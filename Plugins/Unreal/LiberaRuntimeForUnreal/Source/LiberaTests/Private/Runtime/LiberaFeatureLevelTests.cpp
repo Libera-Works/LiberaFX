@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaTestGpu.h"
 #include "LiberaNativeRenderRhiTestSupport.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaEffectComponent.h"
@@ -61,11 +62,7 @@ bool FLiberaFluidOffAtLevelTest::RunTest(const FString&)
             LiberaTestFrame::End();
         }
         TestTrue(FString::Printf(TEXT("%s plays on (%s)"), name, *effect->LastError), effect->LastError.IsEmpty());
-        auto objects = TArray<UObject*>{};
-        GetObjectsWithOuter(actor, objects);
-        auto made = 0;
-        for (auto* object : objects)
-            if (const auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState()) ++made;
+        const auto made = LiberaTestGpu::Runtimes(actor).Num();
         auto draws = TArray<FLiberaNativePrimitiveSortInfo>{};
         effect->GetNativePrimitiveSortInfo(draws);
         AddInfo(FString::Printf(TEXT("%s at %s: %d parts on the GPU, %d draws of the CPU"), name, *LexToString(world->GetFeatureLevel()), made, draws.Num()));
@@ -167,10 +164,7 @@ bool FLiberaRendererChangesTest::RunTest(const FString&)
     const auto parts = [&]
     {
         auto found = FParts{};
-        auto objects = TArray<UObject*>{};
-        GetObjectsWithOuter(actor, objects);
-        for (auto* object : objects)
-            if (const auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); IsValid(object) && runtime && runtime->HasRuntimeState()) ++found.Gpu;
+        found.Gpu = LiberaTestGpu::Runtimes(actor).Num();
         auto draws = TArray<FLiberaNativePrimitiveSortInfo>{};
         effect->GetNativePrimitiveSortInfo(draws);
         found.Cpu = draws.Num();

@@ -391,6 +391,12 @@ void FLiberaSpawnableRenderState::GetCompilingMaterials(TArray<UMaterialInterfac
     }
 }
 
+void FLiberaSpawnableRenderState::GetGpuRuntimes(TArray<ULiberaGpuEffectRuntime*>& runtimes) const
+{
+    for (const auto& instance : Impl->Instances)
+        for (const auto& runtime : instance->Gpu) runtimes.Add(runtime.Get());
+}
+
 int32 FLiberaSpawnableRenderState::GpuCount() const
 {
     auto count = 0;

@@ -12,6 +12,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
+#include "LiberaTestGpu.h"
 #include "HAL/PlatformTime.h"
 #include "LiberaGpuVerification.h"
 #include "LiberaTestShaders.h"
@@ -27,7 +28,6 @@
 #include "Misc/ScopeExit.h"
 #include "Containers/Ticker.h"
 #include "UObject/UObjectGlobals.h"
-#include "UObject/UObjectIterator.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "Engine/Engine.h"
@@ -268,14 +268,9 @@ bool FLiberaGpuPoolScopeReleaseTest::RunTest(const FString&)
     FlushRenderingCommands();
     const auto stopped = LiberaGpuReadDispatchCounts().LiveParticleResources;
     {
-        auto withState = 0, runtimes = 0;
-        for (TObjectIterator<ULiberaGpuEffectRuntime> it; it; ++it)
-        {
-            if (it->GetWorld() != scene.World) continue;
-            ++runtimes;
-            withState += it->HasRuntimeState() ? 1 : 0;
-        }
-        AddInfo(FString::Printf(TEXT("after 4 stops: %d GPU runtimes in the world, %d hold a state"), runtimes, withState));
+        auto runtimes = 0;
+        for (auto* actor : scene.Actors) runtimes += LiberaTestGpu::Runtimes(actor).Num();
+        AddInfo(FString::Printf(TEXT("after 4 stops: %d GPU runtimes in the world"), runtimes));
     }
     scene.Effects.Reset();
     scene.World->DestroyWorld(false);   // on purpose: no EndPlay, as LiberaTestWorld::Destroy would send it
@@ -343,13 +338,12 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
         auto holders = TMap<FIntVector, int32>{};
         for (auto* actor : scene.Actors)
         {
-            auto objects = TArray<UObject*>{};
-            GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
-            for (auto* object : objects)
-                if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() && !runtime->IsFluid3D())
+            const auto runtimes = LiberaTestGpu::Runtimes(actor);
+            for (auto* runtime : runtimes)
+                if (!runtime->IsFluid3D())
                 {
                     auto& entry = particles.AddDefaulted_GetRef();
-                    entry.Origin = FString::Printf(TEXT("effect %d %s"), scene.Actors.IndexOfByKey(actor), *runtime->GetName());
+                    entry.Origin = FString::Printf(TEXT("effect %d, part %d"), scene.Actors.IndexOfByKey(actor), runtimes.IndexOfByKey(runtime));
                     auto report = FString{};
                     if (!TestTrue(*(TEXT("Read particles: ") + report),
                             FLiberaGpuVerification::ReadParticles(*runtime, runtime->GetParticleCapacity(), entry.Particles, report)))

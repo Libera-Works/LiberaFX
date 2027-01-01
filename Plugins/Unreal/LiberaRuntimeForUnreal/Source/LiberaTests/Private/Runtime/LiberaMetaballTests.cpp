@@ -8,6 +8,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaSpawnableRenderState.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestGpu.h"
 #include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
@@ -85,17 +86,14 @@ bool FLiberaMetaballFixtureTest::RunTest(const FString&)
         if (!component->LastError.IsEmpty()) AddError(component->LastError);
         if (gpu)
         {
-            auto objects = TArray<UObject*>{};
-            GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
             auto steps = 0, budget = 0;
-            for (auto* object : objects)
-                if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState())
-                    for (const auto& flow : runtime->GetMetaballSteps())
-                    {
-                        ++steps;
-                        budget = runtime->GetMetaballMaxVertices(flow);
-                        TestFalse(TEXT("A metaball step is not drawn as sprites"), runtime->GetSpriteSteps().Contains(flow));
-                    }
+            for (auto* runtime : LiberaTestGpu::Runtimes(actor))
+                for (const auto& flow : runtime->GetMetaballSteps())
+                {
+                    ++steps;
+                    budget = runtime->GetMetaballMaxVertices(flow);
+                    TestFalse(TEXT("A metaball step is not drawn as sprites"), runtime->GetSpriteSteps().Contains(flow));
+                }
             TestEqual(TEXT("The GPU fixture has one metaball step"), steps, 1);
             TestTrue(TEXT("The GPU metaball surface has a whole-triangle vertex budget"), budget > 0 && budget % 3 == 0);
         }

@@ -2,6 +2,7 @@
 
 #include "LiberaSpawnableAsset.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestGpu.h"
 #include "LiberaTestWorld.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaGpuEffectRuntime.h"
@@ -19,22 +20,6 @@
 
 namespace
 {
-TArray<ULiberaGpuEffectRuntime*> FindGpuRuntimes(AActor* actor, bool activeOnly = true)
-{
-    auto objects = TArray<UObject*>{};
-    GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
-    auto runtimes = TArray<ULiberaGpuEffectRuntime*>{};
-    for (auto object : objects)
-    {
-        auto runtime = Cast<ULiberaGpuEffectRuntime>(object);
-        if (runtime && (!activeOnly || runtime->HasRuntimeState()))
-        {
-            runtimes.Add(runtime);
-        }
-    }
-    return runtimes;
-}
-
 // One game frame (#256): the component tick, then the post-actor tick that advances the shared simulation and
 // dispatches the GPU steps, then the render thread. A bare TickComponent only queues the advance.
 void AdvanceFrame(UWorld* world, ULiberaEffectComponent* component, float delta)
@@ -76,11 +61,13 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
     component->Package = package;
     actor->AddInstanceComponent(component);
     component->RegisterComponent();
+    FlushRenderingCommands();
+    const auto liveBefore = LiberaGpuReadDispatchCounts().LiveParticleResources;
     TestEqual(TEXT("Compiled GPU package starts"), component->Play(), ELiberaRuntimeResult::Ok);
     AddInfo(component->LastError);
     TestEqual(TEXT("One GPU emitter is owned by first child"), component->GetGpuInstanceCount(), 1);
     AdvanceFrame(world, component, 0.5f);
-    auto emitters = FindGpuRuntimes(actor);
+    auto emitters = LiberaTestGpu::Runtimes(actor);
     if (TestEqual(TEXT("One actual child GPU runtime"), emitters.Num(), 1))
     {
         auto report = FString{};
@@ -101,7 +88,7 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
     FGuid::ParseExact(BytesToHex(metadata.onStartNodeId->data(), 16), EGuidFormats::Digits, start);
     TestEqual(TEXT("Second GPU scope spawns at independent time"), component->DispatchNodeSignal(start), ELiberaRuntimeResult::Ok);
     AdvanceFrame(world, component, 0.25f);
-    emitters = FindGpuRuntimes(actor);
+    emitters = LiberaTestGpu::Runtimes(actor);
     TestEqual(TEXT("Independent GPU buffers for both children"), emitters.Num(), 2);
     TestTrue(TEXT("First GPU retains its local time"), emitters.ContainsByPredicate(
         [](const auto* item) { return FMath::IsNearlyEqual(item->GetSimulationTime(), 0.75); }));
@@ -132,9 +119,8 @@ bool FLiberaSpawnableGpuFixtureTest::RunTest(const FString&)
     TestTrue(TEXT("Forced GPU root is finished"), component->GetState() == ELiberaEffectState::Idle);
     TestEqual(TEXT("Fresh GPU playback after force"), component->Play(), ELiberaRuntimeResult::Ok);
     component->DestroyComponent();
-    emitters = FindGpuRuntimes(actor, false);
-    TestTrue(TEXT("Component destruction releases owned GPU runtime state"),
-        !emitters.ContainsByPredicate([](const auto* item) { return item->HasRuntimeState(); }));
+    FlushRenderingCommands();
+    TestEqual(TEXT("Component destruction releases owned GPU runtime state"), LiberaGpuReadDispatchCounts().LiveParticleResources, liveBefore);
     LiberaTestWorld::Destroy(world);
     return true;
 }
@@ -192,7 +178,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
     TestEqual(TEXT("Manual root GPU starts"), component->Play(), ELiberaRuntimeResult::Ok);
     TestEqual(TEXT("Root owns one GPU scope without children"), component->GetGpuInstanceCount(), 1);
     AdvanceFrame(world, component, 0.25f);
-    auto emitters = FindGpuRuntimes(actor);
+    auto emitters = LiberaTestGpu::Runtimes(actor);
     TestEqual(TEXT("One actual root GPU runtime"), emitters.Num(), 1);
     if (emitters.Num() == 1)
     {

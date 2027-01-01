@@ -9,6 +9,7 @@
 // are the same bytes batched and unbatched.
 #include "Camera/CameraComponent.h"
 #include "LiberaGpuVerification.h"
+#include "LiberaTestGpu.h"
 #include "LiberaTestShaders.h"
 #include "LiberaTestSkip.h"
 #include "LiberaTestFrame.h"
@@ -315,10 +316,8 @@ bool FLiberaGpuChildrenBatchedTest::RunTest(const FString&)
         tick(playFrames);
         passes = LiberaGpuReadDispatchCounts().Passes - before.Passes;
         groups = LiberaGpuReadDispatchCounts().SimulationGroups - before.SimulationGroups;
-        auto objects = TArray<UObject*>{};
-        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
-        for (auto* object : objects)
-            if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() && !runtime->IsFluid3D())
+        for (auto* runtime : LiberaTestGpu::Runtimes(actor))
+            if (!runtime->IsFluid3D())
             {
                 auto& read = particles.AddDefaulted_GetRef();
                 auto report = FString{};

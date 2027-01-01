@@ -7,6 +7,7 @@
 #include "liberafx/engine/Renderer/LbCpuSpritePrepare.h"
 
 class FLiberaEffectPlay;
+class ULiberaGpuEffectRuntime;
 class UMaterialInterface;
 enum class ELiberaRuntimeResult : uint8;
 namespace liberafx { struct SpawnablePackage; struct CpuParticleSnapshot; }
@@ -66,6 +67,8 @@ public:
     // #128: of the Render View a scope (FGuid() = the effect root) draws into; Game when the scope is unknown.
     FPrimitiveComponentId GetRenderViewToken(const FGuid& container) const;
     int32 GpuCount() const;
+    // Tests: the GPU systems and fluids of the live scopes, as they began.
+    void GetGpuRuntimes(TArray<ULiberaGpuEffectRuntime*>& runtimes) const;
     // #128 (LiberaSpawnableRenderVisibility.cpp): GPU particle slots of every GPU effect, and the bytes of their particles (added to both).
     void GpuCapacity(uint64& capacity, uint64& bytes) const;
     // #399: children of GPU Event Points that were not born since playback began (more in one step than the capacity).

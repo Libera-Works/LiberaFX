@@ -2,6 +2,7 @@
 #include "Animation/MorphTarget.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTestGpu.h"
 #include "LiberaTestWorld.h"
 #include "Camera/CameraComponent.h"
 #include "Components/PoseableMeshComponent.h"
@@ -128,11 +129,8 @@ bool FLiberaPointSetSkeletalMeshTest::RunTest(const FString &)
     }
     FlushRenderingCommands();
     TestTrue(FString::Printf(TEXT("No error (%s)"), *effect->LastError), effect->LastError.IsEmpty());
-    ULiberaGpuEffectRuntime *runtime = nullptr;
-    TArray<UObject *> objects;
-    GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
-    for (auto *object : objects)
-        if (auto *candidate = Cast<ULiberaGpuEffectRuntime>(object); candidate && candidate->HasRuntimeState()) runtime = candidate;
+    const auto runtimes = LiberaTestGpu::Runtimes(actor);
+    auto *runtime = runtimes.IsEmpty() ? nullptr : runtimes.Last();
     TArray<uint8> particles;
     FString report;
     if (!TestNotNull(TEXT("GPU runtime"), runtime) || !TestTrue(TEXT("GPU particle readback"), FLiberaGpuVerification::ReadParticles(*runtime, 64, particles, report)))

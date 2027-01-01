@@ -10,6 +10,7 @@
 #include "GameFramework/Actor.h"
 #include "LiberaFinishTestListener.h"
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaTestGpu.h"
 #include "LiberaGpuVerification.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaEffectComponent.h"
@@ -109,12 +110,8 @@ struct FScene
     TArray<FVector> GpuParticles()
     {
         TArray<FVector> result;
-        TArray<UObject*> objects;
-        GetObjectsWithOuter(Actor, objects, EGetObjectsFlags::None);
-        for (auto* object : objects)
+        for (auto* runtime : LiberaTestGpu::Runtimes(Actor))
         {
-            auto* runtime = Cast<ULiberaGpuEffectRuntime>(object);
-            if (!runtime || !runtime->HasRuntimeState()) continue;
             TArray<uint8> state;
             FString report;
             constexpr auto capacity = 256;
@@ -135,14 +132,11 @@ struct FScene
     // Sparks born so far; -1 without a GPU system of 512 slots.
     int32 SparkBirths()
     {
-        TArray<UObject*> objects;
-        GetObjectsWithOuter(Actor, objects, EGetObjectsFlags::None);
-        for (auto* object : objects)
+        for (auto* runtime : LiberaTestGpu::Runtimes(Actor))
         {
-            auto* runtime = Cast<ULiberaGpuEffectRuntime>(object);
             TArray<uint32> state;
             FString report;
-            if (runtime && runtime->HasRuntimeState() && runtime->GetParticleCapacity() == 512 && FLiberaGpuVerification::ReadSpawnState(*runtime, state, report))
+            if (runtime->GetParticleCapacity() == 512 && FLiberaGpuVerification::ReadSpawnState(*runtime, state, report))
                 return int32(state[3]);
         }
         return -1;

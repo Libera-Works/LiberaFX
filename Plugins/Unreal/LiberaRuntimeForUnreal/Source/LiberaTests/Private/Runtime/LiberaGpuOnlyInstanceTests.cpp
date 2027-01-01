@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
+#include "LiberaTestGpu.h"
 #include "LiberaNativeRenderPrimitives.h"
 #include "LiberaSpawnableAsset.h"
 #include "LiberaEffectComponent.h"
@@ -159,12 +160,8 @@ bool FLiberaGpuOnlyInstancesTest::RunTest(const FString&)
     };
     warm(60); // the effect's particles are alive
     ULiberaGpuEffectRuntime* runtime = nullptr;
-    ForEachObjectWithOuter(actor, [&](UObject* object)
-    {
-        if (auto* candidate = Cast<ULiberaGpuEffectRuntime>(object); candidate && candidate->HasRuntimeState() &&
-            !candidate->GetSpriteSteps().IsEmpty())
-            runtime = candidate;
-    });
+    for (auto* candidate : LiberaTestGpu::Runtimes(actor))
+        if (!candidate->GetSpriteSteps().IsEmpty()) runtime = candidate;
     if (!TestNotNull(TEXT("The effect's GPU sprites"), runtime)) return false;
     const auto flow = runtime->GetSpriteSteps()[0];
     const auto create = [&]

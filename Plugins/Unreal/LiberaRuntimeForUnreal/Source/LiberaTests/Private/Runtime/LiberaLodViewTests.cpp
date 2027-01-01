@@ -3,6 +3,7 @@
 #include "LiberaShippedMaterials.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "LiberaGpuVerification.h"
+#include "LiberaTestGpu.h"
 #include "LiberaTestShaders.h"
 #include "LiberaOwnMaterials.h"
 #include "LiberaProceduralMaterial.h"
@@ -449,11 +450,9 @@ bool FLiberaLodViewTest::RunTest(const FString&)
         return false;
     const auto alive = [&]() -> int32
     {
-        auto objects = TArray<UObject*>{};
-        GetObjectsWithOuter(actor, objects, EGetObjectsFlags::None);
         auto count = 0;
-        for (auto* object : objects)
-            if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() && !runtime->IsFluid3D())
+        for (auto* runtime : LiberaTestGpu::Runtimes(actor))
+            if (!runtime->IsFluid3D())
             {
                 auto bytes = TArray<uint8>{};
                 auto report = FString{};
