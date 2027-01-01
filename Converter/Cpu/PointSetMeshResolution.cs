@@ -33,9 +33,9 @@ public static class PointSetMeshResolution
                 {
                     var mesh = IsMeshNode(node.Kind);
                     var location = mesh ? Location : PointAttributeCompilation.TextureLocation;
-                    var legacy = PointSetTable.EffectiveValue(node, location).GetString() ?? "";
-                    var resolved = context.ResolvePath(node.Id, location, mesh ? "model" : "texture", legacy, path);
-                    if (resolved != legacy)
+                    var authored = PointSetTable.EffectiveValue(node, location).GetString() ?? "";
+                    var resolved = context.ResolvePath(node.Id, location, mesh ? "model" : "texture", authored, path);
+                    if (resolved != authored)
                         updated = node with
                         {
                             Parameters = [.. (node.Parameters ?? []).Where(item => item.Id != location),

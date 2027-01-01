@@ -813,7 +813,7 @@ public sealed partial class VfxProgram
             if (!branchGuardByNode.ContainsKey(node.Id))
                 throw new InvalidDataException("Enum Branch Time must be inside an Enum Select case or Default branch.");
 
-        var legacy = typedCode.Select(item => new VfxInstruction(item.NodeId, item.Opcode, item.InputA, item.InputB,
+        var scalarCode = typedCode.Select(item => new VfxInstruction(item.NodeId, item.Opcode, item.InputA, item.InputB,
             item.DefaultA[0], item.DefaultB[0])).ToArray();
         ValidateCurveBudget(curveCode);
         var extraRoutes = customCode.Sum(item => item.BranchAdditionalTargets.Sum(targets => (long)targets.Length));
@@ -824,7 +824,7 @@ public sealed partial class VfxProgram
             ? new VfxNodeValueTypes(table.Outputs.Length == 0 ? GraphValueType.None : GraphType(table.Outputs[0].Type),
                 table.Inputs.Select(input => GraphType(input.Type)).ToArray())
             : CreateValueTypes(typedCode[index].Opcode, node, effective[node.Id])).ToArray();
-        var program = new VfxProgram(legacy, typedCode, customCode.ToArray(), curveCode.ToArray(),
+        var program = new VfxProgram(scalarCode, typedCode, customCode.ToArray(), curveCode.ToArray(),
             gameIoPorts, enumValueCode.ToArray(), enumSelectCode.ToArray(), branchGuards.ToArray(),
             logicalCode.ToArray(), logicalSignalRoutes.ToArray(), valueTypes,
             order.Select((_, index) => tableCode.TryGetValue(index, out var table) ? table : default)

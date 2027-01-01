@@ -16,7 +16,7 @@ public sealed partial class GraphWorkspaceViewModel
     /// <summary>
     /// Replaces the document's identity registry as one history state. Callers should
     /// construct an additive/migration result first; this method never infers bindings
-    /// from legacy node paths or names.
+    /// from node paths or names.
     /// </summary>
     public void SetResourceIdentityDocument(ResourceIdentityDocument? identities,
         string? description = null)

@@ -27,7 +27,7 @@ conversions at load. Project format 9 and group format 3 persist the base Kind
 and IsPolymorphic marker; the resolved domain is derived from the connections.
 Implicit scalar broadcasts lower to hidden existing conversion instructions.
 MCP family base kinds create polymorphic nodes by default; isPolymorphic=false
-requests an explicitly typed legacy node.
+requests an explicitly typed node.
 
 For managed tests, run:
   dotnet run --project .\Tests\CommentImageSmokeTests.csproj -- --graph-type-diagnostics

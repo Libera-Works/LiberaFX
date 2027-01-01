@@ -80,7 +80,7 @@ public sealed class AssetBrowserCoordinator : IDisposable
     // Opens the Content window on one engine's peer for a resource parameter (the inspector's per-engine Pick).
     public void SelectPeer(Guid clientId) => ViewModel.SelectPeer(clientId);
 
-    // A pick from an engine's content: the slot's legacy value as before and, when the engine's project is known,
+    // A pick from an engine's content: the slot's path and, when the engine's project is known,
     // the asset recorded for that project in the same undo step. An unknown or unregistered project is asked for
     // (and registered) first, and the asset is recorded when it answers.
     public void AssignPick(GraphWorkspaceViewModel graph, GraphNodeViewModel node, EngineAsset asset,

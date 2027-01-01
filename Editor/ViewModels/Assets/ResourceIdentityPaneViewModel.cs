@@ -11,13 +11,13 @@ using LiberaFx.ViewModels.Main;
 namespace LiberaFx.ViewModels.Assets;
 
 public sealed record ResourceIdentityTargetNode(Guid Id, string Label, GraphNodeKind Kind);
-public sealed record ResourceIdentityTargetLocation(string Id, string Label, string LegacyValue);
+public sealed record ResourceIdentityTargetLocation(string Id, string Label, string AuthoredPath);
 public sealed record ResourceIdentityGraphParameter(string Id, string Name, string Kind);
 public sealed record RegisteredResourceOption(Guid Id, string Name, string Kind, bool HasProjectBinding);
 
 /// <summary>
-/// Explicit project/resource registration and legacy-use migration. This view model
-/// never changes the render node's legacy path; only the identity document is edited.
+/// Explicit project/resource registration and binding of the paths in use. This view model
+/// never changes the render node's path; only the identity document is edited.
 /// </summary>
 public sealed partial class ResourceIdentityPaneViewModel : ObservableObject, IDisposable
 {
@@ -181,7 +181,7 @@ public sealed partial class ResourceIdentityPaneViewModel : ObservableObject, ID
         {
             if (!SetProperty(ref _selectedTargetNode, value)) return;
             RefreshLocations();
-            OnPropertyChanged(nameof(LegacyValue));
+            OnPropertyChanged(nameof(AuthoredPath));
             OnPropertyChanged(nameof(ExpectedResourceKind));
             OnPropertyChanged(nameof(CanRegister));
             RefreshRegisteredResources();
@@ -197,14 +197,14 @@ public sealed partial class ResourceIdentityPaneViewModel : ObservableObject, ID
         set
         {
             if (!SetProperty(ref _selectedLocation, value)) return;
-            OnPropertyChanged(nameof(LegacyValue));
+            OnPropertyChanged(nameof(AuthoredPath));
             OnPropertyChanged(nameof(ExpectedResourceKind));
             OnPropertyChanged(nameof(CanRegister));
             RegisterAndAssignCommand.NotifyCanExecuteChanged();
             AssignExistingCommand.NotifyCanExecuteChanged();
         }
     }
-    public string LegacyValue => SelectedLocation?.LegacyValue ?? "";
+    public string AuthoredPath => SelectedLocation?.AuthoredPath ?? "";
     public string ExpectedResourceKind => SelectedLocation is null ? "" : KindForLocation(SelectedLocation.Id,
         SelectedTargetNode?.Kind);
     public RegisteredResourceOption? SelectedResource

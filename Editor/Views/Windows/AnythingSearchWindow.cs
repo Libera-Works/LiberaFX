@@ -140,7 +140,7 @@ public sealed class AnythingSearchWindow : Window
                     aliases);
             }
         }
-        foreach (var group in main.GroupAssets.CreatableAssets.Where(group => main.Graph?.CanCreateGroup(group.Graph, group.Name, out _) != false))
+        foreach (var group in main.GroupAssets.Assets.Where(group => main.Graph?.CanCreateGroup(group.Graph, group.Name, out _) != false))
         {
             var entry = new NodeCatalogEntryViewModel(group, main.GroupAssets);
             yield return Item("asset/" + group.Id, "Search.Group", entry.Name,

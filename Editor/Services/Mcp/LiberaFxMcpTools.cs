@@ -214,7 +214,7 @@ public sealed partial class LiberaFxMcpTools
         [Description("Copy the exact kind field from libera_graph_list_node_types (either a name like Float or a UUID). The qualifiedName is also accepted; typeName alone is not a general identifier.")] string kind,
         [Description("Optional horizontal position.")] double? x = null,
         [Description("Optional vertical position.")] double? y = null,
-        [Description("Override the family default; false creates an explicitly typed legacy node.")] bool? isPolymorphic = null,
+        [Description("Override the family default; false creates an explicitly typed node.")] bool? isPolymorphic = null,
         [Description("flow (default), compact, or manual.")] string layout = "flow",
         [Description("Default: the name of the type.")] string? name = null,
         [Description("Values by parameter ID.")] IReadOnlyDictionary<string, JsonElement>? parameters = null) =>
@@ -469,7 +469,7 @@ public sealed partial class LiberaFxMcpTools
         });
 
     [McpServerTool(Name = "libera_graph_insert_reroute", Destructive = false, OpenWorld = false)]
-    [Description("Insert a reroute on an existing exact connection as one undoable edit. Read port IDs with libera_graph_read; null denotes a legacy unnamed port.")]
+    [Description("Insert a reroute on an existing exact connection as one undoable edit. Read port IDs with libera_graph_read; null denotes an unnamed port.")]
     public static async Task<string> InsertReroute(ActiveGraphProvider activeGraph,
         [Description("Source node GUID.")] string sourceId,
         [Description("Destination node GUID.")] string targetId,

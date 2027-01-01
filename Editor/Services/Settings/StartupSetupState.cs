@@ -11,7 +11,6 @@ internal sealed class StartupSetupState
         _completionPath = Path.Combine(directory, "startup-setup.completed");
         IsPending = !File.Exists(_completionPath) &&
             !File.Exists(Path.Combine(directory, "settings.json")) &&
-            !File.Exists(Path.Combine(root, "EffectTool", "settings.json")) &&
             !File.Exists(new WindowLayoutPresetStore().Path);
     }
 

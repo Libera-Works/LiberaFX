@@ -448,7 +448,7 @@ public static partial class TopologyLayer
                 throw new InvalidDataException($"Topology '{name}': Interpolate needs particles, a Field or a Point Set; Ribbon Point List and Point History are drawn as they are.");
             added.Add(new GraphConnectionSnapshot(producer.Id, draw.Id, DrawPort));
         }
-        // The lowered draw is exactly the legacy wired draw, so lowering again (a nested compile) changes nothing.
+        // The lowered draw is exactly the wired draw, so lowering again (a nested compile) changes nothing.
         return draw with { Parameters = rest.Count == 0 ? null : rest };
     }
 

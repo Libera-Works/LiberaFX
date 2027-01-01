@@ -22,7 +22,6 @@ public sealed record StandardGroupMetadata(
     IReadOnlyList<string> Keywords,
     IReadOnlyList<StandardGroupParameterMetadata> Parameters)
 {
-    public bool Legacy { get; init; }
     public bool EditableInstance { get; init; }
 }
 
@@ -99,7 +98,7 @@ public sealed class StandardGroupAssetLibrary
         }
         if (id == BillboardGraphLibrary.AssetId)
         {
-            var graph = BillboardGraphLibrary.Create("Billboard");
+            var graph = BillboardGraphLibrary.Create();
             var generated = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Billboard", 1, true, graph) { Origin = GroupAssetOrigin.Standard };
             ValidateDefinition(new(generated, metadata));
             return AsInFiles(generated);

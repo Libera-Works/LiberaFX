@@ -560,7 +560,7 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
         string.Equals(trustedFingerprint, fingerprint, StringComparison.Ordinal);
 
     private static string ComputePluginFingerprint(string directory)
-        => ExtensionPackagePolicy.Fingerprint(directory, recursive: false, legacy: true);
+        => ExtensionPackagePolicy.Fingerprint(directory, recursive: false);
 
     private static string InspectorKey(string pluginId, string inspectorId) => $"{pluginId}/{inspectorId}";
 

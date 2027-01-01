@@ -117,7 +117,7 @@ internal static class ParticleParityTests
     private static void VerifyModuleOnACard()
     {
         using var catalog = new GroupAssetCatalog(new TeamProfilesService(Path.Combine(Path.GetTempPath(), $"particle-parity-{Guid.NewGuid():N}.json")));
-        var modules = catalog.CreatableAssets.Where(asset => asset.Origin == GroupAssetOrigin.Standard).ToArray();
+        var modules = catalog.Assets.Where(asset => asset.Origin == GroupAssetOrigin.Standard).ToArray();
         var (refused, offered) = (0, 0);
         foreach (var stage in new[] { "Spawn", "Update" })
         {

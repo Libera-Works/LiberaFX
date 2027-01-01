@@ -90,7 +90,7 @@
   "Sprite.SourceSizeMismatch": "Saved cells expect {0} × {1} px, but the opened source is {2} × {3} px. Rectangles cannot be edited or applied.",
   "Sprite.RectangleSelected": "Rectangle: ({0}, {1}) {2} × {3} px",
   "Sprite.InvalidSavedData": "Saved sprite animation data is invalid: {0}",
-  "Sprite.LegacyGrid": "Legacy uniform grid (used only when no named cells are authored)",
+  "Sprite.UniformGrid": "Uniform grid (used only when no named cells are authored)",
   "Sprite.OpenLocal": "Open local image for preview",
   "Sprite.UseEnginePreview": "Use engine thumbnail",
   "Sprite.LocalPreview": "Local image is preview only; Apply uses the selected engine texture.",

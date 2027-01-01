@@ -62,17 +62,10 @@ public readonly record struct GraphNodeKind(string Value)
 
 public sealed class GraphNodeKindConverter : JsonConverter<GraphNodeKind>
 {
-    private static readonly string[] LegacyKinds = ["Float", "FloatX2", "FloatX3", "FloatX4", "Int32", "Signal", "FloatFCurve"];
-
     public override GraphNodeKind Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.String && reader.GetString() is { } value)
-        {
-            var legacy = LegacyKinds.FirstOrDefault(kind => string.Equals(kind, value, StringComparison.OrdinalIgnoreCase));
-            return new GraphNodeKind(legacy ?? (Guid.TryParse(value, out var id) ? id.ToString("D") : value));
-        }
-        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var index) && index >= 0 && index < LegacyKinds.Length)
-            return new GraphNodeKind(LegacyKinds[index]);
+            return new GraphNodeKind(Guid.TryParse(value, out var id) ? id.ToString("D") : value);
         throw new JsonException("Invalid graph node type.");
     }
 
@@ -536,7 +529,6 @@ public sealed record GraphNodeDefinition(
          TypeName.StartsWith("VariableRuntime", StringComparison.Ordinal) ||
          TypeName.StartsWith(MathPrecision.FastPrefix, StringComparison.Ordinal) ||
          TypeName is "RuntimeEffectAge" or "RealEffectAge" or "RealInstanceAge" or "RealDeltaTime" ||
-         TypeName is "String" or "InterpolationMode" || // #534: no input takes them and no runtime has them; kept so that old files open
          TypeName is "FinishStateActive" or "FinishStateTime" or "FinishStateProgress" ||
          TypeName is "CpuParticleNeighborScalar" or "CpuParticleNeighborVec3" or "CpuParticleNeighborBool" ||
          TypeName is "CpuParticleCustomRead" or "CpuParticleCustomWrite" || // #359: numbered; authors place the cards that name an attribute
@@ -1243,7 +1235,7 @@ public sealed record GraphInputPortDefinition(
     public string? Call { get; init; }
     public string? DisplayNameKey { get; init; }
     public bool Advanced { get; init; }
-    // Internal wiring the compiler adds (shown only when something is connected, e.g. a legacy file).
+    // Internal wiring the compiler adds (shown only when something is connected).
     public bool Hidden { get; init; }
     // Shown only while this other input is wired: a row of inputs that grows as it is filled (#192, Geometry Merge).
     public string? After { get; init; }

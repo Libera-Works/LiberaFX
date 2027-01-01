@@ -237,7 +237,7 @@ public sealed class AssetReferencesViewModel : ObservableObject, IDisposable
     private string Resolution(ReferenceResource resource) => LocalizationService.Shared.Get(resource.Kind switch
     {
         ReferenceResourceKind.Engine => _assetConnected
-            ? "References.Legacy" : "References.Disconnected",
+            ? "References.NoIdentity" : "References.Disconnected",
         ReferenceResourceKind.Unknown => "References.Unknown",
         ReferenceResourceKind.Unassigned => "References.Unassigned",
         ReferenceResourceKind.Builtin => "References.Builtin",

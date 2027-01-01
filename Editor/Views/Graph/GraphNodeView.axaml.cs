@@ -166,7 +166,7 @@ public partial class GraphNodeView : UserControl
             nameof(GraphNodeViewModel.VisibleInputPorts) or
             nameof(GraphNodeViewModel.CardInputs) or
             nameof(GraphNodeViewModel.VisibleOutputPorts) or
-            nameof(GraphNodeViewModel.HasVisibleLegacyInput) or
+            nameof(GraphNodeViewModel.HasVisibleUnnamedInput) or
             nameof(GraphNodeViewModel.HasPorts) or
             nameof(GraphNodeViewModel.HasCustomInputs) or
             nameof(GraphNodeViewModel.HasCustomOutputs) or

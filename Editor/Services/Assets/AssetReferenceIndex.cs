@@ -174,7 +174,7 @@ public sealed class AssetReferenceIndex
         try
         {
             EngineAssetPath.Validate(binding);
-            return new("legacy:" + Hash(scope + "\0Unreal\0" + binding), ReferenceResourceKind.Engine,
+            return new("path:" + Hash(scope + "\0Unreal\0" + binding), ReferenceResourceKind.Engine,
                 binding.Split('/').Last().Split('.')[0], assetClass, binding, scope);
         }
         catch (ArgumentException) { } // not an engine asset path: try the other forms below

@@ -260,13 +260,13 @@ public partial class GraphEditorView : UserControl
     {
         if (target.Kind.Value is "Reroute" or "NamedRerouteDeclaration")
             return true;
-        var hasLegacyInput = target.InputPorts is null && target.Kind != GraphNodeKind.Comment &&
+        var hasUnnamedInput = target.InputPorts is null && target.Kind != GraphNodeKind.Comment &&
             target.Kind.Value is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool" or "Signal");
         var srcCategory = source.Definition.GetOutputPortCategory(sourcePortId);
         var srcType = source.Definition.GetOutputPortType(sourcePortId) ?? source.PortType;
         if (source.IsAnyReroute)
         {
-            return target.InputPorts is { Count: > 0 } || hasLegacyInput;
+            return target.InputPorts is { Count: > 0 } || hasUnnamedInput;
         }
         if (workspace.CanTakeType(target.Kind, srcCategory == GraphPortCategory.Signal ? "Signal" : srcType)) return true;
         if (SelectSchema.IsNode(target.Kind)) return srcCategory == GraphPortCategory.Parameter && SelectSchema.Carries(srcType);
@@ -284,7 +284,7 @@ public partial class GraphEditorView : UserControl
                       conversions.Resolve(srcType, dstType).Status == GraphConversionStatus.Unique));
             });
         }
-        if (hasLegacyInput)
+        if (hasUnnamedInput)
         {
             return target.PortCategory == srcCategory &&
                    (target.PortType == srcType ||

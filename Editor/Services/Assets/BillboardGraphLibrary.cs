@@ -14,14 +14,9 @@ public static class BillboardGraphLibrary
     private const string Direction = "Direction to the target", WorldAxes = "World axes", WorldValid = "Are the world axes valid?",
         MeshAxes = "Mesh axes", MeshValid = "Are the mesh axes valid?", PivotAndScale = "Pivot and scale", Result = "The matrix, or zero";
 
-    private static void Blocks(Builder builder, string kind)
+    private static void Blocks(Builder builder)
     {
-        builder.Block(Direction, kind switch
-        {
-            "Billboard" => "From Position to Target. Mode can take the height along World Up out of it, so that the up axis stays.\nPosition から Target への向きです。Mode によっては World Up の向きの高さを除き、上の軸を保ちます。",
-            "TreeBillboard" => "From Position to Target, without the height along World Up: the up axis stays.\nPosition から Target への向きから、World Up の向きの高さを除きます。上の軸はそのままです。",
-            _ => "From Position to Target.\nPosition から Target への向きです。"
-        });
+        builder.Block(Direction, "From Position to Target. Mode can take the height along World Up out of it, so that the up axis stays.\nPosition から Target への向きです。Mode によっては World Up の向きの高さを除き、上の軸を保ちます。");
         builder.Block(WorldAxes, "Forward, right and up at right angles, and the place, as one matrix.\n直角に交わる前、右、上の軸と場所を、1 つの行列にします。");
         builder.Block(WorldValid, "1 when every axis is longer than Tolerance, else 0.\nどの軸も Tolerance より長ければ 1、そうでなければ 0 です。");
         builder.Block(MeshAxes, "The same from Local Forward and Local Up. Its inverse turns the mesh back first.\nLocal Forward と Local Up からも同じように作ります。逆行列で、先にメッシュの向きを戻します。");
@@ -30,17 +25,13 @@ public static class BillboardGraphLibrary
         builder.Block(Result, "All rows are 0 when something is not valid.\n正しくないものがあれば、全部の行が 0 になります。");
     }
 
-    public static GraphSnapshot Create(string kind)
+    public static GraphSnapshot Create()
     {
-        if (kind is not ("Billboard" or "WorldLookAt" or "SphericalBillboard" or "TreeBillboard"))
-        {
-            throw new ArgumentOutOfRangeException(nameof(kind));
-        }
         // A saved copy of the module is matched by the order of its nodes: blocks may change, that order may not.
-        var builder = new Builder(kind);
-        Blocks(builder, kind);
+        var builder = new Builder();
+        Blocks(builder);
         builder.Block(Direction);
-        Output? mode = kind == "Billboard" ? builder.ModeInput() : null;
+        var mode = builder.ModeInput();
         var position = builder.Input("Position", new[] { 0d, 0, 0 }, "World anchor; same coordinate system as Target.");
         var target = builder.Input("Target", new[] { 1d, 0, 0 }, "Explicit world target or camera position; no camera singleton.");
         var up = builder.Input("World Up", new[] { 0d, 0, 1 }, "World up direction. Tree preserves this axis.");
@@ -58,23 +49,17 @@ public static class BillboardGraphLibrary
         builder.Block(Direction);
         var direction = builder.Binary("SubtractVector3", target, position, "target direction");
         var upUnit = builder.Unary("NormalizeVector3", up, "unit world up");
-        if (kind is "Billboard" or "TreeBillboard")
-        {
-            var dot = builder.Binary("DotVector3", direction, upUnit, "height along world up");
-            var height = builder.Binary("MultiplyVector3", upUnit,
-                builder.Unary("ScalarToVector3", dot, "broadcast height"), "vertical direction");
-            if (mode is { } selectorMode)
-            {
-                // Guard only a literal, not the shared inputs used by the world frame.
-                var axisLocked = builder.Node("Float", "axis locked weight", ("value", "float", 1d));
-                var selector = builder.Node($"EnumSelectFloat_{ModeType:N}", "projection weight by mode");
-                builder.Connect(selectorMode, selector, "selector");
-                builder.Connect(axisLocked, selector, GraphEnumBranchSchema.CasePortId(1));
-                height = builder.Binary("MultiplyVector3", height,
-                    builder.Unary("ScalarToVector3", selector, "broadcast projection weight"), "selected vertical direction");
-            }
-            direction = builder.Binary("SubtractVector3", direction, height, "direction in up plane");
-        }
+        var dot = builder.Binary("DotVector3", direction, upUnit, "height along world up");
+        var height = builder.Binary("MultiplyVector3", upUnit,
+            builder.Unary("ScalarToVector3", dot, "broadcast height"), "vertical direction");
+        // Guard only a literal, not the shared inputs used by the world frame.
+        var axisLocked = builder.Node("Float", "axis locked weight", ("value", "float", 1d));
+        var selector = builder.Node($"EnumSelectFloat_{ModeType:N}", "projection weight by mode");
+        builder.Connect(mode, selector, "selector");
+        builder.Connect(axisLocked, selector, GraphEnumBranchSchema.CasePortId(1));
+        height = builder.Binary("MultiplyVector3", height,
+            builder.Unary("ScalarToVector3", selector, "broadcast projection weight"), "selected vertical direction");
+        direction = builder.Binary("SubtractVector3", direction, height, "direction in up plane");
         var world = builder.Frame(direction, up, position, epsilon, "world", WorldAxes, WorldValid);
         builder.Block(MeshAxes);
         var zero = builder.Node("FloatX3", "origin", ("value", "vector3", new[] { 0d, 0, 0 }));
@@ -119,17 +104,16 @@ public static class BillboardGraphLibrary
 
     private readonly record struct Output(Guid Id, string? Port = null);
 
-    private sealed class Builder(string module)
+    private sealed class Builder
     {
         private readonly List<GraphNodeSnapshot> _nodes = [];
         private readonly List<GraphConnectionSnapshot> _connections = [];
         private readonly List<GroupExposedItem> _exposed = [];
-        private readonly Project.GraphBlocks _blocks = new(name => Id(module, "blocks:" + name));
+        private readonly Project.GraphBlocks _blocks = new(name => Id("blocks:" + name));
         public GraphSnapshot Snapshot => _blocks.Build(_nodes, _connections) with { ExposedItems = _exposed.ToArray() };
         // From here on, new nodes belong to this block. A name used before goes on with that block.
         public void Block(string title, string text = "") => _blocks.Begin(title, text);
-        private Guid Id(string name) => Id(module, name);
-        private static Guid Id(string module, string name) => new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Billboard.v1:{module}:{name}")).AsSpan(0, 16));
+        private static Guid Id(string name) => new(SHA256.HashData(Encoding.UTF8.GetBytes($"LiberaFx.Billboard.v1:Billboard:{name}")).AsSpan(0, 16));
 
         public Output Node(string kind, string name, params (string Id, string Type, object Value)[] parameters)
         {

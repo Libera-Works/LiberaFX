@@ -13,7 +13,7 @@ internal static class ColorSchemeTests
     {
         Settings();
         Contrast();
-        Console.WriteLine("Color schemes: names, default, old settings and contrast are right.");
+        Console.WriteLine("Color schemes: names, default, kept settings and contrast are right.");
     }
 
     private static void Settings()
@@ -28,18 +28,9 @@ internal static class ColorSchemeTests
             Require(fresh.Current == new ThemeSettings(ThemeSettingsService.SmokyQuartz, AccentPalette.SchemeDefault) && fresh.Current.FontSize == 13 && !File.Exists(path),
                 $"Who never picked anything has {fresh.Current}.");
             Require(fresh.ColorSchemes.Take(3).SequenceEqual([ThemeSettingsService.SmokyQuartz, ThemeSettingsService.Amethyst, ThemeSettingsService.Moonstone]), "The editor's own schemes are not first.");
-            foreach (var (scheme, size, wanted, wantedSize) in new[] { ("LiberaDark", 14.0, ThemeSettingsService.Amethyst, 13.0), ("LiberaLight", 14.0, ThemeSettingsService.Moonstone, 13.0),
-                ("Dracula", 14.0, "Dracula", 13.0), ("LiberaDark", 16.0, ThemeSettingsService.Amethyst, 16.0) })
-            {
-                File.WriteAllText(path, JsonSerializer.Serialize(new { ColorScheme = scheme, AccentPalette = "Teal", FontFamily = "", FontSize = size, CommentFontFamily = "", CommentFontSize = 15.0 }));
-                var renewed = new ThemeSettingsService().Current;
-                Require(renewed == new ThemeSettings(wanted, AccentPalette.Teal, FontSize: wantedSize, CommentFontSize: 15), $"{scheme} with {size} became {renewed}.");
-                Require(File.ReadAllText(path).Contains(wanted, StringComparison.Ordinal) && new ThemeSettingsService().Current == renewed, "The renewed settings were not kept.");
-            }
-            // Once: a size of 14 that is picked now stays.
             var service = new ThemeSettingsService();
             service.Apply(service.Current with { FontSize = 14 });
-            Require(new ThemeSettingsService().Current.FontSize == 14, "A size of 14 that was picked is changed again.");
+            Require(new ThemeSettingsService().Current.FontSize == 14, "A picked size is not kept.");
             File.WriteAllText(path, """{"ColorScheme":"GoneScheme","AccentPalette":"SchemeDefault"}""");
             Require(new ThemeSettingsService().Current.ColorScheme == ThemeSettingsService.SmokyQuartz, "An unknown scheme does not give the default.");
         }

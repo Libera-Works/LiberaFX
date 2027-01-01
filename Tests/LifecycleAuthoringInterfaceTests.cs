@@ -36,16 +36,13 @@ internal static class LifecycleAuthoringInterfaceTests
             foreach (var language in new[] { "en", "ja" })
             {
                 localization.SelectedLanguage = localization.Languages.Single(item => item.Id == language);
-                foreach (var kind in new[] { "SphericalBillboard", "TreeBillboard" })
-                {
-                    var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.GraphGroup);
-                    ResetGraph(new GraphSnapshot(
-                        [new(Guid.NewGuid(), definition.Kind, kind, 0, 0,
-                            definition.PortType, definition.PortCategory,
-                            ChildGraph: BillboardGraphLibrary.Create(kind))], []));
-                    graph.SelectNode(graph.Nodes.Single());
-                    VerifyGroupEdit(8);
-                }
+                var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.GraphGroup);
+                ResetGraph(new GraphSnapshot(
+                    [new(Guid.NewGuid(), definition.Kind, "Billboard", 0, 0,
+                        definition.PortType, definition.PortCategory,
+                        ChildGraph: BillboardGraphLibrary.Create())], []));
+                graph.SelectNode(graph.Nodes.Single());
+                VerifyGroupEdit(9);
 
                 ResetGraph(new GraphSnapshot([], []));
                 graph.CreateGroupAssetNode(Guid.Parse("37000000-0000-4000-8000-000000000001"), 0, 0);

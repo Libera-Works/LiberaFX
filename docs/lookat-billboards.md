@@ -1,7 +1,7 @@
-# World LookAt and ordinary Billboard Groups
+# The Billboard Group: Spherical, Tree and World Look At
 
-World LookAt, Spherical Billboard and Tree Billboard are ordinary reusable
-Groups made from existing arithmetic, Normalize, Cross, Dot and Matrix nodes.
+Spherical Billboard, Tree Billboard and World Look At are the values of Mode of one
+ordinary Group, **Billboard**, made from existing arithmetic, Normalize, Cross, Dot and Matrix nodes.
 No engine camera access, simulation state, implicit lifetime or new billboard
 primitive is required.
 
@@ -45,7 +45,6 @@ Connect World Matrix to Decompose Transform, then Position/Rotation/Scale to
 the renderer. Check Valid before submitting degenerate poses. Matrix-derived
 rotations are tagged `liberafx-world` in render metadata; Unity applies the
 same `Rz(Yaw) * Ry(-Pitch) * Rx(-Roll)` convention as native Matrix math.
-Legacy raw Unity Euler inputs keep their previous behavior.
 
 Renderer automatic Billboard must be **off** for precomputed orientation.
 Conversion rejects an enabled automatic Sprite Billboard plus a decomposed
@@ -71,7 +70,7 @@ continues to fail rather than treating component creation as rendered output.
 
 ## 日本語
 
-標準 Group の World LookAt／Spherical Billboard／Tree Billboard は、既存ノードの合成です。
+標準 Group の **Billboard** は、既存ノードの合成です。Mode で Spherical Billboard／Tree Billboard／World Look At を選びます。
 Target に接続したカメラのワールド位置を明示入力します。返すのは View ではなく描画用 World 行列です。
 初期の前向きはローカル +X、上向きは +Z。メッシュに合わせて Local Forward／Local Up を設定できます。
 Tree は World Up に直交する平面へ視線方向を射影し、World Up を保ちます。

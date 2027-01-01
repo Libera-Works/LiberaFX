@@ -154,7 +154,7 @@ public sealed class ProjectResourcesViewModel : ObservableObject, IDisposable, I
     private void Filter()
     {
         if (_disposed) return;
-        var candidates = IsLocal ? _localEntries : _main.GroupAssets.CreatableAssets
+        var candidates = IsLocal ? _localEntries : _main.GroupAssets.Assets
             .Select(group => new WorkspaceResourceEntry(
                 LocalizationService.Shared.GetNodeLabel(_main.GroupAssets.Metadata(group.Id)?.NameKey, group.Name),
                 group.Origin == GroupAssetOrigin.Standard

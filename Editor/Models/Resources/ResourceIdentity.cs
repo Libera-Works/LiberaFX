@@ -16,7 +16,7 @@ public sealed record ProjectResourceBinding(EngineProjectIdentity Project, Guid 
 public sealed record ProjectParameterBinding(EngineProjectIdentity Project, Guid ResourceId,
     Guid ParameterId, string Kind, OpaqueBinding Binding);
 
-// Explicit opt-in: absence means the original graph value remains a legacy value.
+// Explicit opt-in: absence means the path in the graph counts.
 // InstancePath is the ordered chain of containing Group/Spawnable node IDs. Older
 // documents omit it and remain root-scoped; node IDs alone are not globally unique
 // across reusable nested group instances.

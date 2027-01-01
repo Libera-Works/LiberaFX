@@ -196,7 +196,7 @@ internal static class GroupBoundaryTests
         var input = graph.CreateNode(new GraphNodeKind("GroupInputFloat"));
         var output = graph.CreateNode(new GraphNodeKind("GroupOutputFloat"));
         var localTarget = graph.CreateNode(GraphNodeKind.Float);
-        if (output.HasLegacyOutput || output.HasCustomOutputs || graph.TryConnectNodes(output, localTarget, out _))
+        if (output.HasUnnamedOutput || output.HasCustomOutputs || graph.TryConnectNodes(output, localTarget, out _))
             throw new InvalidOperationException("A group output must not expose an internal output pin.");
         graph.DeleteNode(localTarget);
         graph.SetParameter(input, "value", JsonSerializer.SerializeToElement(2d));
@@ -276,7 +276,7 @@ internal static class GroupBoundaryTests
         graph.EnterGraph(group);
         var input = graph.CreateNode(new GraphNodeKind("GroupInputSignal"));
         var output = graph.CreateNode(new GraphNodeKind("GroupOutputSignal"));
-        if (output.HasLegacyOutput || output.HasCustomOutputs)
+        if (output.HasUnnamedOutput || output.HasCustomOutputs)
             throw new InvalidOperationException("A group signal output must not expose an internal output pin.");
         if (!graph.TryConnectNodes(input, output, out _))
             throw new InvalidOperationException("Cannot connect signal boundaries internally.");

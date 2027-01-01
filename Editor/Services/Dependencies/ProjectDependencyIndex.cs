@@ -34,7 +34,7 @@ public static class ProjectDependencyIndex
                 vertices.Add(list.Effect);
                 vertices.AddRange(list.Targets);
                 edges.AddRange(list.Edges);
-                LegacyPaths(document.Root, list, vertices, edges);
+                PathsWithoutIdentity(document.Root, list, vertices, edges);
             }
             catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or ArgumentException)
             { errors.Add($"{document.Name}: {exception.Message}"); }
@@ -109,8 +109,8 @@ public static class ProjectDependencyIndex
         return Build(documents, unread, truncated);
     }
 
-    // §2 fallback: engine slots that hold only a legacy path (no resource identity), keyed by the path.
-    private static void LegacyPaths(GraphSnapshot root, EffectDependencyList list, List<DependencyVertex> vertices,
+    // §2: engine slots that hold only a path (typed, picked without a registered project, or an asset of the engine itself), keyed by the path.
+    private static void PathsWithoutIdentity(GraphSnapshot root, EffectDependencyList list, List<DependencyVertex> vertices,
         List<DependencyEdge> edges)
     {
         IReadOnlyList<AssetReferenceState> references;

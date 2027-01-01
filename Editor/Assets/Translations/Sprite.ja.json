@@ -90,7 +90,7 @@
   "Sprite.SourceSizeMismatch": "保存済みセルの画像サイズは {0} × {1} px ですが、開いた画像は {2} × {3} px です。矩形の編集・適用はできません。",
   "Sprite.RectangleSelected": "矩形: ({0}, {1}) {2} × {3} px",
   "Sprite.InvalidSavedData": "保存されたスプライトアニメーションデータが不正です: {0}",
-  "Sprite.LegacyGrid": "旧形式の均等グリッド（名前付きセルがない場合のみ使用）",
+  "Sprite.UniformGrid": "均等グリッド（名前付きセルがない場合のみ使用）",
   "Sprite.OpenLocal": "プレビュー用の画像を開く",
   "Sprite.UseEnginePreview": "エンジンのサムネイルを使う",
   "Sprite.LocalPreview": "ローカル画像はプレビュー専用です。適用時には選択したエンジンのテクスチャを使用します。",

@@ -19,15 +19,15 @@ internal static partial class Program
             .EnumerateArray().Single(flow => flow.GetProperty("kind").GetString() == "Spawn");
         Check(!oldSpawn.TryGetProperty("spawnShape", out _) &&
             GpuCompiler.Parse(oldJson).Flow.Single(flow => flow.Kind == FlowKind.Spawn).SpawnShape is null,
-            "Legacy documents retain the absent shape field and parse as the old default");
+            "A document without a shape keeps none and has the default");
         var oldCompiled = GpuCompiler.Compile(oldJson);
         var pointCompiled = GpuCompiler.Compile(starter);
         Check(oldCompiled.RegisterKernels.Single(kernel => kernel.Stage == KernelStage.Spawn).Instructions.Count ==
             pointCompiled.RegisterKernels.Single(kernel => kernel.Stage == KernelStage.Spawn).Instructions.Count,
-            "Legacy default and explicit Point preserve the previous Spawn behavior");
+            "No shape and an explicit Point spawn alike");
         var emitterPosition = new[] { 4.25, -3.5, 8.75 };
         Check(EvaluateSpawnPosition(oldCompiled, 17, emitterPosition).SequenceEqual(emitterPosition),
-            "Legacy Spawn still writes the host emitter position");
+            "Spawn writes the host emitter position");
         var transformed = GpuCompiler.Compile(starter with { TransformEmitterShape = true });
         double[][] rows = [[0, -2, 0, 10], [3, 0, 0, 20], [0, 0, 4, 30], [0, 0, 0, 1]];
         var transformedPosition = EvaluateSpawnPosition(transformed, 17, emitterPosition, rows);

@@ -163,7 +163,7 @@ public sealed class NodeCatalogViewModel : Tool
                 var canCreate = graph.CanCreateNode(definition.Kind, out var reason);
                 return new NodeCatalogEntryViewModel(definition, projectName, canCreate, reason) { NotDrawn = graph.NotDrawnKind(definition) };
             })
-            .Concat((groups?.CreatableAssets ?? []).Select(asset =>
+            .Concat((groups?.Assets ?? []).Select(asset =>
             {
                 var canCreate = graph.CanCreateGroup(asset.Graph, LocalizationService.Shared.GetNodeLabel(groups!.Metadata(asset.Id)?.NameKey, asset.Name), out var reason);
                 return new NodeCatalogEntryViewModel(asset, groups, canCreate, reason) { NotDrawn = graph.NotDrawnGroup(asset.Graph) };

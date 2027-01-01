@@ -242,7 +242,7 @@
                       Margin="8"
                       IsVisible="{Binding HasPorts}"
                       ColumnDefinitions="*,12,Auto">
-                    <viewsControls:LazyPart When="{Binding HasVisibleLegacyInput}">
+                    <viewsControls:LazyPart When="{Binding HasVisibleUnnamedInput}">
                         <StackPanel Orientation="Horizontal"
                                     Spacing="4"
                                     VerticalAlignment="Center">
@@ -338,7 +338,7 @@
                                               AutomationProperties.HelpText="{Binding PreviewSignalSendHelp}" />
                         </viewsControls:LazyPart>
                     <Grid Grid.Column="1" HorizontalAlignment="Stretch">
-                    <viewsControls:LazyPart When="{Binding HasLegacyOutput}">
+                    <viewsControls:LazyPart When="{Binding HasUnnamedOutput}">
                         <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
                             <TextBlock Text="{DynamicResource Text.Panels.Output}"
                                        VerticalAlignment="Center"

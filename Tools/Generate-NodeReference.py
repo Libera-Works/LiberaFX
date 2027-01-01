@@ -35,7 +35,7 @@ PLACE_NAMES = {
 INTERNAL_PREFIXES = ("MatrixRuntime", "LifecycleRuntime", "LogicRuntime", "MathRuntime", "VariableRuntime", "GameIoRuntime", "TemporalPrevious",
                      # What Point Set nodes lower to.
                      "CpuParticlePointSetRuntime", "CpuParticleLocationRuntime", "CpuParticleEmitterRuntime")
-INTERNAL_KINDS = {"String", "InterpolationMode", "FinishStateActive", "FinishStateTime", "FinishStateProgress", "RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
+INTERNAL_KINDS = {"FinishStateActive", "FinishStateTime", "FinishStateProgress", "RuntimeEffectAge", "RealEffectAge", "RealInstanceAge", "RealDeltaTime",
                   "CpuParticleNeighborScalar", "CpuParticleNeighborVec3", "CpuParticleNeighborBool",
                   "CpuParticleReadByIdScalar", "CpuParticleReadByIdVec2", "CpuParticleReadByIdVec3", "CpuParticleReadByIdColor",
                   "CpuParticleWorldFieldScalarAt", "CpuParticleWorldFieldVec3At", "CpuParticleWorldFieldColorAt",

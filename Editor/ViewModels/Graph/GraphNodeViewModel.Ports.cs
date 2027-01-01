@@ -94,10 +94,10 @@ public sealed partial class GraphNodeViewModel
         string.IsNullOrEmpty(hint) ? GraphNodeDefinition.DisplayPortType(type) : $"{GraphNodeDefinition.DisplayPortType(type)}, {hint}";
     private bool HasOwnValue(GraphSnapshot group, Guid input) => GroupOverrides?.Any(value =>
         group.ExposedItems?.FirstOrDefault(item => item.Id == value.ItemId)?.Targets.Any(target => target.NodeId == input) == true) == true;
-    public bool HasLegacyOutput => HasPorts && Definition.OutputPorts is null;
+    public bool HasUnnamedOutput => HasPorts && Definition.OutputPorts is null;
     public bool HasCustomOutputs => HasPorts && Definition.OutputPorts is not null && OutputPorts.Count > 0;
-    public int OutputColumn => HasVisibleLegacyInput || VisibleInputPorts.Count > 0 ? 2 : 0;
-    public int OutputColumnSpan => HasVisibleLegacyInput || VisibleInputPorts.Count > 0 ? 1 : 3;
+    public int OutputColumn => HasVisibleUnnamedInput || VisibleInputPorts.Count > 0 ? 2 : 0;
+    public int OutputColumnSpan => HasVisibleUnnamedInput || VisibleInputPorts.Count > 0 ? 1 : 3;
     public IReadOnlyList<GraphOutputPortDefinition> OutputPorts
     {
         get

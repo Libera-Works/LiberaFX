@@ -98,17 +98,9 @@ internal static class SampleRegeneration
 
     private static readonly JsonSerializerOptions Options = new() { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 
-    /// <summary>Writes the module files that are made in code (<see cref="LiberaFx.Services.Assets.BillboardGraphLibrary"/>) again.</summary>
+    /// <summary>Writes the module files that are made in code (<see cref="LiberaFx.Services.Assets.SnowCrystalGraphLibrary"/>) again.</summary>
     public static void RunModules(string modules)
     {
-        foreach (var (number, kind) in new[] { (1, "WorldLookAt"), (2, "SphericalBillboard"), (3, "TreeBillboard") })
-        {
-            var id = Guid.Parse($"b17b0000-0000-4000-8000-{number:D12}");
-            var path = Path.Combine(modules, $"{id:N}.lfxgroup");
-            var saved = new LiberaFx.Services.Assets.StandardGroupAssetLibrary().Load(id);
-            File.WriteAllBytes(path, LiberaFx.Services.Assets.GroupAssetLibrary.SerializeAsset(saved with { Graph = LiberaFx.Services.Assets.BillboardGraphLibrary.Create(kind) }));
-            Console.WriteLine("Saved " + path);
-        }
         foreach (var id in new[] { LiberaFx.Services.Assets.SnowCrystalGraphLibrary.CrystalId, LiberaFx.Services.Assets.SnowCrystalGraphLibrary.LookId })
         {
             var path = Path.Combine(modules, $"{id:N}.lfxgroup");

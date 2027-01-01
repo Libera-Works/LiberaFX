@@ -43,7 +43,7 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                             <TextBlock Classes="editor-heading" Text="{DynamicResource Text.Resources.IdentityRegister}" />
                             <Border Grid.Column="1" Background="Transparent" Padding="2"
-                                    ToolTip.Tip="{DynamicResource Text.Resources.IdentityLegacyNotice}">
+                                    ToolTip.Tip="{DynamicResource Text.Resources.IdentityPathNotice}">
                                 <viewsControls:EditorIconView Icon="Info" />
                             </Border>
                         </Grid>
@@ -71,8 +71,8 @@
                                   DisplayMemberBinding="{Binding Label}"
                                   AutomationProperties.Name="{DynamicResource Text.Resources.IdentityLocation}" />
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
-                            <TextBlock Classes="editor-label" Text="{DynamicResource Text.Resources.IdentityLegacyValue}" />
-                            <TextBox Grid.Column="1" Text="{Binding LegacyValue}" IsReadOnly="True" TextWrapping="Wrap" />
+                            <TextBlock Classes="editor-label" Text="{DynamicResource Text.Resources.IdentityPathValue}" />
+                            <TextBox Grid.Column="1" Text="{Binding AuthoredPath}" IsReadOnly="True" TextWrapping="Wrap" />
                         </Grid>
                         <CheckBox IsChecked="{Binding ReplaceExistingUse}"
                                   Content="{DynamicResource Text.Resources.IdentityReplaceConfirm}" />

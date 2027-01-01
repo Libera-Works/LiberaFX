@@ -11,13 +11,13 @@ public sealed record EffectDependencyList(DependencyVertex Effect, IReadOnlyList
 {
     /// <summary>The Effect nodes met (their content belongs to their own file in the project graph).</summary>
     public IReadOnlySet<Guid> EffectNodes { get; init; } = new HashSet<Guid>();
-    /// <summary>Nodes whose slots are bound through resource identities (no legacy path edge for them).</summary>
+    /// <summary>Nodes whose slots are bound through resource identities (no path edge for them).</summary>
     public IReadOnlySet<Guid> IdentityNodes { get; init; } = new HashSet<Guid>();
 }
 
 /// <summary>
 /// #203: reads one effect's dependencies from its root graph, explicit data only: Effect node links, Graph Group
-/// instances, resource identities, and the World Field channels it reads and publishes. Slots that hold only a legacy
+/// instances, resource identities, and the World Field channels it reads and publishes. Slots that hold only a
 /// engine path are added by the editor's index (ProjectDependencyIndex), which can walk every slot.
 /// </summary>
 public static class EffectDependencies

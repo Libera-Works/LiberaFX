@@ -122,7 +122,7 @@ internal static class GroupPlacesTests
         using var catalog = new GroupAssetCatalog(new TeamProfilesService(Path.Combine(Path.GetTempPath(), $"lfx-group-places-{Guid.NewGuid():N}.json")));
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
         var particle = graph.CreateNode(Kind("CpuParticle"));
-        GroupAsset Module(Func<GraphSnapshot, bool> match) => catalog.CreatableAssets.First(asset => match(asset.Graph));
+        GroupAsset Module(Func<GraphSnapshot, bool> match) => catalog.Assets.First(asset => match(asset.Graph));
         var update = Module(content => GroupPlaces.IsUsable(content, NodePlace.CpuUpdate) && !GroupPlaces.IsUsable(content, NodePlace.Effect));
         bool Offered() => NodeCatalogViewModel.BuildEntries(graph, catalog, null).Single(entry => entry.GroupAssetId == update.Id).CanCreate;
         Require(!Offered(), $"The Effect Graph does not offer {update.Name}.");

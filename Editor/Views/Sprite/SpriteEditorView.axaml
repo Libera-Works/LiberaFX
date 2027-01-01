@@ -199,7 +199,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Expander Header="{DynamicResource Text.Sprite.LegacyGrid}" HorizontalAlignment="Stretch"
+                    <Expander Header="{DynamicResource Text.Sprite.UniformGrid}" HorizontalAlignment="Stretch"
                               IsVisible="{Binding !IsComposition}" IsExpanded="False"
                               ToolTip.Tip="{DynamicResource Text.Sprite.FrameBindingNotice}">
                         <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="5" Margin="0,6,0,0">

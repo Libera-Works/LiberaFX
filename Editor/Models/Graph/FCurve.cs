@@ -23,8 +23,6 @@ public sealed record FCurveKey(
 
 public sealed class FCurveKeyJsonConverter : JsonConverter<FCurveKey>
 {
-    private const double LegacyFramesPerSecond = 60;
-
     public override FCurveKey Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         using var document = JsonDocument.ParseValue(ref reader);
@@ -33,13 +31,10 @@ public sealed class FCurveKeyJsonConverter : JsonConverter<FCurveKey>
         var value = Number(root, "Value");
         var interpolationElement = Property(root, "Interpolation");
         var interpolation = JsonSerializer.Deserialize<CurveInterpolation>(interpolationElement.GetRawText(), options);
-        var hasSeconds = TryNumber(root, "TimeSeconds", out var timeSeconds);
-        var legacyFrame = hasSeconds ? 0 : Number(root, "Frame");
-        var slopeScale = hasSeconds ? 1 : LegacyFramesPerSecond;
         var inWeight = TryNumber(root, "InWeight", out var parsedInWeight) ? parsedInWeight : FCurve.DefaultTangentWeight;
         var outWeight = TryNumber(root, "OutWeight", out var parsedOutWeight) ? parsedOutWeight : FCurve.DefaultTangentWeight;
-        return new FCurveKey(id, hasSeconds ? timeSeconds : legacyFrame / LegacyFramesPerSecond, value,
-            Number(root, "InSlope") * slopeScale, Number(root, "OutSlope") * slopeScale, interpolation,
+        return new FCurveKey(id, Number(root, "TimeSeconds"), value,
+            Number(root, "InSlope"), Number(root, "OutSlope"), interpolation,
             inWeight, outWeight);
     }
 

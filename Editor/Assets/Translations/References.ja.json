@@ -19,7 +19,7 @@
   "References.OutgoingScope": "参照先には保存されたインスタンスの内容と登録ライブラリの現在のGroupを含み、リビジョンが異なる場合があります。使用箇所で出所を識別してください。エンジン内部依存や情報未保存のマテリアルスロットは不明です。別の出所で一致する旧パス文字列は同一性未確認の推定候補です。",
   "References.Inferred": "推定候補・同一性未確認",
   "References.Direct": "保存された直接参照",
-  "References.Legacy": "旧Unreal参照・対応付け未確認",
+  "References.NoIdentity": "パスで指定した Unreal アセット（未確認）",
   "References.Disconnected": "Unrealアセット接続なし・旧参照未確認",
   "References.Unknown": "未知の参照形式",
   "References.Unassigned": "割り当て欠落",

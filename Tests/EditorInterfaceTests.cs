@@ -97,7 +97,7 @@ internal static class EditorInterfaceTests
                 var fields = view.GetVisualDescendants().OfType<ParameterEditorHost>()
                     .Where(host => host.Compact).SelectMany(host => host.GetVisualDescendants().OfType<TextBox>()).ToArray();
                 if (fields.Length != count || fields.Any(field => !field.IsEffectivelyVisible || !field.IsEnabled) ||
-                    view.Part<ToggleButton>("DetailsToggle") is { IsEffectivelyVisible: true } || node.HasLegacyInput)
+                    view.Part<ToggleButton>("DetailsToggle") is { IsEffectivelyVisible: true } || node.HasUnnamedInput)
                     throw new InvalidOperationException(kind + " must show editable values without expanding details or exposing an input.");
                 var before = graph.History.CurrentNodeId;
                 fields[^1].Focus();
@@ -296,7 +296,7 @@ internal static class EditorInterfaceTests
                 gpuView.Part<TextBlock>("PortTypeLabel")!.Text != "GPU Particle" ||
                 !spawnView.Part<TextBlock>("PortTypeLabel")!.IsEffectivelyVisible ||
                 spawnView.Part<TextBlock>("GroupHintLabel") is { IsEffectivelyVisible: true } ||
-                gpu.HasLegacyInput || gpu.HasLegacyOutput ||
+                gpu.HasUnnamedInput || gpu.HasUnnamedOutput ||
                 graph.TryConnectNodes(gpu, target, out _, "a"))
                 throw new InvalidOperationException("GPU containers must not present or expose scalar ports.");
             localization.SelectedLanguage = localization.Languages.Single(item => item.Id == "ja");

@@ -19,7 +19,7 @@
   "References.OutgoingScope": "Outgoing references include saved instance contents and the registered current Group source, which can have different revisions; locations identify their source. Engine dependencies and material slots without saved metadata are unknown. Matching legacy text in another source is only an inferred candidate.",
   "References.Inferred": "Inferred candidate; identity not confirmed",
   "References.Direct": "Direct saved reference",
-  "References.Legacy": "Unverified legacy Unreal binding",
+  "References.NoIdentity": "Unreal asset named by its path, not verified",
   "References.Disconnected": "No Unreal asset connection; legacy binding unverified",
   "References.Unknown": "Unknown reference format",
   "References.Unassigned": "Missing assignment",

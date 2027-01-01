@@ -233,8 +233,8 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         {
             var status = InspectorPluginService.Shared.Status;
             if (Environment.GetEnvironmentVariable("LIBERAFX_INSPECTOR_PLUGINS") != "1") return status;
-            var legacy = InspectorEditors.Warnings;
-            return legacy.Count == 0 ? status : string.Join(Environment.NewLine, new[] { status }.Concat(legacy));
+            var warnings = InspectorEditors.Warnings;
+            return warnings.Count == 0 ? status : string.Join(Environment.NewLine, new[] { status }.Concat(warnings));
         }
     }
 

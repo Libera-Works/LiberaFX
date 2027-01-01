@@ -15,9 +15,6 @@ internal static class StandardModuleTests
     private static readonly Guid VelocityStepId = Guid.Parse("29000000-0000-4000-8000-000000000002");
     private static readonly Guid InitialVelocityId = Guid.Parse("29000000-0000-4000-8000-000000000003");
     private static readonly Guid EffectCurveId = Guid.Parse("29000000-0000-4000-8000-000000000004");
-    private static readonly Guid WorldLookAtId = Guid.Parse("b17b0000-0000-4000-8000-000000000001");
-    private static readonly Guid SphericalBillboardId = Guid.Parse("b17b0000-0000-4000-8000-000000000002");
-    private static readonly Guid TreeBillboardId = Guid.Parse("b17b0000-0000-4000-8000-000000000003");
 
     public static void Run(string? fixtureDirectory = null)
     {
@@ -42,8 +39,7 @@ internal static class StandardModuleTests
         using var catalog = new GroupAssetCatalog(profiles, modulesDirectory);
         var expectedIds = new HashSet<Guid>
         {
-            PositionStepId, VelocityStepId, InitialVelocityId, EffectCurveId,
-            WorldLookAtId, SphericalBillboardId, TreeBillboardId
+            PositionStepId, VelocityStepId, InitialVelocityId, EffectCurveId, BillboardGraphLibrary.AssetId
         };
         var standard = catalog.Assets.Where(asset => expectedIds.Contains(asset.Id)).ToArray();
         if (standard.Length != expectedIds.Count || standard.Any(asset =>
@@ -74,33 +70,23 @@ internal static class StandardModuleTests
         nodeList.SearchText = "樹木";
         if (!nodeList.Groups.SelectMany(group => group.Nodes).Any(entry => entry.GroupAssetId == BillboardGraphLibrary.AssetId))
         {
-            throw new InvalidOperationException("The unified Billboard was not searchable by legacy Japanese keywords.");
+            throw new InvalidOperationException("The unified Billboard was not searchable by its Japanese keywords.");
         }
         var unified = workspace.CreateGroupAssetNode(BillboardGraphLibrary.AssetId, 120, 100);
         using (var unifiedPane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(workspace)))
         {
-            if (unified.ChildGraph?.ExposedItems?.Count != 9 || !unifiedPane.Parameters.Any(parameter =>
+            var descriptions = catalog.Metadata(BillboardGraphLibrary.AssetId)!.Parameters
+                .Select(item => LocalizationService.Shared.GetOrDefault(item.DescriptionKey, string.Empty)).ToHashSet(StringComparer.Ordinal);
+            if (unified.ChildGraph?.ExposedItems?.Count != 9 || unifiedPane.Parameters.Count != 9 ||
+                unifiedPane.Parameters.Any(parameter => !descriptions.Contains(parameter.Description)) || !unifiedPane.Parameters.Any(parameter =>
                     GraphEnumDefinition.TryGetTypeId(parameter.Type, out _)))
             {
-                throw new InvalidOperationException("The unified Billboard did not expose its enum control.");
+                throw new InvalidOperationException("The unified Billboard did not expose its enum control and all its parameters with their descriptions.");
             }
         }
 
-        foreach (var id in new[] { WorldLookAtId, SphericalBillboardId, TreeBillboardId })
-        {
-            var inserted = workspace.CreateGroupAssetNode(id, 120, 100);
-            var billboardPane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(workspace));
-            var localizedDescriptions = catalog.Metadata(id)!.Parameters
-                .Select(item => LocalizationService.Shared.GetOrDefault(item.DescriptionKey, string.Empty))
-                .ToHashSet(StringComparer.Ordinal);
-            if (inserted.GroupAsset?.Id != id || inserted.ChildGraph?.ExposedItems?.Count != 8 ||
-                billboardPane.Parameters.Count != 8 ||
-                billboardPane.Parameters.Any(parameter => !localizedDescriptions.Contains(parameter.Description)))
-                throw new InvalidOperationException($"Standard billboard {id} was not insertable with all public parameters.");
-        }
-
         var positionAsset = catalog.Load(PositionStepId);
-        var sourceHashes = expectedIds.ToDictionary(id => id, id => SHA256.HashData(File.ReadAllBytes(
+        var sourceHashes = expectedIds.Where(id => id != BillboardGraphLibrary.AssetId).ToDictionary(id => id, id => SHA256.HashData(File.ReadAllBytes(
             Path.Combine(modulesDirectory, id.ToString("N") + GroupAssetLibrary.FileExtension))));
         var group = workspace.CreateGroupAssetNode(PositionStepId, 120, 100);
         var groupId = group.Id;
@@ -286,32 +272,19 @@ internal static class StandardModuleTests
 
     private static void VerifyBillboardAssets(GroupAssetCatalog catalog)
     {
-        foreach (var (id, kind, expectedName) in new[]
-                 {
-                     (WorldLookAtId, "WorldLookAt", "World Look At"),
-                     (SphericalBillboardId, "SphericalBillboard", "Spherical Billboard"),
-                     (TreeBillboardId, "TreeBillboard", "Tree Billboard")
-                 })
-        {
-            var asset = catalog.Load(id);
-            var metadata = catalog.Metadata(id)
-                ?? throw new InvalidOperationException($"Billboard metadata for {kind} was not loaded.");
-            if (asset.Name != expectedName ||
-                !SavedGraph.Same(asset.Graph, BillboardGraphLibrary.Create(kind)) ||
-                asset.Graph.ExposedItems?.Count != 8 || metadata.Parameters.Count != 8 ||
-                !metadata.Parameters.Select(item => item.ItemId).ToHashSet()
-                    .SetEquals(asset.Graph.ExposedItems!.Select(item => item.Id)) ||
-                !asset.Graph.Nodes.Any(node => GroupBoundarySchema.IsOutput(node.Kind) && node.Name == "World Matrix") ||
-                !asset.Graph.Nodes.Any(node => GroupBoundarySchema.IsOutput(node.Kind) && node.Name == "Valid"))
-                throw new InvalidOperationException($"The registered {kind} asset does not match its public graph interface.");
-
-            var defaults = asset.Graph.Nodes.Where(node => GroupBoundarySchema.IsInput(node.Kind))
-                .ToDictionary(node => node.Name);
-            AssertVectorInput(defaults, "Target", [1, 0, 0]);
-            AssertVectorInput(defaults, "World Up", [0, 0, 1]);
-            AssertVectorInput(defaults, "Local Forward", [1, 0, 0]);
-            AssertVectorInput(defaults, "Local Up", [0, 0, 1]);
-        }
+        var asset = catalog.Load(BillboardGraphLibrary.AssetId);
+        var metadata = catalog.Metadata(BillboardGraphLibrary.AssetId)
+            ?? throw new InvalidOperationException("Billboard metadata was not loaded.");
+        if (asset.Name != "Billboard" || asset.Graph.ExposedItems?.Count != 9 ||
+            !metadata.Parameters.Select(item => item.ItemId).ToHashSet().SetEquals(asset.Graph.ExposedItems!.Select(item => item.Id)) ||
+            !asset.Graph.Nodes.Any(node => GroupBoundarySchema.IsOutput(node.Kind) && node.Name == "World Matrix") ||
+            !asset.Graph.Nodes.Any(node => GroupBoundarySchema.IsOutput(node.Kind) && node.Name == "Valid"))
+            throw new InvalidOperationException("The registered Billboard does not match its public graph interface.");
+        var defaults = asset.Graph.Nodes.Where(node => GroupBoundarySchema.IsInput(node.Kind)).ToDictionary(node => node.Name);
+        AssertVectorInput(defaults, "Target", [1, 0, 0]);
+        AssertVectorInput(defaults, "World Up", [0, 0, 1]);
+        AssertVectorInput(defaults, "Local Forward", [1, 0, 0]);
+        AssertVectorInput(defaults, "Local Up", [0, 0, 1]);
 
         static void AssertVectorInput(
             IReadOnlyDictionary<string, GraphNodeSnapshot> inputs, string name, double[] expected)

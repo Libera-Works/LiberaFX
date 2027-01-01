@@ -11,52 +11,48 @@ using LiberaFx.Converter.Cpu;
 
 internal static class BillboardGroupTests
 {
+    // The values of the enum BillboardMode.
+    private const int Spherical = 0, AxisLocked = 1, LookAt = 2;
+
     public static void Run(string? directory)
     {
         if (directory is not null) Directory.CreateDirectory(directory);
-        foreach (var kind in new[] { "WorldLookAt", "SphericalBillboard", "TreeBillboard" })
+        foreach (var mode in new[] { Spherical, AxisLocked, LookAt })
         {
-            Case("canonical", kind, [0, 0, 0], [1, 0, 0], [0, 0, 1]);
-            Case("elevated", kind, [3, -4, 2], [-2, 5, 9], [0, 0, 1]);
-            Case("y-up", kind, [3, -4, 2], [-2, 5, 9], [0, 1, 0]);
-            Case("coincident", kind, [3, -4, 2], [3, -4, 2], [0, 0, 1]);
-            Case("parallel", kind, [0, 0, 0], [0, 0, 9], [0, 0, 1]);
-            Case("zero-up", kind, [0, 0, 0], [1, 0, 0], [0, 0, 0]);
-            Case("near-zero", kind, [0, 0, 0], [1e-10, 0, 0], [0, 0, 1]);
-            Case("mesh-z", kind, [3, -4, 2], [-2, 5, 9], [0, 0, 1], [0, 0, 1], [0, 1, 0]);
-            Case("pivot-scale", kind, [3, -4, 2], [-2, 5, 9], [0, 0, 1], scale: [-2, 3, 0.5], pivot: [1, -2, 3]);
-            Case("invalid-local-axes", kind, [0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 0], [1, 0, 1]);
+            Case("canonical", mode, [0, 0, 0], [1, 0, 0], [0, 0, 1]);
+            Case("elevated", mode, [3, -4, 2], [-2, 5, 9], [0, 0, 1]);
+            Case("y-up", mode, [3, -4, 2], [-2, 5, 9], [0, 1, 0]);
+            Case("coincident", mode, [3, -4, 2], [3, -4, 2], [0, 0, 1]);
+            Case("parallel", mode, [0, 0, 0], [0, 0, 9], [0, 0, 1]);
+            Case("zero-up", mode, [0, 0, 0], [1, 0, 0], [0, 0, 0]);
+            Case("near-zero", mode, [0, 0, 0], [1e-10, 0, 0], [0, 0, 1]);
+            Case("mesh-z", mode, [3, -4, 2], [-2, 5, 9], [0, 0, 1], [0, 0, 1], [0, 1, 0]);
+            Case("pivot-scale", mode, [3, -4, 2], [-2, 5, 9], [0, 0, 1], scale: [-2, 3, 0.5], pivot: [1, -2, 3]);
+            Case("invalid-local-axes", mode, [0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 0], [1, 0, 1]);
         }
-        Case("spherical-elevated", "Billboard", [3, -4, 2], [-2, 5, 9], [0, 0, 1], mode: 0);
-        Case("axial-elevated", "Billboard", [3, -4, 2], [-2, 5, 9], [0, 0, 1], mode: 1);
-        Case("look-at-elevated", "Billboard", [3, -4, 2], [-2, 5, 9], [0, 0, 1], mode: 2);
         VerifyAuthoring();
         if (directory is not null) ExportMovingCamera(directory);
         Console.WriteLine("Billboard ordinary-Group axes, invalid inputs, project history, copying and compiler fixtures passed.");
 
-        void Case(string name, string kind, double[] position, double[] target, double[] up,
-            double[]? forward = null, double[]? localUp = null, double[]? scale = null, double[]? pivot = null,
-            int? mode = null)
+        void Case(string name, int mode, double[] position, double[] target, double[] up,
+            double[]? forward = null, double[]? localUp = null, double[]? scale = null, double[]? pivot = null)
         {
             forward ??= [1, 0, 0]; localUp ??= [0, 0, 1]; scale ??= [1, 1, 1]; pivot ??= [0, 0, 0];
             var values = new Dictionary<string, double[]> { ["Position"] = position, ["Target"] = target,
                 ["World Up"] = up, ["Local Forward"] = forward, ["Local Up"] = localUp, ["Scale"] = scale, ["Pivot"] = pivot };
-            var child = BillboardGraphLibrary.Create(kind);
+            var child = BillboardGraphLibrary.Create();
             child = child with { Nodes = child.Nodes.Select(node => values.TryGetValue(node.Name, out var value)
                 ? node with { Parameters = [new("value", "vector3", JsonSerializer.SerializeToElement(value))] } : node).ToArray() };
             var groupDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.GraphGroup);
-            var group = new GraphNodeSnapshot(Guid.NewGuid(), groupDefinition.Kind, kind, 0, 0,
+            var group = new GraphNodeSnapshot(Guid.NewGuid(), groupDefinition.Kind, "Billboard", 0, 0,
                 groupDefinition.PortType, groupDefinition.PortCategory, ChildGraph: child,
-                GroupOverrides: mode is { } selected
-                    ? [new(child.ExposedItems!.Single(item => item.Name == "Mode").Id,
-                        [new(JsonSerializer.SerializeToElement(selected))])]
-                    : null);
+                GroupOverrides: Mode(child, mode));
             var graph = new GraphSnapshot([group], []);
             GraphValidator.Validate(graph);
             Require(GraphTypeDiagnostics.Analyze(graph).Count == 0, "Billboards must use compatible ordinary primitive connections.");
             var program = VfxProgram.Compile(graph);
             var direction = Sub(target, position);
-            if (kind == "TreeBillboard" || mode == 1)
+            if (mode == AxisLocked)
             {
                 var axis = Unit(up);
                 direction = Sub(direction, Scale(axis, Dot(direction, axis)));
@@ -73,7 +69,7 @@ internal static class BillboardGroupTests
                 world = Multiply(Multiply(expected!, inverseLocal), adjustment);
             }
             if (directory is null) return;
-            var stem = Path.Combine(directory, $"{kind}-{name}");
+            var stem = Path.Combine(directory, $"{new[] { "Spherical", "AxisLocked", "LookAt" }[mode]}-{name}");
             File.WriteAllBytes(stem + ".lfxp", EffectBinary.Compile(graph));
             var boundaryGraph = GroupBoundaryLowering.Lower(GroupExposedItems.Materialize(graph));
             using var writer = new StreamWriter(stem + ".checks");
@@ -102,14 +98,14 @@ internal static class BillboardGroupTests
         using var catalog = new GroupAssetCatalog(new TeamProfilesService(Path.Combine(directory, "engine-profiles.json")));
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
         var groupDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.GraphGroup);
-        var groups = new[] { "SphericalBillboard", "TreeBillboard" }.Select((kind, index) =>
+        var groups = new[] { Spherical, AxisLocked }.Select((mode, index) =>
         {
-            var child = BillboardGraphLibrary.Create(kind);
+            var child = GroupCompilationResolver.Clone(BillboardGraphLibrary.Create(), Guid.NewGuid(), out _); // two in one graph
             child = child with { Nodes = child.Nodes.Select(node => node.Name is "Position" or "Scale" ?
                 node with { Parameters = [new("value", "vector3", JsonSerializer.SerializeToElement(
                     node.Name == "Position" ? new[] { index == 0 ? -3d : 3d, 0d, 0d } : new[] { 1.2, 0.25, 0.5 }))] } : node).ToArray() };
-            return new GraphNodeSnapshot(Guid.NewGuid(), groupDefinition.Kind, kind, 100, index * 300,
-                groupDefinition.PortType, groupDefinition.PortCategory, ChildGraph: child);
+            return new GraphNodeSnapshot(Guid.NewGuid(), groupDefinition.Kind, mode == Spherical ? "Spherical" : "Axis locked", 100, index * 300,
+                groupDefinition.PortType, groupDefinition.PortCategory, ChildGraph: child, GroupOverrides: Mode(child, mode));
         }).ToArray();
         workspace.InitializeFromSnapshot(new([.. author.Snapshot.Nodes, .. groups], author.Snapshot.Connections));
         var draws = new List<Guid>();
@@ -212,8 +208,9 @@ internal static class BillboardGroupTests
     private static void VerifyAuthoring()
     {
         var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.GraphGroup);
-        var snapshot = new GraphSnapshot([new(Guid.NewGuid(), definition.Kind, "Tree", 0, 0,
-            definition.PortType, definition.PortCategory, ChildGraph: BillboardGraphLibrary.Create("TreeBillboard"))], []);
+        var child = BillboardGraphLibrary.Create();
+        var snapshot = new GraphSnapshot([new(Guid.NewGuid(), definition.Kind, "Billboard", 0, 0,
+            definition.PortType, definition.PortCategory, ChildGraph: child, GroupOverrides: Mode(child, AxisLocked))], []);
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         workspace.InitializeFromSnapshot(snapshot);
         var group = workspace.Nodes.Single();
@@ -232,6 +229,9 @@ internal static class BillboardGroupTests
         GraphValidator.Validate(nested);
         _ = VfxProgram.Compile(nested);
     }
+
+    private static GroupInstanceValue[] Mode(GraphSnapshot billboard, int mode) =>
+        [new(billboard.ExposedItems!.Single(item => item.Name == "Mode").Id, [new(JsonSerializer.SerializeToElement(mode))])];
 
     private static double Dot(double[] a, double[] b) => a.Zip(b).Sum(pair => pair.First * pair.Second);
     private static double[] Scale(double[] value, double factor) => value.Select(lane => lane * factor).ToArray();

@@ -68,7 +68,7 @@ internal static class McpAuthoringTransitionTests
             using (await client.SendAsync("tools/list")) { }
             var group = await Create("SpawnableGroup");
             var scalar = await Create("Float");
-            Require(!graph.GetNode(scalar).HasLegacyInput, "Scalar must offer only its output.");
+            Require(!graph.GetNode(scalar).HasUnnamedInput, "Scalar must offer only its output.");
             using (await Call("libera_graph_move_into_group", new { nodeIds = new[] { scalar }, groupId = group })) { }
             Require(graph.Nodes.All(n => n.Id != scalar) && graph.GetNode(group).ChildGraph!.Nodes.Any(n => n.Id == scalar),
                 "MCP move must update parent and child immediately.");
@@ -83,9 +83,9 @@ internal static class McpAuthoringTransitionTests
                 if (i == 0)
                 {
                     var signal = await Create("Signal");
-                    Require(!graph.GetNode(signal).HasLegacyInput, "Signal entry must offer only its output.");
+                    Require(!graph.GetNode(signal).HasUnnamedInput, "Signal entry must offer only its output.");
                     var vector = await Create("FloatX3");
-                    Require(!graph.GetNode(vector).HasLegacyInput, "Vector constant must offer only its output.");
+                    Require(!graph.GetNode(vector).HasUnnamedInput, "Vector constant must offer only its output.");
                 }
                 using (await Call("libera_graph_read", new { })) { }
                 using (await Call("libera_graph_up", new { })) { }

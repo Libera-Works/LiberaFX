@@ -35,14 +35,10 @@ public sealed class ThemeSettingsService
     private readonly Dictionary<string, SchemeFile> _schemes = new(StringComparer.Ordinal);
     private readonly string _settingsPath = Path.Combine(
         AppDataDirectory.Root, "LiberaFx", "settings.json");
-    private readonly string _legacySettingsPath = Path.Combine(
-        AppDataDirectory.Root, "EffectTool", "settings.json");
 
     /// <summary>The editor's own schemes (#599). The first is the one of who never picked another.</summary>
     public const string SmokyQuartz = "LiberaFX - Smoky Quartz", Amethyst = "LiberaFX - Amethyst", Moonstone = "LiberaFX - Moonstone";
     private static readonly Dictionary<string, string> BuiltInFiles = new() { [SmokyQuartz] = "SmokyQuartz", [Amethyst] = "Amethyst", [Moonstone] = "Moonstone", ["System"] = "System" };
-    // What two of them were called before, in a settings file and in a folder of an older editor.
-    private static readonly Dictionary<string, string> FormerNames = new(StringComparer.Ordinal) { ["LiberaDark"] = Amethyst, ["LiberaLight"] = Moonstone };
 
     public ThemeSettings Current { get; private set; }
     public IReadOnlyList<string> ColorSchemes { get; }
@@ -98,7 +94,6 @@ public sealed class ThemeSettingsService
                 {
                     var scheme = JsonSerializer.Deserialize<SchemeFile>(File.ReadAllText(path), SerializerOptions);
                     ValidateScheme(scheme);
-                    if (FormerNames.ContainsKey(scheme!.Name!)) continue; // left by an older editor in the same folder
                     if (!_schemes.TryAdd(scheme!.Name!, scheme))
                     {
                         Trace.TraceWarning("Duplicate color scheme: {0}", path);
@@ -152,17 +147,9 @@ public sealed class ThemeSettingsService
     {
         try
         {
-            var path = File.Exists(_settingsPath) ? _settingsPath : _legacySettingsPath;
-            if (File.Exists(path))
+            if (File.Exists(_settingsPath))
             {
-                var saved = File.ReadAllText(path);
-                var settings = JsonSerializer.Deserialize<ThemeSettings>(saved, SerializerOptions);
-                using var file = JsonDocument.Parse(saved);
-                if (settings is not null && !file.RootElement.TryGetProperty(RevisionKey, out _))
-                {
-                    settings = Renew(settings);
-                    if (_schemes.ContainsKey(settings.ColorScheme)) TrySave(settings);
-                }
+                var settings = JsonSerializer.Deserialize<ThemeSettings>(File.ReadAllText(_settingsPath), SerializerOptions);
                 if (settings is not null && _schemes.ContainsKey(settings.ColorScheme) &&
                     Enum.IsDefined(settings.AccentPalette))
                 {
@@ -182,34 +169,12 @@ public sealed class ThemeSettingsService
         return new ThemeSettings(SmokyQuartz, AccentPalette.SchemeDefault);
     }
 
-    private const string RevisionKey = "Revision";
-    private const int Revision = 2;
-    private const double FormerDefaultFontSize = 14;
-
-    /// <summary>
-    /// The settings of an editor before #599. The file is there only when somebody changed something in the appearance, so its scheme stays,
-    /// under the new name. A font size of 14 was the default, not a choice: it becomes the default of now.
-    /// </summary>
-    private static ThemeSettings Renew(ThemeSettings old) => old with
-    {
-        ColorScheme = FormerNames.GetValueOrDefault(old.ColorScheme ?? "", old.ColorScheme ?? ""),
-        FontSize = old.FontSize == FormerDefaultFontSize ? ThemeSettings.DefaultFontSize : old.FontSize
-    };
-
-    private void TrySave(ThemeSettings settings)
-    {
-        try { Save(settings); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Trace.TraceWarning("Could not renew appearance settings: {0}", ex.Message); }
-    }
-
     private void Save(ThemeSettings settings)
     {
         var directory = Path.GetDirectoryName(_settingsPath)
             ?? throw new InvalidOperationException("The settings directory could not be resolved.");
         Directory.CreateDirectory(directory);
-        var file = JsonSerializer.SerializeToNode(settings, SerializerOptions)!.AsObject();
-        file[RevisionKey] = Revision;
-        File.WriteAllText(_settingsPath, file.ToJsonString(SerializerOptions));
+        File.WriteAllText(_settingsPath, JsonSerializer.Serialize(settings, SerializerOptions));
     }
 
     private void ValidateSettings(ThemeSettings settings)

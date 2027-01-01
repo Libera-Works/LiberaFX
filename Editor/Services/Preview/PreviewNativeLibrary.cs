@@ -35,8 +35,8 @@ internal static class PreviewNativeLibrary
                     }
                     if (path is null && !OperatingSystem.IsWindows())
                     {
-                        var legacyCandidate = Path.Combine(dir.FullName, "Core", "build-native", fileName);
-                        if (File.Exists(legacyCandidate)) path = legacyCandidate;
+                        var singleConfig = Path.Combine(dir.FullName, "Core", "build-native", fileName);
+                        if (File.Exists(singleConfig)) path = singleConfig;
                     }
                     if (path is not null) break;
                 }

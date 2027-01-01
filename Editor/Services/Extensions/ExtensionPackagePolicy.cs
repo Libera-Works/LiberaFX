@@ -19,7 +19,7 @@ internal static partial class ExtensionPackagePolicy
             .SelectMany(Directory.GetDirectories).Order(StringComparer.Ordinal).ToArray();
     }
 
-    internal static string Fingerprint(string directory, bool recursive = true, bool legacy = false)
+    internal static string Fingerprint(string directory, bool recursive = true)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var length = new byte[sizeof(int)];
@@ -37,11 +37,8 @@ internal static partial class ExtensionPackagePolicy
             hash.AppendData(length);
             hash.AppendData(name);
             using var stream = File.OpenRead(path);
-            if (!legacy)
-            {
-                BinaryPrimitives.WriteInt64LittleEndian(contentLength, stream.Length);
-                hash.AppendData(contentLength);
-            }
+            BinaryPrimitives.WriteInt64LittleEndian(contentLength, stream.Length);
+            hash.AppendData(contentLength);
             totalBytes += stream.Length;
             if (totalBytes > 512L * 1024 * 1024)
                 throw new InvalidDataException("Extension package exceeds 512 MiB.");

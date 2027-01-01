@@ -280,9 +280,9 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public int InputColumnSpan => Definition.OutputPorts is not null && OutputPorts.Count == 0 ? 3 : 1;
     // These are authored sources. Keep old relay connections readable in saved projects,
     // but do not offer an input connector on new constant/event nodes.
-    public bool HasLegacyInput => HasPorts && Definition.InputPorts is null &&
+    public bool HasUnnamedInput => HasPorts && Definition.InputPorts is null &&
         BaseDefinition.Kind.Value is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Int32" or "Bool" or "Signal" or "OwnerMatrix");
-    public bool HasVisibleLegacyInput => HasLegacyInput && (IsAdvancedExpanded ||
+    public bool HasVisibleUnnamedInput => HasUnnamedInput && (IsAdvancedExpanded ||
         !Definition.IsAdvancedInput(null) || _workspace.Connections.Any(c => c.Target == this && c.TargetPortId is null));
     public bool HasCustomInputs => HasPorts && ConstantKind is null && Definition.InputPorts is { Count: > 0 };
     public bool ShowInlineDynamicInputs => HasDynamicInputs;
@@ -325,10 +325,10 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         {
             var maxInput = HasCustomInputs
                 ? VisibleInputPorts.Select(p => p.Name.Length).DefaultIfEmpty(0).Max()
-                : (HasVisibleLegacyInput ? 6 : 0);
+                : (HasVisibleUnnamedInput ? 6 : 0);
             var maxOutput = HasCustomOutputs
                 ? VisibleOutputPorts.Select(p => p.Name.Length).DefaultIfEmpty(0).Max()
-                : (HasLegacyOutput ? 6 : 0);
+                : (HasUnnamedOutput ? 6 : 0);
             var left = maxInput > 0 ? maxInput * 7.5 + 32 : 0;
             var right = maxOutput > 0 ? maxOutput * 7.5 + 32 : 0;
             var needed = (left > 0 && right > 0)
@@ -487,7 +487,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     }
 
     public bool HasAdvanced => VisibleParameters(Definition).Any(parameter => parameter.Advanced) ||
-        (HasLegacyInput && Definition.IsAdvancedInput(null)) ||
+        (HasUnnamedInput && Definition.IsAdvancedInput(null)) ||
         (Definition.InputPorts?.Any(port => Definition.IsAdvancedInput(port.Id)) ?? false) ||
         OutputPorts.Any(port => port.Advanced);
 
@@ -629,7 +629,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(VisibleInlineParameters));
         OnPropertyChanged(nameof(ConnectedAdvancedInlineParameters));
         OnPropertyChanged(nameof(ShowConnectedAdvancedInlineParameters));
-        OnPropertyChanged(nameof(HasVisibleLegacyInput));
+        OnPropertyChanged(nameof(HasVisibleUnnamedInput));
         OnPropertyChanged(nameof(OutputColumn));
         OnPropertyChanged(nameof(OutputColumnSpan));
         OnPropertyChanged(nameof(RenderedWidth));
@@ -1011,12 +1011,12 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(InputPorts));
         OnPropertyChanged(nameof(VisibleInputPortItems));
         OnPropertyChanged(nameof(HasCustomInputs));
-        OnPropertyChanged(nameof(HasLegacyInput));
+        OnPropertyChanged(nameof(HasUnnamedInput));
         OnPropertyChanged(nameof(HasParameters));
         OnPropertyChanged(nameof(OutputPorts));
         OnPropertyChanged(nameof(RenderedWidth));
         OnPropertyChanged(nameof(HasCustomOutputs));
-        OnPropertyChanged(nameof(HasLegacyOutput));
+        OnPropertyChanged(nameof(HasUnnamedOutput));
         OnPropertyChanged(nameof(CanAddSequenceOutput));
         OnPropertyChanged(nameof(CanRemoveSequenceOutput));
         OnPropertyChanged(nameof(CanAddDynamicInput));
@@ -1065,8 +1065,8 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(RenderedWidth));
         OnPropertyChanged(nameof(HasCustomInputs));
         OnPropertyChanged(nameof(HasCustomOutputs));
-        OnPropertyChanged(nameof(HasLegacyInput));
-        OnPropertyChanged(nameof(HasLegacyOutput));
+        OnPropertyChanged(nameof(HasUnnamedInput));
+        OnPropertyChanged(nameof(HasUnnamedOutput));
         RefreshLocalizedText();
     }
 

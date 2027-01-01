@@ -34,7 +34,6 @@ internal static class TimelineTests
         VerifyCpuAndGpuStageNodesAndCustomAttributes();
         if (Environment.GetEnvironmentVariable("LIBERAFX_UNREAL_FCURVE_FIXTURE") is { Length: > 0 } fixtureDirectory)
             ExportUnrealCurveRenderFixture(fixtureDirectory);
-        VerifyLegacyFrameCurveMigration();
         using var playback = new EditorPlayback();
         var active = new ActiveGraphProvider(graph);
         var timeline = new TimelineViewModel(active, playback);
@@ -241,19 +240,6 @@ internal static class TimelineTests
                 }
             }
         }));
-    }
-
-    private static void VerifyLegacyFrameCurveMigration()
-    {
-        var options = new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } };
-        var key = JsonSerializer.Deserialize<FCurveKey>(
-            """{"Id":"00000000-0000-0000-0000-000000000001","Frame":60,"Value":1,"InSlope":0.1,"OutSlope":0.2,"Interpolation":"Cubic"}""",
-            options)!;
-        var saved = JsonSerializer.Serialize(key, options);
-        if (key.TimeSeconds != 1 || key.InSlope != 6 || key.OutSlope != 12 ||
-            !saved.Contains("TimeSeconds", StringComparison.Ordinal) ||
-            saved.Contains("\"Frame\"", StringComparison.Ordinal))
-            throw new InvalidOperationException("Legacy frame-based F-Curve keys did not migrate to seconds.");
     }
 
     private static void VerifySplitKeyMoveAndWeightedCubic()

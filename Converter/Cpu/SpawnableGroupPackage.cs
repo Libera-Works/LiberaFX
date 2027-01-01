@@ -1010,12 +1010,12 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
                 IReadOnlyList<Guid> instancePath, IReadOnlyList<int> materialSlots) =>
                 inner.ValidateRenderNode(nodeId, parameters, Combine(nodeId, instancePath), materialSlots);
 
-            public string ResolvePath(Guid nodeId, string location, string kind, string legacyValue) =>
-                ResolvePath(nodeId, location, kind, legacyValue, Array.Empty<Guid>());
+            public string ResolvePath(Guid nodeId, string location, string kind, string path) =>
+                ResolvePath(nodeId, location, kind, path, Array.Empty<Guid>());
 
-            public string ResolvePath(Guid nodeId, string location, string kind, string legacyValue,
+            public string ResolvePath(Guid nodeId, string location, string kind, string path,
                 IReadOnlyList<Guid> instancePath) =>
-                inner.ResolvePath(nodeId, location, kind, legacyValue, Combine(nodeId, instancePath));
+                inner.ResolvePath(nodeId, location, kind, path, Combine(nodeId, instancePath));
 
             public (string Name, int Association, int Index)? ResolveParameter(
                 Guid nodeId, string pinId, int slot, string kind) =>
