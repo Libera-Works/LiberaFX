@@ -130,7 +130,6 @@ private:
             godot::StringName name;
             Input input{};
             godot::Ref<godot::Texture2D> texture;
-            godot::Variant::Type type = godot::Variant::NIL;
         };
         std::array<std::uint8_t, 16> nodeId{};
         std::string assetIdentity;

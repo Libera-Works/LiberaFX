@@ -214,23 +214,6 @@ auto PackageRenderRenderer::makeCpuBatch(godot::Node3D& parent, const godot::Ref
     return Result::Ok;
 }
 
-namespace
-{
-// A material parameter's value from its lanes, as the parameter's Godot type.
-auto parameterValue(godot::Variant::Type type, const std::array<double, 4>& lanes) -> godot::Variant
-{
-    if (type == godot::Variant::FLOAT)
-    {
-        return godot::Variant(lanes[0]);
-    }
-    if (type == godot::Variant::COLOR)
-    {
-        return godot::Variant(godot::Color(lanes[0], lanes[1], lanes[2], lanes[3]));
-    }
-    return godot::Variant(godot::Vector4(lanes[0], lanes[1], lanes[2], lanes[3]));
-}
-} // namespace
-
 // A CPU model renderer: one MultiMesh of the bound model (with its material overrides and
 // authored parameters); each instance is a particle placed and coloured by the Render Graph.
 // A Procedural Model takes its mesh from the procedural scope on the first update. first (#300): the draw this one is a
@@ -320,7 +303,7 @@ auto PackageRenderRenderer::setMaterialValues(const Draw& draw, const RenderInst
     for (const auto& parameter : draw.parameters)
         if (parameter.texture.is_null())
             materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name,
-                parameterValue(parameter.type, parameter.input.defaults));
+                render_detail::uniformValue(parameter.input.defaults, parameter.input.width));
     // Generated textures (Fluid 2D outputs) bound to the renderer's Engine Material, from this scope's producer.
     for (const auto& binding : draw.generatedTextures)
     {
@@ -409,7 +392,7 @@ auto PackageRenderRenderer::updateCpuModelInputs(SpawnableHost& host, const Spaw
                 return Result::NonFinite;
             }
         }
-        material->second->set_shader_parameter(parameter.name, parameterValue(parameter.type, lanes));
+        material->second->set_shader_parameter(parameter.name, render_detail::uniformValue(lanes, input.width));
     }
     return Result::Ok;
 }
@@ -440,7 +423,7 @@ auto PackageRenderRenderer::modelKey(const godot::Ref<godot::Mesh>& mesh, const 
         key.append(parameter.slot);
         key.append(parameter.name);
         if (parameter.texture.is_valid()) key.append(shared_materials::id(parameter.texture));
-        else key.append(parameterValue(parameter.type, parameter.input.defaults));
+        else key.append(render_detail::uniformValue(parameter.input.defaults, parameter.input.width));
     }
     return key;
 }
@@ -530,13 +513,12 @@ auto PackageRenderRenderer::prepareModelMesh(const draw::Model& model, const Mes
     {
         if (parameter.texture.is_valid()) continue;
         materials.shaderMaterials.at(parameter.slot)->set_shader_parameter(parameter.name,
-            parameterValue(parameter.type, parameter.input.defaults));
+            render_detail::uniformValue(parameter.input.defaults, parameter.input.width));
         if (parameter.input.connected)
         {
             auto input = GpuModelInput{};
             input.slot = parameter.slot;
             input.name = parameter.name;
-            input.type = parameter.type;
             input.source = parameter.input.sourceNodeId;
             input.component = parameter.input.sourceComponent;
             input.width = parameter.input.width;

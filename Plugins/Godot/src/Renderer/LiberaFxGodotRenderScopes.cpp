@@ -117,16 +117,7 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                     {
                         return paramResult;
                     }
-                    if (parameter.input.width == 1)
-                    {
-                        renderable.ribbon->setShaderParameter(parameter.name, static_cast<float>(values[0]));
-                    }
-                    else
-                    {
-                        renderable.ribbon->setShaderParameter(parameter.name,
-                            godot::Vector4(static_cast<float>(values[0]), static_cast<float>(values[1]),
-                                static_cast<float>(values[2]), static_cast<float>(values[3])));
-                    }
+                    renderable.ribbon->setShaderParameter(parameter.name, render_detail::uniformValue(values, parameter.input.width));
                 }
             }
             if (renderable.ribbon)

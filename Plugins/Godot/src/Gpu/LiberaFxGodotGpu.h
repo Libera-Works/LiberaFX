@@ -41,7 +41,6 @@ struct GeneratedGpuDrawTexture final {
 struct GpuModelInput final {
     std::int32_t slot = 0;
     godot::StringName name;
-    godot::Variant::Type type = godot::Variant::VECTOR4;
     std::array<std::uint8_t, 16> source{};
     std::uint8_t component = 0;
     std::uint8_t width = 0;

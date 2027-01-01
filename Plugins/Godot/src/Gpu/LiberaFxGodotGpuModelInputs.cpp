@@ -1,9 +1,8 @@
 // A GPU model's Material pin inputs wired to graph values: per scope material copies, set every frame.
 #include "LiberaFxGodotGpuInternal.h"
+#include "../Renderer/LiberaFxGodotRenderDetail.h"
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
-#include <godot_cpp/variant/color.hpp>
-#include <godot_cpp/variant/vector4.hpp>
 #include <cmath>
 
 namespace liberafx::godot_adapter::gpu_detail
@@ -90,20 +89,7 @@ auto updateGpuModelInputs(Emitter& emitter, SpawnableHost& host) -> Result
                 return Result::NonFinite;
             }
         }
-        auto value = godot::Variant{};
-        if (input.type == godot::Variant::FLOAT)
-        {
-            value = lanes[0];
-        }
-        else if (input.type == godot::Variant::COLOR)
-        {
-            value = godot::Color(lanes[0], lanes[1], lanes[2], lanes[3]);
-        }
-        else
-        {
-            value = godot::Vector4(lanes[0], lanes[1], lanes[2], lanes[3]);
-        }
-        emitter.modelInputMaterials[index]->set_shader_parameter(input.name, value);
+        emitter.modelInputMaterials[index]->set_shader_parameter(input.name, render_detail::uniformValue(lanes, input.width));
     }
     return Result::Ok;
 }

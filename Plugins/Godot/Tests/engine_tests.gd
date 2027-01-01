@@ -153,7 +153,8 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 		for identity in effect["colored"]:
 			var plain := ShaderMaterial.new()
 			plain.shader = Shader.new()
-			plain.shader.code = "shader_type spatial; render_mode unshaded; uniform vec4 Color = vec4(1.0);
+			# As the Inspector shows a colour; the numbers of the effect are linear in any case (#647)
+			plain.shader.code = "shader_type spatial; render_mode unshaded; uniform vec4 Color : source_color = vec4(1.0);
 #include \"res://addons/liberafx/shaders/libera_color.gdshaderinc\"
 void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 			if player.set_material_binding(identity, plain) != 0:

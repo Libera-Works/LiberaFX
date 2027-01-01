@@ -1,5 +1,6 @@
 // Sprite materials and the channel data texture (docs/design/sprite-materials.md).
 #include "LiberaFxGodotLodFadeMaterial.h"
+#include "../LiberaFxGodotRenderDetail.h"
 #include "LiberaFxGodotSprites.h"
 #include "LiberaFxGodotSurface.h"
 #include "LiberaProceduralMaterialShader.h"
@@ -104,7 +105,7 @@ auto readMaterial(const MaterialSource& item, const TextureLookup& textures, con
         const auto value = input.width == 1 ? godot::Variant(lanes[0])
             : input.width == 2 ? godot::Variant(godot::Vector2(lanes[0], lanes[1]))
             : input.width == 3 ? godot::Variant(godot::Vector3(lanes[0], lanes[1], lanes[2]))
-            : godot::Variant(godot::Color(lanes[0], lanes[1], lanes[2], lanes[3]));
+            : render_detail::uniformValue(lanes, 4);
         out.parameters.emplace_back(godot::StringName(godot::String::utf8(input.parameter->name.c_str())), value);
     }
     // Textures and parameters are shader parameters: a non-shader Godot material cannot take them.

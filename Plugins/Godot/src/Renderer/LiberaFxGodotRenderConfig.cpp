@@ -353,7 +353,7 @@ auto PackageRenderRenderer::readModelMaterials(const draw::Model& model, std::in
             return Result::InvalidBinary;
         }
         draw.materials.try_emplace(surface, material);
-        draw.parameters.push_back({surface, uniformName, input, texture, type});
+        draw.parameters.push_back({surface, uniformName, input, texture});
         return Result::Ok;
     };
     for (const auto& item : model.textures) {
@@ -488,7 +488,6 @@ auto PackageRenderRenderer::readRibbon(const draw::Draw& described, const godot:
         auto parameter = Draw::Parameter{};
         parameter.name = godot::StringName(text(item.name));
         parameter.texture = bound;
-        parameter.type = godot::Variant::OBJECT;
         draw.parameters.push_back(std::move(parameter));
     }
     // Material inputs set host material parameters each update; the ribbon's own inputs are in its definition.
@@ -500,7 +499,6 @@ auto PackageRenderRenderer::readRibbon(const draw::Draw& described, const godot:
         auto parameter = Draw::Parameter{};
         parameter.name = godot::StringName(text(item.parameter->name));
         copyInput(item, parameter.input);
-        parameter.type = item.width == 1 ? godot::Variant::FLOAT : godot::Variant::VECTOR4;
         draw.parameters.push_back(std::move(parameter));
     }
     return Result::Ok;
