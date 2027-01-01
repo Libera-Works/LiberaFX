@@ -3800,6 +3800,8 @@
       "group": "geometry",
       "summary": "One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set, Spawn Index, Point Set Count 'Events so far' for K particles per event, the 4096-a-frame cap; GPU sources (#175): the Events buffer, Emit Event op 69, publisher kinds, readback to CPU readers.",
       "paths": [
+        "Converter/Cpu/EventBurstLowering.cs", "Editor/Assets/Nodes/BurstPerEvent.json", "Editor/Assets/Nodes/EventOfParticle.json",
+        "Tests/PointSetCompilationTests.EventBurst.cs",
         "Editor/Assets/Nodes/PointSetEvents.json",
         "Editor/Assets/Nodes/CpuParticleEmitEvent.json",
         "Editor/Assets/Nodes/CpuParticleSpawnIndex.json",
@@ -3820,7 +3822,7 @@
         "cpu-particles"
       ],
       "tests": {
-        "dotnet": ["--event-points", "--gpu-point-set-sources"],
+        "dotnet": ["--event-points", "--event-burst", "--gpu-point-set-sources"],
         "ctest": ["liberafx_gpu_point_set_tests", "liberafx_point_set_reuse_tests"]
       },
       "questions": {

@@ -76,6 +76,7 @@ public static partial class GpuKernelGroups
     /// and with the Constraints of its Connect.</summary>
     public static GpuEditorState Expand(GpuEditorState state, GraphSnapshot? child)
     {
+        if (child is not null) child = EventBurstLowering.LowerParticle(child, "GPU Particle"); // #347, as a package does it first of all
         state = GpuConstraintLinks.WithCards(state, child, "GPU Particle");
         return state.IsFluid || !GpuGroupCards.HasAny(state.Program) ? state : state with { Program = Expand(child, state.Program) };
     }

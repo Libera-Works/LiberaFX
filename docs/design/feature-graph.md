@@ -1880,11 +1880,11 @@ One-frame event points (#152): CPU particle deaths and Emit Event as a Point Set
 
 - Depends on: `point-sets`, `cpu-particles`
 - Used by: `collide-shapes`, `gpu-event-spawn`
-- Files: `Editor/Assets/Nodes/PointSetEvents.json`, `Editor/Assets/Nodes/CpuParticleEmitEvent.json`, `Editor/Assets/Nodes/CpuParticleSpawnIndex.json`, `Editor/Services/Samples/ParticleSamples.EventPoints.cs`, `Editor/Assets/Samples/CpuPointSetFireworks.lfxproj`, `Editor/Services/Samples/ParticleSamples.Fireworks.cs`, `Editor/Assets/Samples/CpuCollideRain.lfxproj`, `Tests/PointSetCompilationTests.EventPoints.cs`, `Converter/Cpu/EventNames.cs`, `Converter/Gpu/GpuEventNames.cs`, `docs/design/event-points.md`, `Core/Shared/Shaders/GpuParticle/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleDispatch.cpp`, `Editor/Assets/Samples/GpuCollideDebris.lfxproj`
+- Files: `Converter/Cpu/EventBurstLowering.cs`, `Editor/Assets/Nodes/BurstPerEvent.json`, `Editor/Assets/Nodes/EventOfParticle.json`, `Tests/PointSetCompilationTests.EventBurst.cs`, `Editor/Assets/Nodes/PointSetEvents.json`, `Editor/Assets/Nodes/CpuParticleEmitEvent.json`, `Editor/Assets/Nodes/CpuParticleSpawnIndex.json`, `Editor/Services/Samples/ParticleSamples.EventPoints.cs`, `Editor/Assets/Samples/CpuPointSetFireworks.lfxproj`, `Editor/Services/Samples/ParticleSamples.Fireworks.cs`, `Editor/Assets/Samples/CpuCollideRain.lfxproj`, `Tests/PointSetCompilationTests.EventPoints.cs`, `Converter/Cpu/EventNames.cs`, `Converter/Gpu/GpuEventNames.cs`, `docs/design/event-points.md`, `Core/Shared/Shaders/GpuParticle/**`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuParticleDispatch.cpp`, `Editor/Assets/Samples/GpuCollideDebris.lfxproj`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--event-points` (smoke), `--gpu-point-set-sources` |
+| Logic | .NET | `--event-points` (smoke), `--event-burst`, `--gpu-point-set-sources` |
 | Native | ctest | `liberafx_gpu_point_set_tests`, `liberafx_point_set_reuse_tests` |
 
 | Asked in the engines | Godot | Unity | Unreal | Written |

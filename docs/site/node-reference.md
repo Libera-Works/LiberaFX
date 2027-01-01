@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 492 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 494 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -26,7 +26,7 @@ This reference covers 492 built-in authoring definitions. Some typed variants ar
     - [Spawnable inputs (8)](#family-16-inputs)
     - [Spawnable outputs (8)](#family-16-outputs)
   - [Logic (17)](#family-8)
-  - [Emission (5)](#family-group-emission)
+  - [Emission (6)](#family-group-emission)
 - [Values and math](#category-values)
   - [Parameter nodes (7)](#family-13)
   - [Math (48)](#family-9)
@@ -52,7 +52,7 @@ This reference covers 492 built-in authoring definitions. Some typed variants ar
 - [Rendering and particles](#category-visuals)
   - [Rendering (12)](#family-14)
   - [Ribbon (2)](#family-group-ribbon)
-  - [Emitters (10)](#family-group-emitters)
+  - [Emitters (11)](#family-group-emitters)
   - [CPU Particles (54)](#family-group-cpu-particles)
   - [GPU (4)](#family-2)
 - [Authoring and preview](#category-tools)
@@ -661,6 +661,18 @@ This reference covers 492 built-in authoring definitions. Some typed variants ar
 - **Also found by:** `exclusive or`, `different`, `排他的論理和`, `どちらか一方`
 
 ### Emission {#family-group-emission}
+
+<span id="node-burstperevent"></span>
+#### Burst per Event
+
+`BurstPerEvent` — Gives Particles per event new particles for each event of a Point Set with Event Points, one frame after the event. Add it to Spawn requests. In Spawn, Event of Particle tells a particle which event it belongs to. Particles per event is a whole number from 1 to 1024.
+
+- **Inputs:** None
+- **Outputs:** Requested total `value`: `Float`
+- **Usable in:** Emission
+- **Settings and defaults:**
+  - Point Set `pointSet` (`string`): `""`
+  - Particles per event `perEvent` (`float`): `20`
 
 <span id="node-emissionburst"></span>
 #### Burst
@@ -3048,6 +3060,17 @@ This reference covers 492 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - Particles / second `rate` (`float`): `30`
   - Duration (s) `duration` (`float`): `0`
+
+<span id="node-eventofparticle"></span>
+#### Event of Particle
+
+`EventOfParticle` — In Spawn: the event that a particle was born for, when Burst per Event in the same particle makes it. Location goes into Read Point Attributes. Event number counts the events of one frame from 0, Number in its burst the particles of one event from 0, and Part of its burst goes from 0 to 1. If the particle also has a rate or other bursts, those births come after the events and get the Location of the last one: give them a Particle card of their own.
+
+- **Inputs:** None
+- **Outputs:** Location `location`: `Location`, Event number `event`: `Float`, Number in its burst `place`: `Float`, Part of its burst `part`: `Float`
+- **Usable in:** CPU Spawn stage, GPU Spawn stage
+- **Settings and defaults:**
+  - Point Set `pointSet` (`string`): `""`
 
 <span id="node-pointset"></span>
 #### Point Set

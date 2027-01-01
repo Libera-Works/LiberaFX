@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4a94e882-39e8-4efb-92c7-180000000347",
+  "namespace": "LiberaFx",
+  "kind": "BurstPerEvent",
+  "name": "Burst per Event",
+  "displayNameKey": "Emission.Node.BurstPerEvent",
+  "descriptionKey": "Emission.Help.BurstPerEvent",
+  "group": "Emission",
+  "portType": "Float",
+  "portCategory": "Parameter",
+  "places": { "emission": "usable" },
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "value", "name": "Requested total", "portType": "Float", "category": "Parameter" }
+  ],
+  "parameters": [
+    { "id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "",
+      "editor": { "kind": "choices", "choices": [{ "value": "", "name": "(none)", "displayNameKey": "PointSet.None" }] } },
+    { "id": "perEvent", "name": "Particles per event", "displayNameKey": "Emission.Param.PerEvent", "type": "float", "whole": true, "defaultValue": 20 }
+  ]
+}

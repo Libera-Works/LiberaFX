@@ -92,7 +92,7 @@ Spawn や Update で **平面に衝突**・**球に衝突**・**箱に衝突**�
 GPU で動かす **Particle** カードも [イベントの点](point-sets.md#gpu-event-points) の元になれます。パーティクルの死亡は **Events** Point Set が読むときに自動で記録され、ほかのタイミングで出すには Spawn や Update に **イベントを発行**（Emit Event）を置きます（入力が `0.5` より大きいとき、そのステップ開始時の状態で記録）。GPU の読み手には 1 フレーム後、CPU の読み手には 2〜3 フレーム後に届きます。
 
 - **当たりから生む：** **Hit** を **イベントを発行** につなぎ、当たった所で消すには **Lifetime** に `1 − Hit` を掛けます（`GpuCollideDebris.lfxproj` では火の粉を残したまま CPU の閃光を出しています）。
-- **GPU のイベントから GPU で生む：** 2 つ目の GPU **Particle** カードの **Emission** で、イベントの Point Set の **Point Set Count**（**これまでのイベント数**）× *K* を **Spawn requests** に足し、**Spawn** では **Point Set Sample**（`Index = Floor(生成インデックス ÷ K)`）で各イベントから子を出します。すべて GPU で完結し、イベントの 1 フレーム後に生まれます（`GpuFireworks.lfxproj`）。*K* は `1`〜`1,024`、**パーティクル上限** を超えた分は捨てられ、GPU の Constraint とは併用できません。
+- **GPU のイベントから GPU で生む：** 2 つ目の GPU **Particle** カードで **イベントごとの Burst** と **粒のイベント** を使います（[イベントごとに粒を出す](point-sets.md#burst-per-event)）。すべて GPU で完結し、イベントの 1 フレーム後に生まれます（`GpuFireworks.lfxproj`）。**パーティクル上限** を超えた分は捨てられ、GPU の Constraint とは併用できません。
 
 ## Point Set と放出形状 {#choose-the-initial-spawn-shape}
 

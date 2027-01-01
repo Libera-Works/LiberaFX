@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "typeId": "4a94e882-39e8-4efb-92c7-180000000348",
+  "namespace": "LiberaFx",
+  "kind": "EventOfParticle",
+  "name": "Event of Particle",
+  "displayNameKey": "Emission.Node.EventOfParticle",
+  "descriptionKey": "Emission.Help.EventOfParticle",
+  "group": "Emitters",
+  "groupNameKey": "Editor.NodeGroup.Emitters",
+  "portType": "Location",
+  "portCategory": "Parameter",
+  "places": { "cpuSpawn": "usable", "gpuSpawn": "usable" },
+  "inputPorts": [],
+  "outputPorts": [
+    { "id": "location", "name": "Location", "displayNameKey": "PointSet.Location", "portType": "Location", "category": "Parameter" },
+    { "id": "event", "name": "Event number", "displayNameKey": "Emission.Port.EventNumber", "portType": "Float", "category": "Parameter" },
+    { "id": "place", "name": "Number in its burst", "displayNameKey": "Emission.Port.BurstPlace", "portType": "Float", "category": "Parameter" },
+    { "id": "part", "name": "Part of its burst", "displayNameKey": "Emission.Port.BurstPart", "portType": "Float", "category": "Parameter" }
+  ],
+  "parameters": [
+    { "id": "pointSet", "name": "Point Set", "displayNameKey": "PointSet.PointSet", "type": "string", "defaultValue": "",
+      "editor": { "kind": "choices", "choices": [{ "value": "", "name": "(none)", "displayNameKey": "PointSet.None" }] } }
+  ]
+}

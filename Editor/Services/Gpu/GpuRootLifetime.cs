@@ -86,7 +86,8 @@ public sealed partial record GpuRootLifetime(double Seconds, IReadOnlyList<GpuRo
         if (systems.Count == 0 || ParticleEmission.Stage(node.ChildGraph)?.ChildGraph is not { } emission) return null;
         static string? Text(GraphNodeSnapshot item, string id) =>
             item.Parameters?.FirstOrDefault(p => p.Id == id)?.Value is { ValueKind: JsonValueKind.String } text ? text.GetString()?.Trim() : null;
-        var parents = emission.Nodes.Where(item => item.Kind.Value == PointSetCountBinding.Kind && Text(item, "domain") == "events")
+        var parents = emission.Nodes.Where(item => item.Kind.Value == PointSetCountBinding.Kind && Text(item, "domain") == "events" ||
+                item.Kind.Value == EventBurstLowering.BurstKind)
             .Select(item => Text(item, "pointSet") is { } name ? systems.GetValueOrDefault(name) : null)
             .SelectMany(system => nodes.Where(item => item.Name == system)).Select(item => item.Id).ToArray();
         return parents.Length == 0 ? null : parents;

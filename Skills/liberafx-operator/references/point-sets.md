@@ -74,7 +74,11 @@
   death|emitted|all) holds the particles that died (Life ran out or set to 0) or passed an **Emit Event** node
   (`CpuParticleEmitEvent`, Signal in Spawn/Update) in the previous frame, as Particle Points vertices; at most 4096 a
   system a frame (the rest dropped and counted).
-- K particles per event: in the reader's Emission graph, Point Set Count `domain` = `events` (cumulative) × K added
+- K particles per event (#347): `BurstPerEvent` (`pointSet`, `perEvent` whole 1-1024) added into the Requested total of the
+  reader's Emission, and `EventOfParticle` (same `pointSet`) in its Spawn: `location` into Read Point Attributes, `event`,
+  `place` and `part` (0 to 1) of its burst. One Burst per Event in a Particle; a rate or another burst beside it gets the
+  last event's location, so give it its own Particle. Not for a CPU particle that reads GPU events.
+- The same by hand: in the reader's Emission graph, Point Set Count `domain` = `events` (cumulative) × K added
   into the Requested total; in Spawn, Point Set Sample `domain` vertex with Index = Floor(**Spawn Index**
   (`CpuParticleSpawnIndex`) ÷ K). Samples: `CpuPointSetFireworks` (a round burst whose sparks have Goals on a Point
   Set outline, so it turns into a star), `CpuCollideRain`.

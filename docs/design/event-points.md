@@ -21,6 +21,7 @@ When particles die or fire an **Emit Event**, they become a **one-frame Point Se
 | Use | How |
 |---|---|
 | **K particles per event** | Emission card: **Point Set Count** with Count = **Events so far (Event Points)**, × K, added into the Requested total. The count is cumulative (it only grows, as the Requested total must), so the frame after n events spawns K·n particles. |
+| **The same with two cards (#347)** | **Burst per Event** (Emission) and **Event of Particle** (Spawn) become these nodes before anything compiles (`EventBurstLowering`). K stands on the first card only. The quotient is (Spawn Index + 0.5) ÷ K, because a graphics card may divide m·K by K to just below m. Births without room are dropped, and Spawn Index starts at 0 in every step, so the next burst is right again. The CPU's total is a Float: whole up to 16,777,216 births. |
 | **The event's values in Spawn** | **Point Set Sample**: Pick Vertex, Index = Floor(**Spawn Index** ÷ K). **Spawn Index** (`CpuParticleSpawnIndex`) is the particle's place among the particles spawned in this step. Read Point Attributes then gives Position, Normal (velocity direction), Color and so on. |
 | GPU particles | A CPU Event Points set is packed into the GPU Point Set block like any CPU set (CPU→GPU upload; GPU readers see the previous frame too). |
 | Field write | Tags on the Point Set Output publish the events into the World Field like any tagged Point Set (`point-sets-attributes.md`). |

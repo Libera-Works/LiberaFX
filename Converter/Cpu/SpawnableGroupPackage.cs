@@ -253,6 +253,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
         UnknownNodes.RequireNone(graph);
         // #121: every node is usable where it sits (node places); the error names the node.
         NodeAvailability.RequireUsable(graph);
+        graph = EventBurstLowering.Lower(graph); // #347, before anything reads which Point Sets a graph names
         graph = ConstraintMatrixLowering.Lower(graph); // #461, before anything asks what reads the owner
         graph = Services.Gpu.GpuKernelGroups.Expand(graph); // #360, the Graph Groups in the kernels of GPU Particles
         // #360, while a number in the graph is still a number. The own values of each use go in now: later steps replace or move their nodes.

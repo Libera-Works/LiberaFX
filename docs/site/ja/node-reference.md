@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 492 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 494 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -26,7 +26,7 @@ title: 標準ノード図鑑
     - [Spawnable の入力 (8)](#family-16-inputs)
     - [Spawnable の出力 (8)](#family-16-outputs)
   - [ロジック (17)](#family-8)
-  - [Emission (5)](#family-group-emission)
+  - [Emission (6)](#family-group-emission)
 - [値と演算](#category-values)
   - [パラメーターノード (7)](#family-13)
   - [算術 (48)](#family-9)
@@ -52,7 +52,7 @@ title: 標準ノード図鑑
 - [描画とパーティクル](#category-visuals)
   - [描画 (12)](#family-14)
   - [リボン (2)](#family-group-ribbon)
-  - [Emitter (10)](#family-group-emitters)
+  - [Emitter (11)](#family-group-emitters)
   - [CPU Particle (54)](#family-group-cpu-particles)
   - [GPU (4)](#family-2)
 - [オーサリングとプレビュー](#category-tools)
@@ -661,6 +661,18 @@ title: 標準ノード図鑑
 - **検索でも見つかる語:** `exclusive or`, `different`, `排他的論理和`, `どちらか一方`
 
 ### Emission {#family-group-emission}
+
+<span id="node-burstperevent"></span>
+#### イベントごとの Burst
+
+`BurstPerEvent` — イベントの点を持つ Point Set のイベント 1 つにつき、決めた数の粒を出します。生まれるのはイベントの次のフレームです。Spawn requests に足します。Spawn では、粒のイベントが、どのイベントの粒かを教えます。イベントごとの粒の数は 1 から 1024 までの整数です。
+
+- **入力:** なし
+- **出力:** Requested total `value`: `Float`
+- **使える場所:** Emission
+- **設定と既定値:**
+  - Point Set `pointSet` (`string`): `""`
+  - イベントごとの粒の数 `perEvent` (`float`): `20`
 
 <span id="node-emissionburst"></span>
 #### Burst
@@ -3048,6 +3060,17 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - 毎秒の生成数 `rate` (`float`): `30`
   - 続く時間（秒） `duration` (`float`): `0`
+
+<span id="node-eventofparticle"></span>
+#### 粒のイベント
+
+`EventOfParticle` — Spawn で使います。同じパーティクルのイベントごとの Burst で生まれた粒が、どのイベントのものかを出します。Location は Read Point Attributes につなぎます。イベントの番号は 1 フレームのイベントを 0 から数え、Burst の中の番号は 1 つのイベントの粒を 0 から数えます。Burst の中の割合は 0 から 1 です。同じパーティクルに放出レートやほかの Burst もあると、その粒はイベントの後に並び、最後のイベントの Location になります。別の Particle カードに分けてください。
+
+- **入力:** なし
+- **出力:** Location `location`: `Location`, イベントの番号 `event`: `Float`, Burst の中の番号 `place`: `Float`, Burst の中の割合 `part`: `Float`
+- **使える場所:** CPU の Spawn ステージ、GPU の Spawn ステージ
+- **設定と既定値:**
+  - Point Set `pointSet` (`string`): `""`
 
 <span id="node-pointset"></span>
 #### Point Set

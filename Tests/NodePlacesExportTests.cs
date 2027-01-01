@@ -17,6 +17,7 @@ internal static class NodePlacesExportTests
         ["EnumBranchTime"] = "must be inside an Enum Select case",
         ["GpuParticle"] = "Connect an Emitter Matrix instead",
         ["PointSetOutput"] = "has no source",
+        ["EventOfParticle"] = "has no Burst per Event for them",
         ["ImageResult"] = "needs one Image Result node; it has 2",
         ["RenderCameraWrap"] = "set its bounds to Camera",
         ["TopologyOutput"] = "needs one connected Source",

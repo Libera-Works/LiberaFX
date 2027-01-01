@@ -92,7 +92,7 @@ Use **Collide Field** in Spawn or Update on either CPU or GPU to bounce particle
 A GPU **Particle** card can feed [Event Points](point-sets.md#gpu-event-points). Particle deaths are recorded automatically when an **Events** Point Set reads the system; add **Emit Event** in Spawn or Update to record a particle at any other moment (when its input exceeds `0.5`, using the particle's state at the start of the step). GPU readers see events one frame later; CPU readers see them 2–3 frames later.
 
 - **Spawn from hits:** wire **Hit** into **Emit Event**, and multiply **Lifetime** by `1 − Hit` if the particle should end on impact (`GpuCollideDebris.lfxproj` keeps its embers alive and spawns a CPU flash at hits).
-- **Spawn on the GPU from GPU events:** in a second GPU **Particle** card's **Emission** graph, add **Point Set Count** (`Events so far`) × *K* into **Spawn requests**, then start each child in **Spawn** with **Point Set Sample** at `Index = Floor(Spawn Index ÷ K)`. Everything stays on the GPU one frame after the events (`GpuFireworks.lfxproj`). *K* is `1` to `1,024`; births beyond **Particle capacity** are dropped; GPU Constraints cannot be combined with GPU event spawning.
+- **Spawn on the GPU from GPU events:** use **Burst per Event** and **Event of Particle** in a second GPU **Particle** card ([Particles for each event](point-sets.md#burst-per-event)). Everything stays on the GPU one frame after the events (`GpuFireworks.lfxproj`). Births beyond **Particle capacity** are dropped; GPU Constraints cannot be combined with GPU event spawning.
 
 ## Point Sets and Spawn shapes {#choose-the-initial-spawn-shape}
 

@@ -132,11 +132,11 @@ public static class RunsOnProblems
         foreach (var reader in cards)
         {
             if (reader.Node.ChildGraph is not { } child || ParticleEmission.Stage(child) is not { ChildGraph: { } emission } stage) continue;
-            foreach (var count in emission.Nodes.Where(node => node.Kind.Value == PointSetCountBinding.Kind))
+            foreach (var count in emission.Nodes.Where(node => node.Kind.Value is PointSetCountBinding.Kind or EventBurstLowering.BurstKind))
             {
                 var set = TopologyLayer.Text(count, "pointSet");
                 if (!sources.TryGetValue(set, out var system) || cards.FirstOrDefault(card => card.OnGpu && card.Node.Name == system) is not { } source) continue;
-                var soFar = TopologyLayer.Text(count, "domain") == "events";
+                var soFar = count.Kind.Value == EventBurstLowering.BurstKind || TopologyLayer.Text(count, "domain") == "events";
                 if (soFar && !reader.OnGpu) add(source, "Events", [reader.Node.Name]);
                 if (!soFar && reader.OnGpu)
                     problems.Add(new(count, [.. reader.Path, reader.Node.Id, stage.Id], NodePlace.Emission, null) { Reason = new("LateEvents", set), Plays = true });

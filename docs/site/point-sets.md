@@ -252,7 +252,28 @@ Point Order then draws one line per strip. Sort Points is CPU work done once whe
 * Readers see the events of the **previous frame**, in the order they happened (deterministic). At most 4096 events per system or constrained Point Set per frame (`event-points-per-frame` in [Limits and costs](limits-and-costs.md)); later ones are dropped and counted.
 * The source must be a particle system of the same scope, CPU or GPU (see [GPU particles as the source](#gpu-event-points)).
 
-**K particles per event.** In the reader's **Emission** card, set a **Point Set Count** to Count **Events so far (Event Points)**, multiply it by K and add it into the Requested total. The count only grows, so every event spawns K particles one frame later. In **Spawn**, a **Point Set Sample** with Pick **Vertex** and Index = Floor(**Spawn Index** ÷ K) starts each group of K at its own event. **Spawn Index** is the particle's place among the particles spawned in this step. Read Point Attributes then gives the event's Position, direction and Color.
+### Particles for each event {#burst-per-event}
+
+Two cards do it. Put both into the **Particle** card that makes the new particles, and choose the same Point Set on them.
+
+1. In **Emission**, **Burst per Event** gives **Particles per event** new particles for each event. Add it into **Spawn requests**.
+2. In **Spawn**, **Event of Particle** tells each new particle which event it belongs to:
+
+| Output | Meaning |
+| --- | --- |
+| **Location** | The place of the event. Wire it into **Read Point Attributes** for its Position, direction and Color. |
+| **Event number** | The events of that frame, counted from 0. |
+| **Number in its burst** | The particles of one event, counted from 0. |
+| **Part of its burst** | The same from 0 to 1, for a colour or a curve. |
+
+* The particles are born one frame after the event.
+* **Particles per event** is a whole number from 1 to 1024.
+* When **Particle capacity** has no room for all births of a step, the last ones are dropped and counted. They are not made up for later, so the next events get their own particles again.
+* Use one Burst per Event in a Particle card. If the card also has a rate or another Burst, those particles come after the events and get the Location of the last one. Give them a Particle card of their own.
+* A CPU card cannot use them for the events of GPU particles ([why](#gpu-event-points)).
+* The Emission of a Particle card on the CPU counts its births exactly up to 16,777,216. At 140 particles an event that is about 120,000 events. After that a burst can have up to two particles too many or too few, and after 33,554,432 up to four. Over many bursts the sum stays right. A GPU card that reads GPU events counts in whole numbers, so its bursts stay exact.
+
+By hand the same is **Point Set Count** (Count: **Events so far (Event Points)**) × K into Spawn requests, and **Point Set Sample** (Pick **Vertex**) with Index = Floor((**Spawn Index** + 0.5) ÷ K).
 
 Samples:
 

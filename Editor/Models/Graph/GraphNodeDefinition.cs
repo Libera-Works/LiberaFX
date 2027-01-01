@@ -331,6 +331,8 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("5e1d0167-7a1d-4e2b-9c3f-000000000003")] = "CollideBox",
         [Guid.Parse("5e1d0167-7a1d-4e2b-9c3f-000000000562")] = "CollideField",
         [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000052")] = "PointSetCount",
+        [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000347")] = "BurstPerEvent",
+        [Guid.Parse("4a94e882-39e8-4efb-92c7-180000000348")] = "EventOfParticle",
         [Guid.Parse("eb710a39-f520-4c02-9140-ec1100000002")] = "OnStart",
         [Guid.Parse("eb710a39-f520-4c02-9140-ec1100000003")] = "SpawnOutputVector3",
         [Guid.Parse("eb710a39-f520-4c02-9140-ec1100000004")] = "SpawnOutputFloat",
