@@ -99,3 +99,54 @@ One commit for each, and each can land alone: it changes one renderer in Core, U
 - **Number of materials and draws** of 100 effects without a material, from the statistics: not more than today.
 - **Godot's Compatibility:** plain sprites and ribbons play there today. Whether a Procedural Material draws each of them is asked before its step.
 - **To say in the release notes:** whatever differs in the pictures.
+
+## 9. Ribbons of the GPU: the Procedural Material in the strip's pixels
+
+**Status:** design, 2027-01-01, before the build. Decided by the coordinator: the strip's shader makes its vertices as today and runs the Procedural Material in its pixels. The mesh stays for an Engine Material only.
+
+### What is there today [read]
+
+| | Without a material | With a Procedural Material | With an Engine Material |
+| --- | --- | --- | --- |
+| Godot | the strip | **the strip already** (`LgpkTopology.gdshader.inc` with `LIBERA_RIBBON_PROGRAM`, #341) | the mesh |
+| Unity | the strip (`LiberaGpuTopologyDraw.shader`, `DrawProceduralIndirect`) | the mesh (`RenderMeshIndirect`) | the mesh |
+| Unreal | the strip, in a pass of its own after all translucency | the mesh, as the effect's primitive | the mesh |
+
+So Godot is the example that runs, and only Unity and Unreal change. The mathematics of the strip is in Core for all of them (`GpuTopologyStrip.lsl`); its vertex function stands three times, in `GpuTopologyDraw.lsl`, in `GpuTopologySurface.lsl` and in Godot's include. The first two become one function that gives a corner (place, normal, U and V, colour, segment, place along it), and each of them only stores it.
+
+### What the pixel needs
+
+| Value | Where it comes from |
+| --- | --- |
+| UV; side of a cross ribbon | the corner, as in the mesh: U along, V across with the edge that a tight bend has cut (#412). The second plane is another quad with the same UV |
+| U in a repeat (Tile) | `view.z` of the particle's values; the evaluator takes the slope first (#647) |
+| Colour | the point's, mixed along the segment. The engine multiplies the result by it, as for every Procedural Material |
+| Age, random, custom values | the segment's first point and the place along it; the pixel reads two rows and mixes them (`RibbonMaterialValues.lsl`). Unity and Godot read the rows of the topology's own buffer or image. Unreal reads the texture `GetTopologyValues`, which a master needs in any case |
+| Width | no operation asks for it. It is not added |
+| Normal, way to the camera, plane of the triangle | the corner's normal, on the side that the strip's reference looks at; *Surface Angle*, *Surface Normal* and *Double sided* need it. No light: a Procedural Material has none |
+| Scene behind, water, fog, exposure, fade of a LOD | the same includes as a sprite's pixel. A scene decal falls on neither: both are unlit and, when they blend, write no depth |
+
+### What can be taken from the sprites of the GPU
+
+- **The pixel, whole.** Unity: `LiberaDrawParticle.hlsl` and the passes of the shared shaders, with blend, sides and depth set by the material as today. Unreal: the masters `M_Procedural_Ribbon_*`, which ship.
+- **Not the vertices.** A sprite is a unit quad with one matrix. A quad of a strip has four corners of its own, so a matrix cannot say it, and an instance for each of a million segments would fill the engine's scene.
+- **Unity:** a strip shader with the passes of `Libera/Sprite` (forward, depth, depth with normals), whose vertex reads points and segments by the number of the vertex. `DrawProceduralIndirect` stays. An opaque or masked ribbon then writes depth, as the mesh does now.
+- **Unreal:** a vertex factory of our own that reads the same three buffers, in the effect's primitive in place of the mesh's buffers. It is compiled only for the eight ribbon masters, by a usage that no other material has; no material of a project gets one shader more. The mesh's permutation of these masters is then not needed by the GPU, only by the CPU's ribbons. **To measure before it lands:** that the first ribbon with a cold cache does not come later than today.
+
+### Order among what is transparent
+
+Unity and Godot: as today, by the effect's queue and priority. Unreal: the ribbon is an element of the effect's primitive, so it has the effect's sort priority and the order of its card, where today's strip is drawn after all other translucency. That is a difference in pictures, and the release notes say it.
+With the draw list (#574) Core names the ribbon as it names a sprite; **Unreal's part waits for the decision about the trial of that list.** One thing was seen there that belongs to the list and not here: two systems of GPU sprites with the same order change places in Unity.
+
+### The limit
+
+The mesh holds 65,536 quads (`kLbRibbonSurfaceMaxVertices`); a cross ribbon has two a segment. What is past it is not drawn, and **nobody tells the author** [read]: no counter, no message, no line in the limits page. After this step only an Engine Material has the limit, and Core says it once for each play: the card, how many quads it can have, and that a Procedural Material has no such limit. The number is known when the effect is made, so nothing is read back.
+
+### Steps
+
+1. The message, in Core, for the mesh. Asked first in the three engines, then a line in `limits-and-costs.md`.
+2. One corner function in Core's shaders, with equal pictures.
+3. Unity: Procedural Materials on the strip. The compiler then adds the plain material, and `LiberaGpuTopologyDraw.shader` goes. Godot loses its branch without a program.
+4. Unreal, after the decision about the draw list.
+
+**Questions, red or green before each:** the pictures of `ribbon_drawn`, `ribbon_material`, `ribbon_repeats`, `gpu_topology` and `topology_ribbon`; a ribbon of 70,000 segments, whose end is seen (red today with a Procedural Material in Unity and Unreal); in Unreal a sprite of a later card in front of the ribbon (red today without a material).
