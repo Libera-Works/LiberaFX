@@ -217,9 +217,7 @@ internal sealed class GraphBuilder
         update.Wire(attrsIn, motion, "position", "position");
         update.Wire(attrsIn, motion, "velocity", "velocity");
         update.Wire(attrsIn, motion, "delta", "stepDelta");
-        LiberaFx.Services.Assets.CpuParticleModuleLibrary.TryCreate(
-            LiberaFx.Services.Assets.CpuParticleModuleLibrary.NormalizeAgeId, out var normalizeAgeAsset);
-        var (normAgeId, normGraph) = update.AddGroup(normalizeAgeAsset);
+        var (normAgeId, normGraph) = update.AddGroup(StandardModules.Load(StandardModules.NormalizeAgeId));
         var ageInPort = GroupBoundarySchema.InputPortId(
             normGraph.Nodes.Single(n => n.Kind.Value == "GroupInputFloat" && n.Name == "Age").Id);
         var lifeInPort = GroupBoundarySchema.InputPortId(

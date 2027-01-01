@@ -1,0 +1,68 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Rotation over Life",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000001f",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "41185fca-31ec-4e29-9d91-b9c5ad5623ca",
+        "Name": "Start (deg)",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"8febf149-527e-4fbf-53b1-91ca28602df5","ParameterId":"value"}]
+      },
+      {
+        "Id": "9073a086-e23c-ebe8-e147-229888b0ab84",
+        "Name": "End (deg)",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"b7ee67a6-5061-a0c5-342a-7b60e79bfa7c","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Start (deg)` : input Scalar = 0",
+        "`End (deg)` : input Scalar = 360",
+        "particleAttributes = particle.read()",
+        "safeLife = max(particleAttributes.life, 1E-06)",
+        "ageLife = particleAttributes.age / safeLife",
+        "normalizedAge = saturate(ageLife)",
+        "startEnd = lerp(`Start (deg)`, `End (deg)`, normalizedAge)",
+        "rotationRad = startEnd * 0.017453292519943295",
+        "output Rotation = rotationRad"
+      ],
+      "layout": {
+        "Start (deg)": {"x":1082,"y":0},
+        "End (deg)": {"x":1082,"y":138},
+        "particleAttributes": {"x":0,"y":162,"title":"Particle Attributes"},
+        "safeLife": {"x":342,"y":300,"title":"Safe Life"},
+        "ageLife": {"x":712,"y":276,"title":"Age / Life"},
+        "normalizedAge": {"x":1082,"y":276,"title":"Normalized Age"},
+        "startEnd": {"x":1452,"y":114,"title":"Start → End"},
+        "rotationRad": {"x":1822,"y":114,"title":"Rotation (rad)"},
+        "Rotation": {"x":2192,"y":114}
+      },
+      "ids": {
+        "Start (deg)": "8febf149-527e-4fbf-53b1-91ca28602df5",
+        "End (deg)": "b7ee67a6-5061-a0c5-342a-7b60e79bfa7c",
+        "particleAttributes": "cc26ee42-653f-c0da-ec95-3eb9c9002f97",
+        "safeLife": "64478dc2-34a1-cf29-77a1-f44d735b0185",
+        "ageLife": "1131918e-d93a-8218-75ba-fe61371922cb",
+        "normalizedAge": "1ae4c80b-3d7f-a0ea-5d84-e048eee4aba5",
+        "startEnd": "f4174167-6d4e-8ec4-855b-a32db126276e",
+        "rotationRad": "4bb85bc8-5ed5-f2e9-489d-ce520a7cae94",
+        "Rotation": "e8d240d6-0bd3-61aa-2c0f-0aa2a72089f6"
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "format": 1,
+  "module": {
+    "name": "One by One",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000002b",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "6703e518-8589-d849-55e2-0481110f29dc",
+        "Name": "Delay",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"f43459af-da21-db30-ddcd-2079acf552ce","ParameterId":"value"}]
+      },
+      {
+        "Id": "e765edc2-4f7b-2a03-c505-df4c58cc9b0c",
+        "Name": "Duration",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"5089d097-d552-ee69-96a2-4a5a3aa3eeb4","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Time : input Scalar = 0",
+        "Number : input Scalar = 0",
+        "Delay : input Scalar = 0.1",
+        "Duration : input Scalar = 0.5",
+        "waitsForItsTurn = Number * Delay",
+        "secondsSinceItsTurn = Time - waitsForItsTurn",
+        "safeDuration = max(Duration, 0.001)",
+        "partOfTheWay = secondsSinceItsTurn / safeDuration",
+        "_0Before1After = saturate(partOfTheWay)",
+        "output Amount = _0Before1After"
+      ],
+      "layout": {
+        "Time": {"x":330,"y":0},
+        "Number": {"x":0,"y":81},
+        "Delay": {"x":0,"y":219},
+        "Duration": {"x":330,"y":300},
+        "waitsForItsTurn": {"x":330,"y":138,"title":"Waits for its turn"},
+        "secondsSinceItsTurn": {"x":700,"y":84,"title":"Seconds since its turn"},
+        "safeDuration": {"x":700,"y":246,"title":"Safe Duration"},
+        "partOfTheWay": {"x":1070,"y":153,"title":"Part of the way"},
+        "_0Before1After": {"x":1440,"y":153,"title":"0 before, 1 after"},
+        "Amount": {"x":1810,"y":153}
+      },
+      "ids": {
+        "Time": "2d41b920-d375-af10-63da-4acf870f1f98",
+        "Number": "b8d05267-dc77-ac21-6999-a3f6fdb40eb7",
+        "Delay": "f43459af-da21-db30-ddcd-2079acf552ce",
+        "Duration": "5089d097-d552-ee69-96a2-4a5a3aa3eeb4",
+        "waitsForItsTurn": "8f50bed1-41dd-9ad8-f13e-c13870a88429",
+        "secondsSinceItsTurn": "4571f2ef-3737-a71c-b802-691e978543c1",
+        "safeDuration": "15061d82-cde2-f30b-fa84-a99aa71eeb1f",
+        "partOfTheWay": "5c36aef0-92c9-a84f-7cd6-0fbd7e484721",
+        "_0Before1After": "5d919946-4807-bea4-b0d2-aa7458836f31",
+        "Amount": "5e9058d4-0847-0278-14a2-81dfedbdc54a"
+      }
+    }
+  }
+}

@@ -29,14 +29,14 @@ internal static class CommonModuleTests
             var modulesDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "Modules");
             using var catalog = new GroupAssetCatalog(new TeamProfilesService(Path.Combine(root, "profiles.json")), modulesDirectory);
             Require(catalog.Warnings.Length == 0, "The standard module catalog loads without warnings: " + string.Join("; ", catalog.Warnings));
-            foreach (var id in CpuParticleModuleLibrary.CommonModuleIds)
+            foreach (var id in StandardModules.Common)
             {
                 var asset = catalog.Assets.SingleOrDefault(item => item.Id == id);
                 Require(asset is { Origin: GroupAssetOrigin.Standard, Locked: true, Revision: 1 }, $"Module {id} is a locked standard group.");
-                Require(asset!.Graph.ExposedItems is { Count: > 0 } || id == CpuParticleModuleLibrary.FlatOnGroundId, $"{asset.Name} exposes its settings.");
+                Require(asset!.Graph.ExposedItems is { Count: > 0 } || id == StandardModules.FlatOnGroundId, $"{asset.Name} exposes its settings.");
                 Require(!asset.Graph.Nodes.Any(node => node.Kind.Value == "LifeTime"), $"{asset.Name} adds no Life Time.");
             }
-            Console.WriteLine($"  {CpuParticleModuleLibrary.CommonModuleIds.Count} #170 modules load as locked standard groups");
+            Console.WriteLine($"  {StandardModules.Common.Count} #170 modules load as locked standard groups");
         }
         finally { Directory.Delete(root, true); }
     }
@@ -87,9 +87,9 @@ internal static class CommonModuleTests
             GraphSnapshot Effect(bool kill) => EditStages(
                 spawn: (input, output, nodes, edges) =>
                 {
-                    var init = StandardModuleInstance.Create(CpuParticleModuleLibrary.InitializeParticleId, Guid.NewGuid(), null, 300, 0,
+                    var init = StandardModuleInstance.Create(StandardModules.InitializeParticleId, Guid.NewGuid(), null, 300, 0,
                         ("Life Min", 2d), ("Life Max", 2d), ("Size", new double[] { .1, .1 }), ("Size Random", .5));
-                    var velocity = StandardModuleInstance.Create(CpuParticleModuleLibrary.AddVelocityId, Guid.NewGuid(), null, 300, 300,
+                    var velocity = StandardModuleInstance.Create(StandardModules.AddVelocityId, Guid.NewGuid(), null, 300, 300,
                         ("Direction", new double[] { 1, 0, 0 }), ("Cone Angle (deg)", 20d), ("Speed Min", 3d), ("Speed Max", 3d));
                     nodes.Add(init.Node);
                     nodes.Add(velocity.Node);
@@ -101,7 +101,7 @@ internal static class CommonModuleTests
                 update: (input, output, nodes, edges) =>
                 {
                     if (!kill) return;
-                    var sphere = StandardModuleInstance.Create(CpuParticleModuleLibrary.KillInSphereId, Guid.NewGuid(), null, 300, 300,
+                    var sphere = StandardModuleInstance.Create(StandardModules.KillInSphereId, Guid.NewGuid(), null, 300, 300,
                         ("Radius", 1d), ("Invert", 1d));
                     nodes.Add(sphere.Node);
                     edges.RemoveAll(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "life");
@@ -122,7 +122,7 @@ internal static class CommonModuleTests
                         nodes.Add(new(Guid.NewGuid(), definition.Kind, kind, 0, 600, definition.PortType, definition.PortCategory, Parameters: values));
                         return nodes[^1];
                     }
-                    var module = StandardModuleInstance.Create(CpuParticleModuleLibrary.OneByOneId, Guid.NewGuid(), null, 300, 600, ("Delay", delay), ("Duration", duration));
+                    var module = StandardModuleInstance.Create(StandardModules.OneByOneId, Guid.NewGuid(), null, 300, 600, ("Delay", delay), ("Duration", duration));
                     nodes.Add(module.Node);
                     var (clock, number, size) = (Add("Float", new NodeParameterSnapshot("value", "float", System.Text.Json.JsonSerializer.SerializeToElement(Time))),
                         Add("CpuParticleId"), Add("ScalarToVector2"));
@@ -278,15 +278,15 @@ internal static class CommonModuleTests
             foreach (var (full, gone, x, wanted) in new[] { (1d, 3d, 1.5, 1d), (1, 3, 3, .5), (1, 3, 5, 0), (3, 1, 1.5, 0), (3, 1, 3, .5), (3, 1, 5, 1), (2, 2, 9, 1) })
             {
                 // Point at x = 1, so the distance is x - 1.
-                var got = At(Made(CpuParticleModuleLibrary.FadeByDistanceId, ("Point", new[] { 1d, 0, 0 }), ("Full At", full), ("Gone At", gone)), x, 0, 1);
+                var got = At(Made(StandardModules.FadeByDistanceId, ("Point", new[] { 1d, 0, 0 }), ("Full At", full), ("Gone At", gone)), x, 0, 1);
                 Require(Near(got.Alpha, .5 * wanted) && Near(got.Width, 2 * wanted), $"Fade by Distance from {full} to {gone}, {x - 1} away: {got}, not {wanted} of it.");
             }
             foreach (var age in new[] { 0, .1, .125, .25, 1.05 })
-                Require(Near(At(Made(CpuParticleModuleLibrary.TwinkleId, ("Variation", 0d), ("Strength", .6)), 0, age, 7).Alpha, .5 * (1 - .6 * (1 - Math.Cos(age * 4 * Math.Tau)) / 2)), $"All twinkle together without Variation, at {age} s.");
-            var varied = Made(CpuParticleModuleLibrary.TwinkleId);
+                Require(Near(At(Made(StandardModules.TwinkleId, ("Variation", 0d), ("Strength", .6)), 0, age, 7).Alpha, .5 * (1 - .6 * (1 - Math.Cos(age * 4 * Math.Tau)) / 2)), $"All twinkle together without Variation, at {age} s.");
+            var varied = Made(StandardModules.TwinkleId);
             var own = Enumerable.Range(0, 100).Select(step => At(varied, 0, step / 100d, 7).Alpha).ToArray();
             Require(own.Min() < .5 * .25 && own.Max() > .5 * .95 && own.All(alpha => alpha > .5 * .2 - 1e-5 && alpha < .5 + 1e-5), $"Twinkle goes from 1 - Strength to 1: {own.Min()} to {own.Max()}.");
-            foreach (var id in new[] { CpuParticleModuleLibrary.FadeByDistanceId, CpuParticleModuleLibrary.TwinkleId })
+            foreach (var id in new[] { StandardModules.FadeByDistanceId, StandardModules.TwinkleId })
                 LiberaFx.Services.Gpu.GpuRenderGraph.Compile(Card("GpuParticleSpriteRenderer", Made(id)), new LiberaFx.Services.Gpu.GpuEditorState());
         }
         finally { System.Runtime.InteropServices.NativeLibrary.Free(library); }
@@ -302,7 +302,7 @@ internal static class CommonModuleTests
         var draw = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
         var render = TestGraphs.AlongVelocity(draw.Kind, .05);
         var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-        var offset = StandardModuleInstance.Create(CpuParticleModuleLibrary.CameraOffsetId, Guid.NewGuid(), null, 0, 400, ("Offset", .3));
+        var offset = StandardModuleInstance.Create(StandardModules.CameraOffsetId, Guid.NewGuid(), null, 0, 400, ("Offset", .3));
         var positionEdge = render.Connections.Single(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "position");
         render = render with
         {
@@ -313,7 +313,7 @@ internal static class CommonModuleTests
         };
         var existing = ParticleEmission.Stage(child);
         var emission = existing ?? ParticleEmission.Create(Guid.NewGuid(), 30, 0);
-        var perDistance = StandardModuleInstance.Create(CpuParticleModuleLibrary.SpawnPerUnitDistanceId, Guid.NewGuid(), null, 520, 600, ("Per Metre", 20d));
+        var perDistance = StandardModuleInstance.Create(StandardModules.SpawnPerUnitDistanceId, Guid.NewGuid(), null, 520, 600, ("Per Metre", 20d));
         var requests = emission.ChildGraph!.Nodes.Single(node => GroupBoundarySchema.IsOutput(node.Kind));
         var requestEdge = emission.ChildGraph.Connections.Single(edge => edge.TargetNodeId == requests.Id);
         var sum = new GraphNodeSnapshot(Guid.NewGuid(), GraphNodeDefinition.Find(new("Add"))!.Kind, "Add", 1300, 400, "Float", GraphPortCategory.Parameter);

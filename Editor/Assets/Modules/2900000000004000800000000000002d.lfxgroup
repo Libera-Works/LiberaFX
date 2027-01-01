@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Keep Height",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000002d",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "fbb241b7-2f9d-06e1-895d-f246ffa11e7c",
+        "Name": "Strength",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"91733c54-7437-dc7b-1c2c-001051aef4a1","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "Strength : input Scalar = 1",
+        "strength0To1 = saturate(Strength)",
+        "_1Strength = 1 - strength0To1",
+        "lanes = breakVector3(Velocity)",
+        "verticalSpeed = lanes.y * _1Strength",
+        "withLessHeight = vector3(lanes, verticalSpeed, lanes.z)",
+        "output Velocity2 = withLessHeight"
+      ],
+      "layout": {
+        "Velocity": {"x":330,"y":0},
+        "Strength": {"x":0,"y":234},
+        "strength0To1": {"x":330,"y":234,"title":"Strength 0 to 1"},
+        "_1Strength": {"x":777,"y":186,"title":"1 - Strength"},
+        "lanes": {"x":777,"y":0,"title":"Lanes"},
+        "verticalSpeed": {"x":1147,"y":93,"title":"Vertical speed"},
+        "withLessHeight": {"x":1517,"y":69,"title":"With less height"},
+        "Velocity2": {"x":1887,"y":69,"title":"Velocity"}
+      },
+      "ids": {
+        "Velocity": "add276d7-076b-fb34-a0e0-9acd4cd7d3cd",
+        "Strength": "91733c54-7437-dc7b-1c2c-001051aef4a1",
+        "strength0To1": "8c9cf7a7-71f8-b4bf-f915-5bffa59d1675",
+        "_1Strength": "f9a7199d-3f16-d073-cea8-0ba38f8e7af5",
+        "lanes": "e1b22a9c-6854-581d-456b-a2543f385fff",
+        "verticalSpeed": "4dcf9b0e-17e4-f2a3-14de-b9705d00e228",
+        "withLessHeight": "49526197-6f10-dfda-8984-5a1bffa9ba45",
+        "Velocity2": "8bc38535-b29b-2a17-80f8-e3fccc3cfbcb"
+      }
+    }
+  }
+}

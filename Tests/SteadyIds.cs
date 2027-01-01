@@ -14,6 +14,16 @@ internal static unsafe class SteadyIds
 {
     private const int Prepared = 1 << 20;   // 16 MB; Guid.NewGuid throws after the last one
 
+    private static long* _place;
+
+    /// <summary>For a writer that waited for a connection: how many ids were taken meanwhile differs, so the main thread goes on at a place
+    /// of its own, which must be after all that were taken.</summary>
+    public static void GoOnAt(int place)
+    {
+        if (_place is null) return;
+        if (place % 2 != 0 || Interlocked.Exchange(ref *_place, place) > place) throw new ArgumentException("The place must be even, and after the ids that were taken.", nameof(place));
+    }
+
     public static void StartWhenAsked()
     {
         if (Environment.GetEnvironmentVariable("LIBERAFX_FIXTURE_IDS") is not { Length: > 0 } writer ||
@@ -22,6 +32,7 @@ internal static unsafe class SteadyIds
         // The main thread takes the even places and all others the odd ones, so an id of a graph does not depend on when a connection takes one.
         var place = (long*)NativeMemory.AllocZeroed(2, sizeof(long));
         place[1] = 1;
+        _place = place;
         // The .NET runtime asks for ids too, where no C# may run (a dynamic assembly): so this is machine code and calls nothing.
         byte[] next =
         [

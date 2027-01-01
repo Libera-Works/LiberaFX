@@ -1,0 +1,74 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Mesh Shell",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000014",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "a6681017-b3fc-079d-14d5-9105b5e4019a",
+        "Name": "Thickness Min",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"3298a5a8-16d1-882a-de51-1f18f38ba1fc","ParameterId":"value"}]
+      },
+      {
+        "Id": "95076510-a4a3-8bfc-87d7-559c3ac024d9",
+        "Name": "Thickness Max",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"9e24fef1-bfad-f86f-ec61-3fdda56791f4","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Surface Position` : input Vector3 = (0, 0, 0)",
+        "`Surface Normal` : input Vector3 = (0, 1, 0)",
+        "`Thickness Min` : input Scalar = -0.1",
+        "`Thickness Max` : input Scalar = 0",
+        "particleSeed = particle.read()",
+        "shellRand = randomScalar(seed: particleSeed.seed, sampleIndex: 0, min: 0, max: 1)",
+        "thicknessOffset = lerp(`Thickness Min`, `Thickness Max`, shellRand)",
+        "offsetVector = scalarToVector3(thicknessOffset)",
+        "normalOffset = `Surface Normal` * offsetVector",
+        "shellPosition = `Surface Position` + normalOffset",
+        "output Position = shellPosition"
+      ],
+      "layout": {
+        "Surface Position": {"x":1517,"y":0},
+        "Surface Normal": {"x":1070,"y":81},
+        "Thickness Min": {"x":330,"y":105},
+        "Thickness Max": {"x":330,"y":243},
+        "particleSeed": {"x":0,"y":171,"title":"Particle Seed"},
+        "shellRand": {"x":330,"y":381,"title":"Shell Rand"},
+        "thicknessOffset": {"x":700,"y":219,"title":"Thickness Offset"},
+        "offsetVector": {"x":1070,"y":219,"title":"Offset Vector"},
+        "normalOffset": {"x":1517,"y":138,"title":"Normal Offset"},
+        "shellPosition": {"x":1964,"y":57,"title":"Shell Position"},
+        "Position": {"x":2411,"y":57}
+      },
+      "ids": {
+        "Surface Position": "3d4795a0-55a0-cc0f-17e8-1602c3eb3c7f",
+        "Surface Normal": "61976517-f75c-4bcc-7691-5ae20124f3f8",
+        "Thickness Min": "3298a5a8-16d1-882a-de51-1f18f38ba1fc",
+        "Thickness Max": "9e24fef1-bfad-f86f-ec61-3fdda56791f4",
+        "particleSeed": "efb60106-e894-80f1-771b-d72c62f5f534",
+        "shellRand": "3f31d5f8-2198-28af-c60e-f874e83de036",
+        "thicknessOffset": "b1a9487c-b06d-6705-63c7-394bf39834e9",
+        "offsetVector": "812be888-bf8f-fe4b-b1e0-bc7dbfd7727f",
+        "normalOffset": "4b0e87c4-c96f-c7f1-fda1-0c65ffb89753",
+        "shellPosition": "1a66a74e-d855-7c1c-c54b-3a90d1addd32",
+        "Position": "90b12c9e-554c-f131-5c07-5ce9f7d29181"
+      }
+    }
+  }
+}

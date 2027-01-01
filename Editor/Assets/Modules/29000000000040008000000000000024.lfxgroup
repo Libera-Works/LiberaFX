@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Inherit Velocity",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000024",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "e865188d-c79c-5d86-bbad-76db9972688f",
+        "Name": "Amount",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"2fbb2a33-912c-5a70-6098-f0823398731a","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "Amount : input Scalar = 1",
+        "emitterInput = particle.emitterInput()",
+        "emitterAxes = matrixAxes(matrix: emitterInput)",
+        "movedByDeltaMatrix = transformPoint(matrix: emitterInput.deltaMatrix, point: emitterAxes.translation)",
+        "emitterStep = movedByDeltaMatrix - emitterAxes.translation",
+        "safeDelta = max(deltaTime, 0.0001)",
+        "deltaTime = deltaTime()",
+        "_1Delta = 1 / safeDelta",
+        "emitterVelocity3 = scalarToVector3(_1Delta)",
+        "emitterVelocity = emitterStep * emitterVelocity3",
+        "inherited3 = scalarToVector3(Amount)",
+        "inherited = emitterVelocity * inherited3",
+        "velocityInherited = Velocity + inherited",
+        "output Velocity2 = velocityInherited"
+      ],
+      "layout": {
+        "Velocity": {"x":2034,"y":71},
+        "Amount": {"x":1140,"y":348},
+        "emitterInput": {"x":0,"y":6,"title":"Emitter Input"},
+        "emitterAxes": {"x":330,"y":0,"title":"Emitter Axes"},
+        "movedByDeltaMatrix": {"x":700,"y":48,"title":"Moved by Delta Matrix"},
+        "emitterStep": {"x":1140,"y":48,"title":"Emitter Step"},
+        "safeDelta": {"x":330,"y":258,"title":"Safe Delta"},
+        "deltaTime": {"x":0,"y":264,"title":"Delta Time"},
+        "_1Delta": {"x":700,"y":210,"title":"1 / Delta"},
+        "emitterVelocity3": {"x":1140,"y":210,"title":"Emitter Velocity ×3"},
+        "emitterVelocity": {"x":1587,"y":140,"title":"Emitter Velocity"},
+        "inherited3": {"x":1587,"y":302,"title":"Inherited ×3"},
+        "inherited": {"x":2034,"y":209,"title":"Inherited"},
+        "velocityInherited": {"x":2481,"y":128,"title":"Velocity + Inherited"},
+        "Velocity2": {"x":2928,"y":128,"title":"Velocity"}
+      },
+      "ids": {
+        "Velocity": "be3c3566-1d92-dec1-438f-2845be15e485",
+        "Amount": "2fbb2a33-912c-5a70-6098-f0823398731a",
+        "emitterInput": "69c0e824-bdbf-618c-3757-4186157a9656",
+        "emitterAxes": "0fe511a3-5f97-271e-5f19-b9268dced6b8",
+        "movedByDeltaMatrix": "7506cca4-a7cc-2c90-8134-9b0c5378b3f3",
+        "emitterStep": "70842af3-864d-d075-cf20-a95d721a0bee",
+        "safeDelta": "7035edda-0b0e-64ce-d81a-ca2030b77bea",
+        "deltaTime": "5c1b6801-fa7e-5ad9-5410-49af2e3fac98",
+        "_1Delta": "627d469d-f44f-19af-a7fd-0bf4a98b83e6",
+        "emitterVelocity3": "7fc11771-b9a2-2e37-2c0b-ccd5c30dfc76",
+        "emitterVelocity": "c973c4ef-7e5e-57ee-e528-a1e5663a81fe",
+        "inherited3": "3b3f6813-d4e4-366a-f534-04f424b5027d",
+        "inherited": "979342a8-a68c-9156-0ff5-dbb2237418a4",
+        "velocityInherited": "a45269fb-9169-4a55-be05-d902c8a6bef1",
+        "Velocity2": "fb221a80-9b39-e3ac-036d-436c260c3db3"
+      }
+    }
+  }
+}

@@ -21,5 +21,5 @@ library. For use see [Scalar math nodes](../site/scalar-math-nodes.md#wave); for
 - **Shape** is a setting without a pin (**recommendation, not confirmed**), so only the nodes of the chosen shape are in the finished effect.
 - The sine follows the project (fast: about 1e-6 off, #361): the angle is always between 0 and 2π, and it is the same on every CPU.
 
-There is no operation, GPU instruction, shader or package field for it. The one definition is `CpuParticleModuleLibrary.CreateWave`.
+There is no operation, GPU instruction, shader or package field for it. The one definition is the module `Editor/Assets/Modules/2900000000004000800000000000002a.lfxgroup`.
 `Tests/WaveGroupTests.cs` (`--wave`) compares a CPU particle and a GPU kernel with the table.

@@ -1,0 +1,89 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Add Velocity from Point",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000001a",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "8476821a-5c63-4fde-dee7-4908ce95726a",
+        "Name": "Point",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"08b88e34-fdc2-9b4c-fa6e-c6d41972ca3c","ParameterId":"value"}]
+      },
+      {
+        "Id": "9b89959c-a031-4d14-60c9-1159031fd908",
+        "Name": "Speed Min",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"3aa3db39-ab42-2f23-ba76-a877557e253c","ParameterId":"value"}]
+      },
+      {
+        "Id": "c889ab90-f273-3cd7-eb42-03566685496b",
+        "Name": "Speed Max",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"612dffad-a81e-5083-e84f-4c6fd9168956","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "Point : input Vector3 = (0, 0, 0)",
+        "`Speed Min` : input Scalar = 1",
+        "`Speed Max` : input Scalar = 2",
+        "particleSeed = particle.read()",
+        "positionPoint = Position - Point",
+        "outward = normalizeVector3(positionPoint)",
+        "randomSpeed = randomScalar(seed: particleSeed.seed, sampleIndex: 1020, min: `Speed Min`, max: `Speed Max`)",
+        "outwardVelocity3 = scalarToVector3(randomSpeed)",
+        "outwardVelocity = outward * outwardVelocity3",
+        "velocityOutward = Velocity + outwardVelocity",
+        "output Velocity2 = velocityOutward"
+      ],
+      "layout": {
+        "Position": {"x":0,"y":348},
+        "Velocity": {"x":1334,"y":281},
+        "Point": {"x":0,"y":486},
+        "Speed Min": {"x":0,"y":624},
+        "Speed Max": {"x":0,"y":762},
+        "particleSeed": {"x":0,"y":0,"title":"Particle Seed"},
+        "positionPoint": {"x":447,"y":350,"title":"Position - Point"},
+        "outward": {"x":894,"y":362,"title":"Outward"},
+        "randomSpeed": {"x":447,"y":512,"title":"Random Speed"},
+        "outwardVelocity3": {"x":894,"y":500,"title":"Outward Velocity ×3"},
+        "outwardVelocity": {"x":1334,"y":419,"title":"Outward Velocity"},
+        "velocityOutward": {"x":1781,"y":338,"title":"Velocity + Outward"},
+        "Velocity2": {"x":2228,"y":338,"title":"Velocity"}
+      },
+      "ids": {
+        "Position": "33f3b616-ff06-beb7-6107-047fb980dc22",
+        "Velocity": "57e50002-cf69-e5d3-9782-b5e54a016bea",
+        "Point": "08b88e34-fdc2-9b4c-fa6e-c6d41972ca3c",
+        "Speed Min": "3aa3db39-ab42-2f23-ba76-a877557e253c",
+        "Speed Max": "612dffad-a81e-5083-e84f-4c6fd9168956",
+        "particleSeed": "25d2fd3d-d87f-6106-0589-c330fb98fa42",
+        "positionPoint": "b3fa94b0-d661-8f46-40ec-1576c30b23b6",
+        "outward": "9b692a20-577e-db89-c665-b43244c3b20f",
+        "randomSpeed": "0646a242-171b-30dc-c748-dae5cbb74497",
+        "outwardVelocity3": "8f6f468c-b111-0728-3e6b-bb36faaced8e",
+        "outwardVelocity": "4d7d4f41-e06f-49f0-4c8b-83bc6e0a2135",
+        "velocityOutward": "d7ac52ee-a8fe-696e-ca77-f295f99da9c9",
+        "Velocity2": "58206de6-122a-2536-f8a4-e85713aeb201"
+      }
+    }
+  }
+}

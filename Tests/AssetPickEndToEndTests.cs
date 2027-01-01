@@ -121,6 +121,7 @@ internal static class AssetPickEndToEndTests
             for (var attempt = 0; attempt < 500 && !window.AssignCommand.CanExecute(null); attempt++)
                 await Task.Delay(10, stop.Token);
             Require(window.AssignCommand.CanExecute(null), $"The pick cannot be assigned: {window.Status}; {window.AssignmentHint}; {window.CallerHint}; stale {request!.IsStale}; targets {window.AssignmentTargets.Count}; peer {window.SelectedPeer?.ClientId == peer}; asset {window.SelectedAsset?.Path}");
+            SteadyIds.GoOnAt(100_000); // the resource of the pick gets its id here
             window.AssignCommand.Execute(null);
             var identities = graph.ResourceIdentities;
             Require(identities is { Uses.Count: 1, ResourceBindings.Count: 1 } &&

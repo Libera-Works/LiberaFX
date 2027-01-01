@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Point Attraction Force",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000026",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "ff3c5ae0-2b64-b14a-6fdf-3d568d8db822",
+        "Name": "Point",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"c44d6d81-4da2-6afd-8a72-bbb4ff222719","ParameterId":"value"}]
+      },
+      {
+        "Id": "e8c51a0e-3cbe-6e7e-6e45-fc9f6af6b17a",
+        "Name": "Strength",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"f55e4ba7-9550-5afc-9711-21ec45958733","ParameterId":"value"}]
+      },
+      {
+        "Id": "920d67c5-3e40-b3b7-0523-adc362b028e8",
+        "Name": "Radius",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"b7629067-be81-6018-cdc6-a164cc2b3462","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "Point : input Vector3 = (0, 0, 0)",
+        "Strength : input Scalar = 5",
+        "Radius : input Scalar = 0",
+        "Delta : input Scalar = 0",
+        "pointPosition = Point - Position",
+        "towardPoint = normalizeVector3(pointPosition)",
+        "distance = lengthVector3(pointPosition)",
+        "safeRadius = max(Radius, 1E-06)",
+        "_1DistanceRadius = 1 - distanceRadius",
+        "distanceRadius = distance / safeRadius",
+        "falloff = lerp(1, falloffRamp, radiusOn)",
+        "falloffRamp = saturate(_1DistanceRadius)",
+        "radiusOn = step(Radius, 1E-06)",
+        "strengthFalloff = Strength * falloff",
+        "amount = strengthFalloff * Delta",
+        "attraction3 = scalarToVector3(amount)",
+        "attraction = towardPoint * attraction3",
+        "velocityAttraction = Velocity + attraction",
+        "output Velocity2 = velocityAttraction"
+      ],
+      "layout": {
+        "Position": {"x":0,"y":228},
+        "Velocity": {"x":3994,"y":0},
+        "Point": {"x":0,"y":90},
+        "Strength": {"x":2444,"y":93},
+        "Radius": {"x":447,"y":356},
+        "Delta": {"x":2814,"y":312},
+        "pointPosition": {"x":447,"y":147,"title":"Point - Position"},
+        "towardPoint": {"x":3554,"y":81,"title":"Toward Point"},
+        "distance": {"x":894,"y":213,"title":"Distance"},
+        "safeRadius": {"x":894,"y":351,"title":"Safe Radius"},
+        "_1DistanceRadius": {"x":1704,"y":222,"title":"1 - Distance / Radius"},
+        "distanceRadius": {"x":1334,"y":270,"title":"Distance / Radius"},
+        "falloff": {"x":2444,"y":231,"title":"Falloff"},
+        "falloffRamp": {"x":2074,"y":222,"title":"Falloff Ramp"},
+        "radiusOn": {"x":2074,"y":360,"title":"Radius On"},
+        "strengthFalloff": {"x":2814,"y":150,"title":"Strength × Falloff"},
+        "amount": {"x":3184,"y":219,"title":"Amount"},
+        "attraction3": {"x":3554,"y":219,"title":"Attraction ×3"},
+        "attraction": {"x":3994,"y":138,"title":"Attraction"},
+        "velocityAttraction": {"x":4441,"y":57,"title":"Velocity + Attraction"},
+        "Velocity2": {"x":4888,"y":57,"title":"Velocity"}
+      },
+      "ids": {
+        "Position": "9036ff76-728e-b8e4-c0e4-8ec5b8b799f0",
+        "Velocity": "76b530e5-7413-621b-77f5-626bde09c0d0",
+        "Point": "c44d6d81-4da2-6afd-8a72-bbb4ff222719",
+        "Strength": "f55e4ba7-9550-5afc-9711-21ec45958733",
+        "Radius": "b7629067-be81-6018-cdc6-a164cc2b3462",
+        "Delta": "c9185d78-1ac5-2ea4-31a3-26d29c426c26",
+        "pointPosition": "d88b92e4-7e39-7fd1-e61a-53c9eedce299",
+        "towardPoint": "5f524af3-efa1-8fff-d4d3-84bf0f974f82",
+        "distance": "51e225c7-1940-61bf-65e0-7e09493c21ca",
+        "safeRadius": "81a61ea3-ce1d-017e-8569-27d6c6863b40",
+        "_1DistanceRadius": "f4fed65f-c874-6200-4295-b01f6daaf244",
+        "distanceRadius": "da41c2a9-d733-fbea-8985-e0899ec66326",
+        "falloff": "f4d6ca3b-34b7-b29a-097d-e5dd0b74dfbc",
+        "falloffRamp": "0630f9bd-89e5-d06e-1bec-34c9da452d84",
+        "radiusOn": "1b0d04a9-4650-576b-429a-8804b9b0d0fe",
+        "strengthFalloff": "99b87e0c-9809-20b1-0eba-24adbb2860ae",
+        "amount": "462c1d77-42ac-a62b-ce76-039bf1693021",
+        "attraction3": "e6d7ab05-c49d-d32e-0193-0e71a5810d36",
+        "attraction": "efa8cc22-55e6-bd13-f22b-01a18d897646",
+        "velocityAttraction": "786144f6-0c10-719e-db63-d8a3532148a5",
+        "Velocity2": "8452a079-5d1b-daea-8aa6-8b3946ad99e3"
+      }
+    }
+  }
+}

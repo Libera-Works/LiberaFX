@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Drag",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000000a",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "6e355c67-a116-3bf8-648a-df4011b0d1af",
+        "Name": "Drag",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"c1dd67d6-d447-25d4-8802-f180333ea05c","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "Drag : input Scalar = 2",
+        "Delta : input Scalar = 0",
+        "dragDelta = Drag * Delta",
+        "_1DragDelta = 1 - dragDelta",
+        "clamp0 = max(_1DragDelta, 0)",
+        "scaleVector = scalarToVector3(clamp0)",
+        "dampedVelocity = Velocity * scaleVector",
+        "output Velocity2 = dampedVelocity"
+      ],
+      "layout": {
+        "Velocity": {"x":1440,"y":0},
+        "Drag": {"x":0,"y":129},
+        "Delta": {"x":0,"y":267},
+        "dragDelta": {"x":330,"y":186,"title":"Drag * Delta"},
+        "_1DragDelta": {"x":700,"y":138,"title":"1 - Drag * Delta"},
+        "clamp0": {"x":1070,"y":138,"title":"Clamp >= 0"},
+        "scaleVector": {"x":1440,"y":138,"title":"Scale Vector"},
+        "dampedVelocity": {"x":1887,"y":57,"title":"Damped Velocity"},
+        "Velocity2": {"x":2334,"y":57,"title":"Velocity"}
+      },
+      "ids": {
+        "Velocity": "4391b302-2d9e-c23c-8d25-3fb0c357a625",
+        "Drag": "c1dd67d6-d447-25d4-8802-f180333ea05c",
+        "Delta": "23d8d742-01ef-68d3-4e9d-2d5b4e6d85ec",
+        "dragDelta": "31c89e26-a87c-612e-6b36-0c1219698b7b",
+        "_1DragDelta": "83b2876a-a12f-18c4-a63d-0fb7db40ac4b",
+        "clamp0": "f72bd067-a3b2-d30a-b628-8ed1e4088ead",
+        "scaleVector": "3496d9c6-b174-e4be-b9c2-01ca6a311a5a",
+        "dampedVelocity": "ade572dc-5d9c-7b99-b31b-47b136173dfd",
+        "Velocity2": "b6c182e8-a148-e214-decd-16555805a208"
+      }
+    }
+  }
+}

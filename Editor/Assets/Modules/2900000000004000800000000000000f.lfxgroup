@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Follow Emitter",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000000f",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "da87772a-5b19-1bdf-b2a5-53c4297aae71",
+        "Name": "Follow Weight",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"4486e948-7b8f-4c35-8a21-5d35fb15f207","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "`Follow Weight` : input Scalar = 1",
+        "emitterInput = particle.emitterInput()",
+        "applyDeltaMatrix = transformPoint(matrix: emitterInput.deltaMatrix, point: Position)",
+        "clampFollowWeight = clamp(`Follow Weight`, 0, 1)",
+        "weightVector = scalarToVector3(clampFollowWeight)",
+        "deltaOffset = applyDeltaMatrix - Position",
+        "weightedOffset = deltaOffset * weightVector",
+        "followedPosition = Position + weightedOffset",
+        "output Position2 = followedPosition"
+      ],
+      "layout": {
+        "Position": {"x":0,"y":258},
+        "Follow Weight": {"x":0,"y":396},
+        "emitterInput": {"x":0,"y":0,"title":"Emitter Input"},
+        "applyDeltaMatrix": {"x":447,"y":164,"title":"Apply Delta Matrix"},
+        "clampFollowWeight": {"x":447,"y":326,"title":"Clamp Follow Weight"},
+        "weightVector": {"x":887,"y":326,"title":"Weight Vector"},
+        "deltaOffset": {"x":887,"y":164,"title":"Delta Offset"},
+        "weightedOffset": {"x":1334,"y":233,"title":"Weighted Offset"},
+        "followedPosition": {"x":1781,"y":209,"title":"Followed Position"},
+        "Position2": {"x":2228,"y":209,"title":"Position"}
+      },
+      "ids": {
+        "Position": "b243cce5-fd3b-d008-5a6e-e674c2558e99",
+        "Follow Weight": "4486e948-7b8f-4c35-8a21-5d35fb15f207",
+        "emitterInput": "06c61a99-cd33-5248-b03a-7374f28baba0",
+        "applyDeltaMatrix": "2f25227b-4ab2-8fac-6dff-f72ba37310fb",
+        "clampFollowWeight": "abdbbd00-5491-4c55-5cab-058c4a3320be",
+        "weightVector": "fd4142e5-62fa-2fbe-22a6-b90978ca24de",
+        "deltaOffset": "2bd54166-e8a7-c31a-9c11-815b83b6e136",
+        "weightedOffset": "af279630-3bf2-0b98-4140-147f256b155a",
+        "followedPosition": "3cdcd995-6e24-e4e1-63ed-b4b8186a516e",
+        "Position2": "a04bb2cc-97f7-cf48-09ff-a95d95016629"
+      }
+    }
+  }
+}

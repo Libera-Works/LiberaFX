@@ -1,0 +1,83 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Sphere Location",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000010",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "14fae7d7-6374-d302-ef80-f244aeec47d8",
+        "Name": "Radius",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"3de5f7b4-cf37-a151-259c-0a746a41d271","ParameterId":"value"}]
+      },
+      {
+        "Id": "08932560-5ab8-ccc7-1e3c-df9ad4c3da4c",
+        "Name": "Inner Radius Ratio",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"8427679f-da02-1c5e-d475-d689bfed82b1","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Radius : input Scalar = 1",
+        "`Inner Radius Ratio` : input Scalar = 0",
+        "particleSeed = particle.read()",
+        "randomDirection = randomUnitSphere(seed: particleSeed.seed, sampleIndex: 0)",
+        "randomRadiusUnit = randomScalar(seed: particleSeed.seed, sampleIndex: 1, min: 0, max: 1)",
+        "volumeDistribution = pow(randomRadiusUnit, 0.3333333333333333)",
+        "clampInner = clamp(`Inner Radius Ratio`, 0, 1)",
+        "shellRatio = lerp(clampInner, one, volumeDistribution)",
+        "one = 1",
+        "sampleRadius = shellRatio * Radius",
+        "radiusVector = scalarToVector3(sampleRadius)",
+        "localPosition = randomDirection * radiusVector",
+        "output Position = localPosition",
+        "output Normal = randomDirection"
+      ],
+      "layout": {
+        "Radius": {"x":1094,"y":434},
+        "Inner Radius Ratio": {"x":330,"y":0},
+        "particleSeed": {"x":0,"y":243,"title":"Particle Seed"},
+        "randomDirection": {"x":330,"y":618,"title":"Random Direction"},
+        "randomRadiusUnit": {"x":330,"y":288,"title":"Random Radius Unit"},
+        "volumeDistribution": {"x":722,"y":422,"title":"Volume Distribution"},
+        "clampInner": {"x":722,"y":0,"title":"Clamp Inner"},
+        "shellRatio": {"x":1094,"y":248,"title":"Shell Ratio"},
+        "one": {"x":722,"y":234,"title":"One"},
+        "sampleRadius": {"x":1464,"y":329,"title":"Sample Radius"},
+        "radiusVector": {"x":1834,"y":329,"title":"Radius Vector"},
+        "localPosition": {"x":2164,"y":305,"title":"Local Position"},
+        "Position": {"x":2611,"y":305},
+        "Normal": {"x":722,"y":626}
+      },
+      "ids": {
+        "Radius": "3de5f7b4-cf37-a151-259c-0a746a41d271",
+        "Inner Radius Ratio": "8427679f-da02-1c5e-d475-d689bfed82b1",
+        "particleSeed": "f394faec-448c-f966-fd47-eb82044eb4d3",
+        "randomDirection": "5b41c74e-8d19-194b-ef39-5aa8c565d19f",
+        "randomRadiusUnit": "7bc23b23-f849-dbd7-859c-affa1d97902e",
+        "volumeDistribution": "620934e5-9568-0bd5-14e5-4b43fcd367b7",
+        "clampInner": "6265abf3-c7cf-4021-8533-387df55bf523",
+        "shellRatio": "e7db8e66-89f3-6b25-dbba-1cbc1c8d2afa",
+        "one": "06b25ca2-fd8d-b3b3-c0da-28c667aa78ed",
+        "sampleRadius": "a299146c-f694-1711-e2eb-a9b339af5f99",
+        "radiusVector": "d27fe0ef-5889-7a5a-1571-fd4feef021fc",
+        "localPosition": "ff9de495-4bd7-6def-2361-1d7d78be4bd3",
+        "Position": "7624f3ed-64de-b3ce-f422-01cf23c51e98",
+        "Normal": "08af755d-0fb0-3d9e-af85-eeb92027087b"
+      }
+    }
+  }
+}

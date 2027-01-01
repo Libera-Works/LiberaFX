@@ -454,7 +454,7 @@ public static partial class CpuParticleCompilationTests
         var motion = update.ChildGraph!.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleIntegrateMotion");
         Require(motion.Parameters?.Any(p => p.Id == "acceleration") == true, "Integrate Motion must preserve acceleration parameter.");
         Require(update.ChildGraph!.Nodes.Any(n => n.Kind == GraphNodeKind.FloatFCurve), "CpuFountain Update must use FloatFCurve for opacity.");
-        Require(update.ChildGraph!.Nodes.Any(n => n.GroupAsset?.Id == LiberaFx.Services.Assets.CpuParticleModuleLibrary.NormalizeAgeId),
+        Require(update.ChildGraph!.Nodes.Any(n => n.GroupAsset?.Id == StandardModules.NormalizeAgeId),
             "CpuFountain Update must use Normalize Age standard module.");
 
         var emitterInput = Node("CpuParticleEmitterInput");
@@ -925,8 +925,7 @@ public static partial class CpuParticleCompilationTests
         var ug = update.ChildGraph!;
         var attrsIn = ug.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesInput");
         var attrsOut = ug.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleAttributesOutput");
-        LiberaFx.Services.Assets.CpuParticleModuleLibrary.TryCreate(
-            LiberaFx.Services.Assets.CpuParticleModuleLibrary.FollowEmitterId, out var followAsset);
+        var followAsset = StandardModules.Load(StandardModules.FollowEmitterId);
         var followId = Guid.NewGuid();
         var followNode = new GraphNodeSnapshot(followId, GraphNodeKind.GraphGroup, followAsset.Name, 300, 300,
             "Float", GraphPortCategory.Parameter, ChildGraph: followAsset.Graph,
@@ -996,16 +995,15 @@ public static partial class CpuParticleCompilationTests
         // Verify all Location modules & TransformSpawn compile cleanly inside Spawn.
         foreach (var moduleId in new[]
         {
-            LiberaFx.Services.Assets.CpuParticleModuleLibrary.TransformSpawnId,
-            LiberaFx.Services.Assets.CpuParticleModuleLibrary.SphereLocationId,
-            LiberaFx.Services.Assets.CpuParticleModuleLibrary.BoxLocationId,
-            LiberaFx.Services.Assets.CpuParticleModuleLibrary.TorusLocationId,
-            LiberaFx.Services.Assets.CpuParticleModuleLibrary.ConeLocationId,
-            LiberaFx.Services.Assets.CpuParticleModuleLibrary.MeshShellId
+            StandardModules.TransformSpawnId,
+            StandardModules.SphereLocationId,
+            StandardModules.BoxLocationId,
+            StandardModules.TorusLocationId,
+            StandardModules.ConeLocationId,
+            StandardModules.MeshShellId
         })
         {
-            Require(LiberaFx.Services.Assets.CpuParticleModuleLibrary.TryCreate(moduleId, out var modAsset),
-                $"Standard module {moduleId} must load.");
+            var modAsset = StandardModules.Load(moduleId);
             var modSpawn = child.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleSpawn");
             var mg = modSpawn.ChildGraph!;
             var modOut = mg.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleAttributesOutput");

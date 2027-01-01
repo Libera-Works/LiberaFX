@@ -1,0 +1,167 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Initialize Particle",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000018",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "2a619be2-ee79-b42c-fca0-9257dabf2fb0",
+        "Name": "Life Min",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"358a30c7-1b3f-a836-c7e1-4edb760fc374","ParameterId":"value"}]
+      },
+      {
+        "Id": "f27a0d6c-8162-10e1-0781-137e0696c941",
+        "Name": "Life Max",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"55e75907-c948-2ceb-6b42-edeb063fc6a6","ParameterId":"value"}]
+      },
+      {
+        "Id": "2851ae11-de7a-e365-482b-65717c3c86ce",
+        "Name": "Size",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"c32fe500-be61-9cb1-9b79-3bb95c161af4","ParameterId":"value"}]
+      },
+      {
+        "Id": "6f234532-14df-76f6-f7fc-0e9f0f3b83e2",
+        "Name": "Size Random",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 3,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"7d1dd5b5-9adc-286b-a1d7-cd4c81f55b99","ParameterId":"value"}]
+      },
+      {
+        "Id": "941ec3b1-6c94-2669-96a8-9e6a26ec2feb",
+        "Name": "Color",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 4,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"b1cb0e3b-6875-ac6e-ed22-704bf4fab76a","ParameterId":"value"}]
+      },
+      {
+        "Id": "54f03380-d28e-5cf0-61b6-69beddc06671",
+        "Name": "Rotation Min (deg)",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 5,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"97dfca95-b481-3612-a2bf-0146464a5da5","ParameterId":"value"}]
+      },
+      {
+        "Id": "09895b43-b0d4-894b-66a0-411fcd6c2582",
+        "Name": "Rotation Max (deg)",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 6,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"a28d975c-65fb-89c4-74c9-a26a6095827c","ParameterId":"value"}]
+      },
+      {
+        "Id": "114cafce-1f53-6e02-c36d-8814b13d8abe",
+        "Name": "Mass",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 7,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"2498ba82-daae-5cb9-c400-7a9cf88c08fb","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Life Min` : input Scalar = 1",
+        "`Life Max` : input Scalar = 2",
+        "Size : input Vector2 = (0.2, 0.2)",
+        "`Size Random` : input Scalar = 0",
+        "Color : input Color = (1, 1, 1, 1)",
+        "`Rotation Min (deg)` : input Scalar = 0",
+        "`Rotation Max (deg)` : input Scalar = 0",
+        "Mass : input Scalar = 1",
+        "particleSeed = particle.read()",
+        "randomLife = randomScalar(seed: particleSeed.seed, sampleIndex: 1000, min: `Life Min`, max: `Life Max`)",
+        "sizeVariationLow = 1 - `Size Random`",
+        "sizeVariationHigh = 1 + `Size Random`",
+        "randomSizeScale = randomScalar(seed: particleSeed.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "startSize2 = scalarToVector2(randomSizeScale)",
+        "startSize = Size * startSize2",
+        "randomRotation = randomScalar(seed: particleSeed.seed, sampleIndex: 1002, min: `Rotation Min (deg)`, max: `Rotation Max (deg)`)",
+        "rotationRad = randomRotation * 0.017453292519943295",
+        "safeMass = max(Mass, 1E-06)",
+        "_1Mass = 1 / safeMass",
+        "output Life = randomLife",
+        "output Size2 = startSize",
+        "output Color2 = Color",
+        "output Rotation = rotationRad",
+        "output `Inverse Mass` = _1Mass"
+      ],
+      "layout": {
+        "Life Min": {"x":0,"y":1095},
+        "Life Max": {"x":0,"y":1233},
+        "Size": {"x":1070,"y":0},
+        "Size Random": {"x":0,"y":182},
+        "Color": {"x":0,"y":1386},
+        "Rotation Min (deg)": {"x":0,"y":668},
+        "Rotation Max (deg)": {"x":0,"y":806},
+        "Mass": {"x":0,"y":944},
+        "particleSeed": {"x":0,"y":320,"title":"Particle Seed"},
+        "randomLife": {"x":330,"y":1080,"title":"Random Life"},
+        "sizeVariationLow": {"x":330,"y":129,"title":"Size Variation Low"},
+        "sizeVariationHigh": {"x":330,"y":315,"title":"Size Variation High"},
+        "randomSizeScale": {"x":700,"y":138,"title":"Random Size Scale"},
+        "startSize2": {"x":1070,"y":138,"title":"Start Size ×2"},
+        "startSize": {"x":1447,"y":57,"title":"Start Size"},
+        "randomRotation": {"x":330,"y":599,"title":"Random Rotation"},
+        "rotationRad": {"x":700,"y":599,"title":"Rotation (rad)"},
+        "safeMass": {"x":330,"y":894,"title":"Safe Mass"},
+        "_1Mass": {"x":700,"y":846,"title":"1 / Mass"},
+        "Life": {"x":700,"y":1080},
+        "Size2": {"x":1824,"y":57,"title":"Size"},
+        "Color2": {"x":330,"y":1386,"title":"Color"},
+        "Rotation": {"x":1070,"y":599},
+        "Inverse Mass": {"x":1070,"y":846}
+      },
+      "ids": {
+        "Life Min": "358a30c7-1b3f-a836-c7e1-4edb760fc374",
+        "Life Max": "55e75907-c948-2ceb-6b42-edeb063fc6a6",
+        "Size": "c32fe500-be61-9cb1-9b79-3bb95c161af4",
+        "Size Random": "7d1dd5b5-9adc-286b-a1d7-cd4c81f55b99",
+        "Color": "b1cb0e3b-6875-ac6e-ed22-704bf4fab76a",
+        "Rotation Min (deg)": "97dfca95-b481-3612-a2bf-0146464a5da5",
+        "Rotation Max (deg)": "a28d975c-65fb-89c4-74c9-a26a6095827c",
+        "Mass": "2498ba82-daae-5cb9-c400-7a9cf88c08fb",
+        "particleSeed": "ebc9fe64-44dc-3135-dbcd-c2490a1a7c7a",
+        "randomLife": "e3171c3b-16e4-22c6-d483-147873564d95",
+        "sizeVariationLow": "43be835d-3cc7-67c2-3869-8de9480e37e7",
+        "sizeVariationHigh": "fa392918-94cc-8942-2ddb-67b9888047ac",
+        "randomSizeScale": "ed5e29ce-b007-9ea7-7e09-ca3666322d29",
+        "startSize2": "3a9b414e-e192-b6b3-9f2c-5266824b5633",
+        "startSize": "b5907004-6467-30c6-93cf-b94a66d1964e",
+        "randomRotation": "495ffa4d-5399-fc2a-7e1d-b7c11c4ffeab",
+        "rotationRad": "d53cdd61-3ec7-160d-da28-e254303a9fbf",
+        "safeMass": "1f60b4ac-8d5d-0af2-0ef2-60caf7506f0a",
+        "_1Mass": "a033ac63-c528-872b-0ac6-afc3085c637a",
+        "Life": "aca56fb0-4471-2e12-ef5c-643f0ae50e5c",
+        "Size2": "0e3c2f29-b088-14f9-6065-1928d2199e1d",
+        "Color2": "0570ea0d-c30d-1e72-ad35-5319c7403b1c",
+        "Rotation": "808768ca-9de9-8304-ecc8-65b250d42acd",
+        "Inverse Mass": "f16942b6-939a-4dde-bf4b-9fdc7406a66e"
+      }
+    }
+  }
+}

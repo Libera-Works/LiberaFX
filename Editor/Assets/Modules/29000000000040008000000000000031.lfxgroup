@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Stretch by Speed",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000031",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "b7e6bc6c-63c6-02cf-5c46-376ee6d878e8",
+        "Name": "Length per m/s",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"96ebb25a-5c64-2f16-bda0-48aef6335d59","ParameterId":"value"}]
+      },
+      {
+        "Id": "59804e0a-d652-1518-8989-6da3c3c2ffc9",
+        "Name": "Front End",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"ad2a1011-172c-0fe1-fc60-89d3b01a761c","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "renderParticle = render.particle()",
+        "Size = groupInputVector2(value: renderParticle.size)",
+        "Position = groupInputVector3(value: renderParticle)",
+        "Rotation = groupInputScalar(value: renderParticle.rotation)",
+        "`Length per m/s` : input Scalar = 0.05",
+        "`Front End` : input Scalar = 0",
+        "alongTheVelocity = render.facing(position: Position, velocity: renderParticle.velocity, mode: .Velocity)",
+        "rollAxes = render.rollAxes(right: alongTheVelocity, up: alongTheVelocity.up, angle: Rotation)",
+        "speed = lengthVector3(renderParticle.velocity)",
+        "_1SpeedLength = speedLength + 1",
+        "speedLength = speed * `Length per m/s`",
+        "widthAndHeight = breakVector2(Size)",
+        "length = widthAndHeight.y * _1SpeedLength",
+        "widthAndLength = vector2(widthAndHeight, length)",
+        "halfOfIt = length * 0.5",
+        "backAlongUp = rollAxes.up * _3",
+        "frontEnd = halfOfIt * `Front End`",
+        "_3 = scalarToVector3(frontEnd)",
+        "output Right = rollAxes",
+        "output Up = rollAxes.up",
+        "output Size2 = widthAndLength",
+        "positionBack = Position - backAlongUp",
+        "output Position2 = positionBack"
+      ],
+      "data": {
+        "Size": {"held":{"value":{"type":"vector2","value":[1,1]}}},
+        "Position": {"held":{"value":{"type":"vector3","value":[0,0,0]}}},
+        "Rotation": {"held":{"value":{"type":"float","value":0}}}
+      },
+      "layout": {
+        "renderParticle": {"x":0,"y":138,"title":"Render Particle"},
+        "Size": {"x":777,"y":558},
+        "Position": {"x":330,"y":156},
+        "Rotation": {"x":777,"y":258},
+        "Length per m/s": {"x":330,"y":477},
+        "Front End": {"x":2047,"y":380},
+        "alongTheVelocity": {"x":777,"y":0,"title":"Along the velocity"},
+        "rollAxes": {"x":1237,"y":152,"title":"Roll Axes"},
+        "speed": {"x":330,"y":339,"title":"Speed"},
+        "_1SpeedLength": {"x":1237,"y":338,"title":"1 + Speed × Length"},
+        "speedLength": {"x":777,"y":396,"title":"Speed × Length"},
+        "widthAndHeight": {"x":1237,"y":524,"title":"Width and Height"},
+        "length": {"x":1677,"y":368,"title":"Length"},
+        "widthAndLength": {"x":2047,"y":518,"title":"Width and Length"},
+        "halfOfIt": {"x":2047,"y":194,"title":"Half of it"},
+        "backAlongUp": {"x":3117,"y":336,"title":"Back along Up"},
+        "frontEnd": {"x":2417,"y":302,"title":"× Front End"},
+        "_3": {"x":2787,"y":360,"title":"×3"},
+        "Right": {"x":1677,"y":75},
+        "Up": {"x":1677,"y":213},
+        "Size2": {"x":2417,"y":464,"title":"Size"},
+        "positionBack": {"x":3564,"y":312,"title":"Position - back"},
+        "Position2": {"x":4011,"y":312,"title":"Position"}
+      },
+      "ids": {
+        "renderParticle": "f0390a4a-b9a0-e733-f3ff-4151f9c12929",
+        "Size": "16daac0b-cb96-6b11-cf0e-3fa698b14c43",
+        "Position": "6aba64dd-9edc-a5f0-a016-2089ee845ee3",
+        "Rotation": "5869f7b3-0aa1-5865-3c5c-dd7e517ec2a9",
+        "Length per m/s": "96ebb25a-5c64-2f16-bda0-48aef6335d59",
+        "Front End": "ad2a1011-172c-0fe1-fc60-89d3b01a761c",
+        "alongTheVelocity": "7d136d39-fbb5-3bed-051e-20697424aa04",
+        "rollAxes": "891d7e36-7bb0-2f69-d340-12033e1d26fc",
+        "speed": "77726f58-59e3-020b-13aa-616c053e2f94",
+        "_1SpeedLength": "f80bd56b-ec5d-0b6f-da62-50d2fbf2ec27",
+        "speedLength": "78ff37f0-d1db-3ca7-06f4-23754501ae38",
+        "widthAndHeight": "5fa4fe1a-6c7b-015d-17b4-e63a14cd9df7",
+        "length": "298327c3-b990-b31b-a885-7f0e362ed4d0",
+        "widthAndLength": "5da2cb3c-b9db-c94d-2d65-933579e37a97",
+        "halfOfIt": "591a9e1e-6f77-f349-6f94-2effb0b461ce",
+        "backAlongUp": "3269dff9-8799-ab4f-66bc-b21ee044f2c1",
+        "frontEnd": "cc390bb6-a316-8d8e-78a4-25043d8d382d",
+        "_3": "a9cb8bc9-e987-8684-d00a-8710642d708e",
+        "Right": "82e7beb2-8032-ad7c-ceed-2902ec2b740d",
+        "Up": "b99bd6db-ebc0-f1bd-62b0-c7b7569650d6",
+        "Size2": "ab40c241-971f-0f93-824c-a19ac9fdea24",
+        "positionBack": "9edce186-7664-3b8a-9f8d-706029226dbf",
+        "Position2": "c611c898-d363-cb00-cfd3-a782228aab50"
+      }
+    }
+  }
+}

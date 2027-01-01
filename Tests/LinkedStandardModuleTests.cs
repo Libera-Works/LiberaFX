@@ -43,9 +43,9 @@ internal static class LinkedStandardModuleTests
     {
         var assets = new StandardGroupAssetLibrary().LoadAll(out var warnings);
         Require(warnings.Count == 0, string.Join(Environment.NewLine, warnings));
-        Require(assets.Any(asset => asset.Id == BillboardGraphLibrary.AssetId) &&
-            CpuParticleModuleLibrary.CommonModuleIds.All(id => assets.Any(asset => asset.Id == id)),
-            "The standard library lists the modules made in code.");
+        Require(assets.Any(asset => asset.Id == StandardModules.BillboardId) &&
+            StandardModules.Common.All(id => assets.Any(asset => asset.Id == id)),
+            "The standard library lists the modules of #170 and Billboard.");
         foreach (var asset in assets)
         {
             // The saved copy is empty: the result can only come from the library.
@@ -63,7 +63,7 @@ internal static class LinkedStandardModuleTests
         var directory = Path.Combine(AppDataDirectory.Root, "linked-standard-modules");
         Directory.CreateDirectory(directory);
         var library = new GroupAssetLibrary(directory);
-        foreach (var id in new[] { CpuParticleModuleLibrary.NormalizeAgeId, CpuParticleModuleLibrary.InitializeParticleId, BillboardGraphLibrary.AssetId })
+        foreach (var id in new[] { StandardModules.NormalizeAgeId, StandardModules.InitializeParticleId, StandardModules.BillboardId })
         {
             var asset = new StandardGroupAssetLibrary().Load(id);
             void Write(GroupAsset copy) => File.WriteAllBytes(library.PathFor(id), GroupAssetLibrary.SerializeAsset(copy));
@@ -82,7 +82,7 @@ internal static class LinkedStandardModuleTests
     {
         static GraphSnapshot Moved(GraphSnapshot graph) => graph with
         { Nodes = graph.Nodes.Select((node, index) => node with { X = index * 220 + 80, Y = 120 }).ToArray() };
-        var module = StandardModuleInstance.Create(CpuParticleModuleLibrary.InitializeParticleId, Guid.NewGuid(), null, 0, 0);
+        var module = StandardModuleInstance.Create(StandardModules.InitializeParticleId, Guid.NewGuid(), null, 0, 0);
         var input = module.Node.ChildGraph!.Nodes.First(node => node.Kind.Value == "GroupInputFloat");
         var definition = GraphNodeDefinition.Find(new("Float"))!;
         var constant = new GraphNodeSnapshot(Guid.NewGuid(), definition.Kind, "Constant", 0, 0, definition.PortType, definition.PortCategory);
@@ -95,7 +95,7 @@ internal static class LinkedStandardModuleTests
             { Nodes = [.. module.Node.ChildGraph!.Nodes.Select(node => node with { Name = node.Name + " changed" })] })), "The card 'Initialize Particle' was saved with an older form of the group 'Initialize Particle', and its pin", "a copy with other content");
 
         // Saved before the module was divided into blocks: no frames, and wires instead of named reroutes.
-        var framed = StandardModuleInstance.Create(CpuParticleModuleLibrary.ColorOverLifeId, Guid.NewGuid(), null, 0, 0).Node;
+        var framed = StandardModuleInstance.Create(StandardModules.ColorOverLifeId, Guid.NewGuid(), null, 0, 0).Node;
         Require(framed.ChildGraph!.Nodes.Any(node => node.Kind == GraphNodeKind.Comment) && framed.ChildGraph.Nodes.Any(node => node.Kind.Value == "NamedRerouteUsage"),
             "The check needs a module in blocks.");
         var plain = GraphSnapshot.WithoutArrangement(framed.ChildGraph);
@@ -106,7 +106,7 @@ internal static class LinkedStandardModuleTests
             "A copy saved before a module was divided into blocks must resolve to the same module.");
 
         var library = new GroupAssetLibrary(Path.Combine(AppDataDirectory.Root, "linked-standard-modules-older"));
-        var asset = new StandardGroupAssetLibrary().Load(CpuParticleModuleLibrary.NormalizeAgeId);
+        var asset = new StandardGroupAssetLibrary().Load(StandardModules.NormalizeAgeId);
         Directory.CreateDirectory(Path.GetDirectoryName(library.PathFor(asset.Id))!);
         File.WriteAllBytes(library.PathFor(asset.Id), GroupAssetLibrary.SerializeAsset(asset with { Graph = Moved(asset.Graph) }));
         Require(GraphSnapshot.EquivalentIgnoringIds(asset.Graph, Resolve(Linked(asset), [library]).ChildGraph!, ignorePlaces: true),
@@ -121,8 +121,8 @@ internal static class LinkedStandardModuleTests
         var all = standard.LoadAll(out var warnings);
         Require(all.Count > 0 && warnings.Count == 0 && all.All(asset => asset.Revision == 1),
             "Every module has revision 1: " + string.Join(", ", all.Where(asset => asset.Revision != 1).Select(asset => asset.Name)));
-        Require(all.Single(asset => asset.Id == CpuParticleModuleLibrary.NoiseForceId).Graph.Nodes.Any(node => node.Kind.Value == "CpuParticleAge"), "Noise Force reads the Particle Age.");
-        Refused(() => { try { standard.LoadRevision(CpuParticleModuleLibrary.NoiseForceId, 2); } catch (FileNotFoundException error) { throw new InvalidDataException(error.Message); } },
+        Require(all.Single(asset => asset.Id == StandardModules.NoiseForceId).Graph.Nodes.Any(node => node.Kind.Value == "CpuParticleAge"), "Noise Force reads the Particle Age.");
+        Refused(() => { try { standard.LoadRevision(StandardModules.NoiseForceId, 2); } catch (FileNotFoundException error) { throw new InvalidDataException(error.Message); } },
             "", "a revision that never was");
     }
 
@@ -140,13 +140,13 @@ internal static class LinkedStandardModuleTests
     {
         // Apply (a test instance) refuses effects with signals or child templates, so it gets the module alone;
         // Transfer takes whole assets, so it gets the samples.
-        var module = Linked(new StandardGroupAssetLibrary().Load(CpuParticleModuleLibrary.NormalizeAgeId));
+        var module = Linked(new StandardGroupAssetLibrary().Load(StandardModules.NormalizeAgeId));
         Require(LiveGameGraphCompiler.Compile(new(new GraphSnapshot([module], []), "Normalize Age")).Length > 0, "The test instance compiles.");
         foreach (var name in new[] { "CpuFountain", "GpuStandardModules" })
         {
             var sample = Sample(name);
-            Require(All(sample).Any(node => node.GroupAsset is { } link && CpuParticleModuleLibrary.TryCreate(link.Id, out _)),
-                $"The live transfer check needs a sample that links a module made in code; {name} has none.");
+            Require(All(sample).Any(node => node.GroupAsset is { } link && StandardModules.Common.Append(StandardModules.NormalizeAgeId).Contains(link.Id)),
+                $"The live transfer check needs a sample that links a standard module; {name} has none.");
             Require(LiveGameGraphCompiler.CompileAssetOverride(new(sample with { AssetId = Guid.NewGuid() }, name), "Godot").Length > 0,
                 "The asset override compiles.");
         }
@@ -273,7 +273,7 @@ internal static class LinkedStandardModuleTests
     private static (StandardGroupAssetLibrary Standard, GroupAsset Asset) Registered()
     {
         var standard = new StandardGroupAssetLibrary();
-        var source = standard.Load(CpuParticleModuleLibrary.NormalizeAgeId);
+        var source = standard.Load(StandardModules.NormalizeAgeId);
         var asset = source with { Id = Guid.Parse("29990000-0000-4000-8000-000000000331"), Name = "Registered module" };
         standard.Register(new StandardGroupModuleDefinition(asset, standard.Metadata(source.Id)! with { Id = asset.Id, Parameters = [] }));
         return (standard, asset);

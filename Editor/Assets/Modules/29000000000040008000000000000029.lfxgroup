@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Camera Offset",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000029",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "ce087a95-6d2e-6221-9402-cedf1bcfa53a",
+        "Name": "Offset",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"d6edf013-8991-cc4f-164a-9f92ca371d95","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "Offset : input Scalar = 0.5",
+        "renderView = render.view()",
+        "viewAxes = matrixAxes(matrix: renderView)",
+        "cameraPosition = viewAxes.translation - Position",
+        "towardCamera = normalizeVector3(cameraPosition)",
+        "offsetTowardCamera3 = scalarToVector3(Offset)",
+        "offsetTowardCamera = towardCamera * offsetTowardCamera3",
+        "offsetPosition = Position + offsetTowardCamera",
+        "output Position2 = offsetPosition"
+      ],
+      "layout": {
+        "Position": {"x":330,"y":210},
+        "Offset": {"x":777,"y":286},
+        "renderView": {"x":0,"y":0,"title":"Render View"},
+        "viewAxes": {"x":330,"y":0,"title":"View Axes"},
+        "cameraPosition": {"x":777,"y":124,"title":"Camera - Position"},
+        "towardCamera": {"x":1224,"y":136,"title":"Toward Camera"},
+        "offsetTowardCamera3": {"x":1224,"y":274,"title":"Offset Toward Camera ×3"},
+        "offsetTowardCamera": {"x":1664,"y":193,"title":"Offset Toward Camera"},
+        "offsetPosition": {"x":2111,"y":169,"title":"Offset Position"},
+        "Position2": {"x":2558,"y":169,"title":"Position"}
+      },
+      "ids": {
+        "Position": "88018576-7b62-698f-4ee2-0e1dcdb9c8e4",
+        "Offset": "d6edf013-8991-cc4f-164a-9f92ca371d95",
+        "renderView": "f5b76633-19fc-8b76-4063-c06fcc878831",
+        "viewAxes": "b1ba1fcf-75c3-69e7-cb84-63033249c1e2",
+        "cameraPosition": "68cff726-7dfe-305d-4fd7-b55c6e6df4ae",
+        "towardCamera": "ca240cc6-7092-8533-5bc0-cd12e1489893",
+        "offsetTowardCamera3": "6ac13499-51e0-f132-41f7-7226d84d8315",
+        "offsetTowardCamera": "8e1c028e-1ecb-ee52-8946-8babd78c7cfd",
+        "offsetPosition": "27d3440f-b665-8dbc-7ddb-b98d589a940a",
+        "Position2": "12381e7f-2ad1-f25c-af3c-c48a76f0a8fd"
+      }
+    }
+  }
+}

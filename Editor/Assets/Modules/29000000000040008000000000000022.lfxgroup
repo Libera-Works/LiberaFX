@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Color by Speed",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000022",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "35f09084-23f3-b23c-1f41-dbcad3b732e6",
+        "Name": "Slow Color",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"1632c919-5fb2-8b6c-0556-ae4b042e99b8","ParameterId":"value"}]
+      },
+      {
+        "Id": "998778f8-26cc-b770-24a3-732eb6ae123e",
+        "Name": "Fast Color",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"5d57dfbf-1415-a308-6580-8da0294ce36c","ParameterId":"value"}]
+      },
+      {
+        "Id": "faa39f63-a58b-16d1-cf6d-b48615dd3eb8",
+        "Name": "Speed Min",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"97cd0e1f-7a83-2d33-8183-b349f097fcbe","ParameterId":"value"}]
+      },
+      {
+        "Id": "5fa59792-d0dc-532b-79a8-71fe6205cc20",
+        "Name": "Speed Max",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 3,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"1e06184d-8f98-c911-cf8c-516d515c91f2","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "`Slow Color` : input Color = (1, 1, 1, 1)",
+        "`Fast Color` : input Color = (1, 0.4, 0.1, 1)",
+        "`Speed Min` : input Scalar = 0",
+        "`Speed Max` : input Scalar = 5",
+        "speed = lengthVector3(Velocity)",
+        "speedMin = speed - `Speed Min`",
+        "safeRange = max(maxMin, 1E-06)",
+        "maxMin = `Speed Max` - `Speed Min`",
+        "speedRatioRaw = speedMin / safeRange",
+        "speedRatio = saturate(speedRatioRaw)",
+        "slowFast = lerpVector4(slowRGBA, fastRGBA, speedRatio)",
+        "slowRGBA = colorToVector4(`Slow Color`)",
+        "fastRGBA = colorToVector4(`Fast Color`)",
+        "colorBySpeed = vector4ToColor(slowFast)",
+        "output Color = colorBySpeed"
+      ],
+      "layout": {
+        "Velocity": {"x":0,"y":158},
+        "Slow Color": {"x":1257,"y":0},
+        "Fast Color": {"x":1257,"y":138},
+        "Speed Min": {"x":0,"y":296},
+        "Speed Max": {"x":0,"y":434},
+        "speed": {"x":447,"y":207,"title":"Speed"},
+        "speedMin": {"x":887,"y":207,"title":"Speed - Min"},
+        "safeRange": {"x":887,"y":369,"title":"Safe Range"},
+        "maxMin": {"x":447,"y":369,"title":"Max - Min"},
+        "speedRatioRaw": {"x":1257,"y":276,"title":"Speed Ratio Raw"},
+        "speedRatio": {"x":1627,"y":276,"title":"Speed Ratio"},
+        "slowFast": {"x":1997,"y":114,"title":"Slow → Fast"},
+        "slowRGBA": {"x":1627,"y":0,"title":"Slow RGBA"},
+        "fastRGBA": {"x":1627,"y":138,"title":"Fast RGBA"},
+        "colorBySpeed": {"x":2517,"y":114,"title":"Color by Speed"},
+        "Color": {"x":2847,"y":114}
+      },
+      "ids": {
+        "Velocity": "f88d9f0b-ab39-fc84-d814-2fbe91c7b1fe",
+        "Slow Color": "1632c919-5fb2-8b6c-0556-ae4b042e99b8",
+        "Fast Color": "5d57dfbf-1415-a308-6580-8da0294ce36c",
+        "Speed Min": "97cd0e1f-7a83-2d33-8183-b349f097fcbe",
+        "Speed Max": "1e06184d-8f98-c911-cf8c-516d515c91f2",
+        "speed": "fe7d2708-88b2-b33d-ce61-d2e4040f39f5",
+        "speedMin": "0d72e7d2-ca16-0ba1-f112-b8e42b7b6323",
+        "safeRange": "8fc388d5-a57e-9319-2d85-38963d642234",
+        "maxMin": "51c8ba15-6512-3bf5-e9a8-8ba733c4b4f6",
+        "speedRatioRaw": "3a5aaee6-fe9d-b650-e456-5f32daed9337",
+        "speedRatio": "1449587a-d32b-24cf-9e82-6b55f984e13d",
+        "slowFast": "aceaa7df-d1e9-2481-3785-4d10e7b9ed64",
+        "slowRGBA": "3d72ed8a-0606-aafd-7b74-17a1d8966042",
+        "fastRGBA": "a7ba23da-8746-5904-c709-2f2e2c87e17e",
+        "colorBySpeed": "2cb9f088-7602-95e6-1a06-04834af3306f",
+        "Color": "43ee88ce-af84-d6a1-0e38-150d10c4fe1b"
+      }
+    }
+  }
+}

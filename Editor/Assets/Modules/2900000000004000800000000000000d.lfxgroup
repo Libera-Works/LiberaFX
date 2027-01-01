@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Radial Velocity",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000000d",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "07469467-084e-cd64-556a-14f5dd91731f",
+        "Name": "Center",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"acf88daf-e6e4-8e2c-d03e-7f8fdbab9ba9","ParameterId":"value"}]
+      },
+      {
+        "Id": "e1ba5e28-ff46-3149-5c02-d0a2d339a655",
+        "Name": "Speed",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"3a3c7010-a56c-9672-1b7e-c04a9af23a3d","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "Center : input Vector3 = (0, 0, 0)",
+        "Speed : input Scalar = 3",
+        "positionCenter = Position - Center",
+        "outwardDirection = normalizeVector3(positionCenter)",
+        "speedVector = scalarToVector3(Speed)",
+        "radialVelocity = outwardDirection * speedVector",
+        "output Velocity = radialVelocity"
+      ],
+      "layout": {
+        "Position": {"x":0,"y":0},
+        "Center": {"x":0,"y":138},
+        "Speed": {"x":447,"y":219},
+        "positionCenter": {"x":447,"y":57,"title":"Position - Center"},
+        "outwardDirection": {"x":894,"y":69,"title":"Outward Direction"},
+        "speedVector": {"x":894,"y":207,"title":"Speed Vector"},
+        "radialVelocity": {"x":1334,"y":126,"title":"Radial Velocity"},
+        "Velocity": {"x":1781,"y":126}
+      },
+      "ids": {
+        "Position": "ba6fe40f-04ad-fc73-12da-fa98f0a70152",
+        "Center": "acf88daf-e6e4-8e2c-d03e-7f8fdbab9ba9",
+        "Speed": "3a3c7010-a56c-9672-1b7e-c04a9af23a3d",
+        "positionCenter": "8bb81b05-d39f-b44f-0bfb-dee59a7143a3",
+        "outwardDirection": "528bca41-2f8f-7199-a801-9ffb048497ae",
+        "speedVector": "7573cf76-b469-bece-be16-f200825d9fb3",
+        "radialVelocity": "7d55f6e5-df82-56e9-8da2-e6f81aee6ac4",
+        "Velocity": "d73ef6a8-f557-4b68-9afa-b18bcb5492ca"
+      }
+    }
+  }
+}

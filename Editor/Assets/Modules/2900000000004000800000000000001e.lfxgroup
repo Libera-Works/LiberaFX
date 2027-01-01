@@ -1,0 +1,80 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Velocity over Life",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000001e",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "c3bc87c1-f08d-23c2-4d6c-9d17f32dde70",
+        "Name": "Start Velocity",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"a05e5dee-3256-0ac7-e680-cbb390672f8b","ParameterId":"value"}]
+      },
+      {
+        "Id": "d9079dc1-9407-bf7d-6930-c5b97229f44e",
+        "Name": "End Velocity",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"2c55aef7-ca0e-1ea3-1e42-1cedfbbfc8d3","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "`Start Velocity` : input Vector3 = (0, 0, 0)",
+        "`End Velocity` : input Vector3 = (0, 0, 0)",
+        "Delta : input Scalar = 0",
+        "particleAttributes = particle.read()",
+        "safeLife = max(particleAttributes.life, 1E-06)",
+        "ageLife = particleAttributes.age / safeLife",
+        "normalizedAge = saturate(ageLife)",
+        "startEnd = lerpVector3(`Start Velocity`, `End Velocity`, normalizedAge)",
+        "extraStep3 = scalarToVector3(Delta)",
+        "extraStep = startEnd * extraStep3",
+        "positionExtra = Position + extraStep",
+        "output Position2 = positionExtra"
+      ],
+      "layout": {
+        "Position": {"x":1969,"y":86},
+        "Start Velocity": {"x":1082,"y":0},
+        "End Velocity": {"x":1082,"y":138},
+        "Delta": {"x":1082,"y":414},
+        "particleAttributes": {"x":0,"y":162,"title":"Particle Attributes"},
+        "safeLife": {"x":342,"y":300,"title":"Safe Life"},
+        "ageLife": {"x":712,"y":276,"title":"Age / Life"},
+        "normalizedAge": {"x":1082,"y":276,"title":"Normalized Age"},
+        "startEnd": {"x":1529,"y":142,"title":"Start → End"},
+        "extraStep3": {"x":1529,"y":328,"title":"Extra Step ×3"},
+        "extraStep": {"x":1969,"y":224,"title":"Extra Step"},
+        "positionExtra": {"x":2416,"y":142,"title":"Position + Extra"},
+        "Position2": {"x":2863,"y":142,"title":"Position"}
+      },
+      "ids": {
+        "Position": "418a60ba-6847-c1dd-dca4-f964f4fe9351",
+        "Start Velocity": "a05e5dee-3256-0ac7-e680-cbb390672f8b",
+        "End Velocity": "2c55aef7-ca0e-1ea3-1e42-1cedfbbfc8d3",
+        "Delta": "9e3a792e-15c4-0d26-6c01-770a0ce6c07d",
+        "particleAttributes": "308e91dc-03d2-eb42-c146-7929ede4c53a",
+        "safeLife": "3679d52c-e43b-a5cf-a779-44decd932cf3",
+        "ageLife": "c02c645a-1d09-8e61-67c2-e8ca1c252985",
+        "normalizedAge": "d8b28491-0c1a-b53f-d72a-167e0c72f9c9",
+        "startEnd": "3238cb9a-bbff-9bd1-3f83-2a89eb05241e",
+        "extraStep3": "34464132-3ca2-d63e-4f27-d8807669d0d6",
+        "extraStep": "fa3fd2cb-e6af-aad8-6181-69a2466db19a",
+        "positionExtra": "fe2f4f4d-829b-65c3-3785-509df802ce83",
+        "Position2": "442b76b6-62ab-1447-8498-0bb4bea7ad4f"
+      }
+    }
+  }
+}

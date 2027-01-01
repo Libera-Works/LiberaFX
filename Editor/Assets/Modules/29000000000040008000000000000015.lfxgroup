@@ -1,0 +1,124 @@
+{
+  "format": 1,
+  "module": {
+    "name": "World CPU Particle",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000015",
+  "graphs": {
+    "main": {
+      "code": [
+        "`Emitter Matrix` : input Matrix",
+        "worldSpaceIdentity = composeMatrix()",
+        "Particle = particles(emitterMatrix: `Emitter Matrix`, drawMatrix: worldSpaceIdentity)"
+      ],
+      "layout": {
+        "Emitter Matrix": {"x":0,"y":0},
+        "worldSpaceIdentity": {"x":0,"y":138,"title":"World Space (Identity)"},
+        "Particle": {"x":547,"y":57}
+      },
+      "ids": {
+        "Emitter Matrix": "edf61c89-3bfd-10fa-acf7-8d6bf7b8cb44",
+        "worldSpaceIdentity": "94df112e-f8b6-1dfe-6558-005bfcd0d046",
+        "Particle": "a1668010-cbea-0df2-2190-ddd32a64eb93"
+      }
+    },
+    "Particle": {
+      "code": [
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "cpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
+        "`Particle Input Material` : input Material"
+      ],
+      "layout": {
+        "spawn": {"x":0,"y":0,"title":"Spawn"},
+        "update": {"x":0,"y":276,"title":"Update"},
+        "cpuSpriteRenderer": {"x":330,"y":120,"title":"CPU Sprite Renderer"},
+        "Particle Input Material": {"x":0,"y":138}
+      },
+      "ids": {
+        "spawn": "de0c66cd-8b8f-40f5-b49e-bb1cce06dcb8",
+        "update": "d5d04d9c-b127-434b-8903-735a15ffa18e",
+        "cpuSpriteRenderer": "3929c9c2-6299-4eec-a6af-0688be9e474e",
+        "Particle Input Material": "7d9dceb1-aff5-40d4-96d4-b72cd9238025"
+      }
+    },
+    "Particle/spawn": {
+      "code": [
+        "cpuStageEvent = particle.stageEvent()",
+        "emitterInput = particle.emitterInput()",
+        "decomposeTransform = decomposeTransform(matrix: emitterInput)",
+        "vector3_ = (0, 2.5, 0)",
+        "scalar = 1.5",
+        "vector2_ = (0.16, 0.16)",
+        "color_ = color(value: (1, 1, 1, 1))",
+        "on cpuStageEvent {",
+        "  particle.write(position: decomposeTransform, velocity: vector3_, color: color_, size: vector2_, life: scalar)",
+        "}"
+      ],
+      "layout": {
+        "cpuStageEvent": {"x":330,"y":0,"title":"CPU Stage Event"},
+        "emitterInput": {"x":0,"y":138,"title":"Emitter Input"},
+        "decomposeTransform": {"x":330,"y":138,"title":"Decompose Transform"},
+        "vector3_": {"x":330,"y":372,"title":"Vector3"},
+        "scalar": {"x":330,"y":886,"title":"Scalar"},
+        "vector2_": {"x":330,"y":698,"title":"Vector2"},
+        "color_": {"x":330,"y":560,"title":"Color"},
+        "write": {"x":827,"y":364,"title":"Particle Stage Output"}
+      },
+      "ids": {
+        "cpuStageEvent": "b97a2a82-bccf-4e72-825f-72126c13dfc3",
+        "emitterInput": "7b884f13-ec67-47d0-b3ec-aa16a8f7347c",
+        "decomposeTransform": "505ab45a-13aa-473f-9ce2-5390ccff0bbf",
+        "vector3_": "f099eabd-6c13-4963-ae67-001e45208f29",
+        "scalar": "ba6359ab-bd1e-4014-8072-d85e2fbef535",
+        "vector2_": "663ec05c-6476-4014-a3c8-e8a4c3290c87",
+        "color_": "12cbc939-0089-4dbc-a322-0e98bcee812d",
+        "write": "3983a403-7f08-413b-822c-1ce5c56a5ce2"
+      }
+    },
+    "Particle/update": {
+      "code": [
+        "cpuStageEvent = particle.stageEvent()",
+        "particleStageInput = particle.read()",
+        "integrateMotion = particle.integrateMotion(position: particleStageInput, velocity: particleStageInput.velocity, acceleration: (0, -9.81, 0), delta: particleStageInput.stepDelta)",
+        "on cpuStageEvent {",
+        "  particle.write(position: integrateMotion, velocity: integrateMotion.velocity)",
+        "}"
+      ],
+      "layout": {
+        "cpuStageEvent": {"x":350,"y":0,"title":"CPU Stage Event"},
+        "particleStageInput": {"x":0,"y":120,"title":"Particle Stage Input"},
+        "integrateMotion": {"x":350,"y":138,"title":"Integrate Motion"},
+        "write": {"x":832,"y":39,"title":"Particle Stage Output"}
+      },
+      "ids": {
+        "cpuStageEvent": "e25f7cc2-a1bf-4514-9721-243c5772c820",
+        "particleStageInput": "892f74c6-819b-4d3e-80bc-9a94f0ae76ea",
+        "integrateMotion": "2013f99a-41f9-45e5-9170-2928e8778db6",
+        "write": "8818e734-ca51-42b1-8267-aa74ae026700"
+      }
+    },
+    "Particle/cpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "c802187b-f267-4e40-9e2c-81373c0bf18d",
+        "rollAxes": "d3f6596a-c4cd-4315-89e5-b05b27127702",
+        "renderParticle": "002d3ce1-5386-4d21-8b1b-c270b8a7c7e3",
+        "output": "be9f174d-b085-4d94-997e-d82318382972"
+      }
+    }
+  }
+}

@@ -110,8 +110,8 @@ internal static partial class SnowCrystalTests
         var texture = Texture(4, 64, 128, ("Seed", 77), ("Kind", 2), ("Changes of weather", 4.5));
         Require(Red(texture, "Seed") == 77 && Red(texture, "Kind") == 2 && Red(texture, "Changes of weather") == 4.5f && Red(texture, "Cells") == 64, "the values of this use count.");
         Require(Red(Texture(4, 64, 128), "Seed") == 1 && Red(Texture(4, 64, 128), "Kind") == 0, "and the defaults for the rest.");
-        var first = SnowCrystalGraphLibrary.Place(SnowCrystalGraphLibrary.LookId, "First", ("Growth", .25));
-        var second = SnowCrystalGraphLibrary.Place(SnowCrystalGraphLibrary.LookId, "Second", ("Growth", .75));
+        var first = StandardModules.Place(StandardModules.SnowCrystalLookId, "First", ("Growth", .25));
+        var second = StandardModules.Place(StandardModules.SnowCrystalLookId, "Second", ("Growth", .75));
         var sum = Node("ImageAdd");
         var both = PictureGroups.Flatten(new([first.Node, second.Node, sum], [Wire(first.Node, first.Out("Color"), sum, "a"), Wire(second.Node, second.Out("Color"), sum, "b")]));
         Require(both.Nodes.Where(node => node.Name == "Growth").Select(node => node.Parameters!.Single(value => value.Id == "red").Value.GetSingle()).Order().SequenceEqual([.25f, .75f]) &&
@@ -209,16 +209,8 @@ internal static partial class SnowCrystalTests
 
     private static void Bundled()
     {
-        foreach (var id in new[] { SnowCrystalGraphLibrary.CrystalId, SnowCrystalGraphLibrary.LookId })
-        {
-            var made = GroupAssetLibrary.SerializeAsset(SnowCrystalGraphLibrary.Create(id));
-            var file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Assets", "Modules", $"{id:N}.lfxgroup"));
-            // Git may have written the lines with CR LF.
-            Require(Lines(made) == Lines(file), $"the bundled file {id:N} is not what the code makes: run --regenerate-modules.");
-        }
-        static string Lines(byte[] text) => System.Text.Encoding.UTF8.GetString(text).ReplaceLineEndings("\n");
         var catalog = new StandardGroupAssetLibrary();
-        Require(catalog.Load(SnowCrystalGraphLibrary.CrystalId) is { Locked: true, Name: "Snow Crystal" } && catalog.Load(SnowCrystalGraphLibrary.LookId) is { Locked: true, Name: "Snow Crystal Look" }, "both are in the catalogue.");
+        Require(catalog.Load(StandardModules.SnowCrystalId) is { Locked: true, Name: "Snow Crystal" } && catalog.Load(StandardModules.SnowCrystalLookId) is { Locked: true, Name: "Snow Crystal Look" }, "both are in the catalogue.");
     }
 
     // ---- What grows
@@ -245,8 +237,8 @@ internal static partial class SnowCrystalTests
     /// <summary>The cells themselves, not the crystals of the texture: where there is ice, by the distance from the middle (1: the border of the grid).</summary>
     private static double FarthestIce(int seed, int kind, int cells)
     {
-        var group = SnowCrystalGraphLibrary.Place(SnowCrystalGraphLibrary.CrystalId, null, ("Seed", seed), ("Kind", kind), ("Cells", (double)cells), ("Crystals", 1));
-        var (cell, result) = (Node("ImageLastPicture", null, Value("betweenCells", "string", "nearest")), Node(ProceduralPixelGraph.ResultKind, null, Value("repeat", "bool", true), Value("repeatSteps", "int", SnowCrystalGraphLibrary.Steps),
+        var group = StandardModules.Place(StandardModules.SnowCrystalId, null, ("Seed", seed), ("Kind", kind), ("Cells", (double)cells), ("Crystals", 1));
+        var (cell, result) = (Node("ImageLastPicture", null, Value("betweenCells", "string", "nearest")), Node(ProceduralPixelGraph.ResultKind, null, Value("repeat", "bool", true), Value("repeatSteps", "int", ResultSteps),
             Value("repeatCells", "int", cells), Value("repeatMirror", "string", "sixFold")));
         const int size = 256;
         var texture = Node("ProceduralTexture", new([group.Node, cell, result], [Wire(cell, "value", result, "color"), Wire(group.Node, group.Out("Start"), result, "start"),
@@ -346,7 +338,7 @@ internal static partial class SnowCrystalTests
 
     private static float[] Drawn(float growth, int size, float seed, float soft = 32)
     {
-        var look = SnowCrystalGraphLibrary.Place(SnowCrystalGraphLibrary.LookId, null, ("Growth", (double)growth), ("Soft dot below", (double)soft));
+        var look = StandardModules.Place(StandardModules.SnowCrystalLookId, null, ("Growth", (double)growth), ("Soft dot below", (double)soft));
         var result = Node(ProceduralPixelGraph.ResultKind);
         var material = Node("ProceduralMaterial", new([look.Node, result], [Wire(look.Node, look.Out("Color"), result, "color")]));
         var recipe = ProceduralPixelCompilation.Compile(ProceduralResourceSchema.ReadEffective(material)) with { Resolution = size };

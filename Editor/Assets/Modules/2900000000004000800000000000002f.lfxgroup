@@ -1,0 +1,137 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Twinkle",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000002f",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "05dd6329-ed22-8cd3-4032-3868523689db",
+        "Name": "Times per Second",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"d008eb22-6196-6014-1b32-ff60228b3fbe","ParameterId":"value"}]
+      },
+      {
+        "Id": "edf31197-c4b1-fed7-c79b-ebd263728856",
+        "Name": "Strength",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"a7fa4598-2e24-fa64-db48-b8b8a03d3834","ParameterId":"value"}]
+      },
+      {
+        "Id": "0a7a3bb8-c18c-ca98-b958-75a25a2b314f",
+        "Name": "Variation",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"01b60ac7-da0d-6d3e-224a-4654e473b304","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "renderParticle = render.particle()",
+        "Color = groupInputColor(value: renderParticle.color)",
+        "`Times per Second` : input Scalar = 4",
+        "Strength : input Scalar = 0.8",
+        "strength0To1 = saturate(Strength)",
+        "Variation : input Scalar = 1",
+        "variation0To1 = saturate(Variation)",
+        "_1OrALittleElse = fasterOrSlowerVariation + 1",
+        "fasterOrSlower = randomScalar(seed: renderParticle.seed, sampleIndex: 1040, min: -0.3, max: 0.3)",
+        "fasterOrSlowerVariation = fasterOrSlower * variation0To1",
+        "turns = renderParticle.age * timesPerSecondOfThisOne",
+        "timesPerSecondOfThisOne = `Times per Second` * _1OrALittleElse",
+        "ownMoment = randomScalar(seed: renderParticle.seed, sampleIndex: 1041, min: 0, max: 1)",
+        "ownMomentVariation = ownMoment * variation0To1",
+        "withItsOwnMoment = turns + ownMomentVariation",
+        "partOfATurn = fraction(withItsOwnMoment)",
+        "angle = partOfATurn * 6.283185307179586",
+        "_0To1 = mad(cosine, -0.5, 0.5)",
+        "cosine = cos(angle)",
+        "_1StrengthWave = 1 - strengthWave",
+        "strengthWave = strength0To1 * _0To1",
+        "output Amount = _1StrengthWave",
+        "rgba = colorToVector4(Color)",
+        "lanes = breakVector4(rgba)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * _1StrengthWave",
+        "particleColor = vector4ToColor(withAlpha)",
+        "output Color2 = particleColor"
+      ],
+      "data": {
+        "Color": {"held":{"value":{"type":"color","value":[1,1,1,1]}}}
+      },
+      "layout": {
+        "renderParticle": {"x":0,"y":108,"title":"Render Particle"},
+        "Color": {"x":3660,"y":0},
+        "Times per Second": {"x":1070,"y":234},
+        "Strength": {"x":3290,"y":192},
+        "strength0To1": {"x":3660,"y":201,"title":"Strength 0 to 1"},
+        "Variation": {"x":0,"y":566},
+        "variation0To1": {"x":330,"y":566,"title":"Variation 0 to 1"},
+        "_1OrALittleElse": {"x":1070,"y":372,"title":"1 or a little else"},
+        "fasterOrSlower": {"x":330,"y":236,"title":"Faster or slower"},
+        "fasterOrSlowerVariation": {"x":700,"y":372,"title":"Faster or slower × Variation"},
+        "turns": {"x":1810,"y":279,"title":"Turns"},
+        "timesPerSecondOfThisOne": {"x":1440,"y":291,"title":"Times per second of this one"},
+        "ownMoment": {"x":1440,"y":453,"title":"Own moment"},
+        "ownMomentVariation": {"x":1810,"y":441,"title":"Own moment × Variation"},
+        "withItsOwnMoment": {"x":2180,"y":348,"title":"With its own moment"},
+        "partOfATurn": {"x":2550,"y":348,"title":"Part of a turn"},
+        "angle": {"x":2920,"y":348,"title":"Angle"},
+        "_0To1": {"x":3660,"y":339,"title":"0 to 1"},
+        "cosine": {"x":3290,"y":330,"title":"Cosine"},
+        "_1StrengthWave": {"x":4400,"y":210,"title":"1 - Strength × wave"},
+        "strengthWave": {"x":4030,"y":258,"title":"Strength × wave"},
+        "Amount": {"x":4770,"y":269},
+        "rgba": {"x":4030,"y":0,"title":"RGBA"},
+        "lanes": {"x":4400,"y":0,"title":"Lanes"},
+        "withAlpha": {"x":5140,"y":18,"title":"With Alpha"},
+        "aFactor": {"x":4770,"y":90,"title":"A × Factor"},
+        "particleColor": {"x":5510,"y":18,"title":"Particle Color"},
+        "Color2": {"x":5840,"y":18,"title":"Color"}
+      },
+      "ids": {
+        "renderParticle": "3ec80616-39c9-481c-fbd4-09da23499a4b",
+        "Color": "1d1dd41d-2e50-ebf7-0413-f80afaf86338",
+        "Times per Second": "d008eb22-6196-6014-1b32-ff60228b3fbe",
+        "Strength": "a7fa4598-2e24-fa64-db48-b8b8a03d3834",
+        "strength0To1": "66c49505-1fcc-ef10-0cd9-fa9be1426302",
+        "Variation": "01b60ac7-da0d-6d3e-224a-4654e473b304",
+        "variation0To1": "5d0d06a7-0adb-094b-89bf-d31aa71ac76f",
+        "_1OrALittleElse": "b4259a1b-05ec-d298-f416-eac8d72fb9ad",
+        "fasterOrSlower": "50bd22cf-dde9-a6c8-a0d0-7c526e6d2b33",
+        "fasterOrSlowerVariation": "bec567b3-9b29-1c4c-86ba-d65b42abbbc6",
+        "turns": "6f1e8ffa-97f5-1512-55fe-cc02a02b241f",
+        "timesPerSecondOfThisOne": "2803e3a5-b92a-79fd-3218-2f9d49264fff",
+        "ownMoment": "a546352b-f82d-b9ed-0045-32104daae73f",
+        "ownMomentVariation": "2ffb319c-fb2b-e5b2-fe20-19bb59bb9466",
+        "withItsOwnMoment": "9166b83d-a75e-47a2-98ca-9dfe93edb26c",
+        "partOfATurn": "3637abdd-8c43-99af-632e-b778985abfe1",
+        "angle": "a26657b8-493c-ffe0-4668-68b3ddad543c",
+        "_0To1": "db2a676d-1383-8372-99ae-324feea89123",
+        "cosine": "85118f31-be25-1043-cb02-7e1385ecd0fc",
+        "_1StrengthWave": "6c44ee67-c948-0ffd-e346-6e3c14058ba1",
+        "strengthWave": "7d529e16-35fd-08fa-7399-ee398c4b7305",
+        "Amount": "d9d102c2-e253-5e0a-630e-a12afd094686",
+        "rgba": "0758c3ff-35cc-5982-dbeb-9dd0ae106b9e",
+        "lanes": "e308b9ed-b8f1-ee09-151f-0141f7e3009a",
+        "withAlpha": "219d6aee-8d01-7647-03e1-ff8b49d80d7f",
+        "aFactor": "a516cba5-dbbe-97a8-8abc-bb4eeecce83f",
+        "particleColor": "1a0fd3cf-3022-83fe-f09f-6d0a34e6c29f",
+        "Color2": "bf9aab35-7e9d-8e4b-6d1d-0911d5a62e62"
+      }
+    }
+  }
+}

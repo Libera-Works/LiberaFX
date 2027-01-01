@@ -158,11 +158,6 @@ internal static class Program
             SampleFiles.Relayout(relayoutFolder);
             return;
         }
-        if (args is ["--regenerate-modules", var moduleFolder])
-        {
-            SampleFiles.RunModules(moduleFolder);
-            return;
-        }
         if (args is ["--burst-signals"])
         {
             InitializeIsolatedUi();

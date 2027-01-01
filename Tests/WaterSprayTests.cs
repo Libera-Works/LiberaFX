@@ -27,7 +27,7 @@ internal static class WaterSprayTests
         Check(once, 1);
         Require(once.Nodes.All(node => node.Kind.Value != "GpuParticle"), "The drops are a Particle that runs on the GPU.");
         var card = once.Nodes.Single(node => node.Id == drops);
-        Require(card.Name == "Spray drops" && card.ChildGraph!.Nodes.Any(node => node.ChildGraph?.Nodes.Any(inner => inner.GroupAsset?.Id == CpuParticleModuleLibrary.EndInWaterId) == true),
+        Require(card.Name == "Spray drops" && card.ChildGraph!.Nodes.Any(node => node.ChildGraph?.Nodes.Any(inner => inner.GroupAsset?.Id == StandardModules.EndInWaterId) == true),
             "The drops end by the module End in Water.");
         Require(plain.Nodes.All(node => once.Nodes.Any(other => other.Id == node.Id)), "Nothing of the effect is lost.");
         // Two sprays of one water stand beside each other.

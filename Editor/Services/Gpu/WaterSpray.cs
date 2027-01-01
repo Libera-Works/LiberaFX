@@ -13,6 +13,8 @@ public static class WaterSpray
 {
     public const string PointsName = "Spray", DropsName = "Spray drops";
     private const int PerPoint = 30, Capacity = 32768;
+    /// <summary>The standard module End in Water (Editor/Assets/Modules).</summary>
+    private static readonly Guid EndInWaterModule = new("29000000-0000-4000-8000-00000000002c");
 
     /// <summary>Whether <paramref name="node"/> of the effect, at any depth, is a Fluid 3D with water.</summary>
     public static bool IsWater(GraphNodeSnapshot node) => GpuParticleEditorService.IsFluid3D(node.Kind) &&
@@ -202,7 +204,7 @@ public static class WaterSpray
     // The life goes through the module End in Water of the library.
     private static GraphSnapshot EndingInWater(GraphSnapshot update)
     {
-        var end = StandardModuleInstance.Create(CpuParticleModuleLibrary.EndInWaterId, Guid.NewGuid(), null, 0, 0);
+        var end = StandardModuleInstance.Create(EndInWaterModule, Guid.NewGuid(), null, 0, 0);
         var field = update.Nodes.Single(IsInWater);
         var life = update.Connections.Single(edge => edge.TargetPortId == "life");
         return update with

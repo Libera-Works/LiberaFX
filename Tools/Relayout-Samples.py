@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Places the cards of the bundled modules and samples again, after a change of the height of a card, of its pins or of the layout.
 
-The modules that are made in code are written first, because the samples hold copies of them. Ids, values and wires stay; only the
+The modules are placed first, because the samples hold copies of them. Ids, values and wires stay; only the
 frames and the named reroutes of a module's copy can get new ids. The test program compares each effect with
 the old one before it writes, and a second pass must write nothing. Running it again changes nothing.
 
@@ -42,7 +42,6 @@ def main() -> int:
                 raise SystemExit(f'{parts[0]} failed ({done.returncode}):\n{done.stdout}{done.stderr}')
             return done.stdout
 
-        run('--regenerate-modules', MODULES)
         run('--relayout-samples', MODULES)
         # The program reads the modules beside it.
         for file in MODULES.glob('*.lfxgroup'):

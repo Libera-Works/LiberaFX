@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Kill in Sphere",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000027",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "f13a4452-e5e6-5aeb-4348-31f2e7d5b097",
+        "Name": "Center",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"85062c86-ceb6-cd10-16df-e5abfc289e5f","ParameterId":"value"}]
+      },
+      {
+        "Id": "26840037-8e02-14c2-534d-dfe706a1ab20",
+        "Name": "Radius",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"ae84d257-7dce-fde5-e3a1-482da66421a9","ParameterId":"value"}]
+      },
+      {
+        "Id": "9e6128f5-9ad5-4f3c-00f2-dae14d547f4a",
+        "Name": "Invert",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"17391547-3bc8-1cee-2747-80330a5888c2","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "Life : input Scalar = 1",
+        "Center : input Vector3 = (0, 0, 0)",
+        "Radius : input Scalar = 1",
+        "Invert : input Scalar = 0",
+        "positionCenter = Position - Center",
+        "distance = lengthVector3(positionCenter)",
+        "inside = step(Radius, distance)",
+        "insideInvert = inside - Invert",
+        "kill = abs(insideInvert)",
+        "lifeOr0 = lerp(Life, 0, kill)",
+        "output Life2 = lifeOr0"
+      ],
+      "layout": {
+        "Position": {"x":0,"y":93},
+        "Life": {"x":2074,"y":0},
+        "Center": {"x":0,"y":231},
+        "Radius": {"x":894,"y":12},
+        "Invert": {"x":1334,"y":231},
+        "positionCenter": {"x":447,"y":150,"title":"Position - Center"},
+        "distance": {"x":894,"y":150,"title":"Distance"},
+        "inside": {"x":1334,"y":69,"title":"Inside"},
+        "insideInvert": {"x":1704,"y":138,"title":"Inside - Invert"},
+        "kill": {"x":2074,"y":138,"title":"Kill"},
+        "lifeOr0": {"x":2444,"y":33,"title":"Life or 0"},
+        "Life2": {"x":2814,"y":33,"title":"Life"}
+      },
+      "ids": {
+        "Position": "bd72b789-8d6b-0dea-fc3e-f7a5008c31cd",
+        "Life": "7c9c5c9b-774f-2e9e-04e6-4a70b9c81fc0",
+        "Center": "85062c86-ceb6-cd10-16df-e5abfc289e5f",
+        "Radius": "ae84d257-7dce-fde5-e3a1-482da66421a9",
+        "Invert": "17391547-3bc8-1cee-2747-80330a5888c2",
+        "positionCenter": "93c366fc-1d80-7db6-3b68-2eee12eaebaf",
+        "distance": "eee7b6d0-557d-3d9b-35f8-2e485a866222",
+        "inside": "e6a0ed33-a140-ce08-568d-0f77e348e64d",
+        "insideInvert": "8e8b24b6-673f-73b0-6e6a-c69ee3c9d35d",
+        "kill": "a10a6dbf-852f-3272-5a42-92603401b6d5",
+        "lifeOr0": "8a45cd03-c988-5b6a-55d6-85aab8d253fe",
+        "Life2": "5ec68803-5f4e-4b20-c3f0-807b7ba9bc42"
+      }
+    }
+  }
+}

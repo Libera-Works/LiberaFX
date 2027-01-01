@@ -164,10 +164,6 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Project\LoadedLiberaFxProject.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Project\ProjectDependencies.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Resources\ResourceIdentity.cs" />
-    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Assets\BillboardGraphLibrary.cs" />
-    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Assets\CpuParticleModuleLibrary.cs" />
-    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Assets\CpuParticleModuleLibrary.Common.cs" />
-    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Assets\CpuParticleModuleLibrary.Wave.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Assets\EffectBundle.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Assets\EffectNodeAssets.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Assets\EffectNodeAssets.Expand.cs" />
@@ -181,6 +177,7 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Assets\ResourceIdentityResolver.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Assets\ResourceIdentitySnapshot.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Assets\StandardGroupAssetLibrary.cs" />
+    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Assets\StandardModuleInstance.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Bake\BakeFile.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Bake\BakeHost.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Bake\FieldBaker.cs" />
@@ -241,7 +238,6 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Project\FileConversion.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Project\FileUpgrade.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Project\GpuParticleCards.cs" />
-    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Project\GraphBlocks.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Project\GraphColumns.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Project\GraphSteps.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Project\ProjectDocumentReader.cs" />

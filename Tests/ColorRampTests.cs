@@ -147,7 +147,7 @@ internal static class ColorRampTests
     private static void Module()
     {
         var standard = new StandardGroupAssetLibrary();
-        var module = standard.Load(CpuParticleModuleLibrary.ColorOverLifeId);
+        var module = standard.Load(StandardModules.ColorOverLifeId);
         var ramp = module.Graph.Nodes.Single(node => node.Kind.Value == "ColorRamp");
         var others = module.Graph with { Nodes = [.. module.Graph.Nodes.Where(node => node.Id != ramp.Id)], Connections = [.. module.Graph.Connections.Where(edge => edge.SourceNodeId != ramp.Id && edge.TargetNodeId != ramp.Id)] };
         int Count(GraphSnapshot graph, string kind) => GraphPolymorphism.Lower(graph).Nodes.Count(node => node.Kind.Value == kind);
@@ -165,7 +165,7 @@ internal static class ColorRampTests
             GraphNodeViewModel node;
             if (inModule)
             {
-                var module = StandardModuleInstance.Create(CpuParticleModuleLibrary.ColorOverLifeId, Guid.NewGuid(), null, 0, 0).Node;
+                var module = StandardModuleInstance.Create(StandardModules.ColorOverLifeId, Guid.NewGuid(), null, 0, 0).Node;
                 workspace.InitializeFromSnapshot(new([module], []));
                 node = workspace.GetNode(module.Id);
             }

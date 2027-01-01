@@ -54,7 +54,7 @@ internal static class PreviewMotionGraphTests
         Expect(PreviewMotionEvaluator.Instances(Graph with { ScatterCount = 1 }, 0, 0, null, turned)[0],
             PreviewMotionEvaluator.Yawed(new(1000, 1, 2), Math.PI / 2), "a turn around Y at the limit");
         // A standard module works in it: Wave, a Square, holds the copy at 2 m and then at -2 m.
-        var wave = StandardModuleInstance.Create(CpuParticleModuleLibrary.WaveId, Guid.NewGuid(), null, 0, 0, ("Shape", 2), ("Amplitude", 2d));
+        var wave = StandardModuleInstance.Create(StandardModules.WaveId, Guid.NewGuid(), null, 0, 0, ("Shape", 2), ("Amplitude", 2d));
         var (clock, place) = (Node("Time"), Node("ComposeVector3"));
         var moved = Shot();
         var pose = moved.Nodes.Single(node => node.Kind == Node("Transform").Kind);

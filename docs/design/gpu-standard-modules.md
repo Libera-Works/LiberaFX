@@ -1,6 +1,6 @@
 # Standard modules in GPU kernels (#175, #170, #360)
 
-The standard modules (`Editor/Services/Assets/CpuParticleModuleLibrary*.cs`) are locked Graph Groups of ordinary nodes. A GPU particle uses the
+The standard modules (`Editor/Assets/Modules`) are locked Graph Groups of ordinary nodes. A GPU particle uses the
 same groups: a card in its Spawn or Update kernel ([graph-group-inputs.md](graph-group-inputs.md), part A). There is one definition of each module.
 
 Until #360 a kernel could not have a group, so a second library held each module as a piece of kernel text. The user does not want to maintain both

@@ -10,6 +10,9 @@ namespace LiberaFx.Tests;
 /// <summary>#542: the groups Snow Crystal and Snow Crystal Look, and Graph Groups in the graph of a picture.</summary>
 internal static partial class SnowCrystalTests
 {
+    /// <summary>What the Result needs for the module Snow Crystal.</summary>
+    private const int ResultSteps = 100000;
+
     private static NodeParameterSnapshot Value(string id, string type, object value) => new(id, type, JsonSerializer.SerializeToElement(value));
     private static GraphNodeSnapshot Node(string kind, GraphSnapshot? child = null, params NodeParameterSnapshot[] values)
     {
@@ -20,8 +23,8 @@ internal static partial class SnowCrystalTests
     /// <summary>A Procedural Texture with Snow Crystal in it, as an author makes it.</summary>
     internal static GraphNodeSnapshot Texture(int crystals, int cells, int resolution, params (string Setting, object Value)[] settings)
     {
-        var group = SnowCrystalGraphLibrary.Place(SnowCrystalGraphLibrary.CrystalId, null, [("Crystals", crystals), ("Cells", (double)cells), .. settings]);
-        var result = Node(ProceduralPixelGraph.ResultKind, null, Value("repeat", "bool", true), Value("repeatSteps", "int", SnowCrystalGraphLibrary.Steps), Value("repeatCells", "int", cells),
+        var group = StandardModules.Place(StandardModules.SnowCrystalId, null, [("Crystals", crystals), ("Cells", (double)cells), .. settings]);
+        var result = Node(ProceduralPixelGraph.ResultKind, null, Value("repeat", "bool", true), Value("repeatSteps", "int", ResultSteps), Value("repeatCells", "int", cells),
             Value("repeatMirror", "string", "sixFold"), Value("repeatPictures", "int", crystals));
         return Node("ProceduralTexture", new([group.Node, result], [new(group.Node.Id, result.Id, "color", group.Out("Color")), new(group.Node.Id, result.Id, "start", group.Out("Start")),
             new(group.Node.Id, result.Id, "next", group.Out("Next"))]), Value("resolution", "int", resolution));

@@ -1,0 +1,129 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Size over Life",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000001b",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "d9ac05c7-5789-0bc2-668f-f4ad076b93ae",
+        "Name": "Size",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"4d7dce16-58ad-4020-e4c3-116a9a739f05","ParameterId":"value"}]
+      },
+      {
+        "Id": "dcb048e5-fc58-b549-2ecb-3ed90227fe3f",
+        "Name": "Size Random",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"49fb4f6f-dc0e-8aa9-90fd-3987f668e60d","ParameterId":"value"}]
+      },
+      {
+        "Id": "6f4e0c88-6500-3651-90fa-af7173cf5e65",
+        "Name": "Start Scale",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"ab948dc9-d68d-224d-a8f8-519b5afffa71","ParameterId":"value"}]
+      },
+      {
+        "Id": "f48a84a2-5145-dc4a-f69e-aecc756be152",
+        "Name": "End Scale",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 3,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"3d857360-32c3-ceaa-cca9-0a03f19d20d4","ParameterId":"value"}]
+      },
+      {
+        "Id": "291bffff-0000-4000-8000-000000000001",
+        "Name": "Scale Curve",
+        "Description": "Multiplies the size over normalized age (0 = birth, 1 = death).",
+        "Category": "Curve",
+        "Order": 4,
+        "Editor": "curve",
+        "Targets": [{"NodeId":"ba5117a0-05fc-2147-e64c-e8c4ca578710"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Size : input Vector2 = (0.2, 0.2)",
+        "`Size Random` : input Scalar = 0",
+        "`Start Scale` : input Scalar = 1",
+        "`End Scale` : input Scalar = 1",
+        "particleAttributes = particle.read()",
+        "safeLife = max(particleAttributes.life, 1E-06)",
+        "ageLife = particleAttributes.age / safeLife",
+        "normalizedAge = saturate(ageLife)",
+        "sizeVariationLow = 1 - `Size Random`",
+        "sizeVariationHigh = 1 + `Size Random`",
+        "randomSizeScale = randomScalar(seed: particleAttributes.seed, sampleIndex: 1001, min: sizeVariationLow, max: sizeVariationHigh)",
+        "startEnd = lerp(`Start Scale`, `End Scale`, normalizedAge)",
+        "scaleCurve = curve(time: normalizedAge)",
+        "lerpCurve = startEnd * scaleCurve",
+        "sizeScale = lerpCurve * randomSizeScale",
+        "sizeOverLife2 = scalarToVector2(sizeScale)",
+        "sizeOverLife = Size * sizeOverLife2",
+        "output Size2 = sizeOverLife"
+      ],
+      "data": {
+        "scaleCurve": {
+          "Curve": {
+            "Keys": [{"TimeSeconds":0,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"},{"TimeSeconds":1,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]
+          }
+        }
+      },
+      "layout": {
+        "Size": {"x":2562,"y":154},
+        "Size Random": {"x":1082,"y":571},
+        "Start Scale": {"x":1082,"y":0},
+        "End Scale": {"x":1082,"y":138},
+        "particleAttributes": {"x":0,"y":175,"title":"Particle Attributes"},
+        "safeLife": {"x":342,"y":300,"title":"Safe Life"},
+        "ageLife": {"x":712,"y":276,"title":"Age / Life"},
+        "normalizedAge": {"x":1082,"y":276,"title":"Normalized Age"},
+        "sizeVariationLow": {"x":1452,"y":430,"title":"Size Variation Low"},
+        "sizeVariationHigh": {"x":1452,"y":616,"title":"Size Variation High"},
+        "randomSizeScale": {"x":1822,"y":385,"title":"Random Size Scale"},
+        "startEnd": {"x":1452,"y":88,"title":"Start → End"},
+        "scaleCurve": {"x":1452,"y":274,"title":"Scale Curve"},
+        "lerpCurve": {"x":1822,"y":223,"title":"Lerp × Curve"},
+        "sizeScale": {"x":2192,"y":292,"title":"Size Scale"},
+        "sizeOverLife2": {"x":2562,"y":292,"title":"Size over Life ×2"},
+        "sizeOverLife": {"x":2939,"y":211,"title":"Size over Life"},
+        "Size2": {"x":3316,"y":211,"title":"Size"}
+      },
+      "ids": {
+        "Size": "4d7dce16-58ad-4020-e4c3-116a9a739f05",
+        "Size Random": "49fb4f6f-dc0e-8aa9-90fd-3987f668e60d",
+        "Start Scale": "ab948dc9-d68d-224d-a8f8-519b5afffa71",
+        "End Scale": "3d857360-32c3-ceaa-cca9-0a03f19d20d4",
+        "particleAttributes": "1c57ec78-6e77-9da4-4c41-954b8d41f233",
+        "safeLife": "7cc56acf-bc9a-5ee4-3d5f-1e1359001f57",
+        "ageLife": "e6e82741-0fab-dbc7-2997-d5903237913c",
+        "normalizedAge": "664a6ea7-0dbf-2ced-5718-0c284f95c6a6",
+        "sizeVariationLow": "a34ea7b2-527c-ad61-26df-ed7fafab0b72",
+        "sizeVariationHigh": "e681144d-264d-9e5c-ee62-7a4deb90dfb1",
+        "randomSizeScale": "d1092175-3ce7-9f06-7c19-41ca29320380",
+        "startEnd": "e7ca44d8-6c27-8923-5b75-1d0505c54284",
+        "scaleCurve": "ba5117a0-05fc-2147-e64c-e8c4ca578710",
+        "lerpCurve": "df3b9514-6424-9677-ad9f-a2559053ce59",
+        "sizeScale": "77f1460e-b0cf-80c3-6ec1-dd93016760bd",
+        "sizeOverLife2": "9737d4ae-0587-c4b4-e841-e829bf840f2e",
+        "sizeOverLife": "b1ac6cf0-1506-9417-5b34-8a58bfe718e3",
+        "Size2": "f633a449-3f97-f34b-e34f-cd2a306488e5"
+      }
+    }
+  }
+}

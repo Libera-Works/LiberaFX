@@ -39,7 +39,7 @@ internal static class BillboardGroupTests
             forward ??= [1, 0, 0]; localUp ??= [0, 0, 1]; scale ??= [1, 1, 1]; pivot ??= [0, 0, 0];
             var values = new Dictionary<string, double[]> { ["Position"] = position, ["Target"] = target,
                 ["World Up"] = up, ["Local Forward"] = forward, ["Local Up"] = localUp, ["Scale"] = scale, ["Pivot"] = pivot };
-            var child = BillboardGraphLibrary.Create();
+            var child = StandardModules.Load(StandardModules.BillboardId).Graph;
             child = child with { Nodes = child.Nodes.Select(node => values.TryGetValue(node.Name, out var value)
                 ? node with { Parameters = [new("value", "vector3", JsonSerializer.SerializeToElement(value))] } : node).ToArray() };
             var groupDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.GraphGroup);
@@ -99,7 +99,7 @@ internal static class BillboardGroupTests
         var groupDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.GraphGroup);
         var groups = new[] { Spherical, AxisLocked }.Select((mode, index) =>
         {
-            var child = GroupCompilationResolver.Clone(BillboardGraphLibrary.Create(), Guid.NewGuid(), out _); // two in one graph
+            var child = GroupCompilationResolver.Clone(StandardModules.Load(StandardModules.BillboardId).Graph, Guid.NewGuid(), out _); // two in one graph
             child = child with { Nodes = child.Nodes.Select(node => node.Name is "Position" or "Scale" ?
                 node with { Parameters = [new("value", "vector3", JsonSerializer.SerializeToElement(
                     node.Name == "Position" ? new[] { index == 0 ? -3d : 3d, 0d, 0d } : new[] { 1.2, 0.25, 0.5 }))] } : node).ToArray() };
@@ -207,7 +207,7 @@ internal static class BillboardGroupTests
     private static void VerifyAuthoring()
     {
         var definition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.GraphGroup);
-        var child = BillboardGraphLibrary.Create();
+        var child = StandardModules.Load(StandardModules.BillboardId).Graph;
         var snapshot = new GraphSnapshot([new(Guid.NewGuid(), definition.Kind, "Billboard", 0, 0,
             definition.PortType, definition.PortCategory, ChildGraph: child, GroupOverrides: Mode(child, AxisLocked))], []);
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());

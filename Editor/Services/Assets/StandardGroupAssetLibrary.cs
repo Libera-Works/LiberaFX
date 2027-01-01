@@ -96,25 +96,14 @@ public sealed class StandardGroupAssetLibrary
         {
             throw new FileNotFoundException($"Standard group asset {id} is not registered.");
         }
-        if (id == BillboardGraphLibrary.AssetId)
-        {
-            var graph = BillboardGraphLibrary.Create();
-            var generated = new GroupAsset(GroupAssetLibrary.CurrentFormatVersion, id, "Billboard", 1, true, graph) { Origin = GroupAssetOrigin.Standard };
-            ValidateDefinition(new(generated, metadata));
-            return AsInFiles(generated);
-        }
-        if (CpuParticleModuleLibrary.TryCreate(id, out var cpuModule))
-        {
-            ValidateDefinition(new(cpuModule, metadata));
-            return AsInFiles(cpuModule);
-        }
         var asset = _assets.Load(id);
         if (!asset.Locked)
             throw new InvalidDataException($"Standard group asset {id} must be shipped locked.");
+        RequireParameters(asset, metadata);
         return asset with { Origin = GroupAssetOrigin.Standard };
     }
 
-    /// <summary>#395: a module made in code is in the one form that files have, so a copy that was saved in a project is still the same module.</summary>
+    /// <summary>#395: a module that an extension registers is in the one form that files have, so a copy that was saved in a project is still the same module.</summary>
     private static GroupAsset AsInFiles(GroupAsset asset) => asset with { Graph = LiberaFx.Converter.Language.EffectForm.Of(asset.Graph) };
 
     public GroupAsset LoadRevision(Guid id, long revision)
@@ -126,9 +115,10 @@ public sealed class StandardGroupAssetLibrary
             return registered.Asset with { Origin = GroupAssetOrigin.Standard };
         }
         if (!ReadMetadata().ContainsKey(id)) throw new FileNotFoundException($"Standard group asset {id} is not registered.");
-        if (id == BillboardGraphLibrary.AssetId && revision == 1) return Load(id);
-        if (CpuParticleModuleLibrary.TryCreate(id, out var module) && module.Revision == revision) return AsInFiles(module);
-        var asset = _assets.LoadRevision(id, revision);
+        GroupAsset asset;
+        try { asset = _assets.LoadRevision(id, revision); }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        { throw new FileNotFoundException($"Standard group asset {id} revision {revision} is not registered.", error); }
         if (!asset.Locked)
             throw new InvalidDataException($"Standard group asset {id} revision {revision} must be shipped locked.");
         return asset with { Origin = GroupAssetOrigin.Standard };
@@ -233,8 +223,13 @@ public sealed class StandardGroupAssetLibrary
             asset.FormatVersion != GroupAssetLibrary.CurrentFormatVersion || !asset.Locked || string.IsNullOrWhiteSpace(asset.Name))
             throw new InvalidDataException("A registered standard group must have matching metadata, a stable ID/revision, and a locked asset.");
         GraphValidator.Validate(asset.Graph);
+        RequireParameters(asset, definition.Metadata);
+    }
+
+    private static void RequireParameters(GroupAsset asset, StandardGroupMetadata metadata)
+    {
         var exposed = (asset.Graph.ExposedItems ?? []).Select(item => item.Id).ToHashSet();
-        if (definition.Metadata.Parameters.Any(parameter => !exposed.Contains(parameter.ItemId)))
+        if (metadata.Parameters.Any(parameter => !exposed.Contains(parameter.ItemId)))
             throw new InvalidDataException("Standard module parameter metadata does not match exposed group parameters.");
     }
 }

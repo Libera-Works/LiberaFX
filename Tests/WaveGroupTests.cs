@@ -25,7 +25,7 @@ internal static class WaveGroupTests
 
     private static (GraphNodeSnapshot Group, GraphNodeSnapshot Input, GraphNodeSnapshot Output) Wave(int shape, params (string Setting, object Value)[] settings)
     {
-        var group = StandardModuleInstance.Create(CpuParticleModuleLibrary.WaveId, Guid.NewGuid(), null, 0, 0, [("Shape", shape), .. settings]).Node;
+        var group = StandardModuleInstance.Create(StandardModules.WaveId, Guid.NewGuid(), null, 0, 0, [("Shape", shape), .. settings]).Node;
         return (group, group.ChildGraph!.Nodes.Single(node => GroupBoundarySchema.IsInput(node.Kind) && node.Name == "Time"),
             group.ChildGraph.Nodes.Single(node => GroupBoundarySchema.IsOutput(node.Kind)));
     }
@@ -39,11 +39,11 @@ internal static class WaveGroupTests
     private static void VerifyModule()
     {
         var library = new StandardGroupAssetLibrary();
-        var asset = library.LoadAll(out var warnings).Single(item => item.Id == CpuParticleModuleLibrary.WaveId);
+        var asset = library.LoadAll(out var warnings).Single(item => item.Id == StandardModules.WaveId);
         Require(warnings.Count == 0 && asset is { Locked: true, Origin: GroupAssetOrigin.Standard }, "Wave is a locked standard group: " + string.Join("; ", warnings));
         Require(string.Join(" ", asset.Graph.Nodes.Where(node => GroupBoundarySchema.IsInput(node.Kind)).Select(node => node.Name)) == "Time Frequency Phase Amplitude Offset", "The pins of Wave.");
         Require(string.Join(" ", asset.Graph.ExposedItems!.Select(item => item.Name)) == "Shape Frequency Phase Amplitude Offset", "The settings of Wave; Shape has no pin.");
-        Require(GraphEnumDefinition.All[CpuParticleModuleLibrary.WaveShapeType].Values.Select(value => value.Name).SequenceEqual(Shapes), "The shapes of the enum, in this order.");
+        Require(GraphEnumDefinition.All[StandardModules.WaveShapeType].Values.Select(value => value.Name).SequenceEqual(Shapes), "The shapes of the enum, in this order.");
         foreach (var word in new[] { "oscillate", "lfo", "sine", "square", "sawtooth" })
             Require(library.Metadata(asset.Id)!.Keywords.Contains(word), $"The search finds Wave by '{word}'.");
         Require(GroupPlaces.Shown(asset.Graph).Where(place => !GroupPlaces.IsUsable(asset.Graph, place)).ToArray() is { Length: 0 } closed,

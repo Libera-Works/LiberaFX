@@ -75,8 +75,8 @@ internal static class NoiseNodeTests
             Console.WriteLine($"  CPU VM Curl Noise = Core node over {compared} particle steps (worst {worst:G3})");
 
             // 2. Noise Force module: compiles, moves particles away from the plain fountain, same result twice.
-            Require(CpuParticleModuleLibrary.TryCreate(CpuParticleModuleLibrary.NoiseForceId, out var noiseForce) &&
-                noiseForce.Graph.Nodes.Any(node => node.Kind.Value == "CurlNoise"), "Noise Force is a standard module built on Curl Noise.");
+            var noiseForce = StandardModules.Load(StandardModules.NoiseForceId);
+            Require(noiseForce.Graph.Nodes.Any(node => node.Kind.Value == "CurlNoise"), "Noise Force is a standard module built on Curl Noise.");
             GraphSnapshot WithNoiseForce(double strength) => EditUpdate((input, output, nodes, edges) =>
             {
                 var group = new GraphNodeSnapshot(Guid.NewGuid(), GraphNodeKind.GraphGroup, noiseForce.Name, 300, 300, "Float",

@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Normalize Age",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000009",
+  "graphs": {
+    "main": {
+      "code": [
+        "Age : input Scalar = 0",
+        "Life : input Scalar = 1",
+        "safeLife = max(Life, 1E-06)",
+        "ageLife = Age / safeLife",
+        "clamp01 = clamp(ageLife)",
+        "output `Normalized Age` = clamp01"
+      ],
+      "layout": {
+        "Age": {"x":330,"y":0},
+        "Life": {"x":0,"y":138},
+        "safeLife": {"x":330,"y":138,"title":"Safe Life"},
+        "ageLife": {"x":700,"y":57,"title":"Age / Life"},
+        "clamp01": {"x":1070,"y":57,"title":"Clamp 0-1"},
+        "Normalized Age": {"x":1440,"y":57}
+      },
+      "ids": {
+        "Age": "2a4fdd6e-a8c0-a4c6-bfea-2a242fd834cf",
+        "Life": "6dc8ecac-4b0f-3652-c704-6132b4d650b0",
+        "safeLife": "d72d08ea-b7ea-448e-5c3c-2f32ae665aec",
+        "ageLife": "58af89fc-6a86-3fc5-75b1-d9b49e81e299",
+        "clamp01": "b90e1a04-f550-1412-dea5-47a1a086916d",
+        "Normalized Age": "579d517b-49c9-badc-f5b1-8f84108898f3"
+      }
+    }
+  }
+}

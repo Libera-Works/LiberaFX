@@ -1,0 +1,150 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Alpha over Life",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000001d",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "30558636-249a-dfb3-eeee-e1086aff3595",
+        "Name": "Opacity",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"33b5d114-fd6c-274a-98fe-a46419d3ee03","ParameterId":"value"}]
+      },
+      {
+        "Id": "47dfcf86-9406-d87a-74fb-c329d2788071",
+        "Name": "Fade In",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"ed22152f-3972-14fb-d92f-600a190218e8","ParameterId":"value"}]
+      },
+      {
+        "Id": "58b552fc-dafa-9ef0-8412-379c4e36930f",
+        "Name": "Fade Out",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"a0df4ce9-df33-5cfa-70a8-1ead781db73b","ParameterId":"value"}]
+      },
+      {
+        "Id": "291dffff-0000-4000-8000-000000000001",
+        "Name": "Alpha Curve",
+        "Description": "Multiplies the alpha over normalized age (0 = birth, 1 = death).",
+        "Category": "Curve",
+        "Order": 3,
+        "Editor": "curve",
+        "Targets": [{"NodeId":"d32d6c4f-d122-00c8-17e7-57b68f41af7f"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Color : input Color = (1, 1, 1, 1)",
+        "Opacity : input Scalar = 1",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 1",
+        "particleAttributes = particle.read()",
+        "safeLife = max(particleAttributes.life, 1E-06)",
+        "ageLife = particleAttributes.age / safeLife",
+        "normalizedAge = saturate(ageLife)",
+        "alphaCurve = curve(time: normalizedAge)",
+        "safeFadeIn = max(`Fade In`, 1E-06)",
+        "ageFadeIn = normalizedAge / safeFadeIn",
+        "fadeInRamp = saturate(ageFadeIn)",
+        "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
+        "fadeInOn = step(`Fade In`, 1E-06)",
+        "_1NormalizedAge = 1 - normalizedAge",
+        "safeFadeOut = max(`Fade Out`, 1E-06)",
+        "remainingFadeOut = _1NormalizedAge / safeFadeOut",
+        "fadeOutRamp = saturate(remainingFadeOut)",
+        "fadeOutFactor = lerp(1, fadeOutRamp, fadeOutOn)",
+        "fadeOutOn = step(`Fade Out`, 1E-06)",
+        "fadeEnvelope = fadeInFactor * fadeOutFactor",
+        "envelopeCurve = fadeEnvelope * alphaCurve",
+        "alpha = envelopeCurve * Opacity",
+        "rgba = colorToVector4(Color)",
+        "lanes = breakVector4(rgba)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, alpha)",
+        "particleColor = vector4ToColor(withAlpha)",
+        "output Color2 = particleColor"
+      ],
+      "data": {
+        "alphaCurve": {
+          "Curve": {
+            "Keys": [{"TimeSeconds":0,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"},{"TimeSeconds":1,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]
+          }
+        }
+      },
+      "layout": {
+        "Color": {"x":2932,"y":21},
+        "Opacity": {"x":3302,"y":368},
+        "Fade In": {"x":1082,"y":81},
+        "Fade Out": {"x":1082,"y":446},
+        "particleAttributes": {"x":0,"y":177,"title":"Particle Attributes"},
+        "safeLife": {"x":342,"y":315,"title":"Safe Life"},
+        "ageLife": {"x":712,"y":291,"title":"Age / Life"},
+        "normalizedAge": {"x":1082,"y":291,"title":"Normalized Age"},
+        "alphaCurve": {"x":2932,"y":321,"title":"Alpha Curve"},
+        "safeFadeIn": {"x":1452,"y":24,"title":"Safe Fade In"},
+        "ageFadeIn": {"x":1822,"y":0,"title":"Age / Fade In"},
+        "fadeInRamp": {"x":2192,"y":0,"title":"Fade In Ramp"},
+        "fadeInFactor": {"x":2562,"y":66,"title":"Fade In Factor"},
+        "fadeInOn": {"x":2192,"y":138,"title":"Fade In On"},
+        "_1NormalizedAge": {"x":1452,"y":243,"title":"1 - Normalized Age"},
+        "safeFadeOut": {"x":1452,"y":429,"title":"Safe Fade Out"},
+        "remainingFadeOut": {"x":1822,"y":324,"title":"Remaining / Fade Out"},
+        "fadeOutRamp": {"x":2192,"y":324,"title":"Fade Out Ramp"},
+        "fadeOutFactor": {"x":2562,"y":276,"title":"Fade Out Factor"},
+        "fadeOutOn": {"x":2192,"y":462,"title":"Fade Out On"},
+        "fadeEnvelope": {"x":2932,"y":159,"title":"Fade Envelope"},
+        "envelopeCurve": {"x":3302,"y":206,"title":"Envelope × Curve"},
+        "alpha": {"x":3672,"y":275,"title":"Alpha"},
+        "rgba": {"x":3302,"y":65,"title":"RGBA"},
+        "lanes": {"x":3672,"y":65,"title":"Lanes"},
+        "withAlpha": {"x":4042,"y":134,"title":"With Alpha"},
+        "particleColor": {"x":4412,"y":134,"title":"Particle Color"},
+        "Color2": {"x":4742,"y":134,"title":"Color"}
+      },
+      "ids": {
+        "Color": "b3d9fb5e-07d6-1889-b5a2-101dd6952bc2",
+        "Opacity": "33b5d114-fd6c-274a-98fe-a46419d3ee03",
+        "Fade In": "ed22152f-3972-14fb-d92f-600a190218e8",
+        "Fade Out": "a0df4ce9-df33-5cfa-70a8-1ead781db73b",
+        "particleAttributes": "83a455a3-ba20-7a29-fd4a-2997910b8246",
+        "safeLife": "3a28872c-883b-9271-bcd0-b3a50baca167",
+        "ageLife": "04a6daf6-e085-3464-e889-786bf8cf86ca",
+        "normalizedAge": "83acb13e-2278-3938-cb90-021885af2adf",
+        "alphaCurve": "d32d6c4f-d122-00c8-17e7-57b68f41af7f",
+        "safeFadeIn": "38e8ffe5-ff29-be9a-0fc8-ca1884220ba1",
+        "ageFadeIn": "f60ff413-b657-9e09-347b-9bf8f7f2f2fe",
+        "fadeInRamp": "5ceaed62-5dff-5611-e458-ab9018553ce5",
+        "fadeInFactor": "9a8eb324-2051-bf0d-d93f-c97b49653f41",
+        "fadeInOn": "99612a3d-a37a-72c0-11cf-497a187810ea",
+        "_1NormalizedAge": "b67b7af8-a096-e1d2-c996-22a85b97b5a5",
+        "safeFadeOut": "850940ee-7911-dbfa-5f13-f18204a4e119",
+        "remainingFadeOut": "77fddcaf-7883-53e4-03c5-858292a678d9",
+        "fadeOutRamp": "7ab485ca-9546-fe3d-f650-68fd2768125d",
+        "fadeOutFactor": "85c2b439-1dfd-44b8-4911-2565e896b184",
+        "fadeOutOn": "7c6aebc9-7f0e-5feb-1e0d-b953208d8c97",
+        "fadeEnvelope": "366b41dc-4561-e33e-c619-6502d5cf34ee",
+        "envelopeCurve": "4971da3a-6bf7-9669-58e1-9589b6f849ae",
+        "alpha": "ffefb377-b3ee-cfcf-898e-9a56a609c809",
+        "rgba": "0630a96f-df11-0d42-8fe8-b55e52477d45",
+        "lanes": "e93c711e-50fa-897c-f759-cd3905b8f354",
+        "withAlpha": "914f0790-fffd-5e09-49d0-5013bb2da709",
+        "particleColor": "83759f3a-0429-6f30-df4d-9255cac025f3",
+        "Color2": "7d5e3683-1564-4c30-6976-809c27e9dfcd"
+      }
+    }
+  }
+}

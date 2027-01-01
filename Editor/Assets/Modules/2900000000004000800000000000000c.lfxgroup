@@ -1,0 +1,92 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Vortex Force",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000000c",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "a3bd8d99-7e38-0d7d-a65e-f6e017957473",
+        "Name": "Center",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"f7a3dc5b-38e5-b793-69ec-1a459c3973b7","ParameterId":"value"}]
+      },
+      {
+        "Id": "7dc12a54-9fea-dc7c-860b-6eff66dcd5fc",
+        "Name": "Axis",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"4b7b1983-60a0-d2e2-b69c-34fbd1a97ef1","ParameterId":"value"}]
+      },
+      {
+        "Id": "fd7d93f7-a45b-4eda-1329-8f7641254ba2",
+        "Name": "Strength",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"8cae1d87-2957-0c32-245d-102d13958f6c","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "Center : input Vector3 = (0, 0, 0)",
+        "Axis : input Vector3 = (0, 1, 0)",
+        "Strength : input Scalar = 3",
+        "Delta : input Scalar = 0",
+        "positionCenter = Position - Center",
+        "tangent = crossVector3(Axis, positionCenter)",
+        "unitTangent = normalizeVector3(tangent)",
+        "strengthDelta = Strength * Delta",
+        "amountVector = scalarToVector3(strengthDelta)",
+        "vortexDeltaVelocity = unitTangent * amountVector",
+        "velocityVortex = Velocity + vortexDeltaVelocity",
+        "output Velocity2 = velocityVortex"
+      ],
+      "layout": {
+        "Position": {"x":0,"y":81},
+        "Velocity": {"x":1774,"y":57},
+        "Center": {"x":0,"y":219},
+        "Axis": {"x":447,"y":0},
+        "Strength": {"x":447,"y":300},
+        "Delta": {"x":447,"y":438},
+        "positionCenter": {"x":447,"y":138,"title":"Position - Center"},
+        "tangent": {"x":894,"y":126,"title":"Tangent"},
+        "unitTangent": {"x":1334,"y":138,"title":"Unit Tangent"},
+        "strengthDelta": {"x":894,"y":288,"title":"Strength * Delta"},
+        "amountVector": {"x":1334,"y":276,"title":"Amount Vector"},
+        "vortexDeltaVelocity": {"x":1774,"y":195,"title":"Vortex Delta Velocity"},
+        "velocityVortex": {"x":2221,"y":114,"title":"Velocity + Vortex"},
+        "Velocity2": {"x":2668,"y":114,"title":"Velocity"}
+      },
+      "ids": {
+        "Position": "d79fbc39-5de5-c377-3280-15a1988abdcf",
+        "Velocity": "a1034974-5431-4df3-374c-f1b0e49cb72c",
+        "Center": "f7a3dc5b-38e5-b793-69ec-1a459c3973b7",
+        "Axis": "4b7b1983-60a0-d2e2-b69c-34fbd1a97ef1",
+        "Strength": "8cae1d87-2957-0c32-245d-102d13958f6c",
+        "Delta": "d9757270-fcd2-e05a-4f86-f9354f04b6c7",
+        "positionCenter": "d38fd85b-1b29-6450-ddd0-9b2c342dfbc3",
+        "tangent": "ec155aa7-5ba9-0995-faa1-43f89a6c3d1b",
+        "unitTangent": "c81a2143-2a30-4de9-c5bb-d74c8835e2a5",
+        "strengthDelta": "11f2acfb-8a32-a585-b912-3589abdba59a",
+        "amountVector": "9c2d61f3-cb8b-99cc-3135-ae318cda0b42",
+        "vortexDeltaVelocity": "4b7ae26f-ec59-7d3a-86cc-daa39b0e64ef",
+        "velocityVortex": "652a4f58-af49-60a4-04d7-8817839c4690",
+        "Velocity2": "387b4d61-f57d-1602-2ac4-a66e6f9999f2"
+      }
+    }
+  }
+}

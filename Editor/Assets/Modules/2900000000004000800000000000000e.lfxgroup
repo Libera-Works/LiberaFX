@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Transform Spawn",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000000e",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "647985f3-a71e-3f6e-afd0-ebe2f16a53e4",
+        "Name": "Apply Scale",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"32309a72-54b4-8ef1-b4c1-f71164821d0e","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Local Position` : input Vector3 = (0, 0, 0)",
+        "`Local Velocity` : input Vector3 = (0, 0, 0)",
+        "`Apply Scale` : input Scalar = 1",
+        "emitterInput = particle.emitterInput()",
+        "trMatrix = extractTRMatrix(matrix: emitterInput)",
+        "transformTR = transformPoint(matrix: trMatrix, point: `Local Position`)",
+        "transformFull = transformPoint(matrix: emitterInput, point: `Local Position`)",
+        "clampScaleWeight = clamp(`Apply Scale`, 0, 1)",
+        "scaleWeightVector = scalarToVector3(clampScaleWeight)",
+        "scaleOffset = transformFull - transformTR",
+        "scaledOffset = scaleOffset * scaleWeightVector",
+        "worldPosition = transformTR + scaledOffset",
+        "worldVelocity = transformDirection(matrix: trMatrix, direction: `Local Velocity`)",
+        "output Position = worldPosition",
+        "output Velocity = worldVelocity"
+      ],
+      "layout": {
+        "Local Position": {"x":330,"y":105},
+        "Local Velocity": {"x":330,"y":643},
+        "Apply Scale": {"x":330,"y":288},
+        "emitterInput": {"x":0,"y":213,"title":"Emitter Input"},
+        "trMatrix": {"x":330,"y":426,"title":"TR Matrix"},
+        "transformTR": {"x":777,"y":162,"title":"Transform TR"},
+        "transformFull": {"x":777,"y":0,"title":"Transform Full"},
+        "clampScaleWeight": {"x":777,"y":324,"title":"Clamp Scale Weight"},
+        "scaleWeightVector": {"x":1247,"y":259,"title":"Scale Weight Vector"},
+        "scaleOffset": {"x":1247,"y":97,"title":"Scale Offset"},
+        "scaledOffset": {"x":1694,"y":166,"title":"Scaled Offset"},
+        "worldPosition": {"x":2141,"y":142,"title":"World Position"},
+        "worldVelocity": {"x":777,"y":619,"title":"World Velocity"},
+        "Position": {"x":2588,"y":142},
+        "Velocity": {"x":1247,"y":619}
+      },
+      "ids": {
+        "Local Position": "be540e63-c21d-2956-e43a-881862593039",
+        "Local Velocity": "9861945f-0f5d-9fac-6072-8a5507b5f5f1",
+        "Apply Scale": "32309a72-54b4-8ef1-b4c1-f71164821d0e",
+        "emitterInput": "493f0389-bda9-5b54-9812-e993d0b182af",
+        "trMatrix": "e0da6543-c755-f46f-af9d-fd6c8d60f3ea",
+        "transformTR": "e3d07f47-b28c-568a-3d59-9759a2857b65",
+        "transformFull": "4b6fc68e-f347-2e2f-f626-c434e5e035e9",
+        "clampScaleWeight": "c69353f3-ce3d-ecf3-3c4a-82117fa06675",
+        "scaleWeightVector": "ec5831ba-5a19-9423-a3f9-d20d736a87e8",
+        "scaleOffset": "af00a2c1-25d5-bffb-29fa-fa0b804b80ae",
+        "scaledOffset": "99fd8ad0-1333-2fe5-4b79-c5a6f34cb11d",
+        "worldPosition": "2e26dee2-6bd3-4d36-7350-c86d10dbc769",
+        "worldVelocity": "4b36eea6-9c8b-6134-082f-e04dd692e0f0",
+        "Position": "54fe284d-b1a0-9517-44f9-433882bac0fe",
+        "Velocity": "63c0d872-9d58-1eba-05dc-9ba90aee3c7c"
+      }
+    }
+  }
+}

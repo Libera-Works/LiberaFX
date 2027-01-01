@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Kill in Box",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000028",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "191d6c24-1f30-0f34-5005-666fb7cfae13",
+        "Name": "Center",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"27049210-606e-cff8-7b10-25bbf8b0d82d","ParameterId":"value"}]
+      },
+      {
+        "Id": "27a80403-08b7-98a1-2db2-acf22d31f0bd",
+        "Name": "Half Size",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"1c216c21-c8dc-0126-f43d-dbe0d6695c32","ParameterId":"value"}]
+      },
+      {
+        "Id": "96f54d5e-4214-01df-c0dc-2c5bf50765bf",
+        "Name": "Invert",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"75d4a25b-dcf9-3899-af0f-00ca0938250e","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "Life : input Scalar = 1",
+        "Center : input Vector3 = (0, 0, 0)",
+        "`Half Size` : input Vector3 = (0.5, 0.5, 0.5)",
+        "Invert : input Scalar = 0",
+        "positionCenter = Position - Center",
+        "local = absVector3(positionCenter)",
+        "localLanes = breakVector3(local)",
+        "halfSizeLanes = breakVector3(`Half Size`)",
+        "insideX = step(halfSizeLanes, localLanes)",
+        "insideY = step(halfSizeLanes.y, localLanes.y)",
+        "insideXY = insideX * insideY",
+        "insideZ = step(halfSizeLanes.z, localLanes.z)",
+        "inside = insideXY * insideZ",
+        "insideInvert = inside - Invert",
+        "kill = abs(insideInvert)",
+        "lifeOr0 = lerp(Life, 0, kill)",
+        "output Life2 = lifeOr0"
+      ],
+      "layout": {
+        "Position": {"x":0,"y":186},
+        "Life": {"x":3151,"y":69},
+        "Center": {"x":0,"y":324},
+        "Half Size": {"x":894,"y":57},
+        "Invert": {"x":2411,"y":300},
+        "positionCenter": {"x":447,"y":243,"title":"Position - Center"},
+        "local": {"x":894,"y":243,"title":"|Local|"},
+        "localLanes": {"x":1341,"y":243,"title":"Local Lanes"},
+        "halfSizeLanes": {"x":1341,"y":57,"title":"Half Size Lanes"},
+        "insideX": {"x":1671,"y":0,"title":"Inside X"},
+        "insideY": {"x":1671,"y":162,"title":"Inside Y"},
+        "insideXY": {"x":2041,"y":69,"title":"Inside XY"},
+        "insideZ": {"x":2041,"y":231,"title":"Inside Z"},
+        "inside": {"x":2411,"y":138,"title":"Inside"},
+        "insideInvert": {"x":2781,"y":207,"title":"Inside - Invert"},
+        "kill": {"x":3151,"y":207,"title":"Kill"},
+        "lifeOr0": {"x":3521,"y":102,"title":"Life or 0"},
+        "Life2": {"x":3891,"y":102,"title":"Life"}
+      },
+      "ids": {
+        "Position": "6838cf7a-3ebc-15e5-f9c0-bd783397a1a4",
+        "Life": "b143a4a7-c0e9-a733-3d66-44beec965375",
+        "Center": "27049210-606e-cff8-7b10-25bbf8b0d82d",
+        "Half Size": "1c216c21-c8dc-0126-f43d-dbe0d6695c32",
+        "Invert": "75d4a25b-dcf9-3899-af0f-00ca0938250e",
+        "positionCenter": "981efe79-eb94-ae09-98ef-2ec59dee81ef",
+        "local": "c8a3dfa3-4bc6-bc5c-4099-0d7e189023eb",
+        "localLanes": "60ef80b2-4fd8-a56a-3292-9297073219f9",
+        "halfSizeLanes": "062edd5d-c6d8-a3b0-345d-e20480f9408d",
+        "insideX": "f2e3cd2f-3b68-9771-a32b-0124ad92ccab",
+        "insideY": "cee725ee-d5dc-b62c-c7d8-8aa709b69ac3",
+        "insideXY": "be11cab0-6c7c-6ede-6364-6d752e5bba05",
+        "insideZ": "cbab1e08-df4b-fc53-1086-8b437e87a481",
+        "inside": "4515de42-87c0-f8d4-b197-fce67d5479b9",
+        "insideInvert": "e73d9dcb-aecf-d678-0723-8d76e07cc695",
+        "kill": "e1649ced-31c1-61ef-05c1-18bf41aa0ab9",
+        "lifeOr0": "a9e43a3c-e023-b109-7c28-1f42d9becee2",
+        "Life2": "be1bc77a-069a-fc46-a851-eb893d66c4d5"
+      }
+    }
+  }
+}

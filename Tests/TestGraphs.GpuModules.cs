@@ -71,25 +71,25 @@ internal static partial class TestGraphs
             """, "spawn", KernelStage.Spawn), GpuModulesGpuName);
         foreach (var (card, module, settings) in engines ? ModulesLocations : [])
             spawn.Write("Position", spawn.Node(new() { Id = card + "Sum", Op = GpuOp.Add, Type = GpuType.Float3, Inputs = [spawn.Written("Position"), spawn.Module(card, module, settings)("Position")] }));
-        var born = spawn.Module("initialize", CpuParticleModuleLibrary.InitializeParticleId, InitializeSettings);
+        var born = spawn.Module("initialize", StandardModules.InitializeParticleId, InitializeSettings);
         spawn.Write("Lifetime", born("Life"));
         foreach (var attribute in new[] { "Size", "Color", "Rotation" }) spawn.Write(attribute, born(attribute));
 
         var update = new KernelCards(new KernelGraph { Id = "update", Stage = KernelStage.Update }, GpuModulesGpuName);
         var (position, delta) = (update.Attribute("Position", GpuType.Float3), update.Delta());
-        var attract = update.Module("attract", CpuParticleModuleLibrary.PointAttractionForceId, AttractSettings(z),
+        var attract = update.Module("attract", StandardModules.PointAttractionForceId, AttractSettings(z),
             ("Position", position), ("Velocity", update.Attribute("Velocity", GpuType.Float3)), ("Delta", delta));
-        var velocity = update.Module("limit", CpuParticleModuleLibrary.LimitVelocityId, LimitSettings, ("Velocity", attract("Velocity")))("Velocity");
+        var velocity = update.Module("limit", StandardModules.LimitVelocityId, LimitSettings, ("Velocity", attract("Velocity")))("Velocity");
         var step = update.Node(new() { Id = "step", Op = GpuOp.Mul, Type = GpuType.Float3, Inputs = [velocity, delta] });
         var moved = update.Node(new() { Id = "moved", Op = GpuOp.Add, Type = GpuType.Float3, Inputs = [position, step] });
         update.Write("Velocity", velocity);
-        update.Write("Position", update.Module("drift", CpuParticleModuleLibrary.VelocityOverLifeId, DriftSettings, ("Position", moved), ("Delta", delta))("Position"));
-        var colour = update.Module("color", CpuParticleModuleLibrary.ColorOverLifeId, ColorSettings)("Color");
+        update.Write("Position", update.Module("drift", StandardModules.VelocityOverLifeId, DriftSettings, ("Position", moved), ("Delta", delta))("Position"));
+        var colour = update.Module("color", StandardModules.ColorOverLifeId, ColorSettings)("Color");
         update.Write("Color", engines ? WithVariableBlue(update, colour) : colour);
-        var size = update.Module("size", CpuParticleModuleLibrary.SizeOverLifeId, SizeSettings)("Size");
-        if (engines) size = update.Node(new() { Id = "swing", Op = GpuOp.Mul, Type = GpuType.Float2, Inputs = [size, update.Module("wave", CpuParticleModuleLibrary.WaveId, WaveSettings)("Value")] });
+        var size = update.Module("size", StandardModules.SizeOverLifeId, SizeSettings)("Size");
+        if (engines) size = update.Node(new() { Id = "swing", Op = GpuOp.Mul, Type = GpuType.Float2, Inputs = [size, update.Module("wave", StandardModules.WaveId, WaveSettings)("Value")] });
         update.Write("Size", size);
-        update.Write("Rotation", update.Module("turn", CpuParticleModuleLibrary.RotationOverLifeId, TurnSettings)("Rotation"));
+        update.Write("Rotation", update.Module("turn", StandardModules.RotationOverLifeId, TurnSettings)("Rotation"));
         return (GpuSamples.CreateEmitter(GpuModulesCount) with
         {
             Id = "standardModules", InitialBurst = GpuModulesCount, SpawnRate = 0, Kernels = [spawn.Kernel, update.Kernel]
@@ -110,9 +110,9 @@ internal static partial class TestGraphs
     // The Location modules of the engine tests' effect (#192); their places add up on the row's Position.
     private static readonly (string Card, Guid Module, (string, object)[] Settings)[] ModulesLocations =
     [
-        ("sphere", CpuParticleModuleLibrary.SphereLocationId, [("Radius", .4), ("Inner Radius Ratio", .5)]),
-        ("box", CpuParticleModuleLibrary.BoxLocationId, [("Size", new[] { .3, .6, .2 })]),
-        ("torus", CpuParticleModuleLibrary.TorusLocationId, [("Major Radius", .5), ("Minor Radius", .1), ("Inner Ratio", .25)]),
+        ("sphere", StandardModules.SphereLocationId, [("Radius", .4), ("Inner Radius Ratio", .5)]),
+        ("box", StandardModules.BoxLocationId, [("Size", new[] { .3, .6, .2 })]),
+        ("torus", StandardModules.TorusLocationId, [("Major Radius", .5), ("Minor Radius", .1), ("Inner Ratio", .25)]),
     ];
 
     // Time has no wire, so the swing also shows that a kernel and a CPU particle have the same time of the effect.
@@ -177,7 +177,7 @@ internal static partial class TestGraphs
         var velocity = spawn.Add("ComposeVector3", "Start velocity", ("y", "float", 2d), ("z", "float", 0d));
         spawn.Wire(vx, velocity, "x");
         spawn.Wire(velocity, output, "velocity", "value");
-        var init = spawn.Module(CpuParticleModuleLibrary.InitializeParticleId, null, InitializeSettings);
+        var init = spawn.Module(StandardModules.InitializeParticleId, null, InitializeSettings);
         spawn.Wire(init.Node.Id, output, "life", init.Out("Life"));
         spawn.Wire(init.Node.Id, output, "size", init.Out("Size"));
         spawn.Wire(init.Node.Id, output, "color", init.Out("Color"));
@@ -186,22 +186,22 @@ internal static partial class TestGraphs
         var update = new GraphBuilder();
         var tick = update.Add("CpuParticleStageEvent", "Update");
         var input = update.Add("CpuParticleAttributesInput", "Particle attributes");
-        var attract = update.Module(CpuParticleModuleLibrary.PointAttractionForceId, null, AttractSettings(z));
+        var attract = update.Module(StandardModules.PointAttractionForceId, null, AttractSettings(z));
         update.Wire(input, attract.Node.Id, attract.In("Position"), "position");
         update.Wire(input, attract.Node.Id, attract.In("Velocity"), "velocity");
         update.Wire(input, attract.Node.Id, attract.In("Delta"), "stepDelta");
-        var limit = update.Module(CpuParticleModuleLibrary.LimitVelocityId, null, LimitSettings);
+        var limit = update.Module(StandardModules.LimitVelocityId, null, LimitSettings);
         update.Wire(attract.Node.Id, limit.Node.Id, limit.In("Velocity"), attract.Out("Velocity"));
         var motion = update.Add("CpuParticleIntegrateMotion", "Integrate motion");
         update.Wire(input, motion, "position", "position");
         update.Wire(limit.Node.Id, motion, "velocity", limit.Out("Velocity"));
         update.Wire(input, motion, "delta", "stepDelta");
-        var drift = update.Module(CpuParticleModuleLibrary.VelocityOverLifeId, null, DriftSettings);
+        var drift = update.Module(StandardModules.VelocityOverLifeId, null, DriftSettings);
         update.Wire(motion, drift.Node.Id, drift.In("Position"), "position");
         update.Wire(input, drift.Node.Id, drift.In("Delta"), "stepDelta");
-        var colour = update.Module(CpuParticleModuleLibrary.ColorOverLifeId, null, ColorSettings);
-        var size = update.Module(CpuParticleModuleLibrary.SizeOverLifeId, null, SizeSettings);
-        var turn = update.Module(CpuParticleModuleLibrary.RotationOverLifeId, null, TurnSettings);
+        var colour = update.Module(StandardModules.ColorOverLifeId, null, ColorSettings);
+        var size = update.Module(StandardModules.SizeOverLifeId, null, SizeSettings);
+        var turn = update.Module(StandardModules.RotationOverLifeId, null, TurnSettings);
         var updated = update.Add("CpuParticleAttributesOutput", "Update output");
         update.Wire(tick, updated, "signal", "then");
         update.Wire(drift.Node.Id, updated, "position", drift.Out("Position"));
@@ -210,7 +210,7 @@ internal static partial class TestGraphs
         else update.Wire(colour.Node.Id, updated, "color", colour.Out("Color"));
         if (engines)
         {
-            var swing = update.Module(CpuParticleModuleLibrary.WaveId, null, WaveSettings);
+            var swing = update.Module(StandardModules.WaveId, null, WaveSettings);
             var (both, scaled) = (update.Add("ScalarToVector2", "Both sides"), update.Add("MultiplyVector2", "Size × Wave"));
             update.Wire(swing.Node.Id, both, "a", swing.Out("Value"));
             update.Wire(size.Node.Id, scaled, "a", size.Out("Size"));

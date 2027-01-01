@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Flat on Ground",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000030",
+  "graphs": {
+    "main": {
+      "code": [
+        "renderParticle = render.particle()",
+        "Rotation = groupInputScalar(value: renderParticle.rotation)",
+        "rollAxes = render.rollAxes(right: (1, 0, 0), up: (0, 0, 1), angle: Rotation)",
+        "output Right = rollAxes",
+        "output Up = rollAxes.up"
+      ],
+      "data": {
+        "Rotation": {"held":{"value":{"type":"float","value":0}}}
+      },
+      "layout": {
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "Rotation": {"x":330,"y":186},
+        "rollAxes": {"x":660,"y":90,"title":"Roll Axes"},
+        "Right": {"x":1120,"y":33},
+        "Up": {"x":1120,"y":171}
+      },
+      "ids": {
+        "renderParticle": "f69ac191-d4b1-5d96-37be-7f17a3cdaedc",
+        "Rotation": "b1c7b8ca-db06-623b-c8e9-1e541e374525",
+        "rollAxes": "505f9874-b885-a8f0-b6e9-d6e90ede420c",
+        "Right": "6e93e764-bdc8-1248-c6f9-6df9e335cb4d",
+        "Up": "662c320b-89c9-6d3e-25ce-4730e354ca12"
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Model Look At",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000032",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "a50ad483-a232-482c-25f7-03020a161228",
+        "Name": "Target",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"d77070cf-129a-7f21-09fe-312a05e6f83d","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "renderParticle = render.particle()",
+        "Position = groupInputVector3(value: renderParticle)",
+        "Target : input Vector3 = (0, 1, 0)",
+        "fromTheTarget = render.facing(position: Position, target: Target, mode: .Target)",
+        "right = multiplyVector3(fromTheTarget, (-1, -1, -1))",
+        "xY = crossVector3(right, fromTheTarget.up)",
+        "output `X Axis` = right",
+        "output `Y Axis` = fromTheTarget.up",
+        "output `Z Axis` = xY"
+      ],
+      "data": {
+        "Position": {"held":{"value":{"type":"vector3","value":[0,0,0]}}}
+      },
+      "layout": {
+        "renderParticle": {"x":0,"y":99,"title":"Render Particle"},
+        "Position": {"x":330,"y":117},
+        "Target": {"x":330,"y":255},
+        "fromTheTarget": {"x":777,"y":138,"title":"From the target"},
+        "right": {"x":1237,"y":59,"title":"-Right"},
+        "xY": {"x":1704,"y":138,"title":"X × Y"},
+        "X Axis": {"x":1704,"y":0},
+        "Y Axis": {"x":1237,"y":245},
+        "Z Axis": {"x":2144,"y":138}
+      },
+      "ids": {
+        "renderParticle": "3cc27c63-31b6-6572-6a98-15ed456df526",
+        "Position": "0ceae796-f0c8-9c8a-beb3-770bb8d8258c",
+        "Target": "d77070cf-129a-7f21-09fe-312a05e6f83d",
+        "fromTheTarget": "ab063ae7-4328-0c96-72e7-d2f2b31c2879",
+        "right": "8d31fa8c-78f9-56bc-6974-6105ce35268e",
+        "xY": "f9cd8088-0ab8-eafd-a7d3-458959a8456f",
+        "X Axis": "e933f735-332b-d0bb-ec39-3c82ea28f51b",
+        "Y Axis": "a190a1fa-68f9-8745-b55d-e1e4c5a03130",
+        "Z Axis": "edec482a-e7bb-0824-41f6-a5eda6ba7eca"
+      }
+    }
+  }
+}

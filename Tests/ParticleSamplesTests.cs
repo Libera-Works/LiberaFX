@@ -326,7 +326,7 @@ internal static class ParticleSamplesTests
                 var stages = layer.ChildGraph!.Nodes.Where(node => CpuParticleSchema.Name(node.Kind) is "CpuParticleSpawn" or "CpuParticleUpdate").ToArray();
                 var nodes = stages.Sum(stage => stage.ChildGraph!.Nodes.Count);
                 if (nodes > 20 || !stages.Any(stage => stage.ChildGraph!.Nodes.Any(node =>
-                        node.GroupAsset?.Id == LiberaFx.Services.Assets.CpuParticleModuleLibrary.InitializeParticleId)))
+                        node.GroupAsset?.Id == StandardModules.InitializeParticleId)))
                     throw new InvalidOperationException($"{name} / {layer.Name}: a layer is a short module stack ({nodes} stage nodes) with Initialize Particle.");
             }
             Console.WriteLine($"Reference effect {name}: {report.Systems.Count} layers, peak {report.PeakCpuParticles} particles, " +

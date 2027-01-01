@@ -27,12 +27,12 @@ internal static class StandardModuleKernelTests
     public static void Run()
     {
         using var native = new GroupInputDefaultTests.NativeLibraryScope();
-        var modules = CpuParticleModuleLibrary.CommonModuleIds.Except([CpuParticleModuleLibrary.SpawnPerUnitDistanceId, CpuParticleModuleLibrary.CameraOffsetId,
-                CpuParticleModuleLibrary.FlatOnGroundId, CpuParticleModuleLibrary.StretchBySpeedId, CpuParticleModuleLibrary.ModelLookAtId, CpuParticleModuleLibrary.TwinkleId])
-            .Concat([CpuParticleModuleLibrary.SphereLocationId, CpuParticleModuleLibrary.BoxLocationId, CpuParticleModuleLibrary.TorusLocationId, CpuParticleModuleLibrary.ConeLocationId, CpuParticleModuleLibrary.NoiseForceId]).ToArray();
+        var modules = StandardModules.Common.Except([StandardModules.SpawnPerUnitDistanceId, StandardModules.CameraOffsetId,
+                StandardModules.FlatOnGroundId, StandardModules.StretchBySpeedId, StandardModules.ModelLookAtId, StandardModules.TwinkleId])
+            .Concat([StandardModules.SphereLocationId, StandardModules.BoxLocationId, StandardModules.TorusLocationId, StandardModules.ConeLocationId, StandardModules.NoiseForceId]).ToArray();
         foreach (var id in modules)
         {
-            CpuParticleModuleLibrary.TryCreate(id, out var asset);
+            var asset = StandardModules.Load(id);
             Require(GroupPlaces.IsUsable(asset.Graph, NodePlace.GpuSpawn) && GroupPlaces.IsUsable(asset.Graph, NodePlace.GpuUpdate), $"{asset.Name} is offered in both kernels.");
             foreach (var changed in new[] { false, true }) Compare(native.Handle, asset, changed);
         }
@@ -45,10 +45,10 @@ internal static class StandardModuleKernelTests
         var settings = new List<(string, object)>();
         foreach (var item in changed ? asset.Graph.ExposedItems!.Where(item => item.Targets[0].ParameterId is not null) : [])
         {
-            if (item.Id == CpuParticleModuleLibrary.ColorKeysItemId || item.Id == CpuParticleModuleLibrary.ColorBetweenItemId)
+            if (item.Id == StandardModules.ColorKeysItemId || item.Id == StandardModules.ColorBetweenItemId)
             {
                 // The particle is at 0 to 0.0007 of its life here, between the two keys from the second step on.
-                settings.Add((item.Name, item.Id == CpuParticleModuleLibrary.ColorBetweenItemId ? "smooth" : new[] { new { position = .0001, color = new[] { 2, .5, 0, 1 } }, new { position = .001, color = new[] { 0, 1, 3, .5 } } }));
+                settings.Add((item.Name, item.Id == StandardModules.ColorBetweenItemId ? "smooth" : new[] { new { position = .0001, color = new[] { 2, .5, 0, 1 } }, new { position = .001, color = new[] { 0, 1, 3, .5 } } }));
                 continue;
             }
             var value = asset.Graph.Nodes.Single(node => node.Id == item.Targets[0].NodeId).Parameters!.Single(parameter => parameter.Id == "value").Value;
@@ -170,8 +170,7 @@ internal static class StandardModuleKernelTests
     // The emitter stands still in the particles above; here it moved by a step in this frame.
     private static void VerifyMovedEmitter()
     {
-        CpuParticleModuleLibrary.TryCreate(CpuParticleModuleLibrary.InheritVelocityId, out var asset);
-        var module = StandardModuleInstance.Create(asset.Id, Guid.NewGuid(), null, 0, 0, ("Amount", 0.5));
+        var module = StandardModuleInstance.Create(StandardModules.InheritVelocityId, Guid.NewGuid(), null, 0, 0, ("Amount", 0.5));
         var kernel = Kernel(module, module.Node.ChildGraph!.Nodes.Single(node => GroupBoundarySchema.IsOutput(node.Kind)));
         var velocity = GpuKernelGroupTests.Written(kernel, "Velocity", Attributes(0, 0), Uniforms([0.1f, 0, -0.2f]));
         foreach (var (lane, want) in new[] { (0, 3 + 0.1 * 60 * 0.5), (1, -4), (2, 1.5 - 0.2 * 60 * 0.5) })

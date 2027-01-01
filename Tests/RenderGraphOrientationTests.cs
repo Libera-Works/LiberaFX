@@ -124,7 +124,7 @@ internal static partial class RenderGraphOrientationTests
         var model = RenderGraphOrientationSummary.Describe(Renderer("CpuParticleModelDraw"))!;
         Require(model.Slots.All(slot => slot.Sources.Contains("Orient Axes")) && model.Reads.Contains("Render Context.drawMatrix") &&
                 model.Reads.Contains("Render Particle.orientation"), "The default model summary shows Orient Axes (Draw Matrix x Orientation).");
-        var grouped = RenderGraphOrientationSummary.Describe(Renderer("CpuParticleSpriteDraw", With("CpuParticleSpriteDraw", CpuParticleModuleLibrary.StretchBySpeedId)))!;
+        var grouped = RenderGraphOrientationSummary.Describe(Renderer("CpuParticleSpriteDraw", With("CpuParticleSpriteDraw", StandardModules.StretchBySpeedId)))!;
         Require(grouped.Slots.All(slot => slot.Sources.SequenceEqual(["Stretch by Speed"])) && grouped.Reads.Contains("Render Particle.velocity") && grouped.Reads.Contains("Render View.matrix"),
             "A group is one source with its name, and what it reads inside is named: " + string.Join(", ", grouped.Reads));
         Require(RenderGraphOrientationSummary.Describe(Renderer("CpuParticleMetaballRenderer")) is null, "Metaballs have no orientation summary.");

@@ -4,7 +4,7 @@ using LiberaFx.Models.Graph;
 using LiberaFx.Services.Project;
 
 /// <summary>
-/// Checks and arranges the project files of the samples, and writes the modules that are made in code.
+/// Checks and arranges the files of the samples and of the standard modules.
 /// </summary>
 internal static class SampleFiles
 {
@@ -29,9 +29,17 @@ internal static class SampleFiles
             other.Add(Path.GetFileNameWithoutExtension(path));
             if (folder is not null) File.WriteAllBytes(path, saved);
         }
+        if (folder is null)
+            foreach (var path in Directory.GetFiles(LiberaFx.Services.Assets.StandardGroupAssetLibrary.DefaultDirectory, "*" + LiberaFx.Services.Assets.GroupAssetLibrary.FileExtension))
+            {
+                var file = File.ReadAllBytes(path);
+                count++;
+                if (!LiberaFx.Services.Assets.GroupAssetLibrary.SerializeAsset(LiberaFx.Services.Assets.GroupAssetLibrary.ReadAsset(new MemoryStream(file))).AsSpan().SequenceEqual(file))
+                    other.Add(Path.GetFileName(path));
+            }
         if (folder is null && other.Count > 0)
             throw new InvalidOperationException($"Not as the editor saves them: {string.Join(" ", other)}. Save them so: --save-samples <their folder in the repository>");
-        Console.WriteLine($"{count} project files of samples, templates and tests" + (folder is null ? " are as the editor saves them." : $", {other.Count} saved again: {string.Join(" ", other)}"));
+        Console.WriteLine($"{count} files of samples, templates, tests and standard modules" + (folder is null ? " are as the editor saves them." : $", {other.Count} saved again: {string.Join(" ", other)}"));
     }
 
     // Also in the names of pins and in the targets of exposed values.
@@ -43,17 +51,6 @@ internal static class SampleFiles
     }
 
     private static readonly JsonSerializerOptions Options = new() { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
-
-    /// <summary>Writes the module files that are made in code (<see cref="LiberaFx.Services.Assets.SnowCrystalGraphLibrary"/>) again.</summary>
-    public static void RunModules(string modules)
-    {
-        foreach (var id in new[] { LiberaFx.Services.Assets.SnowCrystalGraphLibrary.CrystalId, LiberaFx.Services.Assets.SnowCrystalGraphLibrary.LookId })
-        {
-            var path = Path.Combine(modules, $"{id:N}.lfxgroup");
-            File.WriteAllBytes(path, LiberaFx.Services.Assets.GroupAssetLibrary.SerializeAsset(LiberaFx.Services.Assets.SnowCrystalGraphLibrary.Create(id)));
-            Console.WriteLine("Saved " + path);
-        }
-    }
 
     // A copy of a locked module that was arranged or divided into blocks since gets the module's arrangement of today; its ids stay.
     private static GraphSnapshot? ArrangedModule(GraphNodeSnapshot node, LiberaFx.Services.Assets.StandardGroupAssetLibrary standard)
@@ -111,7 +108,7 @@ internal static class SampleFiles
                         graphs++;
                     }
                     // A copy of a standard module has the places that the module has.
-                    var linked = node.GroupAsset is { } link && LiberaFx.Services.Assets.CpuParticleModuleLibrary.TryCreate(link.Id, out _);
+                    var linked = node.GroupAsset is { } link && standard.Metadata(link.Id) is not null;
                     return node.ChildGraph is { } child && !linked ? node with { ChildGraph = Visit(child) } : node;
                 }).ToArray();
                 var wires = graph.Connections.ToArray();

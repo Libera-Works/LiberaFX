@@ -74,31 +74,31 @@ internal static partial class RenderGraphOrientationTests
             {
                 // The same picture as the plain nodes that the samples have, which are those of the preset there was.
                 var wanted = Calculate(Renderer(cpu, TestGraphs.AlongVelocity(Definition(cpu).Kind, .4)), velocity, rotation);
-                var middle = Calculate(Renderer(cpu, With(cpu, CpuParticleModuleLibrary.StretchBySpeedId, ("Length per m/s", .4))), velocity, rotation);
+                var middle = Calculate(Renderer(cpu, With(cpu, StandardModules.StretchBySpeedId, ("Length per m/s", .4))), velocity, rotation);
                 foreach (var pin in new[] { "right", "up", "size", "position", "color" }) Same(middle[pin], wanted[pin], $"Stretch by Speed, {pin}");
-                var front = Calculate(Renderer(cpu, With(cpu, CpuParticleModuleLibrary.StretchBySpeedId, ("Length per m/s", .4), ("Front End", 1d))), velocity, rotation);
+                var front = Calculate(Renderer(cpu, With(cpu, StandardModules.StretchBySpeedId, ("Length per m/s", .4), ("Front End", 1d))), velocity, rotation);
                 foreach (var pin in new[] { "right", "up", "size" }) Same(front[pin], wanted[pin], $"Stretch by Speed with its front end there, {pin}");
                 Same([.. front["position"].Zip(front["up"], (at, up) => at + up * front["size"][1] / 2)], Position, "The front end is at the particle");
 
-                var flat = Calculate(Renderer(cpu, With(cpu, CpuParticleModuleLibrary.FlatOnGroundId)), velocity, rotation);
+                var flat = Calculate(Renderer(cpu, With(cpu, StandardModules.FlatOnGroundId)), velocity, rotation);
                 var (cos, sin) = (Math.Cos(rotation), Math.Sin(rotation));
                 Same([flat["right"][1], flat["up"][1]], [0, 0], "Flat on Ground is level");
                 Same([flat["right"][0], Math.Abs(flat["right"][2]), flat["up"][2], Math.Abs(flat["up"][0])], [cos, sin, cos, sin], "Flat on Ground turns with Rotation");
                 Same(flat["position"], Position, "Flat on Ground stays at the particle");
 
                 double[] target = [4, 3, 0];
-                var looks = Calculate(Renderer(model, With(model, CpuParticleModuleLibrary.ModelLookAtId, ("Target", target))), velocity, rotation);
+                var looks = Calculate(Renderer(model, With(model, StandardModules.ModelLookAtId, ("Target", target))), velocity, rotation);
                 var way = target.Zip(Position, (a, b) => a - b).ToArray();
                 var far = Math.Sqrt(way.Sum(lane => lane * lane));
                 Same(looks["zAxis"], [.. way.Select(lane => lane / far)], "The Z of the model points at the target");
                 Require(looks["yAxis"][1] > 0 && Math.Abs(looks["xAxis"][1]) < 1e-5, "The model stays upright.");
             }
-        foreach (var (typeName, module) in new[] { ("GpuParticleSpriteRenderer", CpuParticleModuleLibrary.StretchBySpeedId), ("GpuParticleSpriteRenderer", CpuParticleModuleLibrary.FlatOnGroundId),
-                     ("GpuParticleModelRenderer", CpuParticleModuleLibrary.ModelLookAtId) })
+        foreach (var (typeName, module) in new[] { ("GpuParticleSpriteRenderer", StandardModules.StretchBySpeedId), ("GpuParticleSpriteRenderer", StandardModules.FlatOnGroundId),
+                     ("GpuParticleModelRenderer", StandardModules.ModelLookAtId) })
             GpuRenderGraph.Compile(Renderer(typeName, With(typeName, module)), new GpuEditorState());
 
         // Own nodes before and behind it stay in the calculation: the size times 3 before it, times 2 behind it, and a place 1 m higher.
-        var placed = StandardModuleInstance.Create(CpuParticleModuleLibrary.StretchBySpeedId, Guid.NewGuid(), null, 0, 0, ("Length per m/s", .4));
+        var placed = StandardModuleInstance.Create(StandardModules.StretchBySpeedId, Guid.NewGuid(), null, 0, 0, ("Length per m/s", .4));
         foreach (var typeName in new[] { cpu, "GpuParticleSpriteRenderer" })
         {
             var graph = Wired(RenderGraphSchema.CreateDefault(Definition(typeName).Kind), placed);
@@ -154,7 +154,7 @@ internal static partial class RenderGraphOrientationTests
             var (reader, along) = (Node(RenderGraphSchema.ParticleKind), Node("GroupOutputVector3") with { Name = "Along" });
             var ownTangent = library.Create("My tangent", new([reader, along], [new(reader.Id, along.Id, null, "tangent")])).Id;
             using var catalog = new GroupAssetCatalog(profiles);
-            Guid[] bundled = [CpuParticleModuleLibrary.FlatOnGroundId, CpuParticleModuleLibrary.StretchBySpeedId, CpuParticleModuleLibrary.ModelLookAtId];
+            Guid[] bundled = [StandardModules.FlatOnGroundId, StandardModules.StretchBySpeedId, StandardModules.ModelLookAtId];
             var seen = new HashSet<string>();
             foreach (var (sample, typeNames) in new[] { ("CpuFountain", new[] { "CpuParticleSpriteDraw" }), ("GpuCurl100k", ["CpuParticleSpriteDraw"]), ("CpuRibbonFaceCamera", [RibbonRendererSchema.CpuKindName]) })
             {

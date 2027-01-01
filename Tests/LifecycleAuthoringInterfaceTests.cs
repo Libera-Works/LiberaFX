@@ -40,7 +40,7 @@ internal static class LifecycleAuthoringInterfaceTests
                 ResetGraph(new GraphSnapshot(
                     [new(Guid.NewGuid(), definition.Kind, "Billboard", 0, 0,
                         definition.PortType, definition.PortCategory,
-                        ChildGraph: BillboardGraphLibrary.Create())], []));
+                        ChildGraph: StandardModules.Load(StandardModules.BillboardId).Graph)], []));
                 graph.SelectNode(graph.Nodes.Single());
                 VerifyGroupEdit(9);
 

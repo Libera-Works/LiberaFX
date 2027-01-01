@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Gravity Force",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000000b",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "b568fe4a-1b99-6845-ed77-2a93a3f7d4c0",
+        "Name": "Gravity",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"665e78a8-be3f-6cbc-6933-1b936b2870a3","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "Gravity : input Vector3 = (0, -9.81, 0)",
+        "Delta : input Scalar = 0",
+        "deltaVector = scalarToVector3(Delta)",
+        "gravityDelta = Gravity * deltaVector",
+        "velocityGravityDelta = Velocity + gravityDelta",
+        "output Velocity2 = velocityGravityDelta"
+      ],
+      "layout": {
+        "Velocity": {"x":777,"y":0},
+        "Gravity": {"x":330,"y":81},
+        "Delta": {"x":0,"y":219},
+        "deltaVector": {"x":330,"y":219,"title":"Delta Vector"},
+        "gravityDelta": {"x":777,"y":138,"title":"Gravity * Delta"},
+        "velocityGravityDelta": {"x":1224,"y":57,"title":"Velocity + Gravity * Delta"},
+        "Velocity2": {"x":1671,"y":57,"title":"Velocity"}
+      },
+      "ids": {
+        "Velocity": "dff81466-bccf-18b4-ad3f-054498badf9e",
+        "Gravity": "665e78a8-be3f-6cbc-6933-1b936b2870a3",
+        "Delta": "5031be71-afa8-3dfb-bc39-93aa3572d072",
+        "deltaVector": "c3bd53f9-aab2-3b37-6f9b-e8861e230cf7",
+        "gravityDelta": "efd2ab52-a83d-bbb8-1cd9-dddab5cb79e2",
+        "velocityGravityDelta": "c6d304c9-4903-e513-4896-ee846d0e937b",
+        "Velocity2": "db403ced-1681-ab97-45f4-4e32c6828664"
+      }
+    }
+  }
+}

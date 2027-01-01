@@ -1,0 +1,71 @@
+{
+  "format": 1,
+  "module": {
+    "name": "End in Water",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000002c",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "7c01d1ee-fb6a-d3fe-4283-b4e0f87e3f93",
+        "Name": "Water From",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"b7fda462-6d06-93f3-921c-31d4ae5b3dc8","ParameterId":"value"}]
+      },
+      {
+        "Id": "7f45c5ea-46c9-736b-4f14-275436235995",
+        "Name": "Not Before",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"f8aeea22-d949-a24a-9b3c-05479b44989f","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Density : input Scalar = 0",
+        "Life : input Scalar = 1",
+        "`Water From` : input Scalar = 0.5",
+        "`Not Before` : input Scalar = 0.05",
+        "particleAttributes = particle.read()",
+        "oldEnough = step(particleAttributes.age, `Not Before`)",
+        "inTheWater = step(Density, `Water From`)",
+        "ends = inTheWater * oldEnough",
+        "lifeOr0 = lerp(Life, 0, ends)",
+        "output Life2 = lifeOr0"
+      ],
+      "layout": {
+        "Density": {"x":0,"y":0},
+        "Life": {"x":712,"y":132},
+        "Water From": {"x":0,"y":138},
+        "Not Before": {"x":0,"y":624},
+        "particleAttributes": {"x":0,"y":276,"title":"Particle Attributes"},
+        "oldEnough": {"x":342,"y":363,"title":"Old enough"},
+        "inTheWater": {"x":342,"y":201,"title":"In the water"},
+        "ends": {"x":712,"y":270,"title":"Ends"},
+        "lifeOr0": {"x":1082,"y":165,"title":"Life or 0"},
+        "Life2": {"x":1452,"y":165,"title":"Life"}
+      },
+      "ids": {
+        "Density": "c53f8b59-ff84-6144-8124-528ac61bd319",
+        "Life": "5b66caf1-e2da-60c0-220c-8eaa61843ff4",
+        "Water From": "b7fda462-6d06-93f3-921c-31d4ae5b3dc8",
+        "Not Before": "f8aeea22-d949-a24a-9b3c-05479b44989f",
+        "particleAttributes": "fc5f60c2-d5a4-7153-c6c3-2c78c557406e",
+        "oldEnough": "9a8762fd-79a7-5031-ba15-0660f82f2ba6",
+        "inTheWater": "9ed2e7c7-1da2-27c1-1c41-23654b84afe9",
+        "ends": "517c7fd6-cbfd-2e68-300b-88ba0d36f4b8",
+        "lifeOr0": "9cc4ccdf-f84d-f596-7222-46630b556c5b",
+        "Life2": "40205202-6615-ade3-b380-4eae577eab24"
+      }
+    }
+  }
+}

@@ -88,7 +88,7 @@ Steps on the graphics card, at import or while the effect runs, stay possible la
 
 ### The two groups, as built
 
-- `SnowCrystalGraphLibrary` makes them from image nodes, `--regenerate-modules` writes the files, and a test compares both. Before, a picture could not hold a Graph Group;
+- They are made from image nodes, and the two files in `Editor/Assets/Modules` are their only source. Before, a picture could not hold a Graph Group;
   `PictureGroups` now puts the nodes of each group in its place, first of all steps of an export.
 - **A random number without state:** white noise read at a place made of the seed and the number of the crystal. Each crystal reads its weather from the reach of its tips.
 - Broad spells change between a plate and broad branches, so *Plates* are not all plain hexagons. A ramp of *steps* holds the five climates.

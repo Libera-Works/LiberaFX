@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Fade by Distance",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000002e",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "482b0315-930d-1bad-de65-e88ab09afe34",
+        "Name": "Point",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"2bec4134-d32d-e7ef-a862-7f9d10730f3b","ParameterId":"value"}]
+      },
+      {
+        "Id": "1bd2f4c5-624e-df16-c76d-a912ffdaf7ed",
+        "Name": "Full At",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"b5301ca5-1b42-4712-ea14-02b20b18c098","ParameterId":"value"}]
+      },
+      {
+        "Id": "5e3112da-0b16-58bb-7b28-360a9b83fac8",
+        "Name": "Gone At",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"30aeb0e7-134c-7b92-10ce-ca39c11cb9c4","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "Color : input Color = (1, 1, 1, 1)",
+        "Size : input Vector2 = (1, 1)",
+        "Point : input Vector3 = (0, 0, 0)",
+        "`Full At` : input Scalar = 1",
+        "`Gone At` : input Scalar = 2",
+        "positionPoint = Position - Point",
+        "distance = lengthVector3(positionPoint)",
+        "_1AtFullAt0AtGoneAt = remap(distance, inLower: `Full At`, inUpper: `Gone At`, outLower: 1, outUpper: 0)",
+        "amount0To1 = saturate(_1AtFullAt0AtGoneAt)",
+        "output Amount = amount0To1",
+        "rgba = colorToVector4(Color)",
+        "lanes = breakVector4(rgba)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * amount0To1",
+        "particleColor = vector4ToColor(withAlpha)",
+        "output Color2 = particleColor",
+        "smaller2 = scalarToVector2(amount0To1)",
+        "smaller = Size * smaller2",
+        "output Size2 = smaller"
+      ],
+      "layout": {
+        "Position": {"x":0,"y":147},
+        "Color": {"x":894,"y":0},
+        "Size": {"x":2074,"y":180},
+        "Point": {"x":0,"y":285},
+        "Full At": {"x":894,"y":342},
+        "Gone At": {"x":894,"y":480},
+        "positionPoint": {"x":447,"y":204,"title":"Position - Point"},
+        "distance": {"x":894,"y":204,"title":"Distance"},
+        "_1AtFullAt0AtGoneAt": {"x":1334,"y":318,"title":"1 at Full At, 0 at Gone At"},
+        "amount0To1": {"x":1704,"y":318,"title":"Amount 0 to 1"},
+        "Amount": {"x":2074,"y":489},
+        "rgba": {"x":1334,"y":0,"title":"RGBA"},
+        "lanes": {"x":1704,"y":0,"title":"Lanes"},
+        "withAlpha": {"x":2451,"y":0,"title":"With Alpha"},
+        "aFactor": {"x":2074,"y":18,"title":"A × Factor"},
+        "particleColor": {"x":2828,"y":0,"title":"Particle Color"},
+        "Color2": {"x":3158,"y":0,"title":"Color"},
+        "smaller2": {"x":2074,"y":318,"title":"Smaller ×2"},
+        "smaller": {"x":2451,"y":210,"title":"Smaller"},
+        "Size2": {"x":2828,"y":210,"title":"Size"}
+      },
+      "ids": {
+        "Position": "0459011f-633a-1671-f736-73896a6cc621",
+        "Color": "9161cfbe-34eb-317a-5ccc-46145e84db4c",
+        "Size": "494a58d4-18a7-3ac4-a81b-a1419d336d49",
+        "Point": "2bec4134-d32d-e7ef-a862-7f9d10730f3b",
+        "Full At": "b5301ca5-1b42-4712-ea14-02b20b18c098",
+        "Gone At": "30aeb0e7-134c-7b92-10ce-ca39c11cb9c4",
+        "positionPoint": "c06f83b0-f11a-906f-710a-b4cf030f62a5",
+        "distance": "3052b619-5865-29c1-6f5b-9b3870313ce5",
+        "_1AtFullAt0AtGoneAt": "87f7370d-ae8c-48a3-911e-dfdf426f4f92",
+        "amount0To1": "20febcb9-6972-0c37-e878-3ebb2064d9ab",
+        "Amount": "43e17a28-ff5e-3748-9b0e-839290ffc41b",
+        "rgba": "08f07d3e-615c-c807-a7fb-24065776b249",
+        "lanes": "d1142da8-9295-7b3a-f73a-149986e9826e",
+        "withAlpha": "c7a7b2e3-7db1-683f-402a-2be5b4697fe9",
+        "aFactor": "a3f27cab-eb7b-e565-7c13-29e51fb10cce",
+        "particleColor": "cd85649e-f594-79ef-6f08-cb91b98d8ca2",
+        "Color2": "db290961-ecd9-f117-a594-0bfd67fcf0c0",
+        "smaller2": "d9520c27-552c-8e37-d1c1-b4c776c85af3",
+        "smaller": "8d58e815-87e3-feee-6849-c5919e065628",
+        "Size2": "7b614983-12f8-4f17-85c6-8474ed6b91e6"
+      }
+    }
+  }
+}

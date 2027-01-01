@@ -78,7 +78,7 @@ internal static class GroupUpdateValueTests
     // A use with a value and a wire: the pins have new ids in the new content, and the wire goes to the same pin.
     private static void Wires(GroupAssetLibrary library, GroupAssetCatalog catalog)
     {
-        var module = new StandardGroupAssetLibrary().Load(CpuParticleModuleLibrary.DragId);
+        var module = new StandardGroupAssetLibrary().Load(StandardModules.DragId);
         var asset = library.Create("Drag copy", module.Graph);
         catalog.Refresh();
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);

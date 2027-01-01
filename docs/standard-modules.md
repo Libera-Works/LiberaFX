@@ -98,9 +98,9 @@ issue.
 
 ### Standard asset registration
 
-File-backed modules use `Editor/Assets/Modules/manifest.json` plus one
-`<stable-id-without-hyphens>.lfxgroup` asset. The Billboard manifest entry
-uses the deterministic graph in `Services/BillboardGraphLibrary.cs`.
+Every module is an entry in `Editor/Assets/Modules/manifest.json` plus one
+`<stable-id-without-hyphens>.lfxgroup` asset. The file is the only source:
+a module is changed there, and saved copies find its nodes by their order.
 Runtime providers can register
 groups on the active `GroupAssetCatalog` using
 `RegisterStandardModule(StandardGroupModuleDefinition)`.

@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Noise Force",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000017",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "e9486865-29f9-483c-22c9-2f38e05ed8cc",
+        "Name": "Strength",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"698054c4-4162-3d07-d368-b60adb6a0525","ParameterId":"value"}]
+      },
+      {
+        "Id": "bfb6ff0b-44b2-79be-8b84-586b0d39c696",
+        "Name": "Frequency",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"55abfe76-639b-e8fe-48f7-2d889f1eb171","ParameterId":"value"}]
+      },
+      {
+        "Id": "20b00f69-2313-2235-448b-933b9cbace0b",
+        "Name": "Flow Speed",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"8b0fcf12-1319-c185-7bfa-9487fe4901e6","ParameterId":"value"}]
+      },
+      {
+        "Id": "722adede-ff73-9654-7d79-2d07315b7ffa",
+        "Name": "Octaves",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 3,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"d5c77358-9aaf-3c0a-0864-148db820c39b","ParameterId":"value"}]
+      },
+      {
+        "Id": "05d8dec6-1747-c08a-e34e-fbf7212b831a",
+        "Name": "Seed",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 4,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"b637f815-17d0-dacb-0fa2-c09e1d980a6f","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Position : input Vector3 = (0, 0, 0)",
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "Strength : input Scalar = 2",
+        "Frequency : input Scalar = 0.5",
+        "`Flow Speed` : input Scalar = 0.3",
+        "Octaves : input Scalar = 3",
+        "Seed : input Scalar = 0",
+        "Delta : input Scalar = 0",
+        "frequencyVector = scalarToVector3(Frequency)",
+        "positionFrequency = Position * frequencyVector",
+        "particleAge = particle.age()",
+        "ageFlowSpeed = particleAge * `Flow Speed`",
+        "flowVector = scalarToVector3(ageFlowSpeed)",
+        "noisePosition = positionFrequency + flowVector",
+        "curlNoise = curlNoise(position: noisePosition, seed: Seed, octaves: Octaves, gain: 0.5)",
+        "strengthDelta = Strength * Delta",
+        "amountVector = scalarToVector3(strengthDelta)",
+        "noiseDeltaVelocity = curlNoise * amountVector",
+        "velocityNoise = Velocity + noiseDeltaVelocity",
+        "output Velocity2 = velocityNoise"
+      ],
+      "layout": {
+        "Position": {"x":330,"y":0},
+        "Velocity": {"x":2111,"y":260},
+        "Strength": {"x":777,"y":526},
+        "Frequency": {"x":0,"y":100},
+        "Flow Speed": {"x":0,"y":376},
+        "Octaves": {"x":1224,"y":445},
+        "Seed": {"x":1224,"y":307},
+        "Delta": {"x":777,"y":664},
+        "frequencyVector": {"x":330,"y":138,"title":"Frequency Vector"},
+        "positionFrequency": {"x":777,"y":76,"title":"Position * Frequency"},
+        "particleAge": {"x":0,"y":238,"title":"Particle Age"},
+        "ageFlowSpeed": {"x":330,"y":276,"title":"Age * Flow Speed"},
+        "flowVector": {"x":777,"y":238,"title":"Flow Vector"},
+        "noisePosition": {"x":1224,"y":145,"title":"Noise Position"},
+        "curlNoise": {"x":1671,"y":294,"title":"Curl Noise"},
+        "strengthDelta": {"x":1224,"y":583,"title":"Strength * Delta"},
+        "amountVector": {"x":1671,"y":528,"title":"Amount Vector"},
+        "noiseDeltaVelocity": {"x":2111,"y":398,"title":"Noise Delta Velocity"},
+        "velocityNoise": {"x":2558,"y":318,"title":"Velocity + Noise"},
+        "Velocity2": {"x":3005,"y":318,"title":"Velocity"}
+      },
+      "ids": {
+        "Position": "1ca7514c-31fe-e5a1-664a-67d7dfcdf551",
+        "Velocity": "3d355fe3-46e8-1fc7-d841-a3ca23adbe75",
+        "Strength": "698054c4-4162-3d07-d368-b60adb6a0525",
+        "Frequency": "55abfe76-639b-e8fe-48f7-2d889f1eb171",
+        "Flow Speed": "8b0fcf12-1319-c185-7bfa-9487fe4901e6",
+        "Octaves": "d5c77358-9aaf-3c0a-0864-148db820c39b",
+        "Seed": "b637f815-17d0-dacb-0fa2-c09e1d980a6f",
+        "Delta": "46d8beea-754e-f045-d86f-3361266677f3",
+        "frequencyVector": "263276fd-17ed-ea2e-13e0-f2707e7b38f3",
+        "positionFrequency": "8703e1f5-a042-1379-8322-6fe8db6e9627",
+        "particleAge": "87cd9139-2638-997a-ce57-081ead6d3a6f",
+        "ageFlowSpeed": "b00e37f5-91d6-9f72-8bc0-14162c1ba156",
+        "flowVector": "18d853f5-6d77-8e76-1b25-d28bf40b0fac",
+        "noisePosition": "7d225271-8b93-8a16-12fd-a863868eb07a",
+        "curlNoise": "c0044c01-b43f-94b7-c30f-d7694acc0512",
+        "strengthDelta": "c3ab2699-b9f1-1ebc-4059-205e93521f77",
+        "amountVector": "58ba0783-6970-16da-b710-bc83d732e6b1",
+        "noiseDeltaVelocity": "1b8d9d7b-aa10-3000-d788-2990eea05ee7",
+        "velocityNoise": "a087dc96-9fb8-8b58-33c2-1c27d59fd48d",
+        "Velocity2": "4a6e7b9c-f6f5-2734-69cd-da2bf452f089"
+      }
+    }
+  }
+}

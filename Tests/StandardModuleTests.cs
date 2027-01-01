@@ -38,7 +38,7 @@ internal static class StandardModuleTests
         using var catalog = new GroupAssetCatalog(profiles, modulesDirectory);
         var expectedIds = new HashSet<Guid>
         {
-            PositionStepId, VelocityStepId, InitialVelocityId, EffectCurveId, BillboardGraphLibrary.AssetId
+            PositionStepId, VelocityStepId, InitialVelocityId, EffectCurveId, StandardModules.BillboardId
         };
         var standard = catalog.Assets.Where(asset => expectedIds.Contains(asset.Id)).ToArray();
         if (standard.Length != expectedIds.Count || standard.Any(asset =>
@@ -62,19 +62,19 @@ internal static class StandardModuleTests
             throw new InvalidOperationException("Standard modules were not searchable by Japanese keywords.");
         nodeList.SearchText = "spherical";
         if (!nodeList.Groups.SelectMany(group => group.Nodes).Where(entry => entry.GroupAssetId is not null)
-                .Select(entry => entry.GroupAssetId).SequenceEqual([BillboardGraphLibrary.AssetId]))
+                .Select(entry => entry.GroupAssetId).SequenceEqual([StandardModules.BillboardId]))
         {
             throw new InvalidOperationException("Search did not return only the unified Billboard.");
         }
         nodeList.SearchText = "樹木";
-        if (!nodeList.Groups.SelectMany(group => group.Nodes).Any(entry => entry.GroupAssetId == BillboardGraphLibrary.AssetId))
+        if (!nodeList.Groups.SelectMany(group => group.Nodes).Any(entry => entry.GroupAssetId == StandardModules.BillboardId))
         {
             throw new InvalidOperationException("The unified Billboard was not searchable by its Japanese keywords.");
         }
-        var unified = workspace.CreateGroupAssetNode(BillboardGraphLibrary.AssetId, 120, 100);
+        var unified = workspace.CreateGroupAssetNode(StandardModules.BillboardId, 120, 100);
         using (var unifiedPane = new NodePropertiesPaneViewModel(new ActiveGraphProvider(workspace)))
         {
-            var descriptions = catalog.Metadata(BillboardGraphLibrary.AssetId)!.Parameters
+            var descriptions = catalog.Metadata(StandardModules.BillboardId)!.Parameters
                 .Select(item => LocalizationService.Shared.GetOrDefault(item.DescriptionKey, string.Empty)).ToHashSet(StringComparer.Ordinal);
             if (unified.ChildGraph?.ExposedItems?.Count != 9 || unifiedPane.Parameters.Count != 9 ||
                 unifiedPane.Parameters.Any(parameter => !descriptions.Contains(parameter.Description)) || !unifiedPane.Parameters.Any(parameter =>
@@ -85,7 +85,7 @@ internal static class StandardModuleTests
         }
 
         var positionAsset = catalog.Load(PositionStepId);
-        var sourceHashes = expectedIds.Where(id => id != BillboardGraphLibrary.AssetId).ToDictionary(id => id, id => SHA256.HashData(File.ReadAllBytes(
+        var sourceHashes = expectedIds.Where(id => id != StandardModules.BillboardId).ToDictionary(id => id, id => SHA256.HashData(File.ReadAllBytes(
             Path.Combine(modulesDirectory, id.ToString("N") + GroupAssetLibrary.FileExtension))));
         var group = workspace.CreateGroupAssetNode(PositionStepId, 120, 100);
         var groupId = group.Id;
@@ -271,8 +271,8 @@ internal static class StandardModuleTests
 
     private static void VerifyBillboardAssets(GroupAssetCatalog catalog)
     {
-        var asset = catalog.Load(BillboardGraphLibrary.AssetId);
-        var metadata = catalog.Metadata(BillboardGraphLibrary.AssetId)
+        var asset = catalog.Load(StandardModules.BillboardId);
+        var metadata = catalog.Metadata(StandardModules.BillboardId)
             ?? throw new InvalidOperationException("Billboard metadata was not loaded.");
         if (asset.Name != "Billboard" || asset.Graph.ExposedItems?.Count != 9 ||
             !metadata.Parameters.Select(item => item.ItemId).ToHashSet().SetEquals(asset.Graph.ExposedItems!.Select(item => item.Id)) ||
@@ -376,7 +376,7 @@ internal static class StandardModuleTests
     private static void VerifyEditableWorldParticleModules(GroupAssetCatalog catalog)
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager(), catalog);
-        foreach (var id in new[] { CpuParticleModuleLibrary.WorldCpuParticleId, CpuParticleModuleLibrary.WorldGpuParticleId })
+        foreach (var id in new[] { StandardModules.WorldCpuParticleId, StandardModules.WorldGpuParticleId })
         {
             var group = workspace.CreateGroupAssetNode(id, 120, 100);
             if (group.GroupAsset is not null || !workspace.EnterGraph(group))

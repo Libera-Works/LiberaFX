@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Rotation Rate",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000020",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "d9376c0d-011e-f599-f521-3966f3995d7d",
+        "Name": "Rate (deg/s)",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"1237c838-51ca-bd00-fbb9-cfa4d07f171b","ParameterId":"value"}]
+      },
+      {
+        "Id": "301a211b-1fe1-a3df-2fd0-1afdaed6a370",
+        "Name": "Rate Random (deg/s)",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"3dfc394c-9816-4514-7744-b8861ac95b1f","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Rotation : input Scalar = 0",
+        "`Rate (deg/s)` : input Scalar = 90",
+        "`Rate Random (deg/s)` : input Scalar = 0",
+        "Delta : input Scalar = 0",
+        "particleSeed = particle.read()",
+        "random = `Rate Random (deg/s)` * -1",
+        "randomRate = randomScalar(seed: particleSeed.seed, sampleIndex: 1030, min: random, max: `Rate Random (deg/s)`)",
+        "rateRadS = rateRandom * 0.017453292519943295",
+        "rateRandom = `Rate (deg/s)` + randomRate",
+        "rateDelta = rateRadS * Delta",
+        "rotationStep = Rotation + rateDelta",
+        "output Rotation2 = rotationStep"
+      ],
+      "layout": {
+        "Rotation": {"x":1810,"y":105},
+        "Rate (deg/s)": {"x":700,"y":105},
+        "Rate Random (deg/s)": {"x":0,"y":344},
+        "Delta": {"x":1440,"y":348},
+        "particleSeed": {"x":330,"y":0,"title":"Particle Seed"},
+        "random": {"x":330,"y":348,"title":"-Random"},
+        "randomRate": {"x":700,"y":243,"title":"Random Rate"},
+        "rateRadS": {"x":1440,"y":162,"title":"Rate (rad/s)"},
+        "rateRandom": {"x":1070,"y":162,"title":"Rate + Random"},
+        "rateDelta": {"x":1810,"y":243,"title":"Rate × Delta"},
+        "rotationStep": {"x":2180,"y":162,"title":"Rotation + Step"},
+        "Rotation2": {"x":2550,"y":162,"title":"Rotation"}
+      },
+      "ids": {
+        "Rotation": "5df76322-80ac-d50a-950c-975b2e47cb7d",
+        "Rate (deg/s)": "1237c838-51ca-bd00-fbb9-cfa4d07f171b",
+        "Rate Random (deg/s)": "3dfc394c-9816-4514-7744-b8861ac95b1f",
+        "Delta": "f8621607-3d8d-b073-b0e7-68e37b39740a",
+        "particleSeed": "2095f328-707f-42d0-da7f-e5bf2f1339db",
+        "random": "700d43cf-3b56-0369-d823-0053c6a562fe",
+        "randomRate": "02e2410a-ceca-e6dd-1142-5d87d00c7afb",
+        "rateRadS": "9a07b91e-93d6-8c8a-4e93-1261fdf3b803",
+        "rateRandom": "c346d5e3-2409-4661-ee65-17fbd6cd69e2",
+        "rateDelta": "2c4c8932-a6f1-9bfe-fa25-f417bdfdac70",
+        "rotationStep": "729ff455-7eeb-826b-8cc6-023e41f94568",
+        "Rotation2": "1ccc7c25-2252-85cb-7eaf-c252b569d4b2"
+      }
+    }
+  }
+}

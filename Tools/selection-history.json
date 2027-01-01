@@ -301,7 +301,7 @@
       "Editor/Views/Windows": ["ColorEditorWindow.axaml.cs"],
       "Tests": ["AllDocumentationCapture.cs", "CpuParticleDocumentationCapture.cs", "DistanceToLinesTests.Editor.cs", "DockLayoutTests.cs", "DocumentationPicture.cs", "EditorDocumentationCapture.cs", "EmitShapeTests.Editor.cs", "FeatureDocumentationCapture.cs", "Fluid2DAuthoringTests.cs", "FluidInspectorRoutingTests.cs", "FormulaPictures.cs", "GpuDocumentationCapture.cs", "GpuParticleEditorTests.cs", "GraphRevisionDiffTests.cs", "PointSetDocumentationCapture.cs", "ProceduralDocumentationCapture.cs", "Program.cs", "RibbonDocumentationCapture.cs", "ShapeCardTests.cs", "TextPointTests.cs", "UndoHistoryArchiveTests.cs", "UnknownNodeTests.cs"],
       "Tools": ["Test-UntranslatedTexts.py"] } },
-    { "run": "2027-01-01 t621/final12/results", "red": ["--authoring-batch", "--code-text", "--effect-language", "--linked-standard-modules", "--operator-skill"], "files": {
+    { "run": "2027-01-01 t621/final12/results", "red": ["--authoring-batch", "--code-text", "--effect-language", "--linked-standard-modules", "--operator-skill"], "former": {"Editor/Services/Assets/CpuParticleModuleLibrary.Common.cs": ["cpu-particles"], "Editor/Services/Assets/SnowCrystalGraphLibrary.cs": ["procedural-resources"]}, "files": {
       "Converter/Compiler": ["EditorFiles.props"],
       "Converter/Compiler/Language": ["EffectReader.cs", "ExpressionNodes.cs"],
       "Converter/Cpu": ["FixedChoiceLowering.cs", "PixelProgramCompiler.cs"],
@@ -560,7 +560,7 @@
       "Editor/Views/Graph": ["CodeView.cs"],
       "Skills/liberafx-operator/references": ["graph-editing.md", "particles.md", "point-sets.md", "renderers-and-render-graphs.md"],
       "Tests": ["CodeNodeTests.Shared.cs", "CodeNodeTests.cs", "EmissionTimingTests.cs", "GpuKernelGroupTests.cs", "InitialValueTests.cs", "NodePlacesExportTests.cs", "PointSetCompilationTests.EvenDirections.cs", "PointSetCompilationTests.EventBurst.cs", "PreviewProtocolTests.cs", "Program.cs", "RenderGraphOrientationTests.cs", "RenderValuesFixture.cs", "SpreadBirthsFixtures.Standing.cs"] } },
-    { "run": "2027-01-01 t621/finalM/results", "red": ["--node-availability", "--particle-parity", "--standard-modules-ui"], "former": {"Converter/Cpu/RenderGraphPresets.cs": ["render-graph"], "Editor/Services/Mcp/RenderGraphPresetMcpTools.cs": ["render-graph"], "Editor/ViewModels/Graph/GraphWorkspaceViewModel.RenderGraphPresets.cs": ["render-graph"], "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.RenderGraphOrientation.cs": ["render-graph"]}, "files": {
+    { "run": "2027-01-01 t621/finalM/results", "red": ["--node-availability", "--particle-parity", "--standard-modules-ui"], "former": {"Editor/Services/Assets/CpuParticleModuleLibrary.Common.cs": ["cpu-particles"], "Editor/Services/Assets/CpuParticleModuleLibrary.cs": ["cpu-particles"], "Converter/Cpu/RenderGraphPresets.cs": ["render-graph"], "Editor/Services/Mcp/RenderGraphPresetMcpTools.cs": ["render-graph"], "Editor/ViewModels/Graph/GraphWorkspaceViewModel.RenderGraphPresets.cs": ["render-graph"], "Editor/ViewModels/Panels/NodePropertiesPaneViewModel.RenderGraphOrientation.cs": ["render-graph"]}, "files": {
       "Converter/Compiler": ["EditorFiles.props"],
       "Converter/Cpu": ["EmissionTimingLowering.cs", "EvenDirectionsLowering.cs", "EventBurstLowering.cs", "HostReadOutputLowering.cs", "ParticleEmissionLowering.cs", "RenderGraphOrientationSummary.cs", "RenderGraphPresets.cs", "RunsOnLowering.cs", "SpawnableGroupPackage.cs"],
       "Editor/Assets/Modules": ["manifest.json"],

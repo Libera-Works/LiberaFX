@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Size by Speed",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000021",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "ef530453-3973-8182-5b32-006ace0d1511",
+        "Name": "Size",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"cb5ae978-fca0-b9a4-c379-bb645e7743e1","ParameterId":"value"}]
+      },
+      {
+        "Id": "233a15a0-7374-69df-9344-17e2cb2bc267",
+        "Name": "Speed Min",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"853536dc-24cd-5ad5-11cd-fff1c42ba65b","ParameterId":"value"}]
+      },
+      {
+        "Id": "bb6ba5c2-3331-602a-4ada-37965aeabf8a",
+        "Name": "Speed Max",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"3ed3a12c-d5e8-0f84-14eb-6b93abfd8e57","ParameterId":"value"}]
+      },
+      {
+        "Id": "a47db197-0be6-4bce-4a9c-f400cd4122ce",
+        "Name": "Scale at Min",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 3,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"b13b891c-f621-ba9c-6ab9-f60dfb3c003e","ParameterId":"value"}]
+      },
+      {
+        "Id": "c7bad443-42f7-ca97-ee1e-05ee5c25dfc6",
+        "Name": "Scale at Max",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 4,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"6ae729ac-dbd9-54f6-1f0f-1ff1fb97df5b","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "Size : input Vector2 = (0.2, 0.2)",
+        "`Speed Min` : input Scalar = 0",
+        "`Speed Max` : input Scalar = 5",
+        "`Scale at Min` : input Scalar = 1",
+        "`Scale at Max` : input Scalar = 2",
+        "speed = lengthVector3(Velocity)",
+        "speedMin = speed - `Speed Min`",
+        "safeRange = max(maxMin, 1E-06)",
+        "maxMin = `Speed Max` - `Speed Min`",
+        "speedRatioRaw = speedMin / safeRange",
+        "speedRatio = saturate(speedRatioRaw)",
+        "speedScale = lerp(`Scale at Min`, `Scale at Max`, speedRatio)",
+        "sizeBySpeed2 = scalarToVector2(speedScale)",
+        "sizeBySpeed = Size * sizeBySpeed2",
+        "output Size2 = sizeBySpeed"
+      ],
+      "layout": {
+        "Velocity": {"x":0,"y":182},
+        "Size": {"x":2367,"y":0},
+        "Speed Min": {"x":0,"y":320},
+        "Speed Max": {"x":0,"y":458},
+        "Scale at Min": {"x":1627,"y":24},
+        "Scale at Max": {"x":1627,"y":162},
+        "speed": {"x":447,"y":231,"title":"Speed"},
+        "speedMin": {"x":887,"y":231,"title":"Speed - Min"},
+        "safeRange": {"x":887,"y":393,"title":"Safe Range"},
+        "maxMin": {"x":447,"y":393,"title":"Max - Min"},
+        "speedRatioRaw": {"x":1257,"y":300,"title":"Speed Ratio Raw"},
+        "speedRatio": {"x":1627,"y":300,"title":"Speed Ratio"},
+        "speedScale": {"x":1997,"y":138,"title":"Speed Scale"},
+        "sizeBySpeed2": {"x":2367,"y":138,"title":"Size by Speed ×2"},
+        "sizeBySpeed": {"x":2744,"y":57,"title":"Size by Speed"},
+        "Size2": {"x":3121,"y":57,"title":"Size"}
+      },
+      "ids": {
+        "Velocity": "053b1d7e-b4bb-760f-c0d5-4ae6ea3c283a",
+        "Size": "cb5ae978-fca0-b9a4-c379-bb645e7743e1",
+        "Speed Min": "853536dc-24cd-5ad5-11cd-fff1c42ba65b",
+        "Speed Max": "3ed3a12c-d5e8-0f84-14eb-6b93abfd8e57",
+        "Scale at Min": "b13b891c-f621-ba9c-6ab9-f60dfb3c003e",
+        "Scale at Max": "6ae729ac-dbd9-54f6-1f0f-1ff1fb97df5b",
+        "speed": "771c1c51-fe63-1357-6d63-e8325096f916",
+        "speedMin": "7beda0ce-e7e2-a4ce-19e7-ac8f8fa6a0c2",
+        "safeRange": "56c0cb0d-da3c-209f-d8c0-6608bb7148a0",
+        "maxMin": "1c5ad95c-258e-18e2-94ea-7a6d9f9fdc4c",
+        "speedRatioRaw": "802fddc4-e6a4-f57b-86d6-aab2848b1327",
+        "speedRatio": "f3dc1524-1a07-860b-3a62-3d9dc8edde61",
+        "speedScale": "26683959-a007-2edb-0c4e-aca34c622b5f",
+        "sizeBySpeed2": "58cf4ebc-3c57-9803-45d0-763f6a84c8bf",
+        "sizeBySpeed": "b5945bd9-1edd-332e-45bd-2b9d6b1b99bd",
+        "Size2": "2e02c4f4-d285-8aa7-0f50-bb033a08e11b"
+      }
+    }
+  }
+}

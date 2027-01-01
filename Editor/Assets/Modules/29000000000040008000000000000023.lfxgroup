@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Limit Velocity",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000023",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "0823722c-799b-a140-0f13-5d897103a145",
+        "Name": "Max Speed",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"3b51fd2a-d7a6-1f00-a259-c324d2edad05","ParameterId":"value"}]
+      },
+      {
+        "Id": "37c14c75-0d14-3643-ea6b-872b8f0328e0",
+        "Name": "Dampen",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"7f3a9872-ea6c-ed43-e1e7-fb4a6abd5f06","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Velocity : input Vector3 = (0, 0, 0)",
+        "`Max Speed` : input Scalar = 5",
+        "Dampen : input Scalar = 1",
+        "safeSpeed = max(speed, 1E-06)",
+        "speed = lengthVector3(Velocity)",
+        "limitFactor = min(maxSpeed, 1)",
+        "maxSpeed = `Max Speed` / safeSpeed",
+        "dampenedFactor = lerp(1, limitFactor, dampen01)",
+        "dampen01 = saturate(Dampen)",
+        "limitedVelocity3 = scalarToVector3(dampenedFactor)",
+        "limitedVelocity = Velocity * limitedVelocity3",
+        "output Velocity2 = limitedVelocity"
+      ],
+      "layout": {
+        "Velocity": {"x":0,"y":102},
+        "Max Speed": {"x":887,"y":0},
+        "Dampen": {"x":1257,"y":243},
+        "safeSpeed": {"x":887,"y":138,"title":"Safe Speed"},
+        "speed": {"x":447,"y":138,"title":"Speed"},
+        "limitFactor": {"x":1627,"y":57,"title":"Limit Factor"},
+        "maxSpeed": {"x":1257,"y":57,"title":"Max / Speed"},
+        "dampenedFactor": {"x":1997,"y":90,"title":"Dampened Factor"},
+        "dampen01": {"x":1627,"y":243,"title":"Dampen 0-1"},
+        "limitedVelocity3": {"x":2367,"y":90,"title":"Limited Velocity ×3"},
+        "limitedVelocity": {"x":2697,"y":66,"title":"Limited Velocity"},
+        "Velocity2": {"x":3144,"y":66,"title":"Velocity"}
+      },
+      "ids": {
+        "Velocity": "d090ff36-70c6-facc-d4d7-c2593dcae9a5",
+        "Max Speed": "3b51fd2a-d7a6-1f00-a259-c324d2edad05",
+        "Dampen": "7f3a9872-ea6c-ed43-e1e7-fb4a6abd5f06",
+        "safeSpeed": "15a508ee-3586-9f91-3450-f54950738c94",
+        "speed": "2d83e669-fd4b-d54c-0757-908de4d53fee",
+        "limitFactor": "1205ca54-3560-9514-cf5a-6ec7aa1029ff",
+        "maxSpeed": "a2ff7674-305a-6498-52e1-3fa2228d8e92",
+        "dampenedFactor": "b125be9f-f3d9-6efd-d041-8935533fec3f",
+        "dampen01": "2e0e19e2-16d3-9be6-08ad-00a3e5512a6f",
+        "limitedVelocity3": "d93f9792-5e8d-f6ef-fc6d-2035b89eff97",
+        "limitedVelocity": "f01ddaaf-da6c-122f-a588-8695f6086f1c",
+        "Velocity2": "42c731cb-4bfd-dc97-f2ae-9142ee8b6bd9"
+      }
+    }
+  }
+}

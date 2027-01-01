@@ -1,0 +1,228 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Color over Life",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000001c",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "d13a4906-c0f4-bd02-6139-76e13062cad0",
+        "Name": "Start Color",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"25420c5d-0159-b41f-ea19-ffbbaa6ec564","ParameterId":"value"}]
+      },
+      {
+        "Id": "73f7aa1a-bb1f-8053-4c5c-c867e2235d07",
+        "Name": "End Color",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"ed722730-e343-0714-ba80-1967aa99f1fa","ParameterId":"value"}]
+      },
+      {
+        "Id": "0355f91b-5193-43af-0a47-b2914bd7ffa5",
+        "Name": "Fade In",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"ec2870bb-dbb0-71e5-8285-4df7ad461e2a","ParameterId":"value"}]
+      },
+      {
+        "Id": "b8c92813-a556-f017-2650-ecc714027e67",
+        "Name": "Fade Out",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 3,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"de49c9bb-515a-3cb4-e0cf-708e56fc07d1","ParameterId":"value"}]
+      },
+      {
+        "Id": "291cffff-0000-4000-8000-000000000002",
+        "Name": "Color Keys",
+        "Description": "The colors between Start Color and End Color, with their places from 0 (birth) to 1 (death).",
+        "Category": "Settings",
+        "Order": 4,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"61f16c0c-8dea-58df-bbb7-d592b0a21970","ParameterId":"keys"}]
+      },
+      {
+        "Id": "291cffff-0000-4000-8000-000000000003",
+        "Name": "Between Keys",
+        "Description": "How the color changes between two keys: evenly (Linear), slowly near each key (Smooth), or not until the next key (Step).",
+        "Category": "Settings",
+        "Order": 5,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"61f16c0c-8dea-58df-bbb7-d592b0a21970","ParameterId":"between"}]
+      },
+      {
+        "Id": "291cffff-0000-4000-8000-000000000001",
+        "Name": "Alpha Curve",
+        "Description": "Multiplies the alpha over normalized age (0 = birth, 1 = death).",
+        "Category": "Curve",
+        "Order": 6,
+        "Editor": "curve",
+        "Targets": [{"NodeId":"24be4d2a-d9ea-1cb2-ecb1-13f189c95977"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Start Color` : input Color = (1, 1, 1, 1)",
+        "`End Color` : input Color = (1, 1, 1, 1)",
+        "`Fade In` : input Scalar = 0",
+        "`Fade Out` : input Scalar = 0",
+        "particleAttributes = particle.read()",
+        "safeLife = max(particleAttributes.life, 1E-06)",
+        "ageLife = particleAttributes.age / safeLife",
+        "normalizedAge = saturate(ageLife)",
+        "startEnd = colorRamp(position: `Normalized Age`, start: `Start Color`, end: `End Color`)",
+        "rgba = colorToVector4(startEnd)",
+        "alphaCurve = curve(time: `Normalized Age`)",
+        "safeFadeIn = max(`Fade In`, 1E-06)",
+        "ageFadeIn = `Normalized Age` / safeFadeIn",
+        "fadeInRamp = saturate(ageFadeIn)",
+        "fadeInFactor = lerp(1, fadeInRamp, fadeInOn)",
+        "fadeInOn = step(`Fade In`, 1E-06)",
+        "_1NormalizedAge = 1 - `Normalized Age`",
+        "safeFadeOut = max(`Fade Out`, 1E-06)",
+        "remainingFadeOut = _1NormalizedAge / safeFadeOut",
+        "fadeOutRamp = saturate(remainingFadeOut)",
+        "fadeOutFactor = lerp(1, fadeOutRamp, fadeOutOn)",
+        "fadeOutOn = step(`Fade Out`, 1E-06)",
+        "fadeEnvelope = fadeInFactor * fadeOutFactor",
+        "alphaFactor = fadeEnvelope * alphaCurve",
+        "lanes = breakVector4(RGBA)",
+        "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
+        "aFactor = lanes.w * `Alpha Factor`",
+        "particleColor = vector4ToColor(withAlpha)",
+        "output Color = particleColor",
+        "`Normalized Age` = normalizedAge",
+        "RGBA = rgba",
+        "`Alpha Factor` = alphaFactor"
+      ],
+      "data": {
+        "alphaCurve": {
+          "Curve": {
+            "Keys": [{"TimeSeconds":0,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"},{"TimeSeconds":1,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]
+          }
+        }
+      },
+      "layout": {
+        "Start Color": {"x":1902,"y":258},
+        "End Color": {"x":1902,"y":396},
+        "Fade In": {"x":1902,"y":795},
+        "Fade Out": {"x":1902,"y":1160},
+        "particleAttributes": {"x":30,"y":120,"title":"Particle Attributes"},
+        "safeLife": {"x":372,"y":258,"title":"Safe Life"},
+        "ageLife": {"x":742,"y":234,"title":"Age / Life"},
+        "normalizedAge": {"x":1112,"y":234,"title":"Normalized Age"},
+        "startEnd": {"x":2232,"y":234,"title":"Start → End"},
+        "rgba": {"x":2602,"y":234,"title":"RGBA"},
+        "alphaCurve": {"x":3712,"y":1035,"title":"Alpha Curve"},
+        "safeFadeIn": {"x":2232,"y":738,"title":"Safe Fade In"},
+        "ageFadeIn": {"x":2602,"y":714,"title":"Age / Fade In"},
+        "fadeInRamp": {"x":2972,"y":714,"title":"Fade In Ramp"},
+        "fadeInFactor": {"x":3342,"y":780,"title":"Fade In Factor"},
+        "fadeInOn": {"x":2972,"y":852,"title":"Fade In On"},
+        "_1NormalizedAge": {"x":2232,"y":957,"title":"1 - Normalized Age"},
+        "safeFadeOut": {"x":2232,"y":1143,"title":"Safe Fade Out"},
+        "remainingFadeOut": {"x":2602,"y":1038,"title":"Remaining / Fade Out"},
+        "fadeOutRamp": {"x":2972,"y":1038,"title":"Fade Out Ramp"},
+        "fadeOutFactor": {"x":3342,"y":990,"title":"Fade Out Factor"},
+        "fadeOutOn": {"x":2972,"y":1176,"title":"Fade Out On"},
+        "fadeEnvelope": {"x":3712,"y":873,"title":"Fade Envelope"},
+        "alphaFactor": {"x":4082,"y":942,"title":"Alpha Factor"},
+        "lanes": {"x":5202,"y":120,"title":"Lanes"},
+        "withAlpha": {"x":5902,"y":177,"title":"With Alpha"},
+        "aFactor": {"x":5532,"y":249,"title":"A × Factor"},
+        "particleColor": {"x":6272,"y":177,"title":"Particle Color"},
+        "Color": {"x":6602,"y":177},
+        "Normalized Age": {
+          "x": 1482,
+          "y": 234,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":1902,"y":120,"to":["startEnd.position"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+        },
+        "RGBA": {"x":2932,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.value"]}]},
+        "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
+      },
+      "comments": [
+        {
+          "title": "How old the particle is",
+          "x": 0,
+          "y": 0,
+          "values": {"text":["Age divided by Life: 0 at birth, 1 at death.","年齢 ÷ 寿命。生まれたとき 0、消えるとき 1 です。"],"width":1752,"height":468}
+        },
+        {
+          "title": "Colour from start to end",
+          "x": 1872,
+          "y": 0,
+          "values": {
+            "text": ["From Start Color over the Color Keys to End Color with the age.","年齢に合わせて Start Color から Color Keys を通って End Color へ変わります。"],
+            "width": 1330,
+            "height": 534
+          }
+        },
+        {
+          "title": "Fade in, fade out",
+          "x": 1872,
+          "y": 594,
+          "values": {
+            "text": ["A part of the life for each; 0 turns it off. The Alpha Curve multiplies the result.","寿命に対する割合です。0 なら使いません。結果に Alpha Curve を掛けます。"],
+            "width": 2850,
+            "height": 768
+          }
+        },
+        {
+          "title": "Colour with its alpha",
+          "x": 4842,
+          "y": 0,
+          "values": {"text":["Only the alpha is multiplied; red, green and blue stay.","アルファだけに掛けます。赤、緑、青はそのままです。"],"width":2030,"height":468}
+        }
+      ],
+      "ids": {
+        "Start Color": "25420c5d-0159-b41f-ea19-ffbbaa6ec564",
+        "End Color": "ed722730-e343-0714-ba80-1967aa99f1fa",
+        "Fade In": "ec2870bb-dbb0-71e5-8285-4df7ad461e2a",
+        "Fade Out": "de49c9bb-515a-3cb4-e0cf-708e56fc07d1",
+        "particleAttributes": "174ba9e8-9f56-c2c2-ddad-ab79d6d7f27d",
+        "safeLife": "77dd8fe7-df3d-77cf-61f1-d8e8f1aebad0",
+        "ageLife": "030559a9-d125-d806-6269-a7a006bdad96",
+        "normalizedAge": "b7468b64-d29d-97f9-fcf1-29727d1410db",
+        "startEnd": "61f16c0c-8dea-58df-bbb7-d592b0a21970",
+        "rgba": "1d536ca7-fbb0-5dd0-9fa4-8de39fd39d24",
+        "alphaCurve": "24be4d2a-d9ea-1cb2-ecb1-13f189c95977",
+        "safeFadeIn": "6be300cb-2b5e-4e83-6ecf-18c28cd57f52",
+        "ageFadeIn": "a4fc7395-851e-8785-dbcc-2b89ecdabb7b",
+        "fadeInRamp": "884fdd4a-4ecf-830e-865c-fe4e2ae87f79",
+        "fadeInFactor": "e111bc6b-ce40-0cbd-4cae-132e53c53d03",
+        "fadeInOn": "5f7d0a3f-9f13-4055-4315-36a430d8c280",
+        "_1NormalizedAge": "628c8282-ae5a-fe4c-ac04-482cb5285694",
+        "safeFadeOut": "eda7b766-004e-32d4-1daf-5406b827a1a3",
+        "remainingFadeOut": "5d4e9af3-0914-4f58-19ab-c49f68746aeb",
+        "fadeOutRamp": "60549b29-5c0e-7193-db5c-bc0ccba6f7f7",
+        "fadeOutFactor": "041e00ff-bfb6-ac3f-cfba-1b7c4ee4bbb0",
+        "fadeOutOn": "145dee62-d357-5bdc-6d15-c7907c47172e",
+        "fadeEnvelope": "5939d28b-f0e4-17ce-2306-e23ce5d000a8",
+        "alphaFactor": "9dea8640-cf65-780f-f7d7-24791688fc1e",
+        "lanes": "24f51d40-3de7-96e6-70c9-a782d59caa26",
+        "withAlpha": "e8c1ea9b-3afd-1c6c-0f4b-2ae13c2b7454",
+        "aFactor": "db0e7f80-8476-cfa5-8d16-53be16317824",
+        "particleColor": "224822c4-7d55-e7fb-0d6d-58cc28c3f4d6",
+        "Color": "db1422b5-7cf4-fefe-4243-cf0f39a9db5d",
+        "Normalized Age": "ca33e09a-36e1-4cf5-6097-7e203c4f3b2d",
+        "RGBA": "6de98f77-8644-0fc1-8900-d0f9e63e5805",
+        "Alpha Factor": "b19a416a-1639-6395-4187-c603580a81f6"
+      }
+    }
+  }
+}

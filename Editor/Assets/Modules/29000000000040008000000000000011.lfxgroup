@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Box Location",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000011",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "4d394d57-a5bf-0a37-c32f-dae153c67641",
+        "Name": "Size",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"53102b03-4591-c17c-975e-a3d3073423f3","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "Size : input Vector3 = (1, 1, 1)",
+        "particleSeed = particle.read()",
+        "randomX = randomScalar(seed: particleSeed.seed, sampleIndex: 0, min: -0.5, max: 0.5)",
+        "randomY = randomScalar(seed: particleSeed.seed, sampleIndex: 1, min: -0.5, max: 0.5)",
+        "randomZ = randomScalar(seed: particleSeed.seed, sampleIndex: 2, min: -0.5, max: 0.5)",
+        "unitBoxV4 = vector4(randomX, randomY, randomZ, 1)",
+        "unitBox = vector4ToVector3(unitBoxV4)",
+        "localPosition = unitBox * Size",
+        "boxNormal = normalizeVector3(localPosition)",
+        "output Position = localPosition",
+        "output Normal = boxNormal"
+      ],
+      "layout": {
+        "Size": {"x":1070,"y":444},
+        "particleSeed": {"x":0,"y":120,"title":"Particle Seed"},
+        "randomX": {"x":330,"y":0,"title":"Random X"},
+        "randomY": {"x":330,"y":330,"title":"Random Y"},
+        "randomZ": {"x":330,"y":660,"title":"Random Z"},
+        "unitBoxV4": {"x":700,"y":306,"title":"Unit Box V4"},
+        "unitBox": {"x":1070,"y":306,"title":"Unit Box"},
+        "localPosition": {"x":1517,"y":363,"title":"Local Position"},
+        "boxNormal": {"x":1964,"y":294,"title":"Box Normal"},
+        "Position": {"x":1964,"y":432},
+        "Normal": {"x":2404,"y":294}
+      },
+      "ids": {
+        "Size": "53102b03-4591-c17c-975e-a3d3073423f3",
+        "particleSeed": "93d09cbb-c3cb-0e38-a613-589f5dd64f48",
+        "randomX": "9f66fce4-0639-613e-3457-ce7abd87b92c",
+        "randomY": "1cb3023e-6225-b32c-bc43-3869e3c4cbee",
+        "randomZ": "15e261b9-c1a7-4842-066e-391191aa955c",
+        "unitBoxV4": "64b8c04d-753f-e0ea-59af-1ad20743960a",
+        "unitBox": "2c3cdb32-dfa3-4ad8-4e55-7f66ad00d6c2",
+        "localPosition": "f6259609-00d9-2106-f19e-8bfa25d9286a",
+        "boxNormal": "62bdad68-bf68-c07b-042b-0e266c4aa9e8",
+        "Position": "39b9defc-416b-31ee-f652-97526b23fb95",
+        "Normal": "e5416346-436c-c898-e989-e8a666aba66d"
+      }
+    }
+  }
+}

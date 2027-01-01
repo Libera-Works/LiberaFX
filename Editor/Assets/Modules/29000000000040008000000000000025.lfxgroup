@@ -1,0 +1,80 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Spawn per Unit Distance",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-000000000025",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "2b9098c5-4fd8-6aa2-8fa0-a5aeef6c0a49",
+        "Name": "Per Metre",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"fa926e2f-69d3-e8e5-2687-7739732ea429","ParameterId":"value"}]
+      },
+      {
+        "Id": "65450282-40ee-c8b4-47c3-93b89b86285d",
+        "Name": "Max Rate",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"8da4f57d-1e88-c9b3-e243-290a5b24a77f","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Per Metre` : input Scalar = 10",
+        "`Max Rate` : input Scalar = 1000",
+        "emitterContext = emitterContext()",
+        "currentAxes = matrixAxes(matrix: emitterContext)",
+        "previousAxes = matrixAxes(matrix: emitterContext.previousMatrix)",
+        "moved = currentAxes.translation - previousAxes.translation",
+        "distance = lengthVector3(moved)",
+        "safeDelta = max(emitterContext.deltaTime, 1E-06)",
+        "emitterSpeed = distance / safeDelta",
+        "cappedRate = min(speedPerMetre, `Max Rate`)",
+        "speedPerMetre = emitterSpeed * `Per Metre`",
+        "distanceRate = emitterRate(rate: cappedRate)",
+        "output `Emitted Total` = distanceRate"
+      ],
+      "layout": {
+        "Per Metre": {"x":1641,"y":384},
+        "Max Rate": {"x":2011,"y":453},
+        "emitterContext": {"x":0,"y":186,"title":"Emitter Context"},
+        "currentAxes": {"x":407,"y":0,"title":"Current Axes"},
+        "previousAxes": {"x":407,"y":210,"title":"Previous Axes"},
+        "moved": {"x":754,"y":165,"title":"Moved"},
+        "distance": {"x":1201,"y":165,"title":"Distance"},
+        "safeDelta": {"x":1201,"y":303,"title":"Safe Delta"},
+        "emitterSpeed": {"x":1641,"y":222,"title":"Emitter Speed"},
+        "cappedRate": {"x":2381,"y":360,"title":"Capped Rate"},
+        "speedPerMetre": {"x":2011,"y":291,"title":"Speed × Per Metre"},
+        "distanceRate": {"x":2751,"y":360,"title":"Distance Rate"},
+        "Emitted Total": {"x":3203,"y":360}
+      },
+      "ids": {
+        "Per Metre": "fa926e2f-69d3-e8e5-2687-7739732ea429",
+        "Max Rate": "8da4f57d-1e88-c9b3-e243-290a5b24a77f",
+        "emitterContext": "b969e7af-c359-7002-4217-0fd90e245d66",
+        "currentAxes": "877efbee-b8b5-371e-3f76-f59c523b15a6",
+        "previousAxes": "97c03ad1-a5fb-ebf3-eee8-708f80080fa5",
+        "moved": "f380f89f-c379-9db1-31f4-895bd69b6403",
+        "distance": "d537ef3a-5ac2-26ba-ec58-2c74470c0314",
+        "safeDelta": "56de24c0-ac2e-16b9-4cfc-54bcc1c58826",
+        "emitterSpeed": "8ba345ec-0576-a51a-80dd-6f2c1b5486d2",
+        "cappedRate": "965db389-256b-bcb3-17ba-8ed4df046b8b",
+        "speedPerMetre": "063624bb-d10c-bcfd-de13-fc7ecdfd60f8",
+        "distanceRate": "b9cbd6be-4a1f-cb16-65d1-0dd701071e5b",
+        "Emitted Total": "b0e7a184-4727-08df-9b6c-a6b47bdcc78b"
+      }
+    }
+  }
+}

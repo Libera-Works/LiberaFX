@@ -1,0 +1,203 @@
+{
+  "format": 1,
+  "module": {
+    "name": "Wave",
+    "revision": 1,
+    "locked": true
+  },
+  "assetId": "29000000-0000-4000-8000-00000000002a",
+  "settings": {
+    "ExposedItems": [
+      {
+        "Id": "cd4e5485-e517-1d07-38b0-8fa3c54c5d2e",
+        "Name": "Shape",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 0,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"6b04e939-8fc8-240a-2d3b-8e0d1a9ac26e","ParameterId":"value"}]
+      },
+      {
+        "Id": "780a0a5c-adc5-4351-1031-7c63fe3c6d29",
+        "Name": "Frequency",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 1,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"14ef2588-680e-0e5e-28f2-f31f1a454fd8","ParameterId":"value"}]
+      },
+      {
+        "Id": "ebaafc64-c2a0-bf22-167b-db805a257c1d",
+        "Name": "Phase",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 2,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"a145f826-3bee-c0e3-6cf5-b9337776147c","ParameterId":"value"}]
+      },
+      {
+        "Id": "3902d1e7-88b6-9785-5437-02e37ccd2703",
+        "Name": "Amplitude",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 3,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"36b32a8d-99e4-bc2e-e87d-f7b5469667ca","ParameterId":"value"}]
+      },
+      {
+        "Id": "6c770bed-0e9a-a0eb-236f-684d335545d3",
+        "Name": "Offset",
+        "Description": "",
+        "Category": "Settings",
+        "Order": 4,
+        "Editor": "parameter",
+        "Targets": [{"NodeId":"e85aac0e-8350-40b5-fb26-5342adb2f066","ParameterId":"value"}]
+      }
+    ]
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "shape = enumValue.WaveShape(value: .Sine)",
+        "Time = groupInputScalar(value: time)",
+        "time = time()",
+        "Frequency : input Scalar = 1",
+        "Phase : input Scalar = 0",
+        "timeFrequency = Time * Frequency",
+        "turns = timeFrequency + Phase",
+        "partOfTheWave = fraction(turns)",
+        "angle = `Part of the Wave` * 6.283185307179586",
+        "sine = sin(angle)",
+        "aQuarterLater = Turns + 0.25",
+        "fromTheMiddle = shiftedPart - 0.5",
+        "shiftedPart = fraction(aQuarterLater)",
+        "slope = distanceToTheMiddle * 4",
+        "distanceToTheMiddle = abs(fromTheMiddle)",
+        "triangle = 1 - slope",
+        "secondHalf = step(`Part of the Wave`, 0.5)",
+        "secondHalf2 = secondHalf * 2",
+        "square = 1 - secondHalf2",
+        "part2 = `Part of the Wave` * 2",
+        "saw = part2 - 1",
+        "chosenShape = enumSelectScalar.WaveShape(selector: Shape, Sine: Sine, Triangle: Triangle, Square: Square, Saw: Saw)",
+        "Amplitude : input Scalar = 1",
+        "Offset : input Scalar = 0",
+        "chosenShapeAmplitude = chosenShape * Amplitude",
+        "value = chosenShapeAmplitude + Offset",
+        "output Value = value",
+        "`Part of the Wave` = partOfTheWave",
+        "Turns = turns",
+        "Shape = shape",
+        "Sine = sine",
+        "Triangle = triangle",
+        "Square = square",
+        "Saw = saw"
+      ],
+      "data": {
+        "Time": {"held":{"value":{"type":"float","value":0}}}
+      },
+      "layout": {
+        "shape": {"x":30,"y":396,"title":"Shape"},
+        "Time": {"x":400,"y":120},
+        "time": {"x":30,"y":120,"title":"Time"},
+        "Frequency": {"x":400,"y":258},
+        "Phase": {"x":730,"y":339},
+        "timeFrequency": {"x":730,"y":177,"title":"Time * Frequency"},
+        "turns": {"x":1100,"y":246,"title":"Turns"},
+        "partOfTheWave": {"x":1470,"y":177,"title":"Part of the Wave"},
+        "angle": {"x":2590,"y":118,"title":"Angle"},
+        "sine": {"x":2960,"y":100,"title":"Sine"},
+        "aQuarterLater": {"x":2590,"y":512,"title":"A Quarter Later"},
+        "fromTheMiddle": {"x":3330,"y":512,"title":"From the Middle"},
+        "shiftedPart": {"x":2960,"y":512,"title":"Shifted Part"},
+        "slope": {"x":4070,"y":512,"title":"Slope"},
+        "distanceToTheMiddle": {"x":3700,"y":512,"title":"Distance to the Middle"},
+        "triangle": {"x":4440,"y":464,"title":"Triangle"},
+        "secondHalf": {"x":2590,"y":906,"title":"Second Half"},
+        "secondHalf2": {"x":2960,"y":906,"title":"Second Half * 2"},
+        "square": {"x":3330,"y":858,"title":"Square"},
+        "part2": {"x":2590,"y":1252,"title":"Part * 2"},
+        "saw": {"x":2960,"y":1252,"title":"Saw"},
+        "chosenShape": {"x":5560,"y":348,"title":"Chosen Shape"},
+        "Amplitude": {"x":5560,"y":606},
+        "Offset": {"x":5890,"y":627},
+        "chosenShapeAmplitude": {"x":5890,"y":465,"title":"Chosen Shape * Amplitude"},
+        "value": {"x":6260,"y":534,"title":"Value"},
+        "Value": {"x":6630,"y":534},
+        "Part of the Wave": {
+          "x": 1840,
+          "y": 177,
+          "title": "Named Reroute Declaration",
+          "uses": [{"x":2260,"y":118,"to":["angle.a"]},{"x":2260,"y":906,"to":["secondHalf.value"]},{"x":2260,"y":1252,"to":["part2.a"]}]
+        },
+        "Turns": {"x":1470,"y":315,"title":"Named Reroute Declaration","uses":[{"x":2260,"y":512,"to":["aQuarterLater.a"]}]},
+        "Shape": {"x":400,"y":396,"title":"Named Reroute Declaration","uses":[{"x":5230,"y":120,"to":["chosenShape.selector"]}]},
+        "Sine": {"x":3330,"y":118,"title":"Named Reroute Declaration","uses":[{"x":5230,"y":258,"to":["chosenShape.Sine"]}]},
+        "Triangle": {"x":4810,"y":464,"title":"Named Reroute Declaration","uses":[{"x":5230,"y":396,"to":["chosenShape.Triangle"]}]},
+        "Square": {"x":3700,"y":858,"title":"Named Reroute Declaration","uses":[{"x":5230,"y":534,"to":["chosenShape.Square"]}]},
+        "Saw": {"x":3330,"y":1252,"title":"Named Reroute Declaration","uses":[{"x":5230,"y":672,"to":["chosenShape.Saw"]}]}
+      },
+      "comments": [
+        {
+          "title": "Where in the wave",
+          "x": 0,
+          "y": 0,
+          "values": {
+            "text": [
+              "Time × Frequency + Phase, in turns. The fraction comes first, so the shape loses nothing in a long effect.",
+              "時間 × 周波数 + 位相を、周で数えます。先に小数部を取るので、長く再生しても形は崩れません。"
+            ],
+            "width": 2110,
+            "height": 558
+          }
+        },
+        {"title":"Sine","x":2230,"y":0,"values":{"text":"sin(2π p)","width":1370,"height":304}},
+        {"title":"Triangle","x":2230,"y":364,"values":{"text":"1 − 4 |fraction(turns + 1/4) − 1/2|","width":2850,"height":334}},
+        {"title":"Square","x":2230,"y":758,"values":{"text":"p < 1/2 ? 1 : −1","width":1740,"height":334}},
+        {"title":"Saw","x":2230,"y":1152,"values":{"text":"2p − 1","width":1370,"height":300}},
+        {
+          "title": "Shape and size",
+          "x": 5200,
+          "y": 0,
+          "values": {"text":["Only the chosen shape is in the finished effect.","完成したエフェクトに入るのは、選んだ形だけです。"],"width":1700,"height":810}
+        }
+      ],
+      "ids": {
+        "shape": "6b04e939-8fc8-240a-2d3b-8e0d1a9ac26e",
+        "Time": "ca44553f-8b96-f5b8-7991-f633daf47fbd",
+        "time": "2678aa16-5805-6597-73b5-f6188380a28f",
+        "Frequency": "14ef2588-680e-0e5e-28f2-f31f1a454fd8",
+        "Phase": "a145f826-3bee-c0e3-6cf5-b9337776147c",
+        "timeFrequency": "2dcf3747-9eb1-029d-a6c1-9c67cfd22383",
+        "turns": "6573110b-a85b-ca27-74fd-a78d0c422352",
+        "partOfTheWave": "d44e8694-d6d0-c1f2-c625-35ee6acddcc1",
+        "angle": "50aec807-84f6-0303-5d61-335ea247540c",
+        "sine": "3dd4c756-1865-6f51-5e61-67b4069440b1",
+        "aQuarterLater": "242a0d08-2a4d-e12b-c7e5-70a58f84cf39",
+        "fromTheMiddle": "916ee706-3f10-c40f-c982-2f92c63a3edb",
+        "shiftedPart": "823bd549-99d2-46b7-a727-aeb05eebbc7f",
+        "slope": "fb36bdd6-4d01-57ef-61e8-bc9780416cf4",
+        "distanceToTheMiddle": "4c745349-8e75-1df9-35e0-89044a95e4b2",
+        "triangle": "b92fdadb-11dd-a054-5281-a8717b87e3e4",
+        "secondHalf": "1e1195bf-d339-533b-900a-6a1a40cb9f69",
+        "secondHalf2": "3f5a0aef-fe34-d510-1282-42df7e857331",
+        "square": "dcd364c4-fd33-10e1-ea34-a066efcbbafa",
+        "part2": "86f5c784-4b2a-4cef-bc78-c35eb2949065",
+        "saw": "0e60325e-3274-adbf-38dc-3e1ee0bc0ffd",
+        "chosenShape": "eca72263-6288-492d-4b5c-75ce383443c3",
+        "Amplitude": "36b32a8d-99e4-bc2e-e87d-f7b5469667ca",
+        "Offset": "e85aac0e-8350-40b5-fb26-5342adb2f066",
+        "chosenShapeAmplitude": "cdc38bc1-2223-7691-254e-ec62104cc3fc",
+        "value": "ea1932c6-854a-7f26-52bd-6a507e1108a1",
+        "Value": "0fdde4f0-3a86-03e5-d821-606cb9b90027",
+        "Part of the Wave": "f452a07e-1dc0-5959-142a-329e9fbbb2b2",
+        "Turns": "e97809af-f612-2253-e1fb-f8b3d2a26c48",
+        "Shape": "49551169-eae9-1a35-1b8e-85e55e33a9da",
+        "Sine": "914c66b9-fb26-7a6e-bfd4-1e9d4e02f858",
+        "Triangle": "23530f52-ed5e-05a7-271b-ef307be351d0",
+        "Square": "4196f8f8-454e-0271-9a6d-df6d7583abcb",
+        "Saw": "15070434-efb4-97f6-c5f8-80b54fb61482"
+      }
+    }
+  }
+}
