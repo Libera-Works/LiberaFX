@@ -22,62 +22,16 @@ namespace LiberaFx.Unity
             bool proceduralMaterial = false)
         {
             var generated = node.generatedTextures ?? Array.Empty<LiberaFxGeneratedRenderTexturePayload>();
-            var generatedMain = generated.Any(binding => binding.mainTexture);
-            LiberaFxUnityRenderAssetBinding builtIn = null;
-            if (node.assetPath == "builtin:generated-texture")
-            {
-                if (!generatedMain || node.kind != "ribbon")
-                    throw new InvalidOperationException("The generated texture renderer requires an explicit main-texture producer.");
-                var material = Resources.Load<Material>("LiberaGeneratedTextureMaterial");
-                if (!material || !material.shader || !material.shader.isSupported)
-                    throw new InvalidOperationException("The shipped generated-texture material is unavailable.");
-                builtIn = new LiberaFxUnityRenderAssetBinding { assetIdentity = node.assetPath, texture = Texture2D.whiteTexture,
-                    defaultMaterials = new[] { material }, defaultTintPropertyNames = new[] { "_Color" } };
-            }
             if (node.kind == "ribbon")
             {
-                if (generated.Any(binding => !binding.mainTexture))
-                    throw new InvalidOperationException("Ribbon supports only its generated main texture.");
+                if (generated.Length != 0)
+                    throw new InvalidOperationException("The Engine Material of a Ribbon cannot show a Fluid 2D; a Procedural Material can.");
                 if ((node.materials ?? Array.Empty<LiberaFxRenderMaterialPayload>()).Length > 1)
                     throw new InvalidOperationException("Unity Ribbon rendering supports only material slot zero.");
-                Texture planeTexture = Texture2D.whiteTexture;
                 Material planeMaterial = null;
                 LiberaFxUnityMaterialBinding slotZeroBinding = null;
-                var useProceduralShader = false;
-                if (node.assetPath == "builtin:generated-texture")
-                {
-                    planeMaterial = builtIn.defaultMaterials[0];
-                }
-                else if (node.assetPath == "builtin:procedural-texture" || node.assetPath == "builtin:procedural-material")
-                {
-                    useProceduralShader = true;
-                }
-                else if (node.assetPath == "builtin:engine-material")
-                {
-                    // #181: an Engine Material on the Material pin: its slot-0 material below, over a white plane.
-                    if (node.materials == null || node.materials.Length != 1)
-                        throw new InvalidOperationException("An engine-material Ribbon names exactly one material (slot 0).");
-                }
-                else if (node.assetPath == "builtin:default-ribbon")
-                {
-                    // #181: nothing on the Material pin: the shipped vertex-coloured unlit material over a white plane.
-                    var material = Resources.Load<Material>("LiberaGeneratedTextureMaterial");
-                    if (!material || !material.shader || !material.shader.isSupported)
-                        throw new InvalidOperationException("The shipped default Ribbon material is unavailable.");
-                    planeMaterial = material;
-                }
-                else
-                {
-                    if (!renderAssets.TryGetValue(node.assetPath, out var planeAsset) ||
-                        !planeAsset.texture || planeAsset.defaultMaterials == null ||
-                        planeAsset.defaultMaterials.Length != 1 || !planeAsset.defaultMaterials[0])
-                    {
-                        throw new InvalidOperationException(
-                            "Ribbon requires a Texture binding with exactly one vertex-colored Material.");
-                    }
-                    planeTexture = planeAsset.texture;
-                    planeMaterial = planeAsset.defaultMaterials[0];
-                }
+                // #181: a Procedural Material, or the Engine Material of slot 0 below (Core checked which).
+                var useProceduralShader = node.assetPath == "builtin:procedural-material";
                 if (node.materials != null && node.materials.Length == 1)
                 {
                     var mat = node.materials[0];
@@ -126,14 +80,13 @@ namespace LiberaFx.Unity
                     ValidateMappedPropertyType(planeMaterial, unityPropertyName, input.materialParameter.name, propertyKind);
                     planeMatPropNames.Add(unityPropertyName);
                 }
-                var ribbon = LiberaFxPreparedRibbon.Prepare(node, planeTexture, planeMaterial, "_MainTex",
+                var ribbon = LiberaFxPreparedRibbon.Prepare(node, planeMaterial,
                     useProceduralShader, planeTexParams.ToArray(), planeMatPropNames.ToArray());
                 ribbon.sort = node.sort ?? LiberaFxDrawSort.None;
                 return new LiberaFxPreparedRenderNode
                 {
                     nodeId = node.nodeId,
                     inputs = node.inputs,
-                    generatedTextures = generated,
                     ribbon = ribbon
                 };
             }

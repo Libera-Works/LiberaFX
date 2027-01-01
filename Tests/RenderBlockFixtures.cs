@@ -14,12 +14,12 @@ internal static class RenderBlockFixtures
     private static object Input(string id, params double[] defaults) => new { id, width = defaults.Length, sourceComponent = 0, defaults };
 
     // A ribbon through two points, in the root scope beside the Direct Draws or in their place.
-    private static object Ribbon(string assetPath, bool camera, double[][] points, double width, double[][] colors)
+    private static object Ribbon(JsonNode material, bool camera, double[][] points, double width, double[][] colors)
     {
         const string node = "0e438f2e-41c5-4321-9e03-29e7b895b93d";
         return new
         {
-            nodeId = node, kind = "ribbon", assetPath, materials = Array.Empty<object>(), textures = Array.Empty<object>(),
+            nodeId = node, kind = "ribbon", assetPath = "builtin:procedural-material", proceduralMaterial = material, materials = Array.Empty<object>(), textures = Array.Empty<object>(),
             ribbon = new
             {
                 version = 1, capacity = 0, sourceKind = "list", sourceNodeId = "81beac2d-d75a-43d2-8e02-4f032c2e83a6",
@@ -32,25 +32,23 @@ internal static class RenderBlockFixtures
     }
 
     /// <summary>The adapter package with a ribbon from red to green in its root (.ribbon.lfxp), the same turned to the camera beside the
-    /// Direct Draw model (.camera-failure-plane.lfxp), and a red ribbon alone as a block (.red-ribbon.lfdr).</summary>
+    /// Direct Draw model (.camera-failure-plane.lfxp).</summary>
     public static void WriteRibbons(string outputPath, SpawnableGroupPackage adapter)
     {
+        // The plain material, as the converter gives it to a ribbon without one.
+        var plain = JsonNode.Parse(SpawnableGroupPackage.Compile(LiberaFx.Tests.MaterialParameterFixtures.CpuRibbon()).RootRenderConfiguration)!["proceduralResources"]!.AsArray().Single()!;
         byte[] With(bool camera, bool models)
         {
             var root = JsonNode.Parse(adapter.RootRenderConfiguration)!.AsObject();
             var draws = models && root["cpuParticles"] is JsonArray all ? new JsonArray([.. all.Select(draw => draw!.DeepClone())]) : [];
-            draws.Add(JsonSerializer.SerializeToNode(Ribbon("/Game/FX/T_Ribbon", camera, [[0, 0, 0], [2, 0, 0]], .5, [[1, 0, 0, 1], [0, 1, 0, 1]])));
+            draws.Add(JsonSerializer.SerializeToNode(Ribbon(plain["nodeId"]!.DeepClone(), camera, [[0, 0, 0], [2, 0, 0]], .5, [[1, 0, 0, 1], [0, 1, 0, 1]])));
             root["nodes"] = new JsonArray();
             root["cpuParticles"] = draws;
+            root["proceduralResources"] = new JsonArray([.. (root["proceduralResources"] as JsonArray ?? []).Append(plain).Select(resource => resource!.DeepClone())]);
             return SpawnableGroupPackageBinary.Serialize(adapter with { RootRenderConfiguration = JsonSerializer.SerializeToUtf8Bytes(root) });
         }
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".ribbon.lfxp"), With(camera: false, models: false));
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".camera-failure-plane.lfxp"), With(camera: true, models: true));
-        File.WriteAllBytes(Path.ChangeExtension(outputPath, ".red-ribbon.lfdr"), Block(new
-        {
-            type = "render_config", nodes = Array.Empty<object>(),
-            cpuParticles = new[] { Ribbon("/verification/vertex-color", false, [[-.7, 0, 0], [.7, 0, 0]], .25, [[1, 0, 0, 1], [1, 0, 0, 1]]) }
-        }));
     }
 
     /// <summary>quality-lod-bands.lfdr: one card in band 0 of a tier with one border, 20 m at Low and 40 m at High (#571).</summary>

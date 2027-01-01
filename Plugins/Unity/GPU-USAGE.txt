@@ -206,10 +206,8 @@ ColorOutput RGBA16F straight display, FieldOutput RGBA32F local velocity.xy,
 density/depth and temperature. VelocityOutput/DensityOutput are typed views
 of FieldOutput, without copies. Storage is 144 bytes/cell before overhead.
 
-The optional `generatedDrawBindings` field connects same-scope fluid outputs to ordinary
-Sprite/Ribbon main textures (ColorOutput only) or explicitly bound
-material texture parameters. The compiled builtin:generated-texture marker
-requires an executable producer reference. It is not an engine asset fallback.
+The optional `generatedDrawBindings` field connects same-scope fluid outputs to explicitly
+bound material texture parameters and to the textures of a Procedural Material.
 Each instance resolves its own output; prepared definitions do not retain a
 native texture from another instance. Bound drawing consumers suppress the automatic
 source plane unless authored otherwise. Static asset references remain distinct.

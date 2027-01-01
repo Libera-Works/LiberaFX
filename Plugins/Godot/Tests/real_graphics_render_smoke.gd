@@ -1,7 +1,6 @@
 extends SceneTree
 
 const SIZE := Vector2i(320, 240)
-const TEXTURE_IDENTITY := "/Game/FX/T_Ribbon"
 var artifact_dir := ""
 
 
@@ -78,11 +77,7 @@ func exercise(label: String, path: String, plane: bool) -> bool:
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
 	if plane:
-		var image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
-		image.fill(Color.WHITE)
-		if not check(player.set_texture_binding(TEXTURE_IDENTITY, ImageTexture.create_from_image(image)) == 0 and
-				player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new()) == 0,
-				label + ": bindings"):
+		if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", BoxMesh.new()) == 0, label + ": bindings"):
 			return false
 	var package := FileAccess.get_file_as_bytes(path)
 	if not check(player._play_package(package) == 0, label + ": package loads"):
@@ -276,16 +271,13 @@ func exercise_no_camera() -> bool:
 	viewport.add_child(owner)
 	var player: Variant = ClassDB.instantiate("LiberaFxEffect")
 	owner.add_child(player)
-	var texture_image := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
-	texture_image.fill(Color.WHITE)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = Color.YELLOW
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var mesh := BoxMesh.new()
 	mesh.material = material
-	if not check(player.set_texture_binding(TEXTURE_IDENTITY, ImageTexture.create_from_image(texture_image)) == 0 and
-			player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", mesh) == 0 and
+	if not check(player.set_mesh_binding("/Engine/BasicShapes/Cube.Cube", mesh) == 0 and
 			player._play_package(FileAccess.get_file_as_bytes("res://camera-failure-plane.lfxp")) == 0,
 			"no camera: Direct Draw models and a camera-facing plane load"):
 		return false

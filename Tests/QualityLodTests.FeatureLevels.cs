@@ -179,9 +179,9 @@ public static partial class QualityLodTests
         TargetRenderers.Current = [new(Minimal), new(Reduced), new(Full)];
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         var (fluids, producer) = LocalFieldTestGraphs.AddFluid(workspace);
-        var drawn = workspace.CreateDirectRibbonNode([new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"))], out var ribbon);
+        var drawn = workspace.CreateDirectRibbonNode([], out var ribbon);
         Require(workspace.TryConnectNodes(workspace.CreateNode(new("RibbonPointList")), drawn, out _, targetPortId: RibbonRendererSchema.PointsPin(ribbon)), "The ribbon needs points.");
-        FluidEditing.Apply(fluids, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(ribbon, "assetPath") }], requireValid: true);
+        FluidEditing.Apply(fluids, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(Fluid2DAuthoringTests.ShowFluid(workspace, drawn, ribbon), "texture0") }], requireValid: true);
         var graph = workspace.CreateSnapshot();
         var rows = DrawLevelsTree.Build(graph);
         Require(rows.Single(row => row.Node.Id == producer.Id) is { Kind: DrawLevelsRowKind.Fluid, TiersOnly: true, Children.Count: 0 } row && !DrawLevels.CanStop(row.Node), "A fluid has a row, without Hide or Stop.");

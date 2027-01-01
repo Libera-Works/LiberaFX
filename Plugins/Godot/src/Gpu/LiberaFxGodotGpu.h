@@ -33,7 +33,6 @@ struct GeneratedGpuDrawTexture final {
     godot::String name;
     // The producer's fluid output, as Core's payload reader gives it (not a name).
     gpu_payload::GeneratedOutput output = gpu_payload::GeneratedOutput::Color;
-    bool mainTexture = false;
 };
 
 // A GPU model's Material pin input wired to a graph value: the material slot and parameter it drives

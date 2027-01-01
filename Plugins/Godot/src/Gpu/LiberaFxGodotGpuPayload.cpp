@@ -316,7 +316,6 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
         texture.index = binding.index;
         texture.name = String::utf8(binding.name.c_str());
         texture.output = binding.output;
-        texture.mainTexture = binding.mainTexture;
         out.drawBindings.push_back(std::move(texture));
     }
     return Result::Ok;

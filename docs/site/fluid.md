@@ -73,11 +73,11 @@ A Fluid 2D publishes three outputs that other renderers can use:
 
 | Output | Contains |
 | --- | --- |
-| `ColorOutput` | Display color and opacity, for ordinary Sprite and Ribbon textures. |
+| `ColorOutput` | Display color and opacity, for ordinary Sprite textures. |
 | `DyeOutput` | The same color with premultiplied alpha. |
 | `FieldOutput` | Raw data: velocity, density (or water depth) and temperature. |
 
-In the fluid's **Display** settings, choose a draw in the same scope, its texture input and an output, then bind it. Ordinary **Ribbon renderer** textures use `ColorOutput`. A material can also take `DyeOutput` or `FieldOutput` if it is made to read that data.
+In the fluid's **Display** settings, choose a draw in the same scope, its texture input and an output, then bind it. A **Ribbon renderer** has no texture of its own: wire a Procedural Material to its Material pin and show the fluid on that. On a ribbon that runs to the right, read it at `1 - V`, or it is upside down ([UV](material-parameters.md#uv)). A material can also take `DyeOutput` or `FieldOutput` if it is made to read that data.
 
 A **Procedural Material** takes the outputs, too: choose the material and one of its textures, *Texture 0* to *Texture 3*. See [Bend a picture with the flow](#bend-a-picture).
 

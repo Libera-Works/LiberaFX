@@ -256,9 +256,9 @@ what it must turn:
 | An image of the engine, on a sprite or an imported model | nothing | nothing | nothing |
 | An image of the engine, on a ribbon that runs to the right | use `1 - V`, or it is upside down | nothing | use `1.0 - UV.y`, or it is upside down |
 
-LIBERA FX's own ribbon material, which draws a ribbon with nothing on its
-Material pin, turns such an image and the picture of a fluid itself: they stand
-upright on a ribbon that runs to the right, in every engine.
+The picture of a fluid in a Procedural Material is a picture of LIBERA FX: it
+is upright on a sprite and upside down on a ribbon that runs to the right, in
+every engine. Read it at `1 - V` there.
 
 *Tests check pictures of this second table: in Unity on sprites, models and
 ribbons, in Unreal and Godot on sprites and ribbons. The rows for an imported

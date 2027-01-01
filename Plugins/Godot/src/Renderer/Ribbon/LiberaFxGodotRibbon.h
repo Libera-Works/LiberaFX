@@ -14,8 +14,6 @@
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/shader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
-#include <godot_cpp/classes/standard_material3d.hpp>
-#include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
@@ -38,14 +36,10 @@ class RibbonRenderer final {
 public:
     // #254: whether the last update built the strip (false: no camera drew it, only Trail history and topology ran).
     auto buildsMesh() const -> bool { return buildsMesh_; }
-    // A Ribbon renderer as Core describes it (draw::Draw::ribbon), checked for Godot.
-    static auto prepare(const ribbon_adapter::Definition& described, const godot::Ref<godot::Texture2D>& texture,
-                        ribbon_adapter::Definition& definition, godot::String& error) -> bool;
+    // hostMaterial: the Engine Material; null: useProcedural gives it its shader before the first update.
     static auto create(godot::Node3D& scope, const ribbon_adapter::Definition& definition,
-                       const godot::Ref<godot::Texture2D>& texture,
                        std::unique_ptr<RibbonRenderer>& output, godot::String& error,
-                       const godot::Ref<godot::Material>& hostMaterial = godot::Ref<godot::Material>{},
-                       bool slotAdds = false, bool picture = false) -> bool;
+                       const godot::Ref<godot::Material>& hostMaterial) -> bool;
     ~RibbonRenderer();
 
     // Whether the strip is built this frame (#487), asked with the box Godot culls the last one with and where that box is; off: no
@@ -57,7 +51,6 @@ public:
                 double time, godot::Camera3D* camera, ribbon_adapter::HistoryScope& history,
                 const Gate& gate, godot::String& error) -> bool;
     void synchronize(godot::Node3D& scope, bool enabled, bool exiting = false);
-    void setTexture(const godot::Ref<godot::Texture2D>& texture);
     // #341: draws with a Procedural Material in the strip's pixels; the returned material takes its program
     // (ProceduralPackageRenderer::bindMaterial).
     auto useProcedural(procedural_adapter::Blend blend, bool doubleSided, bool lodFade, bool normal) -> const godot::Ref<godot::ShaderMaterial>&;
@@ -139,9 +132,7 @@ private:
     std::unique_ptr<TopologyCompute> topologyCompute_;
     OwnedRenderingRid instance_;
     godot::Ref<godot::ArrayMesh> mesh_;
-    // #223 the built-in ribbon material: unshaded, its texture times the exact (HDR) colour it reads from CUSTOM0.
-    godot::Ref<godot::ShaderMaterial> material_;
-    godot::Ref<godot::Shader> shader_;
+    godot::Ref<godot::ShaderMaterial> material_; // of a Procedural Material (useProcedural)
     ribbon_material::ValueTable values_;
     godot::Ref<godot::Material> hostMaterial_;
     // How many of the first elements of the surface may hold anything but 0: those of the last frame.

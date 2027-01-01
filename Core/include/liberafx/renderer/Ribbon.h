@@ -73,6 +73,9 @@ typedef struct LiberaRibbonHistoryLimits {
 enum { LIBERA_RIBBON_MAX_POINTS = 4096 };
 enum { LIBERA_RIBBON_UV_STRETCH = 0, LIBERA_RIBBON_UV_TILE = 1, LIBERA_RIBBON_UV_THREE_SLICE_LENGTH = 2,
     LIBERA_RIBBON_UV_THREE_SLICE_RATIO = 3, LIBERA_RIBBON_UV_TILE_WORLD = 4 };
+/* #647: 1 where a strip shows its texture again in every repeat (Tile, Tile (World)): the host samples it with a U that
+   wraps, whatever the texture says of its own edges. 0 otherwise. */
+LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_ribbon_uv_repeats(uint32_t uvMode);
 enum { LIBERA_RIBBON_HISTORY_HEAD = 1 };
 /* #186 strip flags. LIBERA_RIBBON_STRIP_CLOSED: the strip is a ring. Its last point joins its first with one more
    segment (a last point that repeats the first is that seam, not a segment of its own), the direction, side, width

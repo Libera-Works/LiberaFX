@@ -58,10 +58,7 @@ namespace LiberaFx.Unity
         // The Ribbon draw's draw order and bounds (#130, #133, LiberaFxDrawOrder.cs).
         internal LiberaFxDrawSort sort = LiberaFxDrawSort.None;
         internal LiberaFxRibbonDescription description;
-        internal Texture texture;
         internal Material material;
-        internal string textureProperty;
-        internal string proceduralTexture;
         internal string proceduralMaterial;
         internal bool useProceduralShader;
         internal LiberaFxPreparedTextureParameter[] textureParameters = Array.Empty<LiberaFxPreparedTextureParameter>();
@@ -72,35 +69,27 @@ namespace LiberaFx.Unity
         internal byte[] nodeIdBytes;
 
         /// <summary>
-        /// A Ribbon renderer Core described (node.ribbon) with its Unity texture and material. Core checked the source, the
+        /// A Ribbon renderer Core described (node.ribbon) with its Unity material. Core checked the source, the
         /// options, the topology, the points, the inputs and the Render Graph; Unity checks what it draws with and keeps
         /// the inputs that feed its material parameters.
         /// </summary>
-        internal static LiberaFxPreparedRibbon Prepare(LiberaFxRenderNodePayload node, Texture texture, Material material,
-            string textureProperty, bool useProceduralShader = false,
+        internal static LiberaFxPreparedRibbon Prepare(LiberaFxRenderNodePayload node, Material material,
+            bool useProceduralShader = false,
             LiberaFxPreparedTextureParameter[] textureParameters = null,
             string[] materialParameterPropertyNames = null)
         {
             var ribbon = node?.ribbon;
             if (ribbon == null || ribbon.scope == null || node.kind != "ribbon" || string.IsNullOrWhiteSpace(node.assetPath) ||
-                !texture || (!material && !useProceduralShader) || (node.materials != null && node.materials.Length > 1))
+                (!material && !useProceduralShader) || (node.materials != null && node.materials.Length > 1))
             {
-                throw new InvalidOperationException("Invalid Ribbon draw, texture, or material binding.");
-            }
-            if (material != null && !useProceduralShader &&
-                (node.materials == null || node.materials.Length == 0) &&
-                (string.IsNullOrWhiteSpace(textureProperty) || !material.HasProperty(textureProperty)))
-            {
-                throw new InvalidOperationException("Invalid Ribbon default material texture property.");
+                throw new InvalidOperationException("Invalid Ribbon draw or material binding.");
             }
             var materialInputs = new List<LiberaFxRenderInputPayload>();
             foreach (var input in node.inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
                 if (input.materialParameter != null) materialInputs.Add(input);
             var prepared = new LiberaFxPreparedRibbon
             {
-                description = ribbon, texture = texture, material = material,
-                textureProperty = textureProperty,
-                proceduralTexture = node.proceduralTexture,
+                description = ribbon, material = material,
                 proceduralMaterial = node.proceduralMaterial,
                 useProceduralShader = useProceduralShader,
                 textureParameters = textureParameters ?? Array.Empty<LiberaFxPreparedTextureParameter>(),
@@ -145,8 +134,7 @@ namespace LiberaFx.Unity
         private bool disposed;
 
         internal LiberaFxRibbonRenderer(Transform parent, LiberaFxPreparedRibbon definition,
-            LiberaFxRenderStatisticsCounter statistics = null, Texture generatedTexture = null,
-            bool generatedPremultiplied = false, bool generatedFields = false,
+            LiberaFxRenderStatisticsCounter statistics = null,
             Dictionary<string, LiberaFxProceduralResource> proceduralResources = null)
         {
             if (!parent || definition == null)
@@ -191,34 +179,15 @@ namespace LiberaFx.Unity
                         : LiberaFxSharedMaterials.Procedural(shader, null); // #300
                     activeMaterial = createdMaterial;
                 }
-                var activeTexture = generatedTexture ? generatedTexture : definition.texture;
-                if (!string.IsNullOrEmpty(definition.proceduralTexture))
-                {
-                    if (proceduralResources == null ||
-                        !proceduralResources.TryGetValue(definition.proceduralTexture, out var producer) ||
-                        producer.definition.kind != "ProceduralTexture")
-                    {
-                        throw new InvalidOperationException("Ribbon procedural texture is outside this resource scope.");
-                    }
-                    if (!generatedTexture && producer.texture)
-                    {
-                        activeTexture = producer.texture;
-                    }
-                }
                 var propertyCapacity = 8 + definition.textureParameters.Length + materialParameterPropertyIds.Length;
                 propertyState = new LiberaFxDrawPropertyState(propertyCapacity);
-                if (!string.IsNullOrEmpty(definition.textureProperty) && activeMaterial != null &&
-                    activeMaterial.HasProperty(definition.textureProperty))
-                {
-                    propertyState.SetTexture(Shader.PropertyToID(definition.textureProperty), activeTexture);
-                }
                 if (definition.useProceduralShader)
                 {
                     propertyState.SetVector(Shader.PropertyToID("_Color"), Vector4.one);
                 }
+                propertyState.SetFloat(LiberaFxRibbonValues.RepeatId, LiberaFxRibbonValues.Repeat(definition.description.uvMode));
                 if (look != null)
                 {
-                    propertyState.SetFloat(LiberaFxRibbonValues.RepeatId, LiberaFxRibbonValues.Repeat(definition.description.uvMode));
                     if (look.ParticleRows != 0)
                     {
                         NativeInstance.Check(LiberaNative.libera_ribbon_adapter_set_particle_values(adapter, 1));
@@ -228,11 +197,6 @@ namespace LiberaFx.Unity
                 foreach (var texParam in definition.textureParameters)
                 {
                     propertyState.SetTexture(Shader.PropertyToID(texParam.name), texParam.texture);
-                }
-                if (generatedTexture)
-                {
-                    propertyState.SetFloat(Shader.PropertyToID("_LiberaGeneratedPremultiplied"), generatedPremultiplied ? 1 : 0);
-                    propertyState.SetFloat(Shader.PropertyToID("_LiberaGeneratedFields"), generatedFields ? 1 : 0);
                 }
                 submission = new LiberaFxRenderSubmission(propertyState, statistics);
                 submission.owner = parent;

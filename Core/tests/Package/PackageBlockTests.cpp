@@ -253,7 +253,7 @@ auto draws() -> std::string
     const auto rows = input("row0", 4, "1,0,0,0") + "," + input("row1", 4, "0,1,0,0") + "," + input("row2", 4, "0,0,1,0") + "," + input("row3", 4, "0,0,0,1");
     return R"({"type":"render_config","renderView":"Minimap","sortGroups":[{"globalOrder":3}],"defaultQualityTier":1,)"
         R"("nodes":[{"kind":"debugText","nodeId":)" + id(1) + R"(,"text":"hello","assetPath":"","size":2,"inputs":[)" + rows + "," + input("visible", 1, "1") + R"(]}],)"
-        R"("cpuParticles":[{"kind":"ribbon","nodeId":)" + id(2) + R"(,"systemNodeId":)" + id(2) + R"(,"assetPath":"/Game/Ribbon","materials":[{"slot":0,"path":"/Game/M"}],"textures":[{"name":"Mask","slot":0,"path":"/Game/T"}],"target":{"group":0,"order":7,"levels":0},)"
+        R"("cpuParticles":[{"kind":"ribbon","nodeId":)" + id(2) + R"(,"systemNodeId":)" + id(2) + R"(,"assetPath":"builtin:engine-material","materials":[{"slot":0,"path":"/Game/M"}],"textures":[{"name":"Mask","slot":0,"path":"/Game/T"}],"target":{"group":0,"order":7,"levels":0},)"
         R"("bounds":{"mode":"fixed","extent":[1,2,3]},"inputs":[)" + input("width", 1, "1") + "," + input("tint", 4, "1,1,1,1") + "," + input("position0", 3, "0,0,0") + "," +
         input("position1", 3, "1,0,0") + R"(],"ribbon":{"sourceKind":"list","sourceNodeId":)" + id(2) + R"(,"capacity":0,"maxAge":0,"facing":"camera","uvMode":"stretch","up":[0,1,0],)"
         R"("repeatLength":1,"headLength":0,"tailLength":0,"headRatio":0,"tailRatio":0,"headU":0,"tailU":0,"points":[{"position":[0,0,0],"width":1,"color":[1,1,1,1]},)"

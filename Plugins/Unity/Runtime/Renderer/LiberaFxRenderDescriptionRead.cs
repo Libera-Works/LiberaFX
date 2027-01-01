@@ -357,7 +357,6 @@ namespace LiberaFx.Unity
             {
                 nodeId = draw.nodeId, kind = "ribbon",
                 assetPath = description.DrawString(draw.index, LiberaNative.LIBERA_DRAW_STRING_MATERIAL),
-                proceduralTexture = OptionalId(info.flags, LiberaNative.LIBERA_DRAW_HAS_PROCEDURAL_TEXTURE, info.proceduralTexture),
                 proceduralMaterial = OptionalId(info.flags, LiberaNative.LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL, info.proceduralMaterial),
                 materials = draw.materials, textures = draw.textures, inputs = draw.inputs,
                 generatedTextures = generated,

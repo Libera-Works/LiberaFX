@@ -22,8 +22,8 @@ namespace LiberaFx.Unity
         internal static Material Material(Shader shader, LiberaFxProceduralResource look) =>
             LiberaFxSharedMaterials.Procedural(shader, look, look.ParticleRows != 0 ? Keyword : null);
 
-        /// <summary>1 where the U mapping repeats (LIBERA_RIBBON_UV_TILE, _TILE_WORLD): the material sees 0 to 1 in each.</summary>
-        internal static float Repeat(uint uvMode) => uvMode == 1 || uvMode == 4 ? 1 : 0;
+        /// <summary>1 where the U mapping repeats, as Core says: the material sees 0 to 1 in each.</summary>
+        internal static float Repeat(uint uvMode) => LiberaNative.libera_ribbon_uv_repeats(uvMode);
 
         /// <summary>Where the rows behind a GPU ribbon's points are (GpuTopology's ValueRows, 1 or 2).</summary>
         internal static Vector4 GpuLayout(uint pointCapacity, uint rows) => new Vector4(pointCapacity, rows, 1, rows - 1);

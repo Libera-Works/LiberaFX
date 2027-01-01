@@ -291,10 +291,6 @@ auto PackageRenderRenderer::readModelMaterials(const draw::Model& model, std::in
         for (const auto& binding : *generated)
             if (binding.nodeId == draw.nodeId) draw.generatedTextures.push_back(binding);
     }
-    // A model has no main texture to replace.
-    if (std::any_of(draw.generatedTextures.begin(), draw.generatedTextures.end(),
-            [](const auto& binding) { return binding.mainTexture; }))
-        return Result::InvalidBinary;
     const auto hasSlot = [surfaces](std::int32_t slot) { return slot >= 0 && slot < surfaces; };
     for (const auto& item : model.materials) {
         if (!hasSlot(item.slot) || item.path.empty()) {
@@ -406,8 +402,7 @@ auto PackageRenderRenderer::readModelMaterials(const draw::Model& model, std::in
     return Result::Ok;
 }
 
-// A Ribbon renderer: its place, its texture (bound, generated or a procedural plane's stand-in), Core's ribbon
-// definition, and its host material (slot 0) with the textures and material inputs it sets.
+// A Ribbon renderer: its place, Core's ribbon definition, and its host material (slot 0) with the textures and material inputs it sets.
 auto PackageRenderRenderer::readRibbon(const draw::Draw& described, const godot::String& view,
     const TextureBindings& textureBindings, const MaterialBindings& materialBindings,
     const std::vector<GeneratedGpuDrawTexture>* generated, Draw& draw) -> Result
@@ -428,46 +423,9 @@ auto PackageRenderRenderer::readRibbon(const draw::Draw& described, const godot:
         for (const auto& binding : *generated)
             if (binding.nodeId == draw.nodeId) draw.generatedTextures.push_back(binding);
     }
-    const auto generatedMain = std::any_of(draw.generatedTextures.begin(), draw.generatedTextures.end(),
-        [](const auto& binding) { return binding.mainTexture; });
-    auto texture = godot::Ref<godot::Texture2D>{};
-    if (draw.assetIdentity == "builtin:generated-texture")
-    {
-        // A Fluid 2D output, bound per scope (makeRenderable): white until then.
-        if (!generatedMain) return Result::InvalidBinary;
-        texture = whiteTexture();
-    }
-    else if (generatedMain)
-    {
-        return Result::InvalidBinary;
-    }
-    else if (draw.assetIdentity == "builtin:procedural-texture" || draw.assetIdentity == "builtin:procedural-material" ||
-             draw.assetIdentity == "builtin:engine-material" || draw.assetIdentity == "builtin:default-ribbon")
-    {
-        // #181: the look is the Material pin (procedural, engine, or the built-in vertex-coloured ribbon); the
-        // procedural resource's texture replaces the white one on update.
-        texture = whiteTexture();
-    }
-    else
-    {
-        texture = find(textureBindings, draw.assetIdentity);
-    }
-    if (described.proceduralTexture) draw.proceduralTexture = sprites::idText(*described.proceduralTexture);
     if (described.proceduralMaterial) draw.proceduralMaterial = sprites::idText(*described.proceduralMaterial);
-    if (!texture.is_valid() || texture->get_width() <= 0 || texture->get_height() <= 0)
-    {
-        godot::UtilityFunctions::push_error(godot::String("Ribbon texture is unbound or invalid: ") + text(draw.assetIdentity));
-        return Result::InvalidArgument;
-    }
-    auto error = godot::String{};
     draw.ribbonViewDependent = described.viewDependent; // #285
-    draw.ribbonPicture = described.showsPicture();
-    if (!RibbonRenderer::prepare(*described.ribbon, texture, draw.ribbonDefinition, error))
-    {
-        godot::UtilityFunctions::push_error(error);
-        return Result::InvalidBinary;
-    }
-    draw.ribbonTexture = texture;
+    draw.ribbonDefinition = *described.ribbon;
     for (const auto& item : described.materials) // Core allows one slot
     {
         if (item.slot != 0 || item.path.empty()) return Result::InvalidBinary;

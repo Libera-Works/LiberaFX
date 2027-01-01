@@ -4266,6 +4266,8 @@ namespace LiberaFx
 
         // liberafx/renderer/Ribbon.h
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern uint libera_ribbon_uv_repeats(uint uvMode);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_ribbon_generate(NativeRibbonPoint* points, uint pointCount, NativeRibbonOptions* options, NativeSpriteVertex* vertices, uint vertexCapacity, uint* indices, uint indexCapacity, out NativeRibbonCounts outCounts);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_ribbon_generate_ribbon(NativeRibbonPoint* points, uint pointCount, NativeRibbonOptions* options, uint ribbonMode, NativeSpriteVertex* vertices, uint vertexCapacity, uint* indices, uint indexCapacity, out NativeRibbonCounts outCounts);

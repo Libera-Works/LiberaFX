@@ -63,17 +63,17 @@ internal static class PreviewVisibilityTests
         Require(!Unseen(Settings(Compile(thick, None, None))) && Unseen(Settings(Compile(thick, [volume.Id], None))), "A muted Fluid 3D takes no light and gives none.");
     }
 
-    // The picture of the fluid has nowhere to go: Core refuses a package that names a draw it does not have.
+    // #647 a ribbon shows the picture of a fluid through its Procedural Material: hiding the ribbon or the fluid breaks nothing.
     private static void FluidOnARibbon()
     {
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         var (fluids, producer) = LocalFieldTestGraphs.AddFluid(workspace);
-        var drawn = workspace.CreateDirectRibbonNode([new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"))], out var ribbon);
+        var drawn = workspace.CreateDirectRibbonNode([], out var ribbon);
         Require(workspace.TryConnectNodes(workspace.CreateNode(new("RibbonPointList")), drawn, out _, targetPortId: RibbonRendererSchema.PointsPin(ribbon)), "The ribbon needs points.");
-        FluidEditing.Apply(fluids, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(ribbon, "assetPath") }], requireValid: true);
+        FluidEditing.Apply(fluids, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(Fluid2DAuthoringTests.ShowFluid(workspace, drawn, ribbon), "texture0") }], requireValid: true);
         var graph = RibbonTestGraphs.Direct(workspace.CreateSnapshot());
         var package = Compile(graph, [ribbon], None);
-        Require(Programs(package)["generatedDrawBindings"] is null, "No picture for a draw that is hidden.");
+        Require(Programs(package)["generatedDrawBindings"] is null, "The picture goes with the material, not with a draw.");
         Require(Programs(package)["fluidPrograms"]!.AsArray().Single()!["automaticPlane"]?.GetValue<bool>() == false, "The fluid does not show up by itself in place of the ribbon.");
         Compile(graph, [producer.Id], None);
     }

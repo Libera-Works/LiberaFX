@@ -38,10 +38,6 @@ public:
     auto handleEvent(const SpawnableHostEvent& event, godot::String& error) -> Result;
     auto update(SpawnableHost& host, double time) -> Result;
     auto hasResources() const -> bool;
-    // Null: no such texture or material in the scope. Valid until the scope's resources change.
-    auto resolveResourceTexture(const std::uint8_t* container, std::uint64_t instance,
-                                const std::string& resourceId, godot::Ref<godot::Texture2D>& outTexture) const
-        -> const procedural_adapter::Definition*;
     // A Procedural Model's mesh in a scope, with its pivot at the origin (CPU model renderers draw it at each particle).
     auto resolveModelMesh(const std::uint8_t* container, std::uint64_t instance, const std::string& resourceId,
         godot::Ref<godot::Mesh>& mesh) const -> bool;

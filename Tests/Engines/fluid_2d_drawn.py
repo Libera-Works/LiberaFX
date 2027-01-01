@@ -10,7 +10,7 @@ SMALL = {'fluid-only': ((1282, 99, 156), (4252, 99, 135)), 'mixed': ((1282, 99, 
          'free-surface': ((9794, 99, 153), (9794, 99, 153)), 'vorticity': ((1218, 99, 158), (3872, 99, 141)), 'odd-grid': ((1404, 99, 155), (5384, 99, 124)), 'force-noise': ((2004, 106, 150), (12819, 111, 99)),
          'force-acceleration': ((1804, 109, 156), (5302, 126, 137)), 'force-curl': ((3180, 66, 163), (7137, 112, 112)), 'force-masked': ((1089, 98, 162), (3714, 116, 147)),
          'force-masked-empty': ((0, 0, 0), (0, 0, 0)), 'cold-fuel': ((0, 0, 0), (0, 0, 0)), 'combustion-oracle': ((894, 99, 163), (1116, 99, 162)), 'nested': ((1282, 99, 156), (4252, 99, 135)),
-         'free-surface-source': ((9854, 99, 152), (10086, 99, 152)), 'shallow-water-source': ((662, 99, 97), (508, 99, 98)), 'generated-ribbon': ((1282, 99, 156), (4252, 99, 135))}
+         'free-surface-source': ((9854, 99, 152), (10086, 99, 152)), 'shallow-water-source': ((662, 99, 97), (508, 99, 98)), 'generated-ribbon': ((1282, 99, 42), (4252, 99, 63))}   # V grows up on a ribbon that runs to the right (docs/site/material-parameters.md#uv)
 SAMPLES = {'FluidSmoke': ((79, 99, 126), (175, 101, 123)), 'FluidFire': ((126, 99, 124), (344, 100, 115)), 'FluidShallowWater': ((14600, 99, 99), (12138, 99, 100))}
 TOLERANT = {'force-curl': .12}   # a fluid that whirls more is less alike where the colours are coarser, in Godot's Mobile
 WANTED = SMALL | SAMPLES

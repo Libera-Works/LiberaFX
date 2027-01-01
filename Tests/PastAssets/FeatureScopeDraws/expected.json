@@ -96,7 +96,7 @@
       "gpuBurstTriggers": 6,
       "gpuDrawTransforms": 1,
       "gpuEmitterTransforms": 6,
-      "proceduralResources": 2,
+      "proceduralResources": 3,
       "sortGroups": 4
     }
   },

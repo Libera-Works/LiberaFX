@@ -18,6 +18,15 @@ public static class RibbonRendererCompilerTests
     private static NodeParameterSnapshot Parameter<T>(string id, string type, T value) =>
         new(id, type, JsonSerializer.SerializeToElement(value));
 
+    // The draw of a card in its scope, with the plain material that Lift gives to a card without one.
+    private static object Draw(GraphNodeSnapshot card, IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes, ILookup<Guid, GraphConnectionSnapshot> wires)
+    {
+        if (wires[card.Id].Any(edge => edge.TargetPortId == RendererInputs.MaterialPort)) return RibbonRendererCompiler.CreateDraw(card, nodes, wires);
+        var plain = RibbonRendererSchema.Plain(card);
+        return RibbonRendererCompiler.CreateDraw(card, nodes.Values.Append(plain).ToDictionary(node => node.Id),
+            wires.SelectMany(group => group).Append(new(plain.Id, card.Id, RendererInputs.MaterialPort, "value")).ToLookup(edge => edge.TargetNodeId));
+    }
+
     private static void Require(bool condition, string message)
     {
         if (!condition)
@@ -51,7 +60,7 @@ public static class RibbonRendererCompilerTests
             "[{\"position\":[0,0,0],\"width\":-1,\"color\":[1,1,1,1]}," +
             "{\"position\":[1,0,0],\"width\":1,\"color\":[1,1,1,1]}]"));
 
-        // #181: a Ribbon card holds no texture or material of its own; unconnected, it draws the built-in ribbon.
+        // #181, #647: a Ribbon card holds no texture or material of its own; unconnected, the compiler gives it the plain material.
         var draw = Node(RibbonRendererCompiler.CpuTypeId);
         var list = Node(RibbonRendererCompiler.ListId);
         var positionDefinition = GraphNodeDefinition.All.Single(item => item.Kind == GraphNodeKind.FloatX3);
@@ -63,14 +72,15 @@ public static class RibbonRendererCompilerTests
         var bindings = edges.ToLookup(edge => edge.TargetNodeId);
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         var result = JsonSerializer.SerializeToElement(
-            RibbonRendererCompiler.CreateDraw(draw, nodes, bindings), options);
+            Draw(draw, nodes, bindings), options);
         Require(result.TryGetProperty("kind", out var ribbonKind_) && ribbonKind_.GetString() == "ribbon" &&
             result.GetProperty("ribbon").GetProperty("sourceKind").GetString() == "list",
             "Draw metadata must preserve the list source.");
-        Require(result.GetProperty("assetPath").GetString() == RibbonRendererCompiler.DefaultMaterial &&
+        Reject(() => RibbonRendererCompiler.CreateDraw(draw, nodes, bindings));
+        Require(result.GetProperty("assetPath").GetString() == "builtin:procedural-material" &&
             result.GetProperty("materials").GetArrayLength() == 0 &&
             result.GetProperty("textures").GetArrayLength() == 0,
-            "An unconnected Material pin draws the built-in ribbon; no material is selected in metadata.");
+            "An unconnected Material pin draws the plain material; no material of the engine is selected in metadata.");
         // An Engine Material on the Material pin: its one slot, its texture and its parameter inputs.
         var engineDefinition = GraphNodeDefinition.All.Single(item => item.TypeName == "EngineMaterial");
         var engineSchema = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "/Game/M_Trail", "M_Trail",
@@ -80,7 +90,7 @@ public static class RibbonRendererCompilerTests
             engineDefinition.PortType, engineDefinition.PortCategory, Parameters: [Parameter("materialSchema", "string", engineSchema)]);
         var engineNodes = new[] { draw, list, position, engineMaterial }.ToDictionary(node => node.Id);
         var engineEdges = edges.Append(new GraphConnectionSnapshot(engineMaterial.Id, draw.Id, RendererInputs.MaterialPort, "value")).ToArray();
-        var engineDraw = JsonSerializer.SerializeToElement(RibbonRendererCompiler.CreateDraw(draw, engineNodes,
+        var engineDraw = JsonSerializer.SerializeToElement(Draw(draw, engineNodes,
             engineEdges.ToLookup(edge => edge.TargetNodeId)), options);
         Require(engineDraw.GetProperty("assetPath").GetString() == "builtin:engine-material" &&
             engineDraw.GetProperty("materials")[0].GetProperty("path").GetString() == "/Game/M_Trail" &&
@@ -92,7 +102,7 @@ public static class RibbonRendererCompilerTests
         Require(!result.GetProperty("ribbon").GetProperty("loop").GetBoolean(), "Loop must be off by default.");
         var looped = draw with { Parameters = [Parameter("loop", "bool", true)] };
         var loopedNodes = new[] { looped, list, position }.ToDictionary(node => node.Id);
-        var loopedDraw = JsonSerializer.SerializeToElement(RibbonRendererCompiler.CreateDraw(looped, loopedNodes,
+        var loopedDraw = JsonSerializer.SerializeToElement(Draw(looped, loopedNodes,
             edges.Select(edge => edge.TargetNodeId == draw.Id ? edge with { TargetNodeId = looped.Id } : edge)
                 .ToLookup(edge => edge.TargetNodeId)), options);
         Require(loopedDraw.GetProperty("ribbon").GetProperty("loop").GetBoolean(), "Loop must reach the ribbon definition.");
@@ -112,19 +122,32 @@ public static class RibbonRendererCompilerTests
         using (var scene = JsonDocument.Parse(exported.RootRenderConfiguration))
         {
             Require(scene.RootElement.GetProperty("cpuParticles").EnumerateArray().Single()
-                    .GetProperty("kind").GetString() == "ribbon",
-                "Unified export must preserve the Ribbon draw.");
+                    .GetProperty("kind").GetString() == "ribbon" &&
+                    scene.RootElement.GetProperty("proceduralResources").GetArrayLength() == 1,
+                "Unified export must preserve the Ribbon draw, with the plain material.");
+        }
+
+        // Cards without a material share the plain one; another exposure is another material.
+        var second = Node(RibbonRendererCompiler.CpuTypeId);
+        var third = Node(RibbonRendererCompiler.CpuTypeId, Parameter("exposureCompensation", "float", 1.0));
+        var three = SpawnableGroupPackageBinary.Deserialize(EffectBinary.Compile(RibbonTestGraphs.Direct(new GraphSnapshot(
+            [draw, second, third, list], [.. new[] { draw, second, third }.Select(card => new GraphConnectionSnapshot(list.Id, card.Id, "points"))]))));
+        using (var scene = JsonDocument.Parse(three.RootRenderConfiguration))
+        {
+            var materials = scene.RootElement.GetProperty("cpuParticles").EnumerateArray().ToDictionary(item => item.GetProperty("nodeId").GetGuid(), item => item.GetProperty("proceduralMaterial").GetGuid());
+            Require(materials[draw.Id] == materials[second.Id] && materials[third.Id] != materials[draw.Id] && scene.RootElement.GetProperty("proceduralResources").GetArrayLength() == 2,
+                "Two of three ribbons without a material share one: " + scene.RootElement);
         }
 
         var history = Node(RibbonRendererCompiler.HistoryId);
         nodes = new[] { draw, history, position }.ToDictionary(node => node.Id);
         edges = [new(history.Id, draw.Id, "points"), new(position.Id, history.Id, "position")];
-        result = JsonSerializer.SerializeToElement(RibbonRendererCompiler.CreateDraw(draw,
+        result = JsonSerializer.SerializeToElement(Draw(draw,
             nodes, edges.ToLookup(edge => edge.TargetNodeId)), options);
         Require(result.GetProperty("ribbon").GetProperty("capacity").GetInt32() == 64 &&
             result.GetProperty("ribbon").GetProperty("maxAge").GetDouble() == 1,
             "History defaults must reach metadata.");
-        Reject(() => RibbonRendererCompiler.CreateDraw(draw, nodes,
+        Reject(() => Draw(draw, nodes,
             Array.Empty<GraphConnectionSnapshot>().ToLookup(edge => edge.TargetNodeId)));
         // #149: Max Length, Point spacing and Tile (World) reach the history plane; out-of-range values are rejected.
         var limited = history with { Parameters = [Parameter("maxLength", "float", 2.5), Parameter("minDistance", "float", .05)] };
@@ -132,13 +155,13 @@ public static class RibbonRendererCompilerTests
             Parameter("repeatLength", "float", .5)] };
         var limitedNodes = new[] { worldDraw, limited, position }.ToDictionary(node => node.Id);
         var limitedEdges = new GraphConnectionSnapshot[] { new(limited.Id, worldDraw.Id, "points"), new(position.Id, limited.Id, "position") };
-        result = JsonSerializer.SerializeToElement(RibbonRendererCompiler.CreateDraw(worldDraw,
+        result = JsonSerializer.SerializeToElement(Draw(worldDraw,
             limitedNodes, limitedEdges.ToLookup(edge => edge.TargetNodeId)), options);
         var plane = result.GetProperty("ribbon");
         Require(plane.GetProperty("maxLength").GetDouble() == 2.5 && plane.GetProperty("minDistance").GetDouble() == .05 &&
             plane.GetProperty("uvMode").GetString() == "tileWorld" && plane.GetProperty("repeatLength").GetDouble() == .5,
             "History Max Length, Point spacing and Tile (World) must reach the ribbon plane.");
-        Reject(() => RibbonRendererCompiler.CreateDraw(worldDraw,
+        Reject(() => Draw(worldDraw,
             new[] { worldDraw, limited with { Parameters = [Parameter("maxLength", "float", -1d)] }, position }.ToDictionary(node => node.Id),
             limitedEdges.ToLookup(edge => edge.TargetNodeId)));
 

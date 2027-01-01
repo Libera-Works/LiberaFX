@@ -286,16 +286,9 @@ public partial class FluidWorkspaceView
         var targets = GpuProgramDeliveryService.DrawTextureTargets(vm.Graph.CreateFluidScopeSnapshot());
         if (targets.Count != 0)
         {
-            var target = new ComboBox { ItemsSource = targets.Select(item => item.NodeName + " · " +
-                (item.ParameterId == "assetPath" ? text.Get("Fluid.MainTexture") : item.ParameterName)).ToArray(), SelectedIndex = 0 };
-            var outputs = targets[0].ParameterId == "assetPath" ? new[] { "ColorOutput" } : new[] { "ColorOutput", "DyeOutput", "FieldOutput" };
+            var target = new ComboBox { ItemsSource = targets.Select(item => item.NodeName + " · " + item.ParameterName).ToArray(), SelectedIndex = 0 };
+            var outputs = new[] { "ColorOutput", "DyeOutput", "FieldOutput" };
             var output = new ComboBox { ItemsSource = outputs, SelectedIndex = 0 };
-            target.SelectionChanged += (_, _) =>
-            {
-                if (target.SelectedIndex < 0) return;
-                outputs = targets[target.SelectedIndex].ParameterId == "assetPath" ? new[] { "ColorOutput" } : new[] { "ColorOutput", "DyeOutput", "FieldOutput" };
-                output.ItemsSource = outputs; output.SelectedIndex = 0;
-            };
             target.IsEnabled = output.IsEnabled = !vm.Graph.IsReadOnly;
             BindingsPanel.Children.Add(target); BindingsPanel.Children.Add(output);
             var bind = Button(text.Get("Fluid.BindDrawConsumer"), () => vm.Edit(new()

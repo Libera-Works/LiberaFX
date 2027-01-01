@@ -1,6 +1,6 @@
 # One plain material for every renderer without one (#647)
 
-**Status:** design, 2027-01-01. Nothing of it is built. **Decided by the user (2027-01-01):** a renderer without a material gets one plain LIBERA FX material that the compiler adds, and every renderer then draws in one way, in all three engines, on CPU, GPU and Direct. It may be somewhat slower than today's plain look; that is not measured, and the old way is not kept as a choice.
+**Status:** design, 2027-01-01. Built: step 1 of section 8, without Unreal. **Decided by the user (2027-01-01):** a renderer without a material gets one plain LIBERA FX material that the compiler adds, and every renderer then draws in one way, in all three engines, on CPU, GPU and Direct. It may be somewhat slower than today's plain look; that is not measured, and the old way is not kept as a choice.
 **[read]**: read in the source, not run. Numbers of lines are counted in the files as they are today; what comes is an estimate.
 
 ## In short
@@ -40,7 +40,7 @@ The two that nobody reaches are taken out of Core's reader, Unity and Godot with
 | Ribbon | white, with *Exposure Compensation* when the card has one | alpha, both sides |
 | Metaballs | the colour × (0.3 + 0.7 × how much the surface faces the camera), from *Surface Angle* | opaque |
 
-- **Same bytes, one material.** The added node has a fixed id for each kind of renderer, not one for each card, and the same operations give the same bytes. Two effects without a material then ask for the same look. The exposure of a ribbon is a constant of the program, so it makes another *material object*, never another *shader*.
+- **Same bytes, one material.** The cards without a material share one added node within a scope, and the same operations give the same bytes. Two effects without a material then ask for the same look. The exposure of a ribbon is a constant of the program, so it makes another *material object*, never another *shader*.
 - **No built-in name in the package.** A name such as `builtin:plain-sprite` would need a second place that knows what it looks like, in Core or in every plugin. Bytes that are always the same are shared without one.
 - **Shaders.** Nothing new is compiled. Unreal draws it with the masters that ship (`M_Procedural_Sprite_Alpha_Double`, `_Ribbon_Alpha_Double`, `_Mesh_Opaque_Single`), so the first use is prepared as for every other Procedural Material. Unity loses two shaders, and one of the kinds of `Libera/Sprite`. Godot loses two and uses what it makes for Procedural Materials.
 - **To prove before the switch:** that effects with equal bytes share one material object *and* one batch in each engine. Today's batches of CPU sprites join by the look (`draw-batching.md`); a Procedural Material that reads the time is not joined, and the plain one reads none.
@@ -55,7 +55,7 @@ The two that nobody reaches are taken out of Core's reader, Unity and Godot with
 
 ## 5. The two pictures
 
-1. **A fluid on a ribbon card.** The compiler adds the plain ribbon material with one *Texture Sample* that reads the fluid. That way exists (#488): the converter turns V, divides by alpha and keeps the edge. Tile then repeats as for every material, by Core's rule. `builtin:generated-texture`, `showsPicture` and the flag `mainTexture` go.
+1. **A fluid on a ribbon card: gone** (the coordinator, 2027-01-01). A project that has it gets an error that says what to connect: a Procedural Material whose *Texture Sample* reads the fluid (#488), as the sample FlameInWind does. No project of the repository had it. `builtin:generated-texture`, `showsPicture` and the flag `mainTexture` go.
 2. **The Sprite editor's picture.** A Procedural Material with *Sprite Flipbook* over that texture. New: **an Engine Texture node may be wired to a texture pin of a Procedural Material.** The shaders have real texture slots, and fluids fill them already; missing are the path in the package's list of textures, and that each plugin puts the bound asset there. *Apply* then makes such a material in place of the Engine Material. **The old names `builtin:default-sprite-alpha` and `-additive` are not read any more**: a project that has one gets an error that says what to do. The samples and the past projects of `Tests/PastAssets` that still have one are made again, after #564 has landed.
    - Also to carry over: mipmaps. Godot's procedural slots are `filter_linear`, which uses them in Forward+ and Mobile and not in Compatibility (seen with the built-in sprite). `Tests/Engines/sprite_mips.py` asks for it.
 
@@ -80,7 +80,7 @@ Counted today; whole files and functions only. What comes is an estimate and sta
 | Core, C interface | `SoftParticles`, `showsPicture`, four `builtin:` names, `LIBERA_DRAW_MATERIAL_BUILTIN` of the draw list | one path in the list of a material's textures |
 | Converter | `SpriteSoftParticles`' payload, `mainTexture` | the three plain materials, in one place |
 
-**A GPU ribbon without a material** is the largest step. Its strip shader makes the vertices in the vertex stage; with a material the strip is written into a mesh by compute first (`LiberaGpuTopologySurface`). One way means the second one for all. That way has a limit of its own for the vertices of a strip, and it has to be as large for a plain ribbon as today's: that is checked first.
+**A GPU ribbon without a material** is the largest step, and the last. With a material the strip is written into a mesh by compute first (`LiberaGpuTopologySurface`), and that mesh holds 65,536 quads at most (`kLbRibbonSurfaceMaxVertices`, 25 MB), where the strip of today draws every point, up to 1,048,576 with Interpolate. So the one way is the strip, not the mesh (the coordinator, 2027-01-01): its shader makes the vertices, as today, and runs the Procedural Material in its pixels, as GPU sprites do. The mesh stays for an Engine Material. **Until then a GPU ribbon without a material keeps today's strip, and the compiler adds no plain material there.**
 
 **The draw list** (`draw-list.md`) then knows one kind of material less: `LIBERA_DRAW_MATERIAL_BUILTIN` and the three soft numbers go, and the trial of the list needs no `M_LiberaSprite_*`.
 
@@ -88,11 +88,11 @@ Counted today; whole files and functions only. What comes is an estimate and sta
 
 One commit for each, and each can land alone: it changes one renderer in Core, Unity and Godot; Unreal follows after the one-component stack.
 
-1. **Ribbons of the CPU**, with the fluid's picture.
+1. **Ribbons of the CPU**; the fluid on a ribbon card goes. Built for Core, Unity and Godot.
 2. **An Engine Texture on a Procedural Material**, and the Sprite editor's picture with it.
 3. **Sprites**, CPU, Direct and GPU; the soft edges leave the card, and the built-in sprite shaders go.
-4. **Ribbons of the GPU**, when the mesh holds as many vertices as the strip of today. In Unreal they then also take part in the draw order; today they are drawn after all other translucency.
-5. **Metaballs**, after the pictures.
+4. **Metaballs**, after the pictures.
+5. **Ribbons of the GPU** (section 7), after a page of their own here. In Unreal they then also take part in the draw order; today they are drawn after all other translucency.
 6. Fog then stands in the Procedural Material alone ("Receive Fog", decided 2027-01-01).
 
 - **Pictures before and after**, in the running engines, with the scenes of `Tests/Engines` that have a renderer without a material: the same within one step of a screen (1/255), or named with the reason.

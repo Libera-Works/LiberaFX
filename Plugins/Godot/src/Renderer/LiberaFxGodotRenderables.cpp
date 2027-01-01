@@ -46,7 +46,6 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
     const std::uint64_t instance) -> Result
 {
     auto draw = definition;
-    auto mainTexture = godot::Ref<godot::Texture2D>{};
     for (const auto& binding : draw.generatedTextures)
     {
         auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.output)
@@ -55,19 +54,11 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
         {
             return Result::InvalidArgument;
         }
-        if (binding.mainTexture)
+        for (auto& parameter : draw.parameters)
         {
-            mainTexture = texture;
-            draw.ribbonTexture = texture;
-        }
-        else
-        {
-            for (auto& parameter : draw.parameters)
+            if (parameter.slot == binding.slot && parameter.name == godot::StringName(binding.name))
             {
-                if (parameter.slot == binding.slot && parameter.name == godot::StringName(binding.name))
-                {
-                    parameter.texture = texture;
-                }
+                parameter.texture = texture;
             }
         }
     }
@@ -77,8 +68,7 @@ auto PackageRenderRenderer::makeRenderable(godot::Node3D& parent, const Draw& de
         const auto hostMaterial = hostMatIt != draw.materials.end()
             ? hostMatIt->second
             : godot::Ref<godot::Material>{};
-        if (!RibbonRenderer::create(parent, draw.ribbonDefinition,
-                draw.ribbonTexture, out.ribbon, error, hostMaterial, draw.target.adds, draw.ribbonPicture))
+        if (!RibbonRenderer::create(parent, draw.ribbonDefinition, out.ribbon, error, hostMaterial))
         {
             godot::UtilityFunctions::push_error(error.is_empty()
                 ? godot::String("Ribbon scope is unavailable.") : error);
@@ -307,7 +297,6 @@ auto PackageRenderRenderer::setMaterialValues(const Draw& draw, const RenderInst
     // Generated textures (Fluid 2D outputs) bound to the renderer's Engine Material, from this scope's producer.
     for (const auto& binding : draw.generatedTextures)
     {
-        if (binding.mainTexture) continue;
         const auto texture = gpu_ ? gpu_->outputTexture(binding.producerNodeId, container, instance, binding.output)
             : godot::Ref<godot::Texture2D>{};
         const auto material = materials.shaderMaterials.find(binding.slot);

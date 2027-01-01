@@ -34,8 +34,8 @@ auto config(const std::string& target, const std::string& bounds = "", const std
         return std::string("{\"id\":\"") + name + "\",\"width\":" + std::to_string(width) +
             ",\"sourceNodeId\":null,\"sourceComponent\":0,\"defaults\":[" + defaults + "],\"materialParameter\":null}";
     };
-    auto ribbon = std::string("{\"kind\":\"ribbon\",\"nodeId\":\"") + id1 + "\",\"assetPath\":\"/Game/Ribbon\"," +
-        "\"materials\":[],\"textures\":[],\"inputs\":[" + input("width", 1, "1") + "," +
+    auto ribbon = std::string("{\"kind\":\"ribbon\",\"nodeId\":\"") + id1 + "\",\"assetPath\":\"builtin:engine-material\"," +
+        "\"materials\":[{\"slot\":0,\"path\":\"/Game/M\"}],\"textures\":[],\"inputs\":[" + input("width", 1, "1") + "," +
         input("tint", 4, "1,1,1,1") + "," + input("position0", 3, "0,0,0") + "," + input("position1", 3, "1,0,0") + "]," +
         "\"ribbon\":{\"version\":1,\"sourceKind\":\"list\",\"sourceNodeId\":\"" + id1 + "\",\"capacity\":0,\"maxAge\":0," +
         "\"facing\":\"camera\",\"uvMode\":\"stretch\",\"up\":[0,1,0],\"repeatLength\":1,\"headLength\":0,\"tailLength\":0," +
@@ -72,17 +72,19 @@ void rules()
     require(describe(config(""), description) == Result::Ok);
     require(description.renderView == "Minimap" && description.draws.size() == 1);
     const auto& ribbon = description.draws[0];
-    require(ribbon.kind == Kind::Ribbon && ribbon.ribbon && ribbon.ribbon->points.size() == 2 && ribbon.material == "/Game/Ribbon");
-    // #181: a ribbon's look is its Material pin. builtin:engine-material names its one material slot,
-    // builtin:procedural-material its Procedural Material; builtin:default-ribbon needs neither.
+    require(ribbon.kind == Kind::Ribbon && ribbon.ribbon && ribbon.ribbon->points.size() == 2 && ribbon.material == "builtin:engine-material");
+    // #181, #647: a ribbon's look is its material. builtin:engine-material names its one material slot,
+    // builtin:procedural-material its Procedural Material; there is no look without one.
     const auto withAsset = [](const std::string& asset, const std::string& materials) {
         auto json = config("");
-        json.replace(json.find("\"assetPath\":\"/Game/Ribbon\""), 26, "\"assetPath\":\"" + asset + "\"");
-        json.replace(json.find("\"materials\":[]"), 14, "\"materials\":[" + materials + "]");
+        json.replace(json.find("\"assetPath\":\"builtin:engine-material\""), 37, "\"assetPath\":\"" + asset + "\"");
+        const auto slots = std::string("\"materials\":[{\"slot\":0,\"path\":\"/Game/M\"}]");
+        json.replace(json.find(slots), slots.size(), "\"materials\":[" + materials + "]");
         return json;
     };
     auto pinned = RenderDescription{};
-    require(describe(withAsset("builtin:default-ribbon", ""), pinned) == Result::Ok && pinned.draws[0].material == "builtin:default-ribbon");
+    rejects(withAsset("builtin:default-ribbon", ""));
+    rejects(withAsset("/Game/T_Ribbon", ""));
     require(describe(withAsset("builtin:engine-material", "{\"slot\":0,\"path\":\"/Game/M_Trail\"}"), pinned) == Result::Ok &&
         pinned.draws[0].materials.size() == 1);
     rejects(withAsset("builtin:engine-material", ""));
@@ -405,7 +407,7 @@ auto modelInput(const std::string& where, const std::string& id = "stage_0", con
 auto proceduralConfig(const std::string& resources, const std::string& ribbonFields = "") -> std::string
 {
     auto json = config("");
-    const auto field = std::string("\"assetPath\":\"/Game/Ribbon\",");
+    const auto field = std::string("\"assetPath\":\"builtin:engine-material\",");
     json.replace(json.find(field), field.size(), field + ribbonFields);
     json.pop_back();
     return json + ",\"proceduralResources\":[" + resources + "]}";

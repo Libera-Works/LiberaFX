@@ -196,7 +196,7 @@ internal static class Fluid2DAuthoringTests
         RequireNewDirectory(directory);
         foreach (var mode in new[] { "fluid-only", "mixed", "nested", "odd-grid", "draw-matrix", "owner-matrix", "vorticity", "generated-output",
             "free-surface", "free-surface-source", "shallow-water", "shallow-water-source", "combustion", "cold-fuel", "combustion-oracle", "force-acceleration", "force-noise", "force-curl", "force-masked", "force-masked-empty",
-            "generated-ribbon", "generated-material", "generated-material-dye", "generated-material-fields", "generated-material-metaball", "generated-material-decal", "generated-fields", "generated-mask" })
+            "generated-ribbon", "generated-ribbon-tile", "generated-material", "generated-material-dye", "generated-material-fields", "generated-material-metaball", "generated-material-decal", "generated-fields", "generated-mask" })
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
             GraphNodeViewModel? owner = null;
@@ -298,11 +298,12 @@ internal static class Fluid2DAuthoringTests
                     }
                 }], requireValid: true);
             }
-            if (mode is "generated-ribbon")
+            if (mode is "generated-ribbon" or "generated-ribbon-tile")
             {
-                // #155: a Direct Draw's Direct Ribbon Renderer draws the point list; the fluid feeds the card's texture.
-                var direct = scope.CreateDirectRibbonNode([new("assetPath", "string",
-                    JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"))], out var card);
+                // #155, #647: a Direct Draw's Direct Ribbon Renderer draws the point list; its Procedural Material shows the fluid.
+                NodeParameterSnapshot[] tile = mode == "generated-ribbon" ? [] : // #647: the texture twice along the ribbon
+                    [new("uvMode", "enum:864fea49-8719-4c36-a7d1-1f3000000e01", JsonSerializer.SerializeToElement(1)), new("repeatLength", "float", JsonSerializer.SerializeToElement(50))];
+                var direct = scope.CreateDirectRibbonNode(tile, out var card);
                 var points = scope.CreateNode(new("RibbonPointList"));
                 scope.SetParameter(points, "pointData", JsonSerializer.SerializeToElement(
                     "[{\"position\":[-50,0,0],\"width\":100,\"color\":[1,1,1,1]},{\"position\":[50,0,0],\"width\":100,\"color\":[1,1,1,1]}]"));
@@ -310,7 +311,7 @@ internal static class Fluid2DAuthoringTests
                     error ?? "Cannot connect the generated Ribbon point source.");
                 FluidEditing.Apply(fluidGraph, fluid.Id, [new()
                 {
-                    Action = "fluid-consumer-bind", GeneratedConsumer = new(card, "assetPath", "ColorOutput")
+                    Action = "fluid-consumer-bind", GeneratedConsumer = new(ShowFluid(scope, direct, card), "texture0", "ColorOutput")
                 }], requireValid: true);
             }
             // A Direct Draw Model (or Metaball, or Decal) card whose Engine Material samples the generated texture.
@@ -396,20 +397,26 @@ internal static class Fluid2DAuthoringTests
             Require(graph.History.Undo() && GpuParticleEditorService.ReadState(fluidGraph.GetNode(producer.Id)).Fluid2D!.Forces is null && graph.History.Redo(),
                 "Force nodes must support Undo/Redo.");
             var before = graph.CreateSnapshot();
-            var directDraw = graph.CreateDirectRibbonNode([new("assetPath", "string",
-                JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"))], out var drawId);
+            var directDraw = graph.CreateDirectRibbonNode([], out var cardId);
             var drawPoints = graph.CreateNode(new("RibbonPointList"));
-            Require(graph.TryConnectNodes(drawPoints, directDraw, out _, targetPortId: RibbonRendererSchema.PointsPin(drawId)), "The generated Ribbon needs points.");
-            FluidEditing.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(drawId, "assetPath") }], requireValid: true);
+            Require(graph.TryConnectNodes(drawPoints, directDraw, out _, targetPortId: RibbonRendererSchema.PointsPin(cardId)), "The generated Ribbon needs points.");
+            Require(GpuProgramDeliveryService.DrawTextureTargets(graph.CreateSnapshot()).All(target => target.NodeId != cardId), "Only a material shows a fluid's picture.");
+            FluidEditing.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(cardId, "assetPath") }], requireValid: true);
+            var refused = "";
+            try { SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(graph.CreateSnapshot())); }
+            catch (Exception error) { refused = error.Message; }
+            Require(refused.Contains("connect a Procedural Material", StringComparison.Ordinal), "An old project with a fluid on a Ribbon Renderer itself is told what to connect: " + refused);
+            Require(graph.History.Undo(), "The binding is one step of Undo.");
+            var drawId = ShowFluid(graph, directDraw, cardId);
+            FluidEditing.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(drawId, "texture0") }], requireValid: true);
             var snapshot = graph.CreateSnapshot();
             var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(snapshot));
             using var payload = JsonDocument.Parse(package.RootGpuPrograms);
             using var render = JsonDocument.Parse(package.RootRenderConfiguration);
             Require(payload.RootElement.GetProperty("version").GetInt32() == LiberaFx.Models.FormatVersions.GpuExecutablePayload &&
-                payload.RootElement.GetProperty("generatedDrawBindings")[0].GetProperty("outputId").GetString() == "ColorOutput" &&
                 !payload.RootElement.GetProperty("fluidPrograms")[0].GetProperty("automaticPlane").GetBoolean() &&
-                render.RootElement.GetProperty("cpuParticles").EnumerateArray().Single(node => node.GetProperty("nodeId").GetGuid() == drawId)
-                    .GetProperty("assetPath").GetString() == "builtin:generated-texture",
+                render.RootElement.GetProperty("cpuParticles").EnumerateArray().Single(node => node.GetProperty("nodeId").GetGuid() == cardId)
+                    .GetProperty("proceduralMaterial").GetGuid() == drawId,
                 "Ordinary draws must carry explicit generated references and suppress the source renderer.");
             var replacementProducer = Guid.NewGuid();
             var replacementDraw = Guid.NewGuid();
@@ -428,6 +435,16 @@ internal static class Fluid2DAuthoringTests
             Require(SavedGraph.Same(snapshot, ProjectDocumentReader.LoadAsync(stream).GetAwaiter().GetResult().Graph),
                 "Models, force nodes and ordinary draw references must survive project save/load.");
         }
+    }
+
+    // The Procedural Material of a Direct Ribbon Renderer that shows texture 0; its id.
+    internal static Guid ShowFluid(GraphWorkspaceViewModel graph, GraphNodeViewModel draw, Guid card)
+    {
+        var material = graph.CreateNode(new("ProceduralMaterial"));
+        graph.ApplyProceduralRecipe(material, ProceduralResourceSchema.Default("ProceduralMaterial") with { Operations = [ProceduralResourceSchema.CreatePixel(30, 0)], OutputRegister = 1, OutputChannels = null });
+        var child = graph.GetNode(draw.Id).ChildGraph!;
+        Require(graph.TryConnectNodes(material, draw, out var error, targetPortId: RendererInputs.OuterPin(child, card, RendererInputs.MaterialPort)!), error ?? "Cannot connect the material of the ribbon.");
+        return material.Id;
     }
 
     private sealed record GeneratedMaterialParts(GraphNodeSnapshot Material, string ParameterId,

@@ -99,13 +99,6 @@ auto PackageRenderRenderer::updateScope(SpawnableHost& host,
                         renderable.ribbon->useProcedural(surface::inView(blend, draw.sort.viewLayer, draw.target.adds), doubleSided, lodFade, normal)))
                     return Result::InvalidBinary;
             }
-            else if (renderable.ribbon && procedural_ && !draw.proceduralTexture.empty())
-            {
-                auto texture = godot::Ref<godot::Texture2D>{};
-                if (procedural_->resolveResourceTexture(child ? child->containerId.data() : nullptr, child ? child->instanceId : 0,
-                        draw.proceduralTexture, texture))
-                    renderable.ribbon->setTexture(texture);
-            }
             if (renderable.ribbon)
             {
                 for (const auto& parameter : draw.parameters)

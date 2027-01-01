@@ -194,11 +194,7 @@ namespace LiberaFx.Unity
                     if (node.ribbon != null)
                     {
                         scope.ribbons.Add(new LiberaFxRibbonRenderer(
-                            renderParent, node.ribbon, statistics,
-                            node.generatedTextures.Length == 0 ? null : Resolve(node.generatedTextures[0].producerNodeId, node.generatedTextures[0].output),
-                            node.generatedTextures.Length != 0 && node.generatedTextures[0].output == LiberaNative.LIBERA_GPU_OUTPUT_DYE,
-                            node.generatedTextures.Length != 0 && node.generatedTextures[0].output == LiberaNative.LIBERA_GPU_OUTPUT_FIELD,
-                            scope.proceduralResources));
+                            renderParent, node.ribbon, statistics, scope.proceduralResources));
                     }
                     else if (node.debugDraw != null && !suppressDebugDraw)
                     {

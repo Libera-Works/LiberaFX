@@ -137,12 +137,9 @@ private:
         draw_order::Key sort; // A Ribbon renderer's place in the Draw Stack (sort-order.md).
         bounds::Box bounds; // A Ribbon renderer's package bounds (bounds.md).
         render_targets::Target target; // A Ribbon renderer under a Render Texture target draws through its layer (#132).
-        std::string proceduralTexture;
         std::string proceduralMaterial;
         ribbon_adapter::Definition ribbonDefinition;
-        bool ribbonPicture = false; // draw::Draw::showsPicture
         std::uint32_t ribbonViewDependent = 0; // #285 draw::ViewDependence bits; 0: one strip for every camera
-        godot::Ref<godot::Texture2D> ribbonTexture;
         std::unordered_map<std::int32_t, godot::Ref<godot::Material>> materials;
         std::vector<Parameter> parameters;
         std::vector<GeneratedGpuDrawTexture> generatedTextures;

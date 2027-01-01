@@ -76,10 +76,11 @@ auto ribbon(const BlockReader& in, const blocks::DrawRendererRecord& item, const
         return false;
     draw.bounds = bounds.value_or(Bounds{BoundsMode::Auto, 0.5, {}, {}});
     draw.material = in.string(item.assetPath);
-    if (draw.material.empty()) return in.fail(path, "a ribbon names its asset path");
+    // #181, #647: a ribbon's look is its material: builtin:engine-material names its one material, builtin:procedural-material its
+    // Procedural Material. The compiler gives a plain one to a ribbon without (docs/design/plain-material.md).
+    if (draw.material != "builtin:procedural-material" && draw.material != "builtin:engine-material")
+        return in.fail(path + ".assetPath", "a ribbon draws a procedural material or an engine material");
     if (draw.materials.size() > 1) return in.fail(path + ".materials", "a ribbon has at most one material slot");
-    // #181: a ribbon's look is its Material pin: builtin:engine-material names its one material, builtin:procedural-material
-    // its Procedural Material; builtin:default-ribbon is the engine's vertex-coloured ribbon.
     if (draw.material == "builtin:engine-material" && draw.materials.size() != 1)
         return in.fail(path + ".materials", "an engine-material ribbon names exactly one material");
     if (draw.material == "builtin:procedural-material" && !draw.proceduralMaterial)

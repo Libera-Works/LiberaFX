@@ -1,5 +1,4 @@
 #include "LiberaFxGodotRibbon.h"
-#include "LiberaColorInclude.h"
 #include "LiberaFxGodotSurface.h"
 #include "LiberaFxGodotLodFadeMaterial.h"
 #include "LiberaFxGodotWorld.h"
@@ -22,59 +21,18 @@
 #include <cstring>
 
 namespace liberafx::godot_adapter {
-namespace {
-// #223 the built-in ribbon shader, one a texture-repeat choice. A ribbon vertex carries its exact
-// colour (HDR: brighter than white) in CUSTOM0 as four floats; COLOR holds the same colour clamped to 8 bits.
-// The code of the built-in ribbon shader. Each renderer owns its Shader: a static cache would outlive the
-// RenderingServer and leak its RID at exit.
-// picture (#626): the texture is a picture of the engine or of a fluid, whose V = 0 is on top.
-auto builtInRibbonShaderCode(bool repeat, bool slotAdds, bool picture) -> godot::String
-{
-    const auto adds = surface::inView(surface::Blend::Alpha, 0, slotAdds);
-    return godot::String("shader_type spatial;\n") +
-            (slotAdds ? "render_mode unshaded, cull_disabled" + surface::renderModes(adds) + ";\n" + surface::defines(adds)
-                : "render_mode unshaded, depth_draw_opaque, blend_mix, cull_disabled;\n" + godot::String::utf8(color_include::include)) +
-            "uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, " +
-            (repeat ? "repeat_enable" : "repeat_disable") + ";\n" +
-            "varying vec4 ribbon_color;\n" +
-            "void vertex() { ribbon_color = CUSTOM0; }\n" +
-            "void fragment() {\n" +
-            "    vec4 albedo = texture(albedo_texture, " + (picture ? "vec2(UV.x, 1.0 - UV.y)" : "UV") + ");\n" +
-            (slotAdds ? "    LIBERA_LIGHT(LiberaLinear(albedo.rgb) * ribbon_color.rgb, albedo.a * ribbon_color.a)\n"
-                : "    ALBEDO = LiberaOutput(LiberaLinear(albedo.rgb) * ribbon_color.rgb);\n"
-                  "    ALPHA = albedo.a * ribbon_color.a;\n") +
-            "}\n";
-}
-}
-
 RibbonRenderer::RibbonRenderer(const ribbon_adapter::Definition& definition)
     : definition_(definition), geometry_(definition)
 {
 }
 
-auto RibbonRenderer::prepare(const ribbon_adapter::Definition& described,
-    const godot::Ref<godot::Texture2D>& texture, ribbon_adapter::Definition& definition,
-    godot::String& error) -> bool
-{
-    // Core read and validated the description (draw::describeRender); Godot needs its main thread and a texture.
-    if (!godot::Thread::is_main_thread() || !texture.is_valid() || !ribbon_adapter::validate(described))
-    {
-        error = "Ribbon descriptor or texture binding is invalid.";
-        return false;
-    }
-    definition = described;
-    return true;
-}
-
 auto RibbonRenderer::create(godot::Node3D& scope,
-    const ribbon_adapter::Definition& definition, const godot::Ref<godot::Texture2D>& texture,
-    std::unique_ptr<RibbonRenderer>& output, godot::String& error,
-    const godot::Ref<godot::Material>& hostMaterial, bool slotAdds, bool picture) -> bool
+    const ribbon_adapter::Definition& definition, std::unique_ptr<RibbonRenderer>& output, godot::String& error,
+    const godot::Ref<godot::Material>& hostMaterial) -> bool
 {
-    if (!godot::Thread::is_main_thread() || (!texture.is_valid() && hostMaterial.is_null()) ||
-        !ribbon_adapter::validate(definition))
+    if (!godot::Thread::is_main_thread() || !ribbon_adapter::validate(definition))
     {
-        error = "Ribbon definition or texture is invalid.";
+        error = "Ribbon definition is invalid.";
         return false;
     }
     auto instance = std::unique_ptr<RibbonRenderer>(new RibbonRenderer(definition));
@@ -95,14 +53,6 @@ auto RibbonRenderer::create(godot::Node3D& scope,
     if (instance->mesh_.is_null() || (instance->material_.is_null() && instance->hostMaterial_.is_null())) {
         error = "Godot could not allocate Ribbon rendering resources.";
         return false;
-    }
-    if (instance->material_.is_valid())
-    {
-        instance->shader_.instantiate();
-        instance->shader_->set_code(builtInRibbonShaderCode(definition.options.uvMode == LIBERA_RIBBON_UV_TILE ||
-            definition.options.uvMode == LIBERA_RIBBON_UV_TILE_WORLD, slotAdds, picture));
-        instance->material_->set_shader(instance->shader_);
-        instance->material_->set_shader_parameter("albedo_texture", texture);
     }
     // Particle and Field topologies produce a varying strip count: start small, grow in update().
     auto maximumPoints = definition.particles ? 128u : definition.history ? definition.capacity
@@ -281,18 +231,6 @@ RibbonRenderer::~RibbonRenderer()
     lod_views::forget(static_cast<std::uint64_t>(instance_.get().get_id()));
     viewVariants_.clear();
     instance_.reset();
-}
-
-void RibbonRenderer::setTexture(const godot::Ref<godot::Texture2D>& texture)
-{
-    if (!texture.is_valid())
-    {
-        return;
-    }
-    if (material_.is_valid())
-    {
-        material_->set_shader_parameter("albedo_texture", texture);
-    }
 }
 
 auto RibbonRenderer::useProcedural(procedural_adapter::Blend blend, bool doubleSided, bool lodFade, bool normal)

@@ -76,12 +76,12 @@ public static partial class DrawOrderTests
     {
         var graph = new GraphWorkspaceViewModel(new());
         var (local, fluid) = LocalFieldTestGraphs.AddFluid(graph);
-        var draw = graph.CreateDirectRibbonNode([FadeValue("assetPath", "string", "/Game/LiberaTests/UnusedTexture.UnusedTexture")], out var card);
+        var draw = graph.CreateDirectRibbonNode([], out var card);
         var points = graph.CreateNode(new("RibbonPointList"));
         graph.SetParameter(points, "pointData", JsonSerializer.SerializeToElement(
             "[{\"position\":[-1,0,0],\"width\":1,\"color\":[1,1,1,1]},{\"position\":[1,0,0],\"width\":1,\"color\":[1,1,1,1]}]"));
         Require(graph.TryConnectNodes(points, draw, out var error, targetPortId: RibbonRendererSchema.PointsPin(card)), error ?? "The ribbon needs points.");
-        FluidEditing.Apply(local, fluid.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(card, "assetPath", "ColorOutput") }],
+        FluidEditing.Apply(local, fluid.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(Fluid2DAuthoringTests.ShowFluid(graph, draw, card), "texture0", "ColorOutput") }],
             requireValid: true);
         return graph.CreateSnapshot() with { AutoDestroyWhenIdle = false };
     }

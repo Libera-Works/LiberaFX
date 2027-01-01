@@ -15,7 +15,6 @@ namespace LiberaFx.Unity.Editor
     public static partial class LiberaRenderTargetVerification
     {
         const string CubeIdentity = "/Engine/BasicShapes/Cube.Cube";
-        const string RibbonTextureIdentity = "/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture";
         // RenderTargetMeshFixtures.EngineMaterialPath (Tests/RenderTargetMeshFixtures.cs).
         const string EngineMaterialIdentity = "/Game/LiberaTests/M_SlotSprite";
 
@@ -117,7 +116,7 @@ namespace LiberaFx.Unity.Editor
         }
 
         // The engine assets a package names: the cube (Direct: an unlit material of the pipeline; GPU: Libera/GPU Model
-        // Unlit), the ribbon texture (the vertex colour test shader) and the Engine Material (Libera/Sprite).
+        // Unlit) and the Engine Material (Libera/Sprite).
         static void MeshBindings(string name, LiberaFxUnityBindingAsset bindings)
         {
             if (!name.Contains("model") && !name.Contains("ribbon") && !name.Contains("engine")) return;
@@ -126,14 +125,11 @@ namespace LiberaFx.Unity.Editor
             Object.DestroyImmediate(primitive);
             var modelShader = Shader.Find(name.StartsWith("gpu") ? "Libera/GPU Model Unlit"
                 : GraphicsSettings.currentRenderPipeline != null ? "Universal Render Pipeline/Unlit" : "Unlit/Color");
-            var ribbonShader = Shader.Find("Hidden/LiberaFx/Verification/VertexColor");
             var spriteShader = Shader.Find("Libera/Sprite");
-            Require(modelShader && ribbonShader && spriteShader, name + ": the model, ribbon and sprite test shaders.");
+            Require(modelShader && spriteShader, name + ": the model and sprite test shaders.");
             Set(bindings, "renderAssets", new[]
             {
-                new LiberaFxUnityRenderAssetBinding { assetIdentity = CubeIdentity, mesh = cube, defaultMaterials = new[] { new Material(modelShader) } },
-                new LiberaFxUnityRenderAssetBinding { assetIdentity = RibbonTextureIdentity, texture = Texture2D.whiteTexture,
-                    defaultMaterials = new[] { new Material(ribbonShader) } }
+                new LiberaFxUnityRenderAssetBinding { assetIdentity = CubeIdentity, mesh = cube, defaultMaterials = new[] { new Material(modelShader) } }
             });
             Set(bindings, "materials", new[]
             {

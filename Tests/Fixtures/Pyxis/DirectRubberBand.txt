@@ -21,6 +21,10 @@ CPU attributeGraph/pinTheEndsAndTheCentre: 20 instructions
   v18 = Multiply Float v14, v17                                         ; attributeGraph/pinTheEndsAndTheCentre/invMass
   v19 = Move Float v18                                                  ; (d699a8d9)
 
+Picture: 2 instructions
+  v0 = Constant Float4 (1, 1, 1, 1)                                     ; (164e5cac)
+  PictureResult v0                                                      ; (picture)
+
 CPU rubberBand/directRibbonRenderer: 21 instructions
   # ReadsAttribute: Color, Position, Size
   # Uniform: viewRow0, viewRow1, viewRow2, viewRow3

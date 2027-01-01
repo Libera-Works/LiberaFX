@@ -1823,6 +1823,7 @@ static_assert(sizeof(LiberaRibbonHistoryLimits) == 24, "LiberaRibbonHistoryLimit
 static_assert(offsetof(LiberaRibbonHistoryLimits, maxAge) == 0, "LiberaRibbonHistoryLimits.maxAge");
 static_assert(offsetof(LiberaRibbonHistoryLimits, maxLength) == 8, "LiberaRibbonHistoryLimits.maxLength");
 static_assert(offsetof(LiberaRibbonHistoryLimits, minDistance) == 16, "LiberaRibbonHistoryLimits.minDistance");
+FUNCTION(libera_ribbon_uv_repeats, uint32_t, uint32_t);
 FUNCTION(libera_ribbon_generate, LiberaResult, const LiberaRibbonPoint*, uint32_t, const LiberaRibbonOptions*, LiberaSpriteVertex*, uint32_t, uint32_t*, uint32_t, LiberaRibbonCounts*);
 FUNCTION(libera_ribbon_generate_ribbon, LiberaResult, const LiberaRibbonPoint*, uint32_t, const LiberaRibbonOptions*, uint32_t, LiberaSpriteVertex*, uint32_t, uint32_t*, uint32_t, LiberaRibbonCounts*);
 FUNCTION(libera_ribbon_generate_ribbon_normals, LiberaResult, const LiberaRibbonPoint*, uint32_t, const float*, const LiberaRibbonOptions*, uint32_t, LiberaSpriteVertex*, uint32_t, uint32_t*, uint32_t, LiberaRibbonCounts*);

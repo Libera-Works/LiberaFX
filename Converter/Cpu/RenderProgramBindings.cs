@@ -66,7 +66,7 @@ public static class RenderProgramBindings
         if (!forPackage && generatedTextures.Count != 0)
             throw new NotSupportedException("Generated draw textures require whole-effect package playback.");
         var generatedByNode = generatedTextures.ToLookup(binding => binding.NodeId);
-        var mappedGenerated = generatedTextures.ToDictionary(binding => (binding.NodeId, binding.Slot, binding.Name, binding.MainTexture));
+        var mappedGenerated = generatedTextures.ToDictionary(binding => (binding.NodeId, binding.Slot, binding.Name));
         var instanceScopes = CollectInstanceScopes(graph);
         graph = GroupExposedItems.Materialize(graph);
         graph = InnerGameIoLowering.Lift(graph);
@@ -167,8 +167,7 @@ public static class RenderProgramBindings
                 {
                     throw new InvalidDataException("A render scope supports at most 128 draws." + LimitRegistry.Cite("render-scope-draws"));
                 }
-                ribbonDraws.Add(RibbonRendererCompiler.CreateDraw(node, nodes, connections, resourceContext, instancePath,
-                    generatedByNode[node.Id].Any(binding => binding.MainTexture), instanceScopes));
+                ribbonDraws.Add(RibbonRendererCompiler.CreateDraw(node, nodes, connections, resourceContext, instancePath, instanceScopes));
                 continue;
             }
             if (PreviewDebugDraw.IsDebugNode(node.Kind))
@@ -232,7 +231,7 @@ public static class RenderProgramBindings
                 foreach (var draw in document["nodes"]!.AsArray().Concat(document["cpuParticles"]?.AsArray() ?? []))
                 {
                     var id = draw!["nodeId"]!.GetValue<Guid>();
-                    var bindings = generatedByNode[id].Select(binding => mappedGenerated[(binding.NodeId, binding.Slot, binding.Name, binding.MainTexture)]).ToArray();
+                    var bindings = generatedByNode[id].Select(binding => mappedGenerated[(binding.NodeId, binding.Slot, binding.Name)]).ToArray();
                     if (bindings.Length == 0) continue;
                     draw["generatedTextures"] = JsonSerializer.SerializeToNode(bindings, JsonOptions);
                 }

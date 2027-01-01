@@ -410,6 +410,11 @@ LiberaResult LIBERA_INTEROP_CALL libera_ribbon_generate_strip(
     return LIBERA_OK;
 }
 
+uint32_t LIBERA_INTEROP_CALL libera_ribbon_uv_repeats(uint32_t uvMode)
+{
+    return liberafx::ribbon::tiled(uvMode) ? 1u : 0u;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_ribbon_strip_rings(
     const LiberaRibbonPoint* points, uint32_t pointCount, uint32_t stripFlags, uint32_t* rings, uint32_t capacity,
     uint32_t* count)

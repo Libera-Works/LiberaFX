@@ -1664,7 +1664,6 @@
         "Plugins/Unity/Runtime/Resources/LiberaGpuParticleD3D12.compute",
         "Plugins/Unity/Runtime/Resources/LiberaGpuParticleCustom.hlsl",
         "Plugins/Unity/Runtime/Resources/LiberaParticleCustom.hlsl",
-        "Plugins/Unity/Runtime/Resources/LiberaGeneratedTexture*",
         "Plugins/Unity/Runtime/Renderer/LiberaFxGpuProgramResolution.cs",
         "Tests/GpuProgramUnderTest.cs",
         "Tests/GpuParticleEditorTests.cs",
@@ -3268,7 +3267,7 @@
         "docs/design/fluid-water.md",
         "Editor/Services/Samples/ParticleSamples.RockingWater.cs",
         "Plugins/Godot/Tests/fluid_2d_*.gd",
-        "Plugins/Unity/Editor/Tests/Fields/LiberaFluid2D*.cs",
+        "Plugins/Unity/Editor/Tests/Fields/LiberaFluid2D*",
         "Editor/Assets/Nodes/Fluid2D.json"
       ],
       "dependsOn": ["gpu-particles", "shader-sdk", "world-field"],
@@ -3281,6 +3280,7 @@
         "flow_map": {},
         "off_and_on": {},
         "fluid_2d_drawn": {},
+        "ribbon_repeats": {},
         "fluid_2d_consumers": {
           "godot": ["fluid_2d_draw_consumers_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaFluid2DDrawConsumersVerification.Run", "LiberaFx.Unity.Editor.LiberaFluidDecalVerification.Run"],

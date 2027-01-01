@@ -16,6 +16,7 @@
     "render": {
       "cpuParticles": 1,
       "ownerDrawRows": 1,
+      "proceduralResources": 1,
       "sortGroups": 1
     }
   },

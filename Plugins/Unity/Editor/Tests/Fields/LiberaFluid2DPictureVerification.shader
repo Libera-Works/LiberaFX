@@ -1,4 +1,5 @@
-Shader "Libera/Generated Texture"
+// The engine material of a project that shows a Fluid 2D on a model (LiberaFluid2DDrawConsumersVerification).
+Shader "Hidden/Libera/Tests/Fluid Picture"
 {
     Properties
     {

@@ -20,8 +20,6 @@ public static class RibbonRendererCompiler
     public const string HistoryId = "864fea49-8719-4c36-a7d1-1f3000000003";
     /// <summary>#181: a ribbon with nothing on its Material pin draws the engine's built-in vertex-coloured ribbon.</summary>
     public const string DefaultMaterial = "builtin:default-ribbon";
-    /// <summary>A Fluid 2D output bound to the card replaces the ribbon's white texture.</summary>
-    public const string GeneratedTexture = "builtin:generated-texture";
 
     private static bool Is(GraphNodeKind kind, string id, string name) =>
         kind.Value == name || string.Equals(kind.Value, id, StringComparison.OrdinalIgnoreCase);
@@ -189,7 +187,7 @@ public static class RibbonRendererCompiler
     public static object CreateDraw(GraphNodeSnapshot node,
         IReadOnlyDictionary<Guid, GraphNodeSnapshot> nodes,
         ILookup<Guid, GraphConnectionSnapshot> connections,
-        IRenderResourceBindingContext? resources = null, IReadOnlyList<Guid>? instancePath = null, bool generatedTexture = false,
+        IRenderResourceBindingContext? resources = null, IReadOnlyList<Guid>? instancePath = null,
         IReadOnlyDictionary<Guid, IReadOnlyList<Guid>>? instanceScopes = null)
     {
         if (!IsNode(node.Kind))
@@ -303,8 +301,7 @@ public static class RibbonRendererCompiler
         }
         var uv = ReadUv(node, definition);
         // #181: the card's Material pin (after Lift, wired straight from the scope): an Engine Material (its slot,
-        // textures and parameter inputs), a Procedural Material, or nothing (the built-in vertex-coloured ribbon). A Fluid
-        // 2D output bound to the card as its generated texture replaces the white texture.
+        // textures and parameter inputs) or a Procedural Material, which Lift gives to a card that has none (#647).
         var materialEdge = connections[node.Id].SingleOrDefault(edge => edge.TargetPortId == RendererInputs.MaterialPort);
         var engineMaterial = materialEdge is not null && nodes.TryGetValue(materialEdge.SourceNodeId, out var materialSource) &&
             GraphNodeDefinition.Find(materialSource.Kind)?.TypeName == "EngineMaterial" ? materialSource : null;
@@ -344,10 +341,9 @@ public static class RibbonRendererCompiler
             if (materials.Length != 1)
                 throw new InvalidDataException($"Ribbon renderer '{node.Name}': its Engine Material needs exactly one material (slot 0).");
         }
-        var path = generatedTexture ? GeneratedTexture
-            : proceduralMaterial is not null ? SpriteMaterial.Procedural
+        var path = proceduralMaterial is not null ? SpriteMaterial.Procedural
             : engineMaterial is not null ? SpriteMaterial.Engine
-            : DefaultMaterial;
+            : throw new InvalidDataException($"Ribbon renderer '{node.Name}' has no material.");
         var crossRibbon = Parameter(node, "crossRibbon", definition).GetBoolean();
         var cameraFacing = Parameter(node, "cameraFacing", definition).GetBoolean();
         var ribbonMode = crossRibbon ? "cross" : "single";

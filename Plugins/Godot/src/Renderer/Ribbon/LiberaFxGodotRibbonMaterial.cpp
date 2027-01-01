@@ -110,8 +110,7 @@ auto customFormat(bool normals) -> std::int64_t
 
 void bindRepeat(godot::ShaderMaterial& material, std::uint32_t uvMode)
 {
-    material.set_shader_parameter("libera_ribbon_repeat",
-        uvMode == LIBERA_RIBBON_UV_TILE || uvMode == LIBERA_RIBBON_UV_TILE_WORLD ? 1.0 : 0.0);
+    material.set_shader_parameter("libera_ribbon_repeat", ribbon::tiled(uvMode) ? 1.0 : 0.0);
 }
 
 void bindValues(godot::ShaderMaterial& material, const godot::Ref<godot::Texture2D>& texture, std::uint32_t width,

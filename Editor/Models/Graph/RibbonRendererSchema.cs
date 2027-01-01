@@ -77,21 +77,23 @@ public static class RibbonRendererSchema
         !GraphLayers.IsLayer(node.Kind) && node.ChildGraph is { } child &&
         (IsContainer(node.Kind) && child.Nodes.Any(item => Is(item.Kind)) || Contains(child)));
 
-    // #562: a CPU card without a material that takes the camera's exposure out: a Procedural Material that does it, the colour of the point and
-    // Exposure Compensation. A GPU card has the setting in its own strip shader.
-    private static GraphNodeSnapshot? Compensation(GraphNodeSnapshot card, List<GraphConnectionSnapshot> connections)
+    /// <summary>
+    /// #647 (docs/design/plain-material.md): what a CPU card without a material draws with, a white Procedural Material, which the
+    /// engines multiply by the colour of the point. It takes the camera's exposure out as the card says. The cards of a scope with the same exposure share one. A GPU card still draws
+    /// with its own strip shader.
+    /// </summary>
+    internal static GraphNodeSnapshot Plain(GraphNodeSnapshot card)
     {
-        if (card.Kind != CpuKind || card.Parameters?.FirstOrDefault(parameter => parameter.Id == "exposureCompensation") is not { } given) return null;
-        var amount = given.Value.GetDouble();
+        var amount = card.Parameters?.FirstOrDefault(parameter => parameter.Id == "exposureCompensation")?.Value.GetDouble() ?? 0;
         if (amount is not (>= 0 and <= 1)) throw new InvalidDataException($"Ribbon renderer '{card.Name}' needs an exposure compensation of 0 to 1.");
-        if (amount == 0 || connections.Any(edge => edge.TargetNodeId == card.Id && edge.TargetPortId == RendererInputs.MaterialPort)) return null;
         var definition = GraphNodeDefinition.All.Single(item => ProceduralResourceSchema.Name(item.Kind) == "ProceduralMaterial");
         Guid Id(string role) => new(System.Security.Cryptography.SHA256.HashData(
-            System.Text.Encoding.UTF8.GetBytes($"LiberaFx.ribbon-exposure.v1:{card.Id:D}:{role}")).AsSpan(0, 16), true);
-        var ends = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.ExposureCompensationKind, 1);
+            System.Text.Encoding.UTF8.GetBytes($"LiberaFx.plain-ribbon.v1:{card.Id:D}:{role}")).AsSpan(0, 16), true);
+        var white = ProceduralResourceSchema.CreatePixel(1, 0) with { Id = Id("colour") }; // the engines multiply by the ribbon's colour
+        var ends = ProceduralResourceSchema.CreatePixel(ProceduralResourceSchema.ExposureCompensationKind, 1) with { Id = Id("exposure") };
         ends.Values[0] = (float)amount;
-        return ProceduralGraph.WithRecipe(new(Id("material"), definition.Kind, card.Name, card.X - 240, card.Y, definition.PortType, definition.PortCategory),
-            ProceduralResourceSchema.Default("ProceduralMaterial") with { Operations = [ProceduralResourceSchema.CreatePixel(37, 0) with { Id = Id("colour") }, ends with { Id = Id("exposure") }], OutputRegister = 2 });
+        return ProceduralGraph.WithRecipe(new(Id("material"), definition.Kind, "Plain ribbon", card.X - 240, card.Y, definition.PortType, definition.PortCategory),
+            ProceduralResourceSchema.Default("ProceduralMaterial") with { Operations = amount == 0 ? [white] : [white, ends], OutputRegister = amount == 0 ? 1u : 2 });
     }
 
     /// <summary>
@@ -113,6 +115,7 @@ public static class RibbonRendererSchema
         bool IsWorldIdentity(Guid source) => source == composed || byId.TryGetValue(source, out var provider) && WorldOriginLowering.IsProvider(provider);
         var nodes = new List<GraphNodeSnapshot>();
         var connections = scope.Connections.ToList();
+        var plain = new Dictionary<double, GraphNodeSnapshot>(); // by the exposure that is taken out
         foreach (var original in scope.Nodes)
         {
             var node = original;
@@ -166,10 +169,15 @@ public static class RibbonRendererSchema
                     var topology = !named || !direct ? null
                         : scope.Connections.FirstOrDefault(edge => edge.TargetNodeId == node.Id && edge.TargetPortId == EffectPlaceLowering.TopologyMatrixPort);
                     // The one wire of the card: beside it the Direct Draw has the world identity only, which may be split into rows here.
-                    if (Compensation(card, connections) is { } own)
+                    if (card.Kind == CpuKind && !connections.Any(edge => edge.TargetNodeId == card.Id && edge.TargetPortId == RendererInputs.MaterialPort))
                     {
-                        nodes.Add(own);
-                        connections.Add(new(own.Id, card.Id, RendererInputs.MaterialPort, "value"));
+                        var exposure = card.Parameters?.FirstOrDefault(parameter => parameter.Id == "exposureCompensation")?.Value.GetDouble() ?? 0;
+                        if (!plain.TryGetValue(exposure, out var material))
+                        {
+                            plain.Add(exposure, material = Plain(card));
+                            nodes.Add(material);
+                        }
+                        connections.Add(new(material.Id, card.Id, RendererInputs.MaterialPort, "value"));
                     }
                     if (topology is not null) connections.Add(topology with { TargetNodeId = card.Id, TargetPortId = "drawMatrix" });
                     else connections.AddRange(matrix

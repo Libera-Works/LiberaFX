@@ -128,8 +128,8 @@ public static class DirectDrawTests
         CpuParticleSchema.ValidateContext(ribbonGraph);
         var ribbonLowered = DirectDrawSchema.Lower(ribbonGraph);
         Require(ribbonLowered.Nodes.All(node => node.Id != ribbonDraw.Id) && ribbonLowered.Nodes.Any(node => node.Id == ribbonCard.Id) &&
-            ribbonLowered.Connections.Count(edge => edge.TargetNodeId == ribbonCard.Id) == 2,
-            "A ribbon-only Direct Draw becomes a Ribbon renderer with its points and Draw Matrix.");
+            ribbonLowered.Connections.Count(edge => edge.TargetNodeId == ribbonCard.Id) == 3,
+            "A ribbon-only Direct Draw becomes a Ribbon renderer with its points, its Draw Matrix and the plain material (#647).");
         var ribbonRender = System.Text.Json.Nodes.JsonNode.Parse(SpawnableGroupPackage.Compile(ribbonGraph).RootRenderConfiguration)!;
         var ribbonNode = ribbonRender["cpuParticles"]!.AsArray().Single(node => (string)node!["kind"]! == "ribbon")!;
         Require(((string)ribbonNode["renderGraph"]!).Length > 0 && ribbonNode["drawMatrixRowNodeIds"]!.AsArray().Count == 4,

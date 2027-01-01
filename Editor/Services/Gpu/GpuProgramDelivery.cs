@@ -298,7 +298,11 @@ public sealed record GpuExecutablePayload(int Version, IReadOnlyList<GpuExecutab
     public IReadOnlyList<Guid?>? ParentScopes { get; init; }
 }
 public sealed record GpuGeneratedRenderTexture(Guid NodeId, int Slot, string Name, int Association, int Index,
-    Guid ProducerNodeId, string OutputId, bool MainTexture);
+    Guid ProducerNodeId, string OutputId)
+{
+    /// <summary>#647: a field of the package until the Unreal plugin reads no main texture any more.</summary>
+    public bool MainTexture => false;
+}
 public sealed record GpuDrawTextureTarget(Guid NodeId, string NodeName, string ParameterId, string ParameterName);
 public sealed record GpuContainerDiagnostic(Guid NodeId, GpuDiagnostic Diagnostic);
 
@@ -413,16 +417,20 @@ public static class GpuProgramDeliveryService
                 }
                 var parameter = definition is null ? null : RenderNodeSchema.Read(definition, target!.Parameters)
                     .FirstOrDefault(item => item.Id == consumer.ParameterId && item.Kind == "texture");
-                var main = consumer.ParameterId == "assetPath" && definition is not null && RibbonRendererSchema.Is(definition.Kind);
-                if (definition is null || (!main && parameter is null) || (main && consumer.OutputId != "ColorOutput") || !slots.Add((consumer.TargetNodeId, consumer.ParameterId)) ||
+                if (definition is not null && RibbonRendererSchema.Is(definition.Kind))
+                {
+                    errors.Add(new(producer.Id, new("GeneratedDrawBinding", $"The fluid '{producer.Name}' is bound to the Ribbon Renderer '{target!.Name}' itself, and only a material shows a picture. " +
+                        "Remove the binding, connect a Procedural Material with a Texture node to the renderer, and bind the fluid to that texture.")));
+                    continue;
+                }
+                if (definition is null || parameter is null || !slots.Add((consumer.TargetNodeId, consumer.ParameterId)) ||
                     consumer.OutputId is not ("DyeOutput" or "ColorOutput" or "FieldOutput"))
                 {
                     errors.Add(new(producer.Id, new("GeneratedDrawBinding", "Generated texture target must be a unique supported draw/texture slot in the same scope.")));
                     continue;
                 }
                 producers.Add(producer.Id);
-                result.Add(new(target!.Id, parameter?.Slot ?? 0, parameter?.Name ?? "", parameter?.Association ?? 2,
-                    parameter?.Index ?? -1, producer.Id, consumer.OutputId, main));
+                result.Add(new(target!.Id, parameter.Slot, parameter.Name, parameter.Association, parameter.Index, producer.Id, consumer.OutputId));
             }
         }
         if (result.Count > 64)
@@ -464,8 +472,6 @@ public static class GpuProgramDeliveryService
                 targets.AddRange(MaterialTextures(node).Select(port => new GpuDrawTextureTarget(node.Id, node.Name, port, "Texture " + ProceduralResourceSchema.TextureSlot(port))));
             // Render nodes, and Engine Materials feeding a Direct Draw / particle renderer's Material pin.
             if (definition is null || !(RenderProgramBindings.IsRenderNode(node.Kind) || definition.TypeName == "EngineMaterial")) continue;
-            if (RibbonRendererSchema.Is(definition.Kind))
-                targets.Add(new(node.Id, node.Name, "assetPath", ""));
             foreach (var parameter in RenderNodeSchema.Read(definition, node.Parameters).Where(parameter => parameter.Kind == "texture"))
                 targets.Add(new(node.Id, node.Name, parameter.Id, parameter.Name));
         }

@@ -99,8 +99,7 @@ struct Resource
     std::unique_ptr<ProceduralMesh> mesh;
     std::unique_ptr<ProceduralPackageRenderer::ModelAnimation> animation; // #351: then there is no native
     std::uint64_t animationBytes = 0;
-    // The evaluated texture. A material's is made on the first request (resolveResourceTexture, or a texture that reads
-    // it): a draw that runs the program in its pixels never needs it (#300).
+    // The evaluated texture. A material's is made on the first request (a texture that reads it): a draw that runs the program in its pixels never needs it (#300).
     std::unique_ptr<ProceduralGpu> gpu;
     Ref<Texture2D> file; // #357: the asset that shows the texture instead; then there is no gpu
     auto texture() const -> Ref<Texture2D> { return file.is_valid() ? file : gpu ? Ref<Texture2D>(gpu->texture()) : Ref<Texture2D>{}; }
@@ -593,32 +592,6 @@ auto ProceduralPackageRenderer::bindMaterial(const std::uint8_t* container, std:
         return true;
     }
     return false;
-}
-
-auto ProceduralPackageRenderer::resolveResourceTexture(const std::uint8_t* container, std::uint64_t instance,
-    const std::string& resourceId, godot::Ref<godot::Texture2D>& outTexture) const -> const procedural_adapter::Definition*
-{
-    if (!impl_ || resourceId.empty())
-    {
-        return nullptr;
-    }
-    auto targetContainer = procedural_godot::Id{};
-    if (container)
-    {
-        std::memcpy(targetContainer.data(), container, targetContainer.size());
-    }
-    if (const auto* scope = impl_->find(targetContainer, instance))
-    {
-        const auto found = scope->resources.find(resourceId);
-        if (found == scope->resources.end() || !found->second || found->second->mesh || !ensureTexture(*found->second))
-        {
-            return nullptr;
-        }
-        outTexture = found->second->texture();
-        const auto& def = found->second->native->definition();
-        return outTexture.is_valid() ? &def : nullptr;
-    }
-    return nullptr;
 }
 
 auto ProceduralPackageRenderer::resolveModelMesh(const std::uint8_t* container, std::uint64_t instance,

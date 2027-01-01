@@ -44,7 +44,7 @@ namespace LiberaFx.Unity.Editor
                     Require(package, "Compiled package import failed.");
                     if (mode.StartsWith("generated-material", StringComparison.Ordinal))
                     {
-                        fixtureMaterial = new Material(Resources.Load<Material>("LiberaGeneratedTextureMaterial"));
+                        fixtureMaterial = new Material(Shader.Find("Hidden/Libera/Tests/Fluid Picture"));
                         fixtureMaterial.SetFloat("_LiberaGeneratedPremultiplied", mode.EndsWith("-dye", StringComparison.Ordinal) ? 1 : 0);
                         fixtureMaterial.SetFloat("_LiberaGeneratedFields", mode.EndsWith("-fields", StringComparison.Ordinal) ? 1 : 0);
                         fixtureMesh = new Mesh();

@@ -15,7 +15,7 @@ namespace LiberaFx.Unity
     {
         public string nodeId;
         public string kind;
-        public string proceduralTexture, proceduralMaterial;
+        public string proceduralMaterial;
         public string assetPath;
         public LiberaFxRenderMaterialPayload[] materials;
         public LiberaFxRenderInputPayload[] inputs;
