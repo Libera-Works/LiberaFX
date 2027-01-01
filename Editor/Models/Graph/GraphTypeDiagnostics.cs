@@ -10,15 +10,15 @@ public static class GraphTypeDiagnostics
 {
     public static IReadOnlyList<GraphTypeDiagnostic> Analyze(GraphSnapshot graph,
         IEnumerable<GraphNodeDefinition>? availableDefinitions = null, bool includeChildren = true,
-        IReadOnlyDictionary<Guid, GraphNodeDefinition>? resolvedDefinitions = null, NodePlace place = NodePlace.Effect)
+        IReadOnlyDictionary<Guid, GraphNodeDefinition>? resolvedDefinitions = null, NodePlace place = NodePlace.Effect, OuterNames? outer = null)
     {
         var result = new List<GraphTypeDiagnostic>();
         var conversions = new GraphConversionRegistry(availableDefinitions ?? GraphNodeDefinition.All);
-        void Visit(GraphSnapshot current, NodePlace here)
+        void Visit(GraphSnapshot current, NodePlace here, OuterNames? names)
         {
             var nodes = current.Nodes.ToDictionary(item => item.Id);
             var effective = ReferenceEquals(current, graph) && resolvedDefinitions is not null
-                ? resolvedDefinitions : GraphPolymorphism.Resolve(current);
+                ? resolvedDefinitions : GraphPolymorphism.Resolve(current, names);
             foreach (var connection in current.Connections)
             {
                 var source = effective[connection.SourceNodeId].GetOutputPortType(connection.SourcePortId);
@@ -30,9 +30,9 @@ public static class GraphTypeDiagnostics
                     { Conversion = conversions.Resolve(source, target) });
             }
             foreach (var node in includeChildren ? nodes.Values : Enumerable.Empty<GraphNodeSnapshot>())
-                if (node.ChildGraph is not null) Visit(node.ChildGraph, NodeAvailability.ChildPlace(node, here));
+                if (node.ChildGraph is not null) Visit(node.ChildGraph, NodeAvailability.ChildPlace(node, here), OuterNames.Of(current, node.Kind));
         }
-        Visit(graph, place);
+        Visit(graph, place, outer);
         return result;
     }
 

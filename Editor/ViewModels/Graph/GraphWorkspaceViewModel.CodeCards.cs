@@ -89,7 +89,7 @@ public sealed partial class GraphWorkspaceViewModel
     {
         var definition = GraphNodeDefinition.Find(GraphNodeKind.GraphGroup)!;
         var byId = level.Nodes.ToDictionary(node => node.Id);
-        var types = GraphPolymorphism.Resolve(level);
+        var types = GraphPolymorphism.Resolve(level, CurrentOuterNames());
         var nodes = level.Nodes.Where(node => ids.Contains(node.Id)).ToList();
         var taken = nodes.Select(node => node.Name).ToHashSet(StringComparer.Ordinal);
         var wires = new List<GraphConnectionSnapshot>();

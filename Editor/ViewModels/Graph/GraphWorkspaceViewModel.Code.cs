@@ -177,7 +177,7 @@ public sealed partial class GraphWorkspaceViewModel
         var (old, pins) = (Pins(before), Pins(level));
         bool Fits(GraphConnectionSnapshot wire)
         {
-            try { GraphValidator.Validate(now with { Connections = [.. now.Connections.Where(other => Pin(other) is null), wire], Nodes = now.Nodes }); return true; }
+            try { ValidateLevel(now with { Connections = [.. now.Connections.Where(other => Pin(other) is null), wire], Nodes = now.Nodes }); return true; }
             catch (Exception error) when (error is InvalidDataException or InvalidOperationException or ArgumentException or KeyNotFoundException) { return false; }
         }
         var kept = now.Connections.Where(wire => Pin(wire) is not { } pin || old.GetValueOrDefault(pin) == pins.GetValueOrDefault(pin) || Fits(wire)).ToList();

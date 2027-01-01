@@ -76,7 +76,7 @@ public sealed partial class GraphWorkspaceViewModel
         }
         var plannedNodes = nodesByKey.Values.Select(PlannedSnapshot).ToArray();
         var types = GraphPolymorphism.Resolve(new GraphSnapshot(plannedNodes, wires.Select(item =>
-            new GraphConnectionSnapshot(item.Wire.Source.Id, item.Wire.Target.Id, item.Wire.TargetPortId, item.Wire.SourcePortId)).ToArray()));
+            new GraphConnectionSnapshot(item.Wire.Source.Id, item.Wire.Target.Id, item.Wire.TargetPortId, item.Wire.SourcePortId)).ToArray()), CurrentOuterNames());
         foreach (var node in nodesByKey.Values) node.ApplyResolvedDefinition(types[node.Id]);
 
         // Then wire by wire, by the rule of a single wire (WireProblem), against the graph and the wires before it.

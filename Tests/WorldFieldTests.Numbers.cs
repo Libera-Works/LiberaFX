@@ -1,6 +1,9 @@
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services.Mcp;
 using LiberaFx.Services.Preview;
+using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
 
@@ -115,6 +118,7 @@ internal static partial class WorldFieldTests
         var roomy = Wired(effect with { Nodes = [.. effect.Nodes, wide, far], Connections = [.. effect.Connections, Gives(wide, far, "in")] },
             GraphLayers.FieldKind, "extent", [use, half], [Gives(use, half, "a", "out")]);
         GraphValidator.ValidateDocument(roomy);
+        OuterNameInTheEditor(roomy, use.Id, half.Id);
         foreach (var told in new[] { named, roomy })
         {
             var text = LiberaFx.Converter.Language.EffectPrinter.Print(told).Write();
@@ -205,6 +209,33 @@ internal static partial class WorldFieldTests
                 count++;
             }
         Require(count > 35, $"Every number of a Field was played, got {count}.");
+    }
+
+    // The Field graph that is open in the editor knows the names of the graph around and their types: a plan may wire one to a vector pin,
+    // and the MCP says which value a node there gives.
+    private static void OuterNameInTheEditor(GraphSnapshot graph, Guid use, Guid half)
+    {
+        Require(GraphTypeDiagnostics.Analyze(graph).Count == 0, "A vector of the graph around is no type problem, seen from there.");
+        var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
+        workspace.InitializeFromSnapshot(graph);
+        var active = new ActiveGraphProvider(workspace);
+        string Answer(Task<string> asked)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            return asked.GetAwaiter().GetResult();
+        }
+        Require(workspace.EnterLayer(GraphLayer.Field), "The Field graph opens.");
+        foreach (var (node, pin) in new[] { (use, "out"), (half, "") })
+        {
+            var told = Answer(LiberaFxMcpTools.DescribeRuntimeOutputs(active, node.ToString()));
+            Require(told.Contains(node.ToString(), StringComparison.OrdinalIgnoreCase) && told.Contains("FloatX3", StringComparison.Ordinal), $"The value of a node that reads the graph around: {told}");
+        }
+        workspace.ApplyPlan(new LiberaGraphEditPlan([
+            new("name", new("NamedRerouteUsage"), "Room", 0, 400, [Parameter("name", "string", "room")]),
+            new("field", new("WorldFieldPublishAttractor"), "Other", 600, 400, [Parameter("fieldName", "string", "Other")])],
+            [new("name", "field", "extent", "out")]));
+        Require(workspace.Nodes.Single(node => node.Name == "Room").Definition.PortType == "FloatX3" && workspace.Connections.Count(wire => wire.Source.Name == "Room") == 1,
+            "A plan wires a vector of the graph around to a vector pin.");
     }
 
     // The Strength of a fluid as a Field: the fluid leaves its Field graph, and the number stays with its row.

@@ -21,6 +21,13 @@ public sealed partial class GraphWorkspaceViewModel
     }
     private (GraphSnapshot? Around, OuterNames? Names) _outerNames;
 
+    /// <summary>Checks a state of the open graph by itself; a Field graph may use the names of the graph around.</summary>
+    internal void ValidateLevel(GraphSnapshot level)
+    {
+        if (CurrentOuterNames() is { } names) GraphValidator.Validate(level, [], 0, CurrentOwnerKind(), names);
+        else GraphValidator.Validate(level);
+    }
+
     public static string PlaceLabel(NodePlace place) => LocalizationService.Shared.Get("NodeAvailability.Place." + place);
 
     public static string AvailabilityMessage(NodeAvailabilityProblem problem) => problem.PortType is { } type

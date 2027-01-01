@@ -227,11 +227,11 @@ public sealed partial class LiberaFxMcpTools
             ? GraphEnumDefinition.All.GetValueOrDefault(enumId)?.QualifiedName : null;
 
     // #466: a value that is not set is left out, and a child graph is only named: most answers are read for the graph that is open.
-    private static JsonObject EncodeGraph(GraphSnapshot snapshot, bool childGraphs = false)
+    private static JsonObject EncodeGraph(GraphSnapshot snapshot, bool childGraphs = false, OuterNames? outer = null)
     {
         if (snapshot.Code is not null) return EncodeCode(snapshot);
         var graph = JsonSerializer.SerializeToNode(childGraphs ? snapshot : snapshot with { Nodes = [.. snapshot.Nodes.Select(WithoutChild)] }, GraphOptions)!.AsObject();
-        AddTypes(snapshot, graph["nodes"]!.AsArray(), childGraphs);
+        AddTypes(snapshot, graph["nodes"]!.AsArray(), childGraphs, outer);
         return graph;
     }
 
@@ -281,14 +281,14 @@ public sealed partial class LiberaFxMcpTools
         return isOutermost ? new() { ["short"] = true, ["nodes"] = nodes } : new() { ["nodes"] = nodes };
     }
 
-    private static void AddTypes(GraphSnapshot graph, JsonArray nodes, bool childGraphs)
+    private static void AddTypes(GraphSnapshot graph, JsonArray nodes, bool childGraphs, OuterNames? outer)
     {
-        var resolved = GraphPolymorphism.Resolve(graph);
+        var resolved = GraphPolymorphism.Resolve(graph, outer);
         for (var index = 0; index < graph.Nodes.Count; index++)
         {
             var snapshot = graph.Nodes[index];
             var node = nodes[index]!.AsObject();
-            AddType(snapshot, node, childGraphs);
+            AddType(snapshot, node, childGraphs, graph);
             AddRerouteType(snapshot, node, resolved);
         }
     }
@@ -305,7 +305,7 @@ public sealed partial class LiberaFxMcpTools
         node["effectivePortCategory"] = definition.PortCategory.ToString();
     }
 
-    private static void AddType(GraphNodeSnapshot snapshot, JsonObject node, bool childGraphs)
+    private static void AddType(GraphNodeSnapshot snapshot, JsonObject node, bool childGraphs, GraphSnapshot? around = null)
     {
         node["typeName"] = GraphNodeDefinition.TryFind(snapshot.Kind.Value, out var definition)
             ? definition!.TypeName : snapshot.Kind.Value;
@@ -316,7 +316,7 @@ public sealed partial class LiberaFxMcpTools
         if (snapshot.ChildGraph is { } child)
         {
             if (child.Code is not null) node["childGraph"] = EncodeCode(child);
-            else if (childGraphs) AddTypes(child, node["childGraph"]!["nodes"]!.AsArray(), childGraphs);
+            else if (childGraphs) AddTypes(child, node["childGraph"]!["nodes"]!.AsArray(), childGraphs, around is null ? null : OuterNames.Of(around, snapshot.Kind));
             else node["childGraph"] = ShortGraph(child);
         }
     }

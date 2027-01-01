@@ -114,7 +114,7 @@ public sealed partial class LiberaFxMcpTools
     public static async Task<string> GetGraph(ActiveGraphProvider activeGraph,
         [Description("True reads the child graphs whole too, at every level; that can be very long.")] bool childGraphs = false) =>
         await ChatMcpExecution.InvokeAsync(
-            () => EncodeGraph(activeGraph.Graph.CreateCurrentSnapshot(), childGraphs).ToJsonString(JsonOptions));
+            () => EncodeGraph(activeGraph.Graph.CreateCurrentSnapshot(), childGraphs, activeGraph.Graph.CurrentOuterNames()).ToJsonString(JsonOptions));
 
     [McpServerTool(Name = "libera_graph_enter", Destructive = false, OpenWorld = false)]
     [Description("Open a child graph for editing: a Graph Group, a Spawnable Group, a particle or its stages, a layer container (FieldLayer, TopologyLayer, AttributeLayer), a card that owns a graph (material, texture, model, Custom Topology, Point Attributes), or by name \"localField\", \"localTopology\" or \"constraint\". Returns the graph like libera_graph_read. In the help: which nodes belong into the Local Field and Local Topology graphs.")]
@@ -127,26 +127,26 @@ public sealed partial class LiberaFxMcpTools
             if (nodeId == "localField")
             {
                 if (!graph.EnterCurrentLocalFieldGraph()) throw new McpException("The Local Field graph cannot be opened (read-only document?).");
-                return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
+                return EncodeGraph(graph.CreateCurrentSnapshot(), outer: graph.CurrentOuterNames()).ToJsonString(JsonOptions);
             }
             if (nodeId == "localTopology")
             {
                 if (!graph.EnterCurrentLocalTopologyGraph()) throw new McpException("The Local Topology graph cannot be opened (read-only document?).");
-                return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
+                return EncodeGraph(graph.CreateCurrentSnapshot(), outer: graph.CurrentOuterNames()).ToJsonString(JsonOptions);
             }
             if (nodeId == "constraint")
             {
                 if (!graph.EnterCurrentParticleConstraint()) throw new McpException("The Constraint cannot be opened (read-only document?).");
-                return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
+                return EncodeGraph(graph.CreateCurrentSnapshot(), outer: graph.CurrentOuterNames()).ToJsonString(JsonOptions);
             }
             if (ConnectCard(graph, nodeId) is { } card && graph.CurrentParticle() is { } particle)
             {
                 graph.EnterConnectCard(particle.ParentPath, particle.Particle.Id, card);
-                return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
+                return EncodeGraph(graph.CreateCurrentSnapshot(), outer: graph.CurrentOuterNames()).ToJsonString(JsonOptions);
             }
             var node = FindNode(graph, nodeId);
             if (!graph.EnterGraph(node)) throw new McpException(WhyNotEntered(graph, node));
-            return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
+            return EncodeGraph(graph.CreateCurrentSnapshot(), outer: graph.CurrentOuterNames()).ToJsonString(JsonOptions);
         });
 
     private static string WhyNotEntered(GraphWorkspaceViewModel graph, GraphNodeViewModel node)
@@ -170,7 +170,7 @@ public sealed partial class LiberaFxMcpTools
                 throw new McpException("Already at the root graph.");
             }
             graph.NavigateToGraph(graph.GraphPath.Count - 1);
-            return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
+            return EncodeGraph(graph.CreateCurrentSnapshot(), outer: graph.CurrentOuterNames()).ToJsonString(JsonOptions);
         });
 
     // #398: the package goes to a game, so Core loads it once, as in every export, and counts the graphics memory of its scopes.
@@ -332,8 +332,9 @@ public sealed partial class LiberaFxMcpTools
             var workspace = activeGraph.Graph;
             var node = FindNode(workspace, nodeId);
             var snapshot = workspace.CreateCurrentSnapshot();
-            GraphValidator.Validate(snapshot);
-            var problems = GraphTypeDiagnostics.Analyze(snapshot);
+            workspace.ValidateLevel(snapshot);
+            var names = workspace.CurrentOuterNames();
+            var problems = GraphTypeDiagnostics.Analyze(snapshot, outer: names);
             if (problems.Count != 0) throw new McpException("Fix graph type mismatches before resolving runtime outputs.");
             // The program that plays: matrices are typed values in it, and only the ones of the host are rows.
             var program = GraphPolymorphism.LowerWithOutputs(GroupBoundaryLowering.LowerGroupContents(snapshot), typedMatrices: true);
@@ -365,7 +366,7 @@ public sealed partial class LiberaFxMcpTools
                         GraphMatrixTypes.IsMatrix(item.PortType) ? "value" : null, item.PortType))
                 }, JsonOptions);
             }
-            var definition = GraphPolymorphism.Resolve(snapshot)[node.Id];
+            var definition = GraphPolymorphism.Resolve(snapshot, names)[node.Id];
             var ports = definition.OutputPorts?.Select(port => (string?)port.Id).ToArray() ?? [null];
             if (ports.Any(port => definition.GetOutputPortType(port) is not ("Float" or "FloatX2" or "FloatX3" or "FloatX4" or "Color" or "Matrix" or "Matrix3x3" or "Matrix3x4" or "Matrix4x4")))
                 throw new McpException("Runtime value bindings are available only for numeric and Matrix output pins.");
@@ -862,7 +863,7 @@ public sealed partial class LiberaFxMcpTools
         var node = EncodeNode(specification);
         if (specification.Kind.Value == "Reroute")
         {
-            AddRerouteType(specification, node, GraphPolymorphism.Resolve(snapshot));
+            AddRerouteType(specification, node, GraphPolymorphism.Resolve(snapshot, graph.CurrentOuterNames()));
         }
         return node.ToJsonString(JsonOptions);
     }

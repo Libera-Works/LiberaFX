@@ -26,7 +26,7 @@ public sealed partial class LiberaFxMcpTools
             if (nodeIds is null || nodeIds.Length == 0) throw new McpException("Select nodes to move.");
             if (!graph.MoveNodesIntoGraph(nodeIds.Select(id => FindNode(graph, id)), FindNode(graph, groupId)))
                 throw new McpException("The nodes cannot be moved into this child graph.");
-            return EncodeGraph(graph.CreateCurrentSnapshot()).ToJsonString(JsonOptions);
+            return EncodeGraph(graph.CreateCurrentSnapshot(), outer: graph.CurrentOuterNames()).ToJsonString(JsonOptions);
         });
 
     [McpServerTool(Name = "libera_graph_set_curve", Destructive = false, OpenWorld = false)]
