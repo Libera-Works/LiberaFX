@@ -240,8 +240,8 @@ namespace LiberaFx.Unity
                 // Angle fade: none at 180 degrees, else fading over the last tenth before Max angle.
                 if (maxAngle < 180)
                 {
-                    startAngleProperty?.SetValue(projector, maxAngle * 0.9f);
-                    endAngleProperty?.SetValue(projector, maxAngle);
+                    startAngleProperty?.SetValue(projector, ProjectorAngle(maxAngle * 0.9f));
+                    endAngleProperty?.SetValue(projector, ProjectorAngle(maxAngle));
                 }
                 projectors.Add(projector);
                 setters.Add((Setter<Vector3>(sizeProperty, projector), Setter<float>(fadeProperty, projector)));
@@ -250,6 +250,14 @@ namespace LiberaFx.Unity
                 nearest.Add(false);
             }
             return projectors[index];
+        // #647: URP's decal shader takes 45 * (1 - cosine) squared for the angle in degrees between a surface and the decal
+        // (ShaderPassDecal.hlsl), so a projector told 45 ends at 90. This is what to tell it for a true angle.
+        private static float ProjectorAngle(float degrees)
+        {
+            var part = 1 - Mathf.Cos(degrees * Mathf.Deg2Rad);
+            return 45 * part * part;
+        }
+
         }
 
         private static Action<T> Setter<T>(PropertyInfo property, Component projector) =>

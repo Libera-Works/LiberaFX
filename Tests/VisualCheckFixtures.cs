@@ -28,6 +28,16 @@ internal static class VisualCheckFixtures
         var gpuPicture = GpuDecalPicture(out var pictureDecal);
         File.WriteAllBytes(Path.Combine(directory, "decal-picture-gpu.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(gpuPicture)));
         File.WriteAllLines(Path.Combine(directory, "decal-picture-gpu.nodes.txt"), [$"Decals {pictureDecal:D}"]);
+        // #647 Max angle 45, on the CPU and on the GPU (Tests/Engines/decal_angle.py).
+        File.WriteAllBytes(Path.Combine(directory, "decal-angle-cpu.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(DecalFixtures.Steep(45))));
+        foreach (var lean in new[] { 0, 20, 55 })
+            File.WriteAllBytes(Path.Combine(directory, $"decal-angle-gpu-{lean}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(GpuDecal([2, 3, 2], 45, out _, lean))));
+        File.WriteAllBytes(Path.Combine(directory, "decal-bright.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(DecalFixtures.Grey(2))));
+        // Tests/Engines/decal_glow.py: with an Engine Material, whose Color may be brighter than white.
+        foreach (var (name, decal) in new[] { ("cpu-1", DecalFixtures.Grey(1)), ("cpu-2", DecalFixtures.Grey(2)), ("gpu-1", GpuDecal([2, 1, 2], DecalRenderer.DefaultMaxAngle, out _)),
+                     ("gpu-2", GpuDecal([2, 1, 2], DecalRenderer.DefaultMaxAngle, out _, light: 2)) })
+            File.WriteAllBytes(Path.Combine(directory, $"decal-glow-{name}.lfxp"),
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithDecalMaterial(decal, "/Game/LiberaTests/DecalGlow.DecalGlow"))));
         ProjectRendererFixture.Write(directory);
         LightsFixture.Write(directory);
         // The twin sprites live (one particle each) on the native runtime.
@@ -99,23 +109,48 @@ internal static class VisualCheckFixtures
     // #438 decal-picture-gpu.lfxp: one GPU decal of 6 x 1 x 3 m at the origin, not turned, with the Engine Material of decal-box.lfxp.
     private static GraphSnapshot GpuDecalPicture(out Guid particle)
     {
-        static GraphNodeSnapshot Make(string typeName, string id, string type, object value)
+        return WithDecalMaterial(GpuDecal([6, 1, 3], DecalRenderer.DefaultMaxAngle, out particle), "/Game/LiberaTests/DecalBox.DecalBox");
+    }
+
+    // The one Decal Renderer of the graph, of a Direct Draw or a GPU particle, draws with this Engine Material.
+    private static GraphSnapshot WithDecalMaterial(GraphSnapshot graph, string identity)
+    {
+        var (owner, card) = graph.Nodes.SelectMany(node => (node.ChildGraph?.Nodes ?? []).Select(child => (node, child)))
+            .Single(pair => GraphNodeDefinition.Find(pair.child.Kind)?.TypeName is "CpuParticleDecalRenderer" or "GpuParticleDecalRenderer");
+        var material = MakeNode("EngineMaterial", "materialSchema", "string",
+            RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, identity, "Decal", [])]));
+        return graph with
         {
-            var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == typeName);
-            return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
-                Parameters: [new(id, type, JsonSerializer.SerializeToElement(value))]);
-        }
+            Nodes = [.. graph.Nodes, material],
+            Connections = [.. graph.Connections, new(material.Id, owner.Id, RendererInputs.OuterPin(owner.ChildGraph!, card.Id, RendererInputs.MaterialPort)!, "value")]
+        };
+    }
+
+    private static GraphNodeSnapshot MakeNode(string typeName, string id, string type, object value)
+    {
+        var definition = GraphNodeDefinition.All.Single(item => item.Namespace == "LiberaFx" && item.TypeName == typeName);
+        return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory,
+            Parameters: [new(id, type, JsonSerializer.SerializeToElement(value))]);
+    }
+
+    // One white decal of a GPU particle at the origin, size metres large, leaning forward by lean degrees.
+    private static GraphSnapshot GpuDecal(double[] size, double maxAngle, out Guid particle, double lean = 0, double light = 1)
+    {
+        var (sine, cosine) = Math.SinCos(lean * Math.PI / 180);
         var graph = ParticleEmission.Complete(GpuDecalRowFixture.Create());
+        // One alone: the light of two at a place adds up.
         var source = CardEmission.With(graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind), 0, 1);
         var state = GpuParticleEditorService.ReadState(source);
         var child = GpuRenderGraph.Synchronize(source.ChildGraph, state, source.Id);
         var card = RenderGraphSchema.WithDefault(child.Nodes.Single(node => GpuRenderGraph.IsRenderer(node.Kind)));
         var render = card.ChildGraph!;
         var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-        (string Port, GraphNodeSnapshot Node)[] constants = [("position", Make("FloatX3", "value", "vector3", new[] { 0.0, 0, 0 })),
-            ("size", Make("FloatX3", "value", "vector3", new[] { 6.0, 1, 3 })), ("color", Make("Color", "value", "color", new[] { 1.0, 1, 1, 1 }))];
+        (string Port, GraphNodeSnapshot Node)[] constants = [("position", MakeNode("FloatX3", "value", "vector3", new[] { 0.0, 0, 0 })),
+            ("yAxis", MakeNode("FloatX3", "value", "vector3", new[] { 0, cosine, sine })), ("zAxis", MakeNode("FloatX3", "value", "vector3", new[] { 0, -sine, cosine })),
+            ("size", MakeNode("FloatX3", "value", "vector3", size)), ("color", MakeNode("Color", "value", "color", new[] { light, light, light, 1 }))];
         card = card with
         {
+            Parameters = [.. (card.Parameters ?? []).Where(item => item.Id != "maxAngle"), new("maxAngle", "float", JsonSerializer.SerializeToElement(maxAngle))],
             ChildGraph = render with
             {
                 Nodes = [.. render.Nodes, .. constants.Select(item => item.Node)],
@@ -125,14 +160,8 @@ internal static class VisualCheckFixtures
         };
         child = child with { Nodes = [.. child.Nodes.Select(node => node.Id == card.Id ? card : node)] };
         var gpu = source with { ChildGraph = child };
-        var material = Make("EngineMaterial", "materialSchema", "string",
-            RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, "/Game/LiberaTests/DecalBox.DecalBox", "Decal box", [])]));
         particle = gpu.Id;
-        return graph with
-        {
-            Nodes = [.. graph.Nodes.Select(node => node.Id == gpu.Id ? gpu : node), material],
-            Connections = [.. graph.Connections, new(material.Id, gpu.Id, RendererInputs.OuterPin(child, card.Id, RendererInputs.MaterialPort)!, "value")]
-        };
+        return graph with { Nodes = [.. graph.Nodes.Select(node => node.Id == gpu.Id ? gpu : node)] };
     }
 
     private static void Check(int result) { if (result != 0) throw new InvalidOperationException($"Native call failed: {result}."); }

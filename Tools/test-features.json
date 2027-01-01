@@ -4980,7 +4980,8 @@
           "byHand": "the materials of the project are written in the language of each engine"
         },
         "decal_off": {},
-        "decal_box": {}
+        "decal_box": {},
+        "decal_angle": {}
       },
       "smoke": {
         "dotnet": ["--decal-renderer"],

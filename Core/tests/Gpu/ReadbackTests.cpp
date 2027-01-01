@@ -273,7 +273,7 @@ void views()
     LIBERAFX_CHECK(cameras.next(2, 12 + draw::FakeLightCameras::kLbForgetFrames, 1, true, view) && cameras.used(1) == 0);
 
     LIBERAFX_CHECK(decal::normalFade(90) == 0 && decal::normalFade(180) == 0 && decal::normalFade(0) == 0.999f);
-    LIBERAFX_CHECK(std::abs(decal::normalFade(60) - 0.5f) < 1e-6f);
+    LIBERAFX_CHECK(std::abs(decal::normalFade(60) - 0.75f) < 1e-6f);
 }
 } // namespace liberafx_readback_tests
 

@@ -22,18 +22,6 @@
 
 namespace liberafx::godot_adapter {
 
-namespace cpu_decals_detail {
-
-// Max angle (degrees) as Godot's normal fade: surfaces whose normal is further than maxAngle from the box's Y Axis
-// get no decal. Godot cannot tell surfaces facing away (beyond 90 degrees), so 90 and more project on all.
-auto normalFade(double maxAngle) -> float
-{
-    if (!(maxAngle < 90)) return 0;
-    return static_cast<float>(std::clamp(std::cos(maxAngle * 3.14159265358979323846 / 180), 0.0, 0.999));
-}
-
-} // namespace cpu_decals_detail
-
 auto PackageRenderRenderer::readCpuDecal(const draw::Draw& described, const TextureBindings& textureBindings,
     const MaterialBindings& materialBindings, const std::vector<GeneratedGpuDrawTexture>* generated,
     CpuParticleDraw& draw) -> Result
@@ -180,7 +168,7 @@ auto PackageRenderRenderer::placeCpuDecals(SpawnableHost& host, const CpuParticl
     if (!server) return Result::NotReady;
     auto world = worldOf(node);
     const auto scenario = world.is_valid() ? world->get_scenario() : godot::RID{};
-    const auto fade = cpu_decals_detail::normalFade(draw.decalMaxAngle);
+    const auto fade = decal::normalFade(draw.decalMaxAngle);
     while (renderable.decals.size() < count)
     {
         auto decal = OwnedRenderingRid(server->decal_create());

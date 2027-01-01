@@ -60,7 +60,7 @@ The decal covers every surface inside the box. Make the box only as deep as need
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| Max angle | 180 | Surfaces whose normal is further than this many degrees from the box's Y Axis get no decal. 180 projects on everything in the box; around 60 keeps a ground decal off walls. Must be more than 0 and at most 180. |
+| Max angle | 180 | Surfaces whose normal is further than this many degrees from the box's Y Axis get no decal. 180 projects on everything in the box; around 60 keeps a ground decal off walls. Must be more than 0 and at most 180. It works in Godot below 90, and in Unity with a decal shader whose graph has **Angle Fade** on; Unreal Engine has none ([Engine differences](engine-differences.md#notes)). |
 
 ## Material
 
