@@ -80,6 +80,13 @@ internal static class FixedStepFixtures
         var owned = OwnerFollowGraph();
         GraphValidator.ValidateDocument(owned);
         OwnerFollowGroups(owned, SpawnableGroupPackage.Compile(owned));
+        foreach (var (output, what) in new[] { ("offset", "the matrix of a draw"), ("height", "a part of the matrix"), ("owner", "the matrix of the owner") })
+        {
+            var named = ThroughNamedReroute(owned, output);
+            GraphValidator.ValidateDocument(named);
+            try { OwnerFollowGroups(named, SpawnableGroupPackage.Compile(named)); }
+            catch (Exception error) { throw new InvalidOperationException($"With {what} through a Named Reroute: {error.Message}", error); }
+        }
         TopologyLayerTests.FixedStepRibbonDraws(SpawnableGroupPackage.Compile(TopologyLayerTests.FixedStepRibbons())); // #277
         Console.WriteLine("PASS owner-attached Draw Matrices are listed in ownerDrawRows (#283)");
     }
@@ -106,6 +113,25 @@ internal static class FixedStepFixtures
             new(owner.Id, gpu.Id, "drawMatrix", "value"),
             new(owner.Id, world.Id, "emitterMatrix", "value")
         ])) with { FixedStepRate = OwnerFollowRate };
+    }
+
+    // The same effect with one value through a Named Reroute, which is only another way to draw its wire. "height" is the position of "offset" as a node of its own.
+    private static GraphSnapshot ThroughNamedReroute(GraphSnapshot graph, string output)
+    {
+        if (output == "height")
+        {
+            var height = Plain("FloatX3", "height", new NodeParameterSnapshot("value", "vector3", JsonSerializer.SerializeToElement(new[] { 0d, 2d, 0d })));
+            graph = graph with { Nodes = [.. graph.Nodes, height], Connections = [.. graph.Connections, new(height.Id, graph.Nodes.Single(node => node.Name == "offset").Id, "position", GraphNodeDefinition.Find(height.Kind)!.OutputPorts?[0].Id)] };
+        }
+        var source = graph.Nodes.Single(node => node.Name == output).Id;
+        var name = new NodeParameterSnapshot("name", "string", JsonSerializer.SerializeToElement("kept"));
+        var (declaration, usage) = (Plain("NamedRerouteDeclaration", "declaration", name), Plain("NamedRerouteUsage", "usage", name));
+        var from = graph.Connections.First(edge => edge.SourceNodeId == source).SourcePortId;
+        return graph with
+        {
+            Nodes = [.. graph.Nodes, declaration, usage],
+            Connections = [.. graph.Connections.Select(edge => edge.SourceNodeId == source ? edge with { SourceNodeId = usage.Id, SourcePortId = "out" } : edge), new(source, declaration.Id, "in", from)]
+        };
     }
 
     private static GraphNodeSnapshot Plain(string type, string name, params NodeParameterSnapshot[] parameters)

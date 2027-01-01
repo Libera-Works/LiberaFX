@@ -15,7 +15,7 @@ internal static class OwnerDrawRows
     public static IReadOnlySet<Guid> Targets(GraphSnapshot graph)
     {
         var targets = new HashSet<Guid>();
-        Scope(graph, new HashSet<Guid>(), targets);
+        Scope(RerouteLowering.Lower(graph), new HashSet<Guid>(), targets); // a reroute, named or not, is only the way of a wire
         return targets;
     }
 
@@ -32,13 +32,12 @@ internal static class OwnerDrawRows
             depends[id] = true; // a cycle counts as dependent
             var result = !nodes.TryGetValue(id, out var node) || OwnerMatrixLowering.IsNode(node.Kind) ||
                 dependentInputs.Contains(id) || node.ChildGraph is not null ||
-                node.Kind.Value is "NamedRerouteUsage" ||
                 incoming[id].Any(edge => Depends(edge.SourceNodeId));
             depends[id] = result;
             return result;
         }
 
-        // The owner's matrix times owner-independent matrices: Owner Matrix, Reroute, Matrix Multiply (parent ×
+        // The owner's matrix times owner-independent matrices: Owner Matrix, Matrix Multiply (parent ×
         // local) and Transform (parent × its own TRS).
         bool Relative(Guid id, int depth = 0)
         {
@@ -48,8 +47,6 @@ internal static class OwnerDrawRows
             GraphConnectionSnapshot? Parent() => inputs.SingleOrDefault(edge => edge.TargetPortId == "parent");
             switch (node.Kind.Value)
             {
-                case "Reroute":
-                    return inputs.Length == 1 && Relative(inputs[0].SourceNodeId, depth + 1);
                 case "MatrixMultiply":
                 case "Transform":
                     return Parent() is { } parent && Relative(parent.SourceNodeId, depth + 1) &&
