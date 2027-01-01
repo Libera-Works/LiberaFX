@@ -678,6 +678,12 @@ internal static class Program
             RunDocumentationCapture(args.Length > 1 ? args[1] : null, PointSetDocumentationCapture.Capture);
             return;
         }
+        if (args is ["--snow-globe"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.SnowGlobeTests.Run();
+            return;
+        }
         if (args is ["--ribbon-documentation"] or ["--ribbon-documentation", _])
         {
             RunDocumentationCapture(args.Length > 1 ? args[1] : null, RibbonDocumentationCapture.Capture);

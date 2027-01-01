@@ -487,6 +487,18 @@ CPU · [概要](procedural.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![CpuSnowGlobe](../images/samples/CpuSnowGlobe.jpg){: loading="lazy"}
+
+CpuSnowGlobe
+{: .doc-card-title}
+
+ゆらして遊ぶスノードーム。プレゼントから恐竜が飛び出して子どもがおどろき、サンタは煙突からすべり落ちています。Signal で雪が舞い上がります。  
+CPU · [World Field](fields.md) · [Vertex Animation](vertex-animation.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![WeatherClouds](../images/samples/WeatherClouds.jpg){: loading="lazy"}
 
 WeatherClouds

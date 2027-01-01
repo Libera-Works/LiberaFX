@@ -1093,11 +1093,11 @@ Built-in sample effects and templates authored in code and shipped as .lfxproj s
 
 - Depends on: `cpu-particles`, `gpu-particles`, `world-field`, `ribbon`, `constraints`, `splines-curves`, `metaball`, `post-process`, `render-targets`, `point-sets`
 - Used by: `emit-patterns`, `past-assets`, `reference-effects`, `sample-checks`
-- Files: `Editor/Services/Assets/BundledSamples.cs`, `Tests/GraphBuilder.cs`, `Tests/TestGraphs.Files.cs`, `Tests/TestGraphs.Common.cs`, `Editor/Assets/Samples/CpuScanDome.lfxproj`, `Tests/ScanDomeTests.cs`, `Editor/Assets/Samples/CpuWaterMagic.lfxproj`, `Tests/WaterMagicTests.cs`, `Editor/Assets/Samples/CpuToonSmoke.lfxproj`, `Tests/ToonSmokeTests.cs`, `Editor/Assets/Samples/WeatherRain.lfxproj`, `Editor/Assets/Samples/WeatherSnow.lfxproj`, `Editor/Assets/Samples/SnowCrystals.lfxproj`, `Editor/Assets/Samples/WeatherClouds.lfxproj`, `Editor/Assets/Samples/WeatherCloudsOpen.lfxproj`, `Tests/WeatherSampleTests.cs`, `Editor/Services/Assets/AssetEffectAuthoring.cs`, `Editor/Services/Assets/GameEffects.cs`, `Editor/Services/Assets/EffectTemplates.cs`, `Editor/Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/SampleSpawnSourceTests.cs`, `Tests/AssetEffectAuthoringTests.cs`, `Tests/SampleFiles.cs`
+- Files: `Editor/Services/Assets/BundledSamples.cs`, `Tests/GraphBuilder.cs`, `Tests/TestGraphs.Files.cs`, `Tests/TestGraphs.Common.cs`, `Editor/Assets/Samples/CpuScanDome.lfxproj`, `Tests/ScanDomeTests.cs`, `Editor/Assets/Samples/CpuWaterMagic.lfxproj`, `Tests/WaterMagicTests.cs`, `Editor/Assets/Samples/CpuToonSmoke.lfxproj`, `Tests/ToonSmokeTests.cs`, `Editor/Assets/Samples/WeatherRain.lfxproj`, `Editor/Assets/Samples/WeatherSnow.lfxproj`, `Editor/Assets/Samples/SnowCrystals.lfxproj`, `Editor/Assets/Samples/WeatherClouds.lfxproj`, `Editor/Assets/Samples/WeatherCloudsOpen.lfxproj`, `Tests/WeatherSampleTests.cs`, `Editor/Assets/Samples/CpuSnowGlobe.lfxproj`, `Tests/SnowGlobeTests.cs`, `Editor/Services/Assets/AssetEffectAuthoring.cs`, `Editor/Services/Assets/GameEffects.cs`, `Editor/Services/Assets/EffectTemplates.cs`, `Editor/Assets/Samples/**`, `Samples/**`, `Tests/ParticleSamplesTests.cs`, `Tests/SampleSpawnSourceTests.cs`, `Tests/AssetEffectAuthoringTests.cs`, `Tests/SampleFiles.cs`
 
 | Layer | Kind | Tests |
 | --- | --- | --- |
-| Logic | .NET | `--particle-samples` (smoke), `--sample-spawn-sources` (smoke), `--asset-render`, `--linked-standard-modules`, `--procedural-program-bytes` |
+| Logic | .NET | `--particle-samples` (smoke), `--sample-spawn-sources` (smoke), `--asset-render`, `--linked-standard-modules`, `--procedural-program-bytes`, `--snow-globe` |
 
 #### Checks of Every Sample (`sample-checks`)
 

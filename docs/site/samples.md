@@ -487,6 +487,18 @@ CPU · [Overview](procedural.md)
 </div>
 <div class="doc-card" markdown="1">
 
+![CpuSnowGlobe](images/samples/CpuSnowGlobe.jpg){: loading="lazy"}
+
+CpuSnowGlobe
+{: .doc-card-title}
+
+A snow globe to shake: a dinosaur pops out of its present, a child is surprised, and Santa has slipped off the chimney. A Signal stirs up the snow.  
+CPU · [World Field](fields.md) · [Vertex Animation](vertex-animation.md)
+{: .doc-card-desc}
+
+</div>
+<div class="doc-card" markdown="1">
+
 ![WeatherClouds](images/samples/WeatherClouds.jpg){: loading="lazy"}
 
 WeatherClouds

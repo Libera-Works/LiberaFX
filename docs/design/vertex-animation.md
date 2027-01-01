@@ -351,6 +351,13 @@ of each butterfly in custom attributes, picks one of the three rounds and a leng
 attribute that the pin Animation of the renderer reads. A longer glide only holds the wings longer. The curves of the way read the same place, so way and
 wings stay together. The seed of the effect is chosen: with it the group stays wide for the first 40 seconds (`--vertex-animation-card` measures it).
 
+**CpuSnowGlobe.** A whole little world in one model with one material. Its vertices are white; the UV of each vertex is a list entry instead: u picks
+one of 54 colors (a Color Ramp with steps), v says how much light was baked there (a second Color Ramp, warm where it is bright and cool in the shade).
+So color and light can be changed in the material, and no texture is needed. The 55,000 triangles move in rigid parts (the dinosaur, the lid, the child,
+Santa, his boot and his pompom), so the card keeps one set of vertices and a few matrices for each of the 30 frames. A part that gets larger or smaller must
+do so evenly in all directions: one uneven scale and the card keeps every vertex of every frame, and the project file is four times as large. The project
+file is the source of the sample; the model file is not in the repository.
+
 Stage 1 changes no drawing and no file that `feat/302-r1`, `feat/367-375-380-land` or the branches of #394 touch, except lists: the
 shader manifests and `Tools/test-features.json`.
 

@@ -6761,6 +6761,7 @@
         "Editor/Assets/Samples/WeatherSnow.lfxproj", "Editor/Assets/Samples/SnowCrystals.lfxproj",
         "Editor/Assets/Samples/WeatherClouds.lfxproj", "Editor/Assets/Samples/WeatherCloudsOpen.lfxproj",
         "Tests/WeatherSampleTests.cs",
+        "Editor/Assets/Samples/CpuSnowGlobe.lfxproj", "Tests/SnowGlobeTests.cs",
         "Editor/Services/Assets/AssetEffectAuthoring.cs",
         "Editor/Services/Assets/GameEffects.cs", "Editor/Services/Assets/EffectTemplates.cs",
         "Editor/Assets/Samples/**",
@@ -6772,7 +6773,7 @@
       ],
       "dependsOn": ["cpu-particles", "gpu-particles", "world-field", "ribbon", "constraints", "splines-curves", "metaball", "post-process", "render-targets", "point-sets"],
       "tests": {
-        "dotnet": ["--particle-samples", "--sample-spawn-sources", "--asset-render", "--linked-standard-modules", "--procedural-program-bytes"]
+        "dotnet": ["--particle-samples", "--sample-spawn-sources", "--asset-render", "--linked-standard-modules", "--procedural-program-bytes", "--snow-globe"]
       },
       "smoke": {
         "dotnet": ["--particle-samples", "--sample-spawn-sources"]
