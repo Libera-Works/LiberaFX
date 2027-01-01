@@ -122,6 +122,7 @@ class FeatureGraph:
         self.views = [(Globs(view['paths']), view) for view in self.data['views']]
         self.shared_styles, self.shared_tests = Globs(self.data['sharedStyles']['paths']), self.data['sharedStyles']['tests']
         self.reads = [(Globs(entry['paths']), entry['test']) for entry in self.data.get('reads', [])]
+        self.at_landing = set(self.data.get('atLanding', {}).get('tests', []))
         self.required, self.everything = (Globs(self.data['ownership'][name]) for name in ('required', 'everything'))
 
     def tests(self, feature: str, kind: str) -> list[str]:
@@ -300,6 +301,7 @@ class Selection:
         self.no_ui_test: list[str] = []
         self.changed = self._changed_paths()
         self.former = self._former_owners()
+        self.at_landing: list[str] = []                      # .NET tests left to the landing run, which plays everything
         self._blocks: list[tuple[set[str], str]] | None = None   # of Tests/Program.cs: its tests, its text
         self.layers = {path: graph.layer(path) for path in self.changed}
         self._select_suites()
@@ -501,6 +503,7 @@ class Selection:
         """For each kind, the tests the changed files need. The layer of a file decides how far it spreads."""
         graph, switches = self.graph, self._program_switches()
         every: set[str] = set()                         # the kinds that run every test
+        asked: set[str] = set()                         # tests of atLanding whose own code changed
         full: list[str] = []                            # changed features whose dependents run their smoke tests of every kind,
         editor: list[str] = []                          # and those whose dependents run only the .NET ones
         for path, layer in self.layers.items():
@@ -524,6 +527,8 @@ class Selection:
             elif owners:
                 called = self._suites_of_class(path) if layer == 'tests' else set()
                 self._add_why('[tests] the switches that call the changed class', path, 'dotnet', called)
+                if layer == 'tests':
+                    asked |= called or {test for owner in owners for test in graph.tests(owner, 'dotnet')}
                 # No code of the product reads a test, so nothing that depends on the owner can break by it (#649). Only when no
                 # .NET test is found that would run the file does it spread like any other.
                 if layer != 'tests' or not (called or any(graph.tests(owner, 'dotnet') for owner in owners)):
@@ -551,6 +556,13 @@ class Selection:
                 if name in reach and 'full' not in hit and not (kind == 'dotnet' and 'editor' in hit):
                     layer = 'full' if name in reach_full else 'editor'
                     self._add_why(f'[{layer}] smoke of {name} (depends on {reach[name]})', '', kind, graph.smoke(name, kind))
+        if not self.request.before_main and 'dotnet' not in every:
+            held = graph.at_landing - asked
+            self.at_landing = sorted({name for why in self.why.values() for name in why.tests.get('dotnet', ())} & held)
+            for why in self.why.values():
+                why.tests = {kind: names - held if kind == 'dotnet' else names for kind, names in why.tests.items()}
+            if self.at_landing:
+                self.notes.append(f"left to the landing run (atLanding): {', '.join(self.at_landing)}")
         self.scope = {kind: sorted({name for why in self.why.values() for name in why.tests.get(kind, ())})
                       for kind in KIND_SUITES if kind not in every}
 

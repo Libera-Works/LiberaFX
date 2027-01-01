@@ -327,7 +327,7 @@ def spread(folder: Path) -> None:
     pictures['tests']['dotnet'] = pictures['smoke']['dotnet'] = ['--picture']
     above = feature('above', 'tested')
     data = {'features': [feature('base'), feature('middle', 'base'), feature('top', 'middle'), feature('other'), tested, above, pictures], 'translations': {'Base': 'base'},
-            'reads': [{'test': '--reader', 'paths': ['base/read.*', 'loose/read.*', 'loose/all.*']}],
+            'reads': [{'test': '--reader', 'paths': ['base/read.*', 'loose/read.*', 'loose/all.*']}], 'atLanding': {'tests': ['--picture']},
             'layers': {'tests': ['Tests/**'], 'ui': ['**/*.axaml', 'Editor/Assets/Translations/**'], 'editor': ['**/Vm*'], 'compiler': [], 'runtime': ['**/*.cpp']},
             'views': [{'paths': ['base/Mapped.axaml'], 'tests': ['--mapped'], 'driven': False}], 'sharedStyles': {'paths': ['App.axaml'], 'tests': ['--styles']},
             'ownership': {'required': ['loose/**'], 'everything': ['loose/all.*']}}
@@ -345,12 +345,12 @@ def spread(folder: Path) -> None:
             ('Editor/Assets/Translations/Base.ja.json', ['--base-view'], [], ''), ('new/View.axaml', ['--styles'], [], 'unassigned'),
             ('loose/a.cpp', None, None, 'unassigned'),
             # #649: a shared file of the runtime runs the smoke test of every feature, and who reads the file itself.
-            ('loose/all.cpp', [f'--{name}-s' for name in ('above', 'base', 'middle', 'other', 'tested', 'top')] + ['--picture', '--reader'], None, ''),
+            ('loose/all.cpp', [f'--{name}-s' for name in ('above', 'base', 'middle', 'other', 'tested', 'top')] + ['--reader'], None, ''),
             ('base/read.cpp', every_base + smokes + ['--reader'], ['base', 'base_s', 'middle_s', 'top_s'], ''),
-            # A test spreads to no dependent.
+            # A test spreads to no dependent; the picture of a feature waits for the landing run unless its own code changed.
             ('Tests/made-up.txt', ['--tested', '--tested-s', '--tested-view'], ['tested', 'tested_s'], ''),
-            ('Tests/MadeUpCapture.cs', ['--picture'], ['pictures', 'pictures_s'], ''), ('pictures/a.cpp', ['--picture'], ['pictures', 'pictures_s'], ''),
-            ('other/a.cpp', ['--above-s', '--other', '--other-s', '--other-view', '--picture', '--tested-s'], ['above_s', 'other', 'other_s', 'pictures_s', 'tested_s'], ''), ('loose/VmA.cs', None, [], 'unassigned')):
+            ('Tests/MadeUpCapture.cs', ['--picture'], ['pictures', 'pictures_s'], ''), ('pictures/a.cpp', [], ['pictures', 'pictures_s'], ''),
+            ('other/a.cpp', ['--above-s', '--other', '--other-s', '--other-view', '--tested-s'], ['above_s', 'other', 'other_s', 'pictures_s', 'tested_s'], ''), ('loose/VmA.cs', None, [], 'unassigned')):
         found = Selection(paths.REPOSITORY, own_map, made_up, Request(paths=[path]))
         noted = [name for name in ('no_ui_test', 'unassigned') if getattr(found, name)]
         given = suite_run.scope_values(found)['dotnetSwitches']   # #649: the runner takes no names for nothing, and --all for every suite

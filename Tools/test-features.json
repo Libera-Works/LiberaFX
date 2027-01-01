@@ -16,7 +16,7 @@
     "sharedStyles: styles every view uses (EditorChrome.axaml, App.axaml); a change runs only these few representative UI suites.",
     "ownership: required = areas where every tracked file must belong to a feature (checked by Select-Tests.py --check; an unowned file there is warned by name); everything = files that deliberately run every test (shared test harness); they need no feature. A feature that owns such a file narrows it to the tests of its owners, so Select-Tests.py --check refuses that unless the feature gives the reason: \"narrows\": { \"<file>\": \"<why these tests are enough>\" }.",
     "A file of ownership.everything under Core runs the .NET smoke test of every feature instead of every .NET test, because .NET reaches Core only through the native library (#649); ctest and the engines still run everything. So every feature with .NET tests has a smoke test. A deleted file keeps the owners that the map at the base gave it.",
-    "reads: .NET tests that read files which belong to other features, with the reason. A change of these files runs them too.",
+    "reads: .NET tests that read files which belong to other features, with the reason. A change of these files runs them too. atLanding: .NET tests that a lane leaves to the landing run.",
     "unassigned: switches/tests that are not part of any feature's suite (fixture writers that regen-fixtures.py does not run, engine-bound runners, child processes, manual captures and measurements). Select-Tests.py --check fails when an entry of smokes.json or verifications.json, an Unreal test, or a .NET switch that a full .NET run plays (every_suite in Tools/liberatools/program_switches.py) is in neither a feature nor this list.",
     "Node definitions (Editor/Assets/Nodes/*.json) are assigned to the feature that owns the node; generic math nodes belong to builtin-nodes."
   ],
@@ -135,6 +135,11 @@
     { "test": "--particle-parity", "paths": ["Editor/Assets/Nodes/**", "Editor/Assets/Modules/**", "Tests/Fixtures/ParticleParity/**"],
       "why": "It compares the definitions of the nodes, cards and modules of CPU and GPU particles with the lists in docs/design/cpu-gpu-parity.md. On 2027-01-01 a changed particle card left the lists old." }
   ],
+  "atLanding": {
+    "why": "They make the pictures of the manual and prove only that this still works, for minutes in every lane (#649). The landing run and the run before main play everything (--all), so a broken capture is seen before it lands. A change of a capture's own code still runs that capture.",
+    "tests": ["--cpu-particle-documentation", "--editor-documentation", "--fluid-2d-documentation", "--gpu-documentation", "--point-set-documentation",
+              "--ribbon-documentation", "--noise-documentation", "--procedural-documentation", "--write-pictures-documentation", "--feature-documentation"]
+  },
   "translations": {
     "Conversion": "file-conversion",
     "Formula": "effect-language",
