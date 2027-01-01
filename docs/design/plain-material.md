@@ -131,12 +131,40 @@ That was the state before #647. Godot is the example that ran, and only Unity an
 - **The pixel, whole.** Unity: `LiberaDrawParticle.hlsl` and the passes of the shared shaders, with blend, sides and depth set by the material as today. Unreal: the masters `M_Procedural_Ribbon_*`, which ship.
 - **Not the vertices.** A sprite is a unit quad with one matrix. A quad of a strip has four corners of its own, so a matrix cannot say it, and an instance for each of a million segments would fill the engine's scene.
 - **Unity:** a strip shader with the passes of `Libera/Sprite` (forward, depth, depth with normals), whose vertex reads points and segments by the number of the vertex. `DrawProceduralIndirect` stays. An opaque or masked ribbon then writes depth, as the mesh does now.
-- **Unreal:** a vertex factory of our own that reads the same three buffers, in the effect's primitive in place of the mesh's buffers. It is compiled only for the eight ribbon masters, by a usage that no other material has; no material of a project gets one shader more. The mesh's permutation of these masters is then not needed by the GPU, only by the CPU's ribbons. **To measure before it lands:** that the first ribbon with a cold cache does not come later than today.
+- **Unreal:** a vertex factory of our own that reads the same three buffers; see [Unreal](#unreal-decided-2027-01-02-not-built).
+
+### Unreal, decided 2027-01-02, not built
+
+Read in the source of UE 5.9 and in the plugin; nothing of it has run.
+
+| Piece | How |
+| --- | --- |
+| The draw | `FLiberaGpuMetaballSurface` stays the primitive of a ribbon. With a Procedural Material it gets a vertex factory `FLiberaGpuStripVertexFactory` in place of its vertex and index buffers, and the topology's own indirect arguments (`Counters`, from word 4). No pass expands a mesh, and its 25 MB are not made |
+| The vertex | `LiberaTopologyCornerAt` of Core (`GpuTopologyStripCorner.lsl`), the function that the strip and the mesh use already. The factory's shader only hands its corner to the engine: place, tangent frame, UV, colour, and segment and place along it for the particle values |
+| The mirror of an owner | as the mesh today: the primitive turns the sides |
+| Until the strips are built | no draw, as the mesh today |
+| Mobile, and materials of a project | the mesh's message and nothing else changes: an Engine Material keeps the mesh, because a project's material would need our factory's shaders |
+
+**Which materials get its shaders.** Unreal asks each factory for each material and has no mark that a plugin can add. So the eight ribbon masters get two marks that no project sets together, *Used with Lidar Point Cloud* and *Used with Virtual Heightfield Mesh*, and the factory compiles only where it finds both. The factories of these two marks are in plugins that are off by default, so as a rule the marks bring no shaders of their own. The engine also needs its default materials with every factory, for the time in which a master compiles; they are part of the number below.
+
+**With the draw list and without it.** A ribbon stays a primitive of its own in both cases: it is one indirect draw with its own buffers, so there is nothing to join. It takes one thing from outside, its place in the order.
+
+- Without the list: the effect's sort priority and the order of its card, by the function that the mesh's primitive uses today.
+- With the list: the same two numbers from the ribbon's entry. The list's executor sets them and never sees the strip's buffers.
+
+So the factory, the shader, the masters and the primitive are the same, and the only difference is who calls the setter.
+
+**To measure before it lands**
+
+1. The number of added shaders: those of the eight masters and of the default materials, with the plugin in and out.
+2. The first ribbon with a cold cache, today and after, as the time until it is seen and the longest frame. A player sees it as a stall, so it must not be longer than today.
+3. The pictures of every sample with a GPU ribbon, before and after; the changed ones go to the user.
+4. The time of the card for one long ribbon: the expansion goes, and the vertex shader reads three buffers for each corner.
 
 ### Order among what is transparent
 
 Unity and Godot: as today, by the effect's queue and priority. Unreal: the ribbon is an element of the effect's primitive, so it has the effect's sort priority and the order of its card, where today's strip is drawn after all other translucency. That is a difference in pictures, and the release notes say it.
-With the draw list (#574) Core names the ribbon as it names a sprite; **Unreal's part waits for the decision about the trial of that list.** One thing was seen there that belongs to the list and not here: two systems of GPU sprites with the same order change places in Unity.
+With the draw list (#574) Core names the ribbon as it names a sprite. Unreal's part is designed for both cases and is started when the trial of that list is decided. One thing was seen there that belongs to the list and not here: two systems of GPU sprites with the same order change places in Unity.
 
 ### The limit
 
@@ -147,7 +175,7 @@ The mesh holds 65,536 quads (`kLbRibbonSurfaceMaxVertices`); a cross ribbon has 
 1. The message, in Core, for the mesh (`gpu_payload::ribbonMeshNotice`, in the warning that every engine asks a host for; limit `gpu-ribbon-mesh`). Built. A Procedural Material on a GPU ribbon still has the mesh in Unreal until step 4, and the message speaks of it there too: Unreal says so when it asks (`SpawnableHost::rendererWarning(true)`); step 4 takes that word away.
 2. One corner function in Core's shaders, with equal pictures: `GpuTopologyStripCorner.lsl`. Built.
 3. Unity: Procedural Materials on the strip, `LiberaProcedural.shader` with the keyword `LIBERA_RIBBON_STRIP` (`LiberaDrawVertex.hlsl`). One side or both is the pixel's question, as in Godot. Built.
-4. Unreal, after the decision about the draw list.
+4. Unreal, as a landing of its own, after the decision about the draw list.
 5. The compiler adds the plain material to a GPU ribbon without one. `LiberaGpuTopologyDraw.shader` goes, and Godot loses its branch without a program. This comes after step 4: before it, a plain ribbon in Unreal would get the mesh and its limit.
 
 **Questions, red or green before each:** the pictures of `ribbon_drawn`, `ribbon_material`, `ribbon_repeats`, `gpu_topology` and `topology_ribbon`; a ribbon of 70,000 segments, whose end is seen (red today with a Procedural Material in Unity and Unreal); in Unreal a sprite of a later card in front of the ribbon (red today without a material).
