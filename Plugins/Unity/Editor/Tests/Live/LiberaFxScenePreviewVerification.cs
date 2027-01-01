@@ -19,7 +19,9 @@ namespace LiberaFx.Unity.Editor
     /// - the Scene view camera is the effect's camera input and draws red, green and blue;
     /// - Place at: the preview follows a GameObject as it moves and plays there (out of the view: no colour), and World
     ///   origin brings it back;
-    /// - Dispose leaves nothing behind. LIBERAFX_SCENE_PREVIEW_ARTIFACTS keeps the captures. Exits the Editor (0 = pass).
+    /// - Dispose leaves nothing behind;
+    /// - an effect with GPU particles that goes by a delete, by an Undo or with its scene gives back its player and its pool slots
+    ///   (gpu-children-small.lfxp). LIBERAFX_SCENE_PREVIEW_ARTIFACTS keeps the captures. Exits the Editor (0 = pass).
     /// </summary>
     public static class LiberaFxScenePreviewVerification
     {
@@ -27,6 +29,7 @@ namespace LiberaFx.Unity.Editor
         const string RootName = "LIBERA FX preview";
         const string ScenePath = "Assets/LiberaFxScenePreviewCheck.unity";
         static readonly List<string> failures = new List<string>();
+        static byte[] gpuPackage;
         static int others; // effects that play since before, from another verification in the same editor
 
         public static void Run()
@@ -39,6 +42,7 @@ namespace LiberaFx.Unity.Editor
                 var path = Path.Combine(directory, "quality-lod.lfxp");
                 Require(File.Exists(path), "Missing fixture " + path);
                 var package = File.ReadAllBytes(path);
+                gpuPackage = File.ReadAllBytes(Path.Combine(directory, "gpu-children-small.lfxp"));
                 Verify(package, "builtin");
                 var urp = LiberaVisualScene.CreateUrp(out var note);
                 if (urp == null)
@@ -63,12 +67,13 @@ namespace LiberaFx.Unity.Editor
             LiberaVerification.End(failure == null ? 0 : 1);
         }
 
-        // An effect that plays in edit mode, whose object the user deletes in the Hierarchy.
-        static void PlayAndDelete(byte[] package, Camera camera, string label)
+        // An effect that plays in edit mode, whose object goes: Unity calls no OnDisable and no OnDestroy there.
+        static void PlayAndLose(byte[] package, Camera camera, string label, bool gpu, Action<GameObject> lose)
         {
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(package);
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            var (slots, pending) = (LiberaGpuPool.Read().usedSlots, LiberaGpuParticleRuntime.PendingRetirements);
             var owner = new GameObject("Deleted effect");
             owner.SetActive(false);
             var effect = owner.AddComponent<LiberaFxEffect>();
@@ -77,9 +82,24 @@ namespace LiberaFx.Unity.Editor
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, label + ": " + effect.LastError);
             Check(LiberaFxEditModeEffects.Count == others + 1, label + ": an effect that plays in edit mode is known.");
-            Object.DestroyImmediate(owner);
+            var particles = Array.Empty<LiberaGpuParticleRuntime>();
+            if (gpu)
+            {
+                Require(effect.SendSignal("Child", Vector3.zero) == NativeResult.Ok, label + ": " + effect.LastError);
+                for (var frame = 1; frame <= 12; ++frame)
+                    Require(effect.AdvancePreview(frame / 60.0) == NativeResult.Ok, label + ": " + effect.LastError);
+                particles = effect.GpuParticles();
+                Check(particles.Length > 0 && Array.TrueForAll(particles, item => item.IsConfigured) && LiberaGpuPool.Read().usedSlots > slots,
+                    label + ": GPU particles play and hold slots of the pools (" + particles.Length + ").");
+            }
+            lose(owner);
+            Check(!owner && !effect, label + ": the object is gone.");
             LiberaFxEditModeEffects.ReleaseDestroyed(); // the editor does it in its next update
             Check(LiberaFxEditModeEffects.Count == others && effect.PlayingHost == null, label + ": a deleted effect was not released.");
+            Check(Array.TrueForAll(particles, item => !item.IsConfigured), label + ": GPU particles of a deleted effect were not released.");
+            var left = LiberaGpuPool.Read().usedSlots;
+            var waits = LiberaGpuParticleRuntime.PendingRetirements - pending; // a slot that was drawn waits for the GPU
+            Check(left <= slots + waits, label + $": {left - slots} pool slots are still held and {waits} wait for the GPU.");
             Object.DestroyImmediate(asset);
             Object.DestroyImmediate(bindings);
         }
@@ -152,7 +172,19 @@ namespace LiberaFx.Unity.Editor
             Check(left == 0, label + ": Dispose left " + left + " preview GameObjects.");
             // In edit mode Unity calls no OnDestroy, so the buffers of an effect stay unless somebody releases them.
             Check(LiberaFxEditModeEffects.Count == others, label + ": " + (LiberaFxEditModeEffects.Count - others) + " effects of the preview were not released.");
-            PlayAndDelete(package, camera, label);
+            PlayAndLose(package, camera, label + ", deleted", false, Object.DestroyImmediate);
+            PlayAndLose(gpuPackage, camera, label + ", GPU, deleted", true, Object.DestroyImmediate);
+            PlayAndLose(gpuPackage, camera, label + ", GPU, undone", true, owner =>
+            {
+                Undo.RegisterCreatedObjectUndo(owner, "Create effect");
+                Undo.PerformUndo();
+            });
+            PlayAndLose(gpuPackage, camera, label + ", GPU, scene closed", true, owner =>
+            {
+                var second = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                EditorSceneManager.MoveGameObjectToScene(owner, second);
+                EditorSceneManager.CloseScene(second, true);
+            });
             Object.DestroyImmediate(camera.gameObject);
         }
 
