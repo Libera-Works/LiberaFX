@@ -96,11 +96,15 @@ internal static class CompiledPreviewProtocolTests
                 SignalRequestSequence = sends
             };
         var package = new PackagePreviewSender();
-        var bindings = new BindingsPackagePreviewSender();
+        var bindings = new PackagePreviewSender("unity_preview_signals", withBindings: true);
+        var plain = package.Prepare(Publication(1, 0), false)!.Bytes.AsSpan(CompiledPreviewProtocol.HeaderSize);
+        var wrapped = bindings.Prepare(Publication(1, 0), false)!.Bytes.AsSpan(CompiledPreviewProtocol.HeaderSize);
+        Require(wrapped[..4].SequenceEqual("LFXU"u8) && wrapped[(8 + BitConverter.ToInt32(wrapped[4..8]))..].SequenceEqual(plain),
+            "with bindings the package is the same, after the bindings.");
         foreach (var (name, prepare, sent) in new (string, Func<PreviewPublication, CompiledPreviewMessage?>, Action<CompiledPreviewMessage>)[]
                  {
                      ("package", publication => package.Prepare(publication, false), package.Sent),
-                     ("packageWithBindings", publication => bindings.Prepare(publication, false, null), bindings.Sent)
+                     ("packageWithBindings", publication => bindings.Prepare(publication, false), bindings.Sent)
                  })
         {
             var program = prepare(Publication(1, 0))!;
@@ -129,11 +133,11 @@ internal static class CompiledPreviewProtocolTests
         graph.SetParameter(graph.Nodes.Single(), "value", JsonSerializer.SerializeToElement(4d));
         var after = graph.CreateSnapshot();
         var package = new PackagePreviewSender();
-        var bindings = new BindingsPackagePreviewSender();
+        var bindings = new PackagePreviewSender("unity_preview_signals", withBindings: true);
         foreach (var (name, prepare, sent) in new (string, Func<PreviewPublication, CompiledPreviewMessage?>, Action<CompiledPreviewMessage>)[]
                  {
                      ("package", publication => package.Prepare(publication, false), package.Sent),
-                     ("packageWithBindings", publication => bindings.Prepare(publication, false, null), bindings.Sent)
+                     ("packageWithBindings", publication => bindings.Prepare(publication, false), bindings.Sent)
                  })
         {
             var sequence = 0L;

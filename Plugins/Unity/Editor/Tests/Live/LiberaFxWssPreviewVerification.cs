@@ -167,8 +167,8 @@ namespace LiberaFx.Unity.Editor
             using (var link = new LiberaFxTestPreviewLink(effect))
             {
                 const string first = "00112233-4455-6677-8899-aabbccddeeff", second = "ffeeddcc-bbaa-9988-7766-554433221100";
-                Require(link.Feed(Program(1, new byte[] { 1 }), Control("{\"type\":\"unity_preview_signals\",\"requests\":[{\"nodeId\":\"" + first +
-                    "\"},{\"nodeId\":\"" + second + "\"}]}"), Playback(2, 1, 0.1)) && !link.AskedForPackage, "Editor Send broke the connection.");
+                Require(link.Feed(Program(1, new byte[] { 1 }), Control("{\"type\":\"unity_preview_signals\",\"sequence\":\"2\",\"timeSeconds\":0.1," +
+                    "\"baseSequence\":\"0\",\"requests\":[{\"sequence\":\"1\",\"nodeId\":\"" + first + "\"},{\"sequence\":\"2\",\"nodeId\":\"" + second + "\"}]}"), Playback(2, 1, 0.1)) && !link.AskedForPackage, "Editor Send broke the connection.");
                 Require(string.Join(" ", effect.Signals) == first + " " + second, "Editor Send fired " + string.Join(" ", effect.Signals));
             }
         }

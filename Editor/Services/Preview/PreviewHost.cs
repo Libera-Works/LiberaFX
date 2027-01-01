@@ -435,7 +435,6 @@ public sealed class PreviewHost : IDisposable
     {
         EngineDefinition? senderEngine = null;
         var package = new PackagePreviewSender();
-        var bindingsPackage = new BindingsPackagePreviewSender();
         GraphSnapshot? resourceGraph = null;
         ResourceIdentityRenderContext? resourceContext = null;
         var resourceFailed = false;
@@ -465,10 +464,8 @@ public sealed class PreviewHost : IDisposable
             if (!ReferenceEquals(senderEngine, engineDefinition))
             {
                 senderEngine = engineDefinition;
-                package = new PackagePreviewSender(preview.SignalControl);
-                bindingsPackage = new BindingsPackagePreviewSender(preview.SignalControl);
+                package = new PackagePreviewSender(preview.SignalControl, preview.Framing == EnginePreview.PackageWithBindings);
             }
-            var withBindings = preview.Framing == EnginePreview.PackageWithBindings;
             var force = Interlocked.Exchange(ref client.ForceSnapshot, 0) != 0;
             if (displayedDocument is not null && displayedDocument != publication.DocumentId)
             {
@@ -502,8 +499,7 @@ public sealed class PreviewHost : IDisposable
                 var supportsParameterDelta = preview.ParameterDeltaCapability is not { } deltaCapability ||
                     _assets?.Supports(id, deltaCapability) == true;
                 using var _ = client.Compiles(publication);
-                message = withBindings ? bindingsPackage.Prepare(publication, force, resourceContext, supportsCurveDelta, engineDefinition.Id) :
-                    package.Prepare(publication, force, resourceContext, supportsCurveDelta, supportsParameterDelta, engineDefinition.Id);
+                message = package.Prepare(publication, force, resourceContext, supportsCurveDelta, supportsParameterDelta, engineDefinition.Id);
             }
             catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
             {
@@ -553,8 +549,7 @@ public sealed class PreviewHost : IDisposable
                     }
                 }
                 await SendSerializedAsync(socket, client, message.Bytes, WebSocketMessageType.Binary, cancellation);
-                if (withBindings) bindingsPackage.Sent(message);
-                else package.Sent(message);
+                package.Sent(message);
             }
             if (publication.Playback is { } playback && (Moves(playback) || lastMotion is not null))
             {

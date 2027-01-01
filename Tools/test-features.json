@@ -5976,7 +5976,6 @@
         "Tests/PackageLoadCheckTests.cs",
         "Editor/Services/Native/GpuMemoryCheck.cs", "Tests/GpuMemoryCheckTests.cs",
         "Editor/Services/Preview/PreviewProtocol.cs",
-        "Editor/Services/Preview/BindingsPackagePreviewSender.cs",
         "Editor/Services/Preview/ViewerDiscovery.cs",
         "Editor/ViewModels/Panels/PreviewPaneViewModel.cs",
         "Editor/Views/Panels/PreviewPaneView*",

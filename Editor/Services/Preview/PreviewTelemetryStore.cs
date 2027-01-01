@@ -480,19 +480,17 @@ public sealed class PreviewTelemetryStore
                 if (ids.Distinct().Count() != ids.Length) throw new InvalidOperationException("Duplicate watch IDs.");
                 break;
             default:
-                // Editor Send: each engine definition names its signal control; its framing fixes the shape.
+                // Editor Send: each engine definition names its signal control; the shape is the same for all.
                 var type = root.GetProperty("type").GetString();
-                var preview = EngineTargets.Definitions.Select(engine => engine.Preview)
-                    .FirstOrDefault(item => item?.SignalControl == type) ??
+                if (!EngineTargets.Definitions.Any(engine => engine.Preview?.SignalControl == type))
                     throw new InvalidOperationException("Unknown preview control.");
-                if (preview.Framing == EnginePreview.PackageWithBindings) ValidateBindingsSignals(root);
-                else ValidatePackageSignals(root);
+                ValidateSignals(root);
                 break;
         }
     }
 
-    // Editor Send of the "package" framing: sequence, playback time, base sequence and numbered requests.
-    private static void ValidatePackageSignals(JsonElement root)
+    // Editor Send: sequence, playback time, base sequence and numbered requests.
+    private static void ValidateSignals(JsonElement root)
     {
         if (root.EnumerateObject().Count() != 5)
             throw new InvalidOperationException("Invalid signal control.");
@@ -513,20 +511,6 @@ public sealed class PreviewTelemetryStore
         }
         if (baseSequence > sequence)
             throw new InvalidOperationException("Signal requests exceed their publication sequence.");
-    }
-
-    // Editor Send of the "packageWithBindings" framing: the requests only.
-    private static void ValidateBindingsSignals(JsonElement root)
-    {
-        if (root.EnumerateObject().Count() != 2) throw new InvalidOperationException("Invalid signal control.");
-        var requests = Array(root, "requests", 32).EnumerateArray().ToArray();
-        if (requests.Length is < 1 or > 32) throw new InvalidOperationException("Invalid signal control values.");
-        foreach (var request in requests)
-        {
-            ValidateObject(request);
-            if (request.EnumerateObject().Count() != 1) throw new InvalidOperationException("Invalid signal request.");
-            _ = GuidValue(request.GetProperty("nodeId"));
-        }
     }
 
     private static void ValidateObject(JsonElement value)

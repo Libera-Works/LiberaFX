@@ -159,7 +159,7 @@ public static class EngineResourceTests
             var node = Guid.NewGuid().ToString("D");
             foreach (var control in new[] { "re_preview_signals", "unity_preview_signals" })
                 _ = LiberaFx.Services.Preview.CompiledPreviewProtocol.CreateControl(System.Text.Encoding.UTF8.GetBytes(
-                    $$"""{"type":"{{control}}","requests":[{"nodeId":"{{node}}"}]}"""));
+                    $$"""{"type":"{{control}}","sequence":"2","timeSeconds":0,"baseSequence":"0","requests":[{"sequence":"1","nodeId":"{{node}}"}]}"""));
             var unknown = false;
             try
             {

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -8,11 +9,13 @@ using LiberaFx.Services.Gpu;
 
 namespace LiberaFx.Services.Preview;
 
-// Per-connection package preview sender for the "package" framing (EnginePreview): each Program frame is the
-// LFXP package; Editor Send goes out as the engine's signal control.
-internal sealed class PackagePreviewSender(string signalControl = "godot_preview_signals")
+// What one connection is sent of the shown effect: packages, changed values, the time and Editor Send, the last as the engine's signal
+// control. A Program frame is the LFXP package, or with resource bindings (EnginePreview.PackageWithBindings) "LFXU", the byte count
+// and JSON of the bindings, and the package. The engines read all of it with one part of Core (LbLivePreviewSession).
+internal sealed class PackagePreviewSender(string signalControl = "godot_preview_signals", bool withBindings = false)
 {
-    private const int MaxPackageBytes = 16 * 1024 * 1024 - CompiledPreviewProtocol.HeaderSize;
+    private const int MaxPayloadBytes = 16 * 1024 * 1024 - CompiledPreviewProtocol.HeaderSize;
+    private static readonly JsonSerializerOptions BindingsJson = new(JsonSerializerDefaults.Web);
     private const int MaxSignalRequests = 32;
     private PreviewPublication? _good;
     private PreviewPublication? _failed;
@@ -101,7 +104,8 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
             if (package.RootGpuLifetime is { Known: false }) package = package with { AutoDestroyWhenIdle = false };
             if (engine is not null) package = package.WithRendererLevels(engine); // #391: the preview shows what the engine's export does
             var bytes = SpawnableGroupPackageBinary.Serialize(package);
-            if (bytes.Length > MaxPackageBytes)
+            if (withBindings) bytes = WithBindings(bytes, resources);
+            if (bytes.Length > MaxPayloadBytes)
                 throw new InvalidDataException("The preview package exceeds the 16 MiB packet limit.");
             return CompiledPreviewProtocol.CreatePayload(publication, CompiledPreviewKind.Program, bytes, 0);
         }
@@ -125,6 +129,18 @@ internal sealed class PackagePreviewSender(string signalControl = "godot_preview
         if (message.Kind is CompiledPreviewKind.Program or CompiledPreviewKind.Scene) { _good = message.Publication; _failed = null; }
         else if (message.Kind == CompiledPreviewKind.CompileError) _failed = message.Publication;
         else _failed = null;
+    }
+
+    private static byte[] WithBindings(byte[] package, ResourceIdentityRenderContext? resources)
+    {
+        var bindings = JsonSerializer.SerializeToUtf8Bytes(resources?.UnityPreviewBindings(), BindingsJson);
+        if (bindings.Length > CompiledPreviewProtocol.MaxSceneBytes) throw new InvalidDataException("The resource bindings of the preview are too large.");
+        var payload = new byte[8 + bindings.Length + package.Length];
+        "LFXU"u8.CopyTo(payload);
+        BinaryPrimitives.WriteInt32LittleEndian(payload.AsSpan(4), bindings.Length);
+        bindings.CopyTo(payload, 8);
+        package.CopyTo(payload, 8 + bindings.Length);
+        return payload;
     }
 
     private static bool SameGraph(PreviewPublication a, PreviewPublication b) =>
