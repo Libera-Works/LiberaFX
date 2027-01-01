@@ -172,29 +172,13 @@ public static class ProjectSettingsFile
         MathPrecision.Validate(settings.MathPrecision);
         settings.ValidateOwner();
         if (settings.GlobalGameIo is not null) settings = settings with { GlobalGameIo = Models.Graph.GlobalGameIo.WithIds(settings.GlobalGameIo) };
-        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
-        Directory.CreateDirectory(directory);
-        var temporary = Path.Combine(directory, $".libera-project-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(Version, settings.RenderTargetSlots?.ToList(),
+        WholeFile.Write(path, JsonSerializer.Serialize(new Stored(Version, settings.RenderTargetSlots?.ToList(),
                 settings.SharedPointNames?.ToList(), settings.QualityTiers?.ToList(), settings.DefaultQualityTier,
                 settings.LodPresets?.ToList(), settings.LodTransition, settings.BudgetGroups?.ToList(),
                 settings.MaterialParameters?.ToList(), settings.Owner, settings.NodePacksOff is { Count: > 0 } off ? off.ToList() : null,
                 settings.GlobalGameIo is { Count: > 0 } globals ? globals.ToList() : null,
                 settings.GlobalGameIoFiles is { Count: > 0 } outputs ? outputs.ToList() : null, settings.UndoHistory,
-                settings.TargetRenderers is { Count: > 0 } renderers ? renderers.ToList() : null, settings.MathPrecision), Options) + "\n");
-            File.Move(temporary, path, true);
-            temporary = null;
-        }
-        finally
-        {
-            if (temporary is not null)
-            {
-                try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup; the write reports its own result
-            }
-        }
+                settings.TargetRenderers is { Count: > 0 } renderers ? renderers.ToList() : null, settings.MathPrecision), Options) + "\n", safe: true);
     }
 
     private sealed record Stored(int Version, List<RenderTargetSlot>? RenderTargetSlots, List<SharedPointName>? SharedPointNames,

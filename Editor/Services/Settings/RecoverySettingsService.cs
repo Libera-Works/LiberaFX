@@ -1,4 +1,3 @@
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace LiberaFx.Services.Settings;
@@ -16,14 +15,8 @@ public sealed class RecoverySettingsService : ObservableObject
     internal RecoverySettingsService(string path)
     {
         _path = path;
-        try
-        {
-            if (File.Exists(_path) && new FileInfo(_path).Length <= 4096 &&
-                JsonSerializer.Deserialize<Settings>(File.ReadAllText(_path)) is { } settings)
-                _settings = settings with { Seconds = Intervals.Contains(settings.Seconds) ? settings.Seconds : new Settings().Seconds };
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-        { System.Diagnostics.Trace.TraceWarning("Could not read the recovery settings: {0}", error.Message); }
+        if (WholeFile.ReadJson<Settings>(_path, 4096) is { } settings)
+            _settings = settings with { Seconds = Intervals.Contains(settings.Seconds) ? settings.Seconds : new Settings().Seconds };
     }
 
     public bool IsOn { get => _settings.On; set => Save(_settings with { On = value }); }
@@ -44,9 +37,7 @@ public sealed class RecoverySettingsService : ObservableObject
         if (settings == _settings) return;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.WriteAllText(_path + ".tmp", JsonSerializer.Serialize(settings));
-            File.Move(_path + ".tmp", _path, overwrite: true);
+            WholeFile.WriteJson(_path, settings);
             (_settings, Status) = (settings, "");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Status = error.Message; }

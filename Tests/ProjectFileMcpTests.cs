@@ -88,7 +88,7 @@ internal static class ProjectFileMcpTests
                 Reject(() => ProjectFileMcpTools.Save(first, denied));
                 Reject(() => ProjectFileMcpTools.Open(first, path));
             }
-            Require(!File.Exists(denied) && Directory.GetFiles(directory, ".liberafx-*.tmp").Length == 0,
+            Require(!File.Exists(denied) && Directory.GetFiles(directory, "*.tmp").Length == 0,
                 "Graph-scoped chat must not perform project I/O or leave temporary files.");
             VerifyTransport(first, directory, path);
             Console.WriteLine("Dialog-free MCP project paths, atomic overwrite guards, document preservation and history passed.");

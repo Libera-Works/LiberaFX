@@ -281,7 +281,7 @@ internal static class GpuParticleEditorTests
         try
         {
             var destination = Path.Combine(exportDirectory, "emitter.json");
-            Complete(GpuParticleEditorService.WriteAtomicAsync(destination, compiled.CanonicalJson));
+            Complete(LiberaFx.Services.WholeFile.WriteAsync(destination, System.Text.Encoding.UTF8.GetBytes(compiled.CanonicalJson)));
             Check(File.ReadAllText(destination) == compiled.CanonicalJson &&
                 !File.ReadAllBytes(destination).Take(3).SequenceEqual(new byte[] { 0xef, 0xbb, 0xbf }) &&
                 Directory.GetFiles(exportDirectory).Length == 1, "Atomic UTF8 source export, no staging files");

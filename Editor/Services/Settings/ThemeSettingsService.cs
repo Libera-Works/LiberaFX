@@ -169,13 +169,7 @@ public sealed class ThemeSettingsService
         return new ThemeSettings(SmokyQuartz, AccentPalette.SchemeDefault);
     }
 
-    private void Save(ThemeSettings settings)
-    {
-        var directory = Path.GetDirectoryName(_settingsPath)
-            ?? throw new InvalidOperationException("The settings directory could not be resolved.");
-        Directory.CreateDirectory(directory);
-        File.WriteAllText(_settingsPath, JsonSerializer.Serialize(settings, SerializerOptions));
-    }
+    private void Save(ThemeSettings settings) => WholeFile.WriteJson(_settingsPath, settings, SerializerOptions);
 
     private void ValidateSettings(ThemeSettings settings)
     {

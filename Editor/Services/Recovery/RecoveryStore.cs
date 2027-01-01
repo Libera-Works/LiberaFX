@@ -173,16 +173,7 @@ public sealed class RecoveryStore(string root) : IDisposable
         return new(folder, id, about?.Name ?? Path.GetFileName(file), about?.Original, about?.OriginalTime, File.GetLastWriteTimeUtc(file));
     }
 
-    private static void Replace(string file, ReadOnlySpan<byte> bytes)
-    {
-        var temporary = file + ".tmp";
-        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            stream.Write(bytes);
-            stream.Flush(flushToDisk: true);
-        }
-        File.Move(temporary, file, overwrite: true);
-    }
+    private static void Replace(string file, ReadOnlySpan<byte> bytes) => WholeFile.Write(file, bytes.ToArray(), safe: true);
 
     private static void DeleteFiles(string folder, string id)
     {

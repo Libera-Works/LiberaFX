@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using LiberaFx.Services;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
@@ -64,7 +65,7 @@ public partial class LocalProjectsWindow : UserControl
             if (_closed || folders.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
             Folder.Text = path;
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
-            await GpuParticleEditorService.WriteAtomicAsync(SettingsFile, JsonSerializer.Serialize(path));
+            await WholeFile.WriteAsync(SettingsFile, System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(path)));
             await RefreshAsync();
         }
         catch (OperationCanceledException) { }

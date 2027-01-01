@@ -137,26 +137,7 @@ public sealed class AssetMetadataStore
         _loaded = true;
     }
 
-    private void SaveAtomically()
-    {
-        var directory = Path.GetDirectoryName(_filePath)
-            ?? throw new InvalidOperationException("The metadata file has no parent directory.");
-        Directory.CreateDirectory(directory);
-        var temporary = Path.Combine(directory, $".asset-metadata-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(_metadata.Values));
-            File.Move(temporary, _filePath, true);
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                try { File.Delete(temporary); }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
-        }
-    }
+    private void SaveAtomically() => WholeFile.WriteJson(_filePath, _metadata.Values, safe: true);
 
     private static AssetMetadata Validate(AssetMetadata metadata)
     {

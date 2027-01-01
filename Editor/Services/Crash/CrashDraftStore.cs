@@ -150,17 +150,9 @@ public sealed class CrashDraftStore : IDisposable
     {
         lock (_gate)
         {
-            Directory.CreateDirectory(_root);
             var bytes = JsonSerializer.SerializeToUtf8Bytes(draft);
             if (bytes.Length > 256 * 1024) throw new InvalidDataException("Draft exceeds local limit.");
-            var temporary = Path.Combine(_root, $"{draft.Id:N}.{Guid.NewGuid():N}.tmp");
-            try
-            {
-                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                { stream.Write(bytes); stream.Flush(true); }
-                File.Move(temporary, DraftPath(draft.Id), true);
-            }
-            finally { if (File.Exists(temporary)) File.Delete(temporary); }
+            WholeFile.Write(DraftPath(draft.Id), bytes, safe: true);
         }
     }
 
@@ -169,9 +161,7 @@ public sealed class CrashDraftStore : IDisposable
         lock (_gate)
         {
             // Explicit deletion also removes interrupted atomic-write copies for this draft.
-            if (Directory.Exists(_root))
-                foreach (var temporary in Directory.EnumerateFiles(_root, $"{draft.Id:N}.*.tmp"))
-                    File.Delete(temporary);
+            foreach (var temporary in WholeFile.Unfinished(DraftPath(draft.Id))) File.Delete(temporary);
             File.Delete(DraftPath(draft.Id));
             File.Delete(DraftPath(draft.Id) + ".shown");
         }

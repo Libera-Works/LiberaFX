@@ -422,7 +422,7 @@ internal static class DockLayoutTests
             var failureVm = new WindowLayoutsViewModel(factory, main, new WindowLayoutPresetStore(failurePath));
             Check(!failureVm.Create("Blocked") && failureVm.ActivePreset == "Default" &&
                   failureVm.Choices.Count == 1 && !string.IsNullOrWhiteSpace(failureVm.Status) &&
-                  !Directory.EnumerateFiles(directory, "*.pending").Any(), "I/O failure changed state or left staging files.");
+                  !Directory.EnumerateFiles(directory, "*.tmp").Any(), "I/O failure changed state or left staging files.");
             var invalid = new WindowLayoutSettings { Version = 2 };
             ExpectInvalid(() => store.Save(invalid));
             var excessive = new WindowLayoutSettings

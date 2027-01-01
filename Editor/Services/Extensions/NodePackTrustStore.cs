@@ -38,15 +38,7 @@ public sealed class NodePackTrustStore(string? path = null)
         if (!(allowed ? all.Add((pack, hash)) : all.Remove((pack, hash)))) return;
         var packs = new SortedDictionary<string, string[]>(all.GroupBy(item => item.Pack, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Select(item => item.Hash).Order(StringComparer.Ordinal).ToArray(), StringComparer.Ordinal), StringComparer.Ordinal);
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        // A name of its own: another editor may save at the same time.
-        var temporary = $"{_path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(new Saved(1, packs), Json));
-            File.Move(temporary, _path, true);
-        }
-        finally { File.Delete(temporary); }
+        WholeFile.WriteJson(_path, new Saved(1, packs), Json);
     }
 
     private HashSet<(string Pack, string Hash)> Load()

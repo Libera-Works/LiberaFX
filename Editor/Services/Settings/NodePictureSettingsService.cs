@@ -1,4 +1,3 @@
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace LiberaFx.Services.Settings;
@@ -15,14 +14,8 @@ public sealed class NodePictureSettingsService : ObservableObject
     internal NodePictureSettingsService(string path)
     {
         _path = path;
-        try
-        {
-            if (File.Exists(_path) && new FileInfo(_path).Length <= 65536 &&
-                JsonSerializer.Deserialize<Settings>(File.ReadAllText(_path)) is { } settings)
-                (_opaque, _open) = (settings.OpaqueSingleValues, new(settings.Open ?? [], StringComparer.Ordinal));
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-        { System.Diagnostics.Trace.TraceWarning("Could not read the node picture settings: {0}", error.Message); }
+        if (WholeFile.ReadJson<Settings>(_path, 65536) is { } settings)
+            (_opaque, _open) = (settings.OpaqueSingleValues, new(settings.Open ?? [], StringComparer.Ordinal));
     }
 
     /// <summary>A single value is an opaque grey, 0 black and 1 white; false: the smaller it is, the more transparent.</summary>
@@ -68,9 +61,7 @@ public sealed class NodePictureSettingsService : ObservableObject
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.WriteAllText(_path + ".tmp", JsonSerializer.Serialize(settings));
-            File.Move(_path + ".tmp", _path, overwrite: true);
+            WholeFile.WriteJson(_path, settings);
             (_opaque, _open, _status) = (settings.OpaqueSingleValues, settings.Open ?? [], "");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { _status = error.Message; }

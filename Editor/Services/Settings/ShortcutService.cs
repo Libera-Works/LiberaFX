@@ -261,10 +261,8 @@ public sealed class ShortcutService : ObservableObject
 
     private bool TrySave()
     {
-        string? temporary = null;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var file = new ShortcutFile
             {
                 Bindings = Entries.ToDictionary(entry => entry.Id, entry => new ShortcutSetting(entry.Key.ToString(), entry.Modifiers)),
@@ -273,22 +271,13 @@ public sealed class ShortcutService : ObservableObject
                 GraphPanButton = _graphPanButton,
                 GraphZoomModifier = _graphZoomModifier
             };
-            temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(file, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temporary, _path, overwrite: true);
+            WholeFile.WriteJson(_path, file, new() { WriteIndented = true }, safe: true);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             SetStatus("Messages.SaveShortcutsFailed", ex.Message);
             return false;
-        }
-        finally
-        {
-            if (temporary is not null && File.Exists(temporary))
-            {
-                try { File.Delete(temporary); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
         }
     }
 

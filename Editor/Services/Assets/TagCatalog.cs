@@ -81,10 +81,7 @@ public sealed class TagCatalog : IDisposable
         var existing = File.Exists(file) ? LiberaTagList.Parse(ProjectFileName, File.ReadAllBytes(file)) : new LiberaTagList(ProjectFileName, [], [], []);
         if (existing.Diagnostics.Count > 0)
             throw new InvalidDataException("Fix the project tag list before adding tags: " + existing.Diagnostics[0]);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var temporary = file + ".tmp";
-        File.WriteAllText(temporary, LiberaTagList.Serialize([.. existing.Tags, new LiberaTagEntry(tag, description.Trim(), ProjectFileName)], existing.Redirects));
-        File.Move(temporary, file, overwrite: true);
+        WholeFile.Write(file, LiberaTagList.Serialize([.. existing.Tags, new LiberaTagEntry(tag, description.Trim(), ProjectFileName)], existing.Redirects), safe: true);
         Refresh();
     }
 

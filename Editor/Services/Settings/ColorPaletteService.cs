@@ -77,31 +77,19 @@ public sealed class ColorPaletteService
 
     private void Save()
     {
-        string? temporary = null;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             var file = new PaletteFile
             {
                 Favorites = _favorites.Select(color => color.Components).ToArray(),
                 Recent = _recent.Select(color => color.Components).ToArray()
             };
-            File.WriteAllText(temporary, JsonSerializer.Serialize(file));
-            File.Move(temporary, _path, overwrite: true);
+            WholeFile.WriteJson(_path, file);
             Status = "";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Status = LocalizationService.Shared.Get("Panels.PaletteSaveFailed", ex.Message);
-        }
-        finally
-        {
-            if (temporary is not null && File.Exists(temporary))
-            {
-                try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
         }
     }
 

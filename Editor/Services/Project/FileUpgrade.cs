@@ -75,19 +75,13 @@ public static class FileUpgrade
         await RequireOpensAsync(path, bytes);
         if (!write) return report;
         if (refuse?.Invoke(path) is { } reason) throw new IOException(reason);
-        var temporary = $"{path}.{Guid.NewGuid():N}.tmp~";
-        try
+        string? kept = null;
+        await WholeFile.WriteAsync(path, bytes, safe: true, beforeReplacing: () =>
         {
-            await File.WriteAllBytesAsync(temporary, bytes);
-            var written = await File.ReadAllBytesAsync(temporary);
-            if (!bytes.AsSpan().SequenceEqual(written)) throw new IOException("The file on the disk is not what was written. The old file was left as it is.");
-            var now = await File.ReadAllBytesAsync(path);
-            if (!original.AsSpan().SequenceEqual(now)) throw new IOException("The file changed while it was converted. Run this again.");
-            var kept = FileConversion.KeepOriginal(path, report.FromVersion);
-            File.Move(temporary, path, overwrite: true);
-            return report with { KeptAs = kept };
-        }
-        finally { File.Delete(temporary); }
+            if (!original.AsSpan().SequenceEqual(File.ReadAllBytes(path))) throw new IOException("The file changed while it was converted. Run this again.");
+            kept = FileConversion.KeepOriginal(path, report.FromVersion);
+        });
+        return report with { KeptAs = kept };
     }
 
     /// <summary>A project or a module. Null when nothing in it is old.</summary>

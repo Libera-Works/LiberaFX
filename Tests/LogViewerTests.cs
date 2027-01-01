@@ -39,7 +39,7 @@ internal static class LogViewerTests
         var path = Path.Combine(directory, "export.log");
         File.WriteAllText(path, new string('x', 10000));
         LogTextExporter.SaveAsync(path, viewer.AllText).GetAwaiter().GetResult();
-        if (File.ReadAllText(path) != viewer.AllText || Directory.EnumerateFiles(directory, ".log-*.tmp").Any())
+        if (File.ReadAllText(path) != viewer.AllText || Directory.EnumerateFiles(directory, "*.tmp").Any())
             throw new InvalidOperationException("Log export retained trailing bytes or a temporary file.");
         var blocked = Path.Combine(directory, "blocked.log");
         Directory.CreateDirectory(blocked);
@@ -50,7 +50,7 @@ internal static class LogViewerTests
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-        if (log.Entries.Count != 3 || Directory.EnumerateFiles(directory, ".log-*.tmp").Any())
+        if (log.Entries.Count != 3 || Directory.EnumerateFiles(directory, "*.tmp").Any())
             throw new InvalidOperationException("A failed log export modified the log or left a temporary file.");
         viewer.ClearCommand.Execute(null);
         if (log.Entries.Count != 0 || viewer.VisibleText.Length != 0 || viewer.MatchStart != -1 ||

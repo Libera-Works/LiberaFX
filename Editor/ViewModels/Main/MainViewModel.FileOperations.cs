@@ -9,6 +9,7 @@ using LiberaFx.Models.Appearance;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
 using LiberaFx.Models.Resources;
+using LiberaFx.Services;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Preview;
 using LiberaFx.Services.Project;
@@ -196,7 +197,7 @@ public sealed partial class MainViewModel
                 }
                 if (bundle)
                 {
-                    await WriteLocalFileAtomicallyAsync(Path.Combine(folder, package.BundleFileName), package.BundleBytes());
+                    await WholeFile.WriteAsync(Path.Combine(folder, package.BundleFileName), package.BundleBytes(), safe: true);
                     written.Add(package.BundleFileName);
                     continue;
                 }
@@ -204,13 +205,13 @@ public sealed partial class MainViewModel
                 if (Documents.Any(open => open.FileKey is not null &&
                         string.Equals(open.FileKey, Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)))
                     throw new IOException(LocalizationService.Shared.Get("Messages.Error.ChooseBinaryFile"));
-                await WriteLocalFileAtomicallyAsync(target, package.Bytes);
+                await WholeFile.WriteAsync(target, package.Bytes, safe: true);
                 written.Add(package.FileName);
                 // #215/#244: each soft Point Set library as its own .lfxpts file beside the package; the engine imports it
                 // and the user binds it to the effect (a .lfxbundle binds it on import).
                 foreach (var libraryFile in package.Libraries)
                 {
-                    await WriteLocalFileAtomicallyAsync(Path.Combine(folder, libraryFile.FileName), libraryFile.Bytes);
+                    await WholeFile.WriteAsync(Path.Combine(folder, libraryFile.FileName), libraryFile.Bytes, safe: true);
                     written.Add(libraryFile.FileName);
                 }
             }

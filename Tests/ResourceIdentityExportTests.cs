@@ -117,9 +117,9 @@ internal static class ResourceIdentityExportTests
             var dest = Path.Combine(dir, "effect.lfxp");
             File.WriteAllBytes(dest, [1, 2, 3, 4]);
             // Off the isolated UI thread: its continuations would otherwise wait for an unpumped dispatcher.
-            Task.Run(() => LiberaFx.ViewModels.Main.MainViewModel.WriteLocalFileAtomicallyAsync(dest, payload)).GetAwaiter().GetResult();
+            Task.Run(() => LiberaFx.Services.WholeFile.WriteAsync(dest, payload, safe: true)).GetAwaiter().GetResult();
             Require(File.ReadAllBytes(dest).SequenceEqual(payload), "Atomic storage write did not replace target bytes.");
-            Require(Directory.GetFiles(dir, ".liberafx-*.tmp").Length == 0, "Atomic storage write left temporary files behind.");
+            Require(Directory.GetFiles(dir, "*.tmp").Length == 0, "Atomic storage write left temporary files behind.");
         }
         finally
         {

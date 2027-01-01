@@ -154,33 +154,13 @@ public sealed class LibraryAssetStore<TAsset> where TAsset : class, ILibraryAsse
         return asset;
     }
 
-    private void Write(TAsset asset, bool overwrite) => WriteFile(_directory, PathFor(asset.Id), Serialize(asset), overwrite);
+    private void Write(TAsset asset, bool overwrite) => WholeFile.Write(PathFor(asset.Id), Serialize(asset), overwrite, safe: true);
 
     private void Archive(TAsset asset)
     {
-        var directory = Path.Combine(_directory, ".versions", asset.Id.ToString("N"));
-        var path = Path.Combine(directory, $"{asset.Revision}{_extension}");
+        var path = Path.Combine(_directory, ".versions", asset.Id.ToString("N"), $"{asset.Revision}{_extension}");
         if (File.Exists(path)) return; // archived by an earlier save of the same revision
-        WriteFile(directory, path, Serialize(asset), false);
-    }
-
-    private static void WriteFile(string directory, string path, byte[] bytes, bool overwrite)
-    {
-        Directory.CreateDirectory(directory);
-        var temporary = Path.Combine(directory, $".library-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            File.WriteAllBytes(temporary, bytes);
-            File.Move(temporary, path, overwrite);
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
-        }
+        WholeFile.Write(path, Serialize(asset), false, safe: true);
     }
 
     private FileStream Lock(Guid id)

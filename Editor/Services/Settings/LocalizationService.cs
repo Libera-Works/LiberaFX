@@ -300,25 +300,8 @@ public sealed class LocalizationService : ObservableObject
         }
     }
 
-    private void Save(string language, string nodeLanguage)
-    {
-        var directory = Path.GetDirectoryName(_settingsPath)!;
-        Directory.CreateDirectory(directory);
-        var temporary = Path.Combine(directory, $".language-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(new LanguageSettings(language, nodeLanguage)));
-            File.Move(temporary, _settingsPath, true);
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
-        }
-    }
+    private void Save(string language, string nodeLanguage) =>
+        WholeFile.WriteJson(_settingsPath, new LanguageSettings(language, nodeLanguage));
 
     private void ApplyResources()
     {

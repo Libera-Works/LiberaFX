@@ -364,16 +364,9 @@ public sealed class TeamProfilesService : ObservableObject
             SetStatus("Messages.ProfilesNeedRepair");
             return false;
         }
-        string? temporary = null;
         try
         {
-            var directory = Path.GetDirectoryName(Path.GetFullPath(_path))!;
-            Directory.CreateDirectory(directory);
-            temporary = Path.Combine(directory, $".team-profiles-{Guid.NewGuid():N}.tmp");
-            File.WriteAllText(temporary, JsonSerializer.Serialize(new ProfilesFile(1, active.Id, profiles.ToList()),
-                new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temporary, _path, true);
-            temporary = null;
+            WholeFile.WriteJson(_path, new ProfilesFile(1, active.Id, profiles.ToList()), new() { WriteIndented = true }, safe: true);
             _profiles = Array.AsReadOnly(profiles.ToArray());
             _active = active;
             ApplyRenderTargets();
@@ -387,14 +380,6 @@ public sealed class TeamProfilesService : ObservableObject
         {
             SetStatus("Messages.SaveProfilesFailed", ex.Message);
             return false;
-        }
-        finally
-        {
-            if (temporary is not null)
-            {
-                try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
         }
     }
 

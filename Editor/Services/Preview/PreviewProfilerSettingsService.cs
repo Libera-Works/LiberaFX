@@ -37,23 +37,8 @@ public sealed class PreviewProfilerSettingsService
             throw new InvalidDataException("Invalid saved profiler settings must be resolved before saving.", new InvalidDataException(LoadError));
         }
 
-        var directory = Path.GetDirectoryName(Path.GetFullPath(_path))
-            ?? throw new InvalidOperationException("The profiler settings directory could not be resolved.");
-        Directory.CreateDirectory(directory);
-        var temporary = Path.Combine(directory, $".preview-profiler-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(settings, JsonOptions));
-            File.Move(temporary, _path, true);
-            Current = settings;
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                File.Delete(temporary);
-            }
-        }
+        WholeFile.WriteJson(_path, settings, JsonOptions);
+        Current = settings;
     }
 
     private void Load()

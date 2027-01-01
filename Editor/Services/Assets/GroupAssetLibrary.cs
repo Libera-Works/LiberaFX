@@ -178,27 +178,8 @@ public sealed class GroupAssetLibrary
         catch (ArgumentNullException ex) { throw new InvalidDataException("Incomplete group graph.", ex); }
     }
 
-    private void Write(GroupAsset asset, bool overwrite)
-    {
-        Directory.CreateDirectory(_directory);
-        var path = PathFor(asset.Id);
-        var temporary = Path.Combine(_directory, $".group-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            var bytes = SerializeAsset(asset);
-            File.WriteAllBytes(temporary, bytes);
-            if (!File.ReadAllBytes(temporary).AsSpan().SequenceEqual(bytes)) throw new IOException("The module on the disk is not what was written. The old file was left as it is.");
-            File.Move(temporary, path, overwrite);
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
-        }
-    }
+    private void Write(GroupAsset asset, bool overwrite) =>
+        WholeFile.Write(PathFor(asset.Id), SerializeAsset(asset), overwrite, safe: true);
 
     private FileStream Lock(Guid id)
     {
@@ -211,7 +192,6 @@ public sealed class GroupAssetLibrary
     private void Archive(GroupAsset asset)
     {
         var directory = Path.Combine(_directory, ".versions", asset.Id.ToString("N"));
-        Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, $"{asset.Revision}.lfxgroup");
         if (File.Exists(path))
         {
@@ -221,21 +201,7 @@ public sealed class GroupAssetLibrary
                 throw new InvalidDataException("The saved group revision conflicts with the current asset.");
             return;
         }
-        var bytes = SerializeAsset(asset);
-        var temporary = Path.Combine(directory, $".group-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            File.WriteAllBytes(temporary, bytes);
-            File.Move(temporary, path, false);
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
-        }
+        WholeFile.Write(path, SerializeAsset(asset), false, safe: true);
     }
 
     internal string PathFor(Guid id)

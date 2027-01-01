@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using LiberaFx.Converter.Gpu;
+using LiberaFx.Services;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Settings;
 using LiberaFx.ViewModels.Graph;
@@ -193,12 +194,12 @@ public partial class FluidWorkspaceView : UserControl
             });
             if (file is null) return;
             var destination = file.TryGetLocalPath() ?? throw new IOException("Atomic GPU export requires a local destination.");
-            await GpuParticleEditorService.WriteAtomicAsync(destination, source);
+            await WholeFile.WriteAsync(destination, System.Text.Encoding.UTF8.GetBytes(source));
             if (format != "json")
             {
                 var metadata = System.Text.Json.JsonSerializer.Serialize(
                     GpuParticleEditorService.ExportMetadata(vm.State, format), GpuParticleEditorService.Json);
-                await GpuParticleEditorService.WriteAtomicAsync(Path.ChangeExtension(destination, ".metadata.json"), metadata);
+                await WholeFile.WriteAsync(Path.ChangeExtension(destination, ".metadata.json"), System.Text.Encoding.UTF8.GetBytes(metadata));
             }
             Status.Text = LocalizationService.Shared.Get("Gpu.ExportedSource");
         }

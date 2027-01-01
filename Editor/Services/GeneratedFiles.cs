@@ -34,14 +34,8 @@ public static class GeneratedFiles
             changes.Add((path, bytes));
         }
         if (verify || changes.Count == 0) return changes.Select(item => item.Path).ToArray();
-        Directory.CreateDirectory(directory);
-        foreach (var (path, bytes) in changes)
-        {
-            // Written beside the target and moved, so an engine never reads half a file.
-            var temporary = path + ".tmp";
-            File.WriteAllBytes(temporary, bytes);
-            File.Move(temporary, path, true);
-        }
+        // An engine must never read half a file.
+        foreach (var (path, bytes) in changes) WholeFile.Write(path, bytes);
         return changes.Select(item => item.Path).ToArray();
     }
 }

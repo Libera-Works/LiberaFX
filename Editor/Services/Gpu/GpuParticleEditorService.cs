@@ -391,16 +391,4 @@ public static class GpuParticleEditorService
     public static bool ResourcePlanRuntimeSupported(GpuEditorState state) => state.ResourcePlanDraft is null ||
         state.Fluid2D is { } fluid && Fluid2DCompiler.IsBuiltInPlan(state.ResourcePlanDraft, fluid);
 
-    public static async Task WriteAtomicAsync(string destination, string source)
-    {
-        var full = Path.GetFullPath(destination);
-        var directory = Path.GetDirectoryName(full)!;
-        var staged = Path.Combine(directory, "." + Path.GetFileName(full) + "." + Guid.NewGuid().ToString("N") + ".writing");
-        try
-        {
-            await File.WriteAllTextAsync(staged, source, new UTF8Encoding(false));
-            File.Move(staged, full, overwrite: true);
-        }
-        finally { if (File.Exists(staged)) File.Delete(staged); }
-    }
 }

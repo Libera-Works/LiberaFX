@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Project;
+using LiberaFx.Services;
 using LiberaFx.Services.Gpu;
 using LiberaFx.ViewModels.Graph;
 using LiberaFx.Models.Graph;
@@ -94,7 +95,7 @@ public partial class MainViewModel
             var previousPath = document.Workspace.ProjectFilePath;
             var saved = await _projectFiles.SaveAsync(buffer, document.Workspace, path);
             KeepOriginal(document, path);
-            await WriteLocalFileAtomicallyAsync(path, buffer.ToArray(), overwrite, CheckTarget);
+            await WholeFile.WriteAsync(path, buffer.ToArray(), overwrite, safe: true, beforeReplacing: CheckTarget);
             if (!Documents.Contains(document)) return document; // closed meanwhile; the file has what was to be saved
             var oldKey = document.FileKey;
             document.MarkSaved(Path.GetFileName(path), key, saved.Graph, saved.History);

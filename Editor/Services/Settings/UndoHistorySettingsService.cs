@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LiberaFx.Models.Commands;
 
@@ -61,22 +60,11 @@ public sealed class UndoHistorySettingsService : ObservableObject
     public string Status => _status;
     private UndoHistorySettingsService()
     {
-        try
-        {
-            if (File.Exists(_path) && new FileInfo(_path).Length <= 4096)
-            {
-                var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(_path));
-                if (settings?.MaximumSavedEntries is >= UndoHistoryPreferences.SaveNone and <= UndoHistoryPreferences.MostSavedEntries) _maximum = settings.MaximumSavedEntries;
-                if (_maximum > 0) _last = _maximum;
-                if (settings?.MemoryBudgetMegabytes is { } mb &&
-                    (mb == 0 || mb is >= MinimumMemoryBudgetMegabytes and <= MaximumMemoryBudgetMegabytes))
-                {
-                    _memoryBudgetMegabytes = mb;
-                }
-            }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-        { System.Diagnostics.Trace.TraceWarning("Could not read undo history settings: {0}", error.Message); }
+        var settings = WholeFile.ReadJson<Settings>(_path, 4096);
+        if (settings?.MaximumSavedEntries is >= UndoHistoryPreferences.SaveNone and <= UndoHistoryPreferences.MostSavedEntries) _maximum = settings.MaximumSavedEntries;
+        if (_maximum > 0) _last = _maximum;
+        if (settings?.MemoryBudgetMegabytes is { } mb && (mb == 0 || mb is >= MinimumMemoryBudgetMegabytes and <= MaximumMemoryBudgetMegabytes))
+            _memoryBudgetMegabytes = mb;
         UndoHistoryPreferences.MaximumSavedEntries = _maximum;
         UndoHistoryPreferences.MemoryBudgetBytes = _memoryBudgetMegabytes * 1024L * 1024L;
     }
@@ -86,10 +74,7 @@ public sealed class UndoHistorySettingsService : ObservableObject
         var budgetChanged = memoryBudgetMegabytes != _memoryBudgetMegabytes;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var temporary = _path + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(new Settings(maximum, memoryBudgetMegabytes)));
-            File.Move(temporary, _path, overwrite: true);
+            WholeFile.WriteJson(_path, new Settings(maximum, memoryBudgetMegabytes));
             _maximum = maximum;
             if (maximum > 0) _last = maximum;
             _memoryBudgetMegabytes = memoryBudgetMegabytes;

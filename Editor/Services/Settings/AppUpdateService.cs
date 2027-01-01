@@ -290,13 +290,11 @@ public sealed class AppUpdateService
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
-            var json = JsonSerializer.Serialize(new
+            WholeFile.WriteJson(_settingsPath, new
             {
                 autoCheckUpdates = _autoCheckUpdates,
                 skippedVersion = _skippedVersion
             });
-            File.WriteAllText(_settingsPath, json);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { System.Diagnostics.Trace.TraceWarning("Could not save update settings: {0}", ex.Message); }

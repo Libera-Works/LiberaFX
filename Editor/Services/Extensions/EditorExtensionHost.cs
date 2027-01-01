@@ -252,7 +252,6 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
         if (enabled && !Compatible(entry.Manifest)) return false;
         var next = new Dictionary<string, string>(_enabled, StringComparer.Ordinal);
         if (enabled) next[id] = entry.Fingerprint; else next.Remove(id);
-        var temporary = _preferencesPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             if (enabled && ExtensionPackagePolicy.Fingerprint(entry.Directory) != entry.Fingerprint)
@@ -264,8 +263,7 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
             if (!string.Equals(currentContent, _preferencesContent, StringComparison.Ordinal))
                 throw new InvalidDataException("Extension preferences changed externally. Restart and review them before saving.");
             var content = JsonSerializer.Serialize(next, JsonOptions);
-            File.WriteAllText(temporary, content);
-            File.Move(temporary, _preferencesPath, overwrite: true);
+            WholeFile.Write(_preferencesPath, content);
             _preferencesContent = content;
             _enabled = next;
             entry.Enabled = enabled;
@@ -288,14 +286,6 @@ public sealed class EditorExtensionHost : ObservableObject, IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         { Status = ex.Message; return false; }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
-        }
     }
 
     public async Task ExecuteAsync(string commandId, CancellationToken cancellation = default)

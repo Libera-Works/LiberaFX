@@ -1,4 +1,3 @@
-using System.Text.Json;
 using LiberaFx.Services.Settings;
 
 namespace LiberaFx.Services.Assets;
@@ -12,24 +11,15 @@ public sealed class NodeFavoritesService
     public NodeFavoritesService(string path)
     {
         _path = path;
-        try
-        {
-            if (File.Exists(path) && new FileInfo(path).Length <= 512 * 1024)
-                _favorites.UnionWith((JsonSerializer.Deserialize<string[]>(File.ReadAllText(path)) ?? [])
-                    .Where(id => !string.IsNullOrWhiteSpace(id) && id.Length <= 512).Take(4096));
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
-        { System.Diagnostics.Trace.TraceWarning("Could not read node favorites: {0}", error.Message); }
+        _favorites.UnionWith((WholeFile.ReadJson<string[]>(path, 512 * 1024) ?? [])
+            .Where(id => !string.IsNullOrWhiteSpace(id) && id.Length <= 512).Take(4096));
     }
     public bool Contains(string id) => _favorites.Contains(id);
     public void Toggle(string id)
     {
         var updated = _favorites.ToHashSet(StringComparer.Ordinal);
         if (!updated.Remove(id)) updated.Add(id);
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var temporary = _path + ".tmp";
-        File.WriteAllText(temporary, JsonSerializer.Serialize(updated.Order(StringComparer.Ordinal)));
-        File.Move(temporary, _path, true);
+        WholeFile.WriteJson(_path, updated.Order(StringComparer.Ordinal));
         _favorites.Clear();
         _favorites.UnionWith(updated);
         Changed?.Invoke(this, EventArgs.Empty);

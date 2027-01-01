@@ -232,4 +232,5 @@
 - **A restored project counts as changed until it is saved.** It belongs to its file only if that has the time it had when the copy was written and no other tab or editor has it open; otherwise the first save asks for a name. Beside its original it gets a new asset identity (#141).
 - Delete asks once more; a copy that cannot be read stays in the list until the author deletes it. A failure of writing is said once and never stops the editing.
 - **The normal save was already safe**: it writes a temporary file, flushes and swaps. `--recovery` stops an editor by its process id during both kinds of writing.
+- **One way to write a file that replaces another** (2027-01-02): `Editor/Services/WholeFile.cs`. The whole file or the old one, nothing left behind, a temporary name of its own; `safe: true` (on the disk and read back) for what a person made and cannot make again. `--whole-file` refuses another writer in `Editor`.
 - Open: copies that a preview version left behind, when the RC comes.

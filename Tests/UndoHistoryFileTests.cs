@@ -384,7 +384,7 @@ internal static class UndoHistoryFileTests
         // The new file is complete beside the old one, and the save ends there.
         try
         {
-            var write = MainViewModel.WriteLocalFileAtomicallyAsync(path, new byte[1000], beforeReplacing: () =>
+            var write = LiberaFx.Services.WholeFile.WriteAsync(path, new byte[1000], safe: true, beforeReplacing: () =>
             {
                 Require(File.ReadAllBytes(path).AsSpan().SequenceEqual(saved) && Directory.GetFiles(folder, "*.tmp").Length == 1, "Until then the old file is whole.");
                 throw new IOException("interrupted");

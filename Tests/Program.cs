@@ -1302,6 +1302,7 @@ internal static class Program
             LiberaFx.Tests.ExpressionNodesTests.Run();
             return;
         }
+        if (args is ["--whole-file"]) { LiberaFx.Tests.WholeFileTests.Run(); return; }
         if (args is ["--project-text"])
         {
             InitializeIsolatedUi();
@@ -2741,7 +2742,7 @@ internal static class Program
                     if (localization.SelectedLanguage.Id != "en" || string.IsNullOrEmpty(localization.Status) ||
                         languageList.SelectedItem is not LiberaFx.Services.Settings.EditorLanguage selected ||
                         selected != localization.SelectedLanguage ||
-                        Directory.EnumerateFiles(Path.Combine(LiberaFx.Services.Settings.AppDataDirectory.Root, "LiberaFx"), ".language-*.tmp").Any())
+                        Directory.EnumerateFiles(Path.Combine(LiberaFx.Services.Settings.AppDataDirectory.Root, "LiberaFx"), "*.tmp").Any())
                         throw new InvalidOperationException("Failed language saves changed the UI or left temporary files.");
                 }
                 finally

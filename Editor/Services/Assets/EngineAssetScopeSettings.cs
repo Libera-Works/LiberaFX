@@ -24,15 +24,6 @@ public static class EngineAssetScopeSettings
     }
     public static void Save(EngineProjectIdentity project, string folder)
     {
-        folder = EngineAssetFolder.Normalize(folder);
-        var file = FileFor(project);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            File.WriteAllText(temporary, JsonSerializer.Serialize(new Setting(project, folder)));
-            File.Move(temporary, file, overwrite: true);
-        }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        WholeFile.WriteJson(FileFor(project), new Setting(project, EngineAssetFolder.Normalize(folder)));
     }
 }

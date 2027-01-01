@@ -8,6 +8,7 @@ using Dock.Model.Mvvm.Controls;
 using LiberaFx.Models.Appearance;
 using LiberaFx.Models.Commands;
 using LiberaFx.Models.Graph;
+using LiberaFx.Services;
 using LiberaFx.Services.Assets;
 using LiberaFx.Services.Extensions;
 using LiberaFx.Services.Mcp;
@@ -669,7 +670,7 @@ public partial class MainViewModel : ViewModelBase
         var localPath = file.TryGetLocalPath();
         if (!string.IsNullOrWhiteSpace(localPath) && Path.IsPathFullyQualified(localPath))
         {
-            await WriteLocalFileAtomicallyAsync(localPath, bytes);
+            await WholeFile.WriteAsync(localPath, bytes, safe: true);
             return;
         }
 
@@ -683,39 +684,4 @@ public partial class MainViewModel : ViewModelBase
         await stream.FlushAsync();
     }
 
-    internal static async Task WriteLocalFileAtomicallyAsync(string localPath, ReadOnlyMemory<byte> bytes,
-        bool overwrite = true, Action? beforeReplacing = null)
-    {
-        var directory = Path.GetDirectoryName(localPath)
-            ?? throw new IOException("Destination directory could not be determined.");
-        var temporary = Path.Combine(directory, $".liberafx-{Guid.NewGuid():N}.tmp");
-        try
-        {
-            // Beside the window, as a disk can take its time.
-            await Task.Run(() =>
-            {
-                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096))
-                {
-                    stream.Write(bytes.Span);
-                    stream.Flush(flushToDisk: true); // before the old file goes, also when the power does
-                }
-
-                // #395: the old file goes only when the new one is on the disk as it was meant.
-                if (!File.ReadAllBytes(temporary).AsSpan().SequenceEqual(bytes.Span))
-                    throw new IOException("The file on the disk is not what was written. The old file was left as it is.");
-            });
-            beforeReplacing?.Invoke();
-            File.Move(temporary, localPath, overwrite);
-            temporary = null;
-        }
-        finally
-        {
-            if (temporary is not null)
-            {
-                try { File.Delete(temporary); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
-        }
-    }
 }

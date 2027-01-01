@@ -440,27 +440,15 @@ public sealed class InspectorPluginService : ObservableObject, IDisposable
     private bool TrySave(InspectorPluginPreferences preferences, out string error)
     {
         error = string.Empty;
-        var directory = Path.GetDirectoryName(_preferencesPath)!;
-        var temporary = Path.Combine(directory, $".inspector-plugins-{Guid.NewGuid():N}.tmp");
         try
         {
-            Directory.CreateDirectory(directory);
-            File.WriteAllText(temporary, JsonSerializer.Serialize(preferences, JsonOptions));
-            File.Move(temporary, _preferencesPath, overwrite: true);
+            WholeFile.WriteJson(_preferencesPath, preferences, JsonOptions);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             error = ex.Message;
             return false;
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
         }
     }
 

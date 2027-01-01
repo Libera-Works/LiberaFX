@@ -38,23 +38,7 @@ public sealed class WindowLayoutPresetStore
         var json = JsonSerializer.Serialize(settings, JsonOptions);
         if (System.Text.Encoding.UTF8.GetByteCount(json) > 1024 * 1024)
             throw new InvalidDataException("Window layout file exceeds 1 MiB.");
-        var directory = System.IO.Path.GetDirectoryName(Path)!;
-        Directory.CreateDirectory(directory);
-        var staging = System.IO.Path.Combine(directory, $".window-layouts-{Guid.NewGuid():N}.pending");
-        try
-        {
-            using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                var bytes = System.Text.Encoding.UTF8.GetBytes(json);
-                stream.Write(bytes);
-                stream.Flush(flushToDisk: true);
-            }
-            File.Move(staging, Path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(staging)) File.Delete(staging);
-        }
+        WholeFile.Write(Path, json, safe: true);
     }
 
     public static string ValidateName(string? name)

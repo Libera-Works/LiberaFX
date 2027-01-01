@@ -75,29 +75,14 @@ public sealed class ServerSettingsService : ObservableObject
     private void Write(ServerSettings settings, string savedKey)
     {
         _saved = settings; // what this run uses, also when the file cannot be written
-        string? temporary = null;
         try
         {
-            var directory = Path.GetDirectoryName(Path.GetFullPath(_path))!;
-            Directory.CreateDirectory(directory);
-            temporary = Path.Combine(directory, $".server-settings-{Guid.NewGuid():N}.tmp");
-            File.WriteAllText(temporary, JsonSerializer.Serialize(settings,
-                new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temporary, _path, true);
-            temporary = null;
+            WholeFile.WriteJson(_path, settings, new() { WriteIndented = true });
             SetStatus(savedKey);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             SetStatus("Messages.SaveServerSettingsFailed", ex.Message);
-        }
-        finally
-        {
-            if (temporary is not null)
-            {
-                try { File.Delete(temporary); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // best-effort cleanup of the temporary file; the write itself reports its result
-            }
         }
     }
 
