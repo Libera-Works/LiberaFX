@@ -16,9 +16,10 @@
 #include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "RenderingThread.h"
+#include "Stats/ThreadIdleStats.h"
 
-// docs/design/unreal-one-component.md: the game thread's ms for many effects that play, for many that are placed and started in one frame, and for
-// many that are started again in one frame. It uses the public component only, so the same file runs on a build from before. Reports only; needs a
+// docs/design/unreal-one-component.md: the ms of the game thread and of the render thread in the life of many effects: the very first one after
+// loading, many placed and started in one frame, settled, started again in one frame, and the frame in which they go, with the memory before and after. It uses the public component only, so the same file runs on a build from before. Reports only; needs a
 // quiet machine (the measure lock). -LiberaTimings: the full counts (run-ue-tests.py --timings); without it a few effects, once.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaEffectComponentBenchmark, "Libera.Runtime.Benchmark.EffectComponents",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::PerfFilter)
@@ -58,11 +59,22 @@ bool FLiberaEffectComponentBenchmark::RunTest(const FString&)
         work();
         return (FPlatformTime::Seconds() - start) * 1000;
     };
+    struct FFrame { double Game = 0, Render = 0; };
     const auto frame = [&]
     {
         ++GFrameCounter; // a tick function runs once per engine frame
-        const auto ms = timed([&] { world->Tick(LEVELTICK_All, 1.0f / 60); });
-        world->SendAllEndOfFrameUpdates();
+        static uint32 began = 0, waits = 0; // the render thread's; without its waits, as stat unit counts it
+        auto ms = FFrame{};
+        ENQUEUE_RENDER_COMMAND(LiberaBenchmarkBegin)([](FRHICommandListImmediate&)
+        {
+            waits = UE::Stats::FThreadIdleStats::Get().Waits;
+            began = FPlatformTime::Cycles();
+        });
+        ms.Game = timed([&] { world->Tick(LEVELTICK_All, 1.0f / 60); world->SendAllEndOfFrameUpdates(); });
+        ENQUEUE_RENDER_COMMAND(LiberaBenchmarkEnd)([busy = &ms.Render](FRHICommandListImmediate&)
+        {
+            *busy = FPlatformTime::ToMilliseconds(FPlatformTime::Cycles() - began - (UE::Stats::FThreadIdleStats::Get().Waits - waits));
+        });
         FlushRenderingCommands();
         return ms;
     };
@@ -72,10 +84,41 @@ bool FLiberaEffectComponentBenchmark::RunTest(const FString&)
         AddInfo(FString::Printf(TEXT("%d effects, %s: median %.3f ms, fastest %.3f, slowest %.3f (%d times)"), count, what, ms[ms.Num() / 2], ms[0],
             ms.Last(), ms.Num()));
     };
+    struct FPhase
+    {
+        TArray<double> Game, Render;
+        void Add(const FFrame& ms) { Game.Add(ms.Game); Render.Add(ms.Render); }
+    };
+    const auto sayFrame = [&](const TCHAR* what, FPhase& phase)
+    {
+        say(*FString::Printf(TEXT("%s, game thread"), what), phase.Game);
+        say(*FString::Printf(TEXT("%s, render thread"), what), phase.Render);
+    };
+    const auto used = [] { return FPlatformMemory::GetStats().UsedPhysical / 1048576.0; };
 
-    auto placed = TArray<double>{}, again = TArray<double>{}, plays = TArray<double>{};
+    auto first = TArray<double>{}, placed = TArray<double>{}, again = TArray<double>{}, ends = TArray<double>{};
+    auto firstFrame = FPhase{}, startedFrame = FPhase{}, plays = FPhase{}, restarted = FPhase{}, gone = FPhase{};
+    {
+        auto* actor = world->SpawnActor<AActor>();
+        auto* root = NewObject<USceneComponent>(actor);
+        actor->SetRootComponent(root);
+        root->RegisterComponent();
+        first.Add(timed([&]
+        {
+            auto* effect = NewObject<ULiberaEffectComponent>(actor);
+            effect->bAutoPlay = false;
+            effect->Package = package;
+            effect->RegisterComponent();
+            effect->Play();
+        }));
+        firstFrame.Add(frame());
+        actor->Destroy();
+        frame();
+    }
+    auto memoryPlaying = TArray<double>{}, memoryAfter = TArray<double>{};
     for (auto repeat = 0; repeat < repeats; ++repeat)
     {
+        const auto before = used();
         auto actors = TArray<AActor*>{};
         for (auto index = 0; index < count; ++index)
         {
@@ -101,19 +144,33 @@ bool FLiberaEffectComponentBenchmark::RunTest(const FString&)
             }
         }));
         TestEqual(TEXT("Every effect starts"), started, count);
+        startedFrame.Add(frame());
         for (auto index = 0; index < 20; ++index) frame(); // they have their particles and their primitives
         for (auto index = 0; index < frames / repeats + 1; ++index) plays.Add(frame());
         started = 0;
         again.Add(timed([&] { for (auto* effect : effects) started += effect->Restart() == ELiberaRuntimeResult::Ok; }));
         TestEqual(TEXT("Every effect starts again"), started, count);
-        frame();
-        for (auto* actor : actors) actor->Destroy();
-        frame();
+        restarted.Add(frame());
+        memoryPlaying.Add(used() - before);
+        ends.Add(timed([&] { for (auto* actor : actors) actor->Destroy(); }));
+        gone.Add(frame());
         CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+        frame();
+        memoryAfter.Add(used() - before);
     }
-    say(TEXT("a frame while they play"), plays);
+    AddInfo(FString::Printf(TEXT("1 effects, the very first after loading: placed and started %.3f ms, its first frame %.3f ms game thread, %.3f ms render thread (1 times)"),
+        first[0], firstFrame.Game[0], firstFrame.Render[0]));
     say(TEXT("placed and started in one frame"), placed);
+    sayFrame(TEXT("the first frame after it"), startedFrame);
+    sayFrame(TEXT("a frame while they play"), plays);
     say(TEXT("started again in one frame"), again);
+    sayFrame(TEXT("the first frame after that"), restarted);
+    say(TEXT("destroyed in one frame"), ends);
+    sayFrame(TEXT("the first frame without them"), gone);
+    memoryPlaying.Sort();
+    memoryAfter.Sort();
+    AddInfo(FString::Printf(TEXT("%d effects, memory of the process: %+.1f MB while they play, %+.1f MB after they went (medians, %d times)"), count,
+        memoryPlaying[memoryPlaying.Num() / 2], memoryAfter[memoryAfter.Num() / 2], memoryAfter.Num()));
     return true;
 }
 #endif
