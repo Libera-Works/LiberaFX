@@ -26,6 +26,7 @@ struct FLiberaGpuWaitingSteps
 {
     TArray<FLiberaGpuTakenFrame> Frames;
     TArray<FLiberaGpuBatchEntry> Entries;
+    TArray<TUniqueFunction<void(FRHICommandListImmediate&)>> After; // what reads their particles
 };
 static auto& GWaiting = *new FLiberaGpuWaitingSteps; // never destroyed: the render thread may still have one at exit
 
@@ -39,6 +40,17 @@ static void RunWaitingSteps(FRHICommandListImmediate& commandList)
         FLbStates::Get().GiveBack(MoveTemp(taken.States));
     }
     GWaiting.Frames.Reset();
+    for (const auto& work : GWaiting.After) work(commandList);
+    GWaiting.After.Reset();
+}
+
+void LiberaGpuAfterSteps(TUniqueFunction<void(FRHICommandListImmediate&)>&& work)
+{
+    ENQUEUE_RENDER_COMMAND(LiberaGpuAfterSteps)([work = MoveTemp(work)](FRHICommandListImmediate& commandList) mutable
+    {
+        if (GWaiting.Frames.IsEmpty()) work(commandList);
+        else GWaiting.After.Add(MoveTemp(work));
+    });
 }
 
 // #140: every set of a round is recorded before its first step, so a reader sees its sources as the round before left them. CPU readers get

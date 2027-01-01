@@ -86,7 +86,7 @@ bool FLiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMat
     LiberaGpuCopies::Collect();
     auto& readback = DecalReadbacks.FindOrAdd(flowId);
     if (!readback || readback->bytes() != bytes) readback = liberafx::gpu::Readback::create(liberafx::gpu::loneReadbacks(), bytes);
-    ENQUEUE_RENDER_COMMAND(LiberaGpuDecalRows)([state = State.ToSharedRef(), readback, step = wanted, cameraInverseView, cameraOrigin, cameraProjection, ticket](
+    LiberaGpuAfterSteps([state = State.ToSharedRef(), readback, step = wanted, cameraInverseView, cameraOrigin, cameraProjection, ticket](
         FRHICommandListImmediate& commandList)
     {
         const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);

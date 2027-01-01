@@ -100,7 +100,7 @@ bool FLiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
         return false;
     auto state = State.ToSharedRef();
     auto target = surface->State;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuTopologySurface)([state, target, topologyIndex, cameraInverseView, cameraOrigin,
+    LiberaGpuAfterSteps([state, target, topologyIndex, cameraInverseView, cameraOrigin,
         cameraProjection](FRHICommandListImmediate& commandList)
     {
         if (!state->Topologies.IsValidIndex(topologyIndex)) return;

@@ -140,7 +140,7 @@ bool FLiberaGpuEffectRuntime::WriteMetaballSurface(const TSharedPtr<FLiberaGpuMe
         return false;
     auto state = State.ToSharedRef();
     auto target = surface->State;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuMetaballSurface)([state, target, flowId, cameraInverseView, cameraOrigin, cameraProjection](
+    LiberaGpuAfterSteps([state, target, flowId, cameraInverseView, cameraOrigin, cameraProjection](
         FRHICommandListImmediate& commandList)
     {
         const auto* step = state->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId; });

@@ -331,6 +331,9 @@ struct FLiberaGpuBatchEntry
 // Render thread: runs the entries; Core's gpu_batch::StepOrder says which systems step together.
 void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, const TArray<FLiberaGpuBatchEntry>& entries);
 
+// Work of the render thread that reads the particles of this frame: also after the steps that still wait for the other effects of the world.
+void LiberaGpuAfterSteps(TUniqueFunction<void(FRHICommandListImmediate&)>&& work);
+
 // #388: lists that go from the game thread to the render thread. One comes back empty with its memory, so there are as many as frames
 // under way.
 template <class T>
