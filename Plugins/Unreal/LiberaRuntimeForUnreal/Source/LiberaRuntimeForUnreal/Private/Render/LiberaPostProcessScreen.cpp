@@ -13,6 +13,7 @@
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
 #include "RenderingThread.h"
+#include "liberafx/Numbers.h"
 #include "SceneView.h"
 #include "TextureResource.h"
 #include "UObject/Package.h"
@@ -121,7 +122,7 @@ void FLiberaPostProcessScreen::SetupView(FSceneView& View, const ALiberaPostProc
     UTextureRenderTarget2D* blur = nullptr;
     if (!Blur.Places.IsEmpty())
         blur = BufferFor(View.GetViewKey(), EBuffer::RadialBlur, FIntPoint::DivideAndRoundUp(View.UnscaledViewRect.Size(), kLbBlurPart));
-    const auto look = FLinearColor(Blur.Opacity, FMath::Clamp(Controller->RadialBlurTaps, 8, 48), 0, 0);
+    const auto look = FLinearColor(Blur.Opacity, FMath::Clamp(Controller->RadialBlurTaps, int32(LIBERA_RADIAL_BLUR_FEWEST_TAPS), int32(LIBERA_RADIAL_BLUR_MOST_TAPS)), 0, 0);
     if (blur || BlurredViews.Contains(View.GetViewKey()))
     {
         if (blur) BlurredViews.Add(View.GetViewKey());

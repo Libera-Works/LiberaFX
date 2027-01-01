@@ -63,14 +63,9 @@ bool FLiberaEffectPlay::WarnGroupLimit(const liberafx::SpawnableHost& host, libe
         host.instanceLimitReport(memory, report) != liberafx::Result::Ok)
         return false;
     const auto name = LiberaGroupName(host, report);
-    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: the Spawnable Group '%s' left out %llu new instance(s), over its %s of %llu %s. ")
-        TEXT("Check its Life Time against how often it is spawned, and groups inside groups. %s"), *Effect().GetPathName(), *name, uint64(report.rejected),
-        memory ? TEXT("memory limit") : TEXT("limit"), uint64(memory ? report.limit / 1024 : report.limit),
-        memory ? TEXT("KiB") : TEXT("live instances"),
-        memory ? TEXT("If you need that much, raise Memory Budget Bytes Per Template on the component, or memoryPerTemplateKiB in the platform profile, whose value goes first.")
-        : report.limit < liberafx::kLbMaxInstancesPerGroup
-            ? TEXT("The limit is lowered by Max Active Per Template on the component, or by maxActivePerTemplate in the platform profile, whose value goes first.")
-            : TEXT("A group can not run more."));
+    const auto text = liberafx::instanceLimitText(report, TCHAR_TO_UTF8(*name),
+        memory ? "Memory Budget Bytes Per Template on the component" : "Max Active Per Template on the component");
+    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX %s: %s"), *Effect().GetPathName(), UTF8_TO_TCHAR(text.c_str()));
     return true;
 }
 

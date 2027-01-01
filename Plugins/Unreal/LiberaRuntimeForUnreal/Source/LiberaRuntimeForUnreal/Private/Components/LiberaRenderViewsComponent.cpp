@@ -16,6 +16,7 @@
 #include "TextureResource.h"
 #include "UObject/UObjectIterator.h"
 
+#include "liberafx/Numbers.h"
 #include "liberafx/engine/Renderer/LbRenderViews.h"
 #include <string_view>
 #include <vector>
@@ -30,13 +31,9 @@ TArray<TWeakObjectPtr<ULiberaRenderViewsComponent>>& Tagged()
     return components;
 }
 
-// Seconds of frames without a view drawing a Render View before it is logged.
-constexpr uint64 UnseenFramesBeforeLog = 300;
-
 struct FViewUse
 {
-    uint64 FirstFrame = 0;
-    uint64 LastDrawnFrame = 0;
+    double Seen = 0; // seconds: a view drew it, or the first time that it was asked for
     bool bReported = false;
     liberafx::NameId Name; // the shared name (#593)
 };
@@ -182,29 +179,29 @@ void LiberaRenderViewSetup::Apply(const UWorld* world, FSceneView& view)
     auto cameraViews = TArray<liberafx::NameId, TInlineAllocator<8>>{};
     for (const auto tag : NamesOf(world, view))
         for (const auto name : SharedNamesOf(tag)) cameraViews.Add(name);
-    const auto frame = GFrameCounter;
+    const auto now = FPlatformTime::Seconds();
     LiberaRenderViews::ForEachToken([&](FName name, FPrimitiveComponentId token)
     {
         auto& use = Uses().FindOrAdd(name);
-        if (use.FirstFrame == 0)
+        if (use.Seen == 0)
         {
-            use.FirstFrame = frame;
+            use.Seen = now;
             use.Name = liberafx::render_views::scopeName(TCHAR_TO_UTF8(*name.ToString()));
         }
         if (liberafx::render_views::cameraDraws(use.Name, {cameraViews.GetData(), static_cast<std::size_t>(cameraViews.Num())}))
         {
-            use.LastDrawnFrame = frame;
+            use.Seen = now;
             use.bReported = false;
             return;
         }
         view.HiddenPrimitives.Add(token);
-        if (!use.bReported && frame - FMath::Max(use.FirstFrame, use.LastDrawnFrame) > UnseenFramesBeforeLog)
+        if (!use.bReported && now - use.Seen > LIBERA_RENDER_VIEW_UNSEEN_MS / 1000.0)
         {
             use.bReported = true;
             UE_LOG(LogLiberaRenderViews, Warning,
-                TEXT("Render View '%s' has no camera: no view drew it for %llu frames. Add a Libera Render Views ")
+                TEXT("Render View '%s' has no camera: no view drew it for %d seconds. Add a Libera Render Views ")
                 TEXT("component listing it to the camera's actor (or a Scene Capture actor), or map a camera with ")
-                TEXT("SetCameraView."), *name.ToString(), UnseenFramesBeforeLog);
+                TEXT("SetCameraView."), *name.ToString(), LIBERA_RENDER_VIEW_UNSEEN_MS / 1000);
         }
     });
 }

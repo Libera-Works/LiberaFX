@@ -8,6 +8,7 @@
 #include "LiberaTextureAssets.h"
 #include "Misc/Paths.h"
 #include "Serialization/Archive.h"
+#include "liberafx/engine/Host/LbAssetOverrides.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaSpawnableImport, Log, All);
 
@@ -24,8 +25,12 @@ auto ULiberaSpawnableFactory::ReadPackage(const FString& filename, TArray<uint8>
         return false;
     }
     auto size = input->TotalSize();
-    if (size <= 0 || size > ULiberaSpawnableAsset::MaximumPackageBytes)
+    if (size <= 0) return false;
+    if (size > static_cast<int64>(liberafx::host::kLbMaxPackageBytes))
     {
+        auto error = std::string{};
+        (void)liberafx::host::packageMayBeImported(nullptr, static_cast<std::size_t>(size), "Unreal", error); // the size goes first
+        UE_LOG(LogLiberaSpawnableImport, Error, TEXT("LIBERA FX: %s: %s"), *filename, UTF8_TO_TCHAR(error.c_str()));
         return false;
     }
     bytes.SetNumUninitialized(static_cast<int32>(size));

@@ -170,8 +170,6 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
     }
     auto options = liberafx::SpawnableHostOptions{};
     ApplyGroupLimits(options);
-    options.eventCapacity = static_cast<std::size_t>(FMath::Max(1, Effect().EventCapacity));
-    options.instructionBudget = static_cast<std::size_t>(FMath::Max(1, Effect().PackageInstructionBudget));
     ApplyLiberaRuntimeProfile(options);
     options.topologyBackend = HostTopologyBackend(Effect().TopologyBackend);
     options.threads = FLiberaTaskScheduler::GetGameThreads(); // #151 / #251: large systems' Update on the task graph
@@ -184,8 +182,8 @@ auto FLiberaEffectPlay::CreateHost() -> ELiberaRuntimeResult
                                           registry->policies.GetData() + registry->policies.Num());
     }
     auto preparedOptions = liberafx::SpawnableHostPoolOptions{};
-    preparedOptions.capacity=static_cast<std::size_t>(FMath::Clamp(Effect().PreparedHostCapacity,1,1024));
-    preparedOptions.preparationWorkers=static_cast<std::size_t>(FMath::Clamp(Effect().PreparationWorkers,1,16));
+    preparedOptions.capacity = static_cast<std::size_t>(FMath::Max(1, Effect().PreparedHostCapacity)); // Core has the most
+    preparedOptions.preparationWorkers = static_cast<std::size_t>(FMath::Max(1, Effect().PreparationWorkers));
     preparedOptions.host=options;
     preparedOptions.registry = projectNodes.GetData();
     preparedOptions.registryCount = projectNodes.Num();
@@ -628,10 +626,8 @@ ELiberaRuntimeResult FLiberaEffectPlay::Prewarm(ULiberaSpawnableAsset& package)
     const auto projectNodes = registry->ProjectDescriptors();
     auto options=liberafx::SpawnableHostPoolOptions{};
     // #153: the profile's preparedHostPool caps how far the world's pools grow (LiberaSharedEffects::Prepare).
-    options.capacity=static_cast<std::size_t>(FMath::Clamp(Effect().PreparedHostCapacity,1,1024));
-    options.preparationWorkers=static_cast<std::size_t>(FMath::Clamp(Effect().PreparationWorkers,1,16));
-    options.host.eventCapacity=static_cast<std::size_t>(FMath::Max(1,Effect().EventCapacity));
-    options.host.instructionBudget=static_cast<std::size_t>(FMath::Max(1,Effect().PackageInstructionBudget));
+    options.capacity = static_cast<std::size_t>(FMath::Max(1, Effect().PreparedHostCapacity));
+    options.preparationWorkers = static_cast<std::size_t>(FMath::Max(1, Effect().PreparationWorkers));
     ApplyGroupLimits(options.host);
     ApplyLiberaRuntimeProfile(options.host);
     options.host.topologyBackend = HostTopologyBackend(Effect().TopologyBackend);

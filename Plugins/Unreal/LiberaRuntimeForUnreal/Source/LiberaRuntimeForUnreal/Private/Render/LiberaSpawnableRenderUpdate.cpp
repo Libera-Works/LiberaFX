@@ -169,10 +169,6 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 return Fail(TEXT("CPU particle count read failed with runtime result ") +
                     FString::FromInt(static_cast<int32>(result)) + TEXT("."));
             }
-            if (particleCount > 1000000)
-            {
-                return Fail(TEXT("CPU particle count exceeds the native system capacity limit."));
-            }
             auto& batch = instance->CpuDraws[systemIndex];
             // #135: the simulation ran; skip this card's render data when the engine has not drawn it for 2 frames.
             // Slot draws, and cards without a primitive yet, count as seen.

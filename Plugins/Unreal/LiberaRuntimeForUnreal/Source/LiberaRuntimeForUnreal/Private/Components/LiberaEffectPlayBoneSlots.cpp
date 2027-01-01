@@ -4,6 +4,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkinnedAsset.h"
 #include "GameFramework/Actor.h"
+#include "liberafx/Numbers.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 // #165 bones and sockets as points of this effect (docs/design/bones.md). Core has the rules of the list; this file finds
@@ -11,9 +12,6 @@
 // space before every step. The effect ticks after those meshes, so it sees the pose of the same frame.
 namespace
 {
-// A name or mesh that is missing may come later (a weapon in the hand): it is looked for again after so many steps.
-constexpr int32 BoneSlotLookAgain = 30;
-
 FTransform BoneSlotOwner(const FLiberaEffectPlay& component)
 {
     const auto* owner = component.GetOwner();
@@ -219,7 +217,7 @@ liberafx::Result FLiberaEffectPlay::PublishBoneSlots(liberafx::SpawnableHost& ho
             state->Rest.Reset();
             if (mesh && host.pointSetBoneTurns(slot))
                 for (const auto& point : state->Points) state->RestBones.Add(BoneSlotRest(*mesh, point, state->Rest.AddDefaulted_GetRef()));
-            state->LookAgain = mesh && !state->Points.Contains(FName()) ? 0 : BoneSlotLookAgain;
+            state->LookAgain = mesh && !state->Points.Contains(FName()) ? 0 : LIBERA_BONE_SLOT_LOOK_AGAIN_FRAMES;
             if (mesh) FollowBonePose(*mesh);
             if (!message.empty())
                 UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s: bone slot '%s'%s: %s"), *Effect().GetPathName(), *entry.Slot,

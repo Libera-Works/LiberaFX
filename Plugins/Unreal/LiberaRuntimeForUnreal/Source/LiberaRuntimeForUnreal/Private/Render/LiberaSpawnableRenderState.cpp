@@ -49,14 +49,13 @@ bool FLiberaSpawnableRenderState::Prepare(const liberafx::host::EffectPlan& plan
         Impl->FeatureLevel = plan.featureLevel(LiberaRendererId(Impl->Owner.GetWorld()));
         Impl->Off = plan.systemsOff("gpu", Impl->FeatureLevel);
     }
-    if (package.templates.size() > 128) return Impl->Fail(TEXT("The engine adapter supports at most 128 templates."));
     auto root = MakeUnique<FDefinition>();
     if ((draws && !Impl->ReadDraws(plan, 0, *root)) ||
         !Impl->ReadGpu(plan, 0, *root, FGuid{}))
         return false;
     if (root->bGpuParts && package.autoDestroyWhenIdle &&
         !package.dynamicEmissionKeepAlive && !package.rootGpuLifetimeKnown) // #290
-        return Impl->Fail(TEXT("GPU particles or a fluid at the effect root have no known longest lifetime, so the effect cannot end automatically when idle. Give them one, or turn that setting off and call Finish or Stop."));
+        return Impl->Fail(UTF8_TO_TCHAR(liberafx::kLbNoLongestLifetime));
     Impl->Definitions.Add(FGuid{}, MoveTemp(root));
     for (auto scope = std::size_t{1}; scope < plan.scopes(); ++scope)
     {

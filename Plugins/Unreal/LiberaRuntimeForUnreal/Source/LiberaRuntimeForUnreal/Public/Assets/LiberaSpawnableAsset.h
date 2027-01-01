@@ -82,8 +82,6 @@ class LIBERARUNTIMEFORUNREAL_API ULiberaSpawnableAsset : public UDataAsset
     GENERATED_BODY()
 
 public:
-    static constexpr int32 MaximumPackageBytes = 128 * 1024 * 1024;
-
     UFUNCTION(BlueprintPure, Category = "Libera Runtime")
     ELiberaRuntimeResult ValidatePackage() const;
 

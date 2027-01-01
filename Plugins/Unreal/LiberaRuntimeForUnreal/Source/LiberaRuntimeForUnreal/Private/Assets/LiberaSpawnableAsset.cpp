@@ -14,22 +14,9 @@
 #include "EditorFramework/AssetImportData.h"
 #include "UObject/AssetRegistryTagsContext.h"
 #endif
+#include "liberafx/engine/Host/LbAssetOverrides.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 #include "liberafx/engine/Renderer/LbDrawDescription.h"
-
-namespace
-{
-// A scope's GPU work read by Core (liberafx::gpu_payload::readGpuPayload), as the runtime will read it at play.
-liberafx::Result LiberaReadGpuScope(const std::vector<std::uint8_t>& gpu, const std::vector<std::uint8_t>& renderConfiguration,
-    liberafx::gpu_payload::ScopePayload& payload, FString& failure)
-{
-    auto error = liberafx::draw::DescribeError{};
-    const auto scope = liberafx::gpu_payload::ScopeSource{gpu.data(), gpu.size(), renderConfiguration.data(), renderConfiguration.size()};
-    const auto result = liberafx::gpu_payload::readGpuPayload(scope, payload, &error);
-    if (result != liberafx::Result::Ok) failure = UTF8_TO_TCHAR(error.message.c_str());
-    return result;
-}
-}
 
 auto ULiberaSpawnableAsset::ValidatePackage() const -> ELiberaRuntimeResult
 {
@@ -55,8 +42,6 @@ void ULiberaSpawnableAsset::HoldPlans(std::shared_ptr<const liberafx::host::Effe
 auto ULiberaSpawnableAsset::SetPackageBytes(TConstArrayView<uint8> bytes) -> ELiberaRuntimeResult
 {
     check(IsInGameThread());
-    if (bytes.Num() <= 0 || bytes.Num() > MaximumPackageBytes)
-        return ELiberaRuntimeResult::InvalidBinary;
     auto result = ValidatePackageBuffer(bytes);
     if (result != ELiberaRuntimeResult::Ok) return result;
     ++PackageRevision;
@@ -154,36 +139,10 @@ bool ULiberaSpawnableAsset::SetSoftLibrary(int32 slot, ULiberaLibraryAsset* libr
 
 auto ULiberaSpawnableAsset::ValidatePackageBuffer(TConstArrayView<uint8> bytes) -> ELiberaRuntimeResult
 {
-    if (bytes.Num() <= 0 || bytes.Num() > MaximumPackageBytes)
-        return ELiberaRuntimeResult::InvalidBinary;
-    auto package = liberafx::SpawnablePackage{};
-    auto result = liberafx::loadSpawnablePackage(bytes.GetData(), bytes.Num(), package);
-    if (result != liberafx::Result::Ok) return ToLiberaResult(result);
-    // #97: an exported package names the engine its asset references are for (Name.<engine>.lfxp).
-    if (!package.targetEngine.empty() && package.targetEngine != "Unreal")
-    {
-        UE_LOG(LogTemp, Error, TEXT("LIBERA FX: this package was exported for '%s', not Unreal. Import the .unreal.lfxp file the editor wrote."),
-            *FString(UTF8_TO_TCHAR(package.targetEngine.c_str())));
-        return ELiberaRuntimeResult::UnsupportedBinary;
-    }
-    auto failure = FString{};
-    auto payload = liberafx::gpu_payload::ScopePayload{};
-    result = LiberaReadGpuScope(package.rootGpuBlock, package.rootRenderConfiguration, payload, failure);
-    if (result != liberafx::Result::Ok)
-    {
-        UE_LOG(LogTemp, Error, TEXT("Libera GPU root scope rejected: %s"), *failure);
-        return ToLiberaResult(result);
-    }
-    for (const auto& entry : package.templates)
-    {
-        result = LiberaReadGpuScope(entry.gpuBlock, entry.renderConfiguration, payload, failure);
-        if (result != liberafx::Result::Ok)
-        {
-            UE_LOG(LogTemp, Error, TEXT("Libera GPU template scope rejected: %s"), *failure);
-            return ToLiberaResult(result);
-        }
-    }
-    return ELiberaRuntimeResult::Ok;
+    auto error = std::string{};
+    const auto result = liberafx::host::packageMayBeImported(bytes.GetData(), static_cast<std::size_t>(bytes.Num()), "Unreal", error);
+    if (result != liberafx::Result::Ok) UE_LOG(LogTemp, Error, TEXT("LIBERA FX: %s"), UTF8_TO_TCHAR(error.c_str()));
+    return ToLiberaResult(result);
 }
 
 UObject* ULiberaSpawnableAsset::FindResourceOverride(const FString& identity, ELiberaPackageResourceKind kind) const

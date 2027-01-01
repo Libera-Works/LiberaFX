@@ -20,6 +20,7 @@
 #include "SceneView.h"
 #include "ShaderParameterStruct.h"
 #include "SystemTextures.h"
+#include "liberafx/Numbers.h"
 #include "liberafx/engine/Renderer/LbFakeLight.h"
 
 #include <atomic>
@@ -85,7 +86,7 @@ namespace LiberaFakeLights
 {
 namespace
 {
-constexpr uint32 kLbFakeLightForgetFrames = 120; // a view that was not drawn for so long
+constexpr uint32 kLbFakeLightForgetFrames = LIBERA_FAKE_LIGHT_IDLE_FRAMES; // a view that was not drawn for so long
 
 struct FShown
 {

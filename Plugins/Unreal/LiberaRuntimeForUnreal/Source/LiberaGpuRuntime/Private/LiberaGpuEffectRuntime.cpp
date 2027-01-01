@@ -3,6 +3,7 @@
 #include "Hash/CityHash.h"
 #include "GameFramework/Actor.h"
 #include "LiberaGpuState.h"
+#include "liberafx/Numbers.h"
 #include "liberafx/engine/PointSets/LbPointSet.h"
 #include "Gpu/LiberaGpuDrawBoxes.h"
 #include "LiberaGpuSceneColour.h"
@@ -231,7 +232,7 @@ public:
             parameters->RenderTargets[0] = FRenderTargetBinding(output.Texture, ERenderTargetLoadAction::ELoad);
             auto surface = FLiberaFluidSurfaceParameters{};
             surface.Model = State->FluidSettings.model;
-            if (surface.Model == 2) surface.Cells = FIntPoint(FMath::Min(State->FluidSettings.width - 1, 128u), FMath::Min(State->FluidSettings.height - 1, 128u));
+            if (surface.Model == 2) surface.Cells = FIntPoint(FMath::Min(State->FluidSettings.width - 1, uint32(LIBERA_FLUID_SURFACE_CELLS)), FMath::Min(State->FluidSettings.height - 1, uint32(LIBERA_FLUID_SURFACE_CELLS)));
             surface.Grid = FVector2f(State->FluidSettings.width, State->FluidSettings.height);
             surface.Domain = FVector2f(State->FluidSettings.domainWidth, State->FluidSettings.domainHeight);
             surface.InitialDepth = State->FluidSettings.initialWaterDepth; surface.HeightScale = State->FluidSizeScale;
@@ -322,7 +323,7 @@ bool FLiberaGpuEffectRuntime::SetFluid2D(const liberafx::gpu::Fluid2DSettings& s
 {
     check(IsInGameThread());
     if (!liberafx::gpu::validFluid2DSettings(settings) || (settings.model == 4 && !texture) || !FMath::IsFinite(sizeScale) ||
-        sizeScale <= 0 || sizeScale > 10000 || !IsFiniteAffineDrawTransform(localToWorld) ||
+        sizeScale <= 0 || !IsFiniteAffineDrawTransform(localToWorld) ||
         !IsFiniteAffineDrawTransform(effectToHost))
     {
         LastError = TEXT("Invalid 2D fluid settings, sizeScale, or affine presentation transform.");
@@ -642,7 +643,6 @@ bool FLiberaGpuEffectRuntime::ResetEffect()
     {
         if (!validFluid2DSettings(FluidConfiguration->Settings) ||
             !FMath::IsFinite(FluidConfiguration->SizeScale) || FluidConfiguration->SizeScale <= 0 ||
-            FluidConfiguration->SizeScale > 10000 ||
             !IsFiniteAffineDrawTransform(FluidConfiguration->LocalToWorld))
         {
             LastError = TEXT("Configured 2D fluid settings or presentation state became invalid.");

@@ -97,15 +97,13 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Dra
     draw.bFrameBlend = description.frameBlend;
     for (const auto slot : description.materialCustomSlots)
     {
-        if (slot < 0 || slot >= 1000000) return Fail(TEXT("CPU material custom source slot is invalid."));
+        if (slot < 0) return Fail(TEXT("CPU material custom source slot is invalid."));
         draw.MaterialCustomSlots.Add(static_cast<uint32>(slot));
     }
     if (const auto& animation = description.spriteAnimation)
     {
         draw.HasSpriteAnimation = true;
-        if (animation->partCount > 32 || animation->values.size() > 1'200'000 ||
-            draw.SpriteAnimation.configure(animation->values.data(), animation->values.size(), animation->partCount) !=
-                liberafx::Result::Ok)
+        if (draw.SpriteAnimation.configure(animation->values.data(), animation->values.size(), animation->partCount) != liberafx::Result::Ok)
             return Fail(TEXT("Invalid CPU Sprite editor animation."));
     }
     if (description.drawMatrix)
@@ -590,7 +588,7 @@ void FLiberaSpawnableRenderState::FImpl::CollectCpuSprites(const liberafx::Spawn
                 scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instance->Id);
             }
             auto count = std::size_t{};
-            if (host.cpuParticleCount(scope, id, count) != liberafx::Result::Ok || count > 1000000) continue;
+            if (host.cpuParticleCount(scope, id, count) != liberafx::Result::Ok) continue;
             if (instance->Prepared.Num() != systems.Num()) instance->Prepared.SetNum(systems.Num());
             auto& prepared = instance->Prepared[index];
             auto& draw = draws.Draws.AddDefaulted_GetRef();

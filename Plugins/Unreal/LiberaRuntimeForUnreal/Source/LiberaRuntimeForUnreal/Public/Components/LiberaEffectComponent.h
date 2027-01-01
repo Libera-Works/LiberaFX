@@ -54,12 +54,6 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "0"))
     int64 MemoryBudgetBytesPerTemplate = 0;
 
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1"))
-    int32 EventCapacity = 128;
-
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Libera Runtime|Limits", meta = (ClampMin = "1", DisplayName = "Instruction Budget"))
-    int32 PackageInstructionBudget = 10000;
-
     /** Why the last call or the effect failed, or what a Loading effect waits for. */
     UPROPERTY(BlueprintReadOnly, Category = "Libera Runtime")
     FString LastError;
@@ -183,8 +177,8 @@ public:
     bool bUsePreparedHosts = true;
 
     /** #153: instances Prewarm prepares. The pool grows in chunks of this size while every one is in use, up to the
-        profile's preparedHostPool (default 1024) and preparedPoolMemoryMiB. */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "1024"))
+        profile's preparedHostPool (default 65536) and preparedPoolMemoryMiB. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "65536"))
     int32 PreparedHostCapacity = 16;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Libera Runtime|Performance", meta = (ClampMin = "1", ClampMax = "16"))

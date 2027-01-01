@@ -45,18 +45,8 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     }
     auto definition = Definitions.Find(container);
     if (!definition) return Fail(TEXT("Spawn references an unknown rendering template."));
-    auto count = 0;
     for (const auto& instance : Instances)
-    {
-        if (instance->Container == container && instance->Id == id)
-            return Fail(TEXT("Duplicate engine instance identity."));
-        count += instance->CpuDraws.Num() + instance->Ribbons.Num() +
-            (instance->Debug ? instance->Debug->Count() : 0);
-    }
-    if (count + (*definition)->CpuParticles.Num() +
-        (*definition)->Ribbons.Num() +
-        (Owner.IsPreviewDebugDrawSuppressed() ? 0 : static_cast<int32>((*definition)->DebugDraws.size())) > 4096)
-        return Fail(TEXT("More than 4096 renderers would be active in one effect."));
+        if (instance->Container == container && instance->Id == id) return Fail(TEXT("Duplicate engine instance identity."));
     auto actor = Owner.GetOwner();
     if (!actor || !actor->GetWorld()) return Fail(TEXT("Rendering requires a registered world owner."));
     auto instance = MakeUnique<FInstance>();

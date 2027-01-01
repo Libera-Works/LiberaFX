@@ -13,6 +13,7 @@
 #include "Misc/Paths.h"
 #include "ObjectTools.h"
 #include "UObject/Package.h"
+#include "liberafx/engine/Host/LbAssetOverrides.h"
 #include "liberafx/engine/Package/LbLibraries.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaBundleImport, Log, All);
@@ -29,7 +30,7 @@ bool ULiberaBundleFactory::ReadBundle(const FString& filename, TArray<uint8>& by
 {
     if (!FPaths::GetExtension(filename).Equals(TEXT("lfxbundle"), ESearchCase::IgnoreCase)) return false;
     const auto size = IFileManager::Get().FileSize(*filename);
-    constexpr int64 maximum = static_cast<int64>(ULiberaSpawnableAsset::MaximumPackageBytes) + 16ll * ULiberaLibraryAsset::MaximumLibraryBytes;
+    constexpr int64 maximum = static_cast<int64>(liberafx::host::kLbMaxPackageBytes) + 16ll * ULiberaLibraryAsset::MaximumLibraryBytes;
     return size > 0 && size <= maximum && FFileHelper::LoadFileToArray(bytes, *filename);
 }
 

@@ -127,7 +127,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaFullEventQueueTest,
 
 bool FLiberaFullEventQueueTest::RunTest(const FString&)
 {
-    constexpr auto kShots = 8;
+    constexpr auto kShots = 200; // more events than wait before Core asks the game to read them (128)
     constexpr auto kDelta = 1.0f / 60.0f;
     auto fixture = FString{};
     auto packageBytes = TArray<uint8>{};
@@ -155,7 +155,6 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
         auto component = NewObject<ULiberaEffectComponent>(actor);
         component->bAutoPlay = false;
         component->Package = asset;
-        component->EventCapacity = 2;
         actor->AddInstanceComponent(component);
         component->RegisterComponent();
         const auto frame = [&]
@@ -173,7 +172,7 @@ bool FLiberaFullEventQueueTest::RunTest(const FString&)
         const auto alive = [&]
         {
             auto count = 0;
-            for (auto instanceId = int64{1}; instanceId <= 64; ++instanceId)
+            for (auto instanceId = int64{1}; instanceId <= 4 * kShots; ++instanceId)
             {
                 auto generation = int64{0};
                 if (component->GetInstanceTarget(containerId, instanceId, generation) == ELiberaRuntimeResult::Ok) ++count;

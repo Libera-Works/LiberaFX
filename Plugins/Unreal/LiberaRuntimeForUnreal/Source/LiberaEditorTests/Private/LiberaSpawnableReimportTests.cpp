@@ -341,6 +341,7 @@ bool FLiberaSpawnableReimportTest::RunTest(const FString&)
         // The truncated, malformed and missing sources below fail on purpose; the factory logs each failure.
         AddExpectedError(TEXT("Cannot reimport LIBERA FX package"), EAutomationExpectedErrorFlags::Contains, 0);
         AddExpectedError(TEXT("Cannot import LIBERA FX package:"), EAutomationExpectedErrorFlags::Contains, 0);
+        AddExpectedError(TEXT("LIBERA FX: The package does not load"), EAutomationExpectedErrorFlags::Contains, 0);
         auto truncated = bytes;
         truncated.SetNum(24); // Keep the correct LFXP magic but remove the payload.
         if (!TestTrue(TEXT("Truncated package source is written"),

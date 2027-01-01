@@ -3,6 +3,7 @@
 #include "Transport/LiberaStage.h"
 #include "LiberaEffectPlay.h"
 #include "LiberaEffectPlayPrivate.h"
+#include "liberafx/Numbers.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 
 auto FLiberaEffectPlay::DispatchSignal(FGuid nodeId) -> ELiberaRuntimeResult
@@ -161,7 +162,7 @@ auto FLiberaEffectPlay::SetTimeScale(double ratio) -> ELiberaRuntimeResult
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
     check(IsInGameThread());
-    if (!FMath::IsFinite(ratio) || ratio < 0 || ratio > 1000000) return Report(ELiberaRuntimeResult::InvalidArgument);
+    if (!FMath::IsFinite(ratio) || ratio < 0 || ratio > LIBERA_MAX_TIME_SCALE) return Report(ELiberaRuntimeResult::InvalidArgument);
     if (NativeHost()) {
         const auto result = NativeHost()->setTimeScale(ratio);
         if (result != liberafx::Result::Ok) return Report(ToLiberaResult(result));

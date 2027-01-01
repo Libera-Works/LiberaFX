@@ -13,13 +13,14 @@
 #include "LiberaEffectActor.h"
 #include "LiberaEffectComponent.h"
 #include "LiberaSpawnableAsset.h"
+#include "liberafx/Numbers.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogLiberaClips, Log, All);
 
 namespace LiberaClipSubsystem_detail
 {
 // Seconds. The end of a montage is held a little before the end of its last section, and times are rounded.
-constexpr float kLbTimeTolerance = 1e-3f;
+constexpr float kLbTimeTolerance = LIBERA_CLIP_TOLERANCE_US / 1e6f;
 
 static FAnimMontageInstance* instanceOf(USkeletalMeshComponent* mesh, int32 id, UAnimInstance** player = nullptr)
 {

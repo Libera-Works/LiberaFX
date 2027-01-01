@@ -617,13 +617,13 @@ Each returns the engine's result type; doing what is already done returns Ok.
 | Procedural resources (models, programs of materials and textures; 2027-01-01) are in the same 512 MiB. What several instances of an effect show counts once. The limits of their own are gone | the same sum, now also when a resource itself does not fit | 128 MiB of their own → gone | 256 MiB of their own → gone |
 | The registers and output rows of each renderer's Render Graph are in the same 512 MiB (#647, 2027-01-01). An effect near the limit can be refused now, in the game and at the export | nobody counted them → in the sum | 512 MiB of their own → in the sum | 512 MiB and 1 GiB of their own → in the sum |
 | A fluid that `fluidMemoryMiB` leaves out counts in the statistics (`fluidDrops`), and Core words the warning: which fluid, what it needs, the cap. Once for each playback (#647, 2027-01-01) | always 0 → counted | always 0 → counted | counted as before |
+| Event Capacity and Instruction Budget of one effect (2027-01-01, #647): gone. Every effect has Core's numbers, and no number of events in a frame stops an effect | `EventCapacity`, `PackageInstructionBudget` → gone; an asset or a level saved with them loads | `eventCapacity`, `instructionBudget` → gone; a scene saved with them loads | it never had them |
 | Hide, freeze, budget priority of one effect; when finished | **A3**, names of §2.3 | **A3** | **A3** |
 
 Everything else a component has (cameras, coordinates, origin, discontinuity, splines and points, bindings, performance)
 keeps its name; in Unreal the effect component gets what only the inner one had. The limits of a Spawnable Group belong to
 #376: A2 does not touch those lines. In Godot the getter behind the event's `instance_id` is `get_instance_id_text`, because every Godot object already has a
-`get_instance_id`. In Unreal `EventCapacity` had two defaults, 256 on the effect and 128 inside; 128 stays, as in
-Unity and Godot, because the queue grows (§3.4).
+`get_instance_id`.
 
 ### 3.6 Off the public surface
 

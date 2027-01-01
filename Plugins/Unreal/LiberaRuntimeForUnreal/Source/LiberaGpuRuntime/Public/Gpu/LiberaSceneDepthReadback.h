@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "liberafx/Numbers.h"
 
 class FSceneInterface;
 
@@ -21,7 +22,7 @@ struct FLiberaSceneDepthImage
 class LIBERAGPURUNTIME_API FLiberaSceneDepthReadback final
 {
 public:
-    static constexpr int32 kMaxSide = 256;
+    static constexpr int32 kMaxSide = LIBERA_CPU_SCENE_DEPTH_SIDE;
     // Game thread: starts watching scene's views (disabled until SetEnabled(true)).
     explicit FLiberaSceneDepthReadback(FSceneInterface* scene);
     ~FLiberaSceneDepthReadback();

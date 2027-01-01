@@ -87,7 +87,7 @@ unitsPerMetre. Without a basis, effect space is Unreal world space. Only
 builtin:unlit-alpha and builtin:unlit-additive are supported; the latter
 actually changes GPU blend state. /Game material paths and unknown
 renderer/material tokens reject atomically.
-sizeScale is an optional finite float, 0<sizeScale<=10000, multiplying quad
+sizeScale is an optional finite float, sizeScale>0, multiplying quad
 half-extents only. It is NOT simulation/position/velocity/physics-unit conversion.
 Rendering uses UE world centimeters and the runtime supplies native world XYZ
 to emitterPosition. Canonical CreateEmitter Size0.1 is therefore subpixel at

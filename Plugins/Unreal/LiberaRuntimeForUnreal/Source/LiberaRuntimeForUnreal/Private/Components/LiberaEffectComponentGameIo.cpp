@@ -6,6 +6,7 @@
 
 #include "Assets/LiberaAssetOverride.h"
 #include "LiberaSpawnableAsset.h"
+#include "liberafx/Numbers.h"
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Package/LbSpawnablePackage.h"
 
@@ -196,7 +197,7 @@ auto ULiberaEffectComponent::ClearInitialProperty(const FString& Name) -> ELiber
 auto ULiberaEffectComponent::SetTimeScale(double ratio) -> ELiberaRuntimeResult
 {
     LIBERA_GAME_THREAD_OR(ELiberaRuntimeResult::Busy);
-    if (!FMath::IsFinite(ratio) || ratio < 0 || ratio > 1000000) return LastResult = ELiberaRuntimeResult::InvalidArgument;
+    if (!FMath::IsFinite(ratio) || ratio < 0 || ratio > LIBERA_MAX_TIME_SCALE) return LastResult = ELiberaRuntimeResult::InvalidArgument;
     if (Package && PackagePlayback)
     {
         const auto result = PackagePlayback->SetTimeScale(ratio);
