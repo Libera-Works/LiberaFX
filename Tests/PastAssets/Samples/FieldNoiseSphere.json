@@ -2,8 +2,8 @@
   "asset": "FieldNoiseSphere",
   "load": {
     "problems": [],
-    "nodes": 50,
-    "connections": 47,
+    "nodes": 51,
+    "connections": 48,
     "historyEntries": 1
   },
   "compile": {
@@ -11,7 +11,7 @@
     "templates": 0,
     "cpuSystems": 1,
     "gpuContainers": 0,
-    "gameIoPorts": 1,
+    "gameIoPorts": 2,
     "warmupTime": 0,
     "render": {
       "cpuParticles": 1,

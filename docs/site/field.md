@@ -69,6 +69,8 @@ What you can expect:
 
 Some numbers stay fixed, such as the size of a grid: they decide how much memory the Field takes. The help text of such a box says why it has no pin.
 
+The sample **FieldNoiseSphere** has the **Input Property** **Churn** wired to the **Strength** of its noise: change it during play, and the dust calms down or gets wild.
+
 ## World or Local? {#where}
 
 Most kinds of Field are in both graphs. The question is who may feel them.

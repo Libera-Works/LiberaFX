@@ -31,10 +31,10 @@ public static partial class ParticleSamples
         Material(root, dust);
         root.Comment("FieldNoiseSphere · Procedural Field × Primitive Field (Composite Field)\n" +
             "Noise is curl noise that flows with time. Masked multiplies it by Bounds' influence (Multiply), so it swirls only inside the 3.5 m ball; " +
-            "Swirl adds Bounds' gentle pull back (Add), so dust that strays drifts back in. The dust reads Swirl, and Stretch by Speed draws each particle as a streak along its way. No tags: these Fields stay in this effect.\n" +
+            "Swirl adds Bounds' gentle pull back (Add), so dust that strays drifts back in. The dust reads Swirl, and Stretch by Speed draws each particle as a streak along its way. The Input Property Churn gives Noise its Strength, so a game can calm or stir the dust while it plays. No tags: these Fields stay in this effect.\n" +
             "Preview: 60 FPS, frames 0–600.\n" +
             "Noise は時間とともに流れるカール ノイズです。Masked が Bounds の影響度を掛け（Multiply）、半径 3.5 m の球の中だけで渦を巻きます。" +
-            "Swirl は Bounds の弱い引き寄せを足し（Add）、外へ出た砂ぼこりを戻します。「速さで伸ばす」で、粒を動く向きの筋として描きます。タグが無いので、これらの Field はこのエフェクトの中だけで使われます。");
+            "Swirl は Bounds の弱い引き寄せを足し（Add）、外へ出た砂ぼこりを戻します。「速さで伸ばす」で、粒を動く向きの筋として描きます。Noise の強さは入力プロパティの Churn から来るので、再生中にゲームから砂ぼこりを静めたり荒らしたりできます。タグが無いので、これらの Field はこのエフェクトの中だけで使われます。");
         var graph = GraphLayers.Ensure(root.Graph, GraphLayer.Field, out var fieldLayer);
         var fields = new Builder();
         var noise = fields.Add("WorldFieldProcedural", "Noise", ("fieldName", "string", "Noise"), ("mode", PatternEnum, 0),
@@ -43,6 +43,9 @@ public static partial class ParticleSamples
             ("strength", "float", 1.5), ("coreShape", ShapeEnum, 0), ("forceMode", PushEnum, 0), ("timeShape", TimeEnum, 0));
         var masked = fields.Add("WorldFieldComposite", "Masked", ("fieldName", "string", "Masked"), ("operation", OperationEnum, 1));
         var swirl = fields.Add("WorldFieldComposite", NoiseSphereSwirl, ("fieldName", "string", NoiseSphereSwirl), ("operation", OperationEnum, 0));
+        // The game may calm or stir the dust while it plays (docs/design/field-inputs.md).
+        var churn = fields.Add("InputProperty", "Churn", ("name", "string", "Churn"), ("initialValue", "float", 14d));
+        fields.Wire(churn, noise, "strength", "value");
         fields.Wire(noise, masked, "a", "field");
         fields.Wire(bounds, masked, "b", "field");
         fields.Wire(masked, swirl, "a", "field");

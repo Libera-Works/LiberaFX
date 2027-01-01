@@ -27,9 +27,9 @@
           "values": {
             "text": [
               "FieldNoiseSphere · Procedural Field × Primitive Field (Composite Field)",
-              "Noise is curl noise that flows with time. Masked multiplies it by Bounds' influence (Multiply), so it swirls only inside the 3.5 m ball; Swirl adds Bounds' gentle pull back (Add), so dust that strays drifts back in. The dust reads Swirl, and Stretch by Speed draws each particle as a streak along its way. No tags: these Fields stay in this effect.",
+              "Noise is curl noise that flows with time. Masked multiplies it by Bounds' influence (Multiply), so it swirls only inside the 3.5 m ball; Swirl adds Bounds' gentle pull back (Add), so dust that strays drifts back in. The dust reads Swirl, and Stretch by Speed draws each particle as a streak along its way. The Input Property Churn gives Noise its Strength, so a game can calm or stir the dust while it plays. No tags: these Fields stay in this effect.",
               "Preview: 60 FPS, frames 0–600.",
-              "Noise は時間とともに流れるカール ノイズです。Masked が Bounds の影響度を掛け（Multiply）、半径 3.5 m の球の中だけで渦を巻きます。Swirl は Bounds の弱い引き寄せを足し（Add）、外へ出た砂ぼこりを戻します。「速さで伸ばす」で、粒を動く向きの筋として描きます。タグが無いので、これらの Field はこのエフェクトの中だけで使われます。"
+              "Noise は時間とともに流れるカール ノイズです。Masked が Bounds の影響度を掛け（Multiply）、半径 3.5 m の球の中だけで渦を巻きます。Swirl は Bounds の弱い引き寄せを足し（Add）、外へ出た砂ぼこりを戻します。「速さで伸ばす」で、粒を動く向きの筋として描きます。Noise の強さは入力プロパティの Churn から来るので、再生中にゲームから砂ぼこりを静めたり荒らしたりできます。タグが無いので、これらの Field はこのエフェクトの中だけで使われます。"
             ],
             "width": 680,
             "height": 220
@@ -146,9 +146,9 @@
       ],
       "layout": {
         "update": {"x":2033,"y":0,"title":"Update"},
-        "particleAttributes": {"x":0,"y":112,"title":"Particle attributes"},
-        "swirl": {"x":342,"y":15,"title":"Swirl"},
-        "step": {"x":342,"y":267,"title":"Step"},
+        "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
+        "swirl": {"x":342,"y":0,"title":"Swirl"},
+        "step": {"x":342,"y":282,"title":"Step"},
         "forceStep": {"x":672,"y":186,"title":"Force × step"},
         "velocityForce": {"x":1119,"y":162,"title":"Velocity + force"},
         "drag": {"x":1566,"y":162,"title":"Drag"},
@@ -241,22 +241,28 @@
     },
     "worldField": {
       "code": [
-        "noise = worldField.procedural(fieldName: 'Noise', mode: .Noise, strength: 14, frequency: 0.6, octaves: 2, speed: 0.4)",
+        "noise = worldField.procedural(fieldName: 'Noise', mode: .Noise, strength: churn, frequency: 0.6, octaves: 2, speed: 0.4)",
         "bounds = worldField.publishAttractor(fieldName: 'Bounds', radius: 3.5, strength: 1.5, coreShape: .Point, forceMode: .PullIn, timeShape: .Always)",
         "masked = worldField.composite(noise, bounds, fieldName: 'Masked', operation: .Multiply)",
-        "worldField.composite(masked, bounds, fieldName: 'Swirl', operation: .Add)"
+        "worldField.composite(masked, bounds, fieldName: 'Swirl', operation: .Add)",
+        "churn = inputProperty(name: 'Churn', initialValue: 14)"
       ],
+      "data": {
+        "noise": {"held":{"strength":{"type":"float","value":14}}}
+      },
       "layout": {
-        "noise": {"x":0,"y":0,"title":"Noise"},
-        "bounds": {"x":0,"y":138,"title":"Bounds"},
-        "masked": {"x":440,"y":57,"title":"Masked"},
-        "composite": {"x":770,"y":57,"title":"Swirl"}
+        "noise": {"x":330,"y":0,"title":"Noise"},
+        "bounds": {"x":330,"y":522,"title":"Bounds"},
+        "masked": {"x":857,"y":249,"title":"Masked"},
+        "composite": {"x":1227,"y":249,"title":"Swirl"},
+        "churn": {"x":0,"y":0,"title":"Churn"}
       },
       "ids": {
         "noise": "487050f3-8315-4302-ad20-b77d69fb2815",
         "bounds": "323ae717-4502-4179-bf28-fd51baab2e6d",
         "masked": "923a4e4a-1ca4-4cb6-9219-d61ce8586ae4",
-        "composite": "81e114e7-4f2d-4a82-8b5a-a384b4451aaf"
+        "composite": "81e114e7-4f2d-4a82-8b5a-a384b4451aaf",
+        "churn": "d3c356b1-b1ef-46c3-b7ea-557b73cd92ca"
       }
     },
     "attributeGraph": {
@@ -294,13 +300,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "c3c076a6-2aea-4ccf-9ebe-303cdfa9115e",
-    "CurrentNodeId": "c3c076a6-2aea-4ccf-9ebe-303cdfa9115e",
-    "TimelineRevisionId": "0b50e947-df74-497b-98f4-124529a2ce3d",
+    "RootId": "20ee8979-76db-4259-904f-e5d8e2c6a4b6",
+    "CurrentNodeId": "20ee8979-76db-4259-904f-e5d8e2c6a4b6",
+    "TimelineRevisionId": "2bf3f659-f462-4fcc-8a8f-96c5d5fa2916",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "c3c076a6-2aea-4ccf-9ebe-303cdfa9115e",
+        "Id": "20ee8979-76db-4259-904f-e5d8e2c6a4b6",
         "Description": "Start",
         "BranchName": "Main"
       }
