@@ -1,5 +1,6 @@
 // LiberaFxEffect: the Signals and properties of its package, and what this node gives its Input Properties to start with
 // (#424). The Inspector shows them as "properties/<name>", with the package's Initial value as the value to go back to.
+#include "LiberaFxGodotAssetOverride.h"
 #include "LiberaFxGodotPlayer.h"
 #include "LiberaFxGodotGameValue.h"
 #include "liberafx/engine/Host/LbEffectPlan.h"
