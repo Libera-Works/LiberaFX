@@ -149,7 +149,7 @@ The object stays when its effect is over, so that you can play it again. For a c
 | When Finished | Unity | Unreal Engine | Godot |
 | --- | --- | --- | --- |
 | Nothing happens (the start value) | **None** | **Nothing** | **Nothing** |
-| It goes out of sight, to be used again | **Disable**: the GameObject is switched off | **Hide**. The next Play shows it again | **Hide**. The next play shows it again |
+| It goes out of sight, to be used again | **Disable**: the GameObject is switched off. The next Play switches it on again | **Hide**. The next Play shows it again | **Hide**. The next play shows it again |
 | It is removed | **Destroy**: the GameObject | **Destroy**: the component, and a Libera Effect actor with it | **Free**: the node |
 
 For another actor in Unreal, turn on the actor's **Auto Destroy When Finished**, or destroy it in the event below.

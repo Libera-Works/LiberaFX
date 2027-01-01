@@ -149,7 +149,7 @@ Godot の `send_signal` は、エフェクトへ送る呼び出しです。Godot
 | When Finished | Unity | Unreal Engine | Godot |
 | --- | --- | --- | --- |
 | 何もしない（始まりの設定） | **None** | **Nothing** | **Nothing** |
-| 見えなくする。また使える | **Disable**：GameObject をオフにする | **Hide**。次の Play でまた見える | **Hide**。次の play でまた見える |
+| 見えなくする。また使える | **Disable**：GameObject をオフにする。次の Play でまたオンになる | **Hide**。次の Play でまた見える | **Hide**。次の play でまた見える |
 | 消す | **Destroy**：GameObject を消す | **Destroy**：コンポーネントを消す。Libera Effect アクターなら、アクターも消す | **Free**：ノードを消す |
 
 Unreal でそのほかのアクターを消すときは、アクターの **Auto Destroy When Finished** をオンにするか、次のイベントの中で消します。

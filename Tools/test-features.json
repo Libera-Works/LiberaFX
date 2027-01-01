@@ -1985,6 +1985,7 @@
       },
       "questions": {
         "finish": {},
+        "play_after_hide": {},
         "finish_drawn": {
           "godot": ["finish_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaFinishVerification.Run"],

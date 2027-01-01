@@ -429,6 +429,7 @@ namespace LiberaFx.Unity
         private void OnEnable()
         {
             LiberaFxRenderViewFilter.RegisterMapper(this, true); // #128: mapped cameras draw their views
+            switchedOffByEnd = false;
             if (playOnEnable) Play();
         }
 

@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
     public enum LiberaFxWhenFinished
     {
         None = 0,
-        /// <summary>The GameObject is switched off, ready to be used again.</summary>
+        /// <summary>The GameObject is switched off. The next Play switches it on again.</summary>
         Disable = 1,
         Destroy = 2
     }
@@ -27,7 +27,7 @@ namespace LiberaFx.Unity
     // inside a call or an advance, so a handler may destroy the object.
     public sealed partial class LiberaFxEffect
     {
-        [SerializeField, Tooltip("#290: what happens to this GameObject when the effect is over: nothing, Disable (switched off, to be used again) or Destroy. Not when the effect plays again by then.")]
+        [SerializeField, Tooltip("#290: what happens to this GameObject when the effect is over: nothing, Disable (switched off until the next Play) or Destroy. Not when the effect plays again by then.")]
         private LiberaFxWhenFinished whenFinished;
 
         /// <summary>What happens to the GameObject when the effect is over. Nothing, unless you choose it.</summary>
@@ -37,6 +37,16 @@ namespace LiberaFx.Unity
         /// played again or destroyed in it. An effect that repeats for ever does not send it by itself. Restart sends Stopped for
         /// the play that it ends. An object that is destroyed or switched off sends nothing.</summary>
         public event Action<LiberaFxFinishReason> Finished;
+
+        private bool switchedOffByEnd;
+
+        // #647 the next Play or Restart switches the GameObject on again that When Finished has switched off.
+        private void SwitchOnAgain()
+        {
+            if (!switchedOffByEnd) return;
+            switchedOffByEnd = false;
+            gameObject.SetActive(true);
+        }
 
         internal void TellFinished(in NativePlayerEvent told)
         {
@@ -50,7 +60,11 @@ namespace LiberaFx.Unity
                     catch (Exception error) { Debug.LogException(error, this); }
                 }
             if (!this || PlayState.play != told.play) return; // it plays again, or was switched off
-            if (whenFinished == LiberaFxWhenFinished.Disable) gameObject.SetActive(false);
+            if (whenFinished == LiberaFxWhenFinished.Disable)
+            {
+                gameObject.SetActive(false);
+                switchedOffByEnd = true;
+            }
             else if (whenFinished == LiberaFxWhenFinished.Destroy) Destroy(gameObject);
         }
     }

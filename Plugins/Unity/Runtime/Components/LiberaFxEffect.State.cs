@@ -83,6 +83,7 @@ namespace LiberaFx.Unity
         public NativeResult Play()
         {
             if (WrongThread(nameof(Play))) return NativeResult.Busy;
+            SwitchOnAgain();
             return StartAnew(null);
         }
 
@@ -94,6 +95,7 @@ namespace LiberaFx.Unity
         internal NativeResult RestartWith(LiberaFxEffectAsset clip)
         {
             if (WrongThread(nameof(Restart))) return NativeResult.Busy;
+            SwitchOnAgain();
             var stopped = StopPlayback();
             return stopped == NativeResult.Ok ? StartAnew(clip) : stopped;
         }
