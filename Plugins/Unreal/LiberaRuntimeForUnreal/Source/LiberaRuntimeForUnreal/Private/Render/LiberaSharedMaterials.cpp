@@ -1,6 +1,7 @@
 #include "LiberaSharedMaterials.h"
 
 #include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/Package.h"
 #include "UObject/WeakObjectPtr.h"
 
 namespace LiberaSharedMaterials

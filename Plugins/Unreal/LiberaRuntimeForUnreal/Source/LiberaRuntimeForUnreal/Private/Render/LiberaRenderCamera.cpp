@@ -3,6 +3,7 @@
 #include "LiberaDrawViews.h"
 
 #include "LiberaEffectComponent.h"
+#include "Components/LiberaEffectPlay.h"
 #include "Render/LiberaCameraProjection.h"
 #include "Camera/CameraComponent.h"
 #include "Components/LiberaRenderViewsComponent.h"

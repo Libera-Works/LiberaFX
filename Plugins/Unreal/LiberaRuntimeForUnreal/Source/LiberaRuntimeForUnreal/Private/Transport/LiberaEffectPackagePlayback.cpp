@@ -5,6 +5,7 @@
 #include "LiberaSpawnableAsset.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "GameFramework/Actor.h"
+#include "Engine/World.h"
 
 auto ULiberaEffectComponent::SetPackage(ULiberaSpawnableAsset* newPackage) -> ELiberaRuntimeResult
 {

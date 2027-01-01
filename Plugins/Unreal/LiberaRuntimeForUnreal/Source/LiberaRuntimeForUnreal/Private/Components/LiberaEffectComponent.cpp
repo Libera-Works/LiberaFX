@@ -3,6 +3,7 @@
 #include "Components/LiberaGameThread.h"
 
 #include "GameFramework/Actor.h"
+#include "Engine/World.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 ULiberaEffectComponent::ULiberaEffectComponent()

@@ -11,6 +11,7 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "UObject/Package.h"
 
 FLiberaRibbonRenderer::FLiberaRibbonRenderer(const FLiberaRibbonDefinition& definition)
     : definition_(definition), geometry_(definition.native)

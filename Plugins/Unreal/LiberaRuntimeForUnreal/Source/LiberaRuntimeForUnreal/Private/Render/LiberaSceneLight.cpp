@@ -1,6 +1,7 @@
 #include "LiberaSceneLight.h"
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaEffectComponent.h"
+#include "Components/LiberaEffectPlay.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/World.h"

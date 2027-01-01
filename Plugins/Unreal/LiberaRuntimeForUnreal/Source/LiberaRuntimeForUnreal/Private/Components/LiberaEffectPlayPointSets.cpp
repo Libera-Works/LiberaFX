@@ -1,4 +1,5 @@
 #include "Components/LiberaEffectComponent.h"
+#include "Components/LiberaEffectPlay.h"
 #include "Transport/LiberaSharedEffectWorld.h"
 #include "Animation/MorphTarget.h"
 #include "Components/SkinnedMeshComponent.h"
