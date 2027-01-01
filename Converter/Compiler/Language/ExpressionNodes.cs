@@ -437,7 +437,7 @@ internal static partial class ExpressionNodes
             .Select(item => (item.Name, item.node, resolved[item.node.Id], NodePins.Of(resolved[item.node.Id], item.node.ChildGraph, ids.GetValueOrDefault)))];
     }
 
-    private static HashSet<Guid> ReachableDownstream(Guid startId, IReadOnlyList<GraphConnectionSnapshot> wires)
+    internal static HashSet<Guid> ReachableDownstream(Guid startId, IReadOnlyList<GraphConnectionSnapshot> wires)
     {
         var lookup = wires.ToLookup(wire => wire.SourceNodeId, wire => wire.TargetNodeId);
         var visited = new HashSet<Guid> { startId };

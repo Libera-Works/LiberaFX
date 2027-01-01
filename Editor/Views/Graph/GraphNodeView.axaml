@@ -146,6 +146,10 @@
                                               AutomationProperties.Name="{DynamicResource Text.Panels.Advanced}"
                                               AutomationProperties.HelpText="{Binding AdvancedSummary}" />
                             </viewsControls:LazyPart>
+                            <viewsControls:LazyPart DockPanel.Dock="Right" When="{Binding IsCode}">
+                                <TextBlock x:Name="CodeMark" Text="{}{ }" FontFamily="Cascadia Mono,Consolas,monospace" Margin="6,0,0,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource FormulaFunctionBrush}" ToolTip.Tip="{DynamicResource Text.Code.Help}" />
+                            </viewsControls:LazyPart>
                             <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayName}"
                                        Foreground="{DynamicResource EffectForegroundBrush}" FontWeight="SemiBold" />
@@ -224,6 +228,9 @@
                     <TextBlock Margin="8,4"
                                Text="{Binding CpuSpriteDrawSummary}" TextWrapping="Wrap" FontSize="{DynamicResource EditorSmallFontSize}"
                                Foreground="{DynamicResource EffectMutedForegroundBrush}" />
+                </viewsControls:LazyPart>
+                <viewsControls:LazyPart Grid.Row="7" When="{Binding IsCode}">
+                    <viewsGraph:CodeCardLines Margin="8,0,8,8" />
                 </viewsControls:LazyPart>
                 <!-- #151: a stage that calculates one particle at a time. The last line, so that no pin moves when it comes. -->
                 <viewsControls:LazyPart Grid.Row="7" When="{Binding HasStageNote}">

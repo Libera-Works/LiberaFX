@@ -190,7 +190,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
     private GraphNodeViewModel? _selectedContainerOwner;
     public GraphNodeViewModel? ContainingSpawnable => _containingSpawnable;
     public bool IsTopologyCardSelected => SelectedNode is null && _selectedTopologyOwner is not null;
-    public GraphNodeViewModel? InspectorNode => SelectedNode ?? _selectedTopologyOwner ?? _selectedContainerOwner ?? ContainingSpawnable;
+    public GraphNodeViewModel? InspectorNode => IsCodeGraph ? ContainingSpawnable : SelectedNode ?? _selectedTopologyOwner ?? _selectedContainerOwner ?? ContainingSpawnable;
 
     public void SelectTopology(GraphNodeViewModel? owner)
     {

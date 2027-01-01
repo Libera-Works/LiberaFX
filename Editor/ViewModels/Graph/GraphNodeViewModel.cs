@@ -255,7 +255,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         if (SetProperty(ref _pictureProblem, problem, nameof(PictureProblem))) OnPropertyChanged(nameof(HasPictureProblem));
     }
     public bool IsProcedural => ProceduralResourceSchema.IsMetadata(Definition.Kind);
-    public bool HasInlineWorkspace => IsGraphGroup && !IsEffectNode || IsGpuParticle || IsProcedural;
+    public bool HasInlineWorkspace => IsGraphGroup && !IsEffectNode && !IsCode || IsGpuParticle || IsProcedural;
     public bool ShowCollapsedResizeGrip => HasInlineWorkspace && !IsInlineExpanded;
     public bool IsComment => Definition.Kind == GraphNodeKind.Comment;
     public bool IsReroute => BaseDefinition.Kind.Value == "Reroute";
@@ -274,7 +274,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
     public bool ShowPortType => HasPorts && (!IsAnyReroute || ConstantKind is not null) && Definition.Kind != GraphNodeKind.GraphGroup &&
         (!HasPicture || DisplayName != OriginalNodeName);
     /// <summary>What the node is, under the name that the author gave it. A sealed card says what it holds.</summary>
-    public string OriginalNodeName => IsUnreadLine ? LocalizationService.Shared.Get("Editor.UnreadLine.Name") : !IsSealedNode ? KindLabel(ShownDefinition)
+    public string OriginalNodeName => IsCode ? LocalizationService.Shared.Get("Code.Name") : IsUnreadLine ? LocalizationService.Shared.Get("Editor.UnreadLine.Name") : !IsSealedNode ? KindLabel(ShownDefinition)
         : UnknownNodes.AboutSealed(_parameters).Kind is var inside && GraphNodeDefinition.TryFind(inside, out var known) ? KindLabel(known!) : inside;
     private static string KindLabel(GraphNodeDefinition definition) => LocalizationService.Shared.GetNodeLabel(definition.DisplayNameKey, definition.Name);
     public int InputColumnSpan => Definition.OutputPorts is not null && OutputPorts.Count == 0 ? 3 : 1;
@@ -363,6 +363,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
                 (HasExpandableParameters ? 30.0 : 0.0) +
                 (HasAdvanced ? 76.0 : 0.0) +
                 (HasReferences ? Services.CardPictures.PictureRow.Button : 0.0);
+            if (IsCode) inlineMin = Math.Max(inlineMin, CodeWidth);
             var headerMinWidth = 16.0 + Math.Clamp(DisplayName.Length * 7.8 + 12.0, 64.0, 180.0) + headerButtonsWidth;
             var minWidth = Math.Max(
                 !HasConstantEditor && VisibleInputPortItems.Any(item => item.Parameter is not null) ? 280.0 : NodeWidth,
@@ -385,6 +386,7 @@ public sealed partial class GraphNodeViewModel : ObservableObject
         ChildGraph = graph;
         RefreshEffectiveDefinition();
         OnPropertyChanged(nameof(ChildGraph));
+        RaiseCode();
         OnPropertyChanged(nameof(ShowGroupHint));
         OnPropertyChanged(nameof(HasPorts));
         RefreshLifecyclePresentation();

@@ -15,7 +15,7 @@ internal sealed class FormulaCompletion : ICompletionSource
 {
     private const int Most = 60;
     private readonly GraphWorkspaceViewModel _graph;
-    private readonly string _wanted;
+    private readonly string? _wanted;
     private readonly IReadOnlyList<(string Name, GraphNodeSnapshot Node, GraphNodeDefinition Definition, NodePins Pins)> _names;
     private readonly IReadOnlyList<(string Call, GraphNodeDefinition Definition)> _calls;
 
@@ -26,6 +26,15 @@ internal sealed class FormulaCompletion : ICompletionSource
         _names = graph.FormulaNames(node);
         _calls = [.. GraphConversionRegistry.Offered(graph.AvailableNodeDefinitions)
             .Where(definition => IsFunction(definition) && graph.CanCreateNode(definition.Kind, out _))
+            .Select(definition => (EffectCalls.Name(definition.Kind), definition)).Where(item => item.Item1 is not null).Select(item => (item.Item1!, item.definition))];
+    }
+
+    /// <summary>For the text of a Code node: the names are those of its lines.</summary>
+    internal FormulaCompletion(GraphWorkspaceViewModel graph, IReadOnlyList<(string Name, GraphNodeSnapshot Node, GraphNodeDefinition Definition, NodePins Pins)> names, string? wanted)
+    {
+        (_graph, _wanted, _names) = (graph, wanted, names);
+        _calls = [.. GraphConversionRegistry.Offered(graph.AvailableNodeDefinitions)
+            .Where(definition => IsFunction(definition) && CodeText.Refusal(definition) is null && graph.CanCreateNode(definition.Kind, out _))
             .Select(definition => (EffectCalls.Name(definition.Kind), definition)).Where(item => item.Item1 is not null).Select(item => (item.Item1!, item.definition))];
     }
 

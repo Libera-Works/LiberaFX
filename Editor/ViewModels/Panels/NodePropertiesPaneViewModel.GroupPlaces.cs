@@ -16,7 +16,7 @@ public sealed class GroupPlaceItem(NodePlace place, bool works, bool chosen, boo
 
 public sealed partial class NodePropertiesPaneViewModel
 {
-    public bool HasGroupPlaces => _node is { IsGraphGroup: true, ChildGraph: not null } && !IsInspectingContainingSpawnable && !IsPinned;
+    public bool HasGroupPlaces => _node is { IsGraphGroup: true, ChildGraph: not null } && !IsInspectingContainingSpawnable && !IsInspectingOpenCode && !IsPinned;
 
     public IReadOnlyList<GroupPlaceItem> GroupPlaceItems
     {

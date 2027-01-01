@@ -55,7 +55,7 @@
             </Grid>
         </Border>
         <Border x:Name="GraphToolbar" Grid.Row="2" Classes="editor-bar tight" BorderThickness="0,1,0,0"
-                IsVisible="{Binding !IsCpuParticleOverview}">
+                IsVisible="{Binding IsCanvasShown}">
             <StackPanel Spacing="3">
             <TextBlock Text="{DynamicResource Text.Inline.Locked}" IsVisible="{Binding IsReadOnly}"
                        TextWrapping="Wrap" />
@@ -115,7 +115,7 @@
         <ScrollViewer Grid.Row="1"
                       x:Name="GraphScrollViewer"
                       Background="Transparent"
-                      IsVisible="{Binding !IsCpuParticleOverview}"
+                      IsVisible="{Binding IsCanvasShown}"
                       PointerPressed="OnViewportPointerPressed"
                       PointerMoved="OnViewportPointerMoved"
                       PointerCaptureLost="OnViewportPointerCaptureLost"
@@ -147,6 +147,9 @@
                             <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem x:Name="NewGraphGroupMenu" Header="{DynamicResource Text.Editor.NewGraphGroup}" Click="OnAddGraphGroupClick">
+                            <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="NewCodeMenu" Header="{DynamicResource Text.Code.New}" IsVisible="{Binding CanCreateCode}" Click="OnAddCodeClick">
                             <MenuItem.Icon><viewsControls:EditorIconView Icon="Add" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem x:Name="NewSpawnableGroupMenu" Header="{DynamicResource Text.Editor.NewSpawnableGroup}" Click="OnAddSpawnableGroupClick">
@@ -228,6 +231,7 @@
         </ScrollViewer>
         <viewsGraph:GraphInteractionOverlay x:Name="InteractionOverlay" Grid.Row="1" />
         <viewsGraph:CpuParticleFlowView Grid.Row="1" IsVisible="{Binding IsCpuParticleOverview}" />
+        <viewsGraph:CodeView x:Name="CodePage" Grid.Row="1" Grid.RowSpan="2" IsVisible="{Binding IsCodeGraph}" />
         <viewsGraph:LayerFlowView x:Name="LayerFlow" Grid.Row="1" IsVisible="{Binding IsLayerFlow}" />
         <viewsGraph:LocalFieldView x:Name="LocalFieldScreen" Grid.Row="1" IsVisible="{Binding IsLocalFieldOverview}" />
         <viewsGraph:DrawStackView x:Name="DrawStackScreen" Grid.Row="1" IsVisible="{Binding IsDrawOrderPage}" />

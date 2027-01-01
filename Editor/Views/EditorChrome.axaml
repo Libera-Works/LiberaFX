@@ -244,6 +244,18 @@
     <Style Selector="TextBox.formula.mistake:pointerover /template/ Border#PART_BorderElement, TextBox.formula.mistake:focus /template/ Border#PART_BorderElement">
         <Setter Property="BorderBrush" Value="{DynamicResource FormulaMistakeBrush}" />
     </Style>
+    <!-- The text of a Code node (#612) fills its page: no frame, and the same letters. -->
+    <Style Selector="TextBox.code">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="Transparent" />
+        <Setter Property="CaretBrush" Value="{DynamicResource EffectForegroundBrush}" />
+        <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,monospace" />
+    </Style>
+    <Style Selector="TextBox.code /template/ Border#PART_BorderElement, TextBox.code:pointerover /template/ Border#PART_BorderElement, TextBox.code:focus /template/ Border#PART_BorderElement, TextBox.code:disabled /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
     <!-- Always seen, but quietly, so that nobody has to look for it; clear in the row with the pointer or the keyboard. -->
     <Style Selector="Button.fx">
         <Setter Property="Background" Value="Transparent" />

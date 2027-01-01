@@ -344,7 +344,7 @@ internal static class CodeTextTests
 
     // ---- What it converts to
 
-    private static SortedDictionary<string, byte[]> Compile(GraphSnapshot graph)
+    internal static SortedDictionary<string, byte[]> Compile(GraphSnapshot graph)
     {
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var package in EnginePackageExport.Compile(new GroupCompilationResolver([]).Resolve(graph, "code.lfxproj") with { AssetId = graph.AssetId }, "code"))

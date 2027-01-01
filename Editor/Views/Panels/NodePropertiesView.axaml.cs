@@ -123,6 +123,8 @@ public partial class NodePropertiesView : UserControl
         }
     }
 
+    private bool _codeLeaves;
+
     private void RefreshMaterialInspector()
     {
         var pane = DataContext as NodePropertiesPaneViewModel;
@@ -139,6 +141,23 @@ public partial class NodePropertiesView : UserControl
         else if (BoundaryTypeHost.Content is not LiberaFx.Views.Graph.BoundaryTypeView type || !type.Shows(pane!.Graph, node!.Id))
             BoundaryTypeHost.Content = new LiberaFx.Views.Graph.BoundaryTypeView(pane!.Graph, node!.Id);
         BoundaryTypeHost.IsVisible = typed;
+        // #612: the inputs and outputs of a Code node, on its card and while its text is open.
+        // An edit loads the cards again, and for that moment none is selected: the list stays until it is over, and the keyboard in it.
+        if (node is null && CodeHost.Content is not null && !_codeLeaves)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                _codeLeaves = true;
+                try { RefreshMaterialInspector(); }
+                finally { _codeLeaves = false; }
+            });
+            return;
+        }
+        var code = node is null ? null : pane!.Graph.CodePath(node);
+        if (code is null) CodeHost.Content = null;
+        else if (CodeHost.Content is not LiberaFx.Views.Graph.CodeInspectorView pins || !pins.Shows(pane!.Graph, code))
+            CodeHost.Content = new LiberaFx.Views.Graph.CodeInspectorView(pane!.Graph, code);
+        CodeHost.IsVisible = code is not null;
         // #359: the list of a CPU particle, on its card and on the stage cards that have a pin for each attribute.
         var attributes = node is not null && pane!.Graph.Nodes.Contains(node) && pane.Graph.HasParticleAttributes(node);
         if (!attributes) ParticleAttributesHost.Content = null;

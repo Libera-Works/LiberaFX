@@ -19,6 +19,7 @@
                     <SolidColorBrush x:Key="FormulaNumberBrush" Color="#FFC58A" />
                     <SolidColorBrush x:Key="FormulaValueBrush" Color="#7FE0D2" />
                     <SolidColorBrush x:Key="FormulaMistakeBrush" Color="#FF9C8F" />
+                    <SolidColorBrush x:Key="FormulaCommentBrush" Color="#93B88B" />
                     <SolidColorBrush x:Key="FormulaButtonBrush" Color="{DynamicResource SystemAccentColorDark2}" />
                     <SolidColorBrush x:Key="FormulaAxisXBrush" Color="#FF9A92" />
                     <SolidColorBrush x:Key="FormulaAxisYBrush" Color="#8FDC8F" />
@@ -30,6 +31,7 @@
                     <SolidColorBrush x:Key="FormulaNumberBrush" Color="#8A4600" />
                     <SolidColorBrush x:Key="FormulaValueBrush" Color="#00665C" />
                     <SolidColorBrush x:Key="FormulaMistakeBrush" Color="#B3261E" />
+                    <SolidColorBrush x:Key="FormulaCommentBrush" Color="#3F6B35" />
                     <SolidColorBrush x:Key="FormulaButtonBrush" Color="{DynamicResource SystemAccentColorDark1}" />
                     <SolidColorBrush x:Key="FormulaAxisXBrush" Color="#B3261E" />
                     <SolidColorBrush x:Key="FormulaAxisYBrush" Color="#1E6E1E" />

@@ -124,6 +124,7 @@
   "translations": {
     "Conversion": "file-conversion",
     "Formula": "effect-language",
+    "Code": "effect-language",
     "NodeHelp": "builtin-nodes",
     "StagePath": "limits-and-costs",
     "PlayError": "preview-report",
@@ -495,6 +496,15 @@
         "Editor/Views/Controls/FormulaField.cs",
         "Editor/Views/Controls/FormulaInk.cs",
         "Editor/Views/Controls/FormulaNowLine.cs",
+        "Editor/Services/Language/CodeCompletion.cs",
+        "Editor/Services/Language/CodePins.cs",
+        "Editor/Services/Preview/CodeValues.cs",
+        "Editor/ViewModels/Graph/GraphNodeViewModel.Code.cs",
+        "Editor/ViewModels/Graph/GraphWorkspaceViewModel.Code.cs",
+        "Editor/Views/Graph/CodeCardLines.cs",
+        "Editor/Views/Graph/CodeInspectorView.cs",
+        "Editor/Views/Graph/CodeView.cs",
+        "Tests/CodeNodeTests.cs",
         "Tests/FormulaFieldTests.cs",
         "Tests/FormulaPictures.cs",
         "Tests/ProjectTextTests.cs",
@@ -509,7 +519,7 @@
       ],
       "dependsOn": ["graph-model", "vfx-program"],
       "tests": {
-        "dotnet": ["--effect-language", "--code-text", "--expression-nodes", "--formula-fields", "--project-text", "--project-save"]
+        "dotnet": ["--effect-language", "--code-text", "--code-node", "--expression-nodes", "--formula-fields", "--project-text", "--project-save"]
       },
       "smoke": {
         "dotnet": ["--effect-language", "--expression-nodes"]

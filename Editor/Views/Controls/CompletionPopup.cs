@@ -2,7 +2,9 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -10,6 +12,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using LiberaFx.Services.Language;
 using LiberaFx.Services.Settings;
 
@@ -64,6 +67,13 @@ internal sealed class CompletionPopup : Popup
         // A press in the list leaves the keyboard in the box.
         frame.AddHandler(PointerPressedEvent, (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
         Child = frame;
+        if (box.AcceptsReturn)
+        {
+            // In a text with many lines the list stands under the word.
+            Placement = PlacementMode.AnchorAndGravity;
+            PlacementAnchor = PopupAnchor.BottomLeft;
+            PlacementGravity = PopupGravity.BottomRight;
+        }
         box.AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         box.AddHandler(TextInputEvent, (_, _) => (_typed, _closed) = (true, false), RoutingStrategies.Tunnel);
         box.PropertyChanged += (_, e) =>
@@ -103,6 +113,8 @@ internal sealed class CompletionPopup : Popup
         if (offer is not null) _list.ScrollIntoView(0);
         ShowCall(call);
         ShowHelp(call);
+        if (_box.AcceptsReturn && _box.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault() is { } letters && letters.TranslatePoint(default, _box) is { } at)
+            PlacementRect = letters.TextLayout.HitTestTextPosition(offer?.Start ?? caret).Translate(at);
         IsOpen = true;
     }
 

@@ -353,6 +353,15 @@ public sealed class NodeCatalogEntryViewModel : ObservableObject
                           string.Join(" ", GraphNodeDefinition.Find(preset.NodeKind)?.Keywords ?? []);
             return;
         }
+        if (preset.Kind == NamedNodePreset.Code)
+        {
+            Name = text.GetNodeLabel("Code.Name", "Code");
+            if (canCreate) ToolTipText = text.Get("Code.Help");
+            (OriginalName, KindName, Namespace, QualifiedName) = ("Code", preset.NodeKind.Value, "LiberaFx", "LiberaFx.Code");
+            Group = GraphNodeDefinition.Find(preset.NodeKind) is { } group ? $"{text.Get("Editor.CoreNodes")} / {text.GetOrDefault(group.GroupNameKey, group.Group)}" : text.Get("Editor.CoreNodes");
+            SearchTerms = $"{text.GetNodeSearchTerms("Code.Name", "Code")} {text.Get("Code.Search")}";
+            return;
+        }
         if (preset.Kind == NamedNodePreset.PostProcess)
         {
             var key = PostProcessModules.LabelKey(PostProcessModules.Find(preset.Name)!);

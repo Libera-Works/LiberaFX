@@ -143,6 +143,12 @@ public partial class GraphEditorView : UserControl
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { graph.ReportStatus(ex.Message); }
     }
 
+    private void OnAddCodeClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is GraphWorkspaceViewModel graph)
+            graph.RunAuthoringAction(() => graph.SelectNode(graph.CreateCodeNode(_pastePosition.X, _pastePosition.Y)));
+    }
+
     private void OnAddSpawnableGroupClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not GraphWorkspaceViewModel graph) return;

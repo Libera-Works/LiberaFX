@@ -248,6 +248,8 @@ public sealed partial class GraphWorkspaceViewModel
         OnPropertyChanged(nameof(IsRibbonAuthoringScope));
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(IsCpuParticleOverview));
+        OnPropertyChanged(nameof(IsCodeGraph));
+        OnPropertyChanged(nameof(IsCanvasShown));
         OnPropertyChanged(nameof(ShowInlineNavigationBar));
         OnPropertyChanged(nameof(ShowTopNavigationBar));
         Breadcrumbs.Clear();
@@ -350,7 +352,7 @@ public sealed partial class GraphWorkspaceViewModel
             if (owner?.ChildGraph is not { } child) { owner = null; break; }
             graph = child;
         }
-        if (owner?.Kind != GraphNodeKind.SpawnableGroup)
+        if (owner?.Kind != GraphNodeKind.SpawnableGroup && owner?.ChildGraph?.Code is null)
         {
             owner = null;
         }

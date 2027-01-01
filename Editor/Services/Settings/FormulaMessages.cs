@@ -49,14 +49,52 @@ internal static class FormulaMessages
 
     private static Regex Of(string pattern) => new("^(?:" + pattern + ")$", RegexOptions.CultureInvariant);
 
-    public static string Of(Exception error)
+    // #612: what only the text of a Code node can have. Asked first there.
+    private static readonly (string Key, Regex Said)[] KnownInCode =
+    [
+        ("Code.Mistake.Lines", Of(@"A Code node has at most (\d+) lines\.")),
+        ("Code.Mistake.Letters", Of(@"A line has at most (\d+) letters\.")),
+        ("Code.Mistake.Calculations", Of(@"A Code node has at most (\d+) calculations\.")),
+        ("Code.Mistake.NoName", Of(@"The name of the line is empty\.")),
+        ("Code.Mistake.Hash", Of(@"The name of a line has no # here\.")),
+        ("Code.Mistake.NameTaken", Of(@"The name '(.+)' is taken by line (\d+)\.")),
+        ("Code.Mistake.NoNumber", Of(@"'(.+)' has no number: a calculation gives its value\.")),
+        ("Code.Mistake.Signals", Of(@"The text of a Code node has no Signals\..*")),
+        ("Code.Mistake.Let", Of(@"'let' is not needed\..*")),
+        ("Code.Mistake.Capture", Of(@"A Code node has no 'capture'\..*")),
+        ("Code.Mistake.NoLineForm", Of(@"This is no line of a Code node: .*")),
+        ("Code.Mistake.Curve", Of(@"(?:A curve or a table|A curve) cannot stand in a Code node\..*")),
+        ("Code.Mistake.InputValue", Of(@"(?:The value of an input is a plain number, a vector, true or false|An input starts with a fixed value, not with that of another line)\.")),
+        ("Code.Mistake.InputType", Of(@"There is no input of the type '(.+)' here\. There are: (.+)\.")),
+        ("Code.Mistake.Circle", Of(@"These lines need each other's values: (.+)\. One of them has to begin\.")),
+        ("Code.Mistake.Itself", Of(@"A line cannot use its own value\.")),
+        ("Code.Mistake.WriteInput", Of(@"An input is written 'name : input Type'\.")),
+        ("Code.Mistake.WriteOutput", Of(@"An output is written 'output name = value'\.")),
+        ("Code.Mistake.NoGraphInside", Of(@"A node with a graph inside cannot be called in a Code node\..*")),
+        ("Code.Mistake.OnlyArranges", Of(@"This card only arranges a graph\..*")),
+        ("Code.Mistake.Outside", Of(@"This node belongs to the graph around the Code node\..*")),
+        ("Code.Mistake.SignalNode", Of(@"This node works with a Signal, which a Code node does not have\..*")),
+        ("Code.Mistake.GivesNothing", Of(@"This node gives no value\."))
+    ];
+    private static readonly Regex Near = new(@"^(.+) Did you mean (.+)\?$", RegexOptions.CultureInvariant);
+
+    /// <summary>A mistake in the text of a Code node, with the name that was probably meant.</summary>
+    public static string InCode(string message)
     {
-        var message = error.Message;
-        foreach (var (key, said) in Known)
+        var near = Near.Match(message);
+        if (near.Success) message = near.Groups[1].Value;
+        return (Find(KnownInCode, message) ?? Find(Known, message) ?? MessageLocalization.Error(message)) + (near.Success ? LocalizationService.Shared.Get("Formula.Suggest", near.Groups[2].Value) : "");
+    }
+
+    private static string? Find((string Key, Regex Said)[] known, string message)
+    {
+        foreach (var (key, said) in known)
             if (said.Match(message) is { Success: true } match)
                 return LocalizationService.Shared.Get(key, [.. match.Groups.Values.Skip(1).Select(group => (object)Said(group.Value))]);
-        return MessageLocalization.Error(message);
+        return null;
     }
+
+    public static string Of(Exception error) => Find(Known, error.Message) ?? MessageLocalization.Error(error.Message);
 
     /// <summary>The word that nobody knows, when that is the mistake.</summary>
     public static string? Unknown(Exception error) => UnknownWord.Match(error.Message) is { Success: true } match ? match.Groups[1].Value : null;

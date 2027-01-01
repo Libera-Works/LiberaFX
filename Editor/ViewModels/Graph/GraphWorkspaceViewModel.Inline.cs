@@ -289,6 +289,8 @@ public sealed partial class GraphWorkspaceViewModel
         if (!_inlinePathExists)
         {
             OnPropertyChanged(nameof(IsCpuParticleOverview));
+            OnPropertyChanged(nameof(IsCodeGraph));
+            OnPropertyChanged(nameof(IsCanvasShown));
             // Detached controls must never write their old graph back, or remain the inspector/MCP target.
             _containingSpawnable = null;
             OnPropertyChanged(nameof(ContainingSpawnable));

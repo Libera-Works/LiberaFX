@@ -145,7 +145,7 @@ The limits of the place count as for cards. A Code node of its own: 400 lines, 4
 | | Piece | Size | Needs |
 | --- | --- | --- | --- |
 | 1 | Language: a text of several lines with calculations inside, comments, ids, table of places; saving; converting on both sides (**built**) | M | – |
-| 2 | Card, text field, list of pins, mistakes, Undo | L | #621 step 5 |
+| 2 | Card, text field, list of pins, mistakes, Undo (**first usable state built**, section 11) | L | #621 step 5 |
 | 3 | Compare, `and` `or` `not`, `? :` | S | 1 |
 | 4 | Turn into code, turn into nodes | M | 1, 2 |
 | 5 | AI tool, pages EN and JA, operator skill, a sample that reads well | S–M | 2 |
@@ -205,3 +205,14 @@ Piece 1 of section 8, without anything to see. `Converter/Compiler/Language`:
 - **Nothing is read as one:** `sin(a) + sin(a)` is two calculations, and `time * time` reads the time twice. Whoever wants one gives it a name.
 - **In the file the call is `group(…)`,** as the node is one; the view stands with the graph inside.
 - Tests: `--code-text`, and `--ir-owners` for the owners. Text and cards give the same bytes of a package on both sides, and so does another name of a line.
+
+### Piece 2, first usable state
+
+- **Pins while the text is wrong.** A pin whose line cannot be read stays with its id and its wires. The file keeps it in the settings of the graph as `"pins"`, a list of the lines they had; it is gone as soon as the text is right.
+- **One way in.** `GraphWorkspaceViewModel.SetCode` takes every new text, from the page, the Inspector and later the AI tool. It is one undo step; letters typed without a pause of a second are one step together. `CodePins` turns an edit of the Inspector into a change of the lines.
+- **Wires.** One goes only when its pin goes or gets a type that does not fit; the status line says so. A line that is cut and put in again while typing has its wire back.
+- **Views.** `CodeView` (the page), `CodeInspectorView` (inputs and outputs), `CodeCardLines` (the card). Words, colours and messages are those of the number field (`CompletionPopup`, `FormulaCompletion`, `FormulaInk`, `FormulaMessages`).
+- **The value beside a line** is calculated by Core with the values of the inputs in the text (`CodeValues`), at most for 100 lines.
+- **A text with a mistake is not converted**, so the engine keeps the last package.
+
+`--code-node` tests the way of somebody in real windows; `LIBERAFX_CODE_PICTURES=<folder>` writes its pictures.

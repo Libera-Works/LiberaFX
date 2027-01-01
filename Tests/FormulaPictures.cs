@@ -119,7 +119,7 @@ internal static class FormulaPictures
         finally { window.Close(); }
     }
 
-    private static void Save(Window window, string file)
+    internal static void Save(Window window, string file)
     {
         // What the window shows, with the lists over it: a RenderTargetBitmap leaves their text out.
         var visual = Avalonia.Rendering.Composition.ElementComposition.GetElementVisual(window)!;

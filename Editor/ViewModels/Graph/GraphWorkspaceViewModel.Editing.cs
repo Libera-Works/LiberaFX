@@ -719,7 +719,7 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     private GraphNodeViewModel CreateNodeCore(GraphNodeKind kind, double? x, double? y, bool isPolymorphic,
-        IReadOnlyList<NodeParameterSnapshot>? parameters = null, GraphSnapshot? childGraph = null, bool validatePlacement = true, string? name = null)
+        IReadOnlyList<NodeParameterSnapshot>? parameters = null, GraphSnapshot? childGraph = null, bool validatePlacement = true, string? name = null, Func<Guid, GraphSnapshot>? makeChild = null)
     {
         if ((kind == GraphNodeKind.GraphGroup || kind == GraphNodeKind.SpawnableGroup ||
              CpuParticleSchema.HasChild(kind)) && _graphPath.Count >= MaxGraphDepth)
@@ -738,6 +738,7 @@ public sealed partial class GraphWorkspaceViewModel
 
         var index = _nextNodeIndex++;
         var nodeId = Guid.NewGuid();
+        childGraph ??= makeChild?.Invoke(nodeId);
         if (ProceduralGraph.IsOwner(kind)) childGraph ??= ProceduralGraph.CreateNew(kind, nodeId);
         if (kind.Value == ProceduralGeometryGraph.ShapeKind) parameters ??= ProceduralGeometryGraph.NewShapeValues();
         var defaultX = Nodes.Count == 0

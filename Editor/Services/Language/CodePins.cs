@@ -1,0 +1,219 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using LiberaFx.Converter.Language;
+using LiberaFx.Models.Graph;
+
+namespace LiberaFx.Services.Language;
+
+/// <summary>An input or output in the text of a Code node. <paramref name="Value"/> is the text behind its "=", and empty when there is none.</summary>
+/// <param name="Type">As it stands in the text. Empty for an output: its type follows from its value.</param>
+internal sealed record CodePin(int Line, bool IsInput, string Name, string Type, string Value);
+
+/// <summary>#612: what the Inspector does with the inputs and outputs of a Code node, each as a change of the text that touches no other line than it has to. The text stays the only place that says what the pins are.</summary>
+internal static partial class CodePins
+{
+    private const string Name = @"`(?:[^`\\]|\\.)*`|[\p{L}_][\p{L}\p{N}_]*";
+
+    [GeneratedRegex(@"^(?<lead>\s*)(?<name>" + Name + @")(?<mid>\s*:\s*input\s+)(?<type>[\p{L}_][\p{L}\p{N}_.]*)(?:(?<is>\s*=\s*)(?<value>.*?))?(?<rest>\s*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Input();
+
+    [GeneratedRegex(@"^(?<lead>\s*output\s+)(?<name>" + Name + @")(?<is>\s*=\s*)(?<value>.*?)(?<rest>\s*)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Output();
+
+    /// <summary>The types that an input can have, as the text says them.</summary>
+    public static IReadOnlyList<string> Types { get; } = [.. new[] { "Float", "Int32", "Bool", "FloatX2", "FloatX3", "FloatX4", "Color", "Matrix" }.Select(TypeWord)];
+
+    /// <summary>A type as the text says it: Scalar, Vector3, Int32.</summary>
+    public static string TypeWord(string portType) => GraphNodeDefinition.Find(new("GroupInput" + portType)) is { } input && EffectCalls.TypeWord(input, "GroupInput") is { } word ? word : GraphNodeDefinition.DisplayPortType(portType);
+
+    public static IReadOnlyList<CodePin> Of(string text)
+    {
+        var pins = new List<CodePin>();
+        var lines = Lines(text);
+        for (var index = 0; index < lines.Length; index++)
+            if (Match(lines[index], out var isInput, out _) is { } found)
+                pins.Add(new(index, isInput, Words.Raw(found.Groups["name"].Value) ?? found.Groups["name"].Value, isInput ? found.Groups["type"].Value : "", found.Groups["value"].Value));
+        return pins;
+    }
+
+    public static string WithValue(string text, CodePin pin, string value) => Change(text, pin, (found, _) => value.Trim() is { Length: > 0 } said
+        ? Head(found) + (found.Groups["is"].Success ? found.Groups["is"].Value : " = ") + said + found.Groups["rest"].Value
+        : pin.IsInput ? Head(found) + found.Groups["rest"].Value : null);
+
+    /// <summary>Another type keeps the value as far as it says something in it: a number fills a vector.</summary>
+    public static string WithType(string text, CodePin pin, string type)
+    {
+        if (!pin.IsInput || type == pin.Type) return text;
+        var value = ValueFor(type, pin.Value);
+        return Change(text, pin, (found, _) => found.Groups["lead"].Value + found.Groups["name"].Value + found.Groups["mid"].Value + type +
+            (value is null ? "" : (found.Groups["is"].Success ? found.Groups["is"].Value : " = ") + value) + found.Groups["rest"].Value);
+    }
+
+    private static string? ValueFor(string type, string value)
+    {
+        var numbers = value.Trim('(', ')', ' ').Split(',').Select(part => double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : (double?)null).ToArray();
+        var known = numbers.All(number => number is not null);
+        var first = known ? numbers[0]!.Value : 0;
+        string Say(double number) => number.ToString("0.######", CultureInfo.InvariantCulture);
+        string Fill(int count, double last) => "(" + string.Join(", ", Enumerable.Range(0, count).Select(index => Say(known && numbers.Length > index ? numbers[index]!.Value : index == 3 ? last : first))) + ")";
+        return type switch
+        {
+            "Scalar" => Say(first),
+            "Bool" => value == "true" || known && first != 0 ? "true" : "false",
+            "Vector2" => Fill(2, 0),
+            "Vector3" => Fill(3, 0),
+            "Vector4" => Fill(4, first),
+            "Color" => Fill(4, 1),
+            "Matrix" => null,
+            _ => Say(Math.Round(first))
+        };
+    }
+
+    /// <summary>A new line behind the last pin of its kind, with a name that no line has.</summary>
+    public static string Add(string text, bool isInput)
+    {
+        var lines = Lines(text).ToList();
+        var pins = Of(text);
+        var name = Free(text, isInput ? "input1" : "output1");
+        var line = isInput ? $"{name} : input Scalar = 0" : $"output {name} = 0";
+        if (lines is [""]) lines.Clear();
+        int at;
+        if (pins.LastOrDefault(pin => pin.IsInput == isInput) is { } last) at = last.Line + 1;
+        else if (isInput)
+        {
+            // Under what is said about the whole text at its top.
+            for (at = 0; at < lines.Count && lines[at].TrimStart().StartsWith("//", StringComparison.Ordinal);) at++;
+            if (at < lines.Count && lines[at].Length > 0) lines.Insert(at, "");
+        }
+        else
+        {
+            while (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
+            if (lines.Count > 0) lines.Add("");
+            at = lines.Count;
+        }
+        lines.Insert(at, line);
+        return string.Join('\n', lines);
+    }
+
+    public static string Remove(string text, CodePin pin)
+    {
+        var lines = Lines(text).ToList();
+        lines.RemoveAt(pin.Line);
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>Changes places with the next pin of its kind. What stands between them stays.</summary>
+    public static string Move(string text, CodePin pin, int step)
+    {
+        var pins = Of(text).Where(other => other.IsInput == pin.IsInput).ToList();
+        var at = pins.FindIndex(other => other.Line == pin.Line) + step;
+        if (at < 0 || at >= pins.Count) return text;
+        var lines = Lines(text);
+        (lines[pin.Line], lines[pins[at].Line]) = (lines[pins[at].Line], lines[pin.Line]);
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>The names that the lines of a text have.</summary>
+    public static IEnumerable<string> Names(string text) => Lines(text).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)).Select(EffectReader.Guess).OfType<string>();
+
+    /// <summary>Another name for the pin, and for everything in the text that reads it. Null when the name is empty or taken.</summary>
+    public static string? Rename(string text, CodePin pin, string name)
+    {
+        name = name.Trim();
+        if (name == pin.Name) return text;
+        if (name.Length == 0 || name.Contains('#') || Names(text).Contains(name, StringComparer.Ordinal)) return null;
+        var lines = Lines(Change(text, pin, (found, _) => found.Groups["lead"].Value + Words.Name(name) + found.Value[(found.Groups["name"].Index + found.Groups["name"].Length)..]));
+        for (var index = 0; index < lines.Length; index++) lines[index] = Reads(lines[index], pin.Name, Words.Name(name), index == pin.Line);
+        return string.Join('\n', lines);
+    }
+
+    // Each word of a line that reads the old name gets the new one: no comment, no text in quotes, no call, no name of an argument, and nothing behind a dot.
+    private static string Reads(string line, string old, string now, bool isOwn)
+    {
+        var result = new StringBuilder();
+        var choices = new Stack<int>([0]); // how many "?" wait for their ":" in each bracket
+        var afterDot = false;
+        var start = true; // the name of the line itself
+        for (var at = 0; at < line.Length;)
+        {
+            var c = line[at];
+            if (c == '/' && at + 1 < line.Length && line[at + 1] == '/') return result.Append(line, at, line.Length - at).ToString();
+            if (c is '\'' or '`' || Words.IsStart(c))
+            {
+                var end = at + 1;
+                if (c is '\'' or '`')
+                {
+                    while (end < line.Length && line[end] != c) end += line[end] == '\\' ? 2 : 1;
+                    end = Math.Min(end + 1, line.Length);
+                }
+                else while (end < line.Length && Words.IsPart(line[end])) end++;
+                var word = line[at..end];
+                var next = end;
+                while (next < line.Length && line[next] == ' ') next++;
+                var follows = next < line.Length ? line[next] : '\0';
+                var isLabel = follows == ':' && choices.Peek() == 0;
+                var reads = c != '\'' && !afterDot && !isLabel && follows != '(' && !(start && (isOwn || follows == '=')) && (Words.Raw(word) ?? word) == old;
+                result.Append(reads ? now : word);
+                if (!(start && word == "output")) start = false;
+                afterDot = false;
+                at = end;
+                continue;
+            }
+            if (c == '(') choices.Push(0);
+            else if (c == ')' && choices.Count > 1) choices.Pop();
+            else if (c == '?') choices.Push(choices.Pop() + 1);
+            else if (c == ':' && choices.Peek() > 0) choices.Push(choices.Pop() - 1);
+            if (c != ' ') (afterDot, start) = (c == '.' && at > 0 && !char.IsAsciiDigit(line[at - 1]), false);
+            result.Append(c);
+            at++;
+        }
+        return result.ToString();
+    }
+
+    private static string Free(string text, string name)
+    {
+        var taken = Names(text).ToHashSet(StringComparer.Ordinal);
+        var stem = name.TrimEnd('1');
+        for (var number = 1; ; number++)
+            if (!taken.Contains(stem + number)) return stem + number;
+    }
+
+    private static string Head(Match found) => found.Groups["lead"].Value + found.Groups["name"].Value + (found.Groups["mid"].Success ? found.Groups["mid"].Value + found.Groups["type"].Value : "");
+
+    private static string Change(string text, CodePin pin, Func<Match, string, string?> change)
+    {
+        var lines = Lines(text);
+        if (pin.Line >= lines.Length || Match(lines[pin.Line], out _, out var comment) is not { } found) return text;
+        lines[pin.Line] = (change(found, comment) ?? found.Value) + comment;
+        return string.Join('\n', lines);
+    }
+
+    private static Match? Match(string line, out bool isInput, out string comment)
+    {
+        var end = CommentAt(line);
+        (var code, comment) = (line[..end], line[end..]);
+        isInput = true;
+        if (Input().Match(code) is { Success: true } input) return input;
+        isInput = false;
+        return Output().Match(code) is { Success: true } output ? output : null;
+    }
+
+    /// <summary>Where the comment of a line begins; its length when there is none.</summary>
+    internal static int CommentAt(string line)
+    {
+        for (var at = 0; at < line.Length; at++)
+        {
+            if (line[at] is '\'' or '`')
+            {
+                var quote = line[at];
+                for (at++; at < line.Length && line[at] != quote; at++)
+                    if (line[at] == '\\') at++;
+            }
+            else if (line[at] == '/' && at + 1 < line.Length && line[at + 1] == '/') return at;
+        }
+        return line.Length;
+    }
+
+    internal static string[] Lines(string text) => CodeText.Lines(text);
+}

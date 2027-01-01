@@ -343,6 +343,8 @@
                     </WrapPanel>
                 </StackPanel>
             </Border>
+            <!-- #612: the inputs and outputs of a Code node, above what it has as a group -->
+            <ContentControl x:Name="CodeHost" IsVisible="False" HorizontalContentAlignment="Stretch" />
             <Border Classes="editor-card" IsVisible="{Binding CanManageGroup}"
                     ToolTip.Tip="{Binding GroupStatus}">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="4">

@@ -42,7 +42,7 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     public bool HasGpuInspector => _activeGraph.ActiveGpuInspector is not null &&
         (_node is null || _node.Id == _activeGraph.ActiveGpuContainerId);
     public GraphNodeViewModel? InspectorNode => _node;
-    public bool ShowInspectorNodeParameters => _node is not null && !_graph.IsTopologyCardSelected;
+    public bool ShowInspectorNodeParameters => _node is { IsCode: false } && !_graph.IsTopologyCardSelected;
     public bool HasInspectorTarget => _node is not null;
     public bool HasUnsupportedParticleTopology => !ParticleAuthoringCapabilities.TrailChainAvailable && _node is not null &&
         ParticleTopology.IsContainer(_node.Definition.Kind) &&
@@ -146,19 +146,26 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
     public string NodeLockHint => LocalizationService.Shared.Get(
         IsNodeLocked ? "Panels.UnlockNodeParameters" : "Panels.LockNodeParameters");
     public IRelayCommand ToggleNodeLockCommand { get; }
+    /// <summary>#612: the text of the card is open, and the Inspector has the same as when the card is selected.</summary>
+    public bool IsInspectingOpenCode => _node is { IsCode: true } && ReferenceEquals(_node, _graph.ContainingSpawnable);
     public bool IsInspectingContainingSpawnable =>
-        _node is not null && ReferenceEquals(_node, _graph.ContainingSpawnable) && _graph.SelectedNode is null;
-    public bool ShowSelectedConnections => !IsPinned && !IsInspectingContainingSpawnable && _graph.IncidentConnections.Count > 0;
+        _node is { IsCode: false } && ReferenceEquals(_node, _graph.ContainingSpawnable) && _graph.SelectedNode is null;
+    public bool ShowSelectedConnections => !IsPinned && !IsInspectingContainingSpawnable && !IsInspectingOpenCode && _graph.IncidentConnections.Count > 0;
     public string InspectorTitle => LocalizationService.Shared.Get(
         IsInspectingContainingSpawnable ? "Panels.ContainingSpawnable" : "Editor.SelectedNode");
     public string InspectorNodeName
     {
         get => _node?.Name ?? string.Empty;
-        set { if (_node is not null && !IsInspectingContainingSpawnable) _node.Name = value; }
+        set
+        {
+            if (_node is null || IsInspectingContainingSpawnable) return;
+            if (IsInspectingOpenCode) _graph.RunAuthoringAction(() => _graph.RenameCodeCard(_graph.CodePath(_node)!, value));
+            else _node.Name = value;
+        }
     }
-    public string InspectorNodeType => _node is { } node
+    public string InspectorNodeType => _node is { IsCode: true } ? LocalizationService.Shared.Get("Code.Name") : _node is { } node
         ? LocalizationService.Shared.GetNodeLabel(node.Definition.DisplayNameKey, node.Definition.Name) : string.Empty;
-    public bool CanManageGroup => IsGroup && _node?.IsEffectNode != true && !IsInspectingContainingSpawnable && !IsPinned;
+    public bool CanManageGroup => IsGroup && _node?.IsEffectNode != true && !IsInspectingContainingSpawnable && !IsInspectingOpenCode && !IsPinned;
     public bool IsStandardGroup => CurrentAsset?.Origin == GroupAssetOrigin.Standard;
     public bool IsProjectLinkedGroup => IsLinkedGroup && !IsStandardGroup;
     public bool CanCloneGroup => CanManageGroup && IsStandardGroup && _graph.GroupAssets?.HasLibraryDirectory == true;
