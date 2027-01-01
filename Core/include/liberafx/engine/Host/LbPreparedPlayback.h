@@ -43,6 +43,7 @@ class LIBERA_RUNTIME_CORE_API PreparedPlaybackCache final
     PreparedPlaybackCache(const PreparedPlaybackCache &) = delete;
     PreparedPlaybackCache &operator=(const PreparedPlaybackCache &) = delete;
     Result prepare(const std::uint8_t *, std::size_t, const SpawnableHostPoolOptions &) noexcept;
+    // NotReady: no prepared host is free (none was prepared, or the pools are full, #647); play on an ordinary host.
     Result acquire(const std::uint8_t *, std::size_t, const SpawnableHostPoolOptions &, PlaybackHost &out) noexcept;
     // Capacity/preparation workers describe reservation, not playback semantics.
     // An engine loader may prepare once for subsequently created players.

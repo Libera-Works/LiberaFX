@@ -196,8 +196,12 @@ void largePackage(const std::string &root)
         LIBERAFX_CHECK(cache.acquire(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}, playbacks[index]) ==
                        Result::Ok);
     LIBERAFX_CHECK(cache.acquire(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}, playbacks.back()) ==
-                   Result::InsufficientWork);
+                   Result::NotReady);
     LIBERAFX_CHECK(cache.stats().exhausted == 1);
+    // #647 a player asks for any host that fits: a full pool is no error, it plays on an ordinary one.
+    LIBERAFX_CHECK(cache.acquireCompatible(bytes.data(), bytes.size(), SpawnableHostPoolOptions{}.host, playbacks.back()) ==
+                   Result::NotReady && !playbacks.back());
+    LIBERAFX_CHECK(cache.stats().exhausted == 2);
 }
 
 // #153 survey of what a prepared host held at a maximum size although it did not use it (2026-12-14, per host of

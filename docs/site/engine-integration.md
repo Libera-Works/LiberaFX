@@ -515,9 +515,9 @@ or reads one with another tag.
 - **Maximum:** a pool grows to at most **1024 playbacks** (the platform
   profile's `preparedHostPool` changes it), and all pools of a world together
   stay within the profile's `preparedPoolMemoryMiB` ([Scalability](scalability.md)).
-- **Exhaustion:** at the maximum or the budget, the acquire reports
-  `InsufficientWork` and the pool counts it as `exhausted`; nothing is allocated.
-  The component then plays on an ordinary (unprepared) host.
+- **Exhaustion:** at the maximum or the budget the pool counts the play as
+  `exhausted` and prepares nothing. The component then plays on an ordinary
+  (unprepared) host, as if nothing had been prepared.
 - Return a playback before reusing its capacity. Each new lease starts with
   reset clocks, inputs, matrices, particle identities and events, so configure
   it again. Returned hosts stay prepared and are reused by the next plays.

@@ -74,8 +74,7 @@ namespace LiberaFx.Unity
                 return LiberaNative.libera_prepared_cache_prepare(owner.preparedCache, source, (ulong)bytes.Length,
                     options.capacity, options.preparationWorkers, &host);
         }
-        // NotReady when nothing was prepared for these bytes and options (play on a plain host then);
-        // InsufficientWork when every prepared host is playing.
+        // NotReady when no prepared host is free for these bytes and options: play on a plain one then.
         internal static unsafe NativeResult Acquire(byte[] bytes, PreparedHostOptions options, out NativeSpawnableHost host)
         {
             host = null;

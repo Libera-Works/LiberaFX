@@ -88,7 +88,7 @@ void fixture(const char *path, Threads threads = {})
             check(references[index]->setTimeScale(index == 0 ? .25 : 1));
         }
         auto excess = host::PlaybackHost{};
-        require(cache.acquire(bytes.data(), bytes.size(), options, excess) == Result::InsufficientWork,
+        require(cache.acquire(bytes.data(), bytes.size(), options, excess) == Result::NotReady,
                 "Prepared cache grew on exhaustion.");
         frames[0] = {hosts[0].get(), 0, 0};
         frames[1] = frames[0];

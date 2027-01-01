@@ -2750,6 +2750,7 @@
       "questions": {
         "one_profile": {},
         "profile_tier": {},
+        "prepared_pool": {},
         "budget": {
           "godot": ["budget_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaBudgetVerification.Run"],

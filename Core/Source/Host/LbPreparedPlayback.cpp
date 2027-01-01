@@ -169,7 +169,7 @@ Result PreparedPlaybackCache::acquire(const std::uint8_t *bytes, std::size_t siz
         {
             out = PlaybackHost(value, PreparedHostDeleter{entry.pool, lease});
         }
-        return result;
+        return result == Result::InsufficientWork ? Result::NotReady : result; // the pool has counted it
     }
     return Result::NotReady;
 }
@@ -193,7 +193,6 @@ Result PreparedPlaybackCache::acquireCompatible(const std::uint8_t *bytes, std::
     {
         return Result::InvalidArgument;
     }
-    auto matched = false;
     for (const auto &entry : impl_->entries)
     {
         if (entry.bytes.size() != size || !std::equal(entry.bytes.begin(), entry.bytes.end(), bytes) ||
@@ -201,13 +200,12 @@ Result PreparedPlaybackCache::acquireCompatible(const std::uint8_t *bytes, std::
         {
             continue;
         }
-        matched = true;
         SpawnableHost *value = nullptr;
         auto lease = SpawnableHostLease{};
         const auto result = entry.pool->acquire(lease, value);
         if (result == Result::InsufficientWork)
         {
-            continue;
+            continue; // the pool has counted it
         }
         if (result == Result::Ok)
         {
@@ -215,7 +213,7 @@ Result PreparedPlaybackCache::acquireCompatible(const std::uint8_t *bytes, std::
         }
         return result;
     }
-    return matched ? Result::InsufficientWork : Result::NotReady;
+    return Result::NotReady;
 }
 void PreparedPlaybackCache::setLimits(std::size_t maximumCapacity, std::size_t growthChunk,
                                       std::uint64_t memoryBudgetBytes) noexcept

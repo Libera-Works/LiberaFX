@@ -392,7 +392,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_create
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_release(LiberaPreparedCacheHandle cache);
 /* capacity 0 = 16 hosts prepared now, preparationWorkers 0 = 4 (bounded, including the caller); host NULL =
    defaults. #153: the pool grows in chunks while every host is in use, up to libera_prepared_cache_set_limits'
-   maximum (default 1024) and memory budget; past them acquire returns INSUFFICIENT_WORK. */
+   maximum (default 1024) and memory budget; past them acquire returns NOT_READY: play on an ordinary host. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_prepare(LiberaPreparedCacheHandle cache,
     const uint8_t* bytes, uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers,
     const LiberaSpawnableHostOptions* host);
@@ -402,7 +402,8 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquir
     const uint8_t* bytes, uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers,
     const LiberaSpawnableHostOptions* host, LiberaSpawnableHostHandle* outHost);
 /* A host from any pool prepared for these bytes with the same host options (capacity and workers do not matter).
-   INSUFFICIENT_WORK when every such pool is in use, NOT_READY when none was prepared: create a plain host then. */
+   NOT_READY when none is free (none was prepared, or every such pool is full, which its `exhausted` counts): create a
+   plain host then. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire_compatible(
     LiberaPreparedCacheHandle cache, const uint8_t* bytes, uint64_t byteCount, const LiberaSpawnableHostOptions* host,
     LiberaSpawnableHostHandle* outHost);

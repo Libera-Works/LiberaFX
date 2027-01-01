@@ -122,7 +122,7 @@ int main(int argc, char** argv)
     require(libera_prepared_cache_acquire(cache, bytes.data(), bytes.size(), 2, 1, nullptr, &third) == LIBERA_OK && third);
     auto compatible = LiberaSpawnableHostHandle{};
     require(libera_prepared_cache_acquire_compatible(cache, bytes.data(), bytes.size(), nullptr, &compatible) ==
-        LIBERA_INSUFFICIENT_WORK && !compatible);
+        LIBERA_NOT_READY && !compatible); // full: a plain host (#647)
     auto other = LiberaSpawnableHostOptions{};
     other.structSize = sizeof(other);
     other.cpuParticleBatching = 0;
