@@ -114,6 +114,37 @@ void ahead()
     LIBERAFX_CHECK(SpawnableHostPool::create(pooled, options, pool) == Result::Ok && pooled.use_count() > 1);
     LIBERAFX_CHECK(SpawnableHostPool::create(std::shared_ptr<const host::EffectPlan>{}, options, pool) == Result::InvalidArgument && !pool);
 }
+
+// #647: the Draw Stack is one list: each scope's draws come after those of the scopes before it, and scopes with one body have one place.
+void places()
+{
+    const auto drawn = [](int order, const char *target) {
+        return std::string(R"("cpuParticles":[{"kind":"ribbon","nodeId":"11111111-1111-1111-1111-111111111111","assetPath":"builtin:engine-material",)"
+            R"("materials":[{"slot":0,"path":"/Game/M"}],"textures":[],"inputs":[{"id":"width","width":1,"sourceNodeId":null,"sourceComponent":0,"defaults":[1],"materialParameter":null},)"
+            R"({"id":"tint","width":4,"sourceNodeId":null,"sourceComponent":0,"defaults":[1,1,1,1],"materialParameter":null},)"
+            R"({"id":"position0","width":3,"sourceNodeId":null,"sourceComponent":0,"defaults":[0,0,0],"materialParameter":null},)"
+            R"({"id":"position1","width":3,"sourceNodeId":null,"sourceComponent":0,"defaults":[1,0,0],"materialParameter":null}],)"
+            R"("ribbon":{"version":1,"sourceKind":"list","sourceNodeId":"11111111-1111-1111-1111-111111111111","capacity":0,"maxAge":0,"facing":"camera","uvMode":"stretch",)"
+            R"("up":[0,1,0],"repeatLength":1,"headLength":0,"tailLength":0,"headRatio":0,"tailRatio":0,"headU":0,"tailU":0,)"
+            R"("points":[{"position":[0,0,0],"width":1,"color":[1,1,1,1]},{"position":[1,0,0],"width":1,"color":[1,1,1,1]}]},"target":{)") +
+            target + R"(,"order":)" + std::to_string(order) + "}}]";
+    };
+    const auto frame = R"("kind":"framebuffer")", slot = R"("kind":"renderTexture","slot":"Glow")";
+    auto data = package(drawn(2, frame));
+    while (data.templates.size() < 4) data.templates.push_back(data.templates[0]);
+    const auto scope = [&](std::size_t index, const std::string &text) {
+        data.templates[index].renderConfiguration = blocks::test::drawBlock(R"({"type":"render_config",)" + text + "}");
+    };
+    scope(0, drawn(1, frame));
+    scope(1, drawn(0, slot));
+    scope(2, drawn(1, frame)); // the body of the first
+    scope(3, drawn(0, frame));
+    const auto plan = host::EffectPlan(std::move(data));
+    auto render = std::shared_ptr<const draw::RenderDescription>{};
+    const auto expected = std::vector<std::uint32_t>{2, 3 + 1, 5, 3 + 1, 6};
+    for (auto index = plan.scopes(); index-- > 0;) // whichever is read first
+        LIBERAFX_CHECK(plan.render(index, 0, render) == Result::Ok && render->draws.size() == 1 && render->draws[0].target.order == expected[index]);
+}
 } // namespace effect_plan_tests
 
 int main()
@@ -122,5 +153,6 @@ int main()
     effect_plan_tests::failures();
     effect_plan_tests::hosts();
     effect_plan_tests::ahead();
+    effect_plan_tests::places();
     std::cout << "Effect plans passed.\n";
 }

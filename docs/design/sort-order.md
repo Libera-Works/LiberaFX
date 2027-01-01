@@ -113,14 +113,17 @@ Implementation (#130, decided 2026-12-10):
   a group moves its renderers to the first group; a renderer naming an unknown group compiles into the first group.
 - **Package.** `sort` sits in the renderer's `target` object (the order is per target):
   `{"kind":"framebuffer","group":0,"order":0}`, `{"kind":"renderTexture","slot":"Distortion","order":1}`.
-  `order` is the dense rank 0..n−1 inside the section (ties keep package order); the scope's render configuration
+  `order` is the place among the renderers of the scope with the same target, in the order of the Draw Stack, group after group. Core reads the
+  scopes one after the other (`EffectPlan`): a scope begins after all places of the effect and of the Spawnables before it (#647; before, each
+  section of each scope counted from 0, and the engine decided). The package does not count through the document, because Effect nodes of one
+  file share their body; such scopes have the same places, as instances of one group do, and may still share their draws; the scope's render configuration
   lists `sortGroups` when any renderer draws into the Framebuffer.
 - The anchor is the scope owner (effect / Spawnable instance) in this version; a choice of anchor (a named point, a
   bounds centre) is additive later. A Spawnable instance has no transform of its own yet, so every engine uses the
   effect owner's point for its sort, LOD distance and bounds; #262 gives each instance its Instance Matrix.
 - Done in the editor, compiler and package (2026-12-10): `Editor/Models/Graph/DrawOrder.cs` (scopes, sections, ranks),
   `DrawOrderEdits.cs` (Draw Stack edits, append rule), `Converter/Cpu/DrawOrderLowering.cs` (runs first on the
-  authored document: sortGroup → group index, sortOrder → dense rank, read by `RenderTargets.Resolve`),
+  authored document: sortGroup → group index, sortOrder → place in the stack, read by `RenderTargets.Resolve`),
   `Editor/Views/Graph/DrawStackView.cs`, MCP `libera_draw_order*`, tests `--draw-order`. Global Order is limited to
   −128..127 (the narrowest engine priority, Godot render_priority); at most 16 groups per scope.
 - Godot (2026-12-11): `Render/LiberaFxGodotDrawOrder.{h,cpp}` reads `group` / `order` / `sortGroups` (absent = 0);
@@ -175,6 +178,31 @@ guaranteed only for slots and same-material draws). That is decided before RC.
 ## 6. Open points
 
 1. ε and the maximum members per group (precision of the engine's sort key at large distances).
-2. Several groups of one effect at the same anchor: Global Order decides; ties keep the stack's group order.
+2. Two instances of one draw at the same point (also two Effect nodes of one file), and two effects at the same point: still a tie (see 6.1).
 3. Whether Sort Group bounds (#133) are also offered as a culling unit where an engine cannot separate sort point and
    bounds.
+
+### 6.1 Two instances or two effects at one point (#647, not built)
+
+The place in the Draw Stack orders the draws of one effect. Two instances of a Spawnable Group at one point, or two Effect nodes of one file, have the same places, and so do two
+effects at one point. Two effects then also mix, place by place: the first draws of both, then the second draws of both.
+
+**What happens today**
+
+- *In one shared draw* (`draw-batching.md`; every engine): the draws lie far to near, and equally far ones in the order of their serials
+  (`LbDrawBatches.h`). A serial rises whenever something about the draw changes. While both change in every frame, that is the order in which they
+  are handed over, the older one first. A draw that stands still, or that is skipped because nobody sees it, keeps its old serial and falls under
+  the others.
+- *Separate draws, Unreal:* the translucent sort key is priority, distance and the mesh's number in its primitive. Equal keys go by the number of the
+  instancing bucket, and what is still equal by a sort that is not stable (`FCompareFMeshDrawCommands`). None of them says which is older.
+- *Separate draws, Unity and Godot:* neither engine documents an order for equal distances.
+
+**Proposal:** later over earlier, as in the Draw Stack. Of two instances, the one born later is drawn over; of two effects, the one started later, and
+then an effect stays together instead of mixing with the other.
+
+**Would Core's draw list (`draw-list.md`) give it for nothing?** No, but it is the place for it, and no plugin would change:
+
+- In one shared draw a member needs the number of its birth, compared before the serial: a few lines.
+- Between separate draws the distance decides, and the list already gives each engine that offset. Core would count through the entries at one point, by
+  the start of the effect, the birth of the instance and the place in the stack, instead of taking the place alone. Nothing of that is written.
+- Without the list each plugin would have to do the same for itself, so it waits for the list.

@@ -157,7 +157,7 @@ public static class RenderTargets
 
     /// <summary>
     /// A renderer's draw order as the package writes it. The compiler's draw order pass (DrawOrderLowering) has replaced
-    /// sortGroup by the group index (a number) and sortOrder by the dense rank; an unlowered node gives group 0.
+    /// sortGroup by the group index (a number) and sortOrder by the place in the Draw Stack; an unlowered node gives group 0.
     /// </summary>
     private static (int Group, int Order) Sort(GraphNodeSnapshot renderer)
     {

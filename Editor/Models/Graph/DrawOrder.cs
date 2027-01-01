@@ -214,15 +214,22 @@ public static class DrawOrder
             is { scope: not null } found ? (found.scope, found.entry) : null;
 
     /// <summary>
-    /// The dense rank of every renderer inside its section (0..n−1, ties by graph order) and its group index (Framebuffer
-    /// only): what the package's "target" carries (sort-order.md §3).
+    /// The place of every renderer among those of its scope that draw into the same target, group after group, and its group index (Framebuffer
+    /// only): what the package's "target" carries (sort-order.md §3). The groups of a scope have one point to sort by, so with equal Global
+    /// Orders only these places say which draw covers the other. Core puts the scopes one after the other (#647): places that counted
+    /// through the document would give Effect nodes of one file different bodies.
     /// </summary>
     public static IReadOnlyDictionary<Guid, (int? Group, int Order)> Ranks(DrawOrderScope scope)
     {
         var ranks = new Dictionary<Guid, (int? Group, int Order)>();
+        var next = new Dictionary<string, int>(StringComparer.Ordinal); // by slot; "" is the Framebuffer
         foreach (var section in scope.Sections())
-            for (var rank = 0; rank < section.Entries.Count; rank++)
-                ranks[section.Entries[rank].Renderer.Id] = (section.Slot is null ? section.GroupIndex : null, rank);
+            foreach (var entry in section.Entries)
+            {
+                var order = next.GetValueOrDefault(section.Slot ?? "");
+                ranks[entry.Renderer.Id] = (section.GroupIndex, order);
+                next[section.Slot ?? ""] = order + 1;
+            }
         return ranks;
     }
 

@@ -147,6 +147,48 @@ struct EffectPlan::Impl final
         }
         return draws[scope].get();
     }
+
+    // #647: the Draw Stack is one list (docs/design/sort-order.md §1), while the package counts each scope's places from 0, so that Effect
+    // nodes of one file share their body. So every scope begins after the places of those before it. Scopes with one body are as
+    // instances of one group: they have the same places, and their draws may still be one. Under the mutex.
+    std::vector<std::uint32_t> firstPlaces;
+
+    auto firstPlace(std::size_t scope) -> std::uint32_t
+    {
+        if (!firstPlaces.empty() || package->templates.empty()) return firstPlaces.empty() ? 0 : firstPlaces[scope];
+        auto next = placesOf(opened(0), package->rootGpuBlock);
+        auto places = std::vector<std::uint32_t>{0};
+        for (auto index = std::size_t{}; index < package->templates.size(); ++index)
+        {
+            const auto &own = package->templates[index];
+            const auto same = std::find_if(package->templates.begin(), package->templates.begin() + static_cast<std::ptrdiff_t>(index),
+                [&](const auto &other) { return other.renderConfiguration == own.renderConfiguration && other.gpuBlock == own.gpuBlock; });
+            const auto before = static_cast<std::size_t>(same - package->templates.begin());
+            places.push_back(before < index ? places[1 + before] : next);
+            if (before == index) next = std::min(next + placesOf(opened(1 + index), own.gpuBlock), draw::kLbMaxOrder);
+        }
+        firstPlaces = std::move(places);
+        return firstPlaces[scope];
+    }
+
+    static auto placesOf(const blocks::Block *render, const std::vector<std::uint8_t> &gpuBytes) -> std::uint32_t
+    {
+        auto places = std::uint32_t{};
+        const auto count = [&places](const auto &targets) {
+            for (const auto &target : targets) places = std::max(places, std::min(target.order, draw::kLbMaxOrder) + 1);
+        };
+        if (render) count(render->table<blocks::DrawTargetRecord>());
+        auto gpu = blocks::Block{};
+        auto message = std::string{};
+        if (!gpuBytes.empty() && gpu.open(blocks::kLbGpuBlock, gpuBytes.data(), gpuBytes.size(), message) == blocks::BlockFault::None)
+            count(gpu.table<blocks::GpuTargetRecord>());
+        return places;
+    }
+
+    void place(std::size_t scope, draw::Target &target)
+    {
+        target.order = std::min(target.order + firstPlace(scope), draw::kLbMaxOrder);
+    }
 };
 
 EffectPlan::EffectPlan(SpawnablePackage package) : EffectPlan(std::make_shared<const SpawnablePackage>(std::move(package))) {}
@@ -204,7 +246,9 @@ Result EffectPlan::render(std::size_t scope, std::uint32_t featureLevel, std::sh
         return effect_plan_detail::readOnce(impl_->mutex, impl_->renders, scope, featureLevel, includePreview, out,
             [&](draw::RenderDescription &value) {
                 if (bytes.empty()) return Result::Ok;
-                return draw::describeRender(bytes.data(), bytes.size(), value, includePreview, error, featureLevel, impl_->opened(scope));
+                const auto result = draw::describeRender(bytes.data(), bytes.size(), value, includePreview, error, featureLevel, impl_->opened(scope));
+                for (auto &item : value.draws) impl_->place(scope, item.target);
+                return result;
             });
     }
     catch (...) { return Result::InsufficientWork; }
@@ -225,6 +269,11 @@ Result EffectPlan::gpu(std::size_t scope, std::uint32_t featureLevel, std::share
             [&](::liberafx::gpu_payload::ScopePayload &value) {
                 const auto source = ::liberafx::gpu_payload::ScopeSource{block.data(), block.size(), render.data(), render.size(), featureLevel, impl_->opened(scope)};
                 const auto result = ::liberafx::gpu_payload::readGpuPayload(source, value, error);
+                for (auto &program : value.programs)
+                {
+                    for (auto &renderer : program.renderers) impl_->place(scope, renderer.target);
+                    for (auto &topology : program.topologyDraws) impl_->place(scope, topology.target);
+                }
                 value.package = impl_->package;
                 value.scope = scope;
                 return result;

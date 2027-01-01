@@ -75,7 +75,8 @@ A scope starts with one Sort Group, **Default**, with Global Order 0.
   name.
 - **Global Order** (−128 to 127) places the whole group against other effects
   and the game's translucent objects, whatever their distance: a higher value
-  draws in front. Inside a group the Draw Stack order applies.
+  draws in front. Inside a group, and between groups of one effect at one place
+  with the same Global Order, the Draw Stack order applies.
 - **✕** removes a group; its renderers move to the end of the first group. A
   scope always keeps one group.
 
@@ -90,9 +91,9 @@ like any parameter:
   names a group that no longer exists draws in the first group.
 - The effect's Sort Groups are saved with the document; a Spawnable Group keeps
   its own in a hidden parameter.
-- The exported package gives each renderer its position: under the
-  Framebuffer the Sort Group's index and the renderer's rank inside it (0, 1,
-  2, …), under a slot its rank in the slot. Each scope lists its Sort Groups
+- The exported package gives each renderer its place in its scope's part of the
+  Draw Stack (0, 1, 2, …, counted for each Target), and under the Framebuffer
+  also its Sort Group's index. The runtime puts the scopes in a row. Each scope lists its Sort Groups
   (name and Global Order).
 
 AI clients read and edit the Draw Stack with `libera_draw_order`,

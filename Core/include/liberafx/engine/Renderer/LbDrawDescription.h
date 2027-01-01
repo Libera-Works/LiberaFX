@@ -63,7 +63,8 @@ enum class SlotBlend : std::uint32_t { Slot = 0, Add = 1, Max = 2, Alpha = 3, Mu
 enum class BoundsMode : std::uint32_t { Auto = 0, Fixed = 1, Camera = 2 };
 
 // Draw order rules (docs/design/sort-order.md): Global Order −128..127 comes from the scope's Sort Group the renderer
-// names; order is the dense rank inside the section, 0..2^20. A render-texture target has no group (globalOrder 0).
+// names; order is the place in the Draw Stack, 0..2^20: in the scope as
+// describeRender reads it, in the whole effect from an EffectPlan (#647). A render-texture target has no group (globalOrder 0).
 inline constexpr std::int32_t kLbMinGlobalOrder = -128, kLbMaxGlobalOrder = 127;
 inline constexpr std::uint32_t kLbMaxOrder = 1u << 20;
 // Bounds limits (docs/design/bounds.md): padding 0..1e6, center and extent lanes within ±1e7.
@@ -459,7 +460,7 @@ struct DescribeError final {
 
 // #265, #574 (docs/design/draw-batching.md §5a): whether the CPU sprites or models of this draw may be one with those of other effects.
 // Not a draw that views hide per effect (a tier or an LOD band), that goes into a render target slot, or whose Render Graph has no
-// position to move each effect by; and not one of a stack, which stays together: a draw with an Order, or beside a ribbon, GPU
+// position to move each effect by; and not one of a stack, which stays together: a draw beside a ribbon, GPU
 // particles or another particle renderer of its Sort Group in the same scope. (Lights are in no stack.) The answer holds for
 // every play; what the engine itself cannot draw in a batch, it leaves out on top. gpuParticles: the scope has a GPU system.
 LIBERA_RUNTIME_CORE_API auto mayShareBatch(const RenderDescription& description, std::size_t draw, bool gpuParticles) noexcept -> bool;

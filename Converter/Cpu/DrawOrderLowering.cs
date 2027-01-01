@@ -7,7 +7,7 @@ namespace LiberaFx.Converter.Cpu;
 /// The compiler's draw order pass (docs/design/sort-order.md §3, #130). It runs on the authored document, before any
 /// lowering copies or moves renderers, and rewrites every renderer card's hidden parameters into what the package
 /// writes: "sortGroup" becomes the index of its scope's Sort Group (a number; "" or an unknown name is the first group)
-/// and "sortOrder" the dense rank 0..n−1 inside its section (scope × Target × group; ties keep the graph order).
+/// and "sortOrder" its place among the renderers of its scope with the same Target, in the order of the Draw Stack.
 /// RenderTargets.Resolve reads them into each renderer's "target". The scopes' Sort Groups are returned for the render
 /// configurations ("sortGroups").
 /// </summary>
@@ -35,9 +35,9 @@ public static class DrawOrderLowering
         var changes = new Dictionary<Guid, IReadOnlyList<NodeParameterSnapshot>>();
         foreach (var scope in scopes)
         {
+            var ranks = DrawOrder.Ranks(scope);
             if (scope.GroupId is { } id) table.Spawnables[id] = scope.Groups;
             else table.Root = scope.Groups;
-            var ranks = DrawOrder.Ranks(scope);
             foreach (var entry in scope.Entries)
             {
                 var (group, order) = ranks[entry.Renderer.Id];

@@ -741,7 +741,7 @@ void batchRules()
         require(!with([&](RenderDescription& it) { it.draws[0] = card(kind); }));
     require(!with([](RenderDescription& it) { it.draws[0].target.kind = TargetKind::RenderTexture; }));
     require(!with([](RenderDescription& it) { it.draws[0].target.levels = 0; }));
-    require(!with([](RenderDescription& it) { it.draws[0].target.order = 1; }));
+    require(with([](RenderDescription& it) { it.draws[0].target.order = 1; })); // alone in its scope, not the first of the effect (#647)
     require(!with([](RenderDescription& it) { it.draws[0].gpuRenderGraph.reset(); }));
     require(!with([](RenderDescription& it) {
         auto noPosition = std::make_shared<gpu_payload::RenderProgram>(*it.draws[0].gpuRenderGraph->program);

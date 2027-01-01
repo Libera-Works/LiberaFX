@@ -543,7 +543,7 @@ auto mayShareBatch(const RenderDescription& description, std::size_t draw, bool 
     if (draw >= description.draws.size() || gpuParticles) return false;
     const auto& own = description.draws[draw];
     if (own.kind != Kind::Sprite && own.kind != Kind::Model) return false;
-    if (own.target.kind != TargetKind::Framebuffer || own.target.levels >= 0 || own.target.order != 0) return false;
+    if (own.target.kind != TargetKind::Framebuffer || own.target.levels >= 0) return false;
     if (!own.gpuRenderGraph || !own.gpuRenderGraph->program || own.gpuRenderGraph->program->slots[0] < 0) return false;
     for (const auto& other : description.draws)
     {

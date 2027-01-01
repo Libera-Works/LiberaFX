@@ -14,7 +14,7 @@ namespace LiberaFx.Tests;
 
 // Draw order (docs/design/sort-order.md §1, §3, #130): the hidden sortGroup / sortOrder renderer parameters, scope Sort
 // Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule, Draw Stack edits (one undo step each), the
-// package (target.group / target.order as dense ranks, render configuration sortGroups) and the Draw Order screen.
+// package (target.group / target.order as the place in the Draw Stack, render configuration sortGroups) and the Draw Order screen.
 public static partial class DrawOrderTests
 {
     private const string Slot = "Distortion";
@@ -28,6 +28,7 @@ public static partial class DrawOrderTests
         PackageGroups();
         OtherRenderers();
         SpawnableScopes();
+        PlacesInTheStack();
         Edits();
         AppendRule();
         Persistence();
@@ -140,8 +141,8 @@ public static partial class DrawOrderTests
             SortGroups = [new("Front", 0), new("Water", 10)]
         };
         var render = Render(graph);
-        Require(Target(render, water.Id).GetProperty("group").GetInt32() == 1 && Target(render, water.Id).GetProperty("order").GetInt32() == 0,
-            "A renderer in Water is group 1, rank 0 of its group.");
+        Require(Target(render, water.Id).GetProperty("group").GetInt32() == 1 && Target(render, water.Id).GetProperty("order").GetInt32() == 2,
+            "A renderer in Water is group 1 and after those of Front.");
         Require(Target(render, lost.Id).GetProperty("group").GetInt32() == 0 && Target(render, lost.Id).GetProperty("order").GetInt32() == 0 &&
             Target(render, front.Id).GetProperty("order").GetInt32() == 1,
             "An unknown group name compiles into the first group and ranks there.");
@@ -211,7 +212,7 @@ public static partial class DrawOrderTests
         Require(target.GetProperty("group").GetInt32() == 1 && target.GetProperty("order").GetInt32() == 0 &&
             render.RootElement.GetProperty(DrawOrderLowering.GroupsProperty).GetRawText() ==
                 """[{"name":"Light","globalOrder":0},{"name":"Heavy","globalOrder":3}]""",
-            "The Spawnable's package lists its own Sort Groups and its renderer indexes them: " + target.GetRawText());
+            "The Spawnable's package lists its own Sort Groups, its renderer indexes them and is counted from 0 (Core puts the scopes in a row): " + target.GetRawText());
         using var plain = JsonDocument.Parse(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(Document(out var plainDebris, out _))).Templates
             .Single(item => item.ContainerId == plainDebris.Id).RenderConfiguration);
         Require(plain.RootElement.GetProperty(DrawOrderLowering.GroupsProperty).GetRawText() == """[{"name":"Default","globalOrder":0}]""",
@@ -419,6 +420,7 @@ public static partial class DrawOrderTests
         }
         Write("draw-order.lfxp", 0);
         Write("draw-order-front.lfxp", 1);
+        WriteTieFixtures(directory); // #647
         WriteRenderViewFixtures(directory);
         WriteQualityLodFixture(directory);
         RenderBlockFixtures.WriteBands(directory);
