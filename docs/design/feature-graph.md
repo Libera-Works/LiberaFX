@@ -1553,6 +1553,7 @@ World-wide Field: category nodes and tags merge every Libera source across actor
 | --- | --- | --- | --- | --- |
 | `world_field` | the same test | the same test | the same test | [Tests/Engines/world_field.py](../../Tests/Engines/world_field.py) |
 | `field_push` | the same test | the same test | the same test | [Tests/Engines/field_push.py](../../Tests/Engines/field_push.py) |
+| `field_numbers` | the same test | the same test | the same test | [Tests/Engines/field_numbers.py](../../Tests/Engines/field_numbers.py) |
 | `field_receiver` | the same test | the same test | the same test | [Tests/Engines/field_receiver.py](../../Tests/Engines/field_receiver.py) |
 | `engine_fields` | the same test | the same test | the same test | [Tests/Engines/engine_fields.py](../../Tests/Engines/engine_fields.py) |
 | `scene_change` | the same test | the same test | the same test | [Tests/Engines/scene_change.py](../../Tests/Engines/scene_change.py) |
