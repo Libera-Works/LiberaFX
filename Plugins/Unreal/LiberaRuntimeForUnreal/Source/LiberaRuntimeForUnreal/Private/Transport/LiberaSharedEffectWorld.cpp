@@ -822,8 +822,7 @@ void ApplyPhysicsEvents(UWorld *world, const liberafx::FieldPhysicsEvent *events
     {
         const auto &event = events[index];
         const auto center = FVector(event.position[0], event.position[1], event.position[2]);
-        const auto axis = FVector(event.direction[0], event.direction[1], event.direction[2]);
-        if (!(event.radius > 0) || event.strength == 0) continue;
+        if (!(event.radius > 0) || event.speed == 0) continue;
         TArray<FOverlapResult> overlaps;
         world->OverlapMultiByObjectType(overlaps, center, FQuat::Identity, FCollisionObjectQueryParams::AllDynamicObjects,
                                         FCollisionShape::MakeSphere(static_cast<float>(event.radius)));
@@ -833,17 +832,12 @@ void ApplyPhysicsEvents(UWorld *world, const liberafx::FieldPhysicsEvent *events
             auto *body = overlap.GetComponent();
             if (!body || !body->IsSimulatingPhysics() || pushed.Contains(body)) continue;
             pushed.Add(body);
-            const auto offset = body->GetComponentLocation() - center;
-            const auto distance = offset.Size();
-            const auto weight = FMath::Clamp(1.0 - distance / event.radius, 0.0, 1.0);
-            // Libera's push: 0 toward the center (Strength > 0 pulls), 1 along the direction, 2 around it.
-            auto direction = FVector::ZeroVector;
-            if (event.forceMode == 1) direction = axis;
-            else if (event.forceMode == 2) direction = FVector::CrossProduct(axis, offset).GetSafeNormal();
-            else direction = -offset.GetSafeNormal();
-            const auto push = direction * event.strength * weight;
-            if (event.impulse) body->AddImpulse(push, NAME_None, true);
-            else body->AddForce(push, NAME_None, true);
+            // Core says by how much in this frame.
+            const auto middle = body->GetCenterOfMass();
+            const double at[3]{middle.X, middle.Y, middle.Z};
+            double velocity[3]{};
+            liberafx::fieldPush(event, at, velocity);
+            body->AddImpulse(FVector(velocity[0], velocity[1], velocity[2]), NAME_None, true);
         }
     }
 }

@@ -155,8 +155,9 @@ void ULiberaFieldReceiverComponent::TickComponent(float DeltaTime, ELevelTick Ti
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
     const auto *owner = GetOwner();
     if (!owner) return;
-    LastSample = QueryAt(owner->GetActorLocation());
     auto *body = Cast<UPrimitiveComponent>(owner->GetRootComponent());
-    if (ForceScale != 0 && body && body->IsSimulatingPhysics() && !LastSample.Force.IsNearlyZero())
+    if (body && !body->IsSimulatingPhysics()) body = nullptr;
+    LastSample = QueryAt(body ? body->GetCenterOfMass() : owner->GetActorLocation()); // where the force reaches it (#647)
+    if (ForceScale != 0 && body && !LastSample.Force.IsNearlyZero())
         body->AddForce(LastSample.Force * ForceScale, NAME_None, true);
 }
