@@ -494,7 +494,9 @@ internal static class GpuKernelGroupTests
     private static void VerifySampleKernels()
     {
         var others = new List<string>();
-        foreach (var (sample, heat, update) in new[] { (ParticleSamples.RibbonDustName, "@Heat", DustStirred), (ParticleSamples.RibbonSleeveName, "@Heat * @Heat", DustGripped) })
+        // The numbers are exact: the text takes up to four multiplications more, and behind those a wasted one of the groups would hide. Fewer is a better kernel: write it here.
+        foreach (var (sample, heat, update, work) in new[] { (ParticleSamples.RibbonDustName, "@Heat", DustStirred, new[] { ("spawn", 74), ("update", 54) }),
+            (ParticleSamples.RibbonSleeveName, "@Heat * @Heat", DustGripped, [("spawn", 75), ("update", 52)]) })
         {
             var dust = LiberaFx.Converter.Cpu.RunsOnLowering.Lower(ParticleSamples.Create(sample)).Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind);
             var program = Expanded(dust).Program;
@@ -517,10 +519,25 @@ internal static class GpuKernelGroupTests
                 }
                 var (many, few) = (Operators(before), Operators(after));
                 Console.WriteLine($"{sample}/{before.Id}: {many} operators as text, {few} with groups.");
-                if (few > many) others.Add($"{sample}/{before.Id}: {few} operators with groups, {many} before.");
+                var wanted = work.Single(item => item.Item1 == before.Id).Item2;
+                if (few != wanted || few > many) others.Add($"{sample}/{before.Id}: {few} operators with groups, {wanted} expected, {many} as text.");
+                Require(Operators(OnceMore(after)) == few + 1, "The same value calculated twice is counted.");
             }
         }
         Require(others.Count == 0, "Another formula than before the groups:\n" + string.Join("\n", others));
+    }
+
+    /// <summary>The kernel with a value of two readers calculated once for each of them: the formulas are the same, the work is not.</summary>
+    private static KernelGraph OnceMore(KernelGraph kernel)
+    {
+        var live = Live(kernel);
+        GpuNode[] Readers(GpuNode node) => [.. kernel.Nodes.Where(reader => live.Contains(reader.Id) && reader.Inputs.Contains(node.Id))];
+        var shared = kernel.Nodes.First(node => node.Op == GpuOp.Mul && Readers(node).Length > 1);
+        var readers = Readers(shared);
+        return kernel with
+        {
+            Nodes = [.. kernel.Nodes.Select(node => node != readers[0] ? node : node with { Inputs = [.. node.Inputs.Select(input => input == shared.Id ? "once_more" : input)] }), shared with { Id = "once_more" }]
+        };
     }
 
     private static GpuProgram WithRows(GpuProgram program) => GpuMatrixLowering.RemoveMatrices(GpuLowering.Run(program, GpuLoweringStage.Early));
@@ -529,10 +546,17 @@ internal static class GpuKernelGroupTests
     // the vector that a node makes of one number (Compose) for the next: the text says the number itself.
     private static int Operators(KernelGraph kernel)
     {
+        var read = Live(kernel);
+        return kernel.Nodes.Count(node => read.Contains(node.Id) && node.Op is not (GpuOp.Constant or GpuOp.ReadAttribute or GpuOp.ReadUniform or GpuOp.Compose));
+    }
+
+    /// <summary>The nodes that a write needs.</summary>
+    private static HashSet<string> Live(KernelGraph kernel)
+    {
         var read = new HashSet<string>(StringComparer.Ordinal);
         var waiting = new Stack<string>(kernel.Writes.Select(write => write.Value));
         while (waiting.TryPop(out var id)) if (read.Add(id)) foreach (var input in kernel.Nodes.Single(node => node.Id == id).Inputs) waiting.Push(input);
-        return kernel.Nodes.Count(node => read.Contains(node.Id) && node.Op is not (GpuOp.Constant or GpuOp.ReadAttribute or GpuOp.ReadUniform or GpuOp.Compose));
+        return read;
     }
 
     // The operators behind a value as text. A vector of one number, and a vector of constants, read the same however they are made; 1 × a value is the value.
