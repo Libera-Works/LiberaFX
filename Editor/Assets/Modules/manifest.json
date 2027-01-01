@@ -762,6 +762,48 @@
     "parameters": []
   },
   {
+    "id": "29000000-0000-4000-8000-000000000030",
+    "nameKey": "Modules.FlatOnGround.Name",
+    "descriptionKey": "Modules.FlatOnGround.Description",
+    "categoryKey": "Modules.Category.Orientation",
+    "phaseKey": "Modules.Phase.Render",
+    "unitsKey": "Modules.Units.FlatOnGround",
+    "inputsKey": "Modules.Inputs.FlatOnGround",
+    "outputsKey": "Modules.Outputs.FlatOnGround",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["flat", "ground", "floor", "ring", "magic circle", "billboard", "地面", "寝かせる", "平ら", "魔法陣", "輪", "ビルボード"],
+    "parameters": []
+  },
+  {
+    "id": "29000000-0000-4000-8000-000000000031",
+    "nameKey": "Modules.StretchBySpeed.Name",
+    "descriptionKey": "Modules.StretchBySpeed.Description",
+    "categoryKey": "Modules.Category.Orientation",
+    "phaseKey": "Modules.Phase.Render",
+    "unitsKey": "Modules.Units.StretchBySpeed",
+    "inputsKey": "Modules.Inputs.StretchBySpeed",
+    "outputsKey": "Modules.Outputs.StretchBySpeed",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["stretch", "streak", "spark", "velocity", "speed", "billboard", "伸ばす", "筋", "火花", "速さ", "ビルボード"],
+    "parameters": []
+  },
+  {
+    "id": "29000000-0000-4000-8000-000000000032",
+    "nameKey": "Modules.ModelLookAt.Name",
+    "descriptionKey": "Modules.ModelLookAt.Description",
+    "categoryKey": "Modules.Category.Orientation",
+    "phaseKey": "Modules.Phase.Render",
+    "unitsKey": "Modules.Units.Distance",
+    "inputsKey": "Modules.Inputs.ModelLookAt",
+    "outputsKey": "Modules.Outputs.ModelLookAt",
+    "stateKey": "Modules.State.Stateless",
+    "backendKey": "Modules.Backend.GenericPortable",
+    "keywords": ["look at", "target", "face", "model", "対象", "注視", "向ける", "モデル"],
+    "parameters": []
+  },
+  {
     "id": "54200000-0000-4000-8000-000000000001",
     "nameKey": "Modules.SnowCrystal.Name",
     "descriptionKey": "Modules.SnowCrystal.Description",

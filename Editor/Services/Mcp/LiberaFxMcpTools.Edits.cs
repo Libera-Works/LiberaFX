@@ -133,7 +133,7 @@ public sealed partial class LiberaFxMcpTools
                     return new
                     {
                         asset.Id, asset.Name, displayName = entry.Name, entry.Group, asset.Revision,
-                        usableHere = GroupPlaces.IsUsable(asset.Graph, activeGraph.Graph.CurrentPlace),
+                        usableHere = activeGraph.Graph.CanCreateGroup(asset.Graph, asset.Name, out _),
                         places = NodePlaces.Named.Where(place => GroupPlaces.IsUsable(asset.Graph, place)).Select(NodePlaces.Id)
                     };
                 });

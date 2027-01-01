@@ -94,7 +94,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | 機能 | 状態 | LIBERA FX では |
 |---|---|---|
 | Sprite Renderer | ✓ あり | **Sprite Renderer** カードと、その [Render Graph](render-graph.md)（CPU・GPU 共通）。 |
-| Facing and alignment modes | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**Target LookAt（対象を向く）**。固定の軸は **Facing** ノード。 |
+| Facing and alignment modes | ✓ あり | Render Graph の [向き](render-graph.md#which-way-it-faces)：ノード **向き** のモード（カメラ・速度・対象・軸）。 |
 | Mesh Renderer | ✓ あり | **Model Renderer** カード（Engine Model か Procedural Model。CPU・GPU 共通）。 |
 | Ribbon Renderer | ✓ あり | パーティクルのトレイルに沿う **Ribbon Renderer**（CPU・GPU 共通）、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
 | Beam Emitter Setup（ビームの始点と終点） | ↔ 別のやり方 | マテリアル [光る線](procedural-resources.md#glowing-line) の **Direct Ribbon** を **2 点の間の変換**で置いて伸ばす（始点と終点で位置・向き・長さが決まる。太さは **インスタンス経過時間**（Instance Age）で脈打つ）と、根元の光と当たった所の CPU パーティクル。`ReferenceBeam.lfxproj` を参照。動く 2 点の間のビームは、その 2 点を始点と終点につなぐだけです。 |

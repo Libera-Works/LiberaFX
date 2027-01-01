@@ -70,7 +70,7 @@ title: 標準ノード図鑑
   - [Procedural (95)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
-- [標準 Group モジュール (49)](#standard-modules)
+- [標準 Group モジュール (52)](#standard-modules)
 
 <span id="category-control"></span>
 ## 実行フローと寿命
@@ -6835,6 +6835,39 @@ Fluid 3D の水の中に入ると、Life を 0 にしてパーティクルを消
 - **出力:** Life。
 - **フェーズ:** 更新ステップ（呼び出し側が実行）
 - **単位:** Water From は 0〜1（1 ですべて水）。Not Before は秒。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 地面に寝かせる
+
+スプライトの Render Graph 用です。スプライトを地面に寝かせます。輪、魔法陣、平らな煙に使います。Right と Upを描画出力につなぎます。Rotation で地面の上を回ります。つながなければ、粒の Rotation です。床とちらつくときは、粒を 0.02 m ほど上げてください。
+
+- **入力:** Rotation。
+- **出力:** Right、Up。
+- **フェーズ:** Render Graph
+- **単位:** Rotation はラジアン。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### 速さで伸ばす
+
+スプライトの Render Graph 用です。スプライトが速度の向きに寝て、速いほど長くなります。火花や雨に使います。Right、Up、Sizeを描画出力につなぎます。Length per m/s が 0.05 なら、20 m/s で 2 倍の長さです。Front End が 0 なら真ん中、1 なら先の端が粒の位置に来ます。1 にするときは Position もつなぎます。Size、Position、Rotation は、つながなければ粒の値です。
+
+- **入力:** Size、Position、Rotation、Length per m/s、Front End。
+- **出力:** Right、Up、Size、Position。
+- **フェーズ:** Render Graph
+- **単位:** Length per m/s は、もとの長さの何倍ぶん伸びるか。Front End は 0〜1。Rotation はラジアン。
+- **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
+- **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
+
+### モデルを対象に向ける
+
+モデルの Render Graph 用です。モデルの Z を Target に向け、Y は上のままにします。3 つの軸を描画出力につなぎます。Position は、つながなければ粒の位置です。
+
+- **入力:** Position、Target。
+- **出力:** X・Y・Z の軸（Vector3）。
+- **フェーズ:** Render Graph
+- **単位:** 距離は m、レートは 1 秒あたり。
 - **状態:** ステートレス。隠れたパーティクル状態、スケジューラー、乱数 seed はありません。
 - **バックエンド:** 汎用グラフ bytecode / ポータブル C++ Core。ホスト描画は別経路です。
 

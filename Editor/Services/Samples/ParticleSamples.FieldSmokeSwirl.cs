@@ -256,7 +256,7 @@ public static partial class ParticleSamples
     // Stretch by Speed, but the sprite lies on the ground: Up = the velocity's direction, Right = Up × Y.
     private static GraphSnapshot FlatAlongVelocity(GraphNodeKind sprite)
     {
-        var graph = RenderGraphPresets.Apply(sprite, null, RenderGraphPresets.StretchBySpeed);
+        var graph = AlongVelocity(sprite, .8);
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var particle = graph.Nodes.First(node => node.Kind.Value == RenderGraphSchema.ParticleKind);
         var roll = graph.Connections.Single(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "right").SourceNodeId;
@@ -268,8 +268,7 @@ public static partial class ParticleSamples
         var added = axes.Graph;
         return graph with
         {
-            Nodes = [.. graph.Nodes.Where(node => node.Id != roll && node.Id != facing).Select(node =>
-                node.Kind.Value == "Multiply" || node.Name == "Multiply" ? node with { Parameters = [new("b", "float", JsonSerializer.SerializeToElement(.8))] } : node), .. added.Nodes],
+            Nodes = [.. graph.Nodes.Where(node => node.Id != roll && node.Id != facing), .. added.Nodes],
             Connections = [.. graph.Connections.Where(edge => edge.SourceNodeId != roll && edge.TargetNodeId != roll && edge.SourceNodeId != facing),
                 .. added.Connections, new(particle.Id, up, "a", "velocity"), new(right, output.Id, "right", "value"), new(up, output.Id, "up", "value")]
         };

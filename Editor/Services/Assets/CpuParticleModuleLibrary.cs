@@ -528,12 +528,12 @@ public static partial class CpuParticleModuleLibrary
             Connect(source, id, null);
         }
 
-        public void OutputVec3(string name, Guid source)
+        public void OutputVec3(string name, Guid source, string? port = null)
         {
             var id = Node("GroupOutputVector3", name);
             _nodes[^1] = _nodes[^1] with { X = _x + 80, Y = _outY };
             _outY += 120;
-            Connect(source, id, null);
+            Connect(source, id, null, port);
         }
 
         public Guid Node(string kind, string name, params (string Id, string Type, object Value)[] values)

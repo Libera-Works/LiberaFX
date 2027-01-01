@@ -30,6 +30,9 @@ public static partial class CpuParticleModuleLibrary
     public static readonly Guid CameraOffsetId = Guid.Parse("29000000-0000-4000-8000-000000000029");
     public static readonly Guid OneByOneId = Guid.Parse("29000000-0000-4000-8000-00000000002b");
     public static readonly Guid EndInWaterId = Guid.Parse("29000000-0000-4000-8000-00000000002c");
+    public static readonly Guid FlatOnGroundId = Guid.Parse("29000000-0000-4000-8000-000000000030");
+    public static readonly Guid StretchBySpeedId = Guid.Parse("29000000-0000-4000-8000-000000000031");
+    public static readonly Guid ModelLookAtId = Guid.Parse("29000000-0000-4000-8000-000000000032");
 
     /// <summary>Exposed curve items: Size over Life's scale curve and the alpha curves of Color / Alpha over Life.</summary>
     public static readonly Guid SizeCurveItemId = Guid.Parse("291bffff-0000-4000-8000-000000000001");
@@ -60,7 +63,10 @@ public static partial class CpuParticleModuleLibrary
         (KillInBoxId, "Kill in Box", CreateKillInBox),
         (CameraOffsetId, "Camera Offset", CreateCameraOffset),
         (OneByOneId, "One by One", CreateOneByOne),
-        (EndInWaterId, "End in Water", CreateEndInWater)
+        (EndInWaterId, "End in Water", CreateEndInWater),
+        (FlatOnGroundId, "Flat on Ground", CreateFlatOnGround),
+        (StretchBySpeedId, "Stretch by Speed", CreateStretchBySpeed),
+        (ModelLookAtId, "Model Look At", CreateModelLookAt)
     ];
 
     /// <summary>The #170 modules, in menu order.</summary>
@@ -605,6 +611,84 @@ public static partial class CpuParticleModuleLibrary
         b.Connect(life, newLife, "a");
         b.Connect(ended, newLife, "c");
         b.OutputFloat("Life", newLife);
+        return b.Build();
+    }
+
+    // #346, #347: orientations of a Render Graph. A pin without a wire has the particle's own value, so a placed card needs only its output wires.
+    private static Guid FromParticle(Builder b, Guid particle, Guid input, string attribute)
+    {
+        b.Connect(particle, input, "value", attribute);
+        return input;
+    }
+
+    // Two fixed directions along the ground: from above the picture is the right way round, and Rotation turns it there.
+    private static GraphSnapshot CreateFlatOnGround()
+    {
+        var b = new Builder("FlatOnGround");
+        var rotation = FromParticle(b, b.Node("RenderParticle", "Render Particle"), b.InputFloat("Rotation", 0d), "rotation");
+        var roll = b.Node("RenderRollAxes", "Roll Axes", ("right", "vector3", new double[] { 1, 0, 0 }), ("up", "vector3", new double[] { 0, 0, 1 }));
+        b.Connect(rotation, roll, "angle");
+        foreach (var (name, port) in new[] { ("Right", "right"), ("Up", "up") }) b.OutputVec3(name, roll, port);
+        return b.Build();
+    }
+
+    // Up along the velocity, and Size × (1, 1 + Speed × Length per m/s). Front End 1 draws it half its length back, so that its end is at the particle.
+    private static GraphSnapshot CreateStretchBySpeed()
+    {
+        var b = new Builder("StretchBySpeed");
+        var particle = b.Node("RenderParticle", "Render Particle");
+        var size = FromParticle(b, particle, b.InputVec2("Size", [1, 1]), "size");
+        var position = FromParticle(b, particle, b.InputVec3("Position", [0, 0, 0]), "position");
+        var rotation = FromParticle(b, particle, b.InputFloat("Rotation", 0d), "rotation");
+        var perSpeed = b.InputFloat("Length per m/s", .05, setting: true);
+        var front = b.InputFloat("Front End", 0d, setting: true);
+        var facing = b.Node("RenderFacing", "Along the velocity", ("mode", "enum:4e7d6a10-5c1f-4b7e-9a10-000000000e01", 1));
+        b.Connect(position, facing, "position");
+        b.Connect(particle, facing, "velocity", "velocity");
+        var roll = b.Node("RenderRollAxes", "Roll Axes");
+        b.Connect(facing, roll, "right", "right");
+        b.Connect(facing, roll, "up", "up");
+        b.Connect(rotation, roll, "angle");
+        var speed = b.Node("LengthVector3", "Speed");
+        b.Connect(particle, speed, "a", "velocity");
+        var factor = b.Node("Add", "1 + Speed × Length", ("b", "float", 1d));
+        b.Connect(b.Binary("Multiply", speed, perSpeed, "Speed × Length"), factor, "a");
+        var lanes = b.Unary("BreakVector2", size, "Width and Height");
+        var length = b.Node("Multiply", "Length");
+        b.Connect(lanes, length, "a", "y");
+        b.Connect(factor, length, "b");
+        var longer = b.Node("ComposeVector2", "Width and Length");
+        b.Connect(lanes, longer, "x", "x");
+        b.Connect(length, longer, "y");
+        var half = b.Node("Multiply", "Half of it", ("b", "float", .5));
+        b.Connect(length, half, "a");
+        var back = b.Node("MultiplyVector3", "Back along Up");
+        b.Connect(roll, back, "a", "up");
+        b.Connect(b.Unary("ScalarToVector3", b.Binary("Multiply", half, front, "× Front End"), "×3"), back, "b");
+        b.OutputVec3("Right", roll, "right");
+        b.OutputVec3("Up", roll, "up");
+        b.OutputVec2("Size", longer);
+        b.OutputVec3("Position", b.Binary("SubtractVector3", position, back, "Position - back"));
+        return b.Build();
+    }
+
+    // Facing gives the axes of a view from the target, so X = -Right, Y = Up, Z = X × Y: Z points at the target and Y stays up.
+    private static GraphSnapshot CreateModelLookAt()
+    {
+        var b = new Builder("ModelLookAt");
+        var position = FromParticle(b, b.Node("RenderParticle", "Render Particle"), b.InputVec3("Position", [0, 0, 0]), "position");
+        var target = b.InputVec3("Target", [0, 1, 0], setting: true);
+        var facing = b.Node("RenderFacing", "From the target", ("mode", "enum:4e7d6a10-5c1f-4b7e-9a10-000000000e01", 3));
+        b.Connect(position, facing, "position");
+        b.Connect(target, facing, "target");
+        var x = b.Node("MultiplyVector3", "-Right", ("b", "vector3", new double[] { -1, -1, -1 }));
+        b.Connect(facing, x, "a", "right");
+        var z = b.Node("CrossVector3", "X × Y");
+        b.Connect(x, z, "a");
+        b.Connect(facing, z, "b", "up");
+        b.OutputVec3("X Axis", x);
+        b.OutputVec3("Y Axis", facing, "up");
+        b.OutputVec3("Z Axis", z);
         return b.Build();
     }
 

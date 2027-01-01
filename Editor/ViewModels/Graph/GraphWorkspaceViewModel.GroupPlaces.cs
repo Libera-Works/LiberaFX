@@ -9,7 +9,10 @@ public sealed partial class GraphWorkspaceViewModel
 {
     /// <summary>Whether a group with this content can be placed in this graph; the reason names the node inside that cannot be used here.</summary>
     internal bool CanCreateGroup(GraphSnapshot content, string name, out string? reason) =>
-        CanCreateNode(GraphNodeKind.GraphGroup, out reason) && (reason = GroupPlaceMessage(content, name, CurrentPlace)) is null;
+        CanCreateNode(GraphNodeKind.GraphGroup, out reason) && (reason = GroupPlaceMessage(content, name, CurrentPlace) ?? RibbonOnlyMessage(content, name)) is null;
+
+    private string? RibbonOnlyMessage(GraphSnapshot content, string name) => RenderGraphSchema.RibbonOnly(content) is { } inside && RenderGraphSchema.IsOfOtherRenderer(_rootSnapshot, _graphPath)
+        ? LocalizationService.Shared.Get("NodeAvailability.RibbonOnlyInside", name, inside.Name) : null;
 
     /// <summary>Why a group cannot be used in <paramref name="place"/> (localized), or null.</summary>
     public static string? GroupPlaceMessage(GraphSnapshot content, string name, NodePlace place) =>

@@ -226,8 +226,8 @@ public static partial class ParticleSamples
         var material = particle.Add("CpuParticleInputMaterial", "Material");
         // With a stretch the sprite lies along its velocity: a spark that moves is a streak, one that rests is a dot.
         var draw = stretch > 0
-            ? particle.AddChild("CpuParticleSpriteDraw", "Glow", WithStretch(RenderGraphPresets.Apply(
-                GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw").Kind, null, RenderGraphPresets.StretchBySpeed), stretch))
+            ? particle.AddChild("CpuParticleSpriteDraw", "Glow", AlongVelocity(
+                GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw").Kind, stretch))
             : particle.Add("CpuParticleSpriteDraw", "Glow");
         particle.Wire(material, draw, "material", "value");
         return particle.Graph;

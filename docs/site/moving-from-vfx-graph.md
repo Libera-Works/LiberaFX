@@ -96,7 +96,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 | Feature | Status | In LIBERA FX |
 |---|---|---|
 | Output Particle Quad | ✓ Same idea | **Sprite Renderer** card, with its [Render Graph](render-graph.md) (CPU and GPU). |
-| Orient: Face Camera, Along Velocity, Fixed Axis | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
+| Orient: Face Camera, Along Velocity, Fixed Axis | ✓ Same idea | Render Graph, [Which way it faces](render-graph.md#which-way-it-faces): the **Facing** node with the mode Camera, Velocity, Target or Axis. |
 | Output Particle Mesh | ✓ Same idea | **Model Renderer** card (Engine Model or Procedural Model; CPU and GPU). |
 | Output Particle Strip | ✓ Same idea | **Ribbon Renderer** along a particle Trail (CPU and GPU), or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
 | Output Particle Line / beams | ↔ Different way | Particles stretched along their velocity (Render Graph preset **Stretch by Speed**) for lines; for a beam, a **Direct Ribbon** with the material [Glowing Line](procedural-resources.md#glowing-line), placed and stretched between two points by **Transform Between Points**, see `ReferenceBeam.lfxproj`. |

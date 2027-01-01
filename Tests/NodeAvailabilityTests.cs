@@ -124,9 +124,11 @@ internal static class NodeAvailabilityTests
                 Require(definition is null || NodeAvailability.IsUsable(definition, place),
                     $"The {place} menu offers {kind}, which is not usable there.");
             }
-            // Every usable leaf node is offered (structural rules only restrict containers, contexts and boundaries).
+            // Every usable leaf node is offered (structural rules only restrict containers, contexts and boundaries;
+            // Ribbon Facing needs a ribbon, and the renderers of this world are others: RenderGraphOrientationTests.Groups).
             foreach (var definition in GraphNodeDefinition.AuthoringCore.Where(definition =>
-                         NodeAvailability.IsUsable(definition, place) && IsLeaf(definition)))
+                         NodeAvailability.IsUsable(definition, place) && IsLeaf(definition) &&
+                         !(place is NodePlace.CpuRender or NodePlace.GpuRender && RenderGraphSchema.IsRibbonOnly(definition.Kind))))
             {
                 Require(menu.Contains(definition.Kind), $"The {place} menu misses {definition.TypeName}.");
             }

@@ -206,6 +206,7 @@ Warmup はエフェクト全体の設定です。パーティクルごとの設�
 | Update | **水に入ったら消す**（End in Water） | Fluid 3D の水の中に入ると Life を 0 にして消します。水を読む World Field の **Density** をつなぎます。[水のしぶき](point-sets.md#spray-of-water) を参照 |
 | Emission | **距離で発生**（Spawn per Unit Distance） | エミッターが 1 m 動くごとに Per Metre 個（1 秒に最大 Max Rate 個）。Emitted Total を Spawn requests に足します |
 | Render Graph | **カメラ方向へずらす**（Camera Offset） | 描く Position をカメラの方へずらします。[Render Graph](render-graph.md) を参照 |
+| Render Graph | **地面に寝かせる**（Flat on Ground）、**速さで伸ばす**（Stretch by Speed）、**モデルを対象に向ける**（Model Look At） | スプライトやモデルの向き。[向き](render-graph.md#which-way-it-faces) を参照 |
 | どこでも | **1 つずつ順番に**（One by One） | Number ごとに遅れて始まる 0〜1 の Amount。[1 つずつ順番に](one-by-one.md) を参照 |
 
 パーティクルのシード・Age・Life を読むモジュール（Initialize Particle、Add Velocity、寿命で変えるモジュール）は、CPU と GPU のどちらでも Spawn や Update で使えます。乱数は Sample Index 1000 以上を使うので、自分で置いた Random ノードと同じ値にはなりません。速いほど長く伸びる筋には、スプライトの Render Graph のプリセット **速さで伸ばす** を使います。`Reference*` のサンプルはこれらのモジュールで作っていて、1 層が 15 ノードほどです。[Particles on the GPU](gpu-particles.md#gpu-standard-modules) も参照してください。

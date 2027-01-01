@@ -16,20 +16,28 @@ public sealed record RenderGraphOrientationSummary(
     /// <summary>Ribbon fallbacks: the Ribbon renderer's own facing for points whose Normal is zero or unconnected.</summary>
     public const string CameraFallback = "camera", FixedUpFallback = "fixedUp", CrossFallback = "crossRibbon";
 
+    /// <summary>The orientation pins of Render Output: Right and Up of a sprite, the three axes of a model, Normal and Width Direction of a ribbon; null for the others.</summary>
+    private static IReadOnlyList<string>? Pins(GraphNodeKind renderer)
+    {
+        if (GraphNodeDefinition.Find(renderer)?.RenderGraph is not { } contract) return null;
+        bool Has(params string[] ids) => ids.All(id => contract.Find(id) is { PortType: "FloatX3" });
+        return Has("right", "up") ? ["right", "up"] : Has("xAxis", "yAxis", "zAxis") ? ["xAxis", "yAxis", "zAxis"] : contract.Strip && Has("normal") ? ["normal", "widthDirection"] : null;
+    }
+
     /// <summary>
     /// The summary of a renderer node (its authored Render Graph, or the default one). Null when its contract has
     /// no orientation pins (metaballs, topology rules).
     /// </summary>
     public static RenderGraphOrientationSummary? Describe(GraphNodeSnapshot renderer)
     {
-        if (RenderGraphPresets.ShapeOf(renderer.Kind) is not { } shape) return null;
+        if (Pins(renderer.Kind) is not { } pins) return null;
         var contract = GraphNodeDefinition.Find(renderer.Kind)!.RenderGraph!;
         var graph = renderer.ChildGraph ?? RenderGraphSchema.CreateDefault(renderer.Kind);
         var byId = graph.Nodes.ToDictionary(node => node.Id);
         var output = graph.Nodes.FirstOrDefault(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var reads = new SortedSet<string>(StringComparer.Ordinal);
         var slots = new List<RenderGraphOrientationSlot>();
-        foreach (var id in RenderGraphPresets.Slots(shape))
+        foreach (var id in pins)
         {
             if (contract.Find(id) is not { } slot) continue;
             var sources = new List<string>();
@@ -39,7 +47,7 @@ public sealed record RenderGraphOrientationSummary(
             slots.Add(new(id, slot.Name, sources));
         }
         string? fallback = null;
-        if (shape == RenderGraphPresets.Shape.Ribbon)
+        if (contract.Strip)
         {
             bool Flag(string id) => renderer.Parameters?.FirstOrDefault(parameter => parameter.Id == id)?.Value is { } value
                 ? value.ValueKind == JsonValueKind.True
@@ -79,8 +87,22 @@ public sealed record RenderGraphOrientationSummary(
             reads.Add(implicitRead);
             if (!sources.Contains(implicitRead)) sources.Add(implicitRead);
         }
+        // A group is one source with its name; what the nodes inside read belongs to it.
+        if (node.Kind == GraphNodeKind.GraphGroup && node.ChildGraph is { } inside) Reads(inside);
         foreach (var edge in graph.Connections.Where(edge => edge.TargetNodeId == id))
             Walk(edge.SourceNodeId, edge.SourcePortId, graph, byId, sources, reads, seen);
+
+        void Reads(GraphSnapshot group)
+        {
+            foreach (var item in group.Nodes)
+            {
+                reads.UnionWith(ImplicitReads(item, group));
+                if (item.Kind.Value is RenderGraphSchema.ParticleKind or RenderGraphSchema.ViewKind or RenderGraphSchema.ContextKind)
+                    reads.UnionWith(group.Connections.Where(edge => edge.SourceNodeId == item.Id).Select(edge => item.Kind.Value switch
+                        { RenderGraphSchema.ParticleKind => "Render Particle.", RenderGraphSchema.ViewKind => "Render View.", _ => "Render Context." } + (edge.SourcePortId ?? "?")));
+                if (item.ChildGraph is { } child) Reads(child);
+            }
+        }
     }
 
     private static string Label(GraphNodeSnapshot node)

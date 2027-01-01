@@ -2,6 +2,8 @@
   "NodeAvailability.Unusable": "'{0}' is not usable in {1}. Remove it or move it to a graph where it is usable.",
   "NodeAvailability.UnusableType": "'{0}' carries {1} values, which {2} cannot carry.",
   "NodeAvailability.NotHere": "'{0}' is not usable in {1}.",
+  "NodeAvailability.RibbonOnly": "'{0}' works only in the Render Graph of a ribbon.",
+  "NodeAvailability.RibbonOnlyInside": "'{0}' works only in the Render Graph of a ribbon, because of the node '{1}' inside it.",
   "NodeAvailability.WireType": "{0} values cannot flow in {1}.",
   "NodeAvailability.Contains": "Its graph holds {0} node(s) that are not usable where they are. First: {1}",
   "NodeAvailability.Place.Effect": "the Effect Graph",

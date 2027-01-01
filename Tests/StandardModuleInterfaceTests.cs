@@ -67,7 +67,7 @@ internal static class StandardModuleInterfaceTests
             list.GetVisualDescendants().OfType<TextBox>().Single().Text = "Billboard";
             Pump(window);
             var row = list.GetVisualDescendants().OfType<Border>().Single(control =>
-                control.DataContext is NodeCatalogEntryViewModel { GroupAssetId: not null } &&
+                control.DataContext is NodeCatalogEntryViewModel { GroupAssetId: not null, CanCreate: true } &&
                 control.Tag is string identifier && identifier.StartsWith(NodeCatalogEntryViewModel.GroupPrefix));
             Drag(window, row, editor);
             Pump(window);

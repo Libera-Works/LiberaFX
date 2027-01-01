@@ -70,7 +70,7 @@ This reference covers 495 built-in authoring definitions. Some typed variants ar
   - [Procedural (95)](#family-group-procedural)
   - [Render Graph (10)](#family-group-render-graph)
   - [Topology (15)](#family-group-topology)
-- [Standard Group Modules (49)](#standard-modules)
+- [Standard Group Modules (52)](#standard-modules)
 
 <span id="category-control"></span>
 ## Flow and lifecycle
@@ -6835,6 +6835,39 @@ Sets Life to 0 (the particle is removed) when it is in the water of a Fluid 3D. 
 - **Outputs:** Life.
 - **Phase:** Update step (caller invoked)
 - **Units:** Water From 0 to 1 (1 = all water); Not Before in seconds.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Flat on Ground
+
+For the Render Graph of sprites: the sprite lies on the ground, for rings, magic circles and flat smoke. Wire Right and Up to Render Output. Rotation turns it on the ground; without a wire it is the particle's own. Lift the particle a little, for example 0.02 m, so that it does not flicker with the floor.
+
+- **Inputs:** Rotation.
+- **Outputs:** Right, Up.
+- **Phase:** Render Graph
+- **Units:** Rotation in radians.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Stretch by Speed
+
+For the Render Graph of sprites: the sprite lies along its velocity and gets longer with the speed, for sparks and rain. Wire Right, Up and Size to Render Output. With Length per m/s 0.05, a sprite at 20 m/s is twice as long. Front End 0 puts its middle at the particle, 1 its front end; for that, wire Position too. Size, Position and Rotation without a wire are the particle's own.
+
+- **Inputs:** Size, Position, Rotation, Length per m/s, Front End.
+- **Outputs:** Right, Up, Size, Position.
+- **Phase:** Render Graph
+- **Units:** Length per m/s is a part of the sprite's own length; Front End 0 to 1; Rotation in radians.
+- **State:** Stateless. No hidden particle state, scheduler, or random seed.
+- **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
+
+### Model Look At
+
+For the Render Graph of models: the model's Z points at Target and its Y stays up. Wire the three axes to Render Output. Position without a wire is the particle's own.
+
+- **Inputs:** Position, Target.
+- **Outputs:** X Axis, Y Axis, Z Axis.
+- **Phase:** Render Graph
+- **Units:** Distances in metres; rates per second.
 - **State:** Stateless. No hidden particle state, scheduler, or random seed.
 - **Backend:** Generic graph bytecode / portable C++ Core. Host rendering is separate.
 

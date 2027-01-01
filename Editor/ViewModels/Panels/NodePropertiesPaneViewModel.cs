@@ -486,8 +486,6 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
             RaiseSystemSeedChanged();
         }
         if (e.PropertyName == nameof(GraphNodeViewModel.IsLocked)) RefreshNodeLockState();
-        if (e.PropertyName is nameof(GraphNodeViewModel.ChildGraph) or nameof(GraphNodeViewModel.Parameters) or
-            nameof(GraphNodeViewModel.IsLocked)) RaiseRenderGraphOrientationChanged();
         if (e.PropertyName == nameof(GraphNodeViewModel.GroupAsset)) RefreshGroupState();
         // #180: the Effect link lives in a parameter; refresh only the Effect card (rebuilding the group state
         // would recreate the inspector's editors while one is being typed into).
@@ -744,7 +742,6 @@ public sealed partial class NodePropertiesPaneViewModel : Tool, IDisposable
         OnPropertyChanged(nameof(SpawnableWarmupTime));
         OnPropertyChanged(nameof(HasSpawnableWarmup));
         RaiseRenderViewChanged();
-        RaiseRenderGraphOrientationChanged();
         OnPropertyChanged(nameof(IsPinned));
         OnPropertyChanged(nameof(CanTogglePin));
         OnPropertyChanged(nameof(InspectorPinIcon));

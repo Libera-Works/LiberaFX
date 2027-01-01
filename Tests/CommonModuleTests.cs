@@ -10,7 +10,7 @@ using LiberaFx.Services.Settings;
 // #170 standard modules: every module loads as a locked standard group with valid metadata; placed with instance
 // values (no wired constants) they run on the native runtime: Initialize Particle sets the size range, Add Velocity
 // keeps directions inside its cone, Kill in Sphere removes the particles outside, and a run repeats exactly. The
-// Stretch by Speed preset and Camera Offset compile in a sprite Render Graph; Spawn per Unit Distance in Emission.
+// Stretch by Speed and Camera Offset compile in a sprite Render Graph; Spawn per Unit Distance in Emission.
 internal static class CommonModuleTests
 {
     public static void Run()
@@ -33,7 +33,7 @@ internal static class CommonModuleTests
             {
                 var asset = catalog.Assets.SingleOrDefault(item => item.Id == id);
                 Require(asset is { Origin: GroupAssetOrigin.Standard, Locked: true, Revision: 1 }, $"Module {id} is a locked standard group.");
-                Require(asset!.Graph.ExposedItems is { Count: > 0 }, $"{asset.Name} exposes its settings.");
+                Require(asset!.Graph.ExposedItems is { Count: > 0 } || id == CpuParticleModuleLibrary.FlatOnGroundId, $"{asset.Name} exposes its settings.");
                 Require(!asset.Graph.Nodes.Any(node => node.Kind.Value == "LifeTime"), $"{asset.Name} adds no Life Time.");
             }
             Console.WriteLine($"  {CpuParticleModuleLibrary.CommonModuleIds.Count} #170 modules load as locked standard groups");
@@ -242,11 +242,8 @@ internal static class CommonModuleTests
         var system = graph.Nodes.Single(node => CpuParticleSchema.IsContainer(node.Kind));
         var child = system.ChildGraph!;
         var draw = child.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleSpriteDraw");
-        var render = RenderGraphPresets.Apply(draw.Kind, draw.ChildGraph, RenderGraphPresets.StretchBySpeed);
+        var render = ParticleSamples.AlongVelocity(draw.Kind, .05);
         var output = render.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-        Require(render.Connections.Any(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "size" &&
-            render.Nodes.Single(node => node.Id == edge.SourceNodeId).Kind.Value == "MultiplyVector2"),
-            "Stretch by Speed drives Size from the speed.");
         var offset = StandardModuleInstance.Create(CpuParticleModuleLibrary.CameraOffsetId, Guid.NewGuid(), null, 0, 400, ("Offset", .3));
         var positionEdge = render.Connections.Single(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "position");
         render = render with

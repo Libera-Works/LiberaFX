@@ -388,6 +388,10 @@ public sealed partial class GraphWorkspaceViewModel
         {
             return placeError;
         }
+        if (!pasting && additions.Any(RenderGraphSchema.IsRibbonOnly) && RenderGraphSchema.IsOfOtherRenderer(_rootSnapshot, _graphPath))
+        {
+            return LocalizationService.Shared.Get("NodeAvailability.RibbonOnly", LocalizationService.Shared.Get("RenderGraph.Node.RibbonFacing"));
+        }
         if (additions.Any(kind => (CpuParticleSchema.IsBoundary(kind) &&
                 !CpuParticleSchema.IsRendererInput(kind)) ||
                 CpuParticleSchema.Name(kind) == "CpuParticleStageEvent") &&

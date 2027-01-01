@@ -27,12 +27,12 @@
               "• left, Face a target: Target position (0, 1, 0), the middle of the loop. A band like a crown around a crystal;",
               "• above, Face the camera: every point turns its face to the camera, so the ribbon looks equally wide from every side;",
               "• right, Lie along the ground: Fixed axis (0, 1, 0). Flat like a road that rises and falls with the curve.",
-              "Orbit the view to see the difference. Select a CPU Ribbon Renderer: the Inspector's Orientation card shows what drives it and offers the other presets. Each Render Graph also moves its ribbon at Position; the facing is found on the loop, before the move. Edit the knots (double-click the Point Set Output) and all three follow.",
+              "Orbit the view to see the difference. Open the Render Graph of a CPU Ribbon Renderer: Ribbon Facing, wired to Normal, decides where the ribbon faces. Each Render Graph also moves its ribbon at Position; the facing is found on the loop, before the move. Edit the knots (double-click the Point Set Output) and all three follow.",
               "96 個のパーティクルが Point Set「Loop」に等間隔に生まれ（曲線に等間隔）、そこにとどまります。Topology Graph が生まれた順につなぎ（Chain ◆ Rail）、この 1 つの Topology を 3 つの CPU Ribbon Renderer が描きます。どれも「ループ」がオンなので、輪にすき間ができません。それぞれの Render Graph で、Ribbon Facing を Render Output の Normal につないでいます。",
               "・左「Face a target」：対象の位置 (0, 1, 0)、つまりループの中心。水晶をかこむ冠のような帯になります。",
               "・上「Face the camera」：どの点も面をカメラへ向けるので、どこから見ても同じ幅に見えます。",
               "・右「Lie along the ground」：固定の軸 (0, 1, 0)。曲線に合わせて上り下りする、平らな道のようになります。",
-              "ビューを回すと違いが分かります。CPU Ribbon Renderer を選ぶと、Inspector の「向き」カードに、向きを決めているものとほかのプリセットが出ます。どの Render Graph も Position でリボンをずらしています。向きは、ずらす前のループの上で決まります。knot を編集すると（Point Set Output をダブルクリック）、3 つとも追従します。"
+              "ビューを回すと違いが分かります。CPU Ribbon Renderer の Render Graph を開くと、Normal につながる Ribbon Facing が向きを決めているのが分かります。どの Render Graph も Position でリボンをずらしています。向きは、ずらす前のループの上で決まります。knot を編集すると（Point Set Output をダブルクリック）、3 つとも追従します。"
             ],
             "width": 680,
             "height": 220

@@ -303,8 +303,8 @@ worth having, and the project format would have to change after the RC. So d sho
 | Renderer cards | 6 | 0 | 1 | 0 | 0 |
 | Settings, pins and Render Outputs of the cards that both have | 138 | 5 | 0 | 0 | 6 |
 | Settings and pins of the particle card | 12 | 11 | 0 | 1 | 3 |
-| Standard modules | 70 | 0 | 0 | 0 | 1 |
-| **Together** | 639 | 67 | 13 | 11 | 28 |
+| Standard modules | 73 | 0 | 0 | 0 | 1 |
+| **Together** | 642 | 67 | 13 | 11 | 28 |
 
 ### Item 4: What a kernel has, in modules too
 

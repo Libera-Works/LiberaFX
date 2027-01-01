@@ -92,7 +92,7 @@ title: Unity の Particle System（Shuriken）から移る
 |---|---|---|
 | Lights module | ✗ なし | [Light のレンダラー](light-renderer.md)が動くのは、今は Godot だけ（#150）。 |
 | Trails module | ✓ あり | パーティクルのトレイルに沿う **Ribbon Renderer**（CPU・GPU 共通）、またはリボン点履歴を描く **Direct Ribbon Renderer**。軌跡の長さを一定に保つ（**長さ（距離）** / **最大の長さ**）、テクスチャをワールドに固定する（UV モード **タイル (ワールド)**）、長さに沿って細く・薄くする（Render Graph の **Normalized Age**）ことができる。[リボンレンダラー](ribbon-renderer.md) を参照。 |
-| Render Mode: Billboard, Stretched Billboard | ✓ あり | Render Graph の向きのプリセット：**Camera Billboard（カメラを向く）**・**Particle Facing（速度の向き）**・**速さで伸ばす（速度の向き）**（速いほど長い）・**Target LookAt**。固定の軸には **Facing** ノード。 |
+| Render Mode: Billboard, Stretched Billboard | ✓ あり | Render Graph の [向き](render-graph.md#which-way-it-faces)：ノード **向き** のモード（カメラ・速度・対象・軸）と、グループ **速さで伸ばす**（速いほど長い）。 |
 | Render Mode: Horizontal / Vertical Billboard | ↔ 別のやり方 | Render Graph の **Facing (Axis)**（水平・垂直のビルボードなど）。 |
 | Render Mode: Mesh | ✓ あり | **Model Renderer** カード（Engine Model か Procedural Model。CPU・GPU 共通）。 |
 | Material, Trail Material | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **Procedural Material**。色はインスタンスごとのデータとして届く。 |

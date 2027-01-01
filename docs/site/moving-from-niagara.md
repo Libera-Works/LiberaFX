@@ -94,7 +94,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 | Feature | Status | In LIBERA FX |
 |---|---|---|
 | Sprite Renderer | ✓ Same idea | **Sprite Renderer** card, with its [Render Graph](render-graph.md) (CPU and GPU). |
-| Facing and alignment modes | ✓ Same idea | Render Graph orientation presets: **Camera Billboard**, **Particle Facing (velocity)**, **Target LookAt**; the **Facing** node for a fixed axis. |
+| Facing and alignment modes | ✓ Same idea | Render Graph, [Which way it faces](render-graph.md#which-way-it-faces): the **Facing** node with the mode Camera, Velocity, Target or Axis. |
 | Mesh Renderer | ✓ Same idea | **Model Renderer** card (Engine Model or Procedural Model; CPU and GPU). |
 | Ribbon Renderer | ✓ Same idea | **Ribbon Renderer** along a particle Trail (CPU and GPU), or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
 | Beam Emitter Setup (beam start and end) | ↔ Different way | A **Direct Ribbon** with the material [Glowing Line](procedural-resources.md#glowing-line), placed and stretched by **Transform Between Points** (Start and End give the position, the aim and the length; width pulsing with **Instance Age**), plus CPU particles for the source glow and the hit; see `ReferenceBeam.lfxproj`. Wire moving points to Start and End for a beam between them. |

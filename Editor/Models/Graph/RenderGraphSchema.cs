@@ -253,6 +253,26 @@ public static class RenderGraphSchema
     /// Why a node kind cannot be added to a graph in <paramref name="place"/>, or null: the node's places
     /// (NodeAvailability) and the renderer cards the GPU Particle flow owns. Shared by the editor and MCP.
     /// </summary>
+    public static bool IsRibbonOnly(GraphNodeKind kind) => kind.Value == LiberaFx.Converter.Cpu.RenderGraphOrientationLowering.RibbonFacingKind;
+
+    /// <summary>The node inside a group that only a ribbon's Render Graph can have (Ribbon Facing, or Render Particle whose Tangent is read), or null.</summary>
+    public static GraphNodeSnapshot? RibbonOnly(GraphSnapshot group) => group.Nodes.FirstOrDefault(node => IsRibbonOnly(node.Kind) ||
+        node.Kind.Value == ParticleKind && group.Connections.Any(edge => edge.SourceNodeId == node.Id && edge.SourcePortId == "tangent")) ??
+        group.Nodes.Select(node => node.ChildGraph is { } child ? RibbonOnly(child) : null).FirstOrDefault(node => node is not null);
+
+    /// <summary>Whether the graph at <paramref name="path"/> belongs to a renderer that is no ribbon.</summary>
+    public static bool IsOfOtherRenderer(GraphSnapshot root, IReadOnlyList<Guid> path)
+    {
+        GraphNodeSnapshot? renderer = null;
+        for (var (graph, index) = (root, 0); index < path.Count && graph.Nodes.FirstOrDefault(node => node.Id == path[index]) is { } owner; index++)
+        {
+            if (IsRenderer(owner.Kind)) renderer = owner;
+            if (owner.ChildGraph is not { } child) break;
+            graph = child;
+        }
+        return renderer is not null && GraphNodeDefinition.Find(renderer.Kind)?.RenderGraph is { Strip: false };
+    }
+
     public static string? PlacementError(GraphNodeKind kind, NodePlace place)
     {
         if (GraphNodeDefinition.Find(kind) is not { } definition) return null;

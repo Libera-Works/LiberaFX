@@ -10,7 +10,7 @@ title: Render Graph
 
 Turn, stretch, resize or tint each particle as it is drawn: smoke that always faces the camera, sparks that get longer when they are fast, arrows that point where they fly. The motion stays the same; only the picture changes.
 
-Every Sprite, Model and Metaball renderer has a **Render Graph** for this. It sees each particle and the camera that looks at it, so in split screen each player gets the right view. For the usual directions you do not have to build anything: press a button under [Orientation presets](#orientation-presets).
+Every Sprite, Model and Metaball renderer has a **Render Graph** for this. It sees each particle and the camera that looks at it, so in split screen each player gets the right view. For the usual directions there is a mode of a node or a ready group: see [Which way it faces](#which-way-it-faces).
 
 A Render Graph reads the values of a particle but never changes them. A renderer cannot do without one, so change its graph instead of deleting it.
 
@@ -86,40 +86,54 @@ Particles set Rotation and Orientation in their stages (CPU particle attribute
 pins; on GPU, Rotation is built in and Orientation is a Float4 attribute named
 `Orientation` that the particle declares).
 
-## Orientation presets
+## Which way it faces
 
-Select a renderer (a renderer card in a particle's Flow, a Direct Draw card, a
-Ribbon Renderer card) and the Inspector shows an **Orientation** card. Its buttons rewire
-the renderer's orientation pins of Render Output with ordinary nodes; the other
-pins and nodes stay as they are, nodes that fed only the replaced pins are
-removed, and the change is one undo step. Nothing is hidden: open the Render
-Graph to see and edit what the preset built.
+The Render Graph alone decides which way a particle faces. Open it with
+**Edit Graph** on the renderer. What you wire to these pins of Render Output
+always counts: no setting elsewhere changes it.
 
-| Renderer | Preset | What it builds |
+| Renderer | Pins | In a new graph |
 |---|---|---|
-| Sprite (CPU, GPU) | **Camera Billboard** | `Facing (Camera) → Roll Axes (Rotation) → Right, Up` (the default graph) |
-| | **Particle Facing (velocity)** | `Facing (Velocity) → Roll Axes (Rotation)`: Up along the particle's Velocity |
-| | **Stretch by Speed (velocity)** | Particle Facing, plus `Size × (1, 1 + Speed × 0.05)` into **Size**: streaks along the velocity that grow longer the faster the particle moves (change the 0.05 in the Multiply node) |
-| | **Target LookAt** | `Facing (Target, (0, 1, 0)) → Roll Axes (Rotation)`: the sprite faces the target point |
-| Model (CPU, GPU) | **Draw Matrix × Orientation** | `Render Context Draw Matrix + Render Particle Orientation → Orient Axes` (the default graph) |
-| | **Target LookAt** | `Facing (Target)`: X = -Right, Y = Up, Z = X × Y, so the model's Z points at the target and Y stays up |
-| Ribbon (CPU) | **Face Camera** | `Ribbon Facing (Camera) → Normal` |
-| | **Face Target** | `Ribbon Facing (Target position, (0, 1, 0)) → Normal` |
-| | **Along Ground** | `Ribbon Facing (Fixed axis (0, 1, 0)) → Normal`: the ribbon lies flat along the ground |
-| | **Ribbon renderer facing** | Normal unconnected: every point uses the Ribbon renderer's **Camera facing** / **Fixed up** |
+| Sprite | **Right**, **Up** | `Facing (Camera) → Roll Axes (Rotation)`: it faces the camera |
+| Model | **X / Y / Z Axis** | `Draw Matrix + Orientation → Orient Axes` |
+| Ribbon | **Normal** | Not wired: the ribbon's own **Camera facing** or **Fixed up** |
 
-Target positions are in world effect space (they do not move with the owner);
-edit the Facing / Ribbon Facing node or wire a value into its Target pin.
+For another way, change the mode of the node, or place a group from the node
+list (**Orientation**):
 
-Below the buttons, **What drives the orientation** lists, for each orientation
-pin, the nodes connected upstream (or "not connected" and the pin's default),
-the Render Particle, Render View and Render Context values they read, and for a
-ribbon what points without a Normal fall back to. A connected pin always wins:
-a renderer never replaces a connected Facing, Right / Up, model axis or ribbon
-Normal with its own camera facing. The renderer's own facing (the Ribbon renderer's
-**Camera facing** and **Fixed up**) applies only where the Normal is zero or not
-connected. MCP: `libera_render_graph_orientation` reads the same summary and
-`libera_render_graph_preset` applies a preset.
+| You want | Use |
+|---|---|
+| A sprite along its velocity | **Facing**, mode Velocity |
+| A sprite that faces a point | **Facing**, mode Target |
+| A sprite that stays upright | **Facing**, mode Axis |
+| A sprite flat on the ground: rings, magic circles | The group **Flat on Ground** |
+| Streaks that get longer with the speed: sparks, rain | The group **Stretch by Speed** |
+| A model that looks at a point | The group **Model Look At** |
+| A ribbon that faces the camera or a point, or lies on the ground | **Ribbon Facing** to **Normal**, mode Camera, Target position or Fixed axis |
+
+To use a group, place it and wire its outputs to the pins of Render Output with
+the same names. Placing it changes no wire and removes no node. Size, Position
+and Rotation take the particle's own values until you wire them. So your own
+nodes can stand before the group and behind it.
+
+**Stretch by Speed** has two settings:
+
+- **Length per m/s**: how much longer the sprite gets for each m/s, as a part of
+  its own length. With 0.05, a spark at 20 m/s is twice as long. For slow
+  particles use more, for example 1.
+- **Front End**: 0 puts the middle of the sprite at the particle, 1 its front
+  end. With 1 the streak lies behind the particle, so a spark does not reach into
+  what it hits. Wire **Position** too.
+
+Your own orientations work the same way: put the nodes into a Graph Group, save
+it, and it stands in the node list beside these. The list offers a group only
+where the nodes inside work. A group with **Ribbon Facing** or **Tangent** is
+offered only in a ribbon's Render Graph.
+
+Target positions are in world effect space: they do not move with the owner.
+
+MCP: `libera_render_graph_orientation` lists what drives these pins. To change
+it, place and wire nodes as above, with `libera_graph_insert_module` for a group.
 
 ## Render view
 

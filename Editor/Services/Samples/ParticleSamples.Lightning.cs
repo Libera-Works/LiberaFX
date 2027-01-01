@@ -72,7 +72,7 @@ public static partial class ParticleSamples
     private static GraphSnapshot Upright()
     {
         var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw").Kind;
-        var graph = RenderGraphPresets.Apply(sprite, null, RenderGraphPresets.ParticleFacing);
+        var graph = AlongVelocity(sprite);
         return graph with { Nodes = [.. graph.Nodes.Select(node => node.Kind.Value != RenderGraphOrientationLowering.FacingKind ? node : node with
                 { Name = "Upright", Parameters = [.. node.Parameters!.Where(value => value.Id != "mode"),
                     node.Parameters!.Single(value => value.Id == "mode") with { Value = System.Text.Json.JsonSerializer.SerializeToElement(RenderGraphOrientationLowering.Axis) }] })] };
@@ -82,7 +82,7 @@ public static partial class ParticleSamples
     private static GraphSnapshot OnTheGround()
     {
         var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw").Kind;
-        var graph = RenderGraphPresets.Apply(sprite, null, RenderGraphPresets.CameraBillboard);
+        var graph = RenderGraphSchema.CreateDefault(sprite);
         var output = graph.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
         var turning = graph.Nodes.Where(node => node.Kind.Value is RenderGraphOrientationLowering.FacingKind or RenderGraphOrientationLowering.RollAxesKind).Select(node => node.Id).ToHashSet();
         var flat = new Builder();

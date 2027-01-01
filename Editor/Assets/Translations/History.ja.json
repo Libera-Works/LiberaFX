@@ -57,7 +57,6 @@
   "History.GraphPlan": "グラフの計画を適用",
   "History.UsePointSetLibrary": "Point Set ライブラリを使う",
   "History.PointSetLibraryLocal": "Point Set ライブラリをこのエフェクトのノードにする",
-  "History.RenderGraphPreset": "Render Graph のプリセットを適用",
   "History.ParticleSprite": "パーティクルのスプライトを編集",
   "History.SpriteSaveAsLibrary": "スプライトアニメーションをライブラリとして保存",
   "History.SpriteUseLibrary": "ライブラリのスプライトアニメーションを使う",

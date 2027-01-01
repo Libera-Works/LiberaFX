@@ -3,24 +3,26 @@ using LiberaFx.Models.Commands;
 using LiberaFx.Converter.Gpu;
 using LiberaFx.Models.Graph;
 using LiberaFx.Converter.Cpu;
+using LiberaFx.Services.Assets;
 using LiberaFx.Services.Gpu;
 using LiberaFx.Services.Samples;
 using LiberaFx.ViewModels.Graph;
 
 namespace LiberaFx.Tests;
 
-/// <summary>#128: Ribbon Facing, Facing (Target), Render Particle Tangent, orientation presets and the summary.</summary>
-internal static class RenderGraphOrientationTests
+/// <summary>#128: Ribbon Facing, Facing (Target), Render Particle Tangent, bundled orientations and the summary.</summary>
+internal static partial class RenderGraphOrientationTests
 {
     public static void Run()
     {
         VerifyRibbonFacing();
         VerifyFacingTarget();
-        VerifyPresets();
+        VerifyGroups();
+        VerifyAuthorsGroup();
+        VerifyNodeList();
         VerifySummary();
-        VerifyWorkspacePreset();
         VerifySamples();
-        Console.WriteLine("Ribbon Facing, Facing Target, Tangent, orientation presets and summary checks passed.");
+        Console.WriteLine("Ribbon Facing, Facing Target, Tangent, bundled and own orientation groups, node list and summary checks passed.");
     }
 
     private static GraphNodeDefinition Definition(string typeName) =>
@@ -33,28 +35,12 @@ internal static class RenderGraphOrientationTests
             ChildGraph: graph ?? RenderGraphSchema.CreateDefault(renderer.Kind));
     }
 
-    private static GraphNodeSnapshot Preset(string typeName, string preset, double[]? target = null)
-    {
-        var kind = Definition(typeName).Kind;
-        return Renderer(typeName, RenderGraphPresets.Apply(kind, null, preset, target));
-    }
-
     /// <summary>A ribbon whose Normal is Ribbon Facing with the given parameters (fixtures for the native ctest).</summary>
     internal static GraphNodeSnapshot RibbonFacing(int mode, double[]? axis = null, double twist = 0, string kind = RibbonRendererSchema.CpuKindName)
     {
-        var graph = RenderGraphPresets.Apply(Definition(kind).Kind, null, RenderGraphPresets.FaceCamera);
-        var parameters = new List<NodeParameterSnapshot>
-        {
-            new("mode", "enum:4e7d6a10-5c1f-4b7e-9a10-000000000e02", JsonSerializer.SerializeToElement(mode)),
-            new("twist", "float", JsonSerializer.SerializeToElement(twist))
-        };
-        if (axis is not null) parameters.Add(new("axis", "vector3", JsonSerializer.SerializeToElement(axis)));
-        graph = graph with
-        {
-            Nodes = graph.Nodes.Select(node => node.Kind.Value == RenderGraphOrientationLowering.RibbonFacingKind
-                ? node with { Parameters = parameters } : node).ToArray()
-        };
-        return Renderer(kind, graph);
+        var values = new List<(string, object)> { ("mode", mode), ("twist", twist) };
+        if (axis is not null) values.Add(("axis", axis));
+        return Renderer(kind, ParticleSamples.WithRibbonFacing(RenderGraphSchema.CreateDefault(Definition(kind).Kind), [.. values]));
     }
 
     private static void VerifyRibbonFacing()
@@ -113,47 +99,16 @@ internal static class RenderGraphOrientationTests
 
     private static void VerifyFacingTarget()
     {
-        var cpu = RenderGraphCompilation.Compile(Preset("CpuParticleSpriteDraw", RenderGraphPresets.TargetLookAt, [0, 2, 0]));
-        Require(cpu.Inputs.Any(item => item.Source == RenderGraphInputSource.Particle && item.Index == 0),
-            "Facing (Target) reads the particle position.");
-        GpuRenderGraph.Compile(Preset("GpuParticleSpriteRenderer", RenderGraphPresets.TargetLookAt), new GpuEditorState());
-    }
-
-    private static void VerifyPresets()
-    {
-        foreach (var typeName in new[] { "CpuParticleSpriteDraw", "GpuParticleSpriteRenderer", "CpuParticleModelDraw", "GpuParticleModelRenderer", RibbonRendererSchema.CpuKindName })
+        GraphNodeSnapshot Facing(string typeName)
         {
-            var kind = Definition(typeName).Kind;
-            var presets = RenderGraphPresets.For(kind);
-            Require(presets.Count >= 2, typeName + " offers orientation presets.");
-            foreach (var preset in presets)
-            {
-                var graph = RenderGraphPresets.Apply(kind, null, preset.Id);
-                var renderer = Renderer(typeName, graph);
-                try
-                {
-                    if (typeName.StartsWith("Gpu", StringComparison.Ordinal)) GpuRenderGraph.Compile(renderer, new GpuEditorState());
-                    else RenderGraphCompilation.Compile(renderer);
-                }
-                catch (Exception error) { throw new InvalidOperationException($"{typeName} preset {preset.Id} does not compile: {error.Message}", error); }
-                // Applying twice replaces the first: nodes that fed only the orientation pins are removed.
-                var again = RenderGraphPresets.Apply(kind, graph, preset.Id);
-                Require(again.Nodes.Count == graph.Nodes.Count && again.Connections.Count == graph.Connections.Count,
-                    $"{typeName} {preset.Id}: applying a preset again keeps one copy of its nodes.");
-                // Other pins keep their wiring (Color from the particle).
-                var output = again.Nodes.Single(node => node.Kind.Value == RenderGraphSchema.OutputKind);
-                Require(again.Connections.Any(edge => edge.TargetNodeId == output.Id && edge.TargetPortId == "color"),
-                    $"{typeName} {preset.Id}: Color stays connected.");
-            }
+            var graph = RenderGraphSchema.CreateDefault(Definition(typeName).Kind);
+            return Renderer(typeName, graph with { Nodes = [.. graph.Nodes.Select(node => node.Kind.Value != RenderGraphOrientationLowering.FacingKind ? node : node with { Parameters =
+                [new("mode", "enum:4e7d6a10-5c1f-4b7e-9a10-000000000e01", JsonSerializer.SerializeToElement(RenderGraphOrientationLowering.Target)),
+                    new("target", "vector3", JsonSerializer.SerializeToElement(new double[] { 0, 2, 0 }))] })] });
         }
-        RequireInvalid(() => RenderGraphPresets.Apply(Definition(RibbonRendererSchema.CpuKindName).Kind, null, RenderGraphPresets.CameraBillboard),
-            "A sprite preset is not offered for ribbons.");
-        Require(RenderGraphPresets.For(Definition("CpuParticleMetaballRenderer").Kind).Count == 0, "Metaballs have no orientation presets.");
-        // The default sprite graph is the Camera Billboard preset (Facing Camera, roll by Rotation).
-        var billboard = RenderGraphCompilation.Compile(Preset("CpuParticleSpriteDraw", RenderGraphPresets.CameraBillboard));
-        var standard = RenderGraphCompilation.Compile(Renderer("CpuParticleSpriteDraw"));
-        Require(billboard.Inputs.Select(item => (item.Source, item.Index)).Order().SequenceEqual(standard.Inputs.Select(item => (item.Source, item.Index)).Order()),
-            "Camera Billboard reads what the default sprite graph reads.");
+        Require(RenderGraphCompilation.Compile(Facing("CpuParticleSpriteDraw")).Inputs.Any(item => item.Source == RenderGraphInputSource.Particle && item.Index == 0),
+            "Facing (Target) reads the particle position.");
+        GpuRenderGraph.Compile(Facing("GpuParticleSpriteRenderer"), new GpuEditorState());
     }
 
     private static void VerifySummary()
@@ -161,7 +116,7 @@ internal static class RenderGraphOrientationTests
         var plain = RenderGraphOrientationSummary.Describe(Renderer(RibbonRendererSchema.CpuKindName))!;
         Require(plain.Slots.Single().Sources.Count == 0 && plain.RibbonFallback == RenderGraphOrientationSummary.CameraFallback,
             "A default ribbon's Normal is not connected and the Ribbon renderer faces the camera.");
-        var faced = RenderGraphOrientationSummary.Describe(Preset(RibbonRendererSchema.CpuKindName, RenderGraphPresets.FaceCamera))!;
+        var faced = RenderGraphOrientationSummary.Describe(RibbonFacing(RenderGraphOrientationLowering.RibbonCamera))!;
         Require(faced.Slots.Single().Sources.Contains("Ribbon Facing (Camera)") && faced.Reads.Contains("Render Particle.tangent") &&
                 faced.Reads.Contains("Render View.matrix"), "The summary names Ribbon Facing and what it reads.");
         var sprite = RenderGraphOrientationSummary.Describe(Renderer("CpuParticleSpriteDraw"))!;
@@ -170,31 +125,15 @@ internal static class RenderGraphOrientationTests
         var model = RenderGraphOrientationSummary.Describe(Renderer("CpuParticleModelDraw"))!;
         Require(model.Slots.All(slot => slot.Sources.Contains("Orient Axes")) && model.Reads.Contains("Render Context.drawMatrix") &&
                 model.Reads.Contains("Render Particle.orientation"), "The default model summary shows Orient Axes (Draw Matrix x Orientation).");
+        var grouped = RenderGraphOrientationSummary.Describe(Renderer("CpuParticleSpriteDraw", With("CpuParticleSpriteDraw", CpuParticleModuleLibrary.StretchBySpeedId)))!;
+        Require(grouped.Slots.All(slot => slot.Sources.SequenceEqual(["Stretch by Speed"])) && grouped.Reads.Contains("Render Particle.velocity") && grouped.Reads.Contains("Render View.matrix"),
+            "A group is one source with its name, and what it reads inside is named: " + string.Join(", ", grouped.Reads));
         Require(RenderGraphOrientationSummary.Describe(Renderer("CpuParticleMetaballRenderer")) is null, "Metaballs have no orientation summary.");
-    }
-
-    private static void VerifyWorkspacePreset()
-    {
-        var root = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var renderer = Renderer(RibbonRendererSchema.CpuKindName);
-        root.PasteDocument(RibbonTestGraphs.Direct(new GraphSnapshot([renderer], [])), 0, 0);
-        // #155: the ribbon is a Direct Ribbon Renderer card inside its Direct Draw.
-        var workspace = root.Document.WorkspaceAtPath([root.Nodes.Single(item => DirectDrawSchema.IsNode(item.Definition.Kind)).Id]);
-        var node = workspace.Nodes.Single(item => item.Definition.Kind == renderer.Kind);
-        var before = node.ChildGraph;
-        workspace.ApplyRenderGraphPreset(node, RenderGraphPresets.AlongGround);
-        Require(node.ChildGraph!.Nodes.Any(item => item.Kind.Value == RenderGraphOrientationLowering.RibbonFacingKind),
-            "The preset adds Ribbon Facing to the renderer's Render Graph.");
-        Require(workspace.History.Undo(), "Undo the preset.");
-        var restored = workspace.Nodes.Single(item => item.Definition.Kind == renderer.Kind);
-        Require(restored.ChildGraph?.Nodes.Count == before?.Nodes.Count &&
-                restored.ChildGraph!.Nodes.All(item => item.Kind.Value != RenderGraphOrientationLowering.RibbonFacingKind),
-            "Undo restores the Render Graph.");
     }
 
     private static void VerifySamples()
     {
-        // Three ribbons on one topology, each with another preset.
+        // Three ribbons on one topology, each facing another way.
         var graph = ParticleSamples.Create(ParticleSamples.RibbonFacingName);
         var ribbons = graph.Nodes.SelectMany(node => node.ChildGraph?.Nodes ?? []).Where(node => node.Kind == RibbonRendererSchema.CpuKind).ToArray();
         Require(ribbons.Length == 3, "The sample draws three ribbons.");

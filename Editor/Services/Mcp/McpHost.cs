@@ -78,7 +78,7 @@ public sealed class McpHost
             .WithTools<PreviewPicturesMcpTools>()
             .WithTools<WritePicturesMcpTools>()
             .WithTools<EffectNodeMcpTools>()
-            .WithTools<RenderGraphPresetMcpTools>()
+            .WithTools<RenderGraphOrientationMcpTools>()
             .WithTools<AssetMcpTools>()
             .WithTools<MissingAssetMcpTools>()
             .WithTools<GpuParticleMcpTools>()

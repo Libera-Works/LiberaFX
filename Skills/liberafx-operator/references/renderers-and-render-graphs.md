@@ -15,12 +15,14 @@
   identity default) in their stages (GPU: Rotation is built in, Orientation is a declared Float4 attribute named
   `Orientation`). Render Particle outputs both. **Facing** (mode Camera / Velocity / Axis) gives sprite Right/Up,
   **Roll Axes** rolls them, **Orient Axes** gives model X/Y/Z axes from a matrix and a quaternion.
-- **Orientation presets / Ribbon Facing** (#128): `libera_render_graph_orientation {nodeId}` lists what drives a
-  renderer's orientation pins (wired nodes, the Render Particle / View / Context values they read, the ribbon
-  fallback) and its presets; `libera_render_graph_preset {nodeId, preset, target?}` rewires only those pins with
-  ordinary nodes (one undo step). Presets: sprite `cameraBillboard`, `particleFacing`, `stretchBySpeed` (also rewires
-  Size: longer when fast, 1 + speed x 0.05; raise that factor for slow sparks), `targetLookAt`; model
-  `drawMatrixOrientation`, `targetLookAt`; CPU ribbon `faceCamera`, `faceTarget`, `alongGround`, `drawFacing`.
+- **Which way a particle faces** (#128, #347) is decided in the renderer's Render Graph alone; nothing rewires it for you.
+  `libera_render_graph_orientation {nodeId}` lists what drives the orientation pins (wired nodes, the Render Particle / View /
+  Context values they read, the ribbon fallback). To change it, enter the Render Graph and wire nodes as an author does:
+  a sprite's Right / Up from **Facing** (mode Camera, Velocity, Axis, Target) through **Roll Axes**; a ribbon's Normal from
+  **Ribbon Facing**. Bundled groups (`libera_graph_insert_module`, then wire each output to the pin of its name):
+  **Flat on Ground** (rings, magic circles; lift the particle 0.02 m), **Stretch by Speed** (Right, Up, Size; Length per m/s
+  0.05 is for fast sparks, raise it for slow ones; Front End 1 needs Position wired too), **Model Look At** (X / Y / Z Axis).
+  Their Size, Position and Rotation are the particle's own until wired. Keep the author's own nodes between them and Render Output.
   **Ribbon Facing** (ribbon graphs only) keeps the strip Tangent (Render Particle `tangent`, ribbon graphs only) and
   turns the Normal toward the camera, a target or a fixed axis, plus Twist; **Facing** has a Target mode. A connected
   Normal always wins over the Ribbon renderer's Camera facing / Fixed up. Sample: `CpuRibbonFaceCamera` (three ribbons

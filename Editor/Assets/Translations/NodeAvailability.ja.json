@@ -2,6 +2,8 @@
   "NodeAvailability.Unusable": "「{0}」は{1}では使えません。削除するか、使えるグラフへ移してください。",
   "NodeAvailability.UnusableType": "「{0}」は {1} の値を通しますが、{2}ではこの型を扱えません。",
   "NodeAvailability.NotHere": "「{0}」は{1}では使えません。",
+  "NodeAvailability.RibbonOnly": "「{0}」は、リボンの Render Graph だけで使えます。",
+  "NodeAvailability.RibbonOnlyInside": "「{0}」は、中のノード「{1}」のため、リボンの Render Graph だけで使えます。",
   "NodeAvailability.WireType": "{1}では {0} の値を扱えません。",
   "NodeAvailability.Contains": "中のグラフに、その場所で使えないノードが {0} 個あります。最初のノード：{1}",
   "NodeAvailability.Place.Effect": "Effect Graph",

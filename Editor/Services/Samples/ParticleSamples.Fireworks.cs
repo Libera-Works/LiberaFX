@@ -281,20 +281,12 @@ public static partial class ParticleSamples
         particle.AddChild("CpuParticleUpdate", "Update", groups ? update.G.StageInGroups : update.G.Graph);
         var slot = particle.Add("CpuParticleInputMaterial", "Material");
         var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
-        var render = stretch > 0 ? WithStretch(RenderGraphPresets.Apply(sprite.Kind, null, RenderGraphPresets.StretchBySpeed), stretch) : drawn ?? RenderGraphSchema.CreateDefault(sprite.Kind);
+        var render = stretch > 0 ? AlongVelocity(sprite.Kind, stretch) : drawn ?? RenderGraphSchema.CreateDefault(sprite.Kind);
         particle.Wire(slot, particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", render), "material", "value");
         var node = graph.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", capacity));
         graph.Wire(material, node, CpuParticleSchema.PortId(slot), "value");
         return node;
     }
-
-    // The Stretch by Speed preset with another length per m/s.
-    private static GraphSnapshot WithStretch(GraphSnapshot graph, double stretch) => graph with
-    {
-        Nodes = [.. graph.Nodes.Select(node => node.Parameters?.Any(value => value.Id == "b" && value.Value.ValueKind == JsonValueKind.Number &&
-            value.Value.GetDouble() == RenderGraphPresets.DefaultStretchPerSpeed) == true
-            ? node with { Parameters = [new("b", "float", JsonSerializer.SerializeToElement(stretch))] } : node)]
-    };
 
     // A Spawn or Update card of a firework's system: the standard modules, plus the parts that have no module yet.
     private sealed partial class FireStage

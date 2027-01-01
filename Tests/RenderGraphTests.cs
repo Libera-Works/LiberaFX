@@ -269,9 +269,6 @@ internal static class RenderGraphTests
         static string Written(GraphNodeSnapshot node) => string.Join(",", RenderGraphCompilation.Compile(node).Outputs.Select(item => $"{item.Id}@{item.Offset}"));
         Require(Written(TwistedRibbon()) == "position@0,size@3,color@5,normal@9" &&
                 Written(SlantedRibbon()) == "position@0,size@3,color@5,normal@9,widthDirection@12", "Only a connected Width Direction is compiled.");
-        var faced = RenderGraphPresets.Apply(Definition(RibbonRendererSchema.CpuKindName).Kind, SlantedRibbon().ChildGraph, RenderGraphPresets.FaceCamera);
-        Require(faced.Connections.All(edge => edge.TargetPortId != "widthDirection") && faced.Connections.Any(edge => edge.TargetPortId == "normal"),
-            "A facing preset takes the place of a Width Direction.");
         var topology = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(LiberaFx.Tests.RouteFixtures.TopologyRibbons()));
         var ribbons = JsonNode.Parse(Encoding.UTF8.GetString(topology.RootRenderConfiguration))!["cpuParticles"]!.AsArray()
             .Where(node => node?["kind"]?.GetValue<string>() == "ribbon" && node["ribbon"]?["topology"] is not null).ToArray();

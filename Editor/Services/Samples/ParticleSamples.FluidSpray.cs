@@ -116,7 +116,7 @@ public static partial class ParticleSamples
         {
             Nodes = [.. plain.Nodes.Where(node => node.Id != drops.Id), .. added.Nodes.Select(node => node.Id != made ? node : node with { ChildGraph = node.ChildGraph! with { Nodes =
                 node.ChildGraph.Nodes.Select(item => GpuRenderGraph.IsRenderer(item.Kind)
-                    ? item with { ChildGraph = WithStretch(RenderGraphPresets.Apply(item.Kind, null, RenderGraphPresets.StretchBySpeed), .6) } : item).ToArray() } })],
+                    ? item with { ChildGraph = AlongVelocity(item.Kind, .6) } : item).ToArray() } })],
             Connections = [.. plain.Connections, .. added.Connections]
         };
     }

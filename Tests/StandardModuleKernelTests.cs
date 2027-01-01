@@ -27,7 +27,8 @@ internal static class StandardModuleKernelTests
     public static void Run()
     {
         using var native = new GroupInputDefaultTests.NativeLibraryScope();
-        var modules = CpuParticleModuleLibrary.CommonModuleIds.Except([CpuParticleModuleLibrary.SpawnPerUnitDistanceId, CpuParticleModuleLibrary.CameraOffsetId])
+        var modules = CpuParticleModuleLibrary.CommonModuleIds.Except([CpuParticleModuleLibrary.SpawnPerUnitDistanceId, CpuParticleModuleLibrary.CameraOffsetId,
+                CpuParticleModuleLibrary.FlatOnGroundId, CpuParticleModuleLibrary.StretchBySpeedId, CpuParticleModuleLibrary.ModelLookAtId])
             .Concat([CpuParticleModuleLibrary.SphereLocationId, CpuParticleModuleLibrary.BoxLocationId, CpuParticleModuleLibrary.TorusLocationId, CpuParticleModuleLibrary.ConeLocationId, CpuParticleModuleLibrary.NoiseForceId]).ToArray();
         foreach (var id in modules)
         {

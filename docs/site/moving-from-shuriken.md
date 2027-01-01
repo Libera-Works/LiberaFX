@@ -92,7 +92,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 |---|---|---|
 | Lights module | ✗ Missing | The [Light renderer](light-renderer.md) works only in Godot so far (#150). |
 | Trails module | ✓ Same idea | **Ribbon Renderer** along a particle Trail (CPU and GPU), or a **Direct Ribbon Renderer** drawing a Ribbon Point History. Trails can keep a fixed length (**Length (distance)** / **Maximum length**), pin the texture to the world (UV mode **Tile (World)**) and thin or fade along their length (Render Graph **Normalized Age**). See [Ribbon renderer](ribbon-renderer.md). |
-| Render Mode: Billboard, Stretched Billboard | ✓ Same idea | Render Graph presets: **Camera Billboard**, **Particle Facing (velocity)**, **Stretch by Speed (velocity)** (longer when fast), **Target LookAt**; the **Facing** node for a fixed axis. |
+| Render Mode: Billboard, Stretched Billboard | ✓ Same idea | Render Graph, [Which way it faces](render-graph.md#which-way-it-faces): the **Facing** node with the mode Camera, Velocity, Target or Axis; the group **Stretch by Speed** (longer when fast). |
 | Render Mode: Horizontal / Vertical Billboard | ↔ Different way | **Facing (Axis)** in the Render Graph (for example a horizontal or vertical billboard). |
 | Render Mode: Mesh | ✓ Same idea | **Model Renderer** card (Engine Model or Procedural Model; CPU and GPU). |
 | Material, Trail Material | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |

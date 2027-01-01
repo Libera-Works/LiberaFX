@@ -1,3 +1,4 @@
+using LiberaFx.Services.Samples;
 using LiberaFx.Converter.Cpu;
 using LiberaFx.Models.Graph;
 using static LiberaFx.Services.Samples.ParticleSamples;
@@ -16,7 +17,7 @@ internal static class CurveFixtures
         var particle = CurveRibbonSystem(root, .06);
         root.AddChild(GraphLayers.AttributeLayerKind, "Attribute Graph", CurveAttributes());
         var card = LoopRibbon("CPU Ribbon Renderer", Topology, ("width", "float", .3));
-        card = card with { ChildGraph = RenderGraphPresets.Apply(card.Kind, card.ChildGraph, RenderGraphPresets.FaceCamera) };
+        card = card with { ChildGraph = ParticleSamples.WithRibbonFacing(card.ChildGraph!, ("mode", RenderGraphOrientationLowering.RibbonCamera)) };
         return Place(WithChainRibbon(root.Graph, particle, Topology, card), "CpuRibbonFaceCamera");
     }
 

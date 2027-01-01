@@ -423,7 +423,7 @@ public static partial class ParticleSamples
         var material = particle.Add("CpuParticleInputMaterial", "Material");
         var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
         var render = layer.AlongVelocity
-            ? RenderGraphPresets.Apply(sprite.Kind, null, RenderGraphPresets.StretchBySpeed)
+            ? AlongVelocity(sprite.Kind, .05)
             : layer.Upright ? UprightRender(sprite.Kind) : RenderGraphSchema.CreateDefault(sprite.Kind);
         if (layer.Side is { } side) render = OnOneSide(render, side.Than, side.Nearer);
         var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", render);
