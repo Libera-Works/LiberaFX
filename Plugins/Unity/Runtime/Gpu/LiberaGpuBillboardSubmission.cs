@@ -17,6 +17,7 @@ namespace LiberaFx.Unity
         private bool ready, disposed;
         private Camera stagedCamera;
         private int stagedFrame;
+        private string told; // the last error of the draw
         // #336: what the stages have ready for stagedCamera; None once this system has drawn or its output has changed.
         internal LiberaGpuStagedState Staged { get; private set; }
         internal LiberaGpuBillboardSubmission(Transform owner, Action<Camera, Vector3> draw, Func<string> renderView = null,
@@ -70,6 +71,11 @@ namespace LiberaFx.Unity
             try
             {
                 draw(camera, emitterPosition);
+            }
+            catch (Exception error) // once, not for every camera of every frame
+            {
+                if (told != error.Message) Debug.LogException(error, owner);
+                told = error.Message;
             }
             finally
             {

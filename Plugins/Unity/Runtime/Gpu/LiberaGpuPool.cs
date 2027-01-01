@@ -309,7 +309,8 @@ namespace LiberaFx.Unity
             return count++;
         }
 
-        /// <summary>Runs everything that was put off, before something touches the particles of a system that has slot.waiting.</summary>
+        /// <summary>Runs everything that was put off, before something touches the particles of a system that has slot.waiting. When it fails, each of
+        /// its systems says so once and stays as it is: it is no fault of the effect that asks.</summary>
         internal static void FlushAll()
         {
             if (count == 0) return;
@@ -326,6 +327,10 @@ namespace LiberaFx.Unity
                         else RunAlone((int)order[run->first]);
                 }
                 RunList();
+            }
+            catch (Exception error)
+            {
+                for (var index = 0; index < count; ++index) entries[index].runtime.TellOnce(error);
             }
             finally
             {

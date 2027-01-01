@@ -725,6 +725,15 @@ namespace LiberaFx.Unity
             running = false;
             billboardSubmission?.Clear();
         }
+        string told;
+        /// <summary>The log has a fault of this system once, not once a frame.</summary>
+        internal void TellOnce(Exception error)
+        {
+            if (told == error.Message) return;
+            told = error.Message;
+            Debug.LogException(error, this);
+        }
+
         /// <summary>#231: stopped by its quality tier: it has no steps and shows nothing. It begins empty, at the effect's age, when it runs again.</summary>
         internal bool QualityStopped { get; private set; }
 
