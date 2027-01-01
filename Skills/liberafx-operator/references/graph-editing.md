@@ -119,6 +119,9 @@ rows).
   and 1 wraps, output `value`. The first wire on an input sets the type: Float, Vector 2 to 4, Color, Bool, Matrix.
   Unwired inputs are the numbers of the parameters `in0`, …. In kernel text: `choose(["wrap",] index, a, b, …)`, no
   Matrix.
+- Spread a burst evenly with **Even Directions** (`EvenDirections`, in every graph, CPU and GPU): `number` from 0 (`place` of Event
+  of Particle, or Spawn Index), `count` (the particles of the burst), `shape` sphere|half|circle; length 1, up is +Y. Do not build
+  the golden angle by hand. Turn it with Transform Direction and the Owner Matrix.
 - Take a value from one range to another with **Remap** (`Remap`, in every graph, CPU and GPU; `ImageRemap` in a
   picture): `a` is the value, `inLower` and `inUpper` the range it comes from, `outLower` and `outUpper` the range it goes
   to; each of the four is a number on the card and an input for one number. Output `value` has the type of `a` (Float,

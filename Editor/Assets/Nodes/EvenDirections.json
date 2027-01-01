@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "typeId": "05060aba-da93-4f4b-8ccf-000000000347",
+  "namespace": "LiberaFx",
+  "kind": "EvenDirections",
+  "name": "Even Directions",
+  "displayNameKey": "Vectors.Node.EvenDirections",
+  "descriptionKey": "Vectors.Help.EvenDirections",
+  "keywords": ["fibonacci", "golden angle", "sphere", "spread", "黄金角", "球", "均等"],
+  "groupNameKey": "Vectors.Group",
+  "group": "Vectors",
+  "portType": "FloatX3",
+  "portCategory": "Parameter",
+  "places": { "default": "usable", "gpuRender": "usable" },
+  "inputPorts": [
+    { "id": "number", "name": "Number", "displayNameKey": "Vectors.EvenDirections.Number", "portType": "Float", "category": "Parameter" },
+    { "id": "count", "name": "Count", "displayNameKey": "Vectors.EvenDirections.Count", "portType": "Float", "category": "Parameter" }
+  ],
+  "outputPorts": [
+    { "id": "value", "name": "Direction", "displayNameKey": "Vectors.EvenDirections.Direction", "portType": "FloatX3", "category": "Parameter" }
+  ],
+  "parameters": [
+    { "id": "number", "name": "Number", "displayNameKey": "Vectors.EvenDirections.Number", "type": "float", "defaultValue": 0.0 },
+    { "id": "count", "name": "Count", "displayNameKey": "Vectors.EvenDirections.Count", "type": "float", "defaultValue": 20.0 },
+    { "id": "shape", "name": "Shape", "displayNameKey": "Vectors.EvenDirections.Shape", "type": "string", "defaultValue": "sphere",
+      "editor": { "kind": "choices", "choices": [
+        { "value": "sphere", "name": "Sphere", "displayNameKey": "Vectors.EvenDirections.Shape.Sphere" },
+        { "value": "half", "name": "Half Sphere (up)", "displayNameKey": "Vectors.EvenDirections.Shape.Half" },
+        { "value": "circle", "name": "Circle (level)", "displayNameKey": "Vectors.EvenDirections.Shape.Circle" }] } }
+  ]
+}

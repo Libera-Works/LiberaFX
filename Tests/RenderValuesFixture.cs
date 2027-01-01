@@ -34,7 +34,8 @@ internal static class RenderValuesFixture
         new("DeltaTime", "value", 30), new("InstanceNormalizedAge", null, 1),
         // #464: 1 to 8 become 0.9 to 0.2; and a first range whose ends are both the Particle ID gives the lower end of the second.
         new("Remap", "value", 1, 0, Range(1, 8, .9, .2)) { Ids = ["a"] },
-        new("Remap", "value", 1, 0, Range(0, 1, .4, .8)) { Name = "RemapWithoutWidth", Ids = ["a", "inLower", "inUpper"] }
+        new("Remap", "value", 1, 0, Range(0, 1, .4, .8)) { Name = "RemapWithoutWidth", Ids = ["a", "inLower", "inUpper"] },
+        new("EvenDirections", "value", .5, .5, Parameter("count", "float", 8.0)) { Ids = ["number"] } // #347
     ];
 
     private static NodeParameterSnapshot[] Range(params double[] numbers) =>
@@ -95,7 +96,7 @@ internal static class RenderValuesFixture
             Wire(at, "value", source, "position");
         }
         var port = row.Port;
-        if (row.Node is "RandomVector3" or "RandomUnitSphere" or "RandomInSphere" or "CurlNoise") // three numbers: the first
+        if (row.Node is "RandomVector3" or "RandomUnitSphere" or "RandomInSphere" or "CurlNoise" or "EvenDirections") // three numbers: the first
         {
             var first = Add(Node("BreakVector3"));
             Wire(source, port, first, "a");

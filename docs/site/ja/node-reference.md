@@ -16,7 +16,7 @@ title: 標準ノード図鑑
 
 [クォータニオンと乱数](quaternion-random.md)では、回転の表現と再現可能な乱数の使い方を説明します。
 
-標準ノードの 494 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
+標準ノードの 495 定義を掲載しています。一部の型別定義は、独立した検索項目ではなく、接続に応じて切り替わります。ピンと既定値は基本定義のものです。掲載は全エンジンでの再生を保証するものではありません。
 
 - [実行フローと寿命](#category-control)
   - [Signal ノード (2)](#family-15)
@@ -34,8 +34,8 @@ title: 標準ノード図鑑
     - [角度と三角関数 (11)](#family-9-angles)
     - [整数と型変換 (6)](#family-9-integers)
     - [時間 (1)](#family-9-time)
-  - [ベクトル (57)](#family-18)
-    - [ベクトル演算 (27)](#family-18-arithmetic)
+  - [ベクトル (58)](#family-18)
+    - [ベクトル演算 (28)](#family-18-arithmetic)
     - [成分と型変換 (20)](#family-18-components)
     - [幾何演算 (10)](#family-18-geometry)
   - [行列 / Transform (14)](#family-10)
@@ -1488,6 +1488,20 @@ title: 標準ノード図鑑
 - **設定と既定値:**
   - A `a` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
   - B `b` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
+
+<span id="node-evendirections"></span>
+##### 均等な方向
+
+`EvenDirections` — 球、上半分の球、水平な円のどれかに、決めた数だけ方向を均等に並べ、そのうちの 1 本を出します。長さは 1 です。番号は 0 から数えます。たとえば「粒のイベント」の「Burst の中の番号」をつなぎます。番号が数を超えると、また上から始まります。上は +Y です。
+
+- **入力:** 番号 `number`: `Float`, 数 `count`: `Float`
+- **出力:** 方向 `value`: `FloatX3`
+- **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、CPU Render Graph、GPU Render Graph、Custom Topology、Point Attributes、プレビューの動きのグラフ
+- **検索でも見つかる語:** `fibonacci`, `golden angle`, `sphere`, `spread`, `黄金角`, `球`, `均等`
+- **設定と既定値:**
+  - 番号 `number` (`float`): `0.0`
+  - 数 `count` (`float`): `20.0`
+  - 形状 `shape` (`string`): `"sphere"`
 
 <span id="node-lerpvector2"></span>
 ##### LerpVector2

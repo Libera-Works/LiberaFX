@@ -244,6 +244,11 @@ internal static class Program
             PointSetCompilationTests.RunEventPoints();
             return;
         }
+        if (args is ["--even-directions"]) // #347
+        {
+            PointSetCompilationTests.RunEvenDirections();
+            return;
+        }
         if (args is ["--event-burst"]) // #347
         {
             PointSetCompilationTests.RunEventBurst();

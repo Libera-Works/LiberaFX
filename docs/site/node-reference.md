@@ -16,7 +16,7 @@ See [CPU particles](cpu-particles.md) and [Ribbon renderers](ribbon-renderer.md)
 
 See [quaternions and random values](quaternion-random.md) for rotation conventions and reproducible sampling.
 
-This reference covers 494 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
+This reference covers 495 built-in authoring definitions. Some typed variants are selected by connections rather than listed separately in search. Pins and defaults come from the base definitions. Inclusion does not guarantee playback on every engine.
 
 - [Flow and lifecycle](#category-control)
   - [Signal nodes (2)](#family-15)
@@ -34,8 +34,8 @@ This reference covers 494 built-in authoring definitions. Some typed variants ar
     - [Angles and trigonometry (11)](#family-9-angles)
     - [Integers and conversions (6)](#family-9-integers)
     - [Time (1)](#family-9-time)
-  - [Vectors (57)](#family-18)
-    - [Vector arithmetic (27)](#family-18-arithmetic)
+  - [Vectors (58)](#family-18)
+    - [Vector arithmetic (28)](#family-18-arithmetic)
     - [Components and conversions (20)](#family-18-components)
     - [Geometry (10)](#family-18-geometry)
   - [Matrices / Transforms (14)](#family-10)
@@ -1488,6 +1488,20 @@ This reference covers 494 built-in authoring definitions. Some typed variants ar
 - **Settings and defaults:**
   - A `a` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
   - B `b` (`vector4`): `[1.0, 1.0, 1.0, 1.0]`
+
+<span id="node-evendirections"></span>
+##### Even Directions
+
+`EvenDirections` — Direction Number of Count, spread evenly over a sphere, its upper half or a level circle, with a length of 1. Number counts from 0, for example Number in its burst of Event of Particle; a Number above Count begins at the top again. Up is +Y.
+
+- **Inputs:** Number `number`: `Float`, Count `count`: `Float`
+- **Outputs:** Direction `value`: `FloatX3`
+- **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, CPU Render Graph, GPU Render Graph, Custom Topology, Point Attributes, Motion graph of the preview
+- **Also found by:** `fibonacci`, `golden angle`, `sphere`, `spread`, `黄金角`, `球`, `均等`
+- **Settings and defaults:**
+  - Number `number` (`float`): `0.0`
+  - Count `count` (`float`): `20.0`
+  - Shape `shape` (`string`): `"sphere"`
 
 <span id="node-lerpvector2"></span>
 ##### LerpVector2

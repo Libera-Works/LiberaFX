@@ -460,6 +460,7 @@ public sealed record GraphNodeDefinition(
         [Guid.Parse("05060aba-da93-4f4b-8ccf-000000000002")] = "RemapVector2",
         [Guid.Parse("05060aba-da93-4f4b-8ccf-000000000003")] = "RemapVector3",
         [Guid.Parse("05060aba-da93-4f4b-8ccf-000000000004")] = "RemapVector4",
+        [Guid.Parse("05060aba-da93-4f4b-8ccf-000000000347")] = "EvenDirections",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000101")] = "MatrixCompose",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000102")] = "MatrixBreak",
         [Guid.Parse("b0af61d2-29f6-4cc9-a71e-000000000103")] = "Transform",

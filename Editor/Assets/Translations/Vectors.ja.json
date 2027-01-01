@@ -36,6 +36,15 @@
   "Vectors.Node.Vector4ToColor": "Vector4 から Color",
   "Vectors.Node.ComposeVector2": "Vector2 を合成",
   "Vectors.Help.ComposeVector2": "2 つの数値（X、Y）から Vector2 を作ります。つないでいない入力は、インスペクターの値を使います。",
+  "Vectors.Node.EvenDirections": "均等な方向",
+  "Vectors.Help.EvenDirections": "球、上半分の球、水平な円のどれかに、決めた数だけ方向を均等に並べ、そのうちの 1 本を出します。長さは 1 です。番号は 0 から数えます。たとえば「粒のイベント」の「Burst の中の番号」をつなぎます。番号が数を超えると、また上から始まります。上は +Y です。",
+  "Vectors.EvenDirections.Number": "番号",
+  "Vectors.EvenDirections.Count": "数",
+  "Vectors.EvenDirections.Direction": "方向",
+  "Vectors.EvenDirections.Shape": "形状",
+  "Vectors.EvenDirections.Shape.Sphere": "球",
+  "Vectors.EvenDirections.Shape.Half": "上半分の球",
+  "Vectors.EvenDirections.Shape.Circle": "水平な円",
   "Vectors.Node.ComposeVector3": "Vector3 を合成",
   "Vectors.Help.ComposeVector3": "3 つの数値（X、Y、Z）から Vector3 を作ります。別々の値からスケールやオフセットを作るときに使います。つないでいない入力は、インスペクターの値を使います。逆は Vector3 分解です。"
 }

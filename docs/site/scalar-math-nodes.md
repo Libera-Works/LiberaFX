@@ -113,6 +113,22 @@ A node inside a [Graph Group](groups.md) follows the project too. The command li
 
 A calculation without a result does not end the effect. It gives 0, on the CPU and the GPU: a division by 0, also in Modulo and Inverse Lerp, equal edges in Smoothstep, the square root of a number below 0, and a result that is too large. A [message names the card](troubleshooting.md#value-replaced).
 
+## Even directions {#even-directions}
+
+**Even Directions** gives direction **Number** of **Count**, with a length of 1. All of them together are spread evenly. Use it for a round burst without gaps: multiply the direction by a speed and wire it into **Velocity**.
+
+| Shape | Directions |
+| --- | --- |
+| **Sphere** | All around. |
+| **Half Sphere (up)** | The upper half, for a burst on the ground. |
+| **Circle (level)** | A ring in the level plane. |
+
+- **Number** counts from 0. In a [burst for an event](point-sets.md#burst-per-event) it is **Number in its burst**; in a single burst it is **Spawn Index**. **Count** is the number of particles in the burst.
+- A Number above Count begins at the top again, turned a little. A Count below 1 counts as 1.
+- Two neighbours on a sphere are at least 52° apart with 12 directions, 15° with 140, and 5.5° with 1000. That is about 80 % of the best possible distance.
+- Up is +Y of the effect. That is +Y in Unity and Godot, and +Z in Unreal ([axes](engine-integration.md)). It does not turn with the owner by itself.
+- To turn it with the owner, use **Transform Direction** with **Owner Matrix**. To point the half sphere away from a surface, give **Transform Between Points** the normal of **Read Point Attributes** as **End**, and use its matrix in **Transform Direction**.
+
 ## Next steps
 
 - [Connect to an engine and play the effect](production-workflow.md).

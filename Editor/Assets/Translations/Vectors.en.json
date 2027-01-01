@@ -36,6 +36,15 @@
   "Vectors.Node.Vector4ToColor": "Vector4 to Color",
   "Vectors.Node.ComposeVector2": "Compose Vector2",
   "Vectors.Help.ComposeVector2": "Makes a Vector2 from two numbers (X, Y). An unconnected input uses its value in the inspector.",
+  "Vectors.Node.EvenDirections": "Even Directions",
+  "Vectors.Help.EvenDirections": "Direction Number of Count, spread evenly over a sphere, its upper half or a level circle, with a length of 1. Number counts from 0, for example Number in its burst of Event of Particle; a Number above Count begins at the top again. Up is +Y.",
+  "Vectors.EvenDirections.Number": "Number",
+  "Vectors.EvenDirections.Count": "Count",
+  "Vectors.EvenDirections.Direction": "Direction",
+  "Vectors.EvenDirections.Shape": "Shape",
+  "Vectors.EvenDirections.Shape.Sphere": "Sphere",
+  "Vectors.EvenDirections.Shape.Half": "Half Sphere (up)",
+  "Vectors.EvenDirections.Shape.Circle": "Circle (level)",
   "Vectors.Node.ComposeVector3": "Compose Vector3",
   "Vectors.Help.ComposeVector3": "Makes a Vector3 from three numbers (X, Y, Z), for example a scale or an offset built from separate values. An unconnected input uses its value in the inspector. Break Vector3 does the opposite."
 }
