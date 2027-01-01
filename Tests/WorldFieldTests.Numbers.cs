@@ -107,6 +107,7 @@ internal static partial class WorldFieldTests
             Require(told.Locate(wrong) is { } place && (place.NodeId == push.Id || wrong.Nodes.Single(node => node.Kind == GraphLayers.FieldKind).ChildGraph!.Nodes.Any(node => node.Id == place.NodeId)),
                 "The note leads to the Field or to the node that gives its number.");
         }
+        Near(Values(NumbersFixture(out _), "Cpu", steps: 3).Single(), [[-1.5, .75, 1, 1]], "The fixture that the engines play");
         // The text of an effect keeps such a name, and says nothing about its type, which only the graph around knows.
         var (wide, far) = (Node("FloatX3", Parameter("value", "vector3", new[] { 1d, 2, 3 })), Node("NamedRerouteDeclaration", Parameter("name", "string", "room")));
         var half = Node("Multiply", Parameter("b", "float", .5)) with { IsPolymorphic = true };

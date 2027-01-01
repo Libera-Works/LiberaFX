@@ -381,6 +381,7 @@ internal static partial class WorldFieldTests
         File.WriteAllText(Path.Combine(directory, "gpu-field-placed.txt"), $"placed gpu-field-placed.lfxp {placedGpu.Nodes.Single(node => node.Name == "Crystal").Id:D} " +
             string.Join(' ', PlacedGpuSystems(placedGpu).Select(id => id.ToString("D"))) + Environment.NewLine);
         WriteGatherFixture(directory);
+        WriteNumbersFixture(directory);
         // Field glue (Tests/Engines/engine_fields.py): a Gust that always blows +y with physics, and a Pebble
         // reading the shapes tagged Libera.Hand that a Libera Field Source registers.
         // #100: the Pebble also carries the Spinner (Push Around) and a GPU particle reading the same Field (field-actor.txt).
@@ -388,6 +389,8 @@ internal static partial class WorldFieldTests
         File.WriteAllBytes(Path.Combine(directory, "gust.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust(("timeShape", 0d)))))));
         // The same that pushes once, and one that pushes around +y (Tests/Engines/field_push.py).
         File.WriteAllBytes(Path.Combine(directory, "gust-once.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust())))));
+        File.WriteAllBytes(Path.Combine(directory, "gust-later.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(
+            Wired(Gust(), GraphLayers.FieldKind, "delay", [Node("Float", Parameter("value", "float", .5))], []))))));
         foreach (var (name, seconds) in new[] { ("gust-warm", .1), ("gust-past", 2d) }) // the burst lasts 0.25 s
             File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust())) with { WarmupTime = seconds })));
         File.WriteAllBytes(Path.Combine(directory, "whirl.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust(("timeShape", 0d), ("forceMode", 2d)))))));
