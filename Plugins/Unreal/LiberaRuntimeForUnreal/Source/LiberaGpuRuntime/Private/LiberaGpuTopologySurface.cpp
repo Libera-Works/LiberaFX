@@ -43,7 +43,7 @@ void AddValueRowsPass(FRDGBuilder& graph, FLiberaGpuTopology& topology, FGlobalS
     parameters->LiberaRibbonValueRows = graph.CreateUAV(
         graph.RegisterExternalTexture(CreateRenderTarget(topology.Values, TEXT("LiberaGpu.RibbonValues"))));
     parameters->LiberaRibbonValuePointCapacity = topology.PointCapacity();
-    parameters->LiberaRibbonValueRowsPerPoint = topology.Draw.ValueRows;
+    parameters->LiberaRibbonValueRowsPerPoint = topology.Draw->valueRows;
     FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.RibbonSurface.Values"),
         TShaderMapRef<FLiberaGpuRibbonValuesCS>(shaderMap), parameters, FIntVector((size.X + 7) / 8, (size.Y + 7) / 8, 1));
 }
@@ -51,7 +51,7 @@ void AddValueRowsPass(FRDGBuilder& graph, FLiberaGpuTopology& topology, FGlobalS
 
 int32 ULiberaGpuEffectRuntime::GetTopologyValueRows(int32 topology) const
 {
-    return State && State->Topologies.IsValidIndex(topology) ? int32(State->Topologies[topology].Draw.ValueRows) : 0;
+    return State && State->Topologies.IsValidIndex(topology) ? int32(State->Topologies[topology].Draw->valueRows) : 0;
 }
 
 UTexture* ULiberaGpuEffectRuntime::GetTopologyValues(int32 topology)
@@ -61,7 +61,7 @@ UTexture* ULiberaGpuEffectRuntime::GetTopologyValues(int32 topology)
     if (rows == 0) return nullptr;
     if (TopologyValues.Num() <= topology) TopologyValues.SetNum(topology + 1);
     auto& texture = TopologyValues[topology];
-    const auto points = State->Topologies[topology].Draw.PointCapacity(State->Capacity);
+    const auto points = State->Topologies[topology].Draw->pointCapacity(uint32(State->Capacity));
     const auto width = 256 * rows, height = int32(FMath::DivideAndRoundUp(points, 256u));
     if (texture && texture->SizeX == width && texture->SizeY == height) return texture;
     if (height > int32(GetMax2DTextureDimension())) return nullptr;
@@ -86,8 +86,8 @@ UTexture* ULiberaGpuEffectRuntime::GetTopologyValues(int32 topology)
 
 int32 ULiberaGpuEffectRuntime::GetTopologySurfaceMaxVertices(int32 topology) const
 {
-    return State && State->Topologies.IsValidIndex(topology) && State->Topologies[topology].Draw.bSurface
-        ? int32(State->Topologies[topology].Draw.SurfaceVertices) : 0;
+    return State && State->Topologies.IsValidIndex(topology) && State->Topologies[topology].IsSurface()
+        ? int32(State->Topologies[topology].Draw->surfaceVertices(uint32(State->Capacity))) : 0;
 }
 
 bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>& surface,
@@ -95,7 +95,7 @@ bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
 {
     check(IsInGameThread());
     if (!State || !surface || !bIsPlaying || !State->Topologies.IsValidIndex(topologyIndex) ||
-        !State->Topologies[topologyIndex].Draw.bSurface)
+        !State->Topologies[topologyIndex].IsSurface())
         return false;
     auto state = State.ToSharedRef();
     auto target = surface->State;
@@ -104,7 +104,7 @@ bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
     {
         if (!state->Topologies.IsValidIndex(topologyIndex)) return;
         auto& topology = state->Topologies[topologyIndex];
-        const auto& draw = topology.Draw;
+        const auto& draw = *topology.Draw;
         const auto featureLevel = GMaxRHIFeatureLevel;
         auto* shaderMap = GetGlobalShaderMap(featureLevel);
         const auto maxVertices = target->MaxVertices - target->MaxVertices % 6u;
@@ -123,13 +123,13 @@ bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
                 AddLiberaGpuStripBoxPass(graph, topology, points, render); // #413
                 AddValueRowsPass(graph, topology, shaderMap);
                 auto input = liberafx::gpu_work::TopologySurfaceInput{};
-                input.facing = draw.bCameraFacing && !draw.bCrossRibbon;
-                input.crossRibbon = draw.bCrossRibbon;
-                input.curvePieces = draw.CurvePieces();
+                input.facing = draw.cameraFacing && !draw.crossRibbon;
+                input.crossRibbon = draw.crossRibbon;
+                input.curvePieces = draw.curvePieces();
                 input.segmentCapacity = topology.Segments->Desc.NumElements;
                 input.maxVertices = maxVertices;
                 // As the strip pass: Size.x × Width is as wide as a sprite of the same particle.
-                input.widthToHost = draw.SizeScale * render.UnitsPerMetre;
+                input.widthToHost = draw.sizeScale * render.UnitsPerMetre;
                 // Host positions are relative to the instance origin O, which is the surface primitive's transform.
                 const auto toHost = LiberaGpuTopologySimToHost(render);
                 for (auto row = 0; row < 4; ++row)
@@ -142,7 +142,7 @@ bool ULiberaGpuEffectRuntime::WriteTopologySurface(const TSharedPtr<FLiberaGpuMe
                 for (auto axis = 0; axis < 3; ++axis)
                 {
                     input.camera[axis] = camera[axis];
-                    input.up[axis] = draw.Up[axis];
+                    input.up[axis] = draw.up[axis];
                 }
                 input.camera[3] = orthographic ? 0.0f : 1.0f;
                 static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory

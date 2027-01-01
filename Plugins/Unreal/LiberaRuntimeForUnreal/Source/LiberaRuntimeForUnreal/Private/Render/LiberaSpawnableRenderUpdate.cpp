@@ -382,17 +382,18 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 for (auto column = 0; column < 4; ++column) fieldDraw[row * 4 + column] = fieldMatrix.M[row][column];
             // #92: GPU topologies are built in effect world; each Ribbon renderer's own Draw Matrix (when connected)
             // applies on top of the system's, which the runtime takes from its draw transform.
-            if (!instance->GpuRuntimeIsFluid[gpuIndex] && gpu->Effect && !gpu->Effect->GetTopologyDraws().IsEmpty())
+            if (!instance->GpuRuntimeIsFluid[gpuIndex] && gpu->Effect && !gpu->Effect->GetProgram()->topologyDraws.empty())
             {
+                const auto& ribbons = gpu->Effect->GetProgram()->topologyDraws;
                 TArray<FMatrix44f> topologyDraws;
-                for (const auto& draw : gpu->Effect->GetTopologyDraws())
+                for (const auto& draw : ribbons)
                 {
                     auto own = FMatrix44f::Identity;
-                    for (auto row = 0; row < draw.DrawRows.Num() && draw.DrawRows.Num() == 4; ++row)
+                    for (auto row = 0; draw.drawMatrix && row < 4; ++row)
                     {
                         auto value = FVector4{};
                         auto width = int32{};
-                        const auto read = Host(*instance).ReadValue(draw.DrawRows[row], value, width);
+                        const auto read = Host(*instance).ReadValue(Guid((*draw.drawMatrix)[row]), value, width);
                         if (read != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
                             return Fail(TEXT("GPU topology Draw Matrix row could not be read as a finite FloatX4."));
                         for (auto column = 0; column < 4; ++column) own.M[row][column] = static_cast<float>(value[column]);
@@ -401,22 +402,22 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 }
                 if (!gpu->SetTopologyDrawTransforms(topologyDraws))
                     return Fail(gpu->LastError.IsEmpty() ? TEXT("GPU topology Draw Matrix is invalid.") : gpu->LastError);
-                for (auto topology = 0; topology < gpu->Effect->GetTopologyDraws().Num(); ++topology) // #562
+                for (auto topology = 0; topology < int32(ribbons.size()); ++topology) // #562
                 {
-                    const auto& look = gpu->Effect->GetTopologyDraws()[topology].LookNodes;
-                    if (look.Num() != 2) continue;
+                    const auto& look = ribbons[topology].look;
+                    if (!look) continue;
                     FVector4 values[2]{FVector4{}, FVector4{}};
                     int32 widths[2]{};
                     for (auto node = 0; node < 2; ++node)
-                        if (Host(*instance).ReadValue(look[node], values[node], widths[node]) != ELiberaRuntimeResult::Ok)
+                        if (Host(*instance).ReadValue(Guid((*look)[node]), values[node], widths[node]) != ELiberaRuntimeResult::Ok)
                             return Fail(TEXT("The Width and the Tint of a GPU ribbon could not be read."));
                     if (widths[0] != 1 || widths[1] != 4 || !(values[0].X >= 0) || !FMath::IsFinite(static_cast<float>(values[0].X)) || !Finite(values[1]))
                         return Fail(TEXT("The Width of a GPU ribbon needs a number of 0 or more, and its Tint finite numbers."));
                     gpu->SetTopologyLook(topology, static_cast<float>(values[0].X), FLinearColor(values[1].X, values[1].Y, values[1].Z, values[1].W));
                 }
-                for (auto topology = 0; topology < gpu->Effect->GetTopologyDraws().Num(); ++topology) // #479
+                for (auto topology = 0; topology < int32(ribbons.size()); ++topology) // #479
                 {
-                    const auto set = gpu->Effect->GetTopologyDraws()[topology].SurfaceSet;
+                    const auto set = ribbons[topology].surfaceSet;
                     if (set < 0) continue;
                     auto edges = std::shared_ptr<const liberafx::point_set::SurfaceEdges>{};
                     const auto host = Host(*instance);

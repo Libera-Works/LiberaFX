@@ -10,8 +10,8 @@
 // so the Topology and Field passes after the step and every renderer see constrained positions.
 #pragma once
 #include "LiberaGpuShaders.h"
+#include "liberafx/engine/Gpu/LbGpuPayload.h"
 
-struct FLiberaGpuConstraints;
 struct FLiberaGpuTopology;
 
 // The buffers every constraint pass binds: the transient Jacobi scratch (5 x capacity float4), the persistent Links
@@ -29,7 +29,7 @@ struct FLiberaGpuConstraintBuffers
     FRDGBufferRef Events = nullptr;
     uint32 BreakEvents = 0;
 };
-FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph, const TArray<FLiberaGpuConstraints>& constraints,
+FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph, const std::vector<liberafx::gpu_payload::Constraints>& constraints,
     TRefCountPtr<FRDGPooledBuffer>& links, uint32 capacity);
 
 // What the passes of one simulation step share. SpawnTotal: the absolute count after the step's SpawnCount spawns.
@@ -43,13 +43,13 @@ struct FLiberaGpuConstraintStep
 };
 
 // Begin, between the Spawn and Update interpreter passes.
-void AddLiberaGpuConstraintBeginPass(FRDGBuilder& graph, const TArray<FLiberaGpuConstraints>& constraints,
+void AddLiberaGpuConstraintBeginPass(FRDGBuilder& graph, const std::vector<liberafx::gpu_payload::Constraints>& constraints,
     const FLiberaGpuConstraintBuffers& buffers, const FLiberaGpuConstraintStep& step);
 
 // Solve x passes and Finish of Constraint `index`: the first one after the Update interpreter pass, a further one after its links.
-void AddLiberaGpuConstraintSolvePasses(FRDGBuilder& graph, const TArray<FLiberaGpuConstraints>& constraints, int32 index,
+void AddLiberaGpuConstraintSolvePasses(FRDGBuilder& graph, const std::vector<liberafx::gpu_payload::Constraints>& constraints, int32 index,
     const FLiberaGpuConstraintBuffers& buffers, const FLiberaGpuConstraintStep& step);
 
 // Reset, Gather (each built link topology of Constraint `index`) and Link, once those topologies are built.
-void AddLiberaGpuConstraintLinkPasses(FRDGBuilder& graph, const TArray<FLiberaGpuConstraints>& constraints, int32 index,
+void AddLiberaGpuConstraintLinkPasses(FRDGBuilder& graph, const std::vector<liberafx::gpu_payload::Constraints>& constraints, int32 index,
     const FLiberaGpuConstraintBuffers& buffers, const FLiberaGpuConstraintStep& step, const TArray<FLiberaGpuTopology>& topologies);

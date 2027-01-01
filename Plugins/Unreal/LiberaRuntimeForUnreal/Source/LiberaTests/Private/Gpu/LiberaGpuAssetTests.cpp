@@ -66,9 +66,9 @@ bool FLiberaGpuAssetImportTest::RunTest(const FString& parameters)
     }
     TestEqual(TEXT("Capacity"), asset->GetCapacity(), 4096);
     TestTrue(TEXT("Imported program validates"), asset->ValidateProgram(error));
-    auto original = asset->GetKernels()[0].Bytes;
+    auto original = asset->GetProgram();
     TestFalse(TEXT("Unknown opcode is rejected"), asset->ImportBundle(UnknownOpcode(), error));
-    TestTrue(TEXT("Rejected reimport retains old packet"), asset->GetKernels()[0].Bytes == original);
+    TestTrue(TEXT("Rejected reimport retains old packet"), asset->GetProgram() == original);
     TestTrue(TEXT("Old program remains valid"), asset->ValidateProgram(error));
     auto memoryAsset = ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), Bundle(), error);
     TestNotNull(TEXT("Validated frontend bundle can create an in-memory asset without editor factory"), memoryAsset);
@@ -82,34 +82,28 @@ bool FLiberaGpuAssetImportTest::RunTest(const FString& parameters)
     TestFalse(TEXT("The JSON of an older tool is rejected"),
         asset->ImportBundle({reinterpret_cast<const uint8*>(json.Get()), json.Length()}, error));
     TestTrue(TEXT("The message says to export again"), error.Contains(TEXT("export the effect again")));
-    TestTrue(TEXT("The rejections preserve the working program"), asset->GetKernels()[0].Bytes == original);
+    TestTrue(TEXT("The rejections preserve the working program"), asset->GetProgram() == original);
     return true;
 }
 
-// An asset from before a particle could have several Constraints keeps its link topologies and loads without its Constraints: the
-// property was a struct and is an array now, and the engine skips a saved property of another type.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuOldConstraintTest,
-    "Libera.GPU.Assets.LinksWithoutConstraints",
+// Saved are the bytes of the file and the textures; a copy of the asset has only these and reads them again.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuSavedBytesTest,
+    "Libera.GPU.Assets.SavedBytesAreReadAgain",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FLiberaGpuOldConstraintTest::RunTest(const FString& parameters)
+bool FLiberaGpuSavedBytesTest::RunTest(const FString& parameters)
 {
     FString error;
     auto asset = ULiberaGpuEffectAsset::CreateInMemory(GetTransientPackage(), Bundle(), error);
     if (!TestNotNull(TEXT("Asset"), asset)) return false;
-    const auto property = FindFProperty<FArrayProperty>(ULiberaGpuEffectAsset::StaticClass(), TEXT("Constraints"));
-    if (!TestNotNull(TEXT("Constraints is an array property"), property)) return false;
-    auto& constraints = *property->ContainerPtrToValuePtr<TArray<FLiberaGpuConstraints>>(asset);
-    auto& draws = const_cast<TArray<FLiberaGpuTopologyDraw>&>(asset->GetTopologyDraws());
-    draws.AddDefaulted();
-    TestTrue(TEXT("A topology that is drawn needs no Constraint"), asset->ValidateProgram(error));
-    draws[0].Links = 1;
-    TestFalse(TEXT("Links without their Constraint are refused"), asset->ValidateProgram(error));
+    const auto copy = DuplicateObject(asset, GetTransientPackage());
+    if (!TestTrue(TEXT("The copy has a program"), copy->ValidateProgram(error))) return false;
+    TestTrue(TEXT("The copy has read the program itself"), copy->GetProgram() != asset->GetProgram());
+    TestEqual(TEXT("It is the same program"), FString(copy->GetProgram()->contentHash.c_str()), FString(asset->GetProgram()->contentHash.c_str()));
+    TestEqual(TEXT("It has the same steps"), copy->GetFlow().Num(), asset->GetFlow().Num());
+    // An asset that an older version saved has other properties, which the engine skips.
+    TestFalse(TEXT("An asset without bytes is refused"), NewObject<ULiberaGpuEffectAsset>()->ValidateProgram(error));
     TestTrue(TEXT("The message says to import again"), error.Contains(TEXT("Import its .lfxgpu file again")));
-    constraints.AddDefaulted();
-    TestTrue(TEXT("Links with their Constraint are valid"), asset->ValidateProgram(error));
-    draws[0].Constraint = 1;
-    TestFalse(TEXT("Links of a Constraint that is not there are refused"), asset->ValidateProgram(error));
     return true;
 }
 

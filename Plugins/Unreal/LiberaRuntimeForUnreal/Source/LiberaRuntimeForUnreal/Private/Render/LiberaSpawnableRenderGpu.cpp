@@ -348,8 +348,22 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         }
         return true;
     }
-    for (auto program : payload.programs) // a copy: the materials of its ribbons are chosen here
+    for (const auto& packaged : payload.programs)
     {
+        // #132: the strip pass draws into the scene only. Under a Render Texture target a ribbon without a material becomes a
+        // surface, as one with a material does, and its material shows the colour of the points. Only such a program is copied.
+        auto owner = std::shared_ptr<const lbgpu::Program>(shared, &packaged);
+        for (std::size_t index = 0; index < packaged.topologyDraws.size(); ++index)
+        {
+            const auto& draw = packaged.topologyDraws[index];
+            auto targetSlot = FName{};
+            if (!ReadRenderTarget(draw.target, targetSlot)) return false;
+            if (draw.publishOnly || draw.surface() || targetSlot.IsNone()) continue;
+            const auto changed = std::make_shared<lbgpu::Program>(*owner);
+            changed->topologyDraws[index].material = SlotRibbonMaterial;
+            owner = changed;
+        }
+        const auto& program = *owner;
         const auto id = Guid(program.nodeId);
         const auto gpuIndex = definition.Gpu.Num();
         definition.GpuNodeIds.Add(id);
@@ -359,15 +373,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
                 definition.GpuProceduralMaterials.FindOrAdd(id).Add(Text(renderer.flowId), IdText(*renderer.proceduralMaterial));
             if (!ReadGpuRenderer(renderer, program.particleLayout, gpuIndex, definition)) return false;
         }
-        // #132: the strip pass draws into the scene only. Under a Render Texture target a ribbon without a material becomes a
-        // surface, as one with a material does, and its material shows the colour of the points.
-        for (auto& draw : program.topologyDraws)
-        {
-            auto targetSlot = FName{};
-            if (!ReadRenderTarget(draw.target, targetSlot)) return false;
-            if (!draw.publishOnly && !draw.surface() && !targetSlot.IsNone()) draw.material = SlotRibbonMaterial;
-        }
-        // #181: the ribbons' Material pins (in the asset's GetTopologyDraws() order).
+        // #181: the ribbons' Material pins (in the order of Program::topologyDraws).
         for (std::size_t index = 0; index < program.topologyDraws.size(); ++index)
             if (!ReadGpuTopologyMaterial(program.topologyDraws[index], gpuIndex, int32(index), definition)) return false;
         auto& strips = definition.GpuStrips.AddDefaulted_GetRef(); // #413
@@ -379,7 +385,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
             if (strip.bDrawn && !ReadPlacement(draw.target, draw.bounds, definition, strip.Placement)) return false;
         }
         auto error = FString{};
-        auto asset = TStrongObjectPtr<ULiberaGpuEffectAsset>(ULiberaGpuEffectAsset::CreateInMemory(&Owner, program,
+        auto asset = TStrongObjectPtr<ULiberaGpuEffectAsset>(ULiberaGpuEffectAsset::CreateInMemory(&Owner, owner,
             [this](const FString& identity) { return Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture); }, error));
         if (!asset.IsValid()) return Fail(TEXT("GPU program rejected: ") + error);
         auto registers = uint64{};
@@ -390,23 +396,23 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
             packetBytes += kernel.packet.size();
         }
         auto topologyBytes = uint64{};
-        for (const auto& draw : asset->GetTopologyDraws())
+        for (const auto& draw : program.topologyDraws)
         {
-            const auto points = uint64(draw.PointCapacity(asset->GetCapacity()));
+            const auto points = uint64(draw.pointCapacity(program.capacity));
             // #341: the value rows behind the points, their copy for the material and those of the trail points.
-            topologyBytes += points * (52 + draw.ValueRows * 32ull) + 64 +
+            topologyBytes += points * (52 + draw.valueRows * 32ull) + 64 +
                 // #409: with Interpolate the build writes a set of its own, and each of its points a word of where its strip starts.
-                (draw.Subdivisions > 1 ? uint64(draw.BuiltCapacity(asset->GetCapacity())) * (56 + draw.ValueRows * 16ull) + 32 : 0) +
-                (draw.Rule == 1 ? uint64(asset->GetCapacity()) * (draw.TrailPoints * (3ull + draw.ValueRows) * 16 + 16) : 16);
+                (draw.subdivisions > 1 ? uint64(draw.builtCapacity(program.capacity)) * (56 + draw.valueRows * 16ull) + 32 : 0) +
+                (draw.rule == lbgpu::TopologyRule::Trail ? uint64(program.capacity) * (draw.trailPoints * (3ull + draw.valueRows) * 16 + 16) : 16);
         }
         // W6-3: the cell table and its readback ring (GpuFieldReadback.OwnedBytes).
-        if (asset->GetFieldSource().IsSource()) topologyBytes += (16 + uint64(asset->GetFieldSource().Slots) * 20) * 4;
+        if (program.fieldSource) topologyBytes += (16 + uint64(program.fieldSource->slots) * 20) * 4;
         // #120: each Particle Field's grid and its readback ring (GpuParticleFieldBinding.OwnedBytes).
-        for (const auto& gather : asset->GetParticleFields()) topologyBytes += uint64(gather.CellCount()) * 16 * 4;
+        for (const auto& field : program.particleFields) topologyBytes += uint64(field.dims[0]) * field.dims[1] * field.dims[2] * 16 * 4;
         // #140: each published Point Set's snapshot and its readback ring.
-        for (const auto& publish : asset->GetPointSetPublishes())
-            topologyBytes += (uint64(publish.RegionWords) * 4 + publish.ScratchWords) * 4;
-        const auto requiredBytes = uint64(asset->GetCapacity()) * (liberafx::gpu::gpuParticleBytes(asset->GetParticleLayout()) + registers * 4) + packetBytes + topologyBytes; // #225: register words
+        for (const auto& publish : program.pointSetPublishes)
+            topologyBytes += (uint64(publish.regionWords) * 4 + publish.scratchWords) * 4;
+        const auto requiredBytes = uint64(program.capacity) * (liberafx::gpu::gpuParticleBytes(program.particleLayout) + registers * 4) + packetBytes + topologyBytes; // #225: register words
         if (requiredBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU scope exceeds the 256 MiB budget."));
         definition.GpuBytes += requiredBytes;

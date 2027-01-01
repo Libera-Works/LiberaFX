@@ -31,9 +31,9 @@ void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef partic
     for (auto& topology : Topologies)
     {
         // #469: the link topologies run inside the step, before their Constraint; every other topology after it.
-        if ((topology.Draw.Links != 0 ? int32(topology.Draw.Group) : INDEX_NONE) != linkGroup) continue;
-        if (topology.Draw.bPublishOnly && stage == ELiberaGpuTopologyStage::Frame) continue; // whole after its step
-        topology.PointsToEffect = topology.Draw.bDirect ? topology.OwnDraw : topology.OwnDraw * systemDraw;
+        if ((topology.Draw->links != 0 ? int32(topology.Draw->group) : INDEX_NONE) != linkGroup) continue;
+        if (topology.Draw->publishOnly && stage == ELiberaGpuTopologyStage::Frame) continue; // whole after its step
+        topology.PointsToEffect = topology.Draw->direct ? topology.OwnDraw : topology.OwnDraw * systemDraw;
         AddLiberaGpuTopologyBuildPasses(graph, topology, particles, drawn, ParticleLayout, Capacity, time, stage, *ProfileName);
     }
 }

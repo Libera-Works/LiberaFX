@@ -1725,7 +1725,7 @@
           "byHand": "what each engine allocates and frees"
         },
         "gpu_asset": {
-          "unreal": ["Libera.GPU.Assets.TransactionalPacketValidation", "Libera.GPU.Assets.ExplicitBuiltinRendererBindings", "Libera.GPU.Assets.SaveExplicitBuiltinPackage", "Libera.GPU.Assets.NativePackageGameplayLifecycle", "Libera.GPU.Assets.LinksWithoutConstraints"],
+          "unreal": ["Libera.GPU.Assets.TransactionalPacketValidation", "Libera.GPU.Assets.ExplicitBuiltinRendererBindings", "Libera.GPU.Assets.SaveExplicitBuiltinPackage", "Libera.GPU.Assets.NativePackageGameplayLifecycle", "Libera.GPU.Assets.SavedBytesAreReadAgain"],
           "byHand": "each engine's own importer and assets",
           "without": {"godot": "Unreal's asset of a GPU program", "unity": "Unreal's asset of a GPU program"}
         },

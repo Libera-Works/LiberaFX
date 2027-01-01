@@ -244,8 +244,8 @@ Live-preview owner integration (game thread, module dependency LiberaGpuRuntime)
 CreateInMemory accepts the bytes of a .lfxgpu file. It validates packets/resources atomically,
 loads only typed texture dependencies on the game thread, and needs neither
 UFactory nor disk package creation. Component Effect holds the candidate as a
-hard reference. ValidateProgram(error), GetCapacity, GetKernels/GetFlow/
-GetTextures and GetContentHash are public. Engine frame/tick
+hard reference. ValidateProgram(error), GetCapacity, GetProgram (the
+program as Core read it), GetFlow and GetTextures are public. Engine frame/tick
 ordering dispatches plain snapshots only; no UObject traversal occurs on RT.
 Changing an existing asset does not mutate the running snapshot: call
 ResetEffect or SetEffect+Play after an accepted update. The transport owner

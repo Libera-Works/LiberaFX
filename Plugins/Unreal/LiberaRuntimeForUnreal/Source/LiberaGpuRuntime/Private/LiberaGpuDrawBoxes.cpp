@@ -123,7 +123,7 @@ void AddLiberaGpuStripBoxPass(FRDGBuilder& graph, const FLiberaGpuTopology& topo
     const auto size = FVector(world.M[0][0], world.M[0][1], world.M[0][2]).Size();
     auto input = liberafx::gpu_work::StripBoxInput{};
     input.segments = topology.PointCapacity();
-    input.halfWidth = float(0.5 * FMath::Abs(topology.Draw.SizeScale * render.UnitsPerMetre) * size);
+    input.halfWidth = float(0.5 * FMath::Abs(topology.Draw->sizeScale * render.UnitsPerMetre) * size);
     PutRows(FMatrix(LiberaGpuTopologySimToHost(render).GetTransposed()) * world, input.toBox);
     static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
     builder.reset();

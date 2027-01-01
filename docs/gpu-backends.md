@@ -79,8 +79,8 @@ playing package, including mixed or entirely GPU-rendered effects.
 | Submit | Advance each eligible scope on the engine's permitted thread. Submit simulation before rendering, with engine-owned barriers/lifetime. GPU draw Matrix, when present, changes draw placement and bounds, not spawn/update positions or FlowMap. A topology draw builds its points in effect world with its own draw rows times the system's Draw Matrix, except one flagged `LIBERA_GPU_TOPOLOGY_DIRECT` (drawn by a Direct Draw): its own rows alone (one Draw Matrix per point, the drawer's). |
 | Retire | Stop issuing work for a retired scope. Retain buffers, bindings and materials until previously submitted GPU work can no longer reference them. Report errors to the host; never fall back to CPU or swallow a rejected GPU payload. |
 
-Unreal validates LGPK packets in `ULiberaGpuEffectAsset::ValidateProgram`,
-submits simulation on the render thread, and renders billboards in its view
+Core validates LGPK packets when it reads a program, also one that Unreal
+keeps in a `ULiberaGpuEffectAsset`. Unreal submits simulation on the render thread, and renders billboards in its view
 extension. Unity 7 validates imported shader metadata, kernel entry points,
 thread-group sizes and resource bindings in `LiberaGpuParticleRuntime`. Its
 source hash check is Editor-only; an exported game must carry the imported

@@ -233,22 +233,16 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         if (!gpu->SetEffect(asset.Get()) ||
             !gpu->ConfigureEmitter(Owner.GpuSpawnPerSecond, static_cast<int32>(systemSeed), true))
             return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);
-        for (const auto& texture : asset->GetTextures())
+        const auto& resources = asset->GetProgram()->resources;
+        for (auto slot = 0; slot < int32(resources.size()); ++slot)
         {
-            if (!texture.IsGenerated())
-            {
-                continue;
-            }
-            FGuid producer;
-            if (!FGuid::Parse(texture.GeneratedProducerNodeId, producer))
-            {
-                return Fail(TEXT("Generated texture producer identity is invalid."));
-            }
+            if (!resources[slot].producer) continue;
+            const auto producer = Guid(*resources[slot].producer);
             const auto producerIndex = instance->GpuRuntimeNodeIds.IndexOfByKey(producer);
             auto* source = instance->Gpu.IsValidIndex(producerIndex) && instance->GpuRuntimeIsFluid[producerIndex]
                 ? instance->Gpu[producerIndex].Get()
                 : FindAncestorProducer(*instance, producer);
-            if (!source || !gpu->BindGeneratedTexture(texture.Id, source, texture.GetGeneratedOutput()))
+            if (!source || !gpu->BindGeneratedTexture(slot, source, resources[slot].output))
             {
                 return Fail(TEXT("Generated texture producer is not active in this scope or an ancestor scope."));
             }

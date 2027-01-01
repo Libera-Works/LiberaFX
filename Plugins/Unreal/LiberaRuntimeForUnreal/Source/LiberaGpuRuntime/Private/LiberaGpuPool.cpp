@@ -74,11 +74,11 @@ FLiberaGpuPoolSlot::~FLiberaGpuPoolSlot()
 }
 
 auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 particleLayout, uint32 registerWords,
-    const TArray<FLiberaGpuKernelPacket>& kernels) -> TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe>
+    const std::array<liberafx::gpu_payload::Kernel, 2>& kernels) -> TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe>
 {
     check(IsInRenderingThread());
     auto packets = TArray<gpu_pool::Packet, TInlineAllocator<2>>{};
-    for (const auto& kernel : kernels) packets.Add({kernel.Bytes.GetData(), size_t(kernel.Bytes.Num())});
+    for (const auto& kernel : kernels) packets.Add({kernel.packet.data(), kernel.packet.size()});
     const auto taken = GLiberaGpuPools.take({capacity, particleLayout, registerWords, packets.GetData(), uint32(packets.Num())});
     if (taken.place.chunk == gpu_pool::kLbNone) return nullptr;
     if (int32(taken.place.chunk) >= GLiberaGpuPoolChunks.Num()) GLiberaGpuPoolChunks.SetNum(int32(taken.place.chunk) + 1);

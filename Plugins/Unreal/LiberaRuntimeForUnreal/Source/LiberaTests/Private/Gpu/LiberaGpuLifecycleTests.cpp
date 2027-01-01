@@ -89,22 +89,23 @@ bool FLiberaGpuNativeAssetLifecycleTest::RunTest(const FString& parameters)
         AddError(error);
         return false;
     }
-    TestTrue(TEXT("Reloaded native asset retains compiled kernels"), !asset->GetKernels().IsEmpty());
+    TestTrue(TEXT("Reloaded native asset retains compiled kernels"), !asset->GetProgram()->kernels[0].packet.empty());
     TestTrue(TEXT("Runtime mode is explicitly GPU register interpreter"),
         asset->GetExecutionMode() == ELiberaGpuExecutionMode::GpuRegisterInterpreter);
     TestTrue(TEXT("Reloaded native asset retains render resource dependencies"), !asset->GetTextures().IsEmpty());
     FString texturePath;
     FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuTexture="), texturePath);
-    for (const auto& binding : asset->GetTextures())
+    for (auto slot = 0; slot < asset->GetTextures().Num(); ++slot)
     {
-        if (binding.bBuiltinWhite)
+        const auto& texture = asset->GetTextures()[slot];
+        if (asset->GetProgram()->resources[slot].path == "builtin:white")
         {
-            TestNull(TEXT("Serialized explicit builtin remains independent of a texture UObject"), binding.Texture.Get());
+            TestNull(TEXT("Serialized explicit builtin remains independent of a texture UObject"), texture.Get());
             continue;
         }
-        TestNotNull(TEXT("Saved hard Texture2D reference resolves"), binding.Texture.Get());
-        if (binding.Texture && !texturePath.IsEmpty())
-            TestEqual(TEXT("Native texture dependency survives package reload"), binding.Texture->GetPathName(), texturePath);
+        TestNotNull(TEXT("Saved hard Texture2D reference resolves"), texture.Get());
+        if (texture && !texturePath.IsEmpty())
+            TestEqual(TEXT("Native texture dependency survives package reload"), texture->GetPathName(), texturePath);
     }
     float expectedSizeScale = 1;
     if (FParse::Value(FCommandLine::Get(), TEXT("LiberaGpuExpectedSizeScale="), expectedSizeScale))

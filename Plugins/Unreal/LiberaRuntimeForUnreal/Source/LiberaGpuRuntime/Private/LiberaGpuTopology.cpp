@@ -7,66 +7,68 @@
 // The settings of the topology and the values of this step, for Core.
 static liberafx::gpu_work::TopologyInput TopologyInputOf(const FLiberaGpuTopology& topology, int32 capacity, uint32 particleLayout, float time, ELiberaGpuTopologyStage stage)
 {
-    const auto& draw = topology.Draw;
+    const auto& draw = *topology.Draw;
     auto input = liberafx::gpu_work::TopologyInput{};
     input.stage = stage == ELiberaGpuTopologyStage::All ? liberafx::gpu_work::TopologyStage::All
         : stage == ELiberaGpuTopologyStage::Step ? liberafx::gpu_work::TopologyStage::Step : liberafx::gpu_work::TopologyStage::Frame;
     input.capacity = uint32(capacity);
     input.particleLayout = particleLayout;
-    input.builtCapacity = draw.BuiltCapacity(capacity);
+    input.builtCapacity = draw.builtCapacity(uint32(capacity));
     input.reset = topology.Meta ? 0u : 1u;
-    input.rule = draw.Rule;
-    input.metric = draw.Metric;
-    input.falloff = draw.Falloff;
-    input.aggregate = draw.Aggregate;
-    input.passes = draw.Passes;
-    input.includeSelf = draw.bIncludeSelf;
-    input.links = draw.Links;
-    input.trailPoints = draw.TrailPoints;
-    input.maxNeighbors = draw.MaxNeighbors;
-    input.subdivisions = draw.Subdivisions;
-    input.curve = draw.Curve;
-    input.crossRibbon = draw.bCrossRibbon;
-    input.loop = draw.bLoop;
-    input.valueRows = draw.ValueRows;
-    input.pointValues = draw.PointValues.GetData();
-    input.pointValueCount = uint32(draw.PointValues.Num());
-    input.uvMode = draw.UvMode;
+    input.rule = uint32(draw.rule);
+    input.metric = draw.metric;
+    input.falloff = draw.falloff;
+    input.aggregate = draw.aggregate;
+    input.passes = draw.passes;
+    input.includeSelf = draw.includeSelf;
+    input.links = draw.links;
+    input.trailPoints = draw.trailPoints;
+    input.maxNeighbors = draw.maxNeighbors;
+    input.subdivisions = draw.subdivisions;
+    input.curve = draw.curve;
+    input.crossRibbon = draw.crossRibbon;
+    input.loop = draw.loop;
+    input.valueRows = draw.valueRows;
+    input.pointValues = draw.pointValues.data();
+    input.pointValueCount = uint32(draw.pointValues.size());
+    input.uvMode = draw.uvMode;
     input.time = time;
-    input.maxAge = draw.MaxAge;
-    input.minDistance = draw.MinDistance;
-    input.maxSegment = draw.MaxSegment;
-    input.maxLength = draw.MaxLength;
-    input.tailWidth = draw.TailWidth;
-    input.tailAlpha = draw.TailAlpha;
-    input.width = draw.Width;
-    input.radius = draw.Radius;
-    input.maxDistance = draw.MaxDistance;
-    input.blendWeight = draw.BlendWeight;
-    input.filterLength = draw.FilterLength;
-    for (auto lane = 0; lane < 4; ++lane) input.uv[lane] = draw.Uv[lane];
-    for (auto lane = 0; lane < 4; ++lane) input.tint[lane] = draw.Tint.Component(lane);
-    for (auto axis = 0; axis < 3; ++axis) input.center[axis] = draw.Center[axis];
+    input.maxAge = draw.maxAge;
+    input.minDistance = draw.minDistance;
+    input.maxSegment = draw.maxSegment;
+    input.maxLength = draw.maxLength;
+    input.tailWidth = draw.tailWidth;
+    input.tailAlpha = draw.tailAlpha;
+    input.width = topology.Width;
+    input.radius = draw.radius;
+    input.maxDistance = draw.maxDistance;
+    input.blendWeight = draw.blendWeight;
+    input.filterLength = draw.filterLength;
+    std::copy(draw.uv.begin(), draw.uv.end(), input.uv);
+    std::copy(draw.center.begin(), draw.center.end(), input.center);
+    for (auto lane = 0; lane < 4; ++lane) input.tint[lane] = topology.Tint.Component(lane);
     for (auto row = 0; row < 3; ++row)
         for (auto lane = 0; lane < 4; ++lane) input.pointRows[row][lane] = topology.PointsToEffect.M[row][lane];
-    input.custom.packet = draw.CustomPacket.GetData();
-    input.custom.packetSize = uint32(draw.CustomPacket.Num());
-    input.custom.outputStride = draw.CustomStride;
-    input.custom.linkTo = draw.CustomLinkTo;
-    input.custom.width = draw.CustomWidth;
-    input.custom.color = draw.CustomColor;
-    input.custom.wrap = draw.bCustomWrap;
-    input.custom.inputCount = uint32(draw.CustomInputs.Num());
-    input.custom.inputs = reinterpret_cast<const float*>(draw.CustomInputs.GetData());
+    if (!draw.custom) return input;
+    const auto& custom = *draw.custom;
+    input.custom.packet = custom.packet.data();
+    input.custom.packetSize = uint32(custom.packet.size());
+    input.custom.outputStride = custom.stride;
+    input.custom.linkTo = custom.linkTo;
+    input.custom.width = custom.width;
+    input.custom.color = custom.color;
+    input.custom.wrap = custom.wrap;
+    input.custom.inputCount = uint32(custom.inputs.size());
+    input.custom.inputs = custom.inputs.empty() ? nullptr : custom.inputs.front().data();
     return input;
 }
 
 void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& topology,
     FRDGBufferRef particles, FRDGBufferRef drawn, uint32 particleLayout, int32 capacity, float time, ELiberaGpuTopologyStage stage, const TCHAR* profileName)
 {
-    const auto& draw = topology.Draw;
+    const auto& draw = *topology.Draw;
     if (capacity <= 0 || !particles) return;
-    if (draw.bPublishOnly)
+    if (draw.publishOnly)
     {
         if (stage == ELiberaGpuTopologyStage::Frame) return; // whole after its step
         stage = ELiberaGpuTopologyStage::All;
@@ -106,7 +108,7 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
         rows[row] = FVector4f(topology.PointsToEffect.M[row][0], topology.PointsToEffect.M[row][1],
             topology.PointsToEffect.M[row][2], topology.PointsToEffect.M[row][3]);
     auto pointRows = CreateStructuredBuffer(graph, TEXT("LiberaGpu.TopologyPointRows"), sizeof(FVector4f), UE_ARRAY_COUNT(rows), rows, sizeof(rows));
-    if (draw.SurfaceSet >= 0 && topology.Surface.IsValid() && !topology.Surface->Rows.IsEmpty())
+    if (draw.surfaceSet >= 0 && topology.Surface.IsValid() && !topology.Surface->Rows.IsEmpty())
     {
         // #479: the surface behind the rows. It goes up when it changes; the rows are new in every build.
         const auto& packed = topology.Surface->Rows;
@@ -169,23 +171,26 @@ void AddLiberaGpuTopologyBuildPasses(FRDGBuilder& graph, FLiberaGpuTopology& top
     }
     AddCopyBufferPass(graph, args, 0, counters, 16, sizeof(FRHIDrawIndirectParameters));
     topology.bBuilt = true;
-    topology.bValuesStale = draw.ValueRows != 0;
+    topology.bValuesStale = draw.valueRows != 0;
     topology.Time = time;
 }
 
 FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLiberaGpuTopology& topology,
     const FLiberaGpuRenderView& render, const TCHAR* profileName)
 {
-    const auto& draw = topology.Draw;
+    const auto& draw = *topology.Draw;
     if (!topology.bBuilt || !topology.Points || !topology.Counters) return nullptr;
     auto input = liberafx::gpu_work::TopologyRenderInput{};
     input.pointCapacity = topology.PointCapacity();
-    input.outputStride = draw.RenderStride;
     input.qualityTier = render.QualityTier;
-    input.curvePieces = draw.CurvePieces(); // #409
-    input.valueRows = draw.ValueRows; // #225: behind the points
-    input.packet = draw.RenderPacket.GetData();
-    input.packetSize = uint32(draw.RenderPacket.Num());
+    input.curvePieces = draw.curvePieces(); // #409
+    input.valueRows = draw.valueRows; // #225: behind the points
+    if (draw.renderGraph)
+    {
+        input.outputStride = draw.renderGraph->stride;
+        input.packet = draw.renderGraph->packet.data();
+        input.packetSize = uint32(draw.renderGraph->packet.size());
+    }
     input.time = topology.Time;
     input.finishTime = render.Finish.X; // #290
     input.finishProgress = render.Finish.Y;
@@ -196,8 +201,8 @@ FRDGBufferRef AddLiberaGpuTopologyRenderPasses(FRDGBuilder& graph, const FLibera
     for (auto lane = 0; lane < 4; ++lane) input.projection[lane] = render.Projection[lane];
     if (!liberafx::gpu_work::topologyRenders(input)) return nullptr;
     RDG_EVENT_SCOPE(graph, "LiberaGpu.TopologyRender");
-    auto points = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, input.pointCapacity * (3 + draw.ValueRows)), TEXT("LiberaGpu.TopologyRenderPoints"));
-    AddCopyBufferPass(graph, points, 0, graph.RegisterExternalBuffer(topology.Points), 0, uint64(input.pointCapacity) * (3 + draw.ValueRows) * 16);
+    auto points = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(16, input.pointCapacity * (3 + draw.valueRows)), TEXT("LiberaGpu.TopologyRenderPoints"));
+    AddCopyBufferPass(graph, points, 0, graph.RegisterExternalBuffer(topology.Points), 0, uint64(input.pointCapacity) * (3 + draw.valueRows) * 16);
     static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
     builder.reset();
     liberafx::gpu_work::addTopologyRender(builder, input, 0, 1);
@@ -209,7 +214,7 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     const FLiberaGpuRenderView& render, FRDGTextureRef target, FIntRect rect, const TCHAR* profileName, float light)
 {
     if (!topology.bBuilt || !topology.Points || !topology.Segments || !topology.Counters || !topology.Args) return;
-    const auto& draw = topology.Draw;
+    const auto& draw = *topology.Draw;
     // #128: a Ribbon renderer with a Render Graph draws this view's evaluated copy of the points.
     const auto rendered = AddLiberaGpuTopologyRenderPasses(graph, topology, render, profileName);
     const auto points = rendered ? rendered : graph.RegisterExternalBuffer(topology.Points);
@@ -229,14 +234,14 @@ void AddLiberaGpuTopologyDrawPass(FRDGBuilder& graph, const FSceneView& view, co
     const auto back = -FVector3f(view.ViewMatrices.GetViewToWorld().GetUnitAxis(EAxis::Z));
     parameters->VS.LiberaGpuTopologyDrawCamera = view.IsPerspectiveProjection() ? FVector4f(camera.X, camera.Y, camera.Z, 1)
         : FVector4f(back.X, back.Y, back.Z, 0);
-    parameters->VS.LiberaGpuTopologyDrawUp = FVector4f(draw.Up.X, draw.Up.Y, draw.Up.Z, 0);
-    parameters->VS.LiberaGpuTopologyDrawFacing = draw.bCameraFacing && !draw.bCrossRibbon ? 1u : 0u;
-    parameters->VS.LiberaGpuTopologyDrawPlanes = draw.Planes();
-    parameters->VS.LiberaGpuTopologyDrawCurvePieces = draw.CurvePieces();
+    parameters->VS.LiberaGpuTopologyDrawUp = FVector4f(draw.up[0], draw.up[1], draw.up[2], 0);
+    parameters->VS.LiberaGpuTopologyDrawFacing = draw.cameraFacing && !draw.crossRibbon ? 1u : 0u;
+    parameters->VS.LiberaGpuTopologyDrawPlanes = draw.crossRibbon ? 2u : 1u;
+    parameters->VS.LiberaGpuTopologyDrawCurvePieces = draw.curvePieces();
     parameters->VS.LiberaGpuTopologyDrawSegmentCapacity = topology.Segments->Desc.NumElements;
     // Point widths are Size.x × Width (the Draw Matrix does not scale them), the whole width (#378): × SizeScale ×
     // UnitsPerMetre the ribbon is as wide as a sprite of the same particle and as a CPU ribbon.
-    parameters->VS.LiberaGpuTopologyDrawWidthToHost = draw.SizeScale * render.UnitsPerMetre;
+    parameters->VS.LiberaGpuTopologyDrawWidthToHost = draw.sizeScale * render.UnitsPerMetre;
     parameters->VS.LiberaGpuTopologyDrawTargetLight = light;
     parameters->PS.LiberaGpuTopologyDrawTexture = GWhiteTexture->TextureRHI; // with a material it draws as a surface
     parameters->PS.LiberaGpuTopologyDrawLinear = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Clamp, AM_Clamp>::GetRHI();

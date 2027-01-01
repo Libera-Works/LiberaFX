@@ -435,7 +435,7 @@ struct FDefinition
     bool bGpuParts = false; // GPU particles or a fluid, also where they do not run (#390)
     TArray<TStrongObjectPtr<ULiberaGpuEffectAsset>> Gpu;
     TArray<FGuid> GpuNodeIds;
-    // #413: the Ribbon renderers of each GPU program (index into Gpu; GetTopologyDraws() order), for the boxes that an
+    // #413: the Ribbon renderers of each GPU program (index into Gpu; Program::topologyDraws order), for the boxes that an
     // editor's preview measures.
     struct FGpuStrip
     {
@@ -477,7 +477,7 @@ struct FDefinition
         // #150 a GPU Light Renderer.
         bool bLight = false;
         liberafx::draw::LightSettings Light;
-        // #181, #341: a GPU Ribbon Renderer with a material (Sprite holds it): GetTopologyDraws()[TopologyIndex] of the program
+        // #181, #341: a GPU Ribbon Renderer with a material (Sprite holds it): topologyDraws[TopologyIndex] of the program
         // drawn as a surface, like a metaball's. bRibbonRepeat: its U mapping is one of the Tile ones.
         bool bRibbonSurface = false;
         bool bRibbonRepeat = false;

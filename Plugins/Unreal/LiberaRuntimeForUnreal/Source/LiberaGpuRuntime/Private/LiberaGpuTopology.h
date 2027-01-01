@@ -72,7 +72,10 @@ struct FLiberaGpuTopologySurface
 // One Ribbon renderer of the program's particles and the buffers it keeps between steps.
 struct FLiberaGpuTopology
 {
-    FLiberaGpuTopologyDraw Draw;
+    const liberafx::gpu_payload::TopologyDraw* Draw = nullptr; // in the Program of the state that has this topology
+    float Width = 1; // Draw's, or the one its node gives in this frame (SetTopologyLook)
+    FLinearColor Tint = FLinearColor::White;
+    bool IsSurface() const { return !Draw->publishOnly && Draw->surface(); } // a surface with its material (#181), not the strip pass
     FTextureRHIRef Values; // #341: the value rows as its Procedural Material reads them (GetTopologyValues); null: none
     bool bValuesStale = false; // a step built new rows
     // #92: simulation space -> effect world (column vectors): the Ribbon renderer's own Draw Matrix (identity
@@ -94,7 +97,7 @@ struct FLiberaGpuTopology
     float Time = 0; // the effect time of the last build (#128: the ribbon Render Graph's Time)
     // The drawn points' capacity: a point is 3 float4, the value rows of all points come behind them. Never derived from an
     // RDG/pool size, which rounds up to 64 KiB.
-    uint32 PointCapacity() const { return Points ? Points->Desc.NumElements / (3u + Draw.ValueRows) : 0u; }
+    uint32 PointCapacity() const { return Points ? Points->Desc.NumElements / (3u + Draw->valueRows) : 0u; }
 };
 
 // #277 (time-determinism.md, "GPU ribbons between two steps"): what AddLiberaGpuTopologyBuildPasses records. Without a fixed

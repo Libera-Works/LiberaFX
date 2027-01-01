@@ -10,12 +10,6 @@
 #include "Misc/ScopeLock.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 
-inline uint32 ComponentPacketWord(const TArray<uint8>& bytes, int32 offset)
-{
-    return uint32(bytes[offset]) | uint32(bytes[offset + 1]) << 8 |
-        uint32(bytes[offset + 2]) << 16 | uint32(bytes[offset + 3]) << 24;
-}
-
 struct FLiberaGpuFrame
 {
     uint32 SpawnStart = 0;
@@ -216,8 +210,6 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     bool bPooled = false;
     std::atomic<uint32> StepsRecorded{0}; // #296: simulation steps recorded (render thread); tests compare it with the steps given
     liberafx::gpu_batch::Fallback BatchFallback = liberafx::gpu_batch::Fallback::Disabled;
-    // #108, #469: the Constraints in the order they run (LiberaGpuConstraints.h).
-    TArray<FLiberaGpuConstraints> Constraints;
     // #193: the solver's persistent Links buffer (4 + 9 x capacity words), filled before each Constraint.
     TRefCountPtr<FRDGPooledBuffer> ConstraintLinks;
     // Constructed once, never reassigned: the game thread closes it without reading ParticleResources.
@@ -225,7 +217,7 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
         std::make_shared<liberafx::gpu::GenerationEpoch>();
     TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> ParticleResources =
         MakeShared<FLiberaGpuParticleResources, ESPMode::ThreadSafe>(ScopeEpoch);
-    TArray<FLiberaGpuKernelPacket> Kernels;
+    ULiberaGpuEffectAsset::FProgram Program; // Core's, read in place; null for a fluid
     TArray<FLiberaGpuFlowStep> Flow;
     TArray<FLiberaGpuRenderTexture> Textures;
     // W6-2: Ribbon renderers of this program's particles, built on the GPU after each step.

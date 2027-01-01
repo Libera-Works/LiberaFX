@@ -1,9 +1,10 @@
 // A GPU particle program as an asset (#139): Core reads and checks the program (liberafx/engine/Gpu/LbGpuPayload.h);
-// this file only turns Core's Program into the asset's saved fields and resolves its textures to UTexture2D.
+// this file finds its textures and makes the steps that the draws take.
 #include "LiberaGpuEffectAsset.h"
 #include "LiberaGpuShaders.h"
-#include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
+#include "liberafx/engine/Gpu/LbGpuParticleLayout.h"
 #include "Engine/Texture2D.h"
+#include "Misc/DataValidation.h"
 #include "UObject/Package.h"
 #include "UObject/SoftObjectPath.h"
 
@@ -96,69 +97,44 @@ bool RenderStep(const lbgpu::Renderer& renderer, FLiberaGpuFlowStep& step)
     return true;
 }
 
-FLiberaGpuTopologyDraw TopologyDraw(const lbgpu::TopologyDraw& source)
+// What the asset holds of a program beside the program itself: its steps and, at their slots, its engine textures.
+bool ReadFlow(const lbgpu::Program& program, TArray<FLiberaGpuFlowStep>& flow, FString& error)
 {
-    auto draw = FLiberaGpuTopologyDraw{};
-    draw.NodeId = LiberaGpuGuid(source.nodeId);
-    draw.Rule = static_cast<uint32>(source.rule);
-    draw.TrailPoints = source.trailPoints;
-    draw.MaxAge = source.maxAge;
-    draw.MaxSegment = source.maxSegment;
-    draw.TailWidth = source.tailWidth;
-    draw.TailAlpha = source.tailAlpha;
-    draw.MinDistance = source.minDistance;
-    draw.MaxLength = source.maxLength;
-    draw.ExposureCompensation = source.exposureCompensation;
-    draw.Subdivisions = source.subdivisions;
-    draw.Curve = source.curve;
-    draw.Center = FVector3f(source.center[0], source.center[1], source.center[2]);
-    draw.Width = source.width;
-    draw.Tint = FLinearColor(source.tint[0], source.tint[1], source.tint[2], source.tint[3]);
-    draw.bCameraFacing = source.cameraFacing;
-    draw.bCrossRibbon = source.crossRibbon;
-    draw.bLoop = source.loop;
-    draw.bDirect = source.direct;
-    draw.Up = FVector3f(source.up[0], source.up[1], source.up[2]);
-    draw.UvMode = source.uvMode;
-    draw.Uv = FVector4f(source.uv[0], source.uv[1], source.uv[2], source.uv[3]);
-    draw.SizeScale = source.sizeScale;
-    draw.Radius = source.radius;
-    draw.MaxNeighbors = source.maxNeighbors;
-    draw.MaxDistance = source.maxDistance;
-    draw.Metric = source.metric;
-    draw.Falloff = source.falloff;
-    draw.Aggregate = source.aggregate;
-    draw.Passes = source.passes;
-    draw.BlendWeight = source.blendWeight;
-    draw.bIncludeSelf = source.includeSelf;
-    draw.FilterLength = source.filterLength;
-    if (source.custom)
+    for (const auto* kind : {TEXT("Spawn"), TEXT("Update")})
     {
-        const auto& custom = *source.custom;
-        draw.CustomPacket = TArray<uint8>(custom.packet.data(), static_cast<int32>(custom.packet.size()));
-        draw.CustomStride = custom.stride;
-        draw.CustomLinkTo = custom.linkTo;
-        draw.CustomWidth = custom.width;
-        draw.CustomColor = custom.color;
-        draw.bCustomWrap = custom.wrap;
-        for (const auto& input : custom.inputs) draw.CustomInputs.Add(FVector4f(input[0], input[1], input[2], input[3]));
+        auto& step = flow.AddDefaulted_GetRef();
+        step.Kind = kind;
+        step.Index = flow.Num() - 1;
     }
-    if (source.drawMatrix)
-        for (const auto& row : *source.drawMatrix) draw.DrawRows.Add(LiberaGpuGuid(row));
-    if (source.look)
-        for (const auto& node : *source.look) draw.LookNodes.Add(LiberaGpuGuid(node));
-    if (source.renderGraph)
+    for (const auto& renderer : program.renderers)
     {
-        draw.RenderPacket = TArray<uint8>(source.renderGraph->packet.data(), static_cast<int32>(source.renderGraph->packet.size()));
-        draw.RenderStride = source.renderGraph->stride;
+        if (!RenderStep(renderer, flow.AddDefaulted_GetRef()))
+        {
+            error = FString::Printf(TEXT("Unknown GPU renderer kind %u."), static_cast<uint32>(renderer.kind));
+            return false;
+        }
     }
-    draw.bPublishOnly = source.publishOnly;
-    draw.Links = source.links;
-    draw.Constraint = source.constraint;
-    draw.Group = source.group;
-    draw.SurfaceSet = source.surfaceSet;
-    draw.LodEntry = source.target.levels;
-    return draw;
+    for (auto& step : flow) step.ParticleLayout = program.particleLayout;
+    return true;
+}
+
+bool ReadBundle(TConstArrayView<uint8> bundle, std::shared_ptr<const lbgpu::Program>& out, FString& error)
+{
+    const auto program = std::make_shared<lbgpu::Program>();
+    auto describeError = liberafx::draw::DescribeError{};
+    if (lbgpu::readGpuProgram(bundle.GetData(), static_cast<std::size_t>(bundle.Num()), *program, &describeError) != liberafx::Result::Ok)
+    {
+        error = Utf8Text(describeError.message);
+        return false;
+    }
+    out = program;
+    return true;
+}
+
+// Whether the engine has to find a texture for this slot.
+bool NeedsTexture(const lbgpu::Resource& resource)
+{
+    return !resource.producer && resource.kind != lbgpu::ResourceKind::SceneDepth && resource.path != "builtin:white";
 }
 }
 
@@ -179,7 +155,7 @@ FLiberaGpuFieldSource LiberaGpuFieldSourceFrom(const std::optional<liberafx::gpu
     return output;
 }
 
-static FLiberaGpuPointSetPublishDesc PublishFrom(const lbgpu::PointSetPublish& publish)
+FLiberaGpuPointSetPublishDesc LiberaGpuPointSetPublishFrom(const lbgpu::PointSetPublish& publish)
 {
     auto desc = FLiberaGpuPointSetPublishDesc{};
     desc.Set = publish.set;
@@ -193,10 +169,23 @@ static FLiberaGpuPointSetPublishDesc PublishFrom(const lbgpu::PointSetPublish& p
     return desc;
 }
 
+FLiberaGpuParticleFieldGather LiberaGpuParticleFieldFrom(const lbgpu::ParticleField& field)
+{
+    auto gather = FLiberaGpuParticleFieldGather{};
+    gather.Field = static_cast<int32>(field.field);
+    gather.BoxMin = FVector(field.boxMin[0], field.boxMin[1], field.boxMin[2]);
+    gather.Cell = field.cell;
+    gather.Dims = FIntVector(static_cast<int32>(field.dims[0]), static_cast<int32>(field.dims[1]), static_cast<int32>(field.dims[2]));
+    gather.Channel = static_cast<int32>(field.channel);
+    gather.CustomOffset = static_cast<int32>(field.customOffset);
+    gather.CustomWidth = static_cast<int32>(field.customWidth);
+    return gather;
+}
+
 TArray<FLiberaGpuFluidSurfaceEvents> LiberaGpuFluidSurfaceEventsFrom(const std::vector<liberafx::gpu_payload::SurfaceEvents>& events)
 {
     auto output = TArray<FLiberaGpuFluidSurfaceEvents>{};
-    for (const auto& item : events) output.Add({PublishFrom(item.publish), item.events.amount, item.events.fromSpeed});
+    for (const auto& item : events) output.Add({LiberaGpuPointSetPublishFrom(item.publish), item.events.amount, item.events.fromSpeed});
     return output;
 }
 
@@ -227,8 +216,7 @@ ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, TCo
     return asset;
 }
 
-ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, const liberafx::gpu_payload::Program& program,
-    FTextureResolver resolve, FString& error)
+ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, FProgram program, FTextureResolver resolve, FString& error)
 {
     if (!IsInGameThread() || (outer && !IsValid(outer)))
     {
@@ -236,7 +224,7 @@ ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, con
         return nullptr;
     }
     auto asset = NewObject<ULiberaGpuEffectAsset>(outer ? outer : GetTransientPackage());
-    if (!asset->ImportProgram(program, resolve, error))
+    if (!asset->SetProgram(MoveTemp(program), resolve, error))
     {
         asset->MarkAsGarbage();
         return nullptr;
@@ -251,151 +239,88 @@ bool ULiberaGpuEffectAsset::ImportBundle(TConstArrayView<uint8> bundle, FString&
         error = TEXT("GPU bundle is too large or import is not on the game thread.");
         return false;
     }
-    auto program = lbgpu::Program{};
-    auto describeError = liberafx::draw::DescribeError{};
-    if (lbgpu::readGpuProgram(bundle.GetData(), static_cast<std::size_t>(bundle.Num()), program, &describeError) != liberafx::Result::Ok)
-    {
-        error = Utf8Text(describeError.message);
-        return false;
-    }
+    auto program = FProgram{};
     // A standalone bundle names its textures by engine object path.
-    return ImportProgram(program, [](const FString& path) -> UTexture2D*
-    {
-        return FSoftObjectPath(path).IsValid() ? LoadObject<UTexture2D>(nullptr, *path) : nullptr;
-    }, error);
+    if (!ReadBundle(bundle, program, error) || !SetProgram(MoveTemp(program), [](const FString& path) -> UTexture2D*
+        {
+            return FSoftObjectPath(path).IsValid() ? LoadObject<UTexture2D>(nullptr, *path) : nullptr;
+        }, error))
+        return false;
+    Bundle = TArray<uint8>(bundle);
+    return true;
 }
 
-bool ULiberaGpuEffectAsset::ImportProgram(const liberafx::gpu_payload::Program& program, FTextureResolver resolve, FString& error)
+bool ULiberaGpuEffectAsset::SetProgram(FProgram program, FTextureResolver resolve, FString& error)
 {
-    if (!IsInGameThread() || program.capacity < 1 || program.capacity > uint32(MAX_int32))
+    if (!IsInGameThread() || !program || program->capacity < 1 || program->capacity > uint32(MAX_int32))
     {
         error = TEXT("GPU program import is not on the game thread or its capacity is out of range.");
         return false;
     }
-    auto newKernels = TArray<FLiberaGpuKernelPacket>{};
     auto newFlow = TArray<FLiberaGpuFlowStep>{};
-    for (auto stage = 0; stage < 2; ++stage)
+    if (!ReadFlow(*program, newFlow, error)) return false;
+    auto newTextures = TArray<TObjectPtr<UTexture2D>>{};
+    for (const auto& resource : program->resources)
     {
-        const auto& kernel = program.kernels[stage];
-        auto packet = FLiberaGpuKernelPacket{};
-        packet.Id = Utf8Text(kernel.id);
-        packet.bUpdate = stage == static_cast<int32>(lbgpu::Stage::Update);
-        packet.Bytes = TArray<uint8>(kernel.packet.data(), static_cast<int32>(kernel.packet.size()));
-        auto step = FLiberaGpuFlowStep{};
-        step.Kind = packet.bUpdate ? TEXT("Update") : TEXT("Spawn");
-        step.Id = packet.Id;
-        step.Index = stage;
-        newKernels.Add(MoveTemp(packet));
-        newFlow.Add(MoveTemp(step));
-    }
-    for (const auto& renderer : program.renderers)
-    {
-        if (RenderStep(renderer, newFlow.AddDefaulted_GetRef())) continue;
-        error = FString::Printf(TEXT("Unknown GPU renderer kind %u."), static_cast<uint32>(renderer.kind));
-        return false;
-    }
-    // Resources in slot order: engine textures resolve here; generated ones bind to their producer at spawn.
-    auto newTextures = TArray<FLiberaGpuTextureBinding>{};
-    for (const auto& resource : program.resources)
-    {
-        auto binding = FLiberaGpuTextureBinding{};
-        binding.Id = Utf8Text(resource.id);
-        if (resource.producer)
+        auto& texture = newTextures.AddDefaulted_GetRef();
+        if (!NeedsTexture(resource)) continue;
+        const auto path = Utf8Text(resource.path);
+        texture = resolve(path);
+        if (!texture)
         {
-            binding.GeneratedProducerNodeId = LiberaGpuGuid(*resource.producer).ToString(EGuidFormats::DigitsWithHyphens);
-            binding.GeneratedOutput = uint32(resource.output);
-        }
-        else if (resource.kind == lbgpu::ResourceKind::SceneDepth)
-            binding.bSceneDepth = true;
-        else if (resource.path == "builtin:white")
-            binding.bBuiltinWhite = true;
-        else
-        {
-            const auto path = Utf8Text(resource.path);
-            binding.Texture = resolve(path);
-            if (!binding.Texture)
-            {
-                error = FString::Printf(TEXT("GPU texture not found or wrong type: %s"), *path);
-                return false;
-            }
-        }
-        newTextures.Add(MoveTemp(binding));
-    }
-    auto newTopologyDraws = TArray<FLiberaGpuTopologyDraw>{};
-    for (const auto& source : program.topologyDraws)
-    {
-        auto draw = TopologyDraw(source);
-        draw.bSurface = !source.publishOnly && source.surface();
-        draw.ValueRows = source.valueRows;
-        draw.PointValues = TArray<uint32>(source.pointValues.data(), static_cast<int32>(source.pointValues.size()));
-        draw.SurfaceVertices = draw.bSurface ? source.surfaceVertices(program.capacity) : 0u;
-        newTopologyDraws.Add(MoveTemp(draw));
-    }
-    auto newParticleFields = TArray<FLiberaGpuParticleFieldGather>{};
-    for (const auto& field : program.particleFields)
-    {
-        auto gather = FLiberaGpuParticleFieldGather{};
-        gather.Field = static_cast<int32>(field.field);
-        gather.BoxMin = FVector(field.boxMin[0], field.boxMin[1], field.boxMin[2]);
-        gather.Cell = field.cell;
-        gather.Dims = FIntVector(static_cast<int32>(field.dims[0]), static_cast<int32>(field.dims[1]), static_cast<int32>(field.dims[2]));
-        gather.Channel = static_cast<int32>(field.channel);
-        gather.CustomOffset = static_cast<int32>(field.customOffset);
-        gather.CustomWidth = static_cast<int32>(field.customWidth);
-        newParticleFields.Add(gather);
-    }
-    // #140: Core checked the capacities against the program; the snapshot walks exactly the buffers the runtime builds.
-    auto newPointSetPublishes = TArray<FLiberaGpuPointSetPublishDesc>{};
-    for (const auto& publish : program.pointSetPublishes)
-    {
-        const auto desc = PublishFrom(publish);
-        const auto slots = desc.Topology < 0 ? program.capacity * liberafx::gpu_point_set::publishCopies(desc.Events)
-            : newTopologyDraws.IsValidIndex(desc.Topology) && newTopologyDraws[desc.Topology].bPublishOnly
-                ? newTopologyDraws[desc.Topology].PointCapacity(static_cast<int32>(program.capacity)) : 0u;
-        if (slots == 0 || slots != desc.Slots || desc.RegionWords == 0)
-        {
-            error = TEXT("GPU Point Set publish does not match its particles or publish-only topology.");
+            error = FString::Printf(TEXT("GPU texture not found or wrong type: %s"), *path);
             return false;
         }
-        newPointSetPublishes.Add(desc);
     }
-    auto newConstraints = TArray<FLiberaGpuConstraints>{};
-    for (const auto& c : program.constraints)
-    {
-        auto& constraint = newConstraints.AddDefaulted_GetRef();
-        constraint.Iterations = c.iterations;
-        constraint.Substeps = c.substeps;
-        constraint.Compliance = c.compliance;
-        constraint.BendCompliance = c.bendCompliance;
-        constraint.Damping = c.damping;
-        constraint.BreakStretch = c.breakStretch;
-        constraint.IdOffset = c.idOffset;
-        constraint.PrevOffset = c.prevOffset;
-        constraint.RestOffset = c.restOffset;
-        constraint.InvMassOffset = c.invMassOffset;
-        constraint.LinkOffset = c.linkOffset;
-        constraint.RestScaleOffset = c.restScaleOffset;
-        constraint.TensionOffset = c.tensionOffset;
-        constraint.CollideRadius = c.collideRadius;
-        constraint.CollideFriction = c.collideFriction;
-        for (auto index = 0u; index < c.shapeCount * 2; ++index)
-            constraint.Shapes.Emplace(c.shapes[index * 4], c.shapes[index * 4 + 1], c.shapes[index * 4 + 2], c.shapes[index * 4 + 3]);
-    }
-    Capacity = static_cast<int32>(program.capacity);
-    BatchFallback = liberafx::gpu_batch::programFallback(program); // #274
-    AuthoredSpawnRate = program.spawnRate ? static_cast<float>(*program.spawnRate) : -1.0f;
-    bDynamicSpawnRate = program.dynamicSpawnRate;
-    ContentHash = Utf8Text(program.contentHash);
-    Kernels = MoveTemp(newKernels);
-    Textures = MoveTemp(newTextures);
+    Program = MoveTemp(program);
     Flow = MoveTemp(newFlow);
-    TopologyDraws = MoveTemp(newTopologyDraws);
-    FieldSource = LiberaGpuFieldSourceFrom(program.fieldSource);
-    ParticleFields = MoveTemp(newParticleFields);
-    PointSetPublishes = MoveTemp(newPointSetPublishes);
-    EventSpawnSet = program.eventSpawn ? program.eventSpawn->set : 0u; // #212
-    EventSpawnPerEvent = program.eventSpawn ? program.eventSpawn->perEvent : 0u;
-    Constraints = MoveTemp(newConstraints);
+    Textures = MoveTemp(newTextures);
+    Bundle.Reset();
     error.Reset();
     return true;
 }
+
+void ULiberaGpuEffectAsset::PostLoad()
+{
+    Super::PostLoad();
+    auto program = FProgram{};
+    auto flow = TArray<FLiberaGpuFlowStep>{};
+    if (Bundle.IsEmpty() || !ReadBundle(Bundle, program, LoadError) || !ReadFlow(*program, flow, LoadError)) return;
+    Program = MoveTemp(program);
+    Flow = MoveTemp(flow);
+}
+
+bool ULiberaGpuEffectAsset::ValidateProgram(FString& error) const
+{
+    if (!Program)
+    {
+        error = LoadError.IsEmpty()
+            ? FString(TEXT("This GPU effect has no program: it is empty, or an older version saved it. Import its .lfxgpu file again.")) : LoadError;
+        return false;
+    }
+    auto bytes = liberafx::gpu::gpuParticleStorageBytes(Program->capacity, Program->particleLayout);
+    bytes += uint64(Program->capacity) * FMath::Max(Program->kernels[0].registers, Program->kernels[1].registers) * 4;
+    for (const auto& kernel : Program->kernels) bytes += kernel.packet.size();
+    if (bytes > MaximumGpuBytes)
+    {
+        error = TEXT("Combined GPU particle, register, and instruction buffer budget exceeded.");
+        return false;
+    }
+    for (std::size_t slot = 0; slot < Program->resources.size(); ++slot)
+        if (NeedsTexture(Program->resources[slot]) && (!Textures.IsValidIndex(int32(slot)) || !Textures[int32(slot)]))
+        {
+            error = TEXT("Missing GPU texture dependency.");
+            return false;
+        }
+    return true;
+}
+
+#if WITH_EDITOR
+EDataValidationResult ULiberaGpuEffectAsset::IsDataValid(FDataValidationContext& context) const
+{
+    FString error;
+    if (ValidateProgram(error)) return EDataValidationResult::Valid;
+    context.AddError(FText::FromString(error));
+    return EDataValidationResult::Invalid;
+}
+#endif

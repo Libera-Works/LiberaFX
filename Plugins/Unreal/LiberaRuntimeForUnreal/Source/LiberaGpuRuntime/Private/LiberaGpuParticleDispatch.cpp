@@ -165,7 +165,7 @@ auto FLiberaGpuState::NeedsPoolSlot() const -> bool
 void FLiberaGpuState::TakePoolSlot(FRDGBuilder& graph)
 {
     if (!NeedsPoolSlot()) return;
-    ParticleResources->PoolSlot = LiberaGpuAllocatePoolSlot(graph, uint32(Capacity), ParticleLayout, MaximumRegisters, Kernels);
+    ParticleResources->PoolSlot = LiberaGpuAllocatePoolSlot(graph, uint32(Capacity), ParticleLayout, MaximumRegisters, Program->kernels);
     ParticleResources->PreviousParticles = nullptr; // #250: new particles have no previous step
     ParticleResources->bBlended = false;
 }
@@ -175,11 +175,11 @@ void FLiberaGpuState::BindPrograms(FRDGBuilder& graph)
     // Program packets are immutable scope inputs, not per-payload scratch.
     // Binding another payload must not append duplicate program resources.
     if (!Programs.IsEmpty()) return;
-    Programs.Reserve(Kernels.Num());
-    for (const auto& kernel : Kernels)
+    for (const auto& kernel : Program->kernels)
     {
+        if (kernel.packet.empty()) continue; // tests have programs with one kernel
         auto program = CreateStructuredBuffer(graph, TEXT("LiberaGpu.Program"), 16,
-            kernel.Bytes.Num() / 16, kernel.Bytes.GetData(), kernel.Bytes.Num());
+            uint32(kernel.packet.size() / 16), kernel.packet.data(), kernel.packet.size());
         Programs.Add(graph.ConvertToExternalBuffer(program));
     }
 }
@@ -271,8 +271,9 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     }
     // #108, #469: Begin and the links of the first Constraint after Spawn, the Constraints after Update, each further one behind its
     // links (one transient scratch a step, one persistent Links buffer).
-    auto constraintBuffers = Constraints.IsEmpty() ? FLiberaGpuConstraintBuffers{}
-        : CreateLiberaGpuConstraintBuffers(graph, Constraints, ConstraintLinks, uint32(Capacity));
+    const auto& constraints = Program->constraints;
+    auto constraintBuffers = constraints.empty() ? FLiberaGpuConstraintBuffers{}
+        : CreateLiberaGpuConstraintBuffers(graph, constraints, ConstraintLinks, uint32(Capacity));
     // Solve writes the links it breaks after the particle events, when an Event Points set reads them.
     constraintBuffers.BreakEvents = eventCopies == liberafx::gpu_point_set::kLbLinkEventCopies
         ? uint32(Capacity) * liberafx::gpu_point_set::kLbEventCopies : 0u;
@@ -283,7 +284,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     const auto linkConstraint = [&](int32 constraint)
     {
         AddTopologyPasses(graph, particles, nullptr, frame.ScopeTime, ELiberaGpuTopologyStage::All, constraint);
-        AddLiberaGpuConstraintLinkPasses(graph, Constraints, constraint, constraintBuffers, constraintStep, Topologies);
+        AddLiberaGpuConstraintLinkPasses(graph, constraints, constraint, constraintBuffers, constraintStep, Topologies);
     };
     // Spawn and Update, with the solver between and behind them.
     auto fieldMappings = TStaticArray<FVector4f, FLiberaGpuEffectValues::FieldMappingsRowCount>{};
@@ -324,7 +325,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         inputs.Add(inputs.Buffers.fieldMappings, {buffers[made.fieldMappings]});
         values.clearEvents = 0;
     };
-    if (Constraints.IsEmpty() || !updates)
+    if (constraints.empty() || !updates)
     {
         record(spawns && updates ? step_work::ParticleStepPart::All : spawns ? step_work::ParticleStepPart::Spawn : step_work::ParticleStepPart::Update);
     }
@@ -332,13 +333,13 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     {
         record(step_work::ParticleStepPart::Spawn);
         constraintBuffers.Events = events;
-        AddLiberaGpuConstraintBeginPass(graph, Constraints, constraintBuffers, constraintStep);
+        AddLiberaGpuConstraintBeginPass(graph, constraints, constraintBuffers, constraintStep);
         linkConstraint(0);
         record(step_work::ParticleStepPart::Update);
-        for (auto constraint = 0; constraint < Constraints.Num(); ++constraint)
+        for (auto constraint = 0; constraint < int32(constraints.size()); ++constraint)
         {
             if (constraint > 0) linkConstraint(constraint);
-            AddLiberaGpuConstraintSolvePasses(graph, Constraints, constraint, constraintBuffers, constraintStep);
+            AddLiberaGpuConstraintSolvePasses(graph, constraints, constraint, constraintBuffers, constraintStep);
         }
     }
     if (eventSpawn && frame.EventSpawnDrops) resourceOwner->ReadEventSpawnDrops(graph, spawnState, *frame.EventSpawnDrops); // #399

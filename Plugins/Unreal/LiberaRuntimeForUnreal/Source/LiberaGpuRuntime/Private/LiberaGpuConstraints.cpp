@@ -4,7 +4,7 @@
 #include "LiberaGpuTopology.h"
 #include "LiberaGpuWork.h"
 
-FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph, const TArray<FLiberaGpuConstraints>& constraints,
+FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph, const std::vector<liberafx::gpu_payload::Constraints>& constraints,
     TRefCountPtr<FRDGPooledBuffer>& links, uint32 capacity)
 {
     auto buffers = FLiberaGpuConstraintBuffers{};
@@ -24,8 +24,9 @@ FLiberaGpuConstraintBuffers CreateLiberaGpuConstraintBuffers(FRDGBuilder& graph,
     buffers.EmptyWords = graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(4, 2), TEXT("LiberaGpu.ConstraintNoSegments"));
     AddClearUAVPass(graph, graph.CreateUAV(buffers.EmptyWords), 0u);
     for (const auto& constraint : constraints)
-        buffers.Shapes.Add(constraint.Shapes.IsEmpty() ? nullptr
-            : CreateStructuredBuffer(graph, TEXT("LiberaGpu.ConstraintShapes"), constraint.Shapes));
+        buffers.Shapes.Add(constraint.shapeCount == 0 ? nullptr
+            : CreateStructuredBuffer(graph, TEXT("LiberaGpu.ConstraintShapes"), sizeof(FVector4f), constraint.shapeCount * 2,
+                constraint.shapes.data(), constraint.shapeCount * 2 * sizeof(FVector4f)));
     return buffers;
 }
 
@@ -37,24 +38,24 @@ struct FLiberaGpuConstraintWork
     liberafx::gpu_work::ConstraintBuffers Buffers;
     TArray<FLiberaGpuWorkInput, TInlineAllocator<16, FRDGArrayAllocator>> Given;
 
-    FLiberaGpuConstraintWork(const FLiberaGpuConstraints& c, int32 index, const FLiberaGpuConstraintBuffers& buffers, const FLiberaGpuConstraintStep& step)
+    FLiberaGpuConstraintWork(const liberafx::gpu_payload::Constraints& c, int32 index, const FLiberaGpuConstraintBuffers& buffers, const FLiberaGpuConstraintStep& step)
     {
-        Settings.iterations = c.Iterations;
-        Settings.substeps = c.Substeps;
-        Settings.idOffset = c.IdOffset;
-        Settings.prevOffset = c.PrevOffset;
-        Settings.restOffset = c.RestOffset;
-        Settings.invMassOffset = c.InvMassOffset;
-        Settings.linkOffset = c.LinkOffset;
-        Settings.restScaleOffset = c.RestScaleOffset;
-        Settings.tensionOffset = c.TensionOffset;
-        Settings.shapeCount = uint32(c.Shapes.Num() / 2);
-        Settings.compliance = c.Compliance;
-        Settings.bendCompliance = c.BendCompliance;
-        Settings.damping = c.Damping;
-        Settings.breakStretch = c.BreakStretch;
-        Settings.collideRadius = c.CollideRadius;
-        Settings.collideFriction = c.CollideFriction;
+        Settings.iterations = c.iterations;
+        Settings.substeps = c.substeps;
+        Settings.idOffset = c.idOffset;
+        Settings.prevOffset = c.prevOffset;
+        Settings.restOffset = c.restOffset;
+        Settings.invMassOffset = c.invMassOffset;
+        Settings.linkOffset = c.linkOffset;
+        Settings.restScaleOffset = c.restScaleOffset;
+        Settings.tensionOffset = c.tensionOffset;
+        Settings.shapeCount = c.shapeCount;
+        Settings.compliance = c.compliance;
+        Settings.bendCompliance = c.bendCompliance;
+        Settings.damping = c.damping;
+        Settings.breakStretch = c.breakStretch;
+        Settings.collideRadius = c.collideRadius;
+        Settings.collideFriction = c.collideFriction;
         Step.capacity = step.Capacity;
         Step.particleLayout = step.ParticleLayout;
         Step.spawnTotal = step.SpawnTotal;
@@ -75,17 +76,17 @@ static liberafx::gpu_work::Builder& ConstraintBuilder()
     return builder;
 }
 
-void AddLiberaGpuConstraintBeginPass(FRDGBuilder& graph, const TArray<FLiberaGpuConstraints>& constraints,
+void AddLiberaGpuConstraintBeginPass(FRDGBuilder& graph, const std::vector<liberafx::gpu_payload::Constraints>& constraints,
     const FLiberaGpuConstraintBuffers& buffers, const FLiberaGpuConstraintStep& step)
 {
-    if (constraints.IsEmpty()) return;
+    if (constraints.empty()) return;
     const auto work = FLiberaGpuConstraintWork(constraints[0], 0, buffers, step);
     auto& builder = ConstraintBuilder();
     liberafx::gpu_work::addConstraintBegin(builder, work.Settings, work.Step, work.Buffers);
     AddLiberaGpuWork(graph, builder.view(), work.Given, nullptr, step.ProfileName);
 }
 
-void AddLiberaGpuConstraintSolvePasses(FRDGBuilder& graph, const TArray<FLiberaGpuConstraints>& constraints, int32 index,
+void AddLiberaGpuConstraintSolvePasses(FRDGBuilder& graph, const std::vector<liberafx::gpu_payload::Constraints>& constraints, int32 index,
     const FLiberaGpuConstraintBuffers& buffers, const FLiberaGpuConstraintStep& step)
 {
     RDG_EVENT_SCOPE(graph, "LiberaGpu.Constraints");
@@ -95,7 +96,7 @@ void AddLiberaGpuConstraintSolvePasses(FRDGBuilder& graph, const TArray<FLiberaG
     AddLiberaGpuWork(graph, builder.view(), work.Given, nullptr, step.ProfileName);
 }
 
-void AddLiberaGpuConstraintLinkPasses(FRDGBuilder& graph, const TArray<FLiberaGpuConstraints>& constraints, int32 index,
+void AddLiberaGpuConstraintLinkPasses(FRDGBuilder& graph, const std::vector<liberafx::gpu_payload::Constraints>& constraints, int32 index,
     const FLiberaGpuConstraintBuffers& buffers, const FLiberaGpuConstraintStep& step, const TArray<FLiberaGpuTopology>& topologies)
 {
     RDG_EVENT_SCOPE(graph, "LiberaGpu.ConstraintLinks");
@@ -103,13 +104,13 @@ void AddLiberaGpuConstraintLinkPasses(FRDGBuilder& graph, const TArray<FLiberaGp
     auto gathers = TArray<liberafx::gpu_work::ConstraintGather, TInlineAllocator<4, FRDGArrayAllocator>>{};
     for (const auto& topology : topologies)
     {
-        if (topology.Draw.Links == 0 || int32(topology.Draw.Constraint) != index || !topology.bBuilt ||
+        if (topology.Draw->links == 0 || int32(topology.Draw->constraint) != index || !topology.bBuilt ||
             !topology.Points || !topology.Segments || !topology.Counters) continue;
         const auto first = uint32(work.Given.Num());
         for (const auto& buffer : {topology.Points, topology.Segments, topology.Counters}) work.Given.Add({graph.RegisterExternalBuffer(buffer), nullptr});
         // The build's capacities, never an RDG/pool size (which rounds up).
         gathers.Add({first, first + 1, first + 2, topology.Segments->Desc.NumElements, topology.Points->Desc.NumElements / 3,
-            topology.Draw.Links == 2 ? 1u : 0u});
+            topology.Draw->links == 2 ? 1u : 0u});
     }
     auto& builder = ConstraintBuilder();
     liberafx::gpu_work::addConstraintLinks(builder, work.Settings, work.Step, work.Buffers, gathers.GetData(), uint32(gathers.Num()));

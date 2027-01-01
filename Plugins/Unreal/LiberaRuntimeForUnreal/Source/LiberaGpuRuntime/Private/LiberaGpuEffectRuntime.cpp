@@ -215,10 +215,10 @@ public:
             {
                 const auto& topology = State->Topologies[index];
                 // #140: built only for Topology Points, never drawn; #181: a surface draws with its material elsewhere.
-                if (topology.Draw.bPublishOnly || topology.Draw.bSurface || !lodDraws(topology.Draw.LodEntry)) continue;
+                if (topology.Draw->publishOnly || topology.IsSurface() || !lodDraws(topology.Draw->target.levels)) continue;
                 const auto render = State->RenderView(view, topologyStep);
                 AddLiberaGpuTopologyDrawPass(graph, view, topology, render, output.Texture, output.ViewRect, *State->ProfileName,
-                    LiberaCompensatedLight(light, topology.Draw.ExposureCompensation));
+                    LiberaCompensatedLight(light, topology.Draw->exposureCompensation));
             }
         }
         if (State->bFluid2D && State->bFluidVisible && State->FluidOutput)
@@ -486,19 +486,18 @@ bool ULiberaGpuEffectRuntime::IsFluid3D() const
     return Fluid3DConfiguration.IsValid();
 }
 
-bool ULiberaGpuEffectRuntime::BindGeneratedTexture(const FString& resourceId,
+bool ULiberaGpuEffectRuntime::BindGeneratedTexture(int32 slot,
     ULiberaGpuEffectRuntime* producer, liberafx::gpu_payload::GeneratedOutput output)
 {
     check(IsInGameThread());
-    const auto* binding = Effect ? Effect->GetTextures().FindByPredicate(
-        [&](const auto& texture) { return texture.Id == resourceId && texture.IsGenerated(); }) : nullptr;
-    if (!binding || !producer || !producer->State || !producer->State->bFluid2D ||
-        output != binding->GetGeneratedOutput())
+    const auto program = Effect ? Effect->GetProgram() : ULiberaGpuEffectAsset::FProgram{};
+    if (!program || slot < 0 || slot >= int32(program->resources.size()) || !program->resources[slot].producer || !producer || !producer->State || !producer->State->bFluid2D ||
+        output != program->resources[slot].output)
     {
         LastError = TEXT("Generated GPU texture binding is invalid or its producer is inactive.");
         return false;
     }
-    GeneratedTextureSources.Add(resourceId, producer->State);
+    GeneratedTextureSources.Add(slot, producer->State);
     LastError.Reset();
     return true;
 }
@@ -511,7 +510,7 @@ bool ULiberaGpuEffectRuntime::ConfigureEmitter(float emitterSpawnRate, int32 see
         return false;
     }
     InvalidateParticleScope();
-    SpawnPerSecond = Effect && Effect->GetAuthoredSpawnRate() >= 0 ? Effect->GetAuthoredSpawnRate() : emitterSpawnRate;
+    SpawnPerSecond = Effect && Effect->GetProgram() && Effect->GetProgram()->spawnRate ? float(*Effect->GetProgram()->spawnRate) : emitterSpawnRate;
     DynamicSpawnRate = -1;
     EmitterSeed = seed;
     bCanonicalSimulation = canonicalSimulation;
@@ -726,7 +725,7 @@ bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, 
 bool ULiberaGpuEffectRuntime::SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms)
 {
     check(IsInGameThread());
-    if (!Effect || transforms.Num() != Effect->GetTopologyDraws().Num())
+    if (!Effect || !Effect->GetProgram() || transforms.Num() != int32(Effect->GetProgram()->topologyDraws.size()))
     {
         LastError = TEXT("GPU topology Draw Matrices do not match the program's topology draws.");
         return false;
@@ -757,8 +756,8 @@ void ULiberaGpuEffectRuntime::SetTopologyLook(int32 index, float width, const FL
     ENQUEUE_RENDER_COMMAND(LiberaGpuSetTopologyLook)([state = State, index, width, tint](FRHICommandListImmediate&)
     {
         if (!liberafx::gpu::generationOpen(state->ScopeEpoch) || !state->Topologies.IsValidIndex(index)) return;
-        state->Topologies[index].Draw.Width = width;
-        state->Topologies[index].Draw.Tint = tint;
+        state->Topologies[index].Width = width;
+        state->Topologies[index].Tint = tint;
     });
 }
 
@@ -924,15 +923,14 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
             LastError = Effect ? MoveTemp(error) : TEXT("No GPU effect is assigned.");
             return false;
         }
+        const auto& program = *Effect->GetProgram();
+        state->Program = Effect->GetProgram();
         state->Capacity = Effect->GetCapacity();
-        state->ParticleLayout = Effect->GetParticleLayout();
-        state->BatchFallback = Effect->GetBatchFallback(); // #274
+        state->ParticleLayout = program.particleLayout;
+        state->BatchFallback = liberafx::gpu_batch::programFallback(program); // #274
         // #278: one pool per program, across effects and packages (LiberaGpuPool). Batching off (comparisons) keeps the system's own buffers.
         state->bPooled = GLiberaGpuBatching && state->BatchFallback == liberafx::gpu_batch::Fallback::None;
-        state->Kernels = Effect->GetKernels();
         state->Flow = Effect->GetFlow();
-        for (auto& step : state->Flow) step.ParticleLayout = state->ParticleLayout; // what the draw-side passes read
-        state->Constraints = Effect->GetConstraints();
         state->DrawTransform = DrawTransform;
         state->HostOrigin = HostOrigin;
         state->EffectOrigin = EffectOrigin;
@@ -943,18 +941,19 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
             state->EffectToHost = RenderEffectToHost;
             state->UnitsPerMetre = float(RenderBasis.unitsPerMetre);
         }
-        for (const auto& texture : Effect->GetTextures())
+        for (auto slot = 0; slot < int32(program.resources.size()); ++slot)
         {
+            const auto& resource = program.resources[slot];
             FLiberaGpuRenderTexture binding;
-            binding.bBuiltinWhite = texture.bBuiltinWhite;
-            binding.bGenerated = texture.IsGenerated();
-            binding.bGeneratedFields = texture.GetGeneratedOutput() == liberafx::gpu_payload::GeneratedOutput::Field;
-            binding.bGeneratedStraight = texture.GetGeneratedOutput() == liberafx::gpu_payload::GeneratedOutput::Color;
-            binding.bSceneDepth = texture.bSceneDepth;
-            state->bUsesSceneDepth |= texture.bSceneDepth;
+            binding.bBuiltinWhite = resource.path == "builtin:white";
+            binding.bGenerated = resource.producer.has_value();
+            binding.bGeneratedFields = resource.output == liberafx::gpu_payload::GeneratedOutput::Field;
+            binding.bGeneratedStraight = resource.output == liberafx::gpu_payload::GeneratedOutput::Color;
+            binding.bSceneDepth = resource.kind == liberafx::gpu_payload::ResourceKind::SceneDepth;
+            state->bUsesSceneDepth |= binding.bSceneDepth;
             if (binding.bGenerated)
             {
-                const auto* producer = GeneratedTextureSources.Find(texture.Id);
+                const auto* producer = GeneratedTextureSources.Find(slot);
                 if (!producer || !producer->IsValid())
                 {
                     LastError = TEXT("Generated texture producer is not active in this scope.");
@@ -962,29 +961,30 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
                 }
                 binding.GeneratedOwner = producer->Pin();
             }
-            if (texture.Texture) binding.Reference = texture.Texture->TextureReference.TextureReferenceRHI;
+            if (const auto& texture = Effect->GetTextures()[slot]) binding.Reference = texture->TextureReference.TextureReferenceRHI;
             state->Textures.Add(MoveTemp(binding));
         }
-        for (const auto& kernel : state->Kernels)
-            state->MaximumRegisters = FMath::Max(state->MaximumRegisters, ComponentPacketWord(kernel.Bytes, 16));
-        state->Remembers = liberafx::gpu_work::packetRemembers(state->Kernels[0].Bytes.GetData(), state->Kernels[1].Bytes.GetData());
+        state->MaximumRegisters = FMath::Max(program.kernels[0].registers, program.kernels[1].registers);
+        state->Remembers = liberafx::gpu_work::packetRemembers(program.kernels[0].packet.data(), program.kernels[1].packet.data());
         TopologyValues.Reset();
-        for (const auto& draw : Effect->GetTopologyDraws())
+        for (const auto& draw : program.topologyDraws)
         {
             auto& topology = state->Topologies.AddDefaulted_GetRef();
-            topology.Draw = draw;
+            topology.Draw = &draw;
+            topology.Width = draw.width;
+            topology.Tint = FLinearColor(draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3]);
         }
-        if (Effect->GetFieldSource().IsSource())
+        if (program.fieldSource)
         {
             state->FieldReadback = MakeUnique<FLiberaGpuFieldReadback>();
-            state->FieldReadback->Source = Effect->GetFieldSource();
+            state->FieldReadback->Source = LiberaGpuFieldSourceFrom(program.fieldSource);
         }
-        for (const auto& gather : Effect->GetParticleFields())
-            state->ParticleFields.Add(MakeUnique<FLiberaGpuParticleFieldReadback>(gather));
-        for (const auto& publish : Effect->GetPointSetPublishes())
-            state->PointSetPublishes.Add(MakeShared<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>(publish));
-        state->EventSpawnSet = Effect->GetEventSpawnSet(); // #212
-        state->EventSpawnPerEvent = Effect->GetEventSpawnPerEvent();
+        for (const auto& field : program.particleFields)
+            state->ParticleFields.Add(MakeUnique<FLiberaGpuParticleFieldReadback>(LiberaGpuParticleFieldFrom(field)));
+        for (const auto& publish : program.pointSetPublishes)
+            state->PointSetPublishes.Add(MakeShared<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>(LiberaGpuPointSetPublishFrom(publish)));
+        state->EventSpawnSet = program.eventSpawn ? program.eventSpawn->set : 0u; // #212
+        state->EventSpawnPerEvent = program.eventSpawn ? program.eventSpawn->perEvent : 0u;
     }
     if (State) State->ScopeEpoch->close();
     state->ViewToken.store(RenderViewToken, std::memory_order_relaxed);

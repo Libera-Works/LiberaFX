@@ -5,13 +5,14 @@
 // [s × Capacity, (s + 1) × Capacity); every pass that reads them adds the ParticleBase constant.
 // Render thread only, except where noted.
 #pragma once
+#include <array>
 #include "CoreMinimal.h"
 #include "RenderGraphResources.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Gpu/LbGpuPool.h"
 
 class FRDGBuilder;
-struct FLiberaGpuKernelPacket;
+namespace liberafx::gpu_payload { struct Kernel; }
 
 // A buffer of whole particles. Its elements are the record's rows of 16 bytes, so every record size has the same kind of buffer.
 // layout: which rows a particle has (LbGpuLayout.generated.h).
@@ -44,7 +45,7 @@ struct FLiberaGpuPoolSlot
 // A slot for a system of this program, its particles cleared (dead). Null when no pool takes
 // it: the system has buffers of its own then. registerWords: of one particle.
 auto LiberaGpuAllocatePoolSlot(FRDGBuilder& graph, uint32 capacity, uint32 particleLayout, uint32 registerWords,
-    const TArray<FLiberaGpuKernelPacket>& kernels) -> TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe>;
+    const std::array<liberafx::gpu_payload::Kernel, 2>& kernels) -> TSharedPtr<FLiberaGpuPoolSlot, ESPMode::ThreadSafe>;
 
 // Render thread: frees the chunks that have been empty for the hold.
 void LiberaGpuTrimPools();

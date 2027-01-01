@@ -27,6 +27,12 @@
 
 namespace
 {
+uint32 ComponentPacketWord(const TArray<uint8>& bytes, int32 offset)
+{
+    return uint32(bytes[offset]) | uint32(bytes[offset + 1]) << 8 |
+        uint32(bytes[offset + 2]) << 16 | uint32(bytes[offset + 3]) << 24;
+}
+
 void TestWord(TArray<uint8>& bytes, int32 offset, uint32 value)
 {
     for (auto i = 0; i < 4; ++i) bytes[offset + i] = uint8(value >> (i * 8));
@@ -66,9 +72,25 @@ void TestHeader(TArray<uint8>& bytes, uint32 count, uint32 registerWords, uint32
 }
 
 // Update: Position += (movement, 0, 0) (read, add a pool constant, store); Spawn: no instructions.
-FLiberaGpuKernelPacket TestPacket(bool update, float movement)
+// A kernel as this file makes it; RunsKernels gives it to the state as Core's.
+struct FTestKernel
 {
-    FLiberaGpuKernelPacket packet;
+    FString Id;
+    bool bUpdate = false;
+    TArray<uint8> Bytes;
+};
+
+void RunsKernels(FLiberaGpuState& state, TConstArrayView<FTestKernel> kernels)
+{
+    const auto program = std::make_shared<liberafx::gpu_payload::Program>();
+    for (auto index = 0; index < kernels.Num(); ++index)
+        program->kernels[index].packet.assign(kernels[index].Bytes.GetData(), kernels[index].Bytes.GetData() + kernels[index].Bytes.Num());
+    state.Program = program;
+}
+
+FTestKernel TestPacket(bool update, float movement)
+{
+    FTestKernel packet;
     packet.bUpdate = update;
     packet.Bytes.SetNumZeroed(update ? 64 + 3 * 32 + 16 : 64);
     TestHeader(packet.Bytes, update ? 3 : 0, update ? 8 : 1, update ? 1 : 0, update ? 3 : 0);
@@ -129,8 +151,7 @@ TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe> TestState(float movement)
     auto state = MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>();
     state->Capacity = 1;
     state->MaximumRegisters = 8;
-    state->Kernels.Add(TestPacket(false, 0));
-    state->Kernels.Add(TestPacket(true, movement));
+    RunsKernels(*state, {TestPacket(false, 0), TestPacket(true, movement)});
     FLiberaGpuFlowStep spawn;
     spawn.Kind = TEXT("Spawn");
     spawn.Index = 0;
@@ -316,7 +337,7 @@ TSharedPtr<FJsonObject> LiberaGpuReadReference(const FString& name)
 
 // The compiled kernels of a canonical reference fixture (math, noise, noiseguards): each kernel is evaluated on its own,
 // so the fixture (<name>.kernels.json) is a list of packets, not a program delivery.
-bool LiberaGpuReadKernels(const FString& name, TArray<FLiberaGpuKernelPacket>& kernels, FString& error)
+bool LiberaGpuReadKernels(const FString& name, TArray<FTestKernel>& kernels, FString& error)
 {
     const auto root = LiberaGpuReadReference(name + TEXT(".kernels.json"));
     const TArray<TSharedPtr<FJsonValue>>* values = nullptr;
@@ -365,14 +386,14 @@ FTestParticle LiberaGpuReferenceInput(const TSharedPtr<FJsonObject>& reference)
 }
 
 // Runs one kernel over the inputs.
-bool LiberaGpuEvaluateReferences(const TArray<FLiberaGpuKernelPacket>& kernels, const FString& kernelId,
+bool LiberaGpuEvaluateReferences(const TArray<FTestKernel>& kernels, const FString& kernelId,
     const TArray<FTestParticle>& inputs, TArray<FTestParticle>& outputs)
 {
-    auto kernel = kernels.FindByPredicate([&kernelId](const FLiberaGpuKernelPacket& packet) { return packet.Id == kernelId; });
+    auto kernel = kernels.FindByPredicate([&kernelId](const FTestKernel& packet) { return packet.Id == kernelId; });
     if (!kernel || inputs.IsEmpty()) return false;
     auto state = MakeShared<FLiberaGpuState, ESPMode::ThreadSafe>();
     state->Capacity = inputs.Num();
-    state->Kernels.Add(*kernel);
+    RunsKernels(*state, MakeArrayView(kernel, 1));
     state->MaximumRegisters = ComponentPacketWord(kernel->Bytes, 16);
     state->ParticleLayout = ComponentPacketWord(kernel->Bytes, 52) & 0xffffu;
     FLiberaGpuFlowStep step;
@@ -441,7 +462,7 @@ bool FLiberaGpuExtendedMathTest::RunTest(const FString& parameters)
 {
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5) { AddError(TEXT("Real SM5 GPU required.")); return false; }
     FString error;
-    auto asset = TArray<FLiberaGpuKernelPacket>{};
+    auto asset = TArray<FTestKernel>{};
     const auto read = LiberaGpuReadKernels(TEXT("math"), asset, error);
     auto reference = LiberaGpuReadReference(TEXT("math.reference.json"));
     if (!read || !reference) { AddError(FString::Printf(TEXT("Canonical math fixture unavailable: %s"), *error)); return false; }
@@ -488,7 +509,7 @@ bool FLiberaGpuNoiseReferenceTest::RunTest(const FString& parameters)
 {
     if (GUsingNullRHI || GMaxRHIFeatureLevel < ERHIFeatureLevel::SM5) { AddError(TEXT("Real SM5 GPU required.")); return false; }
     FString error;
-    auto asset = TArray<FLiberaGpuKernelPacket>{};
+    auto asset = TArray<FTestKernel>{};
     const auto read = LiberaGpuReadKernels(TEXT("noise"), asset, error);
     auto reference = LiberaGpuReadReference(TEXT("noise.reference.json"));
     if (!read || !reference) { AddError(FString::Printf(TEXT("Canonical noise fixture unavailable: %s"), *error)); return false; }
@@ -521,7 +542,7 @@ bool FLiberaGpuNoiseReferenceTest::RunTest(const FString& parameters)
         FMath::IsFinite(divergence) && FMath::Abs(divergence) <= reference->GetNumberField(TEXT("divergenceTolerance")));
     TestTrue(TEXT("Noise seed variation is observable"), !curl[TEXT("positive")].Equals(curl[TEXT("seed_one")], tolerance));
 
-    auto guards = TArray<FLiberaGpuKernelPacket>{};
+    auto guards = TArray<FTestKernel>{};
     if (!LiberaGpuReadKernels(TEXT("noiseguards"), guards, error)) { AddError(error); return false; }
     TArray<FTestParticle> guardInput = {LiberaGpuReferenceInput(cases[0]->AsObject())};
     TArray<FTestParticle> guardOutput;

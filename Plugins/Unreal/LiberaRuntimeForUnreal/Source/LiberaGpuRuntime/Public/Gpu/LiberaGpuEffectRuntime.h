@@ -174,7 +174,7 @@ public:
         const FMatrix44f& localToWorld, bool visible, bool automaticPlane = true,
         const FMatrix44f& effectToHost = FMatrix44f::Identity, UTexture2D* texture = nullptr);
     // output: the producer's fluid output, as Core's payload reader gives it (it must match the resource's).
-    bool BindGeneratedTexture(const FString& resourceId, ULiberaGpuEffectRuntime* producer,
+    bool BindGeneratedTexture(int32 slot, ULiberaGpuEffectRuntime* producer,
         liberafx::gpu_payload::GeneratedOutput output);
     bool SetFluidPresentation(const FMatrix44f& localToWorld, bool visible, const FMatrix44f* effectToHost = nullptr);
     bool IsFluid2D() const;
@@ -205,14 +205,14 @@ public:
     // coordinates. Every effect value, Draw Matrix and EffectToHost row is relative to O; the passes that place
     // results in the world add O in double (camera-relative: O + PreViewTranslation, or a double-float origin).
     bool SetEffectOrigin(const FVector& hostOrigin, const FVector& effectOrigin);
-    // #92: each topology draw's own Draw Matrix (effect space, column vectors; one per GetTopologyDraws()
+    // #92: each topology draw's own Draw Matrix (effect space, column vectors; one per Program::topologyDraws
     // entry). Topologies are built in effect world: this times the system's Draw Matrix.
     bool SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms);
     // #562: the Width and the Tint of topology draw `index` in this frame.
     void SetTopologyLook(int32 index, float width, const FLinearColor& tint);
     // #479: the edges that join the particles of topology draw `index` (its SurfaceSet), as of this frame.
     bool SetTopologySurface(int32 index, const std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges);
-    // #413: where each topology draw's strips are seen from their Bounds (one per GetTopologyDraws() entry; unset: not
+    // #413: where each topology draw's strips are seen from their Bounds (one per Program::topologyDraws entry; unset: not
     // measured). Only an effect in an editor's preview calls this.
     void SetTopologyDrawBoxes(const TArray<TOptional<FLiberaGpuDrawBoxPlace>>& places);
     bool SetEmitterTransform(const FMatrix44f& matrix);
@@ -333,7 +333,7 @@ public:
     bool ConsumeDecalRows(const FString& flowId, TArray<float>& rows, int32& stride, int32 slots[6], uint64* outTicket = nullptr);
     bool SetProceduralMaterial(const FLiberaProceduralMaterialBinding& binding, const FString& flowId = FString());
     /// #341: the rows of particle values a point of a GPU Ribbon Renderer has for its Procedural Material
-    /// (GetTopologyDraws() order; 0: it reads none), and the texture WriteTopologySurface copies them to, 256 points a line
+    /// (Program::topologyDraws order; 0: it reads none), and the texture WriteTopologySurface copies them to, 256 points a line
     /// (null without rows). Call on the game thread.
     int32 GetTopologyValueRows(int32 topology) const;
     UTexture* GetTopologyValues(int32 topology);
@@ -423,7 +423,7 @@ private:
     bool EmitterAnchor(FVector3f& anchor) const;
     FVector HostOrigin = FVector::ZeroVector;
     FVector EffectOrigin = FVector::ZeroVector;
-    TMap<FString, TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>> GeneratedTextureSources;
+    TMap<int32, TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>> GeneratedTextureSources;
     // #341: GetTopologyValues, by topology.
     UPROPERTY(Transient)
     TArray<TObjectPtr<UTextureRenderTarget2D>> TopologyValues;
