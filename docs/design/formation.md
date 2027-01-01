@@ -1,6 +1,6 @@
 # Formation (#138)
 
-Status: draft for a decision (2027-01-01). Nothing is built. This replaces the first draft, which compared four editing
+Status: agreed (user, 2027-01-01). Nothing is built; it comes after foundation version 2. This replaces the first draft, which compared four editing
 screens for things without life that only follow the clock.
 
 **Formation gives each particle its own place by the clock, hands a push on to its neighbours, and brings each particle back
@@ -316,9 +316,9 @@ Each ends in a Formation Output.
 - A wave that curls over needs a moving home. Foam is another particle.
 - The number of spikes is the number of members; they do not split when the magnet gets stronger.
 
-## 11. Open
+## 11. Decided (user, 2027-01-01)
 
-1. **Does Stick belong in Formation or in Constraint?** Recommended: Formation. The home moves onto the partner, so leaving and
+1. **Stick belongs in Formation**, not in Constraint. The home moves onto the partner, so leaving and
    coming back need no new rule. In Constraint, the end of a rope or a cloth could stick more easily.
-2. **The size of version 1.** Recommended: the graph, the five arrangements, the seven parts, Merge and Output, CPU and GPU
+2. **The size of version 1:** the graph, the five arrangements, the seven parts, Merge and Output, CPU and GPU
    together. Nesting and Stick follow in version 2.

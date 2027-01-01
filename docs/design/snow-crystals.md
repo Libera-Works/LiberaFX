@@ -112,6 +112,8 @@ the route above: numbers, texture of 256 x 256, one read a pixel. It ran in Pyth
 
 ## Decisions
 
+Agreed (user, 2027-01-01): the two ready-made groups, and the near flakes of `WeatherSnow` become crystals.
+
 | Question | Recommended |
 | --- | --- |
 | Where do the steps run? | At export. No plugin code, the same bytes in every engine |

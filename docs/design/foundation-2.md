@@ -109,6 +109,7 @@ Lines away are the estimates of the survey, made by reading. They are the upper 
 
 **Stop rule of F5:** one engine first (Unreal: its CPU side is the most sensitive). If the sprites of the benchmark scenes get slower than what the measurement can tell apart, or the sprite code of the engine
 does not come under 500 lines, we stop and look at the design again. F6 starts only after that.
+**Changed on 2027-01-01 (section 6, point 11):** F5, F6 and G4 are one piece of work, and the limit of 500 lines gave way to "fewer lines than today in each engine after F6".
 
 ### 2.6 What a game needs, and what the editor needs (user, 2026-12-31)
 
@@ -577,3 +578,8 @@ F8 grows with each step. #609 (asset adapters) fits beside them at any time.
    - The trial F5 writes the smallest draw executor anew and adds only what is missing. It does not cut down the present code.
 9. Taken by recommendation on 2026-12-31, the user can still change them before H3: saved levels and Blueprints get a one-time upgrade when the two components of Unreal become one; the public components for the editor connection
    and the live game go to the development module, with redirects; a GPU effect without a package stays until H3 and then uses the same way as every other effect.
+10. **The last goal (user, 2027-01-01): a new value, a new rule of how particles are born or how time runs, or a new node touches no line of a plugin.** It depends on the node: one that needs something
+    only an engine can do (a new kind of resource, a pass of the engine, its scene) still touches the plugins, and only for that part. The numbers of point 7 stay as a guard, they do not decide.
+11. **F5, F6 and G4 are one piece of work** (user, 2027-01-01), after F2 and F3 are in all three engines. The order of the steps is F2, F3, then this. It begins with a trial in Unreal that looks only at the
+    picture and the time; if sprites get slower than the measurement can tell apart, we stop. Lines are judged after F6: each engine must have fewer than today. *Why:* F5 alone adds lines, because the old
+    sprite code is still needed until F6 (`draw-list.md`, section 9).

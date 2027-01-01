@@ -99,4 +99,4 @@ Taken by the coordinator on 2027-01-01, by recommendation. The user can still ch
 | Who makes the copies? | **Decided:** one shared compute program of Core, so that all engines have the same bits |
 | When? | After F2 and F3 are in all three engines, because it touches the plugins |
 | What comes first? | Measure the time on the graphics card, and count the plugin lines again on the plugins of that day |
-| Near flakes smaller than about 32 pixels fade into a soft dot? | **Open.** It belongs to the snow sample, which waits for the user |
+| Near flakes smaller than about 32 pixels fade into a soft dot? | **Part of the snow sample** (by recommendation, 2027-01-01; the user agreed to the sample, not to this detail); judged on its picture |
