@@ -10,7 +10,7 @@ title: LIBERA FX Carina
 
 Carinaは、船の竜骨という意味です。LIBERA FXのエフェクトは、全部この上に立っています。ここから、自由な航海が始まります。
 
-**LIBERA FX Carina** は、エディターと各エンジンのあいだに立つ言語です。エディターのグラフは Carina のテキストを表示したもので、コンバーターはこのテキストから `.lfxp` パッケージを作ります（全体の流れは[エフェクトが動くしくみ](how-effects-run.md)を参照してください）。
+**LIBERA FX Carina** は、エディターと各エンジンのあいだに立つ言語です。エディターのグラフと、このページで読むテキストは、同じエフェクトの 2 つの見せ方です。コンバーターは、この Carina から `.lfxp` パッケージを作ります（全体の流れは[エフェクトが動くしくみ](how-effects-run.md)を参照してください）。
 
 <details class="page-toc" markdown="1">
 <summary>このページの内容</summary>

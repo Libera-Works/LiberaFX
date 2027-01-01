@@ -16,7 +16,7 @@ language with one meaning, and each target only writes it down.
 | A normal renderer | Core and its shader | the draw executors do not change |
 | Something that only an engine can do | that plugin, and `limits` if others lack it | – |
 
-The VM and the shader from Pyxis are two ways to run, but not two sources: both call the same function of Vela.
+The VM and the shader from Pyxis are two ways to run, but not two sources: both call the same function of Vela. What Carina, Pyxis, Vela and the platform's compiler each answer for: [effect-ir.md](effect-ir.md), section 2.1.
 
 ## 1. What version 1 taught
 

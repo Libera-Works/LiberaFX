@@ -50,13 +50,13 @@ An effect follows one fixed path from the editor to the game. Knowing each step 
 
 The editor edits a text project file (`.lfxproj`). The converter compiles that project into a binary package (`.lfxp`). In the game, **Core** loads and runs the package, and the engine plugin turns Core's output into draw calls.
 
-## Text first: LIBERA FX Carina {#carina}
+## The effect itself: LIBERA FX Carina {#carina}
 
 Changing one node produces a small diff in Git, and a broken line does not stop you from opening the rest of a graph. Both come from how an effect is stored.
 
 The language of an effect is called **LIBERA FX Carina**. Carina means the keel of a ship. Every LIBERA FX effect stands on it.
 
-The text is the effect, and the node graph is a view of it. Each node is one call on its own line, and the name of the line is the name of the node. A `.lfxproj` file is JSON. Inside it, each graph holds `"code"` (a list of Carina lines) and `"layout"` (where cards sit on screen). Only `"code"`, curves, references and settings affect the result; `"layout"` is look only. Moving cards around never changes behaviour.
+Carina is the effect: the form that you make and the file keeps. The node graph and the text are two views of it. Each node is one call on its own line, and the name of the line is the name of the node. A `.lfxproj` file is JSON. Inside it, each graph holds `"code"` (a list of Carina lines) and `"layout"` (where cards sit on screen). Only `"code"`, curves, references and settings affect the result; `"layout"` is look only. Moving cards around never changes behaviour.
 
 Here is a shortened example from the bundled sample `CpuFountain`, in stage `Spawn`:
 

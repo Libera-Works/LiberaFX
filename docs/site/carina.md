@@ -10,7 +10,7 @@ title: LIBERA FX Carina
 
 Carina means the keel of a ship. Every LIBERA FX effect stands on it. From here, a free voyage begins.
 
-**LIBERA FX Carina** stands between the editor and the engines. The graph in the editor is a view of the Carina text, and the converter makes the `.lfxp` package from it (see [How an effect runs](how-effects-run.md)).
+**LIBERA FX Carina** stands between the editor and the engines. The graph in the editor and the text on this page are two views of the same effect, and the converter makes the `.lfxp` package from it (see [How an effect runs](how-effects-run.md)).
 
 <details class="page-toc" markdown="1">
 <summary>On this page</summary>

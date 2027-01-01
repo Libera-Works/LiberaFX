@@ -7,10 +7,10 @@ Numbers are marked: **measured** (timed), **counted** (from source, samples or p
 
 ## In short
 
-- **The IR is the effect.** The graph is a view of it, the file is its text, and a package is its compiled form. What the optimiser
-  makes goes to the VMs and never back into the graph.
+- **Carina is the effect**: the form that the author makes and the file keeps. The graph and the text are two views of it, and a package is its compiled form.
+- **Pyxis is the compiler's instruction form.** It is made anew at each conversion, never saved, and never goes back into the graph. Section 2.1 says what each layer answers for.
 - **One node is one call. Several nodes never become one instruction.** A test in CI keeps the account of every node.
-- **There are two levels:** the *effect language* (what the author made, saved) and the *instruction IR* (what the optimiser works on,
+- **There are two levels:** the *effect language*, Carina (what the author made, saved), and the *instruction IR*, Pyxis (what the optimiser works on,
   never saved). Today's three intermediate forms of the converter become the second one.
 - **#225 is further than its issue says.** The 32-byte instruction, the constant pool and the typed registers are in. Its particle
   record has rows of 16 bytes and holds the named attributes. Open is only their time, which is not measured.
@@ -179,8 +179,26 @@ record of 4.0 million differs).
                      │  lower: one node → one or more instructions
               instruction IR  → passes (once, for all)
                      │  write: rules of the target
-        LFXB (CPU)   LGPK (GPU)   PFX1 (pixel)
+        LFXB (CPU)   LGPK (GPU)   PFX1 (pixel)   Vela (GPU, as text)
 ```
+
+**What each layer answers for.** A question is settled in one layer, and the layers below take the answer as it is.
+
+| Layer | Gets | Settled before it | Answers for | Leaves to the next |
+| --- | --- | --- | --- | --- |
+| **Carina** | what the author makes, in the graph or as text | nothing | what the effect does: nodes, wires, settings, names and ids, the order of actions | how a node is calculated |
+| **Pyxis** | one list of instructions for each program (a stage of a particle, a Render Graph, a picture, an Effect Graph), after the converter's work on the graph | types, the target of each program, groups, reroutes, the times of Signals | which values are calculated, once and only if they are read; fixed numbers; the node of each instruction; registers, where a target has them | how one operation is calculated |
+| **Vela** | the functions that the catalogue names, and, for a GPU Particle as a shader of its own, one statement for each instruction | which operations run, and in which order | the formula of an operation, the same on every engine; buffers and bindings | the machine's code |
+| **The platform's compiler** | HLSL, GLSL or C++ made from Vela | everything that an author can see | machine registers and instructions. It may join and reorder within the tolerance that an operation states | – |
+
+| Settled where | |
+| --- | --- |
+| **Signals** | Carina says what a Signal starts and in which order. The converter makes nodes of the times on the timeline before Pyxis. In Pyxis sending is an effect that no pass moves or removes. In play Core sends them |
+| **Lifecycle** | Carina has the settings (duration, loops, finish). Core decides in play when something starts, ends and is freed. Pyxis and Vela do not know it |
+| **Spawnable Groups** | Carina has the group. The converter makes a program of its own of each, before Pyxis. Core starts, counts and reuses the instances |
+| **The border CPU / GPU** | the card's **Runs on**, in Carina. The converter carries it out before Pyxis, so a program has one target from its first instruction, and no pass moves work across. An operation that a target lacks is refused by name |
+
+The way to Vela as a shader of its own is built, but no product plays it yet ([foundation-2.md](foundation-2.md), P7 and P8). Nobody needs to write Vela for a node.
 
 It replaces three forms (counted):
 
@@ -230,6 +248,7 @@ named calls. A pass does not look into them; an equal call to a pure one is made
 - Only pictures fold constants today. The pass is there for all (`IrPasses.FoldConstants`) and takes the calculation from the target; the converter has no exact one for the
   operations of the GPU and of Core, and folding changes the packets.
 - The second column stays without passes because games set parameters there by node.
+- **Registers are given out for a straight list:** a value lives from its instruction to its last reader (`IrRegisters`). A jump, or a loop whose turns are known only in play, would need another way to find how long a value lives.
 - No calculation can stop an effect (#581), on no target, so none stays only for an error. What does more than give a value stays: a call of a custom node, a Signal, a curve that is a table of the host.
 - Multiply-add is an operation that the author places. On the CPU it rounds twice (`a * b`, then `+ c`), on the GPU it is held to a tolerance.
   No pass makes it from Multiply and Add. The same goes for Saturate, Dot and so on.

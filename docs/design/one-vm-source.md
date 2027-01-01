@@ -231,7 +231,7 @@ What stays separate:
 
 ## 3. Stage 2: one IR in the converter
 
-**Built for the GPU (2026-12-30):** `Converter/Ir`, see [effect-ir.md](effect-ir.md), section 2, and for the pictures on the same day. The CPU's form follows.
+**Built for the GPU (2026-12-30):** `Converter/Ir`, see [effect-ir.md](effect-ir.md), section 2 (2.1 says what each layer answers for), and for the pictures on the same day. The CPU's form follows.
 
 ### 3.0 First step: a library of its own (decided 2026-12-27)
 
@@ -308,7 +308,9 @@ no other stage is shaped around it. The rest of this section is kept for its fac
   program and a test that they agree. This is the situation of the written materials.
 - The samples use 42 of the 62 instructions. A shorter list of cheap operations gains little by itself. What costs is the heavy features compiled in: World Fields, Point Sets, depth, curl noise. FXC
   needs 31.5 s for `Simulate`, DXC 2.5 s (shader-sdk.md, 6.1).
-- **On the CPU** a VM for the project gains nothing: choosing the operation is 1 to 5 % of the time. Generated C++ for each effect is against the rules, and stays so.
+- **On the CPU** a VM for the project gains nothing: choosing the operation is 1 to 5 % of the time. C++ for each effect, generated ahead of time and compiled with the game, is not built now and not planned.
+  It may be considered later, decided by a measurement (user, 2027-01-01): what the platform's compiler gains beyond the choice of the operation is not measured. The VMs stay in any case, and the rules against
+  a JIT, against fast paths for patterns of nodes and against one instruction of several nodes hold for every backend.
 - Systems with the same program are drawn and simulated together already (#274, #278), and that would go on.
 
 **What a measurement must show.** After section 3.2 is in, on a quiet machine with GPU timestamps, for one small, one middle and one large program of the samples, at 1,000 and 100,000 particles:
