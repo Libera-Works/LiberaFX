@@ -1874,7 +1874,7 @@ Point Sets from meshes, skeletal meshes, particles and procedural shapes, point 
 
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
-| `bone_attach` (smoke) | `engine_content_attach_smoke` | `LiberaEngineContentAttachVerification.Run` | `Libera.Runtime.EngineContent.SocketAttach`, `Libera.Runtime.EngineContent.SocketAttachDirect` | by hand: each engine's own animation and skeleton |
+| `bone_attach` (smoke) | `engine_content_attach_smoke` | `LiberaEngineContentAttachVerification.Run` | `Libera.Runtime.EngineContent.SocketAttach`, `Libera.Runtime.EngineContent.SocketAttachDirect`, `Libera.Runtime.EngineContent.SpawnAtLocation` | by hand: each engine's own animation and skeleton |
 | `spline_follow` | the same test | the same test | the same test | [Tests/Engines/spline_follow.py](../../Tests/Engines/spline_follow.py) |
 
 Also asks: `script_api`

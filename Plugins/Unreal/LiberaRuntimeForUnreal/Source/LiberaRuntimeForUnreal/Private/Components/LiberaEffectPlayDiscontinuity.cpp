@@ -11,13 +11,13 @@
 const USceneComponent* FLiberaEffectPlay::OwnerPlacement() const
 {
     LiberaSharedEffects::JoinAdvance(GetWorld()); // #256: the advance in flight is done
-    // #209: a Libera Effect placed in the actor's hierarchy (the root, or attached to a component, socket or bone) is the
-    // owner; an unplaced one (created at runtime and never attached) leaves the owner to the actor's root, as before.
+    // #209: a Libera Effect placed in the actor's hierarchy (the root, or attached to a component, socket or bone), or with an
+    // absolute location of its own (SpawnEffectAtLocation), is the owner; an unplaced one (created at runtime and never attached) leaves the owner to the actor's root, as before.
     const auto* owner = GetOwner();
     if (!owner) return nullptr;
     const auto* root = owner->GetRootComponent();
     if (const auto* source = &Effect(); source->GetOwner() == owner &&
-        (source == root || source->GetAttachParent()))
+        (source == root || source->GetAttachParent() || source->IsUsingAbsoluteLocation()))
         return source;
     return root;
 }

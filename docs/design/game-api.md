@@ -261,7 +261,10 @@ the point in 1.2. C ABI names start with `libera_spawnable_host_` unless the fun
 | Warm the pool while loading | `Prewarm` | same | `prewarm()` | `pool_create` |
 | When finished: **nothing** / hide the object / destroy it | `WhenFinished` | `whenFinished` | `when_finished` | the caller releases |
 
-- `WhenFinished` is Nothing by default (§10), also for `SpawnEffectAttached`: the game holds what it returns.
+- `WhenFinished` is Nothing by default (§10), also for `SpawnEffectAttached` and `SpawnEffectAtLocation`: the game holds what it returns.
+- `SpawnEffectAtLocation` adds a component to an actor that exists, never an actor of its own. It has an absolute place, so it does
+  not follow. Its owner is the actor the game names, and its end is the effect's end; without one it is the level's World Settings,
+  so the effect outlives its caller and ends with the level.
 - Pooling stays inside: the native instance is pooled, so stopping and playing again reuses it. A game that pools its
   own objects needs nothing extra. The documents keep recommending one component and Signals (#257).
 - `LiberaInstanceOptions` gains, after `gameTags`: a flags word saying which fields are set, `seed`, `timeScale`,

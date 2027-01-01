@@ -3,6 +3,8 @@
 #include "Components/LiberaGameThread.h"
 
 #include "GameFramework/Actor.h"
+#include "GameFramework/WorldSettings.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
@@ -40,22 +42,53 @@ void ULiberaEffectComponent::AttachLocalDebugger()
 #endif
 }
 
+namespace LiberaEffectSpawn
+{
+// place: sets where the component stands, before it registers.
+static ULiberaEffectComponent* Spawn(AActor* actor, ULiberaSpawnableAsset* package, bool play, EObjectFlags flags,
+    TFunctionRef<void(ULiberaEffectComponent&)> place)
+{
+    if (!actor) return nullptr;
+    auto* effect = NewObject<ULiberaEffectComponent>(actor, NAME_None, flags);
+    effect->bAutoPlay = play;
+    effect->Package = package;
+    place(*effect);
+    actor->AddInstanceComponent(effect);
+    // Registering in a world that has begun play runs BeginPlay, which plays when bAutoPlay.
+    effect->RegisterComponent();
+    if (play && !effect->HasBegunPlay()) effect->Play();
+    return effect;
+}
+}
+
 ULiberaEffectComponent* ULiberaEffectComponent::SpawnEffectAttached(ULiberaSpawnableAsset* EffectPackage,
     USceneComponent* AttachTo, FName SocketName, FVector Location, FRotator Rotation, bool bAutoPlayEffect)
 {
     LIBERA_GAME_THREAD_OR(nullptr);
-    auto* actor = AttachTo ? AttachTo->GetOwner() : nullptr;
-    if (!actor) return nullptr;
-    auto* effect = NewObject<ULiberaEffectComponent>(actor);
-    effect->bAutoPlay = bAutoPlayEffect;
-    effect->Package = EffectPackage;
-    effect->SetupAttachment(AttachTo, SocketName);
-    effect->SetRelativeLocationAndRotation(Location, Rotation);
-    actor->AddInstanceComponent(effect);
-    // Registering in a world that has begun play runs BeginPlay, which plays when bAutoPlay.
-    effect->RegisterComponent();
-    if (bAutoPlayEffect && !effect->HasBegunPlay()) effect->Play();
-    return effect;
+    return LiberaEffectSpawn::Spawn(AttachTo ? AttachTo->GetOwner() : nullptr, EffectPackage, bAutoPlayEffect, RF_NoFlags, [&](auto& effect)
+    {
+        effect.SetupAttachment(AttachTo, SocketName);
+        effect.SetRelativeLocationAndRotation(Location, Rotation);
+    });
+}
+
+ULiberaEffectComponent* ULiberaEffectComponent::SpawnEffectAtLocation(const UObject* WorldContextObject,
+    ULiberaSpawnableAsset* EffectPackage, FVector Location, FRotator Rotation, bool bAutoPlayEffect, AActor* OwnerActor)
+{
+    LIBERA_GAME_THREAD_OR(nullptr);
+    auto* owner = OwnerActor;
+    if (!owner)
+    {
+        // The actor that every level has, as the engine's own effects do it. It is not hidden, and its EndPlay ends the effect with the level.
+        const auto* world = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::LogAndReturnNull) : nullptr;
+        owner = world ? world->GetWorldSettings() : nullptr;
+    }
+    // Transient without an owner: an editor tool must not save it with the level.
+    return LiberaEffectSpawn::Spawn(owner, EffectPackage, bAutoPlayEffect, OwnerActor ? RF_NoFlags : RF_Transient, [&](auto& effect)
+    {
+        effect.SetAbsolute(true, true, true); // it stands at its own place (FLiberaEffectPlay::OwnerPlacement)
+        effect.SetRelativeLocationAndRotation(Location, Rotation);
+    });
 }
 
 void ULiberaEffectComponent::BeginPlay()

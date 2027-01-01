@@ -569,6 +569,14 @@ public:
         FName SocketName = NAME_None, FVector Location = FVector::ZeroVector, FRotator Rotation = FRotator::ZeroRotator,
         bool bAutoPlayEffect = true);
 
+    /** #574: adds a Libera Effect at a place in the world, for a hit or a footstep. It stays there and follows nobody; no actor is
+        made for it. It belongs to OwnerActor and ends at once when that is destroyed. Without one it belongs to the level, and
+        plays on when its caller is gone. When Finished = Destroy removes it after its end. */
+    UFUNCTION(BlueprintCallable, Category = "Libera Runtime",
+        meta = (DisplayName = "Spawn Libera Effect at Location", WorldContext = "WorldContextObject", AdvancedDisplay = "OwnerActor"))
+    static ULiberaEffectComponent* SpawnEffectAtLocation(const UObject* WorldContextObject, ULiberaSpawnableAsset* EffectPackage,
+        FVector Location, FRotator Rotation = FRotator::ZeroRotator, bool bAutoPlayEffect = true, AActor* OwnerActor = nullptr);
+
     /** #290 effect time stands still, the effect is still drawn. Nothing happens when nothing plays. */
     UFUNCTION(BlueprintCallable, Category = "Libera Runtime")
     ELiberaRuntimeResult SetPaused(bool bPause);

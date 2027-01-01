@@ -47,6 +47,9 @@ auto* Effect = ULiberaEffectComponent::SpawnEffectAttached(HitPackage, Mesh, TEX
 Effect->SetPropertyFloat(TEXT("Power"), 2.0);
 Effect->SetPropertyColor(TEXT("Tint"), FLinearColor(0, 1, 1));
 Effect->Play();
+
+// レベルの中の場所に出す。ここでは今の足の位置。そのまま動かない
+ULiberaEffectComponent::SpawnEffectAtLocation(this, DustPackage, Mesh->GetSocketLocation(TEXT("foot_l")));
 ```
 
 ```gdscript
@@ -59,7 +62,9 @@ fx.global_position = point
 fx.play()
 ```
 
-**Blueprint では：** **Spawn Libera Effect Attached** を **Auto Play Effect** オフで呼び、値ごとに **Set Property Float**、**Bool**、**Color**、最後に **Play** を呼びます。レベルの中の場所に出すときは、Libera Effect コンポーネントを持つ Blueprint アクターを作り、**Spawn Actor from Class** で出します。
+**Blueprint では：** **Spawn Libera Effect Attached** を **Auto Play Effect** オフで呼び、値ごとに **Set Property Float**、**Bool**、**Color**、最後に **Play** を呼びます。レベルの中の場所に出すときは、**Spawn Libera Effect at Location** を同じように使います。
+
+**Unreal での持ち主：** **Spawn Libera Effect at Location** で出したエフェクトは、レベルのものです。作ったアクターがいなくなっても再生を続けます。アクターと一緒に終わらせたいときは **Owner Actor** を渡します。そのアクターが破棄されると、エフェクトもすぐに終わります。どちらの場合も、アクターが動いてもエフェクトはその場所に残ります。場所は、ほかの置き方と同じく [Owner Matrix](engine-integration.md#place-the-effect-at-its-owner) でエフェクトに入ります。ゲームがまだ使うかもしれないので、どちらの関数も、終わったあとのコンポーネントを消しません。もう使わないエフェクトは、**When Finished** を **Destroy** にしてください。
 
 ヒットの多いゲームでは、1 回ごとにオブジェクトを作らなくてもかまいません。[1 つのエフェクトが、たくさんの Signal に応えられます](emit-without-new-effects.md)。
 

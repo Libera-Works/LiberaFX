@@ -3832,7 +3832,7 @@
         "bone_attach": {
           "godot": ["engine_content_attach_smoke"],
           "unity": ["LiberaFx.Unity.Editor.LiberaEngineContentAttachVerification.Run"],
-          "unreal": ["Libera.Runtime.EngineContent.SocketAttach", "Libera.Runtime.EngineContent.SocketAttachDirect"],
+          "unreal": ["Libera.Runtime.EngineContent.SocketAttach", "Libera.Runtime.EngineContent.SocketAttachDirect", "Libera.Runtime.EngineContent.SpawnAtLocation"],
           "byHand": "each engine's own animation and skeleton"
         },
         "spline_follow": {}

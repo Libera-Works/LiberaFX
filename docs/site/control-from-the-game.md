@@ -47,6 +47,9 @@ auto* Effect = ULiberaEffectComponent::SpawnEffectAttached(HitPackage, Mesh, TEX
 Effect->SetPropertyFloat(TEXT("Power"), 2.0);
 Effect->SetPropertyColor(TEXT("Tint"), FLinearColor(0, 1, 1));
 Effect->Play();
+
+// At a place in the level, here where the foot is now. It stays there
+ULiberaEffectComponent::SpawnEffectAtLocation(this, DustPackage, Mesh->GetSocketLocation(TEXT("foot_l")));
 ```
 
 ```gdscript
@@ -59,7 +62,9 @@ fx.global_position = point
 fx.play()
 ```
 
-**In Blueprint:** **Spawn Libera Effect Attached** with **Auto Play Effect** off, then **Set Property Float**, **Bool** or **Color** for each value, then **Play**. For an effect at a place in the level, make a Blueprint actor with a Libera Effect component and use **Spawn Actor from Class**.
+**In Blueprint:** **Spawn Libera Effect Attached** with **Auto Play Effect** off, then **Set Property Float**, **Bool** or **Color** for each value, then **Play**. For an effect at a place in the level, use **Spawn Libera Effect at Location** in the same way.
+
+**Who owns it, in Unreal:** an effect from **Spawn Libera Effect at Location** belongs to the level. It plays on when the actor that made it is gone. Give it an **Owner Actor** when it must end with that actor: when the actor is destroyed, the effect ends at once. In both cases it stays at its place when the actor moves. As with every placed effect, [Owner Matrix](engine-integration.md#place-the-effect-at-its-owner) brings the place into the effect. Neither function removes the component after the effect's end, because your game may still hold it. Set **When Finished** to **Destroy** for an effect that nobody uses again.
 
 A game with many hits need not create an object for each: [one effect can answer many Signals](emit-without-new-effects.md).
 
