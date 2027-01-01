@@ -21,6 +21,40 @@ internal static class FluidInspectorRoutingTests
         Verify(GpuParticleEditorService.CreateFluid, "FluidSimulationModel", "FluidWidth", "FluidSourceEnabled");
         Verify(GpuParticleEditorService.CreateFluid3D, "Fluid3DSimulationModel", "Fluid3DWidth", "Fluid3DSourceEnabled");
         VerifyLight();
+        VerifySource(GpuParticleEditorService.CreateFluid, "Fluid", state => state with { Fluid2D = Converter.Gpu.Fluid2DPresets.Create(Converter.Gpu.Fluid2DModel.FreeSurface) with { SourceEnabled = true, SourceVelocityX = 5 } },
+            state => state.Fluid2D!.SourceSetsSpeed);
+        VerifySource(GpuParticleEditorService.CreateFluid3D, "Fluid3D", state => state with { Fluid3D = Converter.Gpu.Fluid3DPresets.Create(Converter.Gpu.Fluid3DModel.Water, 16) with { SourceVelocityX = 5 } },
+            state => state.Fluid3D!.SourceSetsSpeed);
+    }
+
+    // #565: the speed of the source is shown while the source sets one; a speed above the limit of the water is told.
+    private static void VerifySource(Func<GraphWorkspaceViewModel, double, double, GraphNodeViewModel> create, string prefix, Func<GpuEditorState, GpuEditorState> fast, Func<GpuEditorState, bool> sets)
+    {
+        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
+        var node = create(graph, 80, 80);
+        var view = new FluidWorkspaceView();
+        view.Open(graph, node.Id);
+        var window = WithInspector(view);
+        window.Show();
+        try
+        {
+            Pump(window);
+            bool Shown(string name) => Find<StackPanel>(view, "NodeInspector").GetLogicalDescendants().OfType<Control>().Any(control => control.Name == name);
+            Require(Shown(prefix + "SourceVelocityY") && !Shown("FluidSourceTooFast"), prefix + ": a new source has a speed, and it is no faster than it can be.");
+            Find<CheckBox>(view, prefix + "SourceSetsSpeed").IsChecked = false;
+            Find<CheckBox>(view, prefix + "SourceSetsSpeed").RaiseEvent(new(Button.ClickEvent));
+            Pump(window);
+            Require(!Shown(prefix + "SourceVelocityY") && !sets(GpuParticleEditorService.ReadState(graph.GetNode(node.Id))), prefix + ": a source that only pours has no speed to set.");
+        }
+        finally
+        {
+            window.Close();
+        }
+        var state = fast(GpuParticleEditorService.ReadState(graph.GetNode(node.Id)));
+        FluidEditing.Apply(graph, node.Id, [state.Fluid3D is { } volume ? new() { Action = "fluid3d-settings", Fluid3D = volume } : new() { Action = "fluid-settings", Fluid2D = state.Fluid2D }], requireValid: true);
+        view = new FluidWorkspaceView();
+        view.Open(graph, node.Id);
+        Require(Find<StackPanel>(view, "NodeInspector").GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "FluidSourceTooFast"), prefix + ": water cannot be as fast as this source; the card says so.");
     }
 
     // #349: one choice while the fluid is not lit; then the shadow's colour and strength, the rest folded away.

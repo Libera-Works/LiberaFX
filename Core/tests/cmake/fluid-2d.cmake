@@ -20,6 +20,15 @@ if(NOT MSVC)
     target_compile_options(liberafx_fluid2d_water_tests PRIVATE -ffp-contract=off -fno-fast-math)
 endif()
 add_test(NAME liberafx_fluid2d_water_tests COMMAND liberafx_fluid2d_water_tests)
+# #565 the source: its speed, and what only pours or pushes.
+add_executable(liberafx_fluid2d_source_tests tests/Gpu/Fluid2DSourceTests.cpp)
+target_include_directories(liberafx_fluid2d_source_tests PRIVATE include "${CMAKE_CURRENT_BINARY_DIR}/generated/fluid2d-reference")
+target_link_libraries(liberafx_fluid2d_source_tests PRIVATE Threads::Threads)
+target_compile_features(liberafx_fluid2d_source_tests PRIVATE cxx_std_${LIBERAFX_CXX_STANDARD})
+if(NOT MSVC)
+    target_compile_options(liberafx_fluid2d_source_tests PRIVATE -ffp-contract=off -fno-fast-math)
+endif()
+add_test(NAME liberafx_fluid2d_source_tests COMMAND liberafx_fluid2d_source_tests)
 # #255: these read compiler fixtures (native-fixture-ctest).
 liberafx_fixture_tests(liberafx_fluid2d_contract_fixture_tests)
 

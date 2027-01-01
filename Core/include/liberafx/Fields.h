@@ -194,7 +194,9 @@ typedef struct LiberaFluid2DSettings {
     float maximumStep;
     uint32_t maximumSubsteps;
     float velocityDissipation, densityDissipation;
-    uint8_t sourceEnabled, reserved0[3];
+    uint8_t sourceEnabled;
+    uint8_t sourceSetsSpeed; /* 1: what is inside the source has its velocity; 0: it only pours */
+    uint8_t reserved0[2];
     float sourceX, sourceY, sourceRadius, sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy, vorticity;
     uint32_t model; /* 0 Smoke, 1 FreeSurface, 2 ShallowWater, 3 Combustion */
     float gravity, initialWaterDepth, maximumWaterSpeed, fuelBurnRate, ignitionTemperature, heatYield, coolingRate,
@@ -232,7 +234,9 @@ typedef struct LiberaFluid3DSettings {
     float maximumStep;
     uint32_t maximumSubsteps;
     float velocityDissipation, densityDissipation, buoyancy, vorticity;
-    uint8_t sourceEnabled, reserved0[3];
+    uint8_t sourceEnabled;
+    uint8_t sourceSetsSpeed; /* 1: what is inside the source has its velocity; 0: it only pours */
+    uint8_t reserved0[2];
     float sourceX, sourceY, sourceZ, sourceRadius, sourceAmount;
     float sourceVelocityX, sourceVelocityY, sourceVelocityZ;
     float fuelBurnRate, ignitionTemperature, heatYield, coolingRate, sourceTemperature;

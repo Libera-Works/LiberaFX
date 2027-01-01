@@ -197,11 +197,24 @@ Water is drawn before everything transparent, and smoke and fire after it. So sp
 
 A scene without water does no extra work for this.
 
+## The source
+
+The source of a Fluid 2D and of a Fluid 3D works in the same way. It pours smoke, fuel or water into a circle or a sphere. Turn **Sets the speed** on or off to say how that moves:
+
+| Sets the speed | What happens inside the source | Use it for |
+| --- | --- | --- |
+| On | Everything moves at **Source velocity** (m/s), strongest in the middle | A jet, a chimney, a tap. 3 m/s to the right is X = 3, Y = 0, at any radius |
+| Off | The source only pours. The flow around it carries that away | Smoke that rises by its heat alone, rain on a pond |
+
+A speed of 0 with **Sets the speed** on holds the flow still inside the source. For water, **Maximum water speed** is the limit; the card tells you when the source is faster.
+
+To push without setting a speed, turn **Sets the speed** off and add the force **Push at the source**. It is an acceleration (X, Y and, in 3D, Z times **Strength**, in m/s²) that acts only inside the source and only while the source is on. Set the speed for a calm foot or a jet; push for a ragged foot, as flames have it (the sample `FluidFire`).
+
 ## Forces
 
 ### Cell forces
 
-The cell-force editor supports up to eight ordered nodes, evaluated per cell: **Cell position**, **Simulation time**, **Noise** or **Curl Noise**, a **Density / water depth** or **Temperature** field, and math/mask nodes (Add, Multiply, Sine, Smoothstep). A Fluid 3D also has **Acceleration (X, Y, Z)**. Select **Input A** and **Input B** from earlier nodes. For noise they mean position and time; disconnected noise inputs use the cell position and simulation time.
+The cell-force editor supports up to eight ordered nodes, evaluated per cell: **Cell position**, **Simulation time**, **Noise** or **Curl Noise**, a **Density / water depth** or **Temperature** field, and math/mask nodes (Add, Multiply, Sine, Smoothstep). **Acceleration** pushes everywhere, **Push at the source** only inside [the source](#the-source); in a Fluid 3D both have X, Y and Z. Select **Input A** and **Input B** from earlier nodes. For noise they mean position and time; disconnected noise inputs use the cell position and simulation time.
 
 Example: Cell position + Simulation time → Curl Noise; Curl Noise × Density → force. Noise has frequency, seed, octaves, roughness and animation speed; Smoothstep uses X and Y as its lower and upper thresholds. Value nodes that nothing reads are added together as the force.
 

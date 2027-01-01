@@ -133,9 +133,15 @@ public partial class FluidWorkspaceView
         Add("SourceZ", settings.SourceZ, (s, v) => s with { SourceZ = (float)v });
         Add("SourceRadius", settings.SourceRadius, (s, v) => s with { SourceRadius = (float)v });
         Add("SourceAmount", settings.SourceAmount, (s, v) => s with { SourceAmount = (float)v });
-        Add("SourceVelocityX", settings.SourceVelocityX, (s, v) => s with { SourceVelocityX = (float)v });
-        Add("SourceVelocityY", settings.SourceVelocityY, (s, v) => s with { SourceVelocityY = (float)v });
-        Add("SourceVelocityZ", settings.SourceVelocityZ, (s, v) => s with { SourceVelocityZ = (float)v });
+        AddSourceSpeedSwitch("Fluid3D", settings.SourceSetsSpeed, on => Edit(vm.State.Fluid3D! with { SourceSetsSpeed = on }));
+        if (settings.SourceSetsSpeed)
+        {
+            Add("SourceVelocityX", settings.SourceVelocityX, (s, v) => s with { SourceVelocityX = (float)v });
+            Add("SourceVelocityY", settings.SourceVelocityY, (s, v) => s with { SourceVelocityY = (float)v });
+            Add("SourceVelocityZ", settings.SourceVelocityZ, (s, v) => s with { SourceVelocityZ = (float)v });
+            if (settings.Model == Fluid3DModel.Water)
+                WarnOfFastSource(settings.SourceEnabled, settings.MaximumWaterSpeed, settings.SourceVelocityX, settings.SourceVelocityY, settings.SourceVelocityZ);
+        }
         Add("ColorR", settings.ColorR, (s, v) => s with { ColorR = (float)v });
         Add("ColorG", settings.ColorG, (s, v) => s with { ColorG = (float)v });
         Add("ColorB", settings.ColorB, (s, v) => s with { ColorB = (float)v });
@@ -182,7 +188,7 @@ public partial class FluidWorkspaceView
             {
                 Forces = [.. vm.State.Fluid3D!.Forces ?? [], new Fluid3DForceNode
                 {
-                    Id = Guid.NewGuid(), Kind = kind, Y = kind is Fluid2DForceKind.Acceleration or Fluid2DForceKind.Smoothstep ? 1 : 0
+                    Id = Guid.NewGuid(), Kind = kind, Y = HasNumbers(kind) ? 1 : 0
                 }]
             }));
             add.IsEnabled = !vm.Graph.IsReadOnly && forces.Count < Fluid3DCompiler.MaximumForceNodes;
@@ -208,8 +214,8 @@ public partial class FluidWorkspaceView
             {
                 if (node.Kind is Fluid2DForceKind.CellPosition or Fluid2DForceKind.Time or Fluid2DForceKind.Density or Fluid2DForceKind.Temperature) continue;
                 if (node.Kind is not (Fluid2DForceKind.Noise or Fluid2DForceKind.CurlNoise) && id is not ("X" or "Y" or "Z" or "Strength")) continue;
-                if (node.Kind != Fluid2DForceKind.Acceleration && id == "Z") continue;
-                if (node.Kind is not (Fluid2DForceKind.Acceleration or Fluid2DForceKind.Smoothstep) && id is "X" or "Y") continue;
+                if (node.Kind is not (Fluid2DForceKind.Acceleration or Fluid2DForceKind.SourcePush) && id == "Z") continue;
+                if (!HasNumbers(node.Kind) && id is "X" or "Y") continue;
                 var input = new TextBox { Text = NumberText.Show(value, CultureInfo.InvariantCulture, whole: id is "Seed" or "Octaves"), IsEnabled = !vm.Graph.IsReadOnly };
                 Controls.NumberDrag.Enable(input, whole: id is "Seed" or "Octaves");
                 inputs[id] = input;

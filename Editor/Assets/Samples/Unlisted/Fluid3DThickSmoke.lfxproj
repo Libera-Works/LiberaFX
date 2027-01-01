@@ -81,6 +81,7 @@
                   "buoyancy": 1,
                   "vorticity": 9,
                   "sourceEnabled": true,
+                  "sourceSetsSpeed": true,
                   "sourceSeconds": 1,
                   "sourceX": 0.5,
                   "sourceY": 0.148,

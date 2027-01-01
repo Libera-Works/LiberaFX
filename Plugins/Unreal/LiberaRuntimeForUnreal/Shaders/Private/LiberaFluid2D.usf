@@ -1559,12 +1559,15 @@ float2 LiberaFluidConfinement0(int2 cell)
     return LiberaFluidGrid.w * min(cellSize.x, cellSize.y) *
         LiberaFluidCurl0(cell) * float2(direction.y, -direction.x);
 }
+// Force.w: 0 no source, 1 what is inside the source has its speed, 2 it only pours (docs/design/fluid-sources.md).
+float LiberaFluidSourceOn() { return LiberaFluidForce.w > 0.5 ? 1.0 : 0.0; }
+bool LiberaFluidSourceSetsSpeed() { return LiberaFluidForce.w > 0.5 && LiberaFluidForce.w < 1.5; }
 float LiberaFluidSourceWeight(int2 cell)
 {
     float2 uv = (float2(cell) + float2(0.5, 0.5)) / LiberaFluidGrid.xy;
     float distanceFromSource = length((uv - LiberaFluidSource.xy) * LiberaFluidDomain.xy);
     float weight = clamp(1.0 - distanceFromSource / LiberaFluidSource.z, 0.0, 1.0);
-    return weight * weight * LiberaFluidForce.w;
+    return weight * weight * LiberaFluidSourceOn();
 }
 
 int LiberaFluidModelId() { return int(LiberaFluidModel.x + 0.5); }
@@ -1624,16 +1627,25 @@ float LiberaFluidWaterEnter(float amount, int2 to)
 {
     return LiberaFluidWaterWhole(min(amount, max(2.0 - LiberaFluidLoad0(to).w, 0.0) * 0.25));
 }
+// The middle of the circle of the source, where its water comes out.
+float LiberaFluidPourRadius()
+{
+    float2 h = LiberaFluidCellSize();
+    return max(0.3 * LiberaFluidSource.z, min(h.x, h.y));
+}
+float LiberaFluidPourShare(float2 position)
+{
+    float2 h = LiberaFluidCellSize();
+    float2 uv = position / LiberaFluidGrid.xy;
+    float away = length((uv - LiberaFluidSource.xy) * LiberaFluidDomain.xy);
+    return saturate(0.5 + (LiberaFluidPourRadius() - away) / min(h.x, h.y)) * LiberaFluidSourceOn();
+}
 // How fast the source fills a cell. All of its water goes into the middle of its circle, as much as the soft edge of the circle would give: poured
 // over the whole circle it would be spray.
 float LiberaFluidPourWeight(int2 cell)
 {
-    float2 h = LiberaFluidCellSize();
-    float finest = min(h.x, h.y), radius = LiberaFluidSource.z;
-    float core = max(0.3 * radius, finest);
-    float2 uv = (float2(cell) + float2(0.5, 0.5)) / LiberaFluidGrid.xy;
-    float away = length((uv - LiberaFluidSource.xy) * LiberaFluidDomain.xy);
-    return saturate(0.5 + (core - away) / finest) * radius * radius / (6.0 * core * core) * LiberaFluidForce.w;
+    float radius = LiberaFluidSource.z, core = LiberaFluidPourRadius();
+    return LiberaFluidPourShare(float2(cell) + float2(0.5, 0.5)) * radius * radius / (6.0 * core * core);
 }
 // 1 over the way from the centre of a water cell to the surface, in cells, where its neighbour is air; 1 between two water cells.
 float LiberaFluidWaterNear(float a, float b)
@@ -1736,6 +1748,7 @@ float2 LiberaFluidAuthoredForce(int2 cell, float density, float temperature)
         float2 b = inputB >= 0 && inputB < node ? values[clamp(inputB, 0, 7)] : float2(0, 0);
         float2 result = float2(0, 0);
         if (kind == 0) result = info.yz * info.w;
+        else if (kind == 11) result = info.yz * (info.w * LiberaFluidSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = float2(LiberaFluidForceNodes[0].y, LiberaFluidForceNodes[0].y);
         else if (kind == 5) result = float2(density, density);
@@ -1824,7 +1837,6 @@ void ApplyForcesMain(uint3 id)
     uint index = LiberaFluidIndex(cell);
     float2 velocity = LiberaFluidLoad0(cell).xy;
     float density = max(LiberaFluidLoad1(cell).w, 0.0);
-    velocity += LiberaFluidGrid.z * LiberaFluidForce.xy * LiberaFluidSourceWeight(cell);
     if (LiberaFluidModelId() == 1)
         velocity.y -= LiberaFluidGrid.z * LiberaFluidModel.y * (max(density, LiberaFluidLoad1(cell + int2(0, 1)).w) > 0.01 ? 1.0 : 0.0);
     else if (LiberaFluidModelId() == 3)
@@ -1835,6 +1847,14 @@ void ApplyForcesMain(uint3 id)
     velocity += LiberaFluidGrid.z * LiberaFluidAuthoredForce(cell, LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).z : density,
         LiberaFluidModelId() == 3 ? LiberaFluidLoad1(cell).y : 0.0);
     velocity += LiberaFluidGrid.z * LiberaFluidPush(cell);
+    if (LiberaFluidSourceSetsSpeed())
+    {
+        float2 share = float2(1, 1) * LiberaFluidSourceWeight(cell);
+        // Side-view water has its two speeds on two sides of the cell, and its source is only where the water comes out.
+        if (LiberaFluidModelId() == 1)
+            share = float2(LiberaFluidPourShare(float2(cell) + float2(1, 0.5)), LiberaFluidPourShare(float2(cell) + float2(0.5, 1)));
+        velocity += (LiberaFluidForce.xy - velocity) * share;
+    }
     // The projection of water needs its amount beside the velocity.
     LiberaFluidWrite0[index]=float4(LiberaFluidBoundary(LiberaFluidBoundWaterSpeed(velocity), cell), 0, LiberaFluidModelId() == 1 ? density : 0.0);
 }
@@ -2087,9 +2107,9 @@ void ShallowWaterMain(uint3 id)
     q.x = clamp(q.x, 0.0, maximumDepth);
     float source = LiberaFluidSourceWeight(cell);
     q.x += min(maximumDepth - q.x, LiberaFluidGrid.z * LiberaFluidSource.w * source);
-    q.yz += q.x * LiberaFluidGrid.z * LiberaFluidForce.xy * source;
     q.yz += q.x * LiberaFluidGrid.z * LiberaFluidAuthoredForce(cell, center.x, 0.0);
     q.yz += q.x * LiberaFluidGrid.z * LiberaFluidPush(cell);
+    if (LiberaFluidSourceSetsSpeed()) q.yz += (q.x * LiberaFluidForce.xy - q.yz) * source; // it is stored as depth times speed
     q.yz *= LiberaMathExp(-LiberaFluidDomain.z * LiberaFluidGrid.z);
     if (q.x <= 0.000001) q.yz = float2(0, 0);
     else q.yz = q.x * LiberaFluidBoundWaterSpeed(q.yz / q.x);

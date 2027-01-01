@@ -24,6 +24,7 @@ namespace LiberaFx.Unity
         public int version = 1, width, height, pressureIterations, maximumSubsteps;
         public float domainWidth, domainHeight, maximumStep, velocityDissipation, densityDissipation;
         public bool sourceEnabled;
+        public bool sourceSetsSpeed = true;
         public float sourceX, sourceY, sourceRadius, sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy;
         public float colorR, colorG, colorB, colorA;
         public float vorticity;
@@ -52,7 +53,8 @@ namespace LiberaFx.Unity
                 structSize = (uint)sizeof(NativeFluid2DSettings), version = (uint)version, width = (uint)width, height = (uint)height,
                 domainWidth = domainWidth, domainHeight = domainHeight, pressureIterations = (uint)pressureIterations,
                 maximumStep = maximumStep, maximumSubsteps = (uint)maximumSubsteps, velocityDissipation = velocityDissipation,
-                densityDissipation = densityDissipation, sourceEnabled = sourceEnabled ? (byte)1 : (byte)0, sourceX = sourceX,
+                densityDissipation = densityDissipation, sourceEnabled = sourceEnabled ? (byte)1 : (byte)0,
+                sourceSetsSpeed = sourceSetsSpeed ? (byte)1 : (byte)0, sourceX = sourceX,
                 sourceY = sourceY, sourceRadius = sourceRadius, sourceDensity = sourceDensity, sourceVelocityX = sourceVelocityX,
                 sourceVelocityY = sourceVelocityY, buoyancy = buoyancy, vorticity = vorticity, model = (uint)ModelId,
                 gravity = gravity, initialWaterDepth = initialWaterDepth, maximumWaterSpeed = maximumWaterSpeed,
@@ -80,7 +82,7 @@ namespace LiberaFx.Unity
                 pressureIterations = (int)s.pressureIterations, maximumSubsteps = (int)s.maximumSubsteps,
                 domainWidth = s.domainWidth, domainHeight = s.domainHeight, maximumStep = s.maximumStep,
                 velocityDissipation = s.velocityDissipation, densityDissipation = s.densityDissipation,
-                sourceEnabled = s.sourceEnabled != 0, sourceX = s.sourceX, sourceY = s.sourceY, sourceRadius = s.sourceRadius,
+                sourceEnabled = s.sourceEnabled != 0, sourceSetsSpeed = s.sourceSetsSpeed != 0, sourceX = s.sourceX, sourceY = s.sourceY, sourceRadius = s.sourceRadius,
                 sourceDensity = s.sourceDensity, sourceVelocityX = s.sourceVelocityX, sourceVelocityY = s.sourceVelocityY,
                 buoyancy = s.buoyancy, vorticity = s.vorticity, gravity = s.gravity, initialWaterDepth = s.initialWaterDepth,
                 maximumWaterSpeed = s.maximumWaterSpeed, fuelBurnRate = s.fuelBurnRate,

@@ -1,6 +1,8 @@
 namespace LiberaFx.Converter.Gpu;
 
-public enum Fluid2DForceKind { Acceleration, Noise, CurlNoise, CellPosition, Time, Density, Temperature, Add, Multiply, Sine, Smoothstep }
+public enum Fluid2DForceKind { Acceleration, Noise, CurlNoise, CellPosition, Time, Density, Temperature, Add, Multiply, Sine, Smoothstep,
+    /// <summary>X and Y are an acceleration inside the circle of the source (in 3D X, Y and Z inside its sphere), as strong as the source is there.</summary>
+    SourcePush }
 
 public sealed record Fluid2DForceNode
 {

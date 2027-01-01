@@ -683,6 +683,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid2d_settings(
     full.pressureIterations = s.pressureIterations;
     full.maximumSubsteps = s.maximumSubsteps;
     full.sourceEnabled = s.sourceEnabled ? 1u : 0u;
+    full.sourceSetsSpeed = s.sourceSetsSpeed ? 1u : 0u;
     full.model = s.model;
     full.domainWidth = s.domainWidth;
     full.domainHeight = s.domainHeight;
@@ -735,6 +736,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_fluid3d_settings(
     full.pressureIterations = s.pressureIterations;
     full.maximumSubsteps = s.maximumSubsteps;
     full.sourceEnabled = s.sourceEnabled ? 1u : 0u;
+    full.sourceSetsSpeed = s.sourceSetsSpeed ? 1u : 0u;
     full.marchSteps = s.marchSteps;
     full.domainWidth = s.domainWidth;
     full.domainHeight = s.domainHeight;

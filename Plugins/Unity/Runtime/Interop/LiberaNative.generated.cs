@@ -473,7 +473,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuFluid2DSettings
     {
-        internal uint structSize, version, width, height, pressureIterations, maximumSubsteps, sourceEnabled, model;
+        internal uint structSize, version, width, height, pressureIterations, maximumSubsteps, sourceEnabled, sourceSetsSpeed, model;
         internal float domainWidth, domainHeight, maximumStep, velocityDissipation, densityDissipation, sourceX, sourceY, sourceRadius;
         internal float sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy, vorticity, gravity, initialWaterDepth, maximumWaterSpeed;
         internal float fuelBurnRate, ignitionTemperature, heatYield, coolingRate, sourceTemperature, colorR, colorG, colorB, colorA;
@@ -495,7 +495,8 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuFluid3DSettings
     {
-        internal uint structSize, version, model, width, height, depth, pressureIterations, maximumSubsteps, sourceEnabled, marchSteps;
+        internal uint structSize, version, model, width, height, depth, pressureIterations, maximumSubsteps, sourceEnabled;
+        internal uint sourceSetsSpeed, marchSteps;
         internal float domainWidth, domainHeight, domainDepth, maximumStep, velocityDissipation, densityDissipation, buoyancy, vorticity;
         internal float sourceX, sourceY, sourceZ, sourceRadius, sourceAmount, sourceVelocityX, sourceVelocityY, sourceVelocityZ;
         internal float fuelBurnRate, ignitionTemperature, heatYield, coolingRate, sourceTemperature, gravity, initialWaterLevel;
@@ -929,8 +930,8 @@ namespace LiberaFx
         internal float maximumStep;
         internal uint maximumSubsteps;
         internal float velocityDissipation, densityDissipation;
-        internal byte sourceEnabled;
-        internal fixed byte reserved0[3];
+        internal byte sourceEnabled, sourceSetsSpeed;
+        internal fixed byte reserved0[2];
         internal float sourceX, sourceY, sourceRadius, sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy, vorticity;
         internal uint model;
         internal float gravity, initialWaterDepth, maximumWaterSpeed, fuelBurnRate, ignitionTemperature, heatYield, coolingRate;
@@ -960,8 +961,8 @@ namespace LiberaFx
         internal float maximumStep;
         internal uint maximumSubsteps;
         internal float velocityDissipation, densityDissipation, buoyancy, vorticity;
-        internal byte sourceEnabled;
-        internal fixed byte reserved0[3];
+        internal byte sourceEnabled, sourceSetsSpeed;
+        internal fixed byte reserved0[2];
         internal float sourceX, sourceY, sourceZ, sourceRadius, sourceAmount, sourceVelocityX, sourceVelocityY, sourceVelocityZ;
         internal float fuelBurnRate, ignitionTemperature, heatYield, coolingRate, sourceTemperature, gravity, initialWaterLevel;
         internal float maximumWaterSpeed, colorR, colorG, colorB, colorA, absorption;

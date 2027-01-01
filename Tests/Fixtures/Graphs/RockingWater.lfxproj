@@ -41,6 +41,7 @@
                   "velocityDissipation": 0,
                   "densityDissipation": 0,
                   "sourceEnabled": false,
+                  "sourceSetsSpeed": false,
                   "sourceX": 0.5,
                   "sourceY": 0.75,
                   "sourceRadius": 0.08,

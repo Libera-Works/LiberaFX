@@ -17,13 +17,14 @@ internal static partial class WorldFieldTests
     private const string FlowMapTexture = "/Game/FX/T_FlowMapFixture.T_FlowMapFixture";
 
     /// <summary>A Fluid 2D at the owner, and GPU particles that read it at GridPoint: one system of its own effect and one of a placed
-    /// effect. Each particle stands at (3, 0, 0) + the velocity that it reads, so a particle at the origin sees by its distance what
+    /// effect. Each particle stands at (0, 3, 0) + the velocity that it reads, which goes up, so a particle at the origin sees by its distance what
     /// the GPU read: "Near" that of its own effect, "Far" that of the other. Everything is placed by the owner, so the two distances
     /// stay when an engine turns the owner, and only then if the fluid's velocity turns with it. <paramref name="cpu"/>: a particle
     /// "Leaf" reads the same fluid at the same place on the CPU; without it nothing on the CPU does, and no grid may be read back.</summary>
     /// <remarks><paramref name="wire"/>: "Near" reads its own fluid without a tag, through the wire from the fluid to a Composite. The fluid is
-    /// a fire, whose flow goes up here, so the particles stand at (0, 3, 0) + the velocity.</remarks>
-    /// <remarks><paramref name="pushed"/>: the fluid has no source and no flow of its own. A Fluid 3D wired to its pin Pushed by moves it.</remarks>
+    /// a fire.</remarks>
+    /// <remarks><paramref name="pushed"/>: the fluid has no source and no flow of its own. A Fluid 3D wired to its pin Pushed by moves it
+    /// along x, so the particles stand at (3, 0, 0) + the velocity.</remarks>
     /// <remarks><paramref name="map"/>: no fluid, but a Flow Map Field in each effect, read by its name. The middle of the texture's first
     /// texel lies on the place, and the particles stand at (3, 3, 0) + the velocity, so each other texel gives another distance.</remarks>
     internal static GraphSnapshot GpuFluidFixture(bool cpu, bool wire = false, bool pushed = false, bool map = false)
@@ -31,7 +32,7 @@ internal static partial class WorldFieldTests
         var flow = Field("WorldFieldCollectFluids", "Flow", ["Libera.Ink"]);
         flow = WithFlag(flow, excludeSelf: false);
         var at = FormattableString.Invariant($"float3({GridPoint[0]}, {GridPoint[1]}, {GridPoint[2]})");
-        var rest = map ? "float3(3, 3, 0)" : wire ? "float3(0, 3, 0)" : "float3(3, 0, 0)";
+        var rest = map ? "float3(3, 3, 0)" : pushed ? "float3(3, 0, 0)" : "float3(0, 3, 0)";
         GraphSnapshot Walker(string tag, string field = "Flow")
         {
             // By the wire the other answers of the fluid are read as well, or the particle does not move: a density that is the

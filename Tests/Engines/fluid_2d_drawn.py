@@ -5,13 +5,13 @@ from liberatools.engine_tests import Picture, Record, Scene, View, must
 
 UP = (0, 1, 0)
 # after 30 and after 90 frames: pixels, and their middle from the left and from the top of 200
-SMALL = {'fluid-only': ((1282, 99, 156), (4252, 99, 135)), 'mixed': ((1282, 99, 156), (4252, 99, 135)), 'owner-matrix': ((1282, 99, 156), (4252, 99, 135)),
-         'draw-matrix': ((1289, 141, 157), (4257, 141, 135)), 'generated-output': ((1286, 99, 156), (4252, 99, 135)), 'combustion': ((950, 99, 159), (3058, 99, 140)),
-         'free-surface': ((9794, 99, 153), (9794, 99, 153)), 'vorticity': ((1218, 99, 158), (3872, 99, 141)), 'odd-grid': ((1404, 99, 155), (5384, 99, 124)), 'force-noise': ((2004, 106, 150), (12819, 111, 99)),
-         'force-acceleration': ((1804, 109, 156), (5302, 126, 137)), 'force-curl': ((3180, 66, 163), (7137, 112, 112)), 'force-masked': ((1089, 98, 162), (3714, 116, 147)),
-         'force-masked-empty': ((0, 0, 0), (0, 0, 0)), 'cold-fuel': ((0, 0, 0), (0, 0, 0)), 'combustion-oracle': ((894, 99, 163), (1116, 99, 162)), 'nested': ((1282, 99, 156), (4252, 99, 135)),
-         'free-surface-source': ((9854, 99, 152), (10086, 99, 152)), 'shallow-water-source': ((662, 99, 97), (508, 99, 98)), 'generated-ribbon': ((1282, 99, 42), (4252, 99, 63))}   # V grows up on a ribbon that runs to the right (docs/site/material-parameters.md#uv)
-SAMPLES = {'FluidSmoke': ((79, 99, 126), (175, 101, 123)), 'FluidFire': ((126, 99, 124), (344, 100, 115)), 'FluidShallowWater': ((14600, 99, 99), (12138, 99, 100))}
+SMALL = {'fluid-only': ((2010, 99, 151), (5874, 99, 127)), 'mixed': ((2010, 99, 151), (5874, 99, 127)), 'owner-matrix': ((2010, 99, 151), (5874, 99, 127)),
+         'draw-matrix': ((2012, 141, 151), (5866, 141, 127)), 'generated-output': ((2014, 99, 151), (5874, 99, 127)), 'combustion': ((1314, 99, 152), (4262, 99, 130)),
+         'free-surface': ((9794, 99, 153), (9794, 99, 153)), 'vorticity': ((1952, 99, 153), (5548, 99, 133)), 'odd-grid': ((2176, 99, 150), (6714, 99, 121)), 'force-noise': ((2452, 104, 144), (12972, 105, 100)),
+         'force-acceleration': ((2222, 107, 150), (6318, 123, 126)), 'force-curl': ((3121, 66, 163), (4202, 125, 159)), 'force-masked': ((1089, 98, 162), (3714, 116, 147)),
+         'force-masked-empty': ((0, 0, 0), (0, 0, 0)), 'cold-fuel': ((0, 0, 0), (0, 0, 0)), 'combustion-oracle': ((894, 99, 163), (1116, 99, 162)), 'nested': ((2010, 99, 151), (5874, 99, 127)),
+         'free-surface-source': ((9854, 99, 152), (10086, 99, 152)), 'shallow-water-source': ((662, 99, 97), (508, 99, 98)), 'generated-ribbon': ((2010, 99, 47), (5874, 99, 71))}   # V grows up on a ribbon that runs to the right (docs/site/material-parameters.md#uv)
+SAMPLES = {'FluidSmoke': ((92, 99, 124), (189, 101, 121)), 'FluidFire': ((126, 99, 124), (344, 100, 115)), 'FluidShallowWater': ((14600, 99, 99), (12138, 99, 100))}
 TOLERANT = {'force-curl': .12}   # a fluid that whirls more is less alike where the colours are coarser, in Godot's Mobile
 WANTED = SMALL | SAMPLES
 SCENES = {name: Scene(f'f2d/{name}.lfxp' if name in SMALL else f'samples/{name}.lfxp', view=View(120, (0, 0, -200), (0, 0, 0), UP, size=200) if name in SMALL else View(6, (0, 2, -10), (0, 0, 0), UP, size=200))

@@ -340,7 +340,9 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluidForce {
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid2DSettings {
     uint32_t structSize;
-    uint32_t version, width, height, pressureIterations, maximumSubsteps, sourceEnabled, model;
+    uint32_t version, width, height, pressureIterations, maximumSubsteps, sourceEnabled;
+    uint32_t sourceSetsSpeed; /* 1: what is inside the source has its velocity; 0: it only pours */
+    uint32_t model;
     float domainWidth, domainHeight, maximumStep, velocityDissipation, densityDissipation;
     float sourceX, sourceY, sourceRadius, sourceDensity, sourceVelocityX, sourceVelocityY, buoyancy, vorticity;
     float gravity, initialWaterDepth, maximumWaterSpeed, fuelBurnRate, ignitionTemperature, heatYield, coolingRate,
@@ -371,7 +373,9 @@ typedef struct LiberaFluid3DLight {
 
 typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuFluid3DSettings {
     uint32_t structSize;
-    uint32_t version, model, width, height, depth, pressureIterations, maximumSubsteps, sourceEnabled, marchSteps;
+    uint32_t version, model, width, height, depth, pressureIterations, maximumSubsteps, sourceEnabled;
+    uint32_t sourceSetsSpeed; /* 1: what is inside the source has its velocity; 0: it only pours */
+    uint32_t marchSteps;
     float domainWidth, domainHeight, domainDepth, maximumStep, velocityDissipation, densityDissipation, buoyancy, vorticity;
     float sourceX, sourceY, sourceZ, sourceRadius, sourceAmount, sourceVelocityX, sourceVelocityY, sourceVelocityZ;
     float fuelBurnRate, ignitionTemperature, heatYield, coolingRate, sourceTemperature;

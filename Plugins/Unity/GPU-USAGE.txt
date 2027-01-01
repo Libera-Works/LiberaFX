@@ -43,7 +43,8 @@ OwnerMatrix every frame from its Transform (SetOwnerMatrix can override it);
 wire Owner Matrix into Draw Matrix to follow the owner. Play/Stop and scope events own its lifetime;
 Stop removes the draw and retires queued GPU resources. Delta is capped at
 maximumStep * maximumSubsteps; excess is discarded. Zero delta does not inject
-or advance. SourceEnabled disables both density and velocity injection.
+or advance. SourceEnabled turns the whole source off;
+SourceSetsSpeed off leaves only its density.
 
 LiberaFxEffect.TryGetFluidOutput(nodeGuid, instanceId, out texture)
 exposes the native RenderTexture for the live root (instanceId 0) or child

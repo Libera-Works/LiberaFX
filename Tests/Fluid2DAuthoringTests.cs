@@ -240,7 +240,7 @@ internal static class Fluid2DAuthoringTests
                         SourceEnabled = mode.EndsWith("-source", StringComparison.Ordinal),
                         SourceX = .5f, SourceY = isShallowWater ? .5f : .75f,
                         SourceRadius = isShallowWater ? 1 : .08f, SourceDensity = isShallowWater ? .2f : 2,
-                        SourceVelocityX = 0, SourceVelocityY = 0, Buoyancy = 0,
+                        SourceSetsSpeed = false, Buoyancy = 0,
                         InitialWaterDepth = isShallowWater ? .25f : .35f,
                         Gravity = 9.81f, MaximumWaterSpeed = 4,
                         VelocityDissipation = 0, DensityDissipation = 0,
@@ -256,7 +256,7 @@ internal static class Fluid2DAuthoringTests
                     {
                         Model = Fluid2DModel.Combustion, SourceTemperature = mode == "cold-fuel" ? 0 : 2,
                         FuelBurnRate = 4, IgnitionTemperature = .5f, HeatYield = 2,
-                        SourceRadius = .12f, SourceVelocityY = mode == "combustion-oracle" ? 0 : .5f,
+                        SourceRadius = .12f, SourceSetsSpeed = mode != "combustion-oracle", SourceVelocityY = .3f,
                         Buoyancy = mode == "combustion-oracle" ? 0 : .25f,
                         DensityDissipation = mode == "combustion-oracle" ? 0 : .1f,
                         CoolingRate = mode == "combustion-oracle" ? 0 : .25f
@@ -288,7 +288,7 @@ internal static class Fluid2DAuthoringTests
                 {
                     Action = "fluid-settings", Fluid2D = GpuParticleEditorService.ReadState(fluid).Fluid2D! with
                     {
-                        SourceEnabled = mode == "force-masked", SourceVelocityY = 0, Buoyancy = 0,
+                        SourceEnabled = mode == "force-masked", SourceSetsSpeed = false, Buoyancy = 0,
                         Forces = [new() { Id = position, Kind = Fluid2DForceKind.CellPosition },
                             new() { Id = time, Kind = Fluid2DForceKind.Time },
                             new() { Id = noise, Kind = Fluid2DForceKind.CurlNoise, InputA = position, InputB = time, Frequency = 3, AnimationSpeed = .2f },

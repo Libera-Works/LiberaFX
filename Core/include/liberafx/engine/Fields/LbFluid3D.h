@@ -47,6 +47,7 @@ struct Fluid3DSettings {
     std::uint32_t maximumSubsteps = 4;
     float velocityDissipation = 0.1f, densityDissipation = 0.2f, buoyancy = 1, vorticity = 0;
     bool sourceEnabled = true;
+    bool sourceSetsSpeed = true; // what is inside the source has its velocity; else it only pours
     float sourceX = 0.5f, sourceY = 0.12f, sourceZ = 0.5f, sourceRadius = 0.08f, sourceAmount = 10;
     float sourceVelocityX = 0, sourceVelocityY = 2, sourceVelocityZ = 0;
     float fuelBurnRate = 4, ignitionTemperature = 0.5f, heatYield = 2, coolingRate = 1, sourceTemperature = 1;
@@ -169,7 +170,7 @@ inline auto validFluid3DSettings(const Fluid3DSettings& s) noexcept -> bool
     for (auto index = 0u; index < s.forceCount; ++index)
     {
         const auto& node = s.forces[index];
-        if (node.kind > 10 || node.inputA > index || node.inputB > index || !range(node.x, -1000, 1000) ||
+        if (node.kind > 11 || node.inputA > index || node.inputB > index || !range(node.x, -1000, 1000) ||
             !range(node.y, -1000, 1000) || !range(node.z, -1000, 1000) || !range(node.strength, 0, 100) ||
             !range(node.frequency, .001f, 1000) || node.seed > 16777215 || node.octaves < 1 || node.octaves > 8 ||
             !range(node.roughness, 0, 1) || !range(node.animationSpeed, -100, 100))
@@ -286,7 +287,7 @@ inline auto makeFluid3DConstants(const Fluid3DSettings& s, float delta, double t
     auto c = Fluid3DConstants{};
     c.grid = {static_cast<float>(s.width), static_cast<float>(s.height), static_cast<float>(s.depth), delta};
     c.domain = {s.domainWidth, s.domainHeight, s.domainDepth, s.vorticity};
-    c.motion = {s.velocityDissipation, s.densityDissipation, s.buoyancy, fluid3DSourceRuns(s, time) ? 1.0f : 0.0f};
+    c.motion = {s.velocityDissipation, s.densityDissipation, s.buoyancy, fluid3DSourceRuns(s, time) ? s.sourceSetsSpeed ? 1.0f : 2.0f : 0.0f};
     c.source = {s.sourceX, s.sourceY, s.sourceZ, s.sourceRadius};
     c.sourceVelocity = {s.sourceVelocityX, s.sourceVelocityY, s.sourceVelocityZ, s.sourceAmount};
     c.model = {static_cast<float>(s.model), s.gravity, s.initialWaterLevel, s.sourceTemperature};

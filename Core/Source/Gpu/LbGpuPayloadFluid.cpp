@@ -98,6 +98,7 @@ auto settings2D(const BlockReader& in, const blocks::GpuFluid2DSettingsRecord& v
     settings.pressureIterations = values.pressureIterations;
     settings.maximumSubsteps = values.maximumSubsteps;
     settings.sourceEnabled = values.sourceEnabled != 0;
+    settings.sourceSetsSpeed = values.sourceSetsSpeed != 0;
     settings.domainWidth = values.domainWidth;
     settings.domainHeight = values.domainHeight;
     settings.maximumStep = values.maximumStep;
@@ -167,6 +168,7 @@ auto settings3D(const BlockReader& in, const blocks::GpuFluid3DSettingsRecord& v
         !whole(values.marchSteps, 8, 512, settings.marchSteps))
         return in.fail(where, "needs 8..256 cells an axis, 1..128 pressure iterations, 1..64 substeps and 8..512 march steps", Result::UnsupportedBinary);
     settings.sourceEnabled = values.sourceEnabled != 0;
+    settings.sourceSetsSpeed = values.sourceSetsSpeed != 0;
     settings.exposureCompensation = values.exposureCompensation;
     settings.sourceSeconds = values.sourceSeconds;
     settings.domainWidth = values.domainWidth;

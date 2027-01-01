@@ -96,7 +96,8 @@ float4 LiberaFluid3DSample1(float3 position)
     return lerp(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(int3 cell)
 {
     if (LIBERA_CONST(Motion).w < 0.5) return 0.0;
@@ -195,6 +196,7 @@ float3 LiberaFluid3DAuthoredForce(int3 cell, float density, float temperature)
         }
         float3 result = float3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = float3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = float3(density, density, density);
@@ -437,7 +439,7 @@ void ApplyForcesMain(uint3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = lerp(v, LIBERA_CONST(SourceVelocity).xyz, weight);
+    if (weight > 0.0 && LIBERA_CONST(Motion).w < 1.5) v = lerp(v, LIBERA_CONST(SourceVelocity).xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);

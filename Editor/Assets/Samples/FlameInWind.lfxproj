@@ -928,12 +928,13 @@
                   "velocityDissipation": 0.8,
                   "densityDissipation": 0.9,
                   "sourceEnabled": true,
+                  "sourceSetsSpeed": false,
                   "sourceX": 0.54,
                   "sourceY": 0.25,
                   "sourceRadius": 0.18,
                   "sourceDensity": 60,
                   "sourceVelocityX": 0,
-                  "sourceVelocityY": 1,
+                  "sourceVelocityY": 0,
                   "buoyancy": 0.4,
                   "vorticity": 1.5,
                   "forces": [
@@ -948,7 +949,8 @@
                       "octaves": 2,
                       "roughness": 0.5,
                       "animationSpeed": 0.5
-                    }
+                    },
+                    {"id":"00000002-0488-0000-0000-000000000000","kind":"SourcePush","x":0,"y":1,"strength":1,"frequency":1,"seed":0,"octaves":3,"roughness":0.5,"animationSpeed":0}
                   ],
                   "colorR": 0.3,
                   "colorG": 0.29,

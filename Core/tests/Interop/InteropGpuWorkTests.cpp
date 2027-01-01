@@ -134,6 +134,9 @@ void fluid3DAsCore(LiberaGpuWorkHandle work)
     bad.sourceEnabled = 2;
     refused(bad);
     bad = settings;
+    bad.sourceSetsSpeed = 2;
+    refused(bad);
+    bad = settings;
     bad.structSize = 8;
     refused(bad);
 }
@@ -189,6 +192,9 @@ void fluid2DAsCore(LiberaGpuWorkHandle work)
     refused(bad);
     bad = settings;
     bad.sourceEnabled = 2;
+    refused(bad);
+    bad = settings;
+    bad.sourceSetsSpeed = 2;
     refused(bad);
     bad = settings;
     bad.structSize = 8;

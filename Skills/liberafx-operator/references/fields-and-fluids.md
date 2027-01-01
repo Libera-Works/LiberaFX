@@ -64,6 +64,9 @@
 
 ## Fluids
 
+- The source of a fluid, 2D and 3D: with `sourceSetsSpeed` true (preset) what is inside it moves at `sourceVelocityX/Y(/Z)` in m/s, at any radius; 0
+  holds the flow still there. False: it only pours, and the flow carries that away (rising by heat alone, rain on a pond). A push without a set
+  speed is the force kind `SourcePush` (m/s², acts inside the source while it is on). Water is never faster than `maximumWaterSpeed`.
 - To let a fluid carry particles: tag a Fluid 2D / 3D, turn on its Write to World Field, collect it with **Collect
   Libera Fluids** (`WorldFieldCollectFluids`) and add that Field's Force to the particles' Velocity. The engine reads
   the fluid back from the GPU 2 to 3 frames late; the editor preview shows no fluid flow in the Field, so verify it in

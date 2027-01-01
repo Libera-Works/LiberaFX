@@ -28,7 +28,7 @@ enum class GpuFluid2DModel : std::uint32_t { Smoke, FreeSurface, ShallowWater, C
 enum class GpuFluid3DModel : std::uint32_t { Smoke, Combustion, Water };
 enum class GpuLightSource : std::uint32_t { None, Scene, Own };
 enum class GpuLightDetail : std::uint32_t { Fine, Coarse };
-enum class GpuForceKind : std::uint32_t { Acceleration, Noise, CurlNoise, CellPosition, Time, Density, Temperature, Add, Multiply, Sine, Smoothstep };
+enum class GpuForceKind : std::uint32_t { Acceleration, Noise, CurlNoise, CellPosition, Time, Density, Temperature, Add, Multiply, Sine, Smoothstep, SourcePush };
 enum class GpuProducerKind : std::uint32_t { Fluid2D, Fluid3D };
 enum class DrawKind : std::uint32_t { None, Model, Metaball, Ribbon, Decal, Light, Project, RadialBlur };
 enum class DrawNodeKind : std::uint32_t { DebugText, DebugModel };
@@ -1191,6 +1191,7 @@ struct GpuFluid2DSettingsRecord final
     float velocityDissipation;
     float densityDissipation;
     std::uint32_t sourceEnabled;
+    std::uint32_t sourceSetsSpeed;
     float sourceX;
     float sourceY;
     float sourceRadius;
@@ -1216,7 +1217,7 @@ struct GpuFluid2DSettingsRecord final
     float exposureCompensation;
     float fieldDepth;
 };
-static_assert(sizeof(GpuFluid2DSettingsRecord) == 140 && alignof(GpuFluid2DSettingsRecord) == 4 && std::is_trivially_copyable_v<GpuFluid2DSettingsRecord>);
+static_assert(sizeof(GpuFluid2DSettingsRecord) == 144 && alignof(GpuFluid2DSettingsRecord) == 4 && std::is_trivially_copyable_v<GpuFluid2DSettingsRecord>);
 static_assert(offsetof(GpuFluid2DSettingsRecord, width) == 0);
 static_assert(offsetof(GpuFluid2DSettingsRecord, height) == 4);
 static_assert(offsetof(GpuFluid2DSettingsRecord, domainWidth) == 8);
@@ -1227,30 +1228,31 @@ static_assert(offsetof(GpuFluid2DSettingsRecord, maximumSubsteps) == 24);
 static_assert(offsetof(GpuFluid2DSettingsRecord, velocityDissipation) == 28);
 static_assert(offsetof(GpuFluid2DSettingsRecord, densityDissipation) == 32);
 static_assert(offsetof(GpuFluid2DSettingsRecord, sourceEnabled) == 36);
-static_assert(offsetof(GpuFluid2DSettingsRecord, sourceX) == 40);
-static_assert(offsetof(GpuFluid2DSettingsRecord, sourceY) == 44);
-static_assert(offsetof(GpuFluid2DSettingsRecord, sourceRadius) == 48);
-static_assert(offsetof(GpuFluid2DSettingsRecord, sourceDensity) == 52);
-static_assert(offsetof(GpuFluid2DSettingsRecord, sourceVelocityX) == 56);
-static_assert(offsetof(GpuFluid2DSettingsRecord, sourceVelocityY) == 60);
-static_assert(offsetof(GpuFluid2DSettingsRecord, buoyancy) == 64);
-static_assert(offsetof(GpuFluid2DSettingsRecord, vorticity) == 68);
-static_assert(offsetof(GpuFluid2DSettingsRecord, model) == 72);
-static_assert(offsetof(GpuFluid2DSettingsRecord, gravity) == 76);
-static_assert(offsetof(GpuFluid2DSettingsRecord, initialWaterDepth) == 80);
-static_assert(offsetof(GpuFluid2DSettingsRecord, maximumWaterSpeed) == 84);
-static_assert(offsetof(GpuFluid2DSettingsRecord, fuelBurnRate) == 88);
-static_assert(offsetof(GpuFluid2DSettingsRecord, ignitionTemperature) == 92);
-static_assert(offsetof(GpuFluid2DSettingsRecord, heatYield) == 96);
-static_assert(offsetof(GpuFluid2DSettingsRecord, coolingRate) == 100);
-static_assert(offsetof(GpuFluid2DSettingsRecord, sourceTemperature) == 104);
-static_assert(offsetof(GpuFluid2DSettingsRecord, forces) == 108);
-static_assert(offsetof(GpuFluid2DSettingsRecord, colorR) == 116);
-static_assert(offsetof(GpuFluid2DSettingsRecord, colorG) == 120);
-static_assert(offsetof(GpuFluid2DSettingsRecord, colorB) == 124);
-static_assert(offsetof(GpuFluid2DSettingsRecord, colorA) == 128);
-static_assert(offsetof(GpuFluid2DSettingsRecord, exposureCompensation) == 132);
-static_assert(offsetof(GpuFluid2DSettingsRecord, fieldDepth) == 136);
+static_assert(offsetof(GpuFluid2DSettingsRecord, sourceSetsSpeed) == 40);
+static_assert(offsetof(GpuFluid2DSettingsRecord, sourceX) == 44);
+static_assert(offsetof(GpuFluid2DSettingsRecord, sourceY) == 48);
+static_assert(offsetof(GpuFluid2DSettingsRecord, sourceRadius) == 52);
+static_assert(offsetof(GpuFluid2DSettingsRecord, sourceDensity) == 56);
+static_assert(offsetof(GpuFluid2DSettingsRecord, sourceVelocityX) == 60);
+static_assert(offsetof(GpuFluid2DSettingsRecord, sourceVelocityY) == 64);
+static_assert(offsetof(GpuFluid2DSettingsRecord, buoyancy) == 68);
+static_assert(offsetof(GpuFluid2DSettingsRecord, vorticity) == 72);
+static_assert(offsetof(GpuFluid2DSettingsRecord, model) == 76);
+static_assert(offsetof(GpuFluid2DSettingsRecord, gravity) == 80);
+static_assert(offsetof(GpuFluid2DSettingsRecord, initialWaterDepth) == 84);
+static_assert(offsetof(GpuFluid2DSettingsRecord, maximumWaterSpeed) == 88);
+static_assert(offsetof(GpuFluid2DSettingsRecord, fuelBurnRate) == 92);
+static_assert(offsetof(GpuFluid2DSettingsRecord, ignitionTemperature) == 96);
+static_assert(offsetof(GpuFluid2DSettingsRecord, heatYield) == 100);
+static_assert(offsetof(GpuFluid2DSettingsRecord, coolingRate) == 104);
+static_assert(offsetof(GpuFluid2DSettingsRecord, sourceTemperature) == 108);
+static_assert(offsetof(GpuFluid2DSettingsRecord, forces) == 112);
+static_assert(offsetof(GpuFluid2DSettingsRecord, colorR) == 120);
+static_assert(offsetof(GpuFluid2DSettingsRecord, colorG) == 124);
+static_assert(offsetof(GpuFluid2DSettingsRecord, colorB) == 128);
+static_assert(offsetof(GpuFluid2DSettingsRecord, colorA) == 132);
+static_assert(offsetof(GpuFluid2DSettingsRecord, exposureCompensation) == 136);
+static_assert(offsetof(GpuFluid2DSettingsRecord, fieldDepth) == 140);
 inline constexpr FieldInfo kLbGpuFluid2DSettingsFields[] = {
     {"width", FieldType::U32, false, 1u, 0u, 0u, 0u},
     {"height", FieldType::U32, false, 1u, 4u, 0u, 0u},
@@ -1262,30 +1264,31 @@ inline constexpr FieldInfo kLbGpuFluid2DSettingsFields[] = {
     {"velocityDissipation", FieldType::F32, false, 1u, 28u, 0u, 0u},
     {"densityDissipation", FieldType::F32, false, 1u, 32u, 0u, 0u},
     {"sourceEnabled", FieldType::Bool, false, 1u, 36u, 0u, 0u},
-    {"sourceX", FieldType::F32, false, 1u, 40u, 0u, 0u},
-    {"sourceY", FieldType::F32, false, 1u, 44u, 0u, 0u},
-    {"sourceRadius", FieldType::F32, false, 1u, 48u, 0u, 0u},
-    {"sourceDensity", FieldType::F32, false, 1u, 52u, 0u, 0u},
-    {"sourceVelocityX", FieldType::F32, false, 1u, 56u, 0u, 0u},
-    {"sourceVelocityY", FieldType::F32, false, 1u, 60u, 0u, 0u},
-    {"buoyancy", FieldType::F32, false, 1u, 64u, 0u, 0u},
-    {"vorticity", FieldType::F32, false, 1u, 68u, 0u, 0u},
-    {"model", FieldType::Enum, false, 1u, 72u, 5u, 0u},
-    {"gravity", FieldType::F32, false, 1u, 76u, 0u, 0u},
-    {"initialWaterDepth", FieldType::F32, false, 1u, 80u, 0u, 0u},
-    {"maximumWaterSpeed", FieldType::F32, false, 1u, 84u, 0u, 0u},
-    {"fuelBurnRate", FieldType::F32, false, 1u, 88u, 0u, 0u},
-    {"ignitionTemperature", FieldType::F32, false, 1u, 92u, 0u, 0u},
-    {"heatYield", FieldType::F32, false, 1u, 96u, 0u, 0u},
-    {"coolingRate", FieldType::F32, false, 1u, 100u, 0u, 0u},
-    {"sourceTemperature", FieldType::F32, false, 1u, 104u, 0u, 0u},
-    {"forces", FieldType::Rows, true, 1u, 108u, 44u, 8u},
-    {"colorR", FieldType::F32, false, 1u, 116u, 0u, 0u},
-    {"colorG", FieldType::F32, false, 1u, 120u, 0u, 0u},
-    {"colorB", FieldType::F32, false, 1u, 124u, 0u, 0u},
-    {"colorA", FieldType::F32, false, 1u, 128u, 0u, 0u},
-    {"exposureCompensation", FieldType::F32, false, 1u, 132u, 0u, 0u},
-    {"fieldDepth", FieldType::F32, false, 1u, 136u, 0u, 0u},
+    {"sourceSetsSpeed", FieldType::Bool, false, 1u, 40u, 0u, 0u},
+    {"sourceX", FieldType::F32, false, 1u, 44u, 0u, 0u},
+    {"sourceY", FieldType::F32, false, 1u, 48u, 0u, 0u},
+    {"sourceRadius", FieldType::F32, false, 1u, 52u, 0u, 0u},
+    {"sourceDensity", FieldType::F32, false, 1u, 56u, 0u, 0u},
+    {"sourceVelocityX", FieldType::F32, false, 1u, 60u, 0u, 0u},
+    {"sourceVelocityY", FieldType::F32, false, 1u, 64u, 0u, 0u},
+    {"buoyancy", FieldType::F32, false, 1u, 68u, 0u, 0u},
+    {"vorticity", FieldType::F32, false, 1u, 72u, 0u, 0u},
+    {"model", FieldType::Enum, false, 1u, 76u, 5u, 0u},
+    {"gravity", FieldType::F32, false, 1u, 80u, 0u, 0u},
+    {"initialWaterDepth", FieldType::F32, false, 1u, 84u, 0u, 0u},
+    {"maximumWaterSpeed", FieldType::F32, false, 1u, 88u, 0u, 0u},
+    {"fuelBurnRate", FieldType::F32, false, 1u, 92u, 0u, 0u},
+    {"ignitionTemperature", FieldType::F32, false, 1u, 96u, 0u, 0u},
+    {"heatYield", FieldType::F32, false, 1u, 100u, 0u, 0u},
+    {"coolingRate", FieldType::F32, false, 1u, 104u, 0u, 0u},
+    {"sourceTemperature", FieldType::F32, false, 1u, 108u, 0u, 0u},
+    {"forces", FieldType::Rows, true, 1u, 112u, 44u, 8u},
+    {"colorR", FieldType::F32, false, 1u, 120u, 0u, 0u},
+    {"colorG", FieldType::F32, false, 1u, 124u, 0u, 0u},
+    {"colorB", FieldType::F32, false, 1u, 128u, 0u, 0u},
+    {"colorA", FieldType::F32, false, 1u, 132u, 0u, 0u},
+    {"exposureCompensation", FieldType::F32, false, 1u, 136u, 0u, 0u},
+    {"fieldDepth", FieldType::F32, false, 1u, 140u, 0u, 0u},
 };
 
 // How the plane of a Fluid 2D is drawn.
@@ -1375,6 +1378,7 @@ struct GpuFluid3DSettingsRecord final
     float buoyancy;
     float vorticity;
     std::uint32_t sourceEnabled;
+    std::uint32_t sourceSetsSpeed;
     float sourceSeconds;
     float sourceX;
     float sourceY;
@@ -1405,7 +1409,7 @@ struct GpuFluid3DSettingsRecord final
     Rows<GpuForceRecord> forces;
     Rows<GpuFluidLightRecord> light;
 };
-static_assert(sizeof(GpuFluid3DSettingsRecord) == 184 && alignof(GpuFluid3DSettingsRecord) == 4 && std::is_trivially_copyable_v<GpuFluid3DSettingsRecord>);
+static_assert(sizeof(GpuFluid3DSettingsRecord) == 188 && alignof(GpuFluid3DSettingsRecord) == 4 && std::is_trivially_copyable_v<GpuFluid3DSettingsRecord>);
 static_assert(offsetof(GpuFluid3DSettingsRecord, model) == 0);
 static_assert(offsetof(GpuFluid3DSettingsRecord, width) == 4);
 static_assert(offsetof(GpuFluid3DSettingsRecord, height) == 8);
@@ -1421,35 +1425,36 @@ static_assert(offsetof(GpuFluid3DSettingsRecord, densityDissipation) == 44);
 static_assert(offsetof(GpuFluid3DSettingsRecord, buoyancy) == 48);
 static_assert(offsetof(GpuFluid3DSettingsRecord, vorticity) == 52);
 static_assert(offsetof(GpuFluid3DSettingsRecord, sourceEnabled) == 56);
-static_assert(offsetof(GpuFluid3DSettingsRecord, sourceSeconds) == 60);
-static_assert(offsetof(GpuFluid3DSettingsRecord, sourceX) == 64);
-static_assert(offsetof(GpuFluid3DSettingsRecord, sourceY) == 68);
-static_assert(offsetof(GpuFluid3DSettingsRecord, sourceZ) == 72);
-static_assert(offsetof(GpuFluid3DSettingsRecord, sourceRadius) == 76);
-static_assert(offsetof(GpuFluid3DSettingsRecord, sourceAmount) == 80);
-static_assert(offsetof(GpuFluid3DSettingsRecord, sourceVelocityX) == 84);
-static_assert(offsetof(GpuFluid3DSettingsRecord, sourceVelocityY) == 88);
-static_assert(offsetof(GpuFluid3DSettingsRecord, sourceVelocityZ) == 92);
-static_assert(offsetof(GpuFluid3DSettingsRecord, fuelBurnRate) == 96);
-static_assert(offsetof(GpuFluid3DSettingsRecord, ignitionTemperature) == 100);
-static_assert(offsetof(GpuFluid3DSettingsRecord, heatYield) == 104);
-static_assert(offsetof(GpuFluid3DSettingsRecord, coolingRate) == 108);
-static_assert(offsetof(GpuFluid3DSettingsRecord, sourceTemperature) == 112);
-static_assert(offsetof(GpuFluid3DSettingsRecord, gravity) == 116);
-static_assert(offsetof(GpuFluid3DSettingsRecord, initialWaterLevel) == 120);
-static_assert(offsetof(GpuFluid3DSettingsRecord, maximumWaterSpeed) == 124);
-static_assert(offsetof(GpuFluid3DSettingsRecord, colorR) == 128);
-static_assert(offsetof(GpuFluid3DSettingsRecord, colorG) == 132);
-static_assert(offsetof(GpuFluid3DSettingsRecord, colorB) == 136);
-static_assert(offsetof(GpuFluid3DSettingsRecord, colorA) == 140);
-static_assert(offsetof(GpuFluid3DSettingsRecord, absorption) == 144);
-static_assert(offsetof(GpuFluid3DSettingsRecord, marchSteps) == 148);
-static_assert(offsetof(GpuFluid3DSettingsRecord, emission) == 152);
-static_assert(offsetof(GpuFluid3DSettingsRecord, foam) == 156);
-static_assert(offsetof(GpuFluid3DSettingsRecord, exposureCompensation) == 160);
-static_assert(offsetof(GpuFluid3DSettingsRecord, publishThreshold) == 164);
-static_assert(offsetof(GpuFluid3DSettingsRecord, forces) == 168);
-static_assert(offsetof(GpuFluid3DSettingsRecord, light) == 176);
+static_assert(offsetof(GpuFluid3DSettingsRecord, sourceSetsSpeed) == 60);
+static_assert(offsetof(GpuFluid3DSettingsRecord, sourceSeconds) == 64);
+static_assert(offsetof(GpuFluid3DSettingsRecord, sourceX) == 68);
+static_assert(offsetof(GpuFluid3DSettingsRecord, sourceY) == 72);
+static_assert(offsetof(GpuFluid3DSettingsRecord, sourceZ) == 76);
+static_assert(offsetof(GpuFluid3DSettingsRecord, sourceRadius) == 80);
+static_assert(offsetof(GpuFluid3DSettingsRecord, sourceAmount) == 84);
+static_assert(offsetof(GpuFluid3DSettingsRecord, sourceVelocityX) == 88);
+static_assert(offsetof(GpuFluid3DSettingsRecord, sourceVelocityY) == 92);
+static_assert(offsetof(GpuFluid3DSettingsRecord, sourceVelocityZ) == 96);
+static_assert(offsetof(GpuFluid3DSettingsRecord, fuelBurnRate) == 100);
+static_assert(offsetof(GpuFluid3DSettingsRecord, ignitionTemperature) == 104);
+static_assert(offsetof(GpuFluid3DSettingsRecord, heatYield) == 108);
+static_assert(offsetof(GpuFluid3DSettingsRecord, coolingRate) == 112);
+static_assert(offsetof(GpuFluid3DSettingsRecord, sourceTemperature) == 116);
+static_assert(offsetof(GpuFluid3DSettingsRecord, gravity) == 120);
+static_assert(offsetof(GpuFluid3DSettingsRecord, initialWaterLevel) == 124);
+static_assert(offsetof(GpuFluid3DSettingsRecord, maximumWaterSpeed) == 128);
+static_assert(offsetof(GpuFluid3DSettingsRecord, colorR) == 132);
+static_assert(offsetof(GpuFluid3DSettingsRecord, colorG) == 136);
+static_assert(offsetof(GpuFluid3DSettingsRecord, colorB) == 140);
+static_assert(offsetof(GpuFluid3DSettingsRecord, colorA) == 144);
+static_assert(offsetof(GpuFluid3DSettingsRecord, absorption) == 148);
+static_assert(offsetof(GpuFluid3DSettingsRecord, marchSteps) == 152);
+static_assert(offsetof(GpuFluid3DSettingsRecord, emission) == 156);
+static_assert(offsetof(GpuFluid3DSettingsRecord, foam) == 160);
+static_assert(offsetof(GpuFluid3DSettingsRecord, exposureCompensation) == 164);
+static_assert(offsetof(GpuFluid3DSettingsRecord, publishThreshold) == 168);
+static_assert(offsetof(GpuFluid3DSettingsRecord, forces) == 172);
+static_assert(offsetof(GpuFluid3DSettingsRecord, light) == 180);
 inline constexpr FieldInfo kLbGpuFluid3DSettingsFields[] = {
     {"model", FieldType::Enum, false, 1u, 0u, 3u, 0u},
     {"width", FieldType::U32, false, 1u, 4u, 0u, 0u},
@@ -1466,35 +1471,36 @@ inline constexpr FieldInfo kLbGpuFluid3DSettingsFields[] = {
     {"buoyancy", FieldType::F32, false, 1u, 48u, 0u, 0u},
     {"vorticity", FieldType::F32, false, 1u, 52u, 0u, 0u},
     {"sourceEnabled", FieldType::Bool, false, 1u, 56u, 0u, 0u},
-    {"sourceSeconds", FieldType::F32, false, 1u, 60u, 0u, 0u},
-    {"sourceX", FieldType::F32, false, 1u, 64u, 0u, 0u},
-    {"sourceY", FieldType::F32, false, 1u, 68u, 0u, 0u},
-    {"sourceZ", FieldType::F32, false, 1u, 72u, 0u, 0u},
-    {"sourceRadius", FieldType::F32, false, 1u, 76u, 0u, 0u},
-    {"sourceAmount", FieldType::F32, false, 1u, 80u, 0u, 0u},
-    {"sourceVelocityX", FieldType::F32, false, 1u, 84u, 0u, 0u},
-    {"sourceVelocityY", FieldType::F32, false, 1u, 88u, 0u, 0u},
-    {"sourceVelocityZ", FieldType::F32, false, 1u, 92u, 0u, 0u},
-    {"fuelBurnRate", FieldType::F32, false, 1u, 96u, 0u, 0u},
-    {"ignitionTemperature", FieldType::F32, false, 1u, 100u, 0u, 0u},
-    {"heatYield", FieldType::F32, false, 1u, 104u, 0u, 0u},
-    {"coolingRate", FieldType::F32, false, 1u, 108u, 0u, 0u},
-    {"sourceTemperature", FieldType::F32, false, 1u, 112u, 0u, 0u},
-    {"gravity", FieldType::F32, false, 1u, 116u, 0u, 0u},
-    {"initialWaterLevel", FieldType::F32, false, 1u, 120u, 0u, 0u},
-    {"maximumWaterSpeed", FieldType::F32, false, 1u, 124u, 0u, 0u},
-    {"colorR", FieldType::F32, false, 1u, 128u, 0u, 0u},
-    {"colorG", FieldType::F32, false, 1u, 132u, 0u, 0u},
-    {"colorB", FieldType::F32, false, 1u, 136u, 0u, 0u},
-    {"colorA", FieldType::F32, false, 1u, 140u, 0u, 0u},
-    {"absorption", FieldType::F32, false, 1u, 144u, 0u, 0u},
-    {"marchSteps", FieldType::U32, false, 1u, 148u, 0u, 0u},
-    {"emission", FieldType::F32, false, 1u, 152u, 0u, 0u},
-    {"foam", FieldType::F32, false, 1u, 156u, 0u, 0u},
-    {"exposureCompensation", FieldType::F32, false, 1u, 160u, 0u, 0u},
-    {"publishThreshold", FieldType::F32, false, 1u, 164u, 0u, 0u},
-    {"forces", FieldType::Rows, true, 1u, 168u, 44u, 8u},
-    {"light", FieldType::Row, true, 1u, 176u, 43u, 1u},
+    {"sourceSetsSpeed", FieldType::Bool, false, 1u, 60u, 0u, 0u},
+    {"sourceSeconds", FieldType::F32, false, 1u, 64u, 0u, 0u},
+    {"sourceX", FieldType::F32, false, 1u, 68u, 0u, 0u},
+    {"sourceY", FieldType::F32, false, 1u, 72u, 0u, 0u},
+    {"sourceZ", FieldType::F32, false, 1u, 76u, 0u, 0u},
+    {"sourceRadius", FieldType::F32, false, 1u, 80u, 0u, 0u},
+    {"sourceAmount", FieldType::F32, false, 1u, 84u, 0u, 0u},
+    {"sourceVelocityX", FieldType::F32, false, 1u, 88u, 0u, 0u},
+    {"sourceVelocityY", FieldType::F32, false, 1u, 92u, 0u, 0u},
+    {"sourceVelocityZ", FieldType::F32, false, 1u, 96u, 0u, 0u},
+    {"fuelBurnRate", FieldType::F32, false, 1u, 100u, 0u, 0u},
+    {"ignitionTemperature", FieldType::F32, false, 1u, 104u, 0u, 0u},
+    {"heatYield", FieldType::F32, false, 1u, 108u, 0u, 0u},
+    {"coolingRate", FieldType::F32, false, 1u, 112u, 0u, 0u},
+    {"sourceTemperature", FieldType::F32, false, 1u, 116u, 0u, 0u},
+    {"gravity", FieldType::F32, false, 1u, 120u, 0u, 0u},
+    {"initialWaterLevel", FieldType::F32, false, 1u, 124u, 0u, 0u},
+    {"maximumWaterSpeed", FieldType::F32, false, 1u, 128u, 0u, 0u},
+    {"colorR", FieldType::F32, false, 1u, 132u, 0u, 0u},
+    {"colorG", FieldType::F32, false, 1u, 136u, 0u, 0u},
+    {"colorB", FieldType::F32, false, 1u, 140u, 0u, 0u},
+    {"colorA", FieldType::F32, false, 1u, 144u, 0u, 0u},
+    {"absorption", FieldType::F32, false, 1u, 148u, 0u, 0u},
+    {"marchSteps", FieldType::U32, false, 1u, 152u, 0u, 0u},
+    {"emission", FieldType::F32, false, 1u, 156u, 0u, 0u},
+    {"foam", FieldType::F32, false, 1u, 160u, 0u, 0u},
+    {"exposureCompensation", FieldType::F32, false, 1u, 164u, 0u, 0u},
+    {"publishThreshold", FieldType::F32, false, 1u, 168u, 0u, 0u},
+    {"forces", FieldType::Rows, true, 1u, 172u, 44u, 8u},
+    {"light", FieldType::Row, true, 1u, 180u, 43u, 1u},
 };
 
 // The light on smoke and fire.
@@ -1608,7 +1614,7 @@ inline constexpr FieldInfo kLbGpuForceFields[] = {
     {"id", FieldType::Id, false, 1u, 0u, 0u, 0u},
     {"inputA", FieldType::Id, true, 1u, 16u, 0u, 0u},
     {"inputB", FieldType::Id, true, 1u, 32u, 0u, 0u},
-    {"kind", FieldType::Enum, false, 1u, 48u, 11u, 0u},
+    {"kind", FieldType::Enum, false, 1u, 48u, 12u, 0u},
     {"x", FieldType::F32, false, 1u, 52u, 0u, 0u},
     {"y", FieldType::F32, false, 1u, 56u, 0u, 0u},
     {"z", FieldType::F32, false, 1u, 60u, 0u, 0u},
@@ -1767,11 +1773,11 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuPublishedValue", 4u, 0u, 1u, kLbGpuPublishedValueFields},
     {"GpuEventSpawn", 8u, 0u, 2u, kLbGpuEventSpawnFields},
     {"GpuFluid2D", 60u, 0u, 9u, kLbGpuFluid2DFields},
-    {"GpuFluid2DSettings", 140u, 0u, 34u, kLbGpuFluid2DSettingsFields},
+    {"GpuFluid2DSettings", 144u, 0u, 35u, kLbGpuFluid2DSettingsFields},
     {"GpuFluidLook", 16u, 4u, 2u, kLbGpuFluidLookFields},
     {"GpuFluid3D", 60u, 0u, 8u, kLbGpuFluid3DFields},
     {"GpuFieldSource", 24u, 4u, 3u, kLbGpuFieldSourceFields},
-    {"GpuFluid3DSettings", 184u, 0u, 44u, kLbGpuFluid3DSettingsFields},
+    {"GpuFluid3DSettings", 188u, 0u, 45u, kLbGpuFluid3DSettingsFields},
     {"GpuFluidLight", 88u, 0u, 22u, kLbGpuFluidLightFields},
     {"GpuForce", 88u, 0u, 13u, kLbGpuForceFields},
     {"GpuFluidGrid", 24u, 0u, 3u, kLbGpuFluidGridFields},

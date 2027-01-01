@@ -128,7 +128,7 @@ internal static class Fluid2DPlaceFixtures
                 Fluid2D = water with
                 {
                     Width = 64, Height = 32, DomainWidth = (float)Width, DomainHeight = (float)Height, PressureIterations = 64,
-                    MaximumSubsteps = 32, SourceVelocityX = 0, SourceVelocityY = 0, Buoyancy = 0, Gravity = 9.81f, MaximumWaterSpeed = 4,
+                    MaximumSubsteps = 32, SourceSetsSpeed = false, Buoyancy = 0, Gravity = 9.81f, MaximumWaterSpeed = 4,
                     VelocityDissipation = 0, DensityDissipation = 0, ColorR = .1f, ColorG = .4f, ColorB = 1, ExposureCompensation = 1
                 }
             }], requireValid: true);

@@ -160,8 +160,14 @@ public partial class FluidWorkspaceView
         Add("SourceY", settings.SourceY, (s, v) => s with { SourceY = (float)v });
         Add("SourceRadius", settings.SourceRadius, (s, v) => s with { SourceRadius = (float)v });
         Add("SourceDensity", settings.SourceDensity, (s, v) => s with { SourceDensity = (float)v });
-        Add("SourceVelocityX", settings.SourceVelocityX, (s, v) => s with { SourceVelocityX = (float)v });
-        Add("SourceVelocityY", settings.SourceVelocityY, (s, v) => s with { SourceVelocityY = (float)v });
+        AddSourceSpeedSwitch("Fluid", settings.SourceSetsSpeed, on => vm.Edit(new() { Action = "fluid-settings", Fluid2D = vm.State.Fluid2D! with { SourceSetsSpeed = on } }));
+        if (settings.SourceSetsSpeed)
+        {
+            Add("SourceVelocityX", settings.SourceVelocityX, (s, v) => s with { SourceVelocityX = (float)v });
+            Add("SourceVelocityY", settings.SourceVelocityY, (s, v) => s with { SourceVelocityY = (float)v });
+            if (settings.Model is Fluid2DModel.FreeSurface or Fluid2DModel.ShallowWater)
+                WarnOfFastSource(settings.SourceEnabled, settings.MaximumWaterSpeed ?? 4, settings.SourceVelocityX, settings.SourceVelocityY);
+        }
         if (settings.Model is Fluid2DModel.Smoke or Fluid2DModel.Combustion)
             Add("Buoyancy", settings.Buoyancy, (s, v) => s with { Buoyancy = (float)v });
         Add("Vorticity", settings.Vorticity, (s, v) => s with { Vorticity = (float)v });
@@ -205,6 +211,28 @@ public partial class FluidWorkspaceView
         }
     }
 
+    private void AddSourceSpeedSwitch(string prefix, bool on, Action<bool> update)
+    {
+        var text = LocalizationService.Shared;
+        var box = new CheckBox
+        {
+            Name = prefix + "SourceSetsSpeed", Content = text.Get("Fluid.SourceSetsSpeed"), IsChecked = on, IsEnabled = !Workspace!.Graph.IsReadOnly
+        };
+        box.Click += (_, _) => Run(() => update(box.IsChecked == true));
+        NodeInspector.Children.Add(box.Explained(text.Get("Fluid.SourceSetsSpeedHint")));
+    }
+
+    private void WarnOfFastSource(bool enabled, float limit, params float[] velocity)
+    {
+        if (!enabled || Math.Sqrt(velocity.Sum(part => (double)part * part)) <= limit) return;
+        var warning = new TextBlock { Name = "FluidSourceTooFast", Text = LocalizationService.Shared.Get("Fluid.SourceTooFast", limit), TextWrapping = TextWrapping.Wrap };
+        warning.Classes.Add("editor-warning");
+        NodeInspector.Children.Add(warning);
+    }
+
+    /// <summary>Whether X and Y (and Z of Fluid 3D) of a force mean something: a direction, or the two ends of a Smoothstep.</summary>
+    private static bool HasNumbers(Fluid2DForceKind kind) => kind is Fluid2DForceKind.Acceleration or Fluid2DForceKind.SourcePush or Fluid2DForceKind.Smoothstep;
+
     private void BuildFluidForces(FluidWorkspaceViewModel vm)
     {
         var text = LocalizationService.Shared;
@@ -213,7 +241,7 @@ public partial class FluidWorkspaceView
         {
             var add = Button(text.Get("Fluid.AddForce") + " " + text.Get("Fluid.ForceKind." + kind), () => vm.Edit(new()
             {
-                Action = "fluid-force-add", FluidForce = new() { Id = Guid.NewGuid(), Kind = kind, Y = kind is Fluid2DForceKind.Acceleration or Fluid2DForceKind.Smoothstep ? 1 : 0 }
+                Action = "fluid-force-add", FluidForce = new() { Id = Guid.NewGuid(), Kind = kind, Y = HasNumbers(kind) ? 1 : 0 }
             }));
             add.IsEnabled = !vm.Graph.IsReadOnly && (vm.State.Fluid2D!.Forces?.Count ?? 0) < Fluid2DForceCompiler.MaximumNodes;
             NodeInspector.Children.Add(add);
@@ -238,7 +266,7 @@ public partial class FluidWorkspaceView
             {
                 if (node.Kind is Fluid2DForceKind.CellPosition or Fluid2DForceKind.Time or Fluid2DForceKind.Density or Fluid2DForceKind.Temperature) continue;
                 if (node.Kind is not (Fluid2DForceKind.Noise or Fluid2DForceKind.CurlNoise) && id is not ("X" or "Y" or "Strength")) continue;
-                if (node.Kind is not (Fluid2DForceKind.Acceleration or Fluid2DForceKind.Smoothstep) && id is "X" or "Y") continue;
+                if (!HasNumbers(node.Kind) && id is "X" or "Y") continue;
                 var input = new TextBox { Text = NumberText.Show(value, CultureInfo.InvariantCulture, whole: id is "Seed" or "Octaves"), IsEnabled = !vm.Graph.IsReadOnly };
                 Controls.NumberDrag.Enable(input, whole: id is "Seed" or "Octaves");
                 inputs[id] = input;

@@ -15,6 +15,7 @@ public sealed class GpuParticleMcpTools
 {
     // The features of a renderer (Editor/Assets/Engines/EngineFeatures.json) that decide about a GPU Particle.
     private const string PushedByHelp = "parameter pushedBy: the name of a Field that the fluid can see; its Force pushes the fluid at each cell. A wire into the pin pushedBy counts before the name. Several Fields go through a Composite Field.";
+    private const string SourceHelp = "sourceSetsSpeed true: what is inside the source moves at sourceVelocity (m/s), 0 holds it still. false: the source only pours, and the flow around it carries that away. The force kind SourcePush is an acceleration (x, y, z times strength, m/s2) inside the source, for a push without a set speed.";
     private static readonly string[] GpuFeatures = ["gpuParticles", "gpuSurfaceMaterials", "sceneDepth", "decals", "lights"];
     private static string Json(object value) => JsonSerializer.Serialize(value, GpuParticleEditorService.Json);
     private static async Task<string> OnUi(Func<string> action) =>
@@ -133,7 +134,7 @@ public sealed class GpuParticleMcpTools
         fluid2D = new
         {
             kind = "Fluid2D", node = "Create a Fluid2D node in the scope's Local Field graph (libera_graph_enter nodeId \"localField\" first; fluids are not usable in the Effect Graph); it always simulates a fluid and provides fields to GPU Particles of that scope and the scopes below.", settings = new Fluid2DSettings(),
-            models = Fluid2DPresets.Models, forceKinds = Enum.GetNames<Fluid2DForceKind>(),
+            models = Fluid2DPresets.Models, forceKinds = Enum.GetNames<Fluid2DForceKind>(), source = SourceHelp,
             pushedBy = PushedByHelp,
             presets = Fluid2DPresets.Models.Select(model => new
             {
@@ -148,6 +149,7 @@ public sealed class GpuParticleMcpTools
             kind = "Fluid3D",
             node = "Create a Fluid3D node in the scope's Local Field graph (libera_graph_enter nodeId \"localField\" first); wire Owner Matrix or Transform there into its Draw Matrix, which places the box [0, domain] in metres, Y up. It simulates smoke, fire or grid water, draws its own ray-marched volume and provides volume fields.",
             pushedBy = PushedByHelp, settings = new Fluid3DSettings(), models = Enum.GetNames<Fluid3DModel>(), forceKinds = Enum.GetNames<Fluid2DForceKind>(),
+            source = SourceHelp,
             presets = Enum.GetValues<Fluid3DModel>().Select(model => new { model, settings = Fluid3DPresets.Create(model) }),
             resources = Fluid3DCompiler.Resources(new()), passes = Fluid3DCompiler.Step(new()).Select(pass => pass.Kernel).Distinct(),
             shaderModules = new[] { "fluid-3d", "fluid-3d-volume" },

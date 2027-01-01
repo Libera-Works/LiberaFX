@@ -66,9 +66,11 @@ internal static class FluidMaterialFixtures
         }
 
         // A fluid that the quality tier turns off: the ball stays and does not move, the dye is not drawn. It comes back, too.
+        // Its source pushes, so the flow needs some frames: one that sets the speed has all of it in the first.
         GraphSnapshot OffInLow(ProceduralRecipe recipe, string output)
         {
-            var graph = Effect(recipe, Flow(-1, 0), [output], out _, out var fluid);
+            var graph = Effect(recipe, Flow(0, 0) with { SourceSetsSpeed = false, Forces = [new() { Id = Guid.Parse("5d1c8b0e-3a5f-4b7c-9f54-0c2f7f1f5650"), Kind = Fluid2DForceKind.SourcePush, X = -20 }] },
+                [output], out _, out var fluid);
             return DrawLevelsEdits.SetTierOn(graph, fluid, 0, false);
         }
         lines.Append("tier 0 0\n");
@@ -110,10 +112,10 @@ internal static class FluidMaterialFixtures
     private static ProceduralRecipe Ball(int way = 1) =>
         Recipe(Step(5, 0, 0, null, .5f, .5f, 8), Step(25, 1), Step(26, 2, 0, null, 0, .1f), Step(30), Step(ProceduralResourceSchema.DisplaceKind, 3, 4, "velocity", way * Far / 2));
 
-    // The source covers all of the fluid. After 12 frames the flow is 2 m/s in the middle and 1.3 to 1.9 m/s where the points are.
+    // The source covers all of the fluid and holds it at 2 m/s in the middle, less towards its edge.
     private static Fluid2DSettings Flow(int x, int y) => new()
     {
-        Width = 32, Height = 32, SourceX = .5f, SourceY = .5f, SourceRadius = .7f, SourceDensity = 30, SourceVelocityX = x * 20, SourceVelocityY = y * 20, Buoyancy = 0, VelocityDissipation = 0
+        Width = 32, Height = 32, SourceX = .5f, SourceY = .5f, SourceRadius = .7f, SourceDensity = 30, SourceVelocityX = x * 2, SourceVelocityY = y * 2, Buoyancy = 0, VelocityDissipation = 0
     };
 
     private static GraphSnapshot Beside(GraphSnapshot graph, Guid fluid, ProceduralRecipe recipe)

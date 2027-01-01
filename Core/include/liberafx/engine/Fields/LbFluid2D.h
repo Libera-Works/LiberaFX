@@ -30,12 +30,13 @@ struct Fluid2DSettings {
     float velocityDissipation = 0.1f;
     float densityDissipation = 0.2f;
     bool sourceEnabled = true;
+    bool sourceSetsSpeed = true; // what is inside the source has its velocity; else it only pours
     float sourceX = 0.5f;
     float sourceY = 0.12f;
     float sourceRadius = 0.08f;
     float sourceDensity = 10;
     float sourceVelocityX = 0;
-    float sourceVelocityY = 2;
+    float sourceVelocityY = 0.5f;
     float buoyancy = 1;
     float vorticity = 0;
     std::uint32_t model = 0; // Smoke, FreeSurface, ShallowWater, Combustion, FlowMap (no simulation: a texture is the velocity, #455).
@@ -142,7 +143,7 @@ inline auto validFluid2DSettings(const Fluid2DSettings& settings) noexcept -> bo
     for (auto index = 0u; index < settings.forceCount; ++index)
     {
         const auto& node = settings.forces[index];
-        if (node.kind > 10 || node.inputA > index || node.inputB > index || !range(node.x, -1000, 1000) || !range(node.y, -1000, 1000) ||
+        if (node.kind > 11 || node.inputA > index || node.inputB > index || !range(node.x, -1000, 1000) || !range(node.y, -1000, 1000) ||
             !range(node.strength, 0, 100) || !range(node.frequency, .001f, 1000) || node.seed > 16777215 ||
             node.octaves < 1 || node.octaves > 8 || !range(node.roughness, 0, 1) || !range(node.animationSpeed, -100, 100))
         {
@@ -286,7 +287,7 @@ inline auto makeFluid2DUniforms(const Fluid2DSettings& settings, float delta, do
         {static_cast<float>(settings.width), static_cast<float>(settings.height), delta, settings.vorticity},
         {settings.domainWidth, settings.domainHeight, settings.velocityDissipation, settings.densityDissipation},
         {settings.sourceX, settings.sourceY, settings.sourceRadius, settings.sourceDensity},
-        {settings.sourceVelocityX, settings.sourceVelocityY, settings.buoyancy, settings.sourceEnabled ? 1.0f : 0.0f},
+        {settings.sourceVelocityX, settings.sourceVelocityY, settings.buoyancy, settings.sourceEnabled ? settings.sourceSetsSpeed ? 1.0f : 2.0f : 0.0f},
         {settings.colorR, settings.colorG, settings.colorB, settings.colorA},
         {static_cast<float>(settings.model), settings.gravity, settings.initialWaterDepth,
             settings.model == 3 ? settings.sourceTemperature : settings.maximumWaterSpeed},

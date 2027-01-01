@@ -53,6 +53,9 @@ void fluid2d()
     bad.sourceEnabled = 2;
     require(libera_fluid2d_validate(&bad) == LIBERA_INVALID_ARGUMENT);
     bad = settings;
+    bad.sourceSetsSpeed = 2;
+    require(libera_fluid2d_validate(&bad) == LIBERA_INVALID_ARGUMENT);
+    bad = settings;
     bad.structSize = 8;
     require(libera_fluid2d_validate(&bad) == LIBERA_INVALID_ARGUMENT);
 }

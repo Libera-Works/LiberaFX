@@ -18,7 +18,7 @@ namespace LiberaFx.Unity
         internal int width = 64, height = 64, depth = 64, pressureIterations = 30, maximumSubsteps = 4, marchSteps = 128;
         internal float domainWidth = 1, domainHeight = 1, domainDepth = 1, maximumStep = 1f / 60;
         internal float velocityDissipation = .1f, densityDissipation = .2f, buoyancy = 1, vorticity;
-        internal bool sourceEnabled = true;
+        internal bool sourceEnabled = true, sourceSetsSpeed = true;
         internal float sourceX = .5f, sourceY = .12f, sourceZ = .5f, sourceRadius = .08f, sourceAmount = 10;
         internal float sourceSeconds; // 0: the source never stops
         internal float sourceVelocityX, sourceVelocityY = 2, sourceVelocityZ;
@@ -46,7 +46,8 @@ namespace LiberaFx.Unity
                 pressureIterations = (int)s.pressureIterations, maximumSubsteps = (int)s.maximumSubsteps, marchSteps = (int)s.marchSteps,
                 domainWidth = s.domainWidth, domainHeight = s.domainHeight, domainDepth = s.domainDepth, maximumStep = s.maximumStep,
                 velocityDissipation = s.velocityDissipation, densityDissipation = s.densityDissipation, buoyancy = s.buoyancy,
-                vorticity = s.vorticity, sourceEnabled = s.sourceEnabled != 0, sourceX = s.sourceX, sourceY = s.sourceY,
+                vorticity = s.vorticity, sourceEnabled = s.sourceEnabled != 0, sourceSetsSpeed = s.sourceSetsSpeed != 0,
+                sourceX = s.sourceX, sourceY = s.sourceY,
                 sourceZ = s.sourceZ, sourceRadius = s.sourceRadius, sourceAmount = s.sourceAmount,
                 sourceVelocityX = s.sourceVelocityX, sourceVelocityY = s.sourceVelocityY, sourceVelocityZ = s.sourceVelocityZ,
                 fuelBurnRate = s.fuelBurnRate, ignitionTemperature = s.ignitionTemperature, heatYield = s.heatYield,
@@ -89,7 +90,8 @@ namespace LiberaFx.Unity
                 domainDepth = domainDepth, pressureIterations = (uint)pressureIterations, maximumStep = maximumStep,
                 maximumSubsteps = (uint)maximumSubsteps, velocityDissipation = velocityDissipation,
                 densityDissipation = densityDissipation, buoyancy = buoyancy, vorticity = vorticity,
-                sourceEnabled = sourceEnabled ? (byte)1 : (byte)0, sourceX = sourceX, sourceY = sourceY, sourceZ = sourceZ,
+                sourceEnabled = sourceEnabled ? (byte)1 : (byte)0, sourceSetsSpeed = sourceSetsSpeed ? (byte)1 : (byte)0,
+                sourceX = sourceX, sourceY = sourceY, sourceZ = sourceZ,
                 sourceRadius = sourceRadius, sourceAmount = sourceAmount, sourceVelocityX = sourceVelocityX,
                 sourceVelocityY = sourceVelocityY, sourceVelocityZ = sourceVelocityZ, fuelBurnRate = fuelBurnRate,
                 ignitionTemperature = ignitionTemperature, heatYield = heatYield, coolingRate = coolingRate,

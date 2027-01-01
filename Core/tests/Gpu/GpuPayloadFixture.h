@@ -146,7 +146,7 @@ inline auto delivery() -> std::string
 inline auto fluidSettings() -> std::string
 {
     return R"({"version":1,"width":64,"height":64,"domainWidth":2,"domainHeight":2,"pressureIterations":20,)"
-        R"("maximumStep":0.0166,"maximumSubsteps":4,"velocityDissipation":0.1,"densityDissipation":0.2,"sourceEnabled":true,)"
+        R"("maximumStep":0.0166,"maximumSubsteps":4,"velocityDissipation":0.1,"densityDissipation":0.2,"sourceEnabled":true,"sourceSetsSpeed":true,)"
         R"("sourceX":0.5,"sourceY":0.2,"sourceRadius":0.1,"sourceDensity":10,"sourceVelocityX":0,"sourceVelocityY":2,)"
         R"("buoyancy":1,"colorR":1,"colorG":1,"colorB":1,"colorA":1,"model":"Combustion"})";
 }

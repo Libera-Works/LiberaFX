@@ -1642,7 +1642,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -1741,6 +1742,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -1812,10 +1814,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -1983,7 +1985,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -2053,10 +2055,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -2310,7 +2312,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -2318,8 +2321,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     ClearMain(gl_GlobalInvocationID);
 }
@@ -3966,7 +3968,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -4065,6 +4068,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -4136,10 +4140,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -4307,7 +4311,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -4377,10 +4381,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -4634,7 +4638,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -4642,8 +4647,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     InitializeWaterMain(gl_GlobalInvocationID);
 }
@@ -6290,7 +6294,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -6389,6 +6394,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -6460,10 +6466,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -6631,7 +6637,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -6701,10 +6707,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -6958,7 +6964,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -6966,8 +6973,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     AdvectVelocityMain(gl_GlobalInvocationID);
 }
@@ -8614,7 +8620,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -8713,6 +8720,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -8784,10 +8792,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -8955,7 +8963,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -9025,10 +9033,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -9282,7 +9290,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -9290,8 +9299,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     ApplyForcesMain(gl_GlobalInvocationID);
 }
@@ -10938,7 +10946,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -11037,6 +11046,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -11108,10 +11118,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -11279,7 +11289,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -11349,10 +11359,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -11606,7 +11616,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -11614,8 +11625,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     DivergenceMain(gl_GlobalInvocationID);
 }
@@ -13262,7 +13272,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -13361,6 +13372,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -13432,10 +13444,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -13603,7 +13615,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -13673,10 +13685,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -13930,7 +13942,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -13938,8 +13951,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     JacobiMain(gl_GlobalInvocationID);
 }
@@ -15586,7 +15598,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -15685,6 +15698,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -15756,10 +15770,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -15927,7 +15941,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -15997,10 +16011,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -16254,7 +16268,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -16262,8 +16277,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     ProjectVelocityMain(gl_GlobalInvocationID);
 }
@@ -17910,7 +17924,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -18009,6 +18024,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -18080,10 +18096,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -18251,7 +18267,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -18321,10 +18337,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -18578,7 +18594,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -18586,8 +18603,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     AdvectStateMain(gl_GlobalInvocationID);
 }
@@ -20234,7 +20250,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -20333,6 +20350,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -20404,10 +20422,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -20575,7 +20593,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -20645,10 +20663,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -20902,7 +20920,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -20910,8 +20929,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     PublishMain(gl_GlobalInvocationID);
 }
@@ -22558,7 +22576,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -22657,6 +22676,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -22728,10 +22748,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -22899,7 +22919,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -22969,10 +22989,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -23226,7 +23246,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -23234,8 +23255,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     OutputMain(gl_GlobalInvocationID);
 }
@@ -24882,7 +24902,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -24981,6 +25002,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -25052,10 +25074,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -25223,7 +25245,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -25293,10 +25315,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -25550,7 +25572,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -25558,8 +25581,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     CollectMain(gl_GlobalInvocationID);
 }
@@ -27206,7 +27228,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -27305,6 +27328,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -27376,10 +27400,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -27547,7 +27571,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -27617,10 +27641,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -27874,7 +27898,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -27882,8 +27907,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     FieldGridMain(gl_GlobalInvocationID);
 }
@@ -29530,7 +29554,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -29629,6 +29654,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -29700,10 +29726,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -29871,7 +29897,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -29941,10 +29967,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -30198,7 +30224,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -30206,8 +30233,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     FieldGridGpuMain(gl_GlobalInvocationID);
 }
@@ -31854,7 +31880,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -31953,6 +31980,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -32024,10 +32052,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -32195,7 +32223,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -32265,10 +32293,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -32522,7 +32550,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -32530,8 +32559,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     WaterSidesMain(gl_GlobalInvocationID);
 }
@@ -34178,7 +34206,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -34277,6 +34306,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -34348,10 +34378,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -34519,7 +34549,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -34589,10 +34619,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -34846,7 +34876,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -34854,8 +34885,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     MoveWaterMain(gl_GlobalInvocationID);
 }
@@ -36502,7 +36532,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -36601,6 +36632,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -36672,10 +36704,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -36843,7 +36875,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -36913,10 +36945,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -37170,7 +37202,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -37178,8 +37211,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     WaterNormalMain(gl_GlobalInvocationID);
 }
@@ -38826,7 +38858,8 @@ vec4 LiberaFluid3DSample1(vec3 position)
     return mix(a, b, f.z);
 }
 
-// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius).
+// Smooth falloff of the source sphere at a cell (1 at the centre, 0 at the radius). Motion.w: 0 no source, 1 what is inside it has its speed,
+// 2 it only pours (docs/design/fluid-sources.md).
 float LiberaFluid3DSourceWeight(ivec3 cell)
 {
     if (pc.Motion.w < 0.5) return 0.0;
@@ -38925,6 +38958,7 @@ vec3 LiberaFluid3DAuthoredForce(ivec3 cell, float density, float temperature)
         }
         vec3 result = vec3(0.0, 0.0, 0.0);
         if (kind == 0) result = info.yzw * strength;
+        else if (kind == 11) result = info.yzw * (strength * LiberaFluid3DSourceWeight(cell));
         else if (kind == 3) result = position;
         else if (kind == 4) result = vec3(simulationTime, simulationTime, simulationTime);
         else if (kind == 5) result = vec3(density, density, density);
@@ -38996,10 +39030,10 @@ vec3 LiberaFluid3DCurl0(ivec3 cell)
         (xp.y - xn.y) / (2.0 * h.x) - (yp.x - yn.x) / (2.0 * h.y));
 }
 
-// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
-// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
 )LFX"
-R"LFX(float LiberaFluid3DWaterWhole(float amount)
+R"LFX(// ---- Water (docs/design/fluid-water.md). It changes its cell only as an amount through a side, in whole parts of 2^-23, the step of a float between
+// 1 and 2: what one cell gives is what the other one gets, to the last bit. A cell can hold a little more than 1 for a short time.
+float LiberaFluid3DWaterWhole(float amount)
 {
     return floor(amount * 8388608.0) / 8388608.0;
 }
@@ -39167,7 +39201,7 @@ void ApplyForcesMain(uvec3 id)
     v += dt * acceleration;
     float weight = LiberaFluid3DSourceWeight(cell);
     if (model == 2u) weight = LiberaFluid3DPourWeight(weight);
-    if (weight > 0.0) v = mix(v, pc.SourceVelocity.xyz, weight);
+    if (weight > 0.0 && pc.Motion.w < 1.5) v = mix(v, pc.SourceVelocity.xyz, weight);
     if (model == 2u)
     {
         float speed = length(v);
@@ -39237,10 +39271,10 @@ void ProjectVelocityMain(uvec3 id)
     float p = LiberaFluid3DLoad1(cell).x;
     float xp = LiberaFluid3DInside(cell + ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell + ivec3(1, 0, 0)).x : p;
     float xn = LiberaFluid3DInside(cell - ivec3(1, 0, 0)) ? LiberaFluid3DLoad1(cell - ivec3(1, 0, 0)).x : p;
-    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
-    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
 )LFX"
-R"LFX(    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
+R"LFX(    float yp = LiberaFluid3DInside(cell + ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell + ivec3(0, 1, 0)).x : p;
+    float yn = LiberaFluid3DInside(cell - ivec3(0, 1, 0)) ? LiberaFluid3DLoad1(cell - ivec3(0, 1, 0)).x : p;
+    float zp = LiberaFluid3DInside(cell + ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell + ivec3(0, 0, 1)).x : p;
     float zn = LiberaFluid3DInside(cell - ivec3(0, 0, 1)) ? LiberaFluid3DLoad1(cell - ivec3(0, 0, 1)).x : p;
     vec3 v = LiberaFluid3DLoad0(cell).xyz - vec3((xp - xn) / (2.0 * h.x), (yp - yn) / (2.0 * h.y), (zp - zn) / (2.0 * h.z));
     if (LiberaFluid3DModelKind() == 2u)
@@ -39494,7 +39528,8 @@ void CollectMain(uvec3 id)
         if (previous == 0u || previous == key + 1u)
         {
             atomicAdd(_Cells[base + 1u],1u);
-            atomicAdd(_Cells[base + 2u],offset.x);
+)LFX"
+R"LFX(            atomicAdd(_Cells[base + 2u],offset.x);
             atomicAdd(_Cells[base + 3u],offset.y);
             atomicAdd(_Cells[base + 4u],offset.z);
             return;
@@ -39502,8 +39537,7 @@ void CollectMain(uvec3 id)
     }
     atomicAdd(_Cells[1u],1u);
 }
-)LFX"
-R"LFX(void main()
+void main()
 {
     SharpenWaterMain(gl_GlobalInvocationID);
 }

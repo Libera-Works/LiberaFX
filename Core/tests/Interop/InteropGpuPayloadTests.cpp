@@ -229,7 +229,7 @@ void crafted()
     const auto containers = R"([{"id":")" + fluid + R"("}])";
     const auto programs = R"({"version":1,"programs":[],"fluidPrograms":[{"nodeId":")" + fluid + R"(","settings":{"version":1,)"
         R"("width":64,"height":32,"domainWidth":2,"domainHeight":1,"pressureIterations":20,"maximumStep":0.0166,"maximumSubsteps":4,)"
-        R"("velocityDissipation":0.1,"densityDissipation":0.2,"sourceEnabled":true,"sourceX":0.5,"sourceY":0.2,"sourceRadius":0.1,)"
+        R"("velocityDissipation":0.1,"densityDissipation":0.2,"sourceEnabled":true,"sourceSetsSpeed":true,"sourceX":0.5,"sourceY":0.2,"sourceRadius":0.1,)"
         R"("sourceDensity":10,"sourceVelocityX":0,"sourceVelocityY":2,"buoyancy":1,"colorR":1,"colorG":0.5,"colorB":1,"colorA":1,"exposureCompensation":0.75,)"
         R"("model":"FreeSurface"},"renderer":{"material":"builtin:fluid-water","sizeScale":25},)"
         R"("fieldGrid":{"tags":["Water"],"factor":1,"dims":[64,32,1]}}]})";

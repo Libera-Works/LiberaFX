@@ -85,6 +85,8 @@ public sealed record Fluid3DSettings
     public float Buoyancy { get; init; } = 1;
     public float Vorticity { get; init; }
     public bool SourceEnabled { get; init; } = true;
+    /// <summary>As that of Fluid 2D.</summary>
+    public bool SourceSetsSpeed { get; init; } = true;
     /// <summary>The source stops after this time of the simulation; 0: never.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public float SourceSeconds { get; init; }
@@ -377,7 +379,7 @@ public static class Fluid3DCompiler
         [
             settings.Width, settings.Height, settings.Depth, delta,
             settings.DomainWidth, settings.DomainHeight, settings.DomainDepth, settings.Vorticity,
-            settings.VelocityDissipation, settings.DensityDissipation, settings.Buoyancy, settings.SourceEnabled && (settings.SourceSeconds <= 0 || time < settings.SourceSeconds - 1e-5) ? 1 : 0,
+            settings.VelocityDissipation, settings.DensityDissipation, settings.Buoyancy, settings.SourceEnabled && (settings.SourceSeconds <= 0 || time < settings.SourceSeconds - 1e-5) ? settings.SourceSetsSpeed ? 1 : 2 : 0,
             settings.SourceX, settings.SourceY, settings.SourceZ, settings.SourceRadius,
             settings.SourceVelocityX, settings.SourceVelocityY, settings.SourceVelocityZ, settings.SourceAmount,
             (float)settings.Model, settings.Gravity, settings.InitialWaterLevel, settings.SourceTemperature,

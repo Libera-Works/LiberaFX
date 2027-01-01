@@ -10,8 +10,8 @@ namespace interop_fluid_detail {
 template <class Settings, class C>
 auto read(const C* settings, Settings& out) -> bool
 {
-    if (!settings || settings->structSize < sizeof(C) || settings->sourceEnabled > 1 || settings->reserved0[0] ||
-        settings->reserved0[1] || settings->reserved0[2])
+    if (!settings || settings->structSize < sizeof(C) || settings->sourceEnabled > 1 || settings->sourceSetsSpeed > 1 ||
+        settings->reserved0[0] || settings->reserved0[1])
         return false;
     std::memcpy(static_cast<void*>(&out), &settings->version, sizeof(Settings));
     return true;

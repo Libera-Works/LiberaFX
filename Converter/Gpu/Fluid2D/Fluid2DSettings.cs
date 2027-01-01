@@ -20,12 +20,14 @@ public sealed record Fluid2DSettings
     public float VelocityDissipation { get; init; } = 0.1f;
     public float DensityDissipation { get; init; } = 0.2f;
     public bool SourceEnabled { get; init; } = true;
+    /// <summary>What is inside the source moves with Source Velocity (m/s); off: the source only pours, and the flow around it carries that away (#565).</summary>
+    public bool SourceSetsSpeed { get; init; } = true;
     public float SourceX { get; init; } = 0.5f;
     public float SourceY { get; init; } = 0.12f;
     public float SourceRadius { get; init; } = 0.08f;
     public float SourceDensity { get; init; } = 10;
     public float SourceVelocityX { get; init; }
-    public float SourceVelocityY { get; init; } = 2;
+    public float SourceVelocityY { get; init; } = .5f;
     public float Buoyancy { get; init; } = 1;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public float Vorticity { get; init; }
@@ -366,7 +368,7 @@ public static class Fluid2DCompiler
             settings.Width, settings.Height, delta, settings.Vorticity,
             settings.DomainWidth, settings.DomainHeight, settings.VelocityDissipation, settings.DensityDissipation,
             settings.SourceX, settings.SourceY, settings.SourceRadius, settings.SourceDensity,
-            settings.SourceVelocityX, settings.SourceVelocityY, settings.Buoyancy, settings.SourceEnabled ? 1 : 0,
+            settings.SourceVelocityX, settings.SourceVelocityY, settings.Buoyancy, settings.SourceEnabled ? settings.SourceSetsSpeed ? 1 : 2 : 0,
             settings.ColorR, settings.ColorG, settings.ColorB, settings.ColorA,
             (float)settings.Model, settings.Gravity ?? 9.81f, settings.InitialWaterDepth ?? .25f,
             settings.Model == Fluid2DModel.Combustion ? settings.SourceTemperature ?? 1 : settings.MaximumWaterSpeed ?? 4,

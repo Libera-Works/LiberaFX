@@ -1,6 +1,6 @@
 """GPU particles read a fluid by a copy on the graphics card, and nothing comes back to the CPU for them (#455, docs/design/fluid-fields.md).
 
-Near belongs to the effect of the fluid, Far to an effect that is placed in it. Both stand 3 m to the right and are moved by the velocity that they
+Near belongs to the effect of the fluid, Far to an effect that is placed in it. Both stand 3 m away along the flow and are moved by the velocity that they
 read; on the CPU a particle in the origin sees how far away they are. Leaf reads the same place on the CPU. By wire, Near reads a fire through a
 wire, with its density and its temperature. Pushed, a Fluid 3D moves a fluid that has no flow of its own. A Flow Map lies in the effect and stands still."""
 import math
@@ -44,4 +44,4 @@ def check(records: dict[str, Record]) -> None:
         for other in ((kind, 'far'), (f'{kind}-turned', 'near'), (f'{kind}-turned', 'far')):
             must(abs(seen[other] - near) < .02, f'{other} sees the same flow: {seen[other]}, not {near}')
     leaf = next(iter(records['with-cpu']['end'].cpu['leaf'].values())).color
-    must(abs(math.hypot(3 + leaf[0], leaf[1], leaf[2]) - seen['with-cpu', 'near']) < .02, f'the CPU reads the same flow: {leaf}, {seen["with-cpu", "near"]}')
+    must(abs(math.hypot(leaf[0], 3 + leaf[1], leaf[2]) - seen['with-cpu', 'near']) < .02, f'the CPU reads the same flow: {leaf}, {seen["with-cpu", "near"]}')
