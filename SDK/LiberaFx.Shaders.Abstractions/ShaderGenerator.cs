@@ -44,7 +44,7 @@ public sealed class ShaderBackendRegistry
             using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
             var directory = Path.GetDirectoryName(manifestPath)!;
             var assemblyPath = Path.GetFullPath(Path.Combine(directory, manifest.RootElement.GetProperty("assembly").GetString()!));
-            if (!assemblyPath.StartsWith(directory, StringComparison.OrdinalIgnoreCase))
+            if (!assemblyPath.StartsWith(Path.GetFullPath(directory) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) // not a neighbour whose name begins with it
                 throw new InvalidDataException($"{manifestPath}: the assembly must be inside the plugin folder.");
             var context = new PluginContext(assemblyPath);
             var assembly = context.LoadFromAssemblyPath(assemblyPath);

@@ -133,8 +133,8 @@ Each profile (`"compute"`, `"material"`, `"raster"`) can specify:
 
 | `kind` | Required fields | Optional fields | HLSL | GLSL (compute / raster) | Godot material |
 | --- | --- | --- | --- | --- | --- |
-| `buffer` | `type` | `bindingName` | `StructuredBuffer<Type>` | `readonly buffer ...` | — |
-| `rwBuffer` | `type` | `bindingName` | `RWStructuredBuffer<Type>` | `[writeonly ]buffer ...` | — |
+| `buffer` | `type` | `rows`, `layout`, `bindingName` | `StructuredBuffer<Type>` | `readonly buffer ...` | — |
+| `rwBuffer` | `type` | `rows`, `layout`, `bindingName` | `RWStructuredBuffer<Type>` | `[writeonly ]buffer ...` | — |
 | `texture2D` | — | `sampler`, `bindingName` | `Texture2D<float4>` | `uniform sampler2D` | `uniform sampler2D ... : filter_linear, repeat_enable` |
 | `rwTexture2D` | `format` | `bindingName` | `RWTexture2D<float4>` | `uniform [writeonly ]image2D` | — |
 | `texture3D` | — | `sampler`, `bindingName` | `Texture3D<float4>` | `uniform sampler3D` | `uniform sampler3D ... : filter_linear, repeat_disable` |
@@ -142,6 +142,15 @@ Each profile (`"compute"`, `"material"`, `"raster"`) can specify:
 | `sampler` | — | `bindingName` | `SamplerState` | Combined into `sampler2D`/`sampler3D` | Combined |
 
 A resource with `"repeat"` and a `#` in its name is several resources. `{ "name": "Texture_#", "kind": "texture2D", "repeat": "material-textures" }` becomes `Texture_0`, `Texture_1` and so on. `repeat` names a limit of `Editor/Assets/Limits/Limits.json` that has a `count`, so the number stands in one place.
+
+### Buffers of rows
+
+With `"rows": true`, the engine's buffer holds `uint4` rows of 16 bytes, and one element of `type` takes several of them. A layout word says which rows an element has, so a shader can read a struct whose size is known only when the effect is loaded. `LIBERA_LOAD`, `LIBERA_STORE` and `LIBERA_COUNT` still work with whole elements.
+
+- `layout` is required with `rows`. It says where the layout word stands: the name of a `uint` or `float` constant (`ParticleLayout`), one element of a constant array or of a read-only buffer (`Header[3]`), one component of it (`Header[3].y`), or `full`, which means the macro `<Type>_FULL_LAYOUT` of the type, with every row present. The value is a whole number, also in a `float`.
+- Define three macros above `LIBERA_DECLARATIONS`: `<Type>_ROWS(layout)` (the number of rows), `<Type>_LOAD(rows, index, layout)` (the body of a function that returns an element) and `<Type>_STORE(rows, index, value, layout)`.
+
+`Core/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` has these macros for `LiberaParticle`, as an example.
 
 - **Prefer `buffer` over `rwBuffer`**: any buffer that is only read should use `buffer` (SRV / `readonly`). In GLSL, an `rwBuffer` that is never read via `LIBERA_LOAD` or `LIBERA_ATOMIC_*` is automatically marked `writeonly`.
 - **Engine binding budgets**:
@@ -177,7 +186,7 @@ Write `.lsl` using the HLSL-style subset shared with GLSL and Godot shading lang
 | `LIBERA_DECLARATIONS` | Insertion point for generated resource/constant declarations, `Varyings` structs, `before` snippets, and the GLSL prelude. Code above it goes before declarations. |
 | `LIBERA_KERNELS` | Everything below this line is emitted only in the `compute` profile. |
 | `LIBERA_INSERT(name)` | Placed on its own line; replaced by `profile.backends.<id>.inserts[name]` or `profile.inserts[name]`. |
-| `LIBERA_EACH(Name_#){text}` | Writes `text` once for each resource of the group `Name_#` (`repeat`), with its number in place of `#`. |
+| `LIBERA_EACH(Name_#){text}` | Writes `text` once for each resource of the group `Name_#` (`repeat`), with its number in place of `#`. `text` can have braces of its own, but no second `LIBERA_EACH`. |
 
 ### Context, loops, resources, and math
 
@@ -187,6 +196,9 @@ Write `.lsl` using the HLSL-style subset shared with GLSL and Godot shading lang
 | `LIBERA_UNROLL` / `LIBERA_LOOP` | `[unroll]` / `[loop]` in HLSL; empty in GLSL. |
 | `LIBERA_LOAD(Resource, index)` | Reads a `buffer`/`rwBuffer` (`[index]`), `texture2D`/`texture3D` (`texelFetch` in GLSL), or `rwTexture2D`/`rwTexture3D` (`imageLoad` in GLSL). |
 | `LIBERA_STORE(Resource, coord, value)` | Writes to an `rwBuffer` (`[coord] = value`) or `rwTexture2D`/`rwTexture3D` (`imageStore` in GLSL). |
+| `LIBERA_LOAD_ROW(Buffer, index, row)` | Reads one row of an element as a `uint4`, from a buffer with `rows`. |
+| `LIBERA_STORE_ROW(RwBuffer, index, row, value)` | Writes one row of an element, in an `rwBuffer` with `rows`. |
+| `LIBERA_LAYOUT(Buffer)` | The layout word (`uint`) of a buffer with `rows`. |
 | `LIBERA_SAMPLE_LEVEL(Resource, uv, lod)` | `Resource.SampleLevel(Sampler, uv, lod)` in HLSL; `textureLod(Resource, uv, float(lod))` in GLSL. |
 | `LIBERA_CONST(Name)` | Expands to the backend constant expression (Unreal `<Prefix><Name>`, Unity `_<Name>`, Godot `pc.<Name>` or `_<Name>`). |
 | `LIBERA_COUNT(Buffer)` | Element count (`uint`) via `GetDimensions` helper in HLSL or `uint(<buffer>.length())` in GLSL. |

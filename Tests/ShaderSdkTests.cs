@@ -14,12 +14,15 @@ internal static partial class ShaderSdkTests
     {
         Lint();
         Expansion();
+        Markers();
         Registry();
 
         var root = RepositoryRoot();
         Dialect(root);
         DeterministicMathScan(root);
         var modules = ShaderModule.LoadAll(Path.Combine(root, "Core/Shared/Shaders"));
+        PluginBackends(modules);
+        Documented(root);
         var shaders = ShaderGenerator.Generate(modules, BuiltInShaderBackends.CreateRegistry());
         Require(shaders.Count(item => item.Module.Id == "procedural") == 6, "The procedural module has 6 outputs.");
         // W6-1: the World Field library for Unreal materials.
@@ -637,6 +640,72 @@ func screen(rd: RenderingDevice) -> void:
         Require(Fails("struct S { float a, b; };"), "One struct member per declaration.");
         Require(Fails("if(any(id.xy>=r)) return;"), "Vector comparisons differ between languages.");
         Require(!Fails("// [unroll] in a comment\nswitch(k) { case 1u: break; }\nstruct S { float a; float b; };"), "Comments and portable code pass.");
+        // A message says the place, and what to write instead.
+        foreach (var (source, place, instead) in new[] { ("float a; /* x */ float4x4 b = mul(c, d);", "source:1:31:", "LIBERA_TRANSFORM"), ("\n  uint point = 0u;", "source:2:8:", "use another"), ("struct S { float a, b; };", "source:1:12:", "one struct member") })
+            Require(PortableSource.Check(source) is [var said] && said.StartsWith(place, StringComparison.Ordinal) && said.Contains(instead, StringComparison.Ordinal), $"'{source}': {string.Join(" / ", PortableSource.Check(source))}");
+    }
+
+    /// <summary>A name of the language in a comment does nothing, and a text that is repeated can have braces (#648, finding 11).</summary>
+    private static void Markers()
+    {
+        const string sampler = """{ "name": "T_#", "kind": "texture2D", "repeat": "pictures" }, { "name": "Out", "kind": "rwBuffer", "type": "uint" }""";
+        string Generated(string source)
+        {
+            var path = Fixture3D(sampler);
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(path)!)!, ShaderModule.CountsFile), """{ "pictures": 2 }""");
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(path)!, "Module.lsl"), source);
+            File.WriteAllText(path, File.ReadAllText(path).TrimEnd()[..^1] + """, "profiles": { "compute": { "inserts": { "part": "Part.lsl" }, "outputs": { "unity": { "path": "Out.compute" } } } } }""");
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(path)!, "Part.lsl"), "// the inserted part\n");
+            return ShaderGenerator.Generate([ShaderModule.Load(path)], BuiltInShaderBackends.CreateRegistry()).Single().Output.Content;
+        }
+        string Kernel(string body, string head = "") => $"{head}LIBERA_DECLARATIONS\n/*\nLIBERA_INSERT(nothing)\nLIBERA_KERNELS\n*/\nuint Kept() {{ return 7u; }}\nLIBERA_INSERT(part)\nLIBERA_KERNELS\nvoid MainMain(uint3 id)\n{{\n{body}\n}}\n";
+
+        var braces = Generated(Kernel("    uint n = 0u;\n    LIBERA_EACH(T_#){if (id.x == #u) { n += 1#u; }}\n    LIBERA_STORE(Out, 0u, n);"));
+        Require(braces.Contains("if (id.x == 0u) { n += 10u; }if (id.x == 1u) { n += 11u; }", StringComparison.Ordinal), "A repeated text can have braces of its own.");
+        Require(braces.Contains("// the inserted part", StringComparison.Ordinal) && braces.Contains("LIBERA_INSERT(nothing)", StringComparison.Ordinal) && braces.Contains("return 7u", StringComparison.Ordinal), "A marker in a comment does nothing.");
+        Require(Generated(Kernel("    // LIBERA_EACH(U_#){x}\n    LIBERA_STORE(Out, 0u, 1u);")).Contains("// LIBERA_EACH(U_#){x}", StringComparison.Ordinal), "A repeat in a comment stays as it is.");
+        var early = Generated(Kernel("    LIBERA_STORE(Out, 0u, 1u);", "/*\nLIBERA_DECLARATIONS\n*/\nstruct First { uint a; };\n"));
+        Require(early.IndexOf("struct First", StringComparison.Ordinal) is > 0 and var first && first < early.IndexOf("RWStructuredBuffer", StringComparison.Ordinal), "The place of the declarations is not in a comment.");
+        foreach (var wrong in new[] { "LIBERA_EACH(T_#){a LIBERA_EACH(T_#){b}}", "LIBERA_EACH(T_#){ { a", "LIBERA_EACH(T_#) a;", "LIBERA_EACH(U_#){a}" })
+            Require(Throws(() => Generated(Kernel(wrong))), $"'{wrong}' is refused.");
+    }
+
+    /// <summary>A back-end in a DLL of its own writes what the same one writes inside the program (#648, finding 15).</summary>
+    private static void PluginBackends(IReadOnlyList<ShaderModule> modules)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "liberafx-plugins-" + Guid.NewGuid().ToString("N"))).FullName;
+        var (own, neighbour) = (Directory.CreateDirectory(Path.Combine(folder, "vendor")).FullName, Directory.CreateDirectory(Path.Combine(folder, "vendor-other")).FullName);
+        var library = typeof(UnityShaderBackend).Assembly.Location;
+        void Manifest(string assembly, string type) => File.WriteAllText(Path.Combine(own, ShaderBackendRegistry.PluginManifest), $$"""{ "assembly": "{{assembly}}", "type": "{{type}}" }""");
+        foreach (var place in new[] { own, neighbour }) File.Copy(library, Path.Combine(place, Path.GetFileName(library)));
+        var name = Path.GetFileName(library);
+
+        Manifest(name, typeof(UnityShaderBackend).FullName!);
+        var registry = new ShaderBackendRegistry([]);
+        Require(registry.LoadPlugins(folder).SequenceEqual(["unity"]) && registry.Get("unity").GetType() != typeof(UnityShaderBackend), "The back-end comes from the DLL.");
+        string[] Written(ShaderBackendRegistry from) => [.. ShaderGenerator.Generate(modules, from).SelectMany(item => item.Files).Select(file => file.Path + "\n" + file.Content)];
+        var written = Written(registry);
+        Require(written.Length > 10 && written.SequenceEqual(Written(new([new UnityShaderBackend()]))), "A back-end from a DLL writes the same shaders.");
+        Require(Throws(() => BuiltInShaderBackends.CreateRegistry().LoadPlugins(folder)), "A back-end with the id of a built-in one is refused.");
+
+        Manifest("../vendor-other/" + name, typeof(UnityShaderBackend).FullName!);
+        Require(Throws(() => new ShaderBackendRegistry([]).LoadPlugins(folder)), "A DLL of a neighbour folder is refused, also when its name begins the same.");
+        Manifest(name, typeof(BuiltInShaderBackends).FullName!);
+        Require(Throws(() => new ShaderBackendRegistry([]).LoadPlugins(folder)), "A type that is no back-end is refused.");
+    }
+
+    /// <summary>Both pages of the language name everything that it has (#648, finding 12).</summary>
+    private static void Documented(string root)
+    {
+        var words = typeof(PortableSource).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static).Where(field => field.IsLiteral).Select(field => (string)field.GetRawConstantValue()!)
+            .Where(word => word.StartsWith("LIBERA_", StringComparison.Ordinal)).ToArray();
+        Require(words.Length > 20, "The words of the language were found.");
+        foreach (var page in new[] { "docs/site/shader-language.md", "docs/site/ja/shader-language.md" })
+        {
+            var text = File.ReadAllText(Path.Combine(root, page));
+            var missing = words.Concat(["`rows`", "`layout`", "`repeat`"]).Where(word => !Regex.IsMatch(text, Regex.Escape(word) + (word[0] == '`' ? "" : @"\b"))).ToArray();
+            Require(missing.Length == 0, $"{page} does not name {string.Join(", ", missing)}.");
+        }
     }
 
     private static void Expansion()

@@ -133,8 +133,8 @@ Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](car
 
 | `kind` | 必須項目 | 任意項目 | HLSL | GLSL（compute / raster） | Godot material |
 | --- | --- | --- | --- | --- | --- |
-| `buffer` | `type` | `bindingName` | `StructuredBuffer<Type>` | `readonly buffer ...` | — |
-| `rwBuffer` | `type` | `bindingName` | `RWStructuredBuffer<Type>` | `[writeonly ]buffer ...` | — |
+| `buffer` | `type` | `rows`、`layout`、`bindingName` | `StructuredBuffer<Type>` | `readonly buffer ...` | — |
+| `rwBuffer` | `type` | `rows`、`layout`、`bindingName` | `RWStructuredBuffer<Type>` | `[writeonly ]buffer ...` | — |
 | `texture2D` | — | `sampler`, `bindingName` | `Texture2D<float4>` | `uniform sampler2D` | `uniform sampler2D ... : filter_linear, repeat_enable` |
 | `rwTexture2D` | `format` | `bindingName` | `RWTexture2D<float4>` | `uniform [writeonly ]image2D` | — |
 | `texture3D` | — | `sampler`, `bindingName` | `Texture3D<float4>` | `uniform sampler3D` | `uniform sampler3D ... : filter_linear, repeat_disable` |
@@ -142,6 +142,15 @@ Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](car
 | `sampler` | — | `bindingName` | `SamplerState` | `sampler2D`/`sampler3D` に統合 | 統合 |
 
 `"repeat"` があり、名前に `#` が入ったリソースは、複数のリソースになります。`{ "name": "Texture_#", "kind": "texture2D", "repeat": "material-textures" }` は `Texture_0`、`Texture_1`… になります。`repeat` には、`Editor/Assets/Limits/Limits.json` の中で `count` を持つ上限の名前を書きます。数を書く場所は 1 か所だけです。
+
+### 行のバッファー
+
+`"rows": true` を付けると、エンジンのバッファーは 16 バイトの `uint4` の行を持ち、`type` の要素 1 つが何行かを使います。要素にどの行があるかは、レイアウトの語が決めます。そのため、大きさがエフェクトを読み込むまで決まらない構造体も読めます。`LIBERA_LOAD`・`LIBERA_STORE`・`LIBERA_COUNT` は、これまでどおり要素 1 つを単位に扱います。
+
+- `rows` には `layout` が必ず要ります。レイアウトの語の場所を書きます。書けるのは、`uint` か `float` の定数の名前（`ParticleLayout`）、定数の配列か読み取り専用バッファーの要素（`Header[3]`）、その 1 成分（`Header[3].y`）、または `full` です。`full` は、すべての行があることを表す型のマクロ `<型>_FULL_LAYOUT` を使います。`float` に置くときも、値は整数です。
+- `LIBERA_DECLARATIONS` より上に、マクロを 3 つ定義します。`<型>_ROWS(layout)`（行の数）、`<型>_LOAD(rows, index, layout)`（要素を返す関数の本体）、`<型>_STORE(rows, index, value, layout)` です。
+
+`Core/Shared/Shaders/GpuShared/GpuLayout.generated.lsl` に、`LiberaParticle` のマクロの例があります。
 
 - **読むだけのバッファーには `buffer` を使う**：書き込みをしないバッファーは必ず `buffer`（SRV / `readonly`）にします。GLSL では、`LIBERA_LOAD` や `LIBERA_ATOMIC_*` で読まれない `rwBuffer` に自動で `writeonly` が付きます。
 - **エンジン側のバインディング上限**：
@@ -177,7 +186,7 @@ Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](car
 | `LIBERA_DECLARATIONS` | 自動生成されるリソース／定数宣言、`Varyings` 構造体、`before` スニペット、GLSL プレリュードの挿入位置。これより前のコードは宣言の前に置かれます。 |
 | `LIBERA_KERNELS` | この行より後ろは `compute` プロファイルでのみ出力されます。 |
 | `LIBERA_INSERT(name)` | 単独行に置き、`profile.backends.<id>.inserts[name]` または `profile.inserts[name]` で置換されます。 |
-| `LIBERA_EACH(Name_#){text}` | `repeat` で作ったリソース `Name_#` の 1 つごとに `text` を書きます。`#` は番号に置き換わります。 |
+| `LIBERA_EACH(Name_#){text}` | `repeat` で作ったリソース `Name_#` の 1 つごとに `text` を書きます。`#` は番号に置き換わります。`text` の中で波かっこは使えますが、`LIBERA_EACH` をもう一度使うことはできません。 |
 
 ### コンテキスト・ループ・リソース・演算マクロ
 
@@ -187,6 +196,9 @@ Vela（ヴェラ）は、船の帆という意味です。竜骨の [Carina](car
 | `LIBERA_UNROLL` / `LIBERA_LOOP` | HLSL では `[unroll]` / `[loop]`、GLSL では空になります。 |
 | `LIBERA_LOAD(Resource, index)` | `buffer`/`rwBuffer`（`[index]`）、`texture2D`/`texture3D`（GLSL は `texelFetch`）、`rwTexture2D`/`rwTexture3D`（GLSL は `imageLoad`）を読み出します。 |
 | `LIBERA_STORE(Resource, coord, value)` | `rwBuffer`（`[coord] = value`）や `rwTexture2D`/`rwTexture3D`（GLSL は `imageStore`）へ書き込みます。 |
+| `LIBERA_LOAD_ROW(Buffer, index, row)` | `rows` の付いたバッファーから、要素の 1 行を `uint4` で読みます。 |
+| `LIBERA_STORE_ROW(RwBuffer, index, row, value)` | `rows` の付いた `rwBuffer` に、要素の 1 行を書きます。 |
+| `LIBERA_LAYOUT(Buffer)` | `rows` の付いたバッファーのレイアウトの語（`uint`）です。 |
 | `LIBERA_SAMPLE_LEVEL(Resource, uv, lod)` | HLSL は `Resource.SampleLevel(Sampler, uv, lod)`、GLSL は `textureLod(Resource, uv, float(lod))`。 |
 | `LIBERA_CONST(Name)` | 各バックエンドの定数参照（Unreal は `<Prefix><Name>`、Unity は `_<Name>`、Godot は `pc.<Name>` または `_<Name>`）に展開します。 |
 | `LIBERA_COUNT(Buffer)` | バッファーの要素数（`uint`）。HLSL は `GetDimensions` 補助関数、GLSL は `uint(<buffer>.length())`。 |

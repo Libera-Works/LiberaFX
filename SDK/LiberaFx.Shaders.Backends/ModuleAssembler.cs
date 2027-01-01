@@ -106,16 +106,16 @@ internal static class ModuleAssembler
         // Code after a LIBERA_KERNELS line (the kernels' *Main functions) exists only in compute output.
         var sourceText = options.Imports.Count == 0 ? module.SourceText
             : ShaderModule.Compose(module.SourceText, options.Imports.Select(item => (item, module.ImportTexts[item])), module.Id);
-        var kernels = Regex.Match(sourceText, @"^[ \t]*" + PortableSource.Kernels + @"[ \t]*\n", RegexOptions.Multiline);
+        var kernels = PortableSource.MatchCode(sourceText, new(@"^[ \t]*" + PortableSource.Kernels + @"[ \t]*\n", RegexOptions.Multiline));
         if (kernels.Success)
             sourceText = compute ? sourceText.Remove(kernels.Index, kernels.Length) : sourceText[..kernels.Index];
-        var source = Regex.Replace(sourceText, @"^[ \t]*" + PortableSource.Insert + @"\((\w+)\)[ \t]*$", match =>
+        var source = PortableSource.ReplaceCode(sourceText, new(@"^[ \t]*" + PortableSource.Insert + @"\((\w+)\)[ \t]*$", RegexOptions.Multiline), match =>
         {
             var name = match.Groups[1].Value;
             var file = options.Inserts.GetValueOrDefault(name) ?? profile.Inserts.GetValueOrDefault(name)
                 ?? throw new InvalidDataException($"Shader module '{module.Id}' ({profileName}, {backendId}) has no insert '{name}'.");
             return module.Snippets[file].TrimEnd('\n');
-        }, RegexOptions.Multiline);
+        });
 
         var context = new Dictionary<string, string>
         {
@@ -260,7 +260,7 @@ internal static class ModuleAssembler
         });
         source = dialect.MapLanguage(source);
 
-        var marker = Regex.Match(source, @"^[ \t]*" + PortableSource.Declarations + @"[ \t]*\n", RegexOptions.Multiline);
+        var marker = PortableSource.MatchCode(source, new(@"^[ \t]*" + PortableSource.Declarations + @"[ \t]*\n", RegexOptions.Multiline));
         var head = marker.Success ? source[..marker.Index] : "";
         var tail = marker.Success ? source[(marker.Index + marker.Length)..] : source;
 

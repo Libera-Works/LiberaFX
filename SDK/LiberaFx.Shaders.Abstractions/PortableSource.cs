@@ -39,63 +39,42 @@ public static partial class PortableSource
     [
         (new(@"\[\s*(unroll|loop)\s*\]"), "write LIBERA_UNROLL / LIBERA_LOOP instead of [unroll] / [loop]"),
         (new(@"\.\s*(SampleLevel|Sample|Load|GetDimensions)\s*\("), "read textures with LIBERA_SAMPLE_LEVEL / LIBERA_LOAD"),
-        (new(@"\bmul\s*\("), "mul() is not portable yet (matrix conventions differ)"),
-        (new(@"\bstatic\s+const\b[^;=]*\["), "static const arrays are not portable"),
-        (new(@"\b(SV_\w+)\b"), "system values belong to the backend's entry point"),
-        (new(@"#\s*pragma\b"), "pragmas belong to the backend"),
+        (new(@"\bmul\s*\("), "mul() is not portable, as the order of a matrix differs; write LIBERA_TRANSFORM(matrix, vector)"),
+        (new(@"\bstatic\s+const\b[^;=]*\["), "static const arrays are not portable; write a function with a switch, or put the numbers into a buffer"),
+        (new(@"\b(SV_\w+)\b"), "system values belong to the backend's entry point; take the value as a parameter of the *Main function"),
+        (new(@"#\s*pragma\b"), "pragmas belong to the backend; take the line away"),
         (new(@"\b(any|all)\s*\([^()]*(<|>|==|!=)"), "vector comparisons differ between HLSL and GLSL; compare components"),
         (new(@"\bcase\s+-?\d+\s*:"), "case labels need a u suffix (Godot does not convert int to uint)"),
         (new(@"\bclip\s*\(|\bdiscard\b"), "write LIBERA_DISCARD instead of clip() / discard"),
-        (new(@"\bgl_\w+"), "GLSL built-ins belong to the backend's entry point"),
+        (new(@"\bgl_\w+"), "GLSL built-ins belong to the backend's entry point; take the value as a parameter of the *Main function"),
         (new(@"\b(input|output|sample|filter|common|partition|active|half|fixed|superp|union|enum|typedef|template|this|goto|inline|noinline|public|extern|external|interface|long|short|unsigned|cast|sizeof|namespace|using|precise|smooth|flat|varying|attribute|coherent|volatile|restrict|resource|buffer|shared|subroutine|patch|centroid|noperspective|invariant|lowp|mediump|highp|precision|uniform|layout|instance|global|hint_\w+|source_color|render_mode|shader_type)\b"),
-            "reserved word in GLSL or the Godot shading language"),
+            "a word of GLSL or of the Godot shading language cannot be a name; use another one"),
         (new(@"\b(point|line|lineadj|triangle|triangleadj|vector|matrix|string|technique|pass|register|packoffset|groupshared|snorm|unorm|nointerpolation|linear)\b"),
-            "reserved word in HLSL"),
+            "a word of HLSL cannot be a name; use another one"),
     ];
 
-    /// <summary>Portable-language violations, one message per line.</summary>
+    /// <summary>What is not in the portable language, each as file:line:column: what to write instead: the line.</summary>
     public static IReadOnlyList<string> Check(string source, string file = "source")
     {
         var errors = new List<string>();
-        var lines = StripComments(source).Split('\n');
+        var lines = BlankComments(source).Split('\n');
         var inStruct = false;
         for (var index = 0; index < lines.Length; index++)
         {
             var line = lines[index];
             foreach (var (pattern, message) in Rules)
-                if (pattern.IsMatch(line)) errors.Add($"{file}:{index + 1}: {message}: {line.Trim()}");
+                if (pattern.Match(line) is { Success: true } found) errors.Add($"{file}:{index + 1}:{found.Index + 1}: {message}: {line.Trim()}");
             if (StructStart().IsMatch(line)) inStruct = true;
             // Godot's shading language allows one member per declaration.
-            if (inStruct && line.Split(';', '{').Any(segment => StructMembers().IsMatch(segment)))
-                errors.Add($"{file}:{index + 1}: declare one struct member per statement: {line.Trim()}");
+            if (inStruct && StructMembers().Match(line) is { Success: true } members)
+                errors.Add($"{file}:{index + 1}:{members.Groups[1].Index + 1}: declare one struct member per statement: {line.Trim()}");
             if (line.Contains("};", StringComparison.Ordinal)) inStruct = false;
         }
         return errors;
     }
 
     [GeneratedRegex(@"\bstruct\s+\w+")] private static partial Regex StructStart();
-    [GeneratedRegex(@"^\s*\w+\s+\w+\s*,\s*\w+")] private static partial Regex StructMembers();
-
-    public static string StripComments(string source)
-    {
-        var builder = new StringBuilder(source.Length);
-        for (var i = 0; i < source.Length; i++)
-        {
-            if (source[i] == '/' && i + 1 < source.Length && source[i + 1] == '/')
-            {
-                while (i < source.Length && source[i] != '\n') i++;
-                if (i < source.Length) builder.Append('\n');
-            }
-            else if (source[i] == '/' && i + 1 < source.Length && source[i + 1] == '*')
-            {
-                i += 2;
-                while (i + 1 < source.Length && !(source[i] == '*' && source[i + 1] == '/')) { if (source[i] == '\n') builder.Append('\n'); i++; }
-                i++;
-            }
-            else builder.Append(source[i]);
-        }
-        return builder.ToString();
-    }
+    [GeneratedRegex(@"(?:^|[;{])\s*(\w+)\s+\w+\s*,\s*\w+")] private static partial Regex StructMembers();
 
     /// <summary>Replaces whole identifiers (outside comments) using the map.</summary>
     public static string ReplaceIdentifiers(string source, IReadOnlyDictionary<string, string> map) =>
@@ -138,6 +117,45 @@ public static partial class PortableSource
         }
         throw new InvalidDataException($"Too many {name}( calls.");
     }
+
+    /// <summary>A match of <paramref name="pattern"/> outside of comments; its places are those of the source. What it matched has spaces where comments stood.</summary>
+    public static Match MatchCode(string source, Regex pattern) => pattern.Match(BlankComments(source));
+
+    /// <summary>Like <see cref="Regex.Replace(string, MatchEvaluator)"/>, but a name in a comment is no match.</summary>
+    public static string ReplaceCode(string source, Regex pattern, Func<Match, string> replacement)
+    {
+        var builder = new StringBuilder(source.Length);
+        var at = 0;
+        foreach (Match match in pattern.Matches(BlankComments(source)))
+        {
+            builder.Append(source, at, match.Index - at).Append(replacement(match));
+            at = match.Index + match.Length;
+        }
+        return builder.Append(source, at, source.Length - at).ToString();
+    }
+
+    /// <summary>Replaces each <c>LIBERA_EACH(Name_#){text}</c> by what <paramref name="expand"/> gives for the name and the text. The text may have braces of its own, but no second LIBERA_EACH.</summary>
+    public static string ExpandEach(string source, Func<string, string, string> expand)
+    {
+        var code = BlankComments(source);
+        var builder = new StringBuilder(source.Length);
+        var at = 0;
+        foreach (Match name in EachStart().Matches(code))
+        {
+            InvalidDataException Wrong(string what) => new($"Line {code.AsSpan(0, name.Index).Count('\n') + 1}: {what} It is written {Each}(Name_#){{text}}.");
+            if (name.Index < at) throw Wrong($"A {Each} cannot stand inside another one.");
+            if (EachHead().Match(code, name.Index) is not { Success: true } head) throw Wrong($"{Each} needs the name of a repeated resource and a text in braces.");
+            var (open, close, depth) = (head.Index + head.Length, head.Index + head.Length, 1);
+            while (close < code.Length && (depth += code[close] switch { '{' => 1, '}' => -1, _ => 0 }) > 0) close++;
+            if (close == code.Length) throw Wrong($"The brace of this {Each} is not closed.");
+            builder.Append(source, at, name.Index - at).Append(expand(head.Groups[1].Value, source[open..close]));
+            at = close + 1;
+        }
+        return builder.Append(source, at, source.Length - at).ToString();
+    }
+
+    [GeneratedRegex(Each + @"\b")] private static partial Regex EachStart();
+    [GeneratedRegex(@"\G" + Each + @"\s*\(\s*([\w#]+)\s*\)\s*\{")] private static partial Regex EachHead();
 
     /// <summary>The source with each comment character replaced by a space (newlines kept), so offsets still match.</summary>
     public static string BlankComments(string source)

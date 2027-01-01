@@ -235,15 +235,13 @@ public sealed record ShaderModule
 
     // LIBERA_EACH(Name_#){text}: the text once for each of the repeated resource, with its number for '#'.
     private static string Each(string text, Dictionary<string, int> repeated) => !text.Contains(PortableSource.Each, StringComparison.Ordinal) ? text :
-        System.Text.RegularExpressions.Regex.Replace(text, PortableSource.Each + @"\(([\w#]+)\)\{([^{}]*)\}", match =>
-            repeated.TryGetValue(match.Groups[1].Value, out var count)
-                ? string.Concat(Enumerable.Range(0, count).Select(index => At(match.Groups[2].Value, index)))
-                : throw new InvalidDataException($"{PortableSource.Each}: the module repeats no resource '{match.Groups[1].Value}'."));
+        PortableSource.ExpandEach(text, (name, body) => repeated.TryGetValue(name, out var count)
+            ? string.Concat(Enumerable.Range(0, count).Select(index => At(body, index)))
+            : throw new InvalidDataException($"{PortableSource.Each}: the module repeats no resource '{name}'."));
 
     private static (string Head, string Tail) SplitAtDeclarations(string source)
     {
-        var marker = System.Text.RegularExpressions.Regex.Match(source, @"^[ \t]*" + PortableSource.Declarations + @"[ \t]*\n",
-            System.Text.RegularExpressions.RegexOptions.Multiline);
+        var marker = PortableSource.MatchCode(source, new(@"^[ \t]*" + PortableSource.Declarations + @"[ \t]*\n", System.Text.RegularExpressions.RegexOptions.Multiline));
         return marker.Success ? (source[..marker.Index], source[(marker.Index + marker.Length)..]) : ("", source);
     }
 
@@ -256,7 +254,7 @@ public sealed record ShaderModule
         var tails = new System.Text.StringBuilder();
         foreach (var (path, text) in parts)
         {
-            if (text.Contains(PortableSource.Kernels, StringComparison.Ordinal))
+            if (PortableSource.BlankComments(text).Contains(PortableSource.Kernels, StringComparison.Ordinal))
                 throw new InvalidDataException($"{declarationPath}: import '{path}' cannot hold kernels.");
             var (head, tail) = SplitAtDeclarations(text);
             // Guarded per import: one engine shader can include two generated libraries that import the same module
