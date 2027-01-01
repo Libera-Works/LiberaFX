@@ -35,7 +35,7 @@
   "ownership": {
     "required": ["Tests/*.cs", "Editor/Views/**", "Editor/ViewModels/**", "Editor/Models/**", "Editor/Services/**", "Editor/Assets/Translations/**", "Editor/Assets/Nodes/**", "Editor/Assets/Enums/**", "Editor/Assets/Tags/**", "Editor/Assets/Polymorphism/**", "Editor/App.axaml", "Editor/App.axaml.cs", "Core/**", "SDK/LiberaFx.Shaders.Abstractions/**", "SDK/LiberaFx.Shaders.Backends/**", "Conversion/**", "Converter/**", "SDK/*.json"],
     "everything": [
-      "Tests/CommentImageSmokeTests.csproj", "Tests/TestEnvironment.cs", "Tests/NativeLibraryResolver.cs", "Tests/Program.cs", "Directory.Build.props", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.py", "Tools/liberatools/engine_run.py",
+      "Tests/CommentImageSmokeTests.csproj", "Tests/TestEnvironment.cs", "Tests/NativeLibraryResolver.cs", "Tests/Program.cs", "Tests/SteadyIds.cs", "Directory.Build.props", ".agents/skills/liberafx-local-test-suites/scripts/run-dotnet-suites.py", "Tools/liberatools/engine_run.py",
       "Core/CMakeLists.txt",
       "Core/tests/cmake/shared.cmake",
       "Core/tests/cmake/README.txt",

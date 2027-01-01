@@ -203,6 +203,19 @@ def damaged_and_half_made(world: World) -> None:
     check(len(list((world.work / 'fixture-cache').iterdir())) == fixture_cache.KEPT, 'old ones are removed')
 
 
+def two_runs_are_compared_byte_for_byte(world: World) -> None:
+    one, other = world.folder / 'one', world.folder / 'other'
+    for folder in (one, other):
+        (folder / 'a').mkdir(parents=True)
+        (folder / 'a/same.json').write_text('same')
+        (folder / 'a/id.json').write_text('1')
+    check(fixture_cache.differences(one, other, ['a']) == [], 'the same files')
+    (other / 'a/id.json').write_text('2')
+    (other / 'a/more.json').write_text('more')
+    check(fixture_cache.differences(one, other, ['a']) == ['a/id.json', 'a/more.json'], 'other content and a file that only one run wrote')
+    check(fixture_cache.differences(one, other, ['b']), 'writers that wrote nothing prove nothing')
+
+
 def a_native_folder_of_other_sources(world: World) -> None:
     selection = SimpleNamespace(repository=world.repo, impact=SimpleNamespace(suites={}, setup={}), selected=[], scope={})
     own, passed_in, core = world.folder / 'own', world.folder / 'passed-in', world.repo / 'Core'
@@ -239,14 +252,13 @@ def this_repository(_: World) -> None:
 
 
 SCENARIOS = [*(functools.partial(a_changed_input_gives_new_fixtures, part=part) for part in range(PARTS)), damaged_and_half_made, fixtures_of_a_second_attempt_are_not_kept, everything_else_in_the_key, what_is_unknown_gives_no_key,
-             a_native_folder_of_other_sources, this_repository]
+             two_runs_are_compared_byte_for_byte, a_native_folder_of_other_sources, this_repository]
 
 
 # --- The proof with the real fixtures -------------------------------------------------------------------------------------
 def prove(folder: Path) -> int:
-    """All checkouts take turns at one path and one work folder, because fixtures may hold a path. Most packages hold ids that are new in
-    every run, so the files that are the same in two normal runs must be the same without the left-out files, and of the others the
-    size (compressed ids change it by a few bytes). A writer that misses a file fails."""
+    """All checkouts take turns at one path and one work folder. Two normal runs must write the same bytes, and so must one without the
+    left-out files. A writer that misses a file fails."""
     repo, work = folder / 'checkout', folder / 'work'
     subprocess.run(['git', '-C', str(paths.REPOSITORY), 'worktree', 'add', '--quiet', '--detach', str(repo), 'HEAD'], check=True)
     made = []
@@ -262,22 +274,14 @@ def prove(folder: Path) -> int:
             with open(folder / f'{name}.log', 'wb') as log:
                 subprocess.run([sys.executable, str(repo / 'Tools/Select-Tests.py'), '--run', '--only-suite', 'fixtures-regen', '--engines', 'None', '--work-root', str(work)],
                                check=True, cwd=repo, env=engine_run.environment({'LIBERAFX_FIXTURE_CACHE': 'off'}), stdout=log, stderr=subprocess.STDOUT)
-            found = {}
-            for path, value in fixture_cache.Cache._content(work / 'fixtures').items():
-                if not path.startswith('_logs/'):
-                    name = re.sub('[0-9a-f]{32}', '<id>', path)   # some files are named after such an id
-                    while name in found:
-                        name += '+'
-                    found[name] = (value, (work / 'fixtures' / path).stat().st_size)
-            made.append(found)
+            made.append({path: value for path, value in fixture_cache.Cache._content(work / 'fixtures').items() if not path.startswith('_logs/')})
     finally:
         subprocess.run(['git', '-C', str(paths.REPOSITORY), 'worktree', 'remove', '--force', str(repo)], check=False)
     whole, again, without = made
-    steady = {path for path in whole if whole[path] == again.get(path)}
-    different = sorted({path for path in whole.keys() | without.keys() if path not in whole or path not in without} | {path for path in steady if whole[path] != without.get(path)}
-                       | {path for path in whole.keys() & without.keys() if abs(whole[path][1] - without[path][1]) > 64 + whole[path][1] // 100})
-    print(f'{len(whole)} fixtures, {len(steady)} of them the same in every run; {len(different)} different without the left-out files' + ''.join(f'\n  {path}' for path in different))
-    return 1 if different or not steady else 0
+    unsteady, missed = (sorted(path for path in whole.keys() | other.keys() if whole.get(path) != other.get(path)) for other in (again, without))
+    print(f'{len(whole)} fixtures; {len(unsteady)} not the same in two runs, {len(missed)} different without the left-out files'
+          + ''.join(f'\n  {path}' for path in sorted({*unsteady, *missed})))
+    return 1 if unsteady or missed or not whole else 0
 
 
 def play(scenario: Callable[[World], None]) -> str:

@@ -206,7 +206,7 @@
     "fixtures-regen": {
       "tier": "L2",
       "title": "Regenerate every compiler fixture the engine suites consume",
-      "$comment": "keep: the suite writes nothing but {fixtures}, and new ones from the same inputs differ only in ids, so the last ones are kept in {work}/fixture-cache and copied (Tools/liberatools/fixture_cache.py says what an input is).",
+      "$comment": "keep: the suite writes nothing but {fixtures}, and new ones from the same inputs are the same, so the last ones are kept in {work}/fixture-cache and copied (Tools/liberatools/fixture_cache.py says what an input is).",
       "keep": true,
       "setup": ["dotnet-bin", "native-library"],
       "steps": [

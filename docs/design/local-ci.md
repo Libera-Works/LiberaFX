@@ -276,7 +276,10 @@ A stale fixture must be impossible, so the key works the other way round: everyt
   again when a project file outside names it, or when it is listed in `READ_ANYWAY`.
 - **Unknown means "make it":** no git, a tool without a version, a project path that cannot be resolved, or a new line in a C# file or in
   `regen-fixtures.py` that names one of these folders gives no key. The run then makes the fixtures and says why. `Test-FixtureCache.py` fails in the last case, so it is noticed.
-- Most packages hold ids that are new each time they are made, so kept ones are not byte for byte what a new run would write, but just as valid.
+- **Two runs write the same bytes (Windows).** So a difference between two fixture folders is a real change. `regen-fixtures.py` names each writer in
+  `LIBERAFX_FIXTURE_IDS`, and the test program then replaces the function of Windows behind `Guid.NewGuid` by a list made from that name
+  (`Tests/SteadyIds.cs`): one place instead of the hundreds that take an id. Three short writers run twice each time and must agree;
+  `Test-FixtureCache.py --prove` compares all files. On other systems the ids are new in every run.
 - Nothing is kept when a writer failed or when an input changed during the run. A kept file whose hash is wrong makes the entry worthless.
 
 `Tools/Test-FixtureCache.py` (suite `fixture-review`, selected also by every C# file it looks through) changes a converter file, a Core file, a fixture source and others, one at a time, and checks that the

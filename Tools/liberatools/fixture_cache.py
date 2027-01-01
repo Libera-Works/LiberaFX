@@ -199,6 +199,12 @@ def find_inputs(repository: Path, commands: list[str], tools: dict[str, str] | N
     return Inputs(parts)
 
 
+def differences(one: Path, other: Path, folders: list[str]) -> list[str]:
+    """The files of these folders that are not the same, byte for byte, in both."""
+    first, second = ({f'{name}/{path}': value for name in folders for path, value in Cache._content(root / name).items()} for root in (one, other))
+    return sorted(path for path in first.keys() | second.keys() if first.get(path) != second.get(path)) if first else ['(nothing was written)']
+
+
 # --- The kept fixtures --------------------------------------------------------------------------------------------------
 class Cache:
     def __init__(self, folder: Path):

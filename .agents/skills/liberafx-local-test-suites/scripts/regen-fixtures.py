@@ -8,6 +8,7 @@ Several writers run at a time (LIBERAFX_FIXTURE_JOBS, else a quarter of the proc
 folder of its own, so no writer sees what another one left.
 A step that ends with an error runs once more, after what it wrote is deleted, and a pass then is told in a line of its own, never
 hidden. A timeout, a step that builds and one that writes beside its own input get no second attempt.
+Two runs write the same bytes (on Windows), so a difference between two folders is a real change. A few writers run twice to check it.
 Exits 1 and names every failed step when any generator or tool (the converter build included) fails."""
 import concurrent.futures
 import dataclasses
@@ -114,6 +115,8 @@ _STACK_LINE = re.compile(r'^\s*at (System\.|Avalonia)')
 
 # The writers that take longest start first; the order changes only the time.
 SLOWEST = ('--particle-sample-fixtures', '--particle-sprite', '--model-draw')
+# Short ones that write projects with their undo history, packages and JSON: they run twice and must write the same bytes.
+TWICE = ('--authored-quality', '--signal-timeline-fixtures', '--authored-lifecycle')
 
 
 @dataclasses.dataclass
@@ -140,8 +143,8 @@ class Steps:
             step.number = self.count
         self.chains.append(list(chain))
 
-    def run(self, jobs: int) -> None:
-        chains = sorted(self.chains, key=lambda chain: len(chain) == 1 and chain[0].label.split()[0] not in SLOWEST)
+    def run(self, jobs: int, first: int = 0) -> None:
+        chains = sorted(self.chains[first:], key=lambda chain: len(chain) == 1 and chain[0].label.split()[0] not in SLOWEST)
         with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
             for done in [pool.submit(self.run_chain, chain) for chain in chains]:
                 done.result()
@@ -169,10 +172,11 @@ class Steps:
         """Runs a step in an empty data folder, keeps its output in _logs, prints its last lines."""
         log = self.logs / f"{step.number:02}-{re.sub('[^A-Za-z0-9._-]', '_', step.label)[:60]}{name}.log"
         data, begin = self.data / f'{step.number:02}{name}', time.monotonic()
-        data.mkdir()
+        temporary = data / 'temp'
+        temporary.mkdir(parents=True)
         with open(log, 'wb') as out:
             process = engine_run.start(step.command, stdout=out, stderr=subprocess.STDOUT, cwd=paths.REPOSITORY,
-                                       env=engine_run.environment({'LIBERAFX_DATA_ROOT': str(data), **step.variables}))
+                                       env=engine_run.environment({'LIBERAFX_DATA_ROOT': str(data), 'TEMP': str(temporary), 'TMP': str(temporary), **step.variables}))
             ended = engine_run.wait(process, step.seconds)
         lines = log.read_text(encoding='utf-8', errors='replace').splitlines()
         with self.printing:
@@ -196,12 +200,28 @@ def remove_output(path: Path) -> None:
 
 def writer(out: Path, program: Path, switch: str, *rest: str) -> Step:
     arguments = [str(out / rest[0]), *rest[1:]] if rest else []
-    variables: dict[str, str] = {}
+    # The ids of a writer are the same in every run (Tests/SteadyIds.cs), and its temporary files are beside nobody else's (run_step).
+    variables = {'LIBERAFX_FIXTURE_IDS': ' '.join([switch, *rest])}
     if switch in FOLDER_VARIABLES:
         name, folder = FOLDER_VARIABLES[switch]
         variables[name] = str(out / folder)
     written = FOLDER_VARIABLES[switch][1] if switch in FOLDER_VARIABLES else rest[0].partition('/')[0]
     return Step(' '.join([switch, *rest]), [str(program), switch, *arguments], 900, variables, out / written)
+
+
+def check_twice(steps: Steps, program: Path) -> None:
+    """Runs TWICE again into another folder and compares. What differs is an id, a time, a path or an order that only one run has."""
+    if not processes.WINDOWS:   # the ids are new in every run there
+        return
+    again = steps.data / 'again'
+    again.mkdir()
+    first = len(steps.chains)
+    for entry in WRITERS:
+        if entry[0] in TWICE:
+            steps.add(dataclasses.replace(writer(again, program, *entry), label=f'{entry[0]} {entry[1]}, again', writes=None))
+    steps.run(len(TWICE), first)
+    different = fixture_cache.differences(steps.output, again, [entry[1] for entry in WRITERS if entry[0] in TWICE])
+    steps.failed += [f'{path} is not the same in two runs' for path in different]
 
 
 # #327: the engine tests need a function that does not compile, which the converter refuses where the compiler for the check is installed.
@@ -262,6 +282,8 @@ def main() -> int:
     steps.logs.mkdir()
     add_fixtures(steps, program)
     steps.run(jobs())
+    if not steps.failed:
+        check_twice(steps, program)
     if steps.failed:
         print(f'regen-fixtures: {len(steps.failed)} step(s) failed; the fixtures in {output} are incomplete:', file=sys.stderr)
         for step in steps.failed:

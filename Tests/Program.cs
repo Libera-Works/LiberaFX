@@ -56,6 +56,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        SteadyIds.StartWhenAsked();
         // The suites drive the timeline themselves; an engine connecting must not start it (#113).
         LiberaFx.ViewModels.Main.MainViewModel.AutoPlayOnEngineConnect = false;
         // Preview listeners stay on loopback, so no test build asks for firewall permission; editors and engines

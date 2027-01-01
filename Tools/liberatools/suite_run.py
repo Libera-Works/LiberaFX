@@ -401,7 +401,7 @@ class SuiteRun:
             return None
 
     def take_or_make(self, suite: str) -> None:
-        """A suite marked "keep" only writes {fixtures}: new ones from the same inputs would differ only in ids, so they are kept and copied."""
+        """A suite marked "keep" only writes {fixtures}: new ones from the same inputs would be the same, so they are kept and copied."""
         if os.environ.get('LIBERAFX_FIXTURE_CACHE') == 'off':
             return self.run_steps(suite)
         cache, output = fixture_cache.Cache(self.work / 'fixture-cache'), Path(self.values['fixtures'])
