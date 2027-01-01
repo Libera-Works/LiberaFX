@@ -926,9 +926,11 @@ func fluid() -> void:
 	camera.global_position = centre + Vector3(0, 0, FAR)
 	var back := viewport.get_child(1) as MeshInstance3D
 	back.scale = Vector3.ONE * (camera.global_position.z - back.global_position.z) / FAR
+	var layers := camera.cull_mask
+	camera.cull_mask = BACK
 	await settle()
 	var empty := shot(viewport)
-	camera.compositor = camera_of(place).compositor
+	camera.cull_mask = layers
 	await settle()
 	var wanted := shot(viewport)
 	var shown := shot(screen)

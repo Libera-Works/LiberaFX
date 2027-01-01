@@ -303,6 +303,9 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
         program.settings = fluid.settings;
         program.payload = shared;
         program.described = {shared, &fluid};
+        auto key = draw_order::Key{};
+        draw_order::inView(key, view);
+        if (key.viewLayer != 0) program.layer = key.viewLayer;
         if (fluid.drawMatrix)
         {
             program.hasMatrix = true;

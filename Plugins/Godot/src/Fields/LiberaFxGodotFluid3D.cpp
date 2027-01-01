@@ -3,7 +3,6 @@
 #include "LiberaFxGodotFluid3DBridge.h"
 #include "LiberaFxGodotFluid3DVolume.h"
 #include "LiberaFxGodotCoordinates.h"
-#include "LiberaFxGodotRenderViews.h"
 #include "LiberaFxGodotSceneLight.h"
 #include "LiberaFxGodotWorld.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
@@ -154,13 +153,11 @@ struct PackageFluid3DRenderer::Impl {
         liberafx::gpu::updateFluid3DLight(state.program.settings, scene, box, state.light);
     }
 
-    // As the nodes of the scope's other draws: the layer of its Render View, or Godot's first one in the Game view.
     auto sight(const Fluid3DProgram& program) const -> fluid3d::VolumeSight
     {
         const auto* node = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(owner)));
         const auto world = node ? worldOf(*node) : Ref<World3D>{};
-        const auto layer = render_views::layerBit(String::utf8(program.payload->renderView.c_str()));
-        return {world.is_valid() ? static_cast<std::uint64_t>(world->get_scenario().get_id()) : 0, layer != 0 ? layer : 1u};
+        return {world.is_valid() ? static_cast<std::uint64_t>(world->get_scenario().get_id()) : 0, program.layer};
     }
 
     void makeLight(VolumeState& state)

@@ -41,6 +41,7 @@ struct Fluid3DProgram final {
     GeneratorInstanceId instanceId = 0;
     std::uint32_t instanceSeed = 0; // of a spawned instance; the root's comes from the host
     double startTime = 0.0;
+    std::uint32_t layer = 1; // as the nodes of the scope's other draws: of its Render View or its View Place, or Godot's first one
 };
 
 struct Fluid3DTemplate final {
