@@ -2,8 +2,8 @@
   "asset": "CpuPointSetFireworks",
   "load": {
     "problems": [],
-    "nodes": 650,
-    "connections": 662,
+    "nodes": 645,
+    "connections": 657,
     "historyEntries": 1
   },
   "compile": {

@@ -2,8 +2,8 @@
   "asset": "ReferenceMuzzleFlash",
   "load": {
     "problems": [],
-    "nodes": 384,
-    "connections": 388,
+    "nodes": 381,
+    "connections": 385,
     "historyEntries": 1
   },
   "compile": {

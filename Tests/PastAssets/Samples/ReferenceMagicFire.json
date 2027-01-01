@@ -2,8 +2,8 @@
   "asset": "ReferenceMagicFire",
   "load": {
     "problems": [],
-    "nodes": 835,
-    "connections": 848,
+    "nodes": 829,
+    "connections": 842,
     "historyEntries": 1
   },
   "compile": {

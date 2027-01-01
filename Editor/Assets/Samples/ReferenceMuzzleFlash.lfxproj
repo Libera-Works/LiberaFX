@@ -525,9 +525,8 @@
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
-        "startRGBA = colorToVector4(`Start Color`)",
-        "endRGBA = colorToVector4(`End Color`)",
+        "startEnd = colorRamp(position: `Normalized Age`, start: `Start Color`, end: `End Color`)",
+        "rgba = colorToVector4(startEnd)",
         "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
         "ageFadeIn = `Normalized Age` / safeFadeIn",
@@ -542,13 +541,13 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(`Start → End`)",
+        "lanes = breakVector4(RGBA)",
         "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
         "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
         "`Normalized Age` = normalizedAge",
-        "`Start → End` = startEnd",
+        "RGBA = rgba",
         "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
@@ -590,11 +589,29 @@
             "Targets": [{"Line":"Fade Out","ParameterId":"value"}]
           },
           {
+            "Id": "291cffff-0000-4000-8000-000000000002",
+            "Name": "Color Keys",
+            "Description": "The colors between Start Color and End Color, with their places from 0 (birth) to 1 (death).",
+            "Category": "Settings",
+            "Order": 4,
+            "Editor": "parameter",
+            "Targets": [{"Line":"startEnd","ParameterId":"keys"}]
+          },
+          {
+            "Id": "291cffff-0000-4000-8000-000000000003",
+            "Name": "Between Keys",
+            "Description": "How the color changes between two keys: evenly (Linear), slowly near each key (Smooth), or not until the next key (Step).",
+            "Category": "Settings",
+            "Order": 5,
+            "Editor": "parameter",
+            "Targets": [{"Line":"startEnd","ParameterId":"between"}]
+          },
+          {
             "Id": "291cffff-0000-4000-8000-000000000001",
             "Name": "Alpha Curve",
             "Description": "Multiplies the alpha over normalized age (0 = birth, 1 = death).",
             "Category": "Curve",
-            "Order": 4,
+            "Order": 6,
             "Editor": "curve",
             "Targets": [{"Line":"alphaCurve"}]
           }
@@ -608,17 +625,16 @@
         }
       },
       "layout": {
-        "Start Color": {"x":1902,"y":120},
-        "End Color": {"x":1902,"y":258},
+        "Start Color": {"x":1902,"y":258},
+        "End Color": {"x":1902,"y":396},
         "Fade In": {"x":1902,"y":795},
         "Fade Out": {"x":1902,"y":1160},
         "particleAttributes": {"x":30,"y":120,"title":"Particle Attributes"},
         "safeLife": {"x":372,"y":258,"title":"Safe Life"},
         "ageLife": {"x":742,"y":234,"title":"Age / Life"},
         "normalizedAge": {"x":1112,"y":234,"title":"Normalized Age"},
-        "startEnd": {"x":2562,"y":234,"title":"Start → End"},
-        "startRGBA": {"x":2232,"y":120,"title":"Start RGBA"},
-        "endRGBA": {"x":2232,"y":258,"title":"End RGBA"},
+        "startEnd": {"x":2232,"y":234,"title":"Start → End"},
+        "rgba": {"x":2602,"y":234,"title":"RGBA"},
         "alphaCurve": {"x":3712,"y":1035,"title":"Alpha Curve"},
         "safeFadeIn": {"x":2232,"y":738,"title":"Safe Fade In"},
         "ageFadeIn": {"x":2602,"y":714,"title":"Age / Fade In"},
@@ -642,9 +658,9 @@
           "x": 1482,
           "y": 234,
           "title": "Named Reroute Declaration",
-          "uses": [{"x":2232,"y":396,"to":["startEnd.t"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+          "uses": [{"x":1902,"y":120,"to":["startEnd.position"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
         },
-        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.value"]}]},
+        "RGBA": {"x":2932,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.value"]}]},
         "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
@@ -658,7 +674,11 @@
           "title": "Colour from start to end",
           "x": 1872,
           "y": 0,
-          "values": {"text":["From Start Color to End Color with the age.","年齢に合わせて Start Color から End Color へ変わります。"],"width":1480,"height":534}
+          "values": {
+            "text": ["From Start Color over the Color Keys to End Color with the age.","年齢に合わせて Start Color から Color Keys を通って End Color へ変わります。"],
+            "width": 1330,
+            "height": 534
+          }
         },
         {
           "title": "Fade in, fade out",
@@ -687,8 +707,7 @@
         "ageLife": "f73cd51b-fce2-e43c-1e52-2d850408e73d",
         "normalizedAge": "61c44b39-05f4-5752-5915-78f6a3c5c286",
         "startEnd": "5e38bef8-a3b1-7601-1bb6-7109b9f12d29",
-        "startRGBA": "f0b83c1d-9a68-98a7-17d5-91fd0840b767",
-        "endRGBA": "5b7230c0-8fe3-5b2f-1504-37ac58db3313",
+        "rgba": "6003cf79-b54d-b010-67ed-31d63e73ff3a",
         "alphaCurve": "275039f6-4fda-e879-8d04-21f04213013c",
         "safeFadeIn": "dac45c52-53b2-45f3-d3b0-d09dec92db31",
         "ageFadeIn": "4ae1a668-05d8-2365-32ba-07d62f61ab98",
@@ -709,7 +728,7 @@
         "particleColor": "6926874c-5189-1130-f0d8-e125f774c25e",
         "Color": "fb12eb62-1359-1609-5a1f-71fabbb02a48",
         "Normalized Age": "22e0599e-eacc-fc17-9615-14f289d471b2",
-        "Start → End": "946a48fe-0e86-f617-2452-84a252c86aa0",
+        "RGBA": "946a48fe-0e86-f617-2452-84a252c86aa0",
         "Alpha Factor": "a0549f0e-cb01-5190-0f66-39e754c30c5a"
       }
     },
@@ -1233,9 +1252,8 @@
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
-        "startRGBA = colorToVector4(`Start Color`)",
-        "endRGBA = colorToVector4(`End Color`)",
+        "startEnd = colorRamp(position: `Normalized Age`, start: `Start Color`, end: `End Color`)",
+        "rgba = colorToVector4(startEnd)",
         "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
         "ageFadeIn = `Normalized Age` / safeFadeIn",
@@ -1250,13 +1268,13 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(`Start → End`)",
+        "lanes = breakVector4(RGBA)",
         "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
         "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
         "`Normalized Age` = normalizedAge",
-        "`Start → End` = startEnd",
+        "RGBA = rgba",
         "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
@@ -1298,11 +1316,29 @@
             "Targets": [{"Line":"Fade Out","ParameterId":"value"}]
           },
           {
+            "Id": "291cffff-0000-4000-8000-000000000002",
+            "Name": "Color Keys",
+            "Description": "The colors between Start Color and End Color, with their places from 0 (birth) to 1 (death).",
+            "Category": "Settings",
+            "Order": 4,
+            "Editor": "parameter",
+            "Targets": [{"Line":"startEnd","ParameterId":"keys"}]
+          },
+          {
+            "Id": "291cffff-0000-4000-8000-000000000003",
+            "Name": "Between Keys",
+            "Description": "How the color changes between two keys: evenly (Linear), slowly near each key (Smooth), or not until the next key (Step).",
+            "Category": "Settings",
+            "Order": 5,
+            "Editor": "parameter",
+            "Targets": [{"Line":"startEnd","ParameterId":"between"}]
+          },
+          {
             "Id": "291cffff-0000-4000-8000-000000000001",
             "Name": "Alpha Curve",
             "Description": "Multiplies the alpha over normalized age (0 = birth, 1 = death).",
             "Category": "Curve",
-            "Order": 4,
+            "Order": 6,
             "Editor": "curve",
             "Targets": [{"Line":"alphaCurve"}]
           }
@@ -1316,17 +1352,16 @@
         }
       },
       "layout": {
-        "Start Color": {"x":1902,"y":120},
-        "End Color": {"x":1902,"y":258},
+        "Start Color": {"x":1902,"y":258},
+        "End Color": {"x":1902,"y":396},
         "Fade In": {"x":1902,"y":795},
         "Fade Out": {"x":1902,"y":1160},
         "particleAttributes": {"x":30,"y":120,"title":"Particle Attributes"},
         "safeLife": {"x":372,"y":258,"title":"Safe Life"},
         "ageLife": {"x":742,"y":234,"title":"Age / Life"},
         "normalizedAge": {"x":1112,"y":234,"title":"Normalized Age"},
-        "startEnd": {"x":2562,"y":234,"title":"Start → End"},
-        "startRGBA": {"x":2232,"y":120,"title":"Start RGBA"},
-        "endRGBA": {"x":2232,"y":258,"title":"End RGBA"},
+        "startEnd": {"x":2232,"y":234,"title":"Start → End"},
+        "rgba": {"x":2602,"y":234,"title":"RGBA"},
         "alphaCurve": {"x":3712,"y":1035,"title":"Alpha Curve"},
         "safeFadeIn": {"x":2232,"y":738,"title":"Safe Fade In"},
         "ageFadeIn": {"x":2602,"y":714,"title":"Age / Fade In"},
@@ -1350,9 +1385,9 @@
           "x": 1482,
           "y": 234,
           "title": "Named Reroute Declaration",
-          "uses": [{"x":2232,"y":396,"to":["startEnd.t"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+          "uses": [{"x":1902,"y":120,"to":["startEnd.position"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
         },
-        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.value"]}]},
+        "RGBA": {"x":2932,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.value"]}]},
         "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
@@ -1366,7 +1401,11 @@
           "title": "Colour from start to end",
           "x": 1872,
           "y": 0,
-          "values": {"text":["From Start Color to End Color with the age.","年齢に合わせて Start Color から End Color へ変わります。"],"width":1480,"height":534}
+          "values": {
+            "text": ["From Start Color over the Color Keys to End Color with the age.","年齢に合わせて Start Color から Color Keys を通って End Color へ変わります。"],
+            "width": 1330,
+            "height": 534
+          }
         },
         {
           "title": "Fade in, fade out",
@@ -1395,8 +1434,7 @@
         "ageLife": "dfeb2b3f-f023-abaf-f087-e5a25f2f1a7e",
         "normalizedAge": "6b1524f0-db65-4fd5-0abc-28d2cef9eae4",
         "startEnd": "f66fdb35-55da-ea60-0c7d-ac0833a844d7",
-        "startRGBA": "6b08e1dc-7862-e8f4-9927-1ae326c3bf63",
-        "endRGBA": "19b3df4b-df9c-0788-e013-a796bc327584",
+        "rgba": "978a762a-9fe0-9cea-814c-5546d8eee3ef",
         "alphaCurve": "8fb9b451-02ad-8dd4-5222-5ec5427219a9",
         "safeFadeIn": "63542abc-6437-f6eb-50ab-1e6e3a8a1a1a",
         "ageFadeIn": "52b7bd6c-86bb-af9f-13af-0f48fecf8059",
@@ -1417,7 +1455,7 @@
         "particleColor": "52cdc171-2a19-3578-4ef7-295f1f9e31ec",
         "Color": "a5b30422-1f21-1111-2b46-c0ea267ffe3b",
         "Normalized Age": "cbaecaf0-6bbb-ec43-07da-ccde458876b9",
-        "Start → End": "57ee8b60-185b-0abb-a71a-b4957966012c",
+        "RGBA": "57ee8b60-185b-0abb-a71a-b4957966012c",
         "Alpha Factor": "7ef9c381-98cb-8e3f-41be-26f6206430d9"
       }
     },
@@ -1963,9 +2001,8 @@
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
-        "startRGBA = colorToVector4(`Start Color`)",
-        "endRGBA = colorToVector4(`End Color`)",
+        "startEnd = colorRamp(position: `Normalized Age`, start: `Start Color`, end: `End Color`)",
+        "rgba = colorToVector4(startEnd)",
         "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
         "ageFadeIn = `Normalized Age` / safeFadeIn",
@@ -1980,13 +2017,13 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(`Start → End`)",
+        "lanes = breakVector4(RGBA)",
         "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
         "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
         "`Normalized Age` = normalizedAge",
-        "`Start → End` = startEnd",
+        "RGBA = rgba",
         "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
@@ -2028,11 +2065,29 @@
             "Targets": [{"Line":"Fade Out","ParameterId":"value"}]
           },
           {
+            "Id": "291cffff-0000-4000-8000-000000000002",
+            "Name": "Color Keys",
+            "Description": "The colors between Start Color and End Color, with their places from 0 (birth) to 1 (death).",
+            "Category": "Settings",
+            "Order": 4,
+            "Editor": "parameter",
+            "Targets": [{"Line":"startEnd","ParameterId":"keys"}]
+          },
+          {
+            "Id": "291cffff-0000-4000-8000-000000000003",
+            "Name": "Between Keys",
+            "Description": "How the color changes between two keys: evenly (Linear), slowly near each key (Smooth), or not until the next key (Step).",
+            "Category": "Settings",
+            "Order": 5,
+            "Editor": "parameter",
+            "Targets": [{"Line":"startEnd","ParameterId":"between"}]
+          },
+          {
             "Id": "291cffff-0000-4000-8000-000000000001",
             "Name": "Alpha Curve",
             "Description": "Multiplies the alpha over normalized age (0 = birth, 1 = death).",
             "Category": "Curve",
-            "Order": 4,
+            "Order": 6,
             "Editor": "curve",
             "Targets": [{"Line":"alphaCurve"}]
           }
@@ -2046,17 +2101,16 @@
         }
       },
       "layout": {
-        "Start Color": {"x":1902,"y":120},
-        "End Color": {"x":1902,"y":258},
+        "Start Color": {"x":1902,"y":258},
+        "End Color": {"x":1902,"y":396},
         "Fade In": {"x":1902,"y":795},
         "Fade Out": {"x":1902,"y":1160},
         "particleAttributes": {"x":30,"y":120,"title":"Particle Attributes"},
         "safeLife": {"x":372,"y":258,"title":"Safe Life"},
         "ageLife": {"x":742,"y":234,"title":"Age / Life"},
         "normalizedAge": {"x":1112,"y":234,"title":"Normalized Age"},
-        "startEnd": {"x":2562,"y":234,"title":"Start → End"},
-        "startRGBA": {"x":2232,"y":120,"title":"Start RGBA"},
-        "endRGBA": {"x":2232,"y":258,"title":"End RGBA"},
+        "startEnd": {"x":2232,"y":234,"title":"Start → End"},
+        "rgba": {"x":2602,"y":234,"title":"RGBA"},
         "alphaCurve": {"x":3712,"y":1035,"title":"Alpha Curve"},
         "safeFadeIn": {"x":2232,"y":738,"title":"Safe Fade In"},
         "ageFadeIn": {"x":2602,"y":714,"title":"Age / Fade In"},
@@ -2080,9 +2134,9 @@
           "x": 1482,
           "y": 234,
           "title": "Named Reroute Declaration",
-          "uses": [{"x":2232,"y":396,"to":["startEnd.t"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+          "uses": [{"x":1902,"y":120,"to":["startEnd.position"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
         },
-        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.value"]}]},
+        "RGBA": {"x":2932,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.value"]}]},
         "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
@@ -2096,7 +2150,11 @@
           "title": "Colour from start to end",
           "x": 1872,
           "y": 0,
-          "values": {"text":["From Start Color to End Color with the age.","年齢に合わせて Start Color から End Color へ変わります。"],"width":1480,"height":534}
+          "values": {
+            "text": ["From Start Color over the Color Keys to End Color with the age.","年齢に合わせて Start Color から Color Keys を通って End Color へ変わります。"],
+            "width": 1330,
+            "height": 534
+          }
         },
         {
           "title": "Fade in, fade out",
@@ -2125,8 +2183,7 @@
         "ageLife": "55a308df-2bae-f131-c849-95498a10de02",
         "normalizedAge": "0291f8a6-c3f7-a0c2-ad68-6968225468d9",
         "startEnd": "f773a14c-0b24-d17b-ea41-00390bd39344",
-        "startRGBA": "7b5f8130-5b11-9fdd-8379-2c05a83d5e68",
-        "endRGBA": "5feca32a-0d6d-fd4c-8e04-0d7ff33aa337",
+        "rgba": "bd57ffa9-0804-c5f2-1956-bd295bd1918b",
         "alphaCurve": "1b542c1b-265b-6f4a-685d-821365b98c7d",
         "safeFadeIn": "5cb15f6e-6b4c-886b-72cd-604111fe01f2",
         "ageFadeIn": "36d00046-6517-c378-a353-25eb2e12b5ba",
@@ -2147,7 +2204,7 @@
         "particleColor": "8eb66ca3-f622-05be-6f3c-8a520f9c636a",
         "Color": "87d6f4e9-c1cd-174b-77f3-d2f2aeecd782",
         "Normalized Age": "24f40322-1dbd-be13-a151-361319bced23",
-        "Start → End": "b89f463b-b983-011e-1374-1a26dbcb7fb9",
+        "RGBA": "b89f463b-b983-011e-1374-1a26dbcb7fb9",
         "Alpha Factor": "7f8bdd5d-faf6-7031-46c1-ec85d19a3849"
       }
     },
@@ -2315,13 +2372,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "458cba2f-6a5f-44e6-8dae-028d4354dab8",
-    "CurrentNodeId": "458cba2f-6a5f-44e6-8dae-028d4354dab8",
-    "TimelineRevisionId": "852f86f6-25bf-41b8-88bb-5a573781f683",
+    "RootId": "ab13779e-1754-477e-abc7-cd6eff641ecb",
+    "CurrentNodeId": "ab13779e-1754-477e-abc7-cd6eff641ecb",
+    "TimelineRevisionId": "30c5b463-0751-4ff7-8150-7cd10f1696a5",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "458cba2f-6a5f-44e6-8dae-028d4354dab8",
+        "Id": "ab13779e-1754-477e-abc7-cd6eff641ecb",
         "Description": "Start",
         "BranchName": "Main"
       }

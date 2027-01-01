@@ -2,8 +2,8 @@
   "asset": "SwordTrail",
   "load": {
     "problems": [],
-    "nodes": 302,
-    "connections": 305,
+    "nodes": 300,
+    "connections": 303,
     "historyEntries": 1
   },
   "compile": {

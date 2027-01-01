@@ -2,8 +2,8 @@
   "asset": "ReferenceBeam",
   "load": {
     "problems": [],
-    "nodes": 433,
-    "connections": 430,
+    "nodes": 430,
+    "connections": 427,
     "historyEntries": 1
   },
   "compile": {

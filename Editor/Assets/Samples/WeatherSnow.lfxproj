@@ -3600,9 +3600,9 @@
         "sizeOverLife": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000001b","Revision":1,"Locked":true}}
       },
       "layout": {
-        "update": {"x":8220,"y":203,"title":"Update"},
-        "write": {"x":8597,"y":326,"title":"Update output"},
-        "particleAttributes": {"x":6360,"y":120,"title":"Particle attributes"},
+        "update": {"x":8260,"y":203,"title":"Update"},
+        "write": {"x":8637,"y":326,"title":"Update output"},
+        "particleAttributes": {"x":6400,"y":120,"title":"Particle attributes"},
         "sway": {"x":1512,"y":786,"title":"Sway"},
         "toTheSide": {"x":1142,"y":729,"title":"To the side"},
         "toTheFront": {"x":1142,"y":915,"title":"To the front"},
@@ -3625,26 +3625,26 @@
         "ground": {"x":4758,"y":308,"title":"Ground"},
         "hitTheGround": {"x":5240,"y":172,"title":"Hit the ground?"},
         "half": {"x":4758,"y":120,"title":"Half"},
-        "emitEvent": {"x":5570,"y":196,"title":"Emit Event"},
-        "setLife": {"x":5900,"y":196,"title":"Life 0"},
-        "turn": {"x":8220,"y":641,"title":"Turn"},
-        "turnOwnPace": {"x":7850,"y":648,"title":"Turn: own pace"},
-        "turnOwnStart": {"x":7850,"y":1002,"title":"Turn: own start"},
-        "howWide": {"x":7480,"y":462,"title":"How wide"},
-        "tumble": {"x":6730,"y":462,"title":"Tumble"},
-        "tumbleOwnPace": {"x":6360,"y":468,"title":"Tumble: own pace"},
-        "tumbleOwnStart": {"x":6360,"y":822,"title":"Tumble: own start"},
-        "turnsItsEdgeToUs": {"x":7100,"y":444,"title":"Turns its edge to us"},
-        "sizeOverLife": {"x":7850,"y":222,"title":"Size over Life"},
-        "narrower": {"x":7850,"y":462,"title":"Narrower"},
-        "sizeNow": {"x":8220,"y":479,"title":"Size now"},
+        "emitEvent": {"x":5610,"y":196,"title":"Emit Event"},
+        "setLife": {"x":5940,"y":196,"title":"Life 0"},
+        "turn": {"x":8260,"y":641,"title":"Turn"},
+        "turnOwnPace": {"x":7890,"y":648,"title":"Turn: own pace"},
+        "turnOwnStart": {"x":7890,"y":1002,"title":"Turn: own start"},
+        "howWide": {"x":7520,"y":462,"title":"How wide"},
+        "tumble": {"x":6770,"y":462,"title":"Tumble"},
+        "tumbleOwnPace": {"x":6400,"y":468,"title":"Tumble: own pace"},
+        "tumbleOwnStart": {"x":6400,"y":822,"title":"Tumble: own start"},
+        "turnsItsEdgeToUs": {"x":7140,"y":444,"title":"Turns its edge to us"},
+        "sizeOverLife": {"x":7890,"y":222,"title":"Size over Life"},
+        "narrower": {"x":7890,"y":462,"title":"Narrower"},
+        "sizeNow": {"x":8260,"y":479,"title":"Size now"},
         "particleAttributes2": {"x":30,"y":120,"title":"Particle attributes"},
         "Sway": {"x":1882,"y":786,"title":"Named Reroute Declaration","uses":[{"x":2302,"y":411,"to":["sum.a"]}]},
         "Along X": {"x":1840,"y":2082,"title":"Named Reroute Declaration","uses":[{"x":2302,"y":549,"to":["sum.b"]}]},
         "particleAttributes3": {"x":2632,"y":120,"title":"Particle attributes"},
         "Move": {"x":4008,"y":222,"title":"Named Reroute Declaration","uses":[{"x":4428,"y":251,"to":["ground.position"]}]},
         "Move (velocity)": {"x":4008,"y":360,"title":"Named Reroute Declaration","uses":[{"x":4428,"y":389,"to":["ground.velocity"]}]},
-        "Ground": {"x":5240,"y":340,"title":"Named Reroute Declaration","uses":[{"x":8220,"y":341,"to":["write.position"]}]}
+        "Ground": {"x":5240,"y":340,"title":"Named Reroute Declaration","uses":[{"x":8260,"y":341,"to":["write.position"]}]}
       },
       "comments": [
         {
@@ -3666,13 +3666,13 @@
           "y": 0,
           "values": {
             "text": ["Collide Plane says when. Then Emit Event keeps the place, and Life 0 ends the particle.","Collide Plane が当たった時を教えます。Emit Event が場所を残し、Life 0 で粒を消します。"],
-            "width": 1812,
+            "width": 1852,
             "height": 710
           }
         },
         {
           "title": "Turn",
-          "x": 6330,
+          "x": 6370,
           "y": 0,
           "values": {"text":["It turns in the picture, and gets narrow when it turns its edge to us.","画面の中で回り、横を向くと細くなります。"],"width":2537,"height":1356}
         }
@@ -5135,9 +5135,8 @@
         "safeLife = max(particleAttributes.life, 1E-06)",
         "ageLife = particleAttributes.age / safeLife",
         "normalizedAge = saturate(ageLife)",
-        "startEnd = lerpVector4(startRGBA, endRGBA, `Normalized Age`)",
-        "startRGBA = colorToVector4(`Start Color`)",
-        "endRGBA = colorToVector4(`End Color`)",
+        "startEnd = colorRamp(position: `Normalized Age`, start: `Start Color`, end: `End Color`)",
+        "rgba = colorToVector4(startEnd)",
         "alphaCurve = curve(time: `Normalized Age`)",
         "safeFadeIn = max(`Fade In`, 1E-06)",
         "ageFadeIn = `Normalized Age` / safeFadeIn",
@@ -5152,13 +5151,13 @@
         "fadeOutOn = step(`Fade Out`, 1E-06)",
         "fadeEnvelope = fadeInFactor * fadeOutFactor",
         "alphaFactor = fadeEnvelope * alphaCurve",
-        "lanes = breakVector4(`Start → End`)",
+        "lanes = breakVector4(RGBA)",
         "withAlpha = vector4(lanes, lanes.y, lanes.z, aFactor)",
         "aFactor = lanes.w * `Alpha Factor`",
         "particleColor = vector4ToColor(withAlpha)",
         "output Color = particleColor",
         "`Normalized Age` = normalizedAge",
-        "`Start → End` = startEnd",
+        "RGBA = rgba",
         "`Alpha Factor` = alphaFactor"
       ],
       "settings": {
@@ -5200,11 +5199,29 @@
             "Targets": [{"Line":"Fade Out","ParameterId":"value"}]
           },
           {
+            "Id": "291cffff-0000-4000-8000-000000000002",
+            "Name": "Color Keys",
+            "Description": "The colors between Start Color and End Color, with their places from 0 (birth) to 1 (death).",
+            "Category": "Settings",
+            "Order": 4,
+            "Editor": "parameter",
+            "Targets": [{"Line":"startEnd","ParameterId":"keys"}]
+          },
+          {
+            "Id": "291cffff-0000-4000-8000-000000000003",
+            "Name": "Between Keys",
+            "Description": "How the color changes between two keys: evenly (Linear), slowly near each key (Smooth), or not until the next key (Step).",
+            "Category": "Settings",
+            "Order": 5,
+            "Editor": "parameter",
+            "Targets": [{"Line":"startEnd","ParameterId":"between"}]
+          },
+          {
             "Id": "291cffff-0000-4000-8000-000000000001",
             "Name": "Alpha Curve",
             "Description": "Multiplies the alpha over normalized age (0 = birth, 1 = death).",
             "Category": "Curve",
-            "Order": 4,
+            "Order": 6,
             "Editor": "curve",
             "Targets": [{"Line":"alphaCurve"}]
           }
@@ -5218,17 +5235,16 @@
         }
       },
       "layout": {
-        "Start Color": {"x":1902,"y":120},
-        "End Color": {"x":1902,"y":258},
+        "Start Color": {"x":1902,"y":258},
+        "End Color": {"x":1902,"y":396},
         "Fade In": {"x":1902,"y":795},
         "Fade Out": {"x":1902,"y":1160},
         "particleAttributes": {"x":30,"y":120,"title":"Particle Attributes"},
         "safeLife": {"x":372,"y":258,"title":"Safe Life"},
         "ageLife": {"x":742,"y":234,"title":"Age / Life"},
         "normalizedAge": {"x":1112,"y":234,"title":"Normalized Age"},
-        "startEnd": {"x":2562,"y":234,"title":"Start → End"},
-        "startRGBA": {"x":2232,"y":120,"title":"Start RGBA"},
-        "endRGBA": {"x":2232,"y":258,"title":"End RGBA"},
+        "startEnd": {"x":2232,"y":234,"title":"Start → End"},
+        "rgba": {"x":2602,"y":234,"title":"RGBA"},
         "alphaCurve": {"x":3712,"y":1035,"title":"Alpha Curve"},
         "safeFadeIn": {"x":2232,"y":738,"title":"Safe Fade In"},
         "ageFadeIn": {"x":2602,"y":714,"title":"Age / Fade In"},
@@ -5252,9 +5268,9 @@
           "x": 1482,
           "y": 234,
           "title": "Named Reroute Declaration",
-          "uses": [{"x":2232,"y":396,"to":["startEnd.t"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
+          "uses": [{"x":1902,"y":120,"to":["startEnd.position"]},{"x":1902,"y":1005,"to":["alphaCurve.time","ageFadeIn.a","_1NormalizedAge.b"]}]
         },
-        "Start → End": {"x":3082,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.value"]}]},
+        "RGBA": {"x":2932,"y":234,"title":"Named Reroute Declaration","uses":[{"x":4872,"y":120,"to":["lanes.value"]}]},
         "Alpha Factor": {"x":4452,"y":942,"title":"Named Reroute Declaration","uses":[{"x":5202,"y":330,"to":["aFactor.b"]}]}
       },
       "comments": [
@@ -5268,7 +5284,11 @@
           "title": "Colour from start to end",
           "x": 1872,
           "y": 0,
-          "values": {"text":["From Start Color to End Color with the age.","年齢に合わせて Start Color から End Color へ変わります。"],"width":1480,"height":534}
+          "values": {
+            "text": ["From Start Color over the Color Keys to End Color with the age.","年齢に合わせて Start Color から Color Keys を通って End Color へ変わります。"],
+            "width": 1330,
+            "height": 534
+          }
         },
         {
           "title": "Fade in, fade out",
@@ -5297,8 +5317,7 @@
         "ageLife": "74e2b536-fd05-add4-55ac-edcc71a4b88a",
         "normalizedAge": "943b2b97-688c-08bc-df56-6c6777a28afb",
         "startEnd": "1e645e65-7fd3-0178-43ed-9a23c9cd67a6",
-        "startRGBA": "e02b4dd8-5062-1e72-c3e1-b2354757c580",
-        "endRGBA": "ba5f91af-1ebe-4a7c-1174-1206c699a671",
+        "rgba": "348c1a4a-daa3-6d06-5783-ba5787ba31f3",
         "alphaCurve": "0f2ab2bb-d292-3ffe-968a-3934e260d0bd",
         "safeFadeIn": "b894791e-91e1-0735-2f9b-7577a801a366",
         "ageFadeIn": "6d5b372b-f070-50d3-2f35-528c45cc116b",
@@ -5319,7 +5338,7 @@
         "particleColor": "03595f79-ff4b-0c3b-0b08-af5f654600aa",
         "Color": "30bdb791-8a50-0b71-126f-3b006017f619",
         "Normalized Age": "fd5af2c1-4c1d-ebbb-1a81-fade3994f6b2",
-        "Start → End": "1da319ab-2d87-2717-e1c8-c30b58d2a153",
+        "RGBA": "1da319ab-2d87-2717-e1c8-c30b58d2a153",
         "Alpha Factor": "0e59d256-c5a3-8f3c-3d7b-c0a92d52615e"
       }
     },
@@ -5439,13 +5458,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "f2727bff-8f09-42e3-81be-e84e111e4c64",
-    "CurrentNodeId": "f2727bff-8f09-42e3-81be-e84e111e4c64",
-    "TimelineRevisionId": "61292ab8-dd37-45fa-90b7-a97e48252361",
+    "RootId": "5b06f34e-2a29-4e84-b305-94733ff72667",
+    "CurrentNodeId": "5b06f34e-2a29-4e84-b305-94733ff72667",
+    "TimelineRevisionId": "82d7042b-bd43-436c-a51d-3ad0e65e8837",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "f2727bff-8f09-42e3-81be-e84e111e4c64",
+        "Id": "5b06f34e-2a29-4e84-b305-94733ff72667",
         "Description": "Start",
         "BranchName": "Main"
       }

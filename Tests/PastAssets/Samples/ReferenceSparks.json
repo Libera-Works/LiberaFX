@@ -2,8 +2,8 @@
   "asset": "ReferenceSparks",
   "load": {
     "problems": [],
-    "nodes": 134,
-    "connections": 134,
+    "nodes": 133,
+    "connections": 133,
     "historyEntries": 1
   },
   "compile": {

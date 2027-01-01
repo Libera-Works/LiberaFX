@@ -2,8 +2,8 @@
   "asset": "FireBreath",
   "load": {
     "problems": [],
-    "nodes": 621,
-    "connections": 616,
+    "nodes": 616,
+    "connections": 611,
     "historyEntries": 1
   },
   "compile": {

@@ -2,8 +2,8 @@
   "asset": "LightningStrike",
   "load": {
     "problems": [],
-    "nodes": 736,
-    "connections": 709,
+    "nodes": 729,
+    "connections": 702,
     "historyEntries": 1
   },
   "compile": {

@@ -2,8 +2,8 @@
   "asset": "Fireworks",
   "load": {
     "problems": [],
-    "nodes": 378,
-    "connections": 387,
+    "nodes": 375,
+    "connections": 384,
     "historyEntries": 1
   },
   "compile": {

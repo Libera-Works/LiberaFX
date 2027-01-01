@@ -2,8 +2,8 @@
   "asset": "ReferenceToonFlame",
   "load": {
     "problems": [],
-    "nodes": 148,
-    "connections": 148,
+    "nodes": 147,
+    "connections": 147,
     "historyEntries": 1
   },
   "compile": {

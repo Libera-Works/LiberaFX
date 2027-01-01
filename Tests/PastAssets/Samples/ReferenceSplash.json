@@ -2,8 +2,8 @@
   "asset": "ReferenceSplash",
   "load": {
     "problems": [],
-    "nodes": 296,
-    "connections": 301,
+    "nodes": 294,
+    "connections": 299,
     "historyEntries": 1
   },
   "compile": {

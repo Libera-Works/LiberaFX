@@ -2,8 +2,8 @@
   "asset": "HitMarkCritical",
   "load": {
     "problems": [],
-    "nodes": 652,
-    "connections": 623,
+    "nodes": 646,
+    "connections": 617,
     "historyEntries": 1
   },
   "compile": {

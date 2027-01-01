@@ -2,8 +2,8 @@
   "asset": "DirectTornado",
   "load": {
     "problems": [],
-    "nodes": 168,
-    "connections": 173,
+    "nodes": 167,
+    "connections": 172,
     "historyEntries": 1
   },
   "compile": {

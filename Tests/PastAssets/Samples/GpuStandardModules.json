@@ -2,8 +2,8 @@
   "asset": "GpuStandardModules",
   "load": {
     "problems": [],
-    "nodes": 358,
-    "connections": 374,
+    "nodes": 356,
+    "connections": 372,
     "historyEntries": 1,
     "gpuBirths": [
       {

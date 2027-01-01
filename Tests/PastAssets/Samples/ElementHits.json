@@ -2,8 +2,8 @@
   "asset": "ElementHits",
   "load": {
     "problems": [],
-    "nodes": 1432,
-    "connections": 1392,
+    "nodes": 1420,
+    "connections": 1380,
     "historyEntries": 1
   },
   "compile": {

@@ -2,8 +2,8 @@
   "asset": "ReferenceFire",
   "load": {
     "problems": [],
-    "nodes": 564,
-    "connections": 573,
+    "nodes": 560,
+    "connections": 569,
     "historyEntries": 1
   },
   "compile": {

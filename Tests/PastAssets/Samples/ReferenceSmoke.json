@@ -2,8 +2,8 @@
   "asset": "ReferenceSmoke",
   "load": {
     "problems": [],
-    "nodes": 148,
-    "connections": 149,
+    "nodes": 147,
+    "connections": 148,
     "historyEntries": 1
   },
   "compile": {

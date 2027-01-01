@@ -2,8 +2,8 @@
   "asset": "ReferenceExplosion",
   "load": {
     "problems": [],
-    "nodes": 588,
-    "connections": 601,
+    "nodes": 584,
+    "connections": 597,
     "historyEntries": 1
   },
   "compile": {

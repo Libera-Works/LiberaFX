@@ -2,8 +2,8 @@
   "asset": "LightningStrikeInk",
   "load": {
     "problems": [],
-    "nodes": 375,
-    "connections": 362,
+    "nodes": 374,
+    "connections": 361,
     "historyEntries": 1
   },
   "compile": {

@@ -2,8 +2,8 @@
   "asset": "SoundSignals",
   "load": {
     "problems": [],
-    "nodes": 189,
-    "connections": 195,
+    "nodes": 188,
+    "connections": 194,
     "historyEntries": 1
   },
   "compile": {

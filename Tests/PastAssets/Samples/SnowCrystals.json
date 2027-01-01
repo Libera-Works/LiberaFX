@@ -2,8 +2,8 @@
   "asset": "SnowCrystals",
   "load": {
     "problems": [],
-    "nodes": 102,
-    "connections": 94,
+    "nodes": 101,
+    "connections": 93,
     "historyEntries": 1
   },
   "compile": {

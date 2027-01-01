@@ -2,8 +2,8 @@
   "asset": "ReferenceAura",
   "load": {
     "problems": [],
-    "nodes": 317,
-    "connections": 322,
+    "nodes": 315,
+    "connections": 320,
     "historyEntries": 1
   },
   "compile": {

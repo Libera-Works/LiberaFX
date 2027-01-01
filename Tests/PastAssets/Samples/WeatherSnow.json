@@ -2,8 +2,8 @@
   "asset": "WeatherSnow",
   "load": {
     "problems": [],
-    "nodes": 578,
-    "connections": 543,
+    "nodes": 577,
+    "connections": 542,
     "historyEntries": 1
   },
   "compile": {

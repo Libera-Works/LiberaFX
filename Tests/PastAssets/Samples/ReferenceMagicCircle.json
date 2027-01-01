@@ -2,8 +2,8 @@
   "asset": "ReferenceMagicCircle",
   "load": {
     "problems": [],
-    "nodes": 187,
-    "connections": 192,
+    "nodes": 186,
+    "connections": 191,
     "historyEntries": 1
   },
   "compile": {
