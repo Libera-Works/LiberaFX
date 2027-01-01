@@ -12,7 +12,6 @@ class ALiberaPostProcessController;
 class FSceneView;
 class FTextureRenderTargetResource;
 class UTextureRenderTarget2D;
-struct FPostProcessingInputs;
 
 /** #526 (docs/design/post-process.md §5.1): in a world with a LIBERA Post Process Controller, gives each view the materials whose module
     an effect asks for, after the volumes are blended, and each of the view's own material instances its values and buffer. */
@@ -33,7 +32,7 @@ public:
     /** Render thread. */
     bool IsControlled() const { return bRenderControlled; }
     void CopyBuffer(FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef Slot, float SlotScale) const;
-    void DrawBlur(FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessingInputs& Inputs) const;
+    void DrawBlur(FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef SceneDepth) const;
 
 private:
     struct FBuffer

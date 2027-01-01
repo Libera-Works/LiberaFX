@@ -5,6 +5,7 @@
 #include "LiberaRenderTargetRegistry.h"
 #include "Render/LiberaPostProcess.h"
 #include "Render/LiberaPostProcessController.h"
+#include "Render/LiberaRadialBlurPass.h"
 #include "SceneView.h"
 #include "Render/LiberaCameraProjection.h"
 #include "Components/LiberaRenderViewsComponent.h"
@@ -71,5 +72,11 @@ void FLiberaPostProcessViewExtension::PrePostProcessPass_RenderThread(FRDGBuilde
     const auto distortion = DrawRenderTargets(GraphBuilder, View, Inputs, scale);
     if (!Screen->IsControlled()) return;
     Screen->CopyBuffer(GraphBuilder, View, distortion, scale);
-    Screen->DrawBlur(GraphBuilder, View, Inputs);
+    Screen->DrawBlur(GraphBuilder, View, LiberaSceneDepthOf(Inputs));
+}
+
+void FLiberaPostProcessViewExtension::PrePostProcessPassMobile_RenderThread(FRDGBuilder& GraphBuilder, const FSceneView& View,
+    const FMobilePostProcessingInputs& Inputs)
+{
+    if (Screen->IsControlled()) Screen->DrawBlur(GraphBuilder, View, LiberaSceneDepthOf(Inputs));
 }

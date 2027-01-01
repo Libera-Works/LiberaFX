@@ -4,15 +4,39 @@
 #include "DataDrivenShaderPlatformInfo.h"
 #include "FXRenderingUtils.h"
 #include "GlobalShader.h"
+#include "Misc/EngineVersionComparison.h"
 #include "PostProcess/PostProcessInputs.h"
 #include "RenderGraphBuilder.h"
 #include "RenderGraphUtils.h"
 #include "RHIStaticStates.h"
-#include "SceneRenderTargetParameters.h"
 #include "SceneView.h"
+#include "SceneRenderTargetParameters.h"
 #include "ScreenPass.h"
 #include "ShaderParameterStruct.h"
 #include "SystemTextures.h"
+#if !UE_VERSION_OLDER_THAN(5, 9, 0)
+#include "PostProcess/MobilePostProcessInputs.h"
+#endif
+
+FRDGTextureRef LiberaSceneDepthOf(const FPostProcessingInputs& Inputs)
+{
+    return Inputs.SceneTextures ? Inputs.SceneTextures->GetParameters()->SceneDepthTexture : nullptr;
+}
+
+FRDGTextureRef LiberaSceneDepthOf([[maybe_unused]] const FMobilePostProcessingInputs& Inputs)
+{
+#if UE_VERSION_OLDER_THAN(5, 9, 0)
+    return nullptr; // the engine keeps the type to itself: the blur also takes what stands in front of it
+#else
+    return Inputs.SceneTextures ? Inputs.SceneTextures->GetParameters()->SceneDepthTexture : nullptr;
+#endif
+}
+
+// Mobile draws it too, where a vertex shader can read a buffer.
+static bool CanDrawLiberaRadialBlur(EShaderPlatform platform)
+{
+    return IsFeatureLevelSupported(platform, ERHIFeatureLevel::SM5) || FDataDrivenShaderPlatformInfo::GetSupportsVertexShaderSRVs(platform);
+}
 
 BEGIN_SHADER_PARAMETER_STRUCT(FLiberaRadialBlurParameters, )
     // Generated from Core/Shared/Shaders/RadialBlur (radial-blur).
@@ -34,7 +58,7 @@ public: \
     using FParameters = FLiberaRadialBlurParameters; \
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters) \
     { \
-        return IsFeatureLevelSupported(parameters.Platform, ERHIFeatureLevel::SM5); \
+        return CanDrawLiberaRadialBlur(parameters.Platform); \
     } \
 };
 LIBERA_RADIAL_BLUR_SHADER(FLiberaRadialBlurVS)
@@ -55,17 +79,16 @@ FVector4f DepthRead(const FVector4f& T)
 }
 }
 
-void AddLiberaRadialBlurPass(FRDGBuilder& Graph, const FSceneView& View, const FPostProcessingInputs& Inputs, TConstArrayView<FVector4f> Places,
+void AddLiberaRadialBlurPass(FRDGBuilder& Graph, const FSceneView& View, FRDGTextureRef SceneDepth, TConstArrayView<FVector4f> Places,
     FRHITexture* Destination)
 {
     if (!Destination) return;
     const FRDGTextureRef output = Graph.RegisterExternalTexture(CreateRenderTarget(Destination, TEXT("Libera.RadialBlur")));
     AddClearRenderTargetPass(Graph, output, FLinearColor::Transparent);
     const auto count = uint32(Places.Num() / 3);
-    if (count == 0 || !IsFeatureLevelSupported(View.GetShaderPlatform(), ERHIFeatureLevel::SM5)) return;
+    if (count == 0 || !CanDrawLiberaRadialBlur(View.GetShaderPlatform())) return;
     const auto viewRect = UE::FXRenderingUtils::GetRawViewRectUnsafe(View);
-    FRDGTextureRef depth = Inputs.SceneTextures ? Inputs.SceneTextures->GetParameters()->SceneDepthTexture : nullptr;
-    if (depth && depth->Desc.NumSamples > 1) depth = nullptr;
+    const auto depth = SceneDepth && SceneDepth->Desc.NumSamples == 1 ? SceneDepth : nullptr;
     auto rows = TArray<FVector4f>(Places);
     if (!depth)
         for (auto row = 2; row < rows.Num(); row += 3) rows[row].X = 0;

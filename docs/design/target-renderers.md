@@ -151,8 +151,8 @@ cell that had a **?** has its answer there, and the page about the engine differ
     the engine's matter and depends on the project's DBuffer setting. It was run since: they show in both (§16).
 14. Our plugin takes the scene depth in `PostRenderBasePassDeferred_RenderThread` and draws the slots and the distortion in
     `PrePostProcessPass_RenderThread`. Unreal's mobile renderer calls neither; it has hooks of its own (`…Mobile_RenderThread`), which we
-    do not implement. Both are called by the desktop renderer with Forward Shading too, and everything works there. Post Process
-    is a material of the engine (#526), so Mobile shows it.
+    use for the places of the radial blur only (#556). Both are called by the desktop renderer with Forward Shading too, and everything
+    works there. Post Process is a material of the engine (#526), so Mobile shows it.
 15. Stage 1 of the Light Renderer ([light-renderer.md](light-renderer.md)): Godot makes a Fake Light as an engine light; Unity and
     Unreal leave the card out. Each later stage changes its cells.
 16. A Godot decal runs no shader, and Godot copies a decal's textures into an 8-bit atlas when they are set. A texture that a compute

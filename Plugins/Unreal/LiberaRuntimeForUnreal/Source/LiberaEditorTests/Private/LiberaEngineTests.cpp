@@ -27,7 +27,9 @@
 #include "LiberaScopeTestScene.h"
 #include "LiberaSharedEffectWorld.h"
 #include "LiberaTestFrame.h"
+#include "LiberaTestRenderer.h"
 #include "LiberaTestSkip.h"
+#include "LiberaTextureAssets.h"
 #include "LiberaTestWorld.h"
 #include "Materials/Material.h"
 #include "MaterialDomain.h"
@@ -636,8 +638,11 @@ struct FPlayer
         auto &kept = packages.FindOrAdd(wanted.GetStringField(TEXT("effect")) + (bytes[28] ? TEXT("") : TEXT(" manual")));
         if (!kept.IsValid())
         {
-            kept.Reset(NewObject<ULiberaSpawnableAsset>());
+            // Mobile shows a texture of an effect only from the file that an import makes, and files need a folder.
+            const auto imported = !LiberaTestRenderer::GpuParts();
+            kept.Reset(NewObject<ULiberaSpawnableAsset>(imported ? CreatePackage(*(TEXT("/Temp/LiberaEngineTests/") + FGuid::NewGuid().ToString())) : GetTransientPackage()));
             if (kept->SetPackageBytes(bytes) != ELiberaRuntimeResult::Ok) return TEXT("the package is not accepted");
+            if (imported) LiberaTextureAssets::MakeAgain(*kept);
         }
         auto *package = kept.Get();
         auto transform = Place(wanted);

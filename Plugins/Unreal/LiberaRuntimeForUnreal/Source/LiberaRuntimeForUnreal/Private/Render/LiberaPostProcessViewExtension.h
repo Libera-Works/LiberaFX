@@ -10,7 +10,7 @@ class FLiberaRenderTargetRegistry;
 class ULiberaPostProcessSubsystem;
 
 /** Per view (docs/design/post-process.md §5.1): SetupView gives the view the materials that the playing effects ask for (FLiberaPostProcessScreen);
-    PrePostProcessPass draws the world's render target slots (sprites under Render Texture targets) after translucency and copies the slot
+    PrePostProcessPass draws the places of the radial blur, in the mobile renderer too, and the world's render target slots (sprites under Render Texture targets) after translucency and copies the slot
     Distortion for the materials. */
 class FLiberaPostProcessViewExtension final : public FWorldSceneViewExtension
 {
@@ -27,6 +27,7 @@ public:
     // #132: stamps the view before it gathers meshes (render target mesh captures, LiberaNativeRenderTargets.h).
     void PreRenderView_RenderThread(FRDGBuilder& GraphBuilder, FSceneView& View) override;
     void PrePostProcessPass_RenderThread(FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessingInputs& Inputs) override;
+    void PrePostProcessPassMobile_RenderThread(FRDGBuilder& GraphBuilder, const FSceneView& View, const FMobilePostProcessingInputs& Inputs) override;
 
 private:
     /** Render thread: draws every bound render target slot of this view (docs/design/post-process.md §1.3) and

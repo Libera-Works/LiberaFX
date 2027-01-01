@@ -185,13 +185,13 @@ FRHITexture* FLiberaPostProcessScreen::RenderBuffer(const FSceneView& View, EBuf
     return buffer && *buffer ? (*buffer)->GetRenderTargetTexture().GetReference() : nullptr;
 }
 
-void FLiberaPostProcessScreen::DrawBlur(FRDGBuilder& GraphBuilder, const FSceneView& View, const FPostProcessingInputs& Inputs) const
+void FLiberaPostProcessScreen::DrawBlur(FRDGBuilder& GraphBuilder, const FSceneView& View, FRDGTextureRef SceneDepth) const
 {
     check(IsInRenderingThread());
     const auto* places = RenderBlur.Find(View.GetViewKey());
     auto* target = RenderBuffer(View, EBuffer::RadialBlur);
     if (!places || !target) return;
-    AddLiberaRadialBlurPass(GraphBuilder, View, Inputs, *places, target);
+    AddLiberaRadialBlurPass(GraphBuilder, View, SceneDepth, *places, target);
     GraphBuilder.UseExternalAccessMode(GraphBuilder.RegisterExternalTexture(CreateRenderTarget(target, TEXT("Libera.RadialBlur"))), ERHIAccess::SRVGraphics);
 }
 
