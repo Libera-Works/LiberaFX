@@ -2856,6 +2856,7 @@
       },
       "questions": {
         "game_values": {},
+        "refused_calls": {},
         "game_places": {},
         "reparent": {
           "godot": ["reparent_smoke"],

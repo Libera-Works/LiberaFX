@@ -29,7 +29,7 @@ func fails() -> void:
 	var effect := placed("")
 	effect.play()
 	await frames(2)
-	told("a failed start: first why", ["failed 1 it has no package, or an empty one", "finished 2 state 5"])
+	told("a failed start: first why", ["failed 7 The effect has no package, or an empty one.", "finished 2 state 5"])
 	effect.free()
 
 

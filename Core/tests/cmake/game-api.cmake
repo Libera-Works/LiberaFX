@@ -12,3 +12,6 @@ liberafx_fixture_tests(liberafx_interop_game_api_tests)
 add_executable(liberafx_stage_tests tests/Host/StageTests.cpp) # #574
 target_link_libraries(liberafx_stage_tests PRIVATE liberafx_runtime)
 add_test(NAME liberafx_stage_tests COMMAND liberafx_stage_tests)
+add_executable(liberafx_game_call_tests tests/Host/GameCallTests.cpp) # #647
+target_link_libraries(liberafx_game_call_tests PRIVATE liberafx_runtime)
+add_test(NAME liberafx_game_call_tests COMMAND liberafx_game_call_tests)

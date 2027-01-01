@@ -6,6 +6,7 @@
 #include <chrono>
 #include "liberafx/engine/Host/LbEffectPlan.h"
 #include "liberafx/engine/Host/LbFrameInputs.h"
+#include "liberafx/engine/Host/LbGameCall.h"
 #include "liberafx/engine/Host/LbProjectNodes.h"
 #include "liberafx/engine/Live/LbPackagePreviewContract.h"
 #include "liberafx/engine/Particles/LbCpuParticles.h"
@@ -731,8 +732,8 @@ private:
     int startPlayback(const PackedByteArray& packageBytes);
     void warnLeftOut(const godot::PackedByteArray& bytes) const; // once a package: the Compatibility renderer
     int startPackage();
-    // The package's bytes with its libraries bound. NotReady: a library is not bound yet; InvalidArgument: it can never
-    // play. gpuError_ says why.
+    // The package's bytes with its libraries bound. NotReady: a library is not bound yet, or, without a gpuError_, there is no
+    // package; InvalidArgument: it can never play. gpuError_ says why.
     Result packageBytes(PackedByteArray& out);
     void bindPackageResources();
     void waitForLibraries();
@@ -740,7 +741,7 @@ private:
     int prewarmBytes(const PackedByteArray& bytes, int capacity, int workers);
     // Everything that belongs to a play and is not Core's goes: what draws, and its places in the views.
     void dropPlayback();
-    // Only the engine finds it wrong: the play fails, with gpuError_ as its message. Returns why.
+    // Only the engine finds it wrong: the play fails, with gpuError_ as its message, or what Core says. Returns why.
     int failPlayer(Result why);
     // The object is gone for the game, though the node may live on outside the tree. Nothing more is told but Gone.
     void ownerGone();
@@ -912,7 +913,9 @@ private:
     int fireInstanceSignal(const String& containerId, std::int64_t instanceId, const GameName& name);
     int fireInstanceSignalValue(const String& containerId, std::int64_t instanceId, const GameName& name,
         const PackedFloat64Array& values, int kind);
-    int refuseProperty(Result result, const String& problem) const;
+    String shownName() const;
+    // #647: returns why, and the log says what the call of the game got wrong, each mistake once per play.
+    int refused(GameCallKind kind, const GameName& name, const GameValue* value, int space, Result why);
     bool giveScriptResult(const String& name, const godot::Variant& result);
     void applyGameValues(SpawnableHost& host, const std::uint8_t* package, std::size_t count);
 

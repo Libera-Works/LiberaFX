@@ -196,6 +196,7 @@ For effects in an animation or a cutscene, use the [tracks and notifies](animati
 ## When nothing happens {#problems}
 
 Most calls return a result. *Ok* (`0` in Godot) means that the call was taken.
+For a wrong name or value the log also has a warning, once in each play: it names the object, the effect and the call, says what is wrong, and lists the names that the effect has. The effect plays on, and no error event comes.
 
 | The result or the state | What to do |
 | --- | --- |

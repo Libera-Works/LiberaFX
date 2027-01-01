@@ -2,6 +2,7 @@
 #include "LbStageInternal.h"
 #include "liberafx/engine/Live/LbLiveGame.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace liberafx {
@@ -57,7 +58,17 @@ auto Player::openPlay() noexcept -> Result
     elapsed_ = effectTime_ = 0;
     lastResult_ = Result::Ok;
     lastMessage_.clear();
+    mistakes_.clear();
     return Result::Ok;
+}
+
+auto Player::firstMistake(GameCallKind call, NameId name, Result why) noexcept -> bool
+{
+    if (std::any_of(mistakes_.begin(), mistakes_.end(), [&](const Mistake& told) { return told.name == name && told.call == call && told.why == why; }))
+        return false;
+    try { mistakes_.push_back({name, call, why}); }
+    catch (...) { return false; }
+    return true;
 }
 
 void Player::releaseHost(GoneReason reason) noexcept
@@ -169,7 +180,7 @@ auto Player::fail(Result why, const char* message) noexcept -> Result
 void Player::failPlay(Result why, const char* message) noexcept
 {
     lastResult_ = why;
-    try { lastMessage_ = message && *message ? std::string(message) : host::resultName(why); }
+    try { lastMessage_ = message && *message ? std::string(message) : why == Result::NotReady ? "The effect has no package, or an empty one." : host::resultName(why); }
     catch (...) { lastMessage_.clear(); }
     closePlay(PlayState::Failed, FinishReason::Failed, why, false);
 }

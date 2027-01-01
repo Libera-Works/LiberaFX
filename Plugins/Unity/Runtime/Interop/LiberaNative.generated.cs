@@ -2175,6 +2175,19 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
+    internal unsafe partial struct NativeGameCall
+    {
+        internal uint structSize, kind;
+        internal ulong name;
+        internal byte* text;
+        internal double* values;
+        internal uint width;
+        internal int space;
+        internal byte* package;
+        internal ulong packageBytes;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeStageOptions
     {
         internal uint structSize, withoutScopes;
@@ -3215,6 +3228,9 @@ namespace LiberaFx
         internal const int LIBERA_FINISHED_ENDED = 0;
         internal const int LIBERA_FINISHED_STOPPED = 1;
         internal const int LIBERA_FINISHED_FAILED = 2;
+        internal const int LIBERA_GAME_CALL_SET_PROPERTY = 0;
+        internal const int LIBERA_GAME_CALL_CLEAR_PROPERTY = 1;
+        internal const int LIBERA_GAME_CALL_SEND_SIGNAL = 2;
 
         // liberafx/renderer/DrawBatches.h
         internal const int LIBERA_DRAW_BATCH_MEMBER_DREW = 1;
@@ -4633,6 +4649,10 @@ namespace LiberaFx
         internal static extern NativeResult libera_player_state(ulong player, ref NativePlayerState outState);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_player_last_error(ulong player, byte* destination, ulong capacity, out ulong outByteCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_game_call_check(NativeGameCall* call);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_player_refused(ulong player, NativeGameCall* call, NativeResult why, byte* destination, ulong capacity, out ulong outByteCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_stage_add(ulong stage, ulong world, NativeStageAdd* add);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

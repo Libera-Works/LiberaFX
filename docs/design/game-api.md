@@ -445,12 +445,13 @@ foreach (var effect in LiberaFxGameTags.Find(new[] { "Crowd" })) {
 
 | Kind | Examples | What happens |
 | --- | --- | --- |
-| The caller's mistake | unknown port, wrong width, NaN, wrong thread | the result says so, one log line per effect and name, **the effect goes on** |
+| The caller's mistake | unknown port, wrong width, NaN, wrong thread | the result says so, one warning in the log for each mistake (play, call, name and result), **the effect goes on** |
 | A limit | event queue full, too many valued Signals, pool full | the result, and a counter in the statistics; the effect goes on |
 | The effect cannot go on | bad package, instruction budget, out of memory | state Failed, Error event with a message, then Finished with Failed |
 
-The unknown-name message lists the names the effect does have. The caller's mistakes do not raise the Error event,
-where Unreal and Unity raise it today for almost every result that is not `Ok`.
+The warning names the object, its effect and the call. For an unknown name it lists the names the effect does have, and
+proposes the nearest one. Core writes it (`gameCallProblem`), so the three engines say the same words. The caller's mistakes
+raise no Error event and leave `LastError` alone (#647).
 
 ### 2.7 For designers, without code
 

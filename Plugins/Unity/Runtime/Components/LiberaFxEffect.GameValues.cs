@@ -21,12 +21,21 @@ namespace LiberaFx.Unity
         private static NativeResult GiveProperty(NativeSpawnableHost target, LiberaFxName name, double[] values, SpatialValueKind? kind) =>
             kind.HasValue ? target.SetGameSpatialProperty(name, kind.Value, values) : target.SetGameProperty(name, values);
 
-        private static LiberaFxGameIoPort? InputProperty(IReadOnlyList<LiberaFxGameIoPort> ports, string name)
+        // What Core says to a call of the game: CheckCall before a play; Refused returns why, and the log says what the call got wrong, each
+        // mistake once per play.
+        private NativeResult CheckCall(uint kind, LiberaFxName name, double[] values, SpatialValueKind? space) =>
+            NativePlayer.CheckCall(kind, name, values, space, PlayedBytes);
+
+        private NativeResult Refused(uint kind, LiberaFxName name, double[] values, SpatialValueKind? space, NativeResult why)
         {
-            foreach (var port in ports)
-                if (port.Kind == LiberaFxGameIoPortKind.InputProperty && port.Name == name) return port;
-            return null;
+            if (Application.isPlaying && !manualPreviewTime) HavePlayer(); // it knows what the log has said
+            var problem = NativePlayer.Refused(player, kind, name, values, space, PlayedBytes, why);
+            if (problem.Length != 0) Debug.LogWarning("LIBERA FX " + ShownName + ": " + problem, this);
+            return why;
         }
+
+        private string ShownName => package && package.name.Length != 0 ? name + " (" + package.name + ")" : name;
+        private byte[] PlayedBytes => package ? LiberaFxDevelopment.PlayedPackage(package.PackageBytes) : null;
 
         // Often called in every frame: the same property keeps its array.
         private void KeepGameValue(LiberaFxName name, double[] values, SpatialValueKind? kind)
@@ -38,56 +47,17 @@ namespace LiberaFx.Unity
             own.toldOf = null;
         }
 
-        // Without a package the value waits for one.
-        private NativeResult CheckGameValue(LiberaFxName name, double[] values, SpatialValueKind? kind, out string problem)
-        {
-            problem = "A property needs a name and 1, 2, 3, 4 or 16 finite numbers.";
-            if (name == default || values == null || (values.Length != 16 && (values.Length < 1 || values.Length > 4)))
-                return NativeResult.InvalidArgument;
-            foreach (var value in values)
-                if (double.IsNaN(value) || double.IsInfinity(value)) return NativeResult.InvalidArgument;
-            problem = kind + " takes another number of values than " + values.Length + ".";
-            var fits = kind switch
-            {
-                null => true,
-                SpatialValueKind.Transform => values.Length == 16,
-                SpatialValueKind.Rotation => values.Length == 4,
-                SpatialValueKind.Length => values.Length <= 4,
-                _ => values.Length == 3
-            };
-            if (!fits) return NativeResult.InvalidArgument;
-            var ports = GetGameIoPorts();
-            return ports.Count == 0 ? NativeResult.Ok : Fits(ports, name, values, out problem);
-        }
-
-        private static NativeResult Fits(IReadOnlyList<LiberaFxGameIoPort> ports, LiberaFxName name, double[] values, out string problem)
-        {
-            problem = "The effect has no Input Property " + name + ".";
-            if (!(InputProperty(ports, name.Text) is { } port)) return NativeResult.NodeNotFound;
-            problem = "The Input Property " + name + " is a " + TypeName(port.Width, port.IsBool, port.IsColor) + ", and the value is a " +
-                TypeName(values.Length, false, false) + ".";
-            return port.Width == values.Length ? NativeResult.Ok : NativeResult.InvalidValueType;
-        }
-
-        private static string TypeName(int width, bool isBool, bool isColor) =>
-            isBool ? "Bool" : isColor ? "Color" : width == 1 ? "Float" : width == 16 ? "Matrix" : "Vector" + width;
-
         // Before the first step, so what is born at time 0 has them.
         private void ApplyGameValues(NativeSpawnableHost target)
         {
             if (gameValues.Count == 0) return;
-            var ports = GetGameIoPorts();
             foreach (var item in gameValues)
             {
-                if (Fits(ports, item.Key, item.Value.values, out var problem) == NativeResult.Ok)
-                {
-                    var result = GiveProperty(target, item.Key, item.Value.values, item.Value.kind);
-                    if (result == NativeResult.Ok) continue;
-                    problem = "Setting the property " + item.Key + " failed: " + result + ".";
-                }
-                if (item.Value.toldOf == package) continue;
+                var result = GiveProperty(target, item.Key, item.Value.values, item.Value.kind);
+                if (result == NativeResult.Ok || item.Value.toldOf == package) continue;
                 item.Value.toldOf = package;
-                Debug.LogWarning("LiberaFx: " + problem + " The value waits for a package that takes it.", this);
+                Debug.LogWarning("LIBERA FX " + ShownName + ": " + NativePlayer.Refused(0, LiberaNative.LIBERA_GAME_CALL_SET_PROPERTY, item.Key, item.Value.values,
+                    item.Value.kind, PlayedBytes, result) + " The value waits for a package that takes it.", this);
             }
         }
     }

@@ -2,6 +2,7 @@
 #include "LbInteropInternal.h"
 #include "liberafx/Player.h"
 #include "liberafx/engine/Host/LbEffectWorld.h"
+#include "liberafx/engine/Host/LbGameCall.h"
 #include "liberafx/engine/Host/LbStage.h"
 
 #include <string>
@@ -342,6 +343,45 @@ LiberaResult LIBERA_INTEROP_CALL libera_player_last_error(LiberaPlayerHandle pla
 {
     if (!outByteCount || (!destination && capacity)) return LIBERA_INVALID_ARGUMENT;
     return withPlayer(player, [&](NativePlayer& native) { return copyText(native.player->lastMessage(), destination, capacity, outByteCount); });
+}
+
+static auto readGameCall(const LiberaGameCall* from, liberafx::GameCall& call, std::vector<liberafx::PackageGameIoPort>& ports) -> bool
+{
+    if (!from || from->structSize < sizeof(LiberaGameCall) || from->kind > LIBERA_GAME_CALL_SEND_SIGNAL || (from->package && from->packageBytes > SIZE_MAX)) return false;
+    call.kind = static_cast<liberafx::GameCallKind>(from->kind);
+    call.name = liberafx::NameId::of(from->name);
+    call.text = from->text ? from->text : "";
+    call.values = from->values;
+    call.width = from->width;
+    if (from->space >= 0) call.space = static_cast<liberafx::SpatialValueKind>(from->space);
+    if (from->package) (void)liberafx::readPackageGameIo(from->package, static_cast<std::size_t>(from->packageBytes), ports); // broken: Play says so
+    return true;
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_game_call_check(const LiberaGameCall* from)
+{
+    return guarded([&]() -> LiberaResult {
+        auto call = liberafx::GameCall{};
+        auto ports = std::vector<liberafx::PackageGameIoPort>{};
+        return readGameCall(from, call, ports) ? toLiberaResult(liberafx::checkGameCall(ports, call)) : LIBERA_INVALID_ARGUMENT;
+    });
+}
+
+LiberaResult LIBERA_INTEROP_CALL libera_player_refused(LiberaPlayerHandle player, const LiberaGameCall* from, LiberaResult why,
+    char* destination, uint64_t capacity, uint64_t* outByteCount)
+{
+    if (!from || !destination || !capacity || !outByteCount) return LIBERA_INVALID_ARGUMENT;
+    const auto tell = [&]() -> LiberaResult {
+        auto call = liberafx::GameCall{};
+        auto ports = std::vector<liberafx::PackageGameIoPort>{};
+        if (!readGameCall(from, call, ports)) return LIBERA_INVALID_ARGUMENT;
+        return copyText(liberafx::gameCallProblem(ports, call, toResult(why)), destination, capacity, outByteCount);
+    };
+    if (!liberafx::isGameCallMistake(toResult(why))) return copyText({}, destination, capacity, outByteCount);
+    if (player == 0) return guarded(tell);
+    return withPlayer(player, [&](NativePlayer& native) {
+        return native.player->firstMistake(static_cast<liberafx::GameCallKind>(from->kind), liberafx::NameId::of(from->name), toResult(why)) ? tell() : copyText({}, destination, capacity, outByteCount);
+    });
 }
 
 LiberaResult LIBERA_INTEROP_CALL libera_stage_add(LiberaStageHandle stage, LiberaEffectWorldHandle world, const LiberaStageAdd* add)

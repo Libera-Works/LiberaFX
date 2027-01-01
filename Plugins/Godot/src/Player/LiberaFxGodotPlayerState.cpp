@@ -209,8 +209,8 @@ void LiberaFxEffect::dropPlayback()
 
 int LiberaFxEffect::failPlayer(Result why)
 {
-    if (gpuError_.is_empty()) gpuError_ = liberafx::host::resultName(why).c_str();
     if (player_) static_cast<void>(player_->fail(why, gpuError_.utf8().get_data()));
+    if (gpuError_.is_empty()) gpuError_ = player_ ? String::utf8(player_->lastMessage().c_str()) : String(liberafx::host::resultName(why).c_str());
     dropPlayback();
     return code(why);
 }
@@ -270,7 +270,7 @@ int LiberaFxEffect::startPackage()
     gpuError_ = String{};
     auto bytes = PackedByteArray{};
     if (const auto ready = packageBytes(bytes); ready != Result::Ok) {
-        if (ready != Result::NotReady) return failPlay(ready);
+        if (ready != Result::NotReady || gpuError_.is_empty()) return failPlay(ready);
         waitForLibraries();
         return code(Result::Ok);
     }
@@ -282,10 +282,7 @@ int LiberaFxEffect::startPackage()
 Result LiberaFxEffect::packageBytes(PackedByteArray& out)
 {
     if (package_.is_valid()) out = package_->get("package_bytes");
-    if (out.is_empty()) {
-        gpuError_ = "it has no package, or an empty one";
-        return Result::InvalidArgument;
-    }
+    if (out.is_empty()) return Result::NotReady; // no package: Core has the words
     // #244: soft Point Set library slots read the package's soft_libraries.
     if (!package_->has_method("bound_package_bytes")) return Result::Ok;
     if (const auto waits = static_cast<String>(package_->call("unbound_library")); !waits.is_empty()) {

@@ -193,7 +193,7 @@ namespace LiberaFx.Unity.Editor
             var time = 0d;
             void Log(string message, string trace, LogType type)
             {
-                if (type != LogType.Error || !message.Contains("playback failed") || done++ != 0) return;
+                if (type != LogType.Error || !message.Contains(" stops: ") || done++ != 0) return;
                 Object.DestroyImmediate(second.gameObject);
                 third.Restart();
                 result = third.StepAlone(0.5);

@@ -2,12 +2,9 @@
 // they wait for play(), and stay until clear_property().
 #include "LiberaFxGodotGameValue.h"
 #include "LiberaFxGodotPlayer.h"
-#include "liberafx/engine/Live/LbLiveGame.h"
 #include <algorithm>
-#include <cmath>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 
 namespace liberafx::godot_adapter {
@@ -28,44 +25,35 @@ static auto give(SpawnableHost& host, const GameName& name, const GameValue& val
         : host.setGameProperty(name.id, value.lanes.data(), value.width);
 }
 
-static auto typeName(std::size_t width, bool isBool, bool isColor) -> String
+// The call as Core looks at it. text: of the name, which has to live as long.
+static auto gameCall(GameCallKind kind, const GameName& name, const godot::CharString& text, const GameValue* value, int space) -> GameCall
 {
-    if (isBool) return "bool";
-    if (isColor) return "Color";
-    return width == 1 ? String("float") : width == 16 ? String("Transform3D") : "Vector" + String::num_uint64(width);
+    auto call = GameCall{kind, name.id, text.get_data(), value ? value->lanes.data() : nullptr, value ? value->width : 0, {}};
+    if (space >= 0) call.space = static_cast<SpatialValueKind>(space);
+    return call;
 }
 
-static auto fits(const std::vector<PackageGameIoPort>& ports, const GameName& name, std::size_t width, String& problem) -> Result
+// The node and its effect, for the log.
+String LiberaFxEffect::shownName() const
 {
-    const auto port = std::find_if(ports.begin(), ports.end(), [&](const auto& item) {
-        return !item.signalValue && item.kind == static_cast<std::uint8_t>(NamedIoKind::InputProperty) && NameId(std::string_view(item.name)) == name.id;
-    });
-    problem = "The effect has no Input Property " + name.shown() + ".";
-    if (port == ports.end()) return Result::NodeNotFound;
-    problem = "The Input Property " + String::utf8(port->name.c_str()) + " is a " + typeName(port->width, port->isBool, port->isColor) + ", and the value is a " +
-        typeName(width, false, false) + ".";
-    return port->width == width ? Result::Ok : Result::InvalidValueType;
+    const auto effect = package_.is_valid() ? package_->get_path().get_file() : String{};
+    return effect.is_empty() ? String(get_name()) : String(get_name()) + " (" + effect + ")";
 }
 
-int LiberaFxEffect::refuseProperty(Result result, const String& problem) const
+int LiberaFxEffect::refused(GameCallKind kind, const GameName& name, const GameValue* value, int space, Result why)
 {
-    godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": ", problem);
-    return code(result);
+    if (isGameCallMistake(why) && player().firstMistake(kind, name.id, why))
+        godot::UtilityFunctions::push_warning("LIBERA FX ", shownName(), ": ",
+            String::utf8(gameCallProblem(packagePorts(), gameCall(kind, name, name.text.utf8(), value, space), why).c_str()));
+    return code(why);
 }
 
 // Without a package the value waits for one.
 int LiberaFxEffect::keepGameValue(const GameName& name, const GameValue& value, int kind)
 {
-    if (playing()) {
-        if (const auto result = give(*playing(), name, value, kind); result != Result::Ok) return code(result);
-    } else {
-        const auto finite = std::all_of(value.lanes.begin(), value.lanes.begin() + value.width, [](double lane) { return std::isfinite(lane); });
-        if (!name.id || !finite || (value.width != 16 && (value.width < 1 || value.width > 4)))
-            return refuseProperty(Result::InvalidArgument, "A property needs a name and 1, 2, 3, 4 or 16 finite numbers.");
-        auto problem = String{};
-        if (const auto& ports = packagePorts(); !ports.empty())
-            if (const auto result = fits(ports, name, value.width, problem); result != Result::Ok) return refuseProperty(result, problem);
-    }
+    const auto result = playing() ? give(*playing(), name, value, kind)
+        : checkGameCall(packagePorts(), gameCall(GameCallKind::SetProperty, name, {}, &value, kind));
+    if (result != Result::Ok) return refused(GameCallKind::SetProperty, name, &value, kind, result);
     auto item = std::find_if(gameValues_.begin(), gameValues_.end(), [&](const auto& entry) { return entry.name.id == name.id; });
     if (item == gameValues_.end()) item = gameValues_.insert(gameValues_.end(), KeptValue{name});
     if (item->name.text.is_empty()) item->name.text = name.text; // for the log
@@ -79,7 +67,7 @@ int LiberaFxEffect::setProperty(const GameName& name, const godot::Variant& valu
 {
     if (wrongThread("set_property")) return code(Result::Busy);
     auto given = GameValue{};
-    return readGameValue(value, given) ? keepGameValue(name, given, -1) : code(Result::InvalidValueType);
+    return readGameValue(value, given) ? keepGameValue(name, given, -1) : refused(GameCallKind::SetProperty, name, nullptr, -1, Result::InvalidValueType);
 }
 
 int LiberaFxEffect::setPropertySpatial(const GameName& name, int kind, const PackedFloat64Array& values)
@@ -105,11 +93,9 @@ int LiberaFxEffect::clearProperty(const GameName& name)
     const auto kept = std::find_if(gameValues_.begin(), gameValues_.end(), [&](const auto& entry) { return entry.name.id == name.id; });
     const auto removed = kept != gameValues_.end();
     if (removed) gameValues_.erase(kept);
-    if (playing()) return code(playing()->clearGameProperty(name.id));
-    auto problem = String{};
-    const auto& ports = packagePorts();
-    if (removed || ports.empty() || fits(ports, name, 0, problem) != Result::NodeNotFound) return code(Result::Ok);
-    return refuseProperty(Result::NodeNotFound, problem);
+    const auto result = playing() ? playing()->clearGameProperty(name.id)
+        : removed ? Result::Ok : checkGameCall(packagePorts(), gameCall(GameCallKind::ClearProperty, name, {}, nullptr, -1));
+    return result == Result::Ok ? code(result) : refused(GameCallKind::ClearProperty, name, nullptr, -1, result);
 }
 
 int LiberaFxEffect::clear_properties()
@@ -129,14 +115,11 @@ void LiberaFxEffect::applyGameValues(SpawnableHost& host, const std::uint8_t* pa
     static_cast<void>(readPackageGameIo(package, count, ports));
     const auto played = package_.is_valid() ? static_cast<std::uint64_t>(package_->get_instance_id()) : 1u;
     for (auto& item : gameValues_) {
-        auto problem = String{};
-        if (fits(ports, item.name, item.value.width, problem) == Result::Ok) {
-            const auto result = give(host, item.name, item.value, item.kind);
-            if (result == Result::Ok) continue;
-            problem = "Setting the property " + item.name.shown() + " failed: " + liberafx::host::resultName(result).c_str() + ".";
-        }
-        if (std::exchange(item.toldOf, played) == played) continue;
-        godot::UtilityFunctions::push_warning("LIBERA FX ", get_name(), ": ", problem, " The value waits for a package that takes it.");
+        const auto result = give(host, item.name, item.value, item.kind);
+        if (result == Result::Ok || std::exchange(item.toldOf, played) == played) continue;
+        godot::UtilityFunctions::push_warning("LIBERA FX ", shownName(), ": ", String::utf8(gameCallProblem(ports,
+            gameCall(GameCallKind::SetProperty, item.name, item.name.text.utf8(), &item.value, item.kind), result).c_str()),
+            " The value waits for a package that takes it.");
     }
 }
 

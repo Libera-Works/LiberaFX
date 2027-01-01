@@ -61,8 +61,7 @@ namespace LiberaFx.Unity.Editor
             Require(Ok(effect.Stop()), "Stop.");
             errors.Clear();
             Require(effect.SetProperty("rate", 1f) == NativeResult.NodeNotFound && effect.SetProperty("Heard", 1f) == NativeResult.NodeNotFound &&
-                effect.SetProperty("Rate", new Vector3(1, 2, 3)) == NativeResult.InvalidValueType && effect.LastError.Contains("Rate") &&
-                effect.LastError.Contains("Float") && effect.LastError.Contains("Vector3"), "Before Play too, a wrong name or type is refused, with the types: " + effect.LastError);
+                effect.SetProperty("Rate", new Vector3(1, 2, 3)) == NativeResult.InvalidValueType, "Before Play too, a wrong name or type is refused.");
             Require(effect.ClearProperty("rate") == NativeResult.NodeNotFound, "Clear knows the names.");
             var where = new Vector3(3, -4, 5);
             Require(Ok(effect.SetProperty("Target", where)), "A place in the world before Play.");

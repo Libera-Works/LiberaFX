@@ -109,13 +109,14 @@ int LiberaFxEffect::sendSignal(const GameName& name, const godot::Variant& value
     if (wrongThread("send_signal")) return code(Result::Busy);
     if (!playing()) return code(Result::NotReady);
     auto& host = *playing();
-    if (value.get_type() == godot::Variant::NIL) return tickToItsEnd(host.fireGameSignal(name.id));
+    const auto brings = value.get_type() != godot::Variant::NIL;
     auto given = GameValue{};
-    if (!readGameValue(value, given)) return code(Result::InvalidValueType);
-    const auto kind = spatialKindOf(host.gameValuePort(name.id));
-    return tickToItsEnd(given.spatial && kind
-        ? host.fireGameSpatialSignal(name.id, *kind, given.lanes.data(), given.width)
-        : host.fireGameSignal(name.id, given.lanes.data(), given.width));
+    if (brings && !readGameValue(value, given)) return refused(GameCallKind::SendSignal, name, nullptr, -1, Result::InvalidValueType);
+    const auto kind = given.spatial ? spatialKindOf(host.gameValuePort(name.id)) : std::nullopt;
+    const auto result = !brings ? host.fireGameSignal(name.id)
+        : kind ? host.fireGameSpatialSignal(name.id, *kind, given.lanes.data(), given.width)
+        : host.fireGameSignal(name.id, given.lanes.data(), given.width);
+    return result == Result::Ok ? tickToItsEnd(result) : refused(GameCallKind::SendSignal, name, brings ? &given : nullptr, kind ? static_cast<int>(*kind) : -1, result);
 }
 
 int LiberaFxEffect::sendSignalSpatial(const GameName& name, int kind, const PackedFloat64Array& values)
@@ -125,8 +126,8 @@ int LiberaFxEffect::sendSignalSpatial(const GameName& name, int kind, const Pack
     if (kind < 0 || !hostSpatialKind(static_cast<SpatialValueKind>(kind))) return code(Result::InvalidArgument);
     auto given = GameValue{};
     if (!readGameValue(values, given)) return code(Result::InvalidValueType);
-    return tickToItsEnd(playing()->fireGameSpatialSignal(name.id, static_cast<SpatialValueKind>(kind),
-        given.lanes.data(), given.width));
+    const auto result = playing()->fireGameSpatialSignal(name.id, static_cast<SpatialValueKind>(kind), given.lanes.data(), given.width);
+    return result == Result::Ok ? tickToItsEnd(result) : refused(GameCallKind::SendSignal, name, &given, kind, result);
 }
 
 std::int64_t LiberaFxEffect::get_instance_target(const String& containerId, std::int64_t instanceId) const

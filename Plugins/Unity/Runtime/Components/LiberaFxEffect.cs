@@ -214,7 +214,7 @@ namespace LiberaFx.Unity
         /// <summary>An Output Property changed.</summary>
         public event Action<LiberaFxGameIoEvent> PropertyChanged;
         /// <summary>The result and what it says (also <see cref="LastError"/>). That an effect could not play or go on comes with the
-        /// next frame, before Finished; what a call could not do comes inside that call.</summary>
+        /// next frame, before Finished. A call that is refused ends nothing: its result says so, and the log what is wrong with it.</summary>
         public event Action<NativeResult, string> Error;
 
         /// <summary>Tests: a force termination ended the whole effect.</summary>
@@ -537,7 +537,7 @@ namespace LiberaFx.Unity
             LastError = NativePlayer.LastError(player);
             KeepPreviewReport(host, state.lastResult);
             DropPlayback();
-            Debug.LogError("LiberaFx playback failed: " + LastError, this);
+            Debug.LogError("LIBERA FX " + name + " stops: " + LastError, this);
         }
 
         public NativeResult RefreshPreview()
@@ -680,7 +680,7 @@ namespace LiberaFx.Unity
             keptReport = null;
             var package = StartPackage;
             if (!package || package.PackageBytes == null || package.PackageBytes.Length == 0)
-                return FailPlayback(NativeResult.NotReady, "Assign a nonempty LiberaFx package.");
+                return FailPlayback(NativeResult.NotReady, null); // Core has the words
             NativeSpawnableHost candidate = null;
             // #141: a new host plays the asset's transferred package if the editor sent one (development builds).
             var packageBytes = LiberaFxDevelopment.PlayedPackage(package.PackageBytes, out var overridden);

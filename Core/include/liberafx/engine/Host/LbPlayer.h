@@ -5,11 +5,13 @@
 //
 // Threads: the owner thread of the stage. While the stage advances, every call returns Busy and changes nothing.
 
+#include "liberafx/engine/Host/LbGameCall.h"
 #include "liberafx/engine/Host/LbSpawnableHost.h"
 
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace liberafx {
 
@@ -49,7 +51,8 @@ public:
     // come with the next frame. While another effect plays, this one takes its place, as a new play. A result other than Ok:
     // the play has failed, or, for InsufficientWork before the start step, nothing has changed.
     Result begin(std::shared_ptr<SpawnableHost> host) noexcept;
-    // What only the engine finds wrong: no package, a mesh that is missing. The error comes with the frame.
+    // What only the engine finds wrong: a mesh that is missing. The error comes with the frame. NotReady without a message: the effect
+    // has no package.
     Result fail(Result why, const char* message) noexcept;
     // Without a name, or when nothing hears the Signal: over at once. What waits of its Signals is dropped.
     Result stop(NameId signal = {}) noexcept;
@@ -74,6 +77,9 @@ public:
     SpawnableHost* host() const noexcept { return state_ == PlayState::Playing ? host_.get() : nullptr; }
     // Also the one that has finished, for its last values.
     SpawnableHost* valueHost() const noexcept { return host_.get(); }
+    // #647: a call of the game has got something wrong with this name (isGameCallMistake). true: this play has not had the same mistake
+    // in the same call with the name, so the log says it (gameCallProblem). Such a mistake ends nothing and is no error of the play.
+    bool firstMistake(GameCallKind call, NameId name, Result why) noexcept;
 
 private:
     friend class Stage;
@@ -86,6 +92,8 @@ private:
     std::shared_ptr<Stage> stage_;
     std::shared_ptr<SpawnableHost> host_;
     std::string lastMessage_;
+    struct Mistake final { NameId name; GameCallKind call; Result why; };
+    std::vector<Mistake> mistakes_; // that the log has told of in this play
     const EffectWorld* world_ = nullptr; // that advanced it last, only to compare
     std::uint64_t user_ = 0, id_ = 0, effect_ = 0, order_ = 0;
     std::uint32_t lastRound_ = 0, endWaited_ = 0; // plays: whose last Signals are taken, whose end has waited a frame for them

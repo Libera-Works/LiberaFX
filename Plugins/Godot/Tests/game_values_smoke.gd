@@ -95,7 +95,7 @@ func refuses() -> void:
 	OS.add_logger(log)
 	var effect := effect_of("InitialValues")
 	check(effect.set_property("rate", 1.0) == 8 and effect.set_property("Heard", 1.0) == 8 and effect.clear_property("rate") == 8, "before play too, a wrong name is refused")
-	check(effect.set_property("Rate", Vector3.ONE) == 11 and log.count(["Rate", "float", "Vector3"]) == 1, "and a wrong type, with the types: %s" % [log.texts])
+	check(effect.set_property("Rate", Vector3.ONE) == 11 and log.count(["Rate", "Float", "Vector3"]) == 1, "and a wrong type, with the types: %s" % [log.texts])
 	var where := Vector3(3, -4, 5)
 	check(effect.set_property("Target", where) == 0, "a place in the world before play")
 	play(effect)
@@ -110,7 +110,7 @@ func refuses() -> void:
 	play(effect)
 	reads(effect, 2.0, "what fits is given")
 	effect.restart()
-	check(log.count(["Nobody"]) == 1 and log.count(["Size", "Vector2", "float"]) == 1, "each of the others is told once: %s" % [log.texts])
+	check(log.count(["Nobody"]) == 1 and log.count(["Size", "Vector2", "Float"]) == 1, "each of the others is told once: %s" % [log.texts])
 	OS.remove_logger(log)
 	effect.free()
 

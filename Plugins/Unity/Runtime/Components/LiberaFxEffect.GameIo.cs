@@ -41,7 +41,7 @@ namespace LiberaFx.Unity
         {
             if (RefuseSignal(out var refused)) return refused;
             if (debugging) return SubmitDebug(2, name: name.Text);
-            return SignalSent(host.FireGameSignal(name));
+            return SignalSent(name, null, null, host.FireGameSignal(name));
         }
 
         /// <summary>#196 a Signal that carries a value: 1, 2, 3, 4 or 16 numbers as they are (effect space, colours, scalars).
@@ -79,7 +79,7 @@ namespace LiberaFx.Unity
         {
             if (RefuseSignal(out var refused)) return refused;
             if (debugging) return NativeResult.Busy;
-            return SignalSent(host.FireGameSignal(name, values, kind));
+            return SignalSent(name, values, kind, host.FireGameSignal(name, values, kind));
         }
 
         private bool RefuseSignal(out NativeResult result)
@@ -89,8 +89,8 @@ namespace LiberaFx.Unity
             return result != NativeResult.Ok;
         }
 
-        private NativeResult SignalSent(NativeResult result) =>
-            result == NativeResult.Ok ? result : Report(result, "Signal failed: " + result + ".");
+        private NativeResult SignalSent(LiberaFxName name, double[] values, SpatialValueKind? kind, NativeResult result) =>
+            result == NativeResult.Ok ? result : Refused(LiberaNative.LIBERA_GAME_CALL_SEND_SIGNAL, name, values, kind, result);
 
         // ---- Properties ----
 
@@ -133,14 +133,8 @@ namespace LiberaFx.Unity
         private NativeResult SetPropertyValue(LiberaFxName name, double[] values, SpatialValueKind? kind)
         {
             if (WrongThread(nameof(SetProperty))) return NativeResult.Busy;
-            var problem = string.Empty;
-            var result = TakesProperties ? GiveProperty(host, name, values, kind) : CheckGameValue(name, values, kind, out problem);
-            if (result != NativeResult.Ok)
-            {
-                if (problem.Length == 0 && CheckGameValue(name, values, kind, out problem) == NativeResult.Ok)
-                    problem = "Setting the property " + name + " failed: " + result + ".";
-                return Report(result, problem);
-            }
+            var result = TakesProperties ? GiveProperty(host, name, values, kind) : CheckCall(LiberaNative.LIBERA_GAME_CALL_SET_PROPERTY, name, values, kind);
+            if (result != NativeResult.Ok) return Refused(LiberaNative.LIBERA_GAME_CALL_SET_PROPERTY, name, values, kind, result);
             KeepGameValue(name, values, kind);
             return result;
         }
@@ -219,9 +213,8 @@ namespace LiberaFx.Unity
         {
             if (WrongThread(nameof(ClearProperty))) return NativeResult.Busy;
             if (gameValues.Remove(name) && !TakesProperties) return NativeResult.Ok;
-            if (TakesProperties) return host.ClearGameProperty(name);
-            var ports = GetGameIoPorts();
-            return ports.Count == 0 || InputProperty(ports, name.Text).HasValue ? NativeResult.Ok : NativeResult.NodeNotFound;
+            var result = TakesProperties ? host.ClearGameProperty(name) : CheckCall(LiberaNative.LIBERA_GAME_CALL_CLEAR_PROPERTY, name, null, null);
+            return result == NativeResult.Ok ? result : Refused(LiberaNative.LIBERA_GAME_CALL_CLEAR_PROPERTY, name, null, null, result);
         }
 
         /// <summary>Drops every value of <see cref="SetProperty(string, double[])"/>, for example when an object goes back to a pool

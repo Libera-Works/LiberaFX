@@ -67,6 +67,20 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaPlayerState {
     uint64_t reserved2;
 } LiberaPlayerState;
 
+enum { LIBERA_GAME_CALL_SET_PROPERTY = 0, LIBERA_GAME_CALL_CLEAR_PROPERTY = 1, LIBERA_GAME_CALL_SEND_SIGNAL = 2 };
+/* A call of the game with the name of an Input Property or an Input Signal. */
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGameCall {
+    uint32_t structSize;
+    uint32_t kind;          /* LIBERA_GAME_CALL_* */
+    uint64_t name;          /* libera_name_id */
+    const char* text;       /* of the name, UTF-8; NULL: the game gave the number alone */
+    const double* values;   /* NULL without a value */
+    uint32_t width;
+    int32_t space;          /* the kind of a spatial value (libera_spawnable_host_fire_game_signal_value); -1: plain numbers */
+    const uint8_t* package; /* that the component plays; NULL: none */
+    uint64_t packageBytes;
+} LiberaGameCall;
+
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaStageOptions {
     uint32_t structSize;
     uint32_t withoutScopes;            /* 1: libera_stage_scopes is never called */
@@ -147,7 +161,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_play(LiberaPla
    INVALID_HANDLE: no such player or host; the host stays yours. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_begin(LiberaPlayerHandle player, LiberaSpawnableHostHandle host);
 /* What only the engine finds wrong, also while it plays. The error and the end come with the frame. Returns why. message: UTF-8,
-   or NULL for the name of the result. INVALID_ARGUMENT: nothing plays. */
+   or NULL for the name of the result; NOT_READY without one: the effect has no package. INVALID_ARGUMENT: nothing plays. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_fail(LiberaPlayerHandle player, LiberaResult why, const char* message);
 /* signalName NULL or empty, or a Signal that nothing in the effect hears: over at once, and its waiting Signals are dropped. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_stop(LiberaPlayerHandle player, const char* signalName);
@@ -165,6 +179,15 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_state(LiberaPl
 /* UTF-8 with a trailing NUL, cut to capacity; outByteCount: its whole length without the NUL. Empty: the last play had no error. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_last_error(
     LiberaPlayerHandle player, char* destination, uint64_t capacity, uint64_t* outByteCount);
+
+/* The result that a playing effect would give, for a call that comes before: a name the effect does not have, a value it cannot take.
+   Without a package the effect is not known yet, and only the value is looked at. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_game_call_check(const LiberaGameCall* call);
+/* A call of the game returned why. If that is a mistake in the call, here is the text for the log, once per play, call, name and result;
+   put the object and the effect before it. Else it is empty: the log has it already, nothing plays, or a limit is reached. Such a mistake ends nothing and raises no ERROR. player 0: the
+   component has not played yet, so there is always a sentence. UTF-8 with a trailing NUL, cut to capacity. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_player_refused(LiberaPlayerHandle player, const LiberaGameCall* call,
+    LiberaResult why, char* destination, uint64_t capacity, uint64_t* outByteCount);
 
 /* NOT_READY: it does not advance now: nothing plays, it loads, it is paused or held, or it is in this frame already. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_stage_add(

@@ -158,16 +158,16 @@ namespace LiberaFx.Unity
         // The play cannot begin or go on. The Error event comes with the frame, and then the end.
         private unsafe NativeResult FailPlayback(NativeResult result, string message, NativeSpawnableHost candidate = null)
         {
-            LastError = message;
             candidate ??= host;
             KeepPreviewReport(candidate, result);
             LeaveDebugger();
-            fixed (byte* text = LiberaFxPackageNames.Text(message, default, System.Text.Encoding.UTF8))
+            fixed (byte* text = LiberaFxPackageNames.Text(message ?? "", default, System.Text.Encoding.UTF8))
                 LiberaNative.libera_player_fail(player, result, text);
+            LastError = message ?? NativePlayer.LastError(player);
             waitingForLibraries = false;
             DropPlayback();
             if (candidate != null && !candidate.IsLent) candidate.Dispose();
-            Debug.LogError("LiberaFx playback failed: " + message, this);
+            Debug.LogError("LIBERA FX " + name + " does not play: " + LastError, this);
             return result;
         }
 
@@ -212,11 +212,10 @@ namespace LiberaFx.Unity
             scope?.Dispose();
         }
 
+        // A call was refused, and the effect goes on.
         private NativeResult Report(NativeResult result, string message)
         {
-            LastError = message;
-            Debug.LogError("LiberaFx playback error: " + message, this);
-            InvokeError(result, message);
+            Debug.LogWarning("LIBERA FX " + name + ": " + message, this);
             return result;
         }
 
