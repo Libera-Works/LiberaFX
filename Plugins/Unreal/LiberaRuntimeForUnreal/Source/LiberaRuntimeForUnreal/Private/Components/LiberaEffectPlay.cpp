@@ -281,16 +281,7 @@ auto FLiberaEffectPlay::ForceTerminateChild(FGuid containerId, int64 instanceId)
     scope.kind = liberafx::SpawnableScopeKind::Instance;
     LiberaNodeIdBytes(containerId, scope.containerId);
     scope.instanceId = static_cast<liberafx::GeneratorInstanceId>(instanceId);
-    auto result = NativeHost()->forceTerminate(scope);
-    // #376: a full queue takes nothing more until its instances have been read.
-    for (auto attempt = 0; result == liberafx::Result::QueueRejected && attempt < 16; ++attempt)
-    {
-        const auto generation = HostGeneration;
-        Stage->ApplyScopes(Player.Get());
-        if (HostGeneration != generation) return Effect().LastResult;
-        result = NativeHost()->forceTerminate(scope);
-    }
-    return Settle(static_cast<uint8>(result));
+    return Settle(static_cast<uint8>(NativeHost()->forceTerminate(scope)));
 }
 
 auto FLiberaEffectPlay::NotifyEndRequest(FGuid userSignalNodeId) -> ELiberaRuntimeResult
