@@ -1,0 +1,363 @@
+{
+  "format": 1,
+  "assetId": "2042c834-ce66-44a8-9c28-fa11df186c50",
+  "graphs": {
+    "main": {
+      "code": [
+        "Debris = particles(emitterMatrix: ownerMatrix, Material: `Glow material`, capacity: 512, burst: 48, rate: 40, liberafxTags: @, fieldWrite: true)",
+        "`Glow texture` = texture()",
+        "`Glow material` = material(texture0: `Glow texture`, blend: 'additive')",
+        "tethers = directDraw(drawMatrix: ownerMatrix)",
+        "ownerMatrix = ownerMatrix()",
+        "worldField = fieldLayer()",
+        "worldTopology = topology.layer()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "data": {
+        "Debris": {"values":{"liberafxTags":{"type":"liberaTags","value":["Libera.Debris"]}}}
+      },
+      "layout": {
+        "Debris": {"x":748,"y":153},
+        "Glow texture": {"x":0,"y":0},
+        "Glow material": {"x":356,"y":145},
+        "tethers": {"x":356,"y":407,"title":"Tethers"},
+        "ownerMatrix": {"x":0,"y":386,"title":"Owner Matrix"},
+        "worldField": {"x":0,"y":248,"title":"World Field"},
+        "worldTopology": {"x":0,"y":524,"title":"World Topology"},
+        "attributeGraph": {"x":0,"y":662,"title":"Attribute Graph"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 1341.2,
+          "y": 0,
+          "values": {
+            "text": [
+              "FieldTethers · World Field memory + Field topology (W4)",
+              "Debris (tagged Libera.Debris) appears around the core. The World Field graph's Core pulls it in; Swallowed remembers each piece that comes within 2.5 of the center — when, and in which order. The World Topology graph draws a tether from the center to everything Swallowed holds (Source Swallowed → Radial → Tethers), and captured debris glows brighter.",
+              "Preview: 60 FPS, frames 0–600.",
+              "力場が周りの破片を吸い込みます。Swallowed は中心から 2.5 以内に入った破片を順番と時刻つきで覚え、World Topology Graph が中心から捕まえたものすべてへ接続線を引きます。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "Debris": "8234cbc5-2e94-42f8-8576-47754783b967",
+        "Glow texture": "32772c2b-5edf-4000-8b65-bc4812d5cf87",
+        "Glow material": "13906667-30be-44ca-a243-f432c27736b7",
+        "tethers": "5fa963b2-0444-4663-ab32-29b19ceb6dc5",
+        "ownerMatrix": "1202d51a-5947-5a5a-d329-0337e0794494",
+        "worldField": "e6ef0626-7ed5-41d8-aa64-2a9597cebf51",
+        "worldTopology": "397b8036-79ef-4056-90cf-a9325144a447",
+        "attributeGraph": "9a35357d-c449-424d-baaf-f2246ee3390b"
+      }
+    },
+    "Debris": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "glow = particle.spriteRenderer(material: Material)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "glow": {"x":330,"y":120,"title":"Glow"}
+      },
+      "ids": {
+        "emission": "3effbee2-0e9b-961e-9ceb-d9e0a342824b",
+        "spawn": "fd6efcde-5cc1-4786-9565-026b14aae304",
+        "update": "758e84d9-3adc-42d7-a2c1-d568b69a3b92",
+        "Material": "1597ad28-1384-41c4-bfd8-de6003598d13",
+        "glow": "f6a437ca-bffc-4b95-be7a-45c410106fc7"
+      }
+    },
+    "Debris/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 48)",
+        "}",
+        "emitterRate = emitterRate(rate: 40)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "121f72e7-1b2b-3646-684b-92d3e5925e46",
+        "initialBurst": "5a9c7ab8-3552-8b81-01cb-78c47f165907",
+        "emitterRate": "936175a6-36a0-7c4b-f74f-4b0bc72f20c9",
+        "add": "5d1083a4-cc09-949a-1f27-2a84cb69e465",
+        "Spawn requests": "a31720cc-5273-451e-4136-922eb490863d"
+      }
+    },
+    "Debris/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: radius5, color: tint, size: size, life: lifetime)",
+        "}",
+        "inABall = emitFromShape(pointSet: 'Debris ball', pick: 'inside', offset: (0, 0, 0), followEmitter: false)",
+        "onTheSphere = normalizeVector3(inABall)",
+        "radius5 = multiplyVector3(onTheSphere, (5, 5, 5))",
+        "lifetime = 4",
+        "size = (0.12, 0.12)",
+        "tint = color(value: (0.9, 0.5, 0.2, 1))"
+      ],
+      "layout": {
+        "spawn": {"x":922,"y":0,"title":"Spawn"},
+        "write": {"x":1389,"y":234,"title":"Spawn output"},
+        "inABall": {"x":0,"y":138,"title":"In a ball"},
+        "onTheSphere": {"x":482,"y":138,"title":"On the sphere"},
+        "radius5": {"x":922,"y":138,"title":"Radius 5"},
+        "lifetime": {"x":922,"y":650,"title":"Lifetime"},
+        "size": {"x":922,"y":462,"title":"Size"},
+        "tint": {"x":922,"y":324,"title":"Tint"}
+      },
+      "ids": {
+        "spawn": "c6f03ddd-1c1a-48b9-ab0c-4e5726c7b6f3",
+        "write": "8c31e319-576f-497a-b9f0-6efe0eb9071c",
+        "inABall": "cf289ebf-b07d-4298-975a-5f19317fa938",
+        "onTheSphere": "eafe44ee-af78-4480-a555-6cbd9896af30",
+        "radius5": "ae922b07-1e3a-4648-937b-a106f8ae52fd",
+        "lifetime": "429c8016-576c-43b0-a68c-cb2044352926",
+        "size": "7f0baed4-9d6a-4862-be15-3dde1240b475",
+        "tint": "7b939762-1c98-4ab6-8aac-f11faccfb6a4"
+      }
+    },
+    "Debris/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "particleAttributes = particle.read()",
+        "pull = particle.worldField(field: 'Pull')",
+        "swallowed = particle.worldField(field: 'Swallowed')",
+        "step = scalarToVector3(particleAttributes.stepDelta)",
+        "forceStep = pull.force * step",
+        "velocityPull = particleAttributes.velocity + forceStep",
+        "drag = multiplyVector3(velocityPull, (0.985, 0.985, 0.985))",
+        "move = particle.integrateMotion(position: particleAttributes, velocity: drag, acceleration: (0, 0, 0), delta: particleAttributes.stepDelta)",
+        "glowWhenCaptured = swallowed.captured + 0.35",
+        "tint = vector4(1, 0.55, 0.25, glowWhenCaptured)",
+        "particleColor = vector4ToColor(tint)",
+        "on update {",
+        "  particle.write(position: move, velocity: move.velocity, color: particleColor)",
+        "}"
+      ],
+      "layout": {
+        "update": {"x":2033,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
+        "pull": {"x":342,"y":0,"title":"Pull"},
+        "swallowed": {"x":672,"y":378,"title":"Swallowed"},
+        "step": {"x":342,"y":282,"title":"Step"},
+        "forceStep": {"x":672,"y":186,"title":"Force × step"},
+        "velocityPull": {"x":1119,"y":162,"title":"Velocity + pull"},
+        "drag": {"x":1566,"y":162,"title":"Drag"},
+        "move": {"x":2033,"y":138,"title":"Move"},
+        "glowWhenCaptured": {"x":1119,"y":516,"title":"Glow when captured"},
+        "tint": {"x":1566,"y":372,"title":"Tint"},
+        "particleColor": {"x":2033,"y":372,"title":"Particle color"},
+        "write": {"x":2515,"y":120,"title":"Update output"}
+      },
+      "ids": {
+        "update": "2c574c9d-796f-4495-acd0-16d0ee368910",
+        "particleAttributes": "da755ddd-f65c-4963-a15a-5a78eb7c89da",
+        "pull": "6211af7a-55fd-4194-abc4-ea763a65151e",
+        "swallowed": "18f03ea9-d304-45b8-9d4f-623123ba8422",
+        "step": "a50b9fb6-1ef9-4522-b7e9-737808073c2e",
+        "forceStep": "bddde600-ed81-4131-9f02-6b997bdda39b",
+        "velocityPull": "3b52b80e-121b-4675-80eb-354fb70d2919",
+        "drag": "872c0784-e37c-4c50-86a3-1f582043311a",
+        "move": "415c65e8-27ea-441f-a4bc-ae12346f6598",
+        "glowWhenCaptured": "6755efff-b35d-4e46-86b9-604c85149ba9",
+        "tint": "118a729a-d511-4a6e-8fe9-8f870f82d8aa",
+        "particleColor": "3ed9264b-acb8-4553-88b0-3f5faec63904",
+        "write": "9b23a974-9dd2-4b53-bd0e-5c9ea364591f"
+      }
+    },
+    "Debris/glow": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "41596c7c-2332-4f5d-b0e1-2f74405f9d8e",
+        "rollAxes": "2c3c56c8-fdc7-45bb-9785-3fcd288ebc13",
+        "renderParticle": "91bf3ec4-98c3-4d5f-b4a0-a19e7cb0ffd6",
+        "output": "e0bd9578-6211-4c82-84d2-3cc14ebc2eb0"
+      }
+    },
+    "Glow texture": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imageSaturate = image.saturate(imageInvert)",
+        "image.result(color: imageSaturate)"
+      ],
+      "layout": {
+        "imageRadial": {"x":0,"y":0,"title":"Image Radial"},
+        "imageInvert": {"x":330,"y":0,"title":"Image Invert"},
+        "imageSaturate": {"x":660,"y":0,"title":"Image Saturate"},
+        "result": {"x":990,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageRadial": "5d6f6f0a-f6c5-d968-6cb5-c52a05f4799e",
+        "imageInvert": "e5770dc5-13e7-b877-16f2-43adebab4748",
+        "imageSaturate": "e585f274-0982-899a-4e06-1d46b2cdd73f",
+        "result": "817132ff-0315-1f8e-09b1-ffac0c5a292e"
+      }
+    },
+    "Glow material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "a6f66f25-212a-faa2-4ce3-dcfb762f4ff8",
+        "result": "c4a78e2b-2f0b-b0cb-db82-da34013665ed"
+      }
+    },
+    "tethers": {
+      "code": [
+        "directRibbonRenderer = particle.ribbonRenderer(material: `Particle Input Material`, topology: 'Tethers', width: 0.04, tint: (0.6, 0.8, 1, 0.8))",
+        "`Particle Input Material` : input Material"
+      ],
+      "layout": {
+        "directRibbonRenderer": {"x":330,"y":0,"title":"Direct Ribbon Renderer"},
+        "Particle Input Material": {"x":0,"y":18}
+      },
+      "ids": {
+        "directRibbonRenderer": "5fe6647f-d016-445a-b0c0-27c4ab76b51b",
+        "Particle Input Material": "9d86ae46-12af-420f-9711-c248bedd1d37"
+      }
+    },
+    "tethers/directRibbonRenderer": {
+      "code": [
+        "renderView = render.view()",
+        "matrixAxes(matrix: renderView)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "renderView": {"x":0,"y":0,"title":"Render View"},
+        "matrixAxes": {"x":330,"y":0,"title":"Matrix Axes"},
+        "renderParticle": {"x":0,"y":192,"title":"Render Particle"},
+        "output": {"x":330,"y":210,"title":"Render Output"}
+      },
+      "ids": {
+        "renderView": "8af794e9-a05b-4a25-8f12-89884c1d0d86",
+        "matrixAxes": "6b60035e-e0dd-4683-ae57-3c3f149adbf9",
+        "renderParticle": "93a1e204-8244-456f-8746-2b07b4c59722",
+        "output": "73e1d162-6743-48c1-a221-855b98b4e6d0"
+      }
+    },
+    "worldField": {
+      "code": [
+        "worldField.publishAttractor(fieldName: 'Core', radius: 8, strength: 6, liberafxTags: @)",
+        "worldField.collectFields(fieldName: 'Pull', excludeSelf: false, liberafxTags: @)",
+        "worldField.collectParticles(fieldName: 'Swallowed', radius: 2.5, excludeSelf: false, memory: true, forget: 0.3, maxSources: 512, liberafxTags: @)"
+      ],
+      "data": {
+        "publishAttractor": {"values":{"liberafxTags":{"type":"liberaTags","value":["Libera.Attractor"]}}},
+        "collectFields": {"values":{"liberafxTags":{"type":"liberaTags","value":["Libera.Attractor"]}}},
+        "collectParticles": {"values":{"liberafxTags":{"type":"liberaTags","value":["Libera.Debris"]}}}
+      },
+      "layout": {
+        "publishAttractor": {"x":0,"y":0,"title":"Core"},
+        "collectFields": {"x":0,"y":594,"title":"Pull"},
+        "collectParticles": {"x":0,"y":766,"title":"Swallowed"}
+      },
+      "ids": {
+        "publishAttractor": "efa0896f-17ef-4236-a1b7-fb5726205358",
+        "collectFields": "7830edf8-7505-4518-af24-1408a821f16e",
+        "collectParticles": "40af8ca4-6b77-4612-a627-4c5a2efbe1ba"
+      }
+    },
+    "worldTopology": {
+      "code": [
+        "swallowed = topology.source(source: 'Swallowed')",
+        "radial = topology.radial(points: swallowed, tailWidth: 0.3, tailAlpha: 0.2)",
+        "topology.output(points: radial, name: 'Tethers')"
+      ],
+      "layout": {
+        "swallowed": {"x":0,"y":0,"title":"Swallowed"},
+        "radial": {"x":330,"y":0,"title":"Radial"},
+        "output": {"x":777,"y":0,"title":"Tethers"}
+      },
+      "ids": {
+        "swallowed": "4a5d1f48-3162-44bf-94ca-e9b514a0118c",
+        "radial": "d67a291e-0d15-4df8-adf1-54490ca47458",
+        "output": "a997d356-5f5b-4b16-97a8-81c64486dcd4"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "`Procedural Model` = model(pointSetName: 'Debris ball')"
+      ],
+      "layout": {
+        "Procedural Model": {"x":0,"y":0}
+      },
+      "ids": {
+        "Procedural Model": "f9617908-3b40-4060-9bda-03d32d9e3410"
+      }
+    },
+    "attributeGraph/Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Sphere', segmentsU: 32, segmentsV: 16, size: (2, 2, 2), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0,"title":"Geometry Shape"},
+        "result": {"x":462,"y":0,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "9fe6417f-0eb2-bde5-3f8b-813c4e746269",
+        "result": "59c23c0c-e9f0-1cb7-0953-de85939414da"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "ad92ba84-427d-493f-b69e-3b3e03abdd40",
+    "CurrentNodeId": "ad92ba84-427d-493f-b69e-3b3e03abdd40",
+    "TimelineRevisionId": "a294a1eb-72d4-4619-be22-eaa5ce0d5429",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "ad92ba84-427d-493f-b69e-3b3e03abdd40",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

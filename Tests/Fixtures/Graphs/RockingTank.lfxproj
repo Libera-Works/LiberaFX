@@ -1,0 +1,213 @@
+{
+  "format": 1,
+  "assetId": "091d633b-032a-4e58-b0c9-a33f1acf73ef",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "localField = localFieldLayer()"
+      ],
+      "layout": {
+        "localField": {"x":0,"y":0,"title":"Local Field"}
+      },
+      "ids": {
+        "localField": "bc72c31f-a32a-4606-8848-cf9844b5e68b"
+      }
+    },
+    "localField": {
+      "code": [
+        "RockingTank = fluid3D(drawMatrix: ownerMatrix, gpuState: @)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "RockingTank": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid3D": {
+                  "version": 1,
+                  "model": "Water",
+                  "width": 32,
+                  "height": 32,
+                  "depth": 32,
+                  "domainWidth": 1,
+                  "domainHeight": 1,
+                  "domainDepth": 1,
+                  "pressureIterations": 60,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 16,
+                  "velocityDissipation": 0,
+                  "densityDissipation": 0,
+                  "buoyancy": 0,
+                  "vorticity": 0,
+                  "sourceEnabled": false,
+                  "sourceX": 0.5,
+                  "sourceY": 0.8,
+                  "sourceZ": 0.5,
+                  "sourceRadius": 0.08,
+                  "sourceAmount": 1,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": -1,
+                  "sourceVelocityZ": 0,
+                  "fuelBurnRate": 4,
+                  "ignitionTemperature": 0.5,
+                  "heatYield": 2,
+                  "coolingRate": 1,
+                  "sourceTemperature": 1,
+                  "gravity": 9.81,
+                  "initialWaterLevel": 0.3,
+                  "maximumWaterSpeed": 4,
+                  "colorR": 0.1,
+                  "colorG": 0.4,
+                  "colorB": 1,
+                  "colorA": 1,
+                  "absorption": 20,
+                  "marchSteps": 128,
+                  "emission": 1,
+                  "foam": 1,
+                  "publishThreshold": 0.1,
+                  "forces": [
+                    {"id":"00000001-0368-002d-0000-000000000000","kind":"Time","x":0,"y":0,"z":0,"strength":1,"frequency":1,"seed":0,"octaves":3,"roughness":0.5,"animationSpeed":0},
+                    {
+                      "id": "00000002-0368-002d-0000-000000000000",
+                      "kind": "Acceleration",
+                      "x": 3.5,
+                      "y": 3.5,
+                      "z": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000003-0368-002d-0000-000000000000",
+                      "inputA": "00000001-0368-002d-0000-000000000000",
+                      "inputB": "00000002-0368-002d-0000-000000000000",
+                      "kind": "Multiply",
+                      "x": 0,
+                      "y": 0,
+                      "z": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000004-0368-002d-0000-000000000000",
+                      "kind": "Acceleration",
+                      "x": 0,
+                      "y": 0,
+                      "z": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000005-0368-002d-0000-000000000000",
+                      "inputA": "00000003-0368-002d-0000-000000000000",
+                      "inputB": "00000004-0368-002d-0000-000000000000",
+                      "kind": "Add",
+                      "x": 0,
+                      "y": 0,
+                      "z": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000006-0368-002d-0000-000000000000",
+                      "inputA": "00000005-0368-002d-0000-000000000000",
+                      "kind": "Sine",
+                      "x": 0,
+                      "y": 0,
+                      "z": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000007-0368-002d-0000-000000000000",
+                      "kind": "Acceleration",
+                      "x": 2.5,
+                      "y": 0,
+                      "z": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000008-0368-002d-0000-000000000000",
+                      "inputA": "00000006-0368-002d-0000-000000000000",
+                      "inputB": "00000007-0368-002d-0000-000000000000",
+                      "kind": "Multiply",
+                      "x": 0,
+                      "y": 0,
+                      "z": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "RockingTank": {"x":330,"y":0},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "RockingTank": "59aca8f7-80bd-4719-91d7-43570d043fc3",
+        "ownerMatrix": "fc2b4c52-f83f-9674-e013-b2478d1f079d"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "6fa3c525-a77b-4ded-a7f8-3d2696735773",
+    "CurrentNodeId": "6fa3c525-a77b-4ded-a7f8-3d2696735773",
+    "TimelineRevisionId": "3ba493ba-3d81-4bd0-8977-21182399212a",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "6fa3c525-a77b-4ded-a7f8-3d2696735773",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

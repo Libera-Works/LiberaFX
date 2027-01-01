@@ -1,6 +1,6 @@
 Fireworks lifecycle sample (CPU / portable native execution)
 
-FireworksSample.Create() creates a separate document with root sibling Launch
+Tests/Fixtures/Graphs/LaunchAndBurst.lfxproj is a document with root sibling Launch
 and Burst Spawnable Groups. On Start fires Launch once. Launch captures its
 initial position, rises along +Z for 2 seconds and naturally emits local Destroy.
 Its frozen final position (0,0,260) is captured as Burst center before Launch is

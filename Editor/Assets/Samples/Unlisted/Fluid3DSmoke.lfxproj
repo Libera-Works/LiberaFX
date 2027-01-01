@@ -1,0 +1,128 @@
+{
+  "format": 1,
+  "assetId": "2b3f6c04-a418-4c9b-9eea-578c0596d493",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "localField = localFieldLayer()"
+      ],
+      "layout": {
+        "localField": {"x":0,"y":0,"title":"Local Field"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 390,
+          "y": 0,
+          "values": {
+            "text": [
+              "Fluid3DSmoke · rising smoke in a 1 m box, 64³ cells, vorticity confinement.",
+              "Draw Matrix moves and scales the box. Preview: 60 FPS, frames 0–600. Plays on Unreal, Unity and Godot.",
+              "立ち上る 3D の煙です。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "localField": "74a70043-b51c-48c2-b0f6-22b01a41a4c1"
+      }
+    },
+    "localField": {
+      "code": [
+        "`Fluid 3D smoke` = fluid3D(drawMatrix: ownerMatrix, gpuState: @, fieldCell: 0.1, pushedBy: '')",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "Fluid 3D smoke": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid3D": {
+                  "version": 1,
+                  "model": "Smoke",
+                  "width": 64,
+                  "height": 64,
+                  "depth": 64,
+                  "domainWidth": 1,
+                  "domainHeight": 1,
+                  "domainDepth": 1,
+                  "pressureIterations": 30,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 4,
+                  "velocityDissipation": 0.1,
+                  "densityDissipation": 0.2,
+                  "buoyancy": 1,
+                  "vorticity": 1.5,
+                  "sourceEnabled": true,
+                  "sourceX": 0.5,
+                  "sourceY": 0.12,
+                  "sourceZ": 0.5,
+                  "sourceRadius": 0.08,
+                  "sourceAmount": 10,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": 2,
+                  "sourceVelocityZ": 0,
+                  "fuelBurnRate": 4,
+                  "ignitionTemperature": 0.5,
+                  "heatYield": 2,
+                  "coolingRate": 1,
+                  "sourceTemperature": 1,
+                  "gravity": 9.81,
+                  "initialWaterLevel": 0.3,
+                  "maximumWaterSpeed": 4,
+                  "colorR": 1,
+                  "colorG": 1,
+                  "colorB": 1,
+                  "colorA": 1,
+                  "absorption": 20,
+                  "marchSteps": 128,
+                  "emission": 1,
+                  "foam": 1,
+                  "publishThreshold": 0.1
+                }
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "Fluid 3D smoke": {"x":330,"y":0},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "Fluid 3D smoke": "1f653dad-6877-420c-a7b3-9e2f6e7341a1",
+        "ownerMatrix": "da0d78ee-5b2d-ff41-19e7-f3d359ab6f91"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "4f24bedb-4867-4136-a748-7de8d3f57bea",
+    "CurrentNodeId": "4f24bedb-4867-4136-a748-7de8d3f57bea",
+    "TimelineRevisionId": "d0f3a748-21e8-415f-bf40-c3f8ddccac27",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "4f24bedb-4867-4136-a748-7de8d3f57bea",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

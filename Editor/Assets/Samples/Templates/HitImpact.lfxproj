@@ -1,0 +1,279 @@
+{
+  "format": 1,
+  "assetId": "0d58a9af-9aa4-432c-9b2f-a0c23858b4b7",
+  "graphs": {
+    "main": {
+      "code": [
+        "HitImpact = particles(emitterMatrix: ownerMatrix, Material: `Glow material`, capacity: 4096, rate: 0, burst: 96)",
+        "`Glow texture` = texture()",
+        "`Glow material` = material(texture0: `Glow texture`, blend: 'additive')",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "HitImpact": {"x":719,"y":45},
+        "Glow texture": {"x":0,"y":138},
+        "Glow material": {"x":356,"y":138},
+        "ownerMatrix": {"x":356,"y":0,"title":"Owner Matrix"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 1312,
+          "y": 0,
+          "values": {
+            "width": 680,
+            "height": 220,
+            "text": [
+              "HitImpact · light · Y-up / metres",
+              "Editable CPU particles, generated glow texture, per-particle fade.",
+              "Prototype template: adjust timing, silhouette, scale and material for the game."
+            ]
+          }
+        }
+      ],
+      "ids": {
+        "HitImpact": "343fd7e0-903a-4f6a-a84d-b6e7232bdde3",
+        "Glow texture": "8194775a-c9f6-4a3f-89fb-8f39f5f58a26",
+        "Glow material": "439f0f6b-0406-4c2f-910d-abef0e16b24a",
+        "ownerMatrix": "5fb072fe-a743-cca3-11ef-a05c29283736"
+      }
+    },
+    "HitImpact": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "proceduralGlow = particle.spriteRenderer(material: Material)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "proceduralGlow": {"x":330,"y":120,"title":"Procedural glow"}
+      },
+      "ids": {
+        "emission": "3c91b99d-89ca-80a0-b00e-1e8a99a38b50",
+        "spawn": "8e9fd923-115b-4003-abbd-5a809c01541e",
+        "update": "6ad62cc9-d814-4529-8dfd-a14fb4a8437e",
+        "Material": "f0362b9d-1820-4d26-b7f3-9e99aac28db2",
+        "proceduralGlow": "8bb06dd0-3011-4d67-a1ba-29f063610547"
+      }
+    },
+    "HitImpact/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 96)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "11a8e1fd-6372-b2f6-5bac-1dc64d39fe92",
+        "initialBurst": "326a61a2-1234-48a2-13f4-b301ba72120c",
+        "emitterRate": "8a8231a5-039d-6c19-d07e-30a5491949e0",
+        "add": "61c18b94-2cb2-d0fa-7691-ae81b3e8838d",
+        "Spawn requests": "7c449826-d67c-ad8a-1d81-b659a0dc2bce"
+      }
+    },
+    "HitImpact/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: emitterPosition, velocity: outwardSpeed, color: initialTint, size: glowDiameter, life: particleLifetime)",
+        "}",
+        "emitterInput = particle.emitterInput()",
+        "emitterPosition = decomposeTransform(matrix: emitterInput)",
+        "deterministicRandomDirection = randomInSphere(sampleIndex: 21)",
+        "sphereDirection = normalizeVector3(deterministicRandomDirection)",
+        "outwardSpeed = multiplyVector3(sphereDirection, (3, 3, 3))",
+        "particleLifetime = 0.3",
+        "glowDiameter = (0.12, 0.12)",
+        "initialTint = color(value: (1.8, 1.5, 0.55, 1))"
+      ],
+      "layout": {
+        "spawn": {"x":810,"y":0,"title":"Spawn"},
+        "write": {"x":1307,"y":363,"title":"Spawn output"},
+        "emitterInput": {"x":370,"y":126,"title":"Emitter input"},
+        "emitterPosition": {"x":810,"y":138,"title":"Emitter position"},
+        "deterministicRandomDirection": {"x":0,"y":384,"title":"Deterministic random direction"},
+        "sphereDirection": {"x":370,"y":384,"title":"Sphere direction"},
+        "outwardSpeed": {"x":810,"y":372,"title":"Outward speed"},
+        "particleLifetime": {"x":810,"y":884,"title":"Particle lifetime"},
+        "glowDiameter": {"x":810,"y":696,"title":"Glow diameter"},
+        "initialTint": {"x":810,"y":558,"title":"Initial tint"}
+      },
+      "ids": {
+        "spawn": "19b4f318-064e-40ae-b75d-0fc4d076e4ca",
+        "write": "922a3929-b03b-408a-bee9-88a597177e2a",
+        "emitterInput": "886714c4-1aec-429e-8371-9003f296ed59",
+        "emitterPosition": "5b1de453-5c5d-4adc-bf25-9e61f25ac3d8",
+        "deterministicRandomDirection": "6bb18101-0669-4291-91d9-bb451300adb5",
+        "sphereDirection": "9e222664-3142-4c87-b5e7-2e463148afc1",
+        "outwardSpeed": "c9546453-c916-4a81-857b-a4badc4574e4",
+        "particleLifetime": "595df74f-df7a-484a-b219-2d715de63967",
+        "glowDiameter": "db14c49a-ccc3-41f5-a272-88398d454dc5",
+        "initialTint": "e6dc2a91-1f86-4cdb-bd52-8b2cf8516ada"
+      }
+    },
+    "HitImpact/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "particleAttributes = particle.read()",
+        "velocityGravity = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0, -0.5, 0), delta: particleAttributes.stepDelta)",
+        "normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)",
+        "fadeOutCurve = curve(time: normalizeAge)",
+        "tintAndOpacity = vector4(1.8, 1.5, 0.55, fadeOutCurve)",
+        "particleColor = vector4ToColor(tintAndOpacity)",
+        "on update {",
+        "  particle.write(position: velocityGravity, velocity: velocityGravity.velocity, color: particleColor)",
+        "}"
+      ],
+      "data": {
+        "normalizeAge": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000009","Revision":1,"Locked":false}},
+        "fadeOutCurve": {
+          "Curve": {
+            "Keys": [{"TimeSeconds":0,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"},{"TimeSeconds":1,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]
+          }
+        }
+      },
+      "layout": {
+        "update": {"x":1437,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
+        "velocityGravity": {"x":1437,"y":138,"title":"Velocity + gravity"},
+        "normalizeAge": {"x":342,"y":534,"title":"Normalize Age"},
+        "fadeOutCurve": {"x":734,"y":516,"title":"Fade out curve"},
+        "tintAndOpacity": {"x":1067,"y":372,"title":"Tint and opacity"},
+        "particleColor": {"x":1437,"y":372,"title":"Particle color"},
+        "write": {"x":1919,"y":120,"title":"Update output"}
+      },
+      "ids": {
+        "update": "24bbeb2a-14ca-4680-bfd2-9955b4df607d",
+        "particleAttributes": "fb3b91ce-88e6-459d-bda2-4bd31b03a584",
+        "velocityGravity": "79c8914a-db6d-4a88-b08e-753f371dedcf",
+        "normalizeAge": "14114a90-bda2-4b09-a301-2ab4a11185a9",
+        "fadeOutCurve": "dd3d68fa-0c6a-47c5-9f94-051745ed6e53",
+        "tintAndOpacity": "feffbcc8-9d40-48ff-9f16-d6683652ff46",
+        "particleColor": "d21e3a95-dfa1-494b-83c7-05a85cc3f69c",
+        "write": "212e9d64-a055-4f09-b3c1-7debf9cce056"
+      }
+    },
+    "HitImpact/update/normalizeAge": {
+      "code": [
+        "Age : input Scalar = 0",
+        "Life : input Scalar = 1",
+        "safeLife = max(Life, 1E-06)",
+        "ageLife = Age / safeLife",
+        "clamp01 = clamp(ageLife)",
+        "output `Normalized Age` = clamp01"
+      ],
+      "layout": {
+        "Age": {"x":330,"y":0},
+        "Life": {"x":0,"y":138},
+        "safeLife": {"x":330,"y":138,"title":"Safe Life"},
+        "ageLife": {"x":700,"y":57,"title":"Age / Life"},
+        "clamp01": {"x":1070,"y":57,"title":"Clamp 0-1"},
+        "Normalized Age": {"x":1440,"y":57}
+      },
+      "ids": {
+        "Age": "3635b639-3c61-4413-961e-fc453c8b99a3",
+        "Life": "0226a309-301c-4cac-b228-e968ab0f5f92",
+        "safeLife": "7581d36c-8c2c-4315-8002-9c3d7ac22e23",
+        "ageLife": "069575e6-bc9f-48b5-a712-ad922905ac05",
+        "clamp01": "db663c84-867b-4bdc-a730-e26510b18849",
+        "Normalized Age": "80d2a053-1d1f-4275-913d-4d904699c300"
+      }
+    },
+    "HitImpact/proceduralGlow": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "4ee61283-28c3-48c6-87d8-93607252f330",
+        "rollAxes": "93295db4-774b-4143-a2cf-b748f1873e96",
+        "renderParticle": "7cd0c5e9-2504-4f46-bf3d-e8ff9c3e0099",
+        "output": "90f550fa-c47e-47ad-a0ea-bb2ff50d60c1"
+      }
+    },
+    "Glow texture": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imageSaturate = image.saturate(imageInvert)",
+        "image.result(color: imageSaturate)"
+      ],
+      "layout": {
+        "imageRadial": {"x":0,"y":0,"title":"Image Radial"},
+        "imageInvert": {"x":330,"y":0,"title":"Image Invert"},
+        "imageSaturate": {"x":660,"y":0,"title":"Image Saturate"},
+        "result": {"x":990,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageRadial": "bf498f52-af28-7b03-556e-e410ffaa5f3a",
+        "imageInvert": "294a21cd-721a-888c-79eb-32f835d0a1b6",
+        "imageSaturate": "a0e62193-1506-d5e2-d3b0-e63962e3662f",
+        "result": "4894e6d6-32e0-2fda-4bed-5604cbcd3d2e"
+      }
+    },
+    "Glow material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "f48b6c88-fd7b-eb1a-0634-d656b1788e70",
+        "result": "1006ab7c-de67-961f-4528-1d2ac0fa509b"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [
+      {
+        "Id": "29000000-0000-4000-8000-000000000009",
+        "Revision": 1
+      }
+    ],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "4230132e-c016-43e3-9d86-157346e46b5c",
+    "CurrentNodeId": "4230132e-c016-43e3-9d86-157346e46b5c",
+    "TimelineRevisionId": "d499f497-2740-4beb-a7b6-5637ee4fe038",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "4230132e-c016-43e3-9d86-157346e46b5c",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

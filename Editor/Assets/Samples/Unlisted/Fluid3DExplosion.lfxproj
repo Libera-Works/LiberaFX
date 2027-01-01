@@ -1,0 +1,187 @@
+{
+  "format": 1,
+  "assetId": "e9d31c9d-fdde-495e-aba9-e5a70e1fc813",
+  "graphs": {
+    "main": {
+      "code": [
+        "playOnce = onStart()",
+        "on playOnce {",
+        "  Explosion = spawn(instanceMatrix: ownerMatrix)",
+        "}",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "playOnce": {"x":0,"y":0,"title":"Play once"},
+        "Explosion": {"x":330,"y":57},
+        "ownerMatrix": {"x":0,"y":138,"title":"Owner Matrix"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 797,
+          "y": 0,
+          "values": {
+            "text": [
+              "Fluid3DExplosion · fuel burns for a tenth of a second; the fire lights the smoke around it from inside.",
+              "Lit by the scene's main directional light, with the shadow that the smoke casts on itself. 72 × 96 × 72 cells in a 1.35 × 1.8 × 1.35 m box; ends by itself after 4 s.",
+              "燃料が一瞬だけ燃え、火が内側から煙を照らします。シーンのメインのライトで影が付き、4 秒で終わります。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "playOnce": "29255b7f-db77-482c-87cb-de8374e1c31b",
+        "Explosion": "23300b0b-3f8a-428a-93f9-730552136940",
+        "ownerMatrix": "43d2cc73-6d8b-d73e-3954-549981a38f56"
+      }
+    },
+    "Explosion": {
+      "code": [
+        "lifeTime(seconds: 4)",
+        "localField = localFieldLayer()"
+      ],
+      "layout": {
+        "lifeTime": {"x":0,"y":0,"title":"Until the smoke is gone"},
+        "localField": {"x":0,"y":200,"title":"Local Field"}
+      },
+      "ids": {
+        "lifeTime": "c754f469-b5b7-4806-99a0-fd6a0cda1c2b",
+        "localField": "879c74d6-6534-41f2-a98f-875ddff01594"
+      }
+    },
+    "Explosion/localField": {
+      "code": [
+        "Explosion = fluid3D(drawMatrix: ownerMatrix, gpuState: @)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "Explosion": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid3D": {
+                  "version": 1,
+                  "model": "Combustion",
+                  "width": 72,
+                  "height": 96,
+                  "depth": 72,
+                  "domainWidth": 1.35,
+                  "domainHeight": 1.8,
+                  "domainDepth": 1.35,
+                  "pressureIterations": 30,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 4,
+                  "velocityDissipation": 3,
+                  "densityDissipation": 2.2,
+                  "buoyancy": 1.2,
+                  "vorticity": 14,
+                  "sourceEnabled": true,
+                  "sourceSeconds": 0.1,
+                  "sourceX": 0.5,
+                  "sourceY": 0.22,
+                  "sourceZ": 0.5,
+                  "sourceRadius": 0.19,
+                  "sourceAmount": 400,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": 1.4,
+                  "sourceVelocityZ": 0,
+                  "fuelBurnRate": 6,
+                  "ignitionTemperature": 0.5,
+                  "heatYield": 1.2,
+                  "coolingRate": 1.1,
+                  "sourceTemperature": 2,
+                  "gravity": 9.81,
+                  "initialWaterLevel": 0.3,
+                  "maximumWaterSpeed": 4,
+                  "colorR": 1,
+                  "colorG": 0.35,
+                  "colorB": 0.08,
+                  "colorA": 1,
+                  "absorption": 260,
+                  "marchSteps": 128,
+                  "emission": 7,
+                  "foam": 1,
+                  "publishThreshold": 0.1,
+                  "forces": [
+                    {
+                      "id": "34900000-0000-0000-0000-000000000001",
+                      "kind": "CurlNoise",
+                      "x": 0,
+                      "y": 0,
+                      "z": 0,
+                      "strength": 0.25,
+                      "frequency": 10,
+                      "seed": 7,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 1
+                    }
+                  ],
+                  "light": {
+                    "source": "Scene",
+                    "detail": "Fine",
+                    "directionX": 0.5,
+                    "directionY": 1,
+                    "directionZ": -0.3,
+                    "colorR": 1,
+                    "colorG": 1,
+                    "colorB": 1,
+                    "strength": 1,
+                    "ambientR": 0.2,
+                    "ambientG": 0.24,
+                    "ambientB": 0.3,
+                    "shadowStrength": 1,
+                    "shadowR": 0,
+                    "shadowG": 0,
+                    "shadowB": 0,
+                    "through": 0.3,
+                    "smokeR": 0.18,
+                    "smokeG": 0.17,
+                    "smokeB": 0.16,
+                    "fireStrength": 3,
+                    "fireReach": 0.4
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "Explosion": {"x":330,"y":0},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "Explosion": "e29a9a7d-ce70-4323-8a78-9be8ca3daa99",
+        "ownerMatrix": "1ad24514-84ac-033d-526e-02d53e5502a4"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "6116b48d-e2e8-4ff2-88ad-3bcf986aa286",
+    "CurrentNodeId": "6116b48d-e2e8-4ff2-88ad-3bcf986aa286",
+    "TimelineRevisionId": "ab1c663f-afa0-47ce-b1ea-9c36dd251e55",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "6116b48d-e2e8-4ff2-88ad-3bcf986aa286",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

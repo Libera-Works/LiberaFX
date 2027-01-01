@@ -1,0 +1,145 @@
+{
+  "format": 1,
+  "assetId": "6ebe0168-d202-4a34-a96c-f165240a4580",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Slash Procedural Model` = model()",
+        "`Slash Procedural Texture` = texture(resolution: 256)",
+        "`Slash Procedural Material` = material(texture0: `Slash Procedural Texture`, resolution: 256, blend: 'additive', emission: 1.5, doubleSided: true)",
+        "slashDraw = directDraw(drawMatrix: ownerMatrix, `Particle Input Model`: `Slash Procedural Model`, `Particle Input Material`: `Slash Procedural Material`)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "Slash Procedural Model": {"x":430,"y":138},
+        "Slash Procedural Texture": {"x":0,"y":388},
+        "Slash Procedural Material": {"x":430,"y":388},
+        "slashDraw": {"x":860,"y":151,"title":"Slash Draw"},
+        "ownerMatrix": {"x":430,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "Slash Procedural Model": "99b52e9a-73d6-414a-ac8f-254a23c56761",
+        "Slash Procedural Texture": "30b7fccb-08e1-423a-a360-a7fcaba72441",
+        "Slash Procedural Material": "a1d150af-b505-49b1-8f68-06eb8404b94f",
+        "slashDraw": "328ace7d-71fe-4dcc-8c41-7471d4a76892",
+        "ownerMatrix": "5a478bd5-b6a9-b820-7dde-33c6b402406c"
+      }
+    },
+    "Slash Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Slash', segmentsU: 32, segmentsV: 8, size: (2, 1, 1), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Start', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometryTwist = geometry.twist(geometry: geometryShape, enabled: true, animated: false, axis: 'X', customPivot: false, angle: 20, speed: 0, centerX: 0, centerY: 0, centerZ: 0)",
+        "geometryWave = geometry.wave(geometry: geometryTwist, enabled: true, animated: true, axis: 'Z', customPivot: false, amplitude: 0.06, frequency: 3, phase: 0, speed: 2, centerX: 0, centerY: 0, centerZ: 0)",
+        "geometrySolidify = geometry.solidify(geometry: geometryWave, enabled: true, animated: false, customPivot: false, thickness: 0.02, offset: 0, centerX: 0, centerY: 0, centerZ: 0)",
+        "geometry.result(geometry: geometrySolidify)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0,"title":"Geometry Shape"},
+        "geometryTwist": {"x":462,"y":0,"title":"Geometry Twist"},
+        "geometryWave": {"x":792,"y":0,"title":"Geometry Wave"},
+        "geometrySolidify": {"x":1122,"y":0,"title":"Geometry Solidify"},
+        "result": {"x":1452,"y":0,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "2c470188-744c-fe02-315f-1158b72b5b34",
+        "geometryTwist": "ffcd28aa-ad1d-2e81-8dba-05e6abf49e8f",
+        "geometryWave": "d4ecc04b-af26-4ce2-dd05-9afe235b3f18",
+        "geometrySolidify": "7f6e3584-ef04-4225-e456-479f4fc70269",
+        "result": "2334ecd2-d829-fb27-9a84-189f7faa099a"
+      }
+    },
+    "Slash Procedural Texture": {
+      "code": [
+        "imageNoise = image.noise(scaleU: 5, scaleV: 3, turnsU: 6, turnsV: 5, octaves: 4, gain: 0.5, noiseDistance: .Euclidean, angle: 0, frequency: 2, spread: 0, seconds: 316.25, noise: 'fbm', stretch: true, seed: 1)",
+        "imageColorRamp = image.colorRamp(imageNoise, startRed: 0, startGreen: 0.05, startBlue: 0.2, startAlpha: 0, endRed: 0.15, endGreen: 0.65, endBlue: 1, endAlpha: 1, lower: -0.0118, upper: 0.9387)",
+        "image.result(color: imageColorRamp)"
+      ],
+      "layout": {
+        "imageNoise": {"x":0,"y":0,"title":"Image Noise"},
+        "imageColorRamp": {"x":330,"y":18,"title":"Image Color Ramp"},
+        "result": {"x":660,"y":18,"title":"Image Result"}
+      },
+      "ids": {
+        "imageNoise": "be08581f-e3f2-4b7a-00c7-285bbdd30780",
+        "imageColorRamp": "4aba7b56-1480-f07b-f987-f54625c1929d",
+        "result": "e9478a5b-c1b4-c350-ba12-6ab137fb2726"
+      }
+    },
+    "Slash Procedural Material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "7c640795-eca3-71b7-4038-8d2d4598739f",
+        "result": "4c94b2bd-a552-a780-1ccc-9d4fe05e96b5"
+      }
+    },
+    "slashDraw": {
+      "code": [
+        "directModelRenderer = particle.modelRenderer(model: `Particle Input Model`, material: `Particle Input Material`)",
+        "`Particle Input Model` : input Model",
+        "`Particle Input Material` : input Material"
+      ],
+      "layout": {
+        "directModelRenderer": {"x":330,"y":39,"title":"Direct Model Renderer"},
+        "Particle Input Model": {"x":0,"y":0},
+        "Particle Input Material": {"x":0,"y":138}
+      },
+      "ids": {
+        "directModelRenderer": "5735a7a8-b77d-4f33-b780-4958946cd2b5",
+        "Particle Input Model": "e17af2d6-2f13-49aa-88d2-881cce321b18",
+        "Particle Input Material": "c3294579-d02c-4c8d-8d50-b6edcf3be307"
+      }
+    },
+    "slashDraw/directModelRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, xAxis: orientAxes, yAxis: orientAxes.yAxis, zAxis: orientAxes.zAxis, color: renderParticle.color)",
+        "renderContext = render.context()",
+        "orientAxes = render.orientAxes(matrix: renderContext, orientation: renderParticle.orientation)"
+      ],
+      "layout": {
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":857,"y":171,"title":"Render Output"},
+        "renderContext": {"x":0,"y":348,"title":"Render Context"},
+        "orientAxes": {"x":330,"y":195,"title":"Orient Axes"}
+      },
+      "ids": {
+        "renderParticle": "392d8bc7-afaa-4080-9f80-7d0d80f593c4",
+        "output": "f4e229a5-e7e1-4ecc-9f81-214b43ddd2c1",
+        "renderContext": "b0ef051e-73b2-47cf-9ea1-c3b3af73fc81",
+        "orientAxes": "9cd774ae-8d6c-45ac-84eb-bd2f4cb82fc8"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "a5d9aae8-c2a4-41fa-9843-4d7528cd447c",
+    "CurrentNodeId": "a5d9aae8-c2a4-41fa-9843-4d7528cd447c",
+    "TimelineRevisionId": "43398360-0f43-422b-a20b-e64e3b857f35",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "a5d9aae8-c2a4-41fa-9843-4d7528cd447c",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

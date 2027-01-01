@@ -1,0 +1,520 @@
+{
+  "format": 1,
+  "assetId": "b38e92ee-349e-4504-8b52-e51bb55e62ed",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Spray drops` = particles(emitterMatrix: ownerMatrix, `Particle Input Material`: `Drop material`, runsOn: .Gpu, capacity: 32768)",
+        "`Drop material` = material(resolution: 256, blend: 'alpha', emission: 1, doubleSided: true)",
+        "ownerMatrix = ownerMatrix()",
+        "localField = localFieldLayer()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "Spray drops": {"x":363,"y":45},
+        "Drop material": {"x":0,"y":138},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"},
+        "localField": {"x":0,"y":400,"title":"Local Field"},
+        "attributeGraph": {"x":0,"y":538,"title":"Attribute Graph"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 956.4,
+          "y": 0,
+          "values": {
+            "text": [
+              "Fluid3DSpray · the spray of water",
+              "A jet falls into a pool for 6 seconds. Where its water meets slower water, the surface throws drops: Event Points in the Attribute Graph, and the GPU particle Spray drops, whose drops end when they are back in the water. Both were made by a right click on the water, Add spray. When the jet stops, the drops stop by themselves. Preview: 60 FPS, frames 0–600.",
+              "6 秒間、水が池に落ちます。落ちてきた水が遅い水にぶつかる所で、水面がしぶきを飛ばします。Attribute Graph の Event Points と、GPU パーティクル Spray drops です。しずくは水に戻ると消えます。どちらも、水を右クリックして「しぶきを追加」で作りました。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "Spray drops": "ca320fe3-66b5-2b93-3d99-b471e1954a0d",
+        "Drop material": "0c2675f2-47ef-68ec-8f97-41f6e0fc403c",
+        "ownerMatrix": "64ca1824-be70-8ddc-c307-25cd5ca57186",
+        "localField": "b0b1ab08-2d1d-4b7e-8303-9154953acf1a",
+        "attributeGraph": "05ee8c66-4798-4fb9-bcd0-8df91698896d"
+      }
+    },
+    "Spray drops": {
+      "code": [
+        "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
+        "`Particle Input Material` : input Material",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0},
+        "gpuSpriteRenderer": {"x":330,"y":120},
+        "Particle Input Material": {"x":0,"y":138},
+        "spawn": {"x":0,"y":276},
+        "update": {"x":0,"y":414}
+      },
+      "ids": {
+        "emission": "27f485d7-4cfd-1747-e7e1-0a89e758a87c",
+        "gpuSpriteRenderer": "c8767fd4-6b30-c393-3ebc-d982a640be5c",
+        "Particle Input Material": "40b23bec-10d3-0687-9efa-fc45578d1e0b",
+        "spawn": "7ed203de-4b95-e416-7cad-8a20ef86f453",
+        "update": "c8ae390a-459c-c457-302b-619a249ac107"
+      }
+    },
+    "Spray drops/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = requestedTotal",
+        "eventsSoFar = pointSet.count(pointSet: 'Spray', domain: 'events')",
+        "perEvent = eventsSoFar * 30",
+        "requestedTotal = add + perEvent"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162},
+        "initialBurst": {"x":330,"y":162},
+        "emitterRate": {"x":330,"y":0},
+        "add": {"x":782,"y":108},
+        "Spawn requests": {"x":1522,"y":177},
+        "eventsSoFar": {"x":330,"y":348},
+        "perEvent": {"x":782,"y":270},
+        "requestedTotal": {"x":1152,"y":177}
+      },
+      "ids": {
+        "emissionStart": "dc8c5a13-2a3a-2a60-fa7b-0d6534b593ad",
+        "initialBurst": "e9c6962d-c8f1-0089-4b1a-4e6fbffdcd29",
+        "emitterRate": "da8ddca0-9e03-86b1-9a94-be01489e8f76",
+        "add": "7cf187ef-940d-cbe8-4819-40706e544eb7",
+        "Spawn requests": "6259ff76-0566-dadb-7b6e-39ffb6f7de8f",
+        "eventsSoFar": "8574388a-8d76-4111-7cd0-3824dea23937",
+        "perEvent": "f660db90-bf9d-8e72-fd38-d8cc4bf0453c",
+        "requestedTotal": "705ab6b4-1451-cebd-b999-91872368bf9a"
+      }
+    },
+    "Spray drops/gpuSpriteRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: multiplyVector2, color: renderParticle.color)",
+        "facing = render.facing(mode: .Velocity)",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "lengthVector3 = lengthVector3(renderParticle.velocity)",
+        "multiply = lengthVector3 * 0.6",
+        "add = multiply + 1",
+        "composeVector4 = vector4(1, add, 1, 1)",
+        "vector4ToVector2 = vector4ToVector2(composeVector4)",
+        "multiplyVector2 = renderParticle.size * vector4ToVector2"
+      ],
+      "layout": {
+        "renderParticle": {"x":0,"y":99},
+        "output": {"x":2780,"y":69},
+        "facing": {"x":1880,"y":0},
+        "rollAxes": {"x":2340,"y":24},
+        "lengthVector3": {"x":330,"y":306},
+        "multiply": {"x":770,"y":306},
+        "add": {"x":1140,"y":306},
+        "composeVector4": {"x":1510,"y":258},
+        "vector4ToVector2": {"x":1880,"y":258},
+        "multiplyVector2": {"x":2340,"y":210}
+      },
+      "ids": {
+        "renderParticle": "db606e3f-5c49-6c26-42b5-ee6196c80463",
+        "output": "1652bea9-afaa-1e5e-4c6f-2d0f21b05f12",
+        "facing": "e17ee763-c099-c76e-822c-e84fbadbbef5",
+        "rollAxes": "edfa3cfa-d7f3-45fe-dda9-9d0abe021e23",
+        "lengthVector3": "ec6192a7-4c46-3647-80e9-e001b32f5cc6",
+        "multiply": "a2f9a264-c8fa-9a84-b5c4-1ab52ceb9014",
+        "add": "1d2633bf-7fa6-df7e-b981-e6762a5ada27",
+        "composeVector4": "680fc170-b1a7-8687-a81d-22b93956c975",
+        "vector4ToVector2": "c32924d2-efa5-b09e-a88e-7877af738810",
+        "multiplyVector2": "a72a21d3-47a9-ba2e-0997-4e7baca77b96"
+      }
+    },
+    "Spray drops/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: toTheEmitter, velocity: multiply8, color: toColor, size: multiply4, life: scalar)",
+        "}",
+        "random = randomScalar(seed: particleAttributes.seed, sampleIndex: 4)",
+        "particleAttributes = particle.read()",
+        "lerp = lerp(0.55, 0.9, random)",
+        "composeVector4 = vector4(0.86, 0.94, 1, lerp)",
+        "toColor = vector4ToColor(composeVector4)",
+        "scalar = 2.5",
+        "spray = pointSet.sample(index: floor, pointSet: 'Spray', domain: 'vertex')",
+        "spawnIndex = particle.spawnIndex()",
+        "divide = spawnIndex / 30",
+        "floor = floor(divide)",
+        "readPointAttributes = pointSet.read(location: spray)",
+        "random2 = randomScalar(seed: particleAttributes.seed, sampleIndex: 1)",
+        "random3 = randomScalar(seed: particleAttributes.seed, sampleIndex: 2)",
+        "random4 = randomScalar(seed: particleAttributes.seed, sampleIndex: 3)",
+        "composeVector3 = vector3(random2, random3, random4)",
+        "subtract = subtractVector3(composeVector3, (0.5, 0.5, 0.5))",
+        "multiply = multiplyVector3(subtract, (0.03125, 0.03125, 0.03125))",
+        "add = readPointAttributes + multiply",
+        "toTheEmitter = transformPoint(matrix: emitterInput, point: add)",
+        "emitterInput = particle.emitterInput()",
+        "multiply2 = random * random",
+        "multiply3 = multiply2 * random",
+        "lerp2 = lerp(0.005, 0.02, multiply3)",
+        "multiply4 = multiplyVector2((1, 1), toVector2)",
+        "toVector2 = scalarToVector2(lerp2)",
+        "multiply5 = multiplyVector3(subtract, (1.1, 1.1, 1.1))",
+        "add2 = readPointAttributes.Normal + multiply5",
+        "break = breakVector2(readPointAttributes.UV1)",
+        "multiply6 = add2 * toVector3",
+        "toVector3 = scalarToVector3(break)",
+        "random5 = randomScalar(seed: particleAttributes.seed, sampleIndex: 5)",
+        "multiply7 = random5 * random5",
+        "lerp3 = lerp(0.45, 0.85, multiply7)",
+        "multiply8 = multiply6 * toVector32",
+        "toVector32 = scalarToVector3(lerp3)"
+      ],
+      "layout": {
+        "spawn": {"x":3211,"y":409},
+        "write": {"x":3651,"y":712},
+        "random": {"x":1070,"y":1463},
+        "particleAttributes": {"x":330,"y":450},
+        "lerp": {"x":2374,"y":1121},
+        "composeVector4": {"x":2841,"y":971},
+        "toColor": {"x":3211,"y":871},
+        "scalar": {"x":3211,"y":1195},
+        "spray": {"x":1070,"y":612},
+        "spawnIndex": {"x":0,"y":990},
+        "divide": {"x":330,"y":990},
+        "floor": {"x":700,"y":990},
+        "readPointAttributes": {"x":1440,"y":612},
+        "random2": {"x":700,"y":0},
+        "random3": {"x":700,"y":330},
+        "random4": {"x":700,"y":660},
+        "composeVector3": {"x":1070,"y":426},
+        "subtract": {"x":1440,"y":426},
+        "multiply": {"x":2374,"y":401},
+        "add": {"x":2841,"y":509},
+        "toTheEmitter": {"x":3211,"y":547},
+        "emitterInput": {"x":2841,"y":251},
+        "multiply2": {"x":1440,"y":1451},
+        "multiply3": {"x":1907,"y":1451},
+        "lerp2": {"x":2374,"y":1355},
+        "multiply4": {"x":3211,"y":1009},
+        "toVector2": {"x":2841,"y":1253},
+        "multiply5": {"x":1907,"y":587},
+        "add2": {"x":2374,"y":587},
+        "break": {"x":1907,"y":773},
+        "multiply6": {"x":2841,"y":671},
+        "toVector3": {"x":2374,"y":749},
+        "random5": {"x":1440,"y":995},
+        "multiply7": {"x":1907,"y":983},
+        "lerp3": {"x":2374,"y":887},
+        "multiply8": {"x":3211,"y":709},
+        "toVector32": {"x":2841,"y":833,"title":"toVector3_2"}
+      },
+      "ids": {
+        "spawn": "73545b52-37b3-c687-d1ba-2da2751f2f57",
+        "write": "ac070bc4-6ec7-9ba7-6783-da0a9c35ce00",
+        "random": "77d6d2fa-5106-6cae-b171-cd9b84824f1c",
+        "particleAttributes": "5ea1480d-47c7-f08c-ec28-8216becc0b12",
+        "lerp": "99879e3b-1bc7-cb1c-60d5-523d82047152",
+        "composeVector4": "d135adfa-018c-09a4-fd5c-934ec8c6c4a3",
+        "toColor": "78b4e967-47a0-239a-aebe-13fcd0b0d615",
+        "scalar": "b9de64b8-f7ac-9d20-9a73-bbe5e1ebd917",
+        "spray": "b1f8710f-c9c7-62c1-92cb-8ef9a7857d4f",
+        "spawnIndex": "bcde2e4f-31a9-b417-4965-1266c981d810",
+        "divide": "3a9fd05f-1b64-0517-03d2-f521a4777e3b",
+        "floor": "d3a96362-07e8-c2d4-c231-0f6f9aaa7f3a",
+        "readPointAttributes": "8b58746f-3886-a9ba-7ba9-d54140732520",
+        "random2": "9e8a83e2-a676-a226-e73f-db7a9d225c32",
+        "random3": "65246bfa-6a3a-5df7-9481-7a3c1588e95d",
+        "random4": "c7467d96-b981-7807-9074-75bcf8af73d3",
+        "composeVector3": "bac0666b-fbe3-5589-2b60-4c835c0db34c",
+        "subtract": "fe34a61e-4469-84c3-aa0c-2ca886c93d54",
+        "multiply": "3d2b495e-1a78-1c8f-c95d-36797cfcfde7",
+        "add": "a6272c44-036c-b7b3-7120-d39d06603dc9",
+        "toTheEmitter": "f6e098ae-fbdf-80c1-2be9-6a3d16423758",
+        "emitterInput": "9965d673-d18e-047e-677a-07f4d9405e2e",
+        "multiply2": "914e0a3e-4089-9166-1587-34dfb6fc7c5e",
+        "multiply3": "ddb16284-82ef-ca74-5b30-772b88c3dbdd",
+        "lerp2": "d63881d2-501f-4640-2f10-6b48cbb2244a",
+        "multiply4": "3359bc38-1116-cfd4-0262-b06ed8f0dab7",
+        "toVector2": "3114ee78-1e1d-c5f3-00d1-eb92efe0747a",
+        "multiply5": "0e94dfcd-58db-aac0-8c97-12727fdbceab",
+        "add2": "94bd4ca3-be8b-0d3e-6a93-eec29f0e3474",
+        "break": "634d1000-2806-b02b-87b3-6fcb8aa3e002",
+        "multiply6": "18e7b2b4-b156-4100-c9ca-2b08a526867a",
+        "toVector3": "3ea2be5e-ea94-0f02-43e7-df97dd36f3b6",
+        "random5": "5204e6d8-72fb-a5ad-31b2-2fd92481708b",
+        "multiply7": "248bb837-639e-c13f-8768-9ebfd49e8129",
+        "lerp3": "cf36bcd6-84d3-f68e-b0a7-c385002d153d",
+        "multiply8": "07f88f41-ae23-dc26-e409-02a08fc5267e",
+        "toVector32": "7c0c3be1-0a7d-236c-c074-fc68f9e54f36"
+      }
+    },
+    "Spray drops/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: add2, velocity: multiply3, life: endInWater)",
+        "}",
+        "particleAttributes = particle.read()",
+        "multiply = multiplyVector3((0, -9.81, 0), toVector3)",
+        "toVector3 = scalarToVector3(particleAttributes.stepDelta)",
+        "add = particleAttributes.velocity + multiply",
+        "multiply2 = particleAttributes.stepDelta * -0.4",
+        "exp = exp(multiply2)",
+        "multiply3 = add * toVector32",
+        "toVector32 = scalarToVector3(exp)",
+        "multiply4 = multiply3 * toVector3",
+        "add2 = particleAttributes + multiply4",
+        "inWater = particle.worldField(position: add2, field: 'Fluid 3D water')",
+        "endInWater = group(Density: inWater.density, Life: particleAttributes.life)"
+      ],
+      "data": {
+        "endInWater": {"GroupAsset":{"Id":"29000000-0000-4000-8000-00000000002c","Revision":1,"Locked":true}}
+      },
+      "layout": {
+        "update": {"x":2981,"y":25},
+        "write": {"x":3313,"y":16},
+        "particleAttributes": {"x":0,"y":32},
+        "multiply": {"x":704,"y":0},
+        "toVector3": {"x":334,"y":70},
+        "add": {"x":1171,"y":9},
+        "multiply2": {"x":334,"y":208},
+        "exp": {"x":704,"y":186},
+        "multiply3": {"x":1541,"y":78},
+        "toVector32": {"x":1171,"y":171,"title":"toVector3_2"},
+        "multiply4": {"x":1911,"y":74},
+        "add2": {"x":2281,"y":50},
+        "inWater": {"x":2651,"y":25,"title":"In Water"},
+        "endInWater": {"x":2981,"y":163,"title":"End in Water"}
+      },
+      "ids": {
+        "update": "ec86248f-0bc4-f7df-7b5b-e1c10fd29728",
+        "write": "1a84b435-a87e-45e8-2031-e4404cb54558",
+        "particleAttributes": "760f8096-f08e-3ba9-d9aa-b7f9b87b0967",
+        "multiply": "71ee79e9-5127-5f62-dadd-9bcbb607b504",
+        "toVector3": "a785f081-206a-9a56-1e10-60dfd88d5854",
+        "add": "6ed173f4-172c-bb54-d95e-eda592246ec1",
+        "multiply2": "279a1fd3-a18e-2623-0389-2a8147748e9a",
+        "exp": "f6684cd1-c11e-e764-3774-05dfab14c4da",
+        "multiply3": "f0fe9467-0de5-cbed-b28b-496dd848dfe0",
+        "toVector32": "e6afb35b-7fca-c0b9-534a-fa5f65f15c89",
+        "multiply4": "44974ddc-f629-2c00-8185-8f8414730caf",
+        "add2": "f8ec6efc-a525-0751-7e70-a66f468c759a",
+        "inWater": "45a80d30-7208-6756-95df-9d6b459a82d5",
+        "endInWater": "fd8cb359-5104-4a40-bb63-92d51823ff6e"
+      }
+    },
+    "Spray drops/update/endInWater": {
+      "code": [
+        "Density : input Scalar = 0",
+        "Life : input Scalar = 1",
+        "`Water From` : input Scalar = 0.5",
+        "`Not Before` : input Scalar = 0.05",
+        "particleAttributes = particle.read()",
+        "oldEnough = step(particleAttributes.age, `Not Before`)",
+        "inTheWater = step(Density, `Water From`)",
+        "ends = inTheWater * oldEnough",
+        "lifeOr0 = lerp(Life, 0, ends)",
+        "output Life2 = lifeOr0"
+      ],
+      "settings": {
+        "ExposedItems": [
+          {
+            "Id": "7c01d1ee-fb6a-d3fe-4283-b4e0f87e3f93",
+            "Name": "Water From",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 0,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Water From","ParameterId":"value"}]
+          },
+          {
+            "Id": "7f45c5ea-46c9-736b-4f14-275436235995",
+            "Name": "Not Before",
+            "Description": "",
+            "Category": "Settings",
+            "Order": 1,
+            "Editor": "parameter",
+            "Targets": [{"Line":"Not Before","ParameterId":"value"}]
+          }
+        ]
+      },
+      "layout": {
+        "Density": {"x":0,"y":0},
+        "Life": {"x":712,"y":132},
+        "Water From": {"x":0,"y":138},
+        "Not Before": {"x":0,"y":624},
+        "particleAttributes": {"x":0,"y":276,"title":"Particle Attributes"},
+        "oldEnough": {"x":342,"y":363,"title":"Old enough"},
+        "inTheWater": {"x":342,"y":201,"title":"In the water"},
+        "ends": {"x":712,"y":270,"title":"Ends"},
+        "lifeOr0": {"x":1082,"y":165,"title":"Life or 0"},
+        "Life2": {"x":1452,"y":165,"title":"Life"}
+      },
+      "ids": {
+        "Density": "c3355d39-5274-e3e2-6595-eadd39e959d0",
+        "Life": "6b930665-607f-988c-8faa-75989254fdef",
+        "Water From": "25c18340-4948-d21b-a4c0-3c8e75947067",
+        "Not Before": "c60fb059-2257-4ad4-93a8-4cf610e862ab",
+        "particleAttributes": "f279a7f7-21e7-ee9d-0a31-824a4a4fb687",
+        "oldEnough": "285223f1-6f18-e063-91a1-2e9f97198a52",
+        "inTheWater": "1dbcc415-954a-d374-083d-c1e87841fd4e",
+        "ends": "76b3b216-a4e1-7a87-ae9f-fa629c87af41",
+        "lifeOr0": "7aca25d6-c835-8b04-6bf1-f79abb6c3aeb",
+        "Life2": "257da90d-0607-de32-236e-b0fda32c359d"
+      }
+    },
+    "Drop material": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imageColorRamp = image.colorRamp(imageInvert, startRed: 0, startGreen: 0, startBlue: 0, startAlpha: 0, endRed: 1, endGreen: 1, endBlue: 1, endAlpha: 1, lower: 0.02, upper: 0.4)",
+        "imageSaturate = image.saturate(imageColorRamp)",
+        "imageConstant = image.constant(red: 1, green: 1, blue: 1, alpha: 1)",
+        "imageAlphaMask = image.alphaMask(color: imageConstant, mask: imageSaturate)",
+        "image.result(color: imageAlphaMask)"
+      ],
+      "layout": {
+        "imageRadial": {"x":0,"y":258},
+        "imageInvert": {"x":330,"y":258},
+        "imageColorRamp": {"x":660,"y":258},
+        "imageSaturate": {"x":990,"y":258},
+        "imageConstant": {"x":990,"y":0},
+        "imageAlphaMask": {"x":1320,"y":117},
+        "result": {"x":1650,"y":117}
+      },
+      "ids": {
+        "imageRadial": "077b4a93-5dbc-d771-58d5-d08def8ded6b",
+        "imageInvert": "8b12967f-3791-e1b6-b593-4e3dbb441b20",
+        "imageColorRamp": "7caf75dd-5ac5-3dbc-4568-9da07e9230a2",
+        "imageSaturate": "a6005ea6-eaf4-01ad-2dff-f186e4606afc",
+        "imageConstant": "7345adcd-9842-9b20-7400-d9cdb618721c",
+        "imageAlphaMask": "7919df78-2d70-cb01-0d68-a26b1c0c7f70",
+        "result": "73369455-2f69-f164-fa88-aef14768f47a"
+      }
+    },
+    "localField": {
+      "code": [
+        "`Fluid 3D water` = fluid3D(drawMatrix: ownerMatrix, gpuState: @)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "Fluid 3D water": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid3D": {
+                  "version": 1,
+                  "model": "Water",
+                  "width": 64,
+                  "height": 64,
+                  "depth": 64,
+                  "domainWidth": 2,
+                  "domainHeight": 2,
+                  "domainDepth": 2,
+                  "pressureIterations": 30,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 16,
+                  "velocityDissipation": 0,
+                  "densityDissipation": 0,
+                  "buoyancy": 0,
+                  "vorticity": 0,
+                  "sourceEnabled": true,
+                  "sourceSeconds": 6,
+                  "sourceX": 0.5,
+                  "sourceY": 0.8,
+                  "sourceZ": 0.5,
+                  "sourceRadius": 0.2,
+                  "sourceAmount": 1,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": -3,
+                  "sourceVelocityZ": 0,
+                  "fuelBurnRate": 4,
+                  "ignitionTemperature": 0.5,
+                  "heatYield": 2,
+                  "coolingRate": 1,
+                  "sourceTemperature": 1,
+                  "gravity": 9.81,
+                  "initialWaterLevel": 0.3,
+                  "maximumWaterSpeed": 4,
+                  "colorR": 0.1,
+                  "colorG": 0.4,
+                  "colorB": 1,
+                  "colorA": 1,
+                  "absorption": 20,
+                  "marchSteps": 128,
+                  "emission": 1,
+                  "foam": 1,
+                  "publishThreshold": 0.1
+                }
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "Fluid 3D water": {"x":330,"y":0},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "Fluid 3D water": "0c66591d-33f3-4118-ab4f-c844994f1cfe",
+        "ownerMatrix": "a68d5f9b-b277-4565-bdb0-faf3258bea99"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "spray = pointSet.events(system: 'Fluid 3D water', events: 'spray')",
+        "pointSet.output(model: spray, name: 'Spray')"
+      ],
+      "layout": {
+        "spray": {"x":0,"y":0,"title":"Spray"},
+        "output": {"x":330,"y":0,"title":"Point Set"}
+      },
+      "ids": {
+        "spray": "e9b019a0-079d-4403-9daf-8096e85d64cd",
+        "output": "09bcc990-225d-4e3a-b544-94134abf00e1"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [
+      {
+        "Id": "29000000-0000-4000-8000-00000000002c",
+        "Revision": 1
+      }
+    ],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "a178967a-a4f8-48bf-a3e8-7c4fed1baf70",
+    "CurrentNodeId": "a178967a-a4f8-48bf-a3e8-7c4fed1baf70",
+    "TimelineRevisionId": "f03c36bd-a73d-473d-96db-0b9f766d6eef",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "a178967a-a4f8-48bf-a3e8-7c4fed1baf70",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

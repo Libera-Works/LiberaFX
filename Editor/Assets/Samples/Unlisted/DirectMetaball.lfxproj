@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "assetId": "876be910-5802-4677-9303-363c833abaaa",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "oneProceduralSurface = directDraw(drawMatrix: ownerMatrix)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "oneProceduralSurface": {"x":330,"y":0,"title":"One procedural surface"},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 820,
+          "y": 0,
+          "values": {
+            "text": [
+              "DirectMetaball · Y-up / metres · no imported assets",
+              "Open the Metaball Renderer Render Graph to edit radius, weight and colour.",
+              "CPU: three droplets merge/separate; GPU: 32 droplets fill gradually; Direct: one surface.",
+              "メタボールの融合面。Render Graph の半径・重み・色を編集できます。60 FPS / 0–600 frames."
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "oneProceduralSurface": "55eb54df-d6c8-471c-b6af-e216607b6286",
+        "ownerMatrix": "01e37674-529a-0800-22c8-e1a0750b01d2"
+      }
+    },
+    "oneProceduralSurface": {
+      "code": [
+        "directMetaballRenderer = particle.metaballRenderer(voxelSize: 0.04)"
+      ],
+      "layout": {
+        "directMetaballRenderer": {"x":0,"y":0,"title":"Direct Metaball Renderer"}
+      },
+      "ids": {
+        "directMetaballRenderer": "298f6292-7335-43a1-814b-e1686f64803c"
+      }
+    },
+    "oneProceduralSurface/directMetaballRenderer": {
+      "code": [
+        "renderView = render.view()",
+        "matrixAxes(matrix: renderView)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, radius: influenceRadiusMetres, color: renderParticle.color)",
+        "influenceRadiusMetres = 0.65"
+      ],
+      "layout": {
+        "renderView": {"x":0,"y":0,"title":"Render View"},
+        "matrixAxes": {"x":330,"y":78,"title":"Matrix Axes"},
+        "renderParticle": {"x":0,"y":162,"title":"Render Particle"},
+        "output": {"x":330,"y":288,"title":"Render Output"},
+        "influenceRadiusMetres": {"x":0,"y":510,"title":"Influence radius (metres)"}
+      },
+      "ids": {
+        "renderView": "1c8390a4-598a-4423-9c55-6aa61172c8e2",
+        "matrixAxes": "a315593f-7e92-419b-bc8f-fc27bf6bf366",
+        "renderParticle": "3e53d517-ba5f-4d1e-b7b5-c3359a7db77a",
+        "output": "f5acc6e7-ad32-4903-9cf7-b7e4ae308ad7",
+        "influenceRadiusMetres": "749804ce-210a-4d28-b827-e1488a4733f6"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "3787b210-86cb-4a32-9a81-1c29c382510c",
+    "CurrentNodeId": "3787b210-86cb-4a32-9a81-1c29c382510c",
+    "TimelineRevisionId": "6ad5c111-f4a3-4b70-85d6-450b5c8d18b2",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "3787b210-86cb-4a32-9a81-1c29c382510c",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

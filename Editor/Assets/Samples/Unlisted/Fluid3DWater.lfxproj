@@ -1,0 +1,129 @@
+{
+  "format": 1,
+  "assetId": "7c2452e7-002f-4de9-919e-63316b7d9169",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "localField = localFieldLayer()"
+      ],
+      "layout": {
+        "localField": {"x":0,"y":0,"title":"Local Field"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 390,
+          "y": 0,
+          "values": {
+            "text": [
+              "Fluid3DWater · grid water: the lower 30 % of the box starts full, and a source pours in from above for 8 seconds.",
+              "The surface is drawn at fraction 0.5 with Fresnel and foam. Preview: 60 FPS, frames 0–600.",
+              "下から 3 割が水で満たされ、上から 8 秒間、水が注がれます。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "localField": "800120cd-3d10-4b44-addf-265660f49682"
+      }
+    },
+    "localField": {
+      "code": [
+        "`Fluid 3D water` = fluid3D(drawMatrix: ownerMatrix, gpuState: @, fieldCell: 0.1, pushedBy: '')",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "Fluid 3D water": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid3D": {
+                  "version": 1,
+                  "model": "Water",
+                  "width": 64,
+                  "height": 64,
+                  "depth": 64,
+                  "domainWidth": 1,
+                  "domainHeight": 1,
+                  "domainDepth": 1,
+                  "pressureIterations": 60,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 16,
+                  "velocityDissipation": 0,
+                  "densityDissipation": 0,
+                  "buoyancy": 0,
+                  "vorticity": 0,
+                  "sourceEnabled": true,
+                  "sourceSeconds": 8,
+                  "sourceX": 0.5,
+                  "sourceY": 0.8,
+                  "sourceZ": 0.5,
+                  "sourceRadius": 0.08,
+                  "sourceAmount": 1,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": -1,
+                  "sourceVelocityZ": 0,
+                  "fuelBurnRate": 4,
+                  "ignitionTemperature": 0.5,
+                  "heatYield": 2,
+                  "coolingRate": 1,
+                  "sourceTemperature": 1,
+                  "gravity": 9.81,
+                  "initialWaterLevel": 0.3,
+                  "maximumWaterSpeed": 4,
+                  "colorR": 0.1,
+                  "colorG": 0.4,
+                  "colorB": 1,
+                  "colorA": 1,
+                  "absorption": 20,
+                  "marchSteps": 128,
+                  "emission": 1,
+                  "foam": 1,
+                  "publishThreshold": 0.1
+                }
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "Fluid 3D water": {"x":330,"y":0},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "Fluid 3D water": "8961b054-29f3-499f-bcc2-7ae6318334e2",
+        "ownerMatrix": "60274a6d-2c7e-835c-085c-d192edbd9d0d"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "e51b4f5d-0946-4ab6-960a-973677eaceb5",
+    "CurrentNodeId": "e51b4f5d-0946-4ab6-960a-973677eaceb5",
+    "TimelineRevisionId": "39df20d3-6944-4b56-9c66-ab63b3825612",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "e51b4f5d-0946-4ab6-960a-973677eaceb5",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

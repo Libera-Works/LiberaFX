@@ -8,6 +8,7 @@ Plugins/Godot/shaders/params/parameters.gdshaderinc text eol=lf
 Plugins/Unreal/LiberaRuntimeForUnreal/Shaders/Public/LiberaParams/Parameters.ush text eol=lf
 # Projects and modules are written with LF, and saving one again gives the same bytes (#395).
 Editor/Assets/**/*.lfxproj text eol=lf
+Tests/Fixtures/Graphs/*.lfxproj text eol=lf
 Editor/Assets/**/*.lfxgroup text eol=lf
 # The ranks of the Noise card's Blue, two bytes for each pixel.
 Editor/Assets/Textures/*.pgm binary

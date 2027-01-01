@@ -1,0 +1,139 @@
+{
+  "format": 1,
+  "assetId": "13c612b8-3456-4f13-8a60-0cfd0a82f2cc",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Beam Procedural Model` = model()",
+        "`Beam Procedural Texture` = texture(resolution: 256)",
+        "`Beam Procedural Material` = material(texture0: `Beam Procedural Texture`, resolution: 256, blend: 'additive', emission: 1.5, doubleSided: true)",
+        "beamDraw = directDraw(drawMatrix: ownerMatrix, `Particle Input Model`: `Beam Procedural Model`, `Particle Input Material`: `Beam Procedural Material`)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "Beam Procedural Model": {"x":430,"y":138},
+        "Beam Procedural Texture": {"x":0,"y":388},
+        "Beam Procedural Material": {"x":430,"y":388},
+        "beamDraw": {"x":860,"y":151,"title":"Beam Draw"},
+        "ownerMatrix": {"x":430,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "Beam Procedural Model": "44cd6276-f1ca-4a9b-9674-451368743deb",
+        "Beam Procedural Texture": "81a1b2b3-7047-4ae5-bdd6-9167810785f1",
+        "Beam Procedural Material": "ede952a9-e78f-4416-8db1-41b248256fff",
+        "beamDraw": "1ec26a63-350c-4630-a65f-ff2af2207cc4",
+        "ownerMatrix": "0cf57d25-ef07-6fd4-c01f-dc41f85d9396"
+      }
+    },
+    "Beam Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Cylinder', segmentsU: 32, segmentsV: 8, size: (0.25, 3, 0.25), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Base', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometryNoise = geometry.noise(geometry: geometryShape, enabled: true, animated: true, axis: 'Y', count: 1, seed: 1, customPivot: false, amplitude: 0.03, frequency: 5, phase: 0, speed: 0.8, roughness: 0.5, centerX: 0, centerY: 0, centerZ: 0)",
+        "geometry.result(geometry: geometryNoise)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0,"title":"Geometry Shape"},
+        "geometryNoise": {"x":462,"y":0,"title":"Geometry Noise"},
+        "result": {"x":792,"y":0,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "b486963e-e562-389c-21f3-3778b70fb619",
+        "geometryNoise": "33bf8d99-1efc-9f84-5a1c-74b1c3d56e27",
+        "result": "584a5044-af72-a695-ee4d-9111365acb21"
+      }
+    },
+    "Beam Procedural Texture": {
+      "code": [
+        "imageNoise = image.noise(scaleU: 5, scaleV: 3, turnsU: 6, turnsV: 5, octaves: 4, gain: 0.5, noiseDistance: .Euclidean, angle: 0, frequency: 2, spread: 0, seconds: 316.25, noise: 'fbm', stretch: true, seed: 1)",
+        "imageColorRamp = image.colorRamp(imageNoise, startRed: 0, startGreen: 0.05, startBlue: 0.2, startAlpha: 0, endRed: 0.15, endGreen: 0.65, endBlue: 1, endAlpha: 1, lower: -0.0118, upper: 0.9387)",
+        "image.result(color: imageColorRamp)"
+      ],
+      "layout": {
+        "imageNoise": {"x":0,"y":0,"title":"Image Noise"},
+        "imageColorRamp": {"x":330,"y":18,"title":"Image Color Ramp"},
+        "result": {"x":660,"y":18,"title":"Image Result"}
+      },
+      "ids": {
+        "imageNoise": "7a5dabed-4caa-850b-d5c8-db5ee193ead1",
+        "imageColorRamp": "a5c19023-ef80-f97e-4d14-67cb2c781ec5",
+        "result": "2126ad39-0a5e-53db-e0d4-58193398f149"
+      }
+    },
+    "Beam Procedural Material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "d291eeb6-c94e-5c3e-1e25-3f9ecc72b5fa",
+        "result": "8bcf8df9-3bb3-ac6e-a741-a4e7538a01d4"
+      }
+    },
+    "beamDraw": {
+      "code": [
+        "directModelRenderer = particle.modelRenderer(model: `Particle Input Model`, material: `Particle Input Material`)",
+        "`Particle Input Model` : input Model",
+        "`Particle Input Material` : input Material"
+      ],
+      "layout": {
+        "directModelRenderer": {"x":330,"y":39,"title":"Direct Model Renderer"},
+        "Particle Input Model": {"x":0,"y":0},
+        "Particle Input Material": {"x":0,"y":138}
+      },
+      "ids": {
+        "directModelRenderer": "bc0a1c3c-dd16-4fc6-9620-e579ece9b700",
+        "Particle Input Model": "69aff696-b0e3-460c-93ef-bffc69cae337",
+        "Particle Input Material": "685bd1a3-0164-41aa-b7b8-0c78fb8f112f"
+      }
+    },
+    "beamDraw/directModelRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, xAxis: orientAxes, yAxis: orientAxes.yAxis, zAxis: orientAxes.zAxis, color: renderParticle.color)",
+        "renderContext = render.context()",
+        "orientAxes = render.orientAxes(matrix: renderContext, orientation: renderParticle.orientation)"
+      ],
+      "layout": {
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":857,"y":171,"title":"Render Output"},
+        "renderContext": {"x":0,"y":348,"title":"Render Context"},
+        "orientAxes": {"x":330,"y":195,"title":"Orient Axes"}
+      },
+      "ids": {
+        "renderParticle": "adf201ca-4e91-467a-8102-c055915945b9",
+        "output": "1c968b89-5a9c-4360-aa86-d07bc59de075",
+        "renderContext": "06de8c05-eb89-426e-b7b4-91541cd29409",
+        "orientAxes": "ea1cbc94-3fa9-4b34-aca9-db210c3dba4e"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "c8a2b95b-2c87-4ed6-8e30-30e015a8af3e",
+    "CurrentNodeId": "c8a2b95b-2c87-4ed6-8e30-30e015a8af3e",
+    "TimelineRevisionId": "13f0b0ba-b128-46b0-ba38-7698dfe4b2cd",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "c8a2b95b-2c87-4ed6-8e30-30e015a8af3e",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

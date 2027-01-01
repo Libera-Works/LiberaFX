@@ -1,0 +1,388 @@
+{
+  "format": 1,
+  "assetId": "26cbdbac-d5b7-4ac2-a82b-e634c32d7200",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Particles seeking the smoke` = particles(emitterMatrix: ownerMatrix, `Particle Input Material`: `Glow material`, runsOn: .Gpu, capacity: 2048)",
+        "`Glow texture` = texture()",
+        "`Glow material` = material(texture0: `Glow texture`)",
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()",
+        "worldField = fieldLayer()",
+        "localField = localFieldLayer()"
+      ],
+      "layout": {
+        "Particles seeking the smoke": {"x":719,"y":75},
+        "Glow texture": {"x":0,"y":168},
+        "Glow material": {"x":356,"y":168},
+        "ownerMatrix": {"x":356,"y":30,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":0},
+        "worldField": {"x":0,"y":416,"title":"World Field"},
+        "localField": {"x":0,"y":554,"title":"Local Field"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 1312,
+          "y": 0,
+          "values": {
+            "text": [
+              "Fluid3DWorldField · World Fields push the fluid, and the fluid publishes itself",
+              "The World Field graph's Core attracts; the smoke is pushed by Pull and bends towards it. The smoke is tagged Libera.Smoke, so the Smoke Field collects its dense cells (GPU readback, a few frames late) and the particles fly to the cloud.",
+              "Field が煙を引き寄せ、タグの付いた煙は World Field に公開され、パーティクルが煙に集まります。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "Particles seeking the smoke": "808d46b0-1131-9a3b-01ad-c01c43470d0f",
+        "Glow texture": "6eff3813-ff58-ddca-8a2f-59d2e843151f",
+        "Glow material": "ce51bec6-37c2-3ef8-8822-af19d593893a",
+        "ownerMatrix": "c1c161f8-319a-5d06-d0b7-82f9f4430915",
+        "attributeGraph": "92af716d-433f-f9f4-058b-0d76bff2dcc0",
+        "worldField": "e8c5cfe1-96fe-4fbe-b185-4f1e5f516e68",
+        "localField": "25f94373-de87-418a-8229-850fe7850b13"
+      }
+    },
+    "Particles seeking the smoke": {
+      "code": [
+        "emission = emission()",
+        "gpuSpriteRenderer = particle.spriteRenderer(material: `Particle Input Material`)",
+        "`Particle Input Material` : input Material",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0},
+        "gpuSpriteRenderer": {"x":330,"y":120},
+        "Particle Input Material": {"x":0,"y":138},
+        "spawn": {"x":0,"y":276},
+        "update": {"x":0,"y":414}
+      },
+      "ids": {
+        "emission": "a7d44bcd-0804-4294-d6c6-7e1b4718ef8d",
+        "gpuSpriteRenderer": "af315107-f9dd-4188-016e-58302a57d15a",
+        "Particle Input Material": "99346cc5-d535-6bef-e7cf-a349ae486933",
+        "spawn": "46cd59d1-98f0-4884-6e91-c3ca2048d238",
+        "update": "8400f2a6-911b-10b8-4a8c-fb0548a5d354"
+      }
+    },
+    "Particles seeking the smoke/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 120)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162},
+        "initialBurst": {"x":330,"y":162},
+        "emitterRate": {"x":330,"y":0},
+        "add": {"x":782,"y":69},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "b8f031b8-c1f5-a321-3bba-a07570f0a524",
+        "initialBurst": "57e3651e-45a0-937e-11b2-9c6fbf2e06e0",
+        "emitterRate": "7ce28206-60a8-8e62-832d-345163cefa0f",
+        "add": "750e6063-b35f-1f7b-5193-0318ec640d73",
+        "Spawn requests": "506d6967-a306-3d65-0d75-44f4627c53b4"
+      }
+    },
+    "Particles seeking the smoke/gpuSpriteRenderer": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348},
+        "rollAxes": {"x":460,"y":195},
+        "renderParticle": {"x":0,"y":0},
+        "output": {"x":900,"y":171}
+      },
+      "ids": {
+        "facing": "9a2ba6b5-f501-5a03-fa85-9742700632b2",
+        "rollAxes": "27c06cd9-ad7d-6aa5-b6ac-fb5328044d3c",
+        "renderParticle": "cc7da1d3-08c8-db95-42f9-51148ad5d272",
+        "output": "3aeb4bea-8657-b148-89a7-678bb692d838"
+      }
+    },
+    "Particles seeking the smoke/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: toTheEmitter, velocity: vector3_, color: toColor, size: vector2_, life: scalar)",
+        "}",
+        "vector4_ = (0.4, 0.8, 1, 0.9)",
+        "toColor = vector4ToColor(vector4_)",
+        "scalar = 6",
+        "emitFromShape = emitFromShape(pointSet: 'Particles seeking the smoke sphere', pick: 'inside', followEmitter: false)",
+        "add = addVector3((0.5, 1.4, 0.5), emitFromShape)",
+        "toTheEmitter = transformPoint(matrix: emitterInput, point: add)",
+        "emitterInput = particle.emitterInput()",
+        "vector2_ = (0.04, 0.04)",
+        "vector3_ = (0, 0, 0)"
+      ],
+      "layout": {
+        "spawn": {"x":1009,"y":0},
+        "write": {"x":1456,"y":316},
+        "vector4_": {"x":482,"y":488},
+        "toColor": {"x":1009,"y":488},
+        "scalar": {"x":1009,"y":814},
+        "emitFromShape": {"x":0,"y":327},
+        "add": {"x":482,"y":279},
+        "toTheEmitter": {"x":1009,"y":138},
+        "emitterInput": {"x":482,"y":21},
+        "vector2_": {"x":1009,"y":626},
+        "vector3_": {"x":1009,"y":300}
+      },
+      "ids": {
+        "spawn": "917aec56-4ec9-3261-639d-d8a74ee44348",
+        "write": "1c34ad87-582a-8ac9-13f5-c53118aa5464",
+        "vector4_": "ebf4334a-bc1e-caec-de95-490457b3b2f0",
+        "toColor": "5858f661-4eb7-2346-8433-a85f106f9c44",
+        "scalar": "627500c3-fafd-760d-030f-5e37dfd8b89a",
+        "emitFromShape": "87f087bf-546a-a6b1-dd90-45788efa8c4c",
+        "add": "879f1686-ee1f-a802-ce66-df93cc1fdd48",
+        "toTheEmitter": "c24b7819-4351-a2b8-82db-15abd28dc030",
+        "emitterInput": "e1f95108-feb2-604b-6e92-36878ca685dd",
+        "vector2_": "3f3a7b87-de8d-a4bb-f94b-bb547ae74f77",
+        "vector3_": "eb5f6ec4-9421-30f9-8ee3-0b17680f5129"
+      }
+    },
+    "Particles seeking the smoke/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: add2, velocity: multiply4)",
+        "}",
+        "particleAttributes = particle.read()",
+        "smoke = particle.worldField(field: 'Smoke')",
+        "multiply = smoke * 3",
+        "multiply2 = smoke.direction * toVector3",
+        "toVector3 = scalarToVector3(multiply)",
+        "multiply3 = multiply2 * toVector32",
+        "toVector32 = scalarToVector3(particleAttributes.stepDelta)",
+        "add = particleAttributes.velocity + multiply3",
+        "multiply4 = multiplyVector3(add, (0.98, 0.98, 0.98))",
+        "multiply5 = multiply4 * toVector32",
+        "add2 = particleAttributes + multiply5"
+      ],
+      "layout": {
+        "update": {"x":2981,"y":71},
+        "write": {"x":3351,"y":110},
+        "particleAttributes": {"x":700,"y":0},
+        "smoke": {"x":0,"y":201},
+        "multiply": {"x":330,"y":348},
+        "multiply2": {"x":1034,"y":161},
+        "toVector3": {"x":700,"y":348},
+        "multiply3": {"x":1404,"y":229},
+        "toVector32": {"x":1034,"y":323,"title":"toVector3_2"},
+        "add": {"x":1774,"y":205},
+        "multiply4": {"x":2144,"y":205},
+        "multiply5": {"x":2611,"y":233},
+        "add2": {"x":2981,"y":209}
+      },
+      "ids": {
+        "update": "757ebf76-340c-75da-2b9a-dbad7e80722f",
+        "write": "f467c04d-b02d-d2ba-8dba-964f067d4ea0",
+        "particleAttributes": "cd625a6c-6d27-6fe1-ea1f-5fc13f3dbcca",
+        "smoke": "776d553a-274d-787a-5251-d1ce22157405",
+        "multiply": "4090c10f-fc21-5235-56e1-08a8814f4beb",
+        "multiply2": "a79e0fe6-7de3-7e0a-d2a4-093cbaa4acd5",
+        "toVector3": "c2645304-1391-c4f8-b207-33d5dbb9764f",
+        "multiply3": "27dde4b5-0f29-ab6b-f7a4-03b3071db48c",
+        "toVector32": "6ecb2318-223f-92d4-ddb7-87c88067c358",
+        "add": "5659098b-32a3-f275-c50a-fcc28f731c72",
+        "multiply4": "ac74a159-18e4-3440-3a57-961bc34094f4",
+        "multiply5": "da18743c-54f4-4b41-f5e8-1fdc2a393f0a",
+        "add2": "1ee3c558-b5ae-ea30-051d-a66ac65f0fce"
+      }
+    },
+    "Glow texture": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imageSaturate = image.saturate(imageInvert)",
+        "image.result(color: imageSaturate)"
+      ],
+      "layout": {
+        "imageRadial": {"x":0,"y":0},
+        "imageInvert": {"x":330,"y":0},
+        "imageSaturate": {"x":660,"y":0},
+        "result": {"x":990,"y":0}
+      },
+      "ids": {
+        "imageRadial": "91f49da6-c957-5aab-0708-9cee8862f61d",
+        "imageInvert": "85fd58be-6581-f779-d476-74942d12f242",
+        "imageSaturate": "af6590ad-a7aa-8bea-b408-6fd6675a8dc9",
+        "result": "c28e3b2f-7620-a3cd-cfd0-d82246e6de97"
+      }
+    },
+    "Glow material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0},
+        "result": {"x":330,"y":0}
+      },
+      "ids": {
+        "imageTextureSample": "a45c68e9-a166-d2f6-bffb-298f9886876f",
+        "result": "d2f0d29d-9522-5087-e163-ab50cd5a19c4"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "`Procedural Model` = model(pointSetName: 'Particles seeking the smoke sphere')"
+      ],
+      "layout": {
+        "Procedural Model": {"x":0,"y":0}
+      },
+      "ids": {
+        "Procedural Model": "6067c2d3-a544-629e-31dd-63398849e128"
+      }
+    },
+    "attributeGraph/Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Sphere', segmentsU: 32, segmentsV: 16, size: (1.2, 1.2, 1.2), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0},
+        "result": {"x":462,"y":0}
+      },
+      "ids": {
+        "geometryShape": "bea1b48b-24d0-a3ed-c63c-6c1e3cfb9c33",
+        "result": "5d64e2f6-c380-c72c-2de2-a90cec53a7c2"
+      }
+    },
+    "worldField": {
+      "code": [
+        "worldField.publishAttractor(fieldName: 'Core', radius: 3, strength: 3, offset: (1.2, 0.8, 0.5), liberafxTags: @)",
+        "worldField.collectFields(fieldName: 'Pull', excludeSelf: false, liberafxTags: @)",
+        "worldField.collectParticles(fieldName: 'Smoke', radius: 1.5, strength: float 2, excludeSelf: false, maxSources: 1024, liberafxTags: @)"
+      ],
+      "data": {
+        "publishAttractor": {"values":{"liberafxTags":{"type":"liberaTags","value":["Libera.Attractor"]}}},
+        "collectFields": {"values":{"liberafxTags":{"type":"liberaTags","value":["Libera.Attractor"]}}},
+        "collectParticles": {"values":{"liberafxTags":{"type":"liberaTags","value":["Libera.Smoke"]}}}
+      },
+      "layout": {
+        "publishAttractor": {"x":0,"y":0,"title":"Core"},
+        "collectFields": {"x":0,"y":594,"title":"Pull"},
+        "collectParticles": {"x":0,"y":766,"title":"Smoke"}
+      },
+      "ids": {
+        "publishAttractor": "e98a43e1-8bbd-41a4-913b-40c184ea18ad",
+        "collectFields": "cc50dca0-6fe8-42f7-8578-631f4a0e5fd7",
+        "collectParticles": "a508af09-dea0-4b27-a58b-fb33ee9c47f4"
+      }
+    },
+    "localField": {
+      "code": [
+        "`Fluid 3D smoke` = fluid3D(drawMatrix: ownerMatrix, gpuState: @, fieldCell: 0.1, pushedBy: 'Pull', liberafxTags: @, fieldWrite: true)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "Fluid 3D smoke": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid3D": {
+                  "version": 1,
+                  "model": "Smoke",
+                  "width": 64,
+                  "height": 64,
+                  "depth": 64,
+                  "domainWidth": 1,
+                  "domainHeight": 1,
+                  "domainDepth": 1,
+                  "pressureIterations": 30,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 4,
+                  "velocityDissipation": 0.1,
+                  "densityDissipation": 0.2,
+                  "buoyancy": 1,
+                  "vorticity": 1.5,
+                  "sourceEnabled": true,
+                  "sourceX": 0.5,
+                  "sourceY": 0.12,
+                  "sourceZ": 0.5,
+                  "sourceRadius": 0.08,
+                  "sourceAmount": 10,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": 2,
+                  "sourceVelocityZ": 0,
+                  "fuelBurnRate": 4,
+                  "ignitionTemperature": 0.5,
+                  "heatYield": 2,
+                  "coolingRate": 1,
+                  "sourceTemperature": 1,
+                  "gravity": 9.81,
+                  "initialWaterLevel": 0.3,
+                  "maximumWaterSpeed": 4,
+                  "colorR": 1,
+                  "colorG": 1,
+                  "colorB": 1,
+                  "colorA": 1,
+                  "absorption": 20,
+                  "marchSteps": 128,
+                  "emission": 1,
+                  "foam": 1,
+                  "publishThreshold": 0.1
+                }
+              }
+            },
+            "liberafxTags": {"type":"liberaTags","value":["Libera.Smoke"]}
+          }
+        }
+      },
+      "layout": {
+        "Fluid 3D smoke": {"x":330,"y":0},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "Fluid 3D smoke": "d6872fe4-38da-4f09-80f4-79b94c8de357",
+        "ownerMatrix": "757d2774-4a6c-5aa9-3358-bd82717e0bf6"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "815e906e-b3bf-444c-934f-8cd1860c0c56",
+    "CurrentNodeId": "815e906e-b3bf-444c-934f-8cd1860c0c56",
+    "TimelineRevisionId": "afeb90a1-b873-4399-bf71-b4ab8564690e",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "815e906e-b3bf-444c-934f-8cd1860c0c56",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

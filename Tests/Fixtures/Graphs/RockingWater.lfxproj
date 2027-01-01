@@ -1,0 +1,193 @@
+{
+  "format": 1,
+  "assetId": "1fd1b626-5fe6-4d1d-b353-53fdb1c7fd12",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "localField = localFieldLayer()"
+      ],
+      "layout": {
+        "localField": {"x":0,"y":0,"title":"Local Field"}
+      },
+      "ids": {
+        "localField": "26a57500-7b87-4fba-b01f-ce2b8d5de8c2"
+      }
+    },
+    "localField": {
+      "code": [
+        "RockingWater = fluid2D(drawMatrix: ownerMatrix, gpuState: @)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "RockingWater": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid2D": {
+                  "version": 1,
+                  "width": 128,
+                  "height": 64,
+                  "domainWidth": 2,
+                  "domainHeight": 1,
+                  "pressureIterations": 128,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 32,
+                  "velocityDissipation": 0,
+                  "densityDissipation": 0,
+                  "sourceEnabled": false,
+                  "sourceX": 0.5,
+                  "sourceY": 0.75,
+                  "sourceRadius": 0.08,
+                  "sourceDensity": 2,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": 0,
+                  "buoyancy": 0,
+                  "model": "FreeSurface",
+                  "gravity": 9.81,
+                  "initialWaterDepth": 0.35,
+                  "maximumWaterSpeed": 4,
+                  "forces": [
+                    {"id":"00000001-0368-002d-0000-000000000000","kind":"Time","x":0,"y":0,"strength":1,"frequency":1,"seed":0,"octaves":3,"roughness":0.5,"animationSpeed":0},
+                    {
+                      "id": "00000002-0368-002d-0000-000000000000",
+                      "kind": "Acceleration",
+                      "x": 2.6,
+                      "y": 2.6,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000003-0368-002d-0000-000000000000",
+                      "inputA": "00000001-0368-002d-0000-000000000000",
+                      "inputB": "00000002-0368-002d-0000-000000000000",
+                      "kind": "Multiply",
+                      "x": 0,
+                      "y": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000004-0368-002d-0000-000000000000",
+                      "kind": "Acceleration",
+                      "x": 0,
+                      "y": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000005-0368-002d-0000-000000000000",
+                      "inputA": "00000003-0368-002d-0000-000000000000",
+                      "inputB": "00000004-0368-002d-0000-000000000000",
+                      "kind": "Add",
+                      "x": 0,
+                      "y": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000006-0368-002d-0000-000000000000",
+                      "inputA": "00000005-0368-002d-0000-000000000000",
+                      "kind": "Sine",
+                      "x": 0,
+                      "y": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000007-0368-002d-0000-000000000000",
+                      "kind": "Acceleration",
+                      "x": 0.8,
+                      "y": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    },
+                    {
+                      "id": "00000008-0368-002d-0000-000000000000",
+                      "inputA": "00000006-0368-002d-0000-000000000000",
+                      "inputB": "00000007-0368-002d-0000-000000000000",
+                      "kind": "Multiply",
+                      "x": 0,
+                      "y": 0,
+                      "strength": 1,
+                      "frequency": 1,
+                      "seed": 0,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 0
+                    }
+                  ],
+                  "colorR": 0.1,
+                  "colorG": 0.4,
+                  "colorB": 1,
+                  "colorA": 1,
+                  "exposureCompensation": 1
+                },
+                "fluidRenderer": {"material":"builtin:fluid-water","sizeScale":1,"spriteAnimation":null,"spriteComposition":null,"renderer":"Sprite"}
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "RockingWater": {"x":330,"y":0},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "RockingWater": "8d5eb1a2-0636-4657-837f-297d0e15bc72",
+        "ownerMatrix": "32535b9d-b8e5-e373-e135-92d5c5d981f1"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "cd67f16b-b1c5-49f6-abd7-a304f79fbb18",
+    "CurrentNodeId": "cd67f16b-b1c5-49f6-abd7-a304f79fbb18",
+    "TimelineRevisionId": "00db8cb7-92ac-4ffb-894c-2f5ba86e5775",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "cd67f16b-b1c5-49f6-abd7-a304f79fbb18",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "format": 1,
+  "assetId": "09d6bc15-eb12-4b90-95e1-64408f139b08",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Shockwave Procedural Model` = model()",
+        "`Shockwave Procedural Texture` = texture(resolution: 256)",
+        "`Shockwave Procedural Material` = material(texture0: `Shockwave Procedural Texture`, resolution: 256, blend: 'additive', emission: 1.5, doubleSided: true)",
+        "shockwaveDraw = directDraw(drawMatrix: ownerMatrix, `Particle Input Model`: `Shockwave Procedural Model`, `Particle Input Material`: `Shockwave Procedural Material`)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "Shockwave Procedural Model": {"x":430,"y":138},
+        "Shockwave Procedural Texture": {"x":0,"y":388},
+        "Shockwave Procedural Material": {"x":430,"y":388},
+        "shockwaveDraw": {"x":860,"y":151,"title":"Shockwave Draw"},
+        "ownerMatrix": {"x":430,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "Shockwave Procedural Model": "2bc6131e-c557-4573-b35a-67f3044dde93",
+        "Shockwave Procedural Texture": "bae18363-12b1-4953-8cf1-bbe46ab59a66",
+        "Shockwave Procedural Material": "e7916f1e-782d-4895-b708-65fb39777966",
+        "shockwaveDraw": "bbaf69cd-859c-413f-9c33-931d348ee3e5",
+        "ownerMatrix": "84fb819d-67af-a9d8-e88b-fc33fd5b1d86"
+      }
+    },
+    "Shockwave Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Ring', segmentsU: 64, segmentsV: 8, size: (3, 1, 3), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Origin', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometryTwist = geometry.twist(geometry: geometryShape, enabled: true, animated: false, axis: 'X', customPivot: false, angle: 20, speed: 0, centerX: 0, centerY: 0, centerZ: 0)",
+        "geometryWave = geometry.wave(geometry: geometryTwist, enabled: true, animated: true, axis: 'Y', customPivot: false, amplitude: 0.06, frequency: 3, phase: 0, speed: 2, centerX: 0, centerY: 0, centerZ: 0)",
+        "geometrySolidify = geometry.solidify(geometry: geometryWave, enabled: true, animated: false, customPivot: false, thickness: 0.02, offset: 0, centerX: 0, centerY: 0, centerZ: 0)",
+        "geometry.result(geometry: geometrySolidify)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0,"title":"Geometry Shape"},
+        "geometryTwist": {"x":462,"y":0,"title":"Geometry Twist"},
+        "geometryWave": {"x":792,"y":0,"title":"Geometry Wave"},
+        "geometrySolidify": {"x":1122,"y":0,"title":"Geometry Solidify"},
+        "result": {"x":1452,"y":0,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "91ce78f5-e907-ed62-fec8-827e71bd3e7a",
+        "geometryTwist": "81f6efdd-6911-89d6-4902-b7c303d3032a",
+        "geometryWave": "dc1791e4-8e1c-560b-decb-9d4a1866010c",
+        "geometrySolidify": "41c15179-a9ec-e658-f005-69986af3ed77",
+        "result": "e701badd-8795-02d7-0f66-a5ef35100a3d"
+      }
+    },
+    "Shockwave Procedural Texture": {
+      "code": [
+        "imageNoise = image.noise(scaleU: 5, scaleV: 3, turnsU: 6, turnsV: 5, octaves: 4, gain: 0.5, noiseDistance: .Euclidean, angle: 0, frequency: 2, spread: 0, seconds: 316.25, noise: 'fbm', stretch: true, seed: 1)",
+        "imageColorRamp = image.colorRamp(imageNoise, startRed: 0, startGreen: 0.05, startBlue: 0.2, startAlpha: 0, endRed: 0.15, endGreen: 0.65, endBlue: 1, endAlpha: 1, lower: -0.0118, upper: 0.9387)",
+        "image.result(color: imageColorRamp)"
+      ],
+      "layout": {
+        "imageNoise": {"x":0,"y":0,"title":"Image Noise"},
+        "imageColorRamp": {"x":330,"y":18,"title":"Image Color Ramp"},
+        "result": {"x":660,"y":18,"title":"Image Result"}
+      },
+      "ids": {
+        "imageNoise": "9b6a048c-5e28-6b85-09fa-88cf2a2ebb1f",
+        "imageColorRamp": "a99a8bf2-3910-b9da-62cd-660543177e9d",
+        "result": "626a1686-881d-70a1-feab-9a7bfcb53128"
+      }
+    },
+    "Shockwave Procedural Material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "df7ede0d-b0c1-62f0-424a-9aa437418506",
+        "result": "813d4f39-d84d-c531-f316-ef8922e0977c"
+      }
+    },
+    "shockwaveDraw": {
+      "code": [
+        "directModelRenderer = particle.modelRenderer(model: `Particle Input Model`, material: `Particle Input Material`)",
+        "`Particle Input Model` : input Model",
+        "`Particle Input Material` : input Material"
+      ],
+      "layout": {
+        "directModelRenderer": {"x":330,"y":39,"title":"Direct Model Renderer"},
+        "Particle Input Model": {"x":0,"y":0},
+        "Particle Input Material": {"x":0,"y":138}
+      },
+      "ids": {
+        "directModelRenderer": "21472c03-4268-448d-aa99-b13892e5e115",
+        "Particle Input Model": "9f6f5cf3-bebf-4ecd-8e33-18f6cd3ec9af",
+        "Particle Input Material": "ca1afd51-eb1f-490a-add3-0bd06023fbce"
+      }
+    },
+    "shockwaveDraw/directModelRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, xAxis: orientAxes, yAxis: orientAxes.yAxis, zAxis: orientAxes.zAxis, color: renderParticle.color)",
+        "renderContext = render.context()",
+        "orientAxes = render.orientAxes(matrix: renderContext, orientation: renderParticle.orientation)"
+      ],
+      "layout": {
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":857,"y":171,"title":"Render Output"},
+        "renderContext": {"x":0,"y":348,"title":"Render Context"},
+        "orientAxes": {"x":330,"y":195,"title":"Orient Axes"}
+      },
+      "ids": {
+        "renderParticle": "d05645af-4812-4e6b-b262-dd16b1f3125e",
+        "output": "57ddef51-c59c-4f96-a92c-57dee1ce0d9c",
+        "renderContext": "6a99e37d-e8e8-4373-8244-d18080085d38",
+        "orientAxes": "b2e72683-d971-4103-b3f1-0ec107b53adc"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "745cc72d-8c18-4387-a1cc-abb6c5758a2b",
+    "CurrentNodeId": "745cc72d-8c18-4387-a1cc-abb6c5758a2b",
+    "TimelineRevisionId": "09dd2e21-090c-4fa9-9bc5-6d297a2a07a5",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "745cc72d-8c18-4387-a1cc-abb6c5758a2b",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

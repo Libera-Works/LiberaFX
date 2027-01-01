@@ -1,0 +1,182 @@
+{
+  "format": 1,
+  "assetId": "2065e804-d005-46e3-85d8-d8a84439df4c",
+  "graphs": {
+    "main": {
+      "code": [
+        "playOnce = onStart()",
+        "on playOnce {",
+        "  MagicCircle = spawn(instanceMatrix: ownerMatrix)",
+        "}",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "playOnce": {"x":0,"y":0,"title":"Play once"},
+        "MagicCircle": {"x":330,"y":57},
+        "ownerMatrix": {"x":0,"y":138,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "playOnce": "ba17e7ff-dca8-41bf-a79c-273278be4fd9",
+        "MagicCircle": "8acfab5e-eee3-4027-b10d-3f4ec1cd7efd",
+        "ownerMatrix": "1d0c8b33-fcee-48d6-6839-b8c616446944"
+      }
+    },
+    "MagicCircle": {
+      "code": [
+        "`Shockwave Procedural Model` = model()",
+        "`Shockwave Procedural Texture` = texture(resolution: 256)",
+        "`Shockwave Procedural Material` = material(texture0: `Shockwave Procedural Texture`, resolution: 256, blend: 'additive', emission: 1.5, doubleSided: true)",
+        "shockwaveDraw = directDraw(drawMatrix: ownerMatrix, `Particle Input Model`: `Shockwave Procedural Model`, `Particle Input Material`: `Shockwave Procedural Material`)",
+        "lifeTime(seconds: 2)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "settings": {
+        "AutoDestroyWhenIdle": false
+      },
+      "layout": {
+        "Shockwave Procedural Model": {"x":430,"y":138},
+        "Shockwave Procedural Texture": {"x":0,"y":425},
+        "Shockwave Procedural Material": {"x":430,"y":388},
+        "shockwaveDraw": {"x":860,"y":151,"title":"Shockwave Draw"},
+        "lifeTime": {"x":0,"y":225,"title":"Life Time"},
+        "ownerMatrix": {"x":430,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "Shockwave Procedural Model": "8c1aedc2-1ef2-4163-accc-8a9b76286bd9",
+        "Shockwave Procedural Texture": "d9afd7e0-7565-4a7e-9476-c6a5cecfb727",
+        "Shockwave Procedural Material": "73391f6e-64aa-4e7c-8421-e360b06c42d7",
+        "shockwaveDraw": "f2001fb5-5f1b-4237-b1b7-a42d3fdbe84d",
+        "lifeTime": "98f78a22-df86-4791-8638-b8e8eab16259",
+        "ownerMatrix": "78ab214d-0c1e-b7c7-c1e6-b6cc98df612f"
+      }
+    },
+    "MagicCircle/Shockwave Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Ring', segmentsU: 64, segmentsV: 8, size: (3, 1, 3), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Origin', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometryTwist = geometry.twist(geometry: geometryShape, enabled: true, animated: false, axis: 'X', customPivot: false, angle: 20, speed: 0, centerX: 0, centerY: 0, centerZ: 0)",
+        "geometryWave = geometry.wave(geometry: geometryTwist, enabled: true, animated: true, axis: 'Y', customPivot: false, amplitude: 0.06, frequency: 3, phase: 0, speed: 2, centerX: 0, centerY: 0, centerZ: 0)",
+        "geometrySolidify = geometry.solidify(geometry: geometryWave, enabled: true, animated: false, customPivot: false, thickness: 0.02, offset: 0, centerX: 0, centerY: 0, centerZ: 0)",
+        "geometry.result(geometry: geometrySolidify)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0,"title":"Geometry Shape"},
+        "geometryTwist": {"x":462,"y":0,"title":"Geometry Twist"},
+        "geometryWave": {"x":792,"y":0,"title":"Geometry Wave"},
+        "geometrySolidify": {"x":1122,"y":0,"title":"Geometry Solidify"},
+        "result": {"x":1452,"y":0,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "267eda96-39a1-23dc-e626-cd26ba2f99eb",
+        "geometryTwist": "4dd2f928-d1c0-a255-8e9b-89fd2bd72be3",
+        "geometryWave": "da2b2146-568d-b9d4-7b29-8471a5d3fead",
+        "geometrySolidify": "6f726278-d3d1-9746-faf1-b0920270b2ae",
+        "result": "d547e27d-0a75-ad9e-e772-7cec06b77958"
+      }
+    },
+    "MagicCircle/Shockwave Procedural Texture": {
+      "code": [
+        "imageNoise = image.noise(scaleU: 5, scaleV: 3, turnsU: 6, turnsV: 5, octaves: 4, gain: 0.5, noiseDistance: .Euclidean, angle: 0, frequency: 2, spread: 0, seconds: 316.25, noise: 'fbm', stretch: true, seed: 1)",
+        "imageColorRamp = image.colorRamp(imageNoise, startRed: 0, startGreen: 0.05, startBlue: 0.2, startAlpha: 0, endRed: 0.15, endGreen: 0.65, endBlue: 1, endAlpha: 1, lower: -0.0118, upper: 0.9387)",
+        "image.result(color: imageColorRamp)"
+      ],
+      "layout": {
+        "imageNoise": {"x":0,"y":0,"title":"Image Noise"},
+        "imageColorRamp": {"x":330,"y":18,"title":"Image Color Ramp"},
+        "result": {"x":660,"y":18,"title":"Image Result"}
+      },
+      "ids": {
+        "imageNoise": "2f03c2f3-5ae1-285b-83a6-d136017b563f",
+        "imageColorRamp": "1b402dc3-4480-e9b3-060f-6f7b965f938d",
+        "result": "b5fb009f-1022-7d8b-97df-d98e33f38952"
+      }
+    },
+    "MagicCircle/Shockwave Procedural Material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "808e4df4-684f-3434-b8b4-5d75ab312db4",
+        "result": "90d94ca0-6076-4a80-7dbd-85470db863ac"
+      }
+    },
+    "MagicCircle/shockwaveDraw": {
+      "code": [
+        "directModelRenderer = particle.modelRenderer(model: `Particle Input Model`, material: `Particle Input Material`)",
+        "`Particle Input Model` : input Model",
+        "`Particle Input Material` : input Material"
+      ],
+      "layout": {
+        "directModelRenderer": {"x":330,"y":39,"title":"Direct Model Renderer"},
+        "Particle Input Model": {"x":0,"y":0},
+        "Particle Input Material": {"x":0,"y":138}
+      },
+      "ids": {
+        "directModelRenderer": "3c2da77a-a02e-40c2-a2fe-4297a43867a9",
+        "Particle Input Model": "1969da6a-6e14-4c4a-bf7f-0a9f54942bfd",
+        "Particle Input Material": "abbecff4-d2ae-4897-bf00-72643b139264"
+      }
+    },
+    "MagicCircle/shockwaveDraw/directModelRenderer": {
+      "code": [
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, xAxis: orientAxes, yAxis: orientAxes.yAxis, zAxis: orientAxes.zAxis, color: vector4ToColor)",
+        "renderContext = render.context()",
+        "orientAxes = render.orientAxes(matrix: renderContext, orientation: renderParticle.orientation)",
+        "divide = renderParticle.age / 2",
+        "clamp = clamp(divide)",
+        "subtract = 1 - clamp",
+        "composeVector4 = vector4(1.8, 1.5, 0.55, subtract)",
+        "vector4ToColor = vector4ToColor(composeVector4)"
+      ],
+      "layout": {
+        "renderParticle": {"x":0,"y":3,"title":"Render Particle"},
+        "output": {"x":2337,"y":21,"title":"Render Output"},
+        "renderContext": {"x":1440,"y":0,"title":"Render Context"},
+        "orientAxes": {"x":1810,"y":0,"title":"Orient Axes"},
+        "divide": {"x":330,"y":378,"title":"Divide"},
+        "clamp": {"x":700,"y":378,"title":"Clamp"},
+        "subtract": {"x":1070,"y":330,"title":"Subtract"},
+        "composeVector4": {"x":1440,"y":186,"title":"Compose Vector4"},
+        "vector4ToColor": {"x":1810,"y":186,"title":"Vector4 to Color"}
+      },
+      "ids": {
+        "renderParticle": "e757a865-31d8-433a-85da-dc6de3261fc2",
+        "output": "06dfa57c-1a4d-4f63-9cc3-afddc5e27ef3",
+        "renderContext": "dfe04eb3-089f-4e29-967d-730c68c288b4",
+        "orientAxes": "36843649-a732-4eb3-a7a3-be42f5129d63",
+        "divide": "322eae82-9d84-42fe-bcf4-d7972be766a8",
+        "clamp": "8fa86696-71b0-46bc-9811-05bf4aa7a351",
+        "subtract": "c58bab40-c882-4480-b763-2c6284930ec7",
+        "composeVector4": "14a18baa-42e9-4fb0-8cf1-f1a766cc4a08",
+        "vector4ToColor": "baa8421d-e434-4aa6-b30c-0b47c4dbe81f"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "b16f56f8-3c4c-40c6-955e-dcc3b973d40f",
+    "CurrentNodeId": "b16f56f8-3c4c-40c6-955e-dcc3b973d40f",
+    "TimelineRevisionId": "74986759-bd81-436a-8d90-880549e3b65a",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "b16f56f8-3c4c-40c6-955e-dcc3b973d40f",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

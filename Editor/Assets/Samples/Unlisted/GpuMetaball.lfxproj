@@ -1,0 +1,235 @@
+{
+  "format": 1,
+  "assetId": "84934c0a-4806-4804-ab3a-bfbc330dcb23",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Fusing GPU droplets` = particles(emitterMatrix: ownerMatrix, runsOn: .Gpu, capacity: 32)",
+        "ownerMatrix = ownerMatrix()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "Fusing GPU droplets": {"x":341,"y":0},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"},
+        "attributeGraph": {"x":0,"y":138}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 811.4,
+          "y": 0,
+          "values": {
+            "text": [
+              "GpuMetaball · Y-up / metres · no imported assets",
+              "Open the Metaball Renderer Render Graph to edit radius, weight and colour.",
+              "CPU: three droplets merge/separate; GPU: 32 droplets fill gradually; Direct: one surface.",
+              "メタボールの融合面。Render Graph の半径・重み・色を編集できます。60 FPS / 0–600 frames."
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "Fusing GPU droplets": "8ae55f43-d530-9d3e-15e3-fdefe81e2872",
+        "ownerMatrix": "3ee138b9-2b79-9a11-ee25-39edf6ce127c",
+        "attributeGraph": "56a2f0f6-ff1a-6c67-fbe8-1ae82ffbfda4"
+      }
+    },
+    "Fusing GPU droplets": {
+      "code": [
+        "emission = emission()",
+        "gpuMetaballRenderer = particle.metaballRenderer()",
+        "spawn = particle.spawn()",
+        "update = particle.update()"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0},
+        "gpuMetaballRenderer": {"x":0,"y":138,"title":"GPU Metaball Renderer"},
+        "spawn": {"x":0,"y":294},
+        "update": {"x":0,"y":432}
+      },
+      "ids": {
+        "emission": "ac061919-1d76-dca8-9a17-0ca15d8118ff",
+        "gpuMetaballRenderer": "08fa3252-57a5-4e49-2a1c-6ca8c047a41d",
+        "spawn": "f1a91b3a-4fd5-4eae-acae-d77d6f463d78",
+        "update": "af79f1c4-7c89-f5c7-62be-55f988201ec5"
+      }
+    },
+    "Fusing GPU droplets/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 8)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162},
+        "initialBurst": {"x":330,"y":162},
+        "emitterRate": {"x":330,"y":0},
+        "add": {"x":782,"y":69},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "4a821b6e-e3b4-f05f-ff00-8124caf97a2e",
+        "initialBurst": "34f62a75-038c-9a37-9078-223772d6b3e6",
+        "emitterRate": "e54129fa-a67b-115c-a499-d676d3d28d6f",
+        "add": "6edefeae-bb0d-b85c-0eaa-d803be9ff6d0",
+        "Spawn requests": "162b995b-88cf-1f04-5d87-a3e79b881c82"
+      }
+    },
+    "Fusing GPU droplets/gpuMetaballRenderer": {
+      "code": [
+        "renderView = render.view()",
+        "matrixAxes(matrix: renderView)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, color: renderParticle.color)"
+      ],
+      "layout": {
+        "renderView": {"x":0,"y":0},
+        "matrixAxes": {"x":330,"y":0},
+        "renderParticle": {"x":0,"y":204},
+        "output": {"x":330,"y":210}
+      },
+      "ids": {
+        "renderView": "fc9dc5bc-6967-df99-5832-f723571379a7",
+        "matrixAxes": "381ec24f-4659-0c14-f13b-0b9296b4d660",
+        "renderParticle": "36764a0c-5c81-a64b-e8e0-1c74c06756a3",
+        "output": "811c991e-0f8c-7ccf-1fae-a6b032bf4a13"
+      }
+    },
+    "Fusing GPU droplets/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: emitFromShape, velocity: vector3_, color: toColor, size: vector2_, life: scalar)",
+        "}",
+        "vector4_ = (0.1, 0.65, 1, 1)",
+        "toColor = vector4ToColor(vector4_)",
+        "scalar = 4",
+        "emitFromShape = emitFromShape(pointSet: 'Fusing GPU droplets sphere', pick: 'inside', followEmitter: true)",
+        "vector2_ = (2, 2)",
+        "vector3_ = (0, 0, 0)"
+      ],
+      "layout": {
+        "spawn": {"x":527,"y":0},
+        "write": {"x":1009,"y":396},
+        "vector4_": {"x":0,"y":608},
+        "toColor": {"x":527,"y":608},
+        "scalar": {"x":527,"y":934},
+        "emitFromShape": {"x":527,"y":138},
+        "vector2_": {"x":527,"y":746},
+        "vector3_": {"x":527,"y":420}
+      },
+      "ids": {
+        "spawn": "81b39f26-598b-8588-edf4-5a7ea6e33074",
+        "write": "d4786cc4-5d4d-0d82-49c0-64f141293271",
+        "vector4_": "3e7ae2ab-eeaa-e410-fe67-9aaf8e684866",
+        "toColor": "25f95006-f257-08b1-9c1c-3ce36f0bdbd6",
+        "scalar": "b1fbbb50-dca4-a1c7-9469-86c336cdfacc",
+        "emitFromShape": "04aaeeff-db58-95ed-7ac1-852f925132e1",
+        "vector2_": "2f5c7ecb-74b1-1b98-1c4e-28c06e406682",
+        "vector3_": "9c9fb39d-43e1-bdf6-3d5b-11ff8561449a"
+      }
+    },
+    "Fusing GPU droplets/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "on update {",
+        "  particle.write(position: add)",
+        "}",
+        "particleAttributes = particle.read()",
+        "time = time()",
+        "sin = sin(time)",
+        "multiply = sin * 0.08",
+        "cos = cos(time)",
+        "multiply2 = cos * 0.08",
+        "composeVector3 = vector3(multiply, 0.04, multiply2)",
+        "multiply3 = composeVector3 * toVector3",
+        "toVector3 = scalarToVector3(particleAttributes.stepDelta)",
+        "add = particleAttributes + multiply3"
+      ],
+      "layout": {
+        "update": {"x":1810,"y":148},
+        "write": {"x":2180,"y":188},
+        "particleAttributes": {"x":700,"y":204},
+        "time": {"x":0,"y":285},
+        "sin": {"x":330,"y":0},
+        "multiply": {"x":700,"y":18},
+        "cos": {"x":330,"y":534},
+        "multiply2": {"x":700,"y":552},
+        "composeVector3": {"x":1070,"y":218},
+        "multiply3": {"x":1440,"y":310},
+        "toVector3": {"x":1070,"y":428},
+        "add": {"x":1810,"y":286}
+      },
+      "ids": {
+        "update": "59e3a668-61cb-413a-b123-09b1b17a2166",
+        "write": "c9cc88e0-3bb7-3b7a-4201-2f9ffb13d1c5",
+        "particleAttributes": "111fdff6-543d-d4eb-9dd3-530cf9e869d2",
+        "time": "2dc28d6d-223d-c417-c049-e640b3b9a0cc",
+        "sin": "80cc8462-77b7-fd49-3b82-95d5decc8cc7",
+        "multiply": "fdd2bcda-acde-8a26-c81d-21eac6d7c8e3",
+        "cos": "35e06dc4-a28b-af84-539d-85c7adac1645",
+        "multiply2": "98e2f37e-fffd-acf6-f145-2f94f4303b36",
+        "composeVector3": "9aaf917f-4826-f33f-5fbd-67c92709190b",
+        "multiply3": "19a24874-8d97-44a4-56b3-7b2841938afe",
+        "toVector3": "ebd408b1-9b75-22a1-b59b-e1c5ccf08308",
+        "add": "5fd9514d-9283-646d-c81c-2cb39f97efa2"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "`Procedural Model` = model(pointSetName: 'Fusing GPU droplets sphere')"
+      ],
+      "layout": {
+        "Procedural Model": {"x":0,"y":0}
+      },
+      "ids": {
+        "Procedural Model": "8351d6ce-b39a-bb5a-04a8-fa3be86cd33b"
+      }
+    },
+    "attributeGraph/Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Sphere', segmentsU: 32, segmentsV: 16, size: (0.7, 0.7, 0.7), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0},
+        "result": {"x":462,"y":0}
+      },
+      "ids": {
+        "geometryShape": "433e4823-679d-8535-b78a-13c348da45d0",
+        "result": "d8d4c91d-1cbf-824d-3dd5-7d568d9cf3a0"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "1475d3dc-b4fc-463d-b9b7-da73d815d659",
+    "CurrentNodeId": "1475d3dc-b4fc-463d-b9b7-da73d815d659",
+    "TimelineRevisionId": "95bdd48b-d7f3-4550-b134-15ee1c642b7c",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "1475d3dc-b4fc-463d-b9b7-da73d815d659",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

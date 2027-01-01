@@ -1,0 +1,187 @@
+{
+  "format": 1,
+  "assetId": "081d1796-6ff1-4f4a-9f40-95c71af51676",
+  "graphs": {
+    "main": {
+      "code": [
+        "playOnce = onStart()",
+        "on playOnce {",
+        "  Smoke = spawn(instanceMatrix: ownerMatrix)",
+        "}",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "playOnce": {"x":0,"y":0,"title":"Play once"},
+        "Smoke": {"x":330,"y":57},
+        "ownerMatrix": {"x":0,"y":138,"title":"Owner Matrix"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 797,
+          "y": 0,
+          "values": {
+            "text": [
+              "Fluid3DThickSmoke · a dense puff of smoke with a bright side and a dark side.",
+              "Lit by the scene's main directional light, with the shadow that the smoke casts on itself. 80 × 104 × 80 cells in a 1.25 × 1.625 × 1.25 m box; ends by itself after 6 s.",
+              "明るい側と暗い側がはっきり分かれる濃い煙です。シーンのメインのライトで影が付き、6 秒で終わります。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "playOnce": "85cf35f1-331a-4dc0-922e-7af5dbe000cb",
+        "Smoke": "8928acd1-9a93-4e7c-8947-c94fbdf65a0c",
+        "ownerMatrix": "fc5ebb95-bb3e-8ae8-c8a9-2a5e6b108204"
+      }
+    },
+    "Smoke": {
+      "code": [
+        "lifeTime(seconds: 6)",
+        "localField = localFieldLayer()"
+      ],
+      "layout": {
+        "lifeTime": {"x":0,"y":0,"title":"Until the smoke is gone"},
+        "localField": {"x":0,"y":200,"title":"Local Field"}
+      },
+      "ids": {
+        "lifeTime": "921317e6-dabf-4add-92a0-9755bb2af1ff",
+        "localField": "a3d79c66-0df8-49c8-8cb6-696cdc05b162"
+      }
+    },
+    "Smoke/localField": {
+      "code": [
+        "`Thick smoke` = fluid3D(drawMatrix: ownerMatrix, gpuState: @)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "data": {
+        "Thick smoke": {
+          "values": {
+            "gpuState": {
+              "type": "gpuState",
+              "value": {
+                "resourceAssetPaths": {},
+                "rendererSettings": {},
+                "fluid3D": {
+                  "version": 1,
+                  "model": "Smoke",
+                  "width": 80,
+                  "height": 104,
+                  "depth": 80,
+                  "domainWidth": 1.25,
+                  "domainHeight": 1.625,
+                  "domainDepth": 1.25,
+                  "pressureIterations": 30,
+                  "maximumStep": 0.016666668,
+                  "maximumSubsteps": 4,
+                  "velocityDissipation": 1.2,
+                  "densityDissipation": 1.2,
+                  "buoyancy": 1,
+                  "vorticity": 9,
+                  "sourceEnabled": true,
+                  "sourceSeconds": 1,
+                  "sourceX": 0.5,
+                  "sourceY": 0.148,
+                  "sourceZ": 0.5,
+                  "sourceRadius": 0.13,
+                  "sourceAmount": 10,
+                  "sourceVelocityX": 0,
+                  "sourceVelocityY": 1.4,
+                  "sourceVelocityZ": 0,
+                  "fuelBurnRate": 4,
+                  "ignitionTemperature": 0.5,
+                  "heatYield": 2,
+                  "coolingRate": 1,
+                  "sourceTemperature": 1,
+                  "gravity": 9.81,
+                  "initialWaterLevel": 0.3,
+                  "maximumWaterSpeed": 4,
+                  "colorR": 1,
+                  "colorG": 1,
+                  "colorB": 1,
+                  "colorA": 1,
+                  "absorption": 180,
+                  "marchSteps": 128,
+                  "emission": 1,
+                  "foam": 1,
+                  "publishThreshold": 0.1,
+                  "forces": [
+                    {
+                      "id": "34900000-0000-0000-0000-000000000001",
+                      "kind": "CurlNoise",
+                      "x": 0,
+                      "y": 0,
+                      "z": 0,
+                      "strength": 0.1,
+                      "frequency": 9,
+                      "seed": 7,
+                      "octaves": 3,
+                      "roughness": 0.5,
+                      "animationSpeed": 1
+                    }
+                  ],
+                  "light": {
+                    "source": "Scene",
+                    "detail": "Fine",
+                    "directionX": 0.5,
+                    "directionY": 1,
+                    "directionZ": -0.3,
+                    "colorR": 1,
+                    "colorG": 1,
+                    "colorB": 1,
+                    "strength": 1,
+                    "ambientR": 0.2,
+                    "ambientG": 0.24,
+                    "ambientB": 0.3,
+                    "shadowStrength": 1,
+                    "shadowR": 0,
+                    "shadowG": 0,
+                    "shadowB": 0,
+                    "through": 0.3,
+                    "smokeR": 0.18,
+                    "smokeG": 0.17,
+                    "smokeB": 0.16,
+                    "fireStrength": 3,
+                    "fireReach": 0.4
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "layout": {
+        "Thick smoke": {"x":330,"y":0},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "ids": {
+        "Thick smoke": "8d9f2b90-a149-4be1-8946-918e95dd402f",
+        "ownerMatrix": "f2d6347b-24eb-2839-0f81-110518f4f346"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "78d1d913-1536-4f0d-b5ad-8beb80ea055c",
+    "CurrentNodeId": "78d1d913-1536-4f0d-b5ad-8beb80ea055c",
+    "TimelineRevisionId": "28a05a8e-115e-473a-8e14-ff58832dae29",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "78d1d913-1536-4f0d-b5ad-8beb80ea055c",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

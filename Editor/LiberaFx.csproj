@@ -59,7 +59,7 @@
     <None Update="Assets\Modules\*.lfxgroup" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\ColorSchemes\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Assets\Inspectors\*.dll" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\Samples\*.lfxproj" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\Samples\**\*.lfxproj" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Samples\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Samples\*.ply" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Samples\*.glb" CopyToOutputDirectory="PreserveNewest" />

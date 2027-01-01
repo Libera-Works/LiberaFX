@@ -1,0 +1,234 @@
+{
+  "format": 1,
+  "assetId": "b7c3ca73-3b22-480e-aff2-f0b08dd5bd80",
+  "settings": {
+    "AutoDestroyWhenIdle": false
+  },
+  "graphs": {
+    "main": {
+      "code": [
+        "`Three merging droplets` = particles(emitterMatrix: ownerMatrix, capacity: 3, burst: 3, rate: 0)",
+        "ownerMatrix = ownerMatrix()"
+      ],
+      "layout": {
+        "Three merging droplets": {"x":330,"y":0},
+        "ownerMatrix": {"x":0,"y":0,"title":"Owner Matrix"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 820,
+          "y": 0,
+          "values": {
+            "text": [
+              "CpuMetaball · Y-up / metres · no imported assets",
+              "Open the Metaball Renderer Render Graph to edit radius, weight and colour.",
+              "CPU: three droplets merge/separate; GPU: 32 droplets fill gradually; Direct: one surface.",
+              "メタボールの融合面。Render Graph の半径・重み・色を編集できます。60 FPS / 0–600 frames."
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "Three merging droplets": "a4b360b9-d9d3-44c6-8dee-b35907b9a9e0",
+        "ownerMatrix": "4956a628-bb56-eda2-e784-298126274387"
+      }
+    },
+    "Three merging droplets": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "cpuMetaballRenderer = particle.metaballRenderer(voxelSize: 0.04)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":138,"title":"Spawn"},
+        "update": {"x":0,"y":276,"title":"Update"},
+        "cpuMetaballRenderer": {"x":0,"y":414,"title":"CPU Metaball Renderer"}
+      },
+      "ids": {
+        "emission": "b5d2c38c-d047-0295-14a6-284a6f3a209b",
+        "spawn": "3576775c-0b0f-48d0-ade3-f9d9bbcafe65",
+        "update": "d4278886-c84b-4e68-b786-1179e1a76ab2",
+        "cpuMetaballRenderer": "337b6569-5393-46eb-9912-9a4f5b0ab804"
+      }
+    },
+    "Three merging droplets/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 3)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "604b1234-2e2c-99ab-9afa-44a295f914fd",
+        "initialBurst": "5b22469c-023d-ff58-00b9-c49800927d43",
+        "emitterRate": "011b4a82-dbef-d805-c8d2-90e579b636ce",
+        "add": "4a67a320-7129-45eb-8ffc-73de56e49762",
+        "Spawn requests": "3385bab0-4065-7155-dbde-34742b0e5c4d"
+      }
+    },
+    "Three merging droplets/spawn": {
+      "code": [
+        "birth = particle.stageEvent()",
+        "stableParticleID = particle.id()",
+        "centreThreeDroplets = stableParticleID - 2",
+        "age = particle.age()",
+        "mergeAndSeparate = sin(age)",
+        "motionAmplitude = mergeAndSeparate * 0.35",
+        "dropletSpacing = motionAmplitude + 0.55",
+        "signedOffset = centreThreeDroplets * dropletSpacing",
+        "offsetVector = scalarToVector3(signedOffset)",
+        "alongX = multiplyVector3(offsetVector, (1, 0, 0))",
+        "emitterTransform = particle.emitterInput()",
+        "placeDroplets = transformPoint(matrix: emitterTransform, point: alongX)",
+        "on birth {",
+        "  particle.write(position: placeDroplets, color: surfaceColour, life: longLivedDroplets)",
+        "}",
+        "longLivedDroplets = 600",
+        "surfaceColour = color(value: (0.1, 0.65, 1, 1))"
+      ],
+      "layout": {
+        "birth": {"x":2607,"y":0,"title":"Birth"},
+        "stableParticleID": {"x":700,"y":198,"title":"Stable particle ID"},
+        "centreThreeDroplets": {"x":1070,"y":198,"title":"Centre three droplets"},
+        "age": {"x":0,"y":384,"title":"Age"},
+        "mergeAndSeparate": {"x":330,"y":366,"title":"Merge and separate"},
+        "motionAmplitude": {"x":700,"y":384,"title":"Motion amplitude"},
+        "dropletSpacing": {"x":1070,"y":384,"title":"Droplet spacing"},
+        "signedOffset": {"x":1440,"y":279,"title":"Signed offset"},
+        "offsetVector": {"x":1810,"y":279,"title":"Offset vector"},
+        "alongX": {"x":2140,"y":279,"title":"Along X"},
+        "emitterTransform": {"x":2140,"y":21,"title":"Emitter transform"},
+        "placeDroplets": {"x":2607,"y":138,"title":"Place droplets"},
+        "write": {"x":3047,"y":147,"title":"Particle output"},
+        "longLivedDroplets": {"x":2607,"y":438,"title":"Long-lived droplets"},
+        "surfaceColour": {"x":2607,"y":300,"title":"Surface colour"}
+      },
+      "ids": {
+        "birth": "c546c3be-6d6a-45a9-a3ce-f4adea4d161d",
+        "stableParticleID": "e06c5c48-da0b-4863-bcfe-3c9e3120117f",
+        "centreThreeDroplets": "5d99f8d8-47b5-4521-91a5-12be3c3dedb1",
+        "age": "e3ae78c6-bad6-4a20-893c-237cd86e65d8",
+        "mergeAndSeparate": "10f43651-d14e-40c0-8415-16d9a7671612",
+        "motionAmplitude": "9c30c8dc-2efb-40bd-94dd-34c3bcc4eea7",
+        "dropletSpacing": "5bdf016b-10cd-4956-a005-525a8dae200c",
+        "signedOffset": "3583d1d0-340c-4285-9a83-da8b9ebecbe4",
+        "offsetVector": "2d63914e-3762-4172-a40a-b826eaeb6d46",
+        "alongX": "f69965d6-fe77-4e8f-bc91-60c1eb36ba26",
+        "emitterTransform": "ef95edb6-ab9a-4e3b-8a3f-167f7a4c5c07",
+        "placeDroplets": "d3f06c9f-ba1a-4a94-93c3-cec81f2073fc",
+        "write": "bb10d091-6a9f-4a35-ae80-2f0aa084cdb9",
+        "longLivedDroplets": "cb2696c3-0f8b-49dd-9959-7b37399fae07",
+        "surfaceColour": "160408a9-7071-4542-95b3-2b1e5e5dec02"
+      }
+    },
+    "Three merging droplets/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "stableParticleID = particle.id()",
+        "centreThreeDroplets = stableParticleID - 2",
+        "age = particle.age()",
+        "mergeAndSeparate = sin(age)",
+        "motionAmplitude = mergeAndSeparate * 0.35",
+        "dropletSpacing = motionAmplitude + 0.55",
+        "signedOffset = centreThreeDroplets * dropletSpacing",
+        "offsetVector = scalarToVector3(signedOffset)",
+        "alongX = multiplyVector3(offsetVector, (1, 0, 0))",
+        "emitterTransform = particle.emitterInput()",
+        "placeDroplets = transformPoint(matrix: emitterTransform, point: alongX)",
+        "on update {",
+        "  particle.write(position: placeDroplets)",
+        "}"
+      ],
+      "layout": {
+        "update": {"x":2607,"y":0,"title":"Update"},
+        "stableParticleID": {"x":700,"y":198,"title":"Stable particle ID"},
+        "centreThreeDroplets": {"x":1070,"y":198,"title":"Centre three droplets"},
+        "age": {"x":0,"y":384,"title":"Age"},
+        "mergeAndSeparate": {"x":330,"y":366,"title":"Merge and separate"},
+        "motionAmplitude": {"x":700,"y":384,"title":"Motion amplitude"},
+        "dropletSpacing": {"x":1070,"y":384,"title":"Droplet spacing"},
+        "signedOffset": {"x":1440,"y":279,"title":"Signed offset"},
+        "offsetVector": {"x":1810,"y":279,"title":"Offset vector"},
+        "alongX": {"x":2140,"y":279,"title":"Along X"},
+        "emitterTransform": {"x":2140,"y":21,"title":"Emitter transform"},
+        "placeDroplets": {"x":2607,"y":138,"title":"Place droplets"},
+        "write": {"x":3047,"y":39,"title":"Particle output"}
+      },
+      "ids": {
+        "update": "0c9c50bc-5fca-43e9-a43c-cd9247b51755",
+        "stableParticleID": "6d5b2b3f-446c-457b-af83-e1007eeb5d10",
+        "centreThreeDroplets": "bade7628-ac74-492a-a7f1-9d596f55fc2e",
+        "age": "97c8fce8-e63b-47d7-a1e3-8a6a8fdd8620",
+        "mergeAndSeparate": "9d19f5d5-ac58-4313-95d8-3317145f35b9",
+        "motionAmplitude": "047434f8-f126-4dd9-8b4e-3d1c3e7c9b14",
+        "dropletSpacing": "b5e05606-c991-4ddc-ab58-60fde8a459bf",
+        "signedOffset": "21274463-f101-4ecc-aa1d-0674109e907f",
+        "offsetVector": "279bb5ef-099f-42e0-81ef-d89bdfd1118e",
+        "alongX": "6a220997-3d4d-4611-9ca3-20ae2ddbe919",
+        "emitterTransform": "cd765f40-1a45-4f7c-90d9-392829555477",
+        "placeDroplets": "463cdb17-bc7b-43a5-8f7a-0ba43bd2cafb",
+        "write": "5c4b92f3-deef-4b73-a58a-9fd2ff16e517"
+      }
+    },
+    "Three merging droplets/cpuMetaballRenderer": {
+      "code": [
+        "renderView = render.view()",
+        "matrixAxes(matrix: renderView)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, radius: influenceRadiusMetres, color: renderParticle.color)",
+        "influenceRadiusMetres = 0.65"
+      ],
+      "layout": {
+        "renderView": {"x":0,"y":0,"title":"Render View"},
+        "matrixAxes": {"x":330,"y":78,"title":"Matrix Axes"},
+        "renderParticle": {"x":0,"y":162,"title":"Render Particle"},
+        "output": {"x":330,"y":288,"title":"Render Output"},
+        "influenceRadiusMetres": {"x":0,"y":510,"title":"Influence radius (metres)"}
+      },
+      "ids": {
+        "renderView": "3e6a8d19-def7-4984-9d6d-149183d534c3",
+        "matrixAxes": "53e96cca-c8a1-4846-939d-6102ae084ea6",
+        "renderParticle": "8d74eaa1-869b-46cd-a814-210f6ecb88d2",
+        "output": "22e77673-e48a-4bda-ace7-432ecdcc3b1a",
+        "influenceRadiusMetres": "b1862080-6793-4f4d-905b-95f7a6a8758c"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "f6dc896d-899e-4870-aa1f-8b3ebad7f12b",
+    "CurrentNodeId": "f6dc896d-899e-4870-aa1f-8b3ebad7f12b",
+    "TimelineRevisionId": "75b9587f-6a41-4b68-bb27-2b91aae47fe2",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "f6dc896d-899e-4870-aa1f-8b3ebad7f12b",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

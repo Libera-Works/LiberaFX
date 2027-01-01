@@ -1,0 +1,292 @@
+{
+  "format": 1,
+  "assetId": "3ebf8f0c-1195-4ab1-aa8b-6eb79db7dcbd",
+  "graphs": {
+    "main": {
+      "code": [
+        "Dust = particles(emitterMatrix: ownerMatrix, Material: `Glow material`, capacity: 1024, burst: 800, rate: 0)",
+        "`Glow texture` = texture()",
+        "`Glow material` = material(texture0: `Glow texture`, blend: 'additive')",
+        "ownerMatrix = ownerMatrix()",
+        "worldField = fieldLayer()",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "Dust": {"x":719,"y":54},
+        "Glow texture": {"x":0,"y":147},
+        "Glow material": {"x":356,"y":147},
+        "ownerMatrix": {"x":356,"y":9,"title":"Owner Matrix"},
+        "worldField": {"x":0,"y":0,"title":"World Field"},
+        "attributeGraph": {"x":0,"y":395,"title":"Attribute Graph"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 1312,
+          "y": 0,
+          "values": {
+            "text": [
+              "FieldSdfCrawl · SDF Field",
+              "Ring is an SDF Shape torus (1.5 m ring, 0.4 m tube). Stick is an SDF Field on it in Attract mode (hover 0.05 m), Crawl the same ring in Flow mode; Surface adds them (Composite Add). The dust falls onto the ring and slides over it. Press Bake on Stick to turn the torus into a distance grid.",
+              "Preview: 60 FPS, frames 0–600.",
+              "Ring は SDF Shape のトーラス（輪 1.5 m、管 0.4 m）です。Stick は吸着モードの SDF Field（浮かせる距離 0.05 m）、Crawl は同じ輪の流れモードで、Surface がそれらを足します（Composite Add）。砂ぼこりは輪に落ちて表面をはいます。Stick の「焼き込み」でトーラスを距離の格子にできます。"
+            ],
+            "width": 680,
+            "height": 220
+          }
+        }
+      ],
+      "ids": {
+        "Dust": "4bb7fe03-a140-423f-b542-bc45481aad26",
+        "Glow texture": "65584c5f-98f3-4631-8eb3-db964b23fbea",
+        "Glow material": "6251ee80-f1a5-4ec0-a684-46888d5a8bf1",
+        "ownerMatrix": "3ffdbcef-5b25-8ca0-400b-b19d884f7fb8",
+        "worldField": "d6dff6b4-d400-4c9f-891a-b2a08a478925",
+        "attributeGraph": "e3ae0dc4-2cac-4e3b-8285-60b4716d04d3"
+      }
+    },
+    "Dust": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "glow = particle.spriteRenderer(material: Material)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "glow": {"x":330,"y":120,"title":"Glow"}
+      },
+      "ids": {
+        "emission": "63fab798-bb1c-8011-02f1-fb2415b91440",
+        "spawn": "da2f6679-595b-47fe-baf4-26363bdf05f9",
+        "update": "40f4c75d-93f4-480a-9d9c-377bb3c02fab",
+        "Material": "b9583d94-56c1-4e42-8d39-abe81ee64b15",
+        "glow": "98880799-049b-40de-9181-01c568499544"
+      }
+    },
+    "Dust/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 800)",
+        "}",
+        "emitterRate = emitterRate(rate: 0)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "376fdf8c-f632-5399-0fe8-4205951abacc",
+        "initialBurst": "7e617ddc-35d4-a88f-62b9-ace661c6cdea",
+        "emitterRate": "132230f8-1385-6318-05ee-c284e248fbca",
+        "add": "0dd4efe6-1357-6df5-5ad4-bcd45622c421",
+        "Spawn requests": "82cc790e-916b-fc28-504a-9738c8ea9e9e"
+      }
+    },
+    "Dust/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: offset, color: tint, size: size, life: lifetime)",
+        "}",
+        "inABall = emitFromShape(pointSet: 'Dust ball', pick: 'inside', offset: (0, 0, 0), followEmitter: false)",
+        "unitDirection = normalizeVector3(inABall)",
+        "inA3MBall = multiplyVector3(unitDirection, (3, 3, 3))",
+        "offset = addVector3(inA3MBall, (0, 0, 0))",
+        "lifetime = 12",
+        "size = (0.05, 0.05)",
+        "tint = color(value: (1, 0.75, 0.35, 0.9))"
+      ],
+      "layout": {
+        "spawn": {"x":1389,"y":0,"title":"Spawn"},
+        "write": {"x":1856,"y":234,"title":"Spawn output"},
+        "inABall": {"x":0,"y":138,"title":"In a ball"},
+        "unitDirection": {"x":482,"y":138,"title":"Unit direction"},
+        "inA3MBall": {"x":922,"y":138,"title":"In a 3 m ball"},
+        "offset": {"x":1389,"y":138,"title":"Offset"},
+        "lifetime": {"x":1389,"y":650,"title":"Lifetime"},
+        "size": {"x":1389,"y":462,"title":"Size"},
+        "tint": {"x":1389,"y":324,"title":"Tint"}
+      },
+      "ids": {
+        "spawn": "a4c6ca85-a1c6-4319-84e2-c04f9f8a9ca3",
+        "write": "03cef956-c646-49f3-ae4a-7d4f89f3a468",
+        "inABall": "bc3a2788-384d-4f77-8d4e-289a67165975",
+        "unitDirection": "48225a0b-09d1-4330-bdb3-c1d010bde138",
+        "inA3MBall": "58b4392d-11d5-4b3e-8af1-9d5f1607ee1c",
+        "offset": "530d0a33-5d49-4d97-b4e6-081b8113b858",
+        "lifetime": "71e09c7c-85e7-4964-84bb-9ac22bdfbe9f",
+        "size": "cda168fa-4dfa-4647-b0d5-ff7295dcc112",
+        "tint": "e9ec7d14-1f3e-4d7c-a162-1ce7289d24f2"
+      }
+    },
+    "Dust/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "particleAttributes = particle.read()",
+        "surface = particle.worldField(field: 'Surface')",
+        "step = scalarToVector3(particleAttributes.stepDelta)",
+        "forceStep = surface.force * step",
+        "velocityForce = particleAttributes.velocity + forceStep",
+        "drag = multiplyVector3(velocityForce, (0.9, 0.9, 0.9))",
+        "move = particle.integrateMotion(position: particleAttributes, velocity: drag, acceleration: (0, 0, 0), delta: particleAttributes.stepDelta)",
+        "on update {",
+        "  particle.write(position: move, velocity: move.velocity)",
+        "}"
+      ],
+      "layout": {
+        "update": {"x":2033,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
+        "surface": {"x":342,"y":0,"title":"Surface"},
+        "step": {"x":342,"y":282,"title":"Step"},
+        "forceStep": {"x":672,"y":186,"title":"Force × step"},
+        "velocityForce": {"x":1119,"y":162,"title":"Velocity + force"},
+        "drag": {"x":1566,"y":162,"title":"Drag"},
+        "move": {"x":2033,"y":138,"title":"Move"},
+        "write": {"x":2515,"y":39,"title":"Update output"}
+      },
+      "ids": {
+        "update": "c30fb5d1-87b4-457a-a2b8-6ec00480ab5a",
+        "particleAttributes": "fcd33447-4e4c-4f4f-b88d-80d26617655d",
+        "surface": "a42d2800-9916-463f-ae67-e189e2925825",
+        "step": "5427ca2f-3795-4ae3-bfd9-271f582adc5c",
+        "forceStep": "dcd3ea04-ac5d-4c13-a7e2-2348a30f2b32",
+        "velocityForce": "bc58531a-1722-4282-afaa-a09c4e0f744e",
+        "drag": "b0ce58db-07dc-4913-b4b8-86e956ebacab",
+        "move": "2be06449-8bef-4189-b2a5-93b278b09853",
+        "write": "d82cc002-2abd-4ea2-b855-53a0990fe806"
+      }
+    },
+    "Dust/glow": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "a9392476-2ff8-41fe-b015-3801a8b4631f",
+        "rollAxes": "35dbebf7-a118-4211-b094-976c061907ab",
+        "renderParticle": "b697b594-67a4-4636-b734-be9f608cd2f5",
+        "output": "cd1d3127-0665-47eb-80ff-177cc684476b"
+      }
+    },
+    "Glow texture": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imageSaturate = image.saturate(imageInvert)",
+        "image.result(color: imageSaturate)"
+      ],
+      "layout": {
+        "imageRadial": {"x":0,"y":0,"title":"Image Radial"},
+        "imageInvert": {"x":330,"y":0,"title":"Image Invert"},
+        "imageSaturate": {"x":660,"y":0,"title":"Image Saturate"},
+        "result": {"x":990,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageRadial": "4e0c9a9e-a884-523c-ab51-438e375198a1",
+        "imageInvert": "4a1ef70d-366a-2bb6-45d2-5d506d2dd0d7",
+        "imageSaturate": "d87adfa2-0a0d-0e29-44a8-e5a1e6dde207",
+        "result": "664ec543-7971-1a0f-c592-e051318ee222"
+      }
+    },
+    "Glow material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "fc2011ab-e216-2f49-9c87-9929e896af01",
+        "result": "7f742817-b9f6-0867-1c95-0a9fbc4e460a"
+      }
+    },
+    "worldField": {
+      "code": [
+        "ring = worldField.sdfShape(primitive: .Torus, size: (1.5, 0.4, 0))",
+        "stick = worldField.sdf(shapes: ring, fieldName: 'Stick', forceMode: .Attract, radius: 3, strength: 60, hover: 0.05)",
+        "crawl = worldField.sdf(shapes: ring, fieldName: 'Crawl', forceMode: .Flow, radius: 0.5, strength: 3, direction: (1, 0.3, 0))",
+        "worldField.composite(stick, crawl, fieldName: 'Surface', operation: .Add)"
+      ],
+      "layout": {
+        "ring": {"x":0,"y":189,"title":"Ring"},
+        "stick": {"x":460,"y":0,"title":"Stick"},
+        "crawl": {"x":460,"y":378,"title":"Crawl"},
+        "composite": {"x":920,"y":177,"title":"Surface"}
+      },
+      "ids": {
+        "ring": "f7ccc150-8fdb-4003-9fbe-cc49e46ca589",
+        "stick": "3eac995a-f579-4edb-8aec-60860e7f34d7",
+        "crawl": "7cabd07f-9ebc-4e62-b050-eeb43beb0165",
+        "composite": "5fed995a-d66b-4a51-9e7d-fbbea90982f9"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "`Procedural Model` = model(pointSetName: 'Dust ball')"
+      ],
+      "layout": {
+        "Procedural Model": {"x":0,"y":0}
+      },
+      "ids": {
+        "Procedural Model": "a6513792-a063-40ec-b0ec-39f30d3711e2"
+      }
+    },
+    "attributeGraph/Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Sphere', segmentsU: 32, segmentsV: 16, size: (2, 2, 2), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0,"title":"Geometry Shape"},
+        "result": {"x":462,"y":0,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "ebe95545-1f84-abbe-3d47-bd1485a8f190",
+        "result": "4bb0a3ee-f762-279b-f89a-5e83a586dfe0"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "e8749b59-3d16-4648-a116-3267f0f29dcf",
+    "CurrentNodeId": "e8749b59-3d16-4648-a116-3267f0f29dcf",
+    "TimelineRevisionId": "a2d54ded-ca7e-4dc8-ad9f-9ed88d0d5aad",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "e8749b59-3d16-4648-a116-3267f0f29dcf",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}

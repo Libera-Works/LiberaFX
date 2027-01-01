@@ -1,0 +1,304 @@
+{
+  "format": 1,
+  "assetId": "f6e9989f-2b52-4500-b6fd-54cbe5b5b103",
+  "graphs": {
+    "main": {
+      "code": [
+        "Snow = particles(emitterMatrix: cameraFollowingEmitterOrigin, Material: `Glow material`, capacity: 4096, rate: 220, burst: 0)",
+        "`Glow texture` = texture()",
+        "`Glow material` = material(texture0: `Glow texture`, blend: 'additive')",
+        "weatherCamera = currentCamera()",
+        "cameraPosition = matrixAxes(matrix: weatherCamera)",
+        "cameraFollowingEmitterOrigin = transform(position: cameraPosition.translation)",
+        "attributeGraph = attributeLayer()"
+      ],
+      "layout": {
+        "Snow": {"x":1319,"y":153},
+        "Glow texture": {"x":496,"y":306},
+        "Glow material": {"x":852,"y":306},
+        "weatherCamera": {"x":0,"y":0,"title":"Weather camera"},
+        "cameraPosition": {"x":496,"y":0,"title":"Camera position"},
+        "cameraFollowingEmitterOrigin": {"x":852,"y":48,"title":"Camera-following emitter origin"},
+        "attributeGraph": {"x":0,"y":258,"title":"Attribute Graph"}
+      },
+      "comments": [
+        {
+          "title": "Sample guide",
+          "x": 1911.6,
+          "y": 0,
+          "values": {
+            "width": 680,
+            "height": 220,
+            "text": [
+              "Snow · ice · Y-up / metres",
+              "Editable CPU particles, generated glow texture, per-particle fade.",
+              "Prototype template: adjust timing, silhouette, scale and material for the game."
+            ]
+          }
+        }
+      ],
+      "ids": {
+        "Snow": "8da15d52-b748-4e30-a0ad-c0be90d0c549",
+        "Glow texture": "35d97915-b294-43ec-ac8e-464824c78a6d",
+        "Glow material": "44d9fd81-fab8-4461-8b9b-7ec5cbfb85a8",
+        "weatherCamera": "e1ab3e93-e9cb-4527-9bf3-a86602709df7",
+        "cameraPosition": "d67d3d48-b72d-468c-8a9f-21cbbba84b4e",
+        "cameraFollowingEmitterOrigin": "f5be4902-8d51-4d3e-9b01-4156b9b2c781",
+        "attributeGraph": "11300b71-0e3c-4c57-b52a-38885044ac06"
+      }
+    },
+    "Snow": {
+      "code": [
+        "emission = emission()",
+        "spawn = particle.spawn()",
+        "update = particle.update()",
+        "Material : input Material",
+        "proceduralGlow = particle.spriteRenderer(material: Material)"
+      ],
+      "layout": {
+        "emission": {"x":0,"y":0,"title":"Emission"},
+        "spawn": {"x":0,"y":276,"title":"Spawn"},
+        "update": {"x":0,"y":414,"title":"Update"},
+        "Material": {"x":0,"y":138},
+        "proceduralGlow": {"x":330,"y":120,"title":"Procedural glow"}
+      },
+      "ids": {
+        "emission": "2a4e2ebb-7a4b-42b7-c16a-bec932696215",
+        "spawn": "bfd53ea7-9d78-4453-b675-2b5d93c9a686",
+        "update": "95a9fa0a-3328-4176-a7da-1ae56c1f04af",
+        "Material": "12c3adc7-7663-49f6-81db-df3e77269abb",
+        "proceduralGlow": "71ceff86-64f1-4c9b-ad06-98eb9ef00b17"
+      }
+    },
+    "Snow/emission": {
+      "code": [
+        "emissionStart = emissionStart()",
+        "on emissionStart {",
+        "  initialBurst = burst(value: 0)",
+        "}",
+        "emitterRate = emitterRate(rate: 220)",
+        "add = emitterRate + initialBurst",
+        "output `Spawn requests` = add"
+      ],
+      "layout": {
+        "emissionStart": {"x":0,"y":162,"title":"Emission Start"},
+        "initialBurst": {"x":330,"y":162,"title":"Initial Burst"},
+        "emitterRate": {"x":330,"y":0,"title":"Emitter Rate"},
+        "add": {"x":782,"y":69,"title":"Add"},
+        "Spawn requests": {"x":1152,"y":69}
+      },
+      "ids": {
+        "emissionStart": "246833d9-36cc-52d5-48a8-7886efa01ca0",
+        "initialBurst": "4ef91a1e-a072-5d3d-10d7-57c538b5b705",
+        "emitterRate": "66246a91-f6d6-4d69-7fea-fb08de8a4e62",
+        "add": "c29e278e-e723-656b-ffe5-a75599072d45",
+        "Spawn requests": "8fc4015c-0284-c739-1985-77fe94af1b69"
+      }
+    },
+    "Snow/spawn": {
+      "code": [
+        "spawn = particle.stageEvent()",
+        "on spawn {",
+        "  particle.write(position: weatherEmissionArea, velocity: weatherVelocity, color: initialTint, size: glowDiameter, life: particleLifetime)",
+        "}",
+        "weatherEmissionArea = emitFromShape(pointSet: 'Snow area', pick: 'inside', offset: (0, 4, 0), followEmitter: true)",
+        "particleLifetime = 12",
+        "glowDiameter = (0.045, 0.045)",
+        "initialTint = color(value: (0.15, 0.6, 1.8, 1))",
+        "weatherVelocity = (0.2, -0.6, 0)"
+      ],
+      "layout": {
+        "spawn": {"x":0,"y":0,"title":"Spawn"},
+        "write": {"x":482,"y":396,"title":"Spawn output"},
+        "weatherEmissionArea": {"x":0,"y":138,"title":"Weather emission area"},
+        "particleLifetime": {"x":0,"y":934,"title":"Particle lifetime"},
+        "glowDiameter": {"x":0,"y":746,"title":"Glow diameter"},
+        "initialTint": {"x":0,"y":608,"title":"Initial tint"},
+        "weatherVelocity": {"x":0,"y":420,"title":"Weather velocity"}
+      },
+      "ids": {
+        "spawn": "b42f5e0f-e27d-48af-8ece-b9ddba2b5c2d",
+        "write": "77fd7085-fa63-4002-95e4-6d6cc816d876",
+        "weatherEmissionArea": "365a0a4e-9ca1-402d-9c8b-51fbaff2229f",
+        "particleLifetime": "a435849b-6857-451d-b3b3-b5d374abca02",
+        "glowDiameter": "08b510e6-25cd-4f41-bc16-cc4798d24b59",
+        "initialTint": "cc02238d-1a59-4732-8568-4a303a823f16",
+        "weatherVelocity": "fa283aed-7f53-4393-8d91-6cd7d4102540"
+      }
+    },
+    "Snow/update": {
+      "code": [
+        "update = particle.stageEvent()",
+        "particleAttributes = particle.read()",
+        "velocityGravity = particle.integrateMotion(position: particleAttributes, velocity: particleAttributes.velocity, acceleration: (0.1, 0, 0), delta: particleAttributes.stepDelta)",
+        "normalizeAge = group(Age: particleAttributes.age, Life: particleAttributes.life)",
+        "fadeOutCurve = curve(time: normalizeAge)",
+        "tintAndOpacity = vector4(0.15, 0.6, 1.8, fadeOutCurve)",
+        "particleColor = vector4ToColor(tintAndOpacity)",
+        "on update {",
+        "  particle.write(position: velocityGravity, velocity: velocityGravity.velocity, color: particleColor)",
+        "}"
+      ],
+      "data": {
+        "normalizeAge": {"GroupAsset":{"Id":"29000000-0000-4000-8000-000000000009","Revision":1,"Locked":false}},
+        "fadeOutCurve": {
+          "Curve": {
+            "Keys": [{"TimeSeconds":0,"Value":1,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"},{"TimeSeconds":1,"Value":0,"InSlope":0,"OutSlope":0,"Interpolation":"Linear"}]
+          }
+        }
+      },
+      "layout": {
+        "update": {"x":1437,"y":0,"title":"Update"},
+        "particleAttributes": {"x":0,"y":120,"title":"Particle attributes"},
+        "velocityGravity": {"x":1437,"y":138,"title":"Velocity + gravity"},
+        "normalizeAge": {"x":342,"y":534,"title":"Normalize Age"},
+        "fadeOutCurve": {"x":734,"y":516,"title":"Fade out curve"},
+        "tintAndOpacity": {"x":1067,"y":372,"title":"Tint and opacity"},
+        "particleColor": {"x":1437,"y":372,"title":"Particle color"},
+        "write": {"x":1919,"y":120,"title":"Update output"}
+      },
+      "ids": {
+        "update": "e20da2fd-d590-40a0-979b-826f9f09030e",
+        "particleAttributes": "2e36b1bd-8171-495d-8e8f-f94ae9001f9f",
+        "velocityGravity": "e4d09ee0-0ecf-4755-b3ff-9f1b8535f443",
+        "normalizeAge": "2e094edb-c365-4739-b877-dd8178957543",
+        "fadeOutCurve": "38b07d31-9804-4143-ac4d-493638606a1e",
+        "tintAndOpacity": "4dc0eb85-90ab-4645-af70-22464f006efd",
+        "particleColor": "5b6bbee2-21a3-405c-ba2d-bea440614145",
+        "write": "12188b4c-8b08-44d7-836f-ecc09af1f772"
+      }
+    },
+    "Snow/update/normalizeAge": {
+      "code": [
+        "Age : input Scalar = 0",
+        "Life : input Scalar = 1",
+        "safeLife = max(Life, 1E-06)",
+        "ageLife = Age / safeLife",
+        "clamp01 = clamp(ageLife)",
+        "output `Normalized Age` = clamp01"
+      ],
+      "layout": {
+        "Age": {"x":330,"y":0},
+        "Life": {"x":0,"y":138},
+        "safeLife": {"x":330,"y":138,"title":"Safe Life"},
+        "ageLife": {"x":700,"y":57,"title":"Age / Life"},
+        "clamp01": {"x":1070,"y":57,"title":"Clamp 0-1"},
+        "Normalized Age": {"x":1440,"y":57}
+      },
+      "ids": {
+        "Age": "b640ab1e-4911-4cc3-8018-ccf8cbd78afa",
+        "Life": "a44e74b3-e057-401a-a7d4-52bf4734398f",
+        "safeLife": "82523764-ea34-4004-a99c-74f5c89bfe9c",
+        "ageLife": "b9113987-434a-4092-8873-9bda56d80a55",
+        "clamp01": "c2f82328-119d-41d8-99cd-40780b10592e",
+        "Normalized Age": "6230106a-f1ce-4502-9b71-c927e697f4e6"
+      }
+    },
+    "Snow/proceduralGlow": {
+      "code": [
+        "facing = render.facing()",
+        "rollAxes = render.rollAxes(right: facing, up: facing.up, angle: renderParticle.rotation)",
+        "renderParticle = render.particle()",
+        "render.output(position: renderParticle, right: rollAxes, up: rollAxes.up, size: renderParticle.size, color: renderParticle.color)"
+      ],
+      "layout": {
+        "facing": {"x":0,"y":348,"title":"Facing"},
+        "rollAxes": {"x":460,"y":195,"title":"Roll Axes"},
+        "renderParticle": {"x":0,"y":0,"title":"Render Particle"},
+        "output": {"x":900,"y":171,"title":"Render Output"}
+      },
+      "ids": {
+        "facing": "7e3abf24-522a-400a-bf22-7e1cfcfcae5b",
+        "rollAxes": "3fc7dc95-a86c-44ae-9fdd-8a2550d01a23",
+        "renderParticle": "36dc5850-ef21-42f5-aec8-bff90997052b",
+        "output": "34c0ee6b-9b9d-4f56-95ab-6e7fb8f47f1f"
+      }
+    },
+    "Glow texture": {
+      "code": [
+        "imageRadial = image.radial(centerU: 0.5, centerV: 0.5, scale: 2)",
+        "imageInvert = image.invert(imageRadial)",
+        "imageSaturate = image.saturate(imageInvert)",
+        "image.result(color: imageSaturate)"
+      ],
+      "layout": {
+        "imageRadial": {"x":0,"y":0,"title":"Image Radial"},
+        "imageInvert": {"x":330,"y":0,"title":"Image Invert"},
+        "imageSaturate": {"x":660,"y":0,"title":"Image Saturate"},
+        "result": {"x":990,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageRadial": "511c5925-d763-f49a-9e8d-958871ab4228",
+        "imageInvert": "cca25e97-07cb-32e3-b51a-ebed6c48abc0",
+        "imageSaturate": "741e9b73-ede9-74a4-ad88-09124786db27",
+        "result": "03eaca3c-4a09-cdac-7ce8-6122267f58ae"
+      }
+    },
+    "Glow material": {
+      "code": [
+        "imageTextureSample = image.textureSample(textureSlot: 0)",
+        "image.result(color: imageTextureSample)"
+      ],
+      "layout": {
+        "imageTextureSample": {"x":0,"y":0,"title":"Image Texture Sample"},
+        "result": {"x":330,"y":0,"title":"Image Result"}
+      },
+      "ids": {
+        "imageTextureSample": "61ecb374-dbe6-45c7-87d7-fb0e8be23a03",
+        "result": "b714b442-2538-745e-2484-2798c0096226"
+      }
+    },
+    "attributeGraph": {
+      "code": [
+        "`Procedural Model` = model(pointSetName: 'Snow area')"
+      ],
+      "layout": {
+        "Procedural Model": {"x":0,"y":0}
+      },
+      "ids": {
+        "Procedural Model": "88539074-d7e8-4de9-a9fa-e52983e74736"
+      }
+    },
+    "attributeGraph/Procedural Model": {
+      "code": [
+        "geometryShape = geometry.shape(shape: 'Box', segmentsU: 1, segmentsV: 1, size: (10, 0, 10), innerRadius: 0.6, sweepDegrees: 360, turns: 2, tubeRadius: 0.1, capped: true, pivotMode: 'Center', pivot: (0, 0, 0), pivotVertex: 0)",
+        "geometry.result(geometry: geometryShape)"
+      ],
+      "layout": {
+        "geometryShape": {"x":0,"y":0,"title":"Geometry Shape"},
+        "result": {"x":462,"y":0,"title":"Geometry Result"}
+      },
+      "ids": {
+        "geometryShape": "7a00735a-f7cf-24f6-a518-132dd780c043",
+        "result": "d2772889-b8a6-786a-a43a-8bb3a439ea0c"
+      }
+    }
+  },
+  "dependencies": {
+    "ToolVersion": "0.0.0-dev",
+    "ProjectFormatVersion": 1,
+    "PackageFormatVersion": 1,
+    "CustomNodes": [],
+    "Groups": [
+      {
+        "Id": "29000000-0000-4000-8000-000000000009",
+        "Revision": 1
+      }
+    ],
+    "EngineAssets": []
+  },
+  "history": {
+    "RootId": "2a922022-e4f3-4a3d-b699-36d0ea2c8239",
+    "CurrentNodeId": "2a922022-e4f3-4a3d-b699-36d0ea2c8239",
+    "TimelineRevisionId": "890687e3-bb47-4e61-bb07-73d05899f9b4",
+    "NextBranchNumber": 1,
+    "Entries": [
+      {
+        "Id": "2a922022-e4f3-4a3d-b699-36d0ea2c8239",
+        "Description": "Start",
+        "BranchName": "Main"
+      }
+    ],
+    "Archives": []
+  }
+}
