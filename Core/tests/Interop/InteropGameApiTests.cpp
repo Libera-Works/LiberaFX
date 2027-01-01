@@ -800,10 +800,10 @@ void fieldsStayPublished(const Bytes &source, const Bytes &reader)
     require(strength(wind(world.value, place)) < found, "Left out, it is gone: the test sees the Field.");
 }
 
-// What a blast leaves in the air ages by the world's delta, not by what one effect catches up.
+// What a blast leaves in the air ages by the world's delta, not by what one effect catches up. Another scene begins without it (#647).
 void airAgesByTheWorld(const Bytes &explosion, const Bytes &other)
 {
-    const auto left = [&](double worldDelta, double catchUp) {
+    const auto left = [&](double worldDelta, double catchUp, std::initializer_list<std::uint64_t> scenes = {}) {
         auto world = World{};
         auto blast = Host(explosion), late = Host(other);
         for (auto frame = 0; frame <= 30; ++frame)
@@ -820,6 +820,7 @@ void airAgesByTheWorld(const Bytes &explosion, const Bytes &other)
             check(libera_effect_world_advance(world.value, &hand, 1, worldDelta), "advance");
             check(hand.result, "advance");
         }
+        for (const auto scene : scenes) check(libera_effect_world_set_scene(world.value, scene), "scene");
         auto sum = 0.0;
         for (auto x = -3; x <= 3; ++x)
             for (auto y = -3; y <= 3; ++y)
@@ -833,6 +834,8 @@ void airAgesByTheWorld(const Bytes &explosion, const Bytes &other)
     require(small > 0, "The blast leaves wind in the air.");
     require(left(1 / 60.0, 2) == small, "An effect that catches up 2 s does not age the air.");
     require(left(0.5, 1 / 60.0) < small, "The world's own delta does.");
+    require(left(1 / 60.0, 1 / 60.0, {0, 1, 0, 1}) == small, "The first scene, none, and the same one again change nothing.");
+    require(left(1 / 60.0, 1 / 60.0, {1, 2}) == 0, "In another scene the wind is gone.");
 }
 
 // #390: the warning of a run without a graphics device.

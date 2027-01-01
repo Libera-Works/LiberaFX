@@ -70,6 +70,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_fiel
     LiberaEffectWorldHandle world, const double position[3], const LiberaCoordinateBasis* basis);
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_get_field_origin(
     LiberaEffectWorldHandle world, const LiberaCoordinateBasis* basis, double position[3]);
+/* The scene of the game that the next frame belongs to, by a number of the engine; 0: it has none now. In another scene than before
+   the lingering wind is gone. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_scene(LiberaEffectWorldHandle world, uint64_t scene);
 /* outCount = all events; at most capacity are written. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_physics_events(
     LiberaEffectWorldHandle world, const LiberaCoordinateBasis* basis, LiberaFieldPhysicsEvent events[],

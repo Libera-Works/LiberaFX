@@ -66,6 +66,7 @@ struct EffectWorld::Impl final
     // origin at the first advance. Each effect crosses into the Field space with O - F.
     std::array<double, 3> fieldOrigin{};
     bool fieldOriginSet = false;
+    std::uint64_t scene = 0; // setScene
     // #201: the shared Point Sets publishers put here, gathered for the readers before each advance.
     shared_points::Registry sharedPoints;
     effect_world_budget::State budget; // #233
@@ -691,6 +692,13 @@ Result EffectWorld::fieldOrigin(double position[3], const CoordinateBasis &basis
 }
 
 void EffectWorld::clearLingeringWind() noexcept { impl_->linger.clear(); }
+
+void EffectWorld::setScene(std::uint64_t scene) noexcept
+{
+    if (scene == 0) return;
+    if (impl_->scene != 0 && impl_->scene != scene) clearLingeringWind();
+    impl_->scene = scene;
+}
 
 Result EffectWorld::removeExternalShape(std::uint64_t id) noexcept
 {

@@ -198,6 +198,8 @@ int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFra
     if (count != 0) ++spanTimes().frames;
     auto worldSpan = std::optional<SpanTimer>(SpanTimer{spanTimes().world});
 #endif
+    const auto* scene = get_tree()->get_current_scene();
+    world_->setScene(scene ? scene->get_instance_id() : 0);
     const auto status = stage->advance();
 #ifdef LIBERAFX_GODOT_TEST_HOOKS
     worldSpan.reset();

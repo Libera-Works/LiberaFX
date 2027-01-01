@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace LiberaFx.Unity
 {
@@ -36,7 +37,13 @@ namespace LiberaFx.Unity
         private bool sceneDepthSet;
         private LiberaFxSceneDepth.CpuImage sceneDepthTest;
         private bool sceneDepthTestDirty;
-        private void Awake() => MakeWorld();
+        private ulong scene = 1; // another number after each scene that replaces the ones before
+        private void Awake()
+        {
+            MakeWorld();
+            SceneManager.sceneLoaded += SceneLoaded;
+        }
+        private void SceneLoaded(Scene loaded, LoadSceneMode mode) { if (mode == LoadSceneMode.Single) ++scene; }
         private void MakeWorld()
         {
             NativeInstance.Check(LiberaNative.libera_effect_world_create(ProfiledMaximumEffects, LiberaFxWorkerThreads.Handle, out world));
@@ -164,6 +171,7 @@ namespace LiberaFx.Unity
             if (stage != null)
             {
                 if (world == 0) MakeWorld(); // also a play that could not begin tells its end
+                NativeInstance.Check(LiberaNative.libera_effect_world_set_scene(world, scene));
                 var result = stage.Frame(world, worldDelta, this);
                 if (result != NativeResult.Ok) Debug.LogError("LIBERA FX: the effects did not advance: " + result);
             }
@@ -320,6 +328,7 @@ namespace LiberaFx.Unity
         }
         private void OnDestroy()
         {
+            SceneManager.sceneLoaded -= SceneLoaded;
             if (world != 0) { LiberaNative.libera_effect_world_release(world); world = 0; }
             if (preparedCache != 0) { LiberaNative.libera_prepared_cache_release(preparedCache); preparedCache = 0; }
             if (instance == this) instance = null;

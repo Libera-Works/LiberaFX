@@ -467,6 +467,18 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_set_field_origin(LiberaEffectWor
         });
 }
 
+int32_t LIBERA_INTEROP_CALL libera_effect_world_set_scene(LiberaEffectWorldHandle handle, uint64_t scene)
+{
+    return guarded(
+        [&]() -> LiberaResult
+        {
+            auto *owner = static_cast<NativeEffectWorld *>(nullptr);
+            if (const auto status = ownedWorld(handle, owner); status != LIBERA_OK) return status;
+            owner->world->setScene(scene);
+            return LIBERA_OK;
+        });
+}
+
 int32_t LIBERA_INTEROP_CALL libera_effect_world_get_field_origin(LiberaEffectWorldHandle handle,
                                                                const LiberaCoordinateBasis *basis, double position[3])
 {

@@ -184,6 +184,9 @@ class LIBERA_RUNTIME_CORE_API EffectWorld final
     Result fieldOrigin(double position[3], const CoordinateBasis &basis) const noexcept;
     // Forgets the lingering wind, for a preview that starts over in a world it shares (#187). Owner thread, between advances.
     void clearLingeringWind() noexcept;
+    // #647 the scene of the game that the next frame belongs to, by a number of the engine; 0: it has none now. In another scene
+    // than before the lingering wind is gone.
+    void setScene(std::uint64_t scene) noexcept;
     // Owner thread, between advances: what the last advance published.
     // mode 0 any tag, 1 all tags, 2 none; combine 0 add, 1 max, 2 min.
     Result queryFields(const char *const *tags, std::size_t tagCount, std::uint8_t mode, std::uint8_t combine,

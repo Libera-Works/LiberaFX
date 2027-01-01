@@ -1123,6 +1123,7 @@ FUNCTION(libera_effect_world_remove_external_shape, LiberaResult, LiberaEffectWo
 FUNCTION(libera_effect_world_query_fields, LiberaResult, LiberaEffectWorldHandle, const char* const*, uint32_t, uint32_t, uint32_t, const double*, const LiberaCoordinateBasis*, LiberaFieldQueryResult*);
 FUNCTION(libera_effect_world_set_field_origin, LiberaResult, LiberaEffectWorldHandle, const double*, const LiberaCoordinateBasis*);
 FUNCTION(libera_effect_world_get_field_origin, LiberaResult, LiberaEffectWorldHandle, const LiberaCoordinateBasis*, double*);
+FUNCTION(libera_effect_world_set_scene, LiberaResult, LiberaEffectWorldHandle, uint64_t);
 FUNCTION(libera_effect_world_physics_events, LiberaResult, LiberaEffectWorldHandle, const LiberaCoordinateBasis*, LiberaFieldPhysicsEvent*, uint32_t, uint32_t*);
 FUNCTION(libera_field_push, LiberaResult, const LiberaFieldPhysicsEvent*, const double*, double*);
 FUNCTION(libera_spawnable_host_world_field_sample, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const double*, uint64_t, double*);

@@ -3114,6 +3114,7 @@
         "world_field": {},
         "field_push": {},
         "engine_fields": {},
+        "scene_change": {},
         "line_velocity": {},
         "scoped_force": {
           "unity": ["LiberaFx.Unity.Editor.LiberaFxScopedForceVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxAuthoredRuntimeVerification.RunBatch"],

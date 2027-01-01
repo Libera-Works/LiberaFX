@@ -3835,6 +3835,8 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_effect_world_get_field_origin(ulong world, NativeCoordinateBasis* basis, double* position);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_effect_world_set_scene(ulong world, ulong scene);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_effect_world_physics_events(ulong world, NativeCoordinateBasis* basis, NativeFieldPhysicsEvent* events, uint capacity, out uint outCount);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_field_push(NativeFieldPhysicsEvent* @event, double* body, double* velocity);
