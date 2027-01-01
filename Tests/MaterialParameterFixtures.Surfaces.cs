@@ -41,6 +41,17 @@ internal static partial class MaterialParameterFixtures
         // #511: a CPU ribbon with the Engine Material, to see that the picture lies on a GPU ribbon the same way.
         File.WriteAllBytes(Path.Combine(directory, "surface-cpu-ribbon.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Surface("cpu-ribbon", ""))));
         WriteSides(directory);
+        // #647 named-{renderer}-{has,lacks}.lfxp: the Engine Material is set through a parameter Color, which the one of the engine tests has, or Missing.
+        foreach (var renderer in new[] { "direct-ribbon", "direct-model", "gpu-ribbon", "gpu-model" })
+            foreach (var (name, parameter) in new[] { ("has", "Color"), ("lacks", "Missing") })
+            {
+                var graph = Surface(renderer, "");
+                var old = graph.Nodes.Single(node => node.Kind == Definition("EngineMaterial").Kind);
+                var schema = RenderNodeSchema.EncodeMaterials([new EngineMaterial(0, MaterialPath, "M_Parameters",
+                    [new EngineMaterialParameter(parameter, "vector", JsonSerializer.SerializeToElement(new[] { 0d, 1, 0, 1 }))])]);
+                File.WriteAllBytes(Path.Combine(directory, $"named-{renderer}-{name}.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph with
+                    { Nodes = [.. graph.Nodes.Select(node => node != old ? node : Node("EngineMaterial", Parameter("materialSchema", "string", schema)) with { Id = old.Id })] })));
+            }
         foreach (var renderer in new[] { "direct-sprite", "direct-ribbon" })
             foreach (var (name, alpha) in new[] { ("plain", 1.5), ("plainunder", -0.5) })
                 File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}-{name}.lfxp"),

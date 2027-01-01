@@ -63,6 +63,10 @@ auto materialSource(const Described& in) -> MaterialSource
         in.inputs};
 }
 
+// The type of the material's shader parameter that takes this value of an effect: a texture (width 0), a number, a vector or a colour. NIL:
+// there is none, and the log says so with the ones there are (#647).
+auto parameterFor(const godot::Ref<godot::Material>& material, const std::string& name, std::size_t width) -> bool;
+
 // Picks the sprite's material: Engine Material slot 0 only (a quad has one surface), its textures and parameter
 // defaults (every input must set a material parameter of slot 0).
 auto readMaterial(const MaterialSource& item, const TextureLookup& textures, const MaterialLookup& materials,

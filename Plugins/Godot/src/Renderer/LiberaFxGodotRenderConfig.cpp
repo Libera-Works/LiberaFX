@@ -317,30 +317,12 @@ auto PackageRenderRenderer::readModelMaterials(const draw::Model& model, std::in
         auto material = override != draw.materials.end()
             ? override->second : mesh.is_valid() ? mesh->surface_get_material(surface) : godot::Ref<godot::Material>{};
         auto shaderMaterial = godot::Ref<godot::ShaderMaterial>(material);
-        if (shaderMaterial.is_null()) {
-            return Result::InvalidArgument;
-        }
-        auto shader = shaderMaterial->get_shader();
-        if (shader.is_null() || shader->get_mode() != godot::Shader::MODE_SPATIAL) {
+        auto shader = shaderMaterial.is_valid() ? shaderMaterial->get_shader() : godot::Ref<godot::Shader>{};
+        if (shader.is_valid() && shader->get_mode() != godot::Shader::MODE_SPATIAL) {
             return Result::InvalidArgument;
         }
         const auto uniformName = godot::StringName(text(name));
-        auto type = godot::Variant::NIL;
-        auto uniforms = shader->get_shader_uniform_list();
-        for (auto i = 0; i < uniforms.size(); ++i) {
-            const auto uniform = godot::Dictionary(uniforms[i]);
-            const auto declared = uniform.get("name", godot::Variant{});
-            const auto declaredType = uniform.get("type", godot::Variant{});
-            if ((declared.get_type() == godot::Variant::STRING || declared.get_type() == godot::Variant::STRING_NAME) &&
-                declaredType.get_type() == godot::Variant::INT && godot::StringName(declared) == uniformName) {
-                type = static_cast<godot::Variant::Type>(static_cast<std::int64_t>(declaredType));
-                break;
-            }
-        }
-        if ((texture.is_valid() && type != godot::Variant::OBJECT) ||
-            (!texture.is_valid() && input.width == 1 && type != godot::Variant::FLOAT) ||
-            (!texture.is_valid() && input.width == 4 && type != godot::Variant::VECTOR4 &&
-                type != godot::Variant::COLOR)) {
+        if (!sprites::parameterFor(material, name, texture.is_valid() ? 0 : input.width)) {
             return Result::InvalidArgument;
         }
         if (std::any_of(draw.parameters.begin(), draw.parameters.end(), [&](const auto& parameter) {
@@ -442,7 +424,7 @@ auto PackageRenderRenderer::readRibbon(const draw::Draw& described, const godot:
         if (item.slot != 0) return Result::InvalidBinary;
         if (item.path.empty()) continue;
         const auto bound = find(textureBindings, item.path);
-        if (!bound.is_valid() || shaderMaterial.is_null()) return Result::InvalidArgument;
+        if (!bound.is_valid() || !sprites::parameterFor(shaderMaterial, item.name, 0)) return Result::InvalidArgument;
         auto parameter = Draw::Parameter{};
         parameter.name = godot::StringName(text(item.name));
         parameter.texture = bound;
@@ -452,11 +434,11 @@ auto PackageRenderRenderer::readRibbon(const draw::Draw& described, const godot:
     for (const auto& item : described.inputs)
     {
         if (!item.parameter) continue;
-        if (shaderMaterial.is_null()) return Result::InvalidArgument;
         if (item.parameter->slot != 0 || (item.width != 1 && item.width != 4)) return Result::InvalidBinary;
         auto parameter = Draw::Parameter{};
         parameter.name = godot::StringName(text(item.parameter->name));
         copyInput(item, parameter.input);
+        if (!sprites::parameterFor(shaderMaterial, item.parameter->name, static_cast<std::size_t>(item.width))) return Result::InvalidArgument;
         draw.parameters.push_back(std::move(parameter));
     }
     return Result::Ok;

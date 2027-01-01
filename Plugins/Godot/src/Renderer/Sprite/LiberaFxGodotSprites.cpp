@@ -12,6 +12,8 @@
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/color.hpp>
+#include <godot_cpp/variant/packed_string_array.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 #include <algorithm>
@@ -60,6 +62,32 @@ auto idText(const draw::Id& id) -> std::string
     return out;
 }
 
+auto parameterFor(const godot::Ref<godot::Material>& material, const std::string& name, std::size_t width) -> bool
+{
+    using godot::Variant;
+    const auto wanted = godot::String::utf8(name.c_str());
+    auto names = godot::PackedStringArray{};
+    const auto* shaderMaterial = godot::Object::cast_to<godot::ShaderMaterial>(material.ptr());
+    if (const auto shader = shaderMaterial ? shaderMaterial->get_shader() : godot::Ref<godot::Shader>{}; shader.is_valid())
+    {
+        const auto uniforms = shader->get_shader_uniform_list();
+        for (auto index = 0; index < uniforms.size(); ++index)
+        {
+            const auto uniform = godot::Dictionary(uniforms[index]);
+            const auto type = static_cast<Variant::Type>(static_cast<std::int64_t>(uniform.get("type", 0)));
+            const auto found = godot::String(uniform.get("name", ""));
+            const auto fits = width == 0 ? type == Variant::OBJECT : width == 1 ? type == Variant::FLOAT : width == 2 ? type == Variant::VECTOR2
+                : width == 3 ? type == Variant::VECTOR3 || type == Variant::COLOR : type == Variant::VECTOR4 || type == Variant::COLOR;
+            if (fits && found == wanted) return true;
+            if (fits) names.append(found);
+        }
+    }
+    const auto what = godot::String(width == 0 ? "texture" : width == 1 ? "float" : width == 4 ? "vec4" : width == 3 ? "vec3" : "vec2");
+    godot::UtilityFunctions::push_error("LIBERA FX: the material ", material.is_valid() ? material->get_path() : godot::String(), " has no ", what,
+        " shader parameter '", wanted, "' that the effect sets. It has: ", names.is_empty() ? godot::String("none") : godot::String(", ").join(names), ".");
+    return false;
+}
+
 auto readMaterial(const MaterialSource& item, const TextureLookup& textures, const MaterialLookup& materials,
     MaterialChoice& out) -> Result
 {
@@ -89,18 +117,22 @@ auto readMaterial(const MaterialSource& item, const TextureLookup& textures, con
         out.engine = materials ? materials(path) : godot::Ref<godot::Material>{};
         if (out.engine.is_null()) return Result::InvalidArgument;
     }
+    // Textures and parameters are shader parameters: a non-shader Godot material cannot take them.
+    const auto shaded = godot::Object::cast_to<godot::ShaderMaterial>(out.engine.ptr()) != nullptr;
     for (const auto& texture : item.textures)
     {
         if (texture.name.size() > 256 || texture.slot != 0) return Result::InvalidBinary;
         if (texture.path.empty()) continue;
         auto bound = textures ? textures(godot::String::utf8(texture.path.c_str())) : godot::Ref<godot::Texture2D>{};
         if (bound.is_null()) return Result::InvalidArgument;
+        if (shaded && !parameterFor(out.engine, texture.name, 0)) return Result::InvalidArgument;
         out.parameters.emplace_back(godot::StringName(godot::String::utf8(texture.name.c_str())), bound);
     }
     for (const auto& input : item.inputs)
     {
         if (!input.parameter || input.parameter->name.size() > 256 || input.parameter->slot != 0)
             return Result::InvalidBinary;
+        if (shaded && !parameterFor(out.engine, input.parameter->name, input.width)) return Result::InvalidArgument;
         const auto& lanes = input.defaults;
         const auto value = input.width == 1 ? godot::Variant(lanes[0])
             : input.width == 2 ? godot::Variant(godot::Vector2(lanes[0], lanes[1]))
@@ -108,8 +140,7 @@ auto readMaterial(const MaterialSource& item, const TextureLookup& textures, con
             : render_detail::uniformValue(lanes, 4);
         out.parameters.emplace_back(godot::StringName(godot::String::utf8(input.parameter->name.c_str())), value);
     }
-    // Textures and parameters are shader parameters: a non-shader Godot material cannot take them.
-    if (out.engine.is_valid() && !out.parameters.empty() && !godot::Object::cast_to<godot::ShaderMaterial>(out.engine.ptr()))
+    if (out.engine.is_valid() && !out.parameters.empty() && !shaded)
         return Result::UnsupportedBinary;
     return Result::Ok;
 }

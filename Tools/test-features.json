@@ -4614,6 +4614,7 @@
           "open": {"unity": "as many copies of a material as templates"}
         },
         "models_drawn": {},
+        "material_names": {},
         "saved_scene": {
           "unity": ["LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.RunBatch", "LiberaFx.Unity.Editor.LiberaFxModelDrawVerification.VerifySavedScene"],
           "unreal": ["Libera.Editor.ModelDraw.SavedScenePlay"],
