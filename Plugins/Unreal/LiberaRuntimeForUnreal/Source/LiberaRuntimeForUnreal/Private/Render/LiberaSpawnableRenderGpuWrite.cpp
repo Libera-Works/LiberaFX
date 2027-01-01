@@ -133,7 +133,17 @@ void FLiberaSpawnableRenderState::FImpl::WriteGpuModels()
             // Unreal view axes: X right, Y up, Z forward.
             const auto axes = FRotationMatrix(rotation.Rotator());
             inverseView = FMatrix(axes.GetUnitAxis(EAxis::Y), axes.GetUnitAxis(EAxis::Z), axes.GetUnitAxis(EAxis::X), origin);
+            return;
         }
+        // No camera: the effect's own axes at its origin, as Core's frameView and the CPU sprites have it.
+        for (auto axis = 0; axis < 3; ++axis)
+        {
+            const double effect[3]{axis == 0 ? 1.0 : 0.0, axis == 1 ? 1.0 : 0.0, axis == 2 ? 1.0 : 0.0};
+            double host[3]{};
+            if (liberafx::convertCoordinates(Owner.EffectCoordinateBasis(), liberafx::SpatialValueKind::Direction, true, effect, 3, host) ==
+                liberafx::Result::Ok) inverseView.SetAxis(axis, FVector(host[0], host[1], host[2]));
+        }
+        origin = Owner.EffectOriginHost();
     };
     const auto visible = Owner.GetOwner() && Shown();
     for (const auto& instance : Instances)

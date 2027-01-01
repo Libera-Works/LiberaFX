@@ -5669,7 +5669,8 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaRenderCamera.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawViews.*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaPerViewTests.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaPerViewBenchmark.cpp"
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaPerViewBenchmark.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaNoCameraTests.cpp"
       ],
       "dependsOn": ["draw-order"],
       "tests": {
@@ -5693,6 +5694,11 @@
           "byHand": "counts how often a plugin reads the particles, its own materials and its warnings when two cameras draw: no picture shows it",
           "without": {},
           "open": {"godot": "one build for two cameras"}
+        },
+        "no_camera": {
+          "unreal": ["Libera.Runtime.NoCamera"],
+          "byHand": "a world that only a capture looks at, which each engine makes in its own way",
+          "open": {"godot": "sprites in a world without a camera", "unity": "sprites in a world without a camera"}
         },
         "which_camera": {
           "unity": ["LiberaFx.Unity.Editor.LiberaDecalCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaEffectCameraVerification.Run", "LiberaFx.Unity.Editor.LiberaTextureCameraVerification.Run"],
