@@ -283,7 +283,7 @@ auto readGpuScope(const host::EffectPlan& plan, std::size_t index, std::uint32_t
         if (!fluid.texture.empty())
         {
             program.texture = lookup(textures, fluid.texture);
-            if (program.texture->is_class("AtlasTexture")) // its RID is the whole atlas
+            if (program.texture.is_valid() && program.texture->is_class("AtlasTexture")) // its RID is the whole atlas
                 program.texture = godot::ImageTexture::create_from_image(program.texture->get_image());
             if (program.texture.is_null() && !withoutPicture()) // without a picture nothing reads it (#390)
                 return fail(error, "No Texture2D for the Flow Map texture " + String::utf8(fluid.texture.c_str()), Result::NotReady);

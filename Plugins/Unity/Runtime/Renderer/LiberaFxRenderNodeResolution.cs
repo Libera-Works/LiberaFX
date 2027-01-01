@@ -38,7 +38,7 @@ namespace LiberaFx.Unity
                     if (mat == null || mat.slot != 0 ||
                         !materials.TryGetValue(mat.path ?? string.Empty, out var binding) || !binding.material)
                     {
-                        throw new InvalidOperationException("No Unity Material binding exists for Ribbon material slot 0.");
+                        throw new InvalidOperationException("No Unity Material binding exists for '" + mat?.path + "', material slot " + mat?.slot + " of a Ribbon.");
                     }
                     planeMaterial = binding.material;
                     slotZeroBinding = binding;
@@ -135,8 +135,8 @@ namespace LiberaFx.Unity
             {
                 if (material == null || material.slot < 0 || material.slot >= resolvedMaterials.Length ||
                     !materials.TryGetValue(material.path ?? string.Empty, out var binding) || !binding.material)
-                    throw new InvalidOperationException("No Unity Material binding exists for render material slot " +
-                        (material == null ? "<null>" : material.slot.ToString(CultureInfo.InvariantCulture)) + ".");
+                    throw new InvalidOperationException("No Unity Material binding exists for '" + material?.path + "', material slot " +
+                        material?.slot.ToString(CultureInfo.InvariantCulture) + " of '" + node.assetPath + "', or its mesh has no such slot.");
                 if (materialBindings[material.slot] != null)
                     throw new InvalidOperationException("Render node has duplicate material bindings for slot " + material.slot + ".");
                 resolvedMaterials[material.slot] = binding.material;
