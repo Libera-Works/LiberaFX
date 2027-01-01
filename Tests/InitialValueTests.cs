@@ -25,7 +25,11 @@ internal static class InitialValueTests
     {
         VerifyAuthoring();
         var library = NativeLibrary.Load(PreviewNativeLibrary.ResolveLibraryPath());
-        try { foreach (var item in Cases) VerifyPreview(library, item.Type, item.ValueType, item.Value, item.Lanes, item.Other, item.OtherLanes); }
+        try
+        {
+            foreach (var item in Cases) VerifyPreview(library, item.Type, item.ValueType, item.Value, item.Lanes, item.Other, item.OtherLanes);
+            VerifyCompare(library);
+        }
         finally { NativeLibrary.Free(library); }
         VerifyBoolNode();
         VerifyOneStart();
@@ -102,6 +106,40 @@ internal static class InitialValueTests
             }
             // Taking the edit back (Undo to the default) is a delta, too.
             Require(PackageParameterDelta.TryCreatePayload(graph, bare, 3, out _), $"{valueType}: the default comes back without a new package.");
+        }
+        finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
+    }
+
+    // #346: a changed B on the card of a Compare reaches the playing effect; without one it is 0.
+    private static void VerifyCompare(nint library)
+    {
+        T Export<T>(string name) where T : Delegate => Marshal.GetDelegateForFunctionPointer<T>(NativeLibrary.GetExport(library, name));
+        var (half, compare, above) = (ValueLogicTests.Node("Float", ("value", "float", .5)), ValueLogicTests.Node("Compare"), Property("Above", 6, null, "OutputProperty"));
+        var greater = new NodeParameterSnapshot("operation", "enum:" + GraphLogicalSchema.CompareOperatorTypeId.ToString("D"), JsonSerializer.SerializeToElement(5));
+        GraphSnapshot With(double? number) => new([half, above, compare with { Parameters = number is { } b ? [greater, new("b", "float", JsonSerializer.SerializeToElement(b))] : [greater] }],
+            [new(half.Id, compare.Id, "a"), new(compare.Id, above.Id, "value", "condition")]) { AutoDestroyWhenIdle = false };
+        var graph = With(.75);
+        var package = SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
+        Check(Export<CreateHost>("libera_spawnable_host_create")(package, (ulong)package.Length, 32, 64 * 1024 * 1024, 4096, 10000, out var host));
+        try
+        {
+            var step = 0;
+            foreach (var (number, wanted) in new (double?, double)[] { (.75, 0), (.25, 1), (.5, 0), (null, 1) })
+            {
+                var next = With(number);
+                if (step > 0)
+                {
+                    Require(PackageParameterDelta.TryCreatePayload(graph, next, step, out var payload), "A changed B must not need a new package.");
+                    var json = payload!.AsSpan(CompiledPreviewProtocol.HeaderSize).ToArray();
+                    Check(Export<ApplyDelta>("libera_spawnable_host_apply_parameter_delta")(host, json, (ulong)json.Length));
+                }
+                graph = next;
+                Check(Export<Advance>("libera_spawnable_host_advance")(host, step / 60d, step == 0 ? 0 : 1 / 60d));
+                step++;
+                var values = new double[16];
+                Check(Export<GetProperty>("libera_spawnable_host_get_game_property")(host, "Above", values, out _));
+                Require(values[0] == wanted, $"0.5 > {number?.ToString() ?? "(nothing)"} is {values[0]}.");
+            }
         }
         finally { Check(Export<Release>("libera_spawnable_host_release")(host)); }
     }

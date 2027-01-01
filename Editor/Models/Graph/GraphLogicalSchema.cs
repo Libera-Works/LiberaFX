@@ -115,6 +115,18 @@ public static class GraphLogicalSchema
             return;
         }
 
+        var definitionParameters = definition.Parameters;
+        if (IsCompare(definition))
+        {
+            // #346: B without a wire is the number on the card.
+            static bool IsNumber(string id) => id == CompareInputPortIds[1];
+            if (!definitionParameters.Any(parameter => IsNumber(parameter.Id) && parameter.Type == "float") ||
+                nodeParameters?.Any(parameter => IsNumber(parameter.Id) && (parameter.Type != "float" || !NodeParameter.IsValidValue("float", parameter.Value))) == true)
+                throw new InvalidDataException($"Logical node '{definition.Name}' has an invalid '{CompareInputPortIds[1]}' value.");
+            definitionParameters = [.. definitionParameters.Where(parameter => !IsNumber(parameter.Id))];
+            nodeParameters = nodeParameters?.Where(parameter => !IsNumber(parameter.Id)).ToArray();
+        }
+
         var expectedParameters = new List<(string Id, string Type, int Minimum, int Maximum)>();
         if (IsQualityBranch(definition))
         {
@@ -134,8 +146,8 @@ public static class GraphLogicalSchema
         if (nodeParameters is not null &&
             nodeParameters.Any(parameter => expectedParameters.All(expected => expected.Id != parameter.Id)))
             throw new InvalidDataException($"Logical node '{definition.Name}' has an unknown parameter.");
-        if (definition.Parameters.Count != expectedParameters.Count ||
-            definition.Parameters.Any(parameter => expectedParameters.All(expected =>
+        if (definitionParameters.Count != expectedParameters.Count ||
+            definitionParameters.Any(parameter => expectedParameters.All(expected =>
                 expected.Id != parameter.Id || expected.Type != parameter.Type)))
             throw new InvalidDataException($"Logical node '{definition.Name}' has an invalid parameter schema.");
 

@@ -20,6 +20,7 @@
     { "id": "event", "name": "Event", "portType": "Signal", "category": "Signal" }
   ],
   "parameters": [
+    { "id": "b", "name": "B", "type": "float", "defaultValue": 0.0 },
     {
       "id": "operation",
       "name": "Operation",

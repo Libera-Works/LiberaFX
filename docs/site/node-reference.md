@@ -492,12 +492,13 @@ This reference covers 492 built-in authoring definitions. Some typed variants ar
 <span id="node-compare"></span>
 #### Compare
 
-`Compare` — Compares two scalar values exactly. Condition is True or False; Event is a separate Signal emitted according to Mode.
+`Compare` — Compares two scalar values exactly. B without a wire is the number on the card. Condition is True or False; Event is a separate Signal emitted according to Mode.
 
 - **Inputs:** A `a`: `Float`, B `b`: `Float`
 - **Outputs:** Condition `condition`: `Bool`, Event `event`: `Signal`
 - **Usable in:** Effect Graph, Spawnable Group, Emission, CPU stage, GPU stage
 - **Settings and defaults:**
+  - B `b` (`float`): `0.0`
   - Operation `operation` (`CompareOperator`): < (0) — Options: < / <= / == / != / >= / >
   - Mode `mode` (`CompareMode`): False to True (0) — Options: False to True / True Each Update
 

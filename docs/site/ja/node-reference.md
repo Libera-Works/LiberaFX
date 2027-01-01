@@ -492,12 +492,13 @@ title: 標準ノード図鑑
 <span id="node-compare"></span>
 #### 数値比較
 
-`Compare` — 2つのスカラー値を厳密に比較します。ConditionはTrueかFalse、EventはModeに従って別途発火するSignalです。
+`Compare` — 2つのスカラー値を厳密に比較します。Bに配線がないときは、カードの数と比べます。ConditionはTrueかFalse、EventはModeに従って別途発火するSignalです。
 
 - **入力:** A `a`: `Float`, B `b`: `Float`
 - **出力:** Condition `condition`: `Bool`, Event `event`: `Signal`
 - **使える場所:** Effect Graph、Spawnable Group、Emission、CPU ステージ、GPU ステージ
 - **設定と既定値:**
+  - B `b` (`float`): `0.0`
   - 演算 `operation` (`CompareOperator`): < (0) — 選択肢: < / <= / == / != / >= / >
   - モード `mode` (`CompareMode`): FalseからTrue (0) — 選択肢: FalseからTrue / Trueの更新ごと
 

@@ -146,11 +146,12 @@ internal static class GpuKernelGroupTests
             GraphConnectionSnapshot[] wires = [new(from.Node.Id, place.Id, "y", from.Port), new(place.Id, node.Id, "position", Port(place))];
             return pin == "hit" ? ([place, node], wires, node, pin) : ([place, node, split], [.. wires, new(node.Id, split.Id, "a", pin)], split, lane);
         });
-        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Compared(int operation) => Group(input =>
+        (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Compared(int operation, bool wired = true) => Group(input =>
         {
-            var node = Node("Compare", ("operation", "enum:e9778c40-209b-4ce8-918d-35c000000010", operation));
+            // #346: B is a wire, or the number on the card, which does not count beside a wire.
+            var node = Node("Compare", ("operation", "enum:e9778c40-209b-4ce8-918d-35c000000010", operation), ("b", "float", wired ? 9d : 0.25));
             var (limit, number) = (Node("Float", ("value", "float", 0.25)), Node("BoolToFloat"));
-            return ([node, limit, number], [new(input.Id, node.Id, "a"), new(limit.Id, node.Id, "b", Port(limit)), new(node.Id, number.Id, "a", "condition")], number, Port(number));
+            return ([node, limit, number], [new(input.Id, node.Id, "a"), .. wired ? new GraphConnectionSnapshot[] { new(limit.Id, node.Id, "b", Port(limit)) } : [], new(node.Id, number.Id, "a", "condition")], number, Port(number));
         });
         (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot) Goal(string kind, string pin, string output, string lane, double scale, double offset, params (string, string, object)[] parameters) => Line(scale, offset, from =>
         {
@@ -204,7 +205,8 @@ internal static class GpuKernelGroupTests
         };
         cases.AddRange(Enumerable.Range(0, 6).SelectMany(order => new[] { "x", "y", "z" }.Select(lane => ($"Transform, order {order} {lane}", Placed("Point", order, lane), true))));
         cases.AddRange(new[] { "x", "y", "z" }.SelectMany(lane => new[] { "MatrixInverse", "ToMatrix4x4", "ExtractTRMatrix" }.Select(kind => ($"{kind} {lane}", Placed(kind, 0, lane), true))));
-        cases.AddRange(Enumerable.Range(0, 6).Select(operation => ($"Compare {operation}", Compared(operation), true)));
+        foreach (var wired in new[] { true, false })
+            cases.AddRange(Enumerable.Range(0, 6).Select(operation => ($"Compare {operation}, B {(wired ? "by a wire" : "on the card")}", Compared(operation, wired), true)));
         cases.AddRange(new[] { ("value", "y"), ("velocity", "x"), ("velocity", "y"), ("hit", "") }.SelectMany(of => new (string, (GraphNodeSnapshot, GraphNodeSnapshot, GraphNodeSnapshot), bool)[]
         {
             ($"Collide Plane {of}", Falls("CollidePlane", of.Item1, of.Item2, ("point", "vector3", new[] { 0, -0.5, 0 }), ("normal", "vector3", new[] { 0.2, 1, 0 })), true),

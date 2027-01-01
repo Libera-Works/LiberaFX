@@ -55,7 +55,7 @@ In [Fireworks](fireworks.md), **Ignite** (On Start) → **Split the cue** (Seque
 | **Signal OR** | Sends one Signal when A or B arrives, at most once per update. **Pulse** is 1 during that update. |
 | **Signal AND** | Sends one Signal when both A and B have arrived. **Same Update** needs both in the same update; **Accumulate Until Both** remembers the first until the second comes. **Reset** clears it. |
 | **Signal To Number** | Turns events into a number: **Pulse** (1 for one update), **Latch** (1 until Reset) or **Counter** (number of events until Reset). |
-| **Compare** | Compares two numbers. **Condition** is True or False; **Event** fires when the comparison becomes true (**False to True**) or on every update while it is true (**True Each Update**). |
+| **Compare** | Compares two numbers. **B** is a wire, or the number on the card. **Condition** is True or False; **Event** fires when the comparison becomes true (**False to True**) or on every update while it is true (**True Each Update**). |
 | **Capture Signal Value (Vector4)** | Remembers four numbers at the moment a Signal passes, so the work started by that Signal uses the value of that moment. |
 | **Branch** | Sends each Signal to **True** or to **False**, by **Condition** (True or False) at the moment it arrives. Without a wire, the checkbox on the card decides. |
 

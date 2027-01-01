@@ -82,6 +82,8 @@ internal sealed class CodeValues : IDisposable
         foreach (var node in graph.Nodes.Where(node => GraphLogicalSchema.IsCompare(node.Kind)))
         {
             var into = wires.Where(wire => wire.TargetNodeId == node.Id).ToArray();
+            // B without a wire is the number on the card.
+            var number = into.Any(wire => wire.TargetPortId == GraphLogicalSchema.InputB) ? null : node.Parameters?.FirstOrDefault(item => item.Id == GraphLogicalSchema.InputB)?.Value;
             wires.RemoveAll(wire => wire.TargetNodeId == node.Id);
             Guid Add(GraphNodeDefinition definition, Guid id, params NodeParameterSnapshot[] values)
             {
@@ -101,6 +103,7 @@ internal sealed class CodeValues : IDisposable
             {
                 var id = Number("Step");
                 foreach (var wire in into) if (wire.TargetPortId is { } pin) wires.Add(wire with { TargetNodeId = id, TargetPortId = pin == first ? "a" : "b" });
+                if (number is { } said) nodes[^1] = nodes[^1] with { Parameters = [new(first == GraphLogicalSchema.InputB ? "a" : "b", "float", said)] };
                 return id;
             }
             Guid Not(Guid value)

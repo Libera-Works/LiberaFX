@@ -110,7 +110,8 @@ rows).
 ## Conditions, choices and variables
 
 - Combine conditions with **And**, **Or**, **Xor** (inputs `in0`, `in1`, …; parameter `inputCount`, 2 to 16) and
-  **Not** (`in0`), output `value`; all Bool. Compare's `condition` is a Bool: a number input takes it through Bool to
+  **Not** (`in0`), output `value`; all Bool. Compare (`a`, `b`, `operation`) compares with the number of its parameter `b` while
+  nothing is wired there. Its `condition` is a Bool: a number input takes it through Bool to
   Float (`BoolToFloat`, input `a`). GPU kernels have the same four as operators (`and(a, b, …)`, `or`, `xor`, `not` in
   kernel text). Signals are not Bools: join those with Signal AND / Signal OR.
 - Choose a value with **Select** (`Select`; the "if" and the "switch"): `index` takes a number (rounded down) or a
