@@ -193,9 +193,13 @@ internal static class ProceduralGraphTests
         Rejected(() => ProceduralResourceSchema.ReadEffective(With(child with { Nodes = [first, second] })), "one Image Result", "A graph without a result");
         Rejected(() => ProceduralResourceSchema.ReadEffective(With(child with
             { Connections = child.Connections.Where(edge => edge.TargetNodeId != result.Id).ToArray() })), "Wire an image node", "A result without a colour");
+        var stranger = Node("ComposeVector4");
+        Rejected(() => ProceduralResourceSchema.ReadEffective(With(child with { Nodes = [.. child.Nodes, stranger],
+            Connections = [child.Connections[0], new(stranger.Id, result.Id, "color", "value")] })), "cannot be used", "A node that is no image node");
+        // A Reroute only hands the value on.
         var reroute = Node("Reroute");
-        Rejected(() => ProceduralResourceSchema.ReadEffective(With(child with { Nodes = [.. child.Nodes, reroute],
-            Connections = [child.Connections[0], new(reroute.Id, result.Id, "color", "value")] })), "cannot be used", "A node the compiler cannot read yet");
+        Require(ProceduralResourceSchema.ReadEffective(With(child with { Nodes = [.. child.Nodes, reroute], Connections = [child.Connections[0], new(second.Id, reroute.Id, "in", "value"), new(reroute.Id, result.Id, "color", "out")] }))
+            is { OutputRegister: 2, Operations.Length: 2 }, "A Reroute in a picture changes it.");
         // #343: opaque and masked. The cutoff is saved for a masked material, or when it is not the default.
         foreach (var (blend, cutoff, saved, number) in new[] { ("alpha", .5f, false, 0u), ("opaque", .5f, false, 2u), ("opaque", .25f, true, 2u), ("masked", .25f, true, 3u) })
         {

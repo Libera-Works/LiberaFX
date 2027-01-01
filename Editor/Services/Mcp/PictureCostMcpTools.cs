@@ -20,15 +20,16 @@ public sealed class PictureCostMcpTools
     [McpServerTool(Name = "libera_picture_cost", ReadOnly = true, OpenWorld = false)]
     [Description("What a Procedural Texture or Material calculates, as the Inspector says it: about how many times the calculations of a material that only shows a texture, the nodes with the largest parts, and what would make it less. It is a count, no time, and says nothing about a machine.")]
     public static async Task<string> Read(ActiveGraphProvider activeGraph,
-        [Description("GUID of a Procedural Texture or Material in the current graph. Omit it inside the graph of one.")] string? nodeId = null)
+        [Description("GUID of a Procedural Texture or Material in the current graph. Omit it while the graph of one is open.")] string? nodeId = null)
     {
         Guid? asked = nodeId is null ? null : Guid.TryParse(nodeId, out var id) ? id : throw new McpException("Invalid nodeId.");
         var (picture, around, lines) = await ChatMcpExecution.InvokeAsync(() =>
         {
             var graph = activeGraph.Graph;
             var drawn = graph.PictureLines();
-            if (asked is null)
-                return graph.CardPictureSource() is { } open ? (open.Owner, open.Around, drawn) : throw new McpException("The open graph is not that of a picture: give nodeId.");
+            var open = graph.CardPictureSource();
+            if (asked is null || open?.Owner.Id == asked)
+                return open is not null ? (open.Owner, open.Around, drawn) : throw new McpException("The open graph is not that of a picture: give nodeId.");
             var level = ReferencedResources.WithoutReroutes(graph.CreateCurrentSnapshot());
             return (level.Nodes.FirstOrDefault(node => node.Id == asked) ?? throw new McpException($"'{nodeId}' is not in the current graph."), level.Connections, drawn);
         });
@@ -45,6 +46,7 @@ public sealed class PictureCostMcpTools
             calculated = JsonNamingPolicy.CamelCase.ConvertName(cost.Calculated.ToString()),
             timesSimpleMaterial = Math.Round(cost.TimesSimple, 1),
             largest = cost.Shares.Select(share => new { nodeId = share.Node, name = share.Name, percent = PictureCostText.Percent(share.Part), runs = share.Runs }),
+            nodes = cost.Cards.Count,
             calculationsPerPixel = Math.Round(cost.Calculations),
             simpleMaterial = SimpleMaterial.Calculations,
             noises = cost.Noises,

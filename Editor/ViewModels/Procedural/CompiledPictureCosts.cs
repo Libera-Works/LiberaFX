@@ -12,8 +12,9 @@ public sealed class CompiledPictureCosts : IPictureCostSource
     private readonly LatestWork<(GraphNodeSnapshot? Picture, IReadOnlyList<GraphConnectionSnapshot> Around, Func<GraphNodeSnapshot, GraphNodeSnapshot>? Lines), (PictureCost?, PictureRefusal?)> _work;
     private Guid? _shown;
 
-    /// <summary>How many nodes are named with their part.</summary>
+    /// <summary>How many nodes are named with their part, and the part from which on a node is worth a look.</summary>
     public const int SharesShown = 3;
+    private const double LargePart = .05;
 
     public CompiledPictureCosts() => _work = new(asked => Of(asked.Picture, asked.Around, asked.Lines), (asked, found) =>
     {
@@ -53,10 +54,10 @@ public sealed class CompiledPictureCosts : IPictureCostSource
             var again = cost.PartAgain;
             // Only a material samples textures. Finding the node takes as long as compiling, so only when it is shown.
             var texture = again >= PixelProgramCost.ClearPart && kind == "ProceduralMaterial" ? PixelProgramCompiler.TextureFor(recipe, picture, incoming, cost) : null;
-            var names = recipe.Operations.ToDictionary(op => op.Id, op => string.IsNullOrWhiteSpace(op.Name) ? ProceduralResourceSchema.PixelNames[op.Kind] : op.Name.Trim());
+            var names = recipe.Operations.ToDictionary(op => op.Id, op => string.IsNullOrWhiteSpace(op.Name) ? GraphNodeDefinition.Find(new("Image" + ProceduralResourceSchema.PixelNames[op.Kind]))?.Name ?? ProceduralResourceSchema.PixelNames[op.Kind] : op.Name.Trim());
             // The parts of the nodes, largest first; the same part keeps the order of the graph.
             var order = recipe.Operations.Select((op, index) => (op.Id, index)).ToDictionary(item => item.Id, item => item.index);
-            var shares = cost.Nodes.Where(node => node.Value.Calculations > 0 && names.ContainsKey(node.Key)).OrderByDescending(node => node.Value.Calculations).ThenBy(node => order[node.Key])
+            var shares = cost.Nodes.Where(node => node.Value.Calculations > 0 && node.Value.Calculations >= cost.Calculations * LargePart && names.ContainsKey(node.Key)).OrderByDescending(node => node.Value.Calculations).ThenBy(node => order[node.Key])
                 .Take(SharesShown).Select(node => new PictureShare(node.Key, names[node.Key], node.Value.Calculations / cost.Calculations, node.Value.Runs)).ToArray();
             var calculated = kind == "ProceduralMaterial" ? PictureCalculated.ForEachPixel : cost.UsesTime ? PictureCalculated.EveryFrame
                 : incoming[picture.Id].Any() ? PictureCalculated.WhenAValueChanges : PictureCalculated.Once;

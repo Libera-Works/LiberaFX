@@ -107,7 +107,7 @@ public sealed partial class GraphWorkspaceViewModel
         static Guid[]? Find(GraphSnapshot graph, Guid id) => graph.Nodes.Any(item => item.Id == id) ? [] : graph.Nodes
             .Select(item => item.ChildGraph is { } child && Find(child, id) is { } below ? (Guid[])[item.Id, .. below] : null).FirstOrDefault(found => found is not null);
         if (owner.ChildGraph is not { } picture || Find(picture, node) is not { } groups) return;
-        if (groups.Length == 0) ShowCardGraph(owner, CardGraph.OpensAsNodes(owner.Parameters, picture), [node]);
+        if (groups.Length == 0 && _document.CanvasCardOwner?.Id != owner.Id) ShowCardGraph(owner, CardGraph.OpensAsNodes(owner.Parameters, picture), [node]);
         else _document.NavigateToNode([.. _graphPath, owner.Id, .. groups], node);
     }
 

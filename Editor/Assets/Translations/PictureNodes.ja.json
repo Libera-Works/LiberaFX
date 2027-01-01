@@ -109,6 +109,7 @@
   "PictureNodes.Cost.FactTextureStill": "動かず、粒の値も使っていません。テクスチャにすると、計算は 1 回だけになり、マテリアルはそれを読むだけです。",
   "PictureNodes.Cost.FactTextureMoving": "粒の値を使っていません。テクスチャにすると、粒がいくつあっても、計算は 1 フレームに 1 回です。",
   "PictureNodes.Cost.Shares": "計算の多いノード",
+  "PictureNodes.Cost.Spread": "{0} 個のノードに分かれていて、5 % 以上のノードはありません。",
   "PictureNodes.Cost.ShareHelp": "このノードを選択",
   "PictureNodes.Cost.Percent": "{0} %",
   "PictureNodes.Cost.Details": "くわしく",

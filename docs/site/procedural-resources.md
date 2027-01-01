@@ -665,6 +665,17 @@ Texture that does not move is computed once, and the material only reads it. So 
   little: 6 steps for each pixel. An earlier version computed the light in the material, in 43 steps. On one graphics card at 1280 × 720 the frame went from 2.2 to 0.8 ms.
   For `WeatherCloudsOpen`, where the hole in the cloud moves, it went from 299 steps to 26, and from 12.9 to 1.1 ms.
 
+### What a picture costs {#what-a-picture-costs}
+
+Above the preview stands how much a Procedural Material calculates for each pixel, such as *About 18 times the calculations of a material that only shows a texture*. It is a count and no time: how long it takes depends on the
+machine, on the size on the screen and on how many particles overlap. Compare two versions of a picture with it.
+
+- A texture that stands still says *Calculated once*. One that moves is calculated in every frame: at half the **Resolution** it is a quarter of the calculations.
+- **Largest parts of the calculations** names up to three nodes. Click one to select it.
+- **Details** has the numbers: calculations, noises, reads of a texture, different textures.
+
+Nothing stops because of it.
+
 ### When a texture is computed {#when-a-texture-is-computed}
 
 | The texture | When it is computed |
@@ -736,8 +747,8 @@ changes is shared. A device can have a lower limit. The engine then does not dra
 names both sizes; the texture never gets smaller by itself. The same happens in Unreal and Unity when the graphics
 memory cannot hold the texture: the log names the memory it needs and the memory there is.
 
-A texture or material can have any number of steps. More steps cost more time: look at the
-mark above the preview. Only a picture of more than about 32,000 steps is refused. Each [noise](#noise) has up to 16 octaves.
+A texture or material can have any number of steps. [What a picture costs](#what-a-picture-costs) stands above the
+preview. Only a picture of more than about 32,000 steps is refused. Each [noise](#noise) has up to 16 octaves.
 A material reads at most 12 different textures, in every engine. The same texture in two places counts once, and what does
 not reach the result does not count. You can build, try and save a material with more; the export then stops and names the
 material and the first texture that is too many. Materials are unlit, with Alpha, Additive, Opaque or Masked [blending](#blending) and single- or double-sided

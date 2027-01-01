@@ -47,6 +47,10 @@ reorganizing nodes does not prepare a pool.
 The user guide is the page `limits-and-costs`. `libera_limits` lists every limit with its class (temporary limit,
 feature not available yet, real constraint).
 
+`libera_picture_cost` (`nodeId` of a Procedural Texture or Material) counts what the picture calculates for each pixel, as
+a ratio to a material that only shows a texture, and names the nodes with the largest parts. Use it to compare two
+versions. It is no time: never call a picture heavy or slow from it.
+
 `libera_statistics` (seconds, default 2) plays the open effect on the editor's native runtime and returns CPU time per
 frame, CPU particles, capacity and bytes per system (bytes grow with the live particles in steps of 64 up to the
 capacity and are kept while playing), and every counter (drops, truncations, skips) with the limit that caused it. Per

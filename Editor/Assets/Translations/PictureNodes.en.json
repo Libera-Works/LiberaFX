@@ -109,6 +109,7 @@
   "PictureNodes.Cost.FactTextureStill": "It stands still and reads nothing of the particle. As a texture it is calculated once, and the material only reads it.",
   "PictureNodes.Cost.FactTextureMoving": "It reads nothing of the particle. As a texture it is calculated once a frame, however many particles show it.",
   "PictureNodes.Cost.Shares": "Largest parts of the calculations",
+  "PictureNodes.Cost.Spread": "They are spread over {0} nodes. None of them has as much as 5 %.",
   "PictureNodes.Cost.ShareHelp": "Select this node",
   "PictureNodes.Cost.Percent": "{0} %",
   "PictureNodes.Cost.Details": "Details",

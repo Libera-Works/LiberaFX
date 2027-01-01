@@ -63,60 +63,39 @@ UVs. The last two rows are the bad case: it doubles with each level.
 
 ### How the user sees it
 
-- The owner shows a total: *9 steps, 2 noises*. The total counts what runs, not the nodes on the screen.
-- A card that runs more than once says so: *runs 4 times*. Its tooltip names the Displace or Normal Map that asks.
-- The total is weighted (a Gabor is not an Add) with the table in section 3, later with measured times.
-- Yellow is heavy and red is very heavy. Neither stops anything. The tooltip offers *Make this a texture* if the picture
-  has no particle values. Stage A sets the two borders from measured times; a texture baked once gets higher ones.
+- The owner says how many times the calculations of a simple material it has (the next section). It counts what runs, not the nodes on the screen.
+- A card that runs more than once says so: *runs 4 times*. Its tooltip names the Displace or Normal Map that asks. This is a count; no colour goes with it.
+- *Make this a texture* is offered if the picture has no particle values and has more to calculate than a material that only reads one.
 - A picture that the compiler refuses shows *Does not fit* in red instead of the total, with the compiler's message.
   **Graph problems** has the same message on each level above the picture and in it; a click opens the picture and selects the node
   to make a texture. The small pictures of the nodes stay.
-- *60 % computed again* stands behind the total when a quarter or more of the weight goes to values that are computed again
-  (section 4). The tooltip names the node that saves the most as a texture, and how much. The editor compiles the picture with
+- A line says so when a quarter or more of the calculations are values that are computed again
+  (section 4). It names the node that saves the most as a texture, and how much. The editor compiles the picture with
   up to 16 nodes as a texture to find it, and names none that saves less than a fifth.
 - All this runs in the background, one picture at a time, and only the newest edit follows. The compiler takes 21 ms for a
   random graph of 120 nodes (most 58) and 70 ms for 300 (most 180) in a debug build; the search for the node takes about as
   long again. The small pictures run only in the editor, so they get the 128 registers of a bake and need no search: 1 ms.
 
-### How heavy, in words (#356, in question again since 2027-01-01, not built)
+### The cost as a ratio (#356, decided by the user 2027-01-01, built)
 
-**Do not build from this section.** The user agreed to it on 2027-01-01 and objected later on the same day: the tool is to be used for many years, and "heavy" is a word about the hardware of one year, so later it is simply wrong.
-Proposed instead, the answer is open: no levels, no colours, no mark on cards, no borders. A ratio to a fixed simple material (one read of a texture, times the colour of the particle): "about N times the calculations". The nodes with the largest share by name, with a jump. Facts as advice: half the resolution is a quarter of the calculations; a texture that stands still is calculated once. Numbers under Details.
+![The Inspector of a snow crystal, a moving flame picture and a cloud picture that stands still: a ratio or "Calculated once", facts, the largest nodes, Details](../images/picture-cost.png)
 
-![The Inspector says Medium, Very heavy, Heavy or Only once with one sentence; cards have a mark from Heavy on](../images/picture-weight.png)
+**No word, colour, bar, border or mark on a card says that a picture is heavy.** *Why:* this tool is to be used for many years. "Heavy" is a word about the speed of the hardware of one year, and in a few years it
+is wrong. The plan from the same morning had four words and borders measured on one PC; the user took it back for this reason. The yellow and red of before, their borders and the count of 0.05 for a step are gone.
 
-**What is wrong today.** The colours never appear: none of the 239 materials and 107 textures of the bundled samples (three samples that need the running editor were not counted) is heavy, not even the
-snow crystal with 161 steps or the portal with 178 (weight 8.35 and 11.75; yellow begins at 12). The reason is the weight of a plain
-step, 0.05 of a Perlin noise. It came from counting shader instructions. The times say that reading a step and choosing its operation costs as much as a layer of noise:
-
-| Measured before (RX 6700 XT) | ms for 1,024 x 1,024 pixels |
-| --- | --- |
-| A layer of Perlin noise (Unity, D3D11) | 0.040 |
-| A step Scroll UV, a ramp with two keys (the same) | 0.030, 0.040 |
-| A graph of 82 steps, of 333 steps (the same) | 3.9, 16.9: 0.05 for each step |
-| A step in Godot, the PC busy | 0.2 to 0.3 |
-
-**The new count.** Every step counts 1. A noise counts its weight of today on top (a Perlin layer 1, a Gabor 11). Only the numbers of the
-display change, no program.
-
-| Word | Count a pixel | Materials of the samples |
-| --- | --- | --- |
-| Light | below 15 | 181 |
-| Medium | 15 to 40 | 46 |
-| Heavy | 40 to 100 | 9 |
-| Very heavy | 100 and more: the portal (181) and two snow crystals (161, 145) | 3 |
-
-- The borders are provisional. They stand in one table in one place, and a script measures them on a quiet PC in a few minutes.
-- **A texture that stands still** says *Only once* and has no level. **A moving one** is counted as its pixels are: count x resolution² / (1920 x 1080),
-  so the flame picture of `DarkFlame` (92) is Light at 512 and Heavy at 1024.
-- **In the Inspector**, above the preview: a bar of four, the word, one sentence that says what to do. From Heavy on also *What is heavy*: up to
-  three nodes with a share of 5 % or more; a click selects one. Large graphs often have none. Then it says that the number of calculations is the reason.
-- **Details**, closed at first: calculations a pixel, noises, reads of textures, different textures of 12, and what is calculated again. So the
-  numbers of today stay for those who want them. *Make this a texture* stays where it is.
-- **On cards** in the graph that holds the material or texture: a mark from Heavy on, nothing below. A click opens the Inspector at the reason.
-- **The AI tool** gives the same word and the same heavy nodes.
-- **The command line** names the very heavy materials in the same line form as those that compute much again.
-- It cannot know how large the particles are on the screen or how many lie on each other. So the sentence speaks of it, and nothing is ever stopped.
+- **The ratio:** *About 53 times the calculations of a material that only shows a texture.* The two are counted in the same way, so the ratio stays true on every machine. In whole numbers; below 1.5
+  *About as many*, below 0.75 *Fewer*.
+- **The simple material** reads one texture and multiplies it with the colour of the particle: 3 calculations. It is defined once, in `SimpleMaterial` (`Converter/Cpu/PixelProgram.cs`), as a number. A test compiles that
+  material and fails when the two differ, so the ratio never moves by accident.
+- **The count:** each step of the compiled program is 1. A noise counts the layers of Perlin noise that it is worth on top (section 3). A material may calculate a value several times; each time counts.
+- **Facts** in place of advice by feeling. All of them are true on every machine: a material is calculated for each pixel that it covers, and again where particles overlap. A texture that stands still is calculated once. At
+  half the resolution a texture that moves has a quarter of the calculations. What reads nothing of the particle can be a texture.
+- **The largest parts:** up to three nodes with 5 % or more, with their part in percent. Large graphs often have none, and then it says over how many nodes the calculations are spread. A click selects the node, also inside a Graph Group of the picture.
+- **Details**, closed at first: calculations for each pixel, those of the simple material, noises, reads of a texture, different textures of 12, and what is calculated again.
+- **More than 12 textures** and a picture that does not fit are in the colour of errors: these are real limits that stop the export, not a judgement of the speed.
+- **The AI tool** `libera_picture_cost` gives the same sentence, facts, nodes and numbers. **The command line** names materials that compute much again, as before, and judges none.
+- **The compiler's own weights** (`PixelStepWeights.Of`) stay. They only choose which values are computed again when the registers are full, and nobody reads them. Another choice there changes the programs of packages.
+- **Times of real machines** are #646: the target machines of a project, measured by a small program, with a quality tier for each. A time belongs to a machine; the ratio belongs to the picture.
 
 ## 2. Curve and Color Ramp
 

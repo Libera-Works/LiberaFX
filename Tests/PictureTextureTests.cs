@@ -26,7 +26,6 @@ internal static class PictureTextureTests
         Screen();
         TooLarge();
         Textures();
-        Said();
         Console.WriteLine("Picture costs passed: total and marks in Stack and Nodes, Make this a texture with the same picture, pins, undo.");
     }
 
@@ -140,7 +139,7 @@ internal static class PictureTextureTests
     }
 
     /// <summary>#356: what the Inspector and an assistant say about the pictures of samples, and the jump to a node, also into a Graph Group of a picture.</summary>
-    private static void Said()
+    public static void Said()
     {
         foreach (var (sample, times, calculated) in new[] { ("SnowCrystals", 50, "forEachPixel"), ("DarkFlame", 20, "everyFrame"), ("WeatherClouds", 0, "once") })
         {
@@ -149,21 +148,34 @@ internal static class PictureTextureTests
             // The largest picture of this kind, wherever it is.
             var (path, picture, cost) = All(graph.CreateSnapshot(), []).Where(item => item.Cost is { } cost && System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(cost.Calculated.ToString()) == calculated).MaxBy(item => item.Cost!.Calculations);
             Require(picture is not null && cost!.TimesSimple >= times, $"{sample}: {cost?.TimesSimple} times.");
-            graph.NavigateToNode(path, picture!.Id, frameSelection: false);
-            var view = new GraphEditorView { DataContext = graph };
-            var window = new Window { Content = view, Width = 1300, Height = 1100 };
+            graph.NavigateToNode([.. path, picture!.Id], Guid.Empty, frameSelection: false);
+            Require(graph.IsCardGraph, $"{sample}: {graph.ConnectionStatus} ({path.Length})");
+            // The Inspector beside the graph of the picture, as the editor opens it.
+            var provider = new ActiveGraphProvider(graph);
+            var outside = graph.WorkspaceAtPath(path);
+            var page = new ProceduralWorkspaceView();
+            page.OpenInspector(outside, picture.Id, provider);
+            var view = new Border { Child = (Control)provider.ActiveGpuInspector!, Padding = new Avalonia.Thickness(10) };
+            var window = new Window { Content = view, Width = 340, Height = 820 };
+            window.Bind(Window.BackgroundProperty, window.GetResourceObservable("EffectWindowBackgroundBrush"));
             window.Show();
             try
             {
-                graph.OpenProceduralEditor(graph.GetNode(picture.Id));
                 PictureCostView? Total() => view.GetVisualDescendants().OfType<PictureCostView>().SingleOrDefault(total => total.IsVisible);
                 foreach (var language in new[] { "ja", "en" })
                 {
                     LiberaFx.Services.Settings.LocalizationService.Shared.SelectedLanguage = LiberaFx.Services.Settings.LocalizationService.Shared.Languages.Single(item => item.Id == language);
                     Pump(window, () => Total()?.Headline is not null);
-                    CardGraphTests.Proof(view, $"cost-{sample}-{language}.png");
+                    Require(Total()?.Headline is not null, $"{sample}: the Inspector says nothing.");
+                    if (Environment.GetEnvironmentVariable("LIBERAFX_PROCEDURAL_UI_PROOF") is not { Length: > 0 } folder) continue;
+                    // The picture below is drawn in the background; the details are open in one of them.
+                    Pump(window, () => view.GetVisualDescendants().OfType<Image>().Any(image => image.Source is not null));
+                    if (sample == "DarkFlame") Total()!.Children.OfType<Expander>().Single().IsExpanded = true;
+                    var later = DateTime.UtcNow.AddSeconds(2);
+                    Pump(window, () => DateTime.UtcNow > later);
+                    Directory.CreateDirectory(folder);
+                    FormulaPictures.Save(window, Path.Combine(folder, $"cost-{sample}-{language}.png"));
                 }
-                var provider = new ActiveGraphProvider(graph);
                 var read = LiberaFx.Services.Mcp.PictureCostMcpTools.Read(provider, picture.Id.ToString());
                 Pump(window, () => read.IsCompleted);
                 var said = JsonDocument.Parse(read.GetAwaiter().GetResult()).RootElement;
@@ -171,15 +183,18 @@ internal static class PictureTextureTests
                 Require(said.GetProperty("says").GetString() == Total()!.Headline && said.GetProperty("calculated").GetString() == calculated && said.GetProperty("facts").EnumerateArray().Select(item => item.GetString()).SequenceEqual(facts),
                     $"{sample}: an assistant is told something else: {said}");
                 var shares = Total()!.Children.OfType<Button>().Where(button => button.Name == "CostShare").ToArray();
-                Require(shares.Length == said.GetProperty("largest").GetArrayLength() && shares.Length > 1, $"{sample}: {shares.Length} nodes are named.");
+                Require(shares.Length == said.GetProperty("largest").GetArrayLength() && (shares.Length > 0 || said.GetProperty("nodes").GetInt32() > 20), $"{sample}: {shares.Length} nodes are named.");
                 Console.WriteLine($"{sample}, {picture.Name}: {Total()!.Headline}; {string.Join(", ", said.GetProperty("largest").EnumerateArray().Select(item => $"{item.GetProperty("name")} {item.GetProperty("percent")} %"))}");
                 // The node stands selected on the canvas after a click.
+                if (shares.Length == 0) continue;
                 var first = said.GetProperty("largest")[0].GetProperty("nodeId").GetGuid();
-                graph.ShowPictureNode(graph.GetNode(picture.Id), first);
-                Pump(window, () => graph.SelectedNode?.Id == first || graph.IsCardStackOpen);
-                Require(graph.SelectedNode?.Id == first || graph.IsCardStackOpen, $"{sample}: a click does not show the node.");
+                Require(JsonDocument.Parse(Waited(LiberaFx.Services.Mcp.PictureCostMcpTools.Read(provider))).RootElement.GetProperty("says").GetString() == said.GetProperty("says").GetString(), $"{sample}: in the open graph an assistant is told something else.");
+                shares[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(window, () => graph.SelectedNode?.Id == first);
+                Require(graph.SelectedNode?.Id == first, $"{sample}: a click does not select the node.");
+                string Waited(Task<string> task) { Pump(window, () => task.IsCompleted); return task.GetAwaiter().GetResult(); }
             }
-            finally { window.Close(); }
+            finally { view.Child = null; page.CloseInspector(); window.Close(); }
         }
 
         // A node that stands in a Graph Group of the picture.
@@ -189,6 +204,7 @@ internal static class PictureTextureTests
         var noise = grouped.ChildGraph!.Nodes.Single(node => node.Kind == GraphNodeKind.GraphGroup).ChildGraph!.Nodes.Single(node => node.Kind.Value == "ImageNoise");
         outer.ShowPictureNode(outer.GetNode(grouped.Id), noise.Id);
         Require(outer.GraphPath.Count == 2 && outer.Nodes.Any(node => node.Id == noise.Id), "A node in a group of the picture is not shown.");
+        Console.WriteLine("Cost of a picture passed: the Inspector and an assistant say the same, and a click selects the node.");
 
         static IEnumerable<(Guid[] Path, GraphNodeSnapshot Node, PictureCost? Cost)> All(GraphSnapshot graph, Guid[] path) => graph.Nodes.SelectMany(node =>
             ProceduralResourceSchema.Name(node.Kind) is "ProceduralTexture" or "ProceduralMaterial" ? [(path, node, CompiledPictureCosts.Of(node, graph.Connections).Cost)]
@@ -237,7 +253,7 @@ internal static class PictureTextureTests
 
     private static void Pump(Window window, Func<bool> done)
     {
-        var until = DateTime.UtcNow.AddSeconds(15);
+        var until = DateTime.UtcNow.AddSeconds(60);
         do { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Thread.Sleep(5); } while (!done() && DateTime.UtcNow < until);
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();

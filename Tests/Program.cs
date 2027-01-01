@@ -330,6 +330,12 @@ internal static class Program
             }
             return;
         }
+        if (args is ["--picture-costs"])
+        {
+            InitializeIsolatedUi();
+            LiberaFx.Tests.PictureTextureTests.Said();
+            return;
+        }
         if (args is ["--procedural-graphs"])
         {
             InitializeIsolatedUi();

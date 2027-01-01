@@ -232,7 +232,7 @@
     {"paths": ["Editor/Views/Procedural/NoiseCardTools.cs", "Editor/Views/Procedural/ProceduralWorkspaceView.Noise.cs"], "tests": ["--noise-card", "--tile-card"]},
     {"paths": ["Editor/Views/Procedural/PictureNodeEditor.cs", "Editor/Views/Procedural/ProceduralWorkspaceView.PictureNodes.cs"], "tests": ["--picture-nodes"]},
     {"paths": ["Editor/Views/Procedural/LineStrips*.cs"], "tests": ["--distance-to-lines"]},
-    {"paths": ["Editor/Views/Procedural/PictureNodeText.cs", "Editor/Views/Procedural/PictureChoiceView.cs", "Editor/Views/Procedural/ColorRamp*.cs", "Editor/Views/Procedural/UnitCurveView.cs", "Editor/Views/Procedural/CardPictureView.cs", "Editor/Views/Procedural/PictureCostMarks.cs", "Editor/Assets/Translations/PictureNodes.*.json"], "tests": ["--picture-node-controls", "--procedural-graphs"]},
+    {"paths": ["Editor/Views/Procedural/PictureNodeText.cs", "Editor/Views/Procedural/PictureChoiceView.cs", "Editor/Views/Procedural/ColorRamp*.cs", "Editor/Views/Procedural/UnitCurveView.cs", "Editor/Views/Procedural/CardPictureView.cs", "Editor/Views/Procedural/PictureCostMarks.cs", "Editor/Services/Mcp/PictureCostMcpTools.cs", "Editor/Assets/Translations/PictureNodes.*.json"], "tests": ["--picture-node-controls", "--picture-costs", "--procedural-graphs"]},
     {"paths": ["Editor/Views/Controls/ProfilerHistoryChart.cs", "Editor/Views/Controls/ProfilerCostChart.cs", "Editor/Views/Windows/PreviewProfilerWindow*", "Editor/Assets/Translations/Profiler.*.json"], "tests": ["--runtime-integration"], "note": "ProfilerCostChart has no test of its own"},
     {"paths": ["Editor/Views/Gpu/GpuWorkspaceView.Fluid2D.cs", "Editor/Views/Gpu/GpuWorkspaceView.FluidFlow.cs"], "tests": ["--fluid-2d"]},
     {"paths": ["Editor/Views/Gpu/GpuWorkspaceView.Fluid3D.cs", "Editor/Views/Gpu/GpuWorkspaceView.Fluid3DLight.cs"], "tests": ["--fluid-3d"]},
@@ -5081,6 +5081,7 @@
         "Core/Shared/Shaders/Counts.generated.json",
         "Core/Shared/Shaders/Procedural/**",
         "Editor/Views/Controls/EffectOrbit.cs",
+        "Editor/Services/Mcp/PictureCostMcpTools.cs",
         "Editor/Views/Procedural/**",
         "Editor/ViewModels/Procedural/**",
         "Tests/PictureNodeControlTests.cs", "Tests/PictureNodeTests.cs", "Tests/PictureTextureTests.cs", "Tests/NormalSlotTests.cs", "Tests/PictureRepeatTests*.cs", "Tests/SnowCrystalTests*.cs", "Editor/Services/Assets/SnowCrystalGraphLibrary.cs", "Editor/Models/Graph/PictureTypes.cs", "Tests/PictureTypesTests.cs", "Editor/Models/Graph/PictureGroups.cs", "Tests/NoiseCardTests.cs", "Tests/NoiseDocumentationCapture.cs", "docs/site/noises.md", "docs/site/ja/noises.md", "docs/site/images/editor/noise-*", "docs/site/images/word-rim.png", "docs/site/images/editor/draw-lines-*", "Tests/TileCardTests.cs", "Tests/TileCellFixture.cs", "Tests/PictureMathsTests.cs", "Tests/DistanceToLinesTests*.cs", "Tests/LineDistanceFixture.cs", "Tests/FresnelFixture.cs",
@@ -5129,7 +5130,7 @@
       "dependsOn": ["geometry-plan", "runtime-host", "shader-sdk", "engine-resources"],
       "ui": ["--procedural-local-preview", "--procedural-resources", "--picture-node-controls", "--picture-nodes"],
       "tests": {
-        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats", "--snow-crystals", "--picture-types"],
+        "dotnet": ["--procedural-resources", "--energy-ball", "--procedural-local-preview", "--picture-node-controls", "--picture-nodes", "--picture-costs", "--reference-pictures", "--noise-card", "--tile-card", "--distance-to-lines", "--procedural-program-bytes", "--pixel-programs", "--ir-owners", "--procedural-graphs", "--picture-repeats", "--snow-crystals", "--picture-types"],
         "ctest": ["liberafx_draw_description_tests", "liberafx_interop_adapters_tests"]
       },
       "questions": {
