@@ -34,6 +34,7 @@
       "cpuParticles": 2,
       "gpuBirthSpread": 1,
       "gpuBurstTriggers": 1,
+      "proceduralResources": 1,
       "sortGroups": 1
     }
   },

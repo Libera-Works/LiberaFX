@@ -15,11 +15,14 @@ namespace LiberaFx.Services.Gpu;
 /// a Model step draws the engine model of its GPU Model Renderer with engine instancing.
 /// </summary>
 public enum GpuSpriteRenderer { Sprite, Model, Metaball, Decal, Light }
+/// <summary>How a 2D fluid is drawn: the built-in material of its model, and its size. What an older project has more is not read (#647).</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
+public sealed record GpuFluidRendererSettings(string Material, double SizeScale = 1);
 /// <summary>
-/// Per sprite step settings. Material is the built-in material without a wired one: always default-sprite-alpha on a
-/// sprite step (#342, only a wired material adds), a fluid material on a fluid. Sprite data animates the quad through the material.
+/// Per sprite step settings. Sprite data animates the quad through its material. The name of a material that an older project has is not read (#647).
 /// </summary>
-public sealed record GpuRendererSettings(string Material = "builtin:default-sprite-alpha", double SizeScale = 1,
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
+public sealed record GpuRendererSettings(double SizeScale = 1,
     SpriteAnimationData? SpriteAnimation = null, SpriteCompositionData? SpriteComposition = null,
     GpuSpriteRenderer Renderer = GpuSpriteRenderer.Sprite)
 {
@@ -38,7 +41,7 @@ public sealed record GpuEditorState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Fluid2DSettings? Fluid2D { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public GpuRendererSettings? FluidRenderer { get; init; }
+    public GpuFluidRendererSettings? FluidRenderer { get; init; }
     /// <summary>Fluid 3D node (docs/design/fluid-3d.md): smoke, combustion or grid water in a box.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Fluid3DSettings? Fluid3D { get; init; }
@@ -242,7 +245,6 @@ public static class GpuParticleEditorService
                 state.ResourceAssetPaths.Count > 64 || state.ResourceAssetPaths.Any(r => r.Value is null || r.Value.Length > 4096) ||
                 state.RendererSettings.Count > 128 || state.RendererSettings.Any(r =>
                     r.Value is null || r.Key.Length > 128 ||
-                    r.Value.Material != "builtin:default-sprite-alpha" ||
                     !double.IsFinite(r.Value.SizeScale) || r.Value.SizeScale is <= 0 or > 10000 ||
                     !Enum.IsDefined(r.Value.Renderer)))
                 return false;

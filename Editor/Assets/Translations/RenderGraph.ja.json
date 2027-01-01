@@ -63,7 +63,7 @@
   "Modules.CurrentCamera.Matrix": "カメラ行列",
   "Modules.CurrentCamera.Help": "ゲームがシミュレーション用に渡すエフェクトカメラ。エフェクト空間のワールド行列（列：Right・Up・Forward・Position）と Valid、さらに [[RenderGraph.Port.ViewProjection]]（x：0 透視・1 平行、y：縦の画角（ラジアン）か平行投影の高さ、z：アスペクト、w：ニア）とカット（カメラが飛んだフレームだけ 1）です。ビューでどのカメラかを選びます。既定は Game（プレイヤーのカメラ）で、ゲームがカメラを渡す好きな名前も使えます。位置や軸は [[Matrix.Node.Axes]] または [[Matrix.Node.Decompose]] で取り出します。ビューごとの描画には Render Graph の[[RenderGraph.Node.View]]を使います。",
   "RenderGraph.Node.GpuSprite": "GPU Sprite Renderer",
-  "RenderGraph.Help.GpuSprite": "GPU Particle のスプライト描画ステップで、生存しているすべてのパーティクルに四角形を描きます。見た目は GPU Particle にあるこのレンダラー自身の Material ピンにつないだマテリアル（[[Editor.Node.EngineMaterial]] または Procedural Material）で決まり、なければ組み込みのソフトな点を使います。Render Graph がビューごとに四角形を配置し、既定のグラフはカメラに正対します。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。",
+  "RenderGraph.Help.GpuSprite": "GPU Particle のスプライト描画ステップで、生存しているすべてのパーティクルに四角形を描きます。見た目は GPU Particle にあるこのレンダラー自身の Material ピンにつないだマテリアル（[[Editor.Node.EngineMaterial]] または Procedural Material）で決まり、なければパーティクルの色の無地の四角になります。ふちをぼかすには、Procedural Material の深度フェードとカメラフェードを使います。Render Graph がビューごとに四角形を配置し、既定のグラフはカメラに正対します。Sprite エディターのアニメーションはマテリアル側（LiberaFlipbookSample）で再生され、フレームブレンドでスローモーション時のコマ間をなめらかにつなぎます。",
   "RenderGraph.Output.XAxis": "X 軸",
   "RenderGraph.Output.YAxis": "Y 軸",
   "RenderGraph.Output.ZAxis": "Z 軸",

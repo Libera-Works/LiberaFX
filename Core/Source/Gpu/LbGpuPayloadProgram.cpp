@@ -218,7 +218,7 @@ auto renderer(const BlockReader& in, const blocks::GpuRendererRecord& item, cons
     out.material = in.string(item.material);
     out.proceduralMaterial = optionalId(item.proceduralMaterial);
     if (!resources(in, item.materials, item.textures, item.inputs, where, out.materials, out.textures, out.inputs)) return false;
-    // A sprite quad or a metaball surface draws with the built-in default, a procedural or an engine material; a model
+    // A sprite quad draws with a procedural or an engine material, a metaball surface with its built-in default too; a model
     // draws with its own engine materials.
     if (out.kind == RendererKind::Decal)
     {
@@ -235,32 +235,17 @@ auto renderer(const BlockReader& in, const blocks::GpuRendererRecord& item, cons
     else if (out.kind != RendererKind::Model)
     {
         const auto& material = out.material;
-        if (material == "builtin:default-sprite-additive")
-            return reader.fail(where + ".material", "only a material decides how it blends now; export the effect again");
-        const auto known = material == "builtin:default-sprite-alpha" ||
-            material == "builtin:default-metaball" || (material == "builtin:procedural-material" && out.proceduralMaterial) ||
+        const auto known = (material == "builtin:default-metaball" && out.kind == RendererKind::Metaball) ||
+            (material == "builtin:procedural-material" && out.proceduralMaterial) ||
             (material == "builtin:engine-material" && !out.materials.empty());
         if (!known)
             return reader.fail(where + ".material", "unsupported material '" + material +
-                "' (a procedural material names proceduralMaterial, an engine material its materials)");
+                "' (a procedural material names proceduralMaterial, an engine material its materials): export the effect again");
     }
     out.sizeScale = item.sizeScale;
     if (out.sizeScale <= 0 || out.sizeScale > 10000 || static_cast<float>(out.sizeScale) <= 0)
         return reader.fail(where + ".sizeScale", "must be in (0, 10000]");
     out.frameBlend = item.frameBlend != 0;
-    if (const auto* soft = in.row(item.softParticles))
-    {
-        // #219: only a sprite drawn with the built-in default material fades.
-        out.soft.distance = soft->distance;
-        out.soft.fadeStart = soft->cameraFadeStart;
-        out.soft.fadeLength = soft->cameraFadeLength;
-        if (!out.soft.valid())
-            return reader.fail(where + ".softParticles",
-                "needs distance 0..100, cameraFadeStart 0..10000 and cameraFadeLength 0..10000 (metres)");
-        if (out.kind != RendererKind::Sprite ||
-            out.material != "builtin:default-sprite-alpha")
-            return reader.fail(where + ".softParticles", "only a sprite drawn with the built-in default material has softParticles");
-    }
     out.sortMode = static_cast<ParticleSortMode>(item.sortMode);
     if (out.sortMode != ParticleSortMode::None && (out.kind == RendererKind::Metaball || out.kind == RendererKind::Decal || out.kind == RendererKind::Light))
         return reader.fail(where + ".sortMode", "is for a Sprite or a Model");

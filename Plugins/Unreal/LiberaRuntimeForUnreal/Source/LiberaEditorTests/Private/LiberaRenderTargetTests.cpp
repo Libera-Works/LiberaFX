@@ -27,6 +27,8 @@
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionFrac.h"
+#include "Materials/MaterialExpressionMaterialFunctionCall.h"
+#include "Materials/MaterialFunction.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
@@ -105,6 +107,25 @@ UMaterial* MakeBackground(bool pattern)
         material->GetExpressionCollection().AddExpression(flat);
         material->GetEditorOnlyData()->EmissiveColor.Connect(0, flat);
     }
+    material->PostEditChange();
+    return material;
+}
+
+// Adds the particle's colour times its opacity. Null without the plugin's function.
+UMaterial* MakeColored()
+{
+    auto* function = LoadObject<UMaterialFunction>(nullptr, TEXT("/LiberaRuntimeForUnreal/Materials/MF_LiberaColor.MF_LiberaColor"));
+    if (!function) return nullptr;
+    auto* material = NewObject<UMaterial>(GetTransientPackage(), NAME_None, RF_Transient);
+    material->SetShadingModel(MSM_Unlit);
+    material->BlendMode = BLEND_Additive;
+    material->TwoSided = true;
+    material->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true);
+    auto* color = NewObject<UMaterialExpressionMaterialFunctionCall>(material);
+    material->GetExpressionCollection().AddExpression(color);
+    color->SetMaterialFunction(function);
+    material->GetEditorOnlyData()->EmissiveColor.Connect(1, color); // RGB
+    material->GetEditorOnlyData()->Opacity.Connect(2, color);       // Alpha
     material->PostEditChange();
     return material;
 }
@@ -317,9 +338,8 @@ bool FLiberaRenderTargetTest::RunTest(const FString&)
     auto* plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
     if (!TestNotNull(TEXT("Engine plane"), plane)) return false;
 
-    auto* unlit = LoadObject<UMaterialInterface>(nullptr,
-        TEXT("/LiberaRuntimeForUnreal/Materials/M_LiberaSprite_Additive.M_LiberaSprite_Additive"));
-    if (!TestNotNull(TEXT("The plugin's unlit sprite material"), unlit)) return false;
+    auto* unlit = MakeColored();
+    if (!TestNotNull(TEXT("An unlit material in the particle's colour"), unlit)) return false;
 
     const auto run = [&](const TCHAR* file, bool distortion, bool inUse = false, bool litModel = false) -> bool
     {

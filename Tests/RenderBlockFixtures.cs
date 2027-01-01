@@ -36,7 +36,9 @@ internal static class RenderBlockFixtures
     public static void WriteRibbons(string outputPath, SpawnableGroupPackage adapter)
     {
         // The plain material, as the converter gives it to a ribbon without one.
-        var plain = JsonNode.Parse(SpawnableGroupPackage.Compile(LiberaFx.Tests.MaterialParameterFixtures.CpuRibbon()).RootRenderConfiguration)!["proceduralResources"]!.AsArray().Single()!;
+        var compiled = JsonNode.Parse(SpawnableGroupPackage.Compile(LiberaFx.Tests.MaterialParameterFixtures.CpuRibbon()).RootRenderConfiguration)!;
+        var ribbon = compiled["cpuParticles"]!.AsArray().Single(draw => draw!["kind"]?.GetValue<string>() == "ribbon")!;
+        var plain = compiled["proceduralResources"]!.AsArray().Single(resource => resource!["nodeId"]!.GetValue<string>() == ribbon["proceduralMaterial"]!.GetValue<string>())!;
         byte[] With(bool camera, bool models)
         {
             var root = JsonNode.Parse(adapter.RootRenderConfiguration)!.AsObject();

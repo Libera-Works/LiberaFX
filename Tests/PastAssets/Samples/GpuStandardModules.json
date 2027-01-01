@@ -35,7 +35,7 @@
       "gpuBirthSpread": 1,
       "gpuBurstTriggers": 1,
       "gpuEmitterTransforms": 1,
-      "proceduralResources": 2,
+      "proceduralResources": 3,
       "sortGroups": 1
     }
   },

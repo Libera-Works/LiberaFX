@@ -213,45 +213,6 @@ static UMaterialFunction* makeExposureFunction(const FString& name, FString& err
     return Finish(function, package, error);
 }
 
-static UMaterial* makeSprite(const FString& name, bool additive, FString& error)
-{
-    auto* flipbook = Asset<UMaterialFunction>(MaterialFolder, TEXT("MF_LiberaFlipbook"), error);
-    auto* colorFunction = Asset<UMaterialFunction>(MaterialFolder, TEXT("MF_LiberaColor"), error);
-    if (!flipbook || !colorFunction) return nullptr;
-    auto* package = CreatePackage(*(MaterialFolder + name));
-    auto* material = NewObject<UMaterial>(package, *name, RF_Public | RF_Standalone);
-    material->MaterialDomain = MD_Surface;
-    material->BlendMode = additive ? BLEND_Additive : BLEND_Translucent;
-    material->SetShadingModel(MSM_Unlit);
-    material->TwoSided = true;
-    material->TranslucencyPass = MTP_BeforeDOF;
-    auto graph = FGraph{material, material, nullptr};
-    auto* texture = graph.Add<UMaterialExpressionTextureObjectParameter>();
-    texture->ParameterName = TEXT("Texture");
-    texture->Texture = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
-    texture->AutoSetSampleType();
-    auto* play = graph.Add<UMaterialExpressionMaterialFunctionCall>();
-    play->SetMaterialFunction(flipbook);
-    play->FunctionInputs[0].Input.Connect(0, texture);
-    auto* tint = graph.Add<UMaterialExpressionMaterialFunctionCall>();
-    tint->SetMaterialFunction(colorFunction);
-    auto* texel = graph.Add<UMaterialExpressionMultiply>();
-    texel->A.Connect(0, play);
-    texel->B.Connect(0, tint);
-    auto* rgb = graph.Mask(texel, true, true, true, false);
-    auto* water = WaterFade(material, graph.Scalar(TEXT("MetresPerUnit"), 0.01f), error); // #470
-    if (!water) return nullptr;
-    auto* alpha = graph.Mask(texel, false, false, false, true);
-    // Both blends multiply the light by the opacity themselves.
-    material->GetEditorOnlyData()->EmissiveColor.Connect(0, graph.Light(rgb, alpha));
-    material->GetEditorOnlyData()->Opacity.Connect(0, graph.Multiply(graph.AtMostOne(alpha), graph.Multiply(graph.SoftFade(), water)));
-    material->SetMaterialUsage(MATUSAGE_InstancedStaticMeshes);
-    material->UpdateCachedExpressionData();
-    material->PostEditChange();
-    material->ForceRecompileForRendering(EMaterialShaderPrecompileMode::Synchronous);
-    return Save(package, material, error) ? material : nullptr;
-}
-
 static UMaterial* makeDecal(const FString& name, FString& error)
 {
     auto* package = CreatePackage(*(MaterialFolder + name));
@@ -294,8 +255,6 @@ UObject* MakeSpriteAsset(const FString& name, FString& error)
     if (name == TEXT("MF_LiberaFlipbook")) return makeFlipbookFunction(name, error);
     if (name == TEXT("MF_LiberaLodFade")) return makeLodFadeFunction(name, error);
     if (name == TEXT("MF_LiberaExposure")) return makeExposureFunction(name, error);
-    if (name == TEXT("M_LiberaSprite_Alpha")) return makeSprite(name, false, error);
-    if (name == TEXT("M_LiberaSprite_Additive")) return makeSprite(name, true, error);
     if (name == TEXT("M_LiberaDecal")) return makeDecal(name, error);
     return nullptr;
 }

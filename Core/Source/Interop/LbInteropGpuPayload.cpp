@@ -443,9 +443,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
     full.decalMaxAngle = item->decal.maxAngle;
     full.lightType = static_cast<std::uint32_t>(item->light.type);
     full.lightMaximum = item->light.maximum;
-    full.softDistance = item->soft.distance;
-    full.cameraFadeStart = item->soft.fadeStart;
-    full.cameraFadeLength = item->soft.fadeLength;
     if (item->spriteAnimation)
     {
         full.spriteAnimationVersion = item->spriteAnimation->version;

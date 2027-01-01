@@ -58,7 +58,6 @@ auto PackageRenderRenderer::readCpuMetaball(const draw::Draw& described, const T
         source.material = procedural ? "builtin:procedural-material" : "builtin:engine-material";
         const auto result = prepareSpriteMaterial(source, textureBindings, materialBindings, draw.material);
         if (result != Result::Ok) return result;
-        if (draw.material.engine.is_null() && engine) draw.material.kind = sprites::MaterialKind::Default;
     }
     draw.proceduralMaterial = draw.material.procedural;
     // Fluid 2D outputs bound to this renderer's Engine Material (the GPU payload's generatedDrawBindings).
@@ -98,7 +97,7 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
     }
     else if (draw.material.kind == sprites::MaterialKind::Engine)
     {
-        out.drawMaterial = sprites::makeMaterial(draw.material, draw.sort.viewLayer);
+        out.drawMaterial = sprites::makeMaterial(draw.material);
         if (out.drawMaterial.is_null()) return Result::InvalidArgument;
         auto* shaderMaterial = godot::Object::cast_to<godot::ShaderMaterial>(out.drawMaterial.ptr());
         if (metaball_shaders::declares(out.drawMaterial, "libera_metaball_cpu")) shaderMaterial->set_shader_parameter("libera_metaball_cpu", true);

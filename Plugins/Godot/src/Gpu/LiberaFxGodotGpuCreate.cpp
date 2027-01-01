@@ -71,7 +71,7 @@ auto PackageGpuRenderer::create(const host::EffectPlan& plan, SpawnableHost& hos
             }
             if (!config.model)
             {
-                // The sprite's material (sprite-materials.md): built-in, procedural or a bound Engine Material.
+                // The sprite's material (sprite-materials.md): procedural or a bound Engine Material.
                 const auto read = resolveSpriteMaterial ? resolveSpriteMaterial(config.spriteSource, config.spriteMaterial)
                     : sprites::readMaterial(config.spriteSource, {}, {}, config.spriteMaterial);
                 if (read != Result::Ok)

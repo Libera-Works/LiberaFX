@@ -4221,7 +4221,6 @@
       "summary": "CPU/GPU sprite renderers, sprite editor/composition, atlas and flipbook (cur/next/blend) animation via the sprite material.",
       "paths": [
         "Core/include/liberafx/renderer/Sprite.h",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/M_LiberaSprite_*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Content/Materials/MF_Libera*",
         "Core/Source/Interop/LbInteropParticleSprite.cpp",
         "Core/Source/Interop/LbInteropCpuSpriteGpu.cpp",

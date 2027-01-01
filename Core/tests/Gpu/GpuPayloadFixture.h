@@ -128,7 +128,7 @@ inline auto delivery() -> std::string
     auto metadata = R"({"version":1,"purpose":"SourceExport","runtimeExecuted":false,"particleStride":32,"programId":"p",)"
         R"("contentHash":")" + hash + R"(","capacity":100,"hasSpawnRate":true,"spawnRate":10,)"
         R"("dynamicSpawnRate":false,"unknownKey":[1,2],"kernels":)" + kernels + R"(,"flow":)" + flow + R"(,"resources":[]})";
-    auto renderer = R"({"flowId":"render","renderer":"builtin:sprite","material":"builtin:default-sprite-alpha","sizeScale":2,)"
+    auto renderer = R"({"flowId":"render","renderer":"builtin:sprite","material":"builtin:engine-material","materials":[{"slot":0,"path":"res://sprite.tres"}],"sizeScale":2,)"
         R"("frameBlend":true,"renderGraph":{"base64":")" + base64(renderPacket()) + R"(",)" + renderOperators + R"(,"stride":16,"outputs":)" + spriteOutputs +
         R"(},"target":{"kind":"framebuffer","group":1,"order":3},"bounds":{"mode":"fixed","center":[0,0,0],"extent":[1,2,3]}})";
     auto topology = R"([{"nodeId":")" + row1 + R"(","rule":"trail","trailPoints":8,"maxAge":1,"maxSegment":0,"tailWidth":0,)"

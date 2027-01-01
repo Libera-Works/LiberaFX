@@ -97,7 +97,7 @@ sprite's wired one, is the first view's. Unity's are always the cache's, and a r
 program *reads* LOD Fade is a constant of the program, so it is in the key (Unity) or in the shader (Godot): at most two
 materials for equal other values. What keeps one material per view: a CPU sprite with a Procedural Material in Unreal and
 Godot, whose particle values texture is a material parameter and is in each view's own order; and in Godot a CPU sprite with a
-built-in material or another one that does not read the shared parameter texture (its `libera_sprite_data` and slots are such
+material that does not read the shared parameter texture (its `libera_sprite_data` and slots are such
 parameters too). Each view's copy is a draw of
 its own anyway, so sharing would save a material object and no draw.
 

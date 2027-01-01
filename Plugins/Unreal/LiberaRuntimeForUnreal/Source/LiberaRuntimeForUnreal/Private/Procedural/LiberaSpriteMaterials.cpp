@@ -51,21 +51,9 @@ UStaticMesh* Quad(FString& error)
     return mesh;
 }
 
-UMaterialInterface* Default(bool additive, FString& error)
-{
-    static TStrongObjectPtr<UMaterialInterface> kept[2];
-    return LiberaShippedMaster(kept[additive ? 1 : 0], additive ? TEXT("M_LiberaSprite_Additive") : TEXT("M_LiberaSprite_Alpha"), error);
-}
-
 UMaterialInterface* DefaultDecal(FString& error)
 {
     static TStrongObjectPtr<UMaterialInterface> kept;
     return LiberaShippedMaster(kept, TEXT("M_LiberaDecal"), error);
-}
-
-bool IsDefault(const FString& identity, bool& additive)
-{
-    additive = identity == TEXT("builtin:default-sprite-additive");
-    return additive || identity == TEXT("builtin:default-sprite-alpha");
 }
 }

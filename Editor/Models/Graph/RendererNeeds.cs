@@ -153,7 +153,6 @@ public static class RendererNeeds
             if (PostProcessModules.ReadsBuffer(slot)) extra |= Extra.Distortion;
         }
         var material = RendererInputs.OuterPin(level, node.Id, RendererInputs.MaterialPort) is { } pin ? scope.Materials.GetValueOrDefault(pin) : null;
-        if (material is null && SoftDistance(node) > 0) extra |= Extra.DepthFade;
         if (scope.FluidTargets.Contains(node.Id)) extra |= Extra.Fluid;
         if (material is null || !IsEngineMaterial(material)) return extra;
         if (IsGpuSurface(definition)) extra |= Extra.SurfaceMaterial;
@@ -166,13 +165,11 @@ public static class RendererNeeds
 
     /// <summary>A renderer whose rules look at the material on its pin.</summary>
     internal static bool AsksForMaterial(GraphNodeSnapshot node) =>
-        GraphNodeDefinition.Find(node.Kind) is { RendererCards.Count: > 0 } definition && (IsGpuSurface(definition) || definition.TypeName is "CpuParticleMetaballRenderer" or "CpuParticleRibbonRenderer" || IsDecal(definition) || SoftDistance(node) > 0);
+        GraphNodeDefinition.Find(node.Kind) is { RendererCards.Count: > 0 } definition && (IsGpuSurface(definition) || definition.TypeName is "CpuParticleMetaballRenderer" or "CpuParticleRibbonRenderer" || IsDecal(definition));
 
     private static bool IsSprite(GraphNodeDefinition definition) => definition.TypeName is "CpuParticleSpriteDraw" or "GpuParticleSpriteRenderer";
     private static bool IsGpuSurface(GraphNodeDefinition definition) => definition.TypeName is "GpuParticleMetaballRenderer" or "GpuParticleRibbonRenderer";
     private static bool IsDecal(GraphNodeDefinition definition) => definition.TypeName is "CpuParticleDecalRenderer" or "GpuParticleDecalRenderer";
-    private static double SoftDistance(GraphNodeSnapshot node) =>
-        node.Parameters?.FirstOrDefault(parameter => parameter.Id == "softDistance")?.Value is { ValueKind: JsonValueKind.Number } value ? value.GetDouble() : 0;
 
     /// <summary>
     /// The nodes that show the fluid's texture and nothing without it: renderer cards and materials. A Procedural Material that reads only the

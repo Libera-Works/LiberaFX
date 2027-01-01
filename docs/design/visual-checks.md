@@ -30,24 +30,15 @@ is written.
   - at 3 cm above the ground, soft < 0.6 × hard;
   - at 0.8 m, soft > 0.8 × hard.
 
-## Built-in sprite material (#219, side capture from the other side)
+## Camera fade and a sprite without a material (#219, #647, side capture from the other side)
 
-- At effect z = +6, seen from (0, 1.2, −2) towards (0, 0.4, 6), with no Material connected:
-  - built-in soft: Soft distance 0.6 m, x = −1.5;
-  - built-in hard: both fades off, x = +1.5;
-  - camera fade: Camera fade start 0, length 20 m, x = +4.5 (about 9 m from the camera).
-- Requirements: the soft / hard ones as above; at 0.8 m the camera-fade one is between 0.1 and 0.85 of the hard one.
+- At effect z = +6, seen from (0, 1.2, −2) towards (0, 0.4, 6):
+  - no Material connected, x = +1.5;
+  - a Procedural Material with Camera Fade, start 0, length 20 m, x = +4.5 (about 9 m from the camera).
+- Requirement: at 0.8 m the one that fades is between 0.1 and 0.85 of the plain one.
 
-| Engine | Built-in soft | Camera fade |
-| --- | --- | --- |
-| Godot (mobile, forward_plus) | Pass: soft 0.18 against hard 0.42 near the ground; 1.00 = 1.00 at 0.8 m | Pass: 0.71 of the hard one (sRGB capture) |
-| Unreal Engine 5.9 (D3D12) | Pass: soft 0.230 against hard 0.628; 0.601 = 0.601 at 0.8 m (regenerated `M_LiberaSprite_*`, second run from the saved assets too) | Pass: 0.277 against 0.601 (0.46, linear HDR) |
-| Unity 6.3 URP (DBuffer) | Pass: soft 0.282 against hard 0.792; 1.000 = 1.000 at 0.8 m; the same at render scale 0.5 | Pass: 0.459 of the hard one (9.2 m / 20 m) |
-
-The Unity check now sets the camera's aspect to the capture's. Points are measured after the capture hands the camera
-back to the screen, whose batchmode aspect differs. Without this, the camera-fade sprite at x = +4.5 was sampled
-outside its quad. With the fixed aspect, the procedural side view reads soft 0.094 against hard 0.266 near the ground
-and 0.365 = 0.365 at 0.8 m; the points moved, the pass/fail rules did not.
+Points are measured with the capture's aspect: the camera back on the screen has another one in batchmode, and the sprite
+at x = +4.5 was once sampled outside its quad.
 
 ## HDR ribbon colours (#223, top-down capture)
 
@@ -76,7 +67,7 @@ and 0.365 = 0.365 at 0.8 m; the points moved, the pass/fail rules did not.
 
 - Eight particle systems in a row at effect y = 20 (out of the other views), x = −7 … +7 every 2 m: CPU and GPU, each
   with Sort particles No, and View depth with Exact, Cells (4 per axis) and Buckets (16). Each is two alpha-blended
-  sprites (alpha 0.5, built-in sprite material) on one line of sight: a blue one at z = +1 born first and a red one at
+  sprites (alpha 0.5, no material) on one line of sight: a blue one at z = +1 born first and a red one at
   z = −1 born second. The GPU renderers' Fixed box is centred on their pair (extent 1, 1, 1.5 m).
 - Camera: orthographic at effect (0, 20, 12) looking along −z, so the blue sprite is the near one.
 - Read: the mean colour of a 7 × 7 pixel patch at each pair's centre; margin = blue − red.

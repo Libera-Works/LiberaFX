@@ -163,8 +163,8 @@ internal static class GpuParticleEditorTests
         Check(vm.State.Program.Flow.Count == 3, "GPU flow starter");
         var render = vm.State.Program.Flow.Single(f => f.Kind == FlowKind.RenderSprite);
         Check(render.Resource is null && vm.State.ResourceAssetPaths.Count == 0 &&
-            vm.State.RendererSettings[render.Id] is { SizeScale: 1, Material: "builtin:default-sprite-alpha" },
-            "New GPU starter uses canonical metres and the built-in sprite material, with no texture of its own");
+            vm.State.RendererSettings[render.Id] is { SizeScale: 1 },
+            "New GPU starter uses canonical metres, with no texture of its own");
         var spawn = vm.State.Program.Flow.Single(flow => flow.Kind == FlowKind.Spawn);
         Check(spawn.SpawnShape?.Kind == GpuSpawnShapeKind.Point,
             "New GPU Spawn explicitly exposes Point independently of the billboard renderer");
@@ -203,29 +203,9 @@ internal static class GpuParticleEditorTests
         vm.Change(state => state with { RendererSettings = new() { [render.Id] = state.RendererSettings[render.Id] with { SizeScale = 120 } } });
         var rendererDelivery = GpuProgramDeliveryService.Create(new([graph.CreateSnapshot().Nodes.Single(n => n.Id == container.Id)], []), 76).Single();
         Check(rendererDelivery.RendererBindingsVersion == LiberaFx.Models.FormatVersions.GpuRendererBindings &&
-            rendererDelivery.RendererBindings.Single() is { Renderer: "builtin:sprite", Material: "builtin:default-sprite-alpha", SizeScale: 120,
+            rendererDelivery.RendererBindings.Single() is { Renderer: "builtin:sprite", SizeScale: 120,
                 RenderGraph: { Stride: 15, Outputs.Count: 5 } },
-            "Authored GPU material and draw size reach live/export renderer bindings with the compiled Render Graph");
-        Check(rendererDelivery.RendererBindings.Single().SoftParticles is null, "A GPU sprite has no soft particles by default");
-        {
-            // #219 the built-in material's soft particles and camera fade reach the binding (metres).
-            var gpuNode = graph.CreateSnapshot().Nodes.Single(n => n.Id == container.Id);
-            var softNode = gpuNode with
-            {
-                ChildGraph = gpuNode.ChildGraph! with
-                {
-                    Nodes = gpuNode.ChildGraph.Nodes.Select(node => !GpuRenderGraph.IsRenderer(node.Kind) ? node : node with
-                    {
-                        Parameters = [.. node.Parameters ?? [],
-                            new(LiberaFx.Services.Sprite.SpriteSoftParticles.DistanceId, "float", JsonSerializer.SerializeToElement(.4)),
-                            new(LiberaFx.Services.Sprite.SpriteSoftParticles.FadeLengthId, "float", JsonSerializer.SerializeToElement(7d))]
-                    }).ToArray()
-                }
-            };
-            var softDelivery = GpuProgramDeliveryService.Create(new([softNode], []), 77).Single();
-            Check(softDelivery.RendererBindings.Single().SoftParticles is { Distance: .4, CameraFadeStart: 0, CameraFadeLength: 7 },
-                "A GPU sprite's Soft distance and Camera fade reach its renderer binding");
-        }
+            "Authored GPU draw size reaches live/export renderer bindings with the compiled Render Graph");
         GpuRenderGraphChecks(graph, container.Id, render.Id);
         history.Undo();
         Check(vm.State.RendererSettings[render.Id] == new GpuRendererSettings(SizeScale: 1),

@@ -101,59 +101,12 @@ struct FGraph
         node->B.Connect(0, b);
         return node;
     }
-    // #548: Unreal blends with an opacity of at most 1. What is above goes into the light, and the fades multiply what is left.
-    UMaterialExpression* Light(UMaterialExpression* rgb, UMaterialExpression* alpha)
-    {
-        auto* over = Add<UMaterialExpressionMax>();
-        over->A.Connect(0, alpha);
-        over->ConstB = 1;
-        return Multiply(rgb, over);
-    }
-    UMaterialExpression* AtMostOne(UMaterialExpression* alpha)
-    {
-        auto* rest = Add<UMaterialExpressionMin>();
-        rest->A.Connect(0, alpha);
-        rest->ConstB = 1;
-        return rest;
-    }
     UMaterialExpression* Scalar(const TCHAR* name, float value)
     {
         auto* node = Add<UMaterialExpressionScalarParameter>();
         node->ParameterName = FName(name);
         node->DefaultValue = value;
         return node;
-    }
-    // #219 soft particles and camera fade of the built-in sprite material (soft-particles.md): what its alpha is
-    // multiplied by. Scalar parameters SoftDistance, CameraFadeStart and CameraFadeLength are metres (0 = that fade
-    // off, the default); MetresPerUnit is 1 / the effect's units per metre (#162), as on the procedural masters.
-    UMaterialExpression* SoftFade()
-    {
-        auto* fade = Add<UMaterialExpressionCustom>();
-        fade->Inputs.Reset();
-        fade->OutputType = CMOT_Float1;
-        fade->Description = TEXT("LiberaSoftFade");
-        const auto input = [&](const TCHAR* name, UMaterialExpression* value)
-        {
-            auto entry = FCustomInput{};
-            entry.InputName = FName(name);
-            entry.Input.Connect(0, value);
-            fade->Inputs.Add(entry);
-        };
-        auto* distance = Add<UMaterialExpressionDistance>();
-        distance->A.Connect(0, Add<UMaterialExpressionWorldPosition>());
-        distance->B.Connect(0, Add<UMaterialExpressionCameraPositionWS>());
-        input(TEXT("SceneDepth"), Add<UMaterialExpressionSceneDepth>());
-        input(TEXT("PixelDepth"), Add<UMaterialExpressionPixelDepth>());
-        input(TEXT("CameraDistance"), distance);
-        input(TEXT("MetresPerUnit"), Scalar(TEXT("MetresPerUnit"), 0.01f));
-        input(TEXT("SoftDistance"), Scalar(TEXT("SoftDistance"), 0));
-        input(TEXT("CameraFadeStart"), Scalar(TEXT("CameraFadeStart"), 0));
-        input(TEXT("CameraFadeLength"), Scalar(TEXT("CameraFadeLength"), 0));
-        fade->Code = TEXT("float fade=1.0;"
-            "if(SoftDistance>0.0)fade*=saturate(max(SceneDepth-PixelDepth,0.0)*MetresPerUnit/SoftDistance);"
-            "if(CameraFadeLength>0.0)fade*=saturate((CameraDistance*MetresPerUnit-CameraFadeStart)/CameraFadeLength);"
-            "return fade;");
-        return fade;
     }
     void Output(const TCHAR* name, UMaterialExpression* value, int32 order)
     {

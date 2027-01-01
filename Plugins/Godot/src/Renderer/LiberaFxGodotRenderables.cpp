@@ -133,8 +133,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     }
     else
     {
-        out.drawMaterial = sprites::makeMaterial(draw.material, draw.sort.viewLayer,
-            coordinates_.unitsPerMetre > 0.0 ? 1.0 / coordinates_.unitsPerMetre : 1.0);
+        out.drawMaterial = sprites::makeMaterial(draw.material);
         out.spriteMaterial = godot::Ref<godot::ShaderMaterial>(out.drawMaterial);
     }
     if (out.drawMaterial.is_null()) return Result::InvalidArgument;

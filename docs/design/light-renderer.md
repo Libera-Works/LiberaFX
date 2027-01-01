@@ -450,7 +450,7 @@ in the card's unit, on **whatever the camera sees behind it**. So:
 - It has no falloff and does not know the direction of the surface.
 - **It does not light the floor in its shape.** A beam above a floor lights the pixels exactly behind the beam, and these are mostly hidden by the beam itself. If the camera moves, the light slides over the scene.
 - It is right where the renderer lies **close to the surface**: rune light, caustics or a glowing crack as a flat sprite just above the floor. Against a decal it has two gains: it takes the colour of the surface, and
-  it joins the sum. "Only near its depth" is therefore the useful meaning. The material can do that already (Depth Fade, Soft distance); without it, a new user would light the far wall by mistake.
+  it joins the sum. "Only near its depth" is therefore the useful meaning. The material can do that already (Depth Fade); without it, a new user would light the far wall by mistake.
 - **A beam that lights the floor** is done with the card: particles along the beam, each a sphere light. This needs nothing new and keeps the decision "sphere only".
 
 **Recommended: C, in this order.** The card stays as it is. Stage 2 builds the sum as an internal target of its own, with a name that no project slot may take ("Light"), but offers it nowhere. Opening it to other renderers is

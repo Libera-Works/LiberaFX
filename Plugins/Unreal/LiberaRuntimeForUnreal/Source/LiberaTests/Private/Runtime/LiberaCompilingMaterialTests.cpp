@@ -463,7 +463,7 @@ bool FLiberaMaterialsOnDemandTest::RunTest(const FString&)
     auto* camera = NewObject<UCameraComponent>(capture.Actor);
     camera->SetWorldTransform(capture.Actor->GetActorTransform());
     camera->RegisterComponent();
-    // An effect with the shipped sprite materials, each a copy that adds green.
+    // An effect whose sprite has a green material of its own.
     auto bytes = TArray<uint8>{};
     const TStrongObjectPtr<ULiberaSpawnableAsset> package(NewObject<ULiberaSpawnableAsset>());
     if (!TestTrue(TEXT("Read plain-cpu-sprite.lfxp"), FFileHelper::LoadFileToArray(bytes, *FPaths::Combine(directory, TEXT("plain-cpu-sprite.lfxp")))) ||
@@ -471,17 +471,7 @@ bool FLiberaMaterialsOnDemandTest::RunTest(const FString&)
     for (const auto additive : {false, true})
     {
         const auto name = FString(additive ? TEXT("The additive sprite") : TEXT("The alpha sprite"));
-        auto error = FString{};
-        auto* shipped = Cast<UMaterial>(LiberaSpriteMaterials::Default(additive, error));
-        if (!TestNotNull(*(name + TEXT(" is shipped: ") + error), shipped)) return false;
-        const TStrongObjectPtr<UMaterial> material(DuplicateObject<UMaterial>(shipped, GetTransientPackage()));
-        auto* sum = NewObject<UMaterialExpressionAdd>(material.Get());
-        material->GetExpressionCollection().AddExpression(sum);
-        auto& emissive = material->GetEditorOnlyData()->EmissiveColor;
-        sum->A.Connect(emissive.OutputIndex, emissive.Expression);
-        sum->B.Connect(0, NewGreen(*material)); // the fixture's particle is black
-        emissive.Connect(0, sum);
-        material->PostEditChange();
+        const TStrongObjectPtr<UMaterial> material(NewMaterial(additive ? BLEND_Additive : BLEND_Translucent));
         LiberaCompilingMaterials::PrepareMaster(*material);
         auto* effect = NewEffect(*world);
         effect->Package = package.Get();

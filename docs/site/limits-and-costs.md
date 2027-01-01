@@ -98,7 +98,7 @@ particles, so it cannot fix crossed quads or particles that cut through each oth
 
 ### Large transparent sprites
 
-A [Procedural Material](procedural-resources.md) works out its picture again for every pixel, so a large transparent sprite, or many that overlap, costs far more with one than without: when the look allows it, leave the sprite renderer's **Material** pin unconnected, and it draws with the plain built-in sprite.
+A [Procedural Material](procedural-resources.md) works out its picture again for every pixel, so a large transparent sprite, or many that overlap, costs more with every operation in it: when the look allows it, leave the sprite renderer's **Material** pin unconnected. The sprite is then a plain square in its colour, the cheapest picture there is.
 
 ### Scene depth for CPU particles
 

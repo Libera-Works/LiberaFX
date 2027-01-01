@@ -205,21 +205,8 @@ auto sprite(const BlockReader& in, const Record& item, const std::string& path, 
     draw.kind = Kind::Sprite;
     if (!common(in, item, path, draw)) return false;
     draw.material = in.string(item.material);
-    if (draw.material.empty()) return in.fail(path, "a sprite names its material");
-    if (draw.material == "builtin:default-sprite-additive")
-        return in.fail(path, "only a material decides how it blends now; export the effect again");
-    if (const auto* soft = in.row(item.softParticles))
-    {
-        // #219: only the built-in default sprite material fades; the compiler writes it for no other.
-        draw.soft.distance = soft->distance;
-        draw.soft.fadeStart = soft->cameraFadeStart;
-        draw.soft.fadeLength = soft->cameraFadeLength;
-        if (!draw.soft.valid())
-            return in.fail(path + ".softParticles",
-                "needs distance 0..100, cameraFadeStart 0..10000 and cameraFadeLength 0..10000 (metres)");
-        if (draw.material != "builtin:default-sprite-alpha")
-            return in.fail(path + ".softParticles", "only a sprite drawn with the built-in default material has softParticles");
-    }
+    if (draw.material != "builtin:engine-material" && (draw.material != "builtin:procedural-material" || !draw.proceduralMaterial))
+        return in.fail(path, "a sprite needs a Procedural Material or an Engine Material; export the effect again");
     if (!in.reader.renderGraph(path, Kind::Sprite, draw) || !cpuRendererGpu(in, item, path, draw, gpu_payload::RendererKind::Sprite) ||
         !detail::materialParameters(in, item, path, true, draw.renderGraph->stride(), draw.materialParameters) || !drawResources(in, item, path, draw))
         return false;

@@ -94,7 +94,7 @@ namespace LiberaFx.Unity
         static void ValidateMaterial(Material material, LiberaGpuProgram next)
         {
             // A GPU Model Renderer draws with its model's materials (ConfigureModel); a sprite with its
-            // Engine Material, or the built-in default sprite material when none is given.
+            // Engine Material; none when it has a Procedural Material.
             if (next.IsModel && material != null) throw new ArgumentException("A GPU model renderer takes no sprite material.");
             if (material != null && (material.shader == null || !material.shader.isSupported))
                 throw new ArgumentException("The sprite material shader is unsupported.");
@@ -224,7 +224,7 @@ namespace LiberaFx.Unity
                 stepTextures[slot] = slot < metadata.resources.Length && metadata.resources[slot].kind == "Texture2D" ? slotTextures[slot] : null;
             ReleaseBlend(); // #250: a new program has its own capacity; the next frame allocates again
             properties = CreateProperties(resources);
-            if (!next.IsModel) ConfigureSprite(new LiberaFxPreparedSpriteMaterial { engineMaterial = material }, null);
+            if (!next.IsModel && material) ConfigureSprite(new LiberaFxPreparedSpriteMaterial { engineMaterial = material }, null);
             ConfigureSpriteAnimation(null);
             effectToWorld = drawRows = Matrix4x4.identity;
             drawTransformConnected = false;
@@ -253,7 +253,7 @@ namespace LiberaFx.Unity
         }
 
         // Each scope owns a separate buffer set and is stepped only by its LiberaFxEffect, never by Unity's global frame delta.
-        // material: a sprite's Engine Material (null: the built-in default sprite material). A Spawnable scope then sets the sprite's own material with ConfigureSprite.
+        // material: a sprite's Engine Material (null: a Procedural Material). A Spawnable scope then sets the sprite's own material with ConfigureSprite.
         public void ConfigureForSpawnable(LiberaGpuProgram next, Material material, LiberaGpuTextureBinding[] bindings,
             uint seed, float rate, float sizeScale = 1, LiberaGpuParticleRuntime particlesOf = null)
         {

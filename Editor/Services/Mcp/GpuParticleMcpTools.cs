@@ -102,7 +102,6 @@ public sealed class GpuParticleMcpTools
                 ? $"{support.Is}: {then}" : support.Is)),
         textGrammar = "Restricted original typed DSL: let, @Attribute assignment, param(\"deltaTime\"), float2/3/4 constructors, registered math. Not VEX/HLSL.",
         editActions = FluidEditing.Actions,
-        billboardMaterials = new[] { "builtin:default-sprite-alpha" },
         builtinTextures = new[] { "builtin:white" },
         editSchema = new
         {

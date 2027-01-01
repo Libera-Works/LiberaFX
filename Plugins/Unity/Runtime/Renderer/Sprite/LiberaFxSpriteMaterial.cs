@@ -8,25 +8,19 @@ namespace LiberaFx.Unity
 {
     // A sprite's material (docs/design/sprite-materials.md): a sprite is a model renderer drawing the
     // built-in unit quad (corners at +-0.5, normal -z) by procedural instancing. Its look is its material
-    // only: the built-in default sprite material of the blend mode (Resources/LiberaSprite.shader, texture
-    // parameter "Texture" = _MainTex, white when unbound), a Procedural Material (the same shader running
-    // the pixel program) or an Engine Material, whose shader includes LiberaSprite.hlsl
+    // only: a Procedural Material (Resources/LiberaSprite.shader running its pixel program) or an Engine
+    // Material, whose shader includes LiberaSprite.hlsl
     // (#pragma instancing_options procedural:LiberaSpriteSetup).
     internal sealed class LiberaFxPreparedSpriteMaterial
     {
-        internal const string DefaultAlpha = "builtin:default-sprite-alpha", DefaultAdditive = "builtin:default-sprite-additive",
-            Procedural = "builtin:procedural-material", Engine = "builtin:engine-material";
-        internal bool additive;
-        // null: the built-in sprite shader (default or procedural).
+        internal const string Procedural = "builtin:procedural-material", Engine = "builtin:engine-material";
+        // null: a Procedural Material.
         internal Material engineMaterial;
         internal string proceduralMaterial;
         internal int[] texturePropertyIds = Array.Empty<int>();
         internal Texture[] textureValues = Array.Empty<Texture>();
         internal int[] parameterPropertyIds = Array.Empty<int>();
         internal float[][] parameterDefaults = Array.Empty<float[]>();
-        // #219 the built-in default material's soft particle distance and camera fade (start, length), metres; 0 = off.
-        internal float softDistance, cameraFadeStart, cameraFadeLength;
-        internal bool SoftEnabled => softDistance > 0f || cameraFadeLength > 0f;
         // The first bound texture (the flipbook atlas a Sprite editor animation was authored on).
         internal Texture FirstTexture => textureValues.Length > 0 ? textureValues[0] : null;
     }
@@ -35,15 +29,12 @@ namespace LiberaFx.Unity
     internal sealed class LiberaFxSpriteMaterialInstance : IDisposable
     {
         internal static readonly int InstancesId = Shader.PropertyToID("_LiberaSpriteInstances"),
-            CustomId = Shader.PropertyToID("_LiberaSpriteCustom"),
-            SoftDistanceId = Shader.PropertyToID("_LiberaSoftDistance"), CameraFadeId = Shader.PropertyToID("_LiberaCameraFade"),
-            MetresPerUnitId = Shader.PropertyToID("_LiberaMetresPerUnit");
+            CustomId = Shader.PropertyToID("_LiberaSpriteCustom");
         internal Material material { get; private set; }
         internal LiberaFxProceduralResource procedural { get; private set; }
 
-        // metresPerUnit: 1 / the effect's units per metre (#162), for the built-in material's soft particles and camera fade.
         internal LiberaFxSpriteMaterialInstance(LiberaFxPreparedSpriteMaterial prepared, bool gpu,
-            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, float metresPerUnit = 1f)
+            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources)
         {
             if (prepared.engineMaterial)
             {
@@ -60,32 +51,14 @@ namespace LiberaFx.Unity
             var shader = Resources.Load<Shader>("LiberaSprite");
             if (!shader || !shader.isSupported)
                 throw new NotSupportedException("Sprites require the Libera FX sprite shader (Resources/LiberaSprite.shader).");
-            var constants = new List<LiberaFxSharedMaterials.Constant>();
-            if (!string.IsNullOrEmpty(prepared.proceduralMaterial))
-            {
-                if (proceduralResources == null || !proceduralResources.TryGetValue(prepared.proceduralMaterial, out var producer) ||
-                    producer.definition?.kind != "ProceduralMaterial")
-                    throw new InvalidOperationException("Sprite procedural material is outside this resource scope.");
-                procedural = producer;
-                constants.Add(LiberaFxLodFade.ReadsConstant(producer.ReadsLodFade));
-            }
-            else if (prepared.SoftEnabled)
-            {
-                // #219 (soft-particles.md): the fade multiplies the sprite's alpha; the scene depth is read once
-                // LiberaFxSoftParticles marks it ready.
-                constants.Add(new LiberaFxSharedMaterials.Constant(SoftDistanceId, prepared.softDistance));
-                constants.Add(new LiberaFxSharedMaterials.Constant(CameraFadeId, new Vector4(prepared.cameraFadeStart, prepared.cameraFadeLength, 0f, 0f)));
-                constants.Add(new LiberaFxSharedMaterials.Constant(MetresPerUnitId, metresPerUnit));
-                if (prepared.softDistance > 0f) LiberaFxSoftParticles.Request();
-            }
-            if (procedural != null) constants.AddRange(LiberaFxSharedMaterials.Blend(procedural.definition));
-            else
-            {
-                constants.Add(new LiberaFxSharedMaterials.Constant("_SrcBlend", (float)BlendMode.SrcAlpha));
-                constants.Add(new LiberaFxSharedMaterials.Constant("_DstBlend", (float)(prepared.additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha)));
-            }
+            if (proceduralResources == null || !proceduralResources.TryGetValue(prepared.proceduralMaterial, out var producer) ||
+                producer.definition?.kind != "ProceduralMaterial")
+                throw new InvalidOperationException("Sprite procedural material is outside this resource scope.");
+            procedural = producer;
+            var constants = new List<LiberaFxSharedMaterials.Constant> { LiberaFxLodFade.ReadsConstant(producer.ReadsLodFade) };
+            constants.AddRange(LiberaFxSharedMaterials.Blend(procedural.definition));
             material = LiberaFxSharedMaterials.Of(shader, "Libera FX Sprite", gpu ? "LIBERA_GPU_SPRITE" : null, constants.ToArray());
-            if (procedural != null) LiberaFxSharedMaterials.Blended(material, procedural.definition);
+            LiberaFxSharedMaterials.Blended(material, procedural.definition);
             material.enableInstancing = true;
         }
 
@@ -117,19 +90,12 @@ namespace LiberaFx.Unity
     {
         // A sprite's material choice, read the same way for CPU and GPU
         // (rendererBindingsVersion 1) sprites.
-        // soft: #219 the built-in default material's soft distance, camera fade start and length (Core checked them).
         private LiberaFxPreparedSpriteMaterial ResolveSpriteMaterial(string material, string proceduralMaterial,
-            LiberaFxRenderMaterialPayload[] slots, LiberaFxRenderTexturePayload[] textures, LiberaFxRenderInputPayload[] inputs, string context,
-            Vector3 soft = default)
+            LiberaFxRenderMaterialPayload[] slots, LiberaFxRenderTexturePayload[] textures, LiberaFxRenderInputPayload[] inputs, string context)
         {
             var prepared = new LiberaFxPreparedSpriteMaterial();
             switch (material)
             {
-                case LiberaFxPreparedSpriteMaterial.DefaultAlpha:
-                    prepared.softDistance = (float)soft.x;
-                    prepared.cameraFadeStart = (float)soft.y;
-                    prepared.cameraFadeLength = (float)soft.z;
-                    return prepared;
                 case LiberaFxPreparedSpriteMaterial.Procedural:
                     if (!TryCanonicalGuid(proceduralMaterial, out var procedural))
                         throw new InvalidOperationException(context + " uses a procedural material without its Procedural Material.");
@@ -143,32 +109,17 @@ namespace LiberaFx.Unity
             if (slots == null || slots.Length != 1 || slots[0] == null || slots[0].slot != 0 || string.IsNullOrWhiteSpace(slots[0].path))
                 throw new InvalidOperationException(context + " needs exactly one Engine Material in slot zero.");
             var path = slots[0].path;
-            // An Engine Material node on the built-in default sprite material: the built-in shader, whose
-            // texture parameter "Texture" is _MainTex.
-            var builtIn = path == LiberaFxPreparedSpriteMaterial.DefaultAlpha || path == LiberaFxPreparedSpriteMaterial.DefaultAdditive;
-            LiberaFxUnityMaterialBinding binding = null;
-            if (builtIn) prepared.additive = path == LiberaFxPreparedSpriteMaterial.DefaultAdditive;
-            else if (!materials.TryGetValue(path, out binding) || !binding.material)
+            if (!materials.TryGetValue(path, out var binding) || !binding.material)
                 throw new InvalidOperationException("No Unity Material binding exists for sprite material '" + path + "'.");
-            else prepared.engineMaterial = binding.material;
+            prepared.engineMaterial = binding.material;
             var textureIds = new List<int>();
             var textureValues = new List<Texture>();
             foreach (var texture in textures ?? Array.Empty<LiberaFxRenderTexturePayload>())
             {
                 if (texture == null || string.IsNullOrEmpty(texture.name) && string.IsNullOrEmpty(texture.path)) continue;
                 ValidateUnityAssociation(texture.association, texture.index);
-                string property;
-                if (builtIn)
-                {
-                    if (texture.name != "Texture")
-                        throw new InvalidOperationException("The built-in sprite material has only the texture parameter 'Texture'.");
-                    property = "_MainTex";
-                }
-                else
-                {
-                    property = ResolveMappedProperty(binding, binding.material, texture.name, texture.slot, "texture");
-                    ValidateMappedPropertyType(binding.material, property, texture.name, "texture");
-                }
+                var property = ResolveMappedProperty(binding, binding.material, texture.name, texture.slot, "texture");
+                ValidateMappedPropertyType(binding.material, property, texture.name, "texture");
                 if (string.IsNullOrEmpty(texture.path)) continue;
                 if (!renderAssets.TryGetValue(texture.path, out var asset) || !asset.texture)
                     throw new InvalidOperationException("No Unity Texture binding exists for sprite material texture '" + texture.path + "'.");
@@ -182,7 +133,6 @@ namespace LiberaFx.Unity
             foreach (var input in inputs ?? Array.Empty<LiberaFxRenderInputPayload>())
             {
                 if (input?.materialParameter == null || string.IsNullOrEmpty(input.materialParameter.name)) continue;
-                if (builtIn) throw new InvalidOperationException("The built-in sprite material has no parameters.");
                 var kind = input.defaults != null && input.defaults.Length == 1 ? "scalar" : "vector";
                 ValidateUnityAssociation(input.materialParameter.association, input.materialParameter.index);
                 var property = ResolveMappedProperty(binding, binding.material, input.materialParameter.name, input.materialParameter.slot, kind);

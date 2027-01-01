@@ -117,7 +117,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             }
             else if (emitter.spriteMaterial.kind == sprites::MaterialKind::Engine && emitter.spriteMaterial.engine.is_valid())
             {
-                const auto engine = sprites::makeMaterial(emitter.spriteMaterial, emitter.sort.viewLayer);
+                const auto engine = sprites::makeMaterial(emitter.spriteMaterial);
                 if (metaball_shaders::fetchesGpuSurface(engine))
                 {
                     material = godot::Ref<godot::ShaderMaterial>(godot::Object::cast_to<godot::ShaderMaterial>(engine.ptr()));

@@ -78,7 +78,7 @@ bool FLiberaShippedMasters::LoadAll(FString& error)
             }
         }
     }
-    // Sprites through materials: the procedural sprite masters and the built-in sprite materials.
+    // Sprites through materials: the procedural sprite masters.
     for (const auto blend : {Blend::Alpha, Blend::Additive, Blend::Opaque, Blend::Masked})
     {
         for (const auto doubleSided : {false, true})
@@ -90,12 +90,6 @@ bool FLiberaShippedMasters::LoadAll(FString& error)
                 keep(procedural);
             }
         }
-    }
-    for (const auto additive : {false, true})
-    {
-        auto* sprite = LiberaSpriteMaterials::Default(additive, error);
-        if (!sprite) return false;
-        keep(sprite);
     }
     auto* decal = LiberaSpriteMaterials::DefaultDecal(error);
     if (!decal) return false;

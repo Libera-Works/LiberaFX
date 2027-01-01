@@ -60,9 +60,6 @@ internal static class NotDrawnRuleTests
     private static void Renderers()
     {
         Same("a sprite on the screen", Needs(Sprite), "cpuSprites");
-        Same("a soft sprite", Needs(Sprite, values: ("softDistance", 0.5)), "cpuSprites", "depthFade");
-        Same("a sprite whose soft distance is 0", Needs(Sprite, values: ("softDistance", 0)), "cpuSprites");
-        Same("a soft sprite with a material", Needs(Sprite, Node("ProceduralMaterial"), values: ("softDistance", 0.5)), "cpuSprites");
         var before = RenderTargets.Current;
         try
         {

@@ -791,16 +791,15 @@ void countedParts()
     chain.topologyDraws[0].renderGraph->registers = 7;
     chain.topologyDraws[0].renderGraph->stride = 12;
     LIBERAFX_CHECK(gpu::programBytes(chain) == kLbParticles + 10 * 52 + 64 + 10 * 19 * 4);
-    // Each renderer has a Render Graph of its own; not one that is off at the Feature Level.
+    // Each renderer has a Render Graph of its own.
     auto drawn = system();
-    drawn.renderers.resize(3);
+    drawn.renderers.resize(2);
     for (auto& renderer : drawn.renderers)
     {
         renderer.renderGraph.packet.resize(64);
         renderer.renderGraph.registers = 9;
         renderer.renderGraph.stride = 16;
     }
-    drawn.renderers[2].leftOut = true;
     LIBERAFX_CHECK(gpu::programBytes(drawn) == kLbParticles + 10 * 2 * (9 + 16) * 4);
     // A rule graph: two points a particle, its registers and results, two ranks a particle and their number.
     auto custom = system();

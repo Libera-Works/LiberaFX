@@ -537,10 +537,7 @@ public static partial class CpuParticleCompilationTests
             var animationDraw = Node("CpuParticleSpriteDraw",
                 Parameter("spriteData", "spriteData", animation),
                 Parameter("frameBlend", "bool", true),
-                Parameter("drawScale", "float", 2d),
-                Parameter(SpriteSoftParticles.DistanceId, "float", .5),
-                Parameter(SpriteSoftParticles.FadeStartId, "float", 2d),
-                Parameter(SpriteSoftParticles.FadeLengthId, "float", 3d));
+                Parameter("drawScale", "float", 2d));
             var supported = testGraph with
             {
                 Nodes = testGraph.Nodes.Select(node => node.Id != system.Id ? node : system with
@@ -559,33 +556,21 @@ public static partial class CpuParticleCompilationTests
                     draws[0].GetProperty("renderGraph").GetString()!.Length > 0 &&
                     draws[0].GetProperty("drawScale").GetDouble() == 1 &&
                     !draws[0].TryGetProperty("blendMode", out _) &&
-                    draws[0].GetProperty("material").GetString() == "builtin:default-sprite-alpha" &&
+                    draws[0].GetProperty("material").GetString() == SpriteMaterial.Procedural &&
                     !draws[0].TryGetProperty("assetPath", out _) && !draws[0].TryGetProperty("frameBlend", out _) &&
-                    !draws[0].TryGetProperty("softParticles", out _) &&
                     draws[0].GetProperty("spriteAnimation").ValueKind == JsonValueKind.Null,
                     "CPU Sprite Draw metadata changed.");
                 Require(draws[1].GetProperty("systemNodeId").GetGuid() == system.Id &&
                     draws[1].GetProperty("renderGraph").GetString()!.Length > 0 &&
                     draws[1].GetProperty("drawScale").GetDouble() == 2 &&
-                    draws[1].GetProperty("material").GetString() == "builtin:default-sprite-alpha" &&
+                    draws[1].GetProperty("material").GetString() == SpriteMaterial.Procedural &&
                     draws[1].GetProperty("frameBlend").GetBoolean() &&
                     draws[1].GetProperty("spriteAnimation").GetProperty("partCount").GetInt32() == 1,
                     "A CPU Sprite renderer with sprite data must deliver its animation and frame blending.");
-                // #219 the built-in material's soft particles and camera fade, in metres.
-                var soft = draws[1].GetProperty("softParticles");
-                Require(soft.GetProperty("distance").GetDouble() == .5 && soft.GetProperty("cameraFadeStart").GetDouble() == 2 &&
-                    soft.GetProperty("cameraFadeLength").GetDouble() == 3, "A CPU Sprite renderer must deliver its soft particles.");
+                // #647: neither has a material, so both draw with one plain Procedural Material: white, blended as alpha.
+                Require(draws[0].GetProperty("proceduralMaterial").GetGuid() == draws[1].GetProperty("proceduralMaterial").GetGuid() &&
+                    root.GetProperty("proceduralResources").EnumerateArray().Count(resource => resource.GetProperty("nodeId").GetGuid() == draws[0].GetProperty("proceduralMaterial").GetGuid()) == 1, "Sprites without a material share one plain Procedural Material.");
             }
-            // #219: the settings belong to the built-in material and stay in range.
-            Require(SpriteSoftParticles.Resolve([Parameter(SpriteSoftParticles.FadeStartId, "float", 5d)], SpriteMaterial.DefaultAlpha, "S") is null,
-                "A camera fade start without a length is off.");
-            Reject(() => SpriteSoftParticles.Resolve([Parameter(SpriteSoftParticles.DistanceId, "float", 1d)], SpriteMaterial.Procedural, "S"),
-                "Soft distance on a Procedural Material sprite");
-            Reject(() => SpriteSoftParticles.Resolve([Parameter(SpriteSoftParticles.DistanceId, "float", 101d)], SpriteMaterial.DefaultAlpha, "S"),
-                "Soft distance over 100 m");
-            Reject(() => SpriteSoftParticles.Resolve([Parameter(SpriteSoftParticles.FadeLengthId, "float", -1d)], SpriteMaterial.DefaultAlpha, "S"),
-                "A negative camera fade length");
-
             // Register a real project definition, not an unrecognized string that
             // IsRenderer would filter out before it reaches the compiler.
             var typeId = Guid.NewGuid();

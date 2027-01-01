@@ -23,12 +23,6 @@
 
 namespace liberafx::godot_adapter::sprites {
 namespace {
-auto isDefault(const godot::String& path, bool& additive) -> bool
-{
-    additive = path == "builtin:default-sprite-additive";
-    return additive || path == "builtin:default-sprite-alpha";
-}
-
 auto mode(surface::Blend blend) -> godot::String
 {
     return godot::String("shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled") + surface::renderModes(blend) + ";\n" +
@@ -93,12 +87,6 @@ auto readMaterial(const MaterialSource& item, const TextureLookup& textures, con
 {
     out = MaterialChoice{};
     const auto material = godot::String::utf8(item.material.c_str());
-    if (isDefault(material, out.additive))
-    {
-        out.kind = MaterialKind::Default;
-        out.soft = item.soft;
-        return Result::Ok;
-    }
     if (material == "builtin:procedural-material")
     {
         if (item.procedural.empty()) return Result::InvalidBinary;
@@ -112,11 +100,8 @@ auto readMaterial(const MaterialSource& item, const TextureLookup& textures, con
     if (item.materials.size() != 1 || item.materials[0].slot != 0 || item.materials[0].path.empty())
         return Result::InvalidBinary;
     const auto path = godot::String::utf8(item.materials[0].path.c_str());
-    if (!isDefault(path, out.additive))
-    {
-        out.engine = materials ? materials(path) : godot::Ref<godot::Material>{};
-        if (out.engine.is_null()) return Result::InvalidArgument;
-    }
+    out.engine = materials ? materials(path) : godot::Ref<godot::Material>{};
+    if (out.engine.is_null()) return Result::InvalidArgument;
     // Textures and parameters are shader parameters: a non-shader Godot material cannot take them.
     const auto shaded = godot::Object::cast_to<godot::ShaderMaterial>(out.engine.ptr()) != nullptr;
     for (const auto& texture : item.textures)
@@ -140,46 +125,23 @@ auto readMaterial(const MaterialSource& item, const TextureLookup& textures, con
             : render_detail::uniformValue(lanes, 4);
         out.parameters.emplace_back(godot::StringName(godot::String::utf8(input.parameter->name.c_str())), value);
     }
-    if (out.engine.is_valid() && !out.parameters.empty() && !shaded)
+    if (!out.parameters.empty() && !shaded)
         return Result::UnsupportedBinary;
     return Result::Ok;
 }
 
-auto makeMaterial(const MaterialChoice& choice, std::uint32_t viewLayer, double metresPerUnit) -> godot::Ref<godot::Material>
+auto makeMaterial(const MaterialChoice& choice) -> godot::Ref<godot::Material>
 {
-    if (choice.kind == MaterialKind::Procedural) return {};
-    auto material = godot::Ref<godot::Material>{};
-    if (choice.engine.is_valid())
-    {
-        // #300: nothing sets a value on a material that is not a ShaderMaterial, so the draws use it as it is.
-        if (!godot::Object::cast_to<godot::ShaderMaterial>(choice.engine.ptr())) return choice.engine;
-        material = godot::Ref<godot::Material>(choice.engine->duplicate());
-    }
-    else
-    {
-        auto shaderMaterial = godot::Ref<godot::ShaderMaterial>{};
-        shaderMaterial.instantiate();
-        shaderMaterial->set_shader(defaultShader(choice.additive ? surface::inView(surface::Blend::Additive, viewLayer, false) : surface::Blend::Alpha));
-        material = shaderMaterial;
-    }
-    if (auto* shaderMaterial = godot::Object::cast_to<godot::ShaderMaterial>(material.ptr()))
-    {
-        for (const auto& [name, value] : choice.parameters) shaderMaterial->set_shader_parameter(name, value);
-        if (choice.kind == MaterialKind::Default && choice.soft.enabled())
-        {
-            // #219 (soft-particles.md): metres; zero distance or length leaves that fade off.
-            shaderMaterial->set_shader_parameter("libera_soft_distance", choice.soft.distance);
-            shaderMaterial->set_shader_parameter("libera_camera_fade", godot::Vector2(choice.soft.fadeStart, choice.soft.fadeLength));
-            shaderMaterial->set_shader_parameter("libera_metres_per_unit", metresPerUnit);
-        }
-    }
+    // #300: nothing sets a value on a material that is not a ShaderMaterial, so the draws use it as it is.
+    if (choice.engine.is_null() || !godot::Object::cast_to<godot::ShaderMaterial>(choice.engine.ptr())) return choice.engine;
+    const auto material = godot::Ref<godot::ShaderMaterial>(choice.engine->duplicate());
+    for (const auto& [name, value] : choice.parameters) material->set_shader_parameter(name, value);
     return material;
 }
 
 namespace
 {
 // Built once per process; released when the extension unloads, while the RenderingServer still exists.
-std::array<godot::Ref<godot::Shader>, surface::kLbBlends> defaultShaders; // only alpha, additive and light
 // The second half: the Procedural Material reads LOD Fade (#285).
 std::array<godot::Ref<godot::Shader>, 2 * surface::kLbBlends> proceduralCpuShaders;
 std::array<godot::Ref<godot::Shader>, 16 * surface::kLbBlends> proceduralModelShaders;
@@ -187,57 +149,8 @@ std::array<godot::Ref<godot::Shader>, 16 * surface::kLbBlends> proceduralModelSh
 
 void releaseShaders()
 {
-    for (auto& shader : defaultShaders) shader.unref();
     for (auto& shader : proceduralCpuShaders) shader.unref();
     for (auto& shader : proceduralModelShaders) shader.unref();
-}
-
-auto defaultShader(surface::Blend blend) -> godot::Ref<godot::Shader>
-{
-    // The built-in default sprite material: its Texture (white unless the Sprite editor set one) played
-    // as the flipbook, times the Render Graph color, as Unreal's M_LiberaSprite_Alpha/Additive.
-    auto& shader = defaultShaders[static_cast<std::size_t>(blend)];
-    if (shader.is_null())
-    {
-        shader = make(mode(blend) + includeText() + R"(
-uniform sampler2D Texture : source_color, hint_default_white, filter_linear_mipmap, repeat_disable;
-// #219 soft particles and camera fade (soft-particles.md), metres; 0 distance / length = off (the default).
-uniform float libera_soft_distance = 0.0;
-uniform vec2 libera_camera_fade = vec2(0.0); // start, length
-uniform float libera_metres_per_unit = 1.0;
-uniform sampler2D libera_scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
-float LiberaSoftFade(vec2 screen_uv, vec3 view_vertex, mat4 inv_projection) {
-    float fade = 1.0;
-    if (libera_soft_distance > 0.0) {
-        float raw = texture(libera_scene_depth, screen_uv).r;
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-        vec3 ndc = vec3(screen_uv, raw) * 2.0 - 1.0;
-#else
-        vec3 ndc = vec3(screen_uv * 2.0 - 1.0, raw);
-#endif
-        vec4 view = inv_projection * vec4(ndc, 1.0);
-        float behind = max(-view.z / view.w + view_vertex.z, 0.0) * libera_metres_per_unit;
-        fade *= clamp(behind / libera_soft_distance, 0.0, 1.0);
-    }
-    if (libera_camera_fade.y > 0.0)
-        fade *= clamp((length(view_vertex) * libera_metres_per_unit - libera_camera_fade.x) / libera_camera_fade.y, 0.0, 1.0);
-    return fade;
-}
-void vertex() { LIBERA_SPRITE_VERTEX }
-void fragment() {
-    vec4 value = LiberaFlipbookSample(Texture, UV);
-    value = vec4(LiberaLinear(value.rgb), value.a) * LiberaColor();
-    float opacity = value.a * LiberaSoftFade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX) * LIBERA_WATER;
-#ifdef LIBERA_LIGHT_SHADER
-    LIBERA_LIGHT(value.rgb, opacity)
-#else
-    ALBEDO = LiberaOutput(value.rgb);
-    ALPHA = opacity;
-#endif
-}
-)");
-    }
-    return shader;
 }
 
 auto proceduralCpuShader(surface::Blend blend, bool lodFade) -> godot::Ref<godot::Shader>

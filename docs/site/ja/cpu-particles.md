@@ -58,7 +58,7 @@ translation_url: /cpu-particles/
 
 | Renderer | 描くもの |
 |---|---|
-| **Sprite Renderer** | パーティクルごとの四角形。Material ピンのマテリアル（Engine Material または Procedural Material。なければ、パーティクルの色の無地の四角をアルファ合成）で描きます。合成のしかたはマテリアルが決めます。光らせるには、合成方式を **加算（Additive）** にした Procedural Material をつなぎます。インスペクターで **描画倍率**（Draw scale）・**フレームブレンド** を設定します。Material をつながないときは、**ソフト距離** と **カメラフェード** で、シーンと交わる所やカメラに近い所をぼかせます（[ソフトパーティクル](procedural-resources.md#soft-particles)）。[Sprite エディター](sprite-animation.md)のアニメーションは、マテリアルが再生します。 |
+| **Sprite Renderer** | パーティクルごとの四角形。Material ピンのマテリアル（Engine Material または Procedural Material。なければ、パーティクルの色の無地の四角をアルファ合成）で描きます。合成のしかたはマテリアルが決めます。光らせるには、合成方式を **加算（Additive）** にした Procedural Material をつなぎます。インスペクターで **描画倍率**（Draw scale）・**フレームブレンド** を設定します。シーンと交わる所やカメラに近い所をぼかすには、Procedural Material の **深度フェード** と **カメラフェード** を使います（[ソフトパーティクル](procedural-resources.md#soft-particles)）。[Sprite エディター](sprite-animation.md)のアニメーションは、マテリアルが再生します。 |
 | **Model Renderer** | パーティクルごとのモデル。Model ピンに Engine Model か Procedural Model をつなぎます。Material ピンにマテリアルをつなぐと、モデル自身のマテリアルを置き換えます。 |
 | **Metaball Renderer** | 生存しているパーティクルを Marching Cubes で 1 つの滑らかな 3D メッシュとして描画します。インスペクターで **Iso Level**・**Voxel Size**・**Max Grid Resolution** を設定でき、Material ピンにマテリアルをつなげます。パーティクルの色は頂点カラーとしてブレンドされます。 |
 | **Decal Renderer** | 生きているパーティクルごとに 1 枚のデカールを、箱の中の地面や壁に投影します（焦げ跡・足跡）。インスペクターで **最大の角度** を設定し、エンジンのデカール用に作った Engine Material をつなぎます。[デカールのレンダラー](decal-renderer.md)を参照してください。 |

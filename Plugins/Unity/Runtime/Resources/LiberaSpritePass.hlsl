@@ -1,6 +1,5 @@
-// The pass of Resources/LiberaSprite.shader, the built-in sprite material (docs/design/sprite-materials.md):
-// the default sprite (texture _MainTex, white when unbound, through the flipbook, times the Render Graph
-// color) or a Procedural Material's pixel program. The including subshader has done its pipeline include
+// The pass of Resources/LiberaSprite.shader (docs/design/sprite-materials.md): a Procedural Material's pixel
+// program, white without one, times the Render Graph color. The including subshader has done its pipeline include
 // and defines LIBERA_SPRITE_CLIP(objectPosition). LIBERA_GPU_SPRITE: the instances come from a GPU particle
 // (procedural material values read the particle slot), else from a CPU particle (_LiberaSpriteMaterial).
 #ifndef LIBERA_SPRITE_PASS_INCLUDED
@@ -9,8 +8,6 @@
 // #300: the pixel program reads the local time of the instance, so effects of different ages share one draw.
 static float liberaPixelTime;
 #define LIBERA_PIXEL_TIME liberaPixelTime
-Texture2D _MainTex;
-SamplerState sampler_MainTex;
 int _UsePixelProgram;
 float _Emission;
 #if defined(LIBERA_GPU_SPRITE)
@@ -28,9 +25,6 @@ StructuredBuffer<uint> _LiberaSpriteSlots;
 uint _LiberaSpriteSorted;
 #include "LiberaPixelProgram.hlsl"
 #include "LiberaSceneView.hlsl"
-// #219 the built-in default material's soft particles and camera fade (soft-particles.md), metres; 0 = off.
-float _LiberaSoftDistance;
-float4 _LiberaCameraFade; // x start, y length
 // The draw's LOD transition for the cameras of this submission (quality-lod.md 8.2.9): 1 - fade, 1 - progress, direction.
 float4 _LiberaLodFade;
 
@@ -95,7 +89,7 @@ LiberaSpriteVaryings LiberaSpriteVertex(LiberaSpriteAttributes v)
 
 float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
 {
-    if (_UsePixelProgram == 0) return _MainTex.Sample(sampler_MainTex, uv);
+    if (_UsePixelProgram == 0) return float4(1.0, 1.0, 1.0, 1.0);
     ParticleMaterialValues particle;
     particle.standard = i.standard;
     particle.color = i.color; // after the Render Graph, as in every engine (#300)
@@ -118,40 +112,13 @@ float4 LiberaSpritePixel(LiberaSpriteVaryings i, float2 uv)
     return value;
 }
 
-// What the built-in default material's alpha is multiplied by: 1 with both fades off (the default).
-float LiberaBuiltInFade(LiberaSpriteVaryings i)
-{
-    if (_LiberaSoftDistance <= 0.0 && _LiberaCameraFade.y <= 0.0) return 1.0;
-    float4 view = LiberaSceneView(i.position, i.viewPosition);
-    float fade = 1.0;
-    if (_LiberaSoftDistance > 0.0) fade *= saturate(view.x / _LiberaSoftDistance);
-    if (_LiberaCameraFade.y > 0.0) fade *= saturate((view.y - _LiberaCameraFade.x) / _LiberaCameraFade.y);
-    return fade;
-}
-
 float4 LiberaSpriteFragment(LiberaSpriteVaryings i) : SV_Target
 {
     // A procedural material reads the flipbook itself (its Sprite Flipbook nodes, sprite-materials.md), as on
     // Unreal and Godot; it sees the quad uv with V = 0 at the top, as there (Unity's quad has V = 0 at the bottom).
-    if (_UsePixelProgram != 0)
-    {
-        float4 pixel = LiberaSpritePixel(i, float2(i.uv.x, 1.0 - i.uv.y)) * i.color;
-        pixel.a = LiberaSurfaceAlpha(pixel.a) * LiberaWater(i.position, i.viewPosition);
-        return pixel;
-    }
-    float2 uvA, uvB;
-    float blend;
-    // Cell rects have a top-left origin; Unity uv has v up.
-    LiberaFlipbookUV(float2(i.uv.x, 1.0 - i.uv.y), i.current, i.next, i.times.x, uvA, uvB, blend);
-    uvA.y = 1.0 - uvA.y;
-    uvB.y = 1.0 - uvB.y;
-    // Without a pixel program the cells are plain texture reads. Calling LiberaSpritePixel here would inline the
-    // pixel interpreter twice more, which made every Libera/Sprite variant take about 100 s to compile (#195).
-    float4 value = _MainTex.Sample(sampler_MainTex, uvA);
-    if (blend > 0.0) value = LiberaFlipbookMix(value, _MainTex.Sample(sampler_MainTex, uvB), blend);
-    value *= i.color;
-    value.a *= LiberaBuiltInFade(i) * LiberaWater(i.position, i.viewPosition);
-    return value;
+    float4 pixel = LiberaSpritePixel(i, float2(i.uv.x, 1.0 - i.uv.y)) * i.color;
+    pixel.a = LiberaSurfaceAlpha(pixel.a) * LiberaWater(i.position, i.viewPosition);
+    return pixel;
 }
 #if defined(UNIVERSAL_PIPELINE_CORE_INCLUDED)
 // #343: the opaque scene's depth and normals, before it is shaded; only an opaque or masked material is there.

@@ -98,7 +98,7 @@ This uses the same instance kernel, the same engine paths and the same material 
 ## Package and runtime
 
 - The renderer binding becomes `builtin:sprite` with:
-  - `material`: an engine material path, a procedural material id, or `builtin:default-sprite-alpha`. A binding from an older export with `builtin:default-sprite-additive` or `blendMode` is refused ("export the effect again")
+  - `material`: an engine material path, or a procedural material id. The compiler adds a plain Procedural Material to a sprite without one ([plain-material.md](plain-material.md)), so a binding without either, as from an older export, is refused ("export the effect again")
   - `spriteAnimation`: the prepared timeline, as today
   - `frameBlend`
 - **GPU:** the instance kernel (gpu-model-instances) gets a sprite mode.
@@ -121,6 +121,6 @@ This uses the same instance kernel, the same engine paths and the same material 
    - sprite mode of the instance kernel
    - timeline evaluation
    - material helper sources per engine
-3. Unreal: GPU sprites via GPU Scene quads, CPU sprites via the model path, material functions, built-in materials.
+3. Unreal: GPU sprites via GPU Scene quads, CPU sprites via the model path, material functions.
 4. Godot, then Unity.
 5. Delete the old billboard paths and the old authoring nodes.

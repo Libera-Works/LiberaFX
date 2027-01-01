@@ -66,24 +66,12 @@ auto animationPlaces(const BlockReader& render, const Render& root, const ScopeP
     return true;
 }
 
-// #391: what is off at the Feature Level. A ribbon goes; the renderer stays, because every program has one, but names nothing that
-// an engine would have to make: its entry is off at every tier, so it is never drawn while the particles live on.
+// #391: what is off at the Feature Level is not there for an engine; the particles live on.
 void leaveOut(const levels::DrawLevels& levels, Program& program)
 {
     const auto off = [&](const draw::Target& target) { return levels::leftOut(levels, target.levels); };
-    for (auto& renderer : program.renderers)
-    {
-        if (!off(renderer.target)) continue;
-        auto hidden = Renderer{};
-        hidden.leftOut = true;
-        hidden.flowId = std::move(renderer.flowId);
-        hidden.material = "builtin:default-sprite-alpha";
-        hidden.sizeScale = renderer.sizeScale;
-        hidden.renderGraph = std::move(renderer.renderGraph);
-        hidden.target.levels = renderer.target.levels;
-        hidden.bounds = renderer.bounds;
-        renderer = std::move(hidden);
-    }
+    auto& renderers = program.renderers;
+    renderers.erase(std::remove_if(renderers.begin(), renderers.end(), [&](const Renderer& renderer) { return off(renderer.target); }), renderers.end());
     auto& draws = program.topologyDraws;
     for (auto index = draws.size(); index-- > 0;)
     {

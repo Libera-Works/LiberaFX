@@ -88,7 +88,7 @@ A place looks like the same effect in the 3D scene of the same renderer. It has 
 | --- | --- |
 | Post process values, Distortion | Do nothing. A warning names the effect |
 | Lit materials | No lights stand there. Use unlit materials |
-| Soft distance, Depth Fade, scene collision, decals | Nothing there to fade against, hit or land on |
+| Depth Fade, scene collision, decals | Nothing there to fade against, hit or land on |
 | Particles that fly towards the viewer | Do not grow: the camera has no perspective |
 | The game's bloom | Does not see the UI. Draw a glow as a soft additive sprite |
 | An additive **Engine Material** | Darkens what is behind the place. Use a material of LIBERA FX |

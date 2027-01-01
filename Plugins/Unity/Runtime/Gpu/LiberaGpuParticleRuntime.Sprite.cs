@@ -9,7 +9,7 @@ namespace LiberaFx.Unity
     // (Resources/LiberaGpuSpriteInstances.compute) writes one instance per particle slot and composition part:
     // four affine rows (Unity world, colour in the fourth) in _LiberaSpriteInstances and the system channels
     // 4-19 in _LiberaSpriteCustom, the same layout CPU sprites upload. The built-in unit quad is then drawn by
-    // procedural instancing with the sprite's material: the built-in default sprite material, a Procedural
+    // procedural instancing with the sprite's material: a Procedural
     // Material (Resources/LiberaSprite.shader) or an Engine Material whose shader includes LiberaSprite.hlsl.
     // Dead slots write zero rows, so their triangles collapse. No readback.
     internal sealed partial class LiberaGpuParticleRuntime
@@ -28,16 +28,16 @@ namespace LiberaFx.Unity
         internal Material SpriteMaterial => spriteMaterial?.material;
         internal int SpriteInstanceCount => program == null ? 0 : program.capacity * spriteParts;
 
-        // The sprite's material (built-in default, procedural or Engine Material) and frame blending.
+        // The sprite's material (a Procedural or Engine Material) and frame blending.
         internal void ConfigureSprite(LiberaFxPreparedSpriteMaterial prepared,
-            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, bool frameBlend = false, float metresPerUnit = 1f)
+            IReadOnlyDictionary<string, LiberaFxProceduralResource> proceduralResources, bool frameBlend = false)
         {
             if (!IsConfigured || gpuProgram.IsModel) throw new InvalidOperationException("Configure a GPU sprite program first.");
             if (prepared == null) throw new ArgumentNullException(nameof(prepared));
             var atlas = prepared.FirstTexture;
             if (spriteAnimation != null && atlas && !spriteAnimation.TextureMatches(atlas.width, atlas.height))
                 throw new InvalidOperationException("GPU particle sprite source image dimensions do not match its authored cells.");
-            var next = new LiberaFxSpriteMaterialInstance(prepared, true, proceduralResources, metresPerUnit);
+            var next = new LiberaFxSpriteMaterialInstance(prepared, true, proceduralResources);
             resources?.InvalidateScope();
             spriteMaterial?.Dispose();
             spriteMaterial = next;

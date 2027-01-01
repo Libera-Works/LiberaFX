@@ -103,7 +103,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Output Point / Line | ↔ 別のやり方 | 細い Size で **Particle Facing（速度の向き）** のスプライト。 |
 | Output Decal | ✓ あり | **Decal Renderer** カード（パーティクルごとに 1 枚。GPU では数フレーム遅れてついていく）または Direct Draw の **Direct Decal Renderer**。URP の Decal Projector で描く。[デカールのレンダラー](decal-renderer.md)を参照。 |
 | Sort | ✓ あり | **Sprite Renderer** / **Model Renderer** の **パーティクルの並べ替え**（CPU・GPU 共通）：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べる。レンダラー・エフェクトどうしの順番は [Draw Order](draw-order.md)。 |
-| Soft Particle / Camera Fade | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
+| Soft Particle / Camera Fade | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。 |
 | Shader Graph outputs | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **Procedural Material**。色はインスタンスごとのデータとして届く。 |
 | Distortion output | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[Render Target](render-targets.md)）。 |
 | Bounds (manual or recorded) | ✓ あり | [Draw Order](draw-order.md#bounds) のカードの Bounds。 |

@@ -822,41 +822,25 @@ void radialBlurRules()
     std::puts("radial blur rules: ok");
 }
 
-// #219 a sprite's softParticles: the built-in default material only, metres in range; checked before its Render Graph.
-void softParticleRules()
+// What a sprite is drawn with is checked before its Render Graph; the name that an older package has says what to do.
+void spriteMaterialRules()
 {
-    auto sprite = [](const char* material, const std::string& soft) {
-        return std::string("{\"type\":\"render_config\",\"cpuParticles\":[{") +
-            "\"nodeId\":\"" + id1 + "\",\"material\":\"" + material + "\",\"renderGraph\":\"\"" +
-            (soft.empty() ? "" : ",\"softParticles\":" + soft) + "}]}";
-    };
-    auto failsWith = [](const std::string& json, const char* text) {
+    const auto failsWith = [](const std::string& material, const char* text) {
         auto description = RenderDescription{};
         auto error = DescribeError{};
-        require(describe(json, description, &error) != Result::Ok);
+        require(describe(std::string("{\"type\":\"render_config\",\"cpuParticles\":[{\"nodeId\":\"") + id1 + "\",\"material\":\"" + material +
+            "\",\"renderGraph\":\"\"}]}", description, &error) != Result::Ok);
         if (error.message.find(text) == std::string::npos)
         {
             std::fprintf(stderr, "expected '%s', got '%s'\n", text, error.message.c_str());
             std::abort();
         }
     };
-    const auto alpha = "builtin:default-sprite-alpha";
-    failsWith(sprite(alpha, R"({"distance":0.5,"cameraFadeStart":1,"cameraFadeLength":2})"), "Render Graph");
-    failsWith(sprite("builtin:default-sprite-additive", R"({"distance":0,"cameraFadeStart":0,"cameraFadeLength":3})"), "export the effect again"); // #342
-    failsWith(sprite(alpha, R"({"distance":-1,"cameraFadeStart":0,"cameraFadeLength":0})"), "softParticles");
-    failsWith(sprite(alpha, R"({"distance":101,"cameraFadeStart":0,"cameraFadeLength":0})"), "softParticles");
-    failsWith(sprite(alpha, R"({"distance":1,"cameraFadeStart":10001,"cameraFadeLength":0})"), "softParticles");
-    failsWith(sprite(alpha, R"({"distance":1,"cameraFadeLength":1})"), "softParticles"); // every field required
-    failsWith(sprite(alpha, "1"), "softParticles");
-    failsWith(sprite("builtin:procedural-material", R"({"distance":1,"cameraFadeStart":0,"cameraFadeLength":0})"),
-        "built-in default material");
-    failsWith(sprite("builtin:engine-material", R"({"distance":1,"cameraFadeStart":0,"cameraFadeLength":0})"),
-        "built-in default material");
-    auto soft = SoftParticles{};
-    require(!soft.enabled() && soft.valid());
-    soft.fadeLength = 1;
-    require(soft.enabled());
-    std::puts("soft particle rules: ok");
+    for (const auto* old : {"", "builtin:default-sprite-alpha", "builtin:default-sprite-additive", "builtin:procedural-material"})
+        failsWith(old, "export the effect again");
+    failsWith("builtin:engine-material", "Render Graph");
+    failsWith(std::string("builtin:procedural-material\",\"proceduralMaterial\":\"") + id1, "Render Graph");
+    std::puts("sprite material rules: ok");
 }
 
 auto readFile(const std::filesystem::path& path) -> std::vector<std::uint8_t>
@@ -988,7 +972,7 @@ int main(int argc, char** argv)
     batchRules();
     lightRules();
     radialBlurRules();
-    softParticleRules();
+    spriteMaterialRules();
     viewDependenceRules();
     if (argc >= 2) corpus(argv[1]);
     return 0;

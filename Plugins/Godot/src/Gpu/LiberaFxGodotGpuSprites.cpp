@@ -60,7 +60,7 @@ void fragment() {
 
 auto makeSpriteMaterial(const Emitter& emitter) -> Ref<Material>
 {
-    if (emitter.spriteMaterial.kind != sprites::MaterialKind::Procedural) return sprites::makeMaterial(emitter.spriteMaterial, emitter.sort.viewLayer);
+    if (emitter.spriteMaterial.kind != sprites::MaterialKind::Procedural) return sprites::makeMaterial(emitter.spriteMaterial);
     auto material = Ref<ShaderMaterial>{};
     material.instantiate();
     material->set_shader(makeSpriteProceduralShader(surface::Blend::Alpha)); // the material's own blend once it is built (LiberaFxGodotGpu.cpp)

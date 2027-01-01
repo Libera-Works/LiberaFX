@@ -105,7 +105,7 @@ LIBERA FX に来ると、3 つの習慣が変わります。
 | Camera Offset | ✓ あり | Render Graph の **カメラ方向へずらす**（Camera Offset）標準モジュール。 |
 | Materials, dynamic parameters | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **Procedural Material**。色はインスタンスごとのデータとして届く。 |
 | Distortion / custom render targets | ✓ あり | **Target** カードで **Distortion** などの Render Texture のスロットに描く（[Render Target](render-targets.md)）。 |
-| Soft particles / depth fade (material) | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
+| Soft particles / depth fade (material) | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。 |
 | Fixed bounds | ✓ あり | [Draw Order](draw-order.md#bounds) のカードの Bounds。 |
 
 ### イベントと制御

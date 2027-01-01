@@ -98,7 +98,7 @@ title: Unity の Particle System（Shuriken）から移る
 | Material, Trail Material | ✓ あり | レンダラーの Material ピンに **エンジンマテリアル (Engine Material)** か **Procedural Material**。色はインスタンスごとのデータとして届く。 |
 | Sort Mode | ✓ あり | **Sprite Renderer** / **Model Renderer** の **パーティクルの並べ替え**（CPU・GPU 共通）：奥行き・距離・古い順・新しい順（[煙を奥から順に描く](cpu-particles.md#sort-particles)）。正確か、速い近似の[並べ替えの方法](cpu-particles.md#sort-method)を選べます。レンダラー・エフェクトどうしの順番は [Draw Order](draw-order.md)。 |
 | Sorting Fudge, Order in Layer | ✓ あり | [Draw Order](draw-order.md) のカードの **Draw Stack** と Sort Group。 |
-| Soft Particles (shader) | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。Material をつながないスプライトのレンダラーでは、**ソフト距離** と **カメラフェード** の設定で同じことができる。 |
+| Soft Particles (shader) | ✓ あり | [Procedural Material](procedural-resources.md#soft-particles) の **深度フェード**（ソフトパーティクル）と **カメラフェード** をアルファに掛ける。Engine Material でもできる。 |
 | GPU instancing | ✓ あり | レンダラーごとに全パーティクルをまとめて描く。パーティクルごとのシーンオブジェクトは作らない。 |
 
 ## まだないもの

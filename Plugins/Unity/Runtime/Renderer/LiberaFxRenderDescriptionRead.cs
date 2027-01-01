@@ -191,8 +191,7 @@ namespace LiberaFx.Unity
             var info = draw.info;
             var spriteMaterial = ResolveSpriteMaterial(description.DrawString(draw.index, LiberaNative.LIBERA_DRAW_STRING_MATERIAL),
                 OptionalId(info.flags, LiberaNative.LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL, info.proceduralMaterial),
-                draw.materials, draw.textures, draw.inputs, "CPU Sprite " + draw.nodeId,
-                new Vector3((float)info.softDistance, (float)info.cameraFadeStart, (float)info.cameraFadeLength));
+                draw.materials, draw.textures, draw.inputs, "CPU Sprite " + draw.nodeId);
             ParticleSpriteAnimation animation = null;
             if ((info.flags & LiberaNative.LIBERA_DRAW_HAS_SPRITE_ANIMATION) != 0)
             {

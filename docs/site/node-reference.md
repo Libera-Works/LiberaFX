@@ -2960,9 +2960,6 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Cells per axis `sortCells` (`int`): `4`
   - Buckets `sortBuckets` (`int`): `128`
   - Frame blending `frameBlend` (`bool`): `false`
-  - Soft distance (m) `softDistance` (`float`): `0`
-  - Camera fade start (m) `cameraFadeStart` (`float`): `0`
-  - Camera fade length (m) `cameraFadeLength` (`float`): `0`
   - Draw scale `drawScale` (`float`): `1`
 
 <span id="node-directdraw"></span>
@@ -3002,7 +2999,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-enginetexture"></span>
 #### Engine Texture
 
-`EngineTexture` — An engine texture asset (one per target engine). Wire it into a texture parameter pin of an Engine Material or a renderer material.
+`EngineTexture` — An engine texture asset (one per target engine). Wire it into a texture parameter pin of an Engine Material or a renderer material, or into a texture pin of a Procedural Material.
 
 - **Inputs:** None
 - **Outputs:** Texture `value`: `Texture`

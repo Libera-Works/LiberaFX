@@ -68,10 +68,7 @@
     { "id": "sortBuckets", "name": "Buckets", "type": "int", "defaultValue": 128, "displayNameKey": "ParticleSort.Parameter.Buckets",
       "enabledWhen": { "parameter": "sortMethod", "equals": "Buckets" },
       "editor": { "kind": "slider", "minimum": 16, "maximum": 512, "step": 16 } },
-    { "id": "frameBlend", "name": "Frame blending", "type": "bool", "defaultValue": false, "displayNameKey": "Cpu.Parameter.FrameBlend" },
-    { "id": "softDistance", "name": "Soft distance (m)", "type": "float", "defaultValue": 0, "displayNameKey": "Sprite.Parameter.SoftDistance" },
-    { "id": "cameraFadeStart", "name": "Camera fade start (m)", "type": "float", "defaultValue": 0, "displayNameKey": "Sprite.Parameter.CameraFadeStart" },
-    { "id": "cameraFadeLength", "name": "Camera fade length (m)", "type": "float", "defaultValue": 0, "displayNameKey": "Sprite.Parameter.CameraFadeLength" }
+    { "id": "frameBlend", "name": "Frame blending", "type": "bool", "defaultValue": false, "displayNameKey": "Cpu.Parameter.FrameBlend" }
   ],
   "renderGraph": {
     "outputs": [

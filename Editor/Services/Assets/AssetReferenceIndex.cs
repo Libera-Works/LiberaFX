@@ -114,10 +114,6 @@ public sealed class AssetReferenceIndex
                                 Add(new($"unassigned:{source.Resource.Key}:{node.Id}:{resource.Id}",
                                     ReferenceResourceKind.Unassigned, resource.Id, "texture"), "GPU/" + resource.Id);
                         }
-                        foreach (var renderer in state.Program.Flow.Where(flow =>
-                                     !state.IsFluid && flow.Kind == FlowKind.RenderSprite))
-                            Binding(state.RendererSettings.GetValueOrDefault(renderer.Id)?.Material ?? "builtin:default-sprite-alpha",
-                                "material", "GPU/" + renderer.Id + "/material");
                         handled.Add(GpuParticleEditorService.ParameterId);
                     }
                     if (node.Kind != GraphNodeKind.Comment)
@@ -169,7 +165,7 @@ public sealed class AssetReferenceIndex
 
     public static ReferenceResource FromBinding(string scope, string binding, string assetClass)
     {
-        if (binding is "builtin:white" or "builtin:radial-glow" or "builtin:default-sprite-alpha" or "builtin:default-sprite-additive" or "builtin:unlit-color")
+        if (binding is "builtin:white" or "builtin:radial-glow" or "builtin:unlit-color")
             return new(binding, ReferenceResourceKind.Builtin, binding, assetClass, binding);
         try
         {

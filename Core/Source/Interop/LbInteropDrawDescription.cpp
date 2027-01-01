@@ -199,9 +199,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
     full.sortResolution = draw->sortResolution;
     full.viewDependent = draw->viewDependent; // #285
     full.decalMaxAngle = draw->decal.maxAngle;
-    full.softDistance = draw->soft.distance;
-    full.cameraFadeStart = draw->soft.fadeStart;
-    full.cameraFadeLength = draw->soft.fadeLength;
     if (draw->drawMatrix)
         for (auto row = 0u; row < 4; ++row) std::memcpy(full.drawMatrixRows[row], (*draw->drawMatrix)[row].data(), 16);
     if (draw->proceduralMaterial) std::memcpy(full.proceduralMaterial, draw->proceduralMaterial->data(), 16);

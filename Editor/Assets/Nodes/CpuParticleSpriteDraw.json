@@ -69,9 +69,6 @@
     { "id": "compositionData", "name": "Sprite composition data", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "spriteLibrary", "name": "Sprite Animation library link", "type": "string", "defaultValue": "", "hidden": true },
     { "id": "frameBlend", "name": "Frame blending", "type": "bool", "defaultValue": false, "displayNameKey": "Cpu.Parameter.FrameBlend" },
-    { "id": "softDistance", "name": "Soft distance (m)", "type": "float", "defaultValue": 0, "displayNameKey": "Sprite.Parameter.SoftDistance" },
-    { "id": "cameraFadeStart", "name": "Camera fade start (m)", "type": "float", "defaultValue": 0, "displayNameKey": "Sprite.Parameter.CameraFadeStart" },
-    { "id": "cameraFadeLength", "name": "Camera fade length (m)", "type": "float", "defaultValue": 0, "displayNameKey": "Sprite.Parameter.CameraFadeLength" },
     {
       "id": "drawScale",
       "name": "Draw scale",

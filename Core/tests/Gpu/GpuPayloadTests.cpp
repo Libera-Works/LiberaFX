@@ -650,11 +650,12 @@ void oneProgram()
 void rendererRules()
 {
     // Renderer bindings: materials, sizeScale, Render Graph contract, target, bounds.
-    rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"res://unknown.tres")"), "material");
-    // #342: an older export with the blending on the card.
-    rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"builtin:default-sprite-additive")"), "export the effect again");
-    rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"builtin:procedural-material")"), "procedural");
-    rejects(withPrograms(R"("material":"builtin:default-sprite-alpha")", R"("material":"builtin:engine-material")"), "engine material");
+    const auto material = std::string(R"("material":"builtin:engine-material","materials":[{"slot":0,"path":"res://sprite.tres"}])");
+    rejects(withPrograms(material, R"("material":"res://unknown.tres")"), "material");
+    for (const auto* old : {"default-sprite-alpha", "default-sprite-additive", "default-metaball"}) // an older export, or the material of another renderer
+        rejects(withPrograms(material, std::string(R"("material":"builtin:)") + old + '"'), "export the effect again");
+    rejects(withPrograms(material, R"("material":"builtin:procedural-material")"), "procedural");
+    rejects(withPrograms(material, R"("material":"builtin:engine-material")"), "engine material");
     rejects(withPrograms(R"("sizeScale":2)", R"("sizeScale":0)"), "sizeScale");
     rejects(withPrograms(R"("sizeScale":2)", R"("sizeScale":10001)"), "sizeScale");
     rejects(withPrograms(R"("sizeScale":2)", R"("sizeScale":1e-100)"), "sizeScale"); // 0 as a float
@@ -675,7 +676,7 @@ void rendererRules()
     rejects(withPrograms(R"("mode":"fixed","center":[0,0,0],"extent":[1,2,3])", R"("mode":"fixed","center":[0,0,0])"), "extent");
     rejects(withPrograms(R"("mode":"fixed","center":[0,0,0],"extent":[1,2,3])", R"("mode":"sometimes","center":[0,0,0],"extent":[1,2,3])"), "mode");
     {
-        // #391: a renderer that is off at the Feature Level is never drawn, and a ribbon is gone; the program stays.
+        // #391: a renderer or a ribbon that is off at the Feature Level is gone; the program stays.
         auto off = withPrograms(R"("group":1,"order":3)", R"("group":1,"order":3,"levels":1)");
         off.programs = replace(off.programs, R"("rule":"trail")", R"("rule":"trail","target":{"kind":"framebuffer","group":0,"order":0,"levels":0})");
         off.render = replace(off.render, R"("renderView")", R"("drawLevels":{"entries":[[true,true,true,true,true],[true,true,true,true,true]],"offAt":[1,3]},"renderView")");
@@ -684,9 +685,7 @@ void rendererRules()
             auto payload = ScopePayload{};
             require(read(off, payload, nullptr, level) == Result::Ok && payload.programs.size() == 1 && payload.fluids2D.size() == 1);
             const auto hidden = level == 1 || level == 2;
-            const auto& renderer = payload.programs[0].renderers.at(0);
-            require(renderer.leftOut == hidden && levels::leftOut(payload.levels, renderer.target.levels) == hidden &&
-                renderer.renderGraph.stride == 16 && payload.programs[0].drawn() == (level != 1));
+            require(payload.programs[0].renderers.size() == (hidden ? 0u : 1u) && payload.programs[0].drawn() == (level != 1));
             require(payload.programs[0].topologyDraws.size() == (level == 1 ? 0u : 1u));
         }
     }

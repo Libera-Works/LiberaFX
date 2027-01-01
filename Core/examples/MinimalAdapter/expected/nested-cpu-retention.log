@@ -1,19 +1,20 @@
 renderer text
 root
-template 52da6eaa
-template 8691b977
-  draw 0 sprite node=3ce9a4f9 target=0 group=0 order=0 bounds=0
-t=0.0000 spawn container=8691b977 instance=1
-t=0.0000 spawn container=52da6eaa instance=1
-frame 0 t=0.0000 scopes=3 active=2 3ce9a4f9=3
-frame 10 t=0.1667 scopes=3 active=2 3ce9a4f9=3
-frame 20 t=0.3333 scopes=3 active=2 3ce9a4f9=3
-frame 30 t=0.5000 scopes=3 active=2 3ce9a4f9=3
-frame 40 t=0.6667 scopes=3 active=2 3ce9a4f9=3
-frame 50 t=0.8333 scopes=3 active=2 3ce9a4f9=3
-frame 60 t=1.0000 scopes=3 active=2 3ce9a4f9=3
-frame 70 t=1.1667 scopes=3 active=2 3ce9a4f9=3
-frame 80 t=1.3333 scopes=3 active=2 3ce9a4f9=3
-frame 90 t=1.5000 scopes=3 active=2 3ce9a4f9=3
-frame 100 t=1.6667 scopes=3 active=2 3ce9a4f9=3
-frame 110 t=1.8333 scopes=3 active=2 3ce9a4f9=3
+template bc2f0015
+template ddbf262f
+  draw 0 sprite node=c1c4fd6f target=0 group=0 order=0 bounds=0
+  procedural 0 material node=a1306789 resolution=256 inputs=0 constant=1 identity=72 bytes=16400
+t=0.0000 spawn container=ddbf262f instance=1
+t=0.0000 spawn container=bc2f0015 instance=1
+frame 0 t=0.0000 scopes=3 active=2 c1c4fd6f=3
+frame 10 t=0.1667 scopes=3 active=2 c1c4fd6f=3
+frame 20 t=0.3333 scopes=3 active=2 c1c4fd6f=3
+frame 30 t=0.5000 scopes=3 active=2 c1c4fd6f=3
+frame 40 t=0.6667 scopes=3 active=2 c1c4fd6f=3
+frame 50 t=0.8333 scopes=3 active=2 c1c4fd6f=3
+frame 60 t=1.0000 scopes=3 active=2 c1c4fd6f=3
+frame 70 t=1.1667 scopes=3 active=2 c1c4fd6f=3
+frame 80 t=1.3333 scopes=3 active=2 c1c4fd6f=3
+frame 90 t=1.5000 scopes=3 active=2 c1c4fd6f=3
+frame 100 t=1.6667 scopes=3 active=2 c1c4fd6f=3
+frame 110 t=1.8333 scopes=3 active=2 c1c4fd6f=3

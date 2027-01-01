@@ -1,19 +1,14 @@
-// The built-in LIBERA FX sprite material (docs/design/sprite-materials.md): builtin:default-sprite-alpha and
-// builtin:default-sprite-additive (texture parameter "Texture" = _MainTex), and Procedural Materials on
-// sprites. Sprites draw the built-in unit quad by procedural instancing (LiberaSprite.hlsl); Engine
-// Materials for sprites follow the same include.
+// Procedural Materials on sprites (docs/design/sprite-materials.md). Sprites draw the built-in unit quad by
+// procedural instancing (LiberaSprite.hlsl); Engine Materials for sprites follow the same include.
 Shader "Libera/Sprite"
 {
     Properties
     {
-        _MainTex ("Texture", 2D) = "white" {}
         [HideInInspector] _UsePixelProgram ("Use pixel program", Integer) = 0
         [HideInInspector] _LiberaReadsLodFade ("The pixel program reads LOD Fade", Integer) = 0
         [HideInInspector] _StepCount ("Pixel program steps", Integer) = 0
         [HideInInspector] _ResultInput ("Pixel program result", Integer) = 0
         [HideInInspector] _Emission ("Emission", Float) = 1
-        [HideInInspector] _LiberaSoftDistance ("Soft distance (m)", Float) = 0
-        [HideInInspector] _LiberaCameraFade ("Camera fade start, length (m)", Vector) = (0, 0, 0, 0)
         [HideInInspector] _BlendOp ("Blend Operation", Float) = 0
         [HideInInspector] _SrcBlend ("Source Blend", Float) = 5
         [HideInInspector] _DstBlend ("Destination Blend", Float) = 10

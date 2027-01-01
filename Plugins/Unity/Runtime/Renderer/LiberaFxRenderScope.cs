@@ -146,7 +146,7 @@ namespace LiberaFx.Unity
                 }
                 var renderParent = scope.scopeObject
                     ? scope.scopeObject.transform : owner;
-                // #219 the built-in sprite material's fades are in metres; the scene depth is in host units.
+                // Lights reach in metres.
                 var unitsPerMetre = coordinateBasis?.unitsPerMetre ?? 1.0;
                 var metresPerUnit = unitsPerMetre > 0 && !double.IsInfinity(unitsPerMetre) ? (float)(1.0 / unitsPerMetre) : 1f;
                 // Models, then textures, then the materials that read them.
@@ -247,8 +247,8 @@ namespace LiberaFx.Unity
                     else if (gpu.decal) runtime.ConfigureDecal(gpu.decalMaterial, scope.proceduralResources, Resolve);
                     // #150 a GPU Light Renderer: fake lights straight from its rows, or engine lights from the read-back rows.
                     else if (gpu.program.IsLight) runtime.ConfigureLight(gpu.nodeId, gpu.sort);
-                    // A sprite's material (sprite-materials.md): built-in default, procedural or Engine Material.
-                    else if (gpu.draws) runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend, metresPerUnit);
+                    // A sprite's material (sprite-materials.md): a Procedural or an Engine Material.
+                    else if (gpu.draws) runtime.ConfigureSprite(gpu.spriteMaterial, scope.proceduralResources, gpu.frameBlend);
                     runtime.ConfigureSpriteAnimation(gpu.spriteAnimation);
                     runtime.ConfigureTopologies(gpu.topologyDraws, gpu.topologyMaterials, scope.proceduralResources, Resolve);
                     runtime.ConfigurePointSetPublishes(gpu.pointSetPublishes, sources); // #140, after its topologies

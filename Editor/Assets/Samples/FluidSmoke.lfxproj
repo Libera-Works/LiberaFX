@@ -68,7 +68,7 @@
               "type": "gpuState",
               "value": {
                 "resourceAssetPaths": {},
-                "rendererSettings": {"renderStep":{"material":"builtin:default-sprite-alpha","sizeScale":1,"spriteAnimation":null,"spriteComposition":null,"renderer":"Sprite"}},
+                "rendererSettings": {"renderStep":{"sizeScale":1,"spriteAnimation":null,"spriteComposition":null,"renderer":"Sprite"}},
                 "fluid2D": {
                   "version": 1,
                   "width": 128,
@@ -110,7 +110,7 @@
                   "colorA": 1,
                   "exposureCompensation": 1
                 },
-                "fluidRenderer": {"material":"builtin:fluid-alpha","sizeScale":1,"spriteAnimation":null,"spriteComposition":null,"renderer":"Sprite"}
+                "fluidRenderer": {"material":"builtin:fluid-alpha","sizeScale":1}
               }
             }
           }
@@ -135,13 +135,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "829b5c12-7c96-45e0-84bc-45e9560df78d",
-    "CurrentNodeId": "829b5c12-7c96-45e0-84bc-45e9560df78d",
-    "TimelineRevisionId": "4bc75b6a-a57c-4d1a-9760-af691c0c052f",
+    "RootId": "d843efdc-f79f-44b2-b08e-b08a709787f0",
+    "CurrentNodeId": "d843efdc-f79f-44b2-b08e-b08a709787f0",
+    "TimelineRevisionId": "2b56541c-a86c-4e79-84bc-6aa4cae6c356",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "829b5c12-7c96-45e0-84bc-45e9560df78d",
+        "Id": "d843efdc-f79f-44b2-b08e-b08a709787f0",
         "Description": "Start",
         "BranchName": "Main"
       }

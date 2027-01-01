@@ -55,7 +55,7 @@ public sealed partial class VfxProgram
             SpawnableGroupSchema.IsSignalOutput(node.Kind) || node.Kind.Value is "LifeTime" or "OnStart" or
                 "InstanceRemaining" or "InstanceNormalizedAge" or "OwnerDestroy" or "OnDestroy" or "Delay"))
             throw new InvalidDataException("Lifecycle and Spawn boundary nodes require a Spawnable Group package.");
-        graph = ParticleAttributeLowering.Lower(graph); // a package does it once, for the whole effect: later its graphs have numbered cards of the converter
+        graph = PlainMaterials.Lower(ParticleAttributeLowering.Lower(graph)); // a package does it once, for the whole effect: later its graphs have numbered cards of the converter
         return CompileForPackage(graph, out renderConfiguration, resourceContext: resourceContext, options: options, lowerGpuEmission: false);
     }
 

@@ -1061,7 +1061,7 @@ bool FLiberaMaterialSurfacePixelTest::RunTest(const FString&)
         {TEXT("procedural tint"), TEXT("-tint"), {0.25, 0.25, 0.25}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // #567: as alpha, from the colour of the Render Graph
         {TEXT("procedural tintover"), TEXT("-tintover"), {0.25, 0.75, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
         {TEXT("procedural tintunder"), TEXT("-tintunder"), {0.25, 0, 0.5}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},
-        {TEXT("no material, alpha 1.5"), TEXT("-plain"), {0.25, 0.75, 0}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open}, // M_LiberaSprite_Alpha
+        {TEXT("no material, alpha 1.5"), TEXT("-plain"), {0.25, 0.75, 0}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open},
         {TEXT("no material, alpha -0.5"), TEXT("-plainunder"), {0.25, 0, 0.5}, {}, Surface(BLEND_Opaque, green, true), EOnly::Open},
         {TEXT("procedural opaque"), TEXT("-opaque"), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)}, // #343
         {TEXT("procedural masked"), TEXT("-masked"), {0, 0.5, 0}, Surface(BLEND_Opaque, green, false), Surface(BLEND_Opaque, green, true)},

@@ -245,24 +245,6 @@ struct ProjectRenderer final {
 // <owner>.renderers.<area>/<name>, at most kLbMaxRendererNameBytes, no control characters.
 LIBERA_RUNTIME_CORE_API auto validRendererName(std::string_view name) noexcept -> bool;
 
-// #219 soft particles and camera fade of the built-in sprite material (docs/design/soft-particles.md), in metres. Only
-// sprites drawn with builtin:default-sprite-alpha carry them (JSON softParticles: distance, cameraFadeStart,
-// cameraFadeLength); a Procedural Material uses its Depth Fade and Camera Fade operations instead. The fade multiplies
-// the sprite's alpha: saturate(behind / distance) when distance > 0, times saturate((camera distance - start) / length)
-// when length > 0. All zero (the default) draws as before.
-inline constexpr double kLbMaxSoftDistance = 100, kLbMaxCameraFade = 10000;
-struct SoftParticles final {
-    double distance = 0;
-    double fadeStart = 0, fadeLength = 0;
-    auto enabled() const noexcept -> bool { return distance > 0 || fadeLength > 0; }
-    // Every value finite and in range: distance and length 0 (off) or up to their maximum, start 0..kLbMaxCameraFade.
-    auto valid() const noexcept -> bool
-    {
-        return distance >= 0 && distance <= kLbMaxSoftDistance && fadeStart >= 0 && fadeStart <= kLbMaxCameraFade &&
-            fadeLength >= 0 && fadeLength <= kLbMaxCameraFade;
-    }
-};
-
 // The model a Model renderer draws, after the Material pin merge: when the card's Material pin carries an Engine
 // Material, its slots replace the model's slots of the same number, and the model's textures and material
 // parameters for those slots are replaced by the card's.
@@ -312,8 +294,7 @@ struct Draw final {
     Id systemNodeId{};
     Target target;
     Bounds bounds;
-    // Sprite: the material ("builtin:default-sprite-alpha", blended as alpha; only a material adds, #342;
-    // "builtin:procedural-material", "builtin:engine-material" or an engine path); Ribbon: its asset path;
+    // Sprite: the material ("builtin:procedural-material" or "builtin:engine-material"); Ribbon: its asset path;
     // DebugModel: the model asset.
     std::string material;
     double drawScale = 1;
@@ -360,7 +341,6 @@ struct Draw final {
     Decal decal;                 // Decal: materials / textures / inputs hold its Engine Material
     LightSettings light;         // Light
     RadialBlurSettings radialBlur; // RadialBlur
-    SoftParticles soft;          // Sprite with a built-in default material (#219)
     std::optional<Model> model;  // Model
     std::optional<ribbon_adapter::Definition> ribbon; // Ribbon
     std::optional<ProjectRenderer> project; // Project: materials / textures / inputs hold its Engine Material

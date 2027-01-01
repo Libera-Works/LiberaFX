@@ -139,8 +139,8 @@ shader compile without that fallback does not prove that Camera.Render drew.
 3. Import a compiler-produced `.lfxp` package created from an editable `.lfxproj` with the matching Converter. Add `LiberaFxEffect`, assign the imported package and required Unity bindings, then enter Play Mode. Use a package with visible draw outputs to verify rendering; successful import alone proves only package validation.
 Sprites (CPU, GPU and Direct Draw) are instances of a built-in unit quad drawn
 with their material; a renderer takes no texture directly. With no material
-connected the built-in default sprite shader (Resources/LiberaSprite.shader)
-is used. An Engine Material's shader uses #pragma multi_compile_instancing and
+connected the Converter gives it a plain Procedural Material: the particle's
+colour, blended as alpha. An Engine Material's shader uses #pragma multi_compile_instancing and
 #pragma instancing_options procedural:LiberaSpriteSetup, includes
 LiberaSprite.hlsl after the pipeline include, and reads LiberaColor() /
 LiberaFlipbookSample(...). Custom-data channels 0-31 are reserved for the
@@ -439,9 +439,7 @@ Each CPU Sprite renderer draws every live particle (and composition part) as
 one instance of the built-in unit quad by procedural instancing with its
 material (see Unity installation above). Instance rows and colour go to
 _LiberaSpriteInstances, the system channels 4-19 to _LiberaSpriteCustom; no
-particle or renderer GameObjects are created. Without a connected material the
-built-in default sprite shader of the renderer's blend mode (Alpha or
-Additive) is used. The Render Graph gives position, right, up, size and
+particle or renderer GameObjects are created. The Render Graph gives position, right, up, size and
 colour. Transparent sorting is by emitter, not by particle. `drawScale`
 multiplies effect-local position and XY particle size. Native snapshots are
 read on the main thread.

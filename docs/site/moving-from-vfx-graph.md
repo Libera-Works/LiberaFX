@@ -103,7 +103,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 | Output Point / Line | ↔ Different way | **Particle Facing (velocity)** sprite with a thin Size. |
 | Output Decal | ✓ Same idea | **Decal Renderer** card (one decal per particle; on the GPU decals follow a few frames late) or **Direct Decal Renderer** in a Direct Draw, drawn by URP Decal Projectors; see [Decal renderer](decal-renderer.md). |
 | Sort | ✓ Same idea | **Sort particles** on the **Sprite Renderer** or **Model Renderer** (CPU and GPU): view depth, distance, oldest or youngest first ([Draw smoke back to front](cpu-particles.md#sort-particles)). An exact or a faster approximate [Sort method](cpu-particles.md#sort-method). Order between renderers and effects: [Draw order](draw-order.md). |
-| Soft Particle / Camera Fade | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. With no Material connected, the sprite renderer's **Soft distance** and **Camera fade** settings do the same. |
+| Soft Particle / Camera Fade | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. |
 | Shader Graph outputs | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
 | Distortion output | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render Target](render-targets.md)). |
 | Bounds (manual or recorded) | ✓ Same idea | Bounds on the [Draw order](draw-order.md#bounds) card. |

@@ -121,10 +121,8 @@ enum class RendererKind : std::uint32_t { Sprite = 0, Model = 1, Metaball = 2, D
 // A renderer binding (rendererBindings): one per RenderSprite flow step, in flow order.
 struct Renderer final {
     std::string flowId;
-    bool leftOut = false; // #391: off at the Feature Level: a sprite without a texture that no tier draws
     RendererKind kind = RendererKind::Sprite;
-    // "builtin:default-sprite-alpha", "builtin:default-metaball", "builtin:default-decal",
-    // "builtin:procedural-material", "builtin:engine-material" (with materials); a model's own text is kept as is.
+    // "builtin:procedural-material", "builtin:engine-material" (with materials), "builtin:default-metaball", "builtin:default-decal"; a model's own text is kept as is.
     std::string material;
     std::optional<Id> proceduralMaterial;
     std::vector<draw::MaterialSlot> materials; // Engine Material slots
@@ -147,7 +145,6 @@ struct Renderer final {
     draw::Decal decal;
     draw::LightSettings light; // #150 Light: fake lights from the rows on the GPU, engine lights from the rows read back
     draw::MaterialParameters materialParameters; // #300 Sprite, Model
-    draw::SoftParticles soft; // #219 Sprite with a built-in default material: soft particles and camera fade
     std::optional<draw::Model> model; // Model: the model with its Material pin already applied by the compiler
     // #181 Model: a Procedural Model of the scope on the Model pin (then model has no asset path, and the material is
     // "builtin:procedural-material" with proceduralMaterial, or white).
@@ -349,8 +346,7 @@ struct Program final {
     // in that renderer then leaves the program out.
     auto drawn() const noexcept -> bool
     {
-        for (const auto& renderer : renderers)
-            if (!renderer.leftOut) return true;
+        if (!renderers.empty()) return true;
         for (const auto& draw : topologyDraws)
             if (!draw.publishOnly) return true;
         return false;

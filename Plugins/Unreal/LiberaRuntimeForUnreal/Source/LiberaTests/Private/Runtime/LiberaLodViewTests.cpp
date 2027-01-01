@@ -571,8 +571,6 @@ bool FLiberaLodFadeMaterialTest::RunTest(const FString&)
                 if (ribbon) TestTrue(TEXT("The ribbon master has the lanes"), LiberaMaterialLodFade::Reads(master));
             }
     }
-    TestFalse(TEXT("The built-in sprite material does not read LOD Fade"),
-        LiberaMaterialLodFade::Reads(LiberaSpriteMaterials::Default(false, error)));
     const double shown[4]{1, 1, 0, 0};
     TestTrue(TEXT("Fully shown is stored as zero"), LiberaMaterialLodFade::Stored(shown).IsZero());
     return !HasAnyErrors();

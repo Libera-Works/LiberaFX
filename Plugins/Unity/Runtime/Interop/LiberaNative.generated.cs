@@ -284,7 +284,7 @@ namespace LiberaFx
         internal fixed byte drawMatrixRows[64];
         internal fixed byte proceduralMaterial[16];
         internal fixed byte proceduralModel[16];
-        internal double decalMaxAngle, softDistance, cameraFadeStart, cameraFadeLength;
+        internal double decalMaxAngle;
         internal uint sortMethod, sortResolution, viewDependent, reserved1;
         internal fixed byte rendererType[16];
         internal uint lightType, maxLights;
@@ -416,7 +416,7 @@ namespace LiberaFx
         internal fixed byte proceduralMaterial[16];
         internal fixed byte proceduralModel[16];
         internal uint materialCount, textureCount, inputCount, modelMaterialCount, modelTextureCount, modelInputCount, sortMode, reserved;
-        internal double decalMaxAngle, softDistance, cameraFadeStart, cameraFadeLength;
+        internal double decalMaxAngle;
         internal uint sortMethod, sortResolution, viewDependent, reserved1, lightType, lightMaximum;
     }
 

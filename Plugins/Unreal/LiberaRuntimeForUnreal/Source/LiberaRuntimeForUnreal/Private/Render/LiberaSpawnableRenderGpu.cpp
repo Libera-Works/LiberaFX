@@ -218,7 +218,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
     case lbgpu::RendererKind::Sprite:
         // Drawn with its material (sprite-materials.md).
         entry.bSprite = true;
-        if (!ReadSpriteMaterialChoice(material, procedural, renderer.materials, renderer.textures, renderer.inputs, renderer.soft,
+        if (!ReadSpriteMaterialChoice(material, procedural, renderer.materials, renderer.textures, renderer.inputs,
                 definition, entry.Sprite))
             return false;
         entry.Sprite.TargetSlot = entry.Sprite.bCustomMaterial ? FName{} : targetSlot;

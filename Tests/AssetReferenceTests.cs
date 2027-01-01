@@ -78,9 +78,8 @@ public static class AssetReferenceTests
         gpuGraph.EnterScopeGraph([]);
         var gpuIndex = new AssetReferenceIndex([new(first.Resource, gpuGraph.CreateSnapshot())]);
         Require(gpuIndex.Uses.Count(use => use.Target.Binding == "/Game/Textures/Flow.Flow") == 2 &&
-                gpuIndex.Uses.Any(use => use.Parameter == "assetPath") &&
-                gpuIndex.Uses.Any(use => use.Target.Binding == "builtin:default-sprite-alpha"),
-            "GPU Texture2D declarations, the texture of a Flow Map Field and actual renderer materials must be indexed separately.");
+                gpuIndex.Uses.Any(use => use.Parameter == "assetPath"),
+            "GPU Texture2D declarations and the texture of a Flow Map Field must be indexed separately.");
     }
 
     private static void VerifyUiAndIndex()

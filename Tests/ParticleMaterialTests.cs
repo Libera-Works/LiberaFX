@@ -22,11 +22,9 @@ internal static class ParticleMaterialTests
     {
         var draw = GraphNodeDefinition.Find(new("CpuParticleSpriteDraw"))!;
         Require(draw.Parameters.Where(p => !p.Hidden).Select(p => p.Id).SequenceEqual([ParticleSort.ParameterId,
-                ParticleSort.MethodParameterId, ParticleSort.CellsParameterId, ParticleSort.BucketsParameterId, "frameBlend",
-                LiberaFx.Services.Sprite.SpriteSoftParticles.DistanceId, LiberaFx.Services.Sprite.SpriteSoftParticles.FadeStartId,
-                LiberaFx.Services.Sprite.SpriteSoftParticles.FadeLengthId, "drawScale", RenderTargets.BlendParameterId,
+                ParticleSort.MethodParameterId, ParticleSort.CellsParameterId, ParticleSort.BucketsParameterId, "frameBlend", "drawScale", RenderTargets.BlendParameterId,
                 .. RendererBounds.ParameterIds]),
-            "Sprite Draw must expose only the sort, frame blending, the built-in material's soft particles and camera fade (#219), scale, the Slot blend override and the bounds; material is its only input and alone decides the blending (#342).");
+            "Sprite Draw must expose only the sort, frame blending, scale, the Slot blend override and the bounds; material is its only input and alone decides the blending (#342).");
         var material = Node("ProceduralMaterial");
         var system = Node("CpuParticle") with { ChildGraph = CpuParticleSchema.CreateChild(new("CpuParticle")) };
         var boundary = system.ChildGraph.Nodes.Single(n => CpuParticleSchema.Name(n.Kind) == "CpuParticleInputMaterial");
@@ -102,9 +100,26 @@ internal static class ParticleMaterialTests
         var flipSteps = PixelProgramCompilerTests.StepKinds(flipRender.RootElement.GetProperty("proceduralResources")[0].GetProperty("definition").GetBytesFromBase64());
         Require(flipSteps.Contains(LiberaFx.Converter.Cpu.PixelStepKind.FlipbookUv) && flipSteps.Contains(LiberaFx.Converter.Cpu.PixelStepKind.Particle),
             "Pruning must preserve the FlipbookUV phase input and its particle age dependency.");
+        WithoutAMaterial();
         TypeOfTheCard();
         Console.WriteLine("Particle material packing, type checks and FlipbookUV compilation passed.");
         ParticleMaterialBindingTests.Run();
+    }
+    /// <summary>#647: sprites without a material share one plain Procedural Material, and a wired one keeps its own.</summary>
+    private static void WithoutAMaterial()
+    {
+        GraphNodeSnapshot System() => Node("CpuParticle") with { ChildGraph = CpuParticleSchema.CreateChild(new("CpuParticle")) };
+        static bool IsMaterial(GraphNodeSnapshot node) => ProceduralResourceSchema.Name(node.Kind) == "ProceduralMaterial";
+        GraphNodeSnapshot first = System(), second = System(), wired = System(), own = Node("ProceduralMaterial");
+        var pin = CpuParticleSchema.PortId(wired.ChildGraph!.Nodes.Single(node => CpuParticleSchema.Name(node.Kind) == "CpuParticleInputMaterial").Id);
+        var graph = new GraphSnapshot([own, first, second, wired], [new(own.Id, wired.Id, pin, "value")]);
+        var lowered = PlainMaterials.Lower(graph);
+        var plain = lowered.Nodes.Single(node => IsMaterial(node) && node.Id != own.Id);
+        Require(lowered.Connections.Where(edge => edge.SourceNodeId == plain.Id).Select(edge => edge.TargetNodeId).ToHashSet().SetEquals([first.Id, second.Id]) &&
+            lowered.Connections.Count(edge => edge.TargetNodeId == wired.Id) == 1, "Only the sprites without a material get the plain one, and they share it.");
+        Require(JsonSerializer.Serialize(PlainMaterials.Lower(lowered)) == JsonSerializer.Serialize(lowered) &&
+            JsonSerializer.Serialize(PlainMaterials.Lower(graph)) == JsonSerializer.Serialize(lowered), "The plain material is the same each time, and is not added twice.");
+        Require(graph.Nodes.Count(IsMaterial) == 1, "The author's graph stays as it is.");
     }
     /// <summary>#361: one card with a Type; another type takes the value and the wire of the old one away, and one undo brings both back.</summary>
     private static void TypeOfTheCard()

@@ -150,7 +150,7 @@ namespace LiberaFx.Unity
                 instance.upSlot = instance.renderGraph.Require("up", 3);
                 instance.sizeSlot = instance.renderGraph.Require("size", 2);
                 instance.colorSlot = instance.renderGraph.Require("color", 4);
-                instance.spriteMaterial = new LiberaFxSpriteMaterialInstance(definition.spriteMaterial, false, proceduralResources, metresPerUnit);
+                instance.spriteMaterial = new LiberaFxSpriteMaterialInstance(definition.spriteMaterial, false, proceduralResources);
                 instance.readsParameters = definition.materialParameters != null;
                 LiberaFxMaterialParameters.WarnUnread(definition.materialParameters, new[] { instance.spriteMaterial.material }, "Sprite " + definition.nodeId);
                 instance.quad = CreateQuad();
@@ -429,7 +429,7 @@ namespace LiberaFx.Unity
             block.SetInt(SpriteSortedId, drawnSlots != null ? 1 : 0);
             if (!procedural)
             {
-                // The default sprite's fragment declares the pixel program's _Rows; a Procedural Material's are in
+                // A shader without a program declares _Rows too (an Engine Material that includes ours); a Procedural Material's are in
                 // the block already (Refresh).
                 rowsStandIn ??= new ComputeBuffer(1, 16);
                 block.SetBuffer(RowsId, rowsStandIn);

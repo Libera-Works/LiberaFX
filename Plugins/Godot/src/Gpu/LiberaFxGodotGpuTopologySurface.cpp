@@ -78,7 +78,7 @@ auto recordTopologySurfaces(RenderingDevice& device, const GpuTopologyPipelines&
 
 auto attachTopologySurface(Node3D& root, const GpuTopologyDraw& draw, GpuTopologyResources& topology) -> std::uint64_t
 {
-    const auto engine = sprites::makeMaterial(draw.materialChoice, draw.sort.viewLayer);
+    const auto engine = sprites::makeMaterial(draw.materialChoice);
     auto material = Ref<ShaderMaterial>(Object::cast_to<ShaderMaterial>(engine.ptr()));
     if (material.is_null() || !metaball_shaders::fetchesGpuSurface(engine))
     {

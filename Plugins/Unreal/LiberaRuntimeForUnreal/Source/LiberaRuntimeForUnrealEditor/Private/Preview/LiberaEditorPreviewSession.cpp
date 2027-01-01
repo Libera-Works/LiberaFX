@@ -477,7 +477,6 @@ bool FLiberaEditorPreviewSession::Tick(float deltaTime)
         actor->AddInstanceComponent(effect.Get());
         effect->RegisterComponent();
         effect->HostUnitsPerMetre = previewUnitsPerMetre;
-        // Sprites draw with the plugin's own sprite materials (M_LiberaSprite_Alpha/Additive).
         effect->AssetBindings.Add({TEXT("builtin:unlit-color"), CreatePreviewColorMaterial()});
         previewCamera.Reset(NewObject<UCameraComponent>(actor, NAME_None, RF_Transient));
         previewCamera->SetupAttachment(rootComponent);

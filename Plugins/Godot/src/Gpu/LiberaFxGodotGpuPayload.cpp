@@ -233,7 +233,6 @@ auto emitter(const payload::Program& program, std::size_t place, const Textures&
     else
     {
         out.spriteSource = sprites::materialSource(renderer);
-        out.spriteSource.soft = renderer.soft; // #219
         out.frameBlend = renderer.frameBlend;
     }
     return Result::Ok;

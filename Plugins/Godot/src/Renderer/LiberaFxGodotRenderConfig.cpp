@@ -212,9 +212,7 @@ auto PackageRenderRenderer::readCpuSprite(const draw::Draw& described, const Tex
             return Result::InvalidBinary;
         draw.hasSpriteAnimation = true;
     }
-    auto source = sprites::materialSource(described);
-    source.soft = described.soft; // #219
-    const auto result = prepareSpriteMaterial(source, textureBindings, materialBindings, draw.material);
+    const auto result = prepareSpriteMaterial(sprites::materialSource(described), textureBindings, materialBindings, draw.material);
     if (result != Result::Ok) return result;
     draw.proceduralMaterial = draw.material.procedural;
     // #151 fix 2b: the Render Graph as a GPU program, when Core compiled one (gpuRenderFallback says why not).

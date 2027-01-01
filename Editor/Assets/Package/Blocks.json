@@ -174,7 +174,6 @@
             {"name": "viewDependent", "type": "u32", "absent": 0},
             {"name": "animationOffset", "type": "i32", "absent": -1},
             {"name": "spriteAnimation", "type": "row:GpuSpriteAnimation", "optional": true},
-            {"name": "softParticles", "type": "row:GpuSoftParticles", "optional": true},
             {"name": "renderGraph", "type": "row:GpuRenderGraph"},
             {"name": "materialParameters", "type": "rows:GpuMaterialParameter", "optional": true, "max": 36},
             {"name": "target", "type": "row:GpuTarget", "optional": true},
@@ -286,12 +285,6 @@
             {"name": "partCount", "type": "u32"},
             {"name": "library", "type": "id", "optional": true},
             {"name": "values", "type": "data:f64"}
-          ]},
-        {"name": "GpuSoftParticles", "about": "Soft particles and camera fade, in metres.",
-          "fields": [
-            {"name": "distance", "type": "f64"},
-            {"name": "cameraFadeStart", "type": "f64"},
-            {"name": "cameraFadeLength", "type": "f64"}
           ]},
         {"name": "GpuMaterialParameter", "about": "A material parameter that every instance holds.",
           "fields": [
@@ -666,7 +659,6 @@
             {"name": "materialParameters", "type": "rows:DrawMaterialParameter", "optional": true, "max": 36},
             {"name": "animationOffset", "type": "i32", "absent": -1},
             {"name": "spriteAnimation", "type": "row:DrawSpriteAnimation", "optional": true},
-            {"name": "softParticles", "type": "row:DrawSoftParticles", "optional": true},
             {"name": "materials", "type": "rows:DrawMaterial", "optional": true},
             {"name": "textures", "type": "rows:DrawTexture", "optional": true},
             {"name": "inputs", "type": "rows:DrawInput", "optional": true, "max": 256},
@@ -731,12 +723,6 @@
             {"name": "partCount", "type": "u32"},
             {"name": "library", "type": "id", "optional": true},
             {"name": "values", "type": "data:f64"}
-          ]},
-        {"name": "DrawSoftParticles", "about": "Soft particles and camera fade, in metres.",
-          "fields": [
-            {"name": "distance", "type": "f64"},
-            {"name": "cameraFadeStart", "type": "f64"},
-            {"name": "cameraFadeLength", "type": "f64"}
           ]},
         {"name": "DrawCustomSlot", "about": "The Custom slot of a lane that a linked material reads.", "value": "slot",
           "fields": [

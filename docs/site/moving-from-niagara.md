@@ -105,7 +105,7 @@ Decals, soft particles, distortion, fluids and GPU particles also depend on the 
 | Camera Offset | ✓ Same idea | **Camera Offset** standard module in the Render Graph. |
 | Materials, dynamic parameters | ✓ Same idea | **Engine Material** or **Procedural Material** on the renderer's Material pin; colour reaches it as per-instance data. |
 | Distortion / custom render targets | ✓ Same idea | **Target** cards: draw into a Render Texture slot such as **Distortion** ([Render Target](render-targets.md)). |
-| Soft particles / depth fade (material) | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. With no Material connected, the sprite renderer's **Soft distance** and **Camera fade** settings do the same. |
+| Soft particles / depth fade (material) | ✓ Same idea | **Depth Fade** (soft particle) and **Camera Fade** in a [Procedural Material](procedural-resources.md#soft-particles), multiplied into alpha; an Engine Material can do it too. |
 | Fixed bounds | ✓ Same idea | Bounds on the [Draw order](draw-order.md#bounds) card. |
 
 ### Events and control

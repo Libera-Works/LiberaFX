@@ -2960,9 +2960,6 @@ title: 標準ノード図鑑
   - 軸ごとのセル数 `sortCells` (`int`): `4`
   - バケット数 `sortBuckets` (`int`): `128`
   - フレームブレンド `frameBlend` (`bool`): `false`
-  - ソフト距離 (m) `softDistance` (`float`): `0`
-  - カメラフェード開始 (m) `cameraFadeStart` (`float`): `0`
-  - カメラフェード長さ (m) `cameraFadeLength` (`float`): `0`
   - Draw scale `drawScale` (`float`): `1`
 
 <span id="node-directdraw"></span>
@@ -3002,7 +2999,7 @@ title: 標準ノード図鑑
 <span id="node-enginetexture"></span>
 #### エンジンテクスチャ
 
-`EngineTexture` — エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。エンジンマテリアル や Renderer のマテリアルのテクスチャパラメーターのピンへ接続します。
+`EngineTexture` — エンジン側のテクスチャアセット (対象エンジンごとに 1 つ) です。エンジンマテリアル や Renderer のマテリアルのテクスチャパラメーターのピン、または Procedural Material のテクスチャのピンへ接続します。
 
 - **入力:** なし
 - **出力:** Texture `value`: `Texture`

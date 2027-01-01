@@ -271,8 +271,6 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuRendererInfo {
     uint32_t reserved;
     /* #175 Decal: surfaces tilted further (degrees) from the box's Y Axis get no decal; 180 = all. */
     double decalMaxAngle;
-    /* #219 Sprite with the built-in default material: soft particle distance, camera fade start and length (metres). */
-    double softDistance, cameraFadeStart, cameraFadeLength;
     /* #226 the sort method (0 exact, 1 cells, 2 buckets over the Fixed bounds box) and its resolution. */
     uint32_t sortMethod, sortResolution;
     /* #285 why the renderer depends on the camera (LIBERA_VIEW_DEPENDENT_* bits, Renderer.h); 0 = evaluate

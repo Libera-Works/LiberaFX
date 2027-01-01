@@ -486,10 +486,9 @@ fireball layers of the reference effects (**ReferenceSmoke**, **ReferenceFire**,
   so are texture bakes and passes that draw into a [render target](render-targets.md).
 * Each engine reads its camera depth texture. Where it cannot, Depth Fade is 1
   (no fade), never a guess: see [Engine differences](engine-differences.md#soft-particles).
-* A sprite with no Material connected (the built-in sprite material) has the same two fades as settings
-  on its renderer: **Soft distance (m)** and **Camera fade start (m)** / **Camera fade length (m)** on the
-  Sprite Renderer (CPU, GPU or Direct). 0 (the default) turns a fade off. With a Material connected, use the
-  operations above instead; the settings are refused there.
+* Only the material has these fades. A sprite without a Material has none: connect a Procedural Material with a
+  white **Constant**, and multiply its alpha by the fade. (The Sprite Renderer's own settings *Soft distance*
+  and *Camera fade* are gone.)
 
 ## Fade at a LOD border {#lod-fade}
 

@@ -125,7 +125,7 @@ renderer card sets a strength.
   option off, the material writes its colour (the Framebuffer behaviour). See
   [Procedural resources](procedural-resources.md#map-the-rgba-output).
 - **Engine Material:** whatever the material outputs. See [Engine differences](engine-differences.md) for how each engine handles Engine Materials in slots.
-- **Default sprite material:** the particle's colour (RGBA).
+- **No material:** the particle's colour (RGBA).
 
 ## Render target slots (project settings)
 

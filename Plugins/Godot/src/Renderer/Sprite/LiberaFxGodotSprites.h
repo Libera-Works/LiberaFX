@@ -25,26 +25,23 @@ namespace liberafx::godot_adapter::sprites {
 constexpr std::uint32_t kLbInstancesPerRow = 1024;
 constexpr std::uint32_t kLbChannelFloats = gpu::kLbSpriteChannelsBytes / 4;
 
+// Default: a metaball or a decal without a material; a sprite has one.
 enum class MaterialKind { Default, Procedural, Engine };
 
 struct MaterialChoice final {
     MaterialKind kind = MaterialKind::Default;
-    // The built-in default sprite material's blend (also an Engine Material slot naming it).
-    bool additive = false;
     std::string procedural;
-    // An Engine Material slot bound to a Godot material; null when the slot names a built-in default.
+    // An Engine Material slot bound to a Godot material.
     godot::Ref<godot::Material> engine;
     // The Engine Material's textures and parameter defaults, by shader parameter name.
     std::vector<std::pair<godot::StringName, godot::Variant>> parameters;
-    // #219 the built-in default material's soft particles and camera fade (Default only).
-    draw::SoftParticles soft;
 };
 
 using TextureLookup = std::function<godot::Ref<godot::Texture2D>(const godot::String&)>;
 using MaterialLookup = std::function<godot::Ref<godot::Material>(const godot::String&)>;
 
 // A sprite's (or metaball surface's) material as Core describes it (draw::Draw, gpu_payload::Renderer): material is
-// builtin:default-sprite-alpha/additive, builtin:procedural-material (with procedural) or builtin:engine-material
+// builtin:procedural-material (with procedural) or builtin:engine-material
 // (with materials, textures and inputs).
 struct MaterialSource final {
     std::string material;
@@ -52,7 +49,6 @@ struct MaterialSource final {
     std::vector<draw::MaterialSlot> materials;
     std::vector<draw::Texture> textures;
     std::vector<draw::Input> inputs;
-    draw::SoftParticles soft; // #219 sprites only (set by the caller after materialSource)
 };
 // A node id as package text (lower-case, hyphenated), the key the procedural modules use.
 auto idText(const draw::Id& id) -> std::string;
@@ -71,12 +67,9 @@ auto parameterFor(const godot::Ref<godot::Material>& material, const std::string
 // defaults (every input must set a material parameter of slot 0).
 auto readMaterial(const MaterialSource& item, const TextureLookup& textures, const MaterialLookup& materials,
     MaterialChoice& out) -> Result;
-// The material a Default or Engine choice draws with: a fresh instance, so each renderer binds its own data.
-// metresPerUnit (1 / the effect's units per metre, #162) scales the built-in material's soft particles and camera fade.
-// viewLayer: of the draw (draw_order::Key), 0 in the view Game.
-auto makeMaterial(const MaterialChoice& choice, std::uint32_t viewLayer, double metresPerUnit = 1.0) -> godot::Ref<godot::Material>;
+// A copy of the material that an Engine choice draws with, so that each renderer binds its own data; null for another choice.
+auto makeMaterial(const MaterialChoice& choice) -> godot::Ref<godot::Material>;
 // Built-in shaders. Each starts with the include text, so its helpers are the ones user materials use.
-auto defaultShader(procedural_adapter::Blend blend) -> godot::Ref<godot::Shader>;
 // A CPU Procedural Material sprite: particle values from particle_material_values (6 texels per instance).
 // lodFade (here and below): the program has the LOD Fade operation (resolveMaterialFormat).
 auto proceduralCpuShader(procedural_adapter::Blend blend, bool lodFade = false) -> godot::Ref<godot::Shader>;

@@ -251,6 +251,5 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Sprite\SpriteAnimationLibrary.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Sprite\SpriteCompositionData.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Sprite\SpriteMaterial.cs" />
-    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Services\Sprite\SpriteSoftParticles.cs" />
   </ItemGroup>
 </Project>

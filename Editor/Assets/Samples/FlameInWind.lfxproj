@@ -957,7 +957,7 @@
                   "colorB": 0.28,
                   "colorA": 1
                 },
-                "fluidRenderer": {"material":"builtin:fluid-alpha","sizeScale":1,"spriteAnimation":null,"spriteComposition":null,"renderer":"Sprite"},
+                "fluidRenderer": {"material":"builtin:fluid-alpha","sizeScale":1},
                 "generatedConsumers": [
                   {"targetNodeId":"c5620340-f9ea-4597-a84f-c338cc5022b4","parameterId":"texture0","outputId":"ColorOutput"},
                   {"targetNodeId":"8b8ecfaa-fa3b-407f-92be-019bf8e75854","parameterId":"texture0","outputId":"FieldOutput"}
@@ -1011,13 +1011,13 @@
     "EngineAssets": []
   },
   "history": {
-    "RootId": "6cd1738a-019e-4918-9be4-ebd6df8303de",
-    "CurrentNodeId": "6cd1738a-019e-4918-9be4-ebd6df8303de",
-    "TimelineRevisionId": "5e88e1f6-a448-48e8-a847-e634b10cad32",
+    "RootId": "5ba99b70-0d48-4ebf-9dc4-810d6168d803",
+    "CurrentNodeId": "5ba99b70-0d48-4ebf-9dc4-810d6168d803",
+    "TimelineRevisionId": "ff40ee56-6cb5-4240-b057-6bef23b6286c",
     "NextBranchNumber": 1,
     "Entries": [
       {
-        "Id": "6cd1738a-019e-4918-9be4-ebd6df8303de",
+        "Id": "5ba99b70-0d48-4ebf-9dc4-810d6168d803",
         "Description": "Start",
         "BranchName": "Main"
       }

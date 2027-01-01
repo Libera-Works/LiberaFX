@@ -28,7 +28,6 @@ auto needsOf(const draw::RenderDescription& description) -> std::uint32_t
         needs |= needsOf(draw.target);
         if (draw.kind == draw::Kind::Decal) needs |= kLbNeedsDecals;
         if (draw.kind == draw::Kind::RadialBlur) needs |= kLbNeedsPostProcess;
-        if (draw.soft.distance > 0) needs |= kLbNeedsDepthFade;
     }
     for (const auto& resource : description.procedural)
     {
@@ -54,10 +53,8 @@ auto needsOf(const gpu_payload::ScopePayload& scope, const std::vector<std::arra
             if (resource.kind == gpu_payload::ResourceKind::SceneDepth) needs |= kLbNeedsSceneDepth;
         for (const auto& renderer : program.renderers)
         {
-            if (renderer.leftOut) continue;
             needs |= needsOf(renderer.target);
             if (renderer.kind == gpu_payload::RendererKind::Decal) needs |= kLbNeedsDecals;
-            if (renderer.soft.distance > 0) needs |= kLbNeedsDepthFade;
         }
         for (const auto& draw : program.topologyDraws)
             if (!draw.publishOnly) needs |= needsOf(draw.target);

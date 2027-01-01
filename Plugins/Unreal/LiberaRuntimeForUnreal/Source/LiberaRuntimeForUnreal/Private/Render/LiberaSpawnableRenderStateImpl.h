@@ -335,12 +335,8 @@ struct FCpuParticleDraw
     TArray<uint32> MaterialCustomSlots;
     bool HasSpriteAnimation = false;
     liberafx::ParticleSpriteAnimation SpriteAnimation;
-    // Sprites through materials: crossfade flipbook frames; the built-in default sprite material
-    // (soft dot unless a texture is bound); an Engine Material's slot, textures and inputs.
+    // Sprites through materials: crossfade flipbook frames; an Engine Material's slot, textures and inputs.
     bool bFrameBlend = false;
-    bool bDefaultSprite = false;
-    // #219 the built-in default material's soft particles and camera fade (metres; set only on bDefaultSprite).
-    liberafx::draw::SoftParticles Soft;
     FDraw SpriteMaterial;
     TArray<FGuid> DrawRows;
     FGuid Id;       // the renderer's card: visibility, generated textures
@@ -728,8 +724,7 @@ struct FLiberaSpawnableRenderState::FImpl
     // The material a sprite quad draws with (CPU and GPU sprites); procedural: the Procedural Material id or empty.
     bool ReadSpriteMaterialChoice(const FString& material, const FString& procedural,
         const std::vector<liberafx::draw::MaterialSlot>& materials, const std::vector<liberafx::draw::Texture>& textures,
-        const std::vector<liberafx::draw::Input>& inputs, const liberafx::draw::SoftParticles& soft,
-        const FDefinition& definition, FCpuParticleDraw& draw);
+        const std::vector<liberafx::draw::Input>& inputs, const FDefinition& definition, FCpuParticleDraw& draw);
     // particleValues: what ParticleValuesEnabled is from the start. isChangedLater: the caller sets more on it, so no other draw may have it.
     UMaterialInstanceDynamic* MakeSpriteMaterial(const FCpuParticleDraw& system, TOptional<float> particleValues = {}, bool isChangedLater = false);
     // LiberaSharedMaterials::Share; the effect's asset keeps the material for its next play. Not one that may be of a component's own assets.

@@ -110,7 +110,7 @@ auto programBytes(const gpu_payload::Program& program) noexcept -> std::uint64_t
     bytes.add(capacity, gpuParticleBytes(program.particleLayout) + registers * 4);
     // Each renderer's Render Graph has registers and a row for every particle.
     for (const auto& renderer : program.renderers)
-        if (!renderer.leftOut && !renderer.renderGraph.packet.empty())
+        if (!renderer.renderGraph.packet.empty())
             bytes.add(capacity, (std::uint64_t{renderer.renderGraph.registers} + renderer.renderGraph.stride) * 4);
     for (const auto& draw : program.topologyDraws)
     {

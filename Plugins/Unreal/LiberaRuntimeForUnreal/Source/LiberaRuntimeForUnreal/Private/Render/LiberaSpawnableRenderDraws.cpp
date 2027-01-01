@@ -255,13 +255,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadEngineMaterial(const std::vector<li
     if (materials[0].slot != 0) return Fail(FString::Printf(TEXT("Invalid %s Engine Material slot."), what));
     const auto identity = Text(materials[0].path);
     auto* resolved = Resolve<UMaterialInterface>(identity, EKind::Material);
-    auto additive = false;
-    if (!resolved && sprite && LiberaSpriteMaterials::IsDefault(identity, additive))
-    {
-        auto error = FString{};
-        resolved = LiberaSpriteMaterials::Default(additive, error);
-        if (!resolved) return Fail(error);
-    }
     if (!resolved) return Fail(FString::Printf(TEXT("Missing %s Material binding: "), what) + identity);
     material.Materials.Reset();
     material.Materials.Emplace(resolved);

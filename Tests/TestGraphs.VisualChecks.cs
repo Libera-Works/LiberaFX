@@ -12,10 +12,9 @@ internal static partial class TestGraphs
     /// <summary>The decal's and the marker's turn about Y (degrees) in <see cref="DecalSoftVisualCheck"/>.</summary>
     public const double VisualCheckTurn = 30;
     public const string VisualCheckSoftName = "Soft sprite", VisualCheckHardName = "Hard sprite";
-    /// <summary>#219 the built-in sprite material's twins and its camera-fade sprite (effect z = +6).</summary>
-    public const string VisualCheckBuiltInSoftName = "Built-in soft sprite", VisualCheckBuiltInHardName = "Built-in hard sprite",
-        VisualCheckBuiltInFadeName = "Built-in camera fade sprite";
-    /// <summary>#219 the built-in camera-fade sprite's fade length (m, start 0).</summary>
+    /// <summary>A sprite without a material, and one that fades by its distance to the camera (effect z = +6).</summary>
+    public const string VisualCheckPlainName = "Plain sprite", VisualCheckCameraFadeName = "Camera fade sprite";
+    /// <summary>The fade length of the camera-fade sprite (m, start 0).</summary>
     public const double VisualCheckCameraFadeLength = 20;
     /// <summary>#223 the HDR ribbon ring and the gray one (Direct Ribbons with the built-in ribbon material).</summary>
     public const string VisualCheckHdrRibbonName = "HDR ribbon", VisualCheckGrayRibbonName = "Gray ribbon";
@@ -80,11 +79,12 @@ internal static partial class TestGraphs
             Operations = SoftSmokeMaterial.Operations.Select(operation => operation.Kind == ProceduralResourceSchema.DepthFadeKind
                 ? operation with { Values = [.0001f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } : operation).ToArray()
         });
-        // #219 the built-in sprite material's settings.
-        AddStillSprite(root, VisualCheckBuiltInSoftName, [-1.5, .4, 6], 2, null, null, (SpriteSoftParticles.DistanceId, .6));
-        AddStillSprite(root, VisualCheckBuiltInHardName, [1.5, .4, 6], 2, null, null);
-        AddStillSprite(root, VisualCheckBuiltInFadeName, [4.5, .4, 6], 2, null, null,
-            (SpriteSoftParticles.FadeStartId, 0), (SpriteSoftParticles.FadeLengthId, VisualCheckCameraFadeLength));
+        AddStillSprite(root, VisualCheckPlainName, [1.5, .4, 6], 2, null, null);
+        AddStillSprite(root, VisualCheckCameraFadeName, [4.5, .4, 6], 2, null, ProceduralResourceSchema.Default("ProceduralMaterial") with
+        {
+            Operations = [Pixel(1, 0, 0, [1, 1, 1, 1]), Pixel(ProceduralResourceSchema.CameraFadeKind, 0, 0, [0, (float)VisualCheckCameraFadeLength]), Pixel(29, 1, 2, [])],
+            OutputRegister = 3
+        });
         AddSortRow(root);
         AddWaterSprites(root);
         // Root GPU particles (the #226 sort row) play only in a package that is not destroyed when idle.
@@ -148,9 +148,8 @@ internal static partial class TestGraphs
     }
 
     // One CPU particle that stays at (x, 0.4, z): size 2 m, white, alpha blended, with the given material recipe (null:
-    // the built-in sprite material, with the given renderer settings).
-    private static void AddStillSprite(GraphBuilder root, string name, double[] at, double size, Guid? texture, ProceduralRecipe? recipe,
-        params (string Id, double Value)[] settings)
+    // the plain material).
+    private static void AddStillSprite(GraphBuilder root, string name, double[] at, double size, Guid? texture, ProceduralRecipe? recipe)
     {
         var spawn = new GraphBuilder();
         var entry = spawn.Add("CpuParticleStageEvent", "Spawn");
@@ -171,8 +170,7 @@ internal static partial class TestGraphs
         particle.AddChild("CpuParticleSpawn", "Spawn", spawn.Graph);
         particle.AddChild("CpuParticleUpdate", "Update", update.Graph);
         var sprite = GraphNodeDefinition.All.Single(item => item.TypeName == "CpuParticleSpriteDraw");
-        var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", RenderGraphSchema.CreateDefault(sprite.Kind),
-            settings.Select(setting => (setting.Id, "float", (object)setting.Value)).ToArray());
+        var draw = particle.AddChild("CpuParticleSpriteDraw", "CPU Sprite Renderer", RenderGraphSchema.CreateDefault(sprite.Kind));
         if (recipe is null)
         {
             root.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", 1));
@@ -182,7 +180,7 @@ internal static partial class TestGraphs
         particle.Wire(material, draw, "material", "value");
         var node = root.AddChild("CpuParticle", name, particle.Graph, ("capacity", "int", 1));
         var procedural = ProceduralNode(root, "ProceduralMaterial", name + " material", recipe);
-        root.Wire(texture!.Value, procedural, "texture0", "value");
+        if (texture is { } picture) root.Wire(picture, procedural, "texture0", "value");
         root.Wire(procedural, node, CpuParticleSchema.PortId(material), "value");
     }
 }

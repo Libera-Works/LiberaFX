@@ -404,7 +404,7 @@ public sealed record SpawnableGroupPackage(byte[] ParentBytecode, IReadOnlyList<
             options = (options ?? VfxCompileOptions.Distribution) with { UsePreviewValues = true };
         VfxProgram.ValidateForCompilation(graph);
         GraphTypeDiagnostics.Validate(graph);
-        graph = ParticleMaterialCompilation.Bind(graph);
+        graph = ParticleMaterialCompilation.Bind(PlainMaterials.Lower(graph));
         var templates = new List<SpawnableTemplate>();
         var destroyRoutes = new List<SpawnableDestroyRoute>();
         var signalRoutes = new List<SpawnableSignalRoute>();

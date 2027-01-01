@@ -53,9 +53,6 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// <summary>Crossfade between flipbook frames (sprite renderers with sprite data).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FrameBlend { get; init; }
-    /// <summary>#219 "builtin:sprite" with the built-in default material: soft particles and camera fade; null = off.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public SoftParticlesPayload? SoftParticles { get; init; }
     /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
     public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
     /// <summary>Bounds (bounds.md §4): GPU renderers are Fixed only, a box in the scope owner's space.</summary>
@@ -953,7 +950,7 @@ public static class GpuProgramDeliveryService
                 {
                     if (drawMaterials is not null && pin.OtherSlots)
                         throw new InvalidDataException($"GPU Model Renderer '{renderer.Name}': a Procedural Model has one material slot (0), and its Engine Material names another one.");
-                    return new GpuRendererBinding(f.Id, "builtin:model", proceduralMaterial is not null ? SpriteMaterial.Procedural : settings.Material,
+                    return new GpuRendererBinding(f.Id, "builtin:model", SpriteMaterial.Resolve(engine: proceduralMaterial is null),
                         settings.SizeScale, ProceduralMaterial: linkedMaterial, RenderGraph: renderGraph)
                     {
                         MaterialParameters = materialParameters,
@@ -971,7 +968,7 @@ public static class GpuProgramDeliveryService
                 var engineModel = pin?.EngineModel ?? throw new InvalidDataException(
                     $"GPU Model Renderer '{renderer.Name}' needs an Engine Model on its Model pin.");
                 var scope = resources?.GetInstancePath(engineModel.Id, []) ?? [];
-                return new GpuRendererBinding(f.Id, "builtin:model", proceduralMaterial is not null ? SpriteMaterial.Procedural : settings.Material,
+                return new GpuRendererBinding(f.Id, "builtin:model", SpriteMaterial.Resolve(engine: proceduralMaterial is null),
                     settings.SizeScale, ProceduralMaterial: linkedMaterial, RenderGraph: renderGraph)
                 {
                     MaterialParameters = materialParameters,
@@ -1054,8 +1051,7 @@ public static class GpuProgramDeliveryService
                     Bounds = bounds
                 };
             }
-            var material = proceduralMaterial is not null ? SpriteMaterial.Procedural
-                : drawMaterials is not null ? SpriteMaterial.Engine : settings.Material;
+            var material = SpriteMaterial.Resolve(proceduralMaterial is null && drawMaterials is not null);
             return new GpuRendererBinding(f.Id, "builtin:sprite", material, settings.SizeScale,
                 sprite,
                 linkedMaterial,
@@ -1066,7 +1062,6 @@ public static class GpuProgramDeliveryService
             {
                 MaterialParameters = materialParameters,
                 FrameBlend = sprite is not null && renderer.Parameters?.FirstOrDefault(p => p.Id == "frameBlend")?.Value.ValueKind == JsonValueKind.True,
-                SoftParticles = SpriteSoftParticles.Resolve(renderer.Parameters, material, renderer.Name),
                 Target = target,
                 ViewDependent = viewBits, // #285
                 Bounds = bounds,
@@ -1080,8 +1075,8 @@ public static class GpuProgramDeliveryService
                 binding.SizeScale > 10000 ||
                 binding.Renderer == "builtin:sprite" && !SpriteMaterial.IsValid(binding.Material)))
             throw new InvalidDataException($"GPU renderer bindings for node '{nodeId:D}' are invalid.");
-        // A sprite binding is a quad drawn with its material (default-sprite-alpha,
-        // procedural-material or engine-material) and no texture resource; "builtin:model" carries its model.
+        // A sprite binding is a quad drawn with its material (procedural-material or
+        // engine-material) and no texture resource; "builtin:model" carries its model.
         const int bindingsVersion = FormatVersions.GpuRendererBindings;
         return new GpuProgramDelivery(programSequence, nodeId,
             compiled.GetExportMetadata(),

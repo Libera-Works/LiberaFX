@@ -111,15 +111,14 @@ bool FLiberaSpawnableRenderState::FImpl::ReadCpuSprite(const liberafx::draw::Dra
     const auto procedural = description.proceduralMaterial
         ? Guid(*description.proceduralMaterial).ToString(EGuidFormats::DigitsWithHyphens).ToLower() : FString{};
     return ReadSpriteMaterialChoice(Text(description.material), procedural, description.materials, description.textures,
-        description.inputs, description.soft, definition, draw);
+        description.inputs, definition, draw);
 }
 
-// The material a sprite quad draws with (CPU and GPU sprites): the procedural sprite master, an Engine
-// Material with its textures and inputs, or the built-in default sprite material of the blend mode.
+// The material a sprite quad draws with (CPU and GPU sprites): the procedural sprite master or an Engine
+// Material with its textures and inputs.
 bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterialChoice(const FString& material, const FString& procedural,
     const std::vector<liberafx::draw::MaterialSlot>& materials, const std::vector<liberafx::draw::Texture>& textures,
-    const std::vector<liberafx::draw::Input>& inputs, const liberafx::draw::SoftParticles& soft,
-    const FDefinition& definition, FCpuParticleDraw& draw)
+    const std::vector<liberafx::draw::Input>& inputs, const FDefinition& definition, FCpuParticleDraw& draw)
 {
     auto error = FString{};
     if (material == TEXT("builtin:procedural-material"))
@@ -138,19 +137,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadSpriteMaterialChoice(const FString&
         draw.Material.Reset(draw.SpriteMaterial.Materials[0].Get());
         draw.bCustomMaterial = true;
     }
-    else
-    {
-        auto additive = false;
-        if (!LiberaSpriteMaterials::IsDefault(material, additive))
-            return Fail(TEXT("Unsupported CPU Sprite material: ") + material);
-        // A host or package binding of the built-in identity wins over the shipped material.
-        auto* resolved = Resolve<UMaterialInterface>(material, ELiberaPackageResourceKind::Material);
-        if (!resolved) resolved = LiberaSpriteMaterials::Default(additive, error);
-        if (!resolved) return Fail(error);
-        draw.Material.Reset(resolved);
-        draw.bDefaultSprite = true;
-        draw.Soft = soft;
-    }
+    else return Fail(TEXT("Unsupported CPU Sprite material: ") + material);
     draw.Mesh.Reset(LiberaSpriteMaterials::Quad(error));
     if (!draw.Mesh.IsValid()) return Fail(error);
     return true;
@@ -180,19 +167,6 @@ UMaterialInstanceDynamic* FLiberaSpawnableRenderState::FImpl::MakeSpriteMaterial
     bool isChangedLater)
 {
     auto values = LiberaSharedMaterials::FValues{system.Material.Get()};
-    // #282: the built-in sprite is an untextured quad in the particle colour, as in every engine; a round look comes only
-    // from what the effect wires (a Procedural Texture, a material).
-    if (system.bDefaultSprite) values.Texture(TEXT("Texture"), MakeWhiteTexture());
-    if (system.bDefaultSprite && system.Soft.enabled())
-    {
-        // #219 (soft-particles.md): metres on the shipped M_LiberaSprite_* masters; a host binding of the built-in
-        // identity without these parameters ignores them.
-        const auto units = Owner.EffectCoordinateBasis().unitsPerMetre;
-        values.Scalar(TEXT("MetresPerUnit"), units > 0 ? static_cast<float>(1.0 / units) : 0.01f);
-        values.Scalar(TEXT("SoftDistance"), static_cast<float>(system.Soft.distance));
-        values.Scalar(TEXT("CameraFadeStart"), static_cast<float>(system.Soft.fadeStart));
-        values.Scalar(TEXT("CameraFadeLength"), static_cast<float>(system.Soft.fadeLength));
-    }
     AddMaterialValues(system.SpriteMaterial, 0, values);
     if (particleValues) values.Scalar(TEXT("ParticleValuesEnabled"), *particleValues);
     return !isChangedLater && HasConstantMaterial(system) ? ShareMaterial(values) : LiberaSharedMaterials::Make(values);

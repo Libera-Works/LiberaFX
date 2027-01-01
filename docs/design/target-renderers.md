@@ -82,7 +82,7 @@ on wiring or a setting is a rule in code (§4). A test fails for a renderer, flu
 | Still Procedural Texture | None of these. Godot's import makes a picture file | `stillTextures` |
 | Procedural Material | Nothing: time, wired values and particle values are fine. Its Procedural Textures are judged by themselves | `proceduralMaterials` |
 | What shows a fluid's texture | The wire from a fluid's output to a material or renderer | `fluids` |
-| Soft particles | Depth Fade in the material, or **Soft distance** above 0 on a sprite without a material | `depthFade` |
+| Soft particles | Depth Fade in the material | `depthFade` |
 | Render Target | The renderer's slot is not the screen; for models, ribbons and metaballs a feature of its own | `renderTargets`, `renderTargetModels` |
 | Distortion | The effect uses the Distortion slot | `distortion` |
 | Engine Material on a GPU Metaball or a GPU particle ribbon | A material is connected | `gpuSurfaceMaterials` |

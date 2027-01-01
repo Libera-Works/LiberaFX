@@ -425,7 +425,7 @@ User Widget written in C++ appears in the designer's palette, and a place inside
 
 | Node or feature | In a View Place |
 | --- | --- |
-| Depth Fade, Soft distance | no scene behind; no fade |
+| Depth Fade | no scene behind; no fade |
 | Collision with the scene, scene depth, engine meshes as shapes | nothing there to hit |
 | Decals | no surface to land on |
 | Lit materials | no lights on the stage; use unlit |

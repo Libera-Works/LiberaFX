@@ -15,6 +15,7 @@
     "warmupTime": 0,
     "render": {
       "cpuParticles": 1,
+      "proceduralResources": 1,
       "sortGroups": 1
     }
   },

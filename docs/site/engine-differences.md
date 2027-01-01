@@ -396,9 +396,10 @@ table, look there.
   they trail the particles: 2 to 3 frames in Unreal Engine and Godot, and
   up to about 13 frames in Unity batch runs. A frame whose readback is not
   ready keeps the previous decals.
-* **Sprites and decals without a material (all engines):** the built-in sprite
-  is an untextured quad and the built-in decal fills its whole box, both in the
-  particle colour. No engine adds a shape of its own; a round look comes only
+* **Sprites and decals without a material (all engines):** a sprite is
+  a plain quad and a decal fills its whole box, both in the particle colour. The
+  plain sprite draws with a Procedural Material that the compiler adds, so it
+  behaves like one in every engine. No engine adds a shape of its own; a round look comes only
   from what the effect wires, such as a Procedural Texture.
 * **Bright additive colours in Unity:** a colour above 1 needs **HDR** on in
   the URP Asset and on the camera; without it the colour is cut to 1 before
@@ -432,8 +433,7 @@ table, look there.
 **Depth Fade** and **Camera Fade** in a Procedural Material work the same
 everywhere: distances are metres, and where the scene depth cannot be read
 Depth Fade is 1 (nothing fades) rather than a guess. Camera Fade needs no depth
-and works wherever the material draws. The built-in sprite material's **Soft distance** and **Camera fade**
-settings follow the same rules and read the same depth (Unreal: its `M_LiberaSprite_*` masters). How each engine
+and works wherever the material draws. How each engine
 reads the depth:
 
 * **Unreal:** the Procedural Material masters (`M_Procedural_*`) are
