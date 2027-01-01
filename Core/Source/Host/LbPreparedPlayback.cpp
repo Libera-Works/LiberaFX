@@ -3,10 +3,19 @@
 #include <algorithm>
 #include <limits>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace liberafx::host
 {
+// What the user reads, the same in every engine.
+inline constexpr const char *kLbPoolsFull =
+    "64 pools are prepared already, and there can be no more: one for each effect with the same settings. This effect and further ones still play, "
+    "but each start makes what it needs and takes longer. Prepare only the effects that start often.";
+static_assert(kLbMaxPreparedPools == 64, "kLbPoolsFull names the number");
+inline constexpr const char *kLbPoolMemoryFull =
+    "The prepared effects have reached preparedPoolMemoryMiB of the runtime profile. This effect and further ones still play, but each start makes "
+    "what it needs and takes longer. Raise preparedPoolMemoryMiB, or prepare fewer effects or fewer of each.";
 struct PreparedPlaybackCache::Impl final
 {
     struct Entry final
@@ -19,6 +28,8 @@ struct PreparedPlaybackCache::Impl final
     std::vector<Entry> entries;
     std::thread::id owner = std::this_thread::get_id();
     std::size_t maximumCapacity = 0, growthChunk = 0;
+    const char *refusal = nullptr; // takeRefusal
+    bool toldPools = false, toldMemory = false;
     double idleTrimSeconds = 0; // #153: 0 = automatic shrinking off
     Threads threads{};          // #259: set by setThreads; unset keeps each request's own
     std::shared_ptr<SpawnableHostPoolBudget> budget = std::make_shared<SpawnableHostPoolBudget>();
@@ -110,8 +121,9 @@ Result PreparedPlaybackCache::prepare(const std::uint8_t *bytes, std::size_t siz
             return Result::Ok;
         }
     }
-    if (impl_->entries.size() >= 64)
+    if (impl_->entries.size() >= kLbMaxPreparedPools)
     {
+        if (!std::exchange(impl_->toldPools, true)) impl_->refusal = kLbPoolsFull;
         return Result::InsufficientWork;
     }
     try
@@ -126,6 +138,8 @@ Result PreparedPlaybackCache::prepare(const std::uint8_t *bytes, std::size_t siz
         result = SpawnableHostPool::create(std::move(plan), options, pool);
         if (result != Result::Ok)
         {
+            if (result == Result::InsufficientWork && impl_->budget->limitBytes && !std::exchange(impl_->toldMemory, true))
+                impl_->refusal = kLbPoolMemoryFull;
             return result;
         }
         auto next = Impl::Entry{};
@@ -181,7 +195,13 @@ void PreparedPlaybackCache::clear() noexcept
     if (impl_->owner == std::this_thread::get_id())
     {
         impl_->entries.clear();
+        impl_->refusal = nullptr;
+        impl_->toldPools = impl_->toldMemory = false;
     }
+}
+const char *PreparedPlaybackCache::takeRefusal() noexcept
+{
+    return impl_->owner == std::this_thread::get_id() ? std::exchange(impl_->refusal, nullptr) : nullptr;
 }
 Result PreparedPlaybackCache::acquireCompatible(const std::uint8_t *bytes, std::size_t size,
                                                 const SpawnableHostOptions &host, PlaybackHost &out,

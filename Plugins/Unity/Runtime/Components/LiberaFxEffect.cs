@@ -476,7 +476,9 @@ namespace LiberaFx.Unity
             catch (InvalidOperationException) { return NativeResult.InvalidBinary; } // Play says why
             if (!LiberaFxGraphics.Missing) package.ReadPlanAhead(bound);
             UseRuntimeProfile();
-            return LiberaFxSharedSimulation.Prewarm(played, PreparedOptions);
+            var result = LiberaFxSharedSimulation.Prewarm(played, PreparedOptions);
+            if (LiberaFxSharedSimulation.TakePrewarmRefusal() is string refusal) Debug.LogWarning("LIBERA FX " + ShownName + ": " + refusal, this);
+            return result;
         }
         private void Awake()
         {

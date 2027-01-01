@@ -716,8 +716,9 @@ liberafx::Result Add(ULiberaEffectComponent &component, liberafx::Player &player
     return result;
 }
 liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
-                         const liberafx::SpawnableHostPoolOptions &options)
+                         const liberafx::SpawnableHostPoolOptions &options, const char *&refusal)
 {
+    refusal = nullptr;
     if (!IsInGameThread() || !world || !world->IsGameWorld())
     {
         return liberafx::Result::NotReady;
@@ -732,7 +733,9 @@ liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
     prepared.setThreads(FLiberaTaskScheduler::GetGameThreads()); // #259: preparation, growth and freeing on UE tasks
     prepared.setIdleTrimSeconds(static_cast<double>(
         LiberaRuntimeProfileLimit(static_cast<int32>(liberafx::profile::Limit::PreparedPoolIdleTrimSeconds), 0)));
-    return prepared.prepare(bytes, size, options);
+    const auto result = prepared.prepare(bytes, size, options);
+    refusal = prepared.takeRefusal();
+    return result;
 }
 liberafx::Result TrimPrepared(UWorld *world, std::size_t keep)
 {

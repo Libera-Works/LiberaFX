@@ -71,6 +71,7 @@ int main(int argc, char** argv)
         other.structSize = sizeof(other);
         other.eventCapacity = 64;
         require(libera_prepared_cache_prepare(growing, bytes.data(), bytes.size(), 2, 1, &other) == LIBERA_INSUFFICIENT_WORK);
+        require(libera_prepared_cache_take_refusal(growing) && !libera_prepared_cache_take_refusal(growing) && !libera_prepared_cache_take_refusal(0));
         require(libera_prepared_cache_release(growing) == LIBERA_OK);
     }
 

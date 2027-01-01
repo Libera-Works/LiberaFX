@@ -72,6 +72,9 @@ namespace LiberaFx.Unity
                 return LiberaNative.libera_prepared_cache_prepare(owner.preparedCache, source, (ulong)bytes.Length,
                     options.capacity, options.preparationWorkers, &host);
         }
+        /// <summary>What the user should read about a refused Prewarm, each limit once; else null.</summary>
+        internal static unsafe string TakePrewarmRefusal() => instance && instance.preparedCache != 0
+            ? Marshal.PtrToStringAnsi((IntPtr)LiberaNative.libera_prepared_cache_take_refusal(instance.preparedCache)) : null;
         /// <summary>Forgets what was prepared; effects that play keep their hosts. For tests, which start from nothing.</summary>
         internal static void ClearPreparedPools()
         {

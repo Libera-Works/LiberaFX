@@ -331,9 +331,9 @@ class Scene:
         registered, a node outside the tree."""
         return self._add('takeOut', on=out, of=of)
 
-    def prepare(self, hosts: int, of: int = 0) -> 'Scene':
+    def prepare(self, hosts: int, of: int = 0, answer: str = '') -> 'Scene':
         """The game prepares so many playbacks of the effect, as while it loads."""
-        return self._add('prepare', frames=hosts, of=of)
+        return self._add('prepare', frames=hosts, of=of, answer=answer)
 
     def lose_package(self, of: int = 0) -> 'Scene':
         """The component or node has no package from here on."""

@@ -134,6 +134,18 @@ LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_prepare(LiberaPreparedCac
     });
 }
 
+const char* LIBERA_INTEROP_CALL libera_prepared_cache_take_refusal(LiberaPreparedCacheHandle cache)
+{
+    const char* text = nullptr;
+    static_cast<void>(guarded([&]() -> LiberaResult {
+        auto* owner = static_cast<NativePreparedCache*>(nullptr);
+        const auto result = ownedCache(cache, owner);
+        if (result == LIBERA_OK) text = owner->cache->takeRefusal();
+        return result;
+    }));
+    return text;
+}
+
 LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire(LiberaPreparedCacheHandle cache, const uint8_t* bytes,
     uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers, const LiberaSpawnableHostOptions* host,
     LiberaSpawnableHostHandle* outHost)

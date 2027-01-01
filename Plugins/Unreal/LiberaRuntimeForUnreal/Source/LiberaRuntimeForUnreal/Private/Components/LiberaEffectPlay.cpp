@@ -670,7 +670,10 @@ ELiberaRuntimeResult FLiberaEffectPlay::Prewarm(ULiberaSpawnableAsset& package)
     }
     package.HoldPlans(ownPlan, plan == ownPlan ? nullptr : plan);
     if (!LiberaWithoutGraphics()) plan->readAhead(plan->featureLevel(LiberaRendererId(GetWorld())), true);
-    return ToLiberaResult(LiberaSharedEffects::Prepare(GetWorld(),bytes.GetData(),bytes.Num(),options));
+    const char* refusal = nullptr;
+    const auto prepared = LiberaSharedEffects::Prepare(GetWorld(), bytes.GetData(), bytes.Num(), options, refusal);
+    if (refusal) UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s: %s"), *Effect().ShownName(), UTF8_TO_TCHAR(refusal));
+    return ToLiberaResult(prepared);
 }
 
 FString FLiberaEffectPlay::ErrorText(ELiberaRuntimeResult result, const char* fromCore) const

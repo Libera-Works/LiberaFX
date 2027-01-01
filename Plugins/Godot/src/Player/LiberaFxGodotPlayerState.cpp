@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/resource.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <mutex>
 #include <optional>
 #include <utility>
@@ -393,7 +394,9 @@ int LiberaFxEffect::prewarmBytes(const PackedByteArray& bytes, int capacity, int
     if (const auto* profile = LiberaFxGlobals::get_singleton()->profile.get()) prepared.applyProfile(*profile, limitTier());
     prepared.setThreads(godotThreads()); // #259: preparation, growth and freeing on the WorkerThreadPool
     const auto result = prepared.prepare(played.bytes, played.count, options);
-    if ((result == Result::Ok || result == Result::UnsupportedBinary) && !withoutPicture()) // one that no pool can keep starts from the plan too
+    if (const auto* refusal = prepared.takeRefusal()) godot::UtilityFunctions::push_warning("LIBERA FX: ", get_name(), ": ", refusal);
+    // One that no pool can keep, or has room for, starts from the plan too.
+    if ((result == Result::Ok || result == Result::UnsupportedBinary || result == Result::InsufficientWork) && !withoutPicture())
     {
         // #304: the first play also makes the compute programs of the effect's GPU particles, and of its CPU sprites and
         // models (drawn through the GPU chain) and Procedural Textures; make them here, while the game loads.

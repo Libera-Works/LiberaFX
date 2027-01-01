@@ -29,6 +29,9 @@ struct PreparedPlaybackStats final {
     std::size_t trimmed = 0, peakHosts = 0, peakActive = 0; // summed over pools
 };
 
+// The most pools one cache holds: one for each package with the same settings.
+inline constexpr std::size_t kLbMaxPreparedPools = 64;
+
 // Engine-world-owned, bounded loading cache. Compare the actual package bytes,
 // not a filename, asset address or collision-prone hash. Changed assets get a
 // new preparation; existing leases retain the matching old pool until returned.
@@ -43,6 +46,8 @@ class LIBERA_RUNTIME_CORE_API PreparedPlaybackCache final
     PreparedPlaybackCache(const PreparedPlaybackCache &) = delete;
     PreparedPlaybackCache &operator=(const PreparedPlaybackCache &) = delete;
     Result prepare(const std::uint8_t *, std::size_t, const SpawnableHostPoolOptions &) noexcept;
+    // The sentence for the user about a prepare that was refused for a limit, each limit once until clear(); else nullptr.
+    const char *takeRefusal() noexcept;
     // NotReady: no prepared host is free (none was prepared, or the pools are full, #647); play on an ordinary host.
     Result acquire(const std::uint8_t *, std::size_t, const SpawnableHostPoolOptions &, PlaybackHost &out) noexcept;
     // Capacity/preparation workers describe reservation, not playback semantics.

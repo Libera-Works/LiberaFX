@@ -515,6 +515,9 @@ or reads one with another tag.
 - **Maximum:** a pool grows to at most **1024 playbacks** (the platform
   profile's `preparedHostPool` changes it), and all pools of a world together
   stay within the profile's `preparedPoolMemoryMiB` ([Scalability](scalability.md)).
+- **Kinds of effect:** one world holds at most **64 pools**, one for each effect with the same settings. The 65th is
+  not prepared: it plays on an ordinary host, and a warning says so once. Prepare the effects that start often. In
+  Unity and Godot the pools stay for the whole game, also after a change of the scene; in Unreal they go with the world.
 - **Exhaustion:** at the maximum or the budget the pool counts the play as
   `exhausted` and prepares nothing. The component then plays on an ordinary
   (unprepared) host, as if nothing had been prepared.

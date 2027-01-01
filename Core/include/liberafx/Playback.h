@@ -402,6 +402,9 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_releas
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_prepare(LiberaPreparedCacheHandle cache,
     const uint8_t* bytes, uint64_t byteCount, uint32_t capacity, uint32_t preparationWorkers,
     const LiberaSpawnableHostOptions* host);
+/* After a prepare that gave INSUFFICIENT_WORK: the sentence for the user, which names the limit (64 pools, or the memory
+   budget), each limit once until clear; else NULL. Static text. */
+LIBERA_INTEROP_API const char* LIBERA_INTEROP_CALL libera_prepared_cache_take_refusal(LiberaPreparedCacheHandle cache);
 /* A host from the pool prepared with exactly these settings (prepared now if missing). Release it with
    libera_spawnable_host_release: that returns it to the pool. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_prepared_cache_acquire(LiberaPreparedCacheHandle cache,

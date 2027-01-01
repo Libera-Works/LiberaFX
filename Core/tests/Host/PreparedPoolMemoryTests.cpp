@@ -168,6 +168,30 @@ void trim(const std::string &root)
     auto playback = host::PlaybackHost{};
     LIBERAFX_CHECK(small.prepare(bytes.data(), bytes.size(), wrong) == Result::Ok && small.stats().hosts == 1);
     LIBERAFX_CHECK(small.acquire(bytes.data(), bytes.size(), wrong, playback) == Result::Ok && playback);
+
+    // The 65th pool is refused with a sentence that names the number, once; what is prepared stays; clear starts again.
+    auto full = host::PreparedPlaybackCache{};
+    auto one = SpawnableHostPoolOptions{};
+    one.capacity = 1;
+    for (auto index = std::size_t{}; index < host::kLbMaxPreparedPools; ++index)
+    {
+        one.host.eventCapacity = 64 + index;
+        LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), one) == Result::Ok && !full.takeRefusal());
+    }
+    auto further = one;
+    further.host.eventCapacity = 200;
+    LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), further) == Result::InsufficientWork);
+    const auto *said = full.takeRefusal();
+    LIBERAFX_CHECK(said && std::string(said).find(std::to_string(host::kLbMaxPreparedPools)) == 0);
+    LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), further) == Result::InsufficientWork && !full.takeRefusal());
+    LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), one) == Result::Ok && full.stats().pools == host::kLbMaxPreparedPools);
+    full.clear();
+    LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), further) == Result::Ok && full.stats().pools == 1);
+    // The memory of the pools is another limit, with the name of its setting.
+    full.setLimits(0, 0, 1);
+    LIBERAFX_CHECK(full.prepare(bytes.data(), bytes.size(), one) == Result::InsufficientWork);
+    said = full.takeRefusal();
+    LIBERAFX_CHECK(said && std::string(said).find("preparedPoolMemoryMiB") != std::string::npos);
 }
 
 void largePackage(const std::string &root)

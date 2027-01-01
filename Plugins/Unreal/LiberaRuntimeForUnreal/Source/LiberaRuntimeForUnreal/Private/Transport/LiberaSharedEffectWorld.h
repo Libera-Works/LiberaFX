@@ -10,8 +10,9 @@ class UWorld;
 
 namespace LiberaSharedEffects
 {
+// refusal: what the user should read about a limit that refused it, each limit once; else nullptr.
 liberafx::Result Prepare(UWorld *world, const uint8 *bytes, std::size_t size,
-                         const liberafx::SpawnableHostPoolOptions &options);
+                         const liberafx::SpawnableHostPoolOptions &options, const char *&refusal);
 liberafx::Result Acquire(UWorld *world, const uint8 *bytes, std::size_t size,
                          const liberafx::SpawnableHostPoolOptions &options, liberafx::host::PlaybackHost &out);
 // #251: where the last shared frame's game-thread time went, in seconds: gathering the queued effects (and scene
