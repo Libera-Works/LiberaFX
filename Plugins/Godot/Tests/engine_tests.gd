@@ -99,6 +99,7 @@ func play(scene: Dictionary, fixtures: String, record: Dictionary) -> String:
 		stage = studio(scene["view"])
 	if scene["beside"]["metres"] > 0:
 		beside = window(scene["beside"], stage.world_3d)
+		await process_frame   # the cameras that draw are counted once a frame, and the scene before may have asked already
 	if not scene["shared"].is_empty():
 		probe = ClassDB.instantiate("LiberaPointSource")
 		sources[""] = probe

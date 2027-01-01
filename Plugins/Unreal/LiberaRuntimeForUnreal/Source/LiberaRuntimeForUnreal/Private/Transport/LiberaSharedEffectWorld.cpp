@@ -20,6 +20,7 @@
 #include "Transport/LiberaSceneDepthForCpu.h"
 #include "Transport/LiberaHandoffTimings.h"
 #include "Render/LiberaCpuSpriteBatches.h"
+#include "Render/LiberaDrawViews.h"
 #include "Render/LiberaGraphics.h"
 #include "Render/LiberaSpawnableRenderState.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
@@ -86,6 +87,7 @@ struct FState
     // #203 stage C: shared names effects read with nothing publishing them, by the advance they were first seen.
     int64 Advances = 0;
     uint64 BudgetSerial = MAX_uint64; // #233: the profile serial the budget was last read at
+    bool bBudgeted = false; // else nothing is ranked, and nobody asks for a distance
     LiberaSharedEffects::FFrameTimings Timings; // #251
     // #256 async advance: the task. Until it is done, every call of the stage is refused, so whoever makes one waits (JoinAdvance).
     UE::Tasks::TTask<liberafx::Result> Task;
@@ -106,36 +108,43 @@ struct FState
         Count = 0;
         AddedDelta = -1;
     }
+    void ReadBudget()
+    {
+        BudgetSerial = LiberaRuntimeProfileSerial();
+        bBudgeted = ApplyLiberaRuntimeProfileBudget(*Executor);
+    }
     bool HasExecutor()
     {
         if (Executor) return true;
         auto options = liberafx::EffectWorldOptions{};
-        options.maximumEffects = bAlone ? 1 : static_cast<std::size_t>(LiberaRuntimeProfileLimit(
-            static_cast<int32>(liberafx::profile::Limit::MaxEffects), options.maximumEffects)); // #109
+        if (bAlone) options.maximumEffects = 1;
         options.threads = FLiberaTaskScheduler::GetGameThreads(); // #251
         if (liberafx::EffectWorld::create(options, Executor) != liberafx::Result::Ok) return false;
-        ApplyLiberaRuntimeProfileBudget(*Executor); // #233
+        if (!bAlone) ReadBudget();
         if (GlobalStore) (void)Executor->setGlobalGameIo(GlobalStore);
         return true;
     }
 };
 void UpdateSceneDepth(UWorld *world, FState &state, std::size_t count);
 void PrepareRender(FState &state, std::size_t count);
-// #233 (quality-lod.md §8.3): the players' camera locations (host coordinates) the budget measures distances from.
+// #233 (quality-lod.md §8.3): the camera locations (host coordinates) the budget measures distances from: of the players, and of the scene
+// captures that have drawn lately, as a monitor or a map (#647).
 static void SetBudgetViews(UWorld *world, liberafx::EffectWorld &executor)
 {
     double positions[liberafx::kLbMaxBudgetViews * 3];
     auto count = std::size_t{};
+    const auto add = [&](const FVector &location)
+    {
+        if (count == liberafx::kLbMaxBudgetViews) return;
+        positions[count * 3] = location.X;
+        positions[count * 3 + 1] = location.Y;
+        positions[count * 3 + 2] = location.Z;
+        ++count;
+    };
     if (world)
-        for (auto it = world->GetPlayerControllerIterator(); it && count < liberafx::kLbMaxBudgetViews; ++it)
-            if (const auto *controller = it->Get(); controller && controller->PlayerCameraManager)
-            {
-                const auto location = controller->PlayerCameraManager->GetCameraLocation();
-                positions[count * 3] = location.X;
-                positions[count * 3 + 1] = location.Y;
-                positions[count * 3 + 2] = location.Z;
-                ++count;
-            }
+        for (auto it = world->GetPlayerControllerIterator(); it; ++it)
+            if (const auto *controller = it->Get(); controller && controller->PlayerCameraManager) add(controller->PlayerCameraManager->GetCameraLocation());
+    for (const auto &location : LiberaDrawViews::Captures(world)) add(location);
     (void)executor.setViews(positions, count);
 }
 void ReportDanglingReads(UWorld *world, FState &state);
@@ -333,12 +342,8 @@ class FWorlds
         }
         UpdateSceneDepth(world, state, count);
         // #233: the profile's budget (again when the game sets another profile) and the players' cameras.
-        if (const auto serial = LiberaRuntimeProfileSerial(); serial != state.BudgetSerial)
-        {
-            ApplyLiberaRuntimeProfileBudget(*state.Executor);
-            state.BudgetSerial = serial;
-        }
-        SetBudgetViews(world, *state.Executor);
+        if (LiberaRuntimeProfileSerial() != state.BudgetSerial) state.ReadBudget();
+        if (state.bBudgeted) SetBudgetViews(world, *state.Executor);
         state.AdvanceStart = FPlatformTime::Seconds();
     }
     void Advance(UWorld *world, const TSharedPtr<FState> &lifetime, double delta)

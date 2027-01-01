@@ -27,7 +27,8 @@ LIBERARUNTIMEFORUNREAL_API bool SetLiberaRuntimeProfileText(const FString& Text,
 LIBERARUNTIMEFORUNREAL_API void ApplyLiberaRuntimeProfile(liberafx::SpawnableHostOptions& Options);
 // The profile's value for a limit key (liberafx::profile::Limit) at the current tier, or Fallback when it is not set.
 LIBERARUNTIMEFORUNREAL_API uint64 LiberaRuntimeProfileLimit(int32 Key, uint64 Fallback);
-// #233 (quality-lod.md §8.3): gives a shared effect world the profile's budget of every tier (none without a profile).
-LIBERARUNTIMEFORUNREAL_API void ApplyLiberaRuntimeProfileBudget(liberafx::EffectWorld& World);
+// #233 (quality-lod.md §8.3): gives a shared effect world the profile's budget of every tier (none without a profile) and its maxEffects.
+// False: it ranks nothing.
+LIBERARUNTIMEFORUNREAL_API bool ApplyLiberaRuntimeProfileBudget(liberafx::EffectWorld& World);
 // Changes whenever a profile is set (SetLiberaRuntimeProfileText).
 LIBERARUNTIMEFORUNREAL_API uint64 LiberaRuntimeProfileSerial();

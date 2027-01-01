@@ -43,6 +43,9 @@ LIBERARUNTIMEFORUNREAL_API void BeginBuild();
 TArray<FView> Of(const FLiberaEffectPlay& owner, FPrimitiveComponentId renderView,
     const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry);
 
+/// Where the scene captures of this world are that have drawn lately.
+TArray<FVector> Captures(const UWorld* world);
+
 /// A decal is one component for every view (docs/site/decal-renderer.md): one whose Render Graph reads the camera follows
 /// one of them. Warns once per run, naming the effect's actor, when more than one view drew such a decal in the last round.
 void WarnDecal(const FLiberaEffectPlay& owner, FPrimitiveComponentId renderView,

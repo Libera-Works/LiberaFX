@@ -176,6 +176,16 @@ TArray<FView> Of(const FLiberaEffectPlay& owner, FPrimitiveComponentId renderVie
     return result;
 }
 
+TArray<FVector> Captures(const UWorld* world)
+{
+    check(IsInGameThread());
+    auto result = TArray<FVector>{};
+    if (const auto* views = Registry::Worlds().Find(world))
+        for (const auto& noted : *views)
+            if (const auto* capture = noted.Capture.Get()) result.Add(capture->GetComponentLocation());
+    return result;
+}
+
 void WarnDecal(const FLiberaEffectPlay& owner, FPrimitiveComponentId renderView,
     const TSharedPtr<LiberaLodViews::FScope>& lod, int32 lodEntry)
 {

@@ -383,9 +383,14 @@ class Scene:
         """Steps until the effect is over; Record.frames[name] has the number."""
         return self._add('untilFinished', name=name, frames=most, of=0)
 
+    def _without_profiles(self) -> list[dict]:
+        """The profile that an effect brings is the one of the game, also after the effect is gone: each takes its own away, and the next scene has none."""
+        brought = {index for index, effect in enumerate(self.effects) if effect.profile} | {step['of'] for step in self.steps if step['what'] == 'profile'}
+        return [{'what': what, 'of': of, 'source': '', 'answer': ''} for of in sorted(brought) for what in ('stop', 'profile', 'play')]
+
     def as_json(self, name: str, fixtures: Path) -> dict:
         try:
-            return {'name': name, 'also': self.also, 'only': self.only, 'view': (self.view or View(0)).as_json(), 'beside': (self.beside or View(0)).as_json(), 'shared': self.shared, 'effects': [effect.as_json(fixtures) for effect in self.effects], 'steps': self.steps,
+            return {'name': name, 'also': self.also, 'only': self.only, 'view': (self.view or View(0)).as_json(), 'beside': (self.beside or View(0)).as_json(), 'shared': self.shared, 'effects': [effect.as_json(fixtures) for effect in self.effects], 'steps': self.steps + self._without_profiles(),
                     'facts': {fact: _cell(fixtures, place) for fact, place in self.facts.items()}}
         except (ValueError, OSError, IndexError) as error:
             return {'name': name, 'wrong': str(error), 'effects': [], 'steps': []}   # the record of this scene has it

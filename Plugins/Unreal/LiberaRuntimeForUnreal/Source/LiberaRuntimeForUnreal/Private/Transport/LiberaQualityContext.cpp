@@ -64,9 +64,9 @@ liberafx::Result ReadLiberaQualitySnapshot(uint64 frameSerial, liberafx::HostQua
 
 namespace
 {
-TOptional<liberafx::profile::RuntimeProfile> GProfile;
+// #647: Core has the one profile of the game. Here the project or the game brings it; an effect cannot.
+liberafx::profile::GameProfile GProfile;
 bool GProfileLoaded = false;
-uint64 GProfileSerial = 0; // #233: bumped by every profile set, so the shared world re-reads its budget
 
 void EnsureProfile()
 {
@@ -86,8 +86,8 @@ namespace
 TOptional<liberafx::HostQualityTier> ProfileDefaultTier()
 {
     EnsureProfile();
-    if (!GProfile || !GProfile->defaultTier) return {};
-    return *GProfile->defaultTier;
+    const auto* Profile = GProfile.get();
+    return Profile && Profile->defaultTier ? *Profile->defaultTier : TOptional<liberafx::HostQualityTier>{};
 }
 }
 
@@ -96,17 +96,15 @@ bool SetLiberaRuntimeProfileText(const FString& Text, FString& Error)
     // Call at startup, before effects play (the profile is read without a lock afterwards).
     GProfileLoaded = true;
     const FTCHARToUTF8 Utf8(*Text);
-    liberafx::profile::RuntimeProfile Parsed;
+    const auto Before = GProfile.revision();
     std::string Message;
-    if (liberafx::profile::parse(std::string_view(Utf8.Get(), Utf8.Length()), Parsed, Message) != liberafx::Result::Ok)
+    if (GProfile.offer(std::string_view(Utf8.Get(), Utf8.Length()), 0, "of the project", Message) != liberafx::Result::Ok)
     {
         Error = UTF8_TO_TCHAR(Message.c_str());
         return false;
     }
-    for (const auto& Warning : Parsed.warnings)
-        UE_LOG(LogTemp, Warning, TEXT("LIBERA FX profile: %s"), UTF8_TO_TCHAR(Warning.c_str()));
-    GProfile = MoveTemp(Parsed);
-    ++GProfileSerial;
+    if (const auto* Profile = GProfile.get(); Profile && GProfile.revision() != Before)
+        for (const auto& Warning : Profile->warnings) UE_LOG(LogTemp, Warning, TEXT("LIBERA FX profile: %s"), UTF8_TO_TCHAR(Warning.c_str()));
     return true;
 }
 
@@ -117,46 +115,34 @@ liberafx::HostQualityTier ProfileTier()
     liberafx::HostQualitySnapshot Snapshot;
     return ReadLiberaQualitySnapshot(GFrameCounter, Snapshot) == liberafx::Result::Ok &&
             Snapshot.availability == liberafx::HostQualityAvailability::Known
-        ? Snapshot.tier : GProfile->defaultTier.value_or(liberafx::HostQualityTier::High);
+        ? Snapshot.tier : GProfile.tier({});
 }
 }
 
 uint64 LiberaRuntimeProfileLimit(int32 Key, uint64 Fallback)
 {
     EnsureProfile();
-    if (!GProfile || Key < 0 || Key >= static_cast<int32>(liberafx::profile::kLbLimitCount)) return Fallback;
-    const auto Value = GProfile->limit(static_cast<liberafx::profile::Limit>(Key), ProfileTier());
+    const auto* Profile = GProfile.get();
+    if (!Profile || Key < 0 || Key >= static_cast<int32>(liberafx::profile::kLbLimitCount)) return Fallback;
+    const auto Value = Profile->limit(static_cast<liberafx::profile::Limit>(Key), ProfileTier());
     return Value ? *Value : Fallback;
 }
 
 uint64 LiberaRuntimeProfileSerial()
 {
     EnsureProfile();
-    return GProfileSerial;
+    return GProfile.revision();
 }
 
-void ApplyLiberaRuntimeProfileBudget(liberafx::EffectWorld& World)
+bool ApplyLiberaRuntimeProfileBudget(liberafx::EffectWorld& World)
 {
     EnsureProfile();
-    if (!GProfile)
-    {
-        (void)World.setBudget(nullptr, 0);
-        return;
-    }
-    std::array<liberafx::BudgetTable, liberafx::profile::kLbTierCount> Tables;
-    for (auto Tier = 0u; Tier < Tables.size(); ++Tier)
-        Tables[Tier] = liberafx::profile::budget(*GProfile, static_cast<liberafx::HostQualityTier>(Tier));
-    (void)World.setBudget(Tables.data(), Tables.size());
+    return liberafx::profile::setBudget(World, GProfile.get());
 }
 
 void ApplyLiberaRuntimeProfile(liberafx::SpawnableHostOptions& Options)
 {
     EnsureProfile();
     ApplyLiberaFluidPoolProfile(); // #123: fluidMemoryMiB caps the fluid grid pool
-    if (!GProfile) return;
-    liberafx::HostQualitySnapshot Snapshot;
-    const auto Tier = ReadLiberaQualitySnapshot(GFrameCounter, Snapshot) == liberafx::Result::Ok &&
-            Snapshot.availability == liberafx::HostQualityAvailability::Known
-        ? Snapshot.tier : GProfile->defaultTier.value_or(liberafx::HostQualityTier::High);
-    liberafx::profile::apply(*GProfile, Tier, Options);
+    if (const auto* Profile = GProfile.get()) liberafx::profile::apply(*Profile, ProfileTier(), Options);
 }

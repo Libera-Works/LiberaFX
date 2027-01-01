@@ -144,7 +144,7 @@ effects = 10
 budgetEffects = unlimited
 ```
 
-上限を超えている間は、重要度の低いエフェクトから、各エフェクトの**バジェット超過時**の設定どおり非表示か停止にします ([Quality and LOD](quality-lod.md#budget))。距離にはエンジンがゲームのカメラを渡します。ゲームはインスタンスの優先度を上書きでき (`libera_spawnable_host_set_budget_priority`)、状態とワールドの使用量を読めます (`libera_spawnable_host_budget`、`libera_effect_world_budget_usage`、グループごとには `libera_effect_world_budget_groups` と `libera_effect_world_budget_group_usage`)。バジェットを外す (プロファイル 0) と、減らされていたインスタンスはすべてすぐに戻ります。エディターの統計カードで、プロファイルのバジェットが 1 つのエフェクトをどう扱うかを確認できます ([Quality and LOD](quality-lod.md#budget))。
+上限を超えている間は、重要度の低いエフェクトから、各エフェクトの**バジェット超過時**の設定どおり非表示か停止にします ([Quality and LOD](quality-lod.md#budget))。距離にはエンジンがゲームのカメラを渡します。テクスチャーに描くカメラも含みます。ゲームはインスタンスの優先度を上書きでき (`libera_spawnable_host_set_budget_priority`)、状態とワールドの使用量を読めます (`libera_spawnable_host_budget`、`libera_effect_world_budget_usage`、グループごとには `libera_effect_world_budget_groups` と `libera_effect_world_budget_group_usage`)。バジェットを外す (プロファイル 0) と、減らされていたインスタンスはすべてすぐに戻ります。エディターの統計カードで、プロファイルのバジェットが 1 つのエフェクトをどう扱うかを確認できます ([Quality and LOD](quality-lod.md#budget))。
 
 ### 入りきらないとき
 

@@ -144,7 +144,7 @@ effects = 10
 budgetEffects = unlimited
 ```
 
-While a limit is exceeded the least significant effects are hidden or stopped, as each effect's **When over budget** says ([Quality and LOD](quality-lod.md#budget)). The engines pass their game cameras for the distance. The game can override an instance's priority (`libera_spawnable_host_set_budget_priority`) and read its state and the world's use (`libera_spawnable_host_budget`, `libera_effect_world_budget_usage`, and per group `libera_effect_world_budget_groups` / `libera_effect_world_budget_group_usage`). Removing the budget (profile 0) brings every reduced instance back at once. The editor's Statistics card shows what a profile's budget makes of one effect ([Quality and LOD](quality-lod.md#budget)).
+While a limit is exceeded the least significant effects are hidden or stopped, as each effect's **When over budget** says ([Quality and LOD](quality-lod.md#budget)). The engines pass their game cameras for the distance, also cameras that draw into a texture. The game can override an instance's priority (`libera_spawnable_host_set_budget_priority`) and read its state and the world's use (`libera_spawnable_host_budget`, `libera_effect_world_budget_usage`, and per group `libera_effect_world_budget_groups` / `libera_effect_world_budget_group_usage`). Removing the budget (profile 0) brings every reduced instance back at once. The editor's Statistics card shows what a profile's budget makes of one effect ([Quality and LOD](quality-lod.md#budget)).
 
 ### When something does not fit
 
