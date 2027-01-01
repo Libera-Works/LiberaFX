@@ -193,6 +193,36 @@ internal static class UnknownNodeTests
         _ => []
     };
 
+    private static void MissingNodeCard()
+    {
+        // The card in the Update graph of a particle on the GPU, in both languages.
+        var levels = new GraphWorkspaceViewModel(new UndoRedoManager());
+        levels.InitializeFromSnapshot(NodePackSampleTests.Load(WithPackNode()));
+        foreach (var name in new[] { "Pulse (GPU)", "Update" }) Require(levels.EnterGraph(levels.Nodes.Single(node => node.Name == name)), "Open " + name);
+        var card = levels.Nodes.Single(node => node.IsUnknownNode);
+        var window = new Window { Content = new GraphNodeView { DataContext = card }, Width = 420, Height = 420, ShowActivated = false };
+        var texts = LocalizationService.Shared;
+        var language = texts.SelectedLanguage;
+        try
+        {
+            window.Show();
+            foreach (var (id, missing) in new[] { ("en", "not installed"), ("ja", "入っていません") })
+            {
+                texts.SelectedLanguage = texts.Languages.Single(item => item.Id == id);
+                Dispatcher.UIThread.RunJobs();
+                var lines = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<TextBlock>().Where(item => item.IsEffectivelyVisible).Select(item => item.Text ?? "").ToArray();
+                Require(lines.Any(line => line.Contains("studio.nodes.fx") && line.Contains(missing)), $"The card names the missing pack ({id}): " + string.Join(" | ", lines));
+            }
+            levels.SelectNode(card);
+            Require(levels.CreateSelectionSnapshot() is { Nodes: [{ } copy] } && copy.Kind == card.BaseDefinition.Kind && copy.Parameters?.Count == card.Parameters?.Count, "Copy keeps it.");
+        }
+        finally
+        {
+            texts.SelectedLanguage = language;
+            window.Close();
+        }
+    }
+
     // #320: an operator of a node pack that is not installed is kept in the same way.
     private static void MissingGpuOperator()
     {
@@ -276,6 +306,8 @@ internal static class UnknownNodeTests
             Require(Compact(Saved(Reopened(), particle)) == original, "Undo and Arrange keep it.");
         }
         finally { window.Close(); }
+
+        MissingNodeCard();
 
         try
         {

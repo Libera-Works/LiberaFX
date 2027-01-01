@@ -56,13 +56,26 @@ public static class PackNodes
         };
     }
 
-    /// <summary>Why a node made from a pack does nothing now: its DLL is not allowed, or the pack is switched off or gone since. Null for every other node.</summary>
-    internal static string? Unlinked(GraphNodeDefinition definition) => definition.NodePack is { } pack && Link(definition) is null
+    /// <summary>Why a node of a pack, made from it or written in a file of its own, does nothing now: its DLL is not allowed, or the pack is switched off or gone since.
+    /// Null for every other node.</summary>
+    internal static string? Unlinked(GraphNodeDefinition definition) => PackOf(definition) is { } pack && Link(definition) is null
         ? ProjectNodePacks.Found.Select(item => item.Pack).FirstOrDefault(item => item?.Id == pack)?.Operators
             .FirstOrDefault(item => item.RenderNodes.Any(node => string.Equals(node.Node, definition.QualifiedName, StringComparison.OrdinalIgnoreCase))) is { } item &&
             !GpuOperatorNames.TryParse(item.Descriptor.FullName, out _, out var problem) ? problem
-        : $"it is a node of the node pack '{pack}', which is {(ProjectNodePacks.IsUsed(pack) ? "not in the project's node folder now, or no longer has it" : "switched off in the project settings")}."
+        : $"it is a node of the node pack '{pack}', which is {(ProjectNodePacks.IsUsed(pack) ? "not in the project's node folder now, or no longer has it" : "switched off in the project settings")}.{Refused(pack)}"
         : null;
+
+    /// <summary>The same where the CPU computes: the C++ version of a node with a file of its own runs without the pack.</summary>
+    internal static string? UnlinkedOnCpu(GraphNodeDefinition definition) => definition is { NodePack: null, Runtime: not null } ? null : Unlinked(definition);
+
+    /// <summary>The pack that made the node, or that names it in <c>renderNodes</c>; also one that is switched off or not allowed.</summary>
+    public static string? PackOf(GraphNodeDefinition definition) => definition.NodePack ?? (definition.Namespace == "LiberaFx" || UnknownNodes.IsUnknown(definition) ? null
+        : ProjectNodePacks.Found.Select(item => item.Pack).FirstOrDefault(pack => pack?.Operators.Any(item =>
+            item.RenderNodes.Any(node => string.Equals(node.Node, definition.QualifiedName, StringComparison.OrdinalIgnoreCase))) == true)?.Id);
+
+    /// <summary>A refused file may be the pack that is missed; its own message says what to repair.</summary>
+    private static string Refused(string pack) => ProjectNodePacks.Found.Any(item => item.Pack?.Id == pack) ? ""
+        : string.Concat(ProjectNodePacks.Found.Where(item => item.Error is not null).Select((item, at) => (at == 0 ? " A pack was refused: " : " ") + item.Error));
 
     public static PackNodeLink? Link(GraphNodeKind kind) => GraphNodeDefinition.Find(kind) is { } definition ? Link(definition) : null;
 
@@ -85,7 +98,7 @@ public static class PackNodes
     /// <summary>Why the CPU cannot play this node, with what to do about it; null when it can, or when the node is not a pack's.</summary>
     public static string? CpuProblem(GraphNodeDefinition definition)
     {
-        try { return Link(definition) is { } link ? CpuProblem(definition, link) : Unlinked(definition); }
+        try { return Link(definition) is { } link ? CpuProblem(definition, link) : UnlinkedOnCpu(definition); }
         catch (InvalidDataException error) { return error.Message; } // two packs name the node
     }
 

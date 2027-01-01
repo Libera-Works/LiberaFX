@@ -18,6 +18,9 @@ public sealed partial class GraphWorkspaceViewModel
             GraphNodeDefinition.DisplayPortType(type), PlaceLabel(problem.Place))
         : problem.Node is { ChildGraph: { GroupPlaces: not null } limited } && problem.Node.Kind == GraphNodeKind.GraphGroup && !GroupPlaces.Allows(limited, problem.Place)
             ? LocalizationService.Shared.Get("NodeAvailability.GroupLimit", problem.Node.Name, PlaceLabel(problem.Place))
+        // To move the node does not help when its pack is missing.
+        : problem.Why is { } why && GraphNodeDefinition.Find(problem.Node.Kind) is { } definition && PackNodes.PackOf(definition) is { } pack && PackNodes.Link(definition) is null
+            ? LiberaFx.Services.Gpu.MissingOperatorTexts.Pack(problem.Node.Name, pack) ?? $"'{problem.Node.Name}': {why}"
         : LocalizationService.Shared.Get("NodeAvailability.Unusable", problem.Node.Name, PlaceLabel(problem.Place));
 
     /// <summary>Why <paramref name="kind"/> cannot be added to a graph at <paramref name="place"/> (localized), or null.</summary>

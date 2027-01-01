@@ -474,6 +474,12 @@ public partial class MainViewModel : ViewModelBase
     // #323: no edit of the document, so nothing else tells the preview that it plays the old formula.
     private void OnNodePacksChanged(object? sender, EventArgs e)
     {
+        // A card whose pack is switched off, gone or repaired says so at once, not at the next edit.
+        foreach (var document in Documents)
+        {
+            document.Workspace.RefreshTypeDiagnostics();
+            if (document.Workspace.ActiveEditingWorkspace is { } inside && inside != document.Workspace) inside.RefreshTypeDiagnostics();
+        }
         ActiveDocument?.Workspace.RequestPreviewRefresh();
         ScheduleEffectLength(force: true, reset: false);
     }
