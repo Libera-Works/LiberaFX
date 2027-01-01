@@ -7,6 +7,8 @@
 #include "liberafx/engine/Host/LbEffectWorld.h"
 #include "liberafx/engine/Host/LbPreparedPlayback.h"
 #include "liberafx/engine/Host/LbStage.h"
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -699,6 +701,44 @@ void pooled()
     }
 }
 
+// #647: far more events between two frames than the host keeps before it asks for a read (128). The stage reads them, also of an effect to
+// which nobody listens: each is told once and in order, and no effect loses time.
+void manyEvents()
+{
+    for (const auto flags : {0u, kLbFrameAllSteps})
+    {
+        auto game = Game(3);
+        game[1].setHeard(0);
+        for (auto index = std::size_t{}; index < 3; ++index) LIBERAFX_CHECK(game.start(index) == Result::Ok);
+        (void)game.frame();
+        auto before = std::array<double, 3>{};
+        for (auto index = std::size_t{}; index < 3; ++index) before[index] = game[index].effectTime();
+        auto born = std::vector<std::uint64_t>{};
+        game.handler = [&](const StageEvent& event, const std::string& name) {
+            LIBERAFX_CHECK(name == "a1.spawn");
+            born.push_back(event.lifecycle->instanceId);
+        };
+        for (auto round = 0; round < 2; ++round)
+        {
+            for (auto index = 0; index < 1000; ++index)
+                for (auto player = std::size_t{}; player < 2; ++player)
+                    LIBERAFX_CHECK(game[player].host()->dispatchSignal(id(42).data()) == Result::Ok);
+            for (auto index = std::size_t{}; index < 3; ++index)
+                LIBERAFX_CHECK(game.stage->add(*game.world, game[index], {1.0 / 64, 1, flags, 0}) == Result::Ok);
+            (void)game.frame(1.0 / 64);
+            LIBERAFX_CHECK(born.size() == 1000u * (round + 1));
+            for (auto index = std::size_t{}; index < 3; ++index)
+            {
+                const auto passed = game[index].effectTime() - before[index], wanted = (round + 1) / 64.0;
+                if (passed != wanted) std::fprintf(stderr, "1000 events, flags %u: effect %zu went on by %g s, not %g s\n", flags, index, passed, wanted);
+                LIBERAFX_CHECK(passed == wanted);
+            }
+        }
+        LIBERAFX_CHECK(std::adjacent_find(born.begin(), born.end(), std::greater_equal<>{}) == born.end());
+        LIBERAFX_CHECK(game[0].host()->activeCount() == 2001 && game[1].host()->activeCount() == 2001);
+    }
+}
+
 // What a stage holds back goes, however the parts are destroyed.
 void teardown()
 {
@@ -730,6 +770,7 @@ int main()
     twoGames();
     memory();
     pooled();
+    manyEvents();
     teardown();
     std::puts("stage: ok");
     return 0;

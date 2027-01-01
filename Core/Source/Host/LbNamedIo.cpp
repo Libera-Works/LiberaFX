@@ -223,16 +223,16 @@ auto NamedIo::createInto(ImplPtr impl, const NamedIoPort* ports, std::size_t cou
                 ++ownerMatrixCount;
             }
         }
-        if (outputCount > eventCapacity || ownerMatrixCount > 1)
+        if (ownerMatrixCount > 1)
         {
             return Result::InvalidArgument;
         }
         // #153: only output signals and output properties queue events; an effect without them keeps no ring
-        // (eventCapacity events of 160 bytes, 20 KiB a prepared host by default).
+        // (eventCapacity events of 160 bytes, 20 KiB a prepared host by default). All Output Properties at once always have room (#647).
         const auto outputs = std::any_of(impl->ports.begin(), impl->ports.end(), [](const auto& port) {
             return port.kind == NamedIoKind::OutputProperty || port.kind == NamedIoKind::OutputSignal;
         });
-        impl->events.resize(outputs ? eventCapacity : 0, std::any_of(impl->ports.begin(), impl->ports.end(), [](const auto& port) {
+        impl->events.resize(outputs ? std::max(eventCapacity, outputCount) : 0, std::any_of(impl->ports.begin(), impl->ports.end(), [](const auto& port) {
             return port.kind == NamedIoKind::OutputProperty && port.signalValue && port.width == 16;
         }));
         out.reset(new NamedIo(std::move(impl)));

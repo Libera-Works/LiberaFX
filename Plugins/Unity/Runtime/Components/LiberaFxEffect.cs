@@ -47,8 +47,6 @@ namespace LiberaFx.Unity
         // #376: the safety limits of a Spawnable Group; 0 = the runtime's own limit.
         [SerializeField, Min(0), Tooltip("A lower limit for the live instances of one Spawnable Group. 0 uses the runtime's own limit, the highest.")] private int m_MaxActivePerTemplate;
         [SerializeField, Min(0), Tooltip("Bytes the live instances of one Spawnable Group may use. 0 uses the runtime's own limit.")] private int m_MemoryBudgetBytesPerTemplate;
-        [SerializeField, Min(1)] private int eventCapacity = 128;
-        [SerializeField] private uint instructionBudget = 10000;
         [SerializeField, Tooltip("#88: where this effect's CPU particle topologies are built. ProjectDefault follows LiberaFxTopology.DefaultBackend; applies from the next Play.")]
         private LiberaFxTopologyBackendChoice topologyBackend = LiberaFxTopologyBackendChoice.ProjectDefault;
         /// <summary>#88: where this effect's CPU particle topologies are built (applies from the next Play).</summary>
@@ -433,7 +431,6 @@ namespace LiberaFx.Unity
 
         private PreparedHostOptions PreparedOptions => new PreparedHostOptions {
             capacity = (uint)Math.Max(1, preparedHostCapacity), preparationWorkers = (uint)Math.Max(1, preparationWorkers),
-            eventCapacity = (uint)Math.Max(1, eventCapacity), instructionBudget = instructionBudget,
             topologyBackend = (uint)LiberaFxTopology.Resolve(topologyBackend),
             maxActivePerTemplate = MaxActiveInUse, memoryBudgetBytesPerTemplate = MemoryBudgetInUse };
 
@@ -708,8 +705,7 @@ namespace LiberaFx.Unity
                     return FailPlayback(acquired, "Prepared host acquisition failed.");
                 var profileTier = LiberaFxRuntimeProfile.Tier(ReadHostQuality());
                 if (candidate == null) candidate = new NativeSpawnableHost(packageBytes,
-                    MaxActiveInUse, MemoryBudgetInUse,
-                    (uint)Math.Max(1, eventCapacity), instructionBudget, LiberaFxTopology.Resolve(topologyBackend));
+                    MaxActiveInUse, MemoryBudgetInUse, LiberaFxTopology.Resolve(topologyBackend));
                 var clockSetup = candidate.SetTimeScale(manualPreviewTime ? 1 : timeScale);
                 if (clockSetup != NativeResult.Ok) throw new InvalidOperationException("Invalid effect Time Scale: " + clockSetup);
                 // #257: the profile's signalValuesPerFrame (prepared hosts come without profile limits; 256 otherwise).

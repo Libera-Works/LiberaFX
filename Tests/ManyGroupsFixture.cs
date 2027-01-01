@@ -9,16 +9,17 @@ namespace LiberaFx.Tests;
 /// for the Signal "others", at (0, 0, 3).
 /// many-draws.lfxp: On Start spawns one group <see cref="Instances"/> times at once; an instance has <see cref="Draws"/> CPU Particles of one sprite at (-2, 0, 0).
 /// many-decals.lfxp: <see cref="Decals"/> CPU particles at (-2, 0, 0), each a decal on the ground.
+/// many-signals.lfxp: the Signal "a" is answered with "told a", "b" with "told b".
 /// </summary>
 internal static class ManyGroupsFixture
 {
-    public const string GroupsFile = "many-groups.lfxp", DrawsFile = "many-draws.lfxp", DecalsFile = "many-decals.lfxp";
+    public const string GroupsFile = "many-groups.lfxp", DrawsFile = "many-draws.lfxp", DecalsFile = "many-decals.lfxp", SignalsFile = "many-signals.lfxp";
     public const int Groups = 600, Draws = 64, Instances = 70, Decals = 65_600;
     private const string Sprite = "CpuParticleSpriteDraw";
 
     public static void Write(string directory)
     {
-        foreach (var (file, graph) in new[] { (GroupsFile, ManyGroups()), (DrawsFile, ManyDraws()), (DecalsFile, ManyDecals()) })
+        foreach (var (file, graph) in new[] { (GroupsFile, ManyGroups()), (DrawsFile, ManyDraws()), (DecalsFile, ManyDecals()), (SignalsFile, ManySignals()) })
             File.WriteAllBytes(Path.Combine(directory, file), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph)));
     }
 
@@ -54,6 +55,18 @@ internal static class ManyGroupsFixture
             Parameters = [.. system.Parameters!.Where(item => item.Id != "capacity"), FinishFixtures.Parameter("capacity", "int", Decals)]
         };
         return new GraphSnapshot([system], []) { AutoDestroyWhenIdle = false }.Alike();
+    }
+
+    public static GraphSnapshot ManySignals()
+    {
+        var (nodes, edges) = (new List<GraphNodeSnapshot>(), new List<GraphConnectionSnapshot>());
+        foreach (var name in new[] { "a", "b" })
+        {
+            var (asked, told) = (FinishFixtures.Node("InputSignal", FinishFixtures.Parameter("name", "string", name)), FinishFixtures.Signal("told " + name));
+            nodes.AddRange([asked, told]);
+            edges.Add(new(asked.Id, told.Id, "signal", "then"));
+        }
+        return new GraphSnapshot(nodes, edges) { AutoDestroyWhenIdle = false }.Alike();
     }
 
     private static GraphNodeSnapshot Group(int index, double x, double z) => FinishFixtures.Node("SpawnableGroup") with

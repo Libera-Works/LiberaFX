@@ -402,8 +402,6 @@ MonoBehaviour:
   runtimeProfile: {fileID: 0}
   m_MaxActivePerTemplate: 0
   m_MemoryBudgetBytesPerTemplate: 0
-  eventCapacity: 128
-  instructionBudget: 10000
   topologyBackend: 0
   usePreparedHosts: 1
   preparedHostCapacity: 16
@@ -492,8 +490,6 @@ MonoBehaviour:
   runtimeProfile: {fileID: 0}
   m_MaxActivePerTemplate: 0
   m_MemoryBudgetBytesPerTemplate: 0
-  eventCapacity: 128
-  instructionBudget: 10000
   topologyBackend: 0
   usePreparedHosts: 1
   preparedHostCapacity: 16
@@ -567,8 +563,6 @@ MonoBehaviour:
   runtimeProfile: {fileID: 0}
   m_MaxActivePerTemplate: 0
   m_MemoryBudgetBytesPerTemplate: 0
-  eventCapacity: 128
-  instructionBudget: 10000
   topologyBackend: 0
   usePreparedHosts: 1
   preparedHostCapacity: 16
@@ -829,8 +823,6 @@ MonoBehaviour:
   runtimeProfile: {fileID: 0}
   m_MaxActivePerTemplate: 0
   m_MemoryBudgetBytesPerTemplate: 0
-  eventCapacity: 128
-  instructionBudget: 10000
   topologyBackend: 0
   usePreparedHosts: 1
   preparedHostCapacity: 16
@@ -904,8 +896,6 @@ MonoBehaviour:
   runtimeProfile: {fileID: 0}
   m_MaxActivePerTemplate: 0
   m_MemoryBudgetBytesPerTemplate: 0
-  eventCapacity: 128
-  instructionBudget: 10000
   topologyBackend: 0
   usePreparedHosts: 1
   preparedHostCapacity: 16

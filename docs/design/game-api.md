@@ -588,9 +588,9 @@ Each returns the engine's result type; doing what is already done returns Ok.
   is A3.
 - **Until then they wait in Core's event queue**, not in a list of the engine: an event's Output Properties can be read only up to
   the first advance after the event was taken from the queue (G2), so an engine that takes it early could not answer the
-  getters. The queue grows (#376), so a full one never stops a Signal half way through its graph. Event Capacity, 128 in all
-  three engines, is the number of unread events from which an advance does nothing and asks the engine to read them first
-  (`QueueRejected`); the engine reads them and advances again in the same frame. Three errors can still leave a Signal half
+  getters. The queue grows (#376), so a full one never stops a Signal half way through its graph. From 128 unread
+  events on (`eventCapacity` of Core's host options; no engine has a setting for it, #647) an advance does nothing and asks the engine to
+  read them first (`QueueRejected`); the engine reads them and advances again in the same frame, so none is lost. Three errors can still leave a Signal half
   run: its instruction budget is used up, a custom node returns an error, or memory runs out.
 - **Without a package** Play returns `NotReady` and the state is Failed. With a broken one it returns the reader's result.
 - **`GetGameIoPorts`**: Unreal gives name, kind and width at any time. Since #424 Unity and Godot do too, through

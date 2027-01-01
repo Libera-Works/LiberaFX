@@ -558,6 +558,17 @@ int main()
         LIBERAFX_CHECK(io->update(0) == liberafx::Result::Ok && !io->popEvent(event));
         LIBERAFX_CHECK(io->update(1) == liberafx::Result::Ok);
         LIBERAFX_CHECK(io->popEvent(event) && event.values[0] == 8);
+        // #647: more Output Properties than the queue was asked to hold: each still tells its value.
+        auto outputs = std::array<liberafx::NamedIoPort, 3>{ports[1], ports[1], ports[1]};
+        outputs[1].name = "Second"; outputs[2].name = "Third";
+        auto many = std::unique_ptr<liberafx::NamedIo>{};
+        io.reset();
+        LIBERAFX_CHECK(liberafx::NamedIo::create(instance, outputs.data(), outputs.size(), 1, many) == liberafx::Result::Ok);
+        LIBERAFX_CHECK(many->start(0, nullptr, 0) == liberafx::Result::Ok);
+        auto told = 0;
+        while (many->popEvent(event)) ++told;
+        LIBERAFX_CHECK(told == 3);
+        many.reset();
         ports[1].name = ports[0].name;
         auto duplicate = std::unique_ptr<liberafx::NamedIo>{};
         LIBERAFX_CHECK(liberafx::NamedIo::create(instance, ports.data(), ports.size(), 2, duplicate) == liberafx::Result::InvalidArgument);

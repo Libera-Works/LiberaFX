@@ -80,8 +80,8 @@ static auto createSpawnableHostPool(const uint8_t* bytes,uint64_t byteCount,
             {
                 if (configuration->capacity) options.capacity = configuration->capacity;
                 options.preparationWorkers = configuration->preparationWorkers;
-                options.host.eventCapacity = configuration->eventCapacity;
-                options.host.instructionBudget = configuration->instructionBudget;
+                if (configuration->eventCapacity) options.host.eventCapacity = configuration->eventCapacity;
+                if (configuration->instructionBudget) options.host.instructionBudget = configuration->instructionBudget;
                 if (configuration->reserved) return LIBERA_INVALID_ARGUMENT;
                 if (configuration->maximumCapacity) options.maximumCapacity = configuration->maximumCapacity;
                 options.growthChunk = configuration->growthChunk;

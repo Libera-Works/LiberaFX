@@ -75,7 +75,7 @@ namespace LiberaFx.Unity
         // The UTF-8 of each scope view asked for.
         private static readonly Dictionary<string, byte[]> viewBytes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         private static readonly Dictionary<string, (float drawn, bool reported)> uses =
-            new Dictionary<string, (int, int, bool)>(StringComparer.Ordinal);
+            new Dictionary<string, (float drawn, bool reported)>(StringComparer.Ordinal);
         private static int builtFrame = -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

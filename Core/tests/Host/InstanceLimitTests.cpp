@@ -146,6 +146,19 @@ void many()
     LIBERAFX_CHECK(play.ends == 1202 && play.host->activeCount() == 0 && play.counter(StatisticsCounter::GroupInstanceRejects) == 0);
 }
 
+// #647: the game reads nothing while far more events come than eventCapacity (128, the default) says: none is lost. The next advance
+// asks the game to read them, by its result, and after that the effect goes on.
+void unread()
+{
+    auto play = Player(single(), limited(2000));
+    for (auto index = 0; index < 1000; ++index) LIBERAFX_CHECK(play.host->dispatchSignal(id(42).data()) == Result::Ok);
+    LIBERAFX_CHECK(play.host->advance(1.0 / 60, 1.0 / 60) == Result::QueueRejected);
+    play.drain();
+    LIBERAFX_CHECK(play.starts == 1001);
+    play.step(5);
+    LIBERAFX_CHECK(play.ends == 1001);
+}
+
 // More Destroys whose next group waits for a Delay than the effect's list of waiting work held (128).
 void delayed()
 {
@@ -225,6 +238,7 @@ int main()
     chains();
     endless();
     many();
+    unread();
     delayed();
     longChain(false);
     longChain(true);

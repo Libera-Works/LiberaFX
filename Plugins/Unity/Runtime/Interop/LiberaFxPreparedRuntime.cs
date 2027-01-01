@@ -16,7 +16,8 @@ namespace LiberaFx.Unity
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     public struct PreparedHostOptions
     {
-        public uint capacity, preparationWorkers, eventCapacity, instructionBudget;
+        public uint capacity, preparationWorkers;
+        public uint eventCapacity, instructionBudget; // 0 = Core's own default
         public uint topologyBackend; // #88 LiberaFxTopologyBackend: 0 Parent, 1 ComputeOnly
         public uint maxActivePerTemplate; // #376: 0 = Core's own limit
         public ulong memoryBudgetBytesPerTemplate; // 0 = Core's own limit

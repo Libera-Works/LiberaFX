@@ -37,7 +37,7 @@ namespace LiberaFx.Unity.Editor
         // not lost: every shot spawned, the effect plays on, and its time moved by the whole frame.
         private static void VerifyFullEventQueue()
         {
-            const int shots = 8;
+            const int shots = 200; // more events than wait before Core asks the game to read them (128)
             const double delta = 1.0 / 60;
             var fixture = Environment.GetEnvironmentVariable("LIBERAFX_INSTANCE_LIMIT_FIXTURE");
             var container = File.ReadAllBytes(Path.ChangeExtension(fixture, ".container"));
@@ -50,11 +50,6 @@ namespace LiberaFx.Unity.Editor
             {
                 package.SetPackageBytes(File.ReadAllBytes(fixture));
                 component = owner.AddComponent<LiberaFxEffect>();
-                using (var settings = new SerializedObject(component))
-                {
-                    settings.FindProperty("eventCapacity").intValue = 2;
-                    settings.ApplyModifiedPropertiesWithoutUndo();
-                }
                 Require(component.ConfigureForSession(package, bindings, true) == NativeResult.Ok, "Could not configure the weapon.");
                 owner.SetActive(true);
                 Require(component.Play() == NativeResult.Ok && component.AdvancePreview(delta) == NativeResult.Ok,
@@ -73,7 +68,7 @@ namespace LiberaFx.Unity.Editor
                 Require(component.AdvancePreview(2 * delta) == NativeResult.Ok, "The first shots stopped the effect: " + component.LastError);
                 Fire();
                 var result = component.AdvancePreview(3 * delta);
-                var alive = Enumerable.Range(1, 64)
+                var alive = Enumerable.Range(1, 4 * shots)
                     .Count(id => component.GetInstanceTarget(container, (ulong)id, out _) == NativeResult.Ok);
                 Require(result == NativeResult.Ok && component.PlayingHost != null, "The effect must play on, got " + result + ": " + component.LastError);
                 Require(alive == 2 * shots, "Every shot must spawn, got " + alive);
