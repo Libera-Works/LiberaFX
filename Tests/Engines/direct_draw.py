@@ -2,7 +2,8 @@
 
 In the first second the scale of a sprite, a model and a metaball falls to 0, and the height of three others: the sprite is a line then, the
 model a flat square, and the metaball keeps its size (the longest axis). Two more sprites grow with Time in their Render Graph, one of them in
-a group that starts at 2.2 s and has a time of its own. A sprite of 1 m stands around its Draw Matrix (1, 2, 3), and a ribbon of 1 m begins there."""
+a group that starts at 2.2 s and has a time of its own. A sprite of 1 m stands around its Draw Matrix (1, 2, 3), and a ribbon of 1 m begins there.
+The sprite reads no Owner Matrix: it stands there too when its owner is a thousand kilometres away."""
 from liberatools.engine_tests import LIMITED, Record, Scene, View, must
 
 SEEN = {'sprite': (-4, 0), '0.35 m beside the middle of the sprite': (-3.65, 0), 'flat sprite': (-4, 2), 'model': (-2, .2), 'metaball': (0, 0), 'flat model': (-2, 2),
@@ -15,12 +16,13 @@ scene = Scene('direct-shrink.lfxp', meshes={'/Engine/BasicShapes/Cube.Cube': 'cu
 for last, frame in zip((0, *SHOWN), SHOWN):
     scene.step(frame - last, seconds=1 / 30, rendered=True).picture(str(frame))
 SCENES = {'shrinking': scene,
-          'sprite': Scene('direct-sprite.lfxp', view=View(3, (1, 2, -10), (1, 2, 3), (0, 1, 0)), also=LIMITED).step(6, rendered=True).picture('end').stop().step(4, rendered=True).picture('stopped'),
+          **{name: Scene('direct-sprite.lfxp', position=owner, view=View(3, (1, 2, -10), (1, 2, 3), (0, 1, 0)), also=LIMITED).step(6, rendered=True).picture('end').stop().step(4, rendered=True).picture('stopped')
+             for name, owner in (('sprite', (0, 0, 0)), ('sprite of a far owner', (1e6, -2.5e5, 5e4)))},
           'ribbon': Scene('direct-ribbon.lfxp', view=View(3, (1.5, 12, 3), (1.5, 2, 3), (0, 0, 1)), also=LIMITED).step(6, rendered=True).picture('end').stop().step(4, rendered=True).picture('stopped')}
 
 
 def check(records: dict[str, Record]) -> None:
-    for name in ('sprite', 'ribbon'):
+    for name in ('sprite', 'sprite of a far owner', 'ribbon'):
         end = records[name].pictures['end']
         lit = [(x, y) for y in range(end.size) for x in range(end.size) if min(end.pixel(x, y)) > .9]
         must(lit, f'the {name} is drawn')

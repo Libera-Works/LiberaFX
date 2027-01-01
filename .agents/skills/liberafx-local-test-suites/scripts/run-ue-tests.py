@@ -38,7 +38,6 @@ EDITOR = 'Win64/UnrealEditor-Cmd.exe' if processes.WINDOWS else 'Mac/UnrealEdito
 # Every fixture argument, with its file or folder in the output of regen-fixtures.
 FIXTURES = {
     'LiberaEngineTestsFixtures': '.',
-    'LiberaParticleSpriteFixtures': 'particle-sprite',
     'LiberaOpaqueBatchFixture': 'rhi/OpaqueBatch.lfxp',
     'LiberaRibbonFixture': 'rhi/Ribbon.lfxp',
     'LiberaCpuParticleFixture': 'cpu/cpu-particles-render.lfxp',
@@ -46,19 +45,15 @@ FIXTURES = {
     'LiberaDebugTextFixture': 'preview/text-preview.lfxp',   # LiveDisconnect; so one run covers it and EngineAssetPreview
     'LiberaDebugDistributionFixture': 'preview/distribution.lfxp',
     'LiberaDebuggerFixture': 'lifecycle',
-    'LiberaLifecycleFixture': 'lifecycle',
     'LiberaQualityFixture': 'quality',
     'LiberaLiveFixture': 'live',
     'LiberaModelDrawFixture': 'model-draw',
     'LiberaProceduralFixtures': 'procedural',
-    'LiberaParticleMaterialFixtures': 'pm',
     'LiberaInstanceGameIoFixture': 'gameio/InstanceGameIo.lfxp',
     'LiberaInstanceLimitFixture': 'gameio/InstanceLimit.lfxp',
     'LiberaSignalValueFixture': 'gameio/SignalValueGameIo.lfxp',
     'LiberaRootGameIoFixture': 'gameio/RootGameIo.lfxp',
     'LiberaGpuParticleSortFixture': 'gpu-particle-sort.json',
-    'LiberaDirectModelFixture': 'direct-model.lfxp',
-    'LiberaDirectRibbonFixture': 'direct-ribbon.lfxp',
     'LiberaCpuSpriteParityPackage': 'comparison/engine-fountain-sim-1k.lfxp',
     'LiberaMetaballFixtures': 'metaball',
     'LiberaFluidFixtures': 'f2d',
@@ -83,8 +78,6 @@ FIXTURES = {
     'LiberaMaterialParameterFixtures': 'material-parameters',
     'LiberaVisualCheckFixtures': 'visual-check',
     # #280: tests that skipped (and so never ran) because no run passed their fixture.
-    'LiberaBillboardFixture': 'billboard/moving-camera.lfxp',
-    'LiberaSignalTimelineFixtures': 'timeline',
     'LiberaSpawnableFixture': 'fireworks/Fireworks.lfxp',
     'LiberaSpawnableGameIoFixture': 'adapter/GameIo.lfxp',
     'LiberaSpawnableGpuFixture': 'spawnable/spawnable.gpu.lfxp',

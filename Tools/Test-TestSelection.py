@@ -25,6 +25,7 @@ Native tests are registered per feature in Core/tests/cmake/<feature>.cmake. Thi
   switch of regen-fixtures.py leads to no file (Tools/liberatools/fixture_use.py, #597);
 - --check lets a .NET test pass that is in no feature (#597);
 - a Godot smoke plays a package that its files in smokes.json do not list (#410);
+- run-ue-tests.py passes a fixture argument that no source of the Unreal plugins reads (#635);
 - a run (here of made-up suites) forgets a suite, a step's checks or the failed tests' names, or passes when nothing ran (#305)."""
 import collections
 import contextlib
@@ -751,6 +752,25 @@ def side_by_side(folder: Path) -> None:
           == [('first', 'PASS', []), ('godot', 'FAIL', ['godot:bad']), ('side-slow', 'PASS', [])], f'The others go on: exit {code}, {rows}, {told}\n{output}')
 
 
+def unread_arguments(runner: str, sources: str) -> list[str]:
+    """The names in FIXTURES of run-ue-tests.py that the sources do not have as a whole word."""
+    table = re.search(r'^FIXTURES = \{\n(.*?)^\}', runner, re.M | re.S)
+    names = re.findall(r"^    '(\w+)':", table[1], re.M) if table else []
+    check(bool(names), 'run-ue-tests.py has no FIXTURES that can be read.')
+    words = set(re.findall(r'\bLibera\w+', sources))
+    return [name for name in names if name not in words]
+
+
+def fixture_arguments() -> None:
+    """#635: when a test of Unreal goes, its fixture argument goes too."""
+    runner = read('.agents/skills/liberafx-local-test-suites/scripts/run-ue-tests.py')
+    sources = '\n'.join(read(path) for path in test_selection.git_paths(paths.REPOSITORY, 'ls-files', '--', 'Plugins/Unreal') if path.endswith(('.cpp', '.h', '.inl')))
+    unread = unread_arguments(runner, sources)
+    check(not unread, f'run-ue-tests.py passes {unread}, which no source of the Unreal plugins reads: take them out of FIXTURES.')
+    found = unread_arguments("FIXTURES = {\n    'LiberaA': 'a',\n    'LiberaB': 'b',\n}\n", 'TEXT("LiberaA=") TEXT("LiberaBs=")')
+    check(found == ['LiberaB'], f'An argument that nobody reads is not found: {found}')
+
+
 def main() -> int:
     registered, labelled = registrations()
     steps_select_their_suite()
@@ -768,6 +788,7 @@ def main() -> int:
     system_scripts()
     files_without_a_rule()
     smoke_packages()
+    fixture_arguments()
     with tempfile.TemporaryDirectory(prefix='liberafx-selection-') as scratch:
         root = Path(scratch)
         # Nothing is built here, so no need to wait for the machine's locks or to run under those of the run that started this.

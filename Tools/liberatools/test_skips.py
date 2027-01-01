@@ -3,7 +3,7 @@ returns success silently: it logs one line
   LIBERA-SKIP [<test>] {<condition>} <reason>       (Unreal: the test names itself)
   LIBERA-SKIP {<condition>} <reason>                (Unity verification, Godot smoke: the runner knows the test)
 and the runner reports it as SKIP, with its name, in its final table. <condition> names what is missing, such as
-argument:LiberaBillboardFixture or gpu:sm5; a machine that has it runs the body.
+argument:LiberaDrawOrderFixtures or gpu:sm5; a machine that has it runs the body.
 Select-Tests engine runs set LIBERAFX_REQUIRE_NO_SKIPS=1: there a skip fails the run unless Tools/test-skip-allowlist.json
 lists its engine, test and condition (each entry with its reason). A missing fixture argument is never allowlisted (the
 runners pass every fixture), and an obsolete test is deleted or rewritten, not allowlisted. Runners started by hand only
