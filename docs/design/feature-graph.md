@@ -2367,11 +2367,11 @@ Project render target slots, Target cards above CPU / GPU / Direct Draw renderer
 
 #### Draw Order (`draw-order`)
 
-Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's dense ranks in target.group / target.order and the scope's sortGroups, the Draw Order card and Draw Stack screen, the draw order MCP tools, and Godot and Unity applying the order (shared sort point at the owner, stack offsets or per-camera bounds, Global Order as render_priority or render queue).
+Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a Spawnable Group's sortGroups), the append rule for new renderers, Draw Stack edits, the compiler's places in the stack in target.order (and target.group) and the scope's sortGroups, the Draw Order card and Draw Stack screen, the draw order MCP tools, and Godot and Unity applying the order (shared sort point at the owner, stack offsets or per-camera bounds, Global Order as render_priority or render queue).
 
 - Depends on: `render-targets`
 - Used by: `bounds`, `particle-sort`, `past-assets`, `render-views`, `visibility-skip`
-- Files: `Editor/Models/Graph/DrawOrder.cs`, `Editor/Models/Graph/DrawOrderEdits.cs`, `Converter/Cpu/DrawOrderLowering.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Editor/Views/Graph/DrawStackView.cs`, `Editor/Services/Mcp/DrawOrderMcpTools.cs`, `Tests/DrawOrderTests.cs`, `Tests/DrawOrderTests.RenderView.cs`, `Editor/Models/Graph/RenderViews.cs`, `Editor/Services/Project/ProjectRenderViews.cs`, `Editor/Services/Mcp/RenderViewMcpTools.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.RenderView.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotDrawOrder.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderPlacement.cpp`
+- Files: `Editor/Models/Graph/DrawOrder.cs`, `Editor/Models/Graph/DrawOrderEdits.cs`, `Converter/Cpu/DrawOrderLowering.cs`, `Editor/ViewModels/Graph/GraphWorkspaceViewModel.DrawOrder.cs`, `Editor/Views/Graph/DrawStackView.cs`, `Editor/Services/Mcp/DrawOrderMcpTools.cs`, `Tests/DrawOrderTests.cs`, `Tests/DrawOrderTests.Ties.cs`, `Tests/DrawOrderTests.RenderView.cs`, `Editor/Models/Graph/RenderViews.cs`, `Editor/Services/Project/ProjectRenderViews.cs`, `Editor/Services/Mcp/RenderViewMcpTools.cs`, `Editor/ViewModels/Panels/NodePropertiesPaneViewModel.RenderView.cs`, `Plugins/Godot/src/Renderer/LiberaFxGodotDrawOrder.*`, `Plugins/Godot/src/Gpu/LiberaFxGodotGpuDrawOrder.cpp`, `Plugins/Unity/Runtime/Renderer/LiberaFxDrawOrder.cs`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaDrawPlacement.*`, `Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderPlacement.cpp`
 - Translations: `DrawOrder.*`
 
 | Layer | Kind | Tests |
@@ -2381,6 +2381,7 @@ Renderer sortGroup / sortOrder parameters, scope Sort Groups (root SortGroups, a
 | Asked in the engines | Godot | Unity | Unreal | Written |
 | --- | --- | --- | --- | --- |
 | `draw_order` | the same test | the same test | the same test | [Tests/Engines/draw_order.py](../../Tests/Engines/draw_order.py) |
+| `draw_ties` | the same test | the same test | the same test | [Tests/Engines/draw_ties.py](../../Tests/Engines/draw_ties.py) |
 | `sprite_order` | the same test | the same test | the same test | [Tests/Engines/sprite_order.py](../../Tests/Engines/sprite_order.py) |
 
 #### Per-View Drawing (`render-views`)
