@@ -215,7 +215,7 @@ public sealed partial class ProceduralWorkspaceView
                 return ProceduralTexturePreview.Render(lines(mainSnapshot), time, token, textures: renderedInputs);
             });
             if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
-            var bitmap = ProceduralPictureFile.ToBitmap(frame);
+            var bitmap = ProceduralPictureFile.ToBitmap(ReferenceEquals(mainSnapshot, snapshot) ? frame : AsNumber(mainSnapshot, frame));
             var previous = _textureBitmap;
             _textureBitmap = bitmap; _textureImage.Source = bitmap; previous?.Dispose();
             _texturePreviewStatus.Text = _workspace.Connections.Any(edge => edge.Target.Id == node.Id &&
@@ -253,6 +253,10 @@ public sealed partial class ProceduralWorkspaceView
         });
     }
 
+    // A step that gives one number is a number, not a colour, as on its card: nothing is converted for the screen.
+    private static ProceduralTexturePreviewFrame AsNumber(GraphNodeSnapshot stage, ProceduralTexturePreviewFrame frame) =>
+        frame.Screen is not null && SingleValueRule.Shows(ProceduralResourceSchema.ReadEffective(stage)) ? frame with { Screen = null } : frame;
+
     private async Task RenderExpandedStagePreviewsAsync(GraphNodeSnapshot snapshot, double time,
         CancellationToken token, int generation, ProceduralTexturePreviewFrame?[]? renderedInputs)
     {
@@ -278,7 +282,7 @@ public sealed partial class ProceduralWorkspaceView
                 {
                     var stageFrame = await Task.Run(() => ProceduralTexturePreview.Render(lines(stageSnapshot), time, token, size: 96, textures: renderedInputs, partial: true));
                     if (token.IsCancellationRequested || generation != _texturePreviewGeneration || !IsVisible) return;
-                    var bmp = ProceduralPictureFile.ToBitmap(stageFrame);
+                    var bmp = ProceduralPictureFile.ToBitmap(AsNumber(stageSnapshot, stageFrame));
                     ShowStage(stage, img, bmp);
                     slot.Status.Text = stageFrame.ValueRange is { } values ? string.Format(T("PictureValues"), $"{values:0.###}") : "";
                     slot.Status.IsVisible = stageFrame.ValueRange is not null;

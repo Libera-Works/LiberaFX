@@ -27,6 +27,7 @@ internal static class ColorDisplayTests
         }
         Window();
         Pictures();
+        Steps();
     }
 
     private static void Window()
@@ -66,6 +67,28 @@ internal static class ColorDisplayTests
         using var saved = WriteableBitmap.Decode(file);
         Require(Bytes(saved).Contains((byte)128) && !Bytes(saved).Contains((byte)188), "A saved picture does not have the numbers.");
         Require(ProceduralTexturePreview.Render(node, 0, default, 16, asInput: true).Screen is null, "A material reads the numbers of a texture.");
+    }
+
+    // In the list of the steps a step that gives one number is a number, as on its card; one that gives a colour is a colour.
+    private static void Steps()
+    {
+        ProceduralPixelOperation[] steps = [ProceduralResourceSchema.CreatePixel(1, 0) with { Values = [.5f, .25f, 0, 1, .. new float[8]] }, ProceduralResourceSchema.CreatePixel(1, 0) with { Values = [.25f, .25f, .25f, .25f, .. new float[8]] }];
+        var graph = new ViewModels.Graph.GraphWorkspaceViewModel(new Models.Commands.UndoRedoManager());
+        var id = graph.CreateNode(new("ProceduralTexture"), 0, 0).Id;
+        graph.ApplyProceduralRecipe(graph.GetNode(id), new ProceduralRecipe { Operations = steps, OutputRegister = 1 });
+        var view = new Views.Procedural.ProceduralWorkspaceView();
+        var window = new Window { Content = view, Width = 1100, Height = 900, ShowActivated = false };
+        window.Show();
+        try
+        {
+            view.Open(graph, id);
+            T[] Find<T>(string name) where T : Control { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); return [.. view.GetVisualDescendants().OfType<T>().Where(item => item.Name == name)]; }
+            byte[] expected = [0, 137, 188, 255, 16, 16, 16, 64], shown = [];
+            for (var until = DateTime.UtcNow.AddSeconds(20); DateTime.UtcNow < until && shown.Length < expected.Length; Thread.Sleep(5))
+                shown = [.. Find<Image>("StagePicture").Select(image => image.Source).OfType<WriteableBitmap>().SelectMany(Bytes)];
+            Require(shown.SequenceEqual(expected), $"{Find<Image>("StagePicture").Length} steps: a colour and a number are shown as {string.Join(", ", shown)}, not as {string.Join(", ", expected)}.");
+        }
+        finally { view.CloseWorkspace(); window.Close(); }
     }
 
     private static byte[] First(WriteableBitmap bitmap) { using (bitmap) return Bytes(bitmap); }

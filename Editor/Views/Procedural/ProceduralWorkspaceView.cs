@@ -377,7 +377,7 @@ public sealed partial class ProceduralWorkspaceView : UserControl
                 var showChecker = _previewCheckerToggle.IsChecked != false;
                 checker.IsVisible = showChecker;
                 solid.IsVisible = !showChecker;
-                var img = new Image { Source = _stageBitmaps.GetValueOrDefault(previewKey), Stretch = Avalonia.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
+                var img = new Image { Name = "StagePicture", Source = _stageBitmaps.GetValueOrDefault(previewKey), Stretch = Avalonia.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
                 previewBox.HorizontalAlignment = HorizontalAlignment.Left;
                 previewBox.Width = 128;
                 previewBox.Height = 128;
