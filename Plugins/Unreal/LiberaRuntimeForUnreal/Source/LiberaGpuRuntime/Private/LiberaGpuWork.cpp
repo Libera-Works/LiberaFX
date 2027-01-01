@@ -1,8 +1,8 @@
 #include "LiberaGpuWork.h"
+#include "LiberaGpuCopies.h"
 #include "LiberaGpuStages.h"
 #include "PipelineStateCache.h"
 #include "RenderGraphUtils.h"
-#include "RHIGPUReadback.h"
 #include "RHIStaticStates.h"
 #include "ShaderParameterStruct.h"
 
@@ -116,8 +116,7 @@ void WarmLiberaGpuModule(FRHICommandListImmediate& commands, const FLiberaGpuMod
 }
 
 TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list,
-    TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages, const TCHAR* profile, ERHIFeatureLevel::Type featureLevel,
-    TConstArrayView<FRHIGPUBufferReadback*> readbacks)
+    TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages, const TCHAR* profile, ERHIFeatureLevel::Type featureLevel)
 {
     auto clears = false; // they count without a dispatch, too
     for (auto index = 0u; index < list.resourceCount; ++index) clears |= list.resources[index].clear != 0;
@@ -180,7 +179,7 @@ TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::g
         {
             const auto& item = list.readbacks[copied];
             const auto buffer = buffers.Buffers[int32(item.resource)];
-            AddEnqueueCopyPass(graph, readbacks[int32(item.tag)], buffer, item.bytes ? item.bytes : uint32(buffer->Desc.GetSize()));
+            LiberaGpuCopies::Enqueue(graph, buffer, item.bytes ? item.bytes : uint32(buffer->Desc.GetSize()), item.tag);
         }
     };
     for (auto index = 0u; index < list.dispatchCount;)

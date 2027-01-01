@@ -89,7 +89,6 @@ int main(int argc, char** argv)
     float constants[20]{};
     LIBERAFX_CHECK(libera_fake_light_constants(&seen, constants) == LIBERA_OK && constants[0] == 100 && constants[5] == 50 && constants[9] == 1);
     LIBERAFX_CHECK(libera_fake_light_constants(nullptr, constants) == LIBERA_INVALID_ARGUMENT);
-    LIBERAFX_CHECK(libera_fake_light_step(0.5, 1920, 1080, 0) == 2 && libera_fake_light_step(-1, 1920, 1080, 0) == 0);
     LIBERAFX_CHECK(libera_spawnable_host_release(host) == LIBERA_OK);
     return 0;
 }

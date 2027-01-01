@@ -3,6 +3,7 @@
 #include "LiberaGpuWork.h"
 #include "liberafx/engine/Gpu/LbGpuInstructions.generated.h"
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
+#include "RHIGPUReadback.h"
 #include "TextureResource.h"
 
 #if WITH_DEV_AUTOMATION_TESTS

@@ -398,7 +398,7 @@ every camera its list on the main thread, `LiberaFxGodotFakeLightPass.cpp` draws
 - Only the normal is stored per small pixel (10 bits per channel). The distance is read from the engine's depth again, because half floats are too coarse for it far away. At 1920 × 1080 and 1/2 the two targets take 2 + 4 MB.
 - The last pass weighs the four small pixels by distance and, at a crease (their normals differ), also by the pixel's own normal: the two sides of a box's edge are equally far away but not equally lit (#558).
 - When the render size changes, the targets are made anew. Godot makes all its own buffers anew in that moment too, so keeping larger ones would save nothing there.
-- The game's call is `LiberaFxQuality.set_fake_light_resolution`, the start value `libera_fx/quality/fake_light_resolution`; the rule for the step is Core's `fakeLightStep`, C ABI `libera_fake_light_step`.
+- The game's call is `LiberaFxQuality.set_fake_light_resolution`, the start value `libera_fx/quality/fake_light_resolution`; the rule for the step is Core's `fakeLightStep`, C ABI `libera_fake_light_next`.
 - The engine's normals and, with MSAA, its resolved picture are asked for only while a camera has lights.
 - Mobile with MSAA makes engine lights, as Compatibility does.
 - The camera of Godot's own editor is not served yet (the open point on previews above).

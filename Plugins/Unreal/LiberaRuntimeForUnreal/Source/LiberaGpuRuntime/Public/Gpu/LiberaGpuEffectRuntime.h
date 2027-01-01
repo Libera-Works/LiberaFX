@@ -14,6 +14,17 @@
 #include "Render/LiberaFakeLights.h"
 #include "LiberaGpuEffectRuntime.generated.h"
 
+namespace liberafx
+{
+class SpawnableHost;
+struct SpawnableScope;
+namespace gpu
+{
+class GpuSource;
+class Readback;
+}
+}
+
 class AActor;
 class UTexture;
 class UTexture2D;
@@ -44,22 +55,16 @@ LIBERAGPURUNTIME_API FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts();
 class ULiberaFluidOutputTexture;
 class ULiberaGpuEffectAsset;
 struct FLiberaGpuState;
-struct FLiberaGpuFieldSource;
-struct FLiberaGpuFluidField;
-struct FLiberaGpuParticleFieldGather;
-struct FLiberaGpuPointSetPublishDesc;
 struct FLiberaGpuDrawBoxPlace;
 class FLiberaGpuPointSetPublish;
 struct FLiberaGpuFluid2DConfiguration;
 struct FLiberaGpuFluid3DConfiguration;
-struct FLiberaGpuFluidSurfaceEvents;
 struct FStreamableHandle;
 class FLiberaGpuViewExtension;
 struct FLiberaProceduralMaterialBinding;
 class FSceneInterface;
 struct FPrimitiveSceneDesc;
 class FLiberaGpuMetaballSurface;
-struct FLiberaGpuDecalReadback;
 struct FLiberaGpuTopologySurface;
 namespace liberafx::point_set { struct SurfaceEdges; }
 namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; struct Fluid3DSceneLight; }
@@ -182,14 +187,16 @@ public:
     UTexture* GetFluidOutputTexture(liberafx::gpu_payload::GeneratedOutput output);
     // Fluid 3D (docs/design/fluid-3d.md): the shipped LiberaFluid3D kernels and a ray-marched box.
     // domainToHost places the domain box (metres) in Unreal world; effectToHost is the owner's effect
-    // space, where pushing Fields are read and the volume publishes itself (fieldSource, optional).
+    // space, where pushing Fields are read.
     bool SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
-        const FMatrix44f& effectToHost, bool visible, const FLiberaGpuFieldSource* fieldSource = nullptr);
+        const FMatrix44f& effectToHost, bool visible);
     // light: the scene's light, `towards` in host axes (fluid-3d-light.md); null: a lit fluid uses its own light.
     bool SetFluid3DPresentation(const FMatrix44f& domainToHost, const FMatrix44f& effectToHost, bool visible,
         const liberafx::gpu::Fluid3DSceneLight* light = nullptr);
-    // #399: the Point Sets that the water fills (docs/design/fluid-spray.md); seed: the effect instance's. After SetFluid3D, before Play.
-    bool SetFluidSurfaceEvents(const TArray<FLiberaGpuFluidSurfaceEvents>& events, uint32 seed);
+    // What others read of the configured fluid, of the package (null: nothing): the coarse grid of its tags (field-kinds.md §7.1), and of a Fluid 3D
+    // its dense cells as points and the Point Sets that its water fills (#399, fluid-spray.md; seed: the effect instance's). Before Play.
+    bool SetFluidReads(std::shared_ptr<const liberafx::gpu_payload::FluidField> field, std::shared_ptr<const liberafx::gpu_payload::FieldSource> cells = {},
+        std::shared_ptr<const std::vector<liberafx::gpu_payload::SurfaceEvents>> events = {}, uint32 seed = 0);
     // #399: counts here the children of GPU Event Points that had no room in the system, 2-3 frames late (the render thread adds).
     void SetEventSpawnDrops(TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> drops) { EventSpawnDrops = MoveTemp(drops); }
     bool IsFluid3D() const;
@@ -222,57 +229,19 @@ public:
     // as of the native advance that precedes this tick. Null or empty clears them.
     void SetWorldFieldData(const uint32* words, int32 count);
     void SetWorldFieldData(const TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe>& words) { WorldFieldData = words; }
-    // W6-3: the program's World Field source (tags, cell), or null. While enabled (a Field
-    // collected the tags in the last advance) each step reduces the particles on the GPU and
-    // queues an async readback; ConsumeFieldPoints returns the newest finished one once:
-    // xyz triples in effect space, a stable cell id per point and how many steps late it is.
-    const FLiberaGpuFieldSource* GetFieldSource() const;
-    void SetFieldReduceEnabled(bool enabled);
-    bool ConsumeFieldPoints(TArray<double>& points, TArray<uint64>& ids, int32& latencySteps);
-    // Fluid Field (docs/design/field-kinds.md §7.1): a tagged Fluid 2D / 3D's coarse grid, set after
-    // SetFluid2D / SetFluid3D and before Play. While it has readers (who read it through a Collect Libera
-    // Fluids Field in the last advance: liberafx::gpu::kLbFluidReadByCpu, kLbFluidReadByGpu) the fluid reduces
-    // its grid once a frame. GPU readers find it by its name (SetFluidGrid); for the CPU it is read back:
-    // ConsumeFluidField returns the newest grid once (CellCount float4: domain-axis velocity, density),
-    // the domain-to-effect matrix of its frame (row-major, translation at 3, 7, 11) and its lateness.
-    bool SetFluidField(const FLiberaGpuFluidField& field);
-    const FLiberaGpuFluidField* GetFluidField() const;
-    // The coarse grid's box in domain metres (liberafx::gpu::kLbFluid2DFieldGrid / kLbFluid3DFieldGrid).
-    bool GetFluidFieldBox(double boxMin[3], double boxSize[3]) const;
-    // Where the last presentation placed the fluid: domain metres to effect space (as ConsumeFluidField's matrix).
-    std::array<double, 16> GetFluidDomainToEffect() const;
-    void SetFluidFieldReaders(uint32 readers);
-    void SetFluidGrid(uint32 grid);
-    bool ConsumeFluidField(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latencySteps);
-    // Particle Field (#120, docs/design/field-kinds.md §10.6): the Fields this program's particles feed (the asset's
-    // particleFields, in order). While enabled (the Field took the source in the last advance) each step gathers the
-    // particles into gather `index`'s grid on the GPU and queues an async readback; gridRows: simulation position ->
-    // grid coordinates (liberafx::particle_field::gridFromSimulation of the system's Draw Matrix). ConsumeParticleField
-    // returns the newest grid once (4 fixed-point words a cell, x fastest) and how many steps late it is.
-    int32 GetParticleFieldCount() const;
-    const FLiberaGpuParticleFieldGather* GetParticleField(int32 index) const;
-    void SetParticleFieldGather(int32 index, bool enabled, const float gridRows[12]);
-    bool ConsumeParticleField(int32 index, TArray<uint32>& cells, int32& latencySteps);
-    int32 GetParticleFieldDeliveries() const { return ParticleFieldDeliveries; }
+    // What the CPU reads of this system: the points and grids of its particles, its Point Sets, the grid of a fluid. Core does all of it
+    // (LbGpuSource.h). Once a frame on the game thread, before the host's publishGpuSources: tells the host what is new, and where it is. draw:
+    // from the simulation of the particles to effect world, row-major.
+    liberafx::Result PlaceSources(liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope, const uint8* node, const double (&draw)[16]);
     // #140 GPU Point Set sources (docs/design/gpu-point-set-sources.md): the Point Sets this program publishes (the
     // asset's pointSetPublishes, in order). Readers: SetPointSetScope gives a runtime the sources of its scope (every GPU
     // particle runtime of the scope, itself included); each step installs their snapshots into its World Field data.
     // RecordPointSetSnapshots records the snapshot of every source among `runtimes` in one render command: call it
-    // before the first Tick of each step. While SetPointSetReadBack(index, true) (a CPU reader reads the set),
-    // the snapshot is read back asynchronously when `readBack` (the last step of a frame); ConsumePointSet returns the newest region once (regionWords words).
+    // before the first Tick of each step. last: the last step of a frame, which the CPU may read.
     int32 GetPointSetPublishCount() const;
-    const FLiberaGpuPointSetPublishDesc* GetPointSetPublish(int32 index) const;
+    const liberafx::gpu_payload::PointSetPublish* GetPointSetPublish(int32 index) const;
     void SetPointSetScope(TConstArrayView<ULiberaGpuEffectRuntime*> scope);
-    static void RecordPointSetSnapshots(TConstArrayView<ULiberaGpuEffectRuntime*> runtimes, bool readBack);
-    void SetPointSetReadBack(int32 index, bool readBack);
-    bool ConsumePointSet(int32 index, TArray<uint32>& words);
-    // #549: the system is switched off (quality tier) and begins anew later: the set is empty for its GPU readers, `words`
-    // is the empty region for the CPU's, and nothing that it had before comes back.
-    void StopPointSet(int32 index, TArray<uint32>& words);
-    // Tests: the CPU hand-offs Core accepted (counted by the caller) and the readbacks queued, per publish.
-    void CountPointSetHandOff(int32 index);
-    int32 GetPointSetHandOffs(int32 index) const;
-    int32 GetPointSetReadbacksQueued(int32 index) const;
+    static void RecordPointSetSnapshots(TConstArrayView<ULiberaGpuEffectRuntime*> runtimes, bool last);
     void QueueBurst(uint32 count);
     // #250 fixed-step render interpolation (docs/design/time-determinism.md, "Fixed step"): CaptureRenderPrevious copies
     // the particles before the last step of the frame; SetRenderBlend mixes that copy with the last step by alpha for
@@ -389,10 +358,6 @@ private:
     TOptional<double> ScopeAge; // of SetScope; without a scope the program's own time counts
     bool bEventSpawnEnded = false;
     TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> EventSpawnDrops;
-    int32 FieldPointDeliveries = 0;
-    int32 FluidFieldDeliveries = 0;
-    int32 ParticleFieldDeliveries = 0;
-    float LastFluidFieldSpeed = 0;
     FMatrix44f DrawTransform = FMatrix44f::Identity;
     FMatrix44f EmitterTransform = FMatrix44f::Identity;
     // #182: the Emitter Matrix of the previous step, for the Emitter Delta Matrix (identity on the first step).
@@ -405,10 +370,11 @@ private:
     TMap<int32, TSharedPtr<const FLiberaGpuTopologySurface, ESPMode::ThreadSafe>> TopologySurfaces;
     // #140: the GPU Point Set sources of this runtime's scope (SetPointSetScope), passed to each step.
     TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSetInstalls;
-    // #175: each decal step's readback ring (LiberaGpuDecalRows.cpp), made by its first RequestDecalRows.
-    TMap<FString, TSharedPtr<FLiberaGpuDecalReadback, ESPMode::ThreadSafe>> DecalReadbacks;
+    // #175: the read-back of each decal step (LiberaGpuDecalRows.cpp), made by its first RequestDecalRows.
+    TMap<FString, std::shared_ptr<liberafx::gpu::Readback>> DecalReadbacks;
     TMap<FString, LiberaFakeLights::FRowSourceRef> LightSources; // of State
-    TArray<int32> PointSetHandOffs;
+    // The sources of State as the host knows them: it lets go of them when this is emptied, whatever the render thread still holds.
+    TArray<std::shared_ptr<liberafx::gpu::GpuSource>> HostSources;
     bool bHasDrawTransform = false;
     bool bDrawsWater = false; // #470: counted in RemoveWater
     bool bCanonicalSimulation = false;

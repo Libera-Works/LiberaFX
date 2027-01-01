@@ -755,13 +755,3 @@ LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_field_source_reader
         return LIBERA_OK;
     });
 }
-LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_grid(
-    LiberaSpawnableHostHandle host, uint32_t source, const uint32_t dims[3], uint32_t* grid)
-{
-    if (!grid) return LIBERA_INVALID_ARGUMENT;
-    *grid = 0;
-    return guardedSpawnable(host, [&]() -> LiberaResult
-    {
-        return toLiberaResult(findSpawnableHost(host)->setFluidGrid(source, dims, *grid));
-    });
-}

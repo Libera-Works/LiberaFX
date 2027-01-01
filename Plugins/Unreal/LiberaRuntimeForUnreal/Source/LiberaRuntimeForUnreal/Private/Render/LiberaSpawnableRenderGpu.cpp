@@ -434,17 +434,14 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
     {
         auto program = FFluidProgram{};
         program.NodeId = Guid(fluid.nodeId);
-        program.Settings = fluid.settings;
-        program.SizeScale = static_cast<float>(fluid.sizeScale);
-        program.bAutomaticPlane = fluid.automaticPlane;
-        program.FluidField = LiberaGpuFluidFieldFrom(fluid.field);
+        program.From = {shared, &fluid};
         if (!fluid.texture.empty())
         {
             const auto path = FString(UTF8_TO_TCHAR(fluid.texture.c_str()));
             program.Texture = TStrongObjectPtr<UTexture2D>(Resolve<UTexture2D>(path, ELiberaPackageResourceKind::Texture));
             if (!program.Texture) return Fail(TEXT("Flow Map texture not found or wrong type: ") + path);
         }
-        const auto fluidBytes = uint64(program.Settings.width) * program.Settings.height * 144;
+        const auto fluidBytes = uint64(fluid.settings.width) * fluid.settings.height * 144;
         if (fluidBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU fluid scope exceeds the 256 MiB buffer and texture budget."));
         definition.GpuBytes += fluidBytes;
@@ -455,18 +452,15 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
     {
         auto program = FFluid3DProgram{};
         program.NodeId = Guid(volume.nodeId);
-        program.Settings = volume.settings;
-        program.FieldSource = LiberaGpuFieldSourceFrom(volume.fieldSource);
-        program.FluidField = LiberaGpuFluidFieldFrom(volume.field);
-        program.SurfaceEvents = LiberaGpuFluidSurfaceEventsFrom(volume.surfaceEvents);
+        program.From = {shared, &volume};
         // Fluid3DCompiler.OwnedBytes: seven float4 grids, the two-float4 Published buffer, the nodes,
         // the light grid of a lit fluid, and the World Field cell table with its readback ring.
-        auto volumeBytes = liberafx::gpu::fluid3DCellCount(program.Settings) * 144 + liberafx::gpu::kLbFluid3DNodeVectors * 16 +
-            liberafx::gpu::fluid3DLightBytes(program.Settings);
-        if (program.FieldSource.IsSource()) volumeBytes += (16 + uint64(program.FieldSource.Slots) * 20) * 4;
-        for (const auto& events : program.SurfaceEvents) // #399: the records of the points and each set's snapshot
-            volumeBytes += uint64(events.Publish.Slots) * liberafx::gpu::kLbGpuFullParticleBytes +
-                (uint64(events.Publish.RegionWords) + events.Publish.ScratchWords) * 4;
+        auto volumeBytes = liberafx::gpu::fluid3DCellCount(volume.settings) * 144 + liberafx::gpu::kLbFluid3DNodeVectors * 16 +
+            liberafx::gpu::fluid3DLightBytes(volume.settings);
+        if (volume.fieldSource) volumeBytes += (16 + uint64(volume.fieldSource->slots) * 20) * 4;
+        for (const auto& events : volume.surfaceEvents) // #399: the records of the points and each set's snapshot
+            volumeBytes += uint64(events.publish.slots) * liberafx::gpu::kLbGpuFullParticleBytes +
+                (uint64(events.publish.regionWords) + events.publish.scratchWords) * 4;
         if (volumeBytes > ULiberaGpuEffectAsset::MaximumGpuBytes - definition.GpuBytes)
             return Fail(TEXT("GPU Fluid 3D scope exceeds the 256 MiB buffer budget."));
         definition.GpuBytes += volumeBytes;

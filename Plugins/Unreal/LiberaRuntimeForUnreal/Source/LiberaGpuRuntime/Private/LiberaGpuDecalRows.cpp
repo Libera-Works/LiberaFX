@@ -1,54 +1,10 @@
 // #175 GPU Decal Renderer (docs/site/decal-renderer.md) and the engine lights of a GPU Light Renderer (#150): once a frame, in one render command after the simulation, a
 // decal step's Render Graph runs for the render camera (LiberaGpuRenderGraph.usf; dead slots write zero rows) and the
-// whole output buffer is copied asynchronously into a ring of three readbacks (a busy ring skips the frame and never
-// waits, as the #140 Point Set readback). The game thread takes the newest finished rows and places engine decals
+// whole output buffer is read back (LbReadbacks.h; with all copies on their way the frame is skipped, it never waits).
+// The game thread takes the newest rows and places engine decals
 // (LiberaSpawnableRenderGpu.cpp); decals follow the particles a few frames late.
 #include "LiberaGpuState.h"
-#include "RHIGPUReadback.h"
-#include "RenderGraphUtils.h"
-
-struct FLiberaGpuDecalReadback
-{
-    static constexpr int32 Ring = 3;
-    explicit FLiberaGpuDecalReadback(const FString& flowId) : FlowId(flowId) {}
-    const FString FlowId;
-
-    // Render thread only.
-    TUniquePtr<FRHIGPUBufferReadback> Readbacks[Ring];
-    bool bPending[Ring] = {};
-    uint32 Enqueued[Ring] = {};
-    uint32 Bytes[Ring] = {};
-    int32 Strides[Ring] = {};
-    uint64 Tickets[Ring] = {};
-    uint32 Sequence = 0;
-    // Shared with the game thread under Lock.
-    FCriticalSection Lock;
-    TArray<float> Rows;
-    int32 Stride = 0;
-    uint64 Ticket = 0;
-    bool bFresh = false;
-
-    // Render thread: the newest finished copy is handed over; older finished ones are dropped.
-    void TakeReadbacks()
-    {
-        auto newest = -1;
-        for (int32 index = 0; index < Ring; ++index)
-            if (bPending[index] && Readbacks[index]->IsReady() && (newest < 0 || Enqueued[index] > Enqueued[newest])) newest = index;
-        if (newest < 0) return;
-        if (const auto* data = static_cast<const float*>(Readbacks[newest]->Lock(Bytes[newest])))
-        {
-            FScopeLock scope(&Lock);
-            Rows.Reset();
-            Rows.Append(data, int32(Bytes[newest] / 4u));
-            Stride = Strides[newest];
-            Ticket = Tickets[newest];
-            bFresh = true;
-        }
-        Readbacks[newest]->Unlock();
-        for (int32 index = 0; index < Ring; ++index)
-            if (bPending[index] && Enqueued[index] <= Enqueued[newest]) bPending[index] = false;
-    }
-};
+#include "LiberaGpuCopies.h"
 
 TArray<FString> ULiberaGpuEffectRuntime::GetDecalSteps() const
 {
@@ -123,41 +79,31 @@ bool ULiberaGpuEffectRuntime::RequestDecalRows(const FString& flowId, const FMat
     const FVector4d& cameraProjection, uint64 ticket)
 {
     check(IsInGameThread());
-    if (!State || !bIsPlaying || !State->Flow.ContainsByPredicate([&](const auto& step) { return step.Id == flowId && step.MakesObjects(); }))
-        return false;
-    auto& slot = DecalReadbacks.FindOrAdd(flowId);
-    if (!slot) slot = MakeShared<FLiberaGpuDecalReadback, ESPMode::ThreadSafe>(flowId);
-    auto state = State.ToSharedRef();
-    auto readback = slot.ToSharedRef();
-    ENQUEUE_RENDER_COMMAND(LiberaGpuDecalRows)([state, readback, cameraInverseView, cameraOrigin, cameraProjection, ticket](
+    const auto* wanted = State && bIsPlaying ? State->Flow.FindByPredicate([&](const auto& step) { return step.Id == flowId && step.MakesObjects(); }) : nullptr;
+    if (!wanted) return false;
+    const auto bytes = std::size_t(FMath::Max(State->Capacity, 0)) * std::size_t(FMath::Max(wanted->RenderStride, 0)) * 4u;
+    if (bytes == 0) return true;
+    LiberaGpuCopies::Collect();
+    auto& readback = DecalReadbacks.FindOrAdd(flowId);
+    if (!readback || readback->bytes() != bytes) readback = liberafx::gpu::Readback::create(liberafx::gpu::loneReadbacks(), bytes);
+    ENQUEUE_RENDER_COMMAND(LiberaGpuDecalRows)([state = State.ToSharedRef(), readback, step = wanted, cameraInverseView, cameraOrigin, cameraProjection, ticket](
         FRHICommandListImmediate& commandList)
     {
-        readback->TakeReadbacks();
-        const auto* step = state->Flow.FindByPredicate([&](const auto& item) { return item.Id == readback->FlowId; });
-        const auto count = state->Capacity;
-        if (!step || count <= 0 || step->RenderStride <= 0) return;
-        auto free = -1;
-        for (int32 index = 0; index < FLiberaGpuDecalReadback::Ring && free < 0; ++index)
-            if (!readback->bPending[index]) free = index;
-        if (free < 0) return; // never wait: a busy ring skips this frame
         const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);
         if (!consumer || !consumer->Owner->ParticleBuffer()) return;
+        auto stamp = liberafx::gpu::ReadbackStamp{};
+        FMemory::Memcpy(stamp.data(), &ticket, sizeof(ticket));
+        const auto tag = readback->ask(true, stamp);
+        if (tag == 0) return;
         FRDGBuilder graph(commandList);
         {
             RDG_EVENT_SCOPE(graph, "LiberaGpu.DecalRows");
             const auto particles = graph.CreateSRV(graph.RegisterExternalBuffer(consumer->Owner->DrawnParticles())); // #250
             const auto render = state->RenderView(cameraInverseView, cameraOrigin, *step, cameraProjection);
-            if (const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, count, render, GMaxRHIFeatureLevel,
+            if (const auto outputs = AddLiberaGpuRenderGraphPass(graph, particles, state->Capacity, render, GMaxRHIFeatureLevel,
                     *state->ProfileName, consumer->Owner->DrawnBase()))
-            {
-                if (!readback->Readbacks[free]) readback->Readbacks[free] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.DecalRows"));
-                readback->Bytes[free] = uint32(count) * uint32(step->RenderStride) * 4u;
-                readback->Strides[free] = step->RenderStride;
-                readback->Tickets[free] = ticket;
-                AddEnqueueCopyPass(graph, readback->Readbacks[free].Get(), outputs, readback->Bytes[free]);
-                readback->Enqueued[free] = ++readback->Sequence;
-                readback->bPending[free] = true;
-            }
+                LiberaGpuCopies::Enqueue(graph, outputs, uint32(readback->bytes()), tag);
+            else readback->lose(tag);
         }
         graph.Execute();
     });
@@ -168,16 +114,16 @@ bool ULiberaGpuEffectRuntime::ConsumeDecalRows(const FString& flowId, TArray<flo
 {
     const auto* readback = DecalReadbacks.Find(flowId);
     const auto* step = State ? State->Flow.FindByPredicate([&](const auto& item) { return item.Id == flowId && item.MakesObjects(); }) : nullptr;
-    if (!readback || !*readback || !step) return false;
+    if (!readback || !step) return false;
+    const auto taken = (*readback)->consume([&](const std::uint8_t* bytes, const liberafx::gpu::ReadbackStamp& stamp, std::uint32_t)
     {
-        FScopeLock scope(&(*readback)->Lock);
-        if (!(*readback)->bFresh) return false;
-        (*readback)->bFresh = false;
-        Swap(rows, (*readback)->Rows); // both arrays keep their memory
-        stride = (*readback)->Stride;
-        if (outTicket) *outTicket = (*readback)->Ticket;
-    }
-    if (stride != step->RenderStride) return false; // rows of an earlier program
+        rows.SetNumUninitialized(int32((*readback)->bytes() / sizeof(float)), EAllowShrinking::No);
+        FMemory::Memcpy(rows.GetData(), bytes, (*readback)->bytes());
+        if (outTicket) FMemory::Memcpy(outTicket, stamp.data(), sizeof(*outTicket));
+    });
+    if (!taken) return false;
+    stride = step->RenderStride;
+    if (rows.Num() != State->Capacity * stride) return false; // rows of an earlier program
     const int32 offsets[6] = {step->RenderPositionSlot, step->RenderRightSlot, step->RenderUpSlot, step->RenderZAxisSlot,
         step->RenderScaleSlot, step->RenderColorSlot};
     for (auto index = 0; index < 6; ++index) slots[index] = offsets[index];

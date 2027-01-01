@@ -447,7 +447,7 @@ Step 6 was to bring a second kind of list, for raster passes. It does not come (
 What is shared is the shader, every number in it, and the compute passes (`addLightRows`; in C `LiberaGpuWorkLights`). They count how many particles live and write the arguments of the draws, so the CPU never knows the number.
 
 **The passes, for an own engine.** The shader is `Core/Shared/Shaders/FakeLight`; `FakeLight.shader.json` declares the inputs and is right where this table is not. Once per camera, before translucent objects, only when the
-camera sees a light. n is `libera_fake_light_step`. No pass writes depth or uses a stencil; a pass without a vertex buffer draws from the vertex number.
+camera sees a light. n is `step` of `libera_fake_light_next`. No pass writes depth or uses a stencil; a pass without a vertex buffer draws from the vertex number.
 
 | Pass | Target | Blend, cull | Depth test | Reads | Vertices |
 | --- | --- | --- | --- | --- | --- |
@@ -461,7 +461,7 @@ ResolveNear and ResolveFar are for an engine that can read only a resolved depth
 
 | Numbers | Core | C |
 | --- | --- | --- |
-| n, from the size of the picture | `draw::fakeLightStep` | `libera_fake_light_step` |
+| n, from the size of the picture | `draw::FakeLightCameras`, `draw::fakeLightStep` | `libera_fake_light_next` |
 | `Lights`: two float4 a light, in camera space, lights behind the camera left out; the units per metre belong to each light, not to the pass | `draw::addFakeLights` | `libera_fake_light_rows` |
 | How many lights the buffer holds | `draw::fakeLightRoom` | `libera_fake_light_room` |
 | Lights of GPU particles behind them, and the arguments of the draws: Light at byte 16, every pass with 3 vertices at byte 32 | `gpu_work::addLightRows` | `LiberaGpuWorkLights` in `libera_gpu_work_make` |

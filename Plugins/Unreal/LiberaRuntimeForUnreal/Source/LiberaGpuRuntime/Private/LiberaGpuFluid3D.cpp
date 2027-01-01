@@ -10,7 +10,7 @@
 DECLARE_GPU_STAT_NAMED(LiberaFxGpuFluid3D, TEXT("LiberaFX GPU Fluid 3D"));
 
 void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double delta, const TArray<uint32>* worldFieldWords,
-    FLiberaGpuFieldReadback* readback, const TCHAR* profileName, FLiberaGpuFluidFieldReadback* fluidField)
+    liberafx::gpu::GpuSource* cells, const TCHAR* profileName, FLiberaGpuFluidField* fluidField)
 {
     using namespace liberafx::gpu;
     auto frame = Fluid3DFrame{};
@@ -32,7 +32,7 @@ void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double d
         Fields = Grid->Grid.Fields;
     }
     FRDGBuilder graph(commandList);
-    AddPasses(graph, frame, delta, worldFieldWords, readback, profileName, fluidField);
+    AddPasses(graph, frame, delta, worldFieldWords, cells, profileName, fluidField);
     graph.Execute();
 }
 
@@ -43,26 +43,20 @@ void FLiberaGpuFluid3D::Stop(FRHICommandListImmediate& commandList)
     Work = {};
     if (!sprayed) return;
     FRDGBuilder graph(commandList);
-    for (const auto& spray : Sprays) spray.Publish->Forget(graph);
+    for (const auto& spray : Sprays) spray.Publish->Clear(graph);
     graph.Execute();
 }
 
 void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid3DFrame& frame, double delta,
-    const TArray<uint32>* worldFieldWords, FLiberaGpuFieldReadback* readback, const TCHAR* profileName,
-    FLiberaGpuFluidFieldReadback* fluidField)
+    const TArray<uint32>* worldFieldWords, liberafx::gpu::GpuSource* cells, const TCHAR* profileName, FLiberaGpuFluidField* fluidField)
 {
     using namespace liberafx::gpu;
     using namespace liberafx::gpu_work;
     RDG_EVENT_SCOPE_STAT(graph, LiberaFxGpuFluid3D, "LiberaFluid3D");
-    const auto cellSlot = readback && readback->Source.IsSource() ? readback->BeginStep() : -1;
-    if (fluidField) fluidField->TakeArrived();
     const auto steps = Work.started == 0 || frame.substeps != 0;   // else what the readers have stays
     const auto sprays = frame.substeps != 0 || Work.sprayed != 0;  // also a frame that only clears the last one
     if (!steps && !sprays) return;
 
-    enum ETag { CellsTag, GridTag, Tags };
-    auto copySlot = -1;
-    FRHIGPUBufferReadback* readbacks[Tags] = {};
     auto inputs = TArray<FLiberaGpuWorkInput, TInlineAllocator<24>>{};
     const auto give = [&](const FLiberaGpuWorkInput& input) { return uint32(inputs.Add(input)); };
     auto step = Fluid3DStep{};
@@ -90,25 +84,19 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
             step.worldFields = give({AddLiberaGpuWorldFieldWords(graph, worldFieldWords, 0, Settings.inLoop != 0, TEXT("LiberaFluid3D.WorldFields"),
                 step.worldFieldWords)});
         // W6-3 for volumes: dense cells become World Field points while a Field takes the tags.
-        if (cellSlot >= 0)
+        if (cells) step.cellsTag = cells->ask();
+        if (step.cellsTag != 0)
         {
-            step.cells = give({readback->CellTable(graph)});
-            step.cellSlots = uint32(readback->Source.Slots);
-            step.cellSize = readback->Source.Cell;
-            step.cellsTag = CellsTag;
-            readbacks[CellsTag] = readback->Take(cellSlot);
+            step.cellsMade = 1;
+            step.cellSlots = cells->slots();
+            step.cellSize = static_cast<float>(cells->cell());
         }
         // Fluid Field (field-kinds.md §7.1): the coarse grids for its readers.
         if (fluidField)
         {
             fluidField->BeginGrid(graph);
-            copySlot = fluidField->Copies.begin(fluidField->GridReaders(), matrix);
-            if (copySlot >= 0)
-            {
-                step.cpuGrid = 1;
-                step.cpuGridTag = GridTag;
-                readbacks[GridTag] = fluidField->Take(copySlot);
-            }
+            step.cpuGridTag = fluidField->Ask(matrix);
+            step.cpuGrid = step.cpuGridTag != 0 ? 1 : 0;
             step.gpuGrid = fluidField->ReadByGpu() ? 1 : 0;
         }
         if (VolumeSource.Kind == FLiberaFluid3DVolumeSource::EKind::Simulation)
@@ -133,15 +121,14 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
     static auto builder = Builder{}; // render thread; keeps its memory
     builder.reset();
     const auto result = addFluid3DStep(builder, Work, Settings, step);
-    AddLiberaGpuWork(graph, builder.view(), inputs, nullptr, nullptr, GMaxRHIFeatureLevel, readbacks);
+    AddLiberaGpuWork(graph, builder.view(), inputs, nullptr);
     for (auto index = 0; index < records.Num(); ++index) Sprays[index].Publish->AddSnapshotPasses(graph, records[index], kLbGpuFullParticleLayout, nullptr, profileName, false);
-    if (!result.valid)
+    if (!result.recorded) // the list has no copies then
     {
-        // No list, no copies.
-        if (copySlot >= 0) fluidField->Copies.abandon(copySlot);
-        if (step.cells != kLbUnbound) readback->bPending[cellSlot] = false;
+        if (cells) cells->lose(step.cellsTag);
+        if (fluidField) fluidField->Source->lose(step.cpuGridTag);
+        return;
     }
-    if (!result.recorded) return;
     if (step.gpuGrid) fluidField->GridMade(graph, scratch, matrix);
     Light.MadeFrom = 0;
 }

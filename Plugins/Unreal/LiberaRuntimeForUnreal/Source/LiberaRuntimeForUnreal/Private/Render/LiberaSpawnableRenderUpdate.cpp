@@ -1,6 +1,5 @@
 // Per-frame update of every instance (StageUpdate).
 #include "LiberaSpawnableRenderStateImpl.h"
-#include "LiberaFieldTags.h"
 #include "LiberaSceneLight.h"
 #include "liberafx/engine/Fields/LbWorldFieldPack.h"
 #include "Transport/LiberaQualityContext.h"
@@ -323,7 +322,16 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
         }
         auto delta = time - instance->Previous;
         if (!FMath::IsFinite(delta) || delta < 0 || delta > MAX_flt) return Fail(TEXT("Invalid GPU local time."));
-        if (!PublishGpuPointSets(*instance)) return false;
+        {
+            // #140: every GPU reader of the scope installs every Point Set of the scope, those of its waters too (#399).
+            auto runtimes = TArray<ULiberaGpuEffectRuntime*, TInlineAllocator<8>>{};
+            auto sets = 0;
+            for (const auto& gpu : instance->Gpu)
+                if (gpu.IsValid()) sets += gpu->GetPointSetPublishCount(), runtimes.Add(gpu.Get());
+            for (auto index = 0; sets != 0 && index < instance->Gpu.Num(); ++index)
+                if (instance->Gpu[index].IsValid() && instance->GpuRuntimeIsFluid.IsValidIndex(index) && !instance->GpuRuntimeIsFluid[index])
+                    instance->Gpu[index]->SetPointSetScope(runtimes);
+        }
         auto* ownerActor = Owner.GetOwner();
         auto* ownerRoot = ownerActor ? ownerActor->GetRootComponent() : nullptr;
         if (!ownerActor) return Fail(TEXT("GPU presentation lost its actor owner."));
@@ -440,48 +448,6 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
             gpu->SetQualityTier(qualityTier);
             gpu->SetScope(FVector2f(finish.shaderTime(), finish.shaderProgress()), Owner.HostScopeClock(instance->Container, instance->Id), // #562
                 finish.requested && !instance->Container.IsValid()); // a Spawnable instance is not ended by it
-            if (const auto* fieldSource = gpu->GetFieldSource())
-            {
-                // W6-3: register the system (no points yet) so the next advance can tell whether a
-                // Field collects its tags; reduce and read back only while one does.
-                const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
-                uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
-                    instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
-                const auto source = FCrc::MemCrc32(key, sizeof(key));
-                GpuFieldSourcesSeen.Add(source);
-                TArray<double> points;
-                TArray<uint64> ids;
-                auto latency = int32{};
-                const auto registered = GpuFieldSources.Contains(source);
-                const auto collected = registered && !stopped && playing->gpuFieldSourceCollected(source);
-                gpu->SetFieldReduceEnabled(collected);
-                const auto fresh = gpu->ConsumeFieldPoints(points, ids, latency);
-                // Points arrive a few frames late; nobody collecting clears them.
-                const auto publish = !registered || (fresh && collected) ||
-                    (!collected && GpuFieldSourcesWithPoints.Contains(source));
-                if (publish)
-                {
-                    if (!collected) { points.Reset(); ids.Reset(); }
-                    const auto tags = FLiberaFieldTags(fieldSource->Tags);
-                    if (points.Num() != ids.Num() * 3 || playing->setGpuFieldSource(source, tags.GetData(), tags.Num(), points.GetData(),
-                            reinterpret_cast<const std::uint64_t*>(ids.GetData()), static_cast<std::size_t>(ids.Num())) != liberafx::Result::Ok)
-                        return Fail(TEXT("Cannot hand GPU particles to the World Field."));
-                    if (!registered && !PlaceFieldSource(liberafx::FieldSourceKind::GpuPoints, source, *instance))
-                        return Fail(TEXT("Cannot tell which effect GPU particles of the World Field belong to."));
-                    GpuFieldSources.Add(source);
-                    if (ids.IsEmpty()) GpuFieldSourcesWithPoints.Remove(source);
-                    else GpuFieldSourcesWithPoints.Add(source);
-                }
-                if (playing->setGpuFieldSourceDrawMatrix(source, fieldDraw) != liberafx::Result::Ok)
-                    return Fail(TEXT("Cannot place GPU particles in the World Field."));
-            }
-            if (!instance->GpuRuntimeIsFluid[gpuIndex] && gpu->GetParticleFieldCount() > 0)
-            {
-                const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
-                const uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
-                    instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
-                if (!PublishParticleFields(*instance, *gpu, key, fieldDraw, stopped)) return false;
-            }
             if (!ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
                     instance->Container, instance->Id, drawTransform, connected))
                 return Fail(TEXT("GPU draw Matrix binding is invalid."));
@@ -505,14 +471,10 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
                 return Fail(gpu->LastError.IsEmpty()
                     ? TEXT("GPU draw Matrix binding is invalid.") : gpu->LastError);
             }
-            // After its presentation: a fluid is registered as a Field source where it stands.
-            if (gpu->GetFluidField())
-            {
-                const auto& nodeId = instance->GpuRuntimeNodeIds[gpuIndex];
-                uint32 key[6] = {instance->Container.A, instance->Container.B, instance->Container.C ^ uint32(instance->Id),
-                    instance->Container.D ^ uint32(uint64(instance->Id) >> 32), nodeId.A ^ nodeId.C, nodeId.B ^ nodeId.D};
-                if (!PublishFluidField(*instance, *gpu, FCrc::MemCrc32(key, sizeof(key)), stopped)) return false;
-            }
+            // After its presentation: a fluid is a Field source where it stands. Until the next advance has asked for a source, the GPU does nothing for it.
+            if (const auto host = Host(*instance); !host || gpu->PlaceSources(*host.Host, host.Scope, FLiberaNodeBytes(instance->GpuRuntimeNodeIds[gpuIndex]),
+                    fieldDraw) != liberafx::Result::Ok)
+                return Fail(TEXT("Cannot tell the effect which GPU particles or fluid it can read."));
             // It is scheduled without simulation (no delta; a burst counter is consumed and dropped); its particles are cleared
             // once and it resumes empty, a fluid from its start.
             const auto stageStopped = [&]()
@@ -576,21 +538,10 @@ bool FLiberaSpawnableRenderState::FImpl::StageUpdate(double time)
         instance->Previous = time;
         instance->StepsUntil = time;
     }
+    if (const auto published = playing->publishGpuSources(); published != liberafx::Result::Ok)
+        return Fail(TEXT("Cannot hand GPU particles or a fluid to the effect."), ToLiberaResult(published));
     // All root/template instances and all system inputs/material/presentation
     // bindings have been resolved before the first simulation submission.
     // Renderer count never enters this scheduling table.
-    for (const auto source : GpuFieldSources)
-        if (!GpuFieldSourcesSeen.Contains(source))
-            (void)playing->setGpuFieldSource(source, nullptr, 0, nullptr, nullptr, 0); // the system's instance is gone
-    GpuFieldSources = GpuFieldSources.Intersect(GpuFieldSourcesSeen);
-    GpuFieldSourcesWithPoints = GpuFieldSourcesWithPoints.Intersect(GpuFieldSourcesSeen);
-    GpuFieldSourcesSeen.Reset();
-    for (const auto source : FluidFieldSources)
-        if (!FluidFieldSourcesSeen.Contains(source))
-            (void)playing->setFluidFieldSource(source, nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr); // the fluid's instance is gone
-    FluidFieldSources = FluidFieldSources.Intersect(FluidFieldSourcesSeen);
-    FluidFieldSourcesWithFlow = FluidFieldSourcesWithFlow.Intersect(FluidFieldSourcesSeen);
-    FluidFieldSourcesSeen.Reset();
-    RetireParticleFieldSources();
     return ValidatePendingGpuDispatches();
 }

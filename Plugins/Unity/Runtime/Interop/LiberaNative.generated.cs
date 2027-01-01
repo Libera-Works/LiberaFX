@@ -3868,8 +3868,6 @@ namespace LiberaFx
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_fluid_field_source_readers(ulong host, uint source, out uint outReaders);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_spawnable_host_set_fluid_grid(ulong host, uint source, uint* dims, out uint outGrid);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_set_particle_field_source(ulong host, uint source, uint field, uint* dims, uint* cells);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_particle_field_source_collected(ulong host, uint source, out uint outCollected);
@@ -3889,22 +3887,6 @@ namespace LiberaFx
         internal static extern NativeResult libera_fluid3d_light(NativeFluid3DSettings* settings, NativeFluid3DSceneLight* scene, double* boxToWorld, ref NativeFluid3DLightPlan inOutPlan);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_fluid3d_draw(NativeFluid3DSettings* settings, NativeFluid3DDrawView* view, ref NativeFluid3DDraw outDraw);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_readback_create(uint cells, out IntPtr outReadback);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern void libera_fluid_readback_destroy(IntPtr readback);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_readback_begin(IntPtr readback, uint readers, double* domainToEffect, out int outSlot);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_readback_arrived(IntPtr readback, int slot, float* values, uint count);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_readback_forget(IntPtr readback);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_readback_consume(IntPtr readback, float* cells, uint count, double* domainToEffect, out uint outFresh);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_readback_take_lost(IntPtr readback, out uint outLost);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_fluid_readback_counts(IntPtr readback, out uint outDeliveries, out float outFastest);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_effect_memory_refusal(byte* effect, uint effectLength, ulong held, ulong wanted, byte* text, uint capacity, out uint outBytes);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -4837,8 +4819,6 @@ namespace LiberaFx
         internal static extern NativeResult libera_light_card_update(IntPtr card, ulong host, NativeAdapterScope* scope, NativeLightCardInput* input, ref NativeLightCardOutput outOutput);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern double libera_light_falloff(double distance, double radius, double minimum);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern uint libera_fake_light_step(double resolution, uint width, uint height, uint previous);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern uint libera_fake_light_rows(NativeLight* lights, uint count, double* toCamera, double unitsPerMetre, float* rows, uint used, uint capacity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

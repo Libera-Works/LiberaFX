@@ -7,7 +7,6 @@
 #include "liberafx/engine/Gpu/LbGpuWork.h"
 
 class FLiberaGpuStages;
-class FRHIGPUBufferReadback;
 
 // One shader module as the executor needs it.
 struct FLiberaGpuModule
@@ -85,10 +84,10 @@ struct FLiberaGpuWorkInput
 };
 
 // Records the list and returns its buffers by resource index, in the memory of the graph. Render thread. profile: goes before the names of its passes.
-// readbacks: by the tag of a read-back; each of them is free. A list with stages has neither read-backs nor repeats.
+// Its read-backs go to Core with their tags (LiberaGpuCopies.h). A list with stages has neither read-backs nor repeats.
 TArrayView<FRDGBufferRef> AddLiberaGpuWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list,
     TConstArrayView<FLiberaGpuWorkInput> inputs, FLiberaGpuStages* stages, const TCHAR* profile = nullptr,
-    ERHIFeatureLevel::Type featureLevel = GMaxRHIFeatureLevel, TConstArrayView<FRHIGPUBufferReadback*> readbacks = {});
+    ERHIFeatureLevel::Type featureLevel = GMaxRHIFeatureLevel);
 
 // Makes the pipelines of all kernels of a module before the first list needs them.
 void WarmLiberaGpuModule(FRHICommandListImmediate& commands, const FLiberaGpuModule& module);

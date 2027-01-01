@@ -1,6 +1,6 @@
 // GPU Point Set sources (#140, docs/design/gpu-point-set-sources.md): snapshot, install and readback of a published set.
 #include "LiberaGpuPointSetPublish.h"
-#include "LiberaGpuFluidFieldReadback.h"
+#include "LiberaGpuFluidField.h"
 #include "LiberaGpuTopology.h"
 #include "LiberaGpuWork.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
@@ -20,74 +20,33 @@ FRDGBufferRef FLiberaGpuPointSetPublish::Snapshot(FRDGBuilder& graph, TRefCountP
     return buffer;
 }
 
-void FLiberaGpuPointSetPublish::TakeReadbacks()
-{
-    // The newest finished copy is handed over; older finished ones are dropped.
-    auto newest = -1;
-    for (int32 index = 0; index < Ring; ++index)
-        if (bPending[index] && Readbacks[index]->IsReady() && (newest < 0 || Enqueued[index] > Enqueued[newest])) newest = index;
-    if (newest < 0) return;
-    const auto bytes = Desc.RegionWords * 4u;
-    if (!bForgotten[newest])
-    {
-        if (const auto* data = static_cast<const uint32*>(Readbacks[newest]->Lock(bytes)))
-        {
-            FScopeLock scope(&Lock);
-            Words = TArray<uint32>(data, int32(Desc.RegionWords));
-            bFresh = true;
-        }
-        Readbacks[newest]->Unlock();
-    }
-    for (int32 index = 0; index < Ring; ++index)
-        if (bPending[index] && Enqueued[index] <= Enqueued[newest]) bPending[index] = bForgotten[index] = false;
-}
-
 void FLiberaGpuPointSetPublish::AddSnapshotPasses(FRDGBuilder& graph, FRDGBufferRef particles, uint32 particleLayout, const FLiberaGpuTopology* topology,
-    const TCHAR* profileName, bool readBack)
+    const TCHAR* profileName, bool last)
 {
-    if (readBack) TakeReadbacks();
-    const auto fromTopology = Desc.Topology >= 0;
-    if (fromTopology ? !topology || !topology->bBuilt || !topology->Points || !topology->Segments || !topology->Counters : !particles)
-        return;
-    ++Snapshots; // #212
+    const auto lines = FromTopology();
+    const auto built = lines ? topology && topology->bBuilt && topology->Points && topology->Segments && topology->Counters : particles != nullptr;
+    if (!Source || !built) return;
     RDG_EVENT_SCOPE(graph, "LiberaGpu.PointSetSnapshot");
-    auto region = Snapshot(graph, Region, Desc.RegionWords, TEXT("LiberaGpu.PointSetRegion"));
-    auto scratch = Snapshot(graph, Scratch, Desc.ScratchWords, TEXT("LiberaGpu.PointSetScratch"));
+    auto region = Snapshot(graph, Region, Desc->regionWords, TEXT("LiberaGpu.PointSetRegion"));
+    auto scratch = Snapshot(graph, Scratch, Desc->scratchWords, TEXT("LiberaGpu.PointSetScratch"));
     static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
     builder.reset();
-    if (!fromTopology)
+    auto given = TArray<FLiberaGpuWorkInput, TInlineAllocator<5>>{};
+    if (lines)
     {
-        auto input = liberafx::gpu_work::PointSetParticlesInput{};
-        input.slots = Desc.Slots;
-        input.points = Desc.Points;
-        input.events = Desc.Events;
-        input.particleLayout = particleLayout;
-        liberafx::gpu_work::addPointSetParticles(builder, input, {0, 1, 2});
-        const FLiberaGpuWorkInput given[]{{particles, nullptr}, {region, nullptr}, {scratch, nullptr}};
-        AddLiberaGpuWork(graph, builder.view(), given, nullptr, profileName);
+        Source->addPointSet(builder, liberafx::gpu_work::PointSetTopologyBuffers{0, 1, 2, 3, 4}, last);
+        for (const auto& buffer : {topology->Points, topology->Segments, topology->Counters}) given.Add({graph.RegisterExternalBuffer(buffer), nullptr});
     }
     else
     {
-        auto input = liberafx::gpu_work::PointSetTopologyInput{};
-        input.slots = Desc.Slots;
-        input.points = Desc.Points;
-        input.primitives = Desc.Primitives;
-        liberafx::gpu_work::addPointSetTopology(builder, input, {0, 1, 2, 3, 4});
-        const FLiberaGpuWorkInput given[]{{graph.RegisterExternalBuffer(topology->Points), nullptr},
-            {graph.RegisterExternalBuffer(topology->Segments), nullptr}, {graph.RegisterExternalBuffer(topology->Counters), nullptr},
-            {region, nullptr}, {scratch, nullptr}};
-        AddLiberaGpuWork(graph, builder.view(), given, nullptr, profileName);
+        Source->addPointSet(builder, liberafx::gpu_work::PointSetParticlesBuffers{0, 1, 2}, particleLayout, last);
+        given.Add({particles, nullptr});
     }
-    if (!readBack || !bReadBack.load()) return;
-    auto free = -1;
-    for (int32 index = 0; index < Ring && free < 0; ++index)
-        if (!bPending[index]) free = index;
-    if (free < 0) return; // never wait: a busy ring skips this frame
-    if (!Readbacks[free]) Readbacks[free] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.PointSetReadback"));
-    AddEnqueueCopyPass(graph, Readbacks[free].Get(), region, Desc.RegionWords * 4u);
-    Enqueued[free] = ++Sequence;
-    bPending[free] = true;
-    ++ReadbacksQueued;
+    given.Add({region, nullptr});
+    given.Add({scratch, nullptr});
+    const auto list = builder.view();
+    if (list.dispatchCount != 0) ++Snapshots; // #212; none while the system is stopped
+    AddLiberaGpuWork(graph, list, given, nullptr, profileName);
 }
 
 FRDGBufferRef FLiberaGpuPointSetPublish::RegisterRegion(FRDGBuilder& graph) const
@@ -100,37 +59,15 @@ bool FLiberaGpuPointSetPublish::AddInstallPass(FRDGBuilder& graph, FRDGBufferRef
     if (!Region || !worldFields) return false;
     static auto builder = liberafx::gpu_work::Builder{}; // render thread; keeps its memory
     builder.reset();
-    liberafx::gpu_work::addPointSetInstall(builder, Desc.Set, Desc.RegionWords, 0, 1);
+    liberafx::gpu_work::addPointSetInstall(builder, Desc->set, Desc->regionWords, 0, 1);
     const FLiberaGpuWorkInput given[]{{graph.RegisterExternalBuffer(Region), nullptr}, {worldFields, nullptr}};
     AddLiberaGpuWork(graph, builder.view(), given, nullptr, profileName);
     return true;
 }
 
-bool FLiberaGpuPointSetPublish::Consume(TArray<uint32>& words)
-{
-    FScopeLock scope(&Lock);
-    if (!bFresh || bStopping) return false;
-    words = Words;
-    bFresh = false;
-    return true;
-}
-
-void FLiberaGpuPointSetPublish::Stop(TArray<uint32>& words)
-{
-    auto region = std::vector<uint32>{};
-    if (Desc.Topology < 0) liberafx::gpu_point_set::publishParticles(nullptr, 0, Desc.Points, region, Desc.Events);
-    else liberafx::gpu_point_set::publishTopology(nullptr, 0, nullptr, 0, Desc.Slots, Desc.Points, Desc.Primitives, region);
-    words = TArray<uint32>(region.data(), int32(region.size()));
-    FScopeLock scope(&Lock);
-    bStopping = true;
-}
-
-void FLiberaGpuPointSetPublish::Forget(FRDGBuilder& graph)
+void FLiberaGpuPointSetPublish::Clear(FRDGBuilder& graph) const
 {
     if (Region) AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(Region)), 0u);
-    for (int32 index = 0; index < Ring; ++index) bForgotten[index] = bPending[index];
-    FScopeLock scope(&Lock);
-    bFresh = bStopping = false;
 }
 
 FRDGBufferRef AddLiberaGpuWorldFieldUpload(FRDGBuilder& graph, const TArray<uint32>* words,

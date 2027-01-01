@@ -525,7 +525,7 @@ LOD は 2 つに分かれる。コアが自動で行う部分（C1 の見えな�
 - タグ（エフェクトのタグ ∪ ノードのタグ）を持つ GPU パーティクルのシステムが Field のソースになる。コンパイル時に `GpuFieldReadback.Bind` がタグを記録し、配信に `fieldSource`（タグ、セルの大きさ = GPU Particle の Field readback cell、スロット 1024）を載せる。タグが無ければ何も起きない（コストはゼロ）。
 - ネイティブ: `SpawnableHost::setGpuFieldSource`（エフェクト空間の代表点と id）と `gpuFieldSourceCollected`。`world_field::Frame` のソースに `collected` の印を足し、Collect Libera Particles がそのソースを取ったときに立てる。
 - シェーダー: SDK のモジュール `GpuFieldReduce`。生きた粒子ごとに粗いセル（±512 セル）を求め、ハッシュ表の枠を compare-exchange で取り、個数とセル内の位置の合計を足す。CPU は占められた枠ごとに、粒子の平均の位置に代表点を 1 つ置く。
-- Unreal: `LiberaGpuFieldReadback.h/.cpp`。どこかの Field がタグを集めている間だけ、各ステップで表を作り、3 つの `FRHIGPUBufferReadback` のリングに非同期でコピーする。後のステップで終わったものを読み、ゲームスレッドがホストに渡す（2〜3 フレーム遅れ）。全部が使用中ならそのステップは飛ばし、待たない。集める Field が無くなったら点を消す。インスタンスが消えたらソースも消す。
+- Unreal（2027-01-01 からは Core の `LbGpuSource.h` が決めて解き、Unreal は写すだけ）: どこかの Field がタグを集めている間だけ、各ステップで表を作り、3 つの `FRHIGPUBufferReadback` のリングに非同期でコピーする。後のステップで終わったものを読み、ゲームスレッドがホストに渡す（2〜3 フレーム遅れ）。全部が使用中ならそのステップは飛ばし、待たない。集める Field が無くなったら点を消す。インスタンスが消えたらソースも消す。
 - エディター: Collect Libera Particles に「GPU 読み戻し · 2〜3 フレーム遅れ · 約 20 KB/フレーム」を表示する（このエフェクトの GPU システムを集める場合はその数も）。
 - 位置はシミュレーション空間をエフェクト空間として読む（W6-1 と同じ。Draw Matrix をつないだ GPU パーティクルは未対応）。代表点 1 つはセル 1 つなので、Count はセルの数になる。
 - テスト: `--world-fields`（配信、タグ、ゼロコスト、セルの範囲、バッジの数）、ネイティブの `liberafx_world_field_memory_tests`（`collected` の印）。Unreal の `Libera.Runtime.GpuFieldReadback`（GPU だけのエフェクトの粒子を CPU の Crystal が数フレーム遅れで 1 点、約 2 の距離に数える）が実 RHI で通った。

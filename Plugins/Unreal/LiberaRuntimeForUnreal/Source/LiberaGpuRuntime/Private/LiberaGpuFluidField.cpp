@@ -1,5 +1,5 @@
-// Fluid Field readback (docs/design/field-kinds.md §7.1).
-#include "LiberaGpuFluidFieldReadback.h"
+// Fluid Field (docs/design/field-kinds.md §7.1).
+#include "LiberaGpuFluidField.h"
 #include "RenderGraphUtils.h"
 #include "RenderingThread.h"
 
@@ -13,10 +13,16 @@ liberafx::gpu::FluidGridShare<TRefCountPtr<FRDGPooledBuffer>>& LiberaFluidGridTa
 }
 }
 
-void FLiberaGpuFluidFieldReadback::BeginGrid(FRDGBuilder& graph)
+TUniquePtr<FLiberaGpuFluidField> FLiberaGpuFluidField::Make(const std::shared_ptr<const liberafx::gpu_payload::FluidField>& desc)
 {
-    const auto cells = Source.GpuDims[0] * Source.GpuDims[1] * Source.GpuDims[2];
-    LiberaFluidGridTable().beginStep(GridId.load(), [&](const TRefCountPtr<FRDGPooledBuffer>& now, TRefCountPtr<FRDGPooledBuffer>& before)
+    auto source = desc ? liberafx::gpu::GpuSource::fluidGrid(liberafx::gpu::loneReadbacks(), *desc) : nullptr;
+    return source ? MakeUnique<FLiberaGpuFluidField>(MoveTemp(source), desc) : nullptr;
+}
+
+void FLiberaGpuFluidField::BeginGrid(FRDGBuilder& graph)
+{
+    const auto cells = Desc->gpuGrid.cellCount();
+    LiberaFluidGridTable().beginStep(Source->gridId(), [&](const TRefCountPtr<FRDGPooledBuffer>& now, TRefCountPtr<FRDGPooledBuffer>& before)
     {
         const auto target = before ? graph.RegisterExternalBuffer(before)
             : graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(FVector4f), cells),
@@ -27,22 +33,15 @@ void FLiberaGpuFluidFieldReadback::BeginGrid(FRDGBuilder& graph)
     });
 }
 
-void FLiberaGpuFluidFieldReadback::GridMade(FRDGBuilder& graph, FRDGBufferRef grid, const std::array<double, 16>& domainToEffect)
+void FLiberaGpuFluidField::GridMade(FRDGBuilder& graph, FRDGBufferRef grid, const std::array<double, 16>& domainToEffect)
 {
-    auto box = liberafx::gpu::FluidFieldGrid{};
-    for (auto axis = 0; axis < 3; ++axis)
-    {
-        box.dims[axis] = Source.GpuDims[axis];
-        box.boxMin[axis] = Source.GpuBoxMin[axis];
-        box.boxSize[axis] = Source.GpuBoxSize[axis];
-    }
-    LiberaFluidGridTable().made(GridId.load(), graph.ConvertToExternalBuffer(grid), box, domainToEffect, GFrameCounterRenderThread);
+    LiberaFluidGridTable().made(Source->gridId(), graph.ConvertToExternalBuffer(grid), Desc->gpuGrid, domainToEffect, GFrameCounterRenderThread);
     ++GridsMade;
 }
 
-void FLiberaGpuFluidFieldReadback::RemoveGrid()
+void FLiberaGpuFluidField::RemoveGrid()
 {
-    const auto id = GridId.exchange(0);
+    const auto id = Source->gridId();
     if (id == 0) return;
     if (IsInRenderingThread())
     {
@@ -50,12 +49,6 @@ void FLiberaGpuFluidFieldReadback::RemoveGrid()
         return;
     }
     ENQUEUE_RENDER_COMMAND(LiberaGpuRemoveFluidGrid)([id](FRHICommandListImmediate&) { LiberaFluidGridTable().remove(id); });
-}
-
-void FLiberaGpuFluidFieldReadback::ForgetGrid()
-{
-    LiberaFluidGridTable().remove(GridId.load());
-    Copies.forget();
 }
 
 FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint32>* words, uint32 uploaded, bool bLate,
@@ -82,35 +75,4 @@ FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint3
     for (const auto& copy : copies)
         AddCopyBufferPass(graph, buffer, uint64(copy.Word) * 4, graph.RegisterExternalBuffer(copy.Cells), 0, uint64(copy.CellCount) * 16);
     return buffer;
-}
-
-void FLiberaGpuFluidFieldReadback::TakeArrived()
-{
-    for (int32 slot = 0; slot < UE_ARRAY_COUNT(Readbacks); ++slot)
-    {
-        if (!Copies.isPending(slot) || !Readbacks[slot]->IsReady()) continue;
-        const auto* data = static_cast<const float*>(Readbacks[slot]->Lock(Bytes()));
-        if (LoseNext.load() > 0)
-        {
-            --LoseNext;
-            data = nullptr;
-        }
-        Copies.arrived(slot, data, Bytes() / sizeof(float));
-        Readbacks[slot]->Unlock();
-    }
-}
-
-FRHIGPUBufferReadback* FLiberaGpuFluidFieldReadback::Take(int32 slot)
-{
-    if (!Readbacks[slot]) Readbacks[slot] = MakeUnique<FRHIGPUBufferReadback>(TEXT("LiberaGpu.FluidFieldReadback"));
-    return Readbacks[slot].Get();
-}
-
-bool FLiberaGpuFluidFieldReadback::Consume(TArray<float>& cells, std::array<double, 16>& domainToEffect, int32& latency)
-{
-    return Copies.consume([&](const float* values, std::size_t size)
-    {
-        cells.Reset(); // keeps its memory
-        cells.Append(values, int32(size));
-    }, domainToEffect, latency);
 }

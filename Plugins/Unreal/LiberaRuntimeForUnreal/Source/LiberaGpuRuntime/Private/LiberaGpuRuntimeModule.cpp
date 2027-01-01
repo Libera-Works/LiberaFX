@@ -2,9 +2,9 @@
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "ShaderCore.h"
+#include "LiberaGpuCopies.h"
 #include "LiberaProjectShaders.h"
 #include "Render/LiberaWaterExtent.h"
-#include "Misc/CoreDelegates.h"
 #include "RenderingThread.h"
 
 class FLiberaGpuRuntimeModule final : public IModuleInterface
@@ -24,7 +24,11 @@ public:
 
     void ShutdownModule() override
     {
-        ENQUEUE_RENDER_COMMAND(LiberaGpuShutdown)([](FRHICommandListImmediate&) { LiberaWaterExtent::Shutdown(); });
+        ENQUEUE_RENDER_COMMAND(LiberaGpuShutdown)([](FRHICommandListImmediate&) 
+        {
+            LiberaWaterExtent::Shutdown();
+            LiberaGpuCopies::Shutdown();
+        });
         FlushRenderingCommands();
     }
 };

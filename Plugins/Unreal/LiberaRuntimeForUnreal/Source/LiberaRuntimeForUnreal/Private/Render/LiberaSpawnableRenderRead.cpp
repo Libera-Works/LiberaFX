@@ -50,12 +50,6 @@ bool FLiberaSpawnableRenderState::FImpl::IsGpuSystemStopped(const FInstance& ins
     return host && host->gpuSystemStopped(host.Container(), FLiberaNodeBytes(node));
 }
 
-bool FLiberaSpawnableRenderState::FImpl::PlaceFieldSource(liberafx::FieldSourceKind kind, uint32 source, const FInstance& instance) const
-{
-    const auto host = Host(instance);
-    return host && host->setFieldSourceScope(kind, source, host.Scope) == liberafx::Result::Ok;
-}
-
 void FLiberaSpawnableRenderState::FImpl::ReadAnchor(FInstance& instance) const
 {
     double place[3]{};

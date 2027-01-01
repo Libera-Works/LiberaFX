@@ -4,6 +4,13 @@
 #include "LiberaSceneLight.h"
 #include "LiberaSharedMaterials.h"
 
+// A part of what the package describes, which stays as long as somebody holds the part.
+template <typename Whole, typename Part>
+static std::shared_ptr<const Part> PartOf(const std::shared_ptr<Whole>& whole, const Part& part)
+{
+    return {whole, &part};
+}
+
 ULiberaGpuEffectRuntime* FLiberaSpawnableRenderState::FImpl::FindAncestorProducer(
     const FInstance& instance, const FGuid& producer) const
 {
@@ -112,13 +119,14 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             return Fail(TEXT("GPU fluid Matrix binding is invalid."));
         }
         const auto localToWorld = connected ? drawTransform : ownerMatrix;
-        if (!gpu->SetFluid2D(fluid.Settings, fluid.SizeScale, localToWorld, visible, fluid.bAutomaticPlane, ownerMatrix, fluid.Texture.Get()) ||
-            (fluid.FluidField.IsSource() && !gpu->SetFluidField(fluid.FluidField)) || !gpu->Play())
+        if (!gpu->SetFluid2D(fluid.From->settings, static_cast<float>(fluid.From->sizeScale), localToWorld, visible, fluid.From->automaticPlane, ownerMatrix, fluid.Texture.Get()) ||
+            !gpu->SetFluidReads(PartOf(fluid.From, fluid.From->field)) || !gpu->Play())
             return Fail(TEXT("GPU fluid instance creation failed: ") + gpu->LastError);
         return true;
     };
     const auto addVolume = [&](const FFluid3DProgram& volume) -> bool
     {
+        const auto& from = *volume.From;
         auto runtime = TStrongObjectPtr<ULiberaGpuEffectRuntime>(
             NewObject<ULiberaGpuEffectRuntime>(actor, NAME_None, RF_Transient));
         runtime->Initialize(actor);
@@ -134,25 +142,24 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         if (container.IsValid() &&
             !ReadGpuDrawTransform(*instance->Definition, volume.NodeId, container, id, drawTransform, connected))
             return Fail(TEXT("GPU Fluid 3D Matrix binding is invalid."));
-        if (!gpu->SetFluid3D(volume.Settings, connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
-                volume.FieldSource.IsSource() ? &volume.FieldSource : nullptr) ||
-            (volume.FluidField.IsSource() && !gpu->SetFluidField(volume.FluidField)) ||
-            (!volume.SurfaceEvents.IsEmpty() && !gpu->SetFluidSurfaceEvents(volume.SurfaceEvents, static_cast<uint32>(seed))) ||
+        if (!gpu->SetFluid3D(from.settings, connected ? drawTransform : ownerMatrix, ownerMatrix, visible) ||
+            !gpu->SetFluidReads(PartOf(volume.From, from.field), from.fieldSource ? PartOf(volume.From, *from.fieldSource) : nullptr,
+                PartOf(volume.From, from.surfaceEvents), static_cast<uint32>(seed)) ||
             !gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
-                LiberaFluidSceneLight(Owner, volume.Settings).GetPtrOrNull()) || !gpu->Play())
+                LiberaFluidSceneLight(Owner, from.settings).GetPtrOrNull()) || !gpu->Play())
             return Fail(TEXT("GPU Fluid 3D instance creation failed: ") + gpu->LastError);
         return true;
     };
     // Runtimes step in this order: each fluid after those that push it, whether they are flat or not.
     auto lastStep = 0u;
-    for (const auto& fluid : instance->Definition->FluidPrograms) lastStep = FMath::Max(lastStep, fluid.Settings.stepOrder);
-    for (const auto& volume : instance->Definition->Fluid3DPrograms) lastStep = FMath::Max(lastStep, volume.Settings.stepOrder);
+    for (const auto& fluid : instance->Definition->FluidPrograms) lastStep = FMath::Max(lastStep, fluid.From->settings.stepOrder);
+    for (const auto& volume : instance->Definition->Fluid3DPrograms) lastStep = FMath::Max(lastStep, volume.From->settings.stepOrder);
     for (auto step = 0u; step <= lastStep; ++step)
     {
         for (const auto& fluid : instance->Definition->FluidPrograms)
-            if (fluid.Settings.stepOrder == step && !addFluid(fluid)) return false;
+            if (fluid.From->settings.stepOrder == step && !addFluid(fluid)) return false;
         for (const auto& volume : instance->Definition->Fluid3DPrograms)
-            if (volume.Settings.stepOrder == step && !addVolume(volume)) return false;
+            if (volume.From->settings.stepOrder == step && !addVolume(volume)) return false;
     }
     const auto resolveGenerated = [&](const FGeneratedDrawTexture& binding) -> UTexture*
     {

@@ -1131,7 +1131,6 @@ FUNCTION(libera_spawnable_host_set_gpu_field_source, LiberaResult, LiberaSpawnab
 FUNCTION(libera_spawnable_host_gpu_field_source_collected, LiberaResult, LiberaSpawnableHostHandle, uint32_t, uint32_t*);
 FUNCTION(libera_spawnable_host_set_fluid_field_source, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const char* const*, uint32_t, const double*, const double*, const double*, const uint32_t*, const float*);
 FUNCTION(libera_spawnable_host_fluid_field_source_readers, LiberaResult, LiberaSpawnableHostHandle, uint32_t, uint32_t*);
-FUNCTION(libera_spawnable_host_set_fluid_grid, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const uint32_t*, uint32_t*);
 FUNCTION(libera_spawnable_host_set_particle_field_source, LiberaResult, LiberaSpawnableHostHandle, uint32_t, uint32_t, const uint32_t*, const uint32_t*);
 FUNCTION(libera_spawnable_host_particle_field_source_collected, LiberaResult, LiberaSpawnableHostHandle, uint32_t, uint32_t*);
 FUNCTION(libera_spawnable_host_set_gpu_field_source_draw_matrix, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const double*);
@@ -1293,14 +1292,6 @@ static_assert(offsetof(LiberaFluid3DDraw, look) == 72, "LiberaFluid3DDraw.look")
 static_assert(offsetof(LiberaFluid3DDraw, light) == 88, "LiberaFluid3DDraw.light");
 static_assert(offsetof(LiberaFluid3DDraw, forward) == 104, "LiberaFluid3DDraw.forward");
 FUNCTION(libera_fluid3d_draw, LiberaResult, const LiberaFluid3DSettings*, const LiberaFluid3DDrawView*, LiberaFluid3DDraw*);
-FUNCTION(libera_fluid_readback_create, LiberaResult, uint32_t, LiberaFluidReadbackHandle*);
-FUNCTION(libera_fluid_readback_destroy, void, LiberaFluidReadbackHandle);
-FUNCTION(libera_fluid_readback_begin, LiberaResult, LiberaFluidReadbackHandle, uint32_t, const double*, int32_t*);
-FUNCTION(libera_fluid_readback_arrived, LiberaResult, LiberaFluidReadbackHandle, int32_t, const float*, uint32_t);
-FUNCTION(libera_fluid_readback_forget, LiberaResult, LiberaFluidReadbackHandle);
-FUNCTION(libera_fluid_readback_consume, LiberaResult, LiberaFluidReadbackHandle, float*, uint32_t, double*, uint32_t*);
-FUNCTION(libera_fluid_readback_take_lost, LiberaResult, LiberaFluidReadbackHandle, uint32_t*);
-FUNCTION(libera_fluid_readback_counts, LiberaResult, LiberaFluidReadbackHandle, uint32_t*, float*);
 FUNCTION(libera_effect_memory_refusal, LiberaResult, const char*, uint32_t, uint64_t, uint64_t, char*, uint32_t, uint32_t*);
 static_assert(sizeof(LiberaFluidFieldGrid) == 72, "LiberaFluidFieldGrid");
 static_assert(offsetof(LiberaFluidFieldGrid, structSize) == 0, "LiberaFluidFieldGrid.structSize");
@@ -3285,7 +3276,6 @@ FUNCTION(libera_light_card_create_gpu, LiberaResult, uint32_t, uint32_t, LiberaL
 FUNCTION(libera_light_card_destroy, void, LiberaLightCardHandle);
 FUNCTION(libera_light_card_update, LiberaResult, LiberaLightCardHandle, LiberaSpawnableHostHandle, const LiberaAdapterScope*, const LiberaLightCardInput*, LiberaLightCardOutput*);
 FUNCTION(libera_light_falloff, double, double, double, double);
-FUNCTION(libera_fake_light_step, uint32_t, double, uint32_t, uint32_t, uint32_t);
 FUNCTION(libera_fake_light_rows, uint32_t, const LiberaLight*, uint32_t, const double*, double, float*, uint32_t, uint32_t);
 FUNCTION(libera_fake_light_room, uint32_t, uint32_t, uint64_t, const char**);
 static_assert(sizeof(LiberaFakeLightView) == 96, "LiberaFakeLightView");

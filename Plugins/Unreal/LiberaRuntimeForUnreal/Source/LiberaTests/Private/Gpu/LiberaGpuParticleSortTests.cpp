@@ -14,6 +14,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "RenderGraphUtils.h"
+#include "RHIGPUReadback.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 

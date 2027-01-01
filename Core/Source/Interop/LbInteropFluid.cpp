@@ -5,7 +5,6 @@
 #include "liberafx/engine/Fields/LbFluid2D.h"
 #include "liberafx/engine/Fields/LbFluid3D.h"
 #include "liberafx/engine/Fields/LbFluid3DDraw.h"
-#include "liberafx/engine/Fields/LbFluidReadback.h"
 #include "liberafx/engine/Fields/LbFluid3DLight.h"
 #include "liberafx/engine/Fields/LbFluidField.h"
 #include "liberafx/engine/Fields/LbFluidGridPool.h"
@@ -76,12 +75,6 @@ auto toKey(const LiberaFluidGridKey* key, gpu::FluidGridKey& out) -> bool
 
 } // namespace interop_fluid_detail
 using namespace interop_fluid_detail;
-
-struct LiberaFluidReadback final {
-    explicit LiberaFluidReadback(uint32_t count) : cells(count), readback(count) {}
-    uint32_t cells;
-    gpu::FluidReadback readback;
-};
 
 struct LiberaFluidGridPool final {
     gpu::FluidGridPool<uint64_t> pool;
@@ -162,85 +155,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_draw(const LiberaFluid3DSettings
     outDraw->visible = gpu::makeFluid3DDraw(s, from, constants) ? 1u : 0u;
     static_assert(sizeof(LiberaFluid3DDraw) - offsetof(LiberaFluid3DDraw, camera) == sizeof(constants));
     std::memcpy(outDraw->camera, &constants, sizeof(constants));
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_create(uint32_t cells, LiberaFluidReadbackHandle* outReadback)
-{
-    if (!outReadback) return LIBERA_INVALID_ARGUMENT;
-    *outReadback = nullptr;
-    if (cells == 0) return LIBERA_INVALID_ARGUMENT;
-    *outReadback = new (std::nothrow) LiberaFluidReadback(cells);
-    return *outReadback ? LIBERA_OK : LIBERA_OUT_OF_MEMORY;
-}
-
-void LIBERA_INTEROP_CALL libera_fluid_readback_destroy(LiberaFluidReadbackHandle readback)
-{
-    delete readback;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_begin(LiberaFluidReadbackHandle readback, uint32_t readers,
-    const double* domainToEffect, int32_t* slot)
-{
-    if (!readback) return LIBERA_INVALID_HANDLE;
-    if (!domainToEffect || !slot) return LIBERA_INVALID_ARGUMENT;
-    auto matrix = std::array<double, 16>{};
-    std::copy_n(domainToEffect, matrix.size(), matrix.begin());
-    *slot = readback->readback.begin(readers, matrix);
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_arrived(LiberaFluidReadbackHandle readback, int32_t slot, const float* values,
-    uint32_t count)
-{
-    if (!readback) return LIBERA_INVALID_HANDLE;
-    try {
-        readback->readback.arrived(slot, values, count);
-        return LIBERA_OK;
-    } catch (const std::bad_alloc&) {
-        return LIBERA_OUT_OF_MEMORY;
-    }
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_forget(LiberaFluidReadbackHandle readback)
-{
-    if (!readback) return LIBERA_INVALID_HANDLE;
-    readback->readback.forget();
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_consume(LiberaFluidReadbackHandle readback, float* cells, uint32_t count,
-    double* domainToEffect, uint32_t* fresh)
-{
-    if (!readback) return LIBERA_INVALID_HANDLE;
-    if (!cells || count < readback->cells || !domainToEffect || !fresh) return LIBERA_INVALID_ARGUMENT;
-    try {
-        auto matrix = std::array<double, 16>{};
-        auto latency = 0;
-        *fresh = readback->readback.consume([&](const float* values, std::size_t size) { std::copy_n(values, size, cells); },
-            matrix, latency) ? 1u : 0u;
-        if (*fresh != 0) std::copy(matrix.begin(), matrix.end(), domainToEffect);
-        return LIBERA_OK;
-    } catch (const std::bad_alloc&) {
-        return LIBERA_OUT_OF_MEMORY;
-    }
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_take_lost(LiberaFluidReadbackHandle readback, uint32_t* lost)
-{
-    if (!readback) return LIBERA_INVALID_HANDLE;
-    if (!lost) return LIBERA_INVALID_ARGUMENT;
-    *lost = readback->readback.takeLost() ? 1u : 0u;
-    return LIBERA_OK;
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_counts(LiberaFluidReadbackHandle readback, uint32_t* deliveries, float* fastest)
-{
-    if (!readback) return LIBERA_INVALID_HANDLE;
-    if (!deliveries || !fastest) return LIBERA_INVALID_ARGUMENT;
-    const auto counts = readback->readback.counts();
-    *deliveries = counts.deliveries;
-    *fastest = counts.fastest;
     return LIBERA_OK;
 }
 

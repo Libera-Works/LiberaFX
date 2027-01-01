@@ -84,8 +84,7 @@ void FLiberaGpuState::RestartFluid(FRHICommandListImmediate& commands)
 {
     FluidWork = {};
     if (Volume) Volume->Stop(commands);
-    if (FluidField) FluidField->ForgetGrid();
-    if (FieldReadback) FieldReadback->Forget(); // the points of a Fluid 3D
+    if (FluidField) FluidField->RemoveGrid();
 }
 
 void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& gpuFrame)
@@ -94,8 +93,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     using namespace liberafx::gpu_work;
     auto frame = Fluid2DFrame{};
     if (!makeFluid2DFrame(FluidSettings, gpuFrame.Delta, frame)) return;
-    const auto needed = fluid2DNeedsStep(FluidWork, FluidSettings, FluidField ? FluidField->Readers.load() : 0u, FluidField && FluidField->Copies.takeLost());
-    if (FluidField) FluidField->TakeArrived();
+    const auto needed = fluid2DNeedsStep(FluidWork, FluidSettings, FluidField ? FluidField->Source->readers() : 0u, FluidField && FluidField->Source->takeLost());
     if (!needed) return;
     if (FluidFields.Num() != kLbFluid2DFields || !FluidFields[0])
     {
@@ -145,17 +143,11 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     if (const auto* words = gpuFrame.WorldFields.Get(); FluidSettings.pushedBy >= 0 && words && !words->IsEmpty())
         step.worldFields = give({AddLiberaGpuWorldFieldWords(graph, words, 0, FluidSettings.inLoop != 0, TEXT("LiberaFluid.WorldFields"), step.worldFieldWords)});
     // Fluid Field (field-kinds.md §7.1): the coarse grids for its readers.
-    FRHIGPUBufferReadback* readback = nullptr;
-    auto copySlot = -1;
     if (FluidField)
     {
         FluidField->BeginGrid(graph);
-        copySlot = FluidField->Copies.begin(FluidField->GridReaders(), matrix);
-        if (copySlot >= 0)
-        {
-            step.cpuGrid = 1;
-            readback = FluidField->Take(copySlot);
-        }
+        step.cpuGridTag = FluidField->Ask(matrix);
+        step.cpuGrid = step.cpuGridTag != 0 ? 1 : 0;
         step.gpuGrid = FluidField->ReadByGpu() ? 1 : 0;
     }
 
@@ -163,9 +155,9 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     builder.reset();
     const auto result = addFluid2DStep(builder, FluidWork, FluidSettings, step);
     const auto list = builder.view();
-    if (!result.recorded && copySlot >= 0) FluidField->Copies.abandon(copySlot); // no list, no copy
+    if (!result.recorded && step.cpuGridTag != 0) FluidField->Source->lose(step.cpuGridTag); // no list, no copy
     if (result.recorded && result.substeps != 0) FMemory::Memcpy(&FluidLastUniforms, list.data + result.constants, sizeof(FluidLastUniforms));
-    AddLiberaGpuWork(graph, list, inputs, nullptr, nullptr, GMaxRHIFeatureLevel, MakeArrayView(&readback, 1));
+    AddLiberaGpuWork(graph, list, inputs, nullptr);
     if (step.gpuGrid && result.recorded) FluidField->GridMade(graph, cells, matrix);
     graph.Execute();
 }
@@ -180,7 +172,7 @@ void FLiberaGpuState::Dispatch(FRHICommandListImmediate& commandList, const FLib
     }
     if (Volume)
     {
-        Volume->Dispatch(commandList, frame.Delta, frame.WorldFields.Get(), FieldReadback.Get(), *ProfileName, FluidField.Get());
+        Volume->Dispatch(commandList, frame.Delta, frame.WorldFields.Get(), Sources.IsEmpty() ? nullptr : Sources[0].get(), *ProfileName, FluidField.Get());
         ++StepsRecorded;
         return;
     }

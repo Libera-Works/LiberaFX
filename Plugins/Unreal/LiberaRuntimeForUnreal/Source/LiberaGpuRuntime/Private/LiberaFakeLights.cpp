@@ -283,18 +283,15 @@ void DrawFakeLights(FPostOpaqueRenderParameters& scene)
     if (fromCpu > 0) graph.QueueBufferUpload(lights, rows.data(), rows.size() * sizeof(float));
     auto* arguments = gpu.IsEmpty() ? nullptr : AddRowPasses(graph, scene.ViewMatrix, gpu, lights, fromCpu, capacity);
 
-    // Clip = (x, y, z, 1) * projection with y up; the rows of the picture count downwards.
-    const auto& p = scene.ProjMatrix;
-    const auto flat = !view.IsPerspectiveProjection();
+    // Clip = (x, y, z, 1) * projection with y up; the rows of the picture count downwards. Core's matrix is for column vectors.
+    auto projection = std::array<double, 16>{};
+    for (auto lane = 0; lane < 16; ++lane) projection[lane] = scene.ProjMatrix.M[lane % 4][lane / 4];
     auto seen = liberafx::draw::FakeLightView{};
     seen.width = static_cast<uint32>(size.X);
     seen.height = static_cast<uint32>(size.Y);
     seen.step = static_cast<uint32>(n);
-    seen.orthographic = flat;
-    seen.scale = {p.M[0][0], p.M[1][1]};
-    seen.shift = {p.M[flat ? 3 : 2][0], p.M[flat ? 3 : 2][1]};
+    liberafx::draw::setProjection(seen, projection);
     seen.flipped = true;
-    seen.depth = {p.M[flat ? 3 : 2][2], p.M[flat ? 2 : 3][2]};
     seen.first = {static_cast<uint32>(rect.Min.X), static_cast<uint32>(rect.Min.Y)};
     seen.pictureLight = LiberaSceneColourLight(view);
     seen.clipUp = -1;

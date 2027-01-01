@@ -73,8 +73,8 @@ def check(records: dict[str, Record]) -> None:
             on, off, early = (number(f'{when} {turn}') for when in ('on', 'off', 'early'))
             must(len(on) == count and min(on) > 0, f'{name}, round {turn}: {count} are read back: {on}')
             what = f'{name}, round {turn}: nothing of what it was before comes back: {on}, off {off}, then {early}, {number(f"next {turn}")}'
-            if record.engine == 'unreal':   # it takes what has arrived before it stops the fluid, and what a step makes two steps later at the earliest
-                must(all(0 <= b - a <= 1 for a, b in zip(on, off)) and early == number(f'next {turn}') == off, what)
+            if record.engine == 'unreal':   # it takes what has arrived before it stops the fluid
+                must(all(0 <= b - a <= 1 for a, b in zip(on, off)) and early == off, what)
             else:
                 must(on == off == early, what)
             if without is None:

@@ -145,61 +145,6 @@ FGuid LiberaGpuGuid(const liberafx::gpu_payload::Id& id)
     return FGuid(words[0], words[1], words[2], words[3]);
 }
 
-FLiberaGpuFieldSource LiberaGpuFieldSourceFrom(const std::optional<liberafx::gpu_payload::FieldSource>& source)
-{
-    auto output = FLiberaGpuFieldSource{};
-    if (!source) return output;
-    for (const auto& tag : source->tags) output.Tags.Add(Utf8Text(tag));
-    output.Cell = static_cast<float>(source->cell);
-    output.Slots = static_cast<int32>(source->slots);
-    return output;
-}
-
-FLiberaGpuPointSetPublishDesc LiberaGpuPointSetPublishFrom(const lbgpu::PointSetPublish& publish)
-{
-    auto desc = FLiberaGpuPointSetPublishDesc{};
-    desc.Set = publish.set;
-    desc.Topology = publish.topology == lbgpu::kLbNoTopologyDraw ? -1 : static_cast<int32>(publish.topology);
-    desc.Points = publish.points;
-    desc.Primitives = publish.primitives;
-    desc.Slots = publish.slots;
-    desc.RegionWords = publish.regionWords;
-    desc.ScratchWords = publish.scratchWords;
-    desc.Events = publish.events;
-    return desc;
-}
-
-FLiberaGpuParticleFieldGather LiberaGpuParticleFieldFrom(const lbgpu::ParticleField& field)
-{
-    auto gather = FLiberaGpuParticleFieldGather{};
-    gather.Field = static_cast<int32>(field.field);
-    gather.BoxMin = FVector(field.boxMin[0], field.boxMin[1], field.boxMin[2]);
-    gather.Cell = field.cell;
-    gather.Dims = FIntVector(static_cast<int32>(field.dims[0]), static_cast<int32>(field.dims[1]), static_cast<int32>(field.dims[2]));
-    gather.Channel = static_cast<int32>(field.channel);
-    gather.CustomOffset = static_cast<int32>(field.customOffset);
-    gather.CustomWidth = static_cast<int32>(field.customWidth);
-    return gather;
-}
-
-TArray<FLiberaGpuFluidSurfaceEvents> LiberaGpuFluidSurfaceEventsFrom(const std::vector<liberafx::gpu_payload::SurfaceEvents>& events)
-{
-    auto output = TArray<FLiberaGpuFluidSurfaceEvents>{};
-    for (const auto& item : events) output.Add({LiberaGpuPointSetPublishFrom(item.publish), item.events.amount, item.events.fromSpeed});
-    return output;
-}
-
-FLiberaGpuFluidField LiberaGpuFluidFieldFrom(const liberafx::gpu_payload::FluidField& field)
-{
-    auto output = FLiberaGpuFluidField{};
-    if (field.tags.empty()) return output;
-    for (const auto& tag : field.tags) output.Tags.Add(Utf8Text(tag));
-    output.Factor = static_cast<int32>(field.grid.factor);
-    output.Dims = FIntVector(static_cast<int32>(field.grid.dims[0]), static_cast<int32>(field.grid.dims[1]),
-        static_cast<int32>(field.grid.dims[2]));
-    return output;
-}
-
 ULiberaGpuEffectAsset* ULiberaGpuEffectAsset::CreateInMemory(UObject* outer, TConstArrayView<uint8> bundle, FString& error)
 {
     if (!IsInGameThread() || (outer && !IsValid(outer)))

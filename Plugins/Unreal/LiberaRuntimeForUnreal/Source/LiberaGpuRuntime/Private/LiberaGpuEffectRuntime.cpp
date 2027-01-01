@@ -403,7 +403,7 @@ static bool LiberaFluid3DTransformsValid(const FMatrix44f& domainToHost, const F
 }
 
 bool ULiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& settings, const FMatrix44f& domainToHost,
-    const FMatrix44f& effectToHost, bool visible, const FLiberaGpuFieldSource* fieldSource)
+    const FMatrix44f& effectToHost, bool visible)
 {
     check(IsInGameThread());
     if (!liberafx::gpu::validFluid3DSettings(settings) || !LiberaFluid3DTransformsValid(domainToHost, effectToHost))
@@ -419,27 +419,6 @@ bool ULiberaGpuEffectRuntime::SetFluid3D(const liberafx::gpu::Fluid3DSettings& s
     Fluid3DConfiguration->DomainToHost = domainToHost;
     Fluid3DConfiguration->EffectToHost = effectToHost;
     Fluid3DConfiguration->bVisible = visible;
-    if (fieldSource) Fluid3DConfiguration->FieldSource = *fieldSource;
-    LastError.Reset();
-    return true;
-}
-
-bool ULiberaGpuEffectRuntime::SetFluidSurfaceEvents(const TArray<FLiberaGpuFluidSurfaceEvents>& events, uint32 seed)
-{
-    check(IsInGameThread());
-    const auto valid = [&](const FLiberaGpuFluidSurfaceEvents& item)
-    {
-        const auto& settings = Fluid3DConfiguration->Settings;
-        return liberafx::gpu::validFluid3DEvents(settings, {item.Publish.Set, item.Amount, item.FromSpeed}) &&
-            item.Publish.Slots == liberafx::gpu::fluid3DEventPoints(settings) && item.Publish.RegionWords != 0;
-    };
-    if (!Fluid3DConfiguration || State || !Algo::AllOf(events, valid))
-    {
-        LastError = TEXT("The spray of a Fluid 3D needs its configured water, before Play.");
-        return false;
-    }
-    Fluid3DConfiguration->SurfaceEvents = events;
-    Fluid3DConfiguration->Seed = seed;
     LastError.Reset();
     return true;
 }
@@ -860,21 +839,17 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->Volume->bVisible = configuration.bVisible;
         state->Volume->Light.Scene = configuration.SceneLight;
         state->Volume->Seed = configuration.Seed;
-        for (const auto& events : configuration.SurfaceEvents)
-        {
-            const auto publish = MakeShared<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>(events.Publish);
-            state->PointSetPublishes.Add(publish);
-            state->Volume->Sprays.Add({{events.Publish.Set, events.Amount, events.FromSpeed}, publish});
-        }
-        if (configuration.FieldSource.IsSource())
-        {
-            state->FieldReadback = MakeUnique<FLiberaGpuFieldReadback>();
-            state->FieldReadback->Source = configuration.FieldSource;
-        }
-        if (configuration.FluidField.IsSource())
-        {
-            state->FluidField = MakeUnique<FLiberaGpuFluidFieldReadback>(configuration.FluidField);
-        }
+        if (configuration.SurfaceEvents)
+            for (const auto& events : *configuration.SurfaceEvents)
+            {
+                const auto publish = MakeShared<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>(
+                    std::shared_ptr<const liberafx::gpu_payload::PointSetPublish>(configuration.SurfaceEvents, &events.publish));
+                state->PointSetPublishes.Add(publish);
+                state->Volume->Sprays.Add({events.events, publish});
+            }
+        if (configuration.Cells)
+            if (auto cells = liberafx::gpu::GpuSource::points(liberafx::gpu::loneReadbacks(), *configuration.Cells)) state->Sources.Add(MoveTemp(cells));
+        state->FluidField = FLiberaGpuFluidField::Make(configuration.FluidField);
         // Allocate, fill the initial water and publish before any consumer samples the volume.
         ENQUEUE_RENDER_COMMAND(LiberaGpuInitializeFluid3D)([state](FRHICommandListImmediate& commands)
         {
@@ -903,10 +878,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->FluidLocalToWorld = FluidConfiguration->LocalToWorld;
         state->FluidEffectToHost = FluidConfiguration->EffectToHost;
         state->bFluidVisible = FluidConfiguration->bVisible && FluidConfiguration->bAutomaticPlane;
-        if (FluidConfiguration->FluidField.IsSource())
-        {
-            state->FluidField = MakeUnique<FLiberaGpuFluidFieldReadback>(FluidConfiguration->FluidField);
-        }
+        state->FluidField = FLiberaGpuFluidField::Make(FluidConfiguration->FluidField);
         // Allocate and publish before borrowed engine textures are initialized.
         // A zero-duration dispatch establishes water's initial state without injection.
         ENQUEUE_RENDER_COMMAND(LiberaGpuInitializeFluid)([state](FRHICommandListImmediate& commands)
@@ -974,15 +946,12 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
             topology.Width = draw.width;
             topology.Tint = FLinearColor(draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3]);
         }
-        if (program.fieldSource)
-        {
-            state->FieldReadback = MakeUnique<FLiberaGpuFieldReadback>();
-            state->FieldReadback->Source = LiberaGpuFieldSourceFrom(program.fieldSource);
-        }
-        for (const auto& field : program.particleFields)
-            state->ParticleFields.Add(MakeUnique<FLiberaGpuParticleFieldReadback>(LiberaGpuParticleFieldFrom(field)));
+        const auto add = [&](std::shared_ptr<liberafx::gpu::GpuSource> source) { if (source) state->Sources.Add(MoveTemp(source)); };
+        if (program.fieldSource) add(liberafx::gpu::GpuSource::points(liberafx::gpu::loneReadbacks(), *program.fieldSource));
+        for (const auto& field : program.particleFields) add(liberafx::gpu::GpuSource::particleGrid(liberafx::gpu::loneReadbacks(), field));
         for (const auto& publish : program.pointSetPublishes)
-            state->PointSetPublishes.Add(MakeShared<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>(LiberaGpuPointSetPublishFrom(publish)));
+            state->PointSetPublishes.Add(MakeShared<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>(
+                std::shared_ptr<const liberafx::gpu_payload::PointSetPublish>(Effect->GetProgram(), &publish)));
         state->EventSpawnSet = program.eventSpawn ? program.eventSpawn->set : 0u; // #212
         state->EventSpawnPerEvent = program.eventSpawn ? program.eventSpawn->perEvent : 0u;
     }
@@ -994,6 +963,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         state->LodTokens = MakeShared<const TArray<uint32>, ESPMode::ThreadSafe>(LodTokens);
     }
     State = MoveTemp(state);
+    HostSources.Reset();
     LightSources.Reset();
     ViewExtension.Reset();
     if (owner->GetWorld()->Scene)
@@ -1080,7 +1050,7 @@ void ULiberaGpuEffectRuntime::Stop()
     State.Reset();
     LightSources.Reset();
     PointSetInstalls.Reset();
-    PointSetHandOffs.Reset();
+    HostSources.Reset();
     Births.reset();
     Elapsed = 0;
     PreviousEmitterTransform = FMatrix44f::Identity;
@@ -1118,14 +1088,22 @@ bool ULiberaGpuEffectRuntime::HoldStopped(float deltaTime)
             ENQUEUE_RENDER_COMMAND(LiberaGpuClearStoppedParticles)(
                 [state = State, resources = State->ParticleResources](FRHICommandListImmediate& commands)
                 {
-                    if (state->FieldReadback) state->FieldReadback->Forget(); // its points
-                    for (const auto& field : state->ParticleFields) field->Forget(); // its grids
                     if (!resources->ParticleBuffer()) return; // never dispatched: already empty
                     resources->PreviousParticles = nullptr; // #250: nothing to mix with any more
                     resources->bBlended = false;
                     FRDGBuilder graph(commands);
                     if (resources->PoolSlot) LiberaGpuClearPoolSlot(graph, *resources->PoolSlot); // #278: its slot only
                     else AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(resources->Particles)), 0u);
+                    // #549: its Point Sets are empty, and so is what the last step left for their next snapshot.
+                    auto events = false;
+                    for (const auto& publish : state->PointSetPublishes)
+                    {
+                        publish->Clear(graph);
+                        events |= publish->OfEvents();
+                        if (publish->FromTopology() && state->Topologies.IsValidIndex(int32(publish->Desc->topology)))
+                            state->Topologies[int32(publish->Desc->topology)].bBuilt = false;
+                    }
+                    if (events && resources->Events) AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(resources->Events)), 0u);
                     graph.Execute();
                 });
             Births.stop();

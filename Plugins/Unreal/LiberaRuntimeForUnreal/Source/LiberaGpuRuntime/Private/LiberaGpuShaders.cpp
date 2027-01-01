@@ -2,7 +2,6 @@
 #include "LiberaGpuShaders.h"
 #include "LiberaGpuState.h"
 #include "LiberaGpuSceneDepth.h"
-#include "LiberaGpuParticleFieldReadback.h"
 #include "LiberaGpuPointSetPublish.h"
 
 IMPLEMENT_GLOBAL_SHADER(FLiberaSceneDepthLinearizeCS, "/LiberaGpu/Private/LiberaSceneDepth.usf", "Linearize", SF_Compute);

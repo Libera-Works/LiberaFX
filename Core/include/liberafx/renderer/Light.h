@@ -80,10 +80,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_light_card_update(Lib
     LiberaSpawnableHostHandle host, const LiberaAdapterScope* scope, const LiberaLightCardInput* input, LiberaLightCardOutput* outOutput);
 /* How much arrives at distance (metres) of a light with radius: (1 - (d / r)^4)^2 / max(d, minimum)^2. Match it. */
 LIBERA_INTEROP_API double LIBERA_INTEROP_CALL libera_light_falloff(double distance, double radius, double minimum);
-/* An engine that adds up its fake lights in a smaller target: n, for a target of 1/n of the picture's width and height
-   (1..4). resolution: the wanted ratio, or 0 for automatic (about 540 lines). previous: the n this camera has now, or 0.
-   Returns 0 when resolution is negative or not finite: keep what you have. */
-LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_fake_light_step(double resolution, uint32_t width, uint32_t height, uint32_t previous);
 
 /* All cards that one camera sees draw at most this many fake lights. */
 #define LIBERA_MAX_CAMERA_LIGHTS 65536u
@@ -99,7 +95,7 @@ LIBERA_INTEROP_API uint32_t LIBERA_INTEROP_CALL libera_fake_light_room(uint32_t 
 typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFakeLightView {
     uint32_t structSize;
     uint32_t width, height;    /* the picture */
-    uint32_t step;             /* libera_fake_light_step */
+    uint32_t step;             /* n: the passes add up the lights in a target of 1/n of the picture's width and height (1..4) */
     double scale[2], shift[2]; /* place in the picture, -1 to 1: scale * xy / distance + shift; orthographic: without the distance */
     double depth[2];           /* depth as it is stored: x + y / distance; orthographic: x + y * distance */
     uint32_t first[2];         /* the first pixel of the view in the depth */
@@ -114,7 +110,8 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFakeLightView {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fake_light_constants(const LiberaFakeLightView* view, float constants[20]);
 /* The same for the next picture of a camera, and all that Core keeps of the camera: the n of its last picture. Not read in the view, but written: step,
    scale, shift, depth, orthographic. camera: a number of yours, not 0. frame counts up; a camera that has not come for 120 frames is forgotten.
-   resolution: as in libera_fake_light_step. seen 0: the camera sees no light, and view, projection and constants may be NULL. projection: camera space (x right, y up, z forward) to clip space with the
+   resolution: the wanted ratio 1/n, or 0 for automatic (about 540 lines); negative or not finite: n stays as it was.
+   seen 0: the camera sees no light, and view, projection and constants may be NULL. projection: camera space (x right, y up, z forward) to clip space with the
    depth as it is stored (0 to 1), row-major, for column vectors. *outDraw 0: there is nothing to draw. Any thread. */
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fake_light_next(uint64_t camera, uint64_t frame, double resolution, uint32_t seen,
     const double projection[16], LiberaFakeLightView* inOutView, float constants[20], uint32_t* outDraw);

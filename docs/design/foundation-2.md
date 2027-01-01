@@ -164,7 +164,7 @@ Lines away are the estimates of the survey, made by reading. They are the upper 
 | E2 | The same border in Unity and Godot, and the check in the CI | – | moves | moves | low |
 | F1 | Descriptions are read in place (9) | 1,600 | 1,500 | 1,200 | low |
 | F2 | Values of a step and of the emitter in Core (1, 2) | 1,000 | 750 | 450 | medium to high: threads, fixed steps |
-| F3 | Read-backs with a tag, field cells, constraints, topology settings (5, 6, 7). Core, Unity (1,010 lines) and Godot (1,150) are done, Unreal follows; the functions that only it still calls go with it | 590 | 940 | 920 | low |
+| F3 | Read-backs with a tag, field cells, constraints, topology settings (5, 6, 7). Done: Unity 1,010 lines, Godot 1,150, Unreal 880; Unreal's constraint and topology settings went with F1 | 590 | 940 | 920 | low |
 | F4 | One frame and one compute list; the queues of the pools (10) | 70 | 410 | 130 | medium |
 | F5 | Draw list: **trial with sprites** (3, 8) | 1,080 | 840 | 1,060 | medium, the hottest path |
 | F6 | Draw list: models, ribbons, metaballs, decals, lights; views (11, #571) | not estimated | | | medium |

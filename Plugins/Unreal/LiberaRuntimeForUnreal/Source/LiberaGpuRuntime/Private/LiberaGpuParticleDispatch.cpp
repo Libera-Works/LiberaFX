@@ -261,7 +261,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
         else spawnState = graph.RegisterExternalBuffer(resourceOwner->SpawnState);
         for (const auto& publish : frame.PointSets)
             // Core checked that the set is of Event Points; those of a water (#399) have no kinds.
-            if (publish && publish->Desc.Set == EventSpawnSet && publish->Snapshots != EventSpawnSeen)
+            if (publish && publish->Desc->set == EventSpawnSet && publish->Snapshots != EventSpawnSeen)
             {
                 EventSpawnSeen = publish->Snapshots;
                 takeEvents = !frame.EventSpawnEnded;
@@ -344,9 +344,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     if (eventSpawn && frame.EventSpawnDrops) resourceOwner->ReadEventSpawnDrops(graph, spawnState, *frame.EventSpawnDrops); // #399
     AddTopologyPasses(graph, particles, nullptr, frame.ScopeTime,
         bBlendsRender ? ELiberaGpuTopologyStage::Step : ELiberaGpuTopologyStage::All); // #277
-    if (FieldReadback) FieldReadback->AddPasses(commandList, graph, particles, Capacity, ParticleLayout, *ProfileName);
-    for (const auto& field : ParticleFields)
-        field->AddPasses(graph, particles, Capacity, ParticleLayout, *ProfileName);
+    AddSourcePasses(graph, particles);
     ++GLiberaGpuGraphs;
     graph.Execute();
     resourceOwner->bStepped = true;

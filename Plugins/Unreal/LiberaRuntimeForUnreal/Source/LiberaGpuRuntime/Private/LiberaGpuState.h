@@ -6,9 +6,11 @@
 #include "LiberaGpuSceneDepth.h"
 #include "LiberaGpuPointSetPublish.h"
 #include "LiberaGpuPool.h"
+#include "LiberaGpuTopology.h"
 #include "Misc/Optional.h"
 #include "Misc/ScopeLock.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
+#include <atomic>
 
 struct FLiberaGpuFrame
 {
@@ -83,7 +85,7 @@ struct FLiberaGpuFluid2DConfiguration
     bool bVisible = true;
     bool bAutomaticPlane = true;
     FMatrix44f EffectToHost = FMatrix44f::Identity;
-    FLiberaGpuFluidField FluidField;
+    std::shared_ptr<const liberafx::gpu_payload::FluidField> FluidField;
     TStrongObjectPtr<UTexture2D> Texture; // of a Flow Map
 
     // Domain metres (shallow water lies flat) -> surface units -> host -> effect.
@@ -222,12 +224,12 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     TArray<FLiberaGpuRenderTexture> Textures;
     // W6-2: Ribbon renderers of this program's particles, built on the GPU after each step.
     TArray<FLiberaGpuTopology> Topologies;
-    // W6-3: World Field source through GPU readback; null when the program is not one.
-    TUniquePtr<FLiberaGpuFieldReadback> FieldReadback;
-    // Fluid Field (field-kinds.md §7.1): a tagged fluid's coarse grid readback; null otherwise.
-    TUniquePtr<FLiberaGpuFluidFieldReadback> FluidField;
-    // Particle Field (#120): one gather + readback per Field this program's particles feed.
-    TArray<TUniquePtr<FLiberaGpuParticleFieldReadback>> ParticleFields;
+    // What the CPU reads of the particles after each step, or of the cells of a Fluid 3D: points for World Fields (W6-3) and grids for
+    // Particle Fields (#120). Set before the state is shared; Core's locks are between the threads.
+    TArray<std::shared_ptr<liberafx::gpu::GpuSource>> Sources;
+    void AddSourcePasses(FRDGBuilder& graph, FRDGBufferRef particles);
+    // Fluid Field (field-kinds.md §7.1): a tagged fluid's coarse grid; null otherwise.
+    TUniquePtr<FLiberaGpuFluidField> FluidField;
     // #140: the Point Sets this program publishes (pointSetPublishes, in order); shared with the readers of its scope.
     TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSetPublishes;
     // #175: a publish has Event Points, so the packets record events into the Events buffer.
@@ -239,7 +241,7 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     uint64 EventSpawnSeen = 0;
     // #140 render thread: records every publish's snapshot from the particles of the last step and the topologies it
     // built; the particle lease is kept in `leases` until the graph executes.
-    void AddPointSetSnapshotPasses(FRDGBuilder& graph, bool readBack,
+    void AddPointSetSnapshotPasses(FRDGBuilder& graph, bool last,
         TArray<FLiberaGpuParticleConsumerLease>& leases);
     // Fluid 3D (docs/design/fluid-3d.md); null for particles and Fluid 2D.
     TUniquePtr<FLiberaGpuFluid3D> Volume;

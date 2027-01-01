@@ -4,6 +4,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaGpuEffectRuntime.h"
+#include "liberafx/engine/Gpu/LbGpuSource.h"
 
 /// What the tests read of a playing GPU system. The runtime knows only the name of this struct (its friend); a read flushes the
 /// render thread, and gives false or a report when there is nothing to read.
@@ -19,12 +20,12 @@ struct LIBERATESTS_API FLiberaGpuVerification
     static bool ReadPoolSlot(ULiberaGpuEffectRuntime& runtime, FIntVector& place);
     // #296: the steps this system was given (game thread) and the steps recorded for it (render thread).
     static void ReadStepCounts(ULiberaGpuEffectRuntime& runtime, uint32& given, uint32& recorded);
-    // #455: the next read-backs of all fluids come back empty.
-    static void LoseFluidReadbacks(int32 count);
+    // #455: the next read-backs come back empty.
+    static void LoseReadbacks(int32 count);
     // The seconds that this fluid has simulated, -1 without one.
     static double ReadFluidTime(ULiberaGpuEffectRuntime& runtime);
-    // #299: whether a Field collects this fluid's grid (its readback runs) and the readbacks still in flight.
-    static void ReadFluidFieldState(ULiberaGpuEffectRuntime& runtime, uint32& readers, int32& grids, int32& pending);
+    // #299: the grids of this fluid made on the GPU and those that came back, and the greatest speed in the newest. False: no fluid with tags.
+    static bool ReadFluidFieldState(ULiberaGpuEffectRuntime& runtime, int32& grids, int32& deliveries, float& speed);
     // #212: the 16 SpawnState words (LbGpuEventSpawn.h) of a program that spawns per GPU event.
     static bool ReadSpawnState(ULiberaGpuEffectRuntime& runtime, TArray<uint32>& words, FString& report);
     static int32 TopologyCount(ULiberaGpuEffectRuntime& runtime);
@@ -47,10 +48,10 @@ struct LIBERATESTS_API FLiberaGpuVerification
     // buffer), the first `count` particles of each, with every row.
     static bool ReadRenderBlend(ULiberaGpuEffectRuntime& runtime, int32 count, TArray<uint8>& previous, TArray<uint8>& drawn,
         bool& blended, FString& report);
-    // How often a Field took points (W6-3) or a fluid's grid, and the greatest speed in the newest grid.
-    static int32 FieldPointDeliveries(const ULiberaGpuEffectRuntime& runtime) { return runtime.FieldPointDeliveries; }
-    static int32 FluidFieldDeliveries(const ULiberaGpuEffectRuntime& runtime) { return runtime.FluidFieldDeliveries; }
-    static float LastFluidFieldSpeed(const ULiberaGpuEffectRuntime& runtime) { return runtime.LastFluidFieldSpeed; }
+    // How often points (W6-3) or the cells of its Particle Fields came back; unset: the system is no such source.
+    static TOptional<int32> Deliveries(const ULiberaGpuEffectRuntime& runtime, liberafx::gpu::GpuSourceKind kind);
+    // The read-backs of publish `index`.
+    static liberafx::gpu::Readback::Counts PointSetCounts(const ULiberaGpuEffectRuntime& runtime, int32 index);
     // From the simulation's space to the host, relative to the emitter.
     static const FMatrix44f& DrawTransform(const ULiberaGpuEffectRuntime& runtime) { return runtime.DrawTransform; }
     static TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>& State(ULiberaGpuEffectRuntime& runtime) { return runtime.State; }

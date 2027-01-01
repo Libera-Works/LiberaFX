@@ -520,14 +520,6 @@ namespace LiberaFx.Unity
             return LiberaNative.libera_spawnable_host_fluid_field_source_readers(Host, source, out readers);
         }
 
-        internal NativeResult SetFluidGrid(uint source, uint[] dims, out uint grid)
-        {
-            grid = default;
-            if (dims != null && dims.Length != 3) return NativeResult.InvalidArgument;
-            fixed (uint* dimsAt = dims)
-                return LiberaNative.libera_spawnable_host_set_fluid_grid(Host, source, dimsAt, out grid);
-        }
-
         internal NativeResult SetParticleFieldSource(uint source, uint field, uint[] dims, uint[] cells)
         {
             fixed (uint* dimsAt = dims)

@@ -128,11 +128,6 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fl
 enum { LIBERA_FLUID_READ_BY_CPU = 1, LIBERA_FLUID_READ_BY_GPU = 2 };
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_fluid_field_source_readers(
     LiberaSpawnableHostHandle host, uint32_t source, uint32_t* outReaders);
-/* The engine keeps the grid of fluid source `source` on the GPU, with dims[3] cells, and copies it to its GPU readers (World
-   Fields on the GPU, below). *outGrid names it in their words; the readers may be in other effects. Without this call the fluid
-   stands still for GPU readers. Once, right after the source is registered (NOT_READY before that). */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_spawnable_host_set_fluid_grid(
-    LiberaSpawnableHostHandle host, uint32_t source, const uint32_t dims[3], uint32_t* outGrid);
 /* Particle Field (docs/design/field-kinds.md 10.6): GPU particle system grid `source` (engine-chosen id) for Field
    table row `field` (the program's particleFields entry), gathered by the GPU pass (shader module GpuFieldGather) and
    read back: dims[3] cells (each 1..64, at most 32768 in all), 4 fixed-point words a cell, x fastest
@@ -300,31 +295,6 @@ typedef struct LiberaFluid3DDraw {
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid3d_draw(const LiberaFluid3DSettings* settings,
     const LiberaFluid3DDrawView* view, LiberaFluid3DDraw* outDraw);
 
-/* ---- The way of a fluid's coarse grid to its readers on the CPU (LbFluidReadback.h) ---- */
-
-typedef struct LiberaFluidReadback* LiberaFluidReadbackHandle;
-
-/* cells: of the coarse grid (LiberaFluidFieldGrid). Any thread may call the others. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_create(uint32_t cells, LiberaFluidReadbackHandle* outReadback);
-LIBERA_INTEROP_API void LIBERA_INTEROP_CALL libera_fluid_readback_destroy(LiberaFluidReadbackHandle readback);
-/* Once a frame after the steps. readers: LIBERA_FLUID_READ_BY_* of the last advance; domainToEffect: 16 values, row-major. *outSlot: what to
-   fill with a copy of this frame's grid, or -1 for nothing. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_begin(LiberaFluidReadbackHandle readback, uint32_t readers,
-    const double* domainToEffect, int32_t* outSlot);
-/* The copy of a slot is there: count floats, four a cell. values null or too few: it was lost. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_arrived(LiberaFluidReadbackHandle readback, int32_t slot,
-    const float* values, uint32_t count);
-/* The fluid begins anew: nothing of what it was before arrives any more. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_forget(LiberaFluidReadbackHandle readback);
-/* The newest grid (four floats a cell; count: the room in cells) and its placement (16 values), once: *outFresh = 1. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_consume(LiberaFluidReadbackHandle readback, float cells[],
-    uint32_t count, double domainToEffect[16], uint32_t* outFresh);
-/* Whether one was lost since the last call. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_take_lost(LiberaFluidReadbackHandle readback, uint32_t* outLost);
-/* The grids that arrived, and the speed of the newest one's fastest cell. */
-LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_fluid_readback_counts(LiberaFluidReadbackHandle readback, uint32_t* outDeliveries,
-    float* outFastest);
-
 /* ---- The graphics memory of one effect (LbEffectMemory.h) ---- */
 
 /* Whether an effect that holds `held` bytes may take `wanted` more: *outBytes = 0. Otherwise *outBytes is the length of the message for the log
@@ -431,7 +401,7 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_world_field_set_consu
    (*outBlockWords), and the engine copies cellCount * 4 floats from its own grid to word `cells`, after the fluids of the frame
    stepped and before the reader does. */
 typedef struct LiberaWorldFieldFluidGrid {
-    uint32_t grid;        /* libera_spawnable_host_set_fluid_grid gave this id */
+    uint32_t grid;        /* `grid` of the fluid's LiberaGpuSourceState */
     uint32_t header;      /* the first of the 28 words that libera_world_field_place_fluid_grid writes */
     uint32_t cells, cellCount;
     uint32_t otherEffect; /* 1: the fluid plays in another effect; take its grid of the frame before */

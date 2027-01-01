@@ -244,10 +244,7 @@ inline auto Guid(const std::array<std::uint8_t, 16>& bytes) -> FGuid
 struct FFluidProgram
 {
     FGuid NodeId;
-    liberafx::gpu::Fluid2DSettings Settings;
-    float SizeScale = 100;
-    bool bAutomaticPlane = true;
-    FLiberaGpuFluidField FluidField;
+    std::shared_ptr<const liberafx::gpu_payload::Fluid2D> From; // of the package
     TStrongObjectPtr<UTexture2D> Texture; // of a Flow Map
 };
 
@@ -255,10 +252,7 @@ struct FFluidProgram
 struct FFluid3DProgram
 {
     FGuid NodeId;
-    liberafx::gpu::Fluid3DSettings Settings;
-    FLiberaGpuFieldSource FieldSource;
-    FLiberaGpuFluidField FluidField;
-    TArray<FLiberaGpuFluidSurfaceEvents> SurfaceEvents; // #399
+    std::shared_ptr<const liberafx::gpu_payload::Fluid3D> From; // of the package
 };
 
 inline bool Finite(const FVector4& value)
@@ -540,7 +534,6 @@ struct FInstance
     double Started = 0, Previous = 0;
     double StepsUntil = -1; // #147: its GPU programs have run the steps of the advances up to this effect time
     double GpuEmissionSeconds = 0;
-    TOptional<FVector> FieldOrigin; // #377: where its effect's Fields stand; constant while it lives, so it is read once
     bool bGpuEmissionOpen = true;
     FDefinition* Definition = nullptr;
     // #262 (instance-matrix.md): this instance's LOD scope (its own tokens; null when the levels limit nothing) and,
@@ -642,20 +635,6 @@ struct FLiberaSpawnableRenderState::FImpl
     // this effect's existing Host; never another Host per system or renderer.
     TMap<FLiberaScopedGpuKey, ULiberaGpuEffectRuntime*> GpuScopes;
     TArray<FLiberaScopedGpuDispatch> PendingGpuDispatches;
-    // W6-3: GPU Field sources registered on the native host, and those seen this frame.
-    TSet<uint32> GpuFieldSources, GpuFieldSourcesSeen, GpuFieldSourcesWithPoints;
-    // Fluid Field sources (field-kinds.md §7.1): registered, seen this frame, holding a read-back grid.
-    TSet<uint32> FluidFieldSources, FluidFieldSourcesSeen, FluidFieldSourcesWithFlow;
-    TArray<float> FluidFieldCells; // the grid that is handed over; kept for its memory
-    bool PublishFluidField(const FInstance& instance, ULiberaGpuEffectRuntime& gpu, uint32 source, bool stopped);
-    // Particle Field sources (#120): registered, seen this frame, holding a read-back grid.
-    TSet<uint32> ParticleFieldSources, ParticleFieldSourcesSeen, ParticleFieldSourcesWithCells;
-    bool PublishParticleFields(FInstance& instance, ULiberaGpuEffectRuntime& gpu, const uint32 (&key)[6], const double* fieldDraw,
-        bool stopped);
-    void RetireParticleFieldSources();
-    // #140 (LiberaSpawnableRenderPointSets.cpp): gives every GPU particle runtime of the instance the scope's GPU Point Set
-    // sources, switches each source's readback on while a CPU reader reads it and hands read-back regions to Core.
-    bool PublishGpuPointSets(FInstance& instance);
     bool bGpuAdmissionClosed = false;
     uint64 GpuHostGeneration = 0; // Runtime boundary only, never a saved UUID.
     uint64 GpuBytes = 0;
@@ -749,9 +728,6 @@ struct FLiberaSpawnableRenderState::FImpl
     double TakenGpuBirths(bool burst, const FInstance& instance, const FGuid& node, double value) const;
     // #231 (quality-lod.md §8.1): a GPU Particle that is set to Stop and off at the host's quality tier is skipped and cleared.
     bool IsGpuSystemStopped(const FInstance& instance, const FGuid& node) const;
-    // #377: a new source of a World Field belongs to the effect of its instance.
-    bool PlaceFieldSource(liberafx::FieldSourceKind kind, uint32 source, const FInstance& instance) const;
-
     bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
     // The live Fluid 2D runtime an ancestor scope of this instance owns, or null.
     ULiberaGpuEffectRuntime* FindAncestorProducer(const FInstance& instance, const FGuid& producer) const;

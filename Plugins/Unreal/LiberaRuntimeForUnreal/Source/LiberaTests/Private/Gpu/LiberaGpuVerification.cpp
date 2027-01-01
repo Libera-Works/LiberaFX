@@ -1,8 +1,10 @@
 // Reads of a playing ULiberaGpuEffectRuntime's GPU state (see the header).
 #include "LiberaGpuVerification.h"
+#include "RHIGPUReadback.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "LiberaGpuEffectRuntime.h"
+#include "LiberaGpuCopies.h"
 #include "LiberaGpuPointSetPublish.h"
 #include "LiberaGpuState.h"
 #include "RenderGraphUtils.h"
@@ -88,9 +90,9 @@ void FLiberaGpuVerification::ReadStepCounts(ULiberaGpuEffectRuntime& runtime, ui
     recorded = runtime.State ? runtime.State->StepsRecorded.load() : 0u;
 }
 
-void FLiberaGpuVerification::LoseFluidReadbacks(int32 count)
+void FLiberaGpuVerification::LoseReadbacks(int32 count)
 {
-    FLiberaGpuFluidFieldReadback::LoseNext = count;
+    LiberaGpuCopies::LoseNext(count);
 }
 
 double FLiberaGpuVerification::ReadFluidTime(ULiberaGpuEffectRuntime& runtime)
@@ -100,20 +102,29 @@ double FLiberaGpuVerification::ReadFluidTime(ULiberaGpuEffectRuntime& runtime)
     return runtime.State->Volume ? runtime.State->Volume->Work.time : runtime.State->FluidWork.time;
 }
 
-void FLiberaGpuVerification::ReadFluidFieldState(ULiberaGpuEffectRuntime& runtime, uint32& readers, int32& grids, int32& pending)
+bool FLiberaGpuVerification::ReadFluidFieldState(ULiberaGpuEffectRuntime& runtime, int32& grids, int32& deliveries, float& speed)
 {
-    readers = 0;
-    grids = 0;
-    pending = 0;
-    if (!runtime.State || !runtime.State->FluidField) return;
-    auto state = runtime.State;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuTestFluidField)([state, &readers, &grids, &pending](FRHICommandListImmediate&)
-    {
-        readers = state->FluidField->Readers.load();
-        grids = state->FluidField->GridsMade.load();
-        pending = int32(state->FluidField->Copies.counts().pending);
-    });
+    if (!runtime.State || !runtime.State->FluidField) return false;
     FlushRenderingCommands();
+    const auto& field = *runtime.State->FluidField;
+    grids = field.GridsMade.load();
+    deliveries = int32(field.Source->counts().deliveries);
+    speed = field.Source->fastest();
+    return true;
+}
+
+TOptional<int32> FLiberaGpuVerification::Deliveries(const ULiberaGpuEffectRuntime& runtime, liberafx::gpu::GpuSourceKind kind)
+{
+    auto found = TOptional<int32>{};
+    if (runtime.State)
+        for (const auto& source : runtime.State->Sources)
+            if (source->kind() == kind) found = found.Get(0) + int32(source->counts().deliveries);
+    return found;
+}
+
+liberafx::gpu::Readback::Counts FLiberaGpuVerification::PointSetCounts(const ULiberaGpuEffectRuntime& runtime, int32 index)
+{
+    return runtime.State->PointSetPublishes[index]->Source->counts();
 }
 
 bool FLiberaGpuVerification::ReadSpawnState(ULiberaGpuEffectRuntime& runtime, TArray<uint32>& words, FString& report)
@@ -375,11 +386,11 @@ bool FLiberaGpuVerification::ReadPointSetPublish(ULiberaGpuEffectRuntime& runtim
         &copied, &report](FRHICommandListImmediate& commandList)
     {
         const auto& publish = state->PointSetPublishes[index];
-        const auto topologyIndex = publish->Desc.Topology;
+        const auto topologyIndex = publish->FromTopology() ? int32(publish->Desc->topology) : INDEX_NONE;
         const auto* topology = state->Topologies.IsValidIndex(topologyIndex) ? &state->Topologies[topologyIndex] : nullptr;
         const auto consumer = FLiberaGpuParticleConsumerLease::Acquire(state->ParticleResources);
         const auto source = !consumer ? TRefCountPtr<FRDGPooledBuffer>{}
-            : liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0 ? consumer->Owner->Events : consumer->Owner->Particles;
+            : publish->OfEvents() ? consumer->Owner->Events : consumer->Owner->Particles;
         if (!source || (topologyIndex >= 0 && (!topology || !topology->bBuilt)))
         {
             report = TEXT("The source has no particles or no built topology yet.");
@@ -389,11 +400,11 @@ bool FLiberaGpuVerification::ReadPointSetPublish(ULiberaGpuEffectRuntime& runtim
         FRHIGPUBufferReadback sourceReadback(TEXT("LiberaGpu.TestPointSetSource"));
         FRHIGPUBufferReadback segmentReadback(TEXT("LiberaGpu.TestPointSetSegments"));
         FRHIGPUBufferReadback counterReadback(TEXT("LiberaGpu.TestPointSetCounters"));
-        const auto regionBytes = publish->Desc.RegionWords * 4u;
+        const auto regionBytes = publish->Desc->regionWords * 4u;
         // The copies of events have every row; the test gets every particle so.
-        const auto layout = liberafx::gpu_point_set::eventKinds(publish->Desc.Events) != 0 ? liberafx::gpu::kLbGpuFullParticleLayout : state->ParticleLayout;
-        const auto sourceBytes = publish->Desc.Slots * (topologyIndex < 0 ? liberafx::gpu::gpuParticleBytes(layout) : 48u);
-        const auto segmentBytes = topologyIndex < 0 ? 0u : publish->Desc.Slots * 4u;
+        const auto layout = publish->OfEvents() ? liberafx::gpu::kLbGpuFullParticleLayout : state->ParticleLayout;
+        const auto sourceBytes = publish->Desc->slots * (topologyIndex < 0 ? liberafx::gpu::gpuParticleBytes(layout) : 48u);
+        const auto segmentBytes = topologyIndex < 0 ? 0u : publish->Desc->slots * 4u;
         {
             FRDGBuilder graph(commandList);
             auto particleBuffer = graph.RegisterExternalBuffer(source);
@@ -423,21 +434,21 @@ bool FLiberaGpuVerification::ReadPointSetPublish(ULiberaGpuEffectRuntime& runtim
             if (const auto* data = readback.Lock(bytes)) FMemory::Memcpy(out, data, bytes);
             readback.Unlock();
         };
-        region.SetNumZeroed(int32(publish->Desc.RegionWords));
+        region.SetNumZeroed(int32(publish->Desc->regionWords));
         copy(regionReadback, regionBytes, region.GetData());
         if (topologyIndex < 0)
         {
             auto stored = TArray<uint8>{};
             stored.SetNumZeroed(int32(sourceBytes));
             copy(sourceReadback, sourceBytes, stored.GetData());
-            particles.SetNumZeroed(int32(publish->Desc.Slots * liberafx::gpu::kLbGpuFullParticleBytes));
-            liberafx::gpu::fullGpuParticles(particles.GetData(), stored.GetData(), publish->Desc.Slots, layout);
+            particles.SetNumZeroed(int32(publish->Desc->slots * liberafx::gpu::kLbGpuFullParticleBytes));
+            liberafx::gpu::fullGpuParticles(particles.GetData(), stored.GetData(), publish->Desc->slots, layout);
         }
         else
         {
-            points.SetNumZeroed(int32(publish->Desc.Slots * 3u));
+            points.SetNumZeroed(int32(publish->Desc->slots * 3u));
             copy(sourceReadback, sourceBytes, points.GetData());
-            segments.SetNumZeroed(int32(publish->Desc.Slots));
+            segments.SetNumZeroed(int32(publish->Desc->slots));
             copy(segmentReadback, segmentBytes, segments.GetData());
             counters.SetNumZeroed(8);
             copy(counterReadback, 32, counters.GetData());
