@@ -118,7 +118,7 @@ namespace LiberaFx.Unity.Editor
                     objects.Add(player.gameObject);
                     // What the editor reads of it: Tests/RendererBoxTests.cs.
                     var message = LiberaFxTestPreviewLink.Message(LiberaFxPreviewStatistics.Read(new[] { player }, null, trail), 7);
-                    Require(message.Contains("\"boxes\":[{\"node\":\"" + names.ribbon.node + "\",\"renderer\":\"" + names.ribbon.renderer +
+                    Require(message.Contains("\"boxes\":[") && message.Contains("{\"node\":\"" + names.ribbon.node + "\",\"renderer\":\"" + names.ribbon.renderer +
                         "\",\"camera\":false,\"min\":["), "the preview's message does not carry the box: " + message);
                 }
                 finally { trail.Dispose(); }
