@@ -181,7 +181,7 @@ a step and the mix after it). Core answers with runs, each one entry or one batc
 - In a round, the steps in one chunk with the same textures are one batch, in the order of their slots. A batch has two systems or more; one alone takes the plain dispatch, which needs fewer uploads.
 - An engine that has to touch particles at once, or that gives a slot back, asks `waits` and runs first what was reported.
 
-All three engines use it (C ABI `libera_gpu_pools_plan_steps`). A new system takes its slot before its first step, so it shares that one too. In Unity a system with GPU decals is not reported and steps at once. In Godot a player
+All three engines use it. Unity gives Core what waits and gets one list for all of it (`LiberaGpuWorkPooled`, foundation 2, F4); Godot and Unreal ask for the order and make a list for each run. A new system takes its slot before its first step, so it shares that one too. In Unity a system with GPU decals is not reported and steps at once. In Godot a player
 outside the world scope runs what it put off at the end of its own advance.
 
 ### 8.3 Pool storage

@@ -538,10 +538,7 @@ namespace LiberaFx.Unity
             if (spawnState != null) ReadDrops(values.takeEvents != 0);
         }
 
-        void AddStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values, NativeGpuWorkStepPart part) =>
-            AddStep(state, values, part, stepTextures, 0);
-
-        unsafe void AddStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values, NativeGpuWorkStepPart part, Texture[] textures, int firstTexture)
+        unsafe void AddStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values, NativeGpuWorkStepPart part)
         {
             ref var step = ref LiberaGpuWork.AddStep(work, simulate, part);
             var size = step.values.structSize;
@@ -555,7 +552,7 @@ namespace LiberaFx.Unity
             buffers.updateProgram = LiberaGpuWork.Give(instructions[1]);
             for (var slot = 0; slot < MaxTextureSlots; ++slot)
             {
-                var texture = textures[firstTexture + slot];
+                var texture = stepTextures[slot];
                 buffers.textures[slot] = LiberaGpuWork.Give(texture ? texture : Texture2D.blackTexture);
             }
             buffers.events = LiberaGpuWork.Give(EventsBinding);

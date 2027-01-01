@@ -30,7 +30,7 @@ static_assert(sizeof(LiberaGpuWorkResource) == sizeof(work::Resource) && LIBERA_
     LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, module) && LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, slot) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, dataOffset) && LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, dataSize) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, clear) && LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, owner) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, kind));
+    LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, kind) && LIBERA_SAME_FIELD(LiberaGpuWorkResource, work::Resource, number));
 static_assert(sizeof(LiberaGpuWorkDispatch) == sizeof(work::Dispatch) && LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, module) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, kernel) && LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, stage) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, step) && LIBERA_SAME_FIELD(LiberaGpuWorkDispatch, work::Dispatch, bindings) &&
@@ -77,9 +77,21 @@ static_assert(sizeof(LiberaGpuWorkStepValues) == sizeof(work::ParticleStepInput)
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, emitterPosition) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, emitterRows) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkStepValues, work::ParticleStepInput, fieldMappings));
-static_assert(sizeof(LiberaGpuWorkStepMember) == sizeof(work::ParticleBatchMember) &&
-    LIBERA_SAME_FIELD(LiberaGpuWorkStepMember, work::ParticleBatchMember, slot) &&
-    offsetof(LiberaGpuWorkStepMember, values) == offsetof(work::ParticleBatchMember, step));
+static_assert(sizeof(LiberaGpuWorkPooled) == sizeof(work::PooledWork) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, owner) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, kind) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, chunk) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, slot) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, slots) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, registerWords) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, particleLayout) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, alpha) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, previous) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, drawn) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, buffers) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, shows) &&
+    LIBERA_SAME_FIELD(LiberaGpuWorkPooled, work::PooledWork, step));
+static_assert(LIBERA_GPU_WORK_POOLED_COPY == static_cast<int>(work::PooledKind::Copy) && LIBERA_GPU_WORK_POOLED_BLEND == static_cast<int>(work::PooledKind::Blend));
 static_assert(sizeof(LiberaGpuWorkFluid3DState) == sizeof(work::Fluid3DWork) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, started) &&
     LIBERA_SAME_FIELD(LiberaGpuWorkFluid3DState, work::Fluid3DWork, steppedFrames) &&
@@ -136,15 +148,20 @@ std::mutex& makersMutex()
     return mutex;
 }
 
-std::unordered_map<LiberaGpuWorkHandle, std::unique_ptr<work::Builder>>& makers()
+struct Maker {
+    work::Builder builder;
+    work::PooledSteps pooled;
+};
+
+std::unordered_map<LiberaGpuWorkHandle, std::unique_ptr<Maker>>& makers()
 {
-    static std::unordered_map<LiberaGpuWorkHandle, std::unique_ptr<work::Builder>> map;
+    static std::unordered_map<LiberaGpuWorkHandle, std::unique_ptr<Maker>> map;
     return map;
 }
 
 LiberaGpuWorkHandle nextMaker = 0;
 
-work::Builder* find(LiberaGpuWorkHandle handle)
+Maker* find(LiberaGpuWorkHandle handle)
 {
     const std::lock_guard lock(makersMutex());
     const auto found = makers().find(handle);
@@ -471,7 +488,7 @@ bool topologyFrameReadable(const LiberaGpuWorkTopologyFrame& item)
 }
 
 // The records are the C++ ones (above), so nothing is copied and a frame allocates nothing (#388).
-void addParticles(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
+void addParticles(work::Builder& builder, work::PooledSteps& pooled, const LiberaGpuWorkInputs& inputs)
 {
     for (auto index = 0u; index < inputs.eventsClearCount; ++index)
     {
@@ -486,22 +503,11 @@ void addParticles(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
         work::addParticleStep(builder, reinterpret_cast<const work::ParticleStepInput&>(item.values),
             reinterpret_cast<const work::ParticleStepBuffers&>(item.buffers), static_cast<work::ParticleStepPart>(item.part));
     }
-    for (auto index = 0u; index < inputs.stepBatchCount; ++index)
-    {
-        const auto& item = inputs.stepBatches[index];
-        auto input = work::ParticleBatchInput{};
-        input.capacity = item.capacity;
-        input.registerWords = item.registerWords;
-        input.spawnPerSlot = item.spawnPerSlot;
-        input.memberCount = item.memberCount;
-        input.members = reinterpret_cast<const work::ParticleBatchMember*>(item.members);
-        builder.owner = item.owner;
-        work::addParticleBatch(builder, input, reinterpret_cast<const work::ParticleStepBuffers&>(item.buffers));
-    }
+    pooled.add(builder, reinterpret_cast<const work::PooledWork*>(inputs.pooled), inputs.pooledCount);
 }
 
 // What belongs to a step of the particles.
-void addStep(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
+void addStep(work::Builder& builder, work::PooledSteps& pooled, const LiberaGpuWorkInputs& inputs)
 {
     for (auto index = 0u; index < inputs.pointSetCount; ++index) addPointSet(builder, inputs.pointSets[index]);
     for (auto index = 0u; index < inputs.installCount; ++index)
@@ -510,7 +516,7 @@ void addStep(work::Builder& builder, const LiberaGpuWorkInputs& inputs)
         builder.owner = item.owner;
         work::addPointSetInstall(builder, item.set, item.regionWords, item.region, item.worldFields);
     }
-    addParticles(builder, inputs);
+    addParticles(builder, pooled, inputs);
     for (auto index = 0u; index < inputs.topologyCount; ++index) addTopology(builder, inputs.topologies[index]);
     for (auto index = 0u; index < inputs.topologyFrameCount; ++index) addTopologyFrame(builder, inputs.topologyFrames[index]);
     for (auto index = 0u; index < inputs.topologyRenderCount; ++index) addTopologyRender(builder, inputs.topologyRenders[index]);
@@ -571,7 +577,7 @@ bool stepBuffersReadable(const LiberaGpuWorkStepBuffers& buffers)
 
 bool particlesReadable(const LiberaGpuWorkInputs& inputs)
 {
-    if (!sized(inputs.eventsClears, inputs.eventsClearCount) || !sized(inputs.steps, inputs.stepCount) || !sized(inputs.stepBatches, inputs.stepBatchCount))
+    if (!sized(inputs.eventsClears, inputs.eventsClearCount) || !sized(inputs.steps, inputs.stepCount) || !sized(inputs.pooled, inputs.pooledCount))
         return false;
     constexpr auto mostParticles = 65535u * 64u; // of one dispatch
     for (auto index = 0u; index < inputs.eventsClearCount; ++index)
@@ -582,16 +588,15 @@ bool particlesReadable(const LiberaGpuWorkInputs& inputs)
         if (item.values.structSize != sizeof item.values || item.part > LIBERA_GPU_WORK_STEP_UPDATE || item.values.capacity > mostParticles ||
             item.buffers.registers == LIBERA_GPU_WORK_UNBOUND || !stepBuffersReadable(item.buffers)) return false;
     }
-    for (auto index = 0u; index < inputs.stepBatchCount; ++index)
+    for (auto index = 0u; index < inputs.pooledCount; ++index)
     {
-        const auto& item = inputs.stepBatches[index];
-        if ((item.memberCount != 0 && !item.members) || !stepBuffersReadable(item.buffers)) return false;
-        for (auto member = 0u; member < item.memberCount; ++member)
-        {
-            const auto& one = item.members[member];
-            if (!one.values || one.values->structSize != sizeof *one.values || (member != 0 && one.slot <= item.members[member - 1].slot) ||
-                (std::uint64_t{one.slot} - item.members[0].slot + 1) * item.capacity > mostParticles) return false;
-        }
+        const auto& item = inputs.pooled[index];
+        const auto none = LIBERA_GPU_WORK_UNBOUND;
+        if (item.step.structSize != sizeof item.step || item.kind > LIBERA_GPU_WORK_POOLED_BLEND || item.slot >= item.slots ||
+            std::uint64_t{item.slots} * item.step.capacity > mostParticles ||
+            std::uint64_t{item.slots} * item.step.capacity * item.registerWords > UINT32_MAX) return false;
+        if (item.kind == LIBERA_GPU_WORK_POOLED_STEP ? !stepBuffersReadable(item.buffers) : item.buffers.particles == none || item.drawn == none ||
+            (item.kind == LIBERA_GPU_WORK_POOLED_BLEND && !(item.alpha >= 1) && item.previous == none)) return false;
     }
     return true;
 }
@@ -915,7 +920,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_create(LiberaGpuWorkHandle* out
     *outWork = 0;
     try
     {
-        auto maker = std::make_unique<work::Builder>();
+        auto maker = std::make_unique<Maker>();
         const std::lock_guard lock(makersMutex());
         const auto handle = ++nextMaker;
         makers().emplace(handle, std::move(maker));
@@ -952,15 +957,16 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_work_make(LiberaGpuWorkHandle handle
     for (auto index = 0u; index < inputs->metaballsCount; ++index)
         if (inputs->metaballs[index].maxVertices == 0) return LIBERA_INVALID_ARGUMENT;
     if (!rowsKnown(*inputs, false)) return LIBERA_INVALID_ARGUMENT;
-    auto* builder = find(handle);
-    if (!builder) return LIBERA_INVALID_HANDLE;
+    auto* maker = find(handle);
+    if (!maker) return LIBERA_INVALID_HANDLE;
+    auto* builder = &maker->builder;
     builder->reset();
     auto sources = ListSources(*inputs);
     try
     {
         for (auto index = 0u; index < inputs->fluid3DCount; ++index) addFluid3D(*builder, inputs->fluid3Ds[index]);
         for (auto index = 0u; index < inputs->fluid2DCount; ++index) addFluid2D(*builder, inputs->fluid2Ds[index]);
-        addStep(*builder, *inputs);
+        addStep(*builder, maker->pooled, *inputs);
         for (auto index = 0u; index < inputs->blendCount; ++index) addBlend(*builder, inputs->blends[index]);
         for (auto index = 0u; index < inputs->graphCount; ++index) addGraph(*builder, inputs->graphs[index]);
         if (!rowsKnown(*inputs, true)) return LIBERA_INVALID_ARGUMENT;

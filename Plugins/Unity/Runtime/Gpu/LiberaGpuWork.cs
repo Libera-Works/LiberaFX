@@ -13,7 +13,7 @@ namespace LiberaFx.Unity
     {
         struct Kept
         {
-            internal uint module, slot;
+            internal uint module, slot, number;
             internal ComputeBuffer buffer;
         }
 
@@ -46,13 +46,13 @@ namespace LiberaFx.Unity
         internal ComputeBuffer Get(in NativeGpuWorkResource wanted)
         {
             var at = 0;
-            while (at < kept.Length && (kept[at].module != wanted.module || kept[at].slot != wanted.slot)) ++at;
+            while (at < kept.Length && (kept[at].module != wanted.module || kept[at].slot != wanted.slot || kept[at].number != wanted.number)) ++at;
             var count = Math.Max(1, checked((int)wanted.count));
             if (at == kept.Length)
             {
                 if (varies) count = Mathf.NextPowerOfTwo(Math.Max(64, count));
                 Array.Resize(ref kept, at + 1);
-                kept[at] = new Kept { module = wanted.module, slot = wanted.slot, buffer = new ComputeBuffer(count, (int)wanted.stride) };
+                kept[at] = new Kept { module = wanted.module, slot = wanted.slot, number = wanted.number, buffer = new ComputeBuffer(count, (int)wanted.stride) };
             }
             else if (kept[at].buffer.count < count || kept[at].buffer.stride != wanted.stride)
             {
@@ -98,17 +98,14 @@ namespace LiberaFx.Unity
         static NativeGpuWorkTopologySurface[] topologySurfaces = new NativeGpuWorkTopologySurface[4];
         static NativeGpuWorkEventsClear[] eventsClears = new NativeGpuWorkEventsClear[4];
         static NativeGpuWorkStep[] steps = new NativeGpuWorkStep[4];
-        static NativeGpuWorkStepBatch[] stepBatches = new NativeGpuWorkStepBatch[4];
         static NativeGpuWorkFluid3D[] fluid3Ds = new NativeGpuWorkFluid3D[2];
         static NativeGpuWorkFluid2D[] fluid2Ds = new NativeGpuWorkFluid2D[2];
         static NativeGpuWorkLights[] lights = new NativeGpuWorkLights[1];
         static NativeGpuWorkLightCard[] lightCards = new NativeGpuWorkLightCard[4]; // of all cameras, one after the other
         static NativeGpuWorkFluid3DLight[] fluid3DLights = new NativeGpuWorkFluid3DLight[1];
         static NativeGpuWorkProcedural[] procedurals = new NativeGpuWorkProcedural[1];
-        // Of all batches, one after the other: their members, and what each of these does.
-        static NativeGpuWorkStepMember[] stepMembers = new NativeGpuWorkStepMember[32];
-        static NativeGpuWorkStepValues[] stepValues = new NativeGpuWorkStepValues[32];
-        static Vector4[] stepMappings = new Vector4[32 * LiberaGpuParticleRuntime.FieldMappingRowCount];
+        static NativeGpuWorkPooled[] pooled = new NativeGpuWorkPooled[1]; // these two are LiberaGpuPool's
+        static Vector4[] pooledMappings = new Vector4[1];
         static ComputeShader simulation; // that runs the steps of this list
         static uint[] zeros = new uint[64]; // grows to the largest buffer of its own that a list clears
         static NativeMaterialParameterBlock[] blocks = new NativeMaterialParameterBlock[64]; // of all parameters, one after the other
@@ -131,7 +128,7 @@ namespace LiberaFx.Unity
         static uint[] values;
         static int graphCount, sortCount, instancesCount, parametersCount, blockCount, ownerCount, givenCount, blendCount, metaballsCount, boxCount,
             reachCount, pointSetCount, installCount, constraintCount, linkCount, reduceCount, gatherCount,
-            topologyCount, topologyRenderCount, topologySurfaceCount, eventsClearCount, stepCount, stepBatchCount, stepMemberCount,
+            topologyCount, topologyRenderCount, topologySurfaceCount, eventsClearCount, stepCount, pooledCount,
             fluid3DCount, fluid2DCount, lightsCount, lightCardCount, topologyFrameCount, fluid3DLightCount, proceduralCount;
         static ulong maker;
 
@@ -142,7 +139,7 @@ namespace LiberaFx.Unity
         internal static string LateLoads { get; private set; } = "";
 
         // The number of a renderer in the next Run.
-        static uint Owner(LiberaGpuKeptBuffers kept)
+        internal static uint Owner(LiberaGpuKeptBuffers kept)
         {
             if (kept.owner < ownerCount && owners[kept.owner] == kept) return kept.owner;
             if (ownerCount == owners.Length) Array.Resize(ref owners, ownerCount * 2);
@@ -341,9 +338,6 @@ namespace LiberaFx.Unity
             simulation = shader;
         }
 
-        /// <summary>Whether a step with this shader fits into the list that is asked for.</summary>
-        internal static bool Takes(ComputeShader shader) => simulation is null || ReferenceEquals(simulation, shader);
-
         /// <summary>Asks for zeros in the events that a system records, after the point sets of the same Run have read them.</summary>
         internal static void AddEventsClear(LiberaGpuKeptBuffers kept, ComputeShader shader, ComputeBuffer events)
         {
@@ -364,28 +358,12 @@ namespace LiberaFx.Unity
             return ref item;
         }
 
-        /// <summary>Asks for a step of systems that live in one pool. The caller fills the rest of the record; its systems follow with AddStepMember.</summary>
-        internal static ref NativeGpuWorkStepBatch AddStepBatch(LiberaGpuKeptBuffers kept, ComputeShader shader)
+        /// <summary>Asks for all that the systems of the pools have put off. Both arrays stay as they are until Run has ended; mappings: the Field Mapping
+        /// rows of each item.</summary>
+        internal static void AddPooled(NativeGpuWorkPooled[] items, Vector4[] mappings, int count, ComputeShader shader)
         {
-            Simulate(shader);
-            ref var item = ref Next(ref stepBatches, ref stepBatchCount);
-            item = new NativeGpuWorkStepBatch { structSize = (uint)sizeof(NativeGpuWorkStepBatch), owner = Owner(kept) };
-            item.buffers.fieldMappings = NativeGpuWork.Unbound;
-            return ref item;
-        }
-
-        /// <summary>One system of the batch asked for last, in ascending order of the slots.</summary>
-        internal static void AddStepMember(int slot, in NativeGpuWorkStepValues values, Vector4[] mappings, int firstRow)
-        {
-            const int rows = LiberaGpuParticleRuntime.FieldMappingRowCount;
-            var at = stepMemberCount;
-            Next(ref stepMembers, ref stepMemberCount) = new NativeGpuWorkStepMember { slot = (uint)slot };
-            if (stepValues.Length < stepMembers.Length) Array.Resize(ref stepValues, stepMembers.Length);
-            if (stepMappings.Length < stepMembers.Length * rows) Array.Resize(ref stepMappings, stepMembers.Length * rows);
-            stepValues[at] = values;
-            stepValues[at].structSize = (uint)sizeof(NativeGpuWorkStepValues);
-            Array.Copy(mappings, firstRow, stepMappings, at * rows, rows);
-            ++stepBatches[stepBatchCount - 1].memberCount;
+            if (shader is not null) Simulate(shader);
+            (pooled, pooledMappings, pooledCount) = (items, mappings, count);
         }
 
         static ComputeBuffer noWorldFields, noEvents, noSpawnState;
@@ -561,7 +539,7 @@ namespace LiberaFx.Unity
             blendCount = metaballsCount = boxCount = reachCount = 0;
             pointSetCount = installCount = constraintCount = linkCount = reduceCount = gatherCount = 0;
             topologyCount = topologyRenderCount = topologySurfaceCount = 0;
-            eventsClearCount = stepCount = stepBatchCount = stepMemberCount = fluid3DCount = fluid2DCount = 0;
+            eventsClearCount = stepCount = pooledCount = fluid3DCount = fluid2DCount = 0;
             lightsCount = lightCardCount = topologyFrameCount = fluid3DLightCount = proceduralCount = 0;
             simulation = null;
         }
@@ -569,7 +547,7 @@ namespace LiberaFx.Unity
         /// <summary>Nothing is asked for.</summary>
         internal static bool Empty => graphCount + sortCount + instancesCount + parametersCount + blendCount + metaballsCount + boxCount + reachCount +
             pointSetCount + installCount + constraintCount + reduceCount + gatherCount + topologyCount + topologyRenderCount + topologySurfaceCount +
-            eventsClearCount + stepCount + stepBatchCount + fluid3DCount + fluid2DCount + lightsCount + topologyFrameCount + fluid3DLightCount + proceduralCount == 0;
+            eventsClearCount + stepCount + pooledCount + fluid3DCount + fluid2DCount + lightsCount + topologyFrameCount + fluid3DLightCount + proceduralCount == 0;
 
         // The maker of the lists and the stand-ins, until the end.
         static void Start()
@@ -612,10 +590,8 @@ namespace LiberaFx.Unity
                 fixed (NativeGpuWorkTopologySurface* firstTopologySurface = topologySurfaces)
                 fixed (NativeGpuWorkEventsClear* firstEventsClear = eventsClears)
                 fixed (NativeGpuWorkStep* firstStep = steps)
-                fixed (NativeGpuWorkStepBatch* firstStepBatch = stepBatches)
-                fixed (NativeGpuWorkStepMember* firstMember = stepMembers)
-                fixed (NativeGpuWorkStepValues* firstValues = stepValues)
-                fixed (Vector4* firstMapping = stepMappings)
+                fixed (NativeGpuWorkPooled* firstPooled = pooled)
+                fixed (Vector4* firstMapping = pooledMappings)
                 fixed (NativeGpuWorkFluid3D* firstFluid3D = fluid3Ds)
                 fixed (NativeGpuWorkFluid2D* firstFluid2D = fluid2Ds)
                 fixed (NativeGpuWorkLights* firstLights = lights)
@@ -629,17 +605,8 @@ namespace LiberaFx.Unity
                         firstLights[index].cards = nextCard;
                         nextCard += firstLights[index].cardCount;
                     }
-                    for (var index = 0; index < stepMemberCount; ++index)
-                    {
-                        firstValues[index].fieldMappings = (float*)(firstMapping + index * LiberaGpuParticleRuntime.FieldMappingRowCount);
-                        firstMember[index].values = firstValues + index;
-                    }
-                    var nextMember = firstMember;
-                    for (var index = 0; index < stepBatchCount; ++index)
-                    {
-                        firstStepBatch[index].members = nextMember;
-                        nextMember += firstStepBatch[index].memberCount;
-                    }
+                    for (var index = 0; index < pooledCount; ++index)
+                        firstPooled[index].step.fieldMappings = (float*)(firstMapping + index * LiberaGpuParticleRuntime.FieldMappingRowCount);
                     var nextLink = link;
                     for (var index = 0; index < constraintCount; ++index)
                     {
@@ -665,7 +632,7 @@ namespace LiberaFx.Unity
                         topologyRenderCount = (uint)topologyRenderCount, topologyRenders = firstTopologyRender,
                         topologySurfaceCount = (uint)topologySurfaceCount, topologySurfaces = firstTopologySurface,
                         eventsClearCount = (uint)eventsClearCount, eventsClears = firstEventsClear, stepCount = (uint)stepCount, steps = firstStep,
-                        stepBatchCount = (uint)stepBatchCount, stepBatches = firstStepBatch,
+                        pooledCount = (uint)pooledCount, pooled = firstPooled,
                         fluid3DCount = (uint)fluid3DCount, fluid3Ds = firstFluid3D, fluid2DCount = (uint)fluid2DCount, fluid2Ds = firstFluid2D,
                         lightsCount = (uint)lightsCount, lights = firstLights,
                         topologyFrameCount = (uint)topologyFrameCount, topologyFrames = firstTopologyFrame,

@@ -230,29 +230,6 @@ static void pools()
     LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &first) == LIBERA_OK && first.newChunk == 1 && first.slot == 0 && first.slots > 1);
     LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &second) == LIBERA_OK && second.newChunk == 0 && second.slot == 1 &&
         second.chunk == first.chunk && second.slots == first.slots);
-    {
-        // One system copies, steps and mixes, the other one only steps, and a third has nobody.
-        const auto entry = [](std::uint64_t system, bool step, const LiberaGpuPoolSlot& at) {
-            return LiberaGpuStepEntry{system, {7, 7, 7, 7}, step ? 1u : 0u, 0, at.pool, at.chunk, at.slot, 0};
-        };
-        LiberaGpuStepEntry entries[] = {entry(5, false, second), entry(5, true, second), entry(5, false, second), entry(6, true, first), entry(8, true, second)};
-        entries[4].textures[1] = 9;
-        const LiberaGpuStepRun* runs = nullptr;
-        const std::uint32_t* order = nullptr;
-        auto runCount = 0u;
-        LIBERAFX_CHECK(libera_gpu_pools_plan_steps(handle, entries, 5, &runs, &runCount, &order) == LIBERA_OK && runCount == 4);
-        auto batches = 0u;
-        for (auto index = 0u; index < runCount; ++index)
-        {
-            if (!runs[index].batch) continue;
-            ++batches;
-            LIBERAFX_CHECK(runs[index].count == 2 && order[runs[index].first] == 3 && order[runs[index].first + 1] == 1); // by slot
-        }
-        LIBERAFX_CHECK(batches == 1 && order[runs[0].first] == 0 && order[runs[3].first] == 2); // the copy before the batch, the mix after it
-        entries[0].fallback = 99;
-        LIBERAFX_CHECK(libera_gpu_pools_plan_steps(handle, entries, 5, &runs, &runCount, &order) == LIBERA_INVALID_ARGUMENT && runCount == 0);
-        LIBERAFX_CHECK(libera_gpu_pools_plan_steps(handle, nullptr, 0, &runs, &runCount, &order) == LIBERA_OK && runCount == 0);
-    }
     packets.data = changed;
     LIBERAFX_CHECK(libera_gpu_pools_take(handle, &program, &other) == LIBERA_OK && other.pool != first.pool && other.chunk != first.chunk);
     auto totals = LiberaGpuPoolTotals{sizeof(LiberaGpuPoolTotals)};
@@ -712,39 +689,93 @@ int main()
         step.values.spawnCount = 5;
         step.values.time = 6;
         step.values.fieldMappings = mappings;
-        auto second = step.values;
-        second.spawnCount = 7;
-        LiberaGpuWorkStepMember members[] = {{2, &step.values}, {3, &second}};
-        auto batch = LiberaGpuWorkStepBatch{};
-        batch.structSize = sizeof batch;
-        batch.owner = 2;
-        batch.buffers = {10, none, 12, 13, 14, {15, 16, 17, 18}, none, none, none};
-        batch.capacity = 64;
-        batch.registerWords = 8;
-        batch.memberCount = 2;
-        batch.members = members;
         inputs.sortCount = 0;
-        inputs.eventsClearCount = inputs.stepCount = inputs.stepBatchCount = 1;
+        inputs.eventsClearCount = inputs.stepCount = 1;
         inputs.eventsClears = &cleared;
         inputs.steps = &step;
-        inputs.stepBatches = &batch;
-        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 + 2);
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2);
         for (auto index = 0u; index < list.dispatchCount; ++index) LIBERAFX_CHECK(list.dispatches[index].module == LIBERA_GPU_WORK_MODULE_PARTICLES);
         LIBERAFX_CHECK(list.dispatches[0].kernel == 1 && word(list.dispatches[1], 2) == 5 && real(list.dispatches[2], 4) == 6);
         const auto& rows = list.resources[list.bindings[list.dispatches[2].bindings + 5]];
         auto last = 0.0f;
         std::memcpy(&last, list.data + rows.dataOffset + 139 * 4, 4);
-        LIBERAFX_CHECK(last == 4 && rows.owner == 1 && word(list.dispatches[4], 1) == 2 && word(list.dispatches[4], 11) == 128);
-        LIBERAFX_CHECK(list.resources[list.bindings[list.dispatches[3].bindings + 1]].count == 2 * 64 * 8);
-        members[1].slot = 2; // twice
-        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
-        members[1].slot = 3;
-        step.buffers.registers = none; // only a batch may do without
+        LIBERAFX_CHECK(last == 4 && rows.owner == 1);
+        step.buffers.registers = none; // only what is pooled may do without
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
         step.buffers.registers = 2;
         step.buffers.updateProgram = none;
         LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT);
-        inputs.eventsClearCount = inputs.stepCount = inputs.stepBatchCount = 0;
+        inputs.eventsClearCount = inputs.stepCount = 0;
+    }
+
+    // What waits for the systems of a pool, in one list. System 1 copies, steps, steps again and mixes, system 0 only steps.
+    {
+        const auto none = LIBERA_GPU_WORK_UNBOUND;
+        float mappings[35 * 4] = {};
+        mappings[0] = 5;
+        LiberaGpuWorkPooled items[5]{};
+        for (auto index = 0u; index < 5; ++index)
+        {
+            auto& item = items[index];
+            item.structSize = sizeof item;
+            item.owner = 6;
+            item.kind = index == 0 ? LIBERA_GPU_WORK_POOLED_COPY : index == 4 ? LIBERA_GPU_WORK_POOLED_BLEND : LIBERA_GPU_WORK_POOLED_STEP;
+            item.chunk = 3;
+            item.slot = index == 2 ? 0 : 1;
+            item.slots = 4;
+            item.registerWords = 8;
+            item.particleLayout = 67;
+            item.alpha = 0.25f;
+            item.previous = item.drawn = none;
+            item.buffers = {10, none, 12, 13, 14, {15, 16, 17, 18}, none, none, none};
+            item.step.structSize = sizeof item.step;
+            item.step.capacity = 64;
+            item.step.spawnCount = index;
+            item.step.fieldMappings = mappings;
+        }
+        items[0].drawn = items[4].previous = 20;
+        items[4].drawn = 21;
+        inputs.pooledCount = 5;
+        inputs.pooled = items;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 + 2 + 1);
+        const auto bound = [&](std::uint32_t dispatch, std::uint32_t slot) -> const LiberaGpuWorkResource& {
+            return list.resources[list.bindings[list.dispatches[dispatch].bindings + slot]];
+        };
+        // The copy of slot 1, the batch of both, the second step alone at its slot, the mix.
+        LIBERAFX_CHECK(list.dispatches[0].module == LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND && real(list.dispatches[0], 1) == 1 &&
+            word(list.dispatches[0], 2) == 64 && bound(0, 1).external == 10 && bound(0, 2).external == 20);
+        LIBERAFX_CHECK(word(list.dispatches[2], 1) == 2 && word(list.dispatches[2], 11) == 0 && word(list.dispatches[4], 11) == 64);
+        LIBERAFX_CHECK(list.dispatches[5].module == LIBERA_GPU_WORK_MODULE_PARTICLE_BLEND && real(list.dispatches[5], 1) == 0.25f &&
+            bound(5, 1).external == 20 && bound(5, 2).external == 21);
+        for (auto index = 1u; index < list.dispatchCount; ++index) LIBERAFX_CHECK(list.dispatches[index].step > list.dispatches[index - 1].step);
+        LIBERAFX_CHECK(bound(1, 1).number == 0); // also after the copy
+        // One scratch for the chunk, and rows of its own for each run: one name for each buffer.
+        LIBERAFX_CHECK(&bound(1, 1) == &bound(4, 1) && bound(1, 1).count == 4 * 64 * 8 && bound(1, 1).owner == 6);
+        LIBERAFX_CHECK(&bound(1, 5) != &bound(4, 5) && bound(1, 5).number == 0 && bound(4, 5).number == 1);
+        for (auto a = 0u; a < list.resourceCount; ++a)
+            for (auto b = 0u; b < a; ++b)
+            {
+                const auto &one = list.resources[a], &other = list.resources[b];
+                LIBERAFX_CHECK(one.external != none || other.external != none || one.owner != other.owner || one.module != other.module ||
+                    one.slot != other.slot || one.number != other.number);
+            }
+        items[3].shows[1] = 9; // another texture: no batch any more once it is in the first round
+        items[3].slot = 2;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 + 2 + 1);
+        items[2].shows[0] = 9;
+        LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK && list.dispatchCount == 1 + 2 * 3 + 1);
+        const auto refused = [&](auto change) {
+            const auto kept = items[2];
+            change(items[2]);
+            LIBERAFX_CHECK(libera_gpu_work_make(work, &inputs, &list) == LIBERA_INVALID_ARGUMENT && list.dispatchCount == 0);
+            items[2] = kept;
+        };
+        refused([](auto& item) { item.slot = 4; });
+        refused([](auto& item) { item.kind = 3; });
+        refused([](auto& item) { item.step.capacity = 65535 * 64; });
+        refused([](auto& item) { item.buffers.worldFields = LIBERA_GPU_WORK_UNBOUND; });
+        refused([](auto& item) { item.kind = LIBERA_GPU_WORK_POOLED_COPY; }); // to nowhere
+        inputs.pooledCount = 0;
     }
 
     // A Fluid 3D: its records arrive, and its memory comes back.

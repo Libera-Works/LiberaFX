@@ -232,4 +232,76 @@ void addParticleBatch(Builder& builder, const ParticleBatchInput& input, const P
     bindings.add(builder, SimulateKernel, UpdateStep, constants, full);
 }
 
+void PooledSteps::add(Builder& builder, const PooledWork* items, std::uint32_t count)
+{
+    order_.clear();
+    chunks_.clear();
+    for (auto index = 0u; index < count; ++index)
+    {
+        const auto& item = items[index];
+        auto entry = gpu_batch::StepEntry{};
+        entry.system = std::uint64_t{item.chunk} << 32 | item.slot; // a slot has one system
+        entry.step = item.kind == static_cast<std::uint32_t>(PooledKind::Step);
+        entry.place = {0, item.chunk, item.slot};
+        std::copy_n(item.shows, kLbStepTextures, entry.textures.begin());
+        order_.add(entry);
+    }
+    auto number = 0u;
+    for (const auto& run : order_.plan())
+    {
+        const auto* entries = order_.entries().data() + run.first;
+        const auto& first = items[entries[0]];
+        const auto resources = builder.resources.size(), dispatches = builder.dispatches.size();
+        builder.owner = first.owner;
+        auto known = std::find_if(chunks_.begin(), chunks_.end(), [&](const Chunk& each) { return each.chunk == first.chunk; });
+        if (known == chunks_.end()) known = chunks_.insert(chunks_.end(), {first.chunk, kLbUnbound, 0});
+        if (first.kind != static_cast<std::uint32_t>(PooledKind::Step))
+        {
+            auto input = ParticleBlendInput{};
+            input.capacity = first.step.capacity;
+            input.particleBase = first.slot * first.step.capacity;
+            input.particleLayout = first.particleLayout;
+            input.alpha = first.kind == static_cast<std::uint32_t>(PooledKind::Blend) ? first.alpha : 1.0f;
+            addParticleBlend(builder, input, first.buffers.particles, input.alpha < 1.0f ? first.previous : first.buffers.particles, first.drawn);
+        }
+        else
+        {
+            // One scratch for all steps of a chunk: they run one after the other.
+            if (known->registers == kLbUnbound)
+                known->registers = made(builder, 4, std::max(first.slots * first.step.capacity * first.registerWords, 1u), Module::Particles, RegistersSlot);
+            auto buffers = first.buffers;
+            buffers.registers = inList(known->registers);
+            buffers.fieldMappings = kLbUnbound;
+            if (run.batch)
+            {
+                members_.clear();
+                for (auto index = 0u; index < run.count; ++index) members_.push_back({items[entries[index]].slot, &items[entries[index]].step});
+                auto batch = ParticleBatchInput{};
+                batch.capacity = first.step.capacity;
+                batch.registerWords = first.registerWords;
+                batch.spawnPerSlot = first.step.spawnPerSlot;
+                batch.memberCount = run.count;
+                batch.members = members_.data();
+                addParticleBatch(builder, batch, buffers);
+            }
+            else
+            {
+                auto step = first.step;
+                step.particleBase = first.slot * step.capacity;
+                addParticleStep(builder, step, buffers);
+            }
+        }
+        // Only steps make buffers, and only they count: a buffer keeps its name in a frame without a copy, above all the registers of the
+        // first step, which are large.
+        if (first.kind == static_cast<std::uint32_t>(PooledKind::Step))
+        {
+            for (auto index = resources; index < builder.resources.size(); ++index) builder.resources[index].number = known->made;
+            ++known->made;
+        }
+        // Runs read what the ones before them wrote, so none shares a step with another.
+        for (auto index = dispatches; index < builder.dispatches.size(); ++index) builder.dispatches[index].step += number * 8;
+        ++number;
+    }
+}
+
 } // namespace liberafx::gpu_work

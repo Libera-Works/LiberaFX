@@ -499,7 +499,7 @@ What the list contains:
 
 - **Resources (`list.resources[0 .. resourceCount - 1]`, `LiberaGpuWorkResource`)**:
   - **External or executor-made**: `external` is the index of a buffer or texture your engine owns, or `LIBERA_GPU_WORK_UNBOUND` when the executor creates the structured buffer (`stride` bytes per element, `count` elements).
-  - **Kept between frames**: previous contents of an executor-made buffer do not matter unless `clear` is `1`, so keep and reuse buffers across frames keyed by `(owner, module, slot)` (unique within a list; a kept buffer may be larger than `count`).
+  - **Kept between frames**: previous contents of an executor-made buffer do not matter unless `clear` is `1`, so keep and reuse buffers across frames keyed by `(owner, module, slot, number)` (unique within a list; a kept buffer may be larger than `count`).
   - **First data**: when `dataSize > 0`, upload `dataSize` bytes from `list.data + dataOffset` before the first dispatch, for every list that sets `dataSize`.
   - **Clear**: when `clear == 1`, zero the buffer once before the first dispatch. This applies to external resources too (`stride * count` bytes).
   - **Kind texture**: `kind == 0` is a structured buffer. `kind == 1` is a texture, always external, mip 0, with `stride` and `count` equal to `0`; the shader module defines whether it is sampled or written.
@@ -521,7 +521,7 @@ for (uint32_t i = 0; i < list.resourceCount; ++i) {
     LiberaGpuWorkResource r = list.resources[i];
     res[i] = (r.external != LIBERA_GPU_WORK_UNBOUND)
         ? externalResource(r.external, r.kind)
-        : acquireBuffer(r.owner, r.module, r.slot, r.stride, r.count);
+        : acquireBuffer(r.owner, r.module, r.slot, r.number, r.stride, r.count);
     if (r.clear)        clearToZero(res[i], r.stride * r.count);
     if (r.dataSize > 0) upload(res[i], list.data + r.dataOffset, r.dataSize);
 }
@@ -557,14 +557,14 @@ while (rb < list.readbackCount)
 <details markdown="1">
 <summary>All input arrays in <code>LiberaGpuWorkInputs</code></summary>
 
-Core orders passes inside one list automatically: fluids run first (so Point Sets in the same call can read spray records), followed by particle-step work (Point Sets, installs, events clears, steps, step batches, topologies, topology frames, topology renders, constraints, reduces, gathers), then render preparation (blends, Render Graphs, sorts, instances, material parameters, metaballs, topology surfaces, draw boxes, reach), then fake lights, and last the light grids of Fluid 3D and Procedural Textures. Use `LIBERA_GPU_WORK_ROWS_OF | graphIndex` where an input takes Render Graph rows produced earlier in the same list.
+Core orders passes inside one list automatically: fluids run first (so Point Sets in the same call can read spray records), followed by particle-step work (Point Sets, installs, events clears, steps, pooled work, topologies, topology frames, topology renders, constraints, reduces, gathers), then render preparation (blends, Render Graphs, sorts, instances, material parameters, metaballs, topology surfaces, draw boxes, reach), then fake lights, and last the light grids of Fluid 3D and Procedural Textures. Use `LIBERA_GPU_WORK_ROWS_OF | graphIndex` where an input takes Render Graph rows produced earlier in the same list.
 
 | Input field | Record type | What it runs |
 | --- | --- | --- |
 | `fluid3Ds`, `fluid2Ds` | `LiberaGpuWorkFluid3D`, `LiberaGpuWorkFluid2D` | Fluid start, substeps, spray, World Field / CPU / GPU grids, volume or 2D textures, stop. Check `libera_gpu_work_fluid2d_needs_step` before stepping a stationary Flow Map |
 | `fluid3DLights` | `LiberaGpuWorkFluid3DLight` | Light grid of a lit Fluid 3D; submit when the plan `version` differs from the grid's or the smoke moved |
 | `pointSets`, `installs`, `eventsClears` | `LiberaGpuWorkPointSet`, `LiberaGpuWorkInstall`, `LiberaGpuWorkEventsClear` | GPU Point Set regions from particles/topologies, copying regions into readers' World Fields, clearing recorded events |
-| `steps`, `stepBatches` | `LiberaGpuWorkStep`, `LiberaGpuWorkStepBatch` | GPU particle Spawn and Update (split into `SPAWN` and `UPDATE` when Constraints sit between them), or batched systems in one pool |
+| `steps`, `pooled` | `LiberaGpuWorkStep`, `LiberaGpuWorkPooled` | GPU particle Spawn and Update (split into `SPAWN` and `UPDATE` when Constraints sit between them), or everything the systems of the pools put off (steps, copies of the step before, mixes) in the order it happened; Core decides which of them step together |
 | `topologies`, `topologyRenders`, `topologySurfaces` | `LiberaGpuWorkTopology`, `LiberaGpuWorkTopologyRender`, `LiberaGpuWorkTopologySurface` | Ribbon topology build (`libera_gpu_work_topology_sizes` gives buffer element counts), in-place ribbon Render Graph, camera-facing triangle strips |
 | `topologyFrames` | `LiberaGpuWorkTopologyFrame` | Ribbon compute for CPU particles on hosts created with `LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY` |
 | `constraints` | `LiberaGpuWorkConstraint` | Constraint solver passes (`BEGIN`, `LINKS`, `SOLVE`) in the order given |

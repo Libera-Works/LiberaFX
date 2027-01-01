@@ -6,6 +6,7 @@
 //
 // A list is valid until its builder is reset. It has no "if": every condition is decided before.
 
+#include "liberafx/engine/Gpu/LbGpuStepOrder.h"
 #include "liberafx/engine/Particles/LbParticleSort.h"
 
 #include <cstdint>
@@ -45,8 +46,9 @@ struct Resource {
     std::uint32_t module = 0, slot = 0;       // the module and its resource that it is made for: its debug name
     std::uint32_t dataOffset = 0, dataSize = 0; // its first contents, in List::data; size 0: none
     std::uint32_t clear = 0;                  // 1: starts as zeros, an external one too: stride and count then say how much of it, which is all of it
-    std::uint32_t owner = 0;                  // Builder::owner when it was added: a list has one buffer of its own for each owner, module and slot
+    std::uint32_t owner = 0;                  // Builder::owner when it was added: a list has one buffer of its own for each owner, module, slot and number
     std::uint32_t kind = 0;                   // 0: a buffer; kLbTexture: an external texture. An executor refuses what it does not know
+    std::uint32_t number = 0;                 // which of several for one owner, module and slot (PooledWork)
 };
 
 struct Dispatch {
@@ -460,7 +462,7 @@ struct ParticleBlendInput {
     std::uint32_t structSize = sizeof(ParticleBlendInput);
     std::uint32_t capacity = 0, particleBase = 0; // #278: the system's first particle in its pool
     std::uint32_t particleLayout = 0;             // as in SortInput, of all three buffers
-    float alpha = 0;                              // FixedStepInfo::alpha; more than 1 counts as 1
+    float alpha = 0;                              // FixedStepInfo::alpha; 1 or more: drawn is a copy of particles, word for word, and previous is not read
 };
 // particles: after the last step; previous: before it, from its own particle 0 as drawn. All external.
 LIBERA_RUNTIME_CORE_API void addParticleBlend(Builder& builder, const ParticleBlendInput& input, std::uint32_t particles, std::uint32_t previous,
@@ -580,5 +582,39 @@ struct ParticleBatchInput {
     const ParticleBatchMember* members = nullptr; // by slot, each slot once; all of one chunk (LbGpuPool.h)
 };
 LIBERA_RUNTIME_CORE_API void addParticleBatch(Builder& builder, const ParticleBatchInput& input, const ParticleStepBuffers& buffers);
+
+// What a system in a pool does with its particles, put off until all effects of a frame have reported theirs (foundation-2.md, F4).
+enum class PooledKind : std::uint32_t {
+    Step = 0,
+    Copy = 1, // #250, before the last step of a frame: `drawn` gets the particles as they are then
+    Blend = 2 // after it: `drawn` gets the mix of `previous` and the particles by step.alpha
+};
+struct PooledWork {
+    std::uint32_t structSize = sizeof(PooledWork);
+    std::uint32_t owner = 0;                          // one for a chunk: it has the buffers that the list makes for it
+    std::uint32_t kind = 0;
+    std::uint32_t chunk = 0, slot = 0, slots = 0;     // gpu_pool::Place, and the slots of the chunk
+    std::uint32_t registerWords = 0;                  // of a particle
+    std::uint32_t particleLayout = 0;
+    float alpha = 0;                                  // Blend
+    std::uint32_t previous = kLbUnbound, drawn = kLbUnbound; // external, each from its own particle 0
+    ParticleStepBuffers buffers;                      // Step: all but registers and fieldMappings, which the list makes. Else particles
+    std::uint64_t shows[kLbStepTextures] = {};        // Step: numbers of what the texture slots show; a batch binds one set of them
+    ParticleStepInput step;                           // Copy and Blend read capacity alone; particleBase follows from the slot
+};
+
+// All of it as one list: what one system does stays in its order, and the steps that can be one batch are one (gpu_batch::StepOrder).
+class PooledSteps final {
+public:
+    // items: in the order in which they happened.
+    LIBERA_RUNTIME_CORE_API void add(Builder& builder, const PooledWork* items, std::uint32_t count);
+
+private:
+    struct Chunk { std::uint32_t chunk, registers, made; };
+    // They keep their memory.
+    gpu_batch::StepOrder order_;
+    std::vector<ParticleBatchMember> members_;
+    std::vector<Chunk> chunks_;
+};
 
 } // namespace liberafx::gpu_work

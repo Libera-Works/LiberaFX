@@ -3,7 +3,6 @@
 #include "liberafx/engine/Gpu/LbGpuLayout.generated.h"
 #include "liberafx/engine/Gpu/LbGpuPool.h"
 #include "liberafx/engine/Gpu/LbGpuSpawnClock.h"
-#include "liberafx/engine/Gpu/LbGpuStepOrder.h"
 
 #include <cstring>
 #include <memory>
@@ -20,8 +19,6 @@ namespace pool = liberafx::gpu_pool;
 struct Pools
 {
     pool::ParticlePools particles;
-    liberafx::gpu_batch::StepOrder order;
-    std::vector<LiberaGpuStepRun> runs;
 };
 
 static_assert(LIBERA_GPU_POOL_NONE == pool::kLbNone);
@@ -129,37 +126,6 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_trim(LiberaGpuPoolsHandle hand
         const auto& freed = pools->particles.trim(now, hold < 0 ? pool::kLbHoldSeconds : hold);
         *outChunks = freed.data();
         *outCount = static_cast<uint32_t>(freed.size());
-        return LIBERA_OK;
-    }
-    catch (const std::bad_alloc&) { return LIBERA_OUT_OF_MEMORY; }
-}
-
-LiberaResult LIBERA_INTEROP_CALL libera_gpu_pools_plan_steps(LiberaGpuPoolsHandle handle, const LiberaGpuStepEntry* entries, uint32_t count,
-    const LiberaGpuStepRun** outRuns, uint32_t* outRunCount, const uint32_t** outOrder)
-{
-    if (!outRuns || !outRunCount || !outOrder) return LIBERA_INVALID_ARGUMENT;
-    *outRuns = nullptr;
-    *outRunCount = 0;
-    *outOrder = nullptr;
-    if (count != 0 && !entries) return LIBERA_INVALID_ARGUMENT;
-    for (auto index = 0u; index < count; ++index)
-        if (entries[index].fallback >= static_cast<uint32_t>(liberafx::gpu_batch::Fallback::Count)) return LIBERA_INVALID_ARGUMENT;
-    auto* pools = find(handle);
-    if (!pools) return LIBERA_INVALID_HANDLE;
-    try
-    {
-        pools->order.clear();
-        for (auto index = 0u; index < count; ++index)
-        {
-            const auto& entry = entries[index];
-            pools->order.add({entry.system, entry.step != 0, static_cast<liberafx::gpu_batch::Fallback>(entry.fallback),
-                {entry.pool, entry.chunk, entry.slot}, {entry.textures[0], entry.textures[1], entry.textures[2], entry.textures[3]}});
-        }
-        pools->runs.clear();
-        for (const auto& run : pools->order.plan()) pools->runs.push_back({run.first, run.count, run.batch ? 1u : 0u});
-        *outRuns = pools->runs.data();
-        *outRunCount = static_cast<uint32_t>(pools->runs.size());
-        *outOrder = pools->order.entries().data();
         return LIBERA_OK;
     }
     catch (const std::bad_alloc&) { return LIBERA_OUT_OF_MEMORY; }

@@ -499,7 +499,7 @@ if (libera_gpu_work_make(work, &inputs, &list) == LIBERA_OK)
 
 - **リソース（`list.resources[0 .. resourceCount - 1]`、`LiberaGpuWorkResource`）**：
   - **外部か実行部分の作成か**：`external` がエンジン所有のバッファやテクスチャの番号ならそれを使い、`LIBERA_GPU_WORK_UNBOUND` なら実行部分が構造化バッファを作ります（1 要素 `stride` バイト、`count` 要素）。
-  - **フレーム間の保持**：実行部分が作ったバッファの前回の中身は（`clear == 1` を除き）問われないため、`(owner, module, slot)` をキーに次フレームへ再利用できます（リスト内で一意。保持バッファは `count` より大きくてもかまいません）。
+  - **フレーム間の保持**：実行部分が作ったバッファの前回の中身は（`clear == 1` を除き）問われないため、`(owner, module, slot, number)` をキーに次フレームへ再利用できます（リスト内で一意。保持バッファは `count` より大きくてもかまいません）。
   - **初期データ**：`dataSize > 0` のときは、`list.data + dataOffset` から `dataSize` バイトを最初のディスパッチ前に書き込みます。`dataSize` が付いたリストでは毎回書き込みます。
   - **クリア**：`clear == 1` のときは最初のディスパッチ前に 0 で埋めます。外部リソースにも適用され、`stride * count` バイトをクリアします。
   - **種類（テクスチャ）**：`kind == 0` は構造化バッファ、`kind == 1` はテクスチャです。テクスチャは常に外部リソース・mip 0 で `stride` と `count` は `0` です。読み込みか書き込みかはシェーダーモジュールが定めます。
@@ -521,7 +521,7 @@ for (uint32_t i = 0; i < list.resourceCount; ++i) {
     LiberaGpuWorkResource r = list.resources[i];
     res[i] = (r.external != LIBERA_GPU_WORK_UNBOUND)
         ? externalResource(r.external, r.kind)
-        : acquireBuffer(r.owner, r.module, r.slot, r.stride, r.count);
+        : acquireBuffer(r.owner, r.module, r.slot, r.number, r.stride, r.count);
     if (r.clear)        clearToZero(res[i], r.stride * r.count);
     if (r.dataSize > 0) upload(res[i], list.data + r.dataOffset, r.dataSize);
 }
@@ -564,7 +564,7 @@ while (rb < list.readbackCount)
 | `fluid3Ds`、`fluid2Ds` | `LiberaGpuWorkFluid3D`、`LiberaGpuWorkFluid2D` | 流体の開始、サブステップ、しぶき、World Field・CPU・GPU グリッド、ボリュームまたは 2D テクスチャ、停止。動かない Flow Map は先に `libera_gpu_work_fluid2d_needs_step` で要否を確認 |
 | `fluid3DLights` | `LiberaGpuWorkFluid3DLight` | 光を受ける Fluid 3D のライトグリッド。計画の `version` が前回と違うとき、または煙が動いたときに渡す |
 | `pointSets`、`installs`、`eventsClears` | `LiberaGpuWorkPointSet`、`LiberaGpuWorkInstall`、`LiberaGpuWorkEventsClear` | 粒や Topology からの GPU Point Set 領域生成、読み手の World Field へのコピー、イベントのクリア |
-| `steps`、`stepBatches` | `LiberaGpuWorkStep`、`LiberaGpuWorkStepBatch` | GPU Particle の Spawn と Update（Constraint が挟まる場合は `SPAWN` と `UPDATE` に分割）、または同一プール内のバッチ実行 |
+| `steps`、`pooled` | `LiberaGpuWorkStep`、`LiberaGpuWorkPooled` | GPU Particle の Spawn と Update（Constraint が挟まる場合は `SPAWN` と `UPDATE` に分割）、またはプール内のシステムが溜めた仕事（ステップ、前ステップのコピー、ミックス）を起きた順にまとめて渡す形。どのシステムを一緒に進めるかは Core が決めます |
 | `topologies`、`topologyRenders`、`topologySurfaces` | `LiberaGpuWorkTopology`、`LiberaGpuWorkTopologyRender`、`LiberaGpuWorkTopologySurface` | リボン Topology 構築（バッファ要素数は `libera_gpu_work_topology_sizes`）、その場でのリボン Render Graph 評価、カメラ向きの三角形ストリップ生成 |
 | `topologyFrames` | `LiberaGpuWorkTopologyFrame` | `LIBERA_TOPOLOGY_BACKEND_COMPUTE_ONLY` で作ったホストの CPU Particle 用リボン計算 |
 | `constraints` | `LiberaGpuWorkConstraint` | Constraint ソルバーのパス（`BEGIN`、`LINKS`、`SOLVE`）を渡した順に実行 |

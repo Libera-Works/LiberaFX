@@ -49,6 +49,7 @@ namespace LiberaFx.Unity.Editor
                 Equality();
                 LiveOnlyEquality(directory);
                 SharedSteps(directory);
+                Refused();
                 // Measure lock only: ms per frame (steady state, the GPU waited for each frame), unbatched against pooled.
                 if (Environment.GetEnvironmentVariable("LIBERAFX_POOL_SCOPE_TIMINGS") == "1") Timings(directory);
                 // The hold runs over editor updates: retired systems give their slots back a couple of updates later.
@@ -149,6 +150,69 @@ namespace LiberaFx.Unity.Editor
             Object.DestroyImmediate(asset);
             Object.DestroyImmediate(bindings);
             Load(Path.Combine(directory, "gpu-children-small.lfxp")); // the hold plays it
+        }
+
+        sealed class Told : ILogHandler
+        {
+            internal readonly List<Object> systems = new List<Object>();
+            internal string message = "";
+            public void LogException(Exception exception, Object context) { systems.Add(context); message = exception.Message; }
+            public void LogFormat(LogType type, Object context, string format, params object[] args) { }
+        }
+
+        // #574: what waits for all effects is one list. When Core refuses it, every system in it says so once, and no effect ends.
+        static void Refused()
+        {
+            var waiting = typeof(LiberaGpuPool).GetField("work", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Require(waiting != null, "The list of the pools is there.");
+            LiberaGpuPool.Enabled = true;
+            var owners = new List<GameObject>();
+            var effects = new List<LiberaFxEffect>();
+            var told = new Told();
+            var log = Debug.unityLogger.logHandler;
+            var time = 0d;
+            long Frame(bool spoil)
+            {
+                time += 1.0 / 60;
+                var before = LiberaGpuPool.SimulationDispatches;
+                LiberaGpuPool.BeginScope();
+                try
+                {
+                    foreach (var effect in effects) Require(effect.AdvancePreview(time) == NativeResult.Ok, "Advance: " + effect.LastError);
+                    if (spoil) ((NativeGpuWorkPooled[])waiting.GetValue(null))[0].kind = 99; // no such work
+                }
+                finally { LiberaGpuPool.EndScope(); }
+                return LiberaGpuPool.SimulationDispatches - before;
+            }
+            try
+            {
+                for (var index = 0; index < 2; ++index)
+                {
+                    var owner = new GameObject("Refused " + index);
+                    owner.SetActive(false);
+                    owners.Add(owner);
+                    var effect = owner.AddComponent<LiberaFxEffect>();
+                    Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    effect.SkipUnseenDraws = false;
+                    owner.SetActive(true);
+                    Require(effect.Play() == NativeResult.Ok && effect.SendSignal("Child", Vector3.zero) == NativeResult.Ok, "Play: " + effect.LastError);
+                    effects.Add(effect);
+                }
+                Frame(false);
+                Require(Frame(false) > 0, "Two effects step before the fault.");
+                Debug.unityLogger.logHandler = told;
+                var refused = Frame(true);
+                Require(refused == 0 && told.systems.Count == 2 && told.systems.Distinct().Count() == 2,
+                    $"A refused list: each of the two systems says so ({told.systems.Count}), and nothing runs ({refused}).");
+                Require(Frame(true) == 0 && told.systems.Count == 2, $"Refused again: nobody says it twice ({told.systems.Count}).");
+                Require(Frame(false) > 0 && told.systems.Count == 2, "The next good list runs as before.");
+                report += "A refused list of two effects: " + told.message + "\n";
+            }
+            finally
+            {
+                Debug.unityLogger.logHandler = log;
+                foreach (var owner in owners) Destroy(owner);
+            }
         }
 
         static string Fixtures(string variable)

@@ -94,7 +94,7 @@ LiberaParticle LiberaParticleFromRows(uvec4 row0, uvec4 row1, uvec4 row2, uvec4 
 #endif
 // #250 fixed-step render interpolation: each slot drawn between its previous step and its last step by Alpha. A slot
 // that holds another particle than before (dead then, dead now, another seed, or younger: the slot was reused) draws
-// its last step as it is. Position, age, colour, size and rotation are mixed; velocity, lifetime,
+// its last step as it is; with an Alpha of 1 all do, word for word, so that it is a copy. Position, age, colour, size and rotation are mixed; velocity, lifetime,
 // the seed / alive words and the named attributes are the last step's. Portable Libera shader source: see docs/design/shader-sdk.md.
 layout(set=0,binding=0,std430) readonly buffer ParticlesBlock { uvec4 _Particles[]; };
 layout(set=0,binding=1,std430) readonly buffer PreviousBlock { uvec4 _Previous[]; };
@@ -190,10 +190,10 @@ uvec4 LiberaParticleAttribute(LiberaParticle p, uint slot)
     if (slot == 7u) return uvec4(p.seedAlive.y != 0u ? 1u : 0u, 0u, 0u, 0u);
     return uvec4(p.seedAlive.x, 0u, 0u, 0u);
 }
-void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
-{
 )LFX"
-R"LFX(    vec4 v = asfloat(bits);
+R"LFX(void LiberaParticleSetAttribute(inout LiberaParticle p, uint slot, uvec4 bits)
+{
+    vec4 v = asfloat(bits);
     if (slot == 0u) p.positionAge.xyz = v.xyz;
     else if (slot == 1u) p.velocityLifetime.xyz = v.xyz;
     else if (slot == 2u) p.color = v;
@@ -219,7 +219,7 @@ void BlendMain(uvec3 id)
     if (i >= pc.Capacity) return;
     LiberaParticle p = LiberaLoad__Particles(pc.ParticleBase + i);
     LiberaParticle q = LiberaLoad__Previous(i);
-    if (LiberaParticleGetAlive(p) && LiberaParticleGetAlive(q) && LiberaParticleGetSeed(q) == LiberaParticleGetSeed(p) &&
+    if (pc.Alpha < 1.0 && LiberaParticleGetAlive(p) && LiberaParticleGetAlive(q) && LiberaParticleGetSeed(q) == LiberaParticleGetSeed(p) &&
         LiberaParticleGetAge(q) <= LiberaParticleGetAge(p))
     {
         float alpha = pc.Alpha;

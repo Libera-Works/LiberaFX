@@ -16,12 +16,7 @@ namespace LiberaFx.Unity
         ComputeBuffer blendPrevious, blendDrawn;
         bool blendPreviousValid;
         readonly LiberaGpuKeptBuffers blendWork = new LiberaGpuKeptBuffers(); // the list makes none for it
-        ComputeShader copyShader;
-        int copyKernel;
-        static readonly int CopySourceId = Shader.PropertyToID("SourceParticles"), CopyTargetId = Shader.PropertyToID("TargetParticles"),
-            CopyElementsId = Shader.PropertyToID("Elements"), CopyFirstId = Shader.PropertyToID("FirstElement"), CopyRowsId = Shader.PropertyToID("ParticleRows"),
-            CopySourceFirstId = Shader.PropertyToID("SourceFirst"), ParticleBaseId = Shader.PropertyToID("_ParticleBase"),
-            DrawParticleBaseId = Shader.PropertyToID("_LiberaParticleBase"), DrawParticleRowsId = Shader.PropertyToID("_LiberaParticleRows"),
+        static readonly int ParticleBaseId = Shader.PropertyToID("_ParticleBase"), DrawParticleBaseId = Shader.PropertyToID("_LiberaParticleBase"), DrawParticleRowsId = Shader.PropertyToID("_LiberaParticleRows"),
             DrawParticleLayoutId = Shader.PropertyToID("_LiberaParticleLayout");
 
         // What the draws read: the drawn particles of a fixed-step effect, else the particles.
@@ -34,7 +29,7 @@ namespace LiberaFx.Unity
         void FlushPooledStep(LiberaGpuParticleResources state)
         {
             var slot = state?.poolSlot;
-            if (slot != null && slot.waiting != 0) LiberaGpuPool.FlushAll();
+            if (slot != null && slot.waiting) LiberaGpuPool.FlushAll();
         }
 
         /// <summary>#277: a fixed-step effect, whose BlendRender follows its steps each frame: its ribbons are built there.</summary>
@@ -47,11 +42,11 @@ namespace LiberaFx.Unity
         {
             if (!running || resources == null || lender) return;
             EnsureBlend();
-            if (PutsOff(resources)) LiberaGpuPool.AddCopy(this, resources.poolSlot);
+            if (PutsOff(resources)) LiberaGpuPool.AddCopy(this, resources.poolSlot, blendPrevious);
             else
             {
                 FlushPooledStep(resources);
-                CopyPrevious();
+                Mix(1, blendPrevious);
             }
             blendPreviousValid = true;
         }
@@ -64,35 +59,21 @@ namespace LiberaFx.Unity
             if (!(blend >= 0 && blend < 1) || !blendPreviousValid) blend = 1;
             if (PutsOff(resources))
             {
-                LiberaGpuPool.AddBlend(this, resources.poolSlot, blend);
+                LiberaGpuPool.AddBlend(this, resources.poolSlot, blendPrevious, blendDrawn, blend);
                 return; // such a system has no ribbons
             }
             FlushPooledStep(resources);
-            LiberaGpuWork.Clear(); // an exception may have left some
-            AddDrawn(blend);
-            LiberaGpuWork.Run();
-            if (blend >= 1) CopyDrawn();
+            Mix(blend, blendDrawn);
             if (!QualityStopped) BuildTopologies(resources, elapsed, null, LiberaGpuTopologyStage.Frame);
         }
 
-        void AddBlend(float blend) =>
-            LiberaGpuWork.AddBlend(blendWork, resources.particles, program.particleLayout, resources.ParticleBase, blendPrevious, blendDrawn, program.capacity, blend);
-
-        // An exact copy, word for word (Graphics.CopyBuffer takes GraphicsBuffers, the particles are ComputeBuffers):
-        // CopyParticles of LiberaParticlePayloadCopy.compute, in passes of at most 65535 groups.
-        void Copy(ComputeBuffer source, ComputeBuffer destination, int sourceFirst)
+        // Now: the mix of the previous step and the particles by blend, or an exact copy of the particles with 1.
+        void Mix(double blend, ComputeBuffer into)
         {
-            copyShader.SetInt(CopySourceFirstId, sourceFirst);
-            copyShader.SetInt(CopyRowsId, LiberaGpuLayout.Rows(program.particleLayout));
-            copyShader.SetBuffer(copyKernel, CopySourceId, source);
-            copyShader.SetBuffer(copyKernel, CopyTargetId, destination);
-            copyShader.SetInt(CopyElementsId, program.capacity);
-            const int pass = 65535 * 64;
-            for (var first = 0; first < program.capacity; first += pass)
-            {
-                copyShader.SetInt(CopyFirstId, first);
-                copyShader.Dispatch(copyKernel, (Math.Min(pass, program.capacity - first) + 63) / 64, 1, 1);
-            }
+            LiberaGpuWork.Clear(); // an exception may have left some
+            LiberaGpuWork.AddBlend(blendWork, resources.particles, program.particleLayout, resources.ParticleBase, blend < 1 ? blendPrevious : resources.particles,
+                into, program.capacity, (float)blend);
+            LiberaGpuWork.Run();
         }
 
         // Test: the previous step (null before one is copied) and the drawn particles, every row of a slot (LiberaGpuLayout.FullLayout).
@@ -116,16 +97,11 @@ namespace LiberaFx.Unity
         {
             if (blendDrawn != null) return;
             LiberaGpuModules.ParticleBlend.Load();
-            var copier = Resources.Load<ComputeShader>("LiberaParticlePayloadCopy");
-            if (copier == null || !copier.HasKernel("CopyParticles"))
-                throw new InvalidOperationException("The particle copy shader (Resources/LiberaParticlePayloadCopy.compute) is missing.");
-            copyShader = LiberaComputeClone.Of(copier);
-            copyKernel = copyShader.FindKernel("CopyParticles");
             blendPrevious = LiberaGpuLayout.NewParticles(program.capacity, program.particleLayout);
             blendDrawn = LiberaGpuLayout.NewParticles(program.capacity, program.particleLayout);
             blendPreviousValid = false;
             FlushPooledStep(resources);
-            Copy(resources.particles, blendDrawn, resources.ParticleBase);
+            Mix(1, blendDrawn);
             properties?.SetInt(DrawParticleBaseId, 0);
             properties?.SetBuffer(DrawParticleRowsId, blendDrawn);
         }
@@ -136,8 +112,6 @@ namespace LiberaFx.Unity
             blendDrawn?.Release();
             blendPrevious = blendDrawn = null;
             blendPreviousValid = false;
-            if (copyShader != null) DestroyOwnedObject(copyShader);
-            copyShader = null;
         }
     }
 }

@@ -44,8 +44,8 @@ enum {
 };
 
 /* A structured buffer. external is the index of a buffer the engine has, or UNBOUND: then the executor makes it. What it held before
-   the list does not matter (unless clear asks for zeros), so the executor may keep it for the next list: owner, module and slot name it, and a list has only one such
-   buffer for each of these names. A kept buffer may be larger than count. With dataSize it gets its contents again for every list. */
+   the list does not matter (unless clear asks for zeros), so the executor may keep it for the next list: owner, module, slot and number name it, and a list has only
+   one such buffer for each of these names. A kept buffer may be larger than count. With dataSize it gets its contents again for every list. */
 typedef struct LiberaGpuWorkResource {
     uint32_t external;
     uint32_t stride, count;
@@ -54,6 +54,7 @@ typedef struct LiberaGpuWorkResource {
     uint32_t clear;                /* 1: zeros once, before the first dispatch; an external resource too, whose stride and count then say how much */
     uint32_t owner;                /* the input that it belongs to (LiberaGpuWorkSort.owner) */
     uint32_t kind;                 /* 0: a buffer. 1: a texture, always external, mip 0, stride and count 0; the module says how it is used */
+    uint32_t number;               /* counts the buffers of one owner, module and slot; 0 in all but the lists of `pooled` */
 } LiberaGpuWorkResource;
 
 /* The dispatches run in the order of the list, and each may read what the ones before it wrote. Those with the same stage and step never
@@ -303,22 +304,27 @@ typedef struct LiberaGpuWorkStep {
     LiberaGpuWorkStepValues values;
 } LiberaGpuWorkStep;
 
-typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkStepMember {
-    uint32_t slot;                     /* in the pool */
-    const LiberaGpuWorkStepValues* values;
-} LiberaGpuWorkStepMember;
-
-/* A step of systems of one program that live in one pool, in one dispatch for each kernel (#274, #278). */
-typedef struct LiberaGpuWorkStepBatch {
+/* What a system in a pool (GpuPool.h) does with its particles. Put it off until all effects of a frame have stepped, and give all of it to one
+   list, in the order in which it happened: Core keeps the order of each system and steps those of one chunk together (docs/design/gpu-children.md
+   8.2). Before anything else reads or writes the particles of a system that waits, run what waits. */
+enum {
+    LIBERA_GPU_WORK_POOLED_STEP = 0,
+    LIBERA_GPU_WORK_POOLED_COPY = 1,   /* LIBERA_GPU_FRAME_COPY, before the step: `drawn` gets the particles as they are then */
+    LIBERA_GPU_WORK_POOLED_BLEND = 2   /* after the steps: `drawn` gets the mix of `previous` and the particles by alpha */
+};
+typedef struct LIBERA_INTEROP_ALIGN(8) LiberaGpuWorkPooled {
     uint32_t structSize;
-    uint32_t owner;
-    LiberaGpuWorkStepBuffers buffers;
-    uint32_t capacity;                 /* particles of a slot */
+    uint32_t owner;                    /* one for a chunk */
+    uint32_t kind;                     /* LIBERA_GPU_WORK_POOLED_... */
+    uint32_t chunk, slot, slots;       /* of LiberaGpuPoolSlot */
     uint32_t registerWords;            /* of a particle */
-    uint32_t spawnPerSlot;             /* as in LiberaGpuWorkStepValues */
-    uint32_t memberCount;
-    const LiberaGpuWorkStepMember* members; /* in ascending order of the slots, each slot once */
-} LiberaGpuWorkStepBatch;
+    uint32_t particleLayout;           /* as in LiberaGpuWorkSort */
+    float alpha;                       /* BLEND: 1 or more: a copy of the particles, and previous is not read */
+    uint32_t previous, drawn;          /* external, COPY and BLEND: buffers of the system alone */
+    LiberaGpuWorkStepBuffers buffers;  /* STEP: registers and fieldMappings are not read, the list makes them. Else particles alone */
+    uint64_t shows[4];                 /* STEP: numbers of what the texture slots show now: systems step together when theirs are the same */
+    LiberaGpuWorkStepValues step;      /* COPY and BLEND: capacity alone. particleBase is not read */
+} LiberaGpuWorkPooled;
 
 /* What the kernels of a topology run: a whole step; or, with a fixed step (#277), Step after each step and Frame once for each drawn frame. */
 enum { LIBERA_GPU_WORK_TOPOLOGY_ALL = 0, LIBERA_GPU_WORK_TOPOLOGY_STEP = 1, LIBERA_GPU_WORK_TOPOLOGY_FRAME = 2 };
@@ -600,7 +606,7 @@ typedef struct LIBERA_INTEROP_ALIGN(4) LiberaGpuWorkProcedural {
 } LiberaGpuWorkProcedural;
 
 /* Everything that the engine asks for in one call. The kinds that belong to a step of the particles come first in the list, in this order:
-   point sets, installs, events clears, steps, step batches, topologies, topology frames, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
+   point sets, installs, events clears, steps, pooled, topologies, topology frames, topology renders, constraints, reduces, gathers. Zero the record first, so that parts added later stay empty. */
 typedef struct LiberaGpuWorkInputs {
     uint32_t structSize;
     uint32_t sortCount;
@@ -631,8 +637,8 @@ typedef struct LiberaGpuWorkInputs {
     uint32_t eventsClearCount, stepCount;
     const LiberaGpuWorkEventsClear* eventsClears;
     const LiberaGpuWorkStep* steps;
-    uint32_t stepBatchCount;
-    const LiberaGpuWorkStepBatch* stepBatches;
+    uint32_t pooledCount;
+    const LiberaGpuWorkPooled* pooled;
     uint32_t fluid3DCount, fluid2DCount;
     LiberaGpuWorkFluid3D* fluid3Ds;
     LiberaGpuWorkFluid2D* fluid2Ds;

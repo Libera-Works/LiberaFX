@@ -165,7 +165,7 @@ Lines away are the estimates of the survey, made by reading. They are the upper 
 | F1 | Descriptions are read in place (9) | 1,600 | 1,500 | 1,200 | low |
 | F2 | Values of a step and of the emitter in Core (1, 2) | 1,000 | 750 | 450 | medium to high: threads, fixed steps |
 | F3 | Read-backs with a tag, field cells, constraints, topology settings (5, 6, 7). Done: Unity 1,010 lines, Godot 1,150, Unreal 880; Unreal's constraint and topology settings went with F1 | 590 | 940 | 920 | low |
-| F4 | One frame and one compute list; the queues of the pools (10) | 70 | 410 | 130 | medium |
+| F4 | One frame and one compute list; the queues of the pools (10). What it really is after F2 and F3, with a count: section 2.11 | 70 | 410 | 130 | medium |
 | F5 | Draw list: **trial with sprites** (3, 8) | 1,080 | 840 | 1,060 | medium, the hottest path |
 | F6 | Draw list: models, ribbons, metaballs, decals, lights; views (11, #571) | not estimated | | | medium |
 | F7 | Fluids (4) | 150 | 310 | 700 | medium |
@@ -395,6 +395,68 @@ Still there in Unity: `Step`, `StepCircular` and `StepSpawnable` of `LiberaGpuPa
 At 70 % of this sum the runtime ends near 36,000. The goal needs F5, F6 and H3 all together; F1 to F4 alone end near 38,000. The trials in Unity (section 2.9) reached less than their estimates in F1 and F6, so these two are the least sure here too.
 
 **Next in Unreal: one component for an effect** instead of two, accepted 2027-01-01 and not built yet: [unreal-one-component.md](unreal-one-component.md).
+
+### 2.11 What F4 really is after F2 and F3 (2027-01-01)
+
+F2 took the values of a step out of the plugins, and F3 the read-backs. What is left of "one frame and one compute list" are four things of different worth. The measure is the last goal (user, 2027-01-01): **a new value, a new rule of births
+or time, or a new node touches no line of a plugin.** A new value or a new rule of births or time reaches that goal with F2 already: no part of F4 is needed for it, as long as the value is in the record of the step and needs no buffer of its own.
+A new node that needs work of its own on the graphics card does not reach it yet.
+
+| Part | What it is | Against the last goal? |
+| --- | --- | --- |
+| A. The queue of the pools | What waits for the systems that share a dispatch, and how it becomes lists | A new value: no. A new kind of work that can wait (today: step, copy, mix): yes, three queues. A new reason why systems cannot share: no, Core has it (`programFallback`) |
+| B. The order inside a step that is needed at once | Snapshots, clears, Spawn, constraints, links, Update, topologies, sources | **Yes, the most.** A node with a pass between two others is put into three orders by hand |
+| C. The packing of each kind of work | Give buffers, fill the input, run | **Yes.** A node with a kernel of its own needs an input, its buffers and a call in each plugin |
+| D. One list for all effects of a world | The world owns the `GpuFrames`; one call a frame | No. It saves native calls and submissions, and no rule |
+
+**A. The queue of the pools.** All three plugins ask Core which systems step together (`StepOrder`), and each still does by hand what is around it:
+
+| Rule | Unity (before the trial) | Godot | Unreal |
+| --- | --- | --- | --- |
+| Who may be put off | `PutsOff`, slot | `canPutOffGpuStep` | `bPooled` |
+| A copy of the field rows and textures of each entry, until the step runs | `rows`, `shown` | staged with the frame | `mappings`, `textures` |
+| A number for the system, and its place, for Core's order | chunk and slot | chunk and slot | pointer and place |
+| A list holds a chunk or a system once; the next one begins a new list | `Chunk.list`, `Slot.list`, `Slot.blend` | `LiberaFxGodotGpuWorldBatch.cpp` | not needed: a graph for each run |
+| One scratch buffer of registers for a chunk | `Chunk.registers` | the same | from the list |
+| Filling the batch and its members | `AddBatch`, `AddStepBatch`, `AddStepMember` | `LiberaFxGodotGpuBatch.cpp` | `DispatchBatch` |
+| A mix with 1, or without a step before, is a copy | yes, with a shader of its own | yes | in part: it mixes with 1, and draws the particles themselves when there is no step before |
+| Run what waits before something touches the particles | `FlushAll` | `flush` | the order of the render commands |
+
+Core hands out one finished list instead (`PooledSteps`, C: `LiberaGpuWorkPooled`). The engine reports what happened, in its order: kind, chunk, slot, buffers, values. Order, batches, rounds, registers, names of the buffers and the copy are Core's.
+Only the last row stays in an engine, and the copy of the textures, because only the engine holds them.
+
+**Counted in Unity, really converted (branch `feat/f4-unity-pool-queue`):** 131 lines of C# by hand are gone (and 18 generated ones, and the copy shader with its 27). Core grew by 62 lines, once for all engines. Nothing moved to another file of the plugin. The plan expected 410 lines for
+all of F4 in Unity. What else it gives: a list that fails has one place to say so, a fixed step needs no second shader, and the lists of several rounds are one submission.
+By the same kind of reading, and not counted: Godot about 150 of 383 lines, Unreal about 90 of 222 (with its queue). In Unreal the slots are taken, and a system that was stopped is left out, on the render thread: that stays.
+
+**B. The order of a step that is needed at once.** It stands three times: in Unity in `LiberaGpuParticleRuntime.cs`, its `Constraints`, `Sources`, `Topology` and `PointSets` parts and `LiberaFxRenderScope.cs`; in Godot in `LiberaFxGodotGpu.cpp` and `recordParticleSimulation`;
+in Unreal in `LiberaGpuParticleDispatch.cpp`. The order is the same in all: Point Set snapshots, installs, events cleared, a stopped system cleared, the copy for the mix, Spawn, constraints begin, links of the first constraint, Update,
+solve (and the links of the next), topologies, sources, then the mix and what each frame needs of the topologies. Core orders the kinds inside **one** list already. What a plugin orders are the lists, because links and topologies depend on what an earlier list made, and one list cannot build the topology twice.
+Core would hand out a list for a whole step: the engine says "system 7, its buffers", and Core adds all of the above from the program and the frame (`GpuFrame` knows steps, rounds, clears and stops). For that a list must take the same topology more than once, as `pooled` now takes the same system more than once (`number`).
+
+**C. The packing of each kind.** Unity's `LiberaGpuWork.cs` knows 25 kinds of work. Each has an array, a count, an `Add`, a line in Clear, Empty, the pins, the inputs and for some the results: eight places for a new kind. About 490 of its 860 lines are this. Godot has 25 places that begin a list and Unreal
+about 27 that run one, each in the file of its feature. Most of them belong to the drawing side (sort, Render Graph, instances, parameters, metaballs, boxes, lights, surfaces of ribbons): F5 and F6 take those. Fluids are F7. F4 has the kinds of a step: steps, Point Sets, installs, events,
+constraints, links, topologies, reduces and gathers.
+Core would hand out the **buffers by number, with size, stride, first content and end of life**, as the pools do for particles. Then no kind has a name in a plugin: the engine makes buffer 12 with 4,096 elements, and binds 12 where the list says 12. That is what makes a new node free of plugin lines. What an engine gives itself stays: textures, scene depth, meshes, and the buffers that other parts of the engine draw from.
+
+**D. One list for the world.** Today each effect has its `GpuFrames` in Unity, and the scope of the pools is a frame of the stage. When the world owns it, begin, add and end go into `advance`. This is small once B is done, and worth little before.
+
+**Every leftover of this kind, and the last goal:**
+
+| Leftover | Stands against it? | Goes with |
+| --- | --- | --- |
+| The queue of the pools in Godot and Unreal | only for a new kind of work that can wait | A |
+| `PutsOff` in Unity: decals, lights, a model and sorting need the particles at once | yes, if a new renderer reads particles in the step | B, then F6 |
+| Order of snapshots, constraints, links, topologies and sources | yes | B |
+| One `Run` for each part of a step | no, only submissions | B |
+| `Add…` for each kind, and its buffers | yes | C; the drawing kinds with F5 and F6, fluids with F7 |
+| `ModuleOf` in Unreal: a kernel's module number to its shader class, by hand | yes, one line for a new kernel | generated from the shader manifest, with C |
+| One particle shader for a list in Unity: a project with its own shader functions has another one, and then what waits runs first | no | stays, costs no rule |
+| The engine makes, clears and frees the buffers of a chunk | no | stays |
+| Procedural textures, baking, scene depth, post process | no: they are not in the step | engine, or G4 |
+
+**Recommended order:** A in Godot and Unreal is optional and can wait for the files to be open anyway. **C before B**, because a list for a whole step needs the buffers by number, or the plugin packs them all at once instead of one by one. Trial for C and B together: one system with a constraint and a ribbon in Unity. D last. F7 uses C.
+F5 and F6 need C as well, for the buffers of the drawing side.
 
 ## 3. Pyxis, one language
 

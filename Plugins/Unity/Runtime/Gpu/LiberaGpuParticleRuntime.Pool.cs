@@ -14,29 +14,11 @@ namespace LiberaFx.Unity
         bool PutOffStep(LiberaGpuParticleResources state, in NativeGpuWorkStepValues values)
         {
             if (!PutsOff(state)) return false;
-            UploadFieldMappings(); // refreshes the rows, and the system's own copy for a step that is alone
+            UploadFieldMappings(); // refreshes the rows
             LiberaGpuPool.AddStep(this, state.poolSlot, values, fieldMappings, stepTextures);
             DispatchCount += 2;
             return true;
         }
-
-        // For LiberaGpuPool, once the time has come. more: other entries of this system wait too, and the system's own rows are those of the last one.
-        internal void AddWaitingStep(in NativeGpuWorkStepValues values, Vector4[] rows, int firstRow, Texture[] textures, int firstTexture, bool more)
-        {
-            if (more) mappingBuffer.SetData(rows, firstRow, 0, FieldMappingRowCount);
-            AddStep(resources, values, NativeGpuWorkStepPart.All, textures, firstTexture);
-        }
-
-        internal void CopyPrevious() => Copy(resources.particles, blendPrevious, resources.ParticleBase);
-
-        // The mix joins the list; true: there is none, and CopyDrawn has to follow when the list has run.
-        internal bool AddDrawn(double blend)
-        {
-            if (blend < 1) AddBlend((float)blend);
-            return blend >= 1;
-        }
-
-        internal void CopyDrawn() => Copy(resources.particles, blendDrawn, resources.ParticleBase);
 
         // Every particle dead (the slot's range of a pooled system).
         void ClearParticles(LiberaGpuParticleResources state)

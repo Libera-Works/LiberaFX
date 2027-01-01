@@ -1548,7 +1548,7 @@ namespace LiberaFx
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal unsafe partial struct NativeGpuWorkResource
     {
-        internal uint external, stride, count, module, slot, dataOffset, dataSize, clear, owner, kind;
+        internal uint external, stride, count, module, slot, dataOffset, dataSize, clear, owner, kind, number;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1718,19 +1718,14 @@ namespace LiberaFx
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuWorkStepMember
+    internal unsafe partial struct NativeGpuWorkPooled
     {
-        internal uint slot;
-        internal NativeGpuWorkStepValues* values;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuWorkStepBatch
-    {
-        internal uint structSize, owner;
+        internal uint structSize, owner, kind, chunk, slot, slots, registerWords, particleLayout;
+        internal float alpha;
+        internal uint previous, drawn;
         internal NativeGpuWorkStepBuffers buffers;
-        internal uint capacity, registerWords, spawnPerSlot, memberCount;
-        internal NativeGpuWorkStepMember* members;
+        internal fixed ulong shows[4];
+        internal NativeGpuWorkStepValues step;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -1948,8 +1943,8 @@ namespace LiberaFx
         internal uint eventsClearCount, stepCount;
         internal NativeGpuWorkEventsClear* eventsClears;
         internal NativeGpuWorkStep* steps;
-        internal uint stepBatchCount;
-        internal NativeGpuWorkStepBatch* stepBatches;
+        internal uint pooledCount;
+        internal NativeGpuWorkPooled* pooled;
         internal uint fluid3DCount, fluid2DCount;
         internal NativeGpuWorkFluid3D* fluid3Ds;
         internal NativeGpuWorkFluid2D* fluid2Ds;
@@ -2080,20 +2075,6 @@ namespace LiberaFx
     {
         internal uint structSize, waiting;
         internal ulong pools, chunks, slots, usedSlots, bytes, usedBytes, allocations;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuStepEntry
-    {
-        internal ulong system;
-        internal fixed ulong textures[4];
-        internal uint step, fallback, pool, chunk, slot, reserved;
-    }
-
-    [StructLayout(LayoutKind.Sequential, Pack = 8)]
-    internal unsafe partial struct NativeGpuStepRun
-    {
-        internal uint first, count, batch;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -3170,6 +3151,9 @@ namespace LiberaFx
         internal const int LIBERA_GPU_WORK_STEP_ALL = 0;
         internal const int LIBERA_GPU_WORK_STEP_SPAWN = 1;
         internal const int LIBERA_GPU_WORK_STEP_UPDATE = 2;
+        internal const int LIBERA_GPU_WORK_POOLED_STEP = 0;
+        internal const int LIBERA_GPU_WORK_POOLED_COPY = 1;
+        internal const int LIBERA_GPU_WORK_POOLED_BLEND = 2;
         internal const int LIBERA_GPU_WORK_TOPOLOGY_ALL = 0;
         internal const int LIBERA_GPU_WORK_TOPOLOGY_STEP = 1;
         internal const int LIBERA_GPU_WORK_TOPOLOGY_FRAME = 2;
@@ -4435,8 +4419,6 @@ namespace LiberaFx
         internal static extern NativeResult libera_gpu_pools_give_back(ulong pools, NativeGpuPoolSlot* slot, double now);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_pools_trim(ulong pools, double now, double hold, out uint* outChunks, out uint outCount);
-        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        internal static extern NativeResult libera_gpu_pools_plan_steps(ulong pools, NativeGpuStepEntry* entries, uint count, out NativeGpuStepRun* outRuns, out uint outRunCount, out uint* outOrder);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_gpu_pools_totals(ulong pools, ref NativeGpuPoolTotals outTotals);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
