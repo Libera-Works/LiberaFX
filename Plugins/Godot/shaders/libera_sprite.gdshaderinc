@@ -3,7 +3,7 @@
 //   shader_type spatial;
 //   #include "res://addons/liberafx/shaders/libera_color.gdshaderinc"
 //   #include "res://addons/liberafx/shaders/libera_sprite.gdshaderinc"
-//   uniform sampler2D Texture : source_color, hint_default_white, filter_linear, repeat_disable;
+//   uniform sampler2D Texture : source_color, hint_default_white, filter_linear_mipmap, repeat_disable;
 //   void vertex() { LIBERA_SPRITE_VERTEX }
 //   void fragment() {
 //       vec4 c = LiberaFlipbookSample(Texture, UV);

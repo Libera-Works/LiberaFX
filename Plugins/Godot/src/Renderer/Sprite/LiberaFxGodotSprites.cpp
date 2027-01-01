@@ -169,7 +169,7 @@ auto defaultShader(surface::Blend blend) -> godot::Ref<godot::Shader>
     if (shader.is_null())
     {
         shader = make(mode(blend) + includeText() + R"(
-uniform sampler2D Texture : source_color, hint_default_white, filter_linear, repeat_disable;
+uniform sampler2D Texture : source_color, hint_default_white, filter_linear_mipmap, repeat_disable;
 // #219 soft particles and camera fade (soft-particles.md), metres; 0 distance / length = off (the default).
 uniform float libera_soft_distance = 0.0;
 uniform vec2 libera_camera_fade = vec2(0.0); // start, length

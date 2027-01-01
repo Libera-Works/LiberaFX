@@ -4413,7 +4413,8 @@
           "unreal": ["Libera.Render.LitSprites"],
           "byHand": "the materials of the project are written in the language of each engine"
         },
-        "sprite_sheets": {}
+        "sprite_sheets": {},
+        "sprite_mips": {}
       },
       "alsoAsks": ["bone_attach", "units", "cpu_render_submission", "frame_snapshots", "many_renderers"],
       "smokeQuestions": ["sprite_sheets"],
