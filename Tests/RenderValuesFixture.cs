@@ -35,7 +35,10 @@ internal static class RenderValuesFixture
         // #464: 1 to 8 become 0.9 to 0.2; and a first range whose ends are both the Particle ID gives the lower end of the second.
         new("Remap", "value", 1, 0, Range(1, 8, .9, .2)) { Ids = ["a"] },
         new("Remap", "value", 1, 0, Range(0, 1, .4, .8)) { Name = "RemapWithoutWidth", Ids = ["a", "inLower", "inUpper"] },
-        new("EvenDirections", "value", .5, .5, Parameter("count", "float", 8.0)) { Ids = ["number"] } // #347
+        new("EvenDirections", "value", .5, .5, Parameter("count", "float", 8.0)) { Ids = ["number"] }, // #347
+        // #347: red from 0.1 to 0.9 in the middle and back to 0.3, smooth between the keys; the position is the Particle ID / 8.
+        new("ColorRamp", "value", 1, 0, Parameter("between", "string", ColorRampLowering.Smooth), Parameter("start", "color", new[] { .1, 0, 0, 1 }), Parameter("end", "color", new[] { .3, 0, 0, 1 }),
+            new("keys", ColorKeysParameter.Type, ColorKeysParameter.ToJson([new(.5f, .9f, 0, 0, 1)])))
     ];
 
     private static NodeParameterSnapshot[] Range(params double[] numbers) =>
@@ -101,6 +104,15 @@ internal static class RenderValuesFixture
             var first = Add(Node("BreakVector3"));
             Wire(source, port, first, "a");
             (source, port) = (first, "x");
+        }
+        if (row.Node == "ColorRamp")
+        {
+            var (part, vector, red) = (Add(Node("Multiply", Parameter("b", "float", 1.0 / Particles))), Add(Node("ColorToVector4")), Add(Node("BreakVector4")));
+            Wire(particle, "id", part, "a");
+            Wire(part, null, source, "position");
+            Wire(source, port, vector, "a");
+            Wire(vector, null, red, "a");
+            (source, port) = (red, "x");
         }
         var (times, plus) = (Add(Node("Multiply", Parameter("b", "float", row.Times))), Add(Node("Add", Parameter("b", "float", row.Plus))));
         var (four, color) = (Add(Node("ComposeVector4", Parameter("a", "float", 1d))), Add(Node("Vector4ToColor")));
