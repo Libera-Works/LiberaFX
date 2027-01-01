@@ -154,6 +154,7 @@ bool FLiberaSpawnableRootGpuFixtureTest::RunTest(const FString&)
     actor->AddInstanceComponent(component);
     component->RegisterComponent();
     // Prerelease (no old-format readers): an older container version is refused when it loads, not at Play.
+    AddExpectedErrorPlain(TEXT("The package was made by another LIBERA FX version"), EAutomationExpectedErrorFlags::Contains, 1);
     TestNotEqual(TEXT("An older GPU package version is refused"), package->SetPackageBytes(legacy), ELiberaRuntimeResult::Ok);
     TestNotEqual(TEXT("The refused package does not play"), component->Play(), ELiberaRuntimeResult::Ok);
     // AutoDestroyWhenIdle follows the 24-byte header and the target engine (u32 length, UTF-8).

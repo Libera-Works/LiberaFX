@@ -96,6 +96,7 @@ bool FLiberaSavedPackagePlayTest::RunTest(const FString&)
     TestEqual(TEXT("It plays"), component->Play(), ELiberaRuntimeResult::Ok);
     advance();
     lives(TEXT("Its GPU particles live"));
+    AddExpectedErrorPlain(TEXT("The package does not load"), EAutomationExpectedErrorFlags::Contains, 1);
     TestNotEqual(TEXT("An asset without a package is refused"), component->SetPackage(NewObject<ULiberaSpawnableAsset>()), ELiberaRuntimeResult::Ok);
     TestTrue(TEXT("The one that plays goes on"), component->Package == asset && component->IsPlaying());
     CollectGarbage(RF_NoFlags);

@@ -80,7 +80,8 @@ bool FLiberaPackageDebuggerWorkerTest::RunTest(const FString&)
         TestEqual(FString::Printf(TEXT("%s: a value of the effect"), when), component->ReadRootValue(id(16), value, width), why);
         TestEqual(FString::Printf(TEXT("%s: a value of the child"), when), component->ReadChildValue(id(0), 1, id(16), value, width), why);
         TestEqual(FString::Printf(TEXT("%s: the particles"), when), play->ReadCpuParticleCount(id(16), count), why);
-        TestEqual(FString::Printf(TEXT("%s: the interpolation"), when), component->SetRenderInterpolation(true), why);
+        // #647: without a play it is a setting for the next one
+        TestEqual(FString::Printf(TEXT("%s: the interpolation"), when), component->SetRenderInterpolation(true), why == ELiberaRuntimeResult::NotReady ? ELiberaRuntimeResult::Ok : why);
         TestEqual(FString::Printf(TEXT("%s: the blend"), when), play->ReadRenderBlend(), -1.0f);
     };
     refused(TEXT("Before Play"), ELiberaRuntimeResult::NotReady);

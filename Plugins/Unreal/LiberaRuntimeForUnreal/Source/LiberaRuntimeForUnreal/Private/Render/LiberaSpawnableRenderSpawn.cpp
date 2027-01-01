@@ -223,9 +223,7 @@ bool FLiberaSpawnableRenderState::FImpl::TakeProceduralMemory(FInstance& instanc
     const auto effect = std::string(TCHAR_TO_UTF8(*EffectName()));
     auto why = std::string{};
     if (instance.Procedural->TakeMemory(*host.Host, effect, why)) return true;
-    const auto message = FString(UTF8_TO_TCHAR(why.c_str()));
-    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *message);
-    return Fail(message, ToLiberaResult(liberafx::Result::InsufficientWork));
+    return Fail(UTF8_TO_TCHAR(why.c_str()), ToLiberaResult(liberafx::Result::InsufficientWork));
 }
 
 bool FLiberaSpawnableRenderState::FImpl::JoinHost(const FInstance& instance, FLiberaGpuEffectRuntime& runtime, uint32 index)
@@ -236,7 +234,6 @@ bool FLiberaSpawnableRenderState::FImpl::JoinHost(const FInstance& instance, FLi
     const auto result = runtime.JoinHost(*host.Host, host.Scope, instance.Definition->GpuPayload, index, EffectName(), why);
     // InvalidHandle: it began and ended within one advance, and its end is among the events that follow.
     if (result == liberafx::Result::Ok || result == liberafx::Result::InvalidHandle) return true;
-    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *why);
     return Fail(why, ToLiberaResult(result));
 }
 
