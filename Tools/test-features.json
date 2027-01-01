@@ -3600,6 +3600,7 @@
       },
       "questions": {
         "scene_depth": {},
+        "scene_depth_camera": {},
         "collide_field": {},
         "scene_depth_of_camera": {
           "godot": ["scene_depth_smoke"],

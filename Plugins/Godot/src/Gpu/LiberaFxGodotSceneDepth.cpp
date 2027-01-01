@@ -8,6 +8,7 @@
 #include "Shaders/LiberaSceneDepth.h"
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/compositor.hpp>
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/rd_uniform.hpp>
 #include <godot_cpp/classes/render_scene_buffers_rd.hpp>
 #include <godot_cpp/classes/render_scene_data.hpp>
@@ -122,6 +123,8 @@ bool sceneDepthRows(const SpawnableHost& host, const float draw[16], float rows[
 
 bool setSceneDepthForTest(const PackedFloat32Array& depth, int width, int height, const Transform3D& worldToView, float p00, float p11)
 {
+    kLbSceneDepth().given = false;
+    if (width == 0) return true; // the cameras count again
     auto* rd = device();
     if (!rd || width <= 0 || height <= 0 || depth.size() != int64_t(width) * height || !ensureTexture(*rd, width, height)) return false;
     auto bytes = PackedByteArray{};
@@ -132,28 +135,46 @@ bool setSceneDepthForTest(const PackedFloat32Array& depth, int width, int height
     state.worldToView = worldToView;
     state.p00 = p00;
     state.p11 = p11;
-    state.supplied = true;
+    state.given = true;
     return true;
 }
 
+// The effects of a camera, from which the capture is taken away: the camera may go on drawing, for another view.
+static TypedArray<CompositorEffect> withoutCapture(const Ref<Compositor>& compositor)
+{
+    if (compositor.is_null()) return {};
+    auto effects = compositor->get_compositor_effects();
+    for (auto i = effects.size(); i-- > 0;)
+        if (Object::cast_to<LiberaSceneDepthEffect>(effects[i].operator Object*())) effects.remove_at(i);
+    compositor->set_compositor_effects(effects);
+    return effects;
+}
+
+// All readers share one picture. It stays with the camera it has until no reader names that one any more (#566, as in Unity);
+// then the game shows another camera, whose depth counts from now on (#647).
 void ensureSceneDepthCapture(Viewport* viewport)
 {
-    if (kLbSceneDepth().supplied || !viewport) return;
-    auto* camera = viewport->get_camera_3d();
+    static auto captured = std::uint64_t{};
+    static auto lastNamed = std::uint64_t{};
+    auto* camera = kLbSceneDepth().given || !viewport ? nullptr : viewport->get_camera_3d();
     if (!camera) return;
+    const auto frame = Engine::get_singleton()->get_process_frames();
+    const auto same = camera->get_instance_id() == captured;
+    if (!same && captured && frame - lastNamed <= 1 && ObjectDB::get_instance(captured)) return;
+    lastNamed = frame;
+    if (same) return;
+    if (const auto* before = Object::cast_to<Camera3D>(ObjectDB::get_instance(captured))) withoutCapture(before->get_compositor());
+    captured = camera->get_instance_id();
     auto compositor = camera->get_compositor();
     if (compositor.is_null()) {
         compositor.instantiate();
         camera->set_compositor(compositor);
     }
-    auto effects = compositor->get_compositor_effects();
-    for (auto i = int64_t{}; i < effects.size(); ++i)
-        if (Object::cast_to<LiberaSceneDepthEffect>(effects[i].operator Object*())) { kLbSceneDepth().supplied = true; return; }
+    auto effects = withoutCapture(compositor);
     auto effect = Ref<LiberaSceneDepthEffect>{};
     effect.instantiate();
     effects.append(effect);
     compositor->set_compositor_effects(effects);
-    kLbSceneDepth().supplied = true;
 }
 
 LiberaSceneDepthEffect::LiberaSceneDepthEffect()

@@ -28,7 +28,7 @@ struct SceneDepthState final {
     godot::Transform3D worldToView; // view x right, y up, z forward
     float p00 = 0, p11 = 0; // both negative: the view has no perspective (#627)
     std::uint64_t generation = 0; // bumps when the texture is replaced
-    bool supplied = false;        // a capture effect or a test supplies the depth
+    bool given = false;           // by a test, which needs no camera
     bool valid() const { return texture.is_valid() && p00 * p11 > 0 && width > 0; }
 };
 SceneDepthState& kLbSceneDepth();
@@ -53,10 +53,10 @@ bool consumeCpuSceneDepth(CpuSceneDepthImage& out);
 // The rows of a texture slot that shows the picture, from Core; draw: the simulation in effect space. False, and zeros: there is no depth, and
 // nothing collides.
 bool sceneDepthRows(const SpawnableHost& host, const float draw[16], float rows[16]);
-// Tests: a linear depth image (row 0 at the top) seen by a view.
+// Tests: a linear depth image (row 0 at the top) seen by a view, or none any more (width 0).
 bool setSceneDepthForTest(const godot::PackedFloat32Array& depth, int width, int height, const godot::Transform3D& worldToView,
                           float p00, float p11);
-// Without a source, adds a LiberaSceneDepthEffect to the viewport's current camera.
+// The viewport's current camera gives the depth, through a LiberaSceneDepthEffect.
 void ensureSceneDepthCapture(godot::Viewport* viewport);
 void registerSceneDepthClasses();
 
