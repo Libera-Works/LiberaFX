@@ -24,7 +24,11 @@ internal static partial class LocalFieldTests
         var reach = graph.CreateNode(new("NamedRerouteDeclaration"), 200, 0);
         graph.SetParameter(reach, "name", JsonSerializer.SerializeToElement("reach"));
         Require(graph.TryConnectNodes(five, reach, out var error, "in"), "A name for the value: " + error);
+        var aim = graph.CreateNode(new("NamedRerouteDeclaration"), 200, 200);
+        graph.SetParameter(aim, "name", JsonSerializer.SerializeToElement("aim"));
+        Require(graph.TryConnectNodes(graph.CreateNode(new("ComposeVector3"), 0, 200), aim, out error, "in"), "A name for the vector: " + error);
         graph.EnterLocalFieldGraph([]);
+        OuterNamesHaveTheirType(graph);
         var window = new Window { Width = 900, Height = 600, Content = new LayerFlowView { DataContext = graph } };
         window.Show();
         try
@@ -82,6 +86,35 @@ internal static partial class LocalFieldTests
             try { SdfBaker.Bake(World(wire), sdf, null); Require(false, "A bake would freeze a wired number."); }
             catch (InvalidDataException problem) { Require(problem.Message.Contains("would freeze it", StringComparison.Ordinal), problem.Message); }
         Console.WriteLine("Numbers of Field cards in the editor: pins, choice, names, formulas, Carina, undo and bakes passed.");
+    }
+
+    // A name of the graph around has one type, which no wire here changes: "reach" is a number, "aim" a vector.
+    private static void OuterNamesHaveTheirType(GraphWorkspaceViewModel graph)
+    {
+        GraphNodeViewModel Node(string kind) => graph.CreateNode(new(kind), 0, 0);
+        void Wire(GraphNodeViewModel from, GraphNodeViewModel to, string pin, bool fits, string what)
+        {
+            Require(graph.TryConnectNodes(from, to, out var error, pin) == fits, $"{what} must be {(fits ? "taken" : "refused")}: {error}");
+            Require(fits || error?.Contains("Vector3", StringComparison.Ordinal) == true, $"{what}: the reason names the types: {error}");
+        }
+        GraphNodeViewModel reach = graph.CreateNamedUsage("reach", 0, 0), aim = graph.CreateNamedUsage("aim", 0, 0), push = Node("WorldFieldPublishAttractor");
+        Wire(aim, push, "direction", true, "A vector into a vector");
+        Wire(aim, push, "radius", false, "A vector into a number");
+        Wire(reach, push, "radius", true, "A number into a number");
+        // Behind a further reroute as without one.
+        var reroute = Node("Reroute");
+        Wire(aim, reroute, "in", true, "A vector into a reroute");
+        Wire(reroute, push, "strength", false, "A vector through a reroute into a number");
+        Wire(reroute, push, "offset", true, "A vector through a reroute into a vector");
+        // A node that takes its type from its wires: open before the name is connected, a vector after it.
+        var sum = graph.CreateNode(GraphNodeKind.Add, isPolymorphic: true);
+        Require(graph.OutputTypes(sum, null).Contains("FloatX4"), "A sum without wires can have any type: " + string.Join(" ", graph.OutputTypes(sum, null)));
+        Wire(aim, sum, "a", true, "A vector into a sum");
+        Require(sum.PortType == "FloatX3" && graph.OutputTypes(sum, null) is ["FloatX3"], $"The sum is a vector and not open: {sum.PortType}, {string.Join(" ", graph.OutputTypes(sum, null))}");
+        Wire(reach, sum, "b", true, "A number into the other pin of the sum");
+        Require(sum.PortType == "FloatX3", "The number spreads over the vector.");
+        Wire(sum, push, "strength", false, "The sum into a number");
+        foreach (var node in graph.Nodes.ToArray()) graph.DeleteNode(node);
     }
 
     private static GraphNodeSnapshot Made(string kind) => GraphNodeDefinition.ByKind[new(kind)] is var definition

@@ -388,8 +388,8 @@ public sealed partial class GraphWorkspaceViewModel
             connection.Target == select && connection.TargetPortId != replaced && SelectSchema.IsValuePort(connection.TargetPortId));
         if (SelectSchema.IsNode(target.BaseDefinition.Kind) && SelectSchema.Accepts(target.Definition, targetPortId, sourceType,
                 Untyped(target, targetPortId) && scene.Connections.Where(connection => connection.Source == target).All(connection =>
-                    connection.Target.IsAnyReroute || InputEnd(scene, connection.Target, connection.TargetPortId) is { } next &&
-                        WireTypes.MayFit([sourceType], next.Node.BaseDefinition.Kind, next.Node.IsPolymorphic, next.Port, next.PortType, PictureGroups.IsPicture(CurrentPlace))))) return true;
+                    connection.Target.IsAnyReroute || InputEnd(scene, connection.Target, connection.TargetPortId) is { Node: { } taker } next &&
+                        WireTypes.MayFit([sourceType], taker.BaseDefinition.Kind, taker.IsPolymorphic, next.Port, next.PortType, PictureGroups.IsPicture(CurrentPlace))))) return true;
         return SelectSchema.IsNode(source.BaseDefinition.Kind) && !target.IsAnyReroute && SelectSchema.Carries(targetType) &&
             Untyped(source, null) && !scene.Connections.Any(connection => connection.Source == source) &&
             target.Definition.GetInputPortCategory(targetPortId) == GraphPortCategory.Parameter;
@@ -571,11 +571,12 @@ public sealed partial class GraphWorkspaceViewModel
             ? value.GetString()?.Trim()
             : null;
 
-    /// <summary>A real port at one end of a wire, with the type that it has now.</summary>
-    private readonly record struct WireEnd(GraphNodeViewModel Node, string? Port, bool IsOutput)
+    /// <summary>What a wire ends at: a real port, with the type that it has now, or the value of a name of the graph around. That one has no node
+    /// here (<paramref name="Node"/> is null), gives a value and keeps its type <paramref name="Outer"/> whatever is connected.</summary>
+    private readonly record struct WireEnd(GraphNodeViewModel? Node, string? Port, bool IsOutput, (GraphPortCategory Category, string Type) Outer = default)
     {
-        public GraphPortCategory Category => IsOutput ? Node.Definition.GetOutputPortCategory(Port) : Node.Definition.GetInputPortCategory(Port);
-        public string PortType => (IsOutput ? Node.Definition.GetOutputPortType(Port) : Node.Definition.GetInputPortType(Port)) ?? Node.PortType;
+        public GraphPortCategory Category => Node is null ? Outer.Category : IsOutput ? Node.Definition.GetOutputPortCategory(Port) : Node.Definition.GetInputPortCategory(Port);
+        public string PortType => Node is null ? Outer.Type : (IsOutput ? Node.Definition.GetOutputPortType(Port) : Node.Definition.GetInputPortType(Port)) ?? Node.PortType;
     }
 
     private static WireEnd? OutputEnd(WireScene scene, GraphNodeViewModel node, string? port) => node.IsAnyReroute ? ResolveReroutePort(scene, node) : new(node, port, true);
@@ -589,13 +590,14 @@ public sealed partial class GraphWorkspaceViewModel
     {
         var gives = TypesOf(scene, source);
         var picture = PictureGroups.IsPicture(CurrentPlace);
-        return target.IsOutput ? gives.Any(type => TypesOf(scene, target).Any(other => WireTypes.Fits(type, other, target.Node.BaseDefinition.Kind, false, null, picture)))
-            : WireTypes.MayFit(gives, target.Node.BaseDefinition.Kind, target.Node.IsPolymorphic, target.Port, target.PortType, picture);
+        // Two outputs meet where a name or a reroute has its value already; no pin of a node takes part there.
+        return target is { IsOutput: false, Node: { } taker } ? WireTypes.MayFit(gives, taker.BaseDefinition.Kind, taker.IsPolymorphic, target.Port, target.PortType, picture)
+            : gives.Any(type => TypesOf(scene, target).Any(other => WireTypes.Fits(type, other, default, false, null, picture)));
     }
 
-    private static IEnumerable<string> TypesOf(WireScene scene, WireEnd end) => !end.IsOutput
-        ? WireTypes.OfInput(end.Node.BaseDefinition.Kind, end.Node.IsPolymorphic, end.Port, end.PortType)
-        : IsOpen(scene, end.Node) && GraphPolymorphism.TryFamily(end.Node.BaseDefinition.Kind, out var family)
+    private static IEnumerable<string> TypesOf(WireScene scene, WireEnd end) => end.Node is not { } node ? [end.PortType] : !end.IsOutput
+        ? WireTypes.OfInput(node.BaseDefinition.Kind, node.IsPolymorphic, end.Port, end.PortType)
+        : IsOpen(scene, node) && GraphPolymorphism.TryFamily(node.BaseDefinition.Kind, out var family)
             ? family.Variants.Values.Select(variant => variant.GetOutputPortType(end.Port) ?? variant.PortType).Distinct() : [end.PortType];
 
     /// <summary>The types that an output can have, for a list of nodes that could follow it.</summary>
@@ -612,13 +614,13 @@ public sealed partial class GraphWorkspaceViewModel
         foreach (var port in family.DomainInputs)
         {
             var wire = scene.Connections.FirstOrDefault(item => item.Target == node && item.TargetPortId == port);
-            if (wire.Source is null || OutputEnd(scene, wire.Source, wire.SourcePortId) is not { IsOutput: true } given || IsOpen(scene, given.Node, visited)) open = true;
+            if (wire.Source is null || OutputEnd(scene, wire.Source, wire.SourcePortId) is not { IsOutput: true } given || given.Node is { } giver && IsOpen(scene, giver, visited)) open = true;
             else if (given.PortType != GraphPolymorphism.ScalarType) return false;
         }
         return open;
     }
 
-    /// <summary>The first real port in the chain of a reroute.</summary>
+    /// <summary>The first real port in the chain of a reroute, or the name of the graph around that it reads.</summary>
     private static WireEnd? ResolveReroutePort(
         WireScene scene, GraphNodeViewModel node, HashSet<Guid>? visited = null)
     {
@@ -633,7 +635,7 @@ public sealed partial class GraphWorkspaceViewModel
             {
                 return declared;
             }
-            if (declaration is null && node.OuterName(usageName) is { } outer) return (outer.Category, outer.Type, false);
+            if (declaration is null && node.OuterName(usageName) is { } outer) return new(null, null, true, outer);
         }
         foreach (var edge in scene.Connections)
         {
