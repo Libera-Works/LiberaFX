@@ -52,8 +52,6 @@ struct LIBERATESTS_API FLiberaGpuVerification
     static TOptional<int32> Deliveries(const ULiberaGpuEffectRuntime& runtime, liberafx::gpu::GpuSourceKind kind);
     // The read-backs of publish `index`.
     static liberafx::gpu::Readback::Counts PointSetCounts(const ULiberaGpuEffectRuntime& runtime, int32 index);
-    // From the simulation's space to the host, relative to the emitter.
-    static const FMatrix44f& DrawTransform(const ULiberaGpuEffectRuntime& runtime) { return runtime.DrawTransform; }
     static TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>& State(ULiberaGpuEffectRuntime& runtime) { return runtime.State; }
 };
 #endif

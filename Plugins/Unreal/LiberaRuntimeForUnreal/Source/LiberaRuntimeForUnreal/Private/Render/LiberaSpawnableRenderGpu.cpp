@@ -78,7 +78,6 @@ bool FLiberaSpawnableRenderState::FImpl::RegisterGpuScope(const FInstance& insta
         GpuScopes.Add(FLiberaScopedGpuKey{instance.Container, instance.Id, instance.GpuRuntimeNodeIds[index]},
             instance.Gpu[index].Get());
     }
-    PendingGpuDispatches.Reserve(GpuScopes.Num());
     return true;
 }
 
@@ -94,10 +93,6 @@ void FLiberaSpawnableRenderState::FImpl::RetireScope(FGuid container, int64 inst
         {
             GpuScopes.Remove(FLiberaScopedGpuKey{container, instance, system});
         }
-        PendingGpuDispatches.RemoveAll([&](const auto& dispatch)
-        {
-            return dispatch.Key.Container == container && dispatch.Key.Instance == instance;
-        });
         GpuBytes -= Instances[index]->Definition->GpuBytes;
         // FInstance stops its own runtimes. Their scope/admission closes
         // now; actual GPU producer/source/consumer fences still own all
@@ -348,6 +343,8 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         }
         return true;
     }
+    definition.GpuPayload = shared;
+    definition.GpuBytes = liberafx::gpu::scopeBytes(payload);
     for (const auto& packaged : payload.programs)
     {
         // #132: the strip pass draws into the scene only. Under a Render Texture target a ribbon without a material becomes a
@@ -388,47 +385,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         auto asset = FLiberaGpuEffect::Create(owner,
             [this](const FString& identity) { return Resolve<UTexture2D>(identity, ELiberaPackageResourceKind::Texture); }, error);
         if (!asset) return Fail(TEXT("GPU program rejected: ") + error);
-        auto registers = uint64{};
-        auto packetBytes = uint64{};
-        for (const auto& kernel : program.kernels)
-        {
-            registers = FMath::Max(registers, uint64(kernel.registers));
-            packetBytes += kernel.packet.size();
-        }
-        auto topologyBytes = uint64{};
-        for (const auto& draw : program.topologyDraws)
-        {
-            const auto points = uint64(draw.pointCapacity(program.capacity));
-            // #341: the value rows behind the points, their copy for the material and those of the trail points.
-            topologyBytes += points * (52 + draw.valueRows * 32ull) + 64 +
-                // #409: with Interpolate the build writes a set of its own, and each of its points a word of where its strip starts.
-                (draw.subdivisions > 1 ? uint64(draw.builtCapacity(program.capacity)) * (56 + draw.valueRows * 16ull) + 32 : 0) +
-                (draw.rule == lbgpu::TopologyRule::Trail ? uint64(program.capacity) * (draw.trailPoints * (3ull + draw.valueRows) * 16 + 16) : 16);
-        }
-        // W6-3: the cell table and its readback ring (GpuFieldReadback.OwnedBytes).
-        if (program.fieldSource) topologyBytes += (16 + uint64(program.fieldSource->slots) * 20) * 4;
-        // #120: each Particle Field's grid and its readback ring (GpuParticleFieldBinding.OwnedBytes).
-        for (const auto& field : program.particleFields) topologyBytes += uint64(field.dims[0]) * field.dims[1] * field.dims[2] * 16 * 4;
-        // #140: each published Point Set's snapshot and its readback ring.
-        for (const auto& publish : program.pointSetPublishes)
-            topologyBytes += (uint64(publish.regionWords) * 4 + publish.scratchWords) * 4;
-        const auto requiredBytes = uint64(program.capacity) * (liberafx::gpu::gpuParticleBytes(program.particleLayout) + registers * 4) + packetBytes + topologyBytes; // #225: register words
-        if (requiredBytes > FLiberaGpuEffect::MaximumGpuBytes - definition.GpuBytes)
-            return Fail(TEXT("GPU scope exceeds the 256 MiB budget."));
-        definition.GpuBytes += requiredBytes;
         definition.Gpu.Add(MoveTemp(asset));
-        // The render configuration's bindings of this program.
-        if (program.drawMatrix) definition.GpuDrawTransforms.Add(id, Rows(*program.drawMatrix));
-        if (program.emitterMatrix) definition.GpuEmitterTransforms.Add(id, Rows(*program.emitterMatrix));
-        if (program.discontinuity)
-        {
-            auto& rows = definition.GpuDiscontinuity.Add(id);
-            for (const auto& row : *program.discontinuity) rows.Add(Guid(row));
-        }
-        if (program.burstTrigger)
-            definition.GpuBurstTriggers.Add(id, TPair<FGuid, FGuid>(Guid(program.burstTrigger->countNode), Guid(program.burstTrigger->valueNode)));
-        if (program.dynamicSpawnRate)
-            definition.GpuSpawnRates.Add(id, TPair<FGuid, int32>(Guid(program.spawnRateSource), int32(program.spawnRateComponent)));
     }
     for (const auto& fluid : payload.fluids2D)
     {
@@ -441,10 +398,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
             program.Texture = TStrongObjectPtr<UTexture2D>(Resolve<UTexture2D>(path, ELiberaPackageResourceKind::Texture));
             if (!program.Texture) return Fail(TEXT("Flow Map texture not found or wrong type: ") + path);
         }
-        const auto fluidBytes = uint64(fluid.settings.width) * fluid.settings.height * 144;
-        if (fluidBytes > FLiberaGpuEffect::MaximumGpuBytes - definition.GpuBytes)
-            return Fail(TEXT("GPU fluid scope exceeds the 256 MiB buffer and texture budget."));
-        definition.GpuBytes += fluidBytes;
         if (fluid.drawMatrix) definition.GpuDrawTransforms.Add(program.NodeId, Rows(*fluid.drawMatrix));
         definition.FluidPrograms.Add(MoveTemp(program));
     }
@@ -453,17 +406,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
         auto program = FFluid3DProgram{};
         program.NodeId = Guid(volume.nodeId);
         program.From = {shared, &volume};
-        // Fluid3DCompiler.OwnedBytes: seven float4 grids, the two-float4 Published buffer, the nodes,
-        // the light grid of a lit fluid, and the World Field cell table with its readback ring.
-        auto volumeBytes = liberafx::gpu::fluid3DCellCount(volume.settings) * 144 + liberafx::gpu::kLbFluid3DNodeVectors * 16 +
-            liberafx::gpu::fluid3DLightBytes(volume.settings);
-        if (volume.fieldSource) volumeBytes += (16 + uint64(volume.fieldSource->slots) * 20) * 4;
-        for (const auto& events : volume.surfaceEvents) // #399: the records of the points and each set's snapshot
-            volumeBytes += uint64(events.publish.slots) * liberafx::gpu::kLbGpuFullParticleBytes +
-                (uint64(events.publish.regionWords) + events.publish.scratchWords) * 4;
-        if (volumeBytes > FLiberaGpuEffect::MaximumGpuBytes - definition.GpuBytes)
-            return Fail(TEXT("GPU Fluid 3D scope exceeds the 256 MiB buffer budget."));
-        definition.GpuBytes += volumeBytes;
         if (volume.drawMatrix) definition.GpuDrawTransforms.Add(program.NodeId, Rows(*volume.drawMatrix));
         definition.Fluid3DPrograms.Add(MoveTemp(program));
     }
@@ -528,16 +470,16 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpu(const liberafx::host::EffectPla
 
 bool FLiberaSpawnableRenderState::FImpl::ReadGpuDrawTransform(const FDefinition& definition, FGuid nodeId,
     FGuid container, int64 instance,
-    FMatrix44f& matrix, bool& connected, bool emitterBinding, bool effectSpace, int32 fixedStep)
+    FMatrix44f& matrix, bool& connected)
 {
-    const auto* rows = (emitterBinding ? definition.GpuEmitterTransforms : definition.GpuDrawTransforms).Find(nodeId);
+    const auto* rows = definition.GpuDrawTransforms.Find(nodeId);
     if (!rows)
     {
         matrix = FMatrix44f::Identity;
         connected = false;
         return true;
     }
-    if (!rows || rows->Num() != 4)
+    if (rows->Num() != 4)
         return Fail(TEXT("GPU draw Matrix binding is incomplete."));
     connected = true;
     matrix = FMatrix44f::Identity;
@@ -546,139 +488,38 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuDrawTransform(const FDefinition&
     {
         auto value = FVector4{};
         auto width = int32{};
-        const auto result = host.ReadValue((*rows)[row], value, width, fixedStep);
+        const auto result = host.ReadValue((*rows)[row], value, width);
         if (result != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
             return Fail(TEXT("GPU draw Matrix row could not be read as a finite FloatX4 from its matching scope."));
         for (auto column = 0; column < 4; ++column)
             matrix.M[row][column] = static_cast<float>(value[column]);
     }
-    if (!emitterBinding && !effectSpace) matrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed()) * matrix;
+    matrix = FMatrix44f(Owner.EffectToHostMatrix().GetTransposed()) * matrix;
     return true;
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadGpuEffectValues(const FDefinition& definition, FGuid nodeId,
-    FGuid container, int64 instance, FLiberaGpuEffectValues& values, int32 fixedStep)
+bool FLiberaSpawnableRenderState::FImpl::MakeGpuFrame(liberafx::SpawnableHost& host)
 {
-    values = FLiberaGpuEffectValues{};
-    float births[FLiberaGpuEffectValues::BirthRowCount * 4];
-    const auto host = Owner.AccessHost(container, instance);
-    if (host && host->gpuBirthSpread(host.Scope, FLiberaNodeBytes(nodeId), static_cast<uint32>(FMath::Max(fixedStep, 0)), births)) // #437
-        for (auto row = 0; row < FLiberaGpuEffectValues::BirthRowCount; ++row)
-            values.Births[row] = FVector4f(births[row * 4], births[row * 4 + 1], births[row * 4 + 2], births[row * 4 + 3]);
-    const auto* rows = definition.GpuDiscontinuity.Find(nodeId);
-    if (!rows) return true;
-    if (rows->Num() != FLiberaGpuEffectValues::RowCount)
-        return Fail(TEXT("GPU Owner Discontinuity binding is incomplete."));
-    for (auto row = 0; row < FLiberaGpuEffectValues::RowCount; ++row)
+    auto result = GpuFrames->begin();
+    if (result == liberafx::Result::Busy)
     {
-        auto value = FVector4{};
-        auto width = int32{};
-        const auto result = host.ReadValue((*rows)[row], value, width, fixedStep);
-        if (result != ELiberaRuntimeResult::Ok || width != 4 || !Finite(value))
-            return Fail(TEXT("GPU Owner Discontinuity row could not be read as a finite FloatX4 from its matching scope."));
-        values.Rows[row] = FVector4f(float(value.X), float(value.Y), float(value.Z), float(value.W));
+        ULiberaGpuEffectRuntime::FinishFrames(); // the render thread is eight frames behind, as in a test that never draws
+        result = GpuFrames->begin();
     }
-    return true;
+    if (result != liberafx::Result::Ok) return Fail(TEXT("The GPU frame of the effect cannot be made."), ToLiberaResult(result));
+    auto input = LiberaGpuFrameInput{};
+    input.structSize = sizeof input;
+    auto why = std::string{};
+    result = host.fillGpuFrame(*GpuFrames, input, &why);
+    GpuFrames->end();
+    return result == liberafx::Result::Ok || Fail(UTF8_TO_TCHAR(why.c_str()), ToLiberaResult(result));
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ValidatePendingGpuDispatches()
-{
-    auto scheduled = TSet<FLiberaScopedGpuKey>{};
-    for (const auto& dispatch : PendingGpuDispatches)
-    {
-        const auto runtime = GpuScopes.Find(dispatch.Key);
-        const auto definition = Definitions.Find(dispatch.Key.Container);
-        if (!dispatch.Key.IsValid() || !runtime || !IsValid(*runtime) || scheduled.Contains(dispatch.Key))
-        {
-            return Fail(TEXT("GPU frame contains a missing or duplicate scoped producer: ") + dispatch.Key.Describe());
-        }
-        if (!definition)
-        {
-            return Fail(TEXT("GPU staged system lost its prepared definition: ") + dispatch.Key.Describe());
-        }
-        scheduled.Add(dispatch.Key);
-    }
-    if (scheduled.Num() != GpuScopes.Num())
-    {
-        return Fail(TEXT("GPU frame omitted an owned system; no producer was submitted."));
-    }
-    return true;
-}
-
-bool FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
+void FLiberaSpawnableRenderState::FImpl::IssueGpuFrame()
 {
     check(IsInGameThread());
-    // #250: a fixed-step effect that interpolates draws its GPU particles between the step before the last and the last
-    // step: the particles are copied just before the frame's last step and mixed by the clock's alpha after it.
-    const auto playing = Owner.AccessHost();
-    const auto fixedStep = playing && playing->fixedStepInfo().stepSeconds > 0;
-    const auto renderBlend = fixedStep ? Owner.ReadRenderBlend() : -1.0f;
-    // #274: the steps of systems of one template are recorded together (one pass per kernel), before the models read
-    // them: round k holds the k-th step of every system and is recorded when the round ends, so a #250 copy taken before
-    // a system's last step sees its step before.
-    struct FBatchScope
-    {
-        bool bOpen = true;
-        FBatchScope() { ULiberaGpuEffectRuntime::BeginGpuBatch(); }
-        void End() { if (bOpen) ULiberaGpuEffectRuntime::EndGpuBatch(); bOpen = false; }
-        ~FBatchScope() { End(); }
-    };
-    auto rounds = int32{1};
-    for (const auto& dispatch : PendingGpuDispatches)
-    {
-        if (dispatch.bClearBursts) GpuScopes.FindChecked(dispatch.Key)->ClearPendingBursts();
-        rounds = FMath::Max(rounds, dispatch.Steps.Num());
-    }
-    for (auto round = 0; round < rounds; ++round)
-    {
-        // #140: every GPU Point Set source's snapshot is recorded before any system of the round steps. CPU readers get that of
-        // the last step (#562).
-        static auto earlier = TArray<ULiberaGpuEffectRuntime*>{}; // game thread; they keep their memory (#388)
-        static auto lasts = TArray<ULiberaGpuEffectRuntime*>{};
-        for (const auto& dispatch : PendingGpuDispatches)
-        {
-            if (round >= FMath::Max(dispatch.Steps.Num(), dispatch.bSteps ? 0 : 1)) continue;
-            const auto runtime = GpuScopes.FindChecked(dispatch.Key);
-            if (!runtime->WantsStep(dispatch.bSteps ? dispatch.Steps[round].Delta : dispatch.Delta)) continue; // its events wait for its next step
-            (round + 1 < dispatch.Steps.Num() ? earlier : lasts).Add(runtime);
-        }
-        ULiberaGpuEffectRuntime::RecordPointSetSnapshots(earlier, false);
-        ULiberaGpuEffectRuntime::RecordPointSetSnapshots(lasts, true);
-        earlier.Reset();
-        lasts.Reset();
-        FBatchScope batch;
-        for (const auto& dispatch : PendingGpuDispatches)
-        {
-            const auto runtime = GpuScopes.FindChecked(dispatch.Key);
-            if (dispatch.bSteps)
-            {
-                // #147: one simulation per fixed step, each with its own burst and spawn rate.
-                if (round >= dispatch.Steps.Num()) continue;
-                const auto& step = dispatch.Steps[round];
-                const auto last = round + 1 == dispatch.Steps.Num();
-                runtime->SetWorldFieldData(step.WorldFields);
-                if (!runtime->SetEmitterTransform(step.Emitter) || !runtime->SetEffectValues(step.Effect))
-                    return Fail(runtime->LastError, ELiberaRuntimeResult::InvalidArgument);
-                if (step.Burst > 0) runtime->QueueBurst(step.Burst);
-                if (step.SpawnRate >= 0 && !runtime->SetDynamicSpawnRate(step.SpawnRate))
-                    return Fail(runtime->LastError, ELiberaRuntimeResult::InvalidArgument);
-                if (renderBlend >= 0 && last) runtime->CaptureRenderPrevious(); // #250
-                if (runtime->WantsStep(step.Delta)) runtime->Tick(step.Delta, step.EmissionDelta);
-                if (last) runtime->SetRenderBlend(renderBlend);
-                continue;
-            }
-            if (round != 0) continue;
-            if (dispatch.Burst > 0)
-            {
-                runtime->QueueBurst(dispatch.Burst);
-            }
-            if (runtime->WantsStep(dispatch.Delta)) runtime->Tick(dispatch.Delta, dispatch.EmissionDelta); // in a pause the burst waits
-            if (fixedStep) runtime->SetRenderBlend(renderBlend); // #250: a frame without a step mixes by the new alpha
-        }
-    }
-    PendingGpuDispatches.Reset();
-    WriteGpuModels();
-    return true;
+    ULiberaGpuEffectRuntime::SubmitFrame(GpuFrames);
+    WriteGpuModels(); // after the steps, which they read
 }
 
 // GpuIndex counts the definition's particle programs; the instance's runtimes put fluids first.

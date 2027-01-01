@@ -1630,7 +1630,7 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Public/Gpu/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderGpu.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderGpuWrite.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGpuFrameBoundary.h",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFrames.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaGpuScopeRetirement.h",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaScopedGpuKey.h",
         "Plugins/Godot/src/Gpu/LiberaFxGodotGpu.cpp",
@@ -1678,7 +1678,6 @@
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaSavedPackageTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Gpu/LiberaGpuRuntimeTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaScopedGpuKeyTests.cpp",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaGpuFrameBoundaryTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaGpuScopeRetirementTests.cpp",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaTests/Private/Runtime/LiberaSpawnableGpuTests.cpp",
         "Plugins/Godot/Tests/gpu_canonical.gd",
@@ -1743,11 +1742,6 @@
           "unreal": ["Libera.GPU.Program.StepsAndTextures", "Libera.Runtime.SavedPackage.Write", "Libera.Runtime.SavedPackage.PlaysInTheNextEditor"],
           "byHand": "each engine's own importer and assets",
           "without": {"godot": "the package is a file, no asset of it is saved", "unity": "the importer makes the asset of the package file each time"}
-        },
-        "render_thread_boundary": {
-          "unreal": ["Libera.Runtime.Gpu.FrameBoundary"],
-          "byHand": "runs in the engine's own threads and frame",
-          "without": {"godot": "Unreal render thread", "unity": "Unreal render thread"}
         }
       },
       "alsoAsks": ["gpu_arithmetic", "node_pack_sample", "birth_slots"],
@@ -2256,7 +2250,7 @@
         "Plugins/Unity/Runtime/Gpu/LiberaGpuParticleRuntime.Blend.cs",
         "Tests/FixedStepFixtures.cs",
         "Tests/FixedStepRibbonFixtures.cs",
-        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeForUnreal/Private/Render/LiberaSpawnableRenderFixedStep.cpp",
+        "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/Private/LiberaGpuFrames.cpp",
         "Plugins/Unity/Runtime/Components/LiberaFxEffect.FixedStep.cs"
       ],
       "dependsOn": ["spawn-timing", "lifecycle-signals"],

@@ -161,6 +161,29 @@ TSharedRef<FLiberaGpuState, ESPMode::ThreadSafe> TestState(float movement)
     state->Flow = {spawn, update};
     return state;
 }
+
+// A step as Core would write it, for a program of no effect.
+struct FTestStep
+{
+    explicit FTestStep(const FLiberaGpuState& state, uint32 births = 0, float delta = 0)
+    {
+        auto values = liberafx::gpu_work::ParticleStepInput{};
+        values.capacity = uint32(state.Capacity);
+        values.spawnCount = births;
+        values.clearEvents = 1;
+        values.deltaTime = delta;
+        for (auto lane = 0; lane < 4; ++lane) values.emitterRows[lane][lane] = 1;
+        values.fieldMappings = Mappings;
+        FMemory::Memcpy(&Step.values, &values, sizeof values);
+        Frame.mappings = Mappings;
+    }
+    FLiberaGpuStep Get() const { return {&Frame, &Step}; }
+
+private:
+    LiberaGpuFrame Frame{};
+    LiberaGpuFrameStep Step{};
+    float Mappings[liberafx::gpu::kLbGpuFieldMappingRowCount * 4]{};
+};
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLiberaGpuScopeLifetimeTest,
@@ -217,20 +240,6 @@ bool FLiberaGpuScopeLifetimeTest::RunTest(const FString& parameters)
         mutate();
         TestFalse(label, ticket.isCurrent());
     };
-    expectScopeRevoked(TEXT("Emitter configuration revokes pending scope work"), [&]()
-    {
-        TestTrue(TEXT("Emitter configuration accepted"), runtime->ConfigureEmitter(7));
-    });
-    expectScopeRevoked(TEXT("Dynamic rate revokes pending scope work"), [&]()
-    {
-        TestTrue(TEXT("Dynamic rate accepted"), runtime->SetDynamicSpawnRate(5));
-    });
-    expectScopeRevoked(TEXT("Emitter Matrix revokes pending scope work"), [&]()
-    {
-        TestTrue(TEXT("Emitter Matrix accepted"), runtime->SetEmitterTransform(FMatrix44f::Identity));
-    });
-    expectScopeRevoked(TEXT("Queued burst revokes pending scope work"), [&]() { runtime->QueueBurst(1); });
-    expectScopeRevoked(TEXT("Clearing a burst revokes pending scope work"), [&]() { runtime->ClearPendingBursts(); });
     expectScopeRevoked(TEXT("Pause revokes pending scope work"), [&]() { runtime->Pause(); });
     expectScopeRevoked(TEXT("A failed reset still aborts pending scope work"), [&]()
     {
@@ -292,18 +301,13 @@ bool FLiberaGpuInterpreterReadbackTest::RunTest(const FString& parameters)
                 readback.Unlock();
             }
         };
-        FLiberaGpuFrame frame;
-        frame.SpawnCount = 1;
-        frame.Delta = 0.5f;
-        first->Dispatch(commandList, frame);
+        first->Dispatch(commandList, FTestStep(*first, 1, 0.5f).Get());
         read(first, result[0]);
-        edited->Dispatch(commandList, frame);
+        edited->Dispatch(commandList, FTestStep(*edited, 1, 0.5f).Get());
         read(edited, result[1]);
-        frame.SpawnCount = 0; // else the same birth again: the step of 0 of a new particle, and no age
-        first->Dispatch(commandList, frame);
+        first->Dispatch(commandList, FTestStep(*first, 0, 0.5f).Get()); // with the birth again it would be new: a step of 0, and no age
         read(first, result[2]);
-        frame.Delta = 2; // the Lifetime
-        first->Dispatch(commandList, frame);
+        first->Dispatch(commandList, FTestStep(*first, 0, 2).Get()); // the Lifetime
         read(first, result[3]);
     });
     FlushRenderingCommands();
@@ -419,8 +423,7 @@ bool LiberaGpuEvaluateReferences(const TArray<FTestKernel>& kernels, const FStri
             state->ParticleResources->Registers = graph.ConvertToExternalBuffer(registers);
             graph.Execute();
         }
-        FLiberaGpuFrame frame;
-        state->Dispatch(commandList, frame);
+        state->Dispatch(commandList, FTestStep(*state).Get());
         FRHIGPUBufferReadback readback(TEXT("LiberaGpu.CanonicalReference"));
         FRDGBuilder graph(commandList);
         auto bytes = outputs.Num() * state->ParticleBytes();

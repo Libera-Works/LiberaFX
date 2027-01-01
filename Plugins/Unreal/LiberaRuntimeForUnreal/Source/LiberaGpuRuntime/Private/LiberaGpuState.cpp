@@ -46,7 +46,7 @@ FLiberaGpuRenderView FLiberaGpuState::RenderView(const FMatrix& inverseView, con
     FLiberaGpuRenderView render;
     render.Step = &step;
     render.View = LiberaGpuRenderViewMatrix(inverseView, origin, bHasRenderBasis ? &RenderBasis : nullptr, &EffectOrigin);
-    render.Draw = EffectToHost.Inverse() * DrawTransform;
+    render.Draw = Draw;
     render.EffectToHost = EffectToHost;
     render.HostOrigin = HostOrigin;
     render.UnitsPerMetre = UnitsPerMetre;
@@ -87,12 +87,12 @@ void FLiberaGpuState::RestartFluid(FRHICommandListImmediate& commands)
     if (FluidField) FluidField->RemoveGrid();
 }
 
-void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& gpuFrame)
+void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields)
 {
     using namespace liberafx::gpu;
     using namespace liberafx::gpu_work;
     auto frame = Fluid2DFrame{};
-    if (!makeFluid2DFrame(FluidSettings, gpuFrame.Delta, frame)) return;
+    if (!makeFluid2DFrame(FluidSettings, delta, frame)) return;
     const auto needed = fluid2DNeedsStep(FluidWork, FluidSettings, FluidField ? FluidField->Source->readers() : 0u, FluidField && FluidField->Source->takeLost());
     if (!needed) return;
     if (FluidFields.Num() != kLbFluid2DFields || !FluidFields[0])
@@ -121,7 +121,7 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     auto inputs = TArray<FLiberaGpuWorkInput, TInlineAllocator<16>>{};
     const auto give = [&](const FLiberaGpuWorkInput& input) { return uint32(inputs.Add(input)); };
     auto step = Fluid2DStep{};
-    step.delta = gpuFrame.Delta;
+    step.delta = delta;
     // Domain metres -> surface units -> Unreal world -> effect.
     const auto domainToEffect = FLiberaGpuFluid2DConfiguration::DomainToEffect(FluidDomainToHost(), FluidEffectToHost, FluidSizeScale);
     auto matrix = std::array<double, 16>{};
@@ -140,8 +140,8 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     step.color = image(FluidColorOutput);
     if (auto* texture = FluidTexture.GetReference()) step.sourceMap = give({nullptr, nullptr, texture});
     step.sourceMapWhole = bFluidTextureWhole.load() || FluidSettings.model != 4 ? 1 : 0;
-    if (const auto* words = gpuFrame.WorldFields.Get(); FluidSettings.pushedBy >= 0 && words && !words->IsEmpty())
-        step.worldFields = give({AddLiberaGpuWorldFieldWords(graph, words, 0, FluidSettings.inLoop != 0, TEXT("LiberaFluid.WorldFields"), step.worldFieldWords)});
+    if (FluidSettings.pushedBy >= 0 && !worldFields.IsEmpty())
+        step.worldFields = give({AddLiberaGpuWorldFieldWords(graph, worldFields, 0, FluidSettings.inLoop != 0, TEXT("LiberaFluid.WorldFields"), step.worldFieldWords)});
     // Fluid Field (field-kinds.md §7.1): the coarse grids for its readers.
     if (FluidField)
     {
@@ -162,19 +162,19 @@ void FLiberaGpuState::DispatchFluid(FRHICommandListImmediate& commandList, const
     graph.Execute();
 }
 
-void FLiberaGpuState::Dispatch(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame)
+void FLiberaGpuState::StepFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields)
 {
-    if (bFluid2D)
+    if (Volume) Volume->Dispatch(commandList, delta, worldFields, Sources.IsEmpty() ? nullptr : Sources[0].get(), *ProfileName, FluidField.Get());
+    else DispatchFluid(commandList, delta, worldFields);
+}
+
+void FLiberaGpuState::Dispatch(FRHICommandListImmediate& commandList, const FLiberaGpuStep& step)
+{
+    if (!bFluid2D && !Volume)
     {
-        DispatchFluid(commandList, frame);
-        ++StepsRecorded;
+        DispatchParticles(commandList, step, ParticleResources);
         return;
     }
-    if (Volume)
-    {
-        Volume->Dispatch(commandList, frame.Delta, frame.WorldFields.Get(), Sources.IsEmpty() ? nullptr : Sources[0].get(), *ProfileName, FluidField.Get());
-        ++StepsRecorded;
-        return;
-    }
-    DispatchParticles(commandList, frame, ParticleResources);
+    StepFluid(commandList, step.Step->values.deltaTime, step.Words());
+    ++StepsRecorded;
 }

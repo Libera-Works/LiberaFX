@@ -9,7 +9,7 @@
 // #128: engine-wide GPU time for "stat gpu" (per effect GPU time is not measured: limit gpu-time-per-effect).
 DECLARE_GPU_STAT_NAMED(LiberaFxGpuFluid3D, TEXT("LiberaFX GPU Fluid 3D"));
 
-void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double delta, const TArray<uint32>* worldFieldWords,
+void FLiberaGpuFluid3D::Dispatch(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFieldWords,
     liberafx::gpu::GpuSource* cells, const TCHAR* profileName, FLiberaGpuFluidField* fluidField)
 {
     using namespace liberafx::gpu;
@@ -48,7 +48,7 @@ void FLiberaGpuFluid3D::Stop(FRHICommandListImmediate& commandList)
 }
 
 void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid3DFrame& frame, double delta,
-    const TArray<uint32>* worldFieldWords, liberafx::gpu::GpuSource* cells, const TCHAR* profileName, FLiberaGpuFluidField* fluidField)
+    TConstArrayView<uint32> worldFieldWords, liberafx::gpu::GpuSource* cells, const TCHAR* profileName, FLiberaGpuFluidField* fluidField)
 {
     using namespace liberafx::gpu;
     using namespace liberafx::gpu_work;
@@ -80,7 +80,7 @@ void FLiberaGpuFluid3D::AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid
                 sizeof(FVector4f), uint32(nodes.size()), nodes.data(), uint32(sizeof(nodes))));
         }
         step.nodes = give({graph.RegisterExternalBuffer(Nodes)});
-        if (worldFieldWords && !worldFieldWords->IsEmpty())
+        if (!worldFieldWords.IsEmpty())
             step.worldFields = give({AddLiberaGpuWorldFieldWords(graph, worldFieldWords, 0, Settings.inLoop != 0, TEXT("LiberaFluid3D.WorldFields"),
                 step.worldFieldWords)});
         // W6-3 for volumes: dense cells become World Field points while a Field takes the tags.

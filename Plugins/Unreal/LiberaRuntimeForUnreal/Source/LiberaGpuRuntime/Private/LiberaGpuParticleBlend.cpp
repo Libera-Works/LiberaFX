@@ -21,33 +21,28 @@ void FLiberaGpuState::CaptureRenderPrevious(FRHICommandListImmediate& commandLis
     graph.Execute();
 }
 
-void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time,
+void FLiberaGpuState::AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn,
     ELiberaGpuTopologyStage stage, int32 linkGroup)
 {
     if (Topologies.IsEmpty()) return;
-    // #92: topologies are built in effect world. #286: one Draw Matrix per point, the drawer's: a Direct Draw's card
-    // builds with its own Draw Matrix alone, any other card with this system's.
-    const auto systemDraw = EffectToHost.Inverse() * DrawTransform;
     for (auto& topology : Topologies)
     {
         // #469: the link topologies run inside the step, before their Constraint; every other topology after it.
         if ((topology.Draw->links != 0 ? int32(topology.Draw->group) : INDEX_NONE) != linkGroup) continue;
         if (topology.Draw->publishOnly && stage == ELiberaGpuTopologyStage::Frame) continue; // whole after its step
-        topology.PointsToEffect = topology.Draw->direct ? topology.OwnDraw : topology.OwnDraw * systemDraw;
-        AddLiberaGpuTopologyBuildPasses(graph, topology, particles, drawn, ParticleLayout, Capacity, time, stage, *ProfileName);
+        AddLiberaGpuTopologyBuildPasses(graph, topology, particles, drawn, ParticleLayout, Capacity, ScopeTime, stage, *ProfileName);
     }
 }
 
 void FLiberaGpuState::BlendRender(FRHICommandListImmediate& commandList, float alpha)
 {
-    bBlendsRender = true;
     MixParticles(commandList, alpha);
     const auto& resources = ParticleResources;
     if (Topologies.IsEmpty() || bFluid2D || Volume || Capacity <= 0 || !resources->Particles) return;
     // A system with topologies is never pooled (CanJoin), so both buffers start at its particle 0.
     FRDGBuilder graph(commandList);
     AddTopologyPasses(graph, graph.RegisterExternalBuffer(resources->Particles), graph.RegisterExternalBuffer(resources->DrawnParticles()),
-        ScopeTime, ELiberaGpuTopologyStage::Frame);
+        ELiberaGpuTopologyStage::Frame);
     graph.Execute();
 }
 
@@ -75,26 +70,3 @@ void FLiberaGpuState::MixParticles(FRHICommandListImmediate& commandList, float 
     graph.Execute();
     resources->bBlended = true;
 }
-
-void ULiberaGpuEffectRuntime::CaptureRenderPrevious()
-{
-    check(IsInGameThread());
-    if (!bIsPlaying || !State || State->bFluid2D || State->Volume) return;
-    if (LiberaGpuQueueBatchedRenderStep(State, FLiberaGpuBatchEntry::EKind::CapturePrevious, -1)) return; // #278
-    ENQUEUE_RENDER_COMMAND(LiberaGpuCaptureRenderPrevious)([state = State](FRHICommandListImmediate& commandList)
-    {
-        state->CaptureRenderPrevious(commandList);
-    });
-}
-
-void ULiberaGpuEffectRuntime::SetRenderBlend(float alpha)
-{
-    check(IsInGameThread());
-    if (!State || State->bFluid2D || State->Volume) return;
-    if (LiberaGpuQueueBatchedRenderStep(State, FLiberaGpuBatchEntry::EKind::Blend, alpha)) return; // #278
-    ENQUEUE_RENDER_COMMAND(LiberaGpuSetRenderBlend)([state = State, alpha](FRHICommandListImmediate& commandList)
-    {
-        state->BlendRender(commandList, alpha);
-    });
-}
-

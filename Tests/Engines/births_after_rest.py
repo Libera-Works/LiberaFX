@@ -18,7 +18,6 @@ def rest(effect: str, **roles) -> Scene:
 PLACES = {'cpu': ('cpu',), 'gpu': {'gpu': 0}, 'names': 'spread-births/spread-births.txt'}
 SCENES = {'on': rest('spread-births', **PLACES), 'off': rest('spread-births-off', **PLACES),
           'inherit': rest('stopped-births', cpu=('inherit',), gpu={'gpuInherit': 512}, names='spread-births/stopped-births.txt')}
-WITHOUT = {'unreal': 'it works out the way of the emitter itself until its step F2 of foundation 2 (#574)'}
 
 
 def check(records: dict[str, Record]) -> None:

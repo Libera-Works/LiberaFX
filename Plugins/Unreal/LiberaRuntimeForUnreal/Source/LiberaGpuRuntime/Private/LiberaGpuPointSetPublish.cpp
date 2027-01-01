@@ -1,6 +1,7 @@
 // GPU Point Set sources (#140, docs/design/gpu-point-set-sources.md): snapshot, install and readback of a published set.
 #include "LiberaGpuPointSetPublish.h"
 #include "LiberaGpuFluidField.h"
+#include "LiberaGpuState.h"
 #include "LiberaGpuTopology.h"
 #include "LiberaGpuWork.h"
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
@@ -45,7 +46,6 @@ void FLiberaGpuPointSetPublish::AddSnapshotPasses(FRDGBuilder& graph, FRDGBuffer
     given.Add({region, nullptr});
     given.Add({scratch, nullptr});
     const auto list = builder.view();
-    if (list.dispatchCount != 0) ++Snapshots; // #212; none while the system is stopped
     AddLiberaGpuWork(graph, list, given, nullptr, profileName);
 }
 
@@ -70,19 +70,20 @@ void FLiberaGpuPointSetPublish::Clear(FRDGBuilder& graph) const
     if (Region) AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(Region)), 0u);
 }
 
-FRDGBufferRef AddLiberaGpuWorldFieldUpload(FRDGBuilder& graph, const TArray<uint32>* words,
-    const TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>>& publishes, const TCHAR* profileName, uint32& wordCount)
+FRDGBufferRef AddLiberaGpuWorldFieldUpload(FRDGBuilder& graph, const FLiberaGpuStep& step, const TCHAR* profileName)
 {
-    const auto count = words ? uint32(words->Num()) : 0u;
-    // Words from 27's value on are written on the GPU (the GPU Point Set regions): never uploaded.
-    const auto tail = count > liberafx::point_set::kLbGpuTailWord ? (*words)[liberafx::point_set::kLbGpuTailWord] : 0u;
-    const auto uploaded = tail > 0 && tail < count ? tail : count;
+    const auto words = step.Words();
+    const auto uploaded = step.Step->worldFieldUpload;
+    auto wordCount = 0u; // the step's values have it
     auto buffer = AddLiberaGpuWorldFieldWords(graph, words, uploaded, false, TEXT("LiberaGpu.WorldFields"), wordCount);
-    if (uploaded < count)
+    if (uploaded < uint32(words.Num()))
     {
+        // #140: every set of the scope, those of its waters too (#399).
         RDG_EVENT_SCOPE(graph, "LiberaGpu.PointSetInstall");
-        for (const auto& publish : publishes)
-            if (publish) publish->AddInstallPass(graph, buffer, profileName);
+        const auto scope = step.Frame->systems[step.Step->system].scope;
+        for (auto index = 0u; index < step.Frame->systemCount; ++index)
+            if (step.Frame->systems[index].scope == scope)
+                for (const auto& publish : step.States[index]->PointSetPublishes) publish->AddInstallPass(graph, buffer, profileName);
     }
     return buffer;
 }

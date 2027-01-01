@@ -10,37 +10,20 @@
 #include "Misc/Optional.h"
 #include "Misc/ScopeLock.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
+#include "liberafx/engine/Gpu/LbGpuFrame.h"
 #include <atomic>
 
-struct FLiberaGpuFrame
+struct FLiberaGpuState;
+
+// A step of a frame of Core's (LbGpuFrame.h) on the render thread, to which the whole frame belongs until it is given back (LiberaGpuFrames.cpp).
+struct FLiberaGpuStep
 {
-    uint32 SpawnStart = 0;
-    uint32 SpawnCount = 0;
-    uint32 Seed = 0;
-    uint32 Frame = 0;
-    // #213: particles born before this frame (mod 2^32); the shader makes each newborn's id and Seed from it.
-    uint32 SpawnTotal = 0;
-    uint32 ConstraintSpawnTotal = 0; // gpu_work::constraintSpawnTotal after this step
-    uint32 Remembers = 0; // FLiberaGpuState::Remembers
-    float Delta = 0;
-    float Time = 0;
-    // #109: the gpu-particle QualityTier constant, tier + 1 (0 = not provided, the shader reads High).
-    uint32 QualityTier = 0;
-    FVector2f Finish = FVector2f::ZeroVector; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
-    std::array<float, liberafx::ScopeClock::kLbShared> Clock{}; // #562: ScopeClock::shared
-    float ScopeTime = 0; // #368: the seconds its scope has run: Time in its Render Graphs and topologies, not the time of the world
-    TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> EventSpawnDrops; // #399 where dropped children are counted; may be null
-    bool EventSpawnEnded = false; // #290 after Finish the root takes no GPU events any more
-    FVector3f Position = FVector3f::ZeroVector;
-    FMatrix44f EmitterTransform = FMatrix44f::Identity;
-    // #128 the gpu-particle Owner Discontinuity rows (FieldMappings rows 16-21): 0 (Happened, Kind, Distance, 0), 1 (Offset, 0), 2-5 the Delta Matrix rows.
-    FLiberaGpuEffectValues EffectValues;
-    // #182 the Emitter Delta Matrix rows and (Delta Position, 0) of this step (FieldMappings rows 22-26).
-    FVector4f EmitterDelta[FLiberaGpuEffectValues::EmitterDeltaRowCount] = {FVector4f(1, 0, 0, 0), FVector4f(0, 1, 0, 0),
-        FVector4f(0, 0, 1, 0), FVector4f(0, 0, 0, 1), FVector4f(0, 0, 0, 0)};
-    TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFields;
-    // #140: the GPU Point Set sources of the scope, installed into WorldFields before the step.
-    TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSets;
+    const LiberaGpuFrame* Frame = nullptr;
+    const LiberaGpuFrameStep* Step = nullptr;
+    const TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>* States = nullptr; // by LiberaGpuFrame::systems
+
+    TConstArrayView<uint32> Words() const { return {Frame->words + Step->worldFields, int32(Step->worldFieldWords)}; }
+    float* Mappings() const { return Frame->mappings + Step->mappings; } // kLbGpuFieldMappingRowCount rows
 };
 
 inline bool IsFiniteAffineDrawTransform(const FMatrix44f& matrix)
@@ -195,7 +178,6 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     int32 Capacity = 0;
     FString ProfileName;
     uint32 MaximumRegisters = 0;
-    uint32 Remembers = 0; // liberafx::gpu_work::packetRemembers
     // #225: which rows a particle of this program has (LbGpuLayout.generated.h). Every step of Flow has the same word.
     uint32 ParticleLayout = liberafx::gpu::kLbGpuFullParticleLayout;
     uint32 ParticleBytes() const { return liberafx::gpu::gpuParticleBytes(ParticleLayout); }
@@ -227,16 +209,18 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     // The Events buffer's copies in capacities (0 without Event Points): 2, or 10 when a publish has broken links (#193).
     uint32 EventCopies() const;
     // #212 indirect GPU spawn (docs/design/gpu-event-spawn.md): K children per event of the Event Points set at scope
-    // index EventSpawnSet (EventSpawnPerEvent 0: none); EventSpawnSeen = that set's snapshot count last taken.
+    // index EventSpawnSet (EventSpawnPerEvent 0: none). Core says which step takes them.
     uint32 EventSpawnSet = 0, EventSpawnPerEvent = 0;
-    uint64 EventSpawnSeen = 0;
+    TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> EventSpawnDrops; // #399 where dropped children are counted; may be null
     // #140 render thread: records every publish's snapshot from the particles of the last step and the topologies it
     // built; the particle lease is kept in `leases` until the graph executes.
     void AddPointSetSnapshotPasses(FRDGBuilder& graph, bool last,
         TArray<FLiberaGpuParticleConsumerLease>& leases);
     // Fluid 3D (docs/design/fluid-3d.md); null for particles and Fluid 2D.
     TUniquePtr<FLiberaGpuFluid3D> Volume;
-    FMatrix44f DrawTransform = FMatrix44f::Identity;
+    // The render thread takes these from each frame (TakeFrame): simulation space -> effect space, and further down QualityTier to ScopeTime.
+    FMatrix44f Draw = FMatrix44f::Identity;
+    void TakeFrame(const LiberaGpuFrame& frame, const LiberaGpuFrameSystem& system);
     // W7c: a program reading Scene Depth captures its view's depth after the base pass.
     bool bUsesSceneDepth = false;
     FLiberaGpuSceneDepth SceneDepth;
@@ -251,7 +235,7 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     FVector EffectOrigin = FVector::ZeroVector;
     // Host-relative to translated world (camera-relative), computed in double then rounded once.
     FVector3f TranslatedOrigin(const FVector& preViewTranslation) const { return FVector3f(HostOrigin + preViewTranslation); }
-    // #109: the tier + 1 of the last simulated frame (render thread), read by Render Graph dispatches.
+    // #109: the tier + 1, read by Render Graph dispatches.
     uint32 QualityTier = 0;
     FVector2f Finish = FVector2f::ZeroVector; // #290 FinishTime (seconds + 1 while finishing, else 0) and FinishProgress
     std::array<float, liberafx::ScopeClock::kLbShared> Clock{}; // #562: ScopeClock::shared
@@ -297,53 +281,52 @@ struct LIBERAGPURUNTIME_API FLiberaGpuState : FLiberaGpuPixelMaterial
     FMatrix44f FluidDomainToHost() const;
     // The next step of the fluid clears its grids and begins at time 0 (#391).
     void RestartFluid(FRHICommandListImmediate& commands);
-    void DispatchFluid(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);
+    // A step of a Fluid 2D or 3D. 0 seconds: its textures and its water are there before anybody samples them.
+    void StepFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields);
 
-    void Dispatch(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame);
+    void Dispatch(FRHICommandListImmediate& commandList, const FLiberaGpuStep& step);
+    // Its quality tier stops it (#231): no particle, event or Point Set is left, and a fluid begins anew with its next step. Buffers,
+    // materials, renderers and view hooks stay (#258), so stopping and resuming allocates nothing.
+    void Clear(FRHICommandListImmediate& commandList);
     // #250 (LiberaGpuParticleBlend.cpp): copy the particles as the previous step (just before the last step of an
     // advance), and mix them with the last step by alpha for drawing (alpha < 0: draw the particles as they are).
     void CaptureRenderPrevious(FRHICommandListImmediate& commandList);
     void BlendRender(FRHICommandListImmediate& commandList, float alpha);
     void MixParticles(FRHICommandListImmediate& commandList, float alpha);
-    // #277: a fixed-step effect: BlendRender follows its steps every frame and builds its drawn ribbons. Set by the first
-    // one (render thread); the steps before it built their ribbons themselves.
+    // #277: BlendRender follows its steps in every frame and builds its drawn ribbons. Since the first one (render thread); the steps
+    // before it built their ribbons themselves.
     bool bBlendsRender = false;
     // Every topology's passes of one stage, at the Draw Matrices of now (LiberaGpuParticleBlend.cpp).
     // linkGroup: the link topologies that are built behind that many Constraints (#469); INDEX_NONE: all the other topologies.
-    void AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, float time, ELiberaGpuTopologyStage stage,
+    void AddTopologyPasses(FRDGBuilder& graph, FRDGBufferRef particles, FRDGBufferRef drawn, ELiberaGpuTopologyStage stage,
         int32 linkGroup = INDEX_NONE);
 
     // One simulation step: every pass of it is in one RDG graph.
-    auto DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
+    auto DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuStep& step,
         const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner) -> bool;
     // Whether these resources still take a step: Stop and reset revoke the scope, and a replaced set is retired.
     auto IsOpen(const FLiberaGpuParticleResources& resources) const -> bool;
     // The first thing of a step: it changes the live scope. False when that is not open.
-    auto BeginStep(const FLiberaGpuFrame& frame, const FLiberaGpuParticleResources& resources) -> bool;
+    auto BeginStep(const FLiberaGpuParticleResources& resources) -> bool;
     // #278: a pooled system has its slot before its first step; without one it steps on buffers of its own.
     auto NeedsPoolSlot() const -> bool;
     void TakePoolSlot(FRDGBuilder& graph);
     void BindPrograms(FRDGBuilder& graph);
-    // The step's 35 FieldMappings rows and the textures of the four slots (one system and every slot of a batch).
-    void PrepareSimulationInputs(const FLiberaGpuFrame& frame, FVector4f* rows, FRHITexture** textures);
-
+    // The textures of the four slots, and into the step's rows where the picture of a slot with the scene depth is (one system and every
+    // slot of a batch).
+    void PrepareSimulationInputs(const FLiberaGpuStep& step, FRHITexture** textures);
+    void DispatchFluid(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFields);
 };
 
-// #274 (docs/design/gpu-children.md): one simulation step of one system, collected on the game thread between
-// ULiberaGpuEffectRuntime::BeginGpuBatch and EndGpuBatch.
+// #274, #278 (docs/design/gpu-children.md): a step of a system that shares a pool, or its #250 copy before its last step or mix after it. They
+// wait until the frames of the world are there (LiberaGpuFrames.cpp), which hold the state and the step.
 struct FLiberaGpuBatchEntry
 {
-    TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe> State;
-    FLiberaGpuFrame Frame;
-    // #278: a state whose steps are collected also queues its #250 copy (before its last step) and mix (after it), so
-    // they keep their place among its steps however late the scope records them. Step: a simulation step.
+    FLiberaGpuState* State = nullptr;
+    FLiberaGpuStep Step;
     enum class EKind : uint8 { Step, CapturePrevious, Blend } Kind = EKind::Step;
     float Alpha = -1;
 };
-// Game thread: queues a #250 copy or mix behind the state's collected steps; false when its steps are not collected
-// (no open batch scope, or the state never joins one), so the caller enqueues it at once.
-bool LiberaGpuQueueBatchedRenderStep(const TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>& state,
-    FLiberaGpuBatchEntry::EKind kind, float alpha);
 // Render thread: runs the entries; Core's gpu_batch::StepOrder says which systems step together.
 void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, const TArray<FLiberaGpuBatchEntry>& entries);
 

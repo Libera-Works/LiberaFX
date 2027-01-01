@@ -7,8 +7,8 @@
 #include "Misc/ScopeExit.h"
 #include "LiberaSpawnableRenderState.h"
 #include "LiberaScopedGpuKey.h"
+#include "liberafx/engine/Gpu/LbGpuFrame.h"
 #include "LiberaGpuScopeRetirement.h"
-#include "LiberaGpuFrameBoundary.h"
 #include "LiberaLivePreviewParts.h"
 #include "LiberaRibbonRenderer.h"
 #include "LiberaCpuSpriteBatches.h"
@@ -448,12 +448,8 @@ struct FDefinition
     FPrimitiveComponentId RenderViewToken;
     // #146/#185: the scope's quality / LOD entries and their per-view tokens (null when nothing is limited).
     TSharedPtr<LiberaLodViews::FScope> Lod;
-    TMap<FGuid, TArray<FGuid>> GpuDrawTransforms;
-    TMap<FGuid, TArray<FGuid>> GpuEmitterTransforms;
-    // #128: the six Owner Discontinuity FloatX4 rows of a GPU Particle ("gpuDiscontinuity"), uploaded as FieldMappings rows 16-21.
-    TMap<FGuid, TArray<FGuid>> GpuDiscontinuity;
-    TMap<FGuid, TPair<FGuid, FGuid>> GpuBurstTriggers;
-    TMap<FGuid, TPair<FGuid, int32>> GpuSpawnRates;
+    std::shared_ptr<const liberafx::gpu_payload::ScopePayload> GpuPayload; // of the package: Gpu, FluidPrograms and Fluid3DPrograms are its lists
+    TMap<FGuid, TArray<FGuid>> GpuDrawTransforms; // of the fluids
     TMap<FGuid, TMap<FString, FString>> GpuProceduralMaterials;
     // GPU Model Renderer steps: the model each draws, by GPU program (index into Gpu) and flow ID.
     // A GPU Model or Sprite Renderer step: an engine model, or the sprite quad with its material
@@ -531,10 +527,7 @@ struct FInstance
     FGuid Container;
     int64 Id = 0;
     int64 ParentInstance = 0; // the spawning instance of the parent template (0 = the effect root)
-    double Started = 0, Previous = 0;
-    double StepsUntil = -1; // #147: its GPU programs have run the steps of the advances up to this effect time
-    double GpuEmissionSeconds = 0;
-    bool bGpuEmissionOpen = true;
+    double Started = 0;
     FDefinition* Definition = nullptr;
     // #262 (instance-matrix.md): this instance's LOD scope (its own tokens; null when the levels limit nothing) and,
     // for a Spawnable instance, its anchor (Instance Matrix position, refreshed every update; null for the root).
@@ -574,7 +567,6 @@ struct FInstance
     TMap<int32, TUniquePtr<FLiberaDecalPool>> GpuDecals;
     TMap<int32, TUniquePtr<FLiberaLightCard>> GpuLights; // #150 GPU Light Renderers, by the same index
     TMap<int32, int32> GpuDecalCounts; // how many of each pool show the newest rows
-    TMap<FGuid, double> GpuBurstCounters;
     ~FInstance()
     {
         // All engine lights leave the scene before the first one waits for the render thread.
@@ -634,7 +626,9 @@ struct FLiberaSpawnableRenderState::FImpl
     // Non-owning index of the runtimes pinned by Instances. One registry for
     // this effect's existing Host; never another Host per system or renderer.
     TMap<FLiberaScopedGpuKey, ULiberaGpuEffectRuntime*> GpuScopes;
-    TArray<FLiberaScopedGpuDispatch> PendingGpuDispatches;
+    // What the GPU systems do in a frame: made by Core in StageUpdate, run by the render thread (ULiberaGpuEffectRuntime::SubmitFrame), which
+    // may hold a frame longer than this object lives.
+    std::shared_ptr<liberafx::gpu::GpuFrames> GpuFrames = std::make_shared<liberafx::gpu::GpuFrames>();
     bool bGpuAdmissionClosed = false;
     uint64 GpuHostGeneration = 0; // Runtime boundary only, never a saved UUID.
     uint64 GpuBytes = 0;
@@ -642,6 +636,7 @@ struct FLiberaSpawnableRenderState::FImpl
     uint64 RetainedBytes() const { return GpuBytes + Retained.total(); }
     explicit FImpl(ULiberaSpawnableComponent& owner) : Owner(owner) {}
     bool FailMemory(uint64 wanted); // #574: over the memory of one effect
+    FString EffectName() const; // for such a text
     // #300: only a project that is not cooked can say that a package's parameters do not fit.
     static FString WrongParameters(const liberafx::draw::MaterialParameters& parameters)
     {
@@ -709,10 +704,9 @@ struct FLiberaSpawnableRenderState::FImpl
 
     bool ReadGpuDrawTransform(const FDefinition& definition, FGuid nodeId,
         FGuid container, int64 instance,
-        FMatrix44f& matrix, bool& connected, bool emitterBinding = false, bool effectSpace = false, int32 fixedStep = -1);
-    // #128: the GPU Particle's Owner Discontinuity rows from its scope (the no-discontinuity defaults when unbound).
-    bool ReadGpuEffectValues(const FDefinition& definition, FGuid nodeId, FGuid container, int64 instance,
-        FLiberaGpuEffectValues& values, int32 fixedStep = -1);
+        FMatrix44f& matrix, bool& connected);
+    // Core makes the steps of this runtime from now on. index: of its program or fluid in GpuPayload.
+    bool JoinHost(const FInstance& instance, ULiberaGpuEffectRuntime& runtime, uint32 index);
     // #262 (instance-matrix.md): where the Instance Matrix has a Spawnable instance, in host world.
     void ReadAnchor(FInstance& instance) const;
     FLiberaHostAccess Host(const FInstance& instance) const { return Owner.AccessHost(instance.Container, instance.Id); }
@@ -721,11 +715,6 @@ struct FLiberaSpawnableRenderState::FImpl
     // The particles [0, count) of a CPU system for a Render Graph; custom takes customStride numbers for each.
     bool ReadParticles(const FInstance& instance, const FGuid& system, int32 count, liberafx::RenderParticle* particles, double* custom,
         int32 customStride) const;
-    // The World Fields that the scope's GPU particles read, as step `step` of the last advance had them (-1: as they are now; #147), in
-    // effect world and valid until the next advance. Empty when they read none.
-    bool ReadWorldFields(const FInstance& instance, int32 step, TConstArrayView<uint32>& words) const;
-    // #581: a wired rate, or the number of a burst, of GPU particles, as Core takes it.
-    double TakenGpuBirths(bool burst, const FInstance& instance, const FGuid& node, double value) const;
     // #231 (quality-lod.md §8.1): a GPU Particle that is set to Stop and off at the host's quality tier is skipped and cleared.
     bool IsGpuSystemStopped(const FInstance& instance, const FGuid& node) const;
     bool Spawn(FGuid container, int64 id, double time, uint64 seed, int64 parentInstance = 0);
@@ -890,12 +879,8 @@ struct FLiberaSpawnableRenderState::FImpl
     bool BudgetHidden() const;
     void FillVisibility(const FInstance& instance, const FGuid& renderer, uint32 kind, FLiberaNativePrimitiveSortInfo& info) const;
     bool StageUpdate(double time);
-    // #147: one dispatch step per fixed step of the advance, each with its step's emission window, burst and spawn rate.
-    bool StageFixedSteps(FInstance& instance, int32 gpuIndex, int32 steps, const double fieldDraw[16], FLiberaScopedGpuDispatch& dispatch);
-
-    bool ValidatePendingGpuDispatches();
-
-    bool IssueGpuFrame();
+    bool MakeGpuFrame(liberafx::SpawnableHost& host); // after every source has its place
+    void IssueGpuFrame();
 
     bool Update(double time)
     {
@@ -905,6 +890,7 @@ struct FLiberaSpawnableRenderState::FImpl
             if (!StageUpdate(time)) return false;
         }
         const LiberaHandoffTimings::FScope timing(LiberaHandoffTimings::EStage::Issue);
-        return IssueGpuFrame();
+        IssueGpuFrame();
+        return true;
     }
 };

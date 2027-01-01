@@ -73,16 +73,14 @@ struct FLiberaGpuTopologySurface
 struct FLiberaGpuTopology
 {
     const liberafx::gpu_payload::TopologyDraw* Draw = nullptr; // in the Program of the state that has this topology
-    float Width = 1; // Draw's, or the one its node gives in this frame (SetTopologyLook)
+    float Width = 1; // of this frame, as the tint and the rows below (FLiberaGpuState::TakeFrame)
     FLinearColor Tint = FLinearColor::White;
     bool IsSurface() const { return !Draw->publishOnly && Draw->surface(); } // a surface with its material (#181), not the strip pass
     FTextureRHIRef Values; // #341: the value rows as its Procedural Material reads them (GetTopologyValues); null: none
     bool bValuesStale = false; // a step built new rows
-    // #92: simulation space -> effect world (column vectors): the Ribbon renderer's own Draw Matrix (identity
-    // unconnected) times the producer system's; set before each build. Topologies live in effect world.
+    // #92: simulation space -> effect world (column vectors): the Ribbon renderer's own Draw Matrix times the producer system's.
+    // Topologies live in effect world.
     FMatrix44f PointsToEffect = FMatrix44f::Identity;
-    // The Ribbon renderer's own Draw Matrix (effect space), set from the game thread.
-    FMatrix44f OwnDraw = FMatrix44f::Identity;
     // #479 Surface Edges: the surface, the one in the buffer, and how many particles were born up to this step.
     TSharedPtr<const FLiberaGpuTopologySurface, ESPMode::ThreadSafe> Surface, UploadedSurface;
     TRefCountPtr<FRDGPooledBuffer> SurfaceRows;

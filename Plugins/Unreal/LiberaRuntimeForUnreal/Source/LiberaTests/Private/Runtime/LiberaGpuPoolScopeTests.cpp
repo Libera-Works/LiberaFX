@@ -350,8 +350,7 @@ bool FLiberaGpuPoolScopeEqualTest::RunTest(const FString&)
                 if (auto* runtime = Cast<ULiberaGpuEffectRuntime>(object); runtime && runtime->HasRuntimeState() && !runtime->IsFluid3D())
                 {
                     auto& entry = particles.AddDefaulted_GetRef();
-                    entry.Origin = FString::Printf(TEXT("effect %d %s, emitter seed %08x"), scene.Actors.IndexOfByKey(actor),
-                        *runtime->GetName(), uint32(runtime->EmitterSeed));
+                    entry.Origin = FString::Printf(TEXT("effect %d %s"), scene.Actors.IndexOfByKey(actor), *runtime->GetName());
                     auto report = FString{};
                     if (!TestTrue(*(TEXT("Read particles: ") + report),
                             FLiberaGpuVerification::ReadParticles(*runtime, runtime->GetParticleCapacity(), entry.Particles, report)))

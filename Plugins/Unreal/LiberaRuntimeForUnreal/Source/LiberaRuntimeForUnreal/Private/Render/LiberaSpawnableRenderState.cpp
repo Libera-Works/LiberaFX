@@ -5,11 +5,15 @@
 
 bool FLiberaSpawnableRenderState::FImpl::FailMemory(uint64 wanted)
 {
-    const auto* actor = Owner.GetOwner();
-    const auto name = actor ? actor->GetActorNameOrLabel() : Owner.GetName();
-    const auto message = FString(UTF8_TO_TCHAR(liberafx::effectMemoryRefusal(TCHAR_TO_UTF8(*name), RetainedBytes(), wanted).c_str()));
+    const auto message = FString(UTF8_TO_TCHAR(liberafx::effectMemoryRefusal(TCHAR_TO_UTF8(*EffectName()), RetainedBytes(), wanted).c_str()));
     UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *message);
     return Fail(message);
+}
+
+FString FLiberaSpawnableRenderState::FImpl::EffectName() const
+{
+    const auto* actor = Owner.GetOwner();
+    return actor ? actor->GetActorNameOrLabel() : Owner.GetName();
 }
 
 bool FLiberaSpawnableRenderState::FImpl::Fail(const FString& message, ELiberaRuntimeResult result)
@@ -18,7 +22,6 @@ bool FLiberaSpawnableRenderState::FImpl::Fail(const FString& message, ELiberaRun
     Owner.LastError = message;
     // An effect that failed must not leave another system's view publishing while the caller handles the error.
     bGpuAdmissionClosed = bGpuAdmissionClosed || !GpuScopes.IsEmpty();
-    PendingGpuDispatches.Reset();
     for (auto& instance : Instances)
     {
         for (auto index = 0; index < instance->Gpu.Num(); ++index)
@@ -172,8 +175,7 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
         }
         for (auto gpuIndex = 0; gpuIndex < instance->Gpu.Num(); ++gpuIndex)
         {
-            if (!instance->GpuRuntimeIsFluid.IsValidIndex(gpuIndex) || !instance->Gpu[gpuIndex].IsValid())
-                continue;
+            if (!instance->GpuRuntimeIsFluid[gpuIndex] || !instance->Gpu[gpuIndex].IsValid()) continue; // particles follow with the next frame
             auto drawTransform = FMatrix44f::Identity;
             auto connected = false;
             if (!Impl->ReadGpuDrawTransform(*instance->Definition, instance->GpuRuntimeNodeIds[gpuIndex],
@@ -181,12 +183,10 @@ void FLiberaSpawnableRenderState::UpdateOwnerPresentation()
                 return;
             const auto localToWorld = connected ? drawTransform : ownerMatrix;
             const auto shown = visible && !Impl->IsGpuSystemStopped(*instance, instance->GpuRuntimeNodeIds[gpuIndex]);
-            const auto updated = instance->GpuRuntimeIsFluid[gpuIndex]
-                ? (instance->Gpu[gpuIndex]->IsFluid3D()
-                    ? instance->Gpu[gpuIndex]->SetFluid3DPresentation(localToWorld, ownerMatrix, shown,
-                        LiberaFluidSceneLight(Impl->Owner, *instance->Gpu[gpuIndex]).GetPtrOrNull())
-                    : instance->Gpu[gpuIndex]->SetFluidPresentation(localToWorld, shown, &ownerMatrix))
-                : instance->Gpu[gpuIndex]->SetDrawTransform(localToWorld, true);
+            const auto updated = instance->Gpu[gpuIndex]->IsFluid3D()
+                ? instance->Gpu[gpuIndex]->SetFluid3DPresentation(localToWorld, ownerMatrix, shown,
+                    LiberaFluidSceneLight(Impl->Owner, *instance->Gpu[gpuIndex]).GetPtrOrNull())
+                : instance->Gpu[gpuIndex]->SetFluidPresentation(localToWorld, shown, &ownerMatrix);
             if (!updated)
             {
                 Impl->Fail(instance->Gpu[gpuIndex]->LastError);

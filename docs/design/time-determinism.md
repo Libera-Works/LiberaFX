@@ -188,9 +188,8 @@ Built 2026-12-14.
   `worldFieldGpuData(scope, step, ..)` gives those of the step, step -1 those of now. Above the limit a step reads those of now. The engine then dispatches each GPU program once per step with that step's delta,
   emission window, burst triggers (counter difference) and spawn rate, so a burst or spawn-rate change inside a
   30 fps frame lands in the step whose time window holds it, as at 60 fps. A frame with no step dispatches nothing
-  (draws the last step). Every step has the same delta at every frame rate (Godot: the step length; Unreal: step end
-  minus the previous step end, the same values at every rate). Unreal: `LiberaSpawnableRenderFixedStep.cpp`
-  (`FLiberaScopedGpuDispatch::Steps`); Godot: `Player::advanceGpu` (`EmitterFrame::inputStep`); Unity:
+  (draws the last step). Every step has the same delta at every frame rate. Unreal: `LiberaGpuFrames.cpp`, with the steps
+  and values of Core's frame; Godot: `Player::advanceGpu` (`EmitterFrame::inputStep`); Unity:
   `LiberaFxRenderScope.RunRound`, with the steps and values of Core's frame. Godot's game player and execution
   debugger share `PackageGpuRenderer::advanceFrame`. Not changed: no GPU shader or particle layout.
 - **Tests.** `--fixed-step`: settings, package block, CpuFountain at 60 Hz bit-identical at 30/60/144 fps over 2 s

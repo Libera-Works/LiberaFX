@@ -39,23 +39,8 @@ struct FLiberaGpuConstraintWork
     TArray<FLiberaGpuWorkInput, TInlineAllocator<16, FRDGArrayAllocator>> Given;
 
     FLiberaGpuConstraintWork(const liberafx::gpu_payload::Constraints& c, int32 index, const FLiberaGpuConstraintBuffers& buffers, const FLiberaGpuConstraintStep& step)
+        : Settings(liberafx::gpu_work::constraintSettings(c))
     {
-        Settings.iterations = c.iterations;
-        Settings.substeps = c.substeps;
-        Settings.idOffset = c.idOffset;
-        Settings.prevOffset = c.prevOffset;
-        Settings.restOffset = c.restOffset;
-        Settings.invMassOffset = c.invMassOffset;
-        Settings.linkOffset = c.linkOffset;
-        Settings.restScaleOffset = c.restScaleOffset;
-        Settings.tensionOffset = c.tensionOffset;
-        Settings.shapeCount = c.shapeCount;
-        Settings.compliance = c.compliance;
-        Settings.bendCompliance = c.bendCompliance;
-        Settings.damping = c.damping;
-        Settings.breakStretch = c.breakStretch;
-        Settings.collideRadius = c.collideRadius;
-        Settings.collideFriction = c.collideFriction;
         Step.capacity = step.Capacity;
         Step.particleLayout = step.ParticleLayout;
         Step.spawnTotal = step.SpawnTotal;

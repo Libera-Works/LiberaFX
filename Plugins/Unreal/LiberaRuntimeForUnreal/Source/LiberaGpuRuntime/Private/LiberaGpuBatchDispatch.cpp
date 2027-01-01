@@ -29,10 +29,10 @@ void TakePoolSlots(FRHICommandListImmediate& commandList, const TArray<FLiberaGp
     graph.Execute();
 }
 
-// One pass per kernel over the slots of a chunk from the first member's to the last one's. `members`: numbers of entries, by slot;
-// `mappings` and `textures` by the number of the entry. Core writes the rows of the members.
+// One pass per kernel over the slots of a chunk from the first member's to the last one's. `members`: numbers of entries, by slot. Core writes
+// the rows of the members.
 void DispatchBatch(FRHICommandListImmediate& commandList, const TArray<FLiberaGpuBatchEntry>& entries, TConstArrayView<uint32> members,
-    const TArray<FVector4f>& mappings, const FLbStepTextures& textures)
+    const FLbStepTextures& textures)
 {
     namespace work = liberafx::gpu_work;
     auto& leader = *entries[members[0]].State;
@@ -47,8 +47,8 @@ void DispatchBatch(FRHICommandListImmediate& commandList, const TArray<FLiberaGp
     {
         const auto& entry = entries[member];
         auto& resources = entry.State->ParticleResources.Get();
-        if (!entry.State->BeginStep(entry.Frame, resources)) continue; // Stop or reset revoked this scope
-        const auto& step = steps.Add_GetRef(LiberaGpuParticleStep(entry.Frame, pool.Capacity, mappings.GetData() + member * gpu_batch::kLbFieldMappingRows));
+        if (!entry.State->BeginStep(resources)) continue; // Stop or reset revoked this scope
+        const auto& step = steps.Add_GetRef(LiberaGpuParticleStep(entry.Step));
         places.Add({resources.PoolSlot->Place.slot, &step}); // steps never grows: it has room for all
         resources.bStepped = true;
         ++entry.State->StepsRecorded;
@@ -61,7 +61,7 @@ void DispatchBatch(FRHICommandListImmediate& commandList, const TArray<FLiberaGp
     // A batched program reads no World Fields (its fallback reason would have kept it out).
     auto worldFieldWords = 0u;
     inputs.Add(inputs.Buffers.particles, {graph.RegisterExternalBuffer(pool.Particles)});
-    inputs.Add(inputs.Buffers.worldFields, {AddLiberaGpuWorldFieldUpload(graph, nullptr, {}, *leader.ProfileName, worldFieldWords)});
+    inputs.Add(inputs.Buffers.worldFields, {AddLiberaGpuWorldFieldWords(graph, {}, 0, false, TEXT("LiberaGpu.WorldFields"), worldFieldWords)});
     for (auto index = 0; index < kLbLiberaGpuFlowMapTextureCount; ++index) inputs.Add(inputs.Buffers.textures[index], {nullptr, nullptr, textures[index]});
     for (const auto& step : leader.Flow)
     {
@@ -86,11 +86,9 @@ void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, const TArra
 {
     // #388: these keep their memory from frame to frame.
     static auto order = gpu_batch::StepOrder{};
-    static auto mappings = TArray<FVector4f>{};
     static auto textures = TArray<FLbStepTextures>{};
     TakePoolSlots(commandList, entries);
     order.clear();
-    mappings.SetNumUninitialized(entries.Num() * int32(gpu_batch::kLbFieldMappingRows), EAllowShrinking::No);
     textures.SetNumUninitialized(entries.Num(), EAllowShrinking::No);
     for (auto index = 0; index < entries.Num(); ++index)
     {
@@ -104,7 +102,7 @@ void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, const TArra
         if (reported.step && state.ParticleResources->PoolSlot)
         {
             reported.place = state.ParticleResources->PoolSlot->Place;
-            state.PrepareSimulationInputs(entry.Frame, mappings.GetData() + index * gpu_batch::kLbFieldMappingRows, textures[index].GetData());
+            state.PrepareSimulationInputs(entry.Step, textures[index].GetData());
             for (auto slot = 0; slot < kLbLiberaGpuFlowMapTextureCount; ++slot)
                 reported.textures[slot] = uint64(reinterpret_cast<UPTRINT>(textures[index][slot]));
         }
@@ -114,9 +112,9 @@ void LiberaGpuDispatchBatches(FRHICommandListImmediate& commandList, const TArra
     {
         const auto members = TConstArrayView<uint32>(order.entries().data() + run.first, int32(run.count));
         const auto& entry = entries[members[0]];
-        if (run.batch) DispatchBatch(commandList, entries, members, mappings, textures[members[0]]);
+        if (run.batch) DispatchBatch(commandList, entries, members, textures[members[0]]);
         else if (entry.Kind == FLiberaGpuBatchEntry::EKind::CapturePrevious) entry.State->CaptureRenderPrevious(commandList);
         else if (entry.Kind == FLiberaGpuBatchEntry::EKind::Blend) entry.State->BlendRender(commandList, entry.Alpha);
-        else entry.State->Dispatch(commandList, entry.Frame);
+        else entry.State->Dispatch(commandList, entry.Step);
     }
 }

@@ -15,6 +15,7 @@
 // the set (LbGpuSource.h); the buffers are kept here.
 
 struct FLiberaGpuTopology;
+struct FLiberaGpuStep;
 
 // One pointSetPublishes entry of a GPU program, or one that a water fills (#399).
 class LIBERAGPURUNTIME_API FLiberaGpuPointSetPublish
@@ -27,9 +28,6 @@ public:
     const std::shared_ptr<liberafx::gpu::GpuSource> Source;
     bool FromTopology() const { return Desc->topology != liberafx::gpu_payload::kLbNoTopologyDraw; }
     bool OfEvents() const { return liberafx::gpu_point_set::eventKinds(Desc->events) != 0; }
-    // Render thread (#212): snapshots recorded so far; a reader's event spawn takes each one once.
-    uint64 Snapshots = 0;
-
     // Render thread: records Count -> Scan -> Write into the snapshot from `particles` (capacity slots of `particleLayout`; the copies of
     // events have every row) or from the built buffers of `topology` (Desc->topology). While the source has nothing built yet no snapshot is
     // recorded: the zeroed one reads as an empty set. last: the CPU may read it.
@@ -51,7 +49,6 @@ private:
     TRefCountPtr<FRDGPooledBuffer> Region, Scratch;
 };
 
-// Render thread: the world field data of a reader, uploaded only up to Core's first GPU-written word (pack header word
-// 27, liberafx::point_set::kLbGpuTailWord) and sized for all of them and the fluid grids behind them (wordCount), then every source of the reader's scope installed.
-FRDGBufferRef AddLiberaGpuWorldFieldUpload(FRDGBuilder& graph, const TArray<uint32>* words,
-    const TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>>& publishes, const TCHAR* profileName, uint32& wordCount);
+// Render thread: the World Fields of a step as its frame has them, then every source of the reader's scope installed behind the words
+// that the CPU gives.
+FRDGBufferRef AddLiberaGpuWorldFieldUpload(FRDGBuilder& graph, const FLiberaGpuStep& step, const TCHAR* profileName);

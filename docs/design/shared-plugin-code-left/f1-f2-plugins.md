@@ -51,6 +51,16 @@ Before it: E1 and E2 (files move), H1, F3's plugin part, and H2. After H2 the re
 **Threads:** the game thread fills, the render thread takes. One `GpuFrames` for each render state, captured by the render command as a shared pointer, so it outlives the component. One command a frame takes the place of one command a value. The
 frame is given back when the graph has copied its uploads, not when it was recorded.
 
+### What F2 in Unreal settled
+
+- **The code:** `LiberaGpuFrames.cpp` takes the frame to the render thread, runs its steps round by round and gives it back. It is the only place where the two threads meet for a step. The runtime is 966 lines shorter. `LiberaSpawnableRenderFixedStep.cpp`,
+  `LiberaGpuFrameBoundary.h`, the emission window, the counter of bursts, the rate, the Emitter Delta and the matrices of ribbons are gone.
+- **Systems of several effects in one dispatch** (#274, #278): steps of systems that share a pool wait on the render thread until the frames of the world are there, and their frames are given back after them. When eight frames are out, as in a test that
+  never draws, the game thread lets the render thread run what waits and goes on.
+- **Fluids** are systems of the frame with their steps, time and World Fields. Their settings, and the matrix that they are drawn with, stay in the plugin until F7.
+- **Ribbons on Surface Edges** still read the edges from the host, as in Godot.
+- **Memory:** the sum of a scope is Core's (`gpu::scopeBytes`), and the limit of 256 MiB for one scope is gone. The plugin asks before it makes an instance, because its own sum holds procedural resources too.
+
 ## Unity
 
 | File | F1 away | F2 away | What goes, what stays |

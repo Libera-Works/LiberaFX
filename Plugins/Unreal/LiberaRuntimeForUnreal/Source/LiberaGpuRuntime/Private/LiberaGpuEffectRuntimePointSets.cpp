@@ -1,5 +1,5 @@
 // GPU Point Set sources (#140, docs/design/gpu-point-set-sources.md): the Point Sets a GPU particle program publishes,
-// their per-frame snapshots and the scope's installs.
+// and the snapshots of them.
 #include "LiberaGpuEffectRuntime.h"
 #include "LiberaGpuState.h"
 #include "LiberaGpuPointSetPublish.h"
@@ -45,37 +45,4 @@ int32 ULiberaGpuEffectRuntime::GetPointSetPublishCount() const
 const liberafx::gpu_payload::PointSetPublish* ULiberaGpuEffectRuntime::GetPointSetPublish(int32 index) const
 {
     return State && State->PointSetPublishes.IsValidIndex(index) ? State->PointSetPublishes[index]->Desc.get() : nullptr;
-}
-
-void ULiberaGpuEffectRuntime::SetPointSetScope(TConstArrayView<ULiberaGpuEffectRuntime*> scope)
-{
-    check(IsInGameThread());
-    PointSetInstalls.Reset();
-    for (const auto* runtime : scope)
-        if (runtime && runtime->State)
-            PointSetInstalls.Append(runtime->State->PointSetPublishes);
-}
-
-void ULiberaGpuEffectRuntime::RecordPointSetSnapshots(TConstArrayView<ULiberaGpuEffectRuntime*> runtimes, bool last)
-{
-    check(IsInGameThread());
-    const auto publishes = [](const ULiberaGpuEffectRuntime* runtime)
-    {
-        return runtime && runtime->bIsPlaying && runtime->State && !runtime->State->PointSetPublishes.IsEmpty() && !runtime->Fluid3DConfiguration;
-    };
-    if (!runtimes.ContainsByPredicate(publishes)) return;
-    using FStates = TLiberaGpuReturnedLists<TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>>; // #388
-    auto states = FStates::Get().Take();
-    for (const auto* runtime : runtimes)
-        if (publishes(runtime)) states.Add(runtime->State);
-    // One render command ahead of the frame's simulation commands: every reader sees its sources' previous step.
-    ENQUEUE_RENDER_COMMAND(LiberaGpuPointSetSnapshots)([states = MoveTemp(states), last](FRHICommandListImmediate& commandList) mutable
-    {
-        static auto leases = TArray<FLiberaGpuParticleConsumerLease>{}; // render thread; empty between frames, keeps its memory (#388)
-        FRDGBuilder graph(commandList);
-        for (const auto& state : states) state->AddPointSetSnapshotPasses(graph, last, leases);
-        graph.Execute();
-        leases.Reset();
-        FStates::Get().GiveBack(MoveTemp(states));
-    });
 }

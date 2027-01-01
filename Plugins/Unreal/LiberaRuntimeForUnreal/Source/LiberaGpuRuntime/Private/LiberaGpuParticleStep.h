@@ -3,7 +3,7 @@
 #pragma once
 #include "LiberaGpuWork.h"
 
-struct FLiberaGpuFrame;
+struct FLiberaGpuStep;
 
 // The external buffers and textures of a step's list, and where each of them is among them.
 struct FLiberaGpuStepInputs
@@ -14,8 +14,8 @@ struct FLiberaGpuStepInputs
     void Add(uint32& index, const FLiberaGpuWorkInput& input) { index = uint32(Values.Add(input)); }
 };
 
-// The values of a frame. fieldMappings: FLiberaGpuState::PrepareSimulationInputs; they stay where they are until the list is made.
-liberafx::gpu_work::ParticleStepInput LiberaGpuParticleStep(const FLiberaGpuFrame& frame, uint32 capacity, const FVector4f* fieldMappings);
+// The values of the step, for Core's list. particleBase is the caller's.
+liberafx::gpu_work::ParticleStepInput LiberaGpuParticleStep(const FLiberaGpuStep& step);
 
 // Records a step's list and counts its passes, uploads and groups. The buffers: as AddLiberaGpuWork.
 TArrayView<FRDGBufferRef> AddLiberaGpuParticleWork(FRDGBuilder& graph, const liberafx::gpu_work::List& list, const FLiberaGpuStepInputs& inputs,

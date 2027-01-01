@@ -6,7 +6,6 @@
 #include "liberafx/engine/PointSets/LbGpuPointSetSource.h"
 #include "liberafx/engine/Gpu/LbGpuBatch.h"
 #include "liberafx/engine/Gpu/LbGpuEventSpawn.h"
-#include "Containers/StaticArray.h"
 #include "Gpu/LiberaGpuEffectRuntime.h"
 #include <atomic>
 
@@ -96,23 +95,12 @@ FLiberaGpuDispatchCounts LiberaGpuReadDispatchCounts()
 
 namespace step_work = liberafx::gpu_work;
 
-step_work::ParticleStepInput LiberaGpuParticleStep(const FLiberaGpuFrame& frame, uint32 capacity, const FVector4f* fieldMappings)
+step_work::ParticleStepInput LiberaGpuParticleStep(const FLiberaGpuStep& step)
 {
     auto input = step_work::ParticleStepInput{};
-    input.capacity = capacity;
-    input.qualityTier = frame.QualityTier;
-    input.spawnStart = frame.SpawnStart;
-    input.spawnCount = frame.SpawnCount;
-    input.spawnTotal = frame.SpawnTotal; // #213: ids continue across the ring wrap
-    input.emitterSeed = frame.Seed;
+    static_assert(sizeof input == sizeof step.Step->values); // one record, for C and for C++ (LbInteropGpuWork.cpp)
+    FMemory::Memcpy(&input, &step.Step->values, sizeof input);
     input.spawnPerSlot = GLiberaGpuLiveOnly ? 0 : 1;
-    input.remembers = frame.Remembers;
-    input.deltaTime = frame.Delta;
-    input.time = frame.Time;
-    for (auto axis = 0; axis < 3; ++axis) input.emitterPosition[axis] = frame.Position[axis];
-    for (auto row = 0; row < 4; ++row)
-        for (auto lane = 0; lane < 4; ++lane) input.emitterRows[row][lane] = frame.EmitterTransform.M[row][lane];
-    input.fieldMappings = &fieldMappings->X;
     return input;
 }
 
@@ -138,7 +126,7 @@ auto FLiberaGpuState::IsOpen(const FLiberaGpuParticleResources& resources) const
     return resources.ScopeEpoch == ScopeEpoch && liberafx::gpu::generationOpen(ScopeEpoch) && liberafx::gpu::generationOpen(resources.Epoch);
 }
 
-auto FLiberaGpuState::BeginStep(const FLiberaGpuFrame& frame, const FLiberaGpuParticleResources& resources) -> bool
+auto FLiberaGpuState::BeginStep(const FLiberaGpuParticleResources& resources) -> bool
 {
     if (!IsOpen(resources))
     {
@@ -146,11 +134,6 @@ auto FLiberaGpuState::BeginStep(const FLiberaGpuFrame& frame, const FLiberaGpuPa
             UE_LOG(LogTemp, Error, TEXT("Cannot simulate Libera GPU particles that are retired."));
         return false;
     }
-    // #109: Render Graphs of this state follow the tier of the frame being simulated.
-    QualityTier = frame.QualityTier;
-    Finish = frame.Finish;
-    Clock = frame.Clock;
-    ScopeTime = frame.ScopeTime;
     ScopeEpoch->invalidate();
     resources.Epoch->invalidate();
     return IsOpen(resources); // Epoch exhaustion is terminal, never reopen admission.
@@ -183,10 +166,13 @@ void FLiberaGpuState::BindPrograms(FRDGBuilder& graph)
     }
 }
 
-auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuFrame& frame,
+auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, const FLiberaGpuStep& frame,
     const TSharedRef<FLiberaGpuParticleResources, ESPMode::ThreadSafe> resourceOwner) -> bool
 {
-    if (!BeginStep(frame, resourceOwner.Get())) return false; // Stop/reset revoked this scope, including queued dispatches.
+    if (!BeginStep(resourceOwner.Get())) return false; // Stop/reset revoked this scope, including queued dispatches.
+    const auto constraintTotal = frame.Step->constraintTotal;
+    auto values = LiberaGpuParticleStep(frame);
+    values.particleBase = resourceOwner->ParticleBase(); // #278
     FRDGBuilder graph(commandList);
     FRDGBufferRef particles;
     FRDGBufferRef registers;
@@ -225,8 +211,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     BindPrograms(graph);
     // W6-1: one upload of the World Field bindings for every kernel this frame (a zero word when none). #140: only the
     // words before the GPU Point Set regions are uploaded; the scope's sources install their snapshots there.
-    auto worldFieldWords = 0u;
-    auto worldFields = AddLiberaGpuWorldFieldUpload(graph, frame.WorldFields.Get(), frame.PointSets, *ProfileName, worldFieldWords);
+    auto worldFields = AddLiberaGpuWorldFieldUpload(graph, frame, *ProfileName);
     ++GLiberaGpuUploads;
     // #175 GPU Event Points: the copies the last frame recorded were read by this frame's snapshot (recorded before the
     // systems step), so the step's list clears them first. Without events it has a stand-in.
@@ -244,11 +229,9 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             events = graph.RegisterExternalBuffer(resourceOwner->Events);
         }
     }
-    // #212: SpawnState (its initial words on the first step) and whether this step takes the Event Points: the first
-    // step after a new snapshot of the set.
+    // #212: SpawnState (its initial words on the first step). Core says whether this step takes the Event Points.
     const auto eventSpawn = EventSpawnPerEvent != 0;
     auto spawnState = FRDGBufferRef{};
-    auto takeEvents = false;
     if (eventSpawn)
     {
         if (!resourceOwner->SpawnState)
@@ -259,14 +242,7 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             resourceOwner->SpawnState = graph.ConvertToExternalBuffer(spawnState);
         }
         else spawnState = graph.RegisterExternalBuffer(resourceOwner->SpawnState);
-        for (const auto& publish : frame.PointSets)
-            // Core checked that the set is of Event Points; those of a water (#399) have no kinds.
-            if (publish && publish->Desc->set == EventSpawnSet && publish->Snapshots != EventSpawnSeen)
-            {
-                EventSpawnSeen = publish->Snapshots;
-                takeEvents = !frame.EventSpawnEnded;
-                resourceOwner->bEventsTaken |= takeEvents;
-            }
+        resourceOwner->bEventsTaken |= values.takeEvents != 0;
     }
     // #108, #469: Begin and the links of the first Constraint after Spawn, the Constraints after Update, each further one behind its
     // links (one transient scratch a step, one persistent Links buffer).
@@ -274,28 +250,20 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     auto constraintBuffers = constraints.empty() ? FLiberaGpuConstraintBuffers{}
         : CreateLiberaGpuConstraintBuffers(graph, constraints, ConstraintLinks, uint32(Capacity));
     // Solve writes the links it breaks after the particle events, when an Event Points set reads them.
-    constraintBuffers.BreakEvents = eventCopies == liberafx::gpu_point_set::kLbLinkEventCopies
-        ? uint32(Capacity) * liberafx::gpu_point_set::kLbEventCopies : 0u;
-    for (auto& topology : Topologies) topology.Born = frame.ConstraintSpawnTotal; // #479
-    const auto constraintStep = FLiberaGpuConstraintStep{particles, uint32(Capacity), ParticleLayout, frame.ConstraintSpawnTotal,
-        frame.SpawnCount, frame.Delta, *ProfileName};
+    constraintBuffers.BreakEvents = step_work::constraintBreakEvents(*Program, uint32(Capacity));
+    for (auto& topology : Topologies) topology.Born = constraintTotal; // #479
+    const auto constraintStep = FLiberaGpuConstraintStep{particles, uint32(Capacity), ParticleLayout, constraintTotal,
+        values.spawnCount, values.deltaTime, *ProfileName};
     // The topologies between Constraint `constraint` and the one above it, built where the particles are now, then its links.
     const auto linkConstraint = [&](int32 constraint)
     {
-        AddTopologyPasses(graph, particles, nullptr, frame.ScopeTime, ELiberaGpuTopologyStage::All, constraint);
+        AddTopologyPasses(graph, particles, nullptr, ELiberaGpuTopologyStage::All, constraint);
         AddLiberaGpuConstraintLinkPasses(graph, constraints, constraint, constraintBuffers, constraintStep, Topologies);
     };
     // Spawn and Update, with the solver between and behind them.
-    auto fieldMappings = TStaticArray<FVector4f, FLiberaGpuEffectValues::FieldMappingsRowCount>{};
     auto inputs = FLiberaGpuStepInputs{};
     FRHITexture* textures[kLbLiberaGpuFlowMapTextureCount] = {};
-    PrepareSimulationInputs(frame, fieldMappings.GetData(), textures);
-    auto values = LiberaGpuParticleStep(frame, uint32(Capacity), fieldMappings.GetData());
-    values.particleBase = resourceOwner->ParticleBase(); // #278
-    values.worldFieldWords = worldFieldWords;
-    values.eventSpawn = eventSpawn ? 1 : 0;
-    values.takeEvents = takeEvents ? 1 : 0;
-    values.clearEvents = 1;
+    PrepareSimulationInputs(frame, textures);
     inputs.Add(inputs.Buffers.particles, {particles});
     inputs.Add(inputs.Buffers.registers, {registers});
     inputs.Add(inputs.Buffers.worldFields, {worldFields});
@@ -341,8 +309,8 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
             AddLiberaGpuConstraintSolvePasses(graph, constraints, constraint, constraintBuffers, constraintStep);
         }
     }
-    if (eventSpawn && frame.EventSpawnDrops) resourceOwner->ReadEventSpawnDrops(graph, spawnState, *frame.EventSpawnDrops); // #399
-    AddTopologyPasses(graph, particles, nullptr, frame.ScopeTime,
+    if (eventSpawn && EventSpawnDrops) resourceOwner->ReadEventSpawnDrops(graph, spawnState, *EventSpawnDrops); // #399
+    AddTopologyPasses(graph, particles, nullptr,
         bBlendsRender ? ELiberaGpuTopologyStage::Step : ELiberaGpuTopologyStage::All); // #277
     AddSourcePasses(graph, particles);
     ++GLiberaGpuGraphs;
@@ -352,31 +320,23 @@ auto FLiberaGpuState::DispatchParticles(FRHICommandListImmediate& commandList, c
     return true; // Command recording only, NOT GPU completion.
 }
 
-// The step's FieldMappings rows (texture slots, #128 discontinuity, #182 emitter delta) and the textures of the four
-// slots: one system's dispatch and every slot of a batch (#274) read them the same way.
-void FLiberaGpuState::PrepareSimulationInputs(const FLiberaGpuFrame& frame, FVector4f* rows, FRHITexture** textures)
+void FLiberaGpuState::PrepareSimulationInputs(const FLiberaGpuStep& step, FRHITexture** textures)
 {
-    for (auto row = 0; row < FLiberaGpuEffectValues::FieldMappingsRowCount; ++row) rows[row] = FVector4f(0, 0, 0, 0);
-    // #128: the six Owner Discontinuity rows after the 4 x 4 texture-slot rows; the defaults when the effect provides none.
-    for (auto row = 0; row < FLiberaGpuEffectValues::RowCount; ++row)
-        rows[FLiberaGpuEffectValues::FieldMappingsRow + row] = frame.EffectValues.Rows[row];
-    for (auto row = 0; row < FLiberaGpuEffectValues::EmitterDeltaRowCount; ++row) // #182
-        rows[FLiberaGpuEffectValues::FieldMappingsRow + FLiberaGpuEffectValues::RowCount + row] = frame.EmitterDelta[row];
-    for (auto row = 0; row < FLiberaGpuEffectValues::BirthRowCount; ++row) // #437
-        rows[FLiberaGpuEffectValues::BirthRow + row] = frame.EffectValues.Births[row];
-    for (auto textureIndex = 0; textureIndex < kLbLiberaGpuFlowMapTextureCount; ++textureIndex)
+    for (auto slot = 0; slot < kLbLiberaGpuFlowMapTextureCount; ++slot)
     {
-        auto texture = textureIndex < Textures.Num() ? Textures[textureIndex].GetTexture() : nullptr;
+        auto* texture = slot < Textures.Num() ? Textures[slot].GetTexture() : nullptr;
         // W7c: the last captured scene depth; without one the rows stay zero and nothing collides.
-        if (textureIndex < Textures.Num() && Textures[textureIndex].bSceneDepth)
+        if (slot < Textures.Num() && Textures[slot].bSceneDepth)
         {
             texture = SceneDepth.IsValid() ? SceneDepth.Texture->GetRHI() : nullptr;
-            LiberaSceneDepthMapping(SceneDepth, DrawTransform, HostOrigin, &rows[textureIndex * 4]);
+            auto picture = LiberaGpuFrameDepth{};
+            for (auto lane = 0; lane < 16; ++lane) picture.worldToView[lane] = SceneDepth.WorldToView.M[lane / 4][lane % 4];
+            picture.projection[0] = SceneDepth.P00;
+            picture.projection[1] = SceneDepth.P11;
+            picture.orthographic = SceneDepth.P00 < 0 ? 1 : 0;
+            picture.width = texture ? uint32(SceneDepth.Texture->GetDesc().Extent.X) : 0u;
+            (void)liberafx::gpu::frameDepth(RenderBasis, &EffectOrigin.X, &Draw.M[0][0], picture, step.Mappings() + slot * 16);
         }
-        if (!texture)
-        {
-            texture = GWhiteTexture ? GWhiteTexture->TextureRHI.GetReference() : nullptr;
-        }
-        textures[textureIndex] = texture;
+        textures[slot] = texture ? texture : GWhiteTexture ? GWhiteTexture->TextureRHI.GetReference() : nullptr;
     }
 }

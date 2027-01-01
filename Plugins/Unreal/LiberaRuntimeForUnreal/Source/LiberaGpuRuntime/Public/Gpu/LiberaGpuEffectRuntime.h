@@ -7,7 +7,6 @@
 #include <memory>
 #include "liberafx/engine/Math/LbCoordinateBasis.h"
 #include "liberafx/engine/Gpu/LbGpuPayload.h"
-#include "liberafx/engine/Gpu/LbGpuSpawnClock.h"
 #include "liberafx/engine/Renderer/LbRenderGraph.h"
 #include "Render/LiberaRenderTargetPass.h"
 #include "Gpu/LiberaGpuModelShare.h"
@@ -20,7 +19,9 @@ class SpawnableHost;
 struct SpawnableScope;
 namespace gpu
 {
+class GpuFrames;
 class GpuSource;
+class GpuSystem;
 class Readback;
 }
 }
@@ -68,36 +69,6 @@ struct FLiberaGpuTopologySurface;
 namespace liberafx::point_set { struct SurfaceEdges; }
 namespace liberafx::gpu { struct Fluid2DSettings; struct Fluid3DSettings; struct Fluid3DSceneLight; }
 
-/// #128: the GPU Particle's Owner Discontinuity rows (render_config gpuDiscontinuity): row 0 =
-/// (Happened, Kind, Distance, 0), row 1 = (Offset, 0), rows 2-5 = the Delta Matrix rows. The default is no
-/// discontinuity: zero rows 0-1 and the identity Delta Matrix. They travel in the FieldMappings buffer at
-/// FieldMappingsRow, after the 4 x 4 texture-slot rows.
-struct FLiberaGpuEffectValues
-{
-    static constexpr int32 RowCount = 6;
-    static constexpr int32 FieldMappingsRow = 16; // liberafx::gpu::kLbGpuDiscontinuityRow (static_assert in LiberaGpuShaders.h)
-    // #182: then the five Emitter Delta rows (Delta Matrix rows, (Delta Position, 0)), computed by the runtime each step.
-    static constexpr int32 EmitterDeltaRowCount = 5;
-    // #437: then how the step's births are spread along the way of the Emitter Matrix (Core SpawnableHost::gpuBirthSpread;
-    // all zero: they are not).
-    static constexpr int32 BirthRow = FieldMappingsRow + RowCount + EmitterDeltaRowCount;
-    static constexpr int32 BirthRowCount = 8;
-    static constexpr int32 FieldMappingsRowCount = BirthRow + BirthRowCount;
-    FVector4f Births[BirthRowCount] = {FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0),
-        FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0)};
-    FVector4f Rows[RowCount] = {FVector4f(0, 0, 0, 0), FVector4f(0, 0, 0, 0), FVector4f(1, 0, 0, 0),
-        FVector4f(0, 1, 0, 0), FVector4f(0, 0, 1, 0), FVector4f(0, 0, 0, 1)};
-    bool operator==(const FLiberaGpuEffectValues& other) const
-    {
-        for (auto row = 0; row < RowCount; ++row)
-            if (Rows[row] != other.Rows[row]) return false;
-        for (auto row = 0; row < BirthRowCount; ++row)
-            if (Births[row] != other.Births[row]) return false;
-        return true;
-    }
-    bool operator!=(const FLiberaGpuEffectValues& other) const { return !(*this == other); }
-};
-
 UCLASS(Transient)
 class LIBERAGPURUNTIME_API ULiberaGpuEffectRuntime : public UObject
 {
@@ -108,15 +79,19 @@ public:
     virtual ~ULiberaGpuEffectRuntime() override;
 
     void Initialize(AActor* owner);
-    void Tick(float deltaTime) { Tick(deltaTime, deltaTime); }
-    // emissionDelta (clamped to deltaTime) limits continuous births to the part
-    // of the step before the owning scope's emission end.
-    void Tick(float deltaTime, float emissionDelta);
-    // Whether a frame in which the time of the system moved by deltaTime has a step of it (particles: SpawnClock::runs).
-    bool WantsStep(float deltaTime) const;
+    // Once after Play: from now on Core makes the steps of this system with those of its host (LbGpuFrame.h). payload: the scope's; index: of the
+    // program or fluid in it. InvalidHandle: the scope is over already, which is no fault. Else `why` says what is wrong, or that the memory of
+    // the effect is full; effect: its name for that text.
+    liberafx::Result JoinHost(liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope,
+        std::shared_ptr<const liberafx::gpu_payload::ScopePayload> payload, uint32 index, const FString& effect, FString& why);
+    // Hands the frame that `frames` has just made to the render thread, which runs its steps and gives it back. Right after the host filled it:
+    // every system in it is a runtime that lives.
+    static void SubmitFrame(const std::shared_ptr<liberafx::gpu::GpuFrames>& frames);
+    // Waits for the render thread until it has given back every frame, also those that wait for EndGpuBatch.
+    static void FinishFrames();
     /// #274 (docs/design/gpu-children.md): between BeginGpuBatch and EndGpuBatch (game thread, nesting counted), the
-    /// simulation steps of systems whose program allows it are collected instead of recorded one by one; EndGpuBatch
-    /// records them in one render command, where the instances of one template run in one dispatch per kernel.
+    /// steps of systems whose program allows it wait for those of the other frames, and EndGpuBatch runs them, so that the
+    /// instances of one template run in one dispatch per kernel, also across effects.
     static void BeginGpuBatch();
     static void EndGpuBatch();
     /// #274: batching on (default) or off (comparisons; the results are the same, bit for bit).
@@ -135,10 +110,6 @@ public:
 
     TSharedPtr<const FLiberaGpuEffect> Effect; // the program of a particle system; null for a fluid
 
-    float SpawnPerSecond = 0;
-
-    int32 EmitterSeed = 1;
-
     bool bIsPlaying = false;
 
     FString LastError;
@@ -148,16 +119,6 @@ public:
 
     bool SetEffect(TSharedPtr<const FLiberaGpuEffect> newEffect);
 
-    bool ConfigureEmitter(int32 seed);
-    bool SetDynamicSpawnRate(double rate);
-    // #109: the live quality tier (0 Low .. 4 Cinematic, -1 = not provided, read as High) that
-    // Scalability and Quality Tier read in GPU programs from the next tick on.
-    void SetQualityTier(int32 tier);
-    // #290: what Finish State reads in the GPU Render Graphs (liberafx::EffectFinishState::shaderTime, shaderProgress);
-    // Spawn and Update read it from their effect value rows. eventSpawnEnded: the game called Finish and this is a root
-    // system, so it takes no GPU events any more and no child is born.
-    // clock (#562): what the ages in the Render Graphs read.
-    void SetScope(FVector2f finish, const liberafx::ScopeClock& clock, bool eventSpawnEnded);
     // #128: the Render View token of the scope this runtime draws for (LiberaRenderViewTokens.h). Views whose
     // HiddenPrimitives hold it skip this runtime's per-view passes (ribbons, fluid plane and volume). 0 = every view.
     void SetRenderViewToken(uint32 token);
@@ -195,9 +156,6 @@ public:
     bool IsFluid3D() const;
     const liberafx::gpu::Fluid3DSettings* GetFluid3DSettings() const; // null: this is no Fluid 3D
 
-    // Updates billboard placement only. Compute dispatches and particle storage
-    // continue to use their original simulation-space positions.
-    bool SetDrawTransform(const FMatrix44f& drawTransform, bool connected);
     // Effect coordinate basis used by Render Graphs: the view is converted into effect space and
     // the outputs back to Unreal space. Without it, effect space is Unreal world space.
     bool SetRenderBasis(const liberafx::CoordinateBasis& basis);
@@ -205,43 +163,19 @@ public:
     // coordinates. Every effect value, Draw Matrix and EffectToHost row is relative to O; the passes that place
     // results in the world add O in double (camera-relative: O + PreViewTranslation, or a double-float origin).
     bool SetEffectOrigin(const FVector& hostOrigin, const FVector& effectOrigin);
-    // #92: each topology draw's own Draw Matrix (effect space, column vectors; one per Program::topologyDraws
-    // entry). Topologies are built in effect world: this times the system's Draw Matrix.
-    bool SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms);
-    // #562: the Width and the Tint of topology draw `index` in this frame.
-    void SetTopologyLook(int32 index, float width, const FLinearColor& tint);
     // #479: the edges that join the particles of topology draw `index` (its SurfaceSet), as of this frame.
     bool SetTopologySurface(int32 index, const std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges);
     // #413: where each topology draw's strips are seen from their Bounds (one per Program::topologyDraws entry; unset: not
     // measured). Only an effect in an editor's preview calls this.
     void SetTopologyDrawBoxes(const TArray<TOptional<FLiberaGpuDrawBoxPlace>>& places);
-    bool SetEmitterTransform(const FMatrix44f& matrix);
-    // #128: the Owner Discontinuity rows read by Spawn/Update (EffectValues), set every frame; finite values only.
-    bool SetEffectValues(const FLiberaGpuEffectValues& values);
-    // W6-1: the effect's World Field bindings packed for the GPU (world_field::pack layout),
-    // as of the native advance that precedes this tick. Null or empty clears them.
-    void SetWorldFieldData(const uint32* words, int32 count);
-    void SetWorldFieldData(const TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe>& words) { WorldFieldData = words; }
     // What the CPU reads of this system: the points and grids of its particles, its Point Sets, the grid of a fluid. Core does all of it
-    // (LbGpuSource.h). Once a frame on the game thread, before the host's publishGpuSources: tells the host what is new, and where it is. draw:
-    // from the simulation of the particles to effect world, row-major.
-    liberafx::Result PlaceSources(liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope, const uint8* node, const double (&draw)[16]);
+    // (LbGpuSource.h). Once a frame on the game thread, before the host fills its GPU frame: tells the host what is new, and where a fluid is
+    // after its presentation. Core places the sources of particles.
+    liberafx::Result PlaceSources(liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope, const uint8* node);
     // #140 GPU Point Set sources (docs/design/gpu-point-set-sources.md): the Point Sets this program publishes (the
-    // asset's pointSetPublishes, in order). Readers: SetPointSetScope gives a runtime the sources of its scope (every GPU
-    // particle runtime of the scope, itself included); each step installs their snapshots into its World Field data.
-    // RecordPointSetSnapshots records the snapshot of every source among `runtimes` in one render command: call it
-    // before the first Tick of each step. last: the last step of a frame, which the CPU may read.
+    // asset's pointSetPublishes, in order).
     int32 GetPointSetPublishCount() const;
     const liberafx::gpu_payload::PointSetPublish* GetPointSetPublish(int32 index) const;
-    void SetPointSetScope(TConstArrayView<ULiberaGpuEffectRuntime*> scope);
-    static void RecordPointSetSnapshots(TConstArrayView<ULiberaGpuEffectRuntime*> runtimes, bool last);
-    void QueueBurst(uint32 count);
-    // #250 fixed-step render interpolation (docs/design/time-determinism.md, "Fixed step"): CaptureRenderPrevious copies
-    // the particles before the last step of the frame; SetRenderBlend mixes that copy with the last step by alpha for
-    // every draw of the frame (alpha < 0: draw the last step). Render-side only: the simulation is unchanged.
-    void CaptureRenderPrevious();
-    void SetRenderBlend(float alpha);
-    void ClearPendingBursts();
     /// GPU Model Renderer steps (flow IDs) of the current effect, in flow order.
     TArray<FString> GetModelSteps() const;
     /// GPU Sprite Renderer steps (flow IDs): quads drawn with their material (docs/design/sprite-materials.md).
@@ -315,11 +249,7 @@ public:
 
     bool ResetEffect();
 
-    /// #231 (quality-lod.md §8.1): one frame of a GPU Particle stopped by its quality tier, in place of Tick. The first
-    /// clears every particle in place (#258: the particle buffer only; spawn carry, cursor and bursts restart; nothing is
-    /// allocated again); each one moves the system's clock
-    /// on, so it resumes empty at the effect's age without a catch-up. IsQualityStopped() until the next Tick.
-    bool HoldStopped(float deltaTime);
+    /// #231 (quality-lod.md §8.1): its quality tier stops it, as of the last frame.
     bool IsQualityStopped() const { return bQualityStopped; }
 
     virtual void BeginDestroy() override;
@@ -337,41 +267,22 @@ private:
     TSharedPtr<FLiberaGpuFluid3DConfiguration, ESPMode::ThreadSafe> Fluid3DConfiguration;
     TSharedPtr<FLiberaGpuViewExtension, ESPMode::ThreadSafe> ViewExtension;
     TWeakObjectPtr<AActor> Owner;
-    liberafx::gpu_spawn::SpawnClock Births; // #574: how many are born in each step, and in which slots
-    double Elapsed = 0;
-    double DynamicSpawnRate = -1;
-    // #109: the live quality tier + 1 for the gpu-particle QualityTier constant (0 = not provided).
-    uint32 QualityTier = 0;
-    FVector2f Finish = FVector2f::ZeroVector;
-    std::array<float, liberafx::ScopeClock::kLbShared> Clock{}; // #562: ScopeClock::shared
-    TOptional<double> ScopeAge; // of SetScope; without a scope the program's own time counts
-    bool bEventSpawnEnded = false;
+    std::shared_ptr<liberafx::gpu::GpuSystem> System; // JoinHost; the host leaves it out when this is gone
+    double Elapsed = 0; // the time of its particles after the last frame
+    uint32 StepsGiven = 0; // #296: to the render thread; tests compare it with FLiberaGpuState::StepsRecorded
     TSharedPtr<std::atomic<uint64>, ESPMode::ThreadSafe> EventSpawnDrops;
-    FMatrix44f DrawTransform = FMatrix44f::Identity;
-    FMatrix44f EmitterTransform = FMatrix44f::Identity;
-    // #182: the Emitter Matrix of the previous step, for the Emitter Delta Matrix (identity on the first step).
-    FMatrix44f PreviousEmitterTransform = FMatrix44f::Identity;
-    bool bHasPreviousEmitterTransform = false;
-    FLiberaGpuEffectValues EffectValues;
-    TSharedPtr<const TArray<uint32>, ESPMode::ThreadSafe> WorldFieldData;
     // #479: by topology draw, the last edges and the same as the kernels read them.
     TMap<int32, std::shared_ptr<const liberafx::point_set::SurfaceEdges>> TopologyEdges;
     TMap<int32, TSharedPtr<const FLiberaGpuTopologySurface, ESPMode::ThreadSafe>> TopologySurfaces;
-    // #140: the GPU Point Set sources of this runtime's scope (SetPointSetScope), passed to each step.
-    TArray<TSharedPtr<FLiberaGpuPointSetPublish, ESPMode::ThreadSafe>> PointSetInstalls;
     // #175: the read-back of each decal step (LiberaGpuDecalRows.cpp), made by its first RequestDecalRows.
     TMap<FString, std::shared_ptr<liberafx::gpu::Readback>> DecalReadbacks;
     TMap<FString, LiberaFakeLights::FRowSourceRef> LightSources; // of State
     // The sources of State as the host knows them: it lets go of them when this is emptied, whatever the render thread still holds.
     TArray<std::shared_ptr<liberafx::gpu::GpuSource>> HostSources;
-    bool bHasDrawTransform = false;
     bool bDrawsWater = false; // #470: counted in RemoveWater
     bool bHasRenderBasis = false;
     liberafx::CoordinateBasis RenderBasis{};
     FMatrix44f RenderEffectToHost = FMatrix44f::Identity;
-    // #162: the host draw transform of an unconnected Draw Matrix (identity in effect space): the basis, or identity
-    // without one.
-    FMatrix44f UnconnectedDrawTransform() const { return bHasRenderBasis ? RenderEffectToHost : FMatrix44f::Identity; }
     FVector HostOrigin = FVector::ZeroVector;
     FVector EffectOrigin = FVector::ZeroVector;
     TMap<int32, TWeakPtr<FLiberaGpuState, ESPMode::ThreadSafe>> GeneratedTextureSources;

@@ -62,7 +62,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     if (!actor || !actor->GetWorld()) return Fail(TEXT("Rendering requires a registered world owner."));
     auto instance = MakeUnique<FInstance>();
     instance->Container = container; instance->Id = id; instance->ParentInstance = parentInstance;
-    instance->Started = instance->Previous = time;
+    instance->Started = time;
     instance->Definition = definition->Get();
     // #262 (instance-matrix.md): every instance has its own LOD scope; a Spawnable instance measures, sorts and centres
     // its bounds at its Instance Matrix position (the root at the owner's).
@@ -122,7 +122,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         if (!gpu->SetFluid2D(fluid.From->settings, static_cast<float>(fluid.From->sizeScale), localToWorld, visible, fluid.From->automaticPlane, ownerMatrix, fluid.Texture.Get()) ||
             !gpu->SetFluidReads(PartOf(fluid.From, fluid.From->field)) || !gpu->Play())
             return Fail(TEXT("GPU fluid instance creation failed: ") + gpu->LastError);
-        return true;
+        return JoinHost(*instance, *gpu, uint32(&fluid - instance->Definition->FluidPrograms.GetData()));
     };
     const auto addVolume = [&](const FFluid3DProgram& volume) -> bool
     {
@@ -148,7 +148,7 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
             !gpu->SetFluid3DPresentation(connected ? drawTransform : ownerMatrix, ownerMatrix, visible,
                 LiberaFluidSceneLight(Owner, from.settings).GetPtrOrNull()) || !gpu->Play())
             return Fail(TEXT("GPU Fluid 3D instance creation failed: ") + gpu->LastError);
-        return true;
+        return JoinHost(*instance, *gpu, uint32(&volume - instance->Definition->Fluid3DPrograms.GetData()));
     };
     // Runtimes step in this order: each fluid after those that push it, whether they are flat or not.
     auto lastStep = 0u;
@@ -229,16 +229,8 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
         instance->GpuRuntimeNodeIds.Add(instance->Definition->GpuNodeIds[gpuIndex]);
         instance->GpuRuntimeIsFluid.Add(false);
         auto gpu = instance->Gpu.Last().Get();
-        auto systemSeed = static_cast<uint32>(seed);
-        if (const auto host = Owner.AccessHost())
-        {
-            uint8 systemId[16];
-            LiberaNodeIdBytes(instance->Definition->GpuNodeIds[gpuIndex], systemId);
-            systemSeed = host->systemSeed(systemId, systemSeed); // #416: unless the system has a setting of its own, the same
-        }
         gpu->SetEventSpawnDrops(EventSpawnDrops); // #399
-        if (!gpu->SetEffect(asset) ||
-            !gpu->ConfigureEmitter(static_cast<int32>(systemSeed)))
+        if (!gpu->SetEffect(asset))
             return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);
         const auto& resources = asset->GetProgram()->resources;
         for (auto slot = 0; slot < int32(resources.size()); ++slot)
@@ -254,36 +246,10 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
                 return Fail(TEXT("Generated texture producer is not active in this scope or an ancestor scope."));
             }
         }
-        auto drawTransform = FMatrix44f::Identity;
-        auto connected = false;
-        // Root values become available during the initial native advance.
-        if (container.IsValid() &&
-            !ReadGpuDrawTransform(*instance->Definition, instance->Definition->GpuNodeIds[gpuIndex],
-                container, id, drawTransform, connected))
-        {
-            return Fail(TEXT("GPU draw Matrix binding is invalid."));
-        }
         // Render Graphs evaluate in effect space; the basis converts view and outputs.
-        if (!gpu->SetRenderBasis(Owner.EffectCoordinateBasis()) ||
-            !gpu->SetDrawTransform(connected ? drawTransform : ownerMatrix, true))
-        {
-            return Fail(gpu->LastError.IsEmpty()
-                ? TEXT("GPU draw Matrix binding is invalid.") : gpu->LastError);
-        }
-        if (container.IsValid())
-        {
-            auto emitterMatrix = FMatrix44f::Identity;
-            auto emitterConnected = false;
-            if (!ReadGpuDrawTransform(*instance->Definition, instance->Definition->GpuNodeIds[gpuIndex],
-                container, id, emitterMatrix, emitterConnected, true) || !gpu->SetEmitterTransform(emitterMatrix))
-                return Fail(TEXT("Emitter Matrix binding is invalid."));
-            auto effectValues = FLiberaGpuEffectValues{};
-            if (!ReadGpuEffectValues(*instance->Definition, instance->Definition->GpuNodeIds[gpuIndex], container, id,
-                    effectValues) || !gpu->SetEffectValues(effectValues))
-                return Fail(TEXT("GPU Owner Discontinuity binding is invalid."));
-        }
-        if (!gpu->Play())
+        if (!gpu->SetRenderBasis(Owner.EffectCoordinateBasis()) || !gpu->Play())
             return Fail(TEXT("GPU instance creation failed: ") + gpu->LastError);
+        if (!JoinHost(*instance, *gpu, uint32(gpuIndex))) return false;
     }
     if (!SpawnGpuModels(*instance))
     {
@@ -296,6 +262,18 @@ bool FLiberaSpawnableRenderState::FImpl::Spawn(FGuid container, int64 id, double
     GpuBytes += instance->Definition->GpuBytes;
     Instances.Add(MoveTemp(instance));
     return true;
+}
+
+bool FLiberaSpawnableRenderState::FImpl::JoinHost(const FInstance& instance, ULiberaGpuEffectRuntime& runtime, uint32 index)
+{
+    const auto host = Host(instance);
+    if (!host) return Fail(TEXT("The effect cannot be read."), host.Result);
+    auto why = FString{};
+    const auto result = runtime.JoinHost(*host.Host, host.Scope, instance.Definition->GpuPayload, index, EffectName(), why);
+    // InvalidHandle: it began and ended within one advance, and its end is among the events that follow.
+    if (result == liberafx::Result::Ok || result == liberafx::Result::InvalidHandle) return true;
+    UE_LOG(LogTemp, Warning, TEXT("LIBERA FX: %s"), *why);
+    return Fail(why, ToLiberaResult(result));
 }
 
 bool FLiberaSpawnableRenderState::FImpl::SpawnCpuBatch(FInstance& instance, const FCpuParticleDraw& system,

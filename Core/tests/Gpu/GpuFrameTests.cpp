@@ -53,7 +53,7 @@ void frame(SpawnableHost& host, gpu::GpuFrames& frames, const LiberaGpuFrameInpu
 
 // ---- As the engines did it ----
 
-struct Counts final { int effects = 0, frames = 0, steps = 0, births = 0, words = 0, jumps = 0, spreads = 0, topologies = 0, fluids = 0, children = 0, events = 0, blends = 0, sources = 0, pushed = 0, hidden = 0; };
+struct Counts final { int effects = 0, frames = 0, steps = 0, births = 0, words = 0, jumps = 0, spreads = 0, topologies = 0, fluids = 0, children = 0, events = 0, blends = 0, sources = 0, pushed2D = 0, pushed3D = 0, hidden = 0; };
 
 class Engine final
 {
@@ -375,7 +375,7 @@ void compare(Play& play, const LiberaGpuFrame& frame, Counts& counts)
             {
                 ++counts.fluids;
                 LIBERAFX_CHECK(!values.fieldMappings && values.emitterSeed == engine.seed);
-                counts.pushed += step.worldFieldWords != 0;
+                (system.kind == LIBERA_GPU_SYSTEM_FLUID2D ? counts.pushed2D : counts.pushed3D) += step.worldFieldWords != 0;
                 continue;
             }
             LIBERAFX_CHECK(values.capacity == engine.program->capacity && values.emitterSeed == engine.seed);
@@ -450,11 +450,51 @@ void everyEffect(const std::filesystem::path& directory)
         }
     }
     std::printf("%d effects, %d frames, %d steps (%d of fluids), %d births, %d with World Fields, %d jumps, %d spread, %d topologies, %d systems of "
-                "instances, %d takes of events, %d blended, %d sources moved, %d fluids pushed, %d hidden\n", counts.effects, counts.frames, counts.steps, counts.fluids, counts.births, counts.words,
-        counts.jumps, counts.spreads, counts.topologies, counts.children, counts.events, counts.blends, counts.sources, counts.pushed,
+                "instances, %d takes of events, %d blended, %d sources moved, %d and %d steps of pushed 2D and 3D fluids, %d hidden\n", counts.effects, counts.frames, counts.steps, counts.fluids, counts.births, counts.words,
+        counts.jumps, counts.spreads, counts.topologies, counts.children, counts.events, counts.blends, counts.sources, counts.pushed2D, counts.pushed3D,
         counts.hidden);
     LIBERAFX_CHECK(counts.effects > 100 && counts.steps > 1000 && counts.births > 1000 && counts.words > 0 && counts.jumps > 0 && counts.spreads > 0 &&
-        counts.topologies > 0 && counts.fluids > 0 && counts.children > 0 && counts.events > 0 && counts.blends > 0 && counts.pushed > 0 && counts.hidden > 0);
+        counts.topologies > 0 && counts.fluids > 0 && counts.children > 0 && counts.events > 0 && counts.blends > 0 && counts.pushed2D > 0 && counts.pushed3D > 0 && counts.hidden > 0);
+}
+
+// A 2D fluid that a World Field pushes gets the words of its scope, as many as the host has and with their values. One that none pushes gets
+// none, also where its scope has some: its shader reads them behind pushedBy alone (LiberaFluidPush).
+void fluidWords(const std::filesystem::path& directory)
+{
+    for (const auto pushed : {false, true})
+    {
+        auto play = Play{};
+        LIBERAFX_CHECK(open(directory / (pushed ? "samples/FluidSmoke.lfxp" : "samples/GpuFluidVelocity.lfxp"), play));
+        auto steps = 0;
+        for (auto number = 0; number < 10; ++number)
+        {
+            LIBERAFX_CHECK(play.advance(30));
+            play.events();
+            LIBERAFX_CHECK(play.host->fixedStepInfo().stepsLastAdvance == 0);
+            frame(*play.host, play.frames, input(), [&](const LiberaGpuFrame& made) {
+                for (auto index = 0u; index < made.stepCount; ++index)
+                {
+                    const auto& step = made.steps[index];
+                    const auto& system = made.systems[step.system];
+                    if (system.kind != LIBERA_GPU_SYSTEM_FLUID2D) continue;
+                    const auto engine = std::find_if(play.systems.begin(), play.systems.end(), [&](const Engine& each) { return each.user == system.user; });
+                    LIBERAFX_CHECK(engine != play.systems.end() && engine->pushed == pushed);
+                    const std::uint32_t* from = nullptr;
+                    auto size = std::size_t{};
+                    LIBERAFX_CHECK(play.host->worldFieldGpuData(engine->scope, -1, from, size) == Result::Ok && size > 32);
+                    LIBERAFX_CHECK(step.worldFieldWords == (pushed ? size : 0));
+                    ++steps;
+                    if (!pushed) continue;
+                    auto want = std::vector<std::uint32_t>(from, from + size);
+                    double place[16]{};
+                    std::copy(kLbIdentity, kLbIdentity + 16, place);
+                    LIBERAFX_CHECK(want[1] > 0 && world_field_pack::setConsumerMatrix(want.data(), size, place));
+                    LIBERAFX_CHECK(std::memcmp(made.words + step.worldFields, want.data(), size * 4) == 0);
+                }
+            });
+        }
+        LIBERAFX_CHECK(steps >= 9);
+    }
 }
 
 // ---- Numbers that are known ----
@@ -1117,6 +1157,7 @@ int main(int count, char** arguments)
         stopped(directory);
         movedWhileStopped(directory);
         restedMeanwhile(directory);
+        fluidWords(directory);
         memory(&directory);
         everyEffect(directory);
         std::puts("PASS: the frame has the values that the engines worked out");

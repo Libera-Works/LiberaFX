@@ -51,26 +51,27 @@ void FLiberaGpuFluidField::RemoveGrid()
     ENQUEUE_RENDER_COMMAND(LiberaGpuRemoveFluidGrid)([id](FRHICommandListImmediate&) { LiberaFluidGridTable().remove(id); });
 }
 
-FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, const TArray<uint32>* words, uint32 uploaded, bool bLate,
+FRDGBufferRef AddLiberaGpuWorldFieldWords(FRDGBuilder& graph, TConstArrayView<uint32> words, uint32 uploaded, bool bLate,
     const TCHAR* name, uint32& wordCount)
 {
     static const uint32 noWorldFields = 0;
-    const auto count = words ? uint32(words->Num()) : 0u;
+    const auto count = uint32(words.Num());
     wordCount = count;
     if (count == 0) return CreateStructuredBuffer(graph, name, 4, 1, &noWorldFields, 4);
     if (uploaded == 0) uploaded = count;
-    if (liberafx::world_field_pack::fluidGridCount(words->GetData(), count) == 0)
-        return CreateStructuredBuffer(graph, name, 4, count, words->GetData(), uint64(uploaded) * 4);
+    if (liberafx::world_field_pack::fluidGridCount(words.GetData(), count) == 0)
+        return CreateStructuredBuffer(graph, name, 4, count, words.GetData(), uint64(uploaded) * 4);
     struct FCopy
     {
         TRefCountPtr<FRDGPooledBuffer> Cells;
         uint32 Word, CellCount;
     };
     auto copies = TArray<FCopy>{};
-    auto placed = *words; // the headers are written for this frame's grids
+    static auto placed = TArray<uint32>{}; // render thread; keeps its memory. The headers are written for this frame's grids
+    placed = words;
     LiberaFluidGridTable().place(placed.GetData(), count, GFrameCounterRenderThread, bLate,
         [&](const TRefCountPtr<FRDGPooledBuffer>& cells, uint32 word, uint32 cellCount) { copies.Add({cells, word, cellCount}); });
-    wordCount = uint32(liberafx::world_field_pack::blockWords(words->GetData(), count));
+    wordCount = uint32(liberafx::world_field_pack::blockWords(words.GetData(), count));
     const auto buffer = CreateStructuredBuffer(graph, name, 4, wordCount, placed.GetData(), uint64(uploaded) * 4);
     for (const auto& copy : copies)
         AddCopyBufferPass(graph, buffer, uint64(copy.Word) * 4, graph.RegisterExternalBuffer(copy.Cells), 0, uint64(copy.CellCount) * 16);

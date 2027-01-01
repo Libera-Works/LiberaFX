@@ -160,14 +160,14 @@ struct FLiberaGpuFluid3D
     }
 
     // One simulation step of `delta` seconds (0 on Play: allocation, initial water and Published).
-    void Dispatch(FRHICommandListImmediate& commandList, double delta, const TArray<uint32>* worldFieldWords,
+    void Dispatch(FRHICommandListImmediate& commandList, double delta, TConstArrayView<uint32> worldFieldWords,
         liberafx::gpu::GpuSource* cells, const TCHAR* profileName, FLiberaGpuFluidField* fluidField = nullptr);
     // The fluid is switched off and begins anew later: no spray for the readers until then.
     void Stop(FRHICommandListImmediate& commandList);
 
 private:
     // The event scope must close before Execute. frame: of this step.
-    void AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid3DFrame& frame, double delta, const TArray<uint32>* worldFieldWords,
+    void AddPasses(FRDGBuilder& graph, const liberafx::gpu::Fluid3DFrame& frame, double delta, TConstArrayView<uint32> worldFieldWords,
         liberafx::gpu::GpuSource* cells, const TCHAR* profileName, FLiberaGpuFluidField* fluidField);
     // VolumeSource's simulation textures (created on first use, kept across frames).
     FRDGTextureRef VolumeTexture(FRDGBuilder& graph, TRefCountPtr<IPooledRenderTarget>& kept, const TCHAR* name) const;

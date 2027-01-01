@@ -24,26 +24,6 @@ bool FLiberaSpawnableRenderState::FImpl::ReadParticles(const FInstance& instance
         customStride ? custom : nullptr, static_cast<std::size_t>(customStride)) == liberafx::Result::Ok && written == static_cast<std::size_t>(count);
 }
 
-bool FLiberaSpawnableRenderState::FImpl::ReadWorldFields(const FInstance& instance, int32 step, TConstArrayView<uint32>& words) const
-{
-    words = {};
-    const auto host = Host(instance);
-    if (!host) return false;
-    const std::uint32_t* data = nullptr;
-    auto size = std::size_t{};
-    const auto result = host->worldFieldGpuData(host.Scope, step, data, size);
-    if (result == liberafx::Result::InvalidHandle) return true; // the scope has no CPU world: nothing to upload
-    if (result != liberafx::Result::Ok || size > static_cast<std::size_t>(MAX_int32)) return false;
-    words = TConstArrayView<uint32>(reinterpret_cast<const uint32*>(data), static_cast<int32>(size));
-    return true;
-}
-
-double FLiberaSpawnableRenderState::FImpl::TakenGpuBirths(bool burst, const FInstance& instance, const FGuid& node, double value) const
-{
-    const auto host = Host(instance);
-    return host ? host->gpuBirths(burst, host.Container(), FLiberaNodeBytes(node), value) : 0.0;
-}
-
 bool FLiberaSpawnableRenderState::FImpl::IsGpuSystemStopped(const FInstance& instance, const FGuid& node) const
 {
     const auto host = Host(instance);

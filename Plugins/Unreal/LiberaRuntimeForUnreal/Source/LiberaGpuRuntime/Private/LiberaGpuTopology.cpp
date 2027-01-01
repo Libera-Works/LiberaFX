@@ -7,59 +7,16 @@
 // The settings of the topology and the values of this step, for Core.
 static liberafx::gpu_work::TopologyInput TopologyInputOf(const FLiberaGpuTopology& topology, int32 capacity, uint32 particleLayout, float time, ELiberaGpuTopologyStage stage)
 {
-    const auto& draw = *topology.Draw;
-    auto input = liberafx::gpu_work::TopologyInput{};
+    auto input = liberafx::gpu_work::topologyInput(*topology.Draw, uint32(capacity));
     input.stage = stage == ELiberaGpuTopologyStage::All ? liberafx::gpu_work::TopologyStage::All
         : stage == ELiberaGpuTopologyStage::Step ? liberafx::gpu_work::TopologyStage::Step : liberafx::gpu_work::TopologyStage::Frame;
-    input.capacity = uint32(capacity);
     input.particleLayout = particleLayout;
-    input.builtCapacity = draw.builtCapacity(uint32(capacity));
     input.reset = topology.Meta ? 0u : 1u;
-    input.rule = uint32(draw.rule);
-    input.metric = draw.metric;
-    input.falloff = draw.falloff;
-    input.aggregate = draw.aggregate;
-    input.passes = draw.passes;
-    input.includeSelf = draw.includeSelf;
-    input.links = draw.links;
-    input.trailPoints = draw.trailPoints;
-    input.maxNeighbors = draw.maxNeighbors;
-    input.subdivisions = draw.subdivisions;
-    input.curve = draw.curve;
-    input.crossRibbon = draw.crossRibbon;
-    input.loop = draw.loop;
-    input.valueRows = draw.valueRows;
-    input.pointValues = draw.pointValues.data();
-    input.pointValueCount = uint32(draw.pointValues.size());
-    input.uvMode = draw.uvMode;
     input.time = time;
-    input.maxAge = draw.maxAge;
-    input.minDistance = draw.minDistance;
-    input.maxSegment = draw.maxSegment;
-    input.maxLength = draw.maxLength;
-    input.tailWidth = draw.tailWidth;
-    input.tailAlpha = draw.tailAlpha;
     input.width = topology.Width;
-    input.radius = draw.radius;
-    input.maxDistance = draw.maxDistance;
-    input.blendWeight = draw.blendWeight;
-    input.filterLength = draw.filterLength;
-    std::copy(draw.uv.begin(), draw.uv.end(), input.uv);
-    std::copy(draw.center.begin(), draw.center.end(), input.center);
     for (auto lane = 0; lane < 4; ++lane) input.tint[lane] = topology.Tint.Component(lane);
     for (auto row = 0; row < 3; ++row)
         for (auto lane = 0; lane < 4; ++lane) input.pointRows[row][lane] = topology.PointsToEffect.M[row][lane];
-    if (!draw.custom) return input;
-    const auto& custom = *draw.custom;
-    input.custom.packet = custom.packet.data();
-    input.custom.packetSize = uint32(custom.packet.size());
-    input.custom.outputStride = custom.stride;
-    input.custom.linkTo = custom.linkTo;
-    input.custom.width = custom.width;
-    input.custom.color = custom.color;
-    input.custom.wrap = custom.wrap;
-    input.custom.inputCount = uint32(custom.inputs.size());
-    input.custom.inputs = custom.inputs.empty() ? nullptr : custom.inputs.front().data();
     return input;
 }
 

@@ -22,8 +22,7 @@ void FLiberaGpuState::AddSourcePasses(FRDGBuilder& graph, FRDGBufferRef particle
     }
 }
 
-liberafx::Result ULiberaGpuEffectRuntime::PlaceSources(liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope, const uint8* node,
-    const double (&draw)[16])
+liberafx::Result ULiberaGpuEffectRuntime::PlaceSources(liberafx::SpawnableHost& host, const liberafx::SpawnableScope& scope, const uint8* node)
 {
     check(IsInGameThread());
     if (!State) return liberafx::Result::Ok;
@@ -46,15 +45,20 @@ liberafx::Result ULiberaGpuEffectRuntime::PlaceSources(liberafx::SpawnableHost& 
             for (const auto& publish : State->PointSetPublishes)
                 if (const auto result = add(publish->Source); result != liberafx::Result::Ok) return result;
     }
+    if (!FluidConfiguration && !Fluid3DConfiguration) return liberafx::Result::Ok;
     auto domain = FMatrix44f::Identity;
     if (const auto* flat = FluidConfiguration.Get())
         domain = FLiberaGpuFluid2DConfiguration::DomainToEffect(
             FLiberaGpuFluid2DConfiguration::DomainToHost(flat->LocalToWorld, flat->Settings.model), flat->EffectToHost, flat->SizeScale);
-    else if (Fluid3DConfiguration) domain = Fluid3DConfiguration->DomainToEffect();
-    double fluid[16];
-    for (auto lane = 0; lane < 16; ++lane) fluid[lane] = domain.M[lane / 4][lane % 4];
+    else domain = Fluid3DConfiguration->DomainToEffect();
+    double fluid[16], effect[16]; // the cells of a Fluid 3D are points in effect space
+    for (auto lane = 0; lane < 16; ++lane)
+    {
+        fluid[lane] = domain.M[lane / 4][lane % 4];
+        effect[lane] = lane % 5 == 0 ? 1 : 0;
+    }
     for (const auto& source : HostSources)
-        if (!source->place(source->kind() == GpuSourceKind::FluidGrid ? fluid : draw)) return liberafx::Result::InvalidArgument;
+        if (!source->place(source->kind() == GpuSourceKind::FluidGrid ? fluid : effect)) return liberafx::Result::InvalidArgument;
     return liberafx::Result::Ok;
 }
 

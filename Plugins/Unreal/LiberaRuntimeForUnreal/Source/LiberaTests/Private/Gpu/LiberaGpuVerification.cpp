@@ -86,7 +86,7 @@ bool FLiberaGpuVerification::ReadPoolSlot(ULiberaGpuEffectRuntime& runtime, FInt
 void FLiberaGpuVerification::ReadStepCounts(ULiberaGpuEffectRuntime& runtime, uint32& given, uint32& recorded)
 {
     FlushRenderingCommands();
-    given = runtime.Births.frame();
+    given = runtime.StepsGiven;
     recorded = runtime.State ? runtime.State->StepsRecorded.load() : 0u;
 }
 

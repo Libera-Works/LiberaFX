@@ -15,14 +15,10 @@
 #include "PostProcess/PostProcessMaterialInputs.h"
 #include "FXRenderingUtils.h"
 #include "SceneTexturesConfig.h"
-#include "liberafx/engine/Gpu/LbGpuEmitterDelta.h"
 
 namespace
 {
-// #274: the steps collected between BeginGpuBatch and EndGpuBatch (game thread only).
-int32 GLiberaGpuBatchDepth = 0;
 bool GLiberaGpuBatching = true;
-TArray<FLiberaGpuBatchEntry> GLiberaGpuBatchQueue;
 
 // The engine streams a texture in for the meshes that show it. Nothing shows a Flow Map, so it asks by itself.
 bool FlowMapIsWhole(UTexture2D& texture)
@@ -475,41 +471,6 @@ bool ULiberaGpuEffectRuntime::BindGeneratedTexture(int32 slot,
     return true;
 }
 
-bool ULiberaGpuEffectRuntime::ConfigureEmitter(int32 seed)
-{
-    InvalidateParticleScope();
-    SpawnPerSecond = Effect ? float(Effect->GetProgram()->spawnRate.value_or(0)) : 0;
-    DynamicSpawnRate = -1;
-    EmitterSeed = seed;
-    LastError.Reset();
-    return true;
-}
-
-bool ULiberaGpuEffectRuntime::SetDynamicSpawnRate(double rate)
-{
-    if (!FMath::IsFinite(rate) || rate < 0 || rate > 1000000)
-    {
-        LastError = TEXT("GPU spawn rate must be finite and between 0 and 1000000.");
-        return false;
-    }
-    InvalidateParticleScope();
-    DynamicSpawnRate = rate;
-    return true;
-}
-
-void ULiberaGpuEffectRuntime::SetQualityTier(int32 tier)
-{
-    QualityTier = tier < 0 ? 0u : uint32(FMath::Min(tier, 4)) + 1u;
-}
-
-void ULiberaGpuEffectRuntime::SetScope(FVector2f finish, const liberafx::ScopeClock& clock, bool eventSpawnEnded)
-{
-    Finish = finish;
-    clock.shared(Clock.data());
-    ScopeAge = clock.age;
-    bEventSpawnEnded = eventSpawnEnded;
-}
-
 void ULiberaGpuEffectRuntime::SetLodTokens(TArray<uint32> tokens)
 {
     LodTokens = MoveTemp(tokens);
@@ -531,52 +492,6 @@ void ULiberaGpuEffectRuntime::SetRenderViewToken(uint32 token)
 {
     RenderViewToken = token;
     if (State) State->ViewToken.store(token, std::memory_order_relaxed);
-}
-
-void ULiberaGpuEffectRuntime::SetWorldFieldData(const uint32* words, int32 count)
-{
-    check(IsInGameThread());
-    if (!words || count <= 0) { WorldFieldData.Reset(); return; }
-    // A fresh array per frame: the render thread keeps reading the previous one until its tick runs.
-    WorldFieldData = MakeShared<const TArray<uint32>, ESPMode::ThreadSafe>(words, count);
-}
-
-bool ULiberaGpuEffectRuntime::SetEmitterTransform(const FMatrix44f& matrix)
-{
-    check(IsInGameThread());
-    if (!IsFiniteAffineDrawTransform(matrix)) { LastError = TEXT("Emitter Matrix must be finite and affine."); return false; }
-    InvalidateParticleScope();
-    EmitterTransform = matrix;
-    return true;
-}
-
-bool ULiberaGpuEffectRuntime::SetEffectValues(const FLiberaGpuEffectValues& values)
-{
-    check(IsInGameThread());
-    for (const auto& row : values.Rows)
-        if (!FMath::IsFinite(row.X) || !FMath::IsFinite(row.Y) || !FMath::IsFinite(row.Z) || !FMath::IsFinite(row.W))
-        {
-            LastError = TEXT("Owner Discontinuity values must be finite.");
-            return false;
-        }
-    // Unchanged values (the default every frame without a discontinuity) are no simulation-input mutation.
-    if (values == EffectValues) return true;
-    InvalidateParticleScope();
-    EffectValues = values;
-    return true;
-}
-
-void ULiberaGpuEffectRuntime::QueueBurst(uint32 count)
-{
-    check(IsInGameThread());
-    if (!State) return;
-    if (Births.addBurst(count, uint32(State->Capacity)) != 0) InvalidateParticleScope();
-}
-
-void ULiberaGpuEffectRuntime::ClearPendingBursts()
-{
-    if (Births.burst() != 0) InvalidateParticleScope();
-    Births.clearBurst();
 }
 
 void ULiberaGpuEffectRuntime::InvalidateParticleScope()
@@ -606,89 +521,18 @@ bool ULiberaGpuEffectRuntime::SetRenderBasis(const liberafx::CoordinateBasis& ba
     RenderBasis = basis;
     bHasRenderBasis = true;
     RenderEffectToHost = effectToHost;
-    // #162: without a Draw Matrix the Render Graph's draw is identity in effect space, so the host draw is the basis.
-    if (!bHasDrawTransform) DrawTransform = effectToHost;
     if (State)
     {
         auto state = State;
-        const auto unconnected = !bHasDrawTransform;
-        ENQUEUE_RENDER_COMMAND(LiberaGpuSetRenderBasis)([state, basis, effectToHost, unconnected](FRHICommandListImmediate&)
+        ENQUEUE_RENDER_COMMAND(LiberaGpuSetRenderBasis)([state, basis, effectToHost](FRHICommandListImmediate&)
         {
             state->bHasRenderBasis = true;
             state->RenderBasis = basis;
             state->EffectToHost = effectToHost;
             state->UnitsPerMetre = float(basis.unitsPerMetre);
-            if (unconnected) state->DrawTransform = effectToHost;
         });
     }
     return true;
-}
-
-bool ULiberaGpuEffectRuntime::SetDrawTransform(const FMatrix44f& drawTransform, bool connected)
-{
-    check(IsInGameThread());
-    TRACE_CPUPROFILER_EVENT_SCOPE(LiberaGpu_SetDrawTransform);
-    if (connected && !IsFiniteAffineDrawTransform(drawTransform))
-    {
-        LastError = TEXT("GPU draw Matrix must be finite and affine so its bounds remain conservative.");
-        return false;
-    }
-    InvalidateParticleScope();
-    DrawTransform = connected ? drawTransform : UnconnectedDrawTransform();
-    bHasDrawTransform = connected;
-    if (State)
-    {
-        auto state = State;
-        auto nextTransform = DrawTransform;
-        ENQUEUE_RENDER_COMMAND(LiberaGpuSetDrawTransform)([state, nextTransform](FRHICommandListImmediate&)
-        {
-            TRACE_CPUPROFILER_EVENT_SCOPE(LiberaGpu_ApplyDrawTransform);
-            if (!liberafx::gpu::generationOpen(state->ScopeEpoch)) return;
-            state->ScopeEpoch->invalidate();
-            state->DrawTransform = nextTransform;
-        });
-    }
-    LastError.Reset();
-    return true;
-}
-
-bool ULiberaGpuEffectRuntime::SetTopologyDrawTransforms(const TArray<FMatrix44f>& transforms)
-{
-    check(IsInGameThread());
-    if (!Effect || transforms.Num() != int32(Effect->GetProgram()->topologyDraws.size()))
-    {
-        LastError = TEXT("GPU topology Draw Matrices do not match the program's topology draws.");
-        return false;
-    }
-    for (const auto& transform : transforms)
-        if (!IsFiniteAffineDrawTransform(transform))
-        {
-            LastError = TEXT("GPU topology Draw Matrix must be finite and affine.");
-            return false;
-        }
-    if (State)
-    {
-        auto state = State;
-        ENQUEUE_RENDER_COMMAND(LiberaGpuSetTopologyDrawTransforms)([state, transforms](FRHICommandListImmediate&)
-        {
-            if (!liberafx::gpu::generationOpen(state->ScopeEpoch)) return;
-            for (auto index = 0; index < state->Topologies.Num() && index < transforms.Num(); ++index)
-                state->Topologies[index].OwnDraw = transforms[index];
-        });
-    }
-    return true;
-}
-
-void ULiberaGpuEffectRuntime::SetTopologyLook(int32 index, float width, const FLinearColor& tint)
-{
-    check(IsInGameThread());
-    if (!State) return;
-    ENQUEUE_RENDER_COMMAND(LiberaGpuSetTopologyLook)([state = State, index, width, tint](FRHICommandListImmediate&)
-    {
-        if (!liberafx::gpu::generationOpen(state->ScopeEpoch) || !state->Topologies.IsValidIndex(index)) return;
-        state->Topologies[index].Width = width;
-        state->Topologies[index].Tint = tint;
-    });
 }
 
 bool ULiberaGpuEffectRuntime::SetTopologySurface(int32 index, const std::shared_ptr<const liberafx::point_set::SurfaceEdges>& edges)
@@ -783,7 +627,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         // Allocate, fill the initial water and publish before any consumer samples the volume.
         ENQUEUE_RENDER_COMMAND(LiberaGpuInitializeFluid3D)([state](FRHICommandListImmediate& commands)
         {
-            state->Dispatch(commands, FLiberaGpuFrame{});
+            state->StepFluid(commands, 0, {});
             if (state->FluidField) state->FluidField->bStarted = true;
         });
     }
@@ -813,7 +657,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         // A zero-duration dispatch establishes water's initial state without injection.
         ENQUEUE_RENDER_COMMAND(LiberaGpuInitializeFluid)([state](FRHICommandListImmediate& commands)
         {
-            state->DispatchFluid(commands, FLiberaGpuFrame{});
+            state->StepFluid(commands, 0, {});
             if (state->FluidField) state->FluidField->bStarted = true;
         });
     }
@@ -832,7 +676,6 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         // #278: one pool per program, across effects and packages (LiberaGpuPool). Batching off (comparisons) keeps the system's own buffers.
         state->bPooled = GLiberaGpuBatching && state->BatchFallback == liberafx::gpu_batch::Fallback::None;
         state->Flow = Effect->GetFlow();
-        state->DrawTransform = DrawTransform;
         state->HostOrigin = HostOrigin;
         state->EffectOrigin = EffectOrigin;
         if (bHasRenderBasis)
@@ -866,14 +709,11 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
             state->Textures.Add(MoveTemp(binding));
         }
         state->MaximumRegisters = FMath::Max(program.kernels[0].registers, program.kernels[1].registers);
-        state->Remembers = liberafx::gpu_work::packetRemembers(program.kernels[0].packet.data(), program.kernels[1].packet.data());
         TopologyValues.Reset();
         for (const auto& draw : program.topologyDraws)
         {
             auto& topology = state->Topologies.AddDefaulted_GetRef();
             topology.Draw = &draw;
-            topology.Width = draw.width;
-            topology.Tint = FLinearColor(draw.tint[0], draw.tint[1], draw.tint[2], draw.tint[3]);
         }
         const auto add = [&](std::shared_ptr<liberafx::gpu::GpuSource> source) { if (source) state->Sources.Add(MoveTemp(source)); };
         if (program.fieldSource) add(liberafx::gpu::GpuSource::points(liberafx::gpu::loneReadbacks(), *program.fieldSource));
@@ -883,6 +723,7 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
                 std::shared_ptr<const liberafx::gpu_payload::PointSetPublish>(Effect->GetProgram(), &publish)));
         state->EventSpawnSet = program.eventSpawn ? program.eventSpawn->set : 0u; // #212
         state->EventSpawnPerEvent = program.eventSpawn ? program.eventSpawn->perEvent : 0u;
+        state->EventSpawnDrops = EventSpawnDrops;
     }
     if (State) State->ScopeEpoch->close();
     state->ViewToken.store(RenderViewToken, std::memory_order_relaxed);
@@ -903,10 +744,8 @@ bool ULiberaGpuEffectRuntime::ResetEffect()
         bDrawsWater = State->Volume && Fluid3DConfiguration->Settings.model == 2;
         if (bDrawsWater) AddWater(extension);
     }
-    Births.reset();
     Elapsed = 0;
-    PreviousEmitterTransform = FMatrix44f::Identity;
-    bHasPreviousEmitterTransform = false; // #182
+    StepsGiven = 0;
     LastError.Reset();
     return true;
 }
@@ -973,16 +812,11 @@ void ULiberaGpuEffectRuntime::Stop()
             state->Volume->Light.Reset();
         });
     }
+    System.reset(); // the next frame is without it
     State.Reset();
     LightSources.Reset();
-    PointSetInstalls.Reset();
     HostSources.Reset();
-    Births.reset();
     Elapsed = 0;
-    PreviousEmitterTransform = FMatrix44f::Identity;
-    bHasPreviousEmitterTransform = false; // #182
-    DrawTransform = UnconnectedDrawTransform();
-    bHasDrawTransform = false;
 }
 
 void ULiberaGpuEffectRuntime::Initialize(AActor* owner)
@@ -993,193 +827,6 @@ void ULiberaGpuEffectRuntime::Initialize(AActor* owner)
     {
         LastError = TEXT("GPU runtime owner is unavailable.");
     }
-}
-
-bool ULiberaGpuEffectRuntime::HoldStopped(float deltaTime)
-{
-    if (!FMath::IsFinite(deltaTime) || deltaTime < 0) return false;
-    if (!bQualityStopped)
-    {
-        // #258: only the particles go: the particle buffer is cleared in place (every slot dead) and the spawn carry,
-        // cursor and bursts restart; buffers, materials, renderers and view hooks stay, so stopping and resuming
-        // allocates nothing. The clock, frame index and spawn total carry on (same as Unity and Godot). A fluid (#391)
-        // keeps its grids and textures too, for those that show it, and begins anew with its next step.
-        if (bIsPlaying && State && (State->bFluid2D || State->Volume))
-        {
-            ENQUEUE_RENDER_COMMAND(LiberaGpuRestartStoppedFluid)([state = State](FRHICommandListImmediate& commands) { state->RestartFluid(commands); });
-        }
-        else if (bIsPlaying && State)
-        {
-            InvalidateParticleScope();
-            ENQUEUE_RENDER_COMMAND(LiberaGpuClearStoppedParticles)(
-                [state = State, resources = State->ParticleResources](FRHICommandListImmediate& commands)
-                {
-                    if (!resources->ParticleBuffer()) return; // never dispatched: already empty
-                    resources->PreviousParticles = nullptr; // #250: nothing to mix with any more
-                    resources->bBlended = false;
-                    FRDGBuilder graph(commands);
-                    if (resources->PoolSlot) LiberaGpuClearPoolSlot(graph, *resources->PoolSlot); // #278: its slot only
-                    else AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(resources->Particles)), 0u);
-                    // #549: its Point Sets are empty, and so is what the last step left for their next snapshot.
-                    auto events = false;
-                    for (const auto& publish : state->PointSetPublishes)
-                    {
-                        publish->Clear(graph);
-                        events |= publish->OfEvents();
-                        if (publish->FromTopology() && state->Topologies.IsValidIndex(int32(publish->Desc->topology)))
-                            state->Topologies[int32(publish->Desc->topology)].bBuilt = false;
-                    }
-                    if (events && resources->Events) AddClearUAVPass(graph, graph.CreateUAV(graph.RegisterExternalBuffer(resources->Events)), 0u);
-                    graph.Execute();
-                });
-            Births.stop();
-        }
-        else
-        {
-            const auto elapsed = Elapsed;
-            auto births = Births;
-            if (bIsPlaying && !ResetEffect()) return false;
-            Elapsed = elapsed;
-            births.stop();
-            Births = births;
-        }
-        bQualityStopped = true;
-    }
-    Elapsed += deltaTime;
-    return true;
-}
-
-bool ULiberaGpuEffectRuntime::WantsStep(float deltaTime) const
-{
-    const auto particles = State && !State->bFluid2D && !State->Volume && !bQualityStopped;
-    return particles ? Births.runs(deltaTime) : deltaTime > 0;
-}
-
-void ULiberaGpuEffectRuntime::Tick(float deltaTime, float emissionDelta)
-{
-    TRACE_CPUPROFILER_EVENT_SCOPE(LiberaGpu_SubmitFrame);
-    if (deltaTime == 0 && State && !State->bFluid2D && !State->Volume && !WantsStep(0)) return; // a pause
-    bQualityStopped = false;
-    if (!bIsPlaying || !State || !FMath::IsFinite(deltaTime) || deltaTime < 0 ||
-        !FMath::IsFinite(emissionDelta) || emissionDelta < 0)
-    {
-        return;
-    }
-    auto owner = Owner.Get();
-    if (!owner || !owner->GetWorld())
-    {
-        return;
-    }
-    if (State->bFluid2D || State->Volume)
-    {
-        Elapsed += deltaTime;
-        auto state = State;
-        auto frame = FLiberaGpuFrame{};
-        frame.Delta = deltaTime;
-        frame.WorldFields = WorldFieldData; // Fluid 3D pushing Fields
-        ENQUEUE_RENDER_COMMAND(LiberaGpuFluidTick)([state, frame](FRHICommandListImmediate& commandList)
-        {
-            state->Dispatch(commandList, frame);
-        });
-        return;
-    }
-    if (!FMath::IsFinite(SpawnPerSecond) || SpawnPerSecond < 0) return;
-    const auto emitting = FMath::Min(emissionDelta, deltaTime);
-    auto births = liberafx::gpu_spawn::SpawnStep{};
-    if (!Births.step(uint32(State->Capacity), DynamicSpawnRate >= 0 ? DynamicSpawnRate : double(SpawnPerSecond), emitting, births))
-    {
-        LastError = TEXT("GPU spawn count overflow.");
-        return;
-    }
-    InvalidateParticleScope();
-    Elapsed += deltaTime;
-    FLiberaGpuFrame frame;
-    frame.SpawnStart = births.start;
-    frame.SpawnCount = births.count;
-    frame.ConstraintSpawnTotal = births.constraintTotal;
-    frame.Seed = uint32(EmitterSeed);
-    frame.Frame = births.frame;
-    frame.SpawnTotal = births.bornBefore;
-    frame.Remembers = State->Remembers;
-    frame.Delta = deltaTime;
-    frame.Time = float(FMath::Min(Elapsed, double(MAX_flt)));
-    frame.EmitterTransform = EmitterTransform;
-    frame.EffectValues = EffectValues;
-    {
-        // #182: the Emitter Delta Matrix / Position of this step, as the CPU Emitter Input (LbGpuEmitterDelta.h).
-        auto delta = liberafx::gpu::LbGpuEmitterDelta{};
-        delta.hasPrevious = bHasPreviousEmitterTransform;
-        auto current = std::array<float, 16>{};
-        for (auto row = 0; row < 4; ++row)
-            for (auto column = 0; column < 4; ++column)
-            {
-                delta.previous[row * 4 + column] = PreviousEmitterTransform.M[row][column];
-                current[row * 4 + column] = EmitterTransform.M[row][column];
-            }
-        delta.advance(current.data());
-        for (auto row = 0; row < FLiberaGpuEffectValues::EmitterDeltaRowCount; ++row)
-            frame.EmitterDelta[row] = FVector4f(delta.rows[row * 4], delta.rows[row * 4 + 1], delta.rows[row * 4 + 2], delta.rows[row * 4 + 3]);
-        PreviousEmitterTransform = EmitterTransform;
-        bHasPreviousEmitterTransform = true;
-    }
-    frame.WorldFields = WorldFieldData;
-    frame.PointSets = PointSetInstalls;
-    frame.QualityTier = QualityTier;
-    frame.Finish = Finish;
-    frame.Clock = Clock;
-    frame.ScopeTime = ScopeAge ? float(FMath::Min(*ScopeAge, double(MAX_flt))) : frame.Time;
-    frame.EventSpawnEnded = bEventSpawnEnded;
-    frame.EventSpawnDrops = EventSpawnDrops;
-    auto state = State;
-    if (GLiberaGpuBatchDepth > 0 && state->bPooled)
-    {
-        GLiberaGpuBatchQueue.Add({state, frame}); // #274: recorded by EndGpuBatch
-        return;
-    }
-    ENQUEUE_RENDER_COMMAND(LiberaGpuTick)([state, frame](FRHICommandListImmediate& commandList)
-    {
-        state->Dispatch(commandList, frame);
-    });
-}
-
-bool LiberaGpuQueueBatchedRenderStep(const TSharedPtr<FLiberaGpuState, ESPMode::ThreadSafe>& state,
-    FLiberaGpuBatchEntry::EKind kind, float alpha)
-{
-    check(IsInGameThread());
-    if (GLiberaGpuBatchDepth == 0 || !state || !state->bPooled) return false;
-    auto entry = FLiberaGpuBatchEntry{state, FLiberaGpuFrame{}};
-    entry.Kind = kind;
-    entry.Alpha = alpha;
-    GLiberaGpuBatchQueue.Add(MoveTemp(entry));
-    return true;
-}
-
-void ULiberaGpuEffectRuntime::BeginGpuBatch()
-{
-    check(IsInGameThread());
-    ++GLiberaGpuBatchDepth;
-}
-
-void ULiberaGpuEffectRuntime::EndGpuBatch()
-{
-    check(IsInGameThread() && GLiberaGpuBatchDepth > 0);
-    if (--GLiberaGpuBatchDepth > 0 || GLiberaGpuBatchQueue.IsEmpty()) return;
-    if (GLiberaGpuBatchQueue.Num() == 1 && GLiberaGpuBatchQueue[0].Kind == FLiberaGpuBatchEntry::EKind::Step) // nothing to share
-    {
-        auto entry = MoveTemp(GLiberaGpuBatchQueue[0]);
-        GLiberaGpuBatchQueue.Reset(); // keeps its memory
-        ENQUEUE_RENDER_COMMAND(LiberaGpuTick)([state = MoveTemp(entry.State), frame = MoveTemp(entry.Frame)](FRHICommandListImmediate& commandList)
-        {
-            state->Dispatch(commandList, frame);
-        });
-        return;
-    }
-    ENQUEUE_RENDER_COMMAND(LiberaGpuBatchTick)([entries = MoveTemp(GLiberaGpuBatchQueue)](FRHICommandListImmediate& commandList) mutable
-    {
-        LiberaGpuDispatchBatches(commandList, entries);
-        TLiberaGpuReturnedLists<FLiberaGpuBatchEntry>::Get().GiveBack(MoveTemp(entries));
-    });
-    GLiberaGpuBatchQueue = TLiberaGpuReturnedLists<FLiberaGpuBatchEntry>::Get().Take(); // #388
 }
 
 void ULiberaGpuEffectRuntime::SetGpuBatching(bool enabled)
