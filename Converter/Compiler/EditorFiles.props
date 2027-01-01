@@ -17,6 +17,7 @@
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\BlueNoise.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\BoundaryTypes.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\BuiltInAssets.cs" />
+    <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\CastShadows.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\CardGraph.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\ColorKeysParameter.cs" />
     <LiberaFxCompilerFile Include="$(MSBuildThisFileDirectory)..\..\Editor\Models\Graph\CommentImage.cs" />

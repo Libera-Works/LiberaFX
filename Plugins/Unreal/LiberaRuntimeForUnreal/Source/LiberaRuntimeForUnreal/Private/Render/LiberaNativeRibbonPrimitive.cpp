@@ -83,7 +83,8 @@ public:
             const auto begun = bRenderTargetSlot ? FLiberaRenderTargetCapture::Begin(collector, viewIndex) : 0;
             if (GpuSurface)
             {
-                GpuSurface->Draw(*this, MaterialProxy, viewIndex, collector, bTurned);
+                GpuSurface->Draw(*this, MaterialProxy, viewIndex, collector, bTurned,
+                    views[viewIndex]->GetDynamicMeshElementsShadowCullFrustum() != nullptr);
             }
             else if (CpuSurface)
             {
@@ -118,7 +119,7 @@ public:
             (!MaterialWait || MaterialWait->IsOver(view->GetFeatureLevel())) && DrawsVariant(*view, Views, FadeToken); // #249 the view's own LOD Fade variant, #285 or its own copy
         relevance.bDynamicRelevance = true;
         relevance.bRenderInMainPass = ShouldRenderInMainPass();
-        relevance.bShadowRelevance = false;
+        relevance.bShadowRelevance = relevance.bDrawRelevance && IsShadowCast(view);
         MaterialRelevance.SetPrimitiveViewRelevance(relevance);
         // #647: with a velocity pass before the base pass, an opaque primitive that can move writes its depth there only.
         relevance.bVelocityRelevance = DrawsVelocity() && relevance.bOpaque && relevance.bRenderInMainPass;
@@ -227,8 +228,7 @@ bool FLiberaNativeRibbonPrimitive::Create(FLiberaEffectPlay& owner,
     proxyDesc.CustomPrimitiveData = &CustomPrimitiveData;
     proxyDesc.FeatureLevel = world->Scene->GetFeatureLevel();
     proxyDesc.Mobility = EComponentMobility::Movable;
-    proxyDesc.CastShadow = false;
-    proxyDesc.bCastDynamicShadow = false;
+    proxyDesc.CastShadow = proxyDesc.bCastDynamicShadow = Placement.bCastShadows; // #647
     proxyDesc.bCastStaticShadow = false;
     proxyDesc.bIsVisible = true;
     proxyDesc.bRenderInMainPass = true;

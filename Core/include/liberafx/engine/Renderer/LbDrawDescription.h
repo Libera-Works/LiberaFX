@@ -299,6 +299,7 @@ struct Draw final {
     std::string material;
     double drawScale = 1;
     bool frameBlend = false;
+    bool castShadows = false; // #647 Model, Metaball: into the shadows of the scene; never in a render target slot
     // #168 Sprite / Model: the order the particles are drawn in (liberafx/engine/Particles/LbParticleSort.h).
     ParticleSortMode sortMode = ParticleSortMode::None;
     // #226 how: Exact, Cells (n^3 cells of the measured box) or Buckets (B key buckets); resolution n or B.

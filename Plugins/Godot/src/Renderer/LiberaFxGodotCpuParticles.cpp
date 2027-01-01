@@ -126,7 +126,7 @@ auto PackageRenderRenderer::reserveMirror(CpuParticleRenderInstance& renderable,
         if (renderable.layer) renderable.layer->apply(renderable.mirrorInstance.get()); // the slot's layer (#132)
         auto world = worldOf(node);
         server->instance_set_scenario(renderable.mirrorInstance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
-        server->instance_geometry_set_cast_shadows_setting(renderable.mirrorInstance.get(), godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
+        renderable.setShadows(renderable.mirrorInstance);
         // A Procedural Model's material; an Engine Model's are on its mesh.
         if (renderable.drawMaterial.is_valid())
             server->instance_geometry_set_material_override(renderable.mirrorInstance.get(), renderable.drawMaterial->get_rid());

@@ -67,6 +67,7 @@ struct FLiberaDrawPlacement
     // primitive created with a slot stays out of the scene's passes and draws its meshes into the slot instead.
     FName Slot;
     int8 SlotBlend = -1;
+    bool bCastShadows = false; // #647: a model or a metaball whose card says so
     ELiberaBoundsMode BoundsMode = ELiberaBoundsMode::Legacy;
     // Metres in the scope owner's effect space.
     double Padding = 0;

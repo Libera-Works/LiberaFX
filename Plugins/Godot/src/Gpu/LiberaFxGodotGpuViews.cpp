@@ -240,7 +240,7 @@ void PackageGpuRenderer::Impl::updateViewVariants(Emitter& emitter, godot::Geome
         if (variant.metaball && variant.visualId == 0 && variant.metaballSurface.output.is_valid() && node->get_parent())
             if (auto* parent = godot::Object::cast_to<godot::Node3D>(node->get_parent()))
             {
-                variant.visualId = attachMetaball(*parent, variant.material, variant.metaballSurface);
+                variant.visualId = attachMetaball(*parent, variant.material, variant.metaballSurface, emitter.castShadows);
                 // Culled by its scene-wide box instead: ignore-culling also skips the cameras' layer test (#285).
                 if (auto* copy = godot::Object::cast_to<godot::GeometryInstance3D>(godot::ObjectDB::get_instance(variant.visualId)))
                     if (auto* server = godot::RenderingServer::get_singleton())

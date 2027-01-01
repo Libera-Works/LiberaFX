@@ -140,6 +140,7 @@ namespace LiberaFx.Unity
                 sizeScale = sizeScale,
                 spriteMaterial = spriteMaterial,
                 frameBlend = draws && !isModel && !isMetaball && !isDecal && (renderer.flags & LiberaNative.LIBERA_GPU_RENDERER_FRAME_BLEND) != 0,
+                castShadows = (renderer.flags & LiberaNative.LIBERA_GPU_RENDERER_CAST_SHADOWS) != 0,
                 spriteAnimation = spriteAnimation,
                 metaballMaterial = metaballMaterial,
                 decal = isDecal,

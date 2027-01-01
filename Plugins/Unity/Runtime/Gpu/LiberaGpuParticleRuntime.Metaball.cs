@@ -46,7 +46,7 @@ namespace LiberaFx.Unity
             var bounds = drawTransformConnected
                 ? TransformBounds(new Bounds(Vector3.zero, boundsSize), effectToWorld * drawRows)
                 : new Bounds(emitterPosition, boundsSize);
-            metaballSurface.Draw(camera, gameObject.layer, bounds, drawSort, material => SortedBounds(drawSort, bounds, camera, material), transform);
+            metaballSurface.Draw(camera, gameObject.layer, bounds, drawSort, material => SortedBounds(drawSort, bounds, camera, material), transform, ShadowMode);
             DrawCount++;
         }
 

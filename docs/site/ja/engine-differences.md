@@ -156,7 +156,7 @@ title: エンジンごとの違い
   その名前をリストに書きます。モディファイアが働いている間、このノードは 1 フレーム遅れます（Godot がフレームの終わりに動かすためです）。
   モディファイアがなければ、同じフレームのポーズです。`BoneAttachment3D` の下に置いたエフェクトも同じです。
 * **LOD を持つメッシュの Model Renderer（GPU・Godot）：** 見た目は同じですが、生きているパーティクルだけでなくパーティクル容量の全部が頂点シェーダーを通ります。Godot では、メッシュの LOD と GPU が決める描画数を組み合わせられないためです。Godot はモデルのインポート時に LOD を作ります。小さなパーティクル用のメッシュでは、インポートドックの **Generate LODs** をオフにするか、容量を生きている数に近づけてください。1 回の描画で頂点が 100 万以上になるときは、LIBERA FX がメッシュごとに 1 回警告します。`get_statistics()` の `lod_models_drawing_capacity` は、そうした描画の数です。
-* **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描き、メタボールの面は影を落としません。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーで、影は落としません。独自のライティングには Engine Material をつないでください。
+* **Metaball の組み込みの面**（マテリアルをつないでいないとき）：Unreal はライティングなしの頂点カラーで描きます。Unity の `Libera/Metaball` はライティングあり（URP とビルトインのパイプラインではメインのディレクショナルライトと環境光、HDRP ではカメラからのライト）ですが、影を落とすパスと深度だけのパスがありません。Godot はライティングありの頂点カラーです。独自のライティングには Engine Material をつないでください。
 * **Engine Material で読むモデルの中の位置（Unity）：** CPU パーティクルと Direct Draw のモデルは、ワールドに
   置かれた 1 つのメッシュにまとめて描きます。そのため、Object 空間の位置や法線を読む Engine Material には、ワールドの
   値が見えます。パーティクルの回転・大きさ・位置は、LIBERA FX のサブグラフかシェーダーの関数で読みます
@@ -193,7 +193,7 @@ Procedural Material の **深度フェード** と **カメラフェード** は
 
 [ブレンド](procedural-resources.md#blending)が **不透明** か **マスク** の Procedural Material は、どのエンジンでも同じ形に描かれ、マスクの輪郭も同じ位置に出ます。違いは次のとおりです。
 
-* **影：** Procedural Material はどのエンジンでも影を落としません。Unity では、影のパスを持つ Engine Material をつないだ Model Renderer（CPU と GPU パーティクル）、Direct Draw のモデル、Metaball Renderer が影を落とします。Unreal Engine と Godot では、どのマテリアルでもエフェクトは影を落としません。
+* **影：** Model Renderer か Metaball Renderer のカードで **影を落とす**（Cast Shadows）をオンにするまで、何も影を落としません。オンにすると、不透明とマスクのマテリアルが 3 つのエンジンすべてで影を落とします。Engine Material は、影を落とせるものなら落とします（Unity では影のパス `ShadowCaster` が必要です）。Unity の HDRP では Procedural Material は影を落としません。Unity のメタボールの組み込みの面は、どのパイプラインでも影を落としません。
 * **Unity のビルトインパイプライン：** カメラの深度テクスチャに入らないので、その手前のソフトパーティクルはぼけません。
 
 ## 霧（フォグ） {#fog}

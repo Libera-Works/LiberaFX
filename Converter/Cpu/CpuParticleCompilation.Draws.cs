@@ -105,6 +105,7 @@ public static partial class CpuParticleCompilation
                     RendererId = draw.Id,
                     Target = RenderTargets.Resolve(draw),
                     Bounds = RendererBounds.Resolve(draw, gpu: false),
+                    CastShadows = Models.Graph.CastShadows.IsOn(draw, metaballMaterial.Procedural is { } look && flatNodes.TryGetValue(look, out var shown) ? ProceduralResourceSchema.ReadEffective(shown) : null),
                     MaterialNodeId = metaballMaterial.Engine?.Id,
                     ProceduralMaterial = metaballMaterial.Procedural,
                     Materials = metaballMaterial.Materials.Length > 0 ? metaballMaterial.Materials : null,
@@ -222,6 +223,7 @@ public static partial class CpuParticleCompilation
                     SortMode = ParticleSort.Resolve(draw),
                     SortMethod = ParticleSort.Method(draw),
                     SortResolution = ParticleSort.Resolution(draw),
+                    CastShadows = Models.Graph.CastShadows.IsOn(draw, material.Procedural is { } look && flatNodes.TryGetValue(look, out var shown) ? ProceduralResourceSchema.ReadEffective(shown) : null),
                     MaterialNodeId = material.Engine?.Id,
                     ProceduralModel = proceduralModel,
                     ProceduralMaterial = material.Procedural,
@@ -293,6 +295,7 @@ public static partial class CpuParticleCompilation
         [property: JsonPropertyName("drawMatrixRowNodeIds")] Guid[]? DrawMatrixRowNodeIds,
         [property: JsonPropertyName("model")] object Model)
     {
+        [JsonPropertyName("castShadows"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool CastShadows { get; init; }
         [JsonIgnore] public IReadOnlyList<ParticleMaterialBinding> AttributeBindings { get; init; } = [];
         /// <summary>#337 the custom slot in each lane the material reads (ModelParticleValues).</summary>
         [JsonIgnore] public IReadOnlyList<int> CustomSlots { get; init; } = [];
@@ -389,6 +392,7 @@ public static partial class CpuParticleCompilation
         [property: JsonPropertyName("voxelSize")] double VoxelSize,
         [property: JsonPropertyName("maxGridResolution")] int MaxGridResolution)
     {
+        [JsonPropertyName("castShadows"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool CastShadows { get; init; }
         /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
         [JsonPropertyName("target")] public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
         /// <summary>Bounds (bounds.md §4): Auto + padding, or a Fixed box in the scope owner's space.</summary>

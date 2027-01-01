@@ -263,6 +263,7 @@ auto renderer(const BlockReader& in, const blocks::GpuRendererRecord& item, cons
             !materialParameters(in, item, where, out.renderGraph.stride, out.materialParameters)) ||
         !target(in, item.target, where, out.target) || !bounds(in, item.bounds, where, out.bounds))
         return false;
+    out.castShadows = item.castShadows != 0 && out.target.kind == draw::TargetKind::Framebuffer;
     if (out.kind == RendererKind::Metaball)
     {
         const auto* settings = in.row(item.metaball);

@@ -114,6 +114,7 @@ auto PackageRenderRenderer::makeCpuRenderable(godot::Node3D& parent,
     };
     if (draw.light) return makeCpuLightRenderable(draw, out); // #150
     if (draw.decal) return makeCpuDecalRenderable(draw, out); // #171 framebuffer only (Core)
+    out.castShadows = draw.castShadows;
     if (draw.metaball) return layered(makeCpuMetaballRenderable(parent, draw, out, container, instance, first));
     if (draw.model) return layered(makeCpuModelRenderable(parent, draw, out, container, instance, first));
     auto quad = godot::Ref<godot::QuadMesh>{};
@@ -195,7 +196,7 @@ auto PackageRenderRenderer::makeCpuBatch(godot::Node3D& parent, const godot::Ref
     auto world = worldOf(parent);
     server->instance_set_scenario(out.instance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
     server->instance_set_transform(out.instance.get(), parent.get_global_transform());
-    server->instance_geometry_set_cast_shadows_setting(out.instance.get(), godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
+    out.setShadows(out.instance);
     server->instance_set_visible(out.instance.get(), false);
     out.buffer.resize(out.instanceStride);
     if (out.buffer.size() != static_cast<std::int64_t>(out.instanceStride)) return Result::InsufficientWork;

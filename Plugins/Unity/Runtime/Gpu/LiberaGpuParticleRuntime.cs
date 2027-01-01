@@ -48,6 +48,7 @@ namespace LiberaFx.Unity
         internal bool Borrows => lender != null;
         /// <summary>Of a system that an effect plays; one that borrows its particles has that of the other.</summary>
         internal LiberaGpuSystem FrameSystem;
+        internal UnityEngine.Rendering.ShadowCastingMode ShadowMode; // #647: the card's Cast Shadows, of a model or a metaball
         ParticleSpriteAnimation spriteAnimation;
         LiberaGpuBillboardSubmission billboardSubmission; // the per-camera draw hook
         MaterialPropertyBlock properties;

@@ -2880,7 +2880,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer
 
-`CpuParticleMetaballRenderer` — Surfaces live CPU particles (or a Direct Draw point) as a smooth fused 3D metaball mesh via Marching Cubes. Wire an Engine Material or Procedural Material to Material, or leave unconnected for the default material. Particle colors blend smoothly across the surface as vertex colors.
+`CpuParticleMetaballRenderer` — Surfaces live CPU particles (or a Direct Draw point) as a smooth fused 3D metaball mesh via Marching Cubes. Wire an Engine Material or Procedural Material to Material, or leave unconnected for the default material. Particle colors blend smoothly across the surface as vertex colors. Cast Shadows makes an Opaque or Masked material cast shadows; it is off at first.
 
 - **Inputs:** Material `material`: `Material`
 - **Outputs:** None
@@ -2890,11 +2890,12 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
   - Max Grid Resolution `maxGridResolution` (`int`): `48`
+  - Cast Shadows `castShadows` (`bool`): `false`
 
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
-`CpuParticleModelDraw` — Draws a model at each live CPU particle (or once, in a Direct Draw). Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin (an Engine Material or a Procedural Material) replaces the model's own materials. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData). On Unity, where the models are expanded into one mesh, the color arrives in the highest unused TexCoord instead. On Unreal every material needs Used with Instanced Static Meshes; without it the renderer is not drawn and a warning names the material. Sort particles orders the models back to front or by age.
+`CpuParticleModelDraw` — Draws a model at each live CPU particle (or once, in a Direct Draw). Wire an Engine Model or a Procedural Model to its Model pin. A material on its Material pin (an Engine Material or a Procedural Material) replaces the model's own materials. Its Render Graph sets position, axes, scale and color. The color reaches the material as per-instance custom data (Unreal PerInstanceCustomData 0-3, Godot INSTANCE_CUSTOM, Unity _LiberaCustomData). On Unity, where the models are expanded into one mesh, the color arrives in the highest unused TexCoord instead. On Unreal every material needs Used with Instanced Static Meshes; without it the renderer is not drawn and a warning names the material. Sort particles orders the models back to front or by age. Cast Shadows makes an Opaque or Masked material cast shadows; it is off at first.
 
 - **Inputs:** Model `model`: `Model`, Material `material`: `Material`
 - **Outputs:** None
@@ -2905,6 +2906,7 @@ This reference covers 496 built-in authoring definitions. Some typed variants ar
   - Sort method `sortMethod` (`string`): `"Exact"`
   - Cells per axis `sortCells` (`int`): `4`
   - Buckets `sortBuckets` (`int`): `128`
+  - Cast Shadows `castShadows` (`bool`): `false`
 
 <span id="node-cpuparticleradialblurrenderer"></span>
 #### CPU Radial Blur Renderer

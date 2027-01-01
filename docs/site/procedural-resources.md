@@ -425,7 +425,8 @@ Cutoff as they are; the slot's own blend applies to the rest.
 towards the colour of the fog; light that is added only gets weaker, because the fog behind it is there already. Turn it off for
 something that has to stay clear at any distance, such as a marker or a beam. The fog itself belongs to the scene: an effect cannot make or change it.
 
-None of them casts shadows. What differs between the engines is in [Engine differences](engine-differences.md#opaque-masked).
+**Opaque** and **Masked** cast shadows when **Cast Shadows** is on at the card of the Model Renderer or Metaball Renderer that draws them (it is off
+at first). Alpha and Additive never do, and sprites and ribbons cast none. What differs between the engines is in [Engine differences](engine-differences.md#opaque-masked).
 
 ### Opacity above 1 and below 0 {#opacity-range}
 

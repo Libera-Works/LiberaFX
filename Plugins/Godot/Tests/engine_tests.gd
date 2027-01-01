@@ -203,6 +203,12 @@ void fragment() { ALBEDO = LiberaOutput(Color.rgb); }"
 			glow.emission_texture = filled(Color(.4, .4, .4))
 			if player.set_material_binding(identity, glow) != 0:
 				return "Bind the material " + identity
+		for identity in effect["lit"]:
+			var white := StandardMaterial3D.new()
+			white.metallic_specular = 0.0
+			white.cull_mode = BaseMaterial3D.CULL_DISABLED
+			if player.set_material_binding(identity, white) != 0:
+				return "Bind the material " + identity
 		for identity in effect["halved"]:
 			var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 			image.fill_rect(Rect2i(0, 0, 32, 64), Color.WHITE)
@@ -592,6 +598,7 @@ func studio(view: Dictionary) -> SubViewport:
 	var light := DirectionalLight3D.new()
 	made.add_child(light)
 	light.visible = not view["sun"].is_empty()
+	light.shadow_enabled = view["shadows"]
 	if light.visible:
 		shine(light, view["sun"])
 	if view["ground"] or view["white"]:
@@ -644,7 +651,8 @@ func window(view: Dictionary, world: World3D) -> SubViewport:
 func aim(eye: Camera3D, view: Dictionary) -> void:
 	eye.projection = Camera3D.PROJECTION_PERSPECTIVE if view["fov"] > 0 else Camera3D.PROJECTION_ORTHOGONAL
 	eye.near = 0.05
-	eye.far = 4000
+	# For such a camera Godot lays the map of the shadows over all that it can see, whatever the light says: over 4 km a small thing is not in it.
+	eye.far = 2 * vector(view["eye"]).distance_to(vector(view["at"])) if view["shadows"] else 4000
 	if view["fov"] > 0:
 		var away := vector(view["eye"]).distance_to(vector(view["at"]))
 		eye.fov = view["fov"]

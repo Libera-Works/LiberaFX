@@ -170,6 +170,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_render_description_draw(
         (draw->proceduralMaterial ? LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL : 0u) |
         (draw->proceduralModel ? LIBERA_DRAW_HAS_PROCEDURAL_MODEL : 0u) |
         (draw->frameBlend ? LIBERA_DRAW_FRAME_BLEND : 0u) |
+        (draw->castShadows ? LIBERA_DRAW_CAST_SHADOWS : 0u) |
         (draw->renderGraph ? LIBERA_DRAW_HAS_RENDER_GRAPH : 0u);
     full.targetKind = static_cast<std::uint32_t>(draw->target.kind);
     full.slotBlend = static_cast<std::uint32_t>(draw->target.blend);

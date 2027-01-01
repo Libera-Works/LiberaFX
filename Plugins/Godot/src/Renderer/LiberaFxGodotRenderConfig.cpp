@@ -187,6 +187,7 @@ auto PackageRenderRenderer::readCpuCommon(const draw::Draw& described, CpuPartic
     draw.nodeId = described.nodeId;
     draw.systemNodeId = described.systemNodeId;
     draw.renderGraph = described.renderGraph;
+    draw.castShadows = described.castShadows;
     draw.sortMode = described.sortMode; // #168
     draw.sortMethod = described.sortMethod; // #226
     draw.sortResolution = described.sortResolution;

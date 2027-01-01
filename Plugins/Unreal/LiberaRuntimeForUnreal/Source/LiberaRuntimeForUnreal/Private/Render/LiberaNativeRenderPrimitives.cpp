@@ -391,8 +391,7 @@ bool FLiberaNativeInstancedMeshPrimitive::CreateInstanced(FLiberaEffectPlay& own
     proxyDesc.CustomPrimitiveData = &impl.CustomPrimitiveData;
     proxyDesc.FeatureLevel = world->Scene->GetFeatureLevel();
     proxyDesc.Mobility = EComponentMobility::Movable;
-    proxyDesc.CastShadow = false;
-    proxyDesc.bCastDynamicShadow = false;
+    proxyDesc.CastShadow = proxyDesc.bCastDynamicShadow = Placement.bCastShadows; // #647
     proxyDesc.bCastStaticShadow = false;
     proxyDesc.bIsVisible = true;
     proxyDesc.bRenderInMainPass = true;

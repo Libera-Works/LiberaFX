@@ -118,7 +118,7 @@ enum {
     LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL = 1u << 3,
     LIBERA_DRAW_HAS_PROCEDURAL_MODEL = 1u << 4,
     LIBERA_DRAW_FRAME_BLEND = 1u << 5,
-    /* 1u << 6 is free */
+    LIBERA_DRAW_CAST_SHADOWS = 1u << 6, /* Model, Metaball: into the shadows of the scene (#647); never in a render target slot */
     LIBERA_DRAW_HAS_RENDER_GRAPH = 1u << 7
 };
 /* Strings of a draw (libera_render_description_draw_string). */

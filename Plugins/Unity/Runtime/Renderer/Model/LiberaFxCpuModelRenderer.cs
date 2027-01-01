@@ -267,7 +267,7 @@ namespace LiberaFx.Unity
                     }
                     if (onEngineModel) state.SetFloat(EngineModelId, LiberaFxProceduralResource.EngineModel(mesh));
                     var submission = new LiberaFxRenderSubmission(state, statistics)
-                        { owner = parent, useMeshRendererLighting = true, sort = definition.sort };
+                        { owner = parent, useMeshRendererLighting = true, castShadows = definition.castShadows, sort = definition.sort };
                     submission.Configure(mesh, materials[slot], slot, parent.gameObject.layer, statistics);
                     submissions[slot] = submission;
                     slotStates[slot] = state;

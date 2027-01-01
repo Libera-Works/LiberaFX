@@ -24,6 +24,7 @@ RWBuffer<uint> LiberaMetaballColors;       // 4 half floats a vertex (ColorCompo
 RWBuffer<uint> LiberaMetaballIndirectArgs; // FRHIDrawIndexedIndirectParameters
 uint LiberaMetaballMaxVertices;
 uint LiberaMetaballUvChannels; // 1, or 4 for a ribbon's Procedural Material (#341): UV1 = uv0.zw, UV2 = (r, g), UV3 = (b, a)
+uint LiberaMetaballCastsShadows; // #647: a shadow draws every triangle, so those that are not used have no size
 uint LiberaMetaballHalfColors; // #567: 0 where the vertex factory reads its streams as vertex attributes
 
 uint LiberaMetaballPackSnorm(float4 value)
@@ -61,6 +62,8 @@ void WriteVertices(uint3 id : SV_DispatchThreadID)
     }
     if (id.x >= count)
     {
+        if (LiberaMetaballCastsShadows != 0u && id.x < LiberaMetaballMaxVertices)
+            for (uint lane = 0u; lane < 3u; ++lane) LiberaMetaballPositions[id.x * 3u + lane] = 0.0;
         return;
     }
     const LiberaMetaballVertex source = LiberaMetaballVertices[id.x];

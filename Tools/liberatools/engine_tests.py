@@ -16,7 +16,7 @@ import traceback
 import uuid
 from pathlib import Path
 
-VERSION = 13
+VERSION = 14
 
 
 class Wrong(Exception):
@@ -42,7 +42,7 @@ class Effect:
                  plays: bool = True, published: tuple = (), instances: dict[str, tuple[str, tuple]] | None = None,
                  textures: dict[str, tuple] | None = None, rows: str = 'top', mips: bool = False, painted: bool = False, spline: tuple = (), fluids: bool = False, topologies: tuple = (),
                  meshes: dict[str, str] | None = None, depth: bool = False, orthographic: bool = False, compute: bool | None = None,
-                 colored: tuple = (), glowing: tuple = (), halved: tuple = (), profile: str = '', when_finished: str = ''):
+                 colored: tuple = (), glowing: tuple = (), halved: tuple = (), lit: tuple = (), profile: str = '', when_finished: str = ''):
         """effect: below the fixtures, with a .txt of '<role> <node id>' lines beside it (names of the systems; not needed for GPU systems
         alone). cpu: the roles of the CPU systems that are read, or role -> cell(). gpu: role -> capacity of the GPU systems that are read;
         with 0, or one that several have, they are taken in the order of the engine. manual_root: the root does not end by itself. names:
@@ -58,7 +58,8 @@ class Effect:
         'cone' or 'plane', the shape of the engine, 1 m large, the cone with its tip up, the plane seen only from above; or 'painted': two strips of the ground, x from
         -.5 to -.1 with the vertex colour (.25, 0, 0, 1) and from .1 to .5 with (.5, .25, .75, 1). colored: the identities of Engine
         Materials that get one of the engine without light, which shows its parameter Color. glowing: of those that get one for a decal, black and with a grey
-        light of its own. halved: of those that get one for a decal that shows only the left half of its picture. depth: the Scene Depth shows the plane z = 0, seen from z = 5 against z. orthographic: this view has no
+        light of its own. halved: of those that get one for a decal that shows only the left half of its picture. lit: of those that get a
+        white one of the engine that light falls on and that throws shadows where it may. depth: the Scene Depth shows the plane z = 0, seen from z = 5 against z. orthographic: this view has no
         perspective and is 8 m wide, and a step .5 m high fills the quarter of it where x and y are above 2. compute: whether the
         topologies of the CPU particles are made on the graphics card, else as the engine has it. topologies: the roles of the GPU systems whose joined lines, and whose
         particles as they are drawn, every read has. profile: the text of a platform profile (.lfxprofile) that the component or node brings.
@@ -71,7 +72,7 @@ class Effect:
         self.plays, self.published, self.instances = plays, list(published), instances or {}
         self.painted = painted
         self.textures, self.rows, self.mips, self.spline, self.fluids, self.topologies = textures or {}, rows, mips, spline, fluids, list(topologies)
-        self.colored, self.glowing, self.halved = list(colored), list(glowing), list(halved)
+        self.colored, self.glowing, self.halved, self.lit = list(colored), list(glowing), list(halved), list(lit)
         self.profile, self.when_finished = profile, when_finished
         self.orthographic = orthographic
         self.meshes, self.depth, self.compute = meshes or {}, depth, '' if compute is None else 'on' if compute else 'off'
@@ -88,7 +89,7 @@ class Effect:
                 'textures': [{'identity': identity, 'rows': self.rows, 'mips': self.mips, 'painted': self.painted, 'width': width, 'texels': [value for texel in texels for value in texel]}
                              for identity, (width, texels) in ((identity, given if len(given) == 2 else (2, given)) for identity, given in self.textures.items())],
                 'depth': self.depth, 'orthographic': self.orthographic, 'compute': self.compute,
-                'colored': self.colored, 'glowing': self.glowing, 'halved': self.halved,
+                'colored': self.colored, 'glowing': self.glowing, 'halved': self.halved, 'lit': self.lit,
                 'profile': self.profile, 'whenFinished': self.when_finished,
                 'meshes': [{'identity': identity, 'shape': shape} for identity, shape in self.meshes.items()],
                 'spline': _knots(self.spline),
@@ -124,7 +125,8 @@ def _cell(fixtures: Path, place: str) -> str:
 class View:
     """The camera of the pictures of a scene: a square of so many metres around at, seen without perspective unless there is a fov, black where nothing is, under a white sun
     that shines straight down, or along sun; (): there is none. ground: a black floor at y = 0, which decals fall on; white: a floor that light falls on, a
-    matte white that a light of 1 shows as white. fog: the scene has a fog of the light (.5, 0, 0) that lets exp(-fog x metres) through."""
+    matte white that a light of 1 shows as white. fog: the scene has a fog of the light (.5, 0, 0) that lets exp(-fog x metres) through.
+    shadows: the sun throws them."""
     metres: float
     eye: tuple = (0, 10, 0)
     at: tuple = (0, 0, 0)
@@ -136,6 +138,7 @@ class View:
     shows: str = ''   # the Render View that the camera is tagged with; '': Game
     fov: float = 0   # degrees from the lowest to the highest pixel; 0: without perspective. What is more than 4 times metres in front of at may not be seen
     fog: float = 0
+    shadows: bool = False
 
     def as_json(self) -> dict:
         return {name: list(value) if isinstance(value, tuple) else value for name, value in dataclasses.asdict(self).items()}

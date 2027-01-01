@@ -147,6 +147,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadDraws(const liberafx::host::EffectP
         if (!ReadRenderTarget(item.target, particles.TargetSlot, &particles.TargetBlend) ||
             !ReadPlacement(item.target, item.bounds, definition, particles.Placement))
             return false;
+        particles.Placement.bCastShadows = item.castShadows;
         const auto ok = item.kind == draw::Kind::Metaball ? ReadCpuMetaball(item, definition, particles)
             : item.kind == draw::Kind::Decal ? ReadCpuDecal(item, particles)
             : item.kind == draw::Kind::Light ? ReadCpuLight(item, particles)

@@ -93,7 +93,7 @@ auto attachTopologySurface(Node3D& root, const GpuTopologyDraw& draw, GpuTopolog
     }
     topology.material = material;
     topology.widthScale = draw.sizeScale;
-    const auto id = attachMetaball(root, material, topology.surface);
+    const auto id = attachMetaball(root, material, topology.surface, false);
     if (auto* node = Object::cast_to<Node3D>(ObjectDB::get_instance(id)))
     {
         node->set_name("LiberaFxGpuRibbonSurface");

@@ -170,6 +170,7 @@ bool FLiberaSpawnableRenderState::FImpl::ReadGpuRenderer(const liberafx::gpu_pay
     if (!ReadRenderTarget(renderer.target, targetSlot, &targetBlend) ||
         !ReadPlacement(renderer.target, renderer.bounds, definition, entry.Placement))
         return false;
+    entry.Placement.bCastShadows = renderer.castShadows;
     entry.GpuIndex = gpuIndex;
     entry.ViewDependent = renderer.viewDependent; // #285
     entry.FlowId = Text(renderer.flowId);
@@ -520,7 +521,8 @@ TSharedPtr<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe> LiberaSpawnableRender
     return MakeShared<FLiberaGpuMetaballSurface, ESPMode::ThreadSafe>(featureLevel,
         uint32(model.bRibbonSurface ? runtime.GetTopologySurfaceMaxVertices(model.TopologyIndex)
             : runtime.GetMetaballMaxVertices(model.FlowId)),
-        model.bRibbonSurface && !model.Sprite.ProceduralMaterial.IsEmpty() ? 4u : 1u); // #341: the master's UV1 to UV3
+        model.bRibbonSurface && !model.Sprite.ProceduralMaterial.IsEmpty() ? 4u : 1u, // #341: the master's UV1 to UV3
+        model.bMetaball && model.Placement.bCastShadows);
 }
 
 bool FLiberaSpawnableRenderState::FImpl::SpawnGpuModels(FInstance& instance)

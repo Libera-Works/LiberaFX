@@ -38,6 +38,19 @@ Shader "Libera/Procedural"
         }
         Pass
         {
+            Tags { "LightMode"="ShadowCaster" }
+            Blend Off ZWrite On ZTest LEqual ColorMask 0
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex shadowVert
+            #pragma fragment shadow
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "LiberaProceduralUrp.hlsl"
+            #include "LiberaShadowPass.hlsl"
+            ENDHLSL
+        }
+        Pass
+        {
             Tags { "LightMode"="DepthOnly" }
             Blend Off ZWrite On ColorMask R
             HLSLPROGRAM
@@ -117,14 +130,7 @@ Shader "Libera/Procedural"
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" }
         Cull [_Cull] ZWrite [_ZWrite] BlendOp [_BlendOp] Blend [_SrcBlend] [_DstBlend]
-        Pass
-        {
-            CGPROGRAM
-            #pragma target 4.5
-            #pragma vertex vert
-            #pragma fragment frag
-            #pragma multi_compile_fog
-            #pragma multi_compile_local _ LIBERA_RIBBON_VALUES LIBERA_RIBBON_STRIP
+        CGINCLUDE
             #include "UnityCG.cginc"
             sampler2D _MainTex;
             float4 _Color;
@@ -158,6 +164,27 @@ Shader "Libera/Procedural"
                 float4 value=(_UsePixelProgram!=0?LiberaDrawProgram(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
                 return float4(LiberaFog(value.rgb * _Emission, input.view), LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
             }
+        ENDCG
+        Pass
+        {
+            CGPROGRAM
+            #pragma target 4.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fog
+            #pragma multi_compile_local _ LIBERA_RIBBON_VALUES LIBERA_RIBBON_STRIP
+            ENDCG
+        }
+        Pass
+        {
+            Tags { "LightMode"="ShadowCaster" }
+            Blend Off ZWrite On ZTest LEqual ColorMask 0
+            CGPROGRAM
+            #pragma target 4.5
+            #pragma vertex shadowVert
+            #pragma fragment shadow
+            #pragma multi_compile_shadowcaster
+            #include "LiberaShadowPass.hlsl"
             ENDCG
         }
     }

@@ -123,6 +123,7 @@ public sealed partial class GraphWorkspaceViewModel
     internal static IEnumerable<(Guid NodeId, string Note)> CardNotes(GraphSnapshot level)
     {
         foreach (var node in NormalSlot.SeeTheSurface(level)) yield return (node, LocalizationService.Shared.Get(NormalSlot.FeedsKey));
+        foreach (var (node, renderer, material) in CastShadows.WithBlendedMaterial(level)) yield return (node, LocalizationService.Shared.Get(CastShadows.BlendedKey, renderer, material));
         // #562: an axis of 0 is no rotation, on the CPU and the GPU. Set by hand and without a wire, it is a mistake.
         foreach (var node in level.Nodes)
             if (node.Kind.Value == "QuaternionAxisAngle" && node.Parameters?.FirstOrDefault(item => item.Id == "axis")?.Value is { ValueKind: System.Text.Json.JsonValueKind.Array } axis &&

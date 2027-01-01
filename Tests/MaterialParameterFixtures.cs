@@ -85,7 +85,7 @@ internal static partial class MaterialParameterFixtures
                 SpawnableGroupPackageBinary.Serialize(With(Project, () => SpawnableGroupPackage.Compile(Graph(renderer, "studio.params/Glow")))));
         foreach (var renderer in Renderers)
             File.WriteAllBytes(Path.Combine(directory, $"world-{renderer}.lfxp"),
-                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Graph(renderer, WorldPorts))));
+                SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(renderer == "gpu-model" ? WithShadows(Graph(renderer, WorldPorts)) : Graph(renderer, WorldPorts))));
         foreach (var renderer in Shapes)
             File.WriteAllBytes(Path.Combine(directory, $"world-{renderer}.lfxp"),
                 SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(ShapeGraph(renderer, WorldPorts))));

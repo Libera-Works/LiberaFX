@@ -100,6 +100,7 @@ struct EmitterConfig {
     // its resolved material: the default or Engine Material (null for a procedural one).
     sprites::MaterialSource spriteSource;
     bool frameBlend = false;
+    bool castShadows = false; // draw::Draw::castShadows: a model, a metaball
     // #168 Sprite / Model: the per-particle draw order (0 none, 1 view depth, 2 distance, 3 oldest, 4 youngest first).
     std::uint32_t sortMode = 0;
     // #226 the method (0 exact, 1 cells, 2 buckets over the Fixed bounds box) and its resolution.

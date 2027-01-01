@@ -124,6 +124,7 @@ auto PackageRenderRenderer::makeCpuMetaballRenderable(godot::Node3D& parent, con
     out.instance = OwnedRenderingRid(server->instance_create());
     if (!out.instance.isValid()) return Result::InsufficientWork;
     server->instance_set_base(out.instance.get(), out.metaballMesh->get_rid());
+    out.setShadows(out.instance);
     auto world = worldOf(parent);
     server->instance_set_scenario(out.instance.get(), world.is_valid() ? world->get_scenario() : godot::RID{});
     server->instance_set_transform(out.instance.get(), parent.is_inside_tree() ? parent.get_global_transform() : godot::Transform3D{});

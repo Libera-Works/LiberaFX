@@ -423,6 +423,7 @@ struct GpuRendererRecord final
     Rows<GpuTextureRecord> textures;
     Rows<GpuInputRecord> inputs;
     std::uint32_t frameBlend;
+    std::uint32_t castShadows;
     GpuSortMode sortMode;
     GpuSortMethod sortMethod;
     std::uint32_t sortResolution;
@@ -437,7 +438,6 @@ struct GpuRendererRecord final
     Rows<GpuDecalRecord> decal;
     Rows<GpuLightRecord> light;
     Rows<GpuModelRecord> model;
-    std::uint32_t zero;
 };
 static_assert(sizeof(GpuRendererRecord) == 176 && alignof(GpuRendererRecord) == 8 && std::is_trivially_copyable_v<GpuRendererRecord>);
 static_assert(offsetof(GpuRendererRecord, sizeScale) == 0);
@@ -450,20 +450,21 @@ static_assert(offsetof(GpuRendererRecord, materials) == 52);
 static_assert(offsetof(GpuRendererRecord, textures) == 60);
 static_assert(offsetof(GpuRendererRecord, inputs) == 68);
 static_assert(offsetof(GpuRendererRecord, frameBlend) == 76);
-static_assert(offsetof(GpuRendererRecord, sortMode) == 80);
-static_assert(offsetof(GpuRendererRecord, sortMethod) == 84);
-static_assert(offsetof(GpuRendererRecord, sortResolution) == 88);
-static_assert(offsetof(GpuRendererRecord, viewDependent) == 92);
-static_assert(offsetof(GpuRendererRecord, animationOffset) == 96);
-static_assert(offsetof(GpuRendererRecord, spriteAnimation) == 100);
-static_assert(offsetof(GpuRendererRecord, renderGraph) == 108);
-static_assert(offsetof(GpuRendererRecord, materialParameters) == 116);
-static_assert(offsetof(GpuRendererRecord, target) == 124);
-static_assert(offsetof(GpuRendererRecord, bounds) == 132);
-static_assert(offsetof(GpuRendererRecord, metaball) == 140);
-static_assert(offsetof(GpuRendererRecord, decal) == 148);
-static_assert(offsetof(GpuRendererRecord, light) == 156);
-static_assert(offsetof(GpuRendererRecord, model) == 164);
+static_assert(offsetof(GpuRendererRecord, castShadows) == 80);
+static_assert(offsetof(GpuRendererRecord, sortMode) == 84);
+static_assert(offsetof(GpuRendererRecord, sortMethod) == 88);
+static_assert(offsetof(GpuRendererRecord, sortResolution) == 92);
+static_assert(offsetof(GpuRendererRecord, viewDependent) == 96);
+static_assert(offsetof(GpuRendererRecord, animationOffset) == 100);
+static_assert(offsetof(GpuRendererRecord, spriteAnimation) == 104);
+static_assert(offsetof(GpuRendererRecord, renderGraph) == 112);
+static_assert(offsetof(GpuRendererRecord, materialParameters) == 120);
+static_assert(offsetof(GpuRendererRecord, target) == 128);
+static_assert(offsetof(GpuRendererRecord, bounds) == 136);
+static_assert(offsetof(GpuRendererRecord, metaball) == 144);
+static_assert(offsetof(GpuRendererRecord, decal) == 152);
+static_assert(offsetof(GpuRendererRecord, light) == 160);
+static_assert(offsetof(GpuRendererRecord, model) == 168);
 inline constexpr FieldInfo kLbGpuRendererFields[] = {
     {"sizeScale", FieldType::F64, false, 1u, 0u, 0u, 0u},
     {"flowId", FieldType::Name, false, 1u, 8u, 128u, 128u},
@@ -475,20 +476,21 @@ inline constexpr FieldInfo kLbGpuRendererFields[] = {
     {"textures", FieldType::Rows, true, 1u, 60u, 27u, 4294967295u},
     {"inputs", FieldType::Rows, true, 1u, 68u, 28u, 256u},
     {"frameBlend", FieldType::Bool, false, 1u, 76u, 0u, 0u},
-    {"sortMode", FieldType::Enum, false, 1u, 80u, 5u, 0u},
-    {"sortMethod", FieldType::Enum, false, 1u, 84u, 3u, 0u},
-    {"sortResolution", FieldType::U32, false, 1u, 88u, 0u, 0u},
-    {"viewDependent", FieldType::U32, false, 1u, 92u, 0u, 0u},
-    {"animationOffset", FieldType::I32, false, 1u, 96u, 0u, 0u},
-    {"spriteAnimation", FieldType::Row, true, 1u, 100u, 20u, 1u},
-    {"renderGraph", FieldType::Row, false, 1u, 108u, 16u, 1u},
-    {"materialParameters", FieldType::Rows, true, 1u, 116u, 21u, 36u},
-    {"target", FieldType::Row, true, 1u, 124u, 30u, 1u},
-    {"bounds", FieldType::Row, true, 1u, 132u, 31u, 1u},
-    {"metaball", FieldType::Row, true, 1u, 140u, 22u, 1u},
-    {"decal", FieldType::Row, true, 1u, 148u, 23u, 1u},
-    {"light", FieldType::Row, true, 1u, 156u, 24u, 1u},
-    {"model", FieldType::Row, true, 1u, 164u, 25u, 1u},
+    {"castShadows", FieldType::Bool, false, 1u, 80u, 0u, 0u},
+    {"sortMode", FieldType::Enum, false, 1u, 84u, 5u, 0u},
+    {"sortMethod", FieldType::Enum, false, 1u, 88u, 3u, 0u},
+    {"sortResolution", FieldType::U32, false, 1u, 92u, 0u, 0u},
+    {"viewDependent", FieldType::U32, false, 1u, 96u, 0u, 0u},
+    {"animationOffset", FieldType::I32, false, 1u, 100u, 0u, 0u},
+    {"spriteAnimation", FieldType::Row, true, 1u, 104u, 20u, 1u},
+    {"renderGraph", FieldType::Row, false, 1u, 112u, 16u, 1u},
+    {"materialParameters", FieldType::Rows, true, 1u, 120u, 21u, 36u},
+    {"target", FieldType::Row, true, 1u, 128u, 30u, 1u},
+    {"bounds", FieldType::Row, true, 1u, 136u, 31u, 1u},
+    {"metaball", FieldType::Row, true, 1u, 144u, 22u, 1u},
+    {"decal", FieldType::Row, true, 1u, 152u, 23u, 1u},
+    {"light", FieldType::Row, true, 1u, 160u, 24u, 1u},
+    {"model", FieldType::Row, true, 1u, 168u, 25u, 1u},
 };
 
 // A Ribbon renderer of the particles, a Point Set made of their links, or the links of a Constraint.
@@ -1719,7 +1721,7 @@ inline constexpr RecordInfo kLbGpuBlockRecords[] = {
     {"GpuGeneratedResource", 24u, 0u, 3u, kLbGpuGeneratedResourceFields},
     {"GpuConstraint", 68u, 0u, 16u, kLbGpuConstraintFields},
     {"GpuConstraintShape", 32u, 0u, 1u, kLbGpuConstraintShapeFields},
-    {"GpuRenderer", 176u, 4u, 24u, kLbGpuRendererFields},
+    {"GpuRenderer", 176u, 0u, 25u, kLbGpuRendererFields},
     {"GpuTopologyDraw", 388u, 0u, 51u, kLbGpuTopologyDrawFields},
     {"GpuPointValue", 8u, 0u, 2u, kLbGpuPointValueFields},
     {"GpuCustomTopology", 52u, 0u, 9u, kLbGpuCustomTopologyFields},
@@ -1942,6 +1944,7 @@ struct DrawRendererRecord final
     std::uint32_t sortResolution;
     std::uint32_t viewDependent;
     std::uint32_t frameBlend;
+    std::uint32_t castShadows;
     Data renderGraph;
     Rows<DrawGpuRenderGraphRecord> gpuRenderGraph;
     Name gpuRenderFallback;
@@ -1961,7 +1964,6 @@ struct DrawRendererRecord final
     Name renderer;
     Id typeId; // or none
     Rows<DrawValueRecord> values;
-    std::uint32_t zero;
 };
 static_assert(sizeof(DrawRendererRecord) == 408 && alignof(DrawRendererRecord) == 8 && std::is_trivially_copyable_v<DrawRendererRecord>);
 static_assert(offsetof(DrawRendererRecord, drawScale) == 0);
@@ -1984,25 +1986,26 @@ static_assert(offsetof(DrawRendererRecord, sortMethod) == 256);
 static_assert(offsetof(DrawRendererRecord, sortResolution) == 260);
 static_assert(offsetof(DrawRendererRecord, viewDependent) == 264);
 static_assert(offsetof(DrawRendererRecord, frameBlend) == 268);
-static_assert(offsetof(DrawRendererRecord, renderGraph) == 272);
-static_assert(offsetof(DrawRendererRecord, gpuRenderGraph) == 280);
-static_assert(offsetof(DrawRendererRecord, gpuRenderFallback) == 288);
-static_assert(offsetof(DrawRendererRecord, materialParameters) == 292);
-static_assert(offsetof(DrawRendererRecord, animationOffset) == 300);
-static_assert(offsetof(DrawRendererRecord, spriteAnimation) == 304);
-static_assert(offsetof(DrawRendererRecord, materials) == 312);
-static_assert(offsetof(DrawRendererRecord, textures) == 320);
-static_assert(offsetof(DrawRendererRecord, inputs) == 328);
-static_assert(offsetof(DrawRendererRecord, materialCustomSlots) == 336);
-static_assert(offsetof(DrawRendererRecord, model) == 344);
-static_assert(offsetof(DrawRendererRecord, ribbon) == 352);
-static_assert(offsetof(DrawRendererRecord, maxGridResolution) == 360);
-static_assert(offsetof(DrawRendererRecord, lightType) == 364);
-static_assert(offsetof(DrawRendererRecord, maxLights) == 368);
-static_assert(offsetof(DrawRendererRecord, depthTest) == 372);
-static_assert(offsetof(DrawRendererRecord, renderer) == 376);
-static_assert(offsetof(DrawRendererRecord, typeId) == 380);
-static_assert(offsetof(DrawRendererRecord, values) == 396);
+static_assert(offsetof(DrawRendererRecord, castShadows) == 272);
+static_assert(offsetof(DrawRendererRecord, renderGraph) == 276);
+static_assert(offsetof(DrawRendererRecord, gpuRenderGraph) == 284);
+static_assert(offsetof(DrawRendererRecord, gpuRenderFallback) == 292);
+static_assert(offsetof(DrawRendererRecord, materialParameters) == 296);
+static_assert(offsetof(DrawRendererRecord, animationOffset) == 304);
+static_assert(offsetof(DrawRendererRecord, spriteAnimation) == 308);
+static_assert(offsetof(DrawRendererRecord, materials) == 316);
+static_assert(offsetof(DrawRendererRecord, textures) == 324);
+static_assert(offsetof(DrawRendererRecord, inputs) == 332);
+static_assert(offsetof(DrawRendererRecord, materialCustomSlots) == 340);
+static_assert(offsetof(DrawRendererRecord, model) == 348);
+static_assert(offsetof(DrawRendererRecord, ribbon) == 356);
+static_assert(offsetof(DrawRendererRecord, maxGridResolution) == 364);
+static_assert(offsetof(DrawRendererRecord, lightType) == 368);
+static_assert(offsetof(DrawRendererRecord, maxLights) == 372);
+static_assert(offsetof(DrawRendererRecord, depthTest) == 376);
+static_assert(offsetof(DrawRendererRecord, renderer) == 380);
+static_assert(offsetof(DrawRendererRecord, typeId) == 384);
+static_assert(offsetof(DrawRendererRecord, values) == 400);
 inline constexpr FieldInfo kLbDrawRendererFields[] = {
     {"drawScale", FieldType::F64, false, 1u, 0u, 0u, 0u},
     {"isoLevel", FieldType::F64, false, 1u, 8u, 0u, 0u},
@@ -2024,25 +2027,26 @@ inline constexpr FieldInfo kLbDrawRendererFields[] = {
     {"sortResolution", FieldType::U32, false, 1u, 260u, 0u, 0u},
     {"viewDependent", FieldType::U32, false, 1u, 264u, 0u, 0u},
     {"frameBlend", FieldType::Bool, false, 1u, 268u, 0u, 0u},
-    {"renderGraph", FieldType::Bytes, false, 1u, 272u, 0u, 0u},
-    {"gpuRenderGraph", FieldType::Row, true, 1u, 280u, 4u, 1u},
-    {"gpuRenderFallback", FieldType::Name, false, 1u, 288u, 4096u, 4096u},
-    {"materialParameters", FieldType::Rows, true, 1u, 292u, 9u, 36u},
-    {"animationOffset", FieldType::I32, false, 1u, 300u, 0u, 0u},
-    {"spriteAnimation", FieldType::Row, true, 1u, 304u, 10u, 1u},
-    {"materials", FieldType::Rows, true, 1u, 312u, 17u, 4294967295u},
-    {"textures", FieldType::Rows, true, 1u, 320u, 18u, 4294967295u},
-    {"inputs", FieldType::Rows, true, 1u, 328u, 19u, 256u},
-    {"materialCustomSlots", FieldType::Rows, true, 1u, 336u, 11u, 4294967295u},
-    {"model", FieldType::Row, true, 1u, 344u, 12u, 1u},
-    {"ribbon", FieldType::Row, true, 1u, 352u, 14u, 1u},
-    {"maxGridResolution", FieldType::U32, false, 1u, 360u, 0u, 0u},
-    {"lightType", FieldType::Enum, false, 1u, 364u, 2u, 0u},
-    {"maxLights", FieldType::U32, false, 1u, 368u, 0u, 0u},
-    {"depthTest", FieldType::Bool, false, 1u, 372u, 0u, 0u},
-    {"renderer", FieldType::Name, false, 1u, 376u, 256u, 256u},
-    {"typeId", FieldType::Id, true, 1u, 380u, 0u, 0u},
-    {"values", FieldType::Rows, true, 1u, 396u, 13u, 64u},
+    {"castShadows", FieldType::Bool, false, 1u, 272u, 0u, 0u},
+    {"renderGraph", FieldType::Bytes, false, 1u, 276u, 0u, 0u},
+    {"gpuRenderGraph", FieldType::Row, true, 1u, 284u, 4u, 1u},
+    {"gpuRenderFallback", FieldType::Name, false, 1u, 292u, 4096u, 4096u},
+    {"materialParameters", FieldType::Rows, true, 1u, 296u, 9u, 36u},
+    {"animationOffset", FieldType::I32, false, 1u, 304u, 0u, 0u},
+    {"spriteAnimation", FieldType::Row, true, 1u, 308u, 10u, 1u},
+    {"materials", FieldType::Rows, true, 1u, 316u, 17u, 4294967295u},
+    {"textures", FieldType::Rows, true, 1u, 324u, 18u, 4294967295u},
+    {"inputs", FieldType::Rows, true, 1u, 332u, 19u, 256u},
+    {"materialCustomSlots", FieldType::Rows, true, 1u, 340u, 11u, 4294967295u},
+    {"model", FieldType::Row, true, 1u, 348u, 12u, 1u},
+    {"ribbon", FieldType::Row, true, 1u, 356u, 14u, 1u},
+    {"maxGridResolution", FieldType::U32, false, 1u, 364u, 0u, 0u},
+    {"lightType", FieldType::Enum, false, 1u, 368u, 2u, 0u},
+    {"maxLights", FieldType::U32, false, 1u, 372u, 0u, 0u},
+    {"depthTest", FieldType::Bool, false, 1u, 376u, 0u, 0u},
+    {"renderer", FieldType::Name, false, 1u, 380u, 256u, 256u},
+    {"typeId", FieldType::Id, true, 1u, 384u, 0u, 0u},
+    {"values", FieldType::Rows, true, 1u, 400u, 13u, 64u},
 };
 
 // The Render Graph of a CPU sprite or model for the GPU: its packet, the places of its outputs and the CPU's values that it reads.
@@ -2928,7 +2932,7 @@ inline constexpr RecordInfo kLbDrawBlockRecords[] = {
     {"DrawScope", 144u, 0u, 19u, kLbDrawScopeFields},
     {"DrawSortGroup", 4u, 0u, 1u, kLbDrawSortGroupFields},
     {"DrawNode", 64u, 4u, 8u, kLbDrawNodeFields},
-    {"DrawRenderer", 408u, 4u, 39u, kLbDrawRendererFields},
+    {"DrawRenderer", 408u, 0u, 40u, kLbDrawRendererFields},
     {"DrawGpuRenderGraph", 72u, 0u, 10u, kLbDrawGpuRenderGraphFields},
     {"DrawRenderOutput", 12u, 0u, 3u, kLbDrawRenderOutputFields},
     {"DrawOperator", 8u, 0u, 2u, kLbDrawOperatorFields},

@@ -421,6 +421,7 @@ LiberaResult LIBERA_INTEROP_CALL libera_gpu_payload_renderer(
     full.structSize = sizeof(full);
     full.kind = static_cast<std::uint32_t>(item->kind);
     full.flags = (item->frameBlend ? LIBERA_GPU_RENDERER_FRAME_BLEND : 0u) |
+        (item->castShadows ? LIBERA_GPU_RENDERER_CAST_SHADOWS : 0u) |
         (item->spriteAnimation ? LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION : 0u) |
         (item->proceduralMaterial ? LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MATERIAL : 0u) |
         (item->model ? LIBERA_GPU_RENDERER_HAS_MODEL : 0u) |

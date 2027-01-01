@@ -199,6 +199,7 @@ auto emitter(const payload::Program& program, std::size_t place, const Textures&
     out.sort = draw_order::fromCore(renderer.target, view);
     out.bounds = box(renderer.bounds, view);
     out.sizeScale = static_cast<float>(renderer.sizeScale);
+    out.castShadows = renderer.castShadows;
     out.metaballIsoLevel = static_cast<float>(renderer.metaball.isoLevel);
     out.metaballVoxelSize = static_cast<float>(renderer.metaball.voxelSize);
     out.metaballMaxGridResolution = static_cast<std::int32_t>(renderer.metaball.maxGridResolution);

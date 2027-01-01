@@ -22,7 +22,10 @@ A Procedural Material's `blend` is `alpha`, `additive`, `opaque` or `masked`. Wh
   author can simply leave off.
 - **No scene depth** in that pass: Depth Fade is 1. Camera Fade and LOD Fade work, and have an effect on Masked only.
 - **Render Texture slots:** alpha 1 goes in, cut pixels leave the slot as it is; the slot's blend applies.
-- **Shadows:** none until the RC (default accepted by the coordinator; a follow-up if wanted).
+- **Shadows (#647):** the renderer's card decides, not the material: "Cast Shadows" (`castShadows`) on the Model and the Metaball Renderer, for CPU and
+  GPU particles and Direct Draw, off by default in every engine. Core hands it to the plugins as `LIBERA_DRAW_CAST_SHADOWS` and
+  `LIBERA_GPU_RENDERER_CAST_SHADOWS`, and only for a draw into the scene. A blended material casts none; the card says so. Unity: the
+  `ShadowCaster` passes of `LiberaShadowPass.hlsl` (the built-in pipeline and URP; HDRP has none). Asked by `Tests/Engines/cast_shadows.py`.
 
 ## Fog {#fog}
 

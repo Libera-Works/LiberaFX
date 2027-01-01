@@ -53,6 +53,9 @@ public sealed record GpuRendererBinding(string FlowId, string Renderer, string M
     /// <summary>Crossfade between flipbook frames (sprite renderers with sprite data).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FrameBlend { get; init; }
+    /// <summary>#647 Model / Metaball: into the shadows of the scene.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CastShadows { get; init; }
     /// <summary>The Target this renderer sits under (post-process.md §2.1): framebuffer, or a render target slot.</summary>
     public RenderTargetPayload Target { get; init; } = RenderTargets.Payload(null);
     /// <summary>Bounds (bounds.md §4): GPU renderers are Fixed only, a box in the scope owner's space.</summary>
@@ -960,6 +963,7 @@ public static class GpuProgramDeliveryService
                         Target = target,
                         ViewDependent = viewBits, // #285
                         Bounds = bounds,
+                        CastShadows = Models.Graph.CastShadows.IsOn(renderer, pin?.Recipe),
                         SortMode = ParticleSort.Resolve(renderer),
                         SortMethod = ParticleSort.Method(renderer),
                         SortResolution = ParticleSort.Resolution(renderer)
@@ -976,6 +980,7 @@ public static class GpuProgramDeliveryService
                     Target = target,
                     ViewDependent = viewBits, // #285
                     Bounds = bounds,
+                    CastShadows = Models.Graph.CastShadows.IsOn(renderer, pin?.Recipe),
                     SortMode = ParticleSort.Resolve(renderer),
                     SortMethod = ParticleSort.Method(renderer),
                     SortResolution = ParticleSort.Resolution(renderer)
@@ -1007,6 +1012,7 @@ public static class GpuProgramDeliveryService
                     renderGraph)
                 {
                     Metaball = new GpuMetaballSettings(isoLevel, voxelSize, maxGridResolution),
+                    CastShadows = Models.Graph.CastShadows.IsOn(renderer, pin?.Recipe),
                     Target = target,
                     ViewDependent = viewBits, // #285
                     Bounds = bounds

@@ -174,6 +174,7 @@ private:
         // A sprite quad's material (sprite-materials.md) and whether its flipbook crossfades frames.
         sprites::MaterialChoice material;
         bool frameBlend = false;
+        bool castShadows = false; // draw::Draw::castShadows
         // The Procedural Material of a sprite (material.procedural) or of a procedural model.
         std::string proceduralMaterial;
         // A model renderer drawing a Procedural Model (the procedural scope's mesh) instead of modelDraw's asset. modelDraw
@@ -207,6 +208,12 @@ private:
         std::shared_ptr<const liberafx::draw::Draw> light; // #150 a Light Renderer: what draw::LightCard reads
     };
     struct CpuParticleRenderInstance final {
+        bool castShadows = false;
+        void setShadows(const OwnedRenderingRid& drawn) const
+        {
+            godot::RenderingServer::get_singleton()->instance_geometry_set_cast_shadows_setting(drawn.get(), castShadows
+                ? godot::RenderingServer::SHADOW_CASTING_SETTING_ON : godot::RenderingServer::SHADOW_CASTING_SETTING_OFF);
+        }
         // The quad's (or procedural model's) material; procedural materials bind their program to it.
         godot::Ref<godot::Material> drawMaterial;
         godot::Ref<godot::ShaderMaterial> spriteMaterial;

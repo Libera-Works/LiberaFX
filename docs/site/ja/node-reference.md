@@ -2880,7 +2880,7 @@ title: 標準ノード図鑑
 <span id="node-cpuparticlemetaballrenderer"></span>
 #### CPU Metaball Renderer
 
-`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに エンジンマテリアル または Procedural Material を接続できます（未接続時は既定マテリアル）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。
+`CpuParticleMetaballRenderer` — 生存している CPU パーティクル（Direct Draw では 1 点）を Marching Cubes で滑らかな 3D メタボールメッシュとして描画します。Material ピンに エンジンマテリアル または Procedural Material を接続できます（未接続時は既定マテリアル）。パーティクルの色は頂点カラーとして表面で滑らかにブレンドされます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。
 
 - **入力:** Material `material`: `Material`
 - **出力:** なし
@@ -2890,11 +2890,12 @@ title: 標準ノード図鑑
   - Iso Level `isoLevel` (`float`): `0.5`
   - Voxel Size `voxelSize` (`float`): `0.1`
   - Max Grid Resolution `maxGridResolution` (`int`): `48`
+  - 影を落とす `castShadows` (`bool`): `false`
 
 <span id="node-cpuparticlemodeldraw"></span>
 #### CPU Model Renderer
 
-`CpuParticleModelDraw` — 生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには エンジンモデル か Procedural Model をつなぎます。Material ピンにマテリアル（エンジンマテリアル か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。Unity でモデルを 1 つのメッシュに展開して描くときは、色は使われていない一番大きい TexCoord に入ります。Unreal ではマテリアルに Used with Instanced Static Meshes が必要で、ないとレンダラーを描かず、そのマテリアルを警告で示します。パーティクルの並べ替えで、モデルを奥から順や古い順・新しい順に描けます。
+`CpuParticleModelDraw` — 生きている CPU パーティクルごとに（Direct Draw では 1 つ）モデルを描きます。Model ピンには エンジンモデル か Procedural Model をつなぎます。Material ピンにマテリアル（エンジンマテリアル か Procedural Material）をつなぐと、モデル自身のマテリアルを置き換えます。位置・軸・スケール・色は Render Graph で決めます。色はインスタンスごとのカスタムデータとしてマテリアルに渡ります（Unreal は PerInstanceCustomData 0〜3、Godot は INSTANCE_CUSTOM、Unity は _LiberaCustomData）。Unity でモデルを 1 つのメッシュに展開して描くときは、色は使われていない一番大きい TexCoord に入ります。Unreal ではマテリアルに Used with Instanced Static Meshes が必要で、ないとレンダラーを描かず、そのマテリアルを警告で示します。パーティクルの並べ替えで、モデルを奥から順や古い順・新しい順に描けます。「影を落とす」をオンにすると、不透明（Opaque）かマスク（Masked）のマテリアルが影を落とします（最初はオフ）。
 
 - **入力:** Model `model`: `Model`, Material `material`: `Material`
 - **出力:** なし
@@ -2905,6 +2906,7 @@ title: 標準ノード図鑑
   - 並べ替えの方法 `sortMethod` (`string`): `"Exact"`
   - 軸ごとのセル数 `sortCells` (`int`): `4`
   - バケット数 `sortBuckets` (`int`): `128`
+  - 影を落とす `castShadows` (`bool`): `false`
 
 <span id="node-cpuparticleradialblurrenderer"></span>
 #### CPU Radial Blur Renderer

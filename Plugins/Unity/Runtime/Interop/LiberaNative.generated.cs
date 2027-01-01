@@ -2704,6 +2704,7 @@ namespace LiberaFx
         internal const int LIBERA_DRAW_HAS_PROCEDURAL_MATERIAL = 8;
         internal const int LIBERA_DRAW_HAS_PROCEDURAL_MODEL = 16;
         internal const int LIBERA_DRAW_FRAME_BLEND = 32;
+        internal const int LIBERA_DRAW_CAST_SHADOWS = 64;
         internal const int LIBERA_DRAW_HAS_RENDER_GRAPH = 128;
         internal const int LIBERA_DRAW_STRING_MATERIAL = 0;
         internal const int LIBERA_DRAW_STRING_TARGET_SLOT = 1;
@@ -2803,6 +2804,7 @@ namespace LiberaFx
         internal const int LIBERA_GPU_RENDERER_FRAME_BLEND = 1;
         internal const int LIBERA_GPU_RENDERER_HAS_SPRITE_ANIMATION = 2;
         internal const int LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MATERIAL = 4;
+        internal const int LIBERA_GPU_RENDERER_CAST_SHADOWS = 8;
         internal const int LIBERA_GPU_RENDERER_HAS_MODEL = 16;
         internal const int LIBERA_GPU_RENDERER_HAS_BOUNDS = 64;
         internal const int LIBERA_GPU_RENDERER_HAS_PROCEDURAL_MODEL = 128;

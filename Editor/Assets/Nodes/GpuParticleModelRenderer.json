@@ -61,6 +61,7 @@
     { "id": "sortBuckets", "name": "Buckets", "type": "int", "defaultValue": 128, "displayNameKey": "ParticleSort.Parameter.Buckets",
       "enabledWhen": { "parameter": "sortMethod", "equals": "Buckets" },
       "editor": { "kind": "slider", "minimum": 16, "maximum": 512, "step": 16 } },
+    { "id": "castShadows", "name": "Cast Shadows", "type": "bool", "defaultValue": false, "displayNameKey": "RenderGraph.Parameter.CastShadows" },
     { "id": "particleMaterialBindings", "name": "Particle material links", "type": "string", "defaultValue": "[]", "hidden": true },
     { "id": "flowId", "name": "Flow step", "type": "string", "defaultValue": "", "hidden": true }
   ],

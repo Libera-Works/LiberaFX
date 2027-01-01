@@ -28,8 +28,8 @@ namespace LiberaFx.Unity.Editor
     {
         [Serializable] class Scenes { public Scene[] scenes; }
         [Serializable] class Scene { public string name, wrong, only; public View view, beside; public string[] shared; public Effect[] effects; public Step[] steps; }
-        [Serializable] class View { public float metres, fov, fog; public float[] eye, at, up; public bool ground, white; public int size; public float[] sun; public string shows; }
-        [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished; public bool manualRoot, plays, fluids, depth, orthographic; public string[] published, topologies, colored, glowing, halved; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
+        [Serializable] class View { public float metres, fov, fog; public float[] eye, at, up; public bool ground, white, shadows; public int size; public float[] sun; public string shows; }
+        [Serializable] class Effect { public string effect, interpolate, compute, profile, whenFinished; public bool manualRoot, plays, fluids, depth, orthographic; public string[] published, topologies, colored, glowing, halved, lit; public Picture[] textures; public Shape[] meshes; public Knot[] spline; public Group[] instances; public float[] position, about, scale; public float turn; public string[] values; public ParticleSystem[] cpu, gpu, nodes; }
         [Serializable] class Picture { public string identity, rows; public bool mips, painted; public int width; public float[] texels; }
         [Serializable] class Shape { public string identity, shape; }
         [Serializable] class Knot { public float[] point, before, after; }
@@ -169,6 +169,8 @@ namespace LiberaFx.Unity.Editor
             things[0].SetActive(view.ground || view.white);
             if (view.white) things[0].GetComponent<MeshRenderer>().sharedMaterial.SetColor(urp ? "_BaseColor" : "_Color", Color.white);
             things[1].SetActive(view.sun.Length > 0);
+            things[1].GetComponent<Light>().shadows = view.shadows ? LightShadows.Soft : LightShadows.None;
+            if (view.shadows) QualitySettings.shadowDistance = 2 * Vector3.Distance(Vector(view.eye), Vector(view.at)); // one map, over the picture alone
             if (view.sun.Length > 0) things[1].transform.rotation = Quaternion.LookRotation(Vector(view.sun), Mathf.Abs(view.sun[1]) < 0.9f ? Vector3.up : Vector3.forward);
             (RenderSettings.fog, RenderSettings.fogMode, RenderSettings.fogDensity, RenderSettings.fogColor) =
                 (view.fog > 0, FogMode.Exponential, view.fog, new Color(.5f, 0, 0).gamma);
@@ -222,7 +224,7 @@ namespace LiberaFx.Unity.Editor
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
             typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", hidden).SetValue(bindings, wanted.textures.Select(Texture).Concat(wanted.meshes.Select(Bound)).ToArray());
-            typeof(LiberaFxUnityBindingAsset).GetField("materials", hidden).SetValue(bindings, wanted.colored.Select(Colored).Concat(wanted.glowing.Select(Glowing)).Concat(wanted.halved.Select(Halved)).ToArray());
+            typeof(LiberaFxUnityBindingAsset).GetField("materials", hidden).SetValue(bindings, wanted.colored.Select(Colored).Concat(wanted.glowing.Select(Glowing)).Concat(wanted.halved.Select(Halved)).Concat(wanted.lit.Select(Lit)).ToArray());
             var owner = new GameObject(wanted.effect);
             owner.transform.SetPositionAndRotation(Vector(wanted.position), Turned(wanted.turn, wanted.about));
             owner.transform.localScale = Vector(wanted.scale);
@@ -271,6 +273,14 @@ namespace LiberaFx.Unity.Editor
         // For a decal: black, with a grey light of its own in the decal's colour.
         static LiberaFxUnityMaterialBinding Glowing(string identity) =>
             new LiberaFxUnityMaterialBinding { assetIdentity = identity, material = new Material(Shader.Find("Hidden/LiberaFxTests/LiberaGlowingDecal")) };
+
+        static LiberaFxUnityMaterialBinding Lit(string identity)
+        {
+            var material = new Material(Shader.Find(GraphicsSettings.currentRenderPipeline ? "Universal Render Pipeline/Lit" : "Standard"));
+            material.SetFloat(GraphicsSettings.currentRenderPipeline ? "_Smoothness" : "_Glossiness", 0);
+            material.SetFloat("_Cull", 0); // the built-in one has one side
+            return new LiberaFxUnityMaterialBinding { assetIdentity = identity, material = material };
+        }
 
         static LiberaFxUnityMaterialBinding Halved(string identity)
         {

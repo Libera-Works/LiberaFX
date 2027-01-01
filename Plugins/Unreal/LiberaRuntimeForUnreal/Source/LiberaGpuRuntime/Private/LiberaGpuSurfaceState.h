@@ -8,6 +8,7 @@
 #include "LocalVertexFactory.h"
 #include "RawIndexBuffer.h"
 #include "RenderGraphBuilder.h"
+#include "RenderUtils.h"
 #include "ShaderParameterStruct.h"
 
 class FLiberaGpuMetaballVertexWriterCS final : public FGlobalShader
@@ -26,6 +27,7 @@ public:
         SHADER_PARAMETER(uint32, LiberaMetaballMaxVertices)
         SHADER_PARAMETER(uint32, LiberaMetaballUvChannels)
         SHADER_PARAMETER(uint32, LiberaMetaballHalfColors)
+        SHADER_PARAMETER(uint32, LiberaMetaballCastsShadows)
     END_SHADER_PARAMETER_STRUCT()
     static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& parameters)
     {
@@ -56,8 +58,8 @@ public:
 
 struct FLiberaGpuMetaballSurface::FState
 {
-    FState(ERHIFeatureLevel::Type featureLevel, uint32 maxVertices, uint32 uvChannels)
-        : Factory(featureLevel, "LiberaGpuMetaball"), MaxVertices(maxVertices), UvChannels(uvChannels),
+    FState(ERHIFeatureLevel::Type featureLevel, uint32 maxVertices, uint32 uvChannels, bool castsShadows)
+        : Factory(featureLevel, "LiberaGpuMetaball"), MaxVertices(maxVertices), UvChannels(uvChannels), bCastsShadows(castsShadows),
           bHalfColors(Factory.GetType()->SupportsManualVertexFetch(featureLevel)) {}
     FLiberaGpuMetaballVertexBuffer Positions, Tangents, TexCoords, Colors;
     TRefCountPtr<FRDGPooledBuffer> Args;
@@ -66,6 +68,9 @@ struct FLiberaGpuMetaballSurface::FState
     FLocalVertexFactory Factory;
     const uint32 MaxVertices;
     const uint32 UvChannels; // 1 or 4
+    const bool bCastsShadows;
+    // #647: virtual shadow maps leave out draws with indirect arguments of their own, so there a shadow draws all triangles.
+    bool DrawsWholeShadow() const { return bCastsShadows && UseVirtualShadowMaps(GetFeatureLevelShaderPlatform(GMaxRHIFeatureLevel)); }
     // #567: linear colours in half floats, above 1 and below 0 too. A platform without manual vertex fetch takes 8 bits only.
     const bool bHalfColors;
     // Render thread: set once the factory and its buffers are initialized (after the first write).

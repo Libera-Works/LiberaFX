@@ -299,7 +299,7 @@ namespace LiberaFx.Unity
         internal ILiberaPostponedCard postponed;
         internal Bounds worldBounds;
         internal Transform owner;
-        internal bool useMeshRendererLighting;
+        internal bool useMeshRendererLighting, castShadows;
         // > 0: the mesh is drawn this many times by procedural instancing (sprite quads, sprite-materials.md);
         // the material's shader places each instance (LiberaSprite.hlsl), so the submission matrix is unused.
         internal int proceduralInstances { get; private set; }
@@ -411,7 +411,7 @@ namespace LiberaFx.Unity
                 ReferenceEquals(sort, other.sort) &&
                 material.renderQueue <= (int)RenderQueue.AlphaTest &&
                 other.mesh == mesh && other.material == material && other.submesh == submesh &&
-                other.layer == layer && other.useMeshRendererLighting == useMeshRendererLighting &&
+                other.layer == layer && other.useMeshRendererLighting == useMeshRendererLighting && other.castShadows == castShadows &&
                 material.enableInstancing && propertyState != null &&
                 propertyState.Matches(other.propertyState);
         }
@@ -715,7 +715,7 @@ namespace LiberaFx.Unity
         }
 
         private static ShadowCastingMode ShadowMode(LiberaFxRenderSubmission submission) =>
-            submission.useMeshRendererLighting ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            submission.castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
 
         private static LightProbeUsage ProbeMode(LiberaFxRenderSubmission submission) =>
             submission.useMeshRendererLighting ? LightProbeUsage.BlendProbes : LightProbeUsage.Off;

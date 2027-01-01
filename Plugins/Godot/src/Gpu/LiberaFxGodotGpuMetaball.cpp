@@ -192,7 +192,7 @@ auto recordMetaball(RenderingDevice& device, const GpuMetaballPipelines& pipelin
     return true;
 }
 
-auto attachMetaball(Node3D& root, const Ref<ShaderMaterial>& material, GpuMetaballResources& resources) -> std::uint64_t
+auto attachMetaball(Node3D& root, const Ref<ShaderMaterial>& material, GpuMetaballResources& resources, bool castShadows) -> std::uint64_t
 {
     resources.texture.instantiate();
     resources.texture->set_texture_rd_rid(resources.output);
@@ -233,6 +233,7 @@ auto attachMetaball(Node3D& root, const Ref<ShaderMaterial>& material, GpuMetaba
     node->set_name("LiberaFxGpuMetaball");
     node->set_as_top_level(true); // host scene: never the owner's transform
     node->set_multimesh(resources.multiMesh);
+    node->set_cast_shadows_setting(castShadows ? GeometryInstance3D::SHADOW_CASTING_SETTING_ON : GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     node->set_material_override(material);
     if (auto* server = RenderingServer::get_singleton()) server->instance_set_ignore_culling(node->get_instance(), true);
     root.add_child(node);

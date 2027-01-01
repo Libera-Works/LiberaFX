@@ -25,6 +25,7 @@ namespace LiberaFx.Tests;
 //   surface-{plain}-plain.lfxp          no material; the Render Graph's Color is green 0.5 with alpha 1.5, or -0.5 (-plainunder)
 //   surface-{plain}-plainbright.lfxp    the same with the Color (4, 2, 1) and alpha 0.1, #223: light above 1 is not cut
 //   surface-{renderer}-{alpha,additive,opaque}-nofog.lfxp   #647: with Receive Fog off
+//   shadow-{model,metaball of cpu,gpu,direct}-{opaque,masked,alpha}.lfxp   #647: with Cast Shadows on the card
 //   surface-{cpu,gpu}-metaball-tint.lfxp the Alpha material is green 1, the Render Graph's Color green 0.5 with alpha 0.5: as -alpha
 //   surface-{cpu,gpu}-metaball-tintover.lfxp   #567: green 0.25 times a Color of 2 with alpha 1.5: as -over; -tintunder: alpha -0.5, as -under
 //   sides-{renderer}-{one,two}.lfxp    -alpha with Double sided off and on: a closed shape is one layer or two
@@ -80,6 +81,10 @@ internal static partial class MaterialParameterFixtures
 
     private static void WriteSides(string directory)
     {
+        foreach (var renderer in new[] { "cpu-model", "gpu-model", "direct-model", "cpu-metaball", "gpu-metaball", "direct-metaball" })
+            foreach (var blend in new[] { "opaque", "masked", "alpha" })
+                File.WriteAllBytes(Path.Combine(directory, $"shadow-{renderer}-{blend}.lfxp"),
+                    SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(WithShadows(Surface(renderer, blend)))));
         foreach (var renderer in new[] { "cpu-sprite", "cpu-model", "cpu-metaball", "gpu-sprite", "gpu-model", "gpu-metaball", "direct-ribbon" })
             foreach (var blend in new[] { "alpha", "additive", "opaque" })
                 File.WriteAllBytes(Path.Combine(directory, $"surface-{renderer}-{blend}-nofog.lfxp"),
@@ -88,6 +93,19 @@ internal static partial class MaterialParameterFixtures
             foreach (var two in new[] { false, true })
                 File.WriteAllBytes(Path.Combine(directory, $"sides-{renderer}-{(two ? "two" : "one")}.lfxp"),
                     SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(Surface(renderer, "alpha", doubleSided: two))));
+    }
+
+    /// <summary>The graph with Cast Shadows on at every renderer card.</summary>
+    internal static GraphSnapshot WithShadows(GraphSnapshot graph)
+    {
+        static bool Card(GraphNodeKind kind) => CpuParticleSchema.IsRenderer(kind) || GpuRenderGraph.IsRenderer(kind);
+        return graph with
+        {
+            Nodes = [.. graph.Nodes.Select(node => node.ChildGraph is { } child && child.Nodes.Any(item => Card(item.Kind)) ? Changed(node, Card, card => card with
+            {
+                Parameters = [.. (card.Parameters ?? []).Where(parameter => parameter.Id != CastShadows.Parameter), Parameter(CastShadows.Parameter, "bool", true)]
+            }) : node)]
+        };
     }
 
     /// <summary>One effect whose card has an Engine Material, or with a blend a Procedural Material that blends so.</summary>

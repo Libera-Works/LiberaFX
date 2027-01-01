@@ -143,8 +143,11 @@ auto common(const BlockReader& in, const Record& item, const std::string& path, 
     draw.proceduralMaterial = optionalId(item.proceduralMaterial);
     draw.proceduralModel = optionalId(item.proceduralModel);
     draw.renderGraphBytes = in.bytes(item.renderGraph);
-    return detail::viewDependence(in, item, path, draw) && detail::target(in, item.target, path, draw.target) && drawBounds(in, item, path, draw) &&
-        sortMode(in, item, path, draw);
+    if (!detail::viewDependence(in, item, path, draw) || !detail::target(in, item.target, path, draw.target) || !drawBounds(in, item, path, draw) ||
+        !sortMode(in, item, path, draw))
+        return false;
+    draw.castShadows = item.castShadows != 0 && draw.target.kind == TargetKind::Framebuffer;
+    return true;
 }
 
 auto drawResources(const BlockReader& in, const Record& item, const std::string& path, Draw& draw) -> bool

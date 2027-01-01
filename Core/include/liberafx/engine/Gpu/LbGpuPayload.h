@@ -130,6 +130,7 @@ struct Renderer final {
     std::vector<draw::Input> inputs;
     double sizeScale = 1; // optional in the JSON (default 1), (0, 10000]
     bool frameBlend = false;
+    bool castShadows = false; // as draw::Draw::castShadows
     // #168 Sprite / Model: the order the GPU draws its particle slots in (liberafx/engine/Particles/LbParticleSort.h).
     ParticleSortMode sortMode = ParticleSortMode::None;
     // #226 how: Exact, or Cells / Buckets over the Fixed bounds box (resolution: cells per axis or buckets).

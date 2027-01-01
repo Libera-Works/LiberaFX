@@ -641,6 +641,22 @@ struct FPlayer
         return material;
     }
 
+    // White, and light falls on it.
+    static UMaterial *Lit(UObject &owner)
+    {
+        auto *material = NewObject<UMaterial>(&owner, NAME_None, RF_Transient);
+        material->TwoSided = true;
+        auto *white = NewObject<UMaterialExpressionConstant>(material), *none = NewObject<UMaterialExpressionConstant>(material);
+        white->R = 1;
+        none->R = 0;
+        for (auto *node : {white, none}) material->GetExpressionCollection().AddExpression(node);
+        material->GetEditorOnlyData()->BaseColor.Connect(0, white);
+        material->GetEditorOnlyData()->Specular.Connect(0, none);
+        material->PostEditChange();
+        material->CheckMaterialUsage(MATUSAGE_InstancedStaticMeshes);
+        return material;
+    }
+
     static UMaterial *Colored(UObject &owner)
     {
         auto *material = NewObject<UMaterial>(&owner, NAME_None, RF_Transient);
@@ -761,6 +777,8 @@ struct FPlayer
         if (shine.IsEmpty())
             for (TActorIterator<ADirectionalLight> sun(world); sun; ++sun) sun->GetLightComponent()->SetVisibility(false);
         else TurnSun(Direction(shine));
+        if (view.GetBoolField(TEXT("shadows")))
+            for (TActorIterator<ADirectionalLight> sun(world); sun; ++sun) sun->GetLightComponent()->SetCastShadows(true);
         if (const auto fog = view.GetNumberField(TEXT("fog")); fog > 0)
         {
             auto *air = world->SpawnActor<AExponentialHeightFog>()->GetComponent();
@@ -897,6 +915,7 @@ struct FPlayer
         }
         for (const auto &identity : wanted.GetArrayField(TEXT("colored"))) effect->AssetBindings.Add({identity->AsString(), Colored(*effect)});
         for (const auto &identity : wanted.GetArrayField(TEXT("glowing"))) effect->AssetBindings.Add({identity->AsString(), Glowing(*effect)});
+        for (const auto &identity : wanted.GetArrayField(TEXT("lit"))) effect->AssetBindings.Add({identity->AsString(), Lit(*effect)});
         for (const auto &identity : wanted.GetArrayField(TEXT("halved"))) effect->AssetBindings.Add({identity->AsString(), Glowing(*effect, true)});
         if (const auto &spline = wanted.GetArrayField(TEXT("spline")); !spline.IsEmpty()) LaySpline(*actor, spline, true);
         effects.Add({wanted, actor, effect, transform});

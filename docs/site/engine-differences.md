@@ -284,10 +284,10 @@ table, look there.
   this comes to a million vertices or more in a draw, and
   `lod_models_drawing_capacity` in `get_statistics()` counts these draws.
 * **Metaball built-in surface** (no material connected): Unreal draws unlit
-  vertex colour, and its metaball surfaces never cast shadows. Unity's
+  vertex colour. Unity's
   `Libera/Metaball` is lit (the main directional light and an ambient term in
   URP and the built-in pipeline, a headlight in HDRP) but has no shadow caster
-  or depth-only pass. Godot's is lit vertex colour and casts no shadow. Connect an Engine Material
+  or depth-only pass. Godot's is lit vertex colour. Connect an Engine Material
   for your own lighting.
 * **Metaball surface space:** Unreal and Unity write the surface in world
   space with an identity object transform, so an Engine Material that reads
@@ -455,9 +455,9 @@ reads the depth:
 A Procedural Material with **Opaque** or **Masked** [blending](procedural-resources.md#blending) draws the same shape in every engine,
 with its masked edge at the same place. Differences:
 
-* **Shadows:** a Procedural Material casts none, in any engine. Unity's Model Renderer (CPU and GPU particles), models of
-  Direct Draw and Metaball Renderer cast shadows when they have an Engine Material with a shadow pass. Unreal Engine and Godot cast none
-  from an effect, whatever the material.
+* **Shadows:** nothing casts them until **Cast Shadows** is on at the card of a Model Renderer or a Metaball Renderer. Then an Opaque or a
+  Masked material casts them in all three engines. An Engine Material does if it can: in Unity it needs a shadow pass (`ShadowCaster`). In
+  Unity's HDRP a Procedural Material casts none, and Unity's built-in metaball surface casts none in any pipeline.
 * **Unity, built-in pipeline:** they do not appear in the camera's depth texture, so a soft particle in front of them does not fade on them.
 
 ## Fog {#fog}

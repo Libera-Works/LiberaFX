@@ -138,7 +138,7 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
                 material->set_shader(metaball_shaders::defaultGpuShader());
             }
             resourceOwner.material = material;
-            resourceOwner.visualId = attachMetaball(root, material, resourceOwner.metaballSurface);
+            resourceOwner.visualId = attachMetaball(root, material, resourceOwner.metaballSurface, emitter.castShadows);
             attachTopologies(root, true, emitter.topologyDraws, resourceOwner.topologies);
             hideSkippedDraw(emitter, resourceOwner.visualId);
             return Result::Ok;
@@ -166,6 +166,8 @@ auto PackageGpuRenderer::Impl::attachEmitter(godot::Node3D& root, Emitter& emitt
             resourceOwner.multiMesh->set_custom_aabb(gpuDrawBounds(unitsPerMetreOf(emitter)));
             auto* node = memnew(godot::MultiMeshInstance3D);
             node->set_as_top_level(true); // host world under the basis: never the owner's transform
+            node->set_cast_shadows_setting(emitter.castShadows ? godot::GeometryInstance3D::SHADOW_CASTING_SETTING_ON
+                : godot::GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
             node->set_multimesh(resourceOwner.multiMesh);
             if (emitter.modelMaterial.is_valid())
             {

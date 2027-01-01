@@ -240,6 +240,7 @@ namespace LiberaFx.Unity
             return new LiberaFxPreparedCpuParticleRenderer
             {
                 nodeId = draw.nodeId,
+                castShadows = (draw.info.flags & LiberaNative.LIBERA_DRAW_CAST_SHADOWS) != 0,
                 nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
                 systemId = NativeDescriptions.Guid(info.systemNodeId),
                 systemIdBytes = NativeDescriptions.Bytes(info.systemNodeId),
@@ -321,6 +322,7 @@ namespace LiberaFx.Unity
             return new LiberaFxPreparedCpuParticleRenderer
             {
                 nodeId = draw.nodeId,
+                castShadows = (draw.info.flags & LiberaNative.LIBERA_DRAW_CAST_SHADOWS) != 0,
                 nodeIdBytes = NativeDescriptions.Bytes(info.nodeId),
                 systemId = NativeDescriptions.Guid(info.systemNodeId),
                 systemIdBytes = NativeDescriptions.Bytes(info.systemNodeId),

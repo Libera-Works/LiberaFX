@@ -19,8 +19,8 @@
 IMPLEMENT_GLOBAL_SHADER(FLiberaGpuMetaballVertexWriterCS, "/LiberaGpu/Private/LiberaGpuMetaballVertexWriter.usf", "WriteVertices", SF_Compute);
 
 
-FLiberaGpuMetaballSurface::FLiberaGpuMetaballSurface(ERHIFeatureLevel::Type featureLevel, uint32 maxVertices, uint32 uvChannels)
-    : State(MakeShared<FState, ESPMode::ThreadSafe>(featureLevel, FMath::Max(3u, maxVertices - maxVertices % 3u), uvChannels))
+FLiberaGpuMetaballSurface::FLiberaGpuMetaballSurface(ERHIFeatureLevel::Type featureLevel, uint32 maxVertices, uint32 uvChannels, bool castsShadows)
+    : State(MakeShared<FState, ESPMode::ThreadSafe>(featureLevel, FMath::Max(3u, maxVertices - maxVertices % 3u), uvChannels, castsShadows))
 {
 }
 
@@ -38,7 +38,7 @@ FLiberaGpuMetaballSurface::~FLiberaGpuMetaballSurface()
 }
 
 void FLiberaGpuMetaballSurface::Draw(const FPrimitiveSceneProxy& proxy, const FMaterialRenderProxy* material,
-    int32 viewIndex, FMeshElementCollector& collector, bool turned) const
+    int32 viewIndex, FMeshElementCollector& collector, bool turned, bool shadow) const
 {
     if (!State->bReady || !State->Args.IsValid() || !material) return;
     auto& mesh = collector.AllocateMesh();
@@ -48,8 +48,9 @@ void FLiberaGpuMetaballSurface::Draw(const FPrimitiveSceneProxy& proxy, const FM
     element.IndexBuffer = &State->Indices;
     element.FirstIndex = 0;
     // No primitive count: the compute's FRHIDrawIndexedIndirectParameters give the index count.
-    element.NumPrimitives = 0;
-    element.IndirectArgsBuffer = State->Args->GetRHI();
+    const auto whole = shadow && State->DrawsWholeShadow();
+    element.NumPrimitives = whole ? State->MaxVertices / 3u : 0u;
+    element.IndirectArgsBuffer = whole ? nullptr : State->Args->GetRHI();
     element.IndirectArgsOffset = 0;
     element.MinVertexIndex = 0;
     element.MaxVertexIndex = State->MaxVertices - 1;
@@ -92,7 +93,11 @@ void AddLiberaGpuSurfaceWritePasses(FRDGBuilder& graph, FLiberaGpuMetaballSurfac
     const auto args = retained(target.Args,
         FRDGBufferDesc::CreateIndirectDesc<FRHIDrawIndexedIndirectParameters>(1), TEXT("LiberaGpu.SurfaceArgs"));
     // A new surface draws nothing until its first complete build.
-    if (newArgs) AddClearUAVPass(graph, graph.CreateUAV(args, PF_R32_UINT), 0u);
+    if (newArgs)
+    {
+        AddClearUAVPass(graph, graph.CreateUAV(args, PF_R32_UINT), 0u);
+        if (target.bCastsShadows) AddClearUAVPass(graph, graph.CreateUAV(positions, PF_R32_FLOAT), 0.0f);
+    }
     if (vertices && drawArgs)
     {
         auto* write = graph.AllocParameters<FLiberaGpuMetaballVertexWriterCS::FParameters>();
@@ -106,6 +111,7 @@ void AddLiberaGpuSurfaceWritePasses(FRDGBuilder& graph, FLiberaGpuMetaballSurfac
         write->LiberaMetaballMaxVertices = maxVertices;
         write->LiberaMetaballUvChannels = target.UvChannels;
         write->LiberaMetaballHalfColors = target.bHalfColors ? 1u : 0u;
+        write->LiberaMetaballCastsShadows = target.DrawsWholeShadow() ? 1u : 0u;
         FComputeShaderUtils::AddPass(graph, RDG_EVENT_NAME("LiberaGpu.%s.WriteVertices", name),
             TShaderMapRef<FLiberaGpuMetaballVertexWriterCS>(shaderMap), write,
             FIntVector(int32(FMath::DivideAndRoundUp(maxVertices, 64u)), 1, 1));

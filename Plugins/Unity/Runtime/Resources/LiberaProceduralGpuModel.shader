@@ -95,6 +95,21 @@ Shader "Libera/Procedural GPU Model"
         }
         Pass
         {
+            Tags { "LightMode"="ShadowCaster" }
+            Blend Off ZWrite On ZTest LEqual ColorMask 0
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex shadowVert
+            #pragma fragment shadow
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #pragma multi_compile_instancing
+            #pragma instancing_options procedural:LiberaGpuModelSetup
+            #pragma multi_compile_local_vertex _ LIBERA_MOVING
+            #include "LiberaShadowPass.hlsl"
+            ENDHLSL
+        }
+        Pass
+        {
             Tags { "LightMode"="DepthOnly" }
             Blend Off ZWrite On ColorMask R
             HLSLPROGRAM
@@ -125,16 +140,7 @@ Shader "Libera/Procedural GPU Model"
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" }
         Cull [_Cull] ZWrite [_ZWrite] Blend [_SrcBlend] [_DstBlend]
-        Pass
-        {
-            CGPROGRAM
-            #pragma target 4.5
-            #pragma vertex vert
-            #pragma fragment frag
-            #pragma multi_compile_fog
-            #pragma multi_compile_instancing
-            #pragma instancing_options procedural:LiberaGpuModelSetup
-            #pragma multi_compile_local_vertex _ LIBERA_MOVING
+        CGINCLUDE
             #include "UnityCG.cginc"
             #include "../LiberaGpuModel.hlsl"
             sampler2D _MainTex;
@@ -183,6 +189,32 @@ Shader "Libera/Procedural GPU Model"
                 float4 value=(_UsePixelProgram!=0?EvaluatePixel(input.uv,particle):tex2D(_MainTex,input.uv))*input.color;
                 return float4(LiberaFog(value.rgb * _Emission, input.view), LiberaSurfaceAlpha(value.a) * LiberaWater(input.position, input.view));
             }
+        ENDCG
+        Pass
+        {
+            CGPROGRAM
+            #pragma target 4.5
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fog
+            #pragma multi_compile_instancing
+            #pragma instancing_options procedural:LiberaGpuModelSetup
+            #pragma multi_compile_local_vertex _ LIBERA_MOVING
+            ENDCG
+        }
+        Pass
+        {
+            Tags { "LightMode"="ShadowCaster" }
+            Blend Off ZWrite On ZTest LEqual ColorMask 0
+            CGPROGRAM
+            #pragma target 4.5
+            #pragma vertex shadowVert
+            #pragma fragment shadow
+            #pragma multi_compile_shadowcaster
+            #pragma multi_compile_instancing
+            #pragma instancing_options procedural:LiberaGpuModelSetup
+            #pragma multi_compile_local_vertex _ LIBERA_MOVING
+            #include "LiberaShadowPass.hlsl"
             ENDCG
         }
     }

@@ -20,6 +20,7 @@ internal static class NormalSlotTests
 
     public static void Run()
     {
+        ShadowNotes();
         Values();
         BothSides();
         Unread();
@@ -28,6 +29,18 @@ internal static class NormalSlotTests
         Texture();
         Editor();
         Console.WriteLine("The Normal slot passed: pictures and directions, what feeds it, nobody reads it, the graph, Make this a texture, the editor's words.");
+    }
+
+    /// <summary>#647: a card that should cast shadows says when its material cannot.</summary>
+    private static void ShadowNotes()
+    {
+        foreach (var renderer in new[] { "cpu-model", "gpu-model", "direct-model", "cpu-metaball", "gpu-metaball", "direct-metaball" })
+            foreach (var blend in ProceduralResourceSchema.Blends)
+            {
+                var graph = MaterialParameterFixtures.Surface(renderer, blend);
+                Require(!CastShadows.WithBlendedMaterial(graph).Any(), $"{renderer}, {blend}: nothing to say without shadows.");
+                Require(CastShadows.WithBlendedMaterial(MaterialParameterFixtures.WithShadows(graph)).Count() == (blend is "alpha" or "additive" ? 1 : 0), $"{renderer}, {blend}: the note about shadows.");
+            }
     }
 
     private static void Require(bool condition, string message)

@@ -70,7 +70,7 @@ auto recordMetaball(godot::RenderingDevice& device, const GpuMetaballPipelines& 
 // The surface node under root (main thread): a top-level MultiMeshInstance3D of index-only chunks
 // drawn with material, which gets the published image. Returns the node's instance id.
 auto attachMetaball(godot::Node3D& root, const godot::Ref<godot::ShaderMaterial>& material,
-    GpuMetaballResources& resources) -> std::uint64_t;
+    GpuMetaballResources& resources, bool castShadows) -> std::uint64_t;
 // Unbinds the image from its texture wrapper (main thread; the node goes with the emitter's visual).
 void detachMetaball(GpuMetaballResources& resources);
 // Frees the device objects (render thread). Uniform sets go first, while they are still valid.

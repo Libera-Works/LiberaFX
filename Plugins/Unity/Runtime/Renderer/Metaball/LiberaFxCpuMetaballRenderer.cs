@@ -78,7 +78,7 @@ namespace LiberaFx.Unity
                 propertyState = new LiberaFxDrawPropertyState(1 + material.PropertyCount);
                 material.Apply(propertyState);
                 submission = new LiberaFxRenderSubmission(propertyState, statistics)
-                    { owner = parent, useMeshRendererLighting = true, sort = definition.sort };
+                    { owner = parent, useMeshRendererLighting = true, castShadows = definition.castShadows, sort = definition.sort };
                 submission.Configure(mesh, material.material, 0, parent.gameObject.layer, statistics);
                 submission.enabled = false;
             }

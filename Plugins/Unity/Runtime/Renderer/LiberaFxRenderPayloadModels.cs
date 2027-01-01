@@ -111,7 +111,7 @@ namespace LiberaFx.Unity
         public float sizeScale;
         // A sprite's material (sprite-materials.md) and whether its flipbook crossfades frames.
         public LiberaFxPreparedSpriteMaterial spriteMaterial;
-        public bool frameBlend;
+        public bool frameBlend, castShadows;
         internal LiberaFxGeneratedGpuResource[] generatedResources = Array.Empty<LiberaFxGeneratedGpuResource>();
         public LiberaFxPreparedRenderNode model; // A GPU Model Renderer's model and materials, else null.
         // #181: a GPU Model Renderer's Procedural Model (then model is null) and its Procedural Material, if any.
@@ -209,7 +209,7 @@ namespace LiberaFx.Unity
         public LiberaFxMaterialParameters materialParameters; // #300 Sprite / Model (null: none)
         // A Sprite: its material (sprite-materials.md) and whether the flipbook crossfades frames.
         public LiberaFxPreparedSpriteMaterial spriteMaterial;
-        public bool frameBlend;
+        public bool frameBlend, castShadows;
         // A CPU Model Renderer's resolved model draw (Render Graph outputs position, xAxis, yAxis, zAxis, scale, color).
         public LiberaFxPreparedRenderNode model;
         // A Direct Draw model card's Procedural Model (drawn instead of the model asset) and its generated textures.

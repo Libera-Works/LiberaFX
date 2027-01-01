@@ -140,7 +140,7 @@ namespace LiberaFx.Unity
         // Draws the surface built last for camera; worldBounds bounds every vertex.
         // sort (#130, #133): Global Order on a material copy; resolve maps the material to the bounds to draw with.
         internal void Draw(Camera camera, int layer, Bounds worldBounds, LiberaFxDrawSort sort = null,
-            Func<Material, Bounds> resolve = null, Transform owner = null)
+            Func<Material, Bounds> resolve = null, Transform owner = null, ShadowCastingMode shadows = ShadowCastingMode.Off)
         {
             if (disposed || mesh == null) return;
             material.Refresh(properties);
@@ -152,7 +152,7 @@ namespace LiberaFx.Unity
                 layer = layer,
                 worldBounds = worldBounds,
                 matProps = properties,
-                shadowCastingMode = ShadowCastingMode.On,
+                shadowCastingMode = shadows,
                 receiveShadows = true
             };
             Place(worldBounds.center);
