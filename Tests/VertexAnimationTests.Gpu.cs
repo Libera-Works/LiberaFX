@@ -36,7 +36,7 @@ internal static partial class VertexAnimationTests
             var gpu = root.Node(id);
             var state = GpuParticleEditorService.ReadState(gpu);
             state.RendererSettings["renderStep"] = new GpuRendererSettings(SizeScale: 1, Renderer: GpuSpriteRenderer.Model);
-            gpu = GpuParticleEditorService.WithState(gpu, state);
+            gpu = CardEmission.WithState(gpu, state);
             (gpu, var pin) = GpuRenderGraph.RendererPin(gpu, RendererInputs.ModelPort);
             if (place is { } value) gpu = gpu with { ChildGraph = Wired(gpu.ChildGraph!, value) };
             root.Replace(id, gpu);
@@ -85,7 +85,7 @@ internal static partial class VertexAnimationTests
         }
         var state = GpuParticleEditorService.ReadState(gpu);
         state.RendererSettings["renderStep"] = new GpuRendererSettings(SizeScale: 1, Renderer: GpuSpriteRenderer.Model);
-        gpu = GpuParticleEditorService.WithState(gpu, state);
+        gpu = CardEmission.WithState(gpu, state);
         (gpu, var pin) = GpuRenderGraph.RendererPin(gpu, RendererInputs.ModelPort);
         return new([gpu, root.Node(card)], [new(card, gpu.Id, pin, "value")]);
     }

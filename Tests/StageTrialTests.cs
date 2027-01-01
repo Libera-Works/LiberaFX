@@ -116,7 +116,7 @@ internal static class StageTrialTests
         var child = card.ChildGraph! with { Nodes = [.. card.ChildGraph.Nodes.Where(node => !Shared(node)), .. emission] };
         var state = GpuParticleEditorService.ReadState(card);
         state = GpuParticleEditorService.WithEmissionDefaults(state with { Program = program with { Id = state.Program.Id, Flow = [.. program.Flow.Select((step, index) => index == 2 ? state.Program.Flow.Single(item => item.Kind == FlowKind.RenderSprite) : step)] } }, child);
-        card = GpuParticleEditorService.WithState(card, state) with { ChildGraph = child, Name = particle.Name };
+        card = CardEmission.WithState(card, state) with { ChildGraph = child, Name = particle.Name };
         var gpu = document with { Nodes = [.. document.Nodes.Select(node => node.Id == particle.Id ? card : node)] };
         byte[] Package(GraphSnapshot graph) => SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(graph));
         var (one, two) = (Package(document), Package(gpu));

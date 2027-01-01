@@ -106,7 +106,7 @@ internal static class NotDrawnRuleTests
         Same("a decal without one", Needs(CpuDecal, material, fluids: new HashSet<Guid> { Guid.NewGuid() }), "decals");
         // The fluid names what shows it in its own state, wherever it stands.
         var state = GpuParticleEditorService.ReadState(Node("Fluid2D")) with { GeneratedConsumers = [new(material.Id, "texture0")] };
-        var fluid = GpuParticleEditorService.WithState(Node("Fluid2D"), state);
+        var fluid = CardEmission.WithState(Node("Fluid2D"), state);
         var root = new GraphSnapshot([material, Node("GraphGroup", new GraphSnapshot([fluid], []))], []);
         var scope = RendererNeedsScope.Of(root);
         Same("a material with a fluid's texture", [.. RendererNeeds.Of(material, root, scope)], "fluids");
@@ -120,7 +120,7 @@ internal static class NotDrawnRuleTests
         var state = GpuParticleEditorService.ReadState(plain);
         var kernel = state.Program.Kernels[0];
         var reading = state with { Program = state.Program with { Kernels = [kernel with { Nodes = [.. kernel.Nodes, new() { Id = "depth", Op = LiberaFx.Converter.Gpu.GpuOp.SceneDepth, Type = LiberaFx.Converter.Gpu.GpuType.Float }] }, .. state.Program.Kernels.Skip(1)] } };
-        var node = GpuParticleEditorService.WithState(plain, reading);
+        var node = CardEmission.WithState(plain, reading);
         Same("a GPU particle", [.. RendererNeeds.Of(plain, new([plain], []), RendererNeedsScope.Empty)], "gpuParticles");
         Same("a GPU particle that reads Scene Depth", [.. RendererNeeds.Of(node, new([node], []), RendererNeedsScope.Empty)], "gpuParticles", "sceneDepth");
     }

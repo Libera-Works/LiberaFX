@@ -209,7 +209,7 @@ public static partial class QualityLodTests
         var card = DrawLevelsEdits.Entries(root, null).Single().Renderer;
         var material = root.Nodes.Single(node => node.Id != system.Id);
         var state = GpuParticleEditorService.ReadState(fluid) with { GeneratedConsumers = [new(material.Id, "texture0")] };
-        Require(FluidUse.Of(root with { Nodes = [.. root.Nodes, GpuParticleEditorService.WithState(fluid, state)] })[card.Id].Single() == producer.Id, "The card shows the fluid of its material.");
+        Require(FluidUse.Of(root with { Nodes = [.. root.Nodes, CardEmission.WithState(fluid, state)] })[card.Id].Single() == producer.Id, "The card shows the fluid of its material.");
     }
 
     private static void FeatureLevelPage()

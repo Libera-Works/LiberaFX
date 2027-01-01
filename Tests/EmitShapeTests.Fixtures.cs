@@ -37,7 +37,7 @@ internal static partial class EmitShapeTests
                 {
                     if (node.Kind == GraphLayers.AttributeKind) return node with { ChildGraph = shapes };
                     var state = GpuParticleEditorService.ReadState(node);
-                    return GpuParticleEditorService.WithState(node, state with
+                    return CardEmission.WithState(node, state with
                     {
                         Program = state.Program with
                         {

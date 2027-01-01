@@ -46,7 +46,7 @@ internal static class InstanceLimitFixtures
         {
             Name = "Shot",
             ChildGraph = new GraphSnapshot([Node("LifeTime", ("seconds", ShotLife)), LocalFieldTestGraphs.Container([.. fluids.Select(state =>
-                GpuParticleEditorService.WithState(Node(state.Fluid3D is null ? "Fluid2D" : "Fluid3D"), state))])], [])
+                CardEmission.WithState(Node(state.Fluid3D is null ? "Fluid2D" : "Fluid3D"), state))])], [])
         };
         var fire = Node("InputSignal", ("name", "fire"));
         var graph = new GraphSnapshot([fire, shot], [new(fire.Id, shot.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false };

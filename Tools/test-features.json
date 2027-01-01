@@ -1395,7 +1395,7 @@
         "Tests/EmitterInputTests.cs",
         "Tests/CpuParticleCompilationTests.cs",
         "Tests/CpuParticleFlowTests.cs",
-        "Tests/EmissionGraphTests.cs",
+        "Tests/EmissionGraphTests.cs", "Tests/CardEmission.cs",
         "Tests/BurstSignalTests.cs",
         "Tests/ParticleDynamicRateTests.cs",
         "Tests/StandardModuleTests.cs",

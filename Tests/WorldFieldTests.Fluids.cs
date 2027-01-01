@@ -142,7 +142,7 @@ internal static partial class WorldFieldTests
     {
         var smoke = GraphLayers.LocalField(FluidFieldFixture())!.ChildGraph!.Nodes.Single(node => node.Kind.Value == "Fluid3D");
         var state = GpuParticleEditorService.ReadState(smoke);
-        smoke = GpuParticleEditorService.WithState(smoke, state with { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke, 16) with { Light = new() { Source = Fluid3DLightSource.Scene } } });
+        smoke = CardEmission.WithState(smoke, state with { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke, 16) with { Light = new() { Source = Fluid3DLightSource.Scene } } });
         var flow = WithFlag(Field("WorldFieldCollectFluids", "Flow", ["Libera.Smoke"]), excludeSelf: false);
         var graph = At(Reader("Leaf", WithField(new GraphSnapshot([], []), flow), "Flow", ("influence", null), ("count", null), ("velocity", "x"), ("inside", null)),
             "Leaf", [.25, .25, .25]);
@@ -167,8 +167,8 @@ internal static partial class WorldFieldTests
         {
             Name = "Late",
             ChildGraph = new GraphSnapshot([Node("LifeTime", Parameter("seconds", "float", 60d)),
-                LocalFieldTestGraphs.Container(GpuParticleEditorService.WithState(Node("Fluid2D"), new GpuEditorState { Fluid2D = new Fluid2DSettings { Width = 16, Height = 16 } }),
-                GpuParticleEditorService.WithState(Node("Fluid3D"), new GpuEditorState { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke, 16) }))], [])
+                LocalFieldTestGraphs.Container(CardEmission.WithState(Node("Fluid2D"), new GpuEditorState { Fluid2D = new Fluid2DSettings { Width = 16, Height = 16 } }),
+                CardEmission.WithState(Node("Fluid3D"), new GpuEditorState { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke, 16) }))], [])
         };
         File.WriteAllBytes(Path.Combine(directory, "fluid-late.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(
             new GraphSnapshot([start, delay, late], [new(start.Id, delay.Id, "signal", "then"), new(delay.Id, late.Id, "spawn", "then")]) { AutoDestroyWhenIdle = false }))));

@@ -73,7 +73,7 @@ internal static class GpuMemoryCheckTests
     }
 
     private static GraphNodeSnapshot Container(int fluids) => LocalFieldTestGraphs.Container([.. Enumerable.Range(0, fluids).Select(_ =>
-        GpuParticleEditorService.WithState(Node("Fluid2D"), new GpuEditorState { Fluid2D = new LiberaFx.Converter.Gpu.Fluid2DSettings { Width = 1024, Height = 1024, PressureIterations = 1 } }))]);
+        CardEmission.WithState(Node("Fluid2D"), new GpuEditorState { Fluid2D = new LiberaFx.Converter.Gpu.Fluid2DSettings { Width = 1024, Height = 1024, PressureIterations = 1 } }))]);
 
     private static GraphSnapshot Fluids(int count)
     {

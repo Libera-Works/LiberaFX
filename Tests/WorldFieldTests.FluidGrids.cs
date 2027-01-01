@@ -56,9 +56,9 @@ internal static partial class WorldFieldTests
         var graph = EffectNodePlayTests.Parent(Asset(OwnerPlaced(Walker("FarWalker.Spark", map ? "Map" : "Flow")).Alike()));
         var own = OwnerPlaced(Walker("NearWalker.Spark", map ? "Map" : wire ? "Both" : "Flow"));
         Fluid(TaggedFluid2D(), "Fluid2D", out var ink);
-        if (wire) ink = GpuParticleEditorService.WithState(ink, GpuParticleEditorService.ReadState(ink) with
+        if (wire) ink = CardEmission.WithState(ink, GpuParticleEditorService.ReadState(ink) with
             { Fluid2D = LiberaFx.Converter.Gpu.Fluid2DPresets.Create(LiberaFx.Converter.Gpu.Fluid2DModel.Combustion) });
-        if (pushed) ink = GpuParticleEditorService.WithState(ink, GpuParticleEditorService.ReadState(ink) with
+        if (pushed) ink = CardEmission.WithState(ink, GpuParticleEditorService.ReadState(ink) with
             { Fluid2D = new LiberaFx.Converter.Gpu.Fluid2DSettings { SourceEnabled = false, Buoyancy = 0 } });
         graph = graph with { Nodes = [.. graph.Nodes, .. own.Nodes, .. map ? [] : new[] { ink with { Name = "Ink" } }], Connections = [.. graph.Connections, .. own.Connections] };
         foreach (var name in new[] { "Near", "Far" })
@@ -69,7 +69,7 @@ internal static partial class WorldFieldTests
         if (cpu) graph = At(Reader("Leaf", graph, "Flow", ("velocity", "x"), ("velocity", "y"), ("velocity", "z"), ("count", null)), "Leaf", GridPoint);
         if (pushed)
         {
-            var blower = GpuParticleEditorService.WithState(Node("Fluid3D") with { Name = "Blower" }, new GpuEditorState
+            var blower = CardEmission.WithState(Node("Fluid3D") with { Name = "Blower" }, new GpuEditorState
             {
                 Fluid3D = LiberaFx.Converter.Gpu.Fluid3DPresets.Create(LiberaFx.Converter.Gpu.Fluid3DModel.Smoke, 16) with
                     { SourceX = .2f, SourceY = .2f, SourceZ = .1f, SourceRadius = .3f, SourceVelocityX = 1.5f, SourceVelocityY = 0, Buoyancy = 0 }
@@ -112,7 +112,7 @@ internal static partial class WorldFieldTests
         state = state with { Program = state.Program with { Kernels = [.. state.Program.Kernels.Select(kernel =>
             kernel with { Nodes = [.. kernel.Nodes.SelectMany(Curved)] })] } };
         Require(found == 1, "The program has the factor once.");
-        return GpuParticleEditorService.WithState(particles, state);
+        return CardEmission.WithState(particles, state);
     }
 
     /// <summary>Adds Fields to the root's Local Field graph, with wires from the Field output of one to a pin of another.</summary>

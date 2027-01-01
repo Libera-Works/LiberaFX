@@ -41,7 +41,7 @@ internal static class FluidPicturesTests
     {
         Nodes = graph.Nodes.Select(node => node.ChildGraph is { } child ? node with { ChildGraph = WithVolume(child, change) }
             : GpuParticleEditorService.IsFluid(node.Kind) && GpuParticleEditorService.ReadState(node) is { Fluid3D: { } volume } state
-                ? GpuParticleEditorService.WithState(node, state with { Fluid3D = change(volume) }) : node).ToArray()
+                ? CardEmission.WithState(node, state with { Fluid3D = change(volume) }) : node).ToArray()
     };
 
     private static void VerifyIsolation()
@@ -116,7 +116,7 @@ internal static class FluidPicturesTests
 
     private static void VerifyBoxes()
     {
-        static GraphNodeSnapshot Node(GraphNodeKind kind, GpuEditorState state) => GpuParticleEditorService.WithState(
+        static GraphNodeSnapshot Node(GraphNodeKind kind, GpuEditorState state) => CardEmission.WithState(
             new GraphNodeSnapshot(Guid.NewGuid(), kind, "Fluid", 0, 0, "", default), state);
         var volume = Node(GpuParticleEditorService.Fluid3DKind, new() { Fluid3D = Fluid3DPresets.Create(Fluid3DModel.Smoke) with { DomainWidth = 2, DomainHeight = 4, DomainDepth = 6 } });
         var front = FluidPictures.Box(volume, FluidPictureView.Front, 64, 128);

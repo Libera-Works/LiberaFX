@@ -26,7 +26,7 @@ internal static class ResourcePlanAuthoringTests
         var saved = GpuResourcePlanCompiler.Parse(File.ReadAllText(file));
         var made = Services.Assets.EffectNodeAssets.Load(Path.Combine(AppContext.BaseDirectory, "PastAssets", "FluidWater", "FluidWater.lfxproj")).Root;
         var node = Fluid(made)!;
-        GraphSnapshot With(GpuResourcePlan? plan, Fluid2DModel model = Fluid2DModel.FreeSurface) => Change(made, item => GpuParticleEditorService.WithState(item,
+        GraphSnapshot With(GpuResourcePlan? plan, Fluid2DModel model = Fluid2DModel.FreeSurface) => Change(made, item => CardEmission.WithState(item,
             GpuParticleEditorService.ReadState(item) with
             {
                 Fluid2D = Fluid2DPresets.Create(model, 8, 8) with { PressureIterations = 1 },

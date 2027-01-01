@@ -70,8 +70,7 @@ internal static class FinishFixtures
             if (node.Name != ParticleSamples.GpuFireworksSparks) return node;
             var state = GpuParticleEditorService.ReadState(node);
             state = state with { Program = state.Program with { Kernels = [SparkSpawn(seconds), state.Program.Kernels[1]] } };
-            return node with { Parameters = [.. node.Parameters!.Where(item => item.Id != GpuParticleEditorService.ParameterId),
-                new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))] };
+            return CardEmission.WithState(node, state);
         }).ToArray()
     };
 

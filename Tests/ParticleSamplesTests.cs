@@ -311,9 +311,7 @@ internal static class ParticleSamplesTests
             if (node.ChildGraph is { } child) node = node with { ChildGraph = WithState(child, change) };
             if (node.Parameters?.Any(parameter => parameter.Id == GpuParticleEditorService.ParameterId) != true ||
                 GpuParticleEditorService.ReadState(node) is not { } state || change(state) is not { } next) return node;
-            var changed = JsonSerializer.SerializeToElement(next, GpuParticleEditorService.Json);
-            return node with { Parameters = [.. node.Parameters.Select(parameter =>
-                parameter.Id == GpuParticleEditorService.ParameterId ? parameter with { Value = changed } : parameter)] };
+            return CardEmission.WithState(node, next);
         })]
     };
 

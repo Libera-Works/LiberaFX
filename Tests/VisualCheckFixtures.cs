@@ -106,14 +106,8 @@ internal static class VisualCheckFixtures
                 Parameters: [new(id, type, JsonSerializer.SerializeToElement(value))]);
         }
         var graph = ParticleEmission.Complete(GpuDecalRowFixture.Create());
-        var source = graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind);
-        var state = GpuParticleEditorService.ReadState(source)!;
-        state = state with { Program = state.Program with { InitialBurst = 1 } };
-        source = source with
-        {
-            Parameters = [.. source.Parameters!.Where(item => item.Id != GpuParticleEditorService.ParameterId),
-                new(GpuParticleEditorService.ParameterId, "gpuState", JsonSerializer.SerializeToElement(state, GpuParticleEditorService.Json))]
-        };
+        var source = CardEmission.With(graph.Nodes.Single(node => node.Kind == GpuParticleEditorService.Kind), 0, 1);
+        var state = GpuParticleEditorService.ReadState(source);
         var child = GpuRenderGraph.Synchronize(source.ChildGraph, state, source.Id);
         var card = RenderGraphSchema.WithDefault(child.Nodes.Single(node => GpuRenderGraph.IsRenderer(node.Kind)));
         var render = card.ChildGraph!;

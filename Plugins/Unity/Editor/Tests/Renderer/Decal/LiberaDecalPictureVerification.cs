@@ -121,6 +121,7 @@ namespace LiberaFx.Unity.Editor
                         Require(EditorApplication.timeSinceStartup - startTime < 60, "The GPU decal's row is read back within 60 s.");
                         return;
                     }
+                    Require(gpu.ActiveDecals == 1, $"The GPU picture is one decal, not {gpu.ActiveDecals}.");
                 }
                 var name = (index == 0 ? "decal-picture-direct" : "decal-picture-gpu") + (layer != 0 ? "-other-layer" : moved ? "-back" : "");
                 var image = LiberaVisualScene.Capture(camera, Width, Height, name);

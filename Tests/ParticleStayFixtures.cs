@@ -103,12 +103,7 @@ internal static class ParticleStayFixtures
             @Color = float4(1, 1, 1, 1);
             """, "spawn", KernelStage.Spawn);
         var update = GpuDsl.Compile("@Color = float4(@Age, @Age / @Lifetime, @Lifetime, 1);", "update", KernelStage.Update);
-        state = state with { Program = state.Program with { Id = name, Capacity = capacity, InitialBurst = Count, Kernels = [spawn, update] } };
-        var emission = ParticleEmission.Create(node.Id, 0, Count);
-        return With(GpuParticleEditorService.WithState(node, state) with
-        {
-            Name = name,
-            ChildGraph = node.ChildGraph! with { Nodes = node.ChildGraph.Nodes.Select(item => item.Kind == emission.Kind ? emission : item).ToArray() }
-        }, stopsAt);
+        state = state with { Program = state.Program with { Id = name, Capacity = capacity, Kernels = [spawn, update] } };
+        return With(CardEmission.With(CardEmission.WithState(node, state), 0, Count) with { Name = name }, stopsAt);
     }
 }

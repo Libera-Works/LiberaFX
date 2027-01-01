@@ -206,7 +206,7 @@ internal static class RootDelayTests
             {
                 if (!GpuParticleEditorService.IsGpu(node.Kind)) return node;
                 var state = GpuParticleEditorService.ReadState(node);
-                return GpuParticleEditorService.WithState(node, state with
+                return CardEmission.WithState(node, state with
                 {
                     Program = state.Program with { Kernels = [.. state.Program.Kernels.Select(kernel => kernel with
                         { Nodes = [.. kernel.Nodes.Select(item => item with { Inputs = [.. item.Inputs.Select(_ => "nowhere")] })] })] }

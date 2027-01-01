@@ -282,7 +282,7 @@ internal static class GpuKernelGroupTests
         var particle = graph.CreateSnapshot().Nodes.Single(node => node.Id == id);
         var state = GpuParticleEditorService.ReadState(particle);
         var (add, value) = Cards(item, wired, type, pin);
-        return GpuParticleEditorService.WithState(particle, state with { Program = state.Program with { Kernels = state.Program.Kernels.Select(kernel => kernel.Id != kernelId ? kernel : kernel with
+        return CardEmission.WithState(particle, state with { Program = state.Program with { Kernels = state.Program.Kernels.Select(kernel => kernel.Id != kernelId ? kernel : kernel with
         {
             Nodes = [.. kernel.Nodes, .. add], Writes = [.. kernel.Writes.Where(write => write.Attribute != "Rotation"), new AttributeWrite("group_write", "Rotation", value)]
         }).ToList() } }) with { ChildGraph = new([.. particle.ChildGraph?.Nodes ?? [], item.Group], particle.ChildGraph?.Connections ?? []) };
@@ -396,7 +396,7 @@ internal static class GpuKernelGroupTests
                         try { _ = Expanded(particle); failed.Add($"{name}: a particle without the attribute {attribute.Name} is accepted."); }
                         catch (InvalidDataException error) when (error.Message.Contains($"'{attribute.Name}'", StringComparison.Ordinal)) { }
                         var state = GpuParticleEditorService.ReadState(particle);
-                        particle = GpuParticleEditorService.WithState(particle, state with { Program = state.Program with { Attributes = [.. state.Program.Attributes, new(attribute.Name, attribute.Type)] } });
+                        particle = CardEmission.WithState(particle, state with { Program = state.Program with { Attributes = [.. state.Program.Attributes, new(attribute.Name, attribute.Type)] } });
                     }
                     var program = Expanded(particle).Program;
                     _ = GpuCompiler.Compile(program);

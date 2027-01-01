@@ -442,9 +442,7 @@ public static partial class TopologyLayerTests
     // The GPU particles of a graph are `count` born at once, with a ball next to them; box: a box whose corners are merged (#479).
     internal static GraphSnapshot OnBall(GraphSnapshot graph, uint count, bool box = false)
     {
-        var system = graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind));
-        var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system);
-        state = state with { Program = state.Program with { SpawnRate = 0, InitialBurst = count } };
+        var system = CardEmission.With(graph.Nodes.First(node => TopologyLayer.IsGpuParticleProducer(node.Kind)), 0, count);
         var ball = new LiberaFx.Services.Samples.ParticleSamples.Builder();
         var model = ball.AddProcedural("ProceduralModel", "Even ball", new ProceduralRecipe
         {
@@ -456,9 +454,7 @@ public static partial class TopologyLayerTests
         return graph with
         {
             Nodes = [.. graph.Nodes.Select(node => node.Id == layer.Id ? node with { ChildGraph = new([.. node.ChildGraph?.Nodes ?? [], .. ball.Graph.Nodes], [.. node.ChildGraph?.Connections ?? [], .. ball.Graph.Connections]) } :
-                node.Id != system.Id ? node : node with { Parameters = [.. node.Parameters!.Select(parameter =>
-                parameter.Id == LiberaFx.Services.Gpu.GpuParticleEditorService.ParameterId
-                    ? parameter with { Value = JsonSerializer.SerializeToElement(state, LiberaFx.Services.Gpu.GpuParticleEditorService.Json) } : parameter)] })]
+                node.Id == system.Id ? system : node)]
         };
     }
 
@@ -493,10 +489,7 @@ public static partial class TopologyLayerTests
         var state = LiberaFx.Services.Gpu.GpuParticleEditorService.ReadState(system);
         state = state with { Program = state.Program with { Capacity = capacity } };
         var nodes = sample.Nodes.Select(node => node.Id == system.Id
-            ? node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id is not (TopologyLayer.ProducerParameter or LiberaFx.Services.Gpu.GpuParticleEditorService.ParameterId)),
-                Text(TopologyLayer.ProducerParameter, "Sparks"),
-                new NodeParameterSnapshot(LiberaFx.Services.Gpu.GpuParticleEditorService.ParameterId, "gpuState",
-                    JsonSerializer.SerializeToElement(state, LiberaFx.Services.Gpu.GpuParticleEditorService.Json))] }
+            ? CardEmission.WithState(node with { Parameters = [.. (node.Parameters ?? []).Where(p => p.Id != TopologyLayer.ProducerParameter), Text(TopologyLayer.ProducerParameter, "Sparks")] }, state)
             : node).ToList();
         // #155: the GPU particle's own GPU Ribbon Renderer card draws the topology.
         var draw = Node(RibbonRendererCompiler.GpuTypeId, Text(TopologyLayer.DrawParameter, "Wake"),

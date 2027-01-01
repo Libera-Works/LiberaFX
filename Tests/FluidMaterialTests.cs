@@ -48,7 +48,7 @@ internal static class FluidMaterialTests
 
     internal static GraphSnapshot Change(GraphSnapshot graph, Guid fluid, Func<GpuEditorState, GpuEditorState> change) => graph with
     {
-        Nodes = [.. graph.Nodes.Select(node => node.Id == fluid ? GpuParticleEditorService.WithState(node, change(GpuParticleEditorService.ReadState(node)))
+        Nodes = [.. graph.Nodes.Select(node => node.Id == fluid ? CardEmission.WithState(node, change(GpuParticleEditorService.ReadState(node)))
             : node.ChildGraph is { } child ? node with { ChildGraph = Change(child, fluid, change) } : node)]
     };
 
@@ -162,7 +162,7 @@ internal static class FluidMaterialTests
         No(wired with { Nodes = [.. wired.Nodes, picture], Connections = [.. wired.Connections, new(picture.Id, material, "texture0", "value")] }, "A wire and a fluid on one pin", "'Flame'", "wire");
         var state = GpuParticleEditorService.ReadState(LocalFieldTestGraphs.Find(wired, fluid));
         var second = LocalFieldTestGraphs.Find(wired, fluid) with { Id = Guid.NewGuid(), Name = "Second fluid" };
-        No(wired with { Nodes = [.. wired.Nodes.Select(node => node.Kind == GraphLayers.LocalFieldKind ? node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, GpuParticleEditorService.WithState(second, state)] } } : node)] },
+        No(wired with { Nodes = [.. wired.Nodes.Select(node => node.Kind == GraphLayers.LocalFieldKind ? node with { ChildGraph = node.ChildGraph! with { Nodes = [.. node.ChildGraph.Nodes, CardEmission.WithState(second, state)] } } : node)] },
             "Two fluids on one pin", "'Flame'", "another fluid");
     }
 

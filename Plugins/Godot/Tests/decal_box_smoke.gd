@@ -147,10 +147,13 @@ func box(image: Image, label: String, middle: Vector3, turn: Basis, picture := C
 func gpu_picture() -> void:
 	var effect: Variant = play("decal-picture-gpu.lfxp", material(quarter_color))
 	var image: Image
+	var active := 0
 	for tries in 12: # the row is read back some frames late
 		image = await shot("gpu-picture")
-		if int(effect.call("_test_read_gpu_decals", 0).get("active", 0)) == 1:
+		active = int(effect.call("_test_read_gpu_decals", 0).get("active", 0))
+		if active > 0:
 			break
+	check(active == 1, "the GPU picture is one decal, not %d" % active)
 	image = await shot("gpu-picture")
 	box(image, "a GPU decal with a material", Vector3.ZERO, Basis.IDENTITY, quarter_color, 0.5)
 	effect.free()

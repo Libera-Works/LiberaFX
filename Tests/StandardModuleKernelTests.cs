@@ -159,7 +159,7 @@ internal static class StandardModuleKernelTests
         List<string> wires = [.. nodes.Select(node => node.Id)];
         nodes.Add(new() { Id = "card", Op = GpuOp.Group, Type = GpuType.Float, Attribute = module.Node.Id.ToString("D"), Inputs = wires, GroupPins = pins });
         nodes.Add(new() { Id = "out", Op = GpuOp.GroupOutput, Type = Pins[output.Name].Type, Inputs = ["card"], Attribute = module.Out(output.Name) });
-        var placed = GpuParticleEditorService.WithState(particle, state with { Program = state.Program with { Kernels = [.. state.Program.Kernels.Select(kernel => kernel.Id != "update" ? kernel
+        var placed = CardEmission.WithState(particle, state with { Program = state.Program with { Kernels = [.. state.Program.Kernels.Select(kernel => kernel.Id != "update" ? kernel
             : new KernelGraph { Id = "update", Stage = KernelStage.Update, Nodes = nodes, Writes = [new("write", Pins[output.Name].Attribute, "out")] })] } })
             with { ChildGraph = new([.. particle.ChildGraph?.Nodes ?? [], module.Node], particle.ChildGraph?.Connections ?? []) };
         var program = GpuKernelGroupTests.Expanded(placed).Program;

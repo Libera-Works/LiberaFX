@@ -256,7 +256,7 @@ internal static partial class EmitShapeTests
             {
                 if (node.KindDomain != "GpuParticle") return node;
                 var state = GpuParticleEditorService.ReadState(node);
-                return GpuParticleEditorService.WithState(node, state with { Program = state.Program with
+                return CardEmission.WithState(node, state with { Program = state.Program with
                 {
                     Flow = [.. state.Program.Flow.Select(step => step.Kind == FlowKind.Spawn ? step with { SpawnShape = new() { Kind = GpuSpawnShapeKind.Sphere } } : step)]
                 } });
@@ -298,7 +298,7 @@ internal static partial class EmitShapeTests
                 if (node.Kind == GraphLayers.AttributeKind) return node with { ChildGraph = new([Shape("Sphere", "Ball", ShapeCards.Recipe("Sphere"))], []) };
                 if (node.KindDomain != "GpuParticle") return node;
                 var state = GpuParticleEditorService.ReadState(node);
-                return GpuParticleEditorService.WithState(node, state with { Program = With(state.Program, Named(pick)) });
+                return CardEmission.WithState(node, state with { Program = With(state.Program, Named(pick)) });
             })]
         };
         Require(Sets(Emit("inside")) == 0 && Sets(Emit("surface")) == 1, "The GPU Spawn step decides like the node.");
