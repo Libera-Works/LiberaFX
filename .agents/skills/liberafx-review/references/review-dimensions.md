@@ -81,6 +81,7 @@ These distinctions are orientation only; verify the current design.
 - Check allocation frequency, sorting, hashing, buffer growth, synchronization, and readback.
 - Check capacity limits and overflow/drop behavior.
 - Ensure performance counters measure the intended work.
+- Ask for all four phases of a speed claim: first use, further start, settled state, end.
 - Distinguish theoretical scaling concerns from measured bottlenecks.
 - Check that fallback behavior is bounded and observable.
 
