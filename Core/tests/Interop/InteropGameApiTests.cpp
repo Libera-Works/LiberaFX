@@ -738,9 +738,10 @@ void fieldsPushBodies(const Bytes &gust, const Bytes &once, const Bytes &whirl, 
         const auto basis = LiberaCoordinateBasis{1, 2, 3, 1};
         for (const auto delta : deltas)
         {
-            frame.delta = delta;
-            frame.time += delta;
-            check(libera_effect_world_advance(world.value, &frame, 1, delta), "advance");
+            // Below 0: the game has paused the effect, and the world goes on.
+            frame.delta = std::max(0.0, delta);
+            frame.time += frame.delta;
+            check(libera_effect_world_advance(world.value, &frame, delta < 0 ? 0 : 1, std::abs(delta)), "advance");
             check(libera_effect_world_physics_events(world.value, &basis, nullptr, 0, &counts.emplace_back()), "events");
         }
         return counts;
@@ -749,6 +750,8 @@ void fieldsPushBodies(const Bytes &gust, const Bytes &once, const Bytes &whirl, 
     require(pushes(once, true, {0.01, 0.01, 0.01}) == Counts{1, 0, 0} && pushes(once, true, {0, 0, 0.01}) == Counts{1, 0, 0} &&
                 pushes(once, false, {0, 0.01, 0.01}) == Counts{1, 0, 0},
             "A burst at the start pushes once, in the first frame of the world.");
+    require(pushes(once, true, {-0.01, -0.01, 0, 0.01}) == Counts{0, 0, 1, 0} && pushes(once, true, {0, -0.01, 0.01}) == Counts{1, 0, 0},
+            "A burst of an effect that is paused right after its start pushes when it goes on.");
     require(pushes(warm, true, {0, 0.01, 0.01}) == Counts{1, 0, 0} && pushes(warm, false, {0, 0.01, 0.01}) == Counts{0, 1, 0},
             "A burst that outlasts the warm-up pushes once, after it.");
     require(pushes(past, true, {0, 0.01, 0.01}) == Counts{0, 0, 0} && pushes(past, false, {0, 0.01, 0.01}) == Counts{0, 0, 0},

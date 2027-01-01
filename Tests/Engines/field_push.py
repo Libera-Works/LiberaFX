@@ -9,14 +9,16 @@ from liberatools.engine_tests import Record, Scene, View, must
 PICTURES, REACH, STRENGTH, START = 60, 2 + 3 ** .5, 3, .5
 
 
-def scene(physics: int, effect: str = 'gust', **view) -> Scene:
-    return (Scene(f'wf/{effect}.lfxp', plays=False, **view).physics_rate(physics).body('ball', (START, 0, 0)).body('far', (8, 0, 0)).step(6, rendered=True).play()
-            .step(12, rendered=True).read('soon').step(PICTURES - 12, rendered=True).read('after a second'))
+def scene(physics: int, effect: str = 'gust', paused: int = 0, **view) -> Scene:
+    started = Scene(f'wf/{effect}.lfxp', plays=False, **view).physics_rate(physics).body('ball', (START, 0, 0)).body('far', (8, 0, 0)).step(6, rendered=True).play()
+    if paused:
+        started = started.pause().step(paused, rendered=True).pause(False)
+    return (started.step(12, rendered=True).read('soon').step(PICTURES - 12, rendered=True).read('after a second'))
 
 
 RATES = (30, 60, 120)
 SCENES = {f'{physics} steps of physics': scene(physics) for physics in RATES} | {'seen by a camera': scene(60, view=View(8))} | {
-    f'{effect}, {physics}': scene(physics, effect) for effect in ('gust-once', 'whirl') for physics in RATES}
+    f'{effect}, {physics}': scene(physics, effect) for effect in ('gust-once', 'whirl') for physics in RATES} | {'gust-once, paused at its start': scene(60, 'gust-once', 12)}
 
 
 def wanted() -> float:
