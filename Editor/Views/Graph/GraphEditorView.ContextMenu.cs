@@ -204,14 +204,6 @@ public partial class GraphEditorView : UserControl
         }
         if (breadcrumb.IsSpecialized) return; // it is open
         CloseSpecializedWorkspace();
-        // A GPU particle on the path (e.g. above its Topology Graph) opens its Flow, not its raw child graph.
-        if (breadcrumb.GpuNode is { } gpuNode)
-        {
-            graph.NavigateToGraph(breadcrumb.Depth - 1);
-            graph.RecordGraphNavigation();
-            OpenFluidWorkspace(graph, gpuNode);
-            return;
-        }
         if (breadcrumb.IsOverview) graph.ShowRootOverview();
         else if (breadcrumb.IsLocalField)
         {

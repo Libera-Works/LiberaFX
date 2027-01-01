@@ -44,7 +44,6 @@
   "History.EngineAsset": "engine asset",
   "History.EffectNodes": "Update Effect nodes",
   "History.EffectUnique": "Make Effect node unique",
-  "History.GpuParticle": "Edit GPU Particle",
   "History.AddShape": "Add shape {0}",
   "History.EditShape": "Edit shape {0}",
   "History.AddWorldField": "Add World Field graph",

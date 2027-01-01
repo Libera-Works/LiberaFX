@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -140,24 +141,18 @@ internal static class SeedTests
         }
     }
 
-    // A GPU Particle: its Seed lives in its GPU state, Random from is a parameter; a card that reads it says what Truly Random does.
+    // A Particle card on the GPU shows the same settings as one on the CPU.
     private static void SystemProperties(GraphWorkspaceViewModel graph, NodePropertiesPaneViewModel pane, NodePropertiesView view)
     {
         var before = graph.CreateSnapshot();
-        var node = graph.CreateNode(new GraphNodeKind("GpuParticle"));
-        graph.SelectNode(node);
+        var node = graph.CreateNode(new GraphNodeKind("CpuParticle"));
+        graph.SetParameter(node, RunsOnSetting.ParameterId, JsonSerializer.SerializeToElement(RunsOnSetting.Gpu));
+        graph.SelectNode(graph.GetNode(node.Id));
         Dispatcher.UIThread.RunJobs();
-        var box = view.FindControl<TextBox>("GpuSeedBox")!;
-        Require(box.IsEffectivelyVisible && box.IsEffectivelyEnabled && box.Text == "1" && pane.Parameters.Select(parameter => parameter.Id).SequenceEqual([SystemSeedSetting.ParameterId, BirthSpreadSetting.ParameterId,
-                ParticleStaySetting.ParameterId, ParticleStaySetting.StopsAtId]),
-            "A GPU Particle shows its Seed, Random from, Spread births and When life ends.");
-        pane.GpuSeed = "8";
-        pane.GpuSeed = "16777216";
-        Dispatcher.UIThread.RunJobs();
-        Require(box.Text == "8" && SystemSeedNumbers.Read(node.Parameters, node.Id, node.Definition.Kind) == 8 && !view.FindControl<TextBlock>("SeedNoteText")!.IsEffectivelyVisible,
-            "The number is written; one that is too large is not.");
-        Require(graph.History.Undo() && pane.GpuSeed == "1", "It is one undo step.");
-        Require(graph.History.Undo() && graph.Nodes.Count == before.Nodes.Count, "The test leaves the effect as it was.");
+        var shown = pane.Parameters.Select(parameter => parameter.Id).ToArray();
+        Require(new[] { SystemSeedSetting.ParameterId, BirthSpreadSetting.ParameterId, ParticleStaySetting.ParameterId, ParticleStaySetting.StopsAtId }.All(shown.Contains) &&
+            !view.FindControl<TextBlock>("SeedNoteText")!.IsEffectivelyVisible, "A Particle on the GPU shows Random from, Spread births and When life ends: " + string.Join(", ", shown));
+        Require(graph.History.Undo() && graph.History.Undo() && graph.Nodes.Count == before.Nodes.Count, "The test leaves the effect as it was.");
     }
 
     /// <summary>The fountain in an Effect node; the node has no number of its own.</summary>

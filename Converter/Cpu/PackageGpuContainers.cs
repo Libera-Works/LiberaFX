@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using LiberaFx.Models.Graph;
 using LiberaFx.Services.Gpu;
 
@@ -23,17 +21,6 @@ internal static class PackageGpuContainers
     {
         X = 0,
         Y = 0,
-        ChildGraph = node.ChildGraph is { } child ? child with { Nodes = [.. child.Nodes.Select(WithoutPlaces)] } : null,
-        Parameters = node.Parameters?.Any(IsPlaced) == true ? [.. node.Parameters.Select(parameter => IsPlaced(parameter) ? Unplaced(parameter) : parameter)] : node.Parameters
+        ChildGraph = node.ChildGraph is { } child ? child with { Nodes = [.. child.Nodes.Select(WithoutPlaces)] } : null
     };
-
-    private static bool IsPlaced(NodeParameterSnapshot parameter) =>
-        parameter.Id == GpuParticleEditorService.ParameterId && parameter.Value.ValueKind == JsonValueKind.Object && parameter.Value.TryGetProperty("positions", out _);
-
-    private static NodeParameterSnapshot Unplaced(NodeParameterSnapshot parameter)
-    {
-        var state = JsonObject.Create(parameter.Value)!;
-        state["positions"] = new JsonObject();
-        return parameter with { Value = JsonSerializer.SerializeToElement(state) };
-    }
 }

@@ -72,7 +72,7 @@ cross-frame runtime facility. Same-frame feedback is rejected as a cycle.
 
 Both particle and fluid Resources / Targets sections expose a bounded JSON
 source-plan editor. `resource-plan` applies validated version-1 plan JSON in
-`GpuEdit.Text`; `resource-plan-reset` removes it. The optional
+`FluidEdit.Text`; `resource-plan-reset` removes it. The optional
 `GpuEditorState.ResourcePlanDraft` is omitted from legacy states, persists in
 projects/history and refreshes the workspace on Undo/Redo. MCP discovers both
 actions and exports the source with `format=resources`. Matching metadata

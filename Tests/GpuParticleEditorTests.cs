@@ -25,8 +25,8 @@ internal static class GpuParticleEditorTests
     {
         var graph = new GraphWorkspaceViewModel(new());
         var particle = GpuParticleEditorService.Create(graph);
-        GpuParticleEditorService.Apply(graph, particle.Id, [new() { Action = "add", KernelId = "update",
-            Node = new() { Id = "tiers", Op = GpuOp.Scalability, Type = GpuType.Float, Value = [0.25, 0.5, 1, 1, 1] } }], requireValid: true);
+        GpuParticleEditorService.ChangeProgram(graph, particle.Id, program =>
+            program.WithNodes("update", [new() { Id = "tiers", Op = GpuOp.Scalability, Type = GpuType.Float, Value = [0.25, 0.5, 1, 1, 1] }]));
         Check(GpuParticleEditorService.ReadProgram(graph.CreateSnapshot().Nodes.Single(n => n.Id == particle.Id)).Kernels
             .Single(k => k.Id == "update").Nodes.Single(n => n.Id == "tiers").Value.Count == 5, "A GPU Particle keeps a Scalability node");
     }
@@ -91,81 +91,7 @@ internal static class GpuParticleEditorTests
             "GPU renderers are owned by the GPU flow, not placed by hand or compiled as engine draw nodes");
     }
 
-    /// <summary>GPU offers the same Sprite / Model renderers as CPU; a renderer switch keeps its node and graph.</summary>
-    private static void GpuSpriteAnimationRendererChecks(GraphWorkspaceViewModel graph, GpuProgramUnderTest vm, Guid container)
-    {
-        var before = vm.State.Program.Flow.Count;
-        AddSprite(vm);
-        var flow = vm.State.Program.Flow.Last();
-        var gpu = graph.CreateSnapshot().Nodes.Single(n => n.Id == container);
-        var renderer = GpuRenderGraph.Renderer(gpu.ChildGraph, flow.Id);
-        Check(vm.State.Program.Flow.Count == before + 1 && flow.Resource is null &&
-            vm.State.RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.Sprite &&
-            renderer?.Kind == GpuRenderGraph.SpriteRendererKind &&
-            GpuParticleEditorService.RendererTypeName(vm.State, flow) == "GPU Sprite Renderer",
-            "Adding a GPU Sprite renderer creates its renderer node, with no texture of its own");
-        GpuRenderGraph.Validate(gpu);
-        Check(GpuRenderGraph.Compile(renderer!, vm.State).Outputs.Count == 5, "The GPU Sprite renderer uses the Sprite Render Graph contract");
-        vm.Edit(new() { Action = "renderer", NodeId = flow.Id, SpriteRenderer = GpuSpriteRenderer.Model });
-        var switched = GpuRenderGraph.Renderer(graph.CreateSnapshot().Nodes.Single(n => n.Id == container).ChildGraph, flow.Id)!;
-        Check(switched.Id == renderer!.Id && switched.Kind == GpuRenderGraph.ModelRendererKind,
-            "Switching the GPU renderer type keeps its node");
-        graph.History.Undo();
-        Check(GpuRenderGraph.Renderer(graph.CreateSnapshot().Nodes.Single(n => n.Id == container).ChildGraph, flow.Id)?.Kind ==
-            GpuRenderGraph.SpriteRendererKind, "Renderer type switch is undoable");
-        vm.Edit(new() { Action = "flow-remove", NodeId = flow.Id });
-        Check(GpuRenderGraph.Renderer(graph.CreateSnapshot().Nodes.Single(n => n.Id == container).ChildGraph, flow.Id) is null,
-            "Removing the step removes its GPU Sprite renderer");
-    }
-
-    private static void AddSprite(GpuProgramUnderTest vm)
-    {
-        var step = new FlowStep { Id = "sprite_" + Guid.NewGuid().ToString("N"), Kind = FlowKind.RenderSprite };
-        vm.Edit(new GpuEdit { Action = "flow-add", Flow = step, SpriteRenderer = GpuSpriteRenderer.Sprite });
-    }
-
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
-    private static void VerifyDefaultLayout(GraphNodeViewModel container)
-    {
-        var state = GpuParticleEditorService.ReadState(container);
-        foreach (var kernel in state.Program.Kernels)
-        {
-            var visible = kernel.Nodes.Where(n => !GpuGraphLayout.IsStageInputNode(n)).ToArray();
-            foreach (var node in visible)
-            {
-                var position = state.Positions[GpuParticleEditorService.Key(kernel.Id, node.Id)];
-                foreach (var input in node.Inputs.Where(id => visible.Any(n => n.Id == id)))
-                    Check(state.Positions[GpuParticleEditorService.Key(kernel.Id, input)].X + 230 < position.X,
-                        "Default GPU connections flow left to right with space for wires");
-                foreach (var other in visible.Where(other => other.Id != node.Id))
-                {
-                    var otherPosition = state.Positions[GpuParticleEditorService.Key(kernel.Id, other.Id)];
-                    Check(Math.Abs(position.X - otherPosition.X) >= 230 ||
-                        position.Y + GpuGraphLayout.NodeHeight(node) <= otherPosition.Y ||
-                        otherPosition.Y + GpuGraphLayout.NodeHeight(other) <= position.Y,
-                        "Default GPU layout separates nodes including tall multi-input operations");
-                }
-            }
-        }
-        var draft = new KernelGraph { Id = "draft", Nodes =
-        [
-            new() { Id = "a", Op = GpuOp.Add, Inputs = ["b", "missing"] },
-            new() { Id = "b", Op = GpuOp.Add, Inputs = ["a"] },
-            new() { Id = "unused", Op = GpuOp.Constant }
-        ] };
-        var draftBefore = JsonSerializer.Serialize(draft);
-        Check(GpuGraphLayout.CreatePositions(draft).Count == 3 && JsonSerializer.Serialize(draft) == draftBefore,
-            "Cyclic, disconnected and missing-input drafts remain editable without IR mutation");
-        var matrixInputs = new KernelGraph { Id = "matrixInputs", Nodes =
-        [
-            new() { Id = "matrix", Op = GpuOp.ReadUniform, Uniform = "emitterMatrix", Type = GpuType.Matrix },
-            new() { Id = "delta", Op = GpuOp.ReadUniform, Uniform = "emitterDeltaMatrix", Type = GpuType.Matrix },
-            new() { Id = "consumer", Op = GpuOp.DecomposeTransform, Type = GpuType.Float3, ComponentIndex = 0, Inputs = ["matrix"] }
-        ] };
-        var matrixLayout = GpuGraphLayout.CreatePositions(matrixInputs);
-        Check(matrixLayout.Count == 1 && matrixLayout.ContainsKey(GpuParticleEditorService.Key("matrixInputs", "consumer")),
-            "Emitter Matrix uniforms belong to the stage input card, not standalone node layout.");
-    }
     // Only GPU program version 1 is read (docs/design/format-versions.md); the removed experimental
     // ribbon states are refused, not migrated.
     private static void VerifyOldProgramVersionsRejected()
@@ -190,7 +116,7 @@ internal static class GpuParticleEditorTests
             }
             var state = new JsonObject
             {
-                ["program"] = program, ["positions"] = new JsonObject(), ["drafts"] = new JsonObject(),
+                ["program"] = program,
                 ["resourceAssetPaths"] = new JsonObject(), ["rendererSettings"] = new JsonObject(),
                 ["ribbonMode"] = "Cross", ["ribbonRendererName"] = "Trail Ribbon",
                 ["ribbonTrail"] = new JsonObject { ["maxParticles"] = 128, ["maxPoints"] = 8, ["minDistance"] = 0.1 }
@@ -203,35 +129,11 @@ internal static class GpuParticleEditorTests
                 $"A GPU state of program version {version} (the removed experimental ribbon) is not read.");
     }
 
-    private static void VerifySpriteRendererNames()
-    {
-        var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
-        var node = GpuParticleEditorService.Create(graph);
-        var original = GpuParticleEditorService.ReadState(node);
-        var flow = original.Program.Flow.Single(item => item.Kind == FlowKind.RenderSprite);
-        var before = graph.CreateSnapshot();
-        GpuParticleEditorService.SetRendererName(graph, node.Id, flow.Id, "Flame Sprite");
-        var renamed = GpuParticleEditorService.ReadState(graph.GetNode(node.Id));
-        Check(renamed.RendererSettings[flow.Id].Name == "Flame Sprite" &&
-            GpuCompiler.Serialize(renamed.Program) == GpuCompiler.Serialize(original.Program),
-            "Renaming must preserve flow IDs, compute kernels and renderer bindings.");
-        Check(graph.GetNode(node.Id).Definition.InputPorts!.Single(port => port.Id == GpuRenderGraph.RendererPin(graph.CreateSnapshot().Nodes.Single(n => n.Id == node.Id)).Pin)
-                .Name.Contains("Flame Sprite", StringComparison.Ordinal),
-            "The renderer's outer Material pin must show the authored renderer name.");
-        var after = graph.CreateSnapshot();
-        Check(graph.History.Undo() && GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()) &&
-            graph.History.Redo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "Renderer rename must undo and redo atomically.");
-        try { GpuParticleEditorService.SetRendererName(graph, node.Id, flow.Id, "bad\nname"); throw new Exception("Control characters accepted."); }
-        catch (ArgumentException) { }
-        Check(GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "An invalid rename must leave the graph intact.");
-    }
-
     public static void Run()
     {
         ScalabilityNodeChecks();
         Fluid2DAuthoringTests.Run();
         VerifyOldProgramVersionsRejected();
-        VerifySpriteRendererNames();
         using (var cpuCapabilities = JsonDocument.Parse(LiberaFxMcpTools.ParticleCapabilities()))
         using (var gpuCapabilities = JsonDocument.Parse(GpuParticleMcpTools.Describe()))
         {
@@ -260,11 +162,8 @@ internal static class GpuParticleEditorTests
         var history = new UndoRedoManager();
         var graph = new GraphWorkspaceViewModel(history);
         var container = GpuParticleEditorService.Create(graph);
-        VerifyDefaultLayout(container);
         Check(container.Parameters?.Any(p => p.Id == "gpuState") == true, "Creation persists actual IR, not transient registry/default");
         var other = GpuParticleEditorService.Create(graph, 400, 80);
-        var notified = new HashSet<Guid>();
-        graph.GpuProgramChanged += (_, id) => notified.Add(id);
         var otherBefore = JsonSerializer.Serialize(GpuParticleEditorService.ReadState(other), GpuParticleEditorService.Json);
         var vm = new GpuProgramUnderTest(graph, container.Id);
         Check(vm.State.Program.Flow.Count == 3, "GPU flow starter");
@@ -280,7 +179,7 @@ internal static class GpuParticleEditorTests
             Kind = GpuSpawnShapeKind.Sphere,
             Radius = 2.5
         };
-        vm.Edit(new() { Action = "flow-update", Flow = spawn with { SpawnShape = selectedShape } });
+        vm.ChangeProgram(program => program with { Flow = [.. program.Flow.Select(flow => flow.Id == spawn.Id ? flow with { SpawnShape = selectedShape } : flow)] });
         Check(vm.TryCompile(out var shapedProgram) && shapedProgram!.RegisterKernels
                 .Single(kernel => kernel.Stage == KernelStage.Spawn).Instructions
                 .Any(instruction => instruction.Opcode == GpuInstructionOpcode.Random),
@@ -307,7 +206,7 @@ internal static class GpuParticleEditorTests
                 { Kind: GpuSpawnShapeKind.Sphere, Radius: 2.5, HalfExtents: [1, 1, 1] },
             "Redo restores the authored GPU Spawn shape and parameters");
         history.Undo();
-        vm.Edit(new() { Action = "renderer", NodeId = render.Id, Material = "builtin:default-sprite-alpha", SizeScale = 120 });
+        vm.Change(state => state with { RendererSettings = new() { [render.Id] = state.RendererSettings[render.Id] with { SizeScale = 120 } } });
         var rendererDelivery = GpuProgramDeliveryService.Create(new([graph.CreateSnapshot().Nodes.Single(n => n.Id == container.Id)], []), 76).Single();
         Check(rendererDelivery.RendererBindingsVersion == LiberaFx.Models.FormatVersions.GpuRendererBindings &&
             rendererDelivery.RendererBindings.Single() is { Renderer: "builtin:sprite", Material: "builtin:default-sprite-alpha", SizeScale: 120,
@@ -338,23 +237,12 @@ internal static class GpuParticleEditorTests
         Check(vm.State.RendererSettings[render.Id] == new GpuRendererSettings(SizeScale: 1),
             "GPU renderer configuration is undoable");
         Check(render.Resource is null && vm.State.Program.Resources.Count == 0, "A GPU sprite step has no texture of its own (textures come through the material)");
-        vm.Edit(new() { Action = "flow-remove", NodeId = render.Id });
-        AddSprite(vm);
-        Check(vm.TryCompile(out _), "Removed billboard can be re-added with valid texture binding");
-        GpuSpriteAnimationRendererChecks(graph, vm, container.Id);
         var kernel = vm.State.Program.Kernels.Single(k => k.Stage == KernelStage.Update);
         KernelGraph Update() => vm.Kernel(KernelStage.Update);
         var value = new GpuNode { Id = "n_value", Op = GpuOp.Constant, Type = GpuType.Float, Value = [17] };
-        var math = new GpuNode { Id = "n_sum", Op = GpuOp.Add, Type = GpuType.Float, Inputs = ["", ""] };
-        vm.Edit(
-            new() { Action = "add", KernelId = kernel.Id, Node = value },
-            new() { Action = "add", KernelId = kernel.Id, Node = math },
-            new() { Action = "connect", KernelId = kernel.Id, NodeId = math.Id, Input = 0, SourceId = value.Id },
-            new() { Action = "connect", KernelId = kernel.Id, NodeId = math.Id, Input = 1, SourceId = value.Id },
-            new() { Action = "move", KernelId = kernel.Id, NodeId = math.Id, Position = new(450, 330) },
-            new() { Action = "write", KernelId = kernel.Id, Write = new("test_age", "Age", math.Id) });
-        Check(vm.TryCompile(out var compiled) && compiled!.RegisterKernels.SelectMany(k => k.Instructions).Any(i => i.Opcode == GpuInstructionOpcode.Constant && i.Immediate.X == 17), "Graph edit reflected in packets");
-        Check(notified.SetEquals([container.Id]), "Program change events isolate containers");
+        var math = new GpuNode { Id = "n_sum", Op = GpuOp.Add, Type = GpuType.Float, Inputs = [value.Id, value.Id] };
+        vm.ChangeProgram(program => program.WithNodes(kernel.Id, [value, math], new AttributeWrite("test_age", "Age", math.Id)));
+        Check(vm.TryCompile(out var compiled) && compiled!.RegisterKernels.SelectMany(k => k.Instructions).Any(i => i.Opcode == GpuInstructionOpcode.Constant && i.Immediate.X == 17), "A changed program is reflected in the packets");
         Check(!compiled!.RuntimeExecuted && compiled.Purpose == CompilationPurpose.SourceExport, "Offline source-only status");
         var delivery = GpuProgramDeliveryService.Create(new GraphSnapshot([graph.CreateSnapshot().Nodes.Single(n => n.Id == container.Id)], []), 77).Single();
         Check(delivery.NodeId == container.Id && delivery.ProgramSequence == 77 &&
@@ -363,60 +251,28 @@ internal static class GpuParticleEditorTests
             delivery.RegisterKernels.Select(k => k.Base64).SequenceEqual(compiled.RegisterKernels.Select(k => Convert.ToBase64String(k.SerializeLittleEndian()))),
             "Backend delivery matches edited packets, IR/hash and sequence");
         Check(!GpuParticleMcpTools.Describe().Contains("\"Signal\""), "GPU-only palette");
-        var emitted = GpuDsl.Emit(Update());
-        vm.Edit(new() { Action = "text", KernelId = kernel.Id, Text = emitted.Text });
-        Check(Update().Nodes.Any(n => n.Id == math.Id), "Generated text preserves mapped IR IDs");
-        var beforeBad = GpuCompiler.Serialize(vm.State.Program);
-        vm.Edit(new() { Action = "text", KernelId = kernel.Id, Text = "@Position = float3(;" });
-        Check(GpuCompiler.Serialize(vm.State.Program) == beforeBad && vm.State.Drafts.ContainsKey(kernel.Id), "Invalid text retains original IR");
-        Check(!vm.TryCompile(out _) && vm.Diagnostics.Any(d => d.Span is not null), "Text span diagnostics/export blocked");
-        var snapshot = graph.CreateSnapshot();
-        GraphValidator.Validate(snapshot);
-        var serialized = JsonSerializer.Serialize(snapshot);
+        var changed = graph.CreateSnapshot();
+        GraphValidator.Validate(changed);
         var loaded = new GraphWorkspaceViewModel(new UndoRedoManager());
-        loaded.InitializeFromSnapshot(JsonSerializer.Deserialize<GraphSnapshot>(serialized)!);
-        var loadedState = GpuParticleEditorService.ReadState(loaded.GetNode(container.Id));
-        Check(loadedState.Drafts[kernel.Id].Text == "@Position = float3(;" &&
-            loadedState.Positions[GpuParticleEditorService.Key(kernel.Id, math.Id)] == new GpuPosition(450, 330), "Save/load IDs, layout, invalid text");
-        history.Undo();
-        Check(!GpuParticleEditorService.ReadState(graph.GetNode(container.Id)).Drafts.ContainsKey(kernel.Id), "Undo restores text and IR");
-        history.Redo();
-        Check(GpuParticleEditorService.ReadState(graph.GetNode(container.Id)).Drafts.ContainsKey(kernel.Id), "Redo restores invalid text");
-        var atomicBefore = graph.CreateSnapshot();
+        loaded.InitializeFromSnapshot(JsonSerializer.Deserialize<GraphSnapshot>(JsonSerializer.Serialize(changed))!);
+        Check(GpuCompiler.Serialize(GpuParticleEditorService.ReadProgram(loaded.GetNode(container.Id))) == GpuCompiler.Serialize(vm.State.Program), "Save/load keeps the program");
         try
         {
-            GpuParticleEditorService.Apply(graph, container.Id,
-                [new() { Action = "capacity", Capacity = 8000 }, new() { Action = "unknown" }]);
-            throw new Exception("Bad plan accepted");
-        }
-        catch (ArgumentException) { }
-        Check(GraphSnapshot.ContentEquals(atomicBefore, graph.CreateSnapshot()), "MCP atomic plan rollback");
-        try
-        {
-            GpuParticleEditorService.Apply(graph, container.Id, [new() { Action = "capacity", Capacity = 8000 }], requireValid: true);
-            throw new Exception("Invalid text plan accepted with requireValid");
-        }
-        catch (GpuValidationException) { }
-        Check(GraphSnapshot.ContentEquals(atomicBefore, graph.CreateSnapshot()), "Strict MCP plan rolls back on diagnostic");
-        try
-        {
-            GpuParticleEditorService.Apply(graph, container.Id, [new() { Action = "capacity", Capacity = uint.MaxValue }]);
+            vm.ChangeProgram(program => program with { Capacity = uint.MaxValue });
             throw new Exception("Capacity limit accepted");
         }
         catch (ArgumentException) { }
-        Check(GraphSnapshot.ContentEquals(atomicBefore, graph.CreateSnapshot()), "Capacity limit rollback");
-        vm.Edit(new() { Action = "discard-draft", KernelId = kernel.Id });
-        vm.Edit(new() { Action = "text", KernelId = kernel.Id, Text = "@Age = param(\"time\") + 3;" });
+        vm.ChangeProgram(program => program.WithText(kernel.Id, "@Age = param(\"time\") + 3;"));
         Check(vm.TryCompile(out _) && Update().Writes.Single().Attribute == "Age", "Text lowers to same typed IR");
         var invalid = Update().Nodes.First(n => n.Op == GpuOp.Add);
-        vm.Edit(new() { Action = "update", KernelId = kernel.Id, Node = invalid with { Type = GpuType.Bool } });
+        vm.ChangeProgram(program => program.With(Update() with { Nodes = [.. Update().Nodes.Select(n => n.Id == invalid.Id ? n with { Type = GpuType.Bool } : n)] }));
         Check(graph.TypeProblems.Any(p => p.Node.Id == container.Id && p.Message.Contains(invalid.Id)), "Node-specific GPU diagnostics in Problems");
         Check(otherBefore == JsonSerializer.Serialize(GpuParticleEditorService.ReadState(graph.GetNode(other.Id)), GpuParticleEditorService.Json), "Container isolation");
         Check(VfxProgram.Compile(graph.CreateSnapshot()).Instructions.Count == 0, "CPU ignores GPU containers, validates independently");
         var futureGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var futureNode = GpuParticleEditorService.Create(futureGraph);
-        var futureState = GpuParticleEditorService.Apply(futureGraph, futureNode.Id,
-            [new() { Action = "resource", Resource = new() { Id = "future_tex", Kind = ResourceKind.StorageTexture2D, Width = 16, Height = 16 } }]);
+        var futureState = GpuParticleEditorService.ChangeProgram(futureGraph, futureNode.Id,
+            program => program with { Resources = [new() { Id = "future_tex", Kind = ResourceKind.StorageTexture2D, Width = 16, Height = 16 }] });
         Check(GpuParticleEditorService.Diagnostics(futureState).Any(d => d.Message.Contains("resource", StringComparison.OrdinalIgnoreCase) ||
             d.Message.Contains("texture", StringComparison.OrdinalIgnoreCase)), "Unsupported storage texture fails independently of other graph errors");
         var request = Guid.Empty;
@@ -465,66 +321,58 @@ internal static class GpuParticleEditorTests
             }
             graph.DeleteNode(graph.GetNode(Guid.Parse(cardId)));
         }
-        var id = GpuParticleEditorService.Create(graph).Id;
-        var kernel = GpuParticleEditorService.ReadProgram(graph.GetNode(id)).Kernels.Single(k => k.Stage == KernelStage.Update).Id;
+        var (fluids, fluid) = LocalFieldTestGraphs.AddFluid(graph);
+        provider = new ActiveGraphProvider(fluids);
+        var id = fluid.Id.ToString();
         var before = graph.CreateSnapshot();
-        var plan = JsonSerializer.Serialize(new GpuEdit[]
+        var settings = GpuParticleEditorService.ReadState(fluid).Fluid2D!;
+        var plan = JsonSerializer.Serialize(new FluidEdit[]
         {
-            new() { Action = "capacity", Capacity = 6000 },
-            new() { Action = "text", KernelId = kernel, Text = "@Age = 12;" }
+            new() { Action = "fluid-settings", Fluid2D = settings with { Width = 48 } },
+            new() { Action = "fluid-renderer", SizeScale = 2 }
         }, GpuParticleEditorService.Json);
-        Complete(GpuParticleMcpTools.ApplyPlan(provider, id.ToString(), plan, requireValid: true));
-        using var compiled = JsonDocument.Parse(Complete(GpuParticleMcpTools.Compile(provider, id.ToString())));
+        Complete(GpuParticleMcpTools.ApplyPlan(provider, id, plan, requireValid: true));
+        Check(GpuParticleEditorService.ReadState(fluids.GetNode(fluid.Id)) is { Fluid2D.Width: 48, FluidRenderer.SizeScale: 2 }, "An MCP plan changes the fluid");
+        using var compiled = JsonDocument.Parse(Complete(GpuParticleMcpTools.Compile(provider, id)));
         Check(compiled.RootElement.GetProperty("success").GetBoolean() &&
             !compiled.RootElement.GetProperty("runtimeExecuted").GetBoolean() &&
             compiled.RootElement.GetProperty("source").ValueKind == JsonValueKind.Null, "Actual MCP compile returns simple source-only DTO, opt-in source");
         graph.History.Undo();
         Check(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "Actual MCP plan is a single atomic undo step");
-        try
+        foreach (var (what, bad) in new[]
         {
-            Complete(GpuParticleMcpTools.ApplyPlan(provider, id.ToString(), """[{"action":"capacity","capacity":9000},{"action":"unknown"}]"""));
-            throw new Exception("Invalid MCP plan accepted");
+            ("an action that is not there", """[{"action":"fluid-renderer","sizeScale":3},{"action":"unknown"}]"""), ("a kernel edit", """[{"action":"fluid-renderer","sizeScale":3},{"action":"add","kernelId":"update"}]"""),
+            ("an action of a Fluid 3D", """[{"action":"fluid-renderer","sizeScale":3},{"action":"fluid3d-settings"}]"""), ("a size beyond the limit", """[{"action":"fluid-renderer","sizeScale":20000}]""")
+        })
+        {
+            try
+            {
+                Complete(GpuParticleMcpTools.ApplyPlan(provider, id, bad));
+                throw new Exception("An MCP plan was accepted with " + what);
+            }
+            catch (McpException) { }
+            Check(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "A refused MCP plan leaves the graph unchanged: " + what);
         }
-        catch (McpException) { }
-        Check(GraphSnapshot.ContentEquals(before, graph.CreateSnapshot()), "Actual MCP failure leaves graph unchanged");
 
         var extGraph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var extNode = GpuParticleEditorService.Create(extGraph);
         var extVm = new GpuProgramUnderTest(extGraph, extNode.Id);
-        extVm.Edit(
-            new() { Action = "attribute-add", Attribute = new("Heat", GpuType.Float) },
-            new() { Action = "attribute-add", Attribute = new("TargetPos", GpuType.Float3) },
-            new() { Action = "attribute-add", Attribute = new("UvOffset", GpuType.Float2) },
-            new() { Action = "attribute-add", Attribute = new("Phase", GpuType.Int) },
-            new() { Action = "attribute-add", Attribute = new("IsSpecial", GpuType.Bool) });
-        var updateKernel = extVm.State.Program.Kernels.First(k => k.Stage == KernelStage.Update);
-        extVm.Edit(
-            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "c_heat", Op = GpuOp.Constant, Type = GpuType.Float, Value = [42.5] } },
-            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "c_tpos", Op = GpuOp.Constant, Type = GpuType.Float3, Value = [1, 2, 3] } },
-            new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_heat", "Heat", "c_heat") },
-            new() { Action = "write", KernelId = updateKernel.Id, Write = new("w_tpos", "TargetPos", "c_tpos") });
-        Check(extVm.TryCompile(out var extCompiled), "Extended custom attributes compile");
+        extVm.ChangeProgram(program => (program with { Attributes = [.. program.Attributes, new("Heat", GpuType.Float), new("TargetPos", GpuType.Float3), new("UvOffset", GpuType.Float2), new("Phase", GpuType.Int), new("IsSpecial", GpuType.Bool)] })
+            .WithNodes("update", [new() { Id = "c_heat", Op = GpuOp.Constant, Type = GpuType.Float, Value = [42.5] }, new() { Id = "c_tpos", Op = GpuOp.Constant, Type = GpuType.Float3, Value = [1, 2, 3] }],
+                new AttributeWrite("w_heat", "Heat", "c_heat"), new AttributeWrite("w_tpos", "TargetPos", "c_tpos")));
+        Check(extVm.TryCompile(out var extCompiled), "Extended custom attributes compile: " + string.Join(" ", extVm.Diagnostics.Select(item => item.Message)));
         Check(extCompiled!.Record.NamedNumbers == 4 && extCompiled.UnwrittenAttributes.Select(a => a.Id).SequenceEqual(["IsSpecial", "Phase", "UvOffset"]),
             "Heat and TargetPos take 4 words; attributes nothing writes take none (#225)");
         Check(JsonSerializer.Serialize(extCompiled.GetExportMetadata(), JsonSerializerOptions.Web).Contains("\"unwrittenAttributes\":[\"IsSpecial\",\"Phase\",\"UvOffset\"]"),
             "The compiled program names the attributes it does not store");
-        extVm.Edit(new() { Action = "attribute-rename", NodeId = "Heat", Text = "Thermal" });
-        Check(extVm.State.Program.Attributes.Any(a => a.Id == "Thermal") &&
-              extVm.State.Program.Kernels.First(k => k.Stage == KernelStage.Update).Writes.Any(w => w.Attribute == "Thermal"),
-            "Renaming custom attribute updates declarations and writes");
-        extVm.Edit(
-            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "u_pid", Op = GpuOp.ReadUniform, Type = GpuType.Float, Uniform = "particleId" } },
-            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "c_one", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] } },
-            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "prev_id", Op = GpuOp.Sub, Type = GpuType.Float, Inputs = ["u_pid", "c_one"] } },
-            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "read_prev_pos", Op = GpuOp.ReadAttributeById, Type = GpuType.Float3, Attribute = "Position", Inputs = ["prev_id"] } },
-            new() { Action = "add", KernelId = updateKernel.Id, Node = new() { Id = "read_prev_exists", Op = GpuOp.ReadParticleFound, Type = GpuType.Bool, Inputs = ["prev_id"] } },
-            new() { Action = "write", KernelId = updateKernel.Id, Write = new(updateKernel.Writes.FirstOrDefault(w => w.Attribute == "Position")?.Id ?? "w_pos", "Position", "read_prev_pos") },
-            new() { Action = "write", KernelId = updateKernel.Id, Write = new(updateKernel.Writes.FirstOrDefault(w => w.Attribute == "Alive")?.Id ?? "w_alive", "Alive", "read_prev_exists") });
+        extVm.ChangeProgram(program => program.WithNodes("update",
+        [
+            new() { Id = "u_pid", Op = GpuOp.ReadUniform, Type = GpuType.Float, Uniform = "particleId" }, new() { Id = "c_one", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] },
+            new() { Id = "prev_id", Op = GpuOp.Sub, Type = GpuType.Float, Inputs = ["u_pid", "c_one"] },
+            new() { Id = "read_prev_pos", Op = GpuOp.ReadAttributeById, Type = GpuType.Float3, Attribute = "Position", Inputs = ["prev_id"] },
+            new() { Id = "read_prev_exists", Op = GpuOp.ReadParticleFound, Type = GpuType.Bool, Inputs = ["prev_id"] }
+        ], new AttributeWrite("w_pos", "Position", "read_prev_pos"), new AttributeWrite("w_alive", "Alive", "read_prev_exists")));
         Check(extVm.TryCompile(out _), "A kernel reads another particle by its ID.");
-        extVm.Edit(new() { Action = "attribute-remove", NodeId = "TargetPos" });
-        Check(!extVm.State.Program.Attributes.Any(a => a.Id == "TargetPos") &&
-              extVm.State.Program.Kernels.First(k => k.Stage == KernelStage.Update).Writes.All(w => w.Attribute != "TargetPos"),
-            "Removing custom attribute cleans up writes");
     }
     private static T Complete<T>(Task<T> task)
     {

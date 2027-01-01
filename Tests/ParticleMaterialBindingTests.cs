@@ -433,7 +433,7 @@ internal static class ParticleMaterialBindingTests
             Require(GpuLinks(graph, node, flow).Single(b => b.ParameterId == parameter).Attribute != original.Attribute,
                 "Selecting a GPU custom field must save its stable identity.");
             graph.History.Undo(); Dispatcher.UIThread.RunJobs();
-            GpuParticleEditorService.Apply(graph, node, [new() { Action = "attribute-rename", NodeId = "Data19", Text = "Brightness" }]);
+            GpuParticleEditorService.ChangeProgram(graph, node, program => Renamed(program, "Data19", "Brightness"));
             Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
             source = panel.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ParticleMaterialSource" && Equals(c.Tag, parameter));
             Require(source.SelectedItem?.ToString() == "Brightness" &&
@@ -442,6 +442,17 @@ internal static class ParticleMaterialBindingTests
         }
         finally { window.Close(); }
     }
+
+    // What the compiler gives after a rename in the graphs: the same key, another name.
+    private static LiberaFx.Converter.Gpu.GpuProgram Renamed(LiberaFx.Converter.Gpu.GpuProgram program, string from, string to) => program with
+    {
+        Attributes = [.. program.Attributes.Select(item => item.Id == from ? item with { Id = to } : item)],
+        Kernels = [.. program.Kernels.Select(kernel => kernel with
+        {
+            Nodes = [.. kernel.Nodes.Select(item => item.Attribute == from ? item with { Attribute = to } : item)],
+            Writes = [.. kernel.Writes.Select(item => item.Attribute == from ? item with { Attribute = to } : item)]
+        })]
+    };
 
     private static void VerifyUi(GraphSnapshot snapshot, Guid systemId, Guid drawId, Guid parameterId, string previousComponents = "XZ")
     {

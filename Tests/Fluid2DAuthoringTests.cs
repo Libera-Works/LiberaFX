@@ -146,11 +146,11 @@ internal static class Fluid2DAuthoringTests
             }
             try
             {
-                vm.Edit(new() { Action = "capacity", Capacity = 8 });
-                throw new InvalidOperationException("A Fluid 2D node accepted a particle edit.");
+                vm.Edit(new() { Action = "fluid3d-settings", Fluid3D = new() });
+                throw new InvalidOperationException("A Fluid 2D node accepted an edit of a Fluid 3D.");
             }
             catch (ArgumentException) { }
-            Require(vm.State.Fluid2D!.Height == 40, "A rejected particle edit must leave the fluid unchanged.");
+            Require(vm.State.Fluid2D!.Height == 40, "A rejected edit must leave the fluid unchanged.");
         }
         finally
         {
@@ -216,8 +216,8 @@ internal static class Fluid2DAuthoringTests
             fluidGraph.RenameNode(fluid, "2D Smoke");
             // Engine render smokes frame a 100-unit plane (1 m domain x 100): the default metre scale
             // would draw it a few pixels wide in Godot and Unity, whose units are metres.
-            GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new() { Action = "fluid-renderer", SizeScale = 100 }], requireValid: true);
-            GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
+            FluidEditing.Apply(fluidGraph, fluid.Id, [new() { Action = "fluid-renderer", SizeScale = 100 }], requireValid: true);
+            FluidEditing.Apply(fluidGraph, fluid.Id, [new()
             {
                 Action = "fluid-settings",
                 Fluid2D = new()
@@ -231,7 +231,7 @@ internal static class Fluid2DAuthoringTests
             var isShallowWater = mode.StartsWith("shallow-water", StringComparison.Ordinal);
             if (isFreeSurface || isShallowWater)
             {
-                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
+                FluidEditing.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-settings", Fluid2D = GpuParticleEditorService.ReadState(fluid).Fluid2D! with
                     {
@@ -251,7 +251,7 @@ internal static class Fluid2DAuthoringTests
             }
             if (mode is "combustion" or "cold-fuel" or "combustion-oracle")
             {
-                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
+                FluidEditing.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-settings", Fluid2D = GpuParticleEditorService.ReadState(fluid).Fluid2D! with
                     {
@@ -268,7 +268,7 @@ internal static class Fluid2DAuthoringTests
             {
                 var kind = mode == "force-acceleration" ? Fluid2DForceKind.Acceleration
                     : mode == "force-noise" ? Fluid2DForceKind.Noise : Fluid2DForceKind.CurlNoise;
-                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
+                FluidEditing.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-force-add", FluidForce = new()
                     {
@@ -285,7 +285,7 @@ internal static class Fluid2DAuthoringTests
                 var noise = Guid.Parse("c125c6b8-4428-4f2d-9d4f-38a6cf5bdc40");
                 var density = Guid.Parse("57b99dd1-366d-45b6-b410-f818f93f45dd");
                 var multiply = Guid.Parse("cd74abed-63d7-457e-a92d-aa5d30b31d7e");
-                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
+                FluidEditing.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-settings", Fluid2D = GpuParticleEditorService.ReadState(fluid).Fluid2D! with
                     {
@@ -308,7 +308,7 @@ internal static class Fluid2DAuthoringTests
                     "[{\"position\":[-50,0,0],\"width\":100,\"color\":[1,1,1,1]},{\"position\":[50,0,0],\"width\":100,\"color\":[1,1,1,1]}]"));
                 Require(scope.TryConnectNodes(points, direct, out var error, targetPortId: RibbonRendererSchema.PointsPin(card)),
                     error ?? "Cannot connect the generated Ribbon point source.");
-                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
+                FluidEditing.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-consumer-bind", GeneratedConsumer = new(card, "assetPath", "ColorOutput")
                 }], requireValid: true);
@@ -318,7 +318,7 @@ internal static class Fluid2DAuthoringTests
             if (mode.StartsWith("generated-material", StringComparison.Ordinal))
             {
                 generatedMaterial = CreateGeneratedMaterialDraw(mode["generated-material".Length..]);
-                GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
+                FluidEditing.Apply(fluidGraph, fluid.Id, [new()
                 {
                     Action = "fluid-consumer-bind", GeneratedConsumer = new(generatedMaterial.Material.Id, generatedMaterial.ParameterId,
                         mode.EndsWith("-fields", StringComparison.Ordinal) ? "FieldOutput" : mode.EndsWith("-dye", StringComparison.Ordinal) ? "DyeOutput" : "ColorOutput")
@@ -388,9 +388,9 @@ internal static class Fluid2DAuthoringTests
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
             var (fluidGraph, producer) = LocalFieldTestGraphs.AddFluid(graph);
-            GpuParticleEditorService.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-settings", Fluid2D = Fluid2DPresets.Create(model, 24, 40) }], requireValid: true);
+            FluidEditing.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-settings", Fluid2D = Fluid2DPresets.Create(model, 24, 40) }], requireValid: true);
             var force = new Fluid2DForceNode { Id = Guid.NewGuid(), Kind = Fluid2DForceKind.CurlNoise, Frequency = 3 };
-            GpuParticleEditorService.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-force-add", FluidForce = force }], requireValid: true);
+            FluidEditing.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-force-add", FluidForce = force }], requireValid: true);
             Require(GpuParticleEditorService.ReadState(producer).Fluid2D!.Forces!.Single() == force,
                 "Cell forces must be part of the authored, undoable solver state.");
             Require(graph.History.Undo() && GpuParticleEditorService.ReadState(fluidGraph.GetNode(producer.Id)).Fluid2D!.Forces is null && graph.History.Redo(),
@@ -400,7 +400,7 @@ internal static class Fluid2DAuthoringTests
                 JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"))], out var drawId);
             var drawPoints = graph.CreateNode(new("RibbonPointList"));
             Require(graph.TryConnectNodes(drawPoints, directDraw, out _, targetPortId: RibbonRendererSchema.PointsPin(drawId)), "The generated Ribbon needs points.");
-            GpuParticleEditorService.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(drawId, "assetPath") }], requireValid: true);
+            FluidEditing.Apply(fluidGraph, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(drawId, "assetPath") }], requireValid: true);
             var snapshot = graph.CreateSnapshot();
             var package = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(snapshot));
             using var payload = JsonDocument.Parse(package.RootGpuPrograms);
@@ -477,38 +477,34 @@ internal static class Fluid2DAuthoringTests
     private static GraphNodeViewModel CreateGeneratedFieldConsumer(GraphWorkspaceViewModel graph, string fluid, bool mask)
     {
         var consumer = GpuParticleEditorService.Create(graph, 420, 80);
-        GpuParticleEditorService.Apply(graph, consumer.Id, [
-            new() { Action = "capacity", Capacity = 1 },
-            new() { Action = "text", KernelId = "spawn", Text =
-                "@Position = float3(0,-30,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);" },
-            new() { Action = "text", KernelId = "update", Text = mask
+        GpuParticleEditorService.ChangeProgram(graph, consumer.Id, program => (program with { Capacity = 1 })
+            .WithText("spawn", "@Position = float3(0,-30,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);")
+            .WithText("update", mask
                 ? $"@Alive = greaterthan(worldField(\"{fluid}:density\", @Position), .01);"
                 : $"@Velocity = worldField(\"{fluid}:velocity\", @Position);" +
                   $" @Color = float4(worldField(\"{fluid}:inside\", @Position)," +
-                  $" worldField(\"{fluid}:inside\", add(@Position, float3(1000,0,0))), 0, 1);" }
-        ], requireValid: true);
+                  $" worldField(\"{fluid}:inside\", add(@Position, float3(1000,0,0))), 0, 1);"));
         // The engine tests check Rotation: an F-Curve table (the text form has no curves), 0.25 at y -40 to 0.75 at y -20.
         if (!mask)
-            GpuParticleEditorService.Apply(graph, consumer.Id, [
-                new() { Action = "add", KernelId = "update", Node = new() { Id = "curvePosition", Op = GpuOp.ReadAttribute, Type = GpuType.Float3, Attribute = "Position" } },
-                new() { Action = "add", KernelId = "update", Node = new() { Id = "curveTime", Op = GpuOp.Component, Type = GpuType.Float, Inputs = ["curvePosition"], ComponentIndex = 1 } },
-                new() { Action = "add", KernelId = "update", Node = new() { Id = "curve", Op = GpuOp.FCurve, Type = GpuType.Float, Inputs = ["curveTime"],
-                    Curve = new() { Keys = [new(-40, .25, Interpolation: 1), new(-20, .75, Interpolation: 1)] } } },
-                new() { Action = "write", KernelId = "update", Write = new("curveWrite", "Rotation", "curve") }
-            ], requireValid: true);
+            GpuParticleEditorService.ChangeProgram(graph, consumer.Id, program => program.WithNodes("update",
+            [
+                new() { Id = "curvePosition", Op = GpuOp.ReadAttribute, Type = GpuType.Float3, Attribute = "Position" },
+                new() { Id = "curveTime", Op = GpuOp.Component, Type = GpuType.Float, Inputs = ["curvePosition"], ComponentIndex = 1 },
+                new() { Id = "curve", Op = GpuOp.FCurve, Type = GpuType.Float, Inputs = ["curveTime"], Curve = new() { Keys = [new(-40, .25, Interpolation: 1), new(-20, .75, Interpolation: 1)] } }
+            ], new AttributeWrite("curveWrite", "Rotation", "curve")));
         return consumer;
     }
 
     private static GraphNodeViewModel CreateGeneratedConsumer(GraphWorkspaceViewModel graph, Guid producer)
     {
         var consumer = GpuParticleEditorService.Create(graph, 420, 80);
-        GpuParticleEditorService.Apply(graph, consumer.Id, [
-            new() { Action = "capacity", Capacity = 1 },
-            new() { Action = "text", KernelId = "spawn", Text = "@Position = float3(0,0,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(1,1); @Color = float4(1,1,1,1);" },
-            new() { Action = "text", KernelId = "update", Text = "@Position = @Position;" },
-            new() { Action = "resource", Resource = new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D },
-                GeneratedResource = new(producer, "DyeOutput") }
-        ], requireValid: true);
+        GpuParticleEditorService.Change(graph, consumer.Id, state => state with
+        {
+            Program = (state.Program with { Capacity = 1, Resources = [new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }] })
+                .WithText("spawn", "@Position = float3(0,0,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(1,1); @Color = float4(1,1,1,1);")
+                .WithText("update", "@Position = @Position;"),
+            GeneratedResources = new() { ["billboardTexture"] = new(producer, "DyeOutput") }
+        });
         return consumer;
     }
 
@@ -529,12 +525,6 @@ internal static class Fluid2DAuthoringTests
                 payload.RootElement.GetProperty("fluidPrograms")[0].TryGetProperty("fieldGrid", out _),
                 "The reader takes no texture slot, and the fluid has a grid for its readers.");
         }
-        try
-        {
-            GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "fluid-settings", Fluid2D = new() }]);
-            throw new InvalidOperationException("A GPU Particle turned into a fluid.");
-        }
-        catch (ArgumentException) { }
         // The reader is a card of the compiler, which no file holds; LocalFieldTests saves a Particle card that reads a Field.
         var alone = graph.CreateSnapshot();
         alone = alone with
@@ -582,17 +572,9 @@ internal static class Fluid2DAuthoringTests
         }
         Require(graph.History.Undo() && graph.History.Redo() &&
             GraphSnapshot.ContentEquals(snapshot, graph.CreateSnapshot()), "Generated bindings must survive Undo/Redo.");
-        try
-        {
-            GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "resource",
-                Resource = new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }, GeneratedResource = new(producer.Id, "VelocityOutput") }]);
-            throw new InvalidOperationException("Raw velocity is a field now, not a generated texture output.");
-        }
-        catch (ArgumentException) { }
         foreach (var reference in new[] { new GeneratedGpuResourceReference(Guid.NewGuid(), "DyeOutput") })
         {
-            GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "resource",
-                Resource = new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }, GeneratedResource = reference }], requireValid: true);
+            GpuParticleEditorService.Change(graph, consumer.Id, state => state with { GeneratedResources = new() { ["billboardTexture"] = reference } });
             Require(GpuProgramDeliveryService.Validate(graph.CreateSnapshot()).Count > 0,
                 "Unknown outputs and producers outside the scope must be diagnosed.");
             try
@@ -602,11 +584,6 @@ internal static class Fluid2DAuthoringTests
             }
             catch (GpuValidationException) { }
         }
-        GpuParticleEditorService.Apply(graph, consumer.Id, [new() { Action = "resource",
-            Resource = new() { Id = "billboardTexture", Kind = ResourceKind.Texture2D }, AssetPath = "builtin:white" }], requireValid: true);
-        Require(GpuParticleEditorService.ReadState(graph.GetNode(consumer.Id)).GeneratedResources?.Count == 0 &&
-            GpuProgramDeliveryService.Validate(graph.CreateSnapshot()).Count == 0,
-            "Assigning an engine asset must replace the generated binding atomically.");
     }
 
     public static void Capture(string directory)
@@ -632,7 +609,7 @@ internal static class Fluid2DAuthoringTests
                     using var fixture = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(fixtures, name + ".json")));
                     settings = Fluid2DCompiler.Parse(fixture.RootElement.GetProperty("fluidPrograms")[0].GetProperty("settings").GetRawText());
                 }
-                GpuParticleEditorService.Apply(graph, node.Id, [new() { Action = "fluid-settings", Fluid2D = settings }], requireValid: true);
+                FluidEditing.Apply(graph, node.Id, [new() { Action = "fluid-settings", Fluid2D = settings }], requireValid: true);
                 var view = new FluidWorkspaceView();
                 view.Open(graph, node.Id);
                 var window = new Window { Width = 1440, Height = 1000, Content = view };

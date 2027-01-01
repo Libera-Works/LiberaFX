@@ -112,19 +112,6 @@ public sealed partial class GraphWorkspaceViewModel
         node.SetChildGraphValue(DrawOrderEdits.AppenderFor(_document.CreateSnapshot(), _graphPath).AssignWithin(child));
     }
 
-    /// <summary>Renderers a GPU state edit adds to a GPU Particle's child graph go to the end of their section.</summary>
-    private GraphSnapshot AppendSynchronizedRenderers(GraphNodeViewModel gpu, GraphSnapshot before, GraphSnapshot after)
-    {
-        var existing = before.Nodes.Select(node => node.Id).ToHashSet();
-        if (after.Nodes.All(node => existing.Contains(node.Id) || !DrawOrder.IsRenderer(node.Kind))) return after;
-        var appender = DrawOrderEdits.AppenderFor(_document.CreateSnapshot(), [.. _graphPath, gpu.Id]);
-        return after with
-        {
-            Nodes = after.Nodes.Select(node => existing.Contains(node.Id) || !DrawOrder.IsRenderer(node.Kind) ? node
-                : node with { Parameters = appender.Assign(node.Parameters) }).ToArray()
-        };
-    }
-
     /// <summary>
     /// After a renderer moved to another Target (+ Add Target sets its renderTarget), it goes to the end of that
     /// Target's section.

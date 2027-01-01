@@ -19,19 +19,6 @@ public sealed partial class GraphWorkspaceViewModel
         GroupPlaces.Problem(content, place) is { } problem ? LocalizationService.Shared.Get("NodeAvailability.GroupContent", name, PlaceLabel(place), problem.Node.Name)
         : GroupPlaces.Allows(content, place) ? null : LocalizationService.Shared.Get("NodeAvailability.GroupLimit", name, PlaceLabel(place));
 
-    /// <summary>A new Graph Group node that is in no graph yet: a use of a group of the library, or an empty one.</summary>
-    internal GraphNodeSnapshot NewGroup(Guid? assetId)
-    {
-        var definition = GraphNodeDefinition.Find(GraphNodeKind.GraphGroup)!;
-        if (assetId is not { } id) return new(Guid.NewGuid(), definition.Kind, definition.Name, 0, 0, definition.PortType, definition.PortCategory, ChildGraph: new GraphSnapshot([], []));
-        var catalog = GroupAssets ?? throw new InvalidOperationException("The group library is unavailable.");
-        var asset = catalog.Load(id);
-        ValidateSnapshot(asset.Graph, new HashSet<Guid>(), _graphPath.Count + 2, GraphNodeKind.GraphGroup);
-        var metadata = catalog.Metadata(asset.Id);
-        return new(Guid.NewGuid(), definition.Kind, LocalizationService.Shared.GetEnglishOrDefault(metadata?.NameKey, asset.Name), 0, 0, definition.PortType, definition.PortCategory,
-            ChildGraph: CloneGraph(asset.Graph), GroupAsset: metadata?.EditableInstance == true ? null : new GroupAssetReference(asset.Id, asset.Revision, asset.Locked));
-    }
-
     /// <summary>A copy with ids of its own, and the pins of the original by the pins of the copy.</summary>
     internal static (GraphNodeSnapshot Copy, Func<string, string> Pin) CopyGroup(GraphNodeSnapshot group)
     {

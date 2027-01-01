@@ -671,8 +671,6 @@
                     {"id":"renderStep","kind":"RenderSprite","kernel":null,"resource":null}
                   ]
                 },
-                "positions": {},
-                "drafts": {},
                 "resourceAssetPaths": {},
                 "rendererSettings": {},
                 "fluid2D": {

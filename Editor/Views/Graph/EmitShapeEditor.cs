@@ -21,12 +21,11 @@ namespace LiberaFx.Views.Graph;
 /// <param name="Choose">Sets another shape by its name.</param>
 /// <param name="SetPick">Sets the pick.</param>
 /// <param name="Use">The document in which the reader uses this shape and, when given, this pick.</param>
-/// <param name="Others">Choices before the named shapes, with what choosing one does; the current one is marked.</param>
 internal sealed record EmitShapeTarget(Func<(string Shape, string Pick)> Read, Action<string> Choose, Action<string> SetPick,
-    Func<GraphSnapshot, string, string?, GraphSnapshot> Use, Func<bool> Editable, Func<IReadOnlyList<(string Name, bool Current, Action Choose)>>? Others = null);
+    Func<GraphSnapshot, string, string?, GraphSnapshot> Use, Func<bool> Editable);
 
 /// <summary>
-/// Emit from Shape (#192) for the node of a CPU Spawn and the Spawn step of a GPU particle: the shapes of the Attribute Graph
+/// Emit from Shape (#192) for its node in a Spawn graph: the shapes of the Attribute Graph
 /// and new ones, the size of a shape right here, and the picks. A pick that does not fit stays in sight, grey, with its reason.
 /// </summary>
 internal sealed class EmitShapeEditor : StackPanel
@@ -75,10 +74,9 @@ internal sealed class EmitShapeEditor : StackPanel
         var names = _shape ? _graph.PointSetNames() : [];
         var uses = card is null ? 0 : _graph.PointSetUses(name);
         var editable = _target.Editable();
-        var others = _shape ? _target.Others?.Invoke() ?? [] : [];
         var shown = string.Join('\n', [name, pick, source?.Ability.ToString() ?? "", source?.Imported.ToString() ?? "", source?.Bare?.ToString() ?? "", source?.Modified.ToString() ?? "",
             card is { } c ? c.Recipe.Shape + ":" + ShapeCards.IsStanding(c.Recipe) + string.Join(',', c.Recipe.Size) : "", uses.ToString(CultureInfo.InvariantCulture), editable.ToString(),
-            text.SelectedLanguage?.Id ?? "", .. names, .. others.Select(item => item.Name + item.Current)]);
+            text.SelectedLanguage?.Id ?? "", .. names]);
         if (shown == _shown) return;
         // A number that is being typed goes on; the fields follow when it is set.
         if (this.GetVisualDescendants().OfType<TextBox>().Any(box => box.IsKeyboardFocusWithin && box.Text != box.Tag as string)) return;
@@ -88,22 +86,20 @@ internal sealed class EmitShapeEditor : StackPanel
         Children.Clear();
         if (_shape)
         {
-            Children.Add(ShapeRow(name, names, others, source, editable));
+            Children.Add(ShapeRow(name, names, source, editable));
             if (name.Length > 0 && source is null) Children.Add(Note(text.Get("PointSet.EmitMissing", name), error: true));
             if (card is { } shape) Children.Add(SizeRow(name, shape.Recipe, uses, editable));
         }
-        if (_pick && (_target.Others is null || name.Length > 0)) AddPicks(source, pick, editable);
+        if (_pick) AddPicks(source, pick, editable);
         if (focused is { Length: > 0 })
             Dispatcher.UIThread.Post(() => this.GetVisualDescendants().OfType<Control>().FirstOrDefault(item => AutomationProperties.GetAutomationId(item) == focused)?.Focus());
     }
 
-    private Control ShapeRow(string name, IReadOnlyList<string> names, IReadOnlyList<(string Name, bool Current, Action Choose)> others, EmitSource? source, bool editable)
+    private Control ShapeRow(string name, IReadOnlyList<string> names, EmitSource? source, bool editable)
     {
         var text = LocalizationService.Shared;
-        var choices = new List<(string Label, Action Choose)>();
-        choices.AddRange(others.Select(item => (item.Name, item.Choose)));
-        if (others.Count == 0) choices.Add((text.Get("PointSet.None"), () => _target.Choose("")));
-        var selected = others.Count == 0 ? 0 : others.ToList().FindIndex(item => item.Current);
+        var choices = new List<(string Label, Action Choose)> { (text.Get("PointSet.None"), () => _target.Choose("")) };
+        var selected = 0;
         foreach (var set in name.Length == 0 || names.Contains(name, StringComparer.Ordinal) ? names : [.. names, name]) // one that is gone stays in sight
         {
             if (set == name) selected = choices.Count;

@@ -29,7 +29,6 @@ internal static class SelectNodeTests
     public static void Run()
     {
         VerifyAuthoring();
-        VerifyKernelAuthoring();
         VerifyValues();
         VerifyKernelText();
         VerifyWaitingInstructions();
@@ -94,20 +93,6 @@ internal static class SelectNodeTests
             "A reader takes a Point Set from a Select or from a card: " + error);
         Require(!workspace.CanConnectNodes(vector, chooser, out _, "in1") && !workspace.CanConnectNodes(number, info, out _, "pointSet", replaceExisting: true),
             "A number or a Vector is not a Point Set.");
-    }
-
-    private static void VerifyKernelAuthoring()
-    {
-        var kernel = new KernelGraph { Id = "k", Stage = KernelStage.Update, Nodes = [] };
-        var select = new GpuNode { Id = "s", Op = GpuOp.Choose, Type = GpuType.Float, Inputs = ["", "", ""], InputDefaults = [[1], [2], [3]] };
-        kernel.Nodes.Add(select);
-        Require(GpuSelect.TypeOf(kernel, select, 1, GpuType.Float3) == GpuType.Float3 && GpuSelect.TypeOf(kernel, select, 0, GpuType.Bool) == GpuType.Float,
-            "The first wire on an input decides the type of a kernel's Select, the chooser does not.");
-        var vector = GpuSelect.WithType(select with { Inputs = ["", "v", ""] }, GpuType.Float3);
-        Require(vector.InputDefaults![2].SequenceEqual([3d, 3, 3]) && vector.InputDefaults[0].SequenceEqual([1d]), "The numbers on the pins go to every component.");
-        kernel.Nodes[0] = vector;
-        Require(GpuSelect.TypeOf(kernel, vector, 1, null) == GpuType.Float && GpuSelect.TypeOf(kernel, vector, 2, GpuType.Float) == GpuType.Float3,
-            "The last wire gone, it is a Float again; a second wire does not change the type.");
     }
 
     // What the author expects: the number rounded down, then stopped at the ends or wrapped.

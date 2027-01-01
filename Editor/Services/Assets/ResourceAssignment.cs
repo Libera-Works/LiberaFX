@@ -10,7 +10,7 @@ using LiberaFx.Converter.Gpu;
 
 namespace LiberaFx.Services.Assets;
 
-public enum ResourceTargetKind { RenderAsset, MaterialTexture, GpuTexture, RenderMaterial, PointSetMesh, EngineTexture, PointTexture }
+public enum ResourceTargetKind { RenderAsset, MaterialTexture, RenderMaterial, PointSetMesh, EngineTexture, PointTexture }
 public sealed record ResourceAssignmentTarget(Guid NodeId, ResourceTargetKind Kind, string Id, string Label)
 {
     public override string ToString() => Label;
@@ -82,10 +82,6 @@ public static class ResourceAssignment
             if (only is not null && asset.AssetClass == AssetClassForParameter(node, only.Id)) targets.Add(only);
             return targets;
         }
-        if (node.IsGpuParticle && asset.AssetClass == "texture")
-            targets.AddRange(GpuParticleEditorService.TextureResources(GpuParticleEditorService.ReadState(node))
-                .Select(resource => new ResourceAssignmentTarget(node.Id, ResourceTargetKind.GpuTexture,
-                    resource.Id, LocalizationService.Shared.Get("Resources.GpuTarget", resource.Id))));
         if (!RenderNodeSchema.IsRenderNode(node.Definition))
         {
             return targets;
@@ -176,9 +172,6 @@ public static class ResourceAssignment
                 if (!RenderNodeSchema.TryGetMaterialSlot(target.Id, out var slot))
                     throw new ArgumentException("The selected material slot is invalid.");
                 graph.AssignRenderMaterial(node, asset, slot);
-                break;
-            case ResourceTargetKind.GpuTexture:
-                GpuParticleEditorService.AssignTextureResource(graph, node, asset, target.Id);
                 break;
             case ResourceTargetKind.PointSetMesh:
             case ResourceTargetKind.EngineTexture:

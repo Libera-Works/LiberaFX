@@ -148,16 +148,15 @@ internal static class UnknownNodeTests
         var gpu = GpuParticleEditorService.Create(workspace);
         particle = gpu.Id;
         GpuNode Node(string id, GpuOp op, GpuType type, params string[] inputs) => new() { Id = id, Op = op, Type = type, Inputs = [.. inputs] };
-        var update = GpuParticleEditorService.ReadProgram(workspace.CreateSnapshot().Nodes.Single(node => node.Id == gpu.Id)).Kernels.Single(kernel => kernel.Id == "update");
-        GpuParticleEditorService.Apply(workspace, gpu.Id, [
-            .. update.Writes.Select(write => new GpuEdit { Action = "write-remove", KernelId = "update", NodeId = write.Id }),
-            .. Enumerable.Reverse(update.Nodes).Select(node => new GpuEdit { Action = "remove", KernelId = "update", NodeId = node.Id }),
-            new() { Action = "add", KernelId = "update", Node = Node("age", GpuOp.ReadAttribute, GpuType.Float) with { Attribute = "Age" } },
-            new() { Action = "add", KernelId = "update", Node = Node("slower", GpuOp.Frac, GpuType.Float, "age") },
-            new() { Action = "add", KernelId = "update", Node = Node("pulse", GpuOp.Sin, GpuType.Float, "slower") },
-            new() { Action = "add", KernelId = "update", Node = Node("limit", GpuOp.Saturate, GpuType.Float, "pulse") },
-            new() { Action = "write", KernelId = "update", Write = new("turn", "Rotation", "limit") }
-        ], requireValid: true);
+        GpuParticleEditorService.ChangeProgram(workspace, gpu.Id, program => program.With(program.Kernels.Single(kernel => kernel.Id == "update") with
+        {
+            Nodes =
+            [
+                Node("age", GpuOp.ReadAttribute, GpuType.Float) with { Attribute = "Age" }, Node("slower", GpuOp.Frac, GpuType.Float, "age"),
+                Node("pulse", GpuOp.Sin, GpuType.Float, "slower"), Node("limit", GpuOp.Saturate, GpuType.Float, "pulse")
+            ],
+            Writes = [new("turn", "Rotation", "limit")]
+        }));
         var graph = workspace.CreateSnapshot();
         var card = graph.Nodes.Single(node => node.Id == gpu.Id);
         var state = JsonNode.Parse(card.Parameters!.Single(item => item.Id == GpuParticleEditorService.ParameterId).Value.GetRawText())!;
@@ -247,18 +246,9 @@ internal static class UnknownNodeTests
             return again.CreateSnapshot();
         }
         Require(Compact(Saved(Reopened(), particle)) == original, "Saving without an edit keeps the node.");
-        GpuParticleEditorService.Apply(workspace, particle, [
-            new() { Action = "add", KernelId = "update", Node = new() { Id = "extra", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] } },
-            new() { Action = "move", KernelId = "update", NodeId = "pulse", Position = new(300, 200) }]);
-        Require(Compact(Saved(Reopened(), particle)) == original, "Editing other nodes and saving keeps every byte of the node and its wires: " + Compact(Saved(Reopened(), particle)));
-
-        foreach (var text in new[] { "@Rotation = 1;", "@Rotation = 2;" })
-        {
-            var state = GpuParticleEditorService.Apply(workspace, particle, [new() { Action = "text", KernelId = "update", Text = text }]);
-            Require(state.Drafts["update"].Diagnostics.Any(item => item.NodeId == "pulse" && item.Message.Contains("would delete")) &&
-                state.Drafts["update"].Text == text, "Applying a text keeps the node, and the text as a draft.");
-            workspace.History.Undo();
-        }
+        GpuParticleEditorService.ChangeProgram(workspace, particle, program => program.WithNodes("update", [new() { Id = "extra", Op = GpuOp.Constant, Type = GpuType.Float, Value = [1] }]));
+        Require(Compact(Saved(Reopened(), particle)) == original, "Another node and saving keep every byte of the node and its wires: " + Compact(Saved(Reopened(), particle)));
+        workspace.History.Undo();
         Require(Compact(Saved(Reopened(), particle)) == original, "Undo keeps it.");
 
         MissingNodeCard();
@@ -269,8 +259,8 @@ internal static class UnknownNodeTests
             throw new InvalidOperationException("Export must refuse an effect with a missing GPU operator.");
         }
         catch (InvalidDataException ex) when (ex.Message.Contains("node \"pulse\"") && ex.Message.Contains("needs node pack 'studio.nodes.fx', which is not installed")) { }
-        GpuParticleEditorService.Apply(workspace, particle, [new() { Action = "update", KernelId = "update",
-            Node = new() { Id = "pulse", Op = GpuOp.Cos, Type = GpuType.Float, Inputs = ["slower"] } }], requireValid: true);
+        GpuParticleEditorService.ChangeProgram(workspace, particle, program => program.With(program.Kernels.Single(kernel => kernel.Id == "update") is var update
+            ? update with { Nodes = [.. update.Nodes.Select(node => node.Id == "pulse" ? new GpuNode { Id = "pulse", Op = GpuOp.Cos, Type = GpuType.Float, Inputs = ["slower"] } : node)] } : update));
         UnknownNodes.RequireNone(workspace.CreateSnapshot());
         Console.WriteLine("Missing GPU operator load, marks, save, export guard and replace passed.");
     }

@@ -88,7 +88,7 @@ internal static class LocalFieldTests
         GraphNodeSnapshot Fluid(string name)
         {
             var node = GpuParticleEditorService.CreateFluid(factory);
-            GpuParticleEditorService.Apply(factory, node.Id, [new()
+            FluidEditing.Apply(factory, node.Id, [new()
             {
                 Action = "fluid-settings",
                 Fluid2D = new() { Width = 24, Height = 40, PressureIterations = 39, ColorG = 0.25f, ColorB = 0.1f }
@@ -311,10 +311,9 @@ internal static class LocalFieldTests
     {
         graph.EnterScopeGraph([]);
         var reader = GpuParticleEditorService.Create(graph, 420, 80);
-        GpuParticleEditorService.Apply(graph, reader.Id, [new() { Action = "capacity", Capacity = 1 },
-            new() { Action = "text", KernelId = "spawn", Text =
-                "@Position = float3(0,0,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);" },
-            new() { Action = "text", KernelId = "update", Text = update }], requireValid: false);
+        GpuParticleEditorService.ChangeProgram(graph, reader.Id, program => (program with { Capacity = 1 })
+            .WithText("spawn", "@Position = float3(0,0,0); @Velocity = float3(0,0,0); @Lifetime = 100; @Size = float2(.1,.1); @Color = float4(1,1,1,1);")
+            .WithText("update", update));
         return Snapshot(graph, reader.Id);
     }
 

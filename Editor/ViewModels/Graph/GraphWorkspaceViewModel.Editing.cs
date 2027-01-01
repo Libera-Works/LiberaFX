@@ -398,10 +398,6 @@ public sealed partial class GraphWorkspaceViewModel
         // #562: the CPU is where a card runs that says nothing: there and back leaves the file as it was.
         if (id == RunsOnSetting.ParameterId && !RunsOnSetting.OnGpu([updated], node.Name)) parameters.RemoveAll(parameter => parameter.Id == id);
 
-        if (id == Services.Gpu.GpuParticleEditorService.ParameterId && TrySetGpuParametersWithRenderers(node, parameters.AsReadOnly()))
-        {
-            return;
-        }
         if (SharedPointCard.Is(node.BaseDefinition.Kind)) parameters = [.. SharedPointCard.Edited(parameters, id)]; // #218
         if (id == "shape" && node.BaseDefinition.Kind.Value == ProceduralGeometryGraph.ShapeKind)
             parameters = ShapeCards.WithShape(node.BaseDefinition, node.Parameters, value.GetString()!);

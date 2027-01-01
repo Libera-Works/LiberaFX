@@ -32,7 +32,6 @@
   "Resources.InvalidImage": "Select a valid PNG or JPEG with dimensions up to 8192 × 8192.",
   "Resources.FileTooLarge": "Resource previews are limited to 16 MiB.",
   "Resources.Target": "Assignment target",
-  "Resources.GpuTarget": "GPU Texture2D: {0}",
   "Resources.RenderTarget": "Render asset: {0}",
   "Resources.MaterialTarget": "Material slot {0}, texture: {1} (association {2}, index {3})",
   "Resources.FileChanged": "The preview file changed while reading. Refresh and select it again.",

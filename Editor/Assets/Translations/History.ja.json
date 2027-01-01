@@ -44,7 +44,6 @@
   "History.EngineAsset": "エンジンのアセット",
   "History.EffectNodes": "Effect ノードを更新",
   "History.EffectUnique": "Effect ノードをユニーク化",
-  "History.GpuParticle": "GPU Particle を編集",
   "History.AddShape": "形状 {0} を追加",
   "History.EditShape": "形状 {0} を編集",
   "History.AddWorldField": "World Field のグラフを追加",

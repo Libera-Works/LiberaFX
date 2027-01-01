@@ -58,7 +58,7 @@ public sealed class FluidWorkspaceViewModel : ObservableObject, IDisposable
     private static JsonElement? StateValue(GraphNodeViewModel node) =>
         node.Parameters?.FirstOrDefault(parameter => parameter.Id == GpuParticleEditorService.ParameterId)?.Value;
 
-    public void Edit(GpuEdit first, params GpuEdit[] remaining) => GpuParticleEditorService.Apply(Graph, ContainerId, [first, .. remaining]);
+    public void Edit(FluidEdit first, params FluidEdit[] remaining) => FluidEditing.Apply(Graph, ContainerId, [first, .. remaining]);
 
     public bool ValidateSources()
     {

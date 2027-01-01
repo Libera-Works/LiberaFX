@@ -35,7 +35,7 @@ internal static class RenderParticleCustomTests
         Require(ParticleMaterialBindings.GpuAttribute(new("Custom0", GpuType.Float)) == "GpuCustom:15dbd6463a43efe33b8e449f7ac2fa63",
             "the key of an attribute stays the same: saved projects have it");
 
-        // The editor: the list, the pin's type, the wire that no longer fits, a rename, and Undo.
+        // The editor: the list, the pin's type, the wire that no longer fits, and Undo.
         var gpu = Gpu();
         var workspace = new GraphWorkspaceViewModel(new UndoRedoManager());
         workspace.InitializeFromSnapshot(new GraphSnapshot([gpu], []));
@@ -56,10 +56,7 @@ internal static class RenderParticleCustomTests
         Require(custom.Definition.PortType == "Float" && workspace.Connections.Any(edge => edge.Source == custom), "Undo brings the wire back");
         workspace.History.Redo();
         workspace.EnterScopeGraph([]);
-        GpuParticleEditorService.Apply(workspace, gpu.Id, [new() { Action = "attribute-rename", NodeId = "Heat", Text = "Warmth" }]);
-        Require(NameIn(workspace) == "Warmth", "the node follows a rename: " + NameIn(workspace));
-        workspace.History.Undo();
-        Require(NameIn(workspace) == "Heat", "one Undo takes the rename back in both");
+        Require(NameIn(workspace) == "Heat", "the effect holds the name");
         Console.WriteLine("Render Particle Custom by name passed.");
     }
 

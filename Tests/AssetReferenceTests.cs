@@ -67,9 +67,10 @@ public static class AssetReferenceTests
         var gpu = GpuParticleEditorService.Create(gpuGraph);
         // A GPU sprite has no texture resource of its own; declare a plain Texture2D for the index check.
         var resource = new ResourceDeclaration { Id = "plainTexture", Kind = ResourceKind.Texture2D };
-        GpuParticleEditorService.Apply(gpuGraph, gpu.Id, [new() { Action = "resource", Resource = resource }]);
-        GpuParticleEditorService.AssignTextureResource(gpuGraph, gpu,
-            new("/Game/Textures/Flow.Flow", "Flow", "texture", "Unreal"), resource.Id);
+        GpuParticleEditorService.Change(gpuGraph, gpu.Id, state => state with
+        {
+            Program = state.Program with { Resources = [resource] }, ResourceAssetPaths = new() { [resource.Id] = "/Game/Textures/Flow.Flow" }
+        });
         // A Flow Map is the texture of its Field.
         var flowAsset = new EngineAsset("/Game/Textures/Flow.Flow", "Flow", "texture", "Unreal");
         gpuGraph.EnterLocalFieldGraph([]);

@@ -61,7 +61,7 @@ public sealed class GpuParticleMcpTools
         multiplyAdd = "mad(a, b, c) -> a * b + c as one instruction, on scalars and vectors. It is never made of a multiply and an add by itself: write it where you mean it.",
         goal = new
         {
-            summary = "Particle Goal (#99): per-particle targets with Spring and Arrive. Declare custom attributes with attribute-add: " +
+            summary = "Particle Goal (#99): per-particle targets with Spring and Arrive. It uses custom attributes, which a Set Attribute card of the Particle's Spawn or Update declares: " +
                 $"{GpuGoalLowering.TargetAttribute} (Float3) and {GpuGoalLowering.TargetColorAttribute} (Float4) are written by your Spawn kernel from any value; " +
                 $"a declared {GpuGoalLowering.HomeAttribute} (Float3) records the Spawn position automatically unless Spawn writes it (Update may move it, e.g. @Home += curlnoise(@Home, 7u, 2i, 0.5) * 0.6 * dt; for a Home that drifts with the flow, #197), and (#102) a declared " +
                 $"{GpuGoalLowering.SourceColorAttribute} (Float4) records the colour Spawn leaves (its Color write, else white) unless Spawn writes it.",
@@ -101,30 +101,16 @@ public sealed class GpuParticleMcpTools
             .ToDictionary(item => item.Id, item => GpuFeatures.ToDictionary(id => id, id => item.renderer.Support(id) is var support && support.Then is { } then
                 ? $"{support.Is}: {then}" : support.Is)),
         textGrammar = "Restricted original typed DSL: let, @Attribute assignment, param(\"deltaTime\"), float2/3/4 constructors, registered math. Not VEX/HLSL.",
-        editActions = new[] { "add", "remove", "update", "move", "connect", "disconnect", "write", "write-remove",
-            "text", "draft", "discard-draft", "capacity", "seed", "flow-add", "flow-remove", "flow-move", "flow-update", "resource", "renderer",
-            "fluid-settings", "fluid-renderer", "fluid-output",
-            "fluid-force-add", "fluid-force-update", "fluid-force-remove", "fluid-consumer-bind", "fluid-consumer-remove",
-            "fluid3d-settings", "resource-plan", "resource-plan-reset", "attribute-add", "attribute-rename", "attribute-remove",
-            "group-add" },
+        editActions = FluidEditing.Actions,
         billboardMaterials = new[] { "builtin:default-sprite-alpha" },
         builtinTextures = new[] { "builtin:white" },
         editSchema = new
         {
-            action = "required string", kernelId = "kernel ID for node/text/write actions",
-            node = "{id,op (full name as in operations, e.g. libera.nodes.gpu/Add),type,inputs:string[],value:number[],attribute?,uniform?,componentIndex?}",
-            groupAsset = "group-add (#360): the id of a group of the library that can be used in gpuSpawn or gpuUpdate (libera_graph_list_modules); without it the group is empty. nodeId = the id of the new card. " +
-                "The group is a Graph Group node in the GPU Particle's graph (the card's attribute): open it there to edit it. Its output pins are the kernel nodes '<card>.<pin>' (op GroupOutput); wire from those, and into the card by input index (groupPins). remove takes the card and its group away.",
-            nodeId = "node / write / flow ID", sourceId = "connection source node ID", input = "zero-based input / flow index",
-            position = "{x,y}", write = "{id,attribute,value}", text = "DSL, or version-1 resource plan JSON for resource-plan",
-            flow = "{id,kind,kernel?,resource?}", capacity = "uint", seed = "uint below 2^24: the system Seed (#213; particle Seeds and random values match a CPU Particle of the same Seed and seedFrom, a parameter of the node: see libera_seed; its parameter spreadBirths, default true, spreads the births of an Emitter Rate along the way of a moving Emitter Matrix)",
-            attribute = "{id,type} for attribute-add (custom per-particle attribute, e.g. Home Float3); attribute-rename: nodeId = old id, text = new id; attribute-remove: nodeId",
-            resource = "{id,kind,width,height}", assetPath = "Engine asset reference or builtin:white for billboards.",
-            material = "builtin:default-sprite-alpha for renderer (a plain square, blended as alpha; for a glow wire a Procedural Material with blend additive to the GPU Particle), or builtin:fluid-alpha for fluid-renderer", sizeScale = "Finite draw-size multiplier in (0,10000]",
-            spriteRenderer = "Sprite or Model, for flow-add of a RenderSprite step or renderer. A Sprite draws a quad with the material on its renderer's own Material pin on the GPU Particle (named '<renderer>: Material'; an Engine or Procedural Material; its Sprite editor animation plays in the material); a Model renderer also has a '<renderer>: Model' pin for an Engine Model (own materials, or an Engine Material replaces them) or a Procedural Model (with a Procedural Material or none; mismatched pairs fail the build); a Metaball renderer's Material pin takes either kind too; render steps take no texture resource and renderers no texture settings (textures go into the material). A renderer's Target (Framebuffer or a Render Texture slot) is its node's hidden 'renderTarget' parameter in the GPU Particle's child graph, set with libera_graph_set_parameter",
+            action = "required string, one of editActions", text = "version-1 resource plan JSON for resource-plan",
+            nodeId = "the id of a cell-force node, for fluid-force-remove",
+            material = "fluid-renderer: the built-in material of the fluid's model, e.g. builtin:fluid-alpha", sizeScale = "fluid-renderer: finite draw-size multiplier in (0,10000]",
             fluid2D = "Replacement Fluid2DSettings for fluid-settings on a Fluid2D node.",
             fluid3D = "Replacement Fluid3DSettings (forces included) for fluid3d-settings on a Fluid3D node.",
-            generatedResource = "{producerNodeId,outputId}; replaces assetPath for a same-scope generated source",
             automaticPlane = "null=automatic, true=on, false=off",
             generatedConsumer = "{targetNodeId,parameterId,outputId} for fluid-consumer-bind/remove. The target is a draw, or a Procedural Material with parameterId texture0 to texture3: a Displace step there with readMapAs velocity bends its picture with FieldOutput (m/s, red to the right, green up)",
             fluidForce = "{id,kind,x,y,strength,frequency,seed,octaves,roughness,animationSpeed,inputA?,inputB?}; inputs refer to earlier node IDs"
@@ -132,7 +118,7 @@ public sealed class GpuParticleMcpTools
         constraints = new
         {
             summary = "Ropes and cloth (#108, #469): a Constraint card in the particle's stage Connect (libera_graph_particle_connect add kind constraint, then libera_graph_enter with the cardId), " +
-                "the same card, nodes and rules as on a CPU Particle: Constraint Shapes above one Constraint Solver, which links with a ◆ of a Topology card above it. gpu_edit has no action for it.",
+                "the same card, nodes and rules as on a CPU Particle: Constraint Shapes above one Constraint Solver, which links with a ◆ of a Topology card above it.",
             pins = $"The first Constraint declares {GpuConstraints.InvMassAttribute} (Float). Write it in Spawn: 0 (or negative / non-finite) = pinned, 1 = free (default). Scale forces by it to keep pins still.",
             attributes = $"Optional Float attributes, one each a particle: {GpuConstraints.RestScaleAttribute} (read; a link's rest length × the mean of its ends' RestScale) and " +
                 $"{GpuConstraints.TensionAttribute} (written after each step: the largest |length / rest - 1| over the live links of all Constraints, 0 without one). Attributes starting with {GpuConstraints.ReservedPrefix} are reserved.",
@@ -194,23 +180,20 @@ public sealed class GpuParticleMcpTools
                 trailChainDraft = draft, warning = draft is null ? null : ParticleTopology.UnsupportedMessage });
         });
 
-    [McpServerTool(Name = "gpu_apply_plan"), Description("Apply a bounded JSON array of edits to a Fluid2D / Fluid3D node as one undo operation. Read editSchema from gpu_describe before constructing the plan. Invalid typed visual graphs may be retained; requireValid rejects the entire plan. Failed text replacement preserves original IR plus draft diagnostics.")]
+    [McpServerTool(Name = "gpu_apply_plan"), Description("Apply a bounded JSON array of edits to a Fluid2D / Fluid3D node as one undo operation. Read editSchema from gpu_describe before constructing the plan. An edit that cannot be read refuses the whole plan; requireValid also refuses one with which the fluid does not compile. A Particle on the GPU is edited in its graphs, with the libera_graph tools.")]
     public static async Task<string> ApplyPlan(ActiveGraphProvider activeGraph,
-        [Description("GUID of a GPU container node in the active graph.")] string nodeId,
+        [Description("GUID of a Fluid2D or Fluid3D node in the active graph.")] string nodeId,
         [Description("JSON string containing an array of edit objects matching gpu_describe's editSchema.")] string editsJson,
-        [Description("Reject the whole plan if its typed visual graph cannot compile.")] bool requireValid = false) =>
+        [Description("Reject the whole plan if the fluid cannot compile with it.")] bool requireValid = false) =>
         await OnUi(() =>
         {
             if (System.Text.Encoding.UTF8.GetByteCount(editsJson) > GpuParticleEditorService.MaxStateBytes)
                 throw new ArgumentException("Plan exceeds byte limit.");
-            var edits = JsonSerializer.Deserialize<List<GpuEdit>>(editsJson, GpuParticleEditorService.Json)
+            var edits = JsonSerializer.Deserialize<List<FluidEdit>>(editsJson, GpuParticleEditorService.Json)
                 ?? throw new ArgumentException("An edit array is required.");
             Kernels(activeGraph.Graph.GetNode(Guid.Parse(nodeId)));
-            if (requireValid) ParticleTopology.RejectUnsupported(activeGraph.Graph.GetNode(Guid.Parse(nodeId)).Parameters);
-            var state = GpuParticleEditorService.Apply(activeGraph.Graph, Guid.Parse(nodeId), edits, requireValid);
-            var draft = ParticleTopology.Read(activeGraph.Graph.GetNode(Guid.Parse(nodeId)).Parameters);
-            return Json(new { nodeId, diagnostics = GpuParticleEditorService.Diagnostics(state, activeGraph.Graph.GetNode(Guid.Parse(nodeId)).ChildGraph),
-                warning = draft is null ? null : ParticleTopology.UnsupportedMessage, runtimeExecuted = false });
+            var state = FluidEditing.Apply(activeGraph.Graph, Guid.Parse(nodeId), edits, requireValid);
+            return Json(new { nodeId, diagnostics = GpuParticleEditorService.Diagnostics(state), runtimeExecuted = false });
         });
 
     [McpServerTool(Name = "gpu_compile"), Description("Validate/compile one GPU Particle for SourceExport only. Returns node-specific errors, hashes and export metadata; source included only if requested. Does not execute GPU or send unknown engine commands.")]

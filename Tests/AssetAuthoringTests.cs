@@ -52,7 +52,7 @@ internal static class AssetAuthoringTests
         var material = new EngineAsset("/Game/Materials/M_Particle", "Particle", "material", "Unreal");
         var texture = new EngineAsset("/Game/Textures/T_Particle", "Particle", "texture", "Unreal");
         if (ResourceAssignment.Targets(node, material).Count != 0 ||
-            ResourceAssignment.Targets(node, texture).Any(t => t.Kind != ResourceTargetKind.GpuTexture) ||
+            ResourceAssignment.Targets(node, texture).Count != 0 ||
             node.Definition.Parameters.Any(p => p.Id is "assetPath" or "materialSchema"))
             throw new InvalidOperationException("Particle renderers must select material through the Material port.");
     }
@@ -70,7 +70,7 @@ internal static class AssetAuthoringTests
         var texture = new EngineAsset("/Game/Textures/T_Ribbon", "Ribbon", "texture", "Unreal");
         var material = new EngineAsset("/Game/Materials/M_Ribbon", "M_Ribbon", "material", "Unreal",
             Materials: [new(0, "/Game/Materials/M_Ribbon", "M_Ribbon", [])]);
-        if (ResourceAssignment.Targets(node, texture).Any(target => target.Kind != ResourceTargetKind.GpuTexture) ||
+        if (ResourceAssignment.Targets(node, texture).Count != 0 ||
             ResourceAssignment.Targets(node, material).Count != 0 ||
             node.Definition.Parameters.Any(p => p.Id is "assetPath" or "materialSchema"))
             throw new InvalidOperationException("A Ribbon renderer must take its material through the Material pin, not a card setting.");

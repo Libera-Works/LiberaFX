@@ -181,7 +181,7 @@ public static partial class QualityLodTests
         var (fluids, producer) = LocalFieldTestGraphs.AddFluid(workspace);
         var drawn = workspace.CreateDirectRibbonNode([new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"))], out var ribbon);
         Require(workspace.TryConnectNodes(workspace.CreateNode(new("RibbonPointList")), drawn, out _, targetPortId: RibbonRendererSchema.PointsPin(ribbon)), "The ribbon needs points.");
-        GpuParticleEditorService.Apply(fluids, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(ribbon, "assetPath") }], requireValid: true);
+        FluidEditing.Apply(fluids, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(ribbon, "assetPath") }], requireValid: true);
         var graph = workspace.CreateSnapshot();
         var rows = DrawLevelsTree.Build(graph);
         Require(rows.Single(row => row.Node.Id == producer.Id) is { Kind: DrawLevelsRowKind.Fluid, TiersOnly: true, Children.Count: 0 } row && !DrawLevels.CanStop(row.Node), "A fluid has a row, without Hide or Stop.");

@@ -81,7 +81,7 @@ public static partial class DrawOrderTests
         graph.SetParameter(points, "pointData", JsonSerializer.SerializeToElement(
             "[{\"position\":[-1,0,0],\"width\":1,\"color\":[1,1,1,1]},{\"position\":[1,0,0],\"width\":1,\"color\":[1,1,1,1]}]"));
         Require(graph.TryConnectNodes(points, draw, out var error, targetPortId: RibbonRendererSchema.PointsPin(card)), error ?? "The ribbon needs points.");
-        GpuParticleEditorService.Apply(local, fluid.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(card, "assetPath", "ColorOutput") }],
+        FluidEditing.Apply(local, fluid.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(card, "assetPath", "ColorOutput") }],
             requireValid: true);
         return graph.CreateSnapshot() with { AutoDestroyWhenIdle = false };
     }

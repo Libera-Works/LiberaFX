@@ -21,7 +21,6 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
 {
     public event EventHandler<Guid>? GpuEditorRequested;
     public event EventHandler<Guid>? TopologyEditorRequested;
-    public event EventHandler<Guid>? GpuProgramChanged;
 
     // Transient preview intent only: never a graph edit or an undoable command.
     public event EventHandler<Guid>? PreviewSignalRequested;
@@ -60,7 +59,6 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         requested.Invoke(this, node.Id);
     }
 
-    private Dictionary<Guid, string> _publishedGpuStates = [];
     public void OpenGpuEditor(GraphNodeViewModel node)
     {
         if (!Nodes.Contains(node) || !node.IsGpuParticle)
@@ -94,7 +92,6 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
             SetConnectionStatus("Inline.ExternalEditorUnavailable");
         }
     }
-    internal void NotifyGpuProgramChanged(Guid nodeId) => _document.GpuProgramChanged?.Invoke(this, nodeId);
     private const int MaxGraphDepth = 12;
     private readonly UndoRedoManager _history;
     public GroupAssetCatalog? GroupAssets { get; }
@@ -611,7 +608,6 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
         {
             _history.StateChanged += (_, _) =>
         {
-            PublishGpuChanges();
             OnPropertyChanged(nameof(CanNavigateBack));
             OnPropertyChanged(nameof(CanNavigateForward));
             RefreshContainingSpawnable();
@@ -1019,7 +1015,7 @@ public sealed partial class GraphWorkspaceViewModel : ObservableObject, IDisposa
 }
 
 public sealed record GraphBreadcrumb(string Name, int Depth, EditorIcon Icon = EditorIcon.Group,
-    bool IsSpecialized = false, bool IsOverview = false, bool IsLayer = false, Guid? GpuNode = null,
+    bool IsSpecialized = false, bool IsOverview = false, bool IsLayer = false,
     bool IsLocalField = false, bool IsDrawOrder = false)
 {
     public bool HasSeparator => !IsOverview;

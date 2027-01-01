@@ -8,8 +8,6 @@ using LiberaFx.Services.Sprite;
 
 namespace LiberaFx.Services.Gpu;
 
-public sealed record GpuPosition(double X, double Y);
-public sealed record GpuTextDraft(string Text, List<GpuDiagnostic> Diagnostics);
 /// <summary>
 /// GPU renderer types of a render step, matching the CPU Sprite and Model renderers.
 /// A Sprite step draws a quad with its material (the flipbook of its sprite data plays in the material);
@@ -34,8 +32,6 @@ public sealed record GpuGeneratedTextureConsumer(Guid TargetNodeId, string Param
 public sealed record GpuEditorState
 {
     public GpuProgram Program { get; init; } = GpuSamples.CreateEmitter();
-    public Dictionary<string, GpuPosition> Positions { get; init; } = [];
-    public Dictionary<string, GpuTextDraft> Drafts { get; init; } = [];
     public Dictionary<string, string> ResourceAssetPaths { get; init; } = [];
     public Dictionary<string, GpuRendererSettings> RendererSettings { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -56,43 +52,6 @@ public sealed record GpuEditorState
     public IReadOnlyList<GpuGeneratedTextureConsumer>? GeneratedConsumers { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public GpuResourcePlan? ResourcePlanDraft { get; init; }
-}
-
-public sealed record GpuEdit
-{
-    public string Action { get; init; } = "";
-    public string? KernelId { get; init; }
-    public GpuNode? Node { get; init; }
-    public string? NodeId { get; init; }
-    public string? SourceId { get; init; }
-    public int Input { get; init; }
-    public GpuPosition? Position { get; init; }
-    /// <summary>group-add (#360): the group of the library that the card uses; without it the group is empty.</summary>
-    public Guid? GroupAsset { get; init; }
-    /// <summary>group-add from the editor: the Graph Group node itself. Not part of a plan's JSON.</summary>
-    [JsonIgnore]
-    public GraphNodeSnapshot? Group { get; init; }
-    public AttributeDeclaration? Attribute { get; init; }
-    public AttributeWrite? Write { get; init; }
-    public FlowStep? Flow { get; init; }
-    public KernelGraph? Kernel { get; init; }
-    public string? Text { get; init; }
-    public uint? Capacity { get; init; }
-    /// <summary>seed (#213): the system Seed, as a CPU Particle's Seed.</summary>
-    public uint? Seed { get; init; }
-    public uint? InitialBurst { get; init; }
-    public double? SpawnRate { get; init; }
-    public ResourceDeclaration? Resource { get; init; }
-    public string? AssetPath { get; init; }
-    public string? Material { get; init; }
-    public double? SizeScale { get; init; }
-    public GpuSpriteRenderer? SpriteRenderer { get; init; }
-    public Fluid2DSettings? Fluid2D { get; init; }
-    public Fluid3DSettings? Fluid3D { get; init; }
-    public GeneratedGpuResourceReference? GeneratedResource { get; init; }
-    public bool? AutomaticPlane { get; init; }
-    public Fluid2DForceNode? FluidForce { get; init; }
-    public GpuGeneratedTextureConsumer? GeneratedConsumer { get; init; }
 }
 
 /// <summary>Portable program plus non-portable authoring state, committed as one CPU undo command.</summary>
@@ -149,14 +108,6 @@ public static class GpuParticleEditorService
         FlowKind.RenderSprite => "GPU Sprite Renderer",
         _ => kind.ToString()
     };
-    public static string? RendererName(GpuEditorState state, FlowStep flow) => flow.Kind switch
-    {
-        FlowKind.RenderSprite => state.RendererSettings.GetValueOrDefault(flow.Id)?.Name,
-        _ => null
-    };
-    public static string RendererDisplayName(GpuEditorState state, FlowStep flow) =>
-        RendererName(state, flow) is { } name && name != flow.Id
-            ? $"{RendererTypeName(state, flow)} · {name}" : RendererTypeName(state, flow);
     public static GpuEditorState ReadState(GraphNodeSnapshot node) => IsGpu(node.Kind)
         ? ReadState(node.Parameters, node.Id, node.Kind, node.Name) : throw new ArgumentException("Node is not a GPU Particle.");
     internal static GraphNodeSnapshot WithState(GraphNodeSnapshot node, GpuEditorState state) => node with
@@ -219,7 +170,7 @@ public static class GpuParticleEditorService
             var state = value.Deserialize<GpuEditorState>(Json);
             if (state is null || state.Program is null || state.Program.Kernels is null ||
                 state.Program.Attributes is null || state.Program.Flow is null || state.Program.Resources is null ||
-                state.Positions is null || state.Drafts is null || state.ResourceAssetPaths is null ||
+                state.ResourceAssetPaths is null ||
                 state.RendererSettings is null)
                 return false;
             if (state.RendererSettings.Values.Any(renderer => renderer is null || renderer.Name is { } name &&
@@ -279,11 +230,6 @@ public static class GpuParticleEditorService
                         w.Attribute is not { Length: > 0 and <= 128 } || w.Value is not { Length: > 0 and <= 128 }) ||
                     k.Nodes.Select(n => n.Id).Distinct().Count() != k.Nodes.Count) ||
                 p.Kernels.Select(k => k.Id).Distinct().Count() != p.Kernels.Count ||
-                state.Positions.Count > 262144 || state.Positions.Any(x =>
-                    x.Value is null || !double.IsFinite(x.Value.X) || !double.IsFinite(x.Value.Y)) ||
-                state.Drafts.Count > 64 || state.Drafts.Any(d => d.Value is null ||
-                    d.Value.Text is null || d.Value.Diagnostics is null || d.Value.Diagnostics.Any(d => d is null) ||
-                    d.Value.Text.Length > 1024 * 1024) ||
                 state.ResourceAssetPaths.Count > 64 || state.ResourceAssetPaths.Any(r => r.Value is null || r.Value.Length > 4096) ||
                 state.RendererSettings.Count > 128 || state.RendererSettings.Any(r =>
                     r.Value is null || r.Key.Length > 128 ||
@@ -355,350 +301,9 @@ public static class GpuParticleEditorService
                 return [new("FluidSettings", e.Message)];
             }
         }
-        return GpuCompiler.Validate(state.Program).Concat(state.Drafts.SelectMany(d => d.Value.Diagnostics)).ToArray();
+        return GpuCompiler.Validate(state.Program);
     }
 
-    internal static GpuEditorState Stage(GpuEditorState state, GpuEdit edit)
-    {
-        if (edit.Action == "spawn-rate")
-        {
-            if (edit.SpawnRate is not { } rate || !double.IsFinite(rate) || rate < 0 || rate > 1_000_000)
-                throw new ArgumentException("Spawn rate must be between 0 and 1000000.");
-            return state with { Program = state.Program with { SpawnRate = rate } };
-        }
-        if (edit.Action == "initial-burst")
-        {
-            if (edit.InitialBurst is not { } burst || burst > state.Program.Capacity)
-                throw new ArgumentException("Initial burst must be between 0 and particle capacity.");
-            return state with { Program = state.Program with { InitialBurst = burst } };
-        }
-        if (edit.Action == "resource-plan")
-            return state with { ResourcePlanDraft = GpuResourcePlanCompiler.Parse(edit.Text ?? throw new ArgumentException("Resource plan JSON required.")) };
-        if (edit.Action == "resource-plan-reset")
-            return state with { ResourcePlanDraft = null };
-        if (edit.Action == "fluid3d-settings" && state.Fluid3D is not null)
-        {
-            var volume = edit.Fluid3D ?? throw new ArgumentException("3D fluid settings are required.");
-            Fluid3DCompiler.Validate(volume);
-            return state with { Fluid3D = volume };
-        }
-        if (state.Fluid3D is not null && edit.Action is "fluid-consumer-bind" or "fluid-consumer-remove" or "fluid-output" or "fluid-renderer")
-            throw new ArgumentException("A Fluid 3D node draws its own volume; it has no texture outputs.");
-        if (state.Fluid3D is not null)
-            throw new ArgumentException("A Fluid 3D node is edited with fluid3d-settings.");
-        if (edit.Action == "fluid-settings" && state.Fluid2D is not null)
-        {
-            var fluid = edit.Fluid2D ?? throw new ArgumentException("Fluid settings are required.");
-            return state with { Fluid2D = fluid,
-                FluidRenderer = new(Fluid2DPresets.RendererMaterial(fluid.Model), state.FluidRenderer?.SizeScale ?? 1) };
-        }
-        if ((edit.Action is "fluid-force-add" or "fluid-force-update" or "fluid-force-remove") && state.Fluid2D is { } forceSettings)
-        {
-            var forces = forceSettings.Forces?.ToList() ?? [];
-            if (edit.Action == "fluid-force-remove")
-            {
-                var removed = Guid.Parse(edit.NodeId!);
-                forces.RemoveAll(node => node.Id == removed);
-                forces = forces.Select(node => node with
-                {
-                    InputA = node.InputA == removed ? null : node.InputA,
-                    InputB = node.InputB == removed ? null : node.InputB
-                }).ToList();
-            }
-            else
-            {
-                var force = edit.FluidForce ?? throw new ArgumentException("Cell-force node required.");
-                var index = forces.FindIndex(node => node.Id == force.Id);
-                if (edit.Action == "fluid-force-add")
-                {
-                    if (force.Id == Guid.Empty) force = force with { Id = Guid.NewGuid() };
-                    forces.Add(force);
-                }
-                else if (index >= 0) forces[index] = force;
-                else throw new ArgumentException("Cell-force node not found.");
-            }
-            Fluid2DForceCompiler.Validate(forces);
-            return state with { Fluid2D = forceSettings with { Forces = forces.Count == 0 ? null : forces } };
-        }
-        if (edit.Action == "fluid-output" && state.Fluid2D is not null)
-            return state with { FluidAutomaticPlane = edit.AutomaticPlane };
-        if ((edit.Action is "fluid-consumer-bind" or "fluid-consumer-remove") && state.Fluid2D is not null)
-        {
-            var consumer = edit.GeneratedConsumer ?? throw new ArgumentException("Generated texture consumer required.");
-            var consumers = (state.GeneratedConsumers ?? []).Where(item =>
-                item.TargetNodeId != consumer.TargetNodeId || item.ParameterId != consumer.ParameterId).ToList();
-            if (edit.Action == "fluid-consumer-bind") consumers.Add(consumer);
-            return state with { GeneratedConsumers = consumers.Count == 0 ? null : consumers };
-        }
-        if (edit.Action == "fluid-renderer" && state.Fluid2D is not null)
-        {
-            var renderer = state.FluidRenderer ?? new(Fluid2DPresets.RendererMaterial(state.Fluid2D.Model), 1);
-            return state with
-            {
-                FluidRenderer = new(edit.Material ?? renderer.Material, edit.SizeScale ?? renderer.SizeScale),
-                FluidAutomaticPlane = edit.AutomaticPlane ?? state.FluidAutomaticPlane
-            };
-        }
-        if (state.Fluid2D is not null)
-        {
-            throw new ArgumentException("A Fluid 2D node has no particle graph.");
-        }
-        var p = state.Program;
-        if (edit.Action == "renderer")
-        {
-            var flow = p.Flow.SingleOrDefault(f => f.Id == edit.NodeId && f.Kind == FlowKind.RenderSprite)
-                ?? throw new ArgumentException("Select a billboard render step.");
-            var current = state.RendererSettings.GetValueOrDefault(flow.Id) ?? new GpuRendererSettings();
-            state.RendererSettings[flow.Id] = current with {Material=edit.Material ?? current.Material,SizeScale=edit.SizeScale ?? current.SizeScale,
-                Renderer=edit.SpriteRenderer ?? current.Renderer};
-            // Renderers take textures only through their materials: a render step keeps no texture of its own.
-            if (flow.Resource is not null)
-                p.Flow[p.Flow.IndexOf(flow)] = flow with { Resource = null };
-            return state;
-        }
-        if (edit.Action == "capacity")
-            return state with { Program = p with { Capacity = edit.Capacity ?? throw new ArgumentException("Capacity required.") } };
-        if (edit.Action == "seed")
-        {
-            // Whole numbers below 2^24, as a CPU Particle's Seed (a float setting).
-            var seed = edit.Seed ?? throw new ArgumentException("Seed required.");
-            if (seed >= 1u << 24) throw new ArgumentException("Seed must be between 0 and 16777215.");
-            return state with { Program = p with { Seed = seed == 1 ? null : seed } };
-        }
-        if (edit.Action == "flow-add")
-        {
-            var flow = edit.Flow ?? throw new ArgumentException("Flow required.");
-            if (p.Flow.Any(f => f.Id == flow.Id)) throw new ArgumentException("Duplicate flow ID.");
-            p.Flow.Add(flow);
-            if (edit.SpriteRenderer is { } spriteRenderer)
-            {
-                if (flow.Kind != FlowKind.RenderSprite)
-                    throw new ArgumentException("A sprite renderer type applies only to a GPU sprite step.");
-                state.RendererSettings[flow.Id] = new GpuRendererSettings(Renderer: spriteRenderer);
-            }
-            if (flow.Kind == FlowKind.RenderSprite && flow.Resource is not null)
-                throw new ArgumentException("A GPU render step has no texture of its own; its material supplies textures.");
-            if (edit.Kernel is { } kernel) p.Kernels.Add(kernel);
-            return state;
-        }
-        if (edit.Action == "flow-remove")
-        {
-            if (p.Flow.RemoveAll(f => f.Id == edit.NodeId) == 0) throw new ArgumentException("Flow not found.");
-            state.RendererSettings.Remove(edit.NodeId!);
-            return state;
-        }
-        if (edit.Action == "flow-update")
-        {
-            var flow = edit.Flow ?? throw new ArgumentException("Flow required.");
-            var index = p.Flow.FindIndex(f => f.Id == flow.Id);
-            if (index < 0) throw new ArgumentException("Flow not found.");
-            p.Flow[index] = flow;
-            return state;
-        }
-        if (edit.Action == "flow-move")
-        {
-            var index = p.Flow.FindIndex(f => f.Id == edit.NodeId);
-            if (index < 0 || edit.Input < 0 || edit.Input >= p.Flow.Count) throw new ArgumentException("Invalid flow index.");
-            var flow = p.Flow[index]; p.Flow.RemoveAt(index); p.Flow.Insert(edit.Input, flow);
-            return state;
-        }
-        if (edit.Action == "resource")
-        {
-            var resource = edit.Resource ?? throw new ArgumentException("Resource required.");
-            var index = p.Resources.FindIndex(r => r.Id == resource.Id);
-            if (index < 0) p.Resources.Add(resource); else p.Resources[index] = resource;
-            if (edit.GeneratedResource is { } generated)
-            {
-                if (edit.AssetPath is not null || generated.ProducerNodeId == Guid.Empty ||
-                    generated.OutputId is not ("DyeOutput" or "ColorOutput" or "FieldOutput") || resource.Kind != ResourceKind.Texture2D)
-                    throw new ArgumentException("Generated texture binding requires a producer, an output and Texture2D.");
-                state.ResourceAssetPaths.Remove(resource.Id);
-                var bindings = new Dictionary<string, GeneratedGpuResourceReference>(state.GeneratedResources ?? []);
-                bindings[resource.Id] = generated;
-                return state with { GeneratedResources = bindings };
-            }
-            if (edit.AssetPath is { } path)
-            {
-                if (path.Length > 4096) throw new ArgumentException("Asset path too long.");
-                state.ResourceAssetPaths[resource.Id] = path;
-                state.GeneratedResources?.Remove(resource.Id);
-            }
-            return state;
-        }
-        if (edit.Action == "attribute-add")
-        {
-            var attr = edit.Attribute ?? throw new ArgumentException("Attribute declaration required.");
-            var id = ValidateCustomAttributeId(attr.Id);
-            if (attr.Type == GpuType.Quaternion || !Enum.IsDefined(attr.Type))
-                throw new ArgumentException("Unsupported custom attribute type.");
-            if (p.Attributes.Any(a => string.Equals(a.Id, id, StringComparison.Ordinal)))
-                throw new ArgumentException($"Attribute '{id}' already exists.");
-            if (p.Attributes.Count >= new GpuLimits().MaxAttributes)
-                throw new ArgumentException("Custom attribute limit reached.");
-            p.Attributes.Add(new AttributeDeclaration(id, attr.Type) { Key = Guid.NewGuid() });
-            return state;
-        }
-        if (edit.Action == "attribute-rename")
-        {
-            var oldId = edit.NodeId ?? throw new ArgumentException("Attribute ID required.");
-            if (ParticleAbi.IsBuiltinAttribute(oldId))
-                throw new ArgumentException("Built-in ABI attributes cannot be renamed.");
-            var newId = ValidateCustomAttributeId(edit.Text ?? edit.Attribute?.Id);
-            var attrIndex = p.Attributes.FindIndex(a => a.Id == oldId);
-            if (attrIndex < 0)
-                throw new ArgumentException("Attribute not found.");
-            if (string.Equals(oldId, newId, StringComparison.Ordinal))
-                return state;
-            if (p.Attributes.Any(a => string.Equals(a.Id, newId, StringComparison.Ordinal)))
-                throw new ArgumentException($"Attribute '{newId}' already exists.");
-            p.Attributes[attrIndex] = p.Attributes[attrIndex] with { Id = newId, Key = ParticleAbi.AttributeKey(p.Attributes[attrIndex]) };
-            foreach (var kernel in p.Kernels)
-            {
-                for (var wi = 0; wi < kernel.Writes.Count; wi++)
-                {
-                    if (kernel.Writes[wi].Attribute == oldId)
-                        kernel.Writes[wi] = kernel.Writes[wi] with { Attribute = newId };
-                }
-                for (var ni = 0; ni < kernel.Nodes.Count; ni++)
-                {
-                    var node = kernel.Nodes[ni];
-                    if (node.Op == GpuOp.ReadAttribute && node.Attribute == oldId)
-                        kernel.Nodes[ni] = node with { Attribute = newId };
-                }
-            }
-            return state;
-        }
-        if (edit.Action == "attribute-remove")
-        {
-            var id = edit.NodeId ?? throw new ArgumentException("Attribute ID required.");
-            if (ParticleAbi.IsBuiltinAttribute(id))
-                throw new ArgumentException("Built-in ABI attributes cannot be removed.");
-            if (p.Attributes.RemoveAll(a => a.Id == id) == 0)
-                throw new ArgumentException("Attribute not found.");
-            foreach (var kernel in p.Kernels)
-            {
-                kernel.Writes.RemoveAll(w => w.Attribute == id);
-                var removedIds = kernel.Nodes.Where(n => n.Op == GpuOp.ReadAttribute && n.Attribute == id).Select(n => n.Id).ToHashSet();
-                if (removedIds.Count > 0)
-                {
-                    kernel.Nodes.RemoveAll(n => removedIds.Contains(n.Id));
-                    for (var ni = 0; ni < kernel.Nodes.Count; ni++)
-                    {
-                        var node = kernel.Nodes[ni];
-                        if (node.Inputs.Any(removedIds.Contains))
-                            kernel.Nodes[ni] = node with { Inputs = node.Inputs.Select(i => removedIds.Contains(i) ? "" : i).ToList() };
-                    }
-                }
-            }
-            return state;
-        }
-        var k = p.Kernels.SingleOrDefault(k => k.Id == edit.KernelId)
-            ?? throw new ArgumentException("Kernel not found.");
-        if (edit.Action == "text")
-        {
-            var text = edit.Text ?? "";
-            try
-            {
-                // #320: the text has no word for such a node, so applying it would delete what is being kept.
-                if (GpuGroupCards.HasAny(k)) throw new GpuValidationException([new("GroupText", "The text is not applied: a kernel with a Graph Group is edited as a graph, and its text only shows what runs.", k.Id)]);
-                if (k.Nodes.FirstOrDefault(item => GpuOperatorNames.IsFromPack(item.Op)) is { } kept)
-                    throw new GpuValidationException([new("MissingOperator", $"The text is not applied: it would delete node '{kept.Id}', for which it has no word. {(GpuOperatorNames.IsMissing(kept.Op) ? GpuOperatorNames.MissingProblem(kept.Op) : GpuOperatorNames.FullName(kept.Op))}", k.Id, kept.Id)]);
-                DslLoweringOptions? maps = null;
-                try
-                {
-                    var emitted = GpuDsl.Emit(k, resources: GpuSceneDepth.Resources(p));
-                    if (emitted.Text == text)
-                        maps = new() { NodeIdsBySpan = emitted.NodeIdsBySpan, WriteIdsBySpan = emitted.WriteIdsBySpan };
-                }
-                catch (GpuValidationException) { } // without span maps the source still shows, only without node highlighting
-                maps = (maps ?? new()) with { AttributeDeclarations = p.Attributes };
-                var replacement = GpuDsl.Compile(text, k.Id, k.Stage, options: maps, resources: GpuSceneDepth.Resources(p));
-                var candidate = p with { Kernels = p.Kernels.Select(x => x.Id == k.Id ? replacement : x).ToList() };
-                var errors = GpuCompiler.Validate(candidate).Where(d => d.KernelId == k.Id).ToList();
-                if (errors.Count > 0) throw new GpuValidationException(errors);
-                state.Drafts.Remove(k.Id);
-                return state with { Program = candidate };
-            }
-            catch (GpuValidationException e)
-            {
-                state.Drafts[k.Id] = new(text, e.Diagnostics.Select(d => d with { KernelId = d.KernelId ?? k.Id }).ToList());
-                return state;
-            }
-        }
-        if (edit.Action == "draft")
-        {
-            state.Drafts[k.Id] = new(edit.Text ?? "", [new("UnappliedText", "Text draft has not been applied.", k.Id)]);
-            return state;
-        }
-        if (edit.Action == "discard-draft") { state.Drafts.Remove(k.Id); return state; }
-        if (edit.Action == "add")
-        {
-            var n = edit.Node ?? throw new ArgumentException("Node required.");
-            if (GpuGroupCards.Is(n.Op)) throw new ArgumentException("A Graph Group is added with group-add.");
-            if (k.Nodes.Any(n2 => n2.Id == n.Id)) throw new ArgumentException("Duplicate node ID.");
-            k.Nodes.Add(n);
-            state.Positions[Key(k.Id, n.Id)] = edit.Position ?? new(60 + k.Nodes.Count * 30, 60 + k.Nodes.Count * 40);
-        }
-        else if (edit.Action == "remove")
-        {
-            // The outputs of a Graph Group go with its card.
-            var gone = k.Nodes.Where(n => n.Id == edit.NodeId || n.Op == GpuOp.GroupOutput && n.Inputs.Contains(edit.NodeId!)).Select(n => n.Id).ToHashSet(StringComparer.Ordinal);
-            if (!gone.Contains(edit.NodeId!)) throw new ArgumentException("Node not found.");
-            k.Nodes.RemoveAll(n => gone.Contains(n.Id));
-            foreach (var n in k.Nodes)
-                for (var i = 0; i < n.Inputs.Count; i++) if (gone.Contains(n.Inputs[i])) n.Inputs[i] = "";
-            k.Writes.RemoveAll(w => gone.Contains(w.Value));
-            state.Positions.Remove(Key(k.Id, edit.NodeId!));
-        }
-        else if (edit.Action == "update")
-        {
-            var n = edit.Node ?? throw new ArgumentException("Node required.");
-            var index = k.Nodes.FindIndex(n2 => n2.Id == n.Id);
-            if (index < 0) throw new ArgumentException("Node not found.");
-            k.Nodes[index] = n;
-        }
-        else if (edit.Action == "move")
-        {
-            if (!k.Nodes.Any(n => n.Id == edit.NodeId)) throw new ArgumentException("Node not found.");
-            state.Positions[Key(k.Id, edit.NodeId!)] = edit.Position ?? throw new ArgumentException("Position required.");
-        }
-        else if (edit.Action == "connect" || edit.Action == "disconnect")
-        {
-            var n = k.Nodes.Single(n => n.Id == edit.NodeId);
-            var descriptor = GpuOperationRegistry.Describe(n.Op);
-            if (edit.Input < 0 || edit.Input >= descriptor.MaxInputs) throw new ArgumentException("Input index out of range.");
-            if (edit.Action == "connect")
-            {
-                if (!k.Nodes.Any(s => s.Id == edit.SourceId)) throw new ArgumentException("Source not found.");
-                bool Reaches(string id, HashSet<string> visited) => id == n.Id ||
-                    visited.Add(id) && k.Nodes.Single(s => s.Id == id).Inputs
-                        .Where(s => k.Nodes.Any(x => x.Id == s)).Any(s => Reaches(s, visited));
-                if (Reaches(edit.SourceId!, [])) throw new ArgumentException("Connections must be acyclic.");
-            }
-            while (n.Inputs.Count <= edit.Input) n.Inputs.Add("");
-            n.Inputs[edit.Input] = edit.Action == "disconnect" ? "" : edit.SourceId!;
-            if (n.Op == GpuOp.Choose && GpuSelect.TypeOf(k, n, edit.Input, edit.Action == "connect"
-                    ? k.Nodes.Single(candidate => candidate.Id == edit.SourceId).Type : null) is var chosen && chosen != n.Type)
-                k.Nodes[k.Nodes.FindIndex(candidate => candidate.Id == n.Id)] = GpuSelect.WithType(n, chosen);
-            else if (edit.Action == "connect" && n.Op == GpuOp.Reroute && edit.Input == 0)
-            {
-                var source = k.Nodes.Single(candidate => candidate.Id == edit.SourceId);
-                var nodeIndex = k.Nodes.FindIndex(candidate => candidate.Id == n.Id);
-                k.Nodes[nodeIndex] = n with { Type = source.Type };
-            }
-        }
-        else if (edit.Action == "write")
-        {
-            var w = edit.Write ?? throw new ArgumentException("Attribute write required.");
-            var index = k.Writes.FindIndex(w2 => w2.Id == w.Id);
-            if (index < 0) k.Writes.Add(w); else k.Writes[index] = w;
-        }
-        else if (edit.Action == "write-remove") k.Writes.RemoveAll(w => w.Id == edit.NodeId);
-        else throw new ArgumentException("Unknown GPU edit action.");
-        return state;
-    }
-
-    public static string Key(string kernel, string node) => kernel + "/" + node;
     public static CompiledGpuProgram Compile(GpuEditorState state)
     {
         if (Diagnostics(state) is { Count: > 0 } errors) throw new GpuValidationException(errors);
@@ -776,15 +381,6 @@ public static class GpuParticleEditorService
 
     public static bool ResourcePlanRuntimeSupported(GpuEditorState state) => state.ResourcePlanDraft is null ||
         state.Fluid2D is { } fluid && Fluid2DCompiler.IsBuiltInPlan(state.ResourcePlanDraft, fluid);
-
-    private static string ValidateCustomAttributeId(string? raw)
-    {
-        var id = raw?.Trim() ?? "";
-        if (string.IsNullOrEmpty(id) || id.Length > 64 || id.Any(char.IsControl) || char.IsDigit(id[0]) ||
-            id.Any(c => !char.IsLetterOrDigit(c) && c != '_'))
-            throw new ArgumentException("Attribute name must be a valid identifier (letters, digits, underscore, not starting with a digit).");
-        return id;
-    }
 
     public static async Task WriteAtomicAsync(string destination, string source)
     {

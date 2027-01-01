@@ -440,8 +440,6 @@
                     {"id":"renderStep","kind":"RenderSprite","kernel":null,"resource":null}
                   ]
                 },
-                "positions": {},
-                "drafts": {},
                 "resourceAssetPaths": {},
                 "rendererSettings": {"renderStep":{"material":"builtin:default-sprite-alpha","sizeScale":1,"spriteAnimation":null,"spriteComposition":null,"renderer":"Sprite"}},
                 "fluid2D": {

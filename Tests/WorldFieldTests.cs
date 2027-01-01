@@ -512,14 +512,6 @@ internal static partial class WorldFieldTests
             "A read of a Field outside the table is rejected.");
         Expect(() => SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(WithGpuReader(GraphLayers.StripLayers(Crystal())))), "World Field graph is empty");
 
-        // An edit of the GPU particle keeps the names of the Fields.
-        var workspace = new LiberaFx.ViewModels.Graph.GraphWorkspaceViewModel(new LiberaFx.Models.Commands.UndoRedoManager());
-        workspace.InitializeFromSnapshot(graph);
-        var gpuNode = graph.Nodes.Single(node => node.KindDomain == "GpuParticle");
-        var names = workspace.WorldFieldNames();
-        GpuParticleEditorService.Apply(workspace, gpuNode.Id, [new() { Action = "capacity", Capacity = 77 }]);
-        Require(names.Count > 0 && workspace.WorldFieldNames().SequenceEqual(names), $"The Field list survives GPU edits (after: {string.Join(", ", workspace.WorldFieldNames())}).");
-
         // A GPU-only effect still gets a CPU world (no systems) that collects and packs the Field.
         var gpuOnly = graph with { Nodes = graph.Nodes.Where(node => !CpuParticleSchema.IsContainer(node.Kind)).ToArray() };
         var gpuOnlyPackage = SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(gpuOnly));

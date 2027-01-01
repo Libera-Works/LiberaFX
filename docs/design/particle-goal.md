@@ -22,7 +22,7 @@ Status: implemented for CPU and GPU particles (#99, part of #93). Decisions agre
 
 ### GPU particles
 
-- Goals are **named custom attributes** declared in the GPU workspace (`attribute-add`): `Target` (Float3), `TargetColor` (Float4), `Home` (Float3). The names are conventions; only `Home` has a rule.
+- Goals are **named custom attributes** declared by the **Set Attribute** cards of the Particle: `Target` (Float3), `TargetColor` (Float4), `Home` (Float3). The names are conventions; only `Home` has a rule.
 - A declared Float3 `Home` that the Spawn kernel does not write records the final Spawn position (after emitter shapes and the emitter matrix), or the emitter position when Spawn does not move the particle (`GpuGoalLowering.RecordHome`).
 
 ## 3. Motion

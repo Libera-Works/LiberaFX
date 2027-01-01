@@ -310,8 +310,7 @@ public sealed partial class GraphWorkspaceViewModel
                     ? localization.GetNodeLabel(owner.DisplayNameKey, node.Name) // the name the stack shows
                 : node.Name;
             Breadcrumbs.Add(new GraphBreadcrumb(name, depth + 1, GraphLayers.IsHidden(node.Kind) ? Models.Appearance.EditorIcon.Group : icon,
-                IsLayer: GraphLayers.IsLayer(node.Kind),
-                GpuNode: LiberaFx.Services.Gpu.GpuParticleEditorService.IsGpu(node.Kind) ? node.Id : null));
+                IsLayer: GraphLayers.IsLayer(node.Kind)));
             graph = node.ChildGraph!;
         }
         if (_navigationSpecializedNode is { } specializedId)
@@ -397,19 +396,6 @@ public sealed partial class GraphWorkspaceViewModel
     }
 
     public static void ValidateSnapshot(GraphSnapshot snapshot) => GraphValidator.Validate(snapshot);
-
-    private void PublishGpuChanges()
-    {
-        var current = GpuProgramDeliveryService.Containers(CreateSnapshot()).ToDictionary(n => n.Id,
-            n => n.Parameters?.FirstOrDefault(p => p.Id == GpuParticleEditorService.ParameterId)?.Value.GetRawText() ?? "{}");
-        var changed = _publishedGpuStates.Keys.Concat(current.Keys).Distinct().Where(id =>
-            _publishedGpuStates.GetValueOrDefault(id) != current.GetValueOrDefault(id)).ToArray();
-        _publishedGpuStates = current;
-        foreach (var id in changed)
-        {
-            NotifyGpuProgramChanged(id);
-        }
-    }
 
     private static void ValidateSnapshot(GraphSnapshot snapshot, HashSet<Guid> allIds, int depth, GraphNodeKind? parent)
     {

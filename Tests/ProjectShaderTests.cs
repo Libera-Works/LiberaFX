@@ -360,20 +360,18 @@ internal static class ProjectShaderTests
         particle = gpu.Id;
         GpuNode Node(string id, GpuOp op, GpuType type, params string[] inputs) => new() { Id = id, Op = op, Type = type, Inputs = [.. inputs] };
         GpuNode Number(string id, double value) => Node(id, GpuOp.Constant, GpuType.Float) with { Value = [value] };
-        GpuEdit Add(GpuNode node) => new() { Action = "add", KernelId = "update", Node = node };
         var step = project ? (GpuOperatorNames.TryParse("studio.nodes.fx/Step", out var found, out var problem) ? found : throw new InvalidOperationException(problem)) : GpuOp.Smoothstep;
-        var update = GpuParticleEditorService.ReadProgram(workspace.CreateSnapshot().Nodes.Single(node => node.Id == gpu.Id)).Kernels.Single(kernel => kernel.Id == "update");
-        GpuParticleEditorService.Apply(workspace, gpu.Id, [
-            .. update.Writes.Select(write => new GpuEdit { Action = "write-remove", KernelId = "update", NodeId = write.Id }),
-            .. Enumerable.Reverse(update.Nodes).Select(node => new GpuEdit { Action = "remove", KernelId = "update", NodeId = node.Id }),
-            Add(Node("age", GpuOp.ReadAttribute, GpuType.Float) with { Attribute = "Age" }), Add(Number("from", 0.1)), Add(Number("to", 0.9)),
-            Add(Number("two", 2)), Add(Number("half", 0.5)), Add(Number("one", 1)),
-            Add(Node("faster", GpuOp.Mul, GpuType.Float, "age", "two")), Add(Node("slower", GpuOp.Mul, GpuType.Float, "age", "half")),
-            Add(Node("lanes", GpuOp.Compose, GpuType.Float4, "age", "faster", "slower", "one")),
-            Add(Node("curve", step, GpuType.Float, "from", "to", "age")), Add(Node("curves", step, GpuType.Float4, "from", "to", "lanes")),
-            new() { Action = "write", KernelId = "update", Write = new("turn", "Rotation", "curve") },
-            new() { Action = "write", KernelId = "update", Write = new("tint", "Color", "curves") }
-        ], requireValid: true);
+        GpuParticleEditorService.ChangeProgram(workspace, gpu.Id, program => program.With(program.Kernels.Single(kernel => kernel.Id == "update") with
+        {
+            Nodes =
+            [
+                Node("age", GpuOp.ReadAttribute, GpuType.Float) with { Attribute = "Age" }, Number("from", 0.1), Number("to", 0.9), Number("two", 2), Number("half", 0.5), Number("one", 1),
+                Node("faster", GpuOp.Mul, GpuType.Float, "age", "two"), Node("slower", GpuOp.Mul, GpuType.Float, "age", "half"),
+                Node("lanes", GpuOp.Compose, GpuType.Float4, "age", "faster", "slower", "one"),
+                Node("curve", step, GpuType.Float, "from", "to", "age"), Node("curves", step, GpuType.Float4, "from", "to", "lanes")
+            ],
+            Writes = [new("turn", "Rotation", "curve"), new("tint", "Color", "curves")]
+        }));
         return SpawnableGroupPackage.Compile(workspace.CreateSnapshot());
     }
 

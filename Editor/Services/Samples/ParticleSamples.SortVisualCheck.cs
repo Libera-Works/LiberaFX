@@ -97,8 +97,7 @@ public static partial class ParticleSamples
         var state = GpuParticleEditorService.ReadState(node);
         state = state with
         {
-            Program = state.Program with { Id = "sortPair", Capacity = 2, InitialBurst = 2, SpawnRate = 0, Kernels = [spawn, update] },
-            Drafts = []
+            Program = state.Program with { Id = "sortPair", Capacity = 2, InitialBurst = 2, SpawnRate = 0, Kernels = [spawn, update] }
         };
         var box = new List<(string Id, string Type, object Value)>(settings)
         {

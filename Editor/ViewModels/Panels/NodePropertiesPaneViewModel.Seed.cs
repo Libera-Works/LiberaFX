@@ -49,29 +49,8 @@ public sealed partial class NodePropertiesPaneViewModel
         }
     }
 
-    /// <summary>The Seed of a GPU Particle, which lives in its GPU state (a CPU Particle's is an ordinary parameter).</summary>
-    public bool HasGpuSeed => _node is { } node && GpuParticleEditorService.IsGpu(node.Definition.Kind) && SystemSeedNumbers.IsSystem(node.Definition.Kind) &&
-        _graph.Nodes.Contains(node);
-    public bool CanEditGpuSeed => HasGpuSeed && !_graph.IsReadOnly && !_node!.IsLocked;
-
-    public string GpuSeed
-    {
-        get => HasGpuSeed ? SystemSeedNumbers.Read(_node!.Parameters, _node.Id, _node.Definition.Kind).ToString(CultureInfo.InvariantCulture) : "";
-        set
-        {
-            if (!CanEditGpuSeed || value == GpuSeed) return;
-            if (uint.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed) && seed < 1u << 24)
-                GpuParticleEditorService.Apply(_graph, _node!.Id, [new() { Action = "seed", Seed = seed }]);
-            else _graph.ReportStatus(LocalizationService.Shared.Get("Seed.System.Invalid"));
-            OnPropertyChanged(nameof(GpuSeed));
-        }
-    }
-
     private void RaiseSystemSeedChanged()
     {
-        OnPropertyChanged(nameof(HasGpuSeed));
-        OnPropertyChanged(nameof(CanEditGpuSeed));
-        OnPropertyChanged(nameof(GpuSeed));
         OnPropertyChanged(nameof(SeedNote));
     }
 

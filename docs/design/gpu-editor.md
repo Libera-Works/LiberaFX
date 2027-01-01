@@ -10,10 +10,10 @@ What the compiler makes, and what the services and MCP read:
 CPU node kind GpuParticle has stable built-in type GUID
 57980d8e-701f-443c-91f6-8db56a09d2fc, no numeric ports, KindDomain=GpuParticle.
 Its node parameter gpuState (type gpuState) holds:
-  { program, positions:{"kernelId/nodeId":{x,y}}, drafts,
-    resourceAssetPaths:{"resourceId":"engine asset object path"} }
+  { program, resourceAssetPaths:{"resourceId":"engine asset object path"} }
+and, for a fluid, its settings, its resource plan and who uses its picture.
 The program is portable LiberaFx.Converter.Gpu.GpuProgram. Asset paths are UI metadata,
-never portable IR. Node GUID, IR, layout and failed drafts participate in
+never portable IR. Node GUID and IR participate in
 save/load/copy/paste and CPU Undo/Redo. Multiple containers are independently
 edited by GUID, not a global editor registry. New nodes persist actual starter IR.
 Authoring state is bounded to 8 MiB; Core program/DSL limits also apply.
@@ -39,10 +39,6 @@ Metadata is Core GpuExportMetadata, including the contentHash of what runs, flow
 dispatch sizes and the bytes of a particle. LGPK packets
 come unmodified from Core SerializeLittleEndian. This delivery is still a
 SourceExport DTO; engine adapters must explicitly implement/verify execution.
-GraphWorkspaceViewModel.GpuProgramChanged(sender,nodeGuid) fires only for changed
-GPU containers after committed history changes (including undo/redo/deletion).
-Request a fresh ROOT snapshot and use its sequence; a missing GUID means removal.
-It is not an automatic network send or runtime-status claim.
 GraphWorkspaceViewModel.GpuEditorRequested opens the screen of a fluid by node GUID.
 
 Live preview sends the GPU programs inside the compiled .lfxp package (see
@@ -54,12 +50,12 @@ MCP tools (active graph, UI dispatcher, DTO JSON):
   gpu_compile (includeSource opt-in), gpu_export_source (explicit source request)
   gpu_export_bundle (explicit source/metadata/LGPK delivery), gpu_open_workspace
   gpu_runtime_status (actual selected engine feedback, not source export)
-Apply-plan requireValid rejects the whole plan on diagnostics. Text parse failure
-with requireValid=false preserves original IR plus its persisted erroneous draft.
+The edits of gpu_apply_plan are those of the fluid's screen (FluidEditing). One that cannot be
+read refuses the whole plan; requireValid also refuses a plan with which the fluid does not compile.
 No tool publishes files or sends unrecognized engine commands.
 
 Validation:
   dotnet run --project Tests\CommentImageSmokeTests.csproj -- --gpu-editor
 Includes the program of a GPU particle through its service (typed graph and text, snapshot persistence, stable IDs,
-failed drafts, undo/redo, atomic plans, Problems of a node, offline export), the screens of the fluids, the way
+undo/redo, Problems of a node, offline export), the plans of a fluid, the screens of the fluids, the way
 between a graph and its special screens, and the gestures of a graph.

@@ -70,7 +70,7 @@ internal static class PreviewVisibilityTests
         var (fluids, producer) = LocalFieldTestGraphs.AddFluid(workspace);
         var drawn = workspace.CreateDirectRibbonNode([new("assetPath", "string", JsonSerializer.SerializeToElement("/Game/LiberaTests/UnusedTexture.UnusedTexture"))], out var ribbon);
         Require(workspace.TryConnectNodes(workspace.CreateNode(new("RibbonPointList")), drawn, out _, targetPortId: RibbonRendererSchema.PointsPin(ribbon)), "The ribbon needs points.");
-        GpuParticleEditorService.Apply(fluids, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(ribbon, "assetPath") }], requireValid: true);
+        FluidEditing.Apply(fluids, producer.Id, [new() { Action = "fluid-consumer-bind", GeneratedConsumer = new(ribbon, "assetPath") }], requireValid: true);
         var graph = RibbonTestGraphs.Direct(workspace.CreateSnapshot());
         var package = Compile(graph, [ribbon], None);
         Require(Programs(package)["generatedDrawBindings"] is null, "No picture for a draw that is hidden.");

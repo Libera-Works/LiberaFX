@@ -320,10 +320,6 @@ internal static class ParticleSpriteAnimationTests
                     Require(GpuParticleEditorService.ReadState(graph.GetNode(id)).RendererSettings[flow.Id].Renderer == GpuSpriteRenderer.Sprite &&
                         GpuRenderGraph.Renderer(graph.GetNode(id).ChildGraph, flow.Id)?.Kind == GpuRenderGraph.SpriteRendererKind,
                         "Applying a sprite animation keeps the GPU Sprite renderer.");
-                    GpuParticleEditorService.Apply(graph, id, [new() { Action = "renderer", NodeId = flow.Id, SizeScale = 2 }]);
-                    var disabled = GpuParticleEditorService.ReadState(graph.GetNode(id)).RendererSettings[flow.Id];
-                    Require(layered ? disabled.SpriteComposition is not null : disabled.SpriteAnimation is not null,
-                        "Changing GPU renderer settings discarded the authored animation.");
                     var legacyPackage = SpawnableGroupPackage.Compile(graph.CreateSnapshot());
                     using (var legacy = JsonDocument.Parse(legacyPackage.RootGpuPrograms))
                     {
@@ -334,7 +330,6 @@ internal static class ParticleSpriteAnimationTests
                     }
                     if (directory is not null && !layered)
                         File.WriteAllBytes(Path.Combine(directory, "gpu-disabled.lfxp"), SpawnableGroupPackageBinary.Serialize(legacyPackage));
-                    Require(graph.History.Undo() && GraphSnapshot.ContentEquals(after, graph.CreateSnapshot()), "GPU animation toggle did not undo.");
                 }
                 LibraryFlow(graph, graph.GetNode(id), layered);
             }

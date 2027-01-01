@@ -47,24 +47,16 @@ internal static class ParticleSamplesTests
         })]
     };
 
-    // #472: a card that is only moved, on any level and inside a GPU program too, leaves the exported file as it was.
+    // #472: a card that is only moved, on any level, leaves the exported file as it was.
     private static GraphSnapshot Moved(GraphSnapshot graph) => graph with
     {
         Nodes = [.. graph.Nodes.Select(node => node with
         {
             X = node.X + 137,
             Y = node.Y + 91,
-            ChildGraph = node.ChildGraph is { } child ? Moved(child) : null,
-            Parameters = node.Parameters is null ? null : [.. node.Parameters.Select(parameter => parameter.Id == GpuParticleEditorService.ParameterId ? Moved(parameter) : parameter)]
+            ChildGraph = node.ChildGraph is { } child ? Moved(child) : null
         })]
     };
-
-    private static NodeParameterSnapshot Moved(NodeParameterSnapshot parameter)
-    {
-        var state = System.Text.Json.Nodes.JsonObject.Create(parameter.Value)!;
-        foreach (var (_, place) in state["positions"]!.AsObject()) place!["x"] = place["x"]!.GetValue<double>() + 137;
-        return parameter with { Value = JsonSerializer.SerializeToElement(state) };
-    }
 
     // #503: without an Engine Material, which no bundled sample can bring, a decal is a flat square in every engine.
     // The squares of GpuDecalLights are meant: a floor of lights.

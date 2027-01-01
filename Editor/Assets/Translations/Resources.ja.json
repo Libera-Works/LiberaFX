@@ -32,7 +32,6 @@
   "Resources.InvalidImage": "8192 × 8192以内の有効なPNGまたはJPEGを選んでください。",
   "Resources.FileTooLarge": "リソースのプレビューは16 MiBまでです。",
   "Resources.Target": "割り当て先",
-  "Resources.GpuTarget": "GPU Texture2D: {0}",
   "Resources.RenderTarget": "描画アセット: {0}",
   "Resources.MaterialTarget": "マテリアルスロット {0}・テクスチャ: {1}（関連 {2}・インデックス {3}）",
   "Resources.FileChanged": "読み込み中にプレビューファイルが変更されました。更新して再選択してください。",

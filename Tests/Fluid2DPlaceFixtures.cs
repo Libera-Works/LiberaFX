@@ -121,8 +121,8 @@ internal static class Fluid2DPlaceFixtures
         {
             var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
             var (fluidGraph, fluid) = LocalFieldTestGraphs.AddFluid(graph);
-            GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new() { Action = "fluid-renderer", SizeScale = 1 }], requireValid: true);
-            GpuParticleEditorService.Apply(fluidGraph, fluid.Id, [new()
+            FluidEditing.Apply(fluidGraph, fluid.Id, [new() { Action = "fluid-renderer", SizeScale = 1 }], requireValid: true);
+            FluidEditing.Apply(fluidGraph, fluid.Id, [new()
             {
                 Action = "fluid-settings",
                 Fluid2D = water with

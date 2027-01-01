@@ -185,11 +185,7 @@ public static class ResourceWorkspaceTests
     {
         var graph = new GraphWorkspaceViewModel(new UndoRedoManager());
         var texture = Texture();
-        var modelAsset = new EngineAsset("/Game/Meshes/Model.Model", "Model", "model", "Unreal",
-            Materials: [new(0, "/Game/Materials/M.M", "M", [
-                new("First", "texture", JsonSerializer.SerializeToElement("/Game/Textures/Old.Old")),
-                new("Second", "texture", JsonSerializer.SerializeToElement("/Game/Textures/Old.Old"))])]);
-        var node = RenderNodeAuthoring.CreateModel(graph, modelAsset);
+        var node = RenderNodeAuthoring.CreateModel(graph, TwoTextures());
         var before = graph.CreateSnapshot();
         try { RenderNodeAuthoring.AssignAsset(graph, node, texture); throw new Exception("Wrong resource class accepted."); }
         catch (ArgumentException) { }
@@ -214,6 +210,11 @@ public static class ResourceWorkspaceTests
         }
         catch (ArgumentException) { }
     }
+
+    private static EngineAsset TwoTextures() => new("/Game/Meshes/Model.Model", "Model", "model", "Unreal",
+        Materials: [new(0, "/Game/Materials/M.M", "M", [
+            new("First", "texture", JsonSerializer.SerializeToElement("/Game/Textures/Old.Old")),
+            new("Second", "texture", JsonSerializer.SerializeToElement("/Game/Textures/Old.Old"))])]);
 
     private static void VerifyEngineWindow()
     {
@@ -248,13 +249,12 @@ public static class ResourceWorkspaceTests
             VerifyOwnedEngineWindow(main);
             Connect(peer);
             var graph = main.RequireGraph();
-            var gpu = GpuParticleEditorService.Create(graph);
-            // Two texture resources (e.g. sampled in kernels): the browser must ask which one to bind.
-            var resource = new LiberaFx.Converter.Gpu.ResourceDeclaration { Id = "firstTexture", Kind = LiberaFx.Converter.Gpu.ResourceKind.Texture2D };
-            GpuParticleEditorService.Apply(graph, gpu.Id, [
-                new() { Action = "resource", Resource = resource, AssetPath = "builtin:white" },
-                new() { Action = "resource", Resource = resource with { Id = "otherTexture" }, AssetPath = "builtin:white" }]);
-            graph.SelectNode(gpu);
+            // Two texture slots: the browser must ask which one to bind.
+            var draw = RenderNodeAuthoring.CreateModel(graph, TwoTextures());
+            string Slot(string name) => graph.GetNode(draw.Id).GetParameterValue(draw.Definition.Parameters.Single(parameter => parameter.Id == Target(name).Id)).GetString()!;
+            ResourceAssignmentTarget Target(string name) => ResourceAssignment.Targets(graph.GetNode(draw.Id), Texture()).Single(target => target.Label.Contains(name, StringComparison.Ordinal));
+            var old = Slot("Second");
+            graph.SelectNode(draw);
             using var browser = new EngineAssetsWindowViewModel(main);
             var window = new EngineAssetsWindow { DataContext = browser };
             var host = new Window { Content = window, Width = 1200, Height = 800 };
@@ -268,17 +268,13 @@ public static class ResourceWorkspaceTests
                 var picker = window.FindControl<ComboBox>("AssignmentTargetPicker")!;
                 Require(browser.AssignmentTargets.Count == 2 && browser.SelectedAssignmentTarget is null &&
                         picker.SelectedItem is null && !button.IsEffectivelyEnabled,
-                    "Multiple GPU resources must not silently select their first entry.");
-                picker.SelectedItem = browser.AssignmentTargets.Single(target => target.Id == "otherTexture");
+                    "Several texture slots must not silently select their first entry.");
+                picker.SelectedItem = browser.AssignmentTargets.Single(target => target.Id == Target("Second").Id);
                 Dispatcher.UIThread.RunJobs();
                 Require(button.IsEffectivelyEnabled, "An explicit resource choice must enable assignment.");
                 new ButtonAutomationPeer(button).GetProvider<IInvokeProvider>()!.Invoke();
-                var state = GpuParticleEditorService.ReadState(graph.GetNode(gpu.Id));
-                Require(state.ResourceAssetPaths["otherTexture"] == Texture().Path &&
-                        state.ResourceAssetPaths[resource.Id] == "builtin:white", "Only the explicitly selected GPU binding may change.");
-                Require(graph.History.Undo() &&
-                        GpuParticleEditorService.ReadState(graph.GetNode(gpu.Id)).ResourceAssetPaths["otherTexture"] == "builtin:white",
-                    "GPU resource assignment must be undoable.");
+                Require(Slot("Second") == Texture().Path && Slot("First") == old, "Only the explicitly selected texture slot may change.");
+                Require(graph.History.Undo() && Slot("Second") == old, "The assignment of a texture must be undoable.");
                 browser.SelectedAsset = null;
                 Require(browser.Thumbnail is null && browser.AssignmentTargets.Count == 0 && !browser.CanAssign,
                     "Clearing an asset selection must clear stale previews and assignment actions.");
