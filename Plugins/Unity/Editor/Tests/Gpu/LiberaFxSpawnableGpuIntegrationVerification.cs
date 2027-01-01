@@ -28,7 +28,6 @@ namespace LiberaFx.Unity.Editor
         private static LiberaGpuParticleRuntime zeroDeltaRuntime, rootGpuRuntimeAtEnd;
         private static LiberaGpuParticle[] zeroDeltaBaseline, pausedParticles;
         private static int zeroDeltaDispatchCount, zeroDeltaDrawCount, rootGpuDispatchCountBeforeEnd;
-        private static string finiteGpuNodeId, rootGpuNodeId;
         private static int phase, afterFrame, errors;
         private static double deadline, phaseStart;
         private static bool releasedFiniteTimeScale, requestedFinish;
@@ -47,19 +46,9 @@ namespace LiberaFx.Unity.Editor
                 Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Already in Play Mode.");
                 Require(!Directory.Exists(AssetFolder), "GPU verification asset folder already exists; refusing to overwrite it.");
                 var scopePackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_SCOPE_PACKAGE");
-                var scopeIds = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_SCOPE_IDS");
                 var rootPackage = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_PACKAGE");
-                var rootNodeId = RequiredEnvironmentPath("LIBERAFX_UNITY_GPU_ROOT_NODE_ID");
-                foreach (var path in new[] { scopePackage, scopeIds, rootPackage,
-                    rootNodeId })
+                foreach (var path in new[] { scopePackage, rootPackage })
                     Require(File.Exists(path), "GPU verification input is missing: " + path);
-
-                var ids = JsonUtility.FromJson<GpuFixtureIdentities>(File.ReadAllText(scopeIds));
-                Require(ids != null && IsGuid(ids.gpuNodeId),
-                    "Finite GPU fixture identity file is invalid.");
-                finiteGpuNodeId = ids.gpuNodeId;
-                rootGpuNodeId = File.ReadAllText(rootNodeId).Trim();
-                Require(IsGuid(rootGpuNodeId), "Root GPU node identity is invalid.");
 
                 proof.Clear();
                 proof.Add("Unity: " + Application.unityVersion);
@@ -98,14 +87,6 @@ namespace LiberaFx.Unity.Editor
             {
                 Require(SystemInfo.graphicsDeviceType == GraphicsDeviceType.Direct3D11,
                     "GPU Spawnable verification requires a D3D11 device.");
-                var ids = JsonUtility.FromJson<GpuFixtureIdentities>(
-                    File.ReadAllText(Environment.GetEnvironmentVariable("LIBERAFX_UNITY_GPU_SCOPE_IDS")));
-                finiteGpuNodeId = ids.gpuNodeId;
-                rootGpuNodeId = File.ReadAllText(
-                    Environment.GetEnvironmentVariable("LIBERAFX_UNITY_GPU_ROOT_NODE_ID")).Trim();
-                Require(IsGuid(finiteGpuNodeId) && IsGuid(rootGpuNodeId),
-                    "GPU fixture identities could not be restored after domain reload.");
-
                 hostEvents.Clear();
                 errors = 0;
                 phase = 0;
@@ -326,18 +307,7 @@ namespace LiberaFx.Unity.Editor
             tints.arraySize = 1;
             tints.GetArrayElementAtIndex(0).stringValue = "_Color";
 
-            var programs = settings.FindProperty("gpuPrograms");
-            programs.arraySize = 2;
-            SetGpuBinding(programs.GetArrayElementAtIndex(0), finiteGpuNodeId);
-            SetGpuBinding(programs.GetArrayElementAtIndex(1), rootGpuNodeId);
             settings.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void SetGpuBinding(SerializedProperty binding, string nodeId)
-        {
-            binding.FindPropertyRelative("nodeId").stringValue = nodeId;
-            // A sprite's textures come through its material: no simulation textures here.
-            binding.FindPropertyRelative("textures").arraySize = 0;
         }
 
         private static LiberaGpuParticleRuntime[] ActiveGpuRuntimes() =>
@@ -384,7 +354,6 @@ namespace LiberaFx.Unity.Editor
             return path;
         }
 
-        private static bool IsGuid(string value) => Guid.TryParse(value, out _);
 
         private static void OnLog(string message, string stack, LogType type)
         {
@@ -432,10 +401,5 @@ namespace LiberaFx.Unity.Editor
             LiberaVerification.End(error == null ? 0 : 1);
         }
 
-        [Serializable]
-        private sealed class GpuFixtureIdentities
-        {
-            public string gpuNodeId;
-        }
     }
 }

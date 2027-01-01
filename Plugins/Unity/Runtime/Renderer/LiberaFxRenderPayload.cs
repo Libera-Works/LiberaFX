@@ -16,7 +16,6 @@ namespace LiberaFx.Unity
         private readonly LiberaFxTextureBinding[] textureFiles = Array.Empty<LiberaFxTextureBinding>();
         private readonly Dictionary<string, LiberaFxUnityMaterialBinding> materials;
         private readonly Dictionary<string, Dictionary<string, string>> materialPropertyMappings;
-        private readonly Dictionary<string, LiberaFxUnityGpuProgramBinding> gpuPrograms;
         internal string effectName = ""; // in the log line about a changed node pack (#327)
 
         public LiberaFxUnityBindingLookup(LiberaFxUnityBindingAsset source, LiberaFxEffectAsset packageAsset = null)
@@ -24,7 +23,6 @@ namespace LiberaFx.Unity
             renderAssets = new Dictionary<string, LiberaFxUnityRenderAssetBinding>(StringComparer.Ordinal);
             materials = new Dictionary<string, LiberaFxUnityMaterialBinding>(StringComparer.Ordinal);
             materialPropertyMappings = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
-            gpuPrograms = new Dictionary<string, LiberaFxUnityGpuProgramBinding>(StringComparer.Ordinal);
             if (packageAsset != null)
             {
                 AddRenderAssets(packageAsset.AutoResolvedAssets, allowOverride: true, skipEmptyAsset: true);
@@ -36,13 +34,6 @@ namespace LiberaFx.Unity
             if (!source) return;
             AddRenderAssets(source.RenderAssets, allowOverride: true, skipEmptyAsset: false, rejectDuplicatesInBatch: true);
             AddMaterials(source.Materials, allowOverride: true, skipMissingMaterial: false, rejectDuplicatesInBatch: true);
-            foreach (var binding in source.GpuPrograms ?? Array.Empty<LiberaFxUnityGpuProgramBinding>())
-            {
-                if (binding == null || !TryCanonicalGuid(binding.nodeId, out var key) ||
-                    gpuPrograms.ContainsKey(key))
-                    throw new InvalidOperationException("Unity GPU bindings contain an invalid or duplicate node GUID.");
-                gpuPrograms.Add(key, binding);
-            }
         }
 
         // #141: whether an engine asset (LIBERA_ENGINE_ASSET_* kind) resolves, and adding one a transferred package

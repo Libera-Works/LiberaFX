@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -13,7 +12,7 @@ namespace LiberaFx.Unity.Editor
     /// Assets) and plays: it is seen, Stop takes it away, and Play shows it again. GpuFireworks: GPU particles whose children start where
     /// they end. No binding asset is made for them (#509), as in a first try. GpuFluidVelocity: GPU particles in a Fluid 2D. GpuRibbonDust: GPU and CPU particles in one effect.
     /// Then another package takes the place of the file while the component stays as it is, and last a binding asset that somebody made for an older
-    /// version of the effect (saved with the spawn rate and the size that a binding had until 2027-01-01, and a texture that nothing reads any more) does no harm.
+    /// version of the effect (saved with the GPU Programs that it had until 2027-01-01) does no harm.
     /// As Unreal's Libera.Runtime.ConvertedPackages. Fixtures: Tests/Fixtures/converted-effects.txt, written by regen-fixtures.py; set
     /// LIBERAFX_UNITY_CONVERTED_FIXTURES. Exits the Editor (0 = pass).
     /// </summary>
@@ -84,7 +83,7 @@ namespace LiberaFx.Unity.Editor
                 var owner = new GameObject("Converted package");
                 owner.SetActive(false);
                 effect = owner.AddComponent<LiberaFxEffect>();
-                Require(effect.ConfigureForSession(asset, one.How == Start.OldBindings ? OldBindings(File.ReadAllBytes(file)) : null) == NativeResult.Ok,
+                Require(effect.ConfigureForSession(asset, one.How == Start.OldBindings ? OldBindings() : null) == NativeResult.Ok,
                     "Configure " + one.Name + ": " + effect.LastError);
                 effect.SkipUnseenDraws = false;
                 owner.SetActive(true);
@@ -93,22 +92,18 @@ namespace LiberaFx.Unity.Editor
             Play();
         }
 
-        static LiberaFxUnityBindingAsset OldBindings(byte[] package)
+        static LiberaFxUnityBindingAsset OldBindings()
         {
-            var bindings = LiberaPerViewVerification.GpuBindings(package);
-            Require(bindings && bindings.GpuPrograms.Length > 0, "The package has GPU particles to bind.");
-            var ids = bindings.GpuPrograms.Select(entry => entry.nodeId).ToArray();
-            AssetDatabase.CreateAsset(bindings, BindingsPath);
+            AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>(), BindingsPath);
             AssetDatabase.SaveAssets();
-            var saved = Regex.Replace(File.ReadAllText(BindingsPath), @"^( *)- nodeId:.*$", "$0\n$1  spawnRate: 7\n$1  sizeScale: 3", RegexOptions.Multiline);
-            Require(Regex.Matches(saved, "sizeScale: 3").Count == ids.Length, "The old asset is written as text:\n" + saved);
-            Resources.UnloadAsset(bindings);
-            File.WriteAllText(BindingsPath, saved);
+            var saved = File.ReadAllText(BindingsPath).TrimEnd();
+            Require(saved.Contains("materials:"), "The asset is written as text:\n" + saved);
+            Resources.UnloadAsset(AssetDatabase.LoadAssetAtPath<LiberaFxUnityBindingAsset>(BindingsPath));
+            File.WriteAllText(BindingsPath, saved + "\n  gpuPrograms:\n  - nodeId: 11111111-2222-3333-4444-555555555555\n    spawnRate: 7\n    sizeScale: 3\n" +
+                "    textures:\n    - resourceId: GoneFlowMap\n      texture: {fileID: 0}\n");
             AssetDatabase.ImportAsset(BindingsPath, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-            bindings = AssetDatabase.LoadAssetAtPath<LiberaFxUnityBindingAsset>(BindingsPath);
-            Require(bindings && bindings.GpuPrograms.Select(entry => entry.nodeId).SequenceEqual(ids), "An asset saved with a spawn rate and a size loads.");
-            foreach (var entry in bindings.GpuPrograms)
-                entry.textures = new[] { new LiberaGpuTextureBinding { resourceId = "GoneFlowMap", texture = Texture2D.grayTexture } };
+            var bindings = AssetDatabase.LoadAssetAtPath<LiberaFxUnityBindingAsset>(BindingsPath);
+            Require(bindings, "An asset saved with GPU Programs loads.");
             return bindings;
         }
 

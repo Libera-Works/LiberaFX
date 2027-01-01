@@ -42,13 +42,9 @@ namespace LiberaFx.Unity.Editor
             {
                 var directory = Environment.GetEnvironmentVariable("LIBERAFX_UNITY_POINT_SET_FIXTURES");
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_POINT_SET_FIXTURES.");
-                var node = File.ReadAllText(Path.Combine(directory, "gpu-point-set.node.txt")).Trim();
                 var camera = new GameObject("Point Set camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 1, -10);
                 camera.tag = "MainCamera";
-                var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-                var field = typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node } });
                 // #244: soft libraries are imported .lfxpts assets bound to the effect's slot (a lazy reference needs a
                 // persistent asset).
                 const string libraryFolder = "Assets/LiberaPointSetLibraries";
@@ -72,7 +68,7 @@ namespace LiberaFx.Unity.Editor
                     var owner = new GameObject("Sphere surface " + file);
                     owner.SetActive(false);
                     var spawned = owner.AddComponent<LiberaFxEffect>();
-                    Require(spawned.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + spawned.LastError);
+                    Require(spawned.ConfigureForSession(asset, null) == NativeResult.Ok, "Configure: " + spawned.LastError);
                     owner.SetActive(true);
                     if (soft != null)
                     {

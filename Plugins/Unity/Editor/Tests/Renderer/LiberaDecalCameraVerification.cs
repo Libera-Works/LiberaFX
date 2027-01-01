@@ -78,7 +78,7 @@ namespace LiberaFx.Unity.Editor
             var owner = new GameObject(file);
             owner.SetActive(false);
             var effect = owner.AddComponent<LiberaFxEffect>();
-            Require(effect.ConfigureForSession(asset, LiberaPerViewVerification.GpuBindings(bytes)) == NativeResult.Ok, file + ": " + effect.LastError);
+            Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, file + ": " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, file + " does not play: " + effect.LastError);
             return owner;

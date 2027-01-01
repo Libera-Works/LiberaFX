@@ -23,15 +23,8 @@ namespace LiberaFx.Unity
             var isModel = gpuProgram.IsModel;
             var isMetaball = gpuProgram.IsMetaball;
             var isDecal = gpuProgram.IsDecal;
-            // #509: the package says all that a program needs, so it plays without an entry in a binding asset. An entry may be older than the
-            // package: the size is always the package's, and a texture that the program no longer reads is passed over.
-            if (!gpuPrograms.TryGetValue(nodeId, out var configured))
-                configured = new LiberaFxUnityGpuProgramBinding { nodeId = nodeId };
             var generated = GeneratedResources(payload, index, info.resourceCount);
             var generatedIds = new HashSet<string>(generated.Select(reference => reference.resourceId), StringComparer.Ordinal);
-            var programTextures = (configured.textures ?? Array.Empty<LiberaGpuTextureBinding>())
-                .Where(texture => texture != null && Array.Exists(metadata.resources, resource => resource.id == texture.resourceId)).ToArray();
-            ValidateGpuTextures(metadata, programTextures, nodeId, generatedIds, gpuProgram);
             var materials = RendererMaterials(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_MATERIALS, renderer.materialCount);
             var textures = RendererTextures(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_TEXTURES, renderer.textureCount);
             var inputs = RendererInputs(payload, index, place, LiberaNative.LIBERA_DRAW_LIST_INPUTS, renderer.inputCount);
@@ -96,7 +89,7 @@ namespace LiberaFx.Unity
             try
             {
                 LiberaGpuParticleRuntime.ValidateSpawnableConfiguration(gpuProgram,
-                    spriteMaterial == null ? null : spriteMaterial.engineMaterial, programTextures, generatedIds);
+                    spriteMaterial == null ? null : spriteMaterial.engineMaterial, Array.Empty<LiberaGpuTextureBinding>(), generatedIds);
             }
             catch (ArgumentException error)
             {
@@ -143,7 +136,6 @@ namespace LiberaFx.Unity
                 nodeId = nodeId,
                 draws = draws, borrows = !simulates,
                 rendererId = draws ? payload.String(LiberaNative.LIBERA_GPU_STRING_RENDERER_FLOW_ID, index, place) : null,
-                textures = programTextures,
                 program = gpuProgram,
                 packageMetadata = metadata,
                 sizeScale = sizeScale,
@@ -299,29 +291,6 @@ namespace LiberaFx.Unity
             string slot, bool hasBounds, uint boundsMode, double padding, double* center, double* extent) =>
             LiberaFxDrawSort.FromCore(targetKind, slotBlend, sortGroup, globalOrder, order, slot, hasBounds, boundsMode, padding,
                 new[] { center[0], center[1], center[2] }, new[] { extent[0], extent[1], extent[2] });
-
-        private static void ValidateGpuTextures(LiberaGpuMetadata metadata,
-            LiberaGpuTextureBinding[] bindings, string nodeId, ISet<string> generated = null, LiberaGpuProgram program = null)
-        {
-            var byId = new Dictionary<string, LiberaGpuTextureBinding>(StringComparer.Ordinal);
-            foreach (var binding in bindings ?? Array.Empty<LiberaGpuTextureBinding>())
-                if (binding == null || string.IsNullOrWhiteSpace(binding.resourceId) || !binding.texture ||
-                    byId.ContainsKey(binding.resourceId))
-                    throw new InvalidOperationException("Unity GPU texture bindings contain an unresolved or duplicate resource for " + nodeId + ".");
-                else byId.Add(binding.resourceId, binding);
-            generated = new HashSet<string>(generated ?? new HashSet<string>(), StringComparer.Ordinal);
-            // Scene Depth slots (W7c) read the captured depth, never a binding.
-            foreach (var resource in metadata.resources)
-                if (resource.kind == "SceneDepth" && !byId.ContainsKey(resource.id)) generated.Add(resource.id);
-            // An unsampled Texture2D: nothing reads it, so nothing binds it.
-            foreach (var resource in program?.UnboundTextures() ?? Array.Empty<string>())
-                if (!byId.ContainsKey(resource)) generated.Add(resource);
-            if (generated.Any(byId.ContainsKey) || metadata.resources.Length != byId.Count + generated.Count)
-                throw new InvalidOperationException("Unity GPU texture binding count does not match metadata for " + nodeId + ".");
-            foreach (var resource in metadata.resources)
-                if (!byId.ContainsKey(resource.id) && !generated.Contains(resource.id))
-                    throw new InvalidOperationException("Unity GPU resource '" + resource.id + "' is unbound for " + nodeId + ".");
-        }
 
         private static void ValidateUnityAssociation(int association, int index)
         {

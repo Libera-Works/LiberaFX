@@ -516,10 +516,6 @@ namespace LiberaFx.Unity.Editor
             var bytes = File.ReadAllBytes(Path.Combine(pointSetFixtures, "gpu-point-set-library-soft.lfxp"));
             bytes[28] = 0; // root GPU particles need a manually ended root, as in LiberaPointSetGpuVerification
             Place(bytes);
-            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding
-                { nodeId = File.ReadAllText(Path.Combine(pointSetFixtures, "gpu-point-set.node.txt")).Trim() } });
-            Set(effect, "engineBindings", bindings);
             Require(Ok(effect.Play()) && !effect.IsPlaying && errors.Count == 0, "Play waits: " + effect.LastError);
             Is(LiberaFxEffectState.Loading, "While the library is not bound");
             Require(effect.LastError.Contains("'Shapes' ("), "LastError names the library: " + effect.LastError);

@@ -121,7 +121,7 @@ namespace LiberaFx.Unity.Editor
             owner.transform.localScale = Vector3.one * scale;
             owner.SetActive(false);
             var effect = owner.AddComponent<LiberaFxEffect>();
-            Require(effect.ConfigureForSession(asset, LiberaPerViewVerification.GpuBindings(bytes)) == NativeResult.Ok, "Configure " + file + ": " + effect.LastError);
+            Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, "Configure " + file + ": " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, "Play " + file + ": " + effect.LastError);
         }

@@ -42,13 +42,10 @@ namespace LiberaFx.Unity.Editor
                 Require(!string.IsNullOrEmpty(directory) && Directory.Exists(directory), "Set LIBERAFX_UNITY_POINT_SET_FIXTURES.");
                 var bytes = File.ReadAllBytes(Path.Combine(directory, "gpu-skeletal-mesh-unity.lfxp"));
                 bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
-                var node = File.ReadAllText(Path.Combine(directory, "gpu-point-set.node.txt")).Trim();
                 var camera = new GameObject("Point Set camera").AddComponent<Camera>();
                 camera.transform.position = new Vector3(0, 1, -10);
                 camera.tag = "MainCamera";
                 var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-                var field = typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node } });
                 var cube = UnityEngine.Object.Instantiate(Resources.GetBuiltinResource<Mesh>("Cube.fbx"));
                 var weights = new BoneWeight[cube.vertexCount];
                 for (var i = 0; i < weights.Length; ++i) weights[i] = new BoneWeight { boneIndex0 = 0, weight0 = 1 };

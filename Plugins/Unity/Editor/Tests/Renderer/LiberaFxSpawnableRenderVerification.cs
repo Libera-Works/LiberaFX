@@ -240,7 +240,6 @@ namespace LiberaFx.Unity.Editor
             var tintNames = asset.FindPropertyRelative("defaultTintPropertyNames");
             tintNames.arraySize = 1;
             tintNames.GetArrayElementAtIndex(0).stringValue = "_Color";
-            settings.FindProperty("gpuPrograms").arraySize = 0;
             settings.ApplyModifiedPropertiesWithoutUndo();
             return bindingsAsset;
         }

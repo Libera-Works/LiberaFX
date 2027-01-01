@@ -243,7 +243,7 @@ namespace LiberaFx.Unity.Editor
                     Require(File.Exists(path), "Missing fixture " + path);
                     var bytes = File.ReadAllBytes(path);
                     LiberaFxGraphics.RendererForVerification = renderers[0];
-                    var copy = Play("Feature Levels", bytes, GpuBindings(bytes));
+                    var copy = Play("Feature Levels", bytes);
                     var time = 5 / 60d;
                     foreach (var renderer in renderers)
                     {
@@ -290,7 +290,7 @@ namespace LiberaFx.Unity.Editor
             Place(other, 30);
             LiberaFxLodViews.Redecide();
             var bytes = File.ReadAllBytes(path);
-            var copy = Play("LOD Skip", bytes, GpuBindings(bytes));
+            var copy = Play("LOD Skip", bytes);
             var time = 5 / 60d;
             int Step()
             {
@@ -358,9 +358,7 @@ namespace LiberaFx.Unity.Editor
             Require(File.Exists(path), "Missing fixture " + path);
             LiberaFxQuality.Tier = 2;
             var bytes = File.ReadAllBytes(path);
-            var bindings = GpuBindings(bytes);
-            Require(bindings != null, "The GPU Stop fixture has no GPU program.");
-            var copy = Play("Quality Stop GPU", bytes, bindings);
+            var copy = Play("Quality Stop GPU", bytes);
             var time = 3 / 60d;
             int Alive()
             {
@@ -405,7 +403,7 @@ namespace LiberaFx.Unity.Editor
             camera.fieldOfView = 2 * Mathf.Atan(2.2f / 5) * Mathf.Rad2Deg;
             LiberaFxQuality.Tier = 2;
             var bytes = File.ReadAllBytes(path);
-            var copy = Play("Quality Stop Fluid", bytes, GpuBindings(bytes));
+            var copy = Play("Quality Stop Fluid", bytes);
             var time = 3 / 60d;
             int Lit(int tier, int frames)
             {
@@ -444,21 +442,6 @@ namespace LiberaFx.Unity.Editor
             return camera;
         }
 
-        // The GPU Particles' bindings (their ids are fresh per compile: read them from the package), or null without one;
-        // a Procedural Model needs no mesh binding.
-        static LiberaFxUnityBindingAsset GpuBindings(byte[] package)
-        {
-            var programs = LiberaTestGpuPrograms.NodeIds(package);
-            if (programs.Count == 0) return null;
-            var list = new System.Collections.Generic.List<LiberaFxUnityGpuProgramBinding>();
-            foreach (var id in programs)
-                list.Add(new LiberaFxUnityGpuProgramBinding { nodeId = id });
-            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .SetValue(bindings, list.ToArray());
-            return bindings;
-        }
-
         static LiberaFxEffect Play(string name, byte[] package, LiberaFxUnityBindingAsset bindings = null, CoordinateBasis? basis = null)
         {
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
@@ -490,7 +473,7 @@ namespace LiberaFx.Unity.Editor
             LiberaFxLodViews.Redecide();
             var bytes = File.ReadAllBytes(path);
             Material material = null;
-            var bindings = GpuBindings(bytes); // #258 the GPU ribbon's program binding
+            LiberaFxUnityBindingAsset bindings = null;
             if (file.Contains("-shape"))
             {
                 var shader = Shader.Find("Hidden/LiberaFxCheck/LOD Fade");

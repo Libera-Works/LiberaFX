@@ -209,9 +209,6 @@ namespace LiberaFx.Unity.Editor
             const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
             typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", hidden).SetValue(bindings, wanted.textures.Select(Texture).Concat(wanted.meshes.Select(Bound)).ToArray());
             typeof(LiberaFxUnityBindingAsset).GetField("materials", hidden).SetValue(bindings, wanted.colored.Select(Colored).ToArray());
-            typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", hidden).SetValue(bindings,
-                wanted.gpu.Where(system => system.node != "")
-                    .Select(system => new LiberaFxUnityGpuProgramBinding { nodeId = system.node }).ToArray());
             var owner = new GameObject(wanted.effect);
             owner.transform.SetPositionAndRotation(Vector(wanted.position), Turned(wanted.turn, wanted.about));
             owner.transform.localScale = Vector(wanted.scale);

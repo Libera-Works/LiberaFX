@@ -52,16 +52,14 @@ namespace LiberaFx.Unity.Editor
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 var package = File.ReadAllBytes(Path.Combine(directory, "bounds-draw-" + name + ".lfxp"));
                 asset.SetPackageBytes(package);
-                var bindings = LiberaPerViewVerification.GpuBindings(package);
                 var owner = new GameObject(name);
                 objects.Add(asset);
-                objects.Add(bindings);
                 objects.Add(owner);
                 owner.SetActive(false);
                 owner.transform.SetPositionAndRotation(new Vector3(3, 0, -2), Quaternion.Euler(0, 90, 0));
                 var effect = owner.AddComponent<LiberaFxEffect>();
                 effect.DrawBoxes = boxes;
-                Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, name + ": configuration failed.");
+                Require(effect.ConfigureForSession(asset, null, true) == NativeResult.Ok, name + ": configuration failed.");
                 owner.SetActive(true);
                 Require(effect.Play() == NativeResult.Ok, name + " does not play: " + effect.LastError);
                 for (var index = 1; index <= 60; ++index)

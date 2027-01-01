@@ -107,7 +107,6 @@ namespace LiberaFx.Unity
         public string nodeId;
         public bool draws, borrows; // #562: false: only simulated, with its ribbons; true: draws the particles of the entry in front
         public string rendererId; // #413: the flow id of its sprite, model or other renderer
-        public LiberaGpuTextureBinding[] textures; // the static ones; a fluid's are in generatedResources
         public LiberaGpuProgram program;
         public LiberaGpuMetadata packageMetadata;
         public float sizeScale;

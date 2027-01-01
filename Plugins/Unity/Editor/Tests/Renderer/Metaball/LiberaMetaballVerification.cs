@@ -63,23 +63,19 @@ namespace LiberaFx.Unity.Editor
                 Require(shader != null && shader.isSupported, "The Libera/Metaball default shader is unavailable.");
                 phase = 0;
                 report = "";
-                Start(Path.Combine(directory, "cpu-metaball.lfxp"), null);
+                Start(Path.Combine(directory, "cpu-metaball.lfxp"));
             }
             catch (Exception error) { Finish(error); }
         }
 
-        // Plays one fixture; gpuProgram: the GPU fixture's program node id (null for the CPU fixture).
-        static void Start(string path, string gpuProgram)
+        static void Start(string path)
         {
-            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            if (gpuProgram != null)
-                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = gpuProgram } });
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(File.ReadAllBytes(path));
-            var owner = new GameObject(gpuProgram == null ? "CPU metaball" : "GPU metaball");
+            var owner = new GameObject(Path.GetFileNameWithoutExtension(path));
             owner.SetActive(false);
             effect = owner.AddComponent<LiberaFxEffect>();
-            Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
+            Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, "Configure: " + effect.LastError);
             owner.SetActive(true);
             Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
             startFrame = Time.frameCount;
@@ -122,7 +118,7 @@ namespace LiberaFx.Unity.Editor
                     if (phase == 2)
                     {
                         phase = 3;
-                        Start(Path.Combine(directory, "shared-metaball.lfxp"), null);
+                        Start(Path.Combine(directory, "shared-metaball.lfxp"));
                         return;
                     }
                     if (phase == 3)
@@ -132,11 +128,7 @@ namespace LiberaFx.Unity.Editor
                         return;
                     }
                     phase = 1;
-                    var path = Path.Combine(directory, "gpu-metaball.lfxp");
-                    // The fixture's GPU Particle id is fresh per compile: read it from the package manifest.
-                    var programs = LiberaTestGpuPrograms.NodeIds(File.ReadAllBytes(path));
-                    Require(programs.Count != 0, "The GPU metaball fixture has no GPU program.");
-                    Start(path, programs[0]);
+                    Start(Path.Combine(directory, "gpu-metaball.lfxp"));
                     return;
                 }
                 var gpu = effect.GetComponentsInChildren<LiberaGpuParticleRuntime>();
@@ -154,7 +146,7 @@ namespace LiberaFx.Unity.Editor
                 Require(Coverage(true) < 10, "Stop clears the GPU surface pixels.");
                 UnityEngine.Object.Destroy(effect.gameObject);
                 phase = 2;
-                Start(Path.Combine(directory, "direct-metaball.lfxp"), null);
+                Start(Path.Combine(directory, "direct-metaball.lfxp"));
             }
             catch (Exception error) { Finish(error); }
         }

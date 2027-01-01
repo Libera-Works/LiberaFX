@@ -30,15 +30,6 @@ namespace LiberaFx.Unity
             Array.Empty<LiberaFxUnityMaterialPropertyBinding>();
     }
 
-    [Serializable]
-    public sealed class LiberaFxUnityGpuProgramBinding
-    {
-        public string nodeId;
-        // The package carries the program (packets for the shared interpreter) and the sprite's material choice (resolved
-        // through the material bindings), so an entry is not needed (#509). One that exists still gives its textures.
-        public LiberaGpuTextureBinding[] textures = Array.Empty<LiberaGpuTextureBinding>();
-    }
-
     // #103 Engine Mesh Point Sets: a mesh's vertices and triangles, baked in the editor when the effect plays so a
     // player build needs no Read/Write access to the mesh. Mesh space, 18 floats a vertex.
     [Serializable]
@@ -82,8 +73,6 @@ namespace LiberaFx.Unity
             Array.Empty<LiberaFxUnityRenderAssetBinding>();
         [SerializeField] private LiberaFxUnityMaterialBinding[] materials =
             Array.Empty<LiberaFxUnityMaterialBinding>();
-        [SerializeField] private LiberaFxUnityGpuProgramBinding[] gpuPrograms =
-            Array.Empty<LiberaFxUnityGpuProgramBinding>();
         [SerializeField] private LiberaFxUnityPointSetMeshBake[] pointSetMeshBakes =
             Array.Empty<LiberaFxUnityPointSetMeshBake>();
         [SerializeField] private LiberaFxUnityPointSetTextureBake[] pointSetTextureBakes =
@@ -91,7 +80,6 @@ namespace LiberaFx.Unity
 
         public LiberaFxUnityRenderAssetBinding[] RenderAssets => renderAssets;
         public LiberaFxUnityMaterialBinding[] Materials => materials;
-        public LiberaFxUnityGpuProgramBinding[] GpuPrograms => gpuPrograms;
         public LiberaFxUnityPointSetMeshBake[] PointSetMeshBakes => pointSetMeshBakes;
         public LiberaFxUnityPointSetTextureBake[] PointSetTextureBakes => pointSetTextureBakes;
 

@@ -96,9 +96,6 @@ namespace LiberaFx.Unity.Editor
             Set(bindings, "materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "/Game/LiberaTests/M_Parameters", material = material } });
             Set(bindings, "renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube",
                 mesh = mesh, defaultMaterials = new[] { material } } });
-            var programs = LiberaTestGpuPrograms.NodeIds(bytes);
-            if (programs.Count != 0)
-                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0] } });
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             owned.Add(asset);
             asset.SetPackageBytes(bytes);

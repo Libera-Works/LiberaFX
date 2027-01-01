@@ -260,17 +260,13 @@ namespace LiberaFx.Unity.Editor
             heard.Clear();
             var bytes = File.ReadAllBytes(Path.Combine(directory, name + ".lfxp"));
             if (automatic) bytes[28] = 1; // the package of finish-auto, with particles that live forever
-            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            var systems = name.StartsWith("finish-cpu") || name == "finish-launch" ? new string[0] : name.Contains("rockets") ? new[] { ".rockets", ".sparks" } : new[] { ".gpu" };
-            Set(bindings, "gpuPrograms", systems.Select(system => new LiberaFxUnityGpuProgramBinding
-                { nodeId = ids[name + system] }).ToArray());
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
             var owner = new GameObject(name);
             owner.SetActive(false);
             effect = owner.AddComponent<LiberaFxEffect>();
             effect.SignalReceived += item => { if (item.InstanceId == 0) heard.Add(item.Name); };
-            Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
+            Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, "Configure: " + effect.LastError);
             owner.SetActive(true);
         }
 

@@ -76,7 +76,7 @@ namespace LiberaFx.Unity.Editor
                 {
                     var bytes = File.ReadAllBytes(Path.Combine(directory, file));
                     right.enabled = false;
-                    var component = Play(file, bytes, GpuBindings(bytes));
+                    var component = Play(file, bytes, null);
                     var time = 3 / 60d;
                     var shown = new int[4];
                     for (var turn = 0; turn < shown.Length; ++turn)
@@ -114,7 +114,7 @@ namespace LiberaFx.Unity.Editor
             var path = Path.Combine(directory, file);
             Require(File.Exists(path), "Missing fixture " + path);
             var bytes = File.ReadAllBytes(path);
-            var component = Play(file, bytes, GpuBindings(bytes));
+            var component = Play(file, bytes, null);
             var time = 3 / 60d;
             (int red, int green) a = default, b = default;
             for (var frame = 0; frame < 6; ++frame)
@@ -172,7 +172,7 @@ namespace LiberaFx.Unity.Editor
             var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
             var mesh = primitive.GetComponent<MeshFilter>().sharedMesh;
             Object.DestroyImmediate(primitive);
-            var bindings = GpuBindings(bytes) ?? ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
+            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             typeof(LiberaFxUnityBindingAsset).GetField("renderAssets", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(bindings, new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = "/Engine/BasicShapes/Cube.Cube",
                     mesh = mesh, defaultMaterials = new[] { material } } });
@@ -241,20 +241,6 @@ namespace LiberaFx.Unity.Editor
             camera.transform.position = new Vector3(x, 0, -6);
             camera.transform.LookAt(Vector3.zero);
             return camera;
-        }
-
-        // The GPU Particles' bindings (their ids are fresh per compile: read them from the package), or null.
-        internal static LiberaFxUnityBindingAsset GpuBindings(byte[] package)
-        {
-            var programs = LiberaTestGpuPrograms.NodeIds(package);
-            if (programs.Count == 0) return null;
-            var list = new List<LiberaFxUnityGpuProgramBinding>();
-            foreach (var id in programs)
-                list.Add(new LiberaFxUnityGpuProgramBinding { nodeId = id });
-            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .SetValue(bindings, list.ToArray());
-            return bindings;
         }
 
         static LiberaFxEffect Play(string name, byte[] package, LiberaFxUnityBindingAsset bindings)

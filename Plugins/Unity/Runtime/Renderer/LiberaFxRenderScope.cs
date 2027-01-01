@@ -211,7 +211,7 @@ namespace LiberaFx.Unity
                         : frames.Add(sources, gpu.program.Payload, LiberaNative.LIBERA_GPU_SYSTEM_PARTICLES, gpu.program.Index);
                     if (system == null) return Over();
                     if (!gpu.borrows) scope.gpuSystems.Add(system);
-                    var textures = new List<LiberaGpuTextureBinding>(gpu.textures);
+                    var textures = new List<LiberaGpuTextureBinding>();
                     foreach (var reference in gpu.generatedResources)
                     {
                         if (!scope.TryGetGeneratedOutput(reference.producerNodeId, reference.output, out var texture) || !texture)

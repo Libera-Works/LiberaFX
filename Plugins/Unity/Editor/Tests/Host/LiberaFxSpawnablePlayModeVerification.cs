@@ -439,7 +439,6 @@ namespace LiberaFx.Unity.Editor
             material.FindPropertyRelative("material").objectReferenceValue = sharedMaterial;
             material.FindPropertyRelative("tintPropertyName").stringValue = "_Color";
             material.FindPropertyRelative("parameterMappings").arraySize = 0;
-            settings.FindProperty("gpuPrograms").arraySize = 0;
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
 

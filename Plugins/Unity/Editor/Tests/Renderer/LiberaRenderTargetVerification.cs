@@ -167,10 +167,6 @@ namespace LiberaFx.Unity.Editor
             Require(File.Exists(path), name + ".lfxp exists in " + Root);
             var bytes = File.ReadAllBytes(path);
             var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            // The fixture's GPU Particle id is fresh per compile: read it from the package manifest.
-            var programs = LiberaTestGpuPrograms.NodeIds(bytes);
-            if (programs.Count != 0)
-                Set(bindings, "gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0] } });
             MeshBindings(name, bindings);
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);

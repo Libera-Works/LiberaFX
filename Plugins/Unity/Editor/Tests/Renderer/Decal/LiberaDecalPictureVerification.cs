@@ -88,12 +88,6 @@ namespace LiberaFx.Unity.Editor
             materials.GetArrayElementAtIndex(0).FindPropertyRelative("assetIdentity").stringValue = "/Game/LiberaTests/DecalBox.DecalBox";
             materials.GetArrayElementAtIndex(0).FindPropertyRelative("material").objectReferenceValue = material;
             serialized.ApplyModifiedPropertiesWithoutUndo();
-            if (index == 1)
-            {
-                var node = File.ReadAllLines(Path.Combine(directory, "decal-picture-gpu.nodes.txt")).Single().Trim().Split(' ')[1];
-                typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                    .SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node } });
-            }
             var bytes = File.ReadAllBytes(Path.Combine(directory, file));
             bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();

@@ -70,7 +70,6 @@ namespace LiberaFx.Unity.Editor
                 Time.captureDeltaTime = 1f / 60;
                 var bytes = File.ReadAllBytes(Path.Combine(directory, "gpu-scene-depth-placed.lfxp"));
                 bytes[28] = 0; // Root GPU particles need a manually ended root, as on Unreal.
-                var node = File.ReadAllText(Path.Combine(directory, "gpu-scene-depth.node.txt")).Trim();
                 previousPipeline = GraphicsSettings.defaultRenderPipeline;
                 if (pipeline == "URP") LiberaVisualScene.UsePipeline(LiberaVisualScene.SavedUrp());
                 Require((GraphicsSettings.currentRenderPipeline != null) == (pipeline == "URP"), "The pipeline in use is " + pipeline + ".");
@@ -79,9 +78,6 @@ namespace LiberaFx.Unity.Editor
                 camera.transform.SetPositionAndRotation(new Vector3(0, 0, 5), Quaternion.Euler(0, 180, 0)); // looks toward -z
                 Box(new Vector3(0, 0, -0.005f), new Vector3(40, 40, 0.01f));
                 Box(new Vector3(5, 5, Step / 2), new Vector3(10, 10, Step));
-                var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-                var field = typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                field.SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = node } });
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 effects.Clear();
@@ -92,7 +88,7 @@ namespace LiberaFx.Unity.Editor
                     owner.SetActive(false);
                     var effect = owner.AddComponent<LiberaFxEffect>();
                     effects.Add((effect, ground));
-                    Require(effect.ConfigureForSession(asset, bindings) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, "Configure: " + effect.LastError);
                     owner.SetActive(true);
                     Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
                 }

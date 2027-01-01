@@ -24,7 +24,6 @@ namespace LiberaFx.Unity.Editor
         const int Effects = 16, Children = 4, Frames = 90;
         static string report = "";
         static LiberaFxEffectAsset asset;
-        static LiberaFxUnityBindingAsset bindings;
         static GameObject current;
         static double started, idleStarted, destroyed;
         static int updates;
@@ -83,7 +82,6 @@ namespace LiberaFx.Unity.Editor
         static void LiveOnlyEquality(string directory)
         {
             Object.DestroyImmediate(asset);
-            Object.DestroyImmediate(bindings);
             foreach (var (file, frames) in new[] { ("gpu-children.lfxp", Frames), ("gpu-children-dense.lfxp", 130) })
             {
                 Load(Path.Combine(directory, file));
@@ -105,7 +103,6 @@ namespace LiberaFx.Unity.Editor
                     Require(liveGroups > 0 && liveGroups * 10 <= fullGroups * 7, name + ": fewer thread groups.");
                 }
                 Object.DestroyImmediate(asset);
-                Object.DestroyImmediate(bindings);
             }
             Load(Path.Combine(directory, "gpu-children-small.lfxp")); // the hold plays it
         }
@@ -128,11 +125,9 @@ namespace LiberaFx.Unity.Editor
             }
 
             Object.DestroyImmediate(asset);
-            Object.DestroyImmediate(bindings);
             Load(Path.Combine(Fixtures("LIBERAFX_UNITY_FIXED_STEP_FIXTURES"), "fixed-step.lfxp"));
             Compare("Fixed steps", 30, 1.0 / 30);
             Object.DestroyImmediate(asset);
-            Object.DestroyImmediate(bindings);
             Load(Path.Combine(Fixtures("LIBERAFX_UNITY_SCENE_DEPTH_FIXTURES"), "gpu-scene-depth.lfxp"), true);
             // The plane z = 0 from (0, 0, 5) looking toward -z, as in LiberaSceneDepthVerification; first with the ground far below it.
             const int size = 64;
@@ -148,7 +143,6 @@ namespace LiberaFx.Unity.Editor
             }
             finally { LiberaFxSceneDepth.Release(); }
             Object.DestroyImmediate(asset);
-            Object.DestroyImmediate(bindings);
             Load(Path.Combine(directory, "gpu-children-small.lfxp")); // the hold plays it
         }
 
@@ -192,7 +186,7 @@ namespace LiberaFx.Unity.Editor
                     owner.SetActive(false);
                     owners.Add(owner);
                     var effect = owner.AddComponent<LiberaFxEffect>();
-                    Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    Require(effect.ConfigureForSession(asset, null, true) == NativeResult.Ok, "Configure: " + effect.LastError);
                     effect.SkipUnseenDraws = false;
                     owner.SetActive(true);
                     Require(effect.Play() == NativeResult.Ok && effect.SendSignal("Child", Vector3.zero) == NativeResult.Ok, "Play: " + effect.LastError);
@@ -238,7 +232,7 @@ namespace LiberaFx.Unity.Editor
                     owner.SetActive(false);
                     owners.Add(owner);
                     var effect = owner.AddComponent<LiberaFxEffect>();
-                    Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    Require(effect.ConfigureForSession(asset, null, true) == NativeResult.Ok, "Configure: " + effect.LastError);
                     effect.SkipUnseenDraws = false;
                     owner.SetActive(true);
                     Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
@@ -359,7 +353,6 @@ namespace LiberaFx.Unity.Editor
                 target.Release();
                 Object.DestroyImmediate(target);
                 Object.DestroyImmediate(asset);
-                Object.DestroyImmediate(bindings);
             }
         }
 
@@ -371,7 +364,6 @@ namespace LiberaFx.Unity.Editor
                 ("gpu-children-small.lfxp", 100), ("gpu-children-small.lfxp", 500), ("gpu-children-sparse.lfxp", 1)
             };
             var main = asset;
-            var mainBindings = bindings;
             try
             {
                 // LIBERAFX_POOL_SCOPE_FILE=<fixture name>: time only that fixture's cases; LIBERAFX_POOL_SCOPE_EFFECTS=<n>: only
@@ -392,13 +384,11 @@ namespace LiberaFx.Unity.Editor
                             report += $"{file}, {count} effects x {children} children, {(pooled ? "pooled" : "unbatched")}: " +
                                       TimeCase(count, children, pooled) + "\n";
                     Object.DestroyImmediate(asset);
-                    Object.DestroyImmediate(bindings);
                 }
             }
             finally
             {
                 asset = main;
-                bindings = mainBindings;
             }
         }
 
@@ -420,7 +410,7 @@ namespace LiberaFx.Unity.Editor
                     owner.SetActive(false);
                     owners.Add(owner);
                     var effect = owner.AddComponent<LiberaFxEffect>();
-                    Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    Require(effect.ConfigureForSession(asset, null, true) == NativeResult.Ok, "Configure: " + effect.LastError);
                     if (children > 32)
                     {
                         // More children than the default 32 of one template (and its 4 MiB).
@@ -502,7 +492,7 @@ namespace LiberaFx.Unity.Editor
                     current = new GameObject("Pool hold");
                     current.SetActive(false);
                     var effect = current.AddComponent<LiberaFxEffect>();
-                    Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    Require(effect.ConfigureForSession(asset, null, true) == NativeResult.Ok, "Configure: " + effect.LastError);
                     effect.SkipUnseenDraws = false;
                     current.SetActive(true);
                     Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
@@ -557,25 +547,18 @@ namespace LiberaFx.Unity.Editor
         {
             Destroy(current);
             if (asset) Object.DestroyImmediate(asset);
-            if (bindings) Object.DestroyImmediate(bindings);
             LiberaGpuPool.Enabled = true;
             if (error != null) Debug.LogError("GPU pool verification FAILED: " + error + "\n" + report);
             else Debug.Log(report + "PASS: Unity shared GPU pools: same particles as unbatched, fewer dispatches, held empty pools freed after 2 s");
             LiberaVerification.End(error == null ? 0 : 1);
         }
 
-        // The package and a Unity GPU binding for each of its GPU programs (the manifest's node ids).
         static void Load(string path, bool endByHand = false)
         {
             var bytes = File.ReadAllBytes(path);
             if (endByHand) bytes[28] = 0; // GPU particles at the root need a root that ends by hand
             asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
             asset.SetPackageBytes(bytes);
-            bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
-            var programs = LiberaTestGpuPrograms.NodeIds(bytes);
-            Require(programs.Count != 0, "The package names its GPU programs: " + path);
-            typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .SetValue(bindings, programs.Select(id => new LiberaFxUnityGpuProgramBinding { nodeId = id }).ToArray());
         }
 
         // Edit Mode runs no lifecycle callbacks of a non-ExecuteAlways MonoBehaviour: release the effect as OnDestroy does in a

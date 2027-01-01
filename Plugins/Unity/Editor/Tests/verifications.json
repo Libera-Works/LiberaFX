@@ -603,9 +603,7 @@
       "loop": true,
       "env": {
         "LIBERAFX_UNITY_GPU_SCOPE_PACKAGE": "{fixtures}/spawnable/spawnable.gpu.lfxp",
-        "LIBERAFX_UNITY_GPU_SCOPE_IDS": "{fixtures}/spawnable/spawnable.gpu.ids.json",
-        "LIBERAFX_UNITY_GPU_ROOT_PACKAGE": "{fixtures}/spawnable/spawnable.root-gpu.lfxp",
-        "LIBERAFX_UNITY_GPU_ROOT_NODE_ID": "{fixtures}/spawnable/spawnable.root-gpu.node.txt"
+        "LIBERAFX_UNITY_GPU_ROOT_PACKAGE": "{fixtures}/spawnable/spawnable.root-gpu.lfxp"
       },
       "draws": true,
       "timeoutSeconds": 600,

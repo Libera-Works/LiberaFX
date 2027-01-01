@@ -57,7 +57,6 @@ internal static class SpawnablePackageBinaryTests
             var rootGpuBytes = Verify(rootGpuPackage);
             if (autoDestroy) continue;
             File.WriteAllBytes(Path.ChangeExtension(outputPath, ".root-gpu.lfxp"), rootGpuBytes);
-            File.WriteAllText(Path.ChangeExtension(outputPath, ".root-gpu.node.txt"), rootGpuNode.Id.ToString());
         }
         var batchVariants = new List<(string Name, SpawnableGroupPackage Package)>();
         var adapter = CreateAdapterFixture(includeGpu: false, batchVariants: batchVariants);
@@ -74,7 +73,6 @@ internal static class SpawnablePackageBinaryTests
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".adapter-gpu.ids.json"), adapterGpu.Identities);
         var gpuSpawnable = CreateGpuSpawnableFixture();
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".gpu.lfxp"), Verify(gpuSpawnable.Package));
-        File.WriteAllBytes(Path.ChangeExtension(outputPath, ".gpu.ids.json"), gpuSpawnable.Identities);
         var godotGpuMatrix = CreateGpuSpawnableFixture(includeDrawMatrix: true);
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".godot-gpu-matrix.lfxp"), Verify(godotGpuMatrix.Package));
         File.WriteAllBytes(Path.ChangeExtension(outputPath, ".template-gameio.lfxp"), CreateTemplateGameIoFixture());

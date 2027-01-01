@@ -315,9 +315,6 @@ ENDCG } } }
                 typeof(LiberaFxUnityBindingAsset).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(bindings, value);
             Set("materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = MaterialIdentity, material = material } });
             Set("renderAssets", new[] { new LiberaFxUnityRenderAssetBinding { assetIdentity = CubeIdentity, mesh = mesh, defaultMaterials = new[] { material } } });
-            var programs = LiberaTestGpuPrograms.NodeIds(File.ReadAllBytes(Path.Combine(Fixtures, package + ".lfxp")));
-            if (programs.Count != 0)
-                Set("gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0] } });
             return bindings;
         }
 

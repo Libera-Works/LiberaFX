@@ -1611,7 +1611,6 @@
         "Converter/Cpu/SpawnableGroupPackageBinary.Gpu.cs",
         "Converter/Cpu/SpawnableGroupPackageBinary.Draw.cs",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Package/LbUnrealPackageBlock.cpp",
-        "Plugins/Unity/Editor/Tests/Host/LiberaTestGpuPrograms.cs",
         "Core/tests/Host/PackOperator/**",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaRuntimeCore/Private/Gpu/LbUnrealGpuPayload*",
         "Plugins/Unreal/LiberaRuntimeForUnreal/Source/LiberaGpuRuntime/LiberaGpuRuntime.Build.cs",

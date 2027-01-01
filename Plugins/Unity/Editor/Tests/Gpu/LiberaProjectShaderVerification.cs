@@ -235,20 +235,15 @@ namespace LiberaFx.Unity.Editor
         static void Play(string file, Action<LiberaFxEffect> check)
         {
             var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
-            var bindings = ScriptableObject.CreateInstance<LiberaFxUnityBindingAsset>();
             var owner = new GameObject("Project shader " + file);
             try
             {
                 var bytes = File.ReadAllBytes(Path.Combine(directory, file));
                 bytes[28] = 0; // root GPU particles need a manually ended root, as in Tests/Engines/spawn_timing.py
-                // The binding that an import writes for the effect's GPU particle. Its id is new in each fixture, which has it in a file.
-                var particle = File.ReadAllText(Path.Combine(directory, Path.ChangeExtension(file, ".node.txt"))).Trim();
-                typeof(LiberaFxUnityBindingAsset).GetField("gpuPrograms", BindingFlags.NonPublic | BindingFlags.Instance)
-                    .SetValue(bindings, new[] { new LiberaFxUnityGpuProgramBinding { nodeId = particle } });
                 asset.SetPackageBytes(bytes);
                 owner.SetActive(false);
                 var effect = owner.AddComponent<LiberaFxEffect>();
-                Require(effect.ConfigureForSession(asset, bindings, true) == NativeResult.Ok, "Configure: " + effect.LastError);
+                Require(effect.ConfigureForSession(asset, null, true) == NativeResult.Ok, "Configure: " + effect.LastError);
                 effect.SkipUnseenDraws = false;
                 owner.SetActive(true);
                 check(effect);
@@ -260,7 +255,6 @@ namespace LiberaFx.Unity.Editor
                 if (played) typeof(LiberaFxEffect).GetMethod("OnDestroy", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(played, null);
                 Object.DestroyImmediate(owner);
                 Object.DestroyImmediate(asset);
-                Object.DestroyImmediate(bindings);
             }
         }
 

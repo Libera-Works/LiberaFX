@@ -120,9 +120,6 @@ ENDCG } } }
                 void Set(string field, object value) =>
                     typeof(LiberaFxUnityBindingAsset).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(bindings, value);
                 Set("materials", new[] { new LiberaFxUnityMaterialBinding { assetIdentity = "/Game/LiberaTests/M_Parameters", material = material } });
-                var programs = LiberaTestGpuPrograms.NodeIds(bytes);
-                if (programs.Count != 0)
-                    Set("gpuPrograms", new[] { new LiberaFxUnityGpuProgramBinding { nodeId = programs[0] } });
                 var asset = ScriptableObject.CreateInstance<LiberaFxEffectAsset>();
                 asset.SetPackageBytes(bytes);
                 var owner = new GameObject(names[column]);

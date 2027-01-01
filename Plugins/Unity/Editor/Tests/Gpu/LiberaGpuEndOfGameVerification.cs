@@ -45,7 +45,7 @@ namespace LiberaFx.Unity.Editor
                     var owner = new GameObject("End of game");
                     owner.SetActive(false);
                     effect = owner.AddComponent<LiberaFxEffect>();
-                    Require(effect.ConfigureForSession(asset, LiberaPerViewVerification.GpuBindings(bytes)) == NativeResult.Ok, "Configure: " + effect.LastError);
+                    Require(effect.ConfigureForSession(asset, null) == NativeResult.Ok, "Configure: " + effect.LastError);
                     effect.SkipUnseenDraws = false;
                     owner.SetActive(true);
                     Require(effect.Play() == NativeResult.Ok, "Play: " + effect.LastError);
