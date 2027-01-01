@@ -169,7 +169,7 @@ void CpuParticleWorld::captureWorldFields(world_field::Frame& frame, world_field
             if (field.localDepth == world_field::kLbLocalHidden || !scopeTimes || field.localDepth >= scopeTimes->size()) continue;
             at = (*scopeTimes)[field.localDepth];
         }
-        const auto first = field.physics && field.timeShape == world_field::TimeShape::Burst && !impl_->burstSent[index] &&
+        const auto first = !frame.alone() && field.physics && field.timeShape == world_field::TimeShape::Burst && !impl_->burstSent[index] &&
             world_field::timeScale(field, at) > 0;
         if (first) impl_->burstSent[index] = 1;
         frame.addAttractor(instance, field, place, at, first, static_cast<std::uint32_t>(index), &impl_->tooLargeToLinger);

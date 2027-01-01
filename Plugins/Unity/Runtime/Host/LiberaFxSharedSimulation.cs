@@ -262,7 +262,7 @@ namespace LiberaFx.Unity
             }
         }
         // Published Fields with "Also push engine physics" push the rigid bodies in reach (§8 part 3):
-        // a burst is one velocity change, otherwise an acceleration this frame.
+        // Core says by how much in this frame.
         private void ApplyPhysicsEvents()
         {
             uint total;
@@ -271,23 +271,22 @@ namespace LiberaFx.Unity
                 if (LiberaNative.libera_effect_world_physics_events(world, (NativeCoordinateBasis*)place, data, (uint)physics.Length, out total) != NativeResult.Ok) return;
             var count = (int)Math.Min(total, (uint)physics.Length);
             LastPhysicsEventCount = count;
+            double* at = stackalloc double[3], velocity = stackalloc double[3];
             for (var i = 0; i < count; ++i)
             {
                 var e = physics[i];
-                if (!(e.radius > 0) || e.strength == 0) continue;
+                if (!(e.radius > 0) || e.speed == 0) continue;
                 var center = new Vector3((float)e.position[0], (float)e.position[1], (float)e.position[2]);
-                var axis = new Vector3((float)e.direction[0], (float)e.direction[1], (float)e.direction[2]);
                 var hits = Physics.OverlapSphereNonAlloc(center, (float)e.radius, overlapBuffer, ~0, QueryTriggerInteraction.Ignore);
                 pushed.Clear();
                 for (var h = 0; h < hits; ++h)
                 {
                     var body = overlapBuffer[h].attachedRigidbody;
                     if (!body || body.isKinematic || !pushed.Add(body)) continue;
-                    var offset = body.worldCenterOfMass - center;
-                    var weight = Mathf.Clamp01(1f - offset.magnitude / (float)e.radius);
-                    var direction = e.forceMode == 1 ? axis : e.forceMode == 2 ? Vector3.Cross(axis, offset).normalized : -offset.normalized;
-                    var push = direction * (float)e.strength * weight;
-                    body.AddForce(push, e.impulse != 0 ? ForceMode.VelocityChange : ForceMode.Acceleration);
+                    var middle = body.worldCenterOfMass;
+                    (at[0], at[1], at[2]) = (middle.x, middle.y, middle.z);
+                    LiberaNative.libera_field_push(&e, at, velocity);
+                    body.AddForce(new Vector3((float)velocity[0], (float)velocity[1], (float)velocity[2]), ForceMode.VelocityChange);
                 }
             }
         }

@@ -2,7 +2,10 @@
 // effects collect (Collect External Shapes, W7a); LiberaFieldReceiver reads the published Fields
 // (W7b) and pushes its parent RigidBody3D; the shared world applies Field physics events (part 3).
 #include "LiberaFxGodotPlayer.h"
+#include "../Renderer/LiberaFxGodotWorld.h"
+#include <godot_cpp/classes/physics_direct_body_state3d.hpp>
 #include <godot_cpp/classes/physics_direct_space_state3d.hpp>
+#include <godot_cpp/classes/physics_server3d.hpp>
 #include <godot_cpp/classes/physics_shape_query_parameters3d.hpp>
 #include <godot_cpp/classes/rigid_body3d.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
@@ -51,40 +54,39 @@ bool LiberaSharedEffectWorld::query_fields(SharedNames tags, int mode, int combi
                                basis_, out) == Result::Ok;
 }
 
-// A burst is one velocity change; otherwise an acceleration this physics step.
-void LiberaSharedEffectWorld::applyPhysicsEvents()
+// Each event pushes the bodies in the World3D of its effect; Core says by how much.
+void LiberaSharedEffectWorld::applyPhysicsEvents(const StageItem* items, std::size_t count)
 {
     const auto total = world_->physicsEvents(nullptr, 0, basis_);
     if (total == 0) return;
     physics_.resize(std::min<std::size_t>(total, 256));
     world_->physicsEvents(physics_.data(), physics_.size(), basis_);
-    auto* viewport = get_viewport();
-    auto world3d = viewport ? viewport->find_world_3d() : Ref<godot::World3D>{};
-    auto* space = world3d.is_valid() ? world3d->get_direct_space_state() : nullptr;
-    if (!space) return;
     for (const auto& event : physics_) {
-        if (!(event.radius > 0) || event.strength == 0) continue;
-        const auto center = vector(event.position);
-        const auto axis = vector(event.direction);
+        if (!(event.radius > 0) || event.speed == 0) continue;
+        const auto* item = std::find_if(items, items + count, [&](const StageItem& one) { return one.host == event.host; });
+        const auto* effect = item != items + count ? LiberaFxEffect::of(item->user) : nullptr;
+        const auto world3d = effect ? worldOf(*effect) : Ref<godot::World3D>{};
+        auto* space = world3d.is_valid() ? world3d->get_direct_space_state() : nullptr;
+        if (!space) continue;
         Ref<godot::SphereShape3D> sphere;
         sphere.instantiate();
         sphere->set_radius(static_cast<float>(event.radius));
         Ref<godot::PhysicsShapeQueryParameters3D> query;
         query.instantiate();
         query->set_shape(sphere);
-        query->set_transform(godot::Transform3D(godot::Basis(), center));
+        query->set_transform(godot::Transform3D(godot::Basis(), vector(event.position)));
         const auto hits = space->intersect_shape(query, 256);
         auto pushed = std::unordered_set<uint64_t>{};
         for (auto i = int64_t{}; i < hits.size(); ++i) {
             const Dictionary hit = hits[i];
             auto* body = godot::Object::cast_to<godot::RigidBody3D>(static_cast<godot::Object*>(hit.get("collider", Variant())));
             if (!body || body->is_freeze_enabled() || !pushed.insert(body->get_instance_id()).second) continue;
-            const auto offset = body->get_global_position() - center;
-            const auto weight = std::clamp(1.0f - offset.length() / static_cast<float>(event.radius), 0.0f, 1.0f);
-            const auto direction = event.forceMode == 1 ? axis : event.forceMode == 2 ? axis.cross(offset).normalized() : -offset.normalized();
-            const auto push = direction * static_cast<float>(event.strength) * weight * body->get_mass();
-            if (event.impulse) body->apply_central_impulse(push);
-            else body->apply_central_force(push);
+            auto middle = body->get_global_position();
+            if (const auto* state = godot::PhysicsServer3D::get_singleton()->body_get_direct_state(body->get_rid())) middle += state->get_center_of_mass();
+            const double at[3] = {middle.x, middle.y, middle.z};
+            double velocity[3];
+            fieldPush(event, at, velocity);
+            body->apply_central_impulse(vector(velocity) * body->get_mass());
         }
     }
 }

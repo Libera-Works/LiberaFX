@@ -415,6 +415,7 @@ struct PhysicsEvent final
     double radius = 1, strength = 0;
     ForceMode forceMode = ForceMode::Attract;
     bool impulse = false;
+    EffectId instance{};
 };
 
 // Signed distance from p to an external shape (negative inside), with the
@@ -750,6 +751,10 @@ class Frame final
     // clear() keeps it.
     void setOrigin(const std::array<double, 3> &origin) noexcept { origin_ = origin; }
     const std::array<double, 3> &origin() const noexcept { return origin_; }
+    // #647 what comes now is a host that steps alone, as at its start and in a warm-up: nobody reads its physics events, so a Burst
+    // keeps its push for the host's first frame in the world.
+    void setAlone(bool alone) noexcept { alone_ = alone; }
+    bool alone() const noexcept { return alone_; }
     void addSource(EffectId instance, std::uintptr_t system, const TagList &tags,
                    std::vector<double> &&worldPoints, std::vector<std::uint64_t> &&ids, bool *collected = nullptr,
                    std::vector<std::uint32_t> &&colors = {});
@@ -850,6 +855,7 @@ class Frame final
     std::uint64_t frame_ = 1;
     BindScratch bindScratch_;
     std::array<double, 3> origin_{};
+    bool alone_ = false;
     const scene_depth::Image *sceneDepth_ = nullptr;
 };
 } // namespace liberafx::world_field

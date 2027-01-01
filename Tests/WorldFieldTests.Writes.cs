@@ -382,6 +382,7 @@ internal static partial class WorldFieldTests
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 3)] public double[] Direction;
         public double Radius, Strength;
         public uint ForceMode, Impulse;
+        public double Speed;
     }
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]

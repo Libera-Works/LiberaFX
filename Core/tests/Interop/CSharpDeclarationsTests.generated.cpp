@@ -1104,13 +1104,14 @@ static_assert(offsetof(LiberaFieldQueryResult, count) == 24, "LiberaFieldQueryRe
 static_assert(offsetof(LiberaFieldQueryResult, direction) == 32, "LiberaFieldQueryResult.direction");
 static_assert(offsetof(LiberaFieldQueryResult, nearest) == 56, "LiberaFieldQueryResult.nearest");
 static_assert(offsetof(LiberaFieldQueryResult, force) == 80, "LiberaFieldQueryResult.force");
-static_assert(sizeof(LiberaFieldPhysicsEvent) == 72, "LiberaFieldPhysicsEvent");
+static_assert(sizeof(LiberaFieldPhysicsEvent) == 80, "LiberaFieldPhysicsEvent");
 static_assert(offsetof(LiberaFieldPhysicsEvent, position) == 0, "LiberaFieldPhysicsEvent.position");
 static_assert(offsetof(LiberaFieldPhysicsEvent, direction) == 24, "LiberaFieldPhysicsEvent.direction");
 static_assert(offsetof(LiberaFieldPhysicsEvent, radius) == 48, "LiberaFieldPhysicsEvent.radius");
 static_assert(offsetof(LiberaFieldPhysicsEvent, strength) == 56, "LiberaFieldPhysicsEvent.strength");
 static_assert(offsetof(LiberaFieldPhysicsEvent, forceMode) == 64, "LiberaFieldPhysicsEvent.forceMode");
 static_assert(offsetof(LiberaFieldPhysicsEvent, impulse) == 68, "LiberaFieldPhysicsEvent.impulse");
+static_assert(offsetof(LiberaFieldPhysicsEvent, speed) == 72, "LiberaFieldPhysicsEvent.speed");
 FUNCTION(libera_effect_world_set_external_shape, LiberaResult, LiberaEffectWorldHandle, uint64_t, const char* const*, uint32_t, const LiberaExternalFieldShape*, const LiberaCoordinateBasis*, const LiberaSpawnableHostHandle*, uint32_t);
 FUNCTION(libera_effect_world_set_external_shape_by_id, LiberaResult, LiberaEffectWorldHandle, uint64_t, const uint64_t*, uint32_t, const LiberaExternalFieldShape*, const LiberaCoordinateBasis*, const LiberaSpawnableHostHandle*, uint32_t);
 FUNCTION(libera_effect_world_query_fields_by_id, LiberaResult, LiberaEffectWorldHandle, const uint64_t*, uint32_t, uint32_t, uint32_t, const double*, const LiberaCoordinateBasis*, LiberaFieldQueryResult*);
@@ -1121,6 +1122,7 @@ FUNCTION(libera_effect_world_query_fields, LiberaResult, LiberaEffectWorldHandle
 FUNCTION(libera_effect_world_set_field_origin, LiberaResult, LiberaEffectWorldHandle, const double*, const LiberaCoordinateBasis*);
 FUNCTION(libera_effect_world_get_field_origin, LiberaResult, LiberaEffectWorldHandle, const LiberaCoordinateBasis*, double*);
 FUNCTION(libera_effect_world_physics_events, LiberaResult, LiberaEffectWorldHandle, const LiberaCoordinateBasis*, LiberaFieldPhysicsEvent*, uint32_t, uint32_t*);
+FUNCTION(libera_field_push, LiberaResult, const LiberaFieldPhysicsEvent*, const double*, double*);
 FUNCTION(libera_spawnable_host_world_field_sample, LiberaResult, LiberaSpawnableHostHandle, uint32_t, const double*, uint64_t, double*);
 FUNCTION(libera_spawnable_host_world_field_grid, LiberaResult, LiberaSpawnableHostHandle, uint32_t, uint32_t*, double*, float*, uint64_t, uint64_t*);
 FUNCTION(libera_spawnable_host_cpu_field_read, LiberaResult, LiberaSpawnableHostHandle, const uint8_t*, uint64_t, uint32_t, uint32_t, LiberaCpuParticleSnapshot*, uint32_t, uint32_t*);

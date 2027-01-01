@@ -125,7 +125,7 @@ class LiberaSharedEffectWorld final : public Node {
     auto beforeBudget(LiberaFxEffect* first) -> bool;
     static auto sceneOf(const Node& node) -> uint64_t; // its World3D, as the budget's views name it
     std::vector<FieldPhysicsEvent> physics_;
-    void applyPhysicsEvents();
+    void applyPhysicsEvents(const StageItem* items, std::size_t count);
     // #175: hands the newest scene depth to the effect world while one of the frames' effects collides with it.
     CpuSceneDepthImage sceneDepth_;
     bool sceneDepthSet_ = false, sceneDepthTest_ = false;

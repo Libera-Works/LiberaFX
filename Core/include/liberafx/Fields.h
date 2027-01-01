@@ -36,6 +36,7 @@ typedef struct LIBERA_INTEROP_ALIGN(8) LiberaFieldPhysicsEvent {
     double position[3], direction[3];
     double radius, strength;
     uint32_t forceMode, impulse; /* forceMode 0 attract, 1 along direction, 2 vortex */
+    double speed; /* of this frame, at the position: strength, times the seconds of the frame unless it is one push */
 } LiberaFieldPhysicsEvent;
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_set_external_shape(
     LiberaEffectWorldHandle world, uint64_t id, const char* const* tags, uint32_t tagCount,
@@ -73,6 +74,10 @@ LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_get_fiel
 LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_effect_world_physics_events(
     LiberaEffectWorldHandle world, const LiberaCoordinateBasis* basis, LiberaFieldPhysicsEvent events[],
     uint32_t capacity, uint32_t* outCount);
+/* What the event adds to the velocity of a body in this frame, in host units a second, whatever the body weighs: full at the
+   position of the event, nothing at the radius. body: its centre of mass, in host coordinates. */
+LIBERA_INTEROP_API LiberaResult LIBERA_INTEROP_CALL libera_field_push(
+    const LiberaFieldPhysicsEvent* event, const double body[3], double velocity[3]);
 /* #110 Bake: the root effect's Simulation Field `field` (World Field table row) velocity grid: dims, cubic cell
    size (m) and xyz floats per cell, x fastest. Call with values = NULL to get the count. */
 /* #110 Bake (Flow Map): samples the root effect's World Field `field` at `count` effect-space positions (xyz

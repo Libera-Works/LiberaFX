@@ -296,7 +296,7 @@ void Frame::addAttractor(EffectId instance, const Definition &definition, const 
     // Physics (§8 part 3): a Burst sends one impulse; Always / Fade send a force every frame.
     if (!definition.physics || (definition.timeShape == TimeShape::Burst && !firstBurst)) return;
     auto event = PhysicsEvent{attractor.position, attractor.direction, attractor.radius, attractor.strength, attractor.forceMode,
-                              definition.timeShape == TimeShape::Burst};
+                              definition.timeShape == TimeShape::Burst, instance};
     if (attractor.shape == PublishShape::Box)
         event.radius += std::sqrt(attractor.extent[0] * attractor.extent[0] + attractor.extent[1] * attractor.extent[1] +
                                   attractor.extent[2] * attractor.extent[2]);

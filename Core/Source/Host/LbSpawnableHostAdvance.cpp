@@ -421,7 +421,7 @@ auto SpawnableHost::advanceStepImpl(double at, double delta, bool effectWorld) -
       host.selfFieldFrame->clear();
       // A host alone is its own World Field: F = O, so nothing moves.
       host.selfFieldFrame->setOrigin(host.origin);
-      captureWorldFields(*host.selfFieldFrame);
+      captureWorldFields(*host.selfFieldFrame, false, true);
       host.selfFieldFrame->settle(host.selfLinger.get(), std::isfinite(delta) && delta > 0 ? delta : 0.0);
       selfFields.owner = this;
       bindWorldFields(host.selfFieldFrame.get());

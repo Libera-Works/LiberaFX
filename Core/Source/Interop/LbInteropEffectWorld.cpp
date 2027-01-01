@@ -234,7 +234,7 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_release(LiberaEffectWorldHandle 
         });
 }
 
-static_assert(sizeof(LiberaExternalFieldShape) == 192 && sizeof(LiberaFieldQueryResult) == 104 && sizeof(LiberaFieldPhysicsEvent) == 72);
+static_assert(sizeof(LiberaExternalFieldShape) == 192 && sizeof(LiberaFieldQueryResult) == 104 && sizeof(LiberaFieldPhysicsEvent) == 80);
 namespace interop_effect_world_detail
 {
 // The owner-thread world for a handle, or the error to return.
@@ -540,9 +540,21 @@ int32_t LIBERA_INTEROP_CALL libera_effect_world_physics_events(LiberaEffectWorld
             {
                 const auto &e = native[i];
                 events[i] = {{e.position[0], e.position[1], e.position[2]}, {e.direction[0], e.direction[1], e.direction[2]},
-                             e.radius, e.strength, e.forceMode, e.impulse ? 1u : 0u};
+                             e.radius, e.strength, e.forceMode, e.impulse ? 1u : 0u, e.speed};
             }
             *outCount = static_cast<uint32_t>(total);
             return LIBERA_OK;
         });
+}
+int32_t LIBERA_INTEROP_CALL libera_field_push(const LiberaFieldPhysicsEvent *event, const double *body, double *velocity)
+{
+    if (!event || !body || !velocity || event->forceMode > 2) return LIBERA_INVALID_ARGUMENT;
+    auto native = liberafx::FieldPhysicsEvent{};
+    std::copy_n(event->position, 3, native.position);
+    std::copy_n(event->direction, 3, native.direction);
+    native.radius = event->radius;
+    native.forceMode = static_cast<std::uint8_t>(event->forceMode);
+    native.speed = event->speed;
+    liberafx::fieldPush(native, body, velocity);
+    return LIBERA_OK;
 }

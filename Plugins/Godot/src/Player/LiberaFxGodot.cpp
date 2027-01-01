@@ -209,7 +209,7 @@ int LiberaSharedEffectWorld::run(StageItem* items, std::size_t count, bool byFra
         if (byFrame) godot::UtilityFunctions::push_error("LIBERA FX: the effects did not advance: ", first);
     }
     else if (count != 0) {
-        applyPhysicsEvents();
+        applyPhysicsEvents(items, count);
         reportDanglingReads(); // #203 stage C
     }
     {

@@ -385,6 +385,11 @@ internal static partial class WorldFieldTests
         // #100: the Pebble also carries the Spinner (Push Around) and a GPU particle reading the same Field (field-actor.txt).
         var pebble = OwnerPlaced(SpinnerWithGpu());
         File.WriteAllBytes(Path.Combine(directory, "gust.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust(("timeShape", 0d)))))));
+        // The same that pushes once, and one that pushes around +y (Tests/Engines/field_push.py).
+        File.WriteAllBytes(Path.Combine(directory, "gust-once.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust())))));
+        foreach (var (name, seconds) in new[] { ("gust-warm", .1), ("gust-past", 2d) }) // the burst lasts 0.25 s
+            File.WriteAllBytes(Path.Combine(directory, name + ".lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust())) with { WarmupTime = seconds })));
+        File.WriteAllBytes(Path.Combine(directory, "whirl.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(OwnerPlaced(Gust(("timeShape", 0d), ("forceMode", 2d)))))));
         File.WriteAllBytes(Path.Combine(directory, "pebble.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RibbonTestGraphs.Direct(pebble))));
         // An explosion whose wind stays in the air when its effect is gone (InteropGameApiTests.cpp).
         File.WriteAllBytes(Path.Combine(directory, "blast.lfxp"), SpawnableGroupPackageBinary.Serialize(SpawnableGroupPackage.Compile(RouteFixtures.Explosion())));

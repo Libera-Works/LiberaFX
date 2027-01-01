@@ -78,7 +78,12 @@ struct FieldPhysicsEvent final
     double radius = 0, strength = 0;
     std::uint8_t forceMode = 0;
     bool impulse = false;
+    double speed = 0; // of this frame, at the position: strength, times the seconds of the frame unless it is one push
+    const SpawnableHost *host = nullptr; // whose Field it is, for an engine with several spaces
 };
+// What the event adds to the velocity of a body in this frame, in host units a second, whatever the body weighs: full at the
+// position of the event, nothing at the radius. body: its centre of mass, in host coordinates.
+LIBERA_RUNTIME_CORE_API void fieldPush(const FieldPhysicsEvent &event, const double body[3], double velocity[3]) noexcept;
 // #175 CPU scene-depth collision (collide-shapes.md): the camera's linear depth, which Collide Scene Depth reads.
 // cameraTransform: row-major, column vectors (Right, Up, Forward, Position) in host axes and units; p00 / p11 the
 // projection's [0][0] and [1][1] (1 / tan of the half angles), both negated for a camera

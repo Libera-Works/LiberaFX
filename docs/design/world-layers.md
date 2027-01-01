@@ -346,6 +346,7 @@ Field が集めたものは点の集まりなので、ルートの Topology Grap
 **W7a / W7b のグルー（2026-12-08）:**
 
 - コア: `EffectWorld::setExternalShape` / `removeExternalShape`（球 = extent.x 半径、カプセル = extent.x 半径と axes[2] に沿った extent.z の半分の長さ、箱）、`queryFields`（Collect Libera Fields と同じ合成と残る風）、`physicsEvents`。C ABI は `libera_effect_world_set_external_shape` / `_remove_external_shape` / `_query_fields` / `_physics_events`。座標はホストの CoordinateBasis で変換し、長さと強さは unitsPerMetre を掛ける。
+- **物理の押し（#647）**: 力はエンジンに「力」として渡さない。画面と物理の刻みが違うと、溜まるか足りなくなるため（Unity と Godot で最大 1.8 倍と 0.5 倍だった）。Core の `FieldPhysicsEvent::speed` がそのフレームの速度の変化（強さ × フレームの秒数。一瞬のものは強さそのまま）、`fieldPush`（C ABI `libera_field_push`）が剛体の重心の位置から向きと弱まりを決める。エンジンは範囲の剛体を探し、速度の変化として加えるだけ。Godot は `FieldPhysicsEvent::host` のエフェクトがいる World3D の剛体を押す。渦の回る向きは全エンジンで粒と同じ。
 - Field Graph の **Collect External Shapes**（`WorldFieldCollectExternal`、Kind 4）。出力は符号つき距離、Inside、外向きの法線、表面の点、外へ押す力（内側で 1、外は Reach で 0）と、新しい出力 Velocity（セレクター 20）。CPU パッケージ（バージョン 1）が Field の行に書き込みの設定を持つ。
 - Unreal: `ULiberaFieldSourceComponent`（TG_PostPhysics）、`ULiberaFieldReceiverComponent`（シミュレーション中のルートに加速度）。物理イベントは `OverlapMultiByObjectType` の範囲の剛体に AddImpulse / AddForce（速度変化 / 加速度）。§8 の 3 の案（`AddRadialImpulse` など）ではなく、押し方の 3 種類に合わせて自前で方向を決める。テスト `Tests/Engines/engine_fields.py`。
 - Unity: `LiberaFxFieldSource` / `LiberaFxFieldReceiver`（`Rigidbody` に `ForceMode.Acceleration`）。物理イベントは `Physics.OverlapSphereNonAlloc` の剛体に `VelocityChange` / `Acceleration`。テスト `Tests/Engines/engine_fields.py`。

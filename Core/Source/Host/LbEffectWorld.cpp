@@ -49,6 +49,7 @@ struct EffectWorld::Impl final
     std::vector<std::uint8_t> resting; // #290: by frame, no simulation in this advance
     // World Field (#82 W2): start-of-frame snapshot of every instance.
     world_field::Frame fieldFrame;
+    double fieldSeconds = 0; // the length of its frame
     // W7a: shapes the engine registered, in world space (canonical).
     struct ExternalEntry final
     {
@@ -331,6 +332,7 @@ Result EffectWorld::advance(EffectFrame *frames, std::size_t count, double world
         const auto settleStart = timedHosts ? cost_timing::now() : 0;
         for (auto i = std::size_t{}; i < count; ++i) frames[i].host->handOverWarmWind(impl.linger, impl.fieldFrame);
         impl.fieldFrame.settle(&impl.linger, worldDelta);
+        impl.fieldSeconds = worldDelta;
         if (timedHosts)
         {
             // The settle is shared: each timed host counts an equal share.
@@ -740,6 +742,7 @@ std::size_t EffectWorld::physicsEvents(FieldPhysicsEvent *out, std::size_t capac
     const auto &events = impl_->fieldFrame.physicsEvents();
     if (!out || !validCoordinateBasis(basis)) return events.size();
     const auto count = std::min(capacity, events.size());
+    const auto mirror = HostToEffect{basis}.mirror;
     for (std::size_t i = 0; i < count; ++i)
     {
         const auto &event = events[i];
@@ -753,8 +756,26 @@ std::size_t EffectWorld::physicsEvents(FieldPhysicsEvent *out, std::size_t capac
         host.strength = event.strength * basis.unitsPerMetre;
         host.forceMode = static_cast<std::uint8_t>(event.forceMode);
         host.impulse = event.impulse;
+        host.speed = host.strength * (event.impulse ? 1.0 : impl_->fieldSeconds);
+        host.host = reinterpret_cast<const SpawnableHost *>(event.instance.host);
+        // fieldPush turns around it with a cross product of host vectors, which goes the other way in a mirrored host.
+        if (event.forceMode == world_field::ForceMode::Vortex)
+            for (auto &value : host.direction) value *= mirror;
     }
     return events.size();
+}
+
+void fieldPush(const FieldPhysicsEvent &event, const double body[3], double velocity[3]) noexcept
+{
+    const double away[3] = {body[0] - event.position[0], body[1] - event.position[1], body[2] - event.position[2]};
+    const auto &axis = event.direction;
+    double way[3] = {-away[0], -away[1], -away[2]};
+    if (event.forceMode == 1) std::copy_n(axis, 3, way);
+    if (event.forceMode == 2)
+        for (auto i = 0; i < 3; ++i) way[i] = axis[(i + 1) % 3] * away[(i + 2) % 3] - axis[(i + 2) % 3] * away[(i + 1) % 3];
+    const auto length = event.forceMode == 1 ? 1.0 : std::hypot(way[0], way[1], way[2]);
+    const auto weight = event.radius > 0 ? std::max(0.0, 1 - std::hypot(away[0], away[1], away[2]) / event.radius) : 0.0;
+    for (auto i = 0; i < 3; ++i) velocity[i] = length > 0 ? way[i] / length * event.speed * weight : 0.0;
 }
 Result EffectWorld::claimOwnerThread() noexcept
 {

@@ -684,6 +684,86 @@ auto strength(const LiberaFieldQueryResult &wind) -> double
     return std::abs(wind.force[0]) + std::abs(wind.force[1]) + std::abs(wind.force[2]);
 }
 
+// #647: a published Field pushes the bodies of the engine by the seconds of the frame, or once, and turns them the same way in
+// every engine.
+void fieldsPushBodies(const Bytes &gust, const Bytes &once, const Bytes &whirl, const Bytes &warm, const Bytes &past)
+{
+    constexpr auto reach = 2 + 1.7320508075688772; // the radius and the corner of the box
+    // Across the axis, 1 m: what the body gets in metres a second, back in the axes of the effect.
+    const auto push = [&](const Bytes &source, const LiberaCoordinateBasis &basis, double seconds, int frame, bool startsAlone = false) {
+        auto world = World{};
+        auto host = Host(source);
+        auto advanced = LiberaEffectFrame{host.value, 0, 0, LIBERA_NOT_READY, 0};
+        // As a player starts it: the first step is the host's alone, and no world tells the push of it.
+        if (startsAlone) check(libera_spawnable_host_advance(host.value, 0, 0), "start alone");
+        else check(libera_effect_world_advance(world.value, &advanced, 1, 0), "start");
+        if (frame > 0)
+        {
+            advanced.time = advanced.delta = seconds;
+            check(libera_effect_world_advance(world.value, &advanced, 1, seconds), "advance");
+        }
+        auto event = LiberaFieldPhysicsEvent{};
+        auto count = std::uint32_t{};
+        check(libera_effect_world_physics_events(world.value, &basis, &event, 1, &count), "events");
+        auto speed = std::array<double, 3>{};
+        if (count == 0) return speed;
+        const std::int32_t axes[]{basis.axisX, basis.axisY, basis.axisZ};
+        double body[3]{}, velocity[3]{};
+        body[std::abs(axes[0]) - 1] = axes[0] > 0 ? basis.unitsPerMetre : -basis.unitsPerMetre;
+        check(libera_field_push(&event, body, velocity), "push");
+        for (auto i = 0; i < 3; ++i) speed[i] = velocity[std::abs(axes[i]) - 1] * (axes[i] > 0 ? 1 : -1) / basis.unitsPerMetre;
+        return speed;
+    };
+    const auto is = [](const std::array<double, 3> &speed, double x, double y, double z) {
+        return std::hypot(speed[0] - x, speed[1] - y, speed[2] - z) < 1e-9;
+    };
+    for (const auto &basis : {LiberaCoordinateBasis{1, 2, 3, 1}, LiberaCoordinateBasis{2, 3, 1, 100}, LiberaCoordinateBasis{1, 2, -3, 1}})
+    {
+        const auto full = 3 * (1 - 1 / reach);
+        require(is(push(gust, basis, 0.5, 1), 0, full / 2, 0) && is(push(gust, basis, 0.01, 1), 0, full / 100, 0) && is(push(gust, basis, 0, 0), 0, 0, 0),
+                "A wind pushes by the seconds of the frame.");
+        require(is(push(once, basis, 0, 0), 0, full, 0) && is(push(once, basis, 0.01, 1), 0, 0, 0) &&
+                is(push(once, basis, 0.01, 1, true), 0, full, 0), "A burst pushes once, whatever the frame lasts.");
+        // +y x +x in the axes of the effect.
+        require(is(push(whirl, basis, 0.5, 1), 0, 0, -full / 2), "A vortex turns bodies the way it turns particles, in every engine.");
+    }
+    // The one push of a burst, in each frame of the world: after a start alone, after a first frame that stands still, and after a
+    // warm-up that it outlasts. One that was over in the warm-up pushes nobody.
+    const auto pushes = [&](const Bytes &source, bool startsAlone, std::initializer_list<double> deltas) {
+        auto world = World{};
+        auto host = Host(source);
+        auto frame = LiberaEffectFrame{host.value, 0, 0, LIBERA_NOT_READY, 0};
+        if (startsAlone) check(libera_spawnable_host_advance(host.value, 0, 0), "start alone");
+        auto counts = std::vector<std::uint32_t>{};
+        const auto basis = LiberaCoordinateBasis{1, 2, 3, 1};
+        for (const auto delta : deltas)
+        {
+            frame.delta = delta;
+            frame.time += delta;
+            check(libera_effect_world_advance(world.value, &frame, 1, delta), "advance");
+            check(libera_effect_world_physics_events(world.value, &basis, nullptr, 0, &counts.emplace_back()), "events");
+        }
+        return counts;
+    };
+    using Counts = std::vector<std::uint32_t>;
+    require(pushes(once, true, {0.01, 0.01, 0.01}) == Counts{1, 0, 0} && pushes(once, true, {0, 0, 0.01}) == Counts{1, 0, 0} &&
+                pushes(once, false, {0, 0.01, 0.01}) == Counts{1, 0, 0},
+            "A burst at the start pushes once, in the first frame of the world.");
+    require(pushes(warm, true, {0, 0.01, 0.01}) == Counts{1, 0, 0} && pushes(warm, false, {0, 0.01, 0.01}) == Counts{0, 1, 0},
+            "A burst that outlasts the warm-up pushes once, after it.");
+    require(pushes(past, true, {0, 0.01, 0.01}) == Counts{0, 0, 0} && pushes(past, false, {0, 0.01, 0.01}) == Counts{0, 0, 0},
+            "A burst that was over in the warm-up pushes nobody.");
+    const auto event = LiberaFieldPhysicsEvent{{0, 0, 0}, {0, 1, 0}, 2, 1, 0, 0, 1};
+    double velocity[3]{};
+    const double middle[3]{}, far[3]{3, 0, 0}, near[3]{1, 0, 0};
+    check(libera_field_push(&event, middle, velocity), "middle");
+    require(velocity[0] == 0 && velocity[1] == 0 && velocity[2] == 0, "Nothing pulls a body that is in the middle.");
+    check(libera_field_push(&event, far, velocity), "far");
+    require(velocity[0] == 0, "Nothing beyond the radius.");
+    check(libera_field_push(&event, near, velocity), "near");
+    require(velocity[0] == -0.5, "To the middle, half as strong half way.");
+}
+
 void fieldsStayPublished(const Bytes &source, const Bytes &reader)
 {
     auto world = World{};
@@ -900,6 +980,8 @@ void run(const std::filesystem::path &root)
     startLate(fixed, system);
     std::cout << "PASS: the same total time gives the same result, however it is split\n";
     refusedFrames(fixed, system);
+    fieldsPushBodies(read(root / "wf" / "gust.lfxp"), read(root / "wf" / "gust-once.lfxp"), read(root / "wf" / "whirl.lfxp"),
+                     read(root / "wf" / "gust-warm.lfxp"), read(root / "wf" / "gust-past.lfxp"));
     fieldsStayPublished(read(root / "wf" / "gust.lfxp"), fountain);
     airAgesByTheWorld(read(root / "wf" / "blast.lfxp"), fountain);
     std::cout << "PASS: all-steps and hold frames, and the world's delta\n";

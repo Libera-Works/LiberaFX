@@ -80,7 +80,7 @@ Two effects that read each other are fine: each reads the other's previous frame
 | **Radius**, **Strength** | The push is **Strength** at the core (the point, or inside the box) and falls to 0 at **Radius** outside it. A negative Strength pushes the other way. |
 | **Push** | **Pull in** draws things to the center, **Wind** blows along **Direction**, **Swirl** turns around Direction. |
 | **Time** | **Always**; **Burst** lasts **Duration** seconds; **Fade** weakens from Strength to 0 over Duration. Time counts from the effect's start, and an effect that only publishes stays alive while its Field does. |
-| **Also push engine physics** | Rigid bodies within reach are pushed too. A burst is one push (a change of velocity); otherwise an acceleration every frame. |
+| **Also push engine physics** | Rigid bodies within reach are pushed too. A burst is one push (a change of velocity); otherwise an acceleration, the same at every frame rate. The push gets weaker in a straight line from the middle of the Field to its edge, and the weight of the body does not matter. |
 | **Linger** | Seconds the push stays in the air after the Field weakens or ends (0 off). See below. |
 | **Offset** | Moves the core from the effect's origin. |
 | **Shell** | Metres. Pushes only in a band this thick at the outer edge of the reach, strongest in its middle, like a shock wave (0 = the whole reach). |

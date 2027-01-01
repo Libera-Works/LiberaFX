@@ -46,9 +46,10 @@ auto SpawnableHost::Impl::findFieldOwner(std::uint64_t tag) const noexcept -> co
   return found != captureOwners.end() && found->first == tag ? found->second : nullptr;
 }
 
-void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepCollected) const {
+void SpawnableHost::captureWorldFields(world_field::Frame &frame, bool keepCollected, bool alone) const {
   phase_timers::Scope capturePhase{phase_timers::Phase::FieldCapture};
   const auto &host = *impl_;
+  frame.setAlone(alone || host.warmupLeft());
   const auto instance = reinterpret_cast<std::uintptr_t>(this);
   // #144 stage 5: everything this effect adds crosses into the frame's Field space with O - F (double).
   const auto offset = host.fieldOffset(frame);

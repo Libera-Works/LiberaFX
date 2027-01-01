@@ -909,6 +909,7 @@ namespace LiberaFx
         internal fixed double direction[3];
         internal double radius, strength;
         internal uint forceMode, impulse;
+        internal double speed;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
@@ -3831,6 +3832,8 @@ namespace LiberaFx
         internal static extern NativeResult libera_effect_world_get_field_origin(ulong world, NativeCoordinateBasis* basis, double* position);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_effect_world_physics_events(ulong world, NativeCoordinateBasis* basis, NativeFieldPhysicsEvent* events, uint capacity, out uint outCount);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern NativeResult libera_field_push(NativeFieldPhysicsEvent* @event, double* body, double* velocity);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         internal static extern NativeResult libera_spawnable_host_world_field_sample(ulong host, uint field, double* positions, ulong count, double* @out);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

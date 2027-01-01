@@ -323,8 +323,8 @@ public:
     bool hasRadialBlurCards() const noexcept;
     // EffectWorld use only: owner thread, before any host of the frame runs.
     // keepCollected (#290): a host that may read this one's GPU sources is held and does not bind this frame, so what
-    // it took last time stays reported.
-    void captureWorldFields(world_field::Frame& frame, bool keepCollected = false) const;
+    // it took last time stays reported. alone: the host's own frame, which no world reads (#647).
+    void captureWorldFields(world_field::Frame& frame, bool keepCollected = false, bool alone = false) const;
     // #419: the wind that this effect's Fields left behind in its warm-up goes into the world's grid, once.
     void handOverWarmWind(world_field::LingerGrid& grid, const world_field::Frame& frame);
     void bindWorldFields(world_field::Frame* frame);
