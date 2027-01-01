@@ -161,6 +161,7 @@ namespace LiberaFx.Unity
                 instance.submission = new LiberaFxRenderSubmission(instance.propertyState, statistics);
                 instance.submission.owner = parent;
                 instance.submission.sort = definition.sort;
+                instance.submission.useMeshRendererLighting = prepared.engineMaterial;
                 instance.submission.Configure(instance.quad, instance.spriteMaterial.material, 0,
                     parent.gameObject.layer, statistics);
                 if (!string.IsNullOrEmpty(definition.sort.slot) && !definition.spriteMaterial.engineMaterial)

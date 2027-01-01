@@ -130,7 +130,7 @@ namespace LiberaFx.Unity
                 worldBounds = worldBounds,
                 matProps = properties,
                 shadowCastingMode = ShadowCastingMode.Off,
-                receiveShadows = false
+                receiveShadows = true
             };
             Place(worldBounds.center);
             Graphics.RenderMeshIndirect(parameters, mesh, meshArgs, 1, 0);

@@ -313,6 +313,7 @@ namespace LiberaFx.Unity
                 batch.state.block.Clear();
                 LiberaFxSpriteMaterialInstance.Apply(first.prepared, batch.state.block);
                 batch.prepared = first.prepared;
+                batch.submission.useMeshRendererLighting = first.prepared.engineMaterial;
             }
             var total = 0;
             foreach (var member in list) total += member.count;

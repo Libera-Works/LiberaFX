@@ -299,6 +299,7 @@ namespace LiberaFx.Unity
         internal ILiberaPostponedCard postponed;
         internal Bounds worldBounds;
         internal Transform owner;
+        // With an Engine Material, which may be lit: shadows and light probes reach it. LIBERA FX's own materials take no light.
         internal bool useMeshRendererLighting, castShadows;
         // > 0: the mesh is drawn this many times by procedural instancing (sprite quads, sprite-materials.md);
         // the material's shader places each instance (LiberaSprite.hlsl), so the submission matrix is unused.

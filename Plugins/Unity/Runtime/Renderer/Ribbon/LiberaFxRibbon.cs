@@ -201,6 +201,7 @@ namespace LiberaFx.Unity
                 submission = new LiberaFxRenderSubmission(propertyState, statistics);
                 submission.owner = parent;
                 submission.sort = definition.sort;
+                submission.useMeshRendererLighting = !definition.useProceduralShader;
                 submission.Configure(createdMesh, activeMaterial, 0,
                     parent.gameObject.layer, statistics);
             }

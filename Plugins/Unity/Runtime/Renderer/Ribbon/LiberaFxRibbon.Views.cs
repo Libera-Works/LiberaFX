@@ -86,7 +86,8 @@ namespace LiberaFx.Unity
                 {
                     var viewMesh = new Mesh { name = mesh.name + " view " + view, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
                     viewMesh.MarkDynamic();
-                    var viewSubmission = new LiberaFxRenderSubmission(propertyState, statistics) { owner = parent, sort = definition.sort };
+                    var viewSubmission = new LiberaFxRenderSubmission(propertyState, statistics) 
+                        { owner = parent, sort = definition.sort, useMeshRendererLighting = submission.useMeshRendererLighting };
                     viewSubmission.Configure(viewMesh, submission.material, 0, parent.gameObject.layer, statistics);
                     furtherViews.Add((viewMesh, viewSubmission));
                 }

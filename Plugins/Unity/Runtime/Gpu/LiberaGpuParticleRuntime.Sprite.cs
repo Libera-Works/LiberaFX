@@ -174,7 +174,7 @@ namespace LiberaFx.Unity
             LiberaFxLodFade.Apply(properties, material, camera, drawSort, transform); // #285
             Graphics.DrawMeshInstancedIndirect(presentation.quad, 0, drawSort.Prioritized(material),
                 SortedBounds(drawSort, bounds, camera, material), presentation.args, 0, properties,
-                ShadowCastingMode.Off, false, gameObject.layer, camera);
+                ShadowCastingMode.Off, true, gameObject.layer, camera);
             DrawCount++;
         }
 
